@@ -31,7 +31,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Optional: diagnostic reports in the visible Downloads/DiPlay folder on Android 9.
+    <!-- Optional: diagnostic reports in the visible Downloads/CoPlay folder on Android 9.
          Android 10+ needs no permission for this, so it is never requested there. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- Optional: the dashboard map as a card over the home screen. -->
@@ -55,11 +55,11 @@
     </queries>
     <application>
         <provider
-            android:name="com.shihab.diplay.CrashRecordInstaller"
+            android:name="run.jianyun.coplay.CrashRecordInstaller"
             android:authorities="${applicationId}.crash-record"
             android:exported="false" />
         <provider
-            android:name="com.shihab.diplay.DiagnosticReportProvider"
+            android:name="run.jianyun.coplay.DiagnosticReportProvider"
             android:authorities="${applicationId}.diagnostic-reports"
             android:exported="false"
             android:grantUriPermissions="true">
@@ -68,7 +68,7 @@
                 android:resource="@xml/diagnostic_report_paths" />
         </provider>
         <provider
-            android:name="com.shihab.diplay.update.UpdateApkProvider"
+            android:name="run.jianyun.coplay.update.UpdateApkProvider"
             android:authorities="${applicationId}.update-apks"
             android:exported="false"
             android:grantUriPermissions="true">
@@ -76,21 +76,21 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_apk_paths" />
         </provider>
-        <activity android:name="com.shihab.diplay.DiPlayActivity"
+        <activity android:name="run.jianyun.coplay.CoPlayActivity"
             android:exported="true" android:launchMode="singleTop"
             android:resizeableActivity="true"
             android:configChanges="density|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-            android:theme="@style/Theme.DiPlay">
+            android:theme="@style/Theme.CoPlay">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <service android:name="com.shihab.diplay.DiPlaySessionService"
+        <service android:name="run.jianyun.coplay.CoPlaySessionService"
             android:exported="false" android:foregroundServiceType="connectedDevice|microphone|location" />
 
         <activity
-            android:name="com.shihab.diplay.SiriActionActivity"
+            android:name="run.jianyun.coplay.SiriActionActivity"
             android:exported="true"
             android:taskAffinity=""
             android:excludeFromRecents="true"
@@ -102,14 +102,14 @@
         </activity>
 
         <activity
-            android:name="com.shihab.diplay.CarPlayHostActivity"
+            android:name="run.jianyun.coplay.CarPlayHostActivity"
             android:taskAffinity="${applicationId}.carplay"
             android:configChanges="density|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
             android:screenOrientation="fullSensor"
-            android:theme="@style/Theme.DiPlay"
+            android:theme="@style/Theme.CoPlay"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
@@ -119,33 +119,21 @@
                 android:resource="@xml/usb_device_filter" />
         </activity>
 
-        <!-- The same CarPlay screen in DiPlay's own task, declared as it was up to 0.2.11, for launchers that show
-             that task in a card or picture-in-picture window (#463). CarPlayScreen chooses between the two. -->
         <activity
-            android:name="com.shihab.diplay.SameTaskCarPlayHostActivity"
+            android:name="run.jianyun.coplay.CarPlayVideoActivity"
             android:configChanges="density|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="false"
-            android:launchMode="singleTask"
-            android:resizeableActivity="true"
-            android:screenOrientation="fullSensor"
-            android:theme="@style/Theme.DiPlay"
-            android:windowSoftInputMode="adjustResize" />
+            android:theme="@style/Theme.CoPlay" />
 
         <activity
-            android:name="com.shihab.diplay.CarPlayVideoActivity"
-            android:configChanges="density|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-            android:exported="false"
-            android:theme="@style/Theme.DiPlay" />
-
-        <activity
-            android:name="com.shihab.diplay.MainActivity"
+            android:name="run.jianyun.coplay.MainActivity"
             android:exported="false"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.DiPlay" />
+            android:theme="@style/Theme.CoPlay" />
 
         <!-- CarPlay navigation widget, for launchers that host standard widgets. -->
         <receiver
-            android:name="com.shihab.diplay.NavigationWidget"
+            android:name="run.jianyun.coplay.NavigationWidget"
             android:exported="false"
             android:label="@string/navigation_widget_label">
             <intent-filter>
@@ -158,17 +146,17 @@
 
         <!-- The live dashboard map for launchers that embed it (docs/LAUNCHER_INTEGRATION.md). -->
         <service
-            android:name="com.shihab.diplay.MapEmbedService"
+            android:name="run.jianyun.coplay.MapEmbedService"
             android:exported="true"
             tools:ignore="ExportedService">
             <intent-filter>
-                <action android:name="com.shihab.diplay.action.EMBED_MAP" />
+                <action android:name="run.jianyun.coplay.action.EMBED_MAP" />
             </intent-filter>
         </service>
 
         <!-- Optional: steering-wheel keys for the dashboard map zoom. -->
         <service
-            android:name="com.shihab.diplay.WheelKeyService"
+            android:name="run.jianyun.coplay.WheelKeyService"
             android:exported="true"
             android:label="@string/wheel_key_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -181,7 +169,7 @@
         </service>
 
         <receiver
-            android:name="com.shihab.diplay.BootReceiver"
+            android:name="run.jianyun.coplay.BootReceiver"
             android:directBootAware="true"
             android:enabled="true"
             android:exported="true">
@@ -192,7 +180,7 @@
         </receiver>
 
         <service
-            android:name="com.shihab.diplay.UsbAutoConfirmService"
+            android:name="run.jianyun.coplay.UsbAutoConfirmService"
             android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

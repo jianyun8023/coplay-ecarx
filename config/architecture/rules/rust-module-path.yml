@@ -1,7 +1,7 @@
 id: dp-rust-module-path
 language: Rust
 severity: error
-files: [shared/src/main/rust/diplay-media/src/**/*.rs]
+files: [shared/src/main/rust/carplay-media/src/**/*.rs]
 rule:
   kind: identifier
   regex: ^path$

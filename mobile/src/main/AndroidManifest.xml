@@ -5,30 +5,30 @@
     <!-- android:persistent is honoured only when the APK is preinstalled on /system/priv-app
          (FLAG_SYSTEM). Android clears the flag for ordinary /data/app installs. -->
     <application
-        android:name="com.shihab.diplay.DiPlayApplication"
+        android:name="run.jianyun.coplay.CoPlayApplication"
         android:allowBackup="false"
         android:persistent="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:icon="@drawable/ic_carplay"
+        android:icon="@drawable/ic_coplay"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
-        android:roundIcon="@drawable/ic_carplay"
+        android:roundIcon="@drawable/ic_coplay"
         android:supportsRtl="true"
         android:resizeableActivity="true"
-        android:theme="@style/Theme.DiPlay">
+        android:theme="@style/Theme.CoPlay">
 
         <meta-data
             android:name="android.allow_multiple_resumed_activities"
             android:value="true" />
 
         <receiver
-            android:name="com.shihab.diplay.BootReceiver"
+            android:name="run.jianyun.coplay.BootReceiver"
             android:enabled="true"
             tools:replace="android:enabled" />
 
         <receiver
-            android:name="com.shihab.diplay.PhoneBluetoothReceiver"
+            android:name="run.jianyun.coplay.PhoneBluetoothReceiver"
             android:enabled="true"
             android:exported="true">
             <intent-filter>

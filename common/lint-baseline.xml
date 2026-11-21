@@ -7,7 +7,7 @@
         errorLine1="        connectivity.allNetworks.any { network ->"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarHotspotSetup.kt"
+            file="src/main/java/run/jianyun/coplay/CarHotspotSetup.kt"
             line="19"
             column="9"/>
     </issue>
@@ -18,7 +18,7 @@
         errorLine1="            connectivity.getNetworkCapabilities(network)?.let {"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarHotspotSetup.kt"
+            file="src/main/java/run/jianyun/coplay/CarHotspotSetup.kt"
             line="20"
             column="13"/>
     </issue>
@@ -29,7 +29,7 @@
         errorLine1="                            val devices = runCatching { proxy.connectedDevices.map { it.name ?: &quot;?&quot; } }"
         errorLine2="                                                                                     ~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="4251"
             column="86"/>
     </issue>
@@ -40,7 +40,7 @@
         errorLine1="                            val devices = runCatching { proxy.connectedDevices.map { it.name ?: &quot;?&quot; } }"
         errorLine2="                                                                                     ~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="4251"
             column="86"/>
     </issue>
@@ -51,7 +51,7 @@
         errorLine1="        val network = manager?.activeNetwork"
         errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayVideoActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayVideoActivity.kt"
             line="320"
             column="23"/>
     </issue>
@@ -62,7 +62,7 @@
         errorLine1="        val devices = runCatching { adapter.bondedDevices.sortedBy { it.name ?: &quot;&quot; } }.getOrDefault(emptyList())"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4815"
             column="37"/>
     </issue>
@@ -73,7 +73,7 @@
         errorLine1="        val devices = runCatching { adapter.bondedDevices.sortedBy { it.name ?: &quot;&quot; } }.getOrDefault(emptyList())"
         errorLine2="                                                                     ~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4815"
             column="70"/>
     </issue>
@@ -84,7 +84,7 @@
         errorLine1="                val name = device.name ?: getString(R.string.paired_device)"
         errorLine2="                           ~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4824"
             column="28"/>
     </issue>
@@ -95,7 +95,7 @@
         errorLine1="                if (devices.count { it.name == device.name } > 1) &quot;$name · ${device.address.takeLast(5)}&quot; else name"
         errorLine2="                                    ~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4825"
             column="37"/>
     </issue>
@@ -106,7 +106,7 @@
         errorLine1="                if (devices.count { it.name == device.name } > 1) &quot;$name · ${device.address.takeLast(5)}&quot; else name"
         errorLine2="                                               ~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4825"
             column="48"/>
     </issue>
@@ -114,10 +114,10 @@
     <issue
         id="MissingPermission"
         message="Missing permissions required by BluetoothDevice.getName: android.permission.BLUETOOTH_CONNECT"
-        errorLine1="                DiPlayPreferences.savePhone(this, device.address, device.name ?: &quot;iPhone&quot;)"
+        errorLine1="                CoPlayPreferences.savePhone(this, device.address, device.name ?: &quot;iPhone&quot;)"
         errorLine2="                                                                  ~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4828"
             column="67"/>
     </issue>
@@ -128,7 +128,7 @@
         errorLine1="        val adapter = runCatching { (context.getSystemService(BluetoothManager::class.java)?.adapter ?: BluetoothAdapter.getDefaultAdapter())?.address }.getOrNull()"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayBluetooth.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayBluetooth.kt"
             line="10"
             column="37"/>
     </issue>
@@ -139,7 +139,7 @@
         errorLine1="        val adapter = runCatching { (context.getSystemService(BluetoothManager::class.java)?.adapter ?: BluetoothAdapter.getDefaultAdapter())?.address }.getOrNull()"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayBluetooth.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayBluetooth.kt"
             line="10"
             column="37"/>
     </issue>
@@ -150,7 +150,7 @@
         errorLine1="        val active = connectivity.activeNetwork"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/InternetNetworkSelector.kt"
+            file="src/main/java/run/jianyun/coplay/update/InternetNetworkSelector.kt"
             line="10"
             column="22"/>
     </issue>
@@ -161,7 +161,7 @@
         errorLine1="            connectivity.allNetworks.forEach { if (it != active) add(it) }"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/InternetNetworkSelector.kt"
+            file="src/main/java/run/jianyun/coplay/update/InternetNetworkSelector.kt"
             line="13"
             column="13"/>
     </issue>
@@ -172,7 +172,7 @@
         errorLine1="            connectivity.getNetworkCapabilities(network)?.let(::isValidatedInternet) == true"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/InternetNetworkSelector.kt"
+            file="src/main/java/run/jianyun/coplay/update/InternetNetworkSelector.kt"
             line="16"
             column="13"/>
     </issue>
@@ -183,7 +183,7 @@
         errorLine1="        if (commit) editor.commit() else editor.apply()"
         errorLine2="                           ~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1555"
             column="28"/>
     </issue>
@@ -194,7 +194,7 @@
         errorLine1="        if (commit) editor.commit() else editor.apply()"
         errorLine2="                           ~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1569"
             column="28"/>
     </issue>
@@ -205,7 +205,7 @@
         errorLine1="        prefs.edit().putLong(&quot;last_launch_elapsed&quot;, now).commit()"
         errorLine2="                                                         ~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/PhoneBluetoothReceiver.kt"
+            file="src/main/java/run/jianyun/coplay/PhoneBluetoothReceiver.kt"
             line="49"
             column="58"/>
     </issue>
@@ -216,7 +216,7 @@
         errorLine1="        preferences(context).edit().clear().commit()"
         errorLine2="                                            ~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/UpdateAvailability.kt"
+            file="src/main/java/run/jianyun/coplay/update/UpdateAvailability.kt"
             line="142"
             column="45"/>
     </issue>
@@ -227,7 +227,7 @@
         errorLine1="        if (sdkInt >= Build.VERSION_CODES.CINNAMON_BUN) listOf(Manifest.permission.ACCESS_LOCAL_NETWORK) else emptyList()"
         errorLine2="                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WiredPermissions.kt"
+            file="src/main/java/run/jianyun/coplay/WiredPermissions.kt"
             line="15"
             column="64"/>
     </issue>
@@ -238,7 +238,7 @@
         errorLine1="            if (sdkInt >= Build.VERSION_CODES.S) listOf(Manifest.permission.BLUETOOTH_CONNECT) else emptyList()"
         errorLine2="                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WirelessPermissions.kt"
+            file="src/main/java/run/jianyun/coplay/WirelessPermissions.kt"
             line="18"
             column="57"/>
     </issue>
@@ -249,7 +249,7 @@
         errorLine1="            Manifest.permission.BLUETOOTH_CONNECT,"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WirelessPermissions.kt"
+            file="src/main/java/run/jianyun/coplay/WirelessPermissions.kt"
             line="20"
             column="13"/>
     </issue>
@@ -260,7 +260,7 @@
         errorLine1="            Manifest.permission.NEARBY_WIFI_DEVICES,"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WirelessPermissions.kt"
+            file="src/main/java/run/jianyun/coplay/WirelessPermissions.kt"
             line="21"
             column="13"/>
     </issue>
@@ -271,7 +271,7 @@
         errorLine1="            Manifest.permission.BLUETOOTH_CONNECT,"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WirelessPermissions.kt"
+            file="src/main/java/run/jianyun/coplay/WirelessPermissions.kt"
             line="24"
             column="13"/>
     </issue>
@@ -282,7 +282,7 @@
         errorLine1="            permissions + Manifest.permission.ACCESS_LOCAL_NETWORK"
         errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WirelessPermissions.kt"
+            file="src/main/java/run/jianyun/coplay/WirelessPermissions.kt"
             line="34"
             column="27"/>
     </issue>
@@ -293,7 +293,7 @@
         errorLine1="                DiagnosticRedactor.redact(&quot;id=${device.id} type=${device.type} address=${device.address}&quot;)"
         errorLine2="                                                                                                ~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AudioDiagnosticSnapshot.kt"
+            file="src/main/java/run/jianyun/coplay/AudioDiagnosticSnapshot.kt"
             line="57"
             column="97"/>
     </issue>
@@ -304,7 +304,7 @@
         errorLine1="            MediaStore.Downloads.EXTERNAL_CONTENT_URI,"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/UpdateApkExport.kt"
+            file="src/main/java/run/jianyun/coplay/update/UpdateApkExport.kt"
             line="48"
             column="13"/>
     </issue>
@@ -315,7 +315,7 @@
         errorLine1="        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)"
         errorLine2="                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/UpdateApkExport.kt"
+            file="src/main/java/run/jianyun/coplay/update/UpdateApkExport.kt"
             line="58"
             column="35"/>
     </issue>
@@ -370,7 +370,7 @@
         errorLine1="            setLocale(locale)"
         errorLine2="            ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AppLocale.kt"
+            file="src/main/java/run/jianyun/coplay/AppLocale.kt"
             line="86"
             column="13"/>
     </issue>
@@ -378,7 +378,7 @@
     <issue
         id="ForegroundServicePermission"
         message="foregroundServiceType:location requires permission:[android.permission.FOREGROUND_SERVICE_LOCATION] AND any permission in list:[android.permission.ACCESS_COARSE_LOCATION, android.permission.ACCESS_FINE_LOCATION]"
-        errorLine1="        &lt;service android:name=&quot;com.shihab.diplay.DiPlaySessionService&quot;"
+        errorLine1="        &lt;service android:name=&quot;run.jianyun.coplay.CoPlaySessionService&quot;"
         errorLine2="        ^">
         <location
             file="src/main/AndroidManifest.xml"
@@ -389,7 +389,7 @@
     <issue
         id="ForegroundServicePermission"
         message="foregroundServiceType:microphone requires permission:[android.permission.FOREGROUND_SERVICE_MICROPHONE] AND any permission in list:[android.permission.CAPTURE_AUDIO_HOTWORD, android.permission.CAPTURE_AUDIO_OUTPUT, android.permission.CAPTURE_MEDIA_OUTPUT, android.permission.CAPTURE_TUNER_AUDIO_INPUT, android.permission.CAPTURE_VOICE_COMMUNICATION_OUTPUT, android.permission.RECORD_AUDIO]"
-        errorLine1="        &lt;service android:name=&quot;com.shihab.diplay.DiPlaySessionService&quot;"
+        errorLine1="        &lt;service android:name=&quot;run.jianyun.coplay.CoPlaySessionService&quot;"
         errorLine2="        ^">
         <location
             file="src/main/AndroidManifest.xml"
@@ -403,7 +403,7 @@
         errorLine1="            return super.registerReceiver(receiver, filter)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/test/java/com/shihab/diplay/CarPlayControllerUsbServiceTest.kt"
+            file="src/test/java/run/jianyun/coplay/CarPlayControllerUsbServiceTest.kt"
             line="290"
             column="20"/>
     </issue>
@@ -414,7 +414,7 @@
         errorLine1="            return super.registerReceiver(receiver, filter, broadcastPermission, scheduler)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/test/java/com/shihab/diplay/CarPlayControllerUsbServiceTest.kt"
+            file="src/test/java/run/jianyun/coplay/CarPlayControllerUsbServiceTest.kt"
             line="295"
             column="20"/>
     </issue>
@@ -425,7 +425,7 @@
         errorLine1="            else app.registerReceiver(receiver, IntentFilter(ACTION_FIRST_BATCH))"
         errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/EcarxLauncherStartup.kt"
+            file="src/main/java/run/jianyun/coplay/EcarxLauncherStartup.kt"
             line="50"
             column="18"/>
     </issue>
@@ -436,7 +436,7 @@
         errorLine1="        app.registerReceiver(factory, IntentFilter(ACTION).apply {"
         errorLine2="        ^">
         <location
-            file="src/test/java/com/shihab/diplay/EcarxVoiceTakeoverTest.kt"
+            file="src/test/java/run/jianyun/coplay/EcarxVoiceTakeoverTest.kt"
             line="53"
             column="9"/>
     </issue>
@@ -524,7 +524,7 @@
         errorLine1="    override fun dispatchKeyEvent(event: KeyEvent): Boolean {"
         errorLine2="                 ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1445"
             column="18"/>
     </issue>
@@ -535,7 +535,7 @@
         errorLine1="            return it || super.dispatchKeyEvent(event)"
         errorLine2="                               ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1447"
             column="32"/>
     </issue>
@@ -546,7 +546,7 @@
         errorLine1="            return it || super.dispatchKeyEvent(event)"
         errorLine2="                                                ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1447"
             column="49"/>
     </issue>
@@ -557,7 +557,7 @@
         errorLine1="            return super.dispatchKeyEvent(event)"
         errorLine2="                         ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1451"
             column="26"/>
     </issue>
@@ -568,7 +568,7 @@
         errorLine1="            return super.dispatchKeyEvent(event)"
         errorLine2="                                          ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1451"
             column="43"/>
     </issue>
@@ -579,7 +579,7 @@
         errorLine1="            return super.dispatchKeyEvent(event)"
         errorLine2="                         ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1456"
             column="26"/>
     </issue>
@@ -590,7 +590,7 @@
         errorLine1="            return super.dispatchKeyEvent(event)"
         errorLine2="                                          ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1456"
             column="43"/>
     </issue>
@@ -601,7 +601,7 @@
         errorLine1="            return if (calling) super.dispatchKeyEvent(event) else true"
         errorLine2="                                      ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1570"
             column="39"/>
     </issue>
@@ -612,7 +612,7 @@
         errorLine1="            return if (calling) super.dispatchKeyEvent(event) else true"
         errorLine2="                                                       ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1570"
             column="56"/>
     </issue>
@@ -623,7 +623,7 @@
         errorLine1="        if (downOrUp &amp;&amp; assignedKey) return super.dispatchKeyEvent(event)"
         errorLine2="                                                  ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1586"
             column="51"/>
     </issue>
@@ -634,7 +634,7 @@
         errorLine1="        if (downOrUp &amp;&amp; assignedKey) return super.dispatchKeyEvent(event)"
         errorLine2="                                                                   ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1586"
             column="68"/>
     </issue>
@@ -645,7 +645,7 @@
         errorLine1="                if (press.isSiri &amp;&amp; !CarPlayMediaSession.shouldHandleSiriKey(this)) return super.dispatchKeyEvent(event)"
         errorLine2="                                                                                                 ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1595"
             column="98"/>
     </issue>
@@ -656,7 +656,7 @@
         errorLine1="                if (press.isSiri &amp;&amp; !CarPlayMediaSession.shouldHandleSiriKey(this)) return super.dispatchKeyEvent(event)"
         errorLine2="                                                                                                                  ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1595"
             column="115"/>
     </issue>
@@ -667,7 +667,7 @@
         errorLine1="        if (!CarPlayMediaButton.opensSiri(event.keyCode)) return super.dispatchKeyEvent(event)"
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1632"
             column="72"/>
     </issue>
@@ -678,7 +678,7 @@
         errorLine1="        if (!CarPlayMediaButton.opensSiri(event.keyCode)) return super.dispatchKeyEvent(event)"
         errorLine2="                                                                                        ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1632"
             column="89"/>
     </issue>
@@ -689,7 +689,7 @@
         errorLine1="    override fun dispatchKeyEvent(event: KeyEvent): Boolean {"
         errorLine2="                 ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4230"
             column="18"/>
     </issue>
@@ -700,7 +700,7 @@
         errorLine1="            return it || super.dispatchKeyEvent(event)"
         errorLine2="                               ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4232"
             column="32"/>
     </issue>
@@ -711,7 +711,7 @@
         errorLine1="            return it || super.dispatchKeyEvent(event)"
         errorLine2="                                                ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4232"
             column="49"/>
     </issue>
@@ -722,7 +722,7 @@
         errorLine1="        if (event.action != KeyEvent.ACTION_DOWN &amp;&amp; event.action != KeyEvent.ACTION_UP) return super.dispatchKeyEvent(event)"
         errorLine2="                                                                                                     ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4234"
             column="102"/>
     </issue>
@@ -733,7 +733,7 @@
         errorLine1="        if (event.action != KeyEvent.ACTION_DOWN &amp;&amp; event.action != KeyEvent.ACTION_UP) return super.dispatchKeyEvent(event)"
         errorLine2="                                                                                                                      ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4234"
             column="119"/>
     </issue>
@@ -744,7 +744,7 @@
         errorLine1="                return super.dispatchKeyEvent(event)"
         errorLine2="                             ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4245"
             column="30"/>
     </issue>
@@ -755,7 +755,7 @@
         errorLine1="                return super.dispatchKeyEvent(event)"
         errorLine2="                                              ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4245"
             column="47"/>
     </issue>
@@ -766,7 +766,7 @@
         errorLine1="        return action != WheelZoomKeys.Action.PASS || super.dispatchKeyEvent(event)"
         errorLine2="                                                            ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4260"
             column="61"/>
     </issue>
@@ -777,7 +777,7 @@
         errorLine1="        return action != WheelZoomKeys.Action.PASS || super.dispatchKeyEvent(event)"
         errorLine2="                                                                             ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4260"
             column="78"/>
     </issue>
@@ -810,7 +810,7 @@
         errorLine1="            val id = resources.getIdentifier(name, &quot;dimen&quot;, &quot;android&quot;)"
         errorLine2="                               ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="5195"
             column="32"/>
     </issue>
@@ -821,7 +821,7 @@
         errorLine1="        val id = resources.getIdentifier(name, &quot;dimen&quot;, &quot;android&quot;)"
         errorLine2="                           ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="5784"
             column="28"/>
     </issue>
@@ -832,7 +832,7 @@
         errorLine1="            mediaCenterTimer.scheduleAtFixedRate({ mediaCenterEngine.tick() }, 1, 1, TimeUnit.SECONDS)"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayMediaSession.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayMediaSession.kt"
             line="941"
             column="13"/>
     </issue>
@@ -840,7 +840,7 @@
     <issue
         id="StringFormatInvalid"
         message="Incorrect formatting string `turn_card_overlay_note`; missing conversion character in &apos;`% s`&apos;?"
-        errorLine1="    &lt;string name=&quot;turn_card_overlay_note&quot;>DiPlay draws this card on the map. Move it in 2 % steps. The iOS glass card cannot be moved on its own. Changes apply without reconnecting. The custom card stays on for straight-ahead as well as turns.&lt;/string>"
+        errorLine1="    &lt;string name=&quot;turn_card_overlay_note&quot;>CoPlay draws this card on the map. Move it in 2 % steps. The iOS glass card cannot be moved on its own. Changes apply without reconnecting. The custom card stays on for straight-ahead as well as turns.&lt;/string>"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/values/strings.xml"
@@ -851,7 +851,7 @@
     <issue
         id="StringFormatInvalid"
         message="Incorrect formatting string `turn_card_overlay_note`; missing conversion character in &apos;`% s`&apos;?"
-        errorLine1="    &lt;string name=&quot;turn_card_overlay_note&quot;>DiPlay draws this card on the map. Move it in 2 % steps. The iOS glass card cannot be moved on its own. Changes apply without reconnecting. The custom card stays on for straight-ahead as well as turns.&lt;/string>"
+        errorLine1="    &lt;string name=&quot;turn_card_overlay_note&quot;>CoPlay draws this card on the map. Move it in 2 % steps. The iOS glass card cannot be moved on its own. Changes apply without reconnecting. The custom card stays on for straight-ahead as well as turns.&lt;/string>"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/values/strings.xml"
@@ -862,7 +862,7 @@
     <issue
         id="StringFormatInvalid"
         message="Incorrect formatting string `turn_card_overlay_note`; missing conversion character in &apos;`% s`&apos;?"
-        errorLine1="    &lt;string name=&quot;turn_card_overlay_note&quot;>DiPlay draws this card on the map. Move it in 2 % steps. The iOS glass card cannot be moved on its own. Changes apply without reconnecting. The custom card stays on for straight-ahead as well as turns.&lt;/string>"
+        errorLine1="    &lt;string name=&quot;turn_card_overlay_note&quot;>CoPlay draws this card on the map. Move it in 2 % steps. The iOS glass card cannot be moved on its own. Changes apply without reconnecting. The custom card stays on for straight-ahead as well as turns.&lt;/string>"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/values/strings.xml"
@@ -876,7 +876,7 @@
         errorLine1="            toast(getString(R.string.audio_stream_unavailable, streamType, state))"
         errorLine2="                                                                           ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="5078"
             column="76"/>
         <location
@@ -892,7 +892,7 @@
         errorLine1="            toast(getString(R.string.audio_stream_unavailable, streamType, state))"
         errorLine2="                                                                           ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="5078"
             column="76"/>
         <location
@@ -908,7 +908,7 @@
         errorLine1="            toast(getString(R.string.audio_stream_unavailable, streamType, state))"
         errorLine2="                                                                           ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="5078"
             column="76"/>
         <location
@@ -998,7 +998,7 @@
     <issue
         id="StringFormatCount"
         message="Inconsistent number of arguments in formatting string `turn_card_overlay_note`; found both 0 here and 1 in values/strings.xml"
-        errorLine1="    &lt;string name=&quot;turn_card_overlay_note&quot;>此卡由 DiPlay 叠在地图上，可按 2% 步进移动。iOS 玻璃卡无法单独挪动。更改后立即生效。有导航时直行也会显示。&lt;/string>"
+        errorLine1="    &lt;string name=&quot;turn_card_overlay_note&quot;>此卡由 CoPlay 叠在地图上，可按 2% 步进移动。iOS 玻璃卡无法单独挪动。更改后立即生效。有导航时直行也会显示。&lt;/string>"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/values-zh-rCN/strings.xml"
@@ -1014,7 +1014,7 @@
     <issue
         id="StringFormatCount"
         message="Inconsistent number of arguments in formatting string `turn_card_overlay_note`; found both 0 here and 1 in values/strings.xml"
-        errorLine1="    &lt;string name=&quot;turn_card_overlay_note&quot;>此卡由 DiPlay 疊在地圖上，可每次移動 2％。iOS 玻璃卡無法單獨移動。變更後立即生效。有導航時，直行指示也會顯示。&lt;/string>"
+        errorLine1="    &lt;string name=&quot;turn_card_overlay_note&quot;>此卡由 CoPlay 疊在地圖上，可每次移動 2％。iOS 玻璃卡無法單獨移動。變更後立即生效。有導航時，直行指示也會顯示。&lt;/string>"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/values-zh-rTW/strings.xml"
@@ -1033,7 +1033,7 @@
         errorLine1="        val adapter = runCatching { (context.getSystemService(BluetoothManager::class.java)?.adapter ?: BluetoothAdapter.getDefaultAdapter())?.address }.getOrNull()"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayBluetooth.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayBluetooth.kt"
             line="10"
             column="37"/>
     </issue>
@@ -1058,7 +1058,7 @@
         errorLine1="                    canvas.drawBitmap(mask.blackPixels, null, RectF(0f, 0f, side, side), bitmapPaint)"
         errorLine2="                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayBlackCornerOverlay.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayBlackCornerOverlay.kt"
             line="56"
             column="63"/>
     </issue>
@@ -1069,7 +1069,7 @@
         errorLine1="                    sweep.shader = LinearGradient("
         errorLine2="                                   ^">
         <location
-            file="src/main/java/com/shihab/diplay/LauncherBubble.kt"
+            file="src/main/java/run/jianyun/coplay/LauncherBubble.kt"
             line="353"
             column="36"/>
     </issue>
@@ -1080,7 +1080,7 @@
         errorLine1="                    sweep.shader = LinearGradient("
         errorLine2="                                   ^">
         <location
-            file="src/main/java/com/shihab/diplay/LauncherBubble.kt"
+            file="src/main/java/run/jianyun/coplay/LauncherBubble.kt"
             line="353"
             column="36"/>
     </issue>
@@ -1091,7 +1091,7 @@
         errorLine1="        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &amp;&amp; isInMultiWindowMode"
         errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="5028"
             column="16"/>
     </issue>
@@ -1102,7 +1102,7 @@
         errorLine1="        val multiWindow = Build.VERSION.SDK_INT >= 24 &amp;&amp; isInMultiWindowMode"
         errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="571"
             column="27"/>
     </issue>
@@ -1113,7 +1113,7 @@
         errorLine1="    private var clusterOutput: EcarxClusterSession? = null"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayBackgroundSession.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayBackgroundSession.kt"
             line="77"
             column="5"/>
     </issue>
@@ -1124,7 +1124,7 @@
         errorLine1="    @Volatile private var mediaCenterOwner: MediaCenterOwner? = null"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayMediaSession.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayMediaSession.kt"
             line="923"
             column="5"/>
     </issue>
@@ -1135,7 +1135,7 @@
         errorLine1="    var activity: CarPlayVideoActivity? = null"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayVideo.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayVideo.kt"
             line="48"
             column="5"/>
     </issue>
@@ -1146,7 +1146,7 @@
         errorLine1="/**"
         errorLine2="^">
         <location
-            file="src/main/java/com/shihab/diplay/CenterMapOverlay.kt"
+            file="src/main/java/run/jianyun/coplay/CenterMapOverlay.kt"
             line="26"
             column="1"/>
     </issue>
@@ -1157,7 +1157,7 @@
         errorLine1="    private var root: View? = null"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CenterMapOverlay.kt"
+            file="src/main/java/run/jianyun/coplay/CenterMapOverlay.kt"
             line="41"
             column="5"/>
     </issue>
@@ -1168,7 +1168,7 @@
         errorLine1="/** Passive global broadcasts verified in the OEM/HY dumps; no commands or broadcast takeover. */"
         errorLine2="^">
         <location
-            file="src/main/java/com/shihab/diplay/EnvironmentBroadcastDiagnostics.kt"
+            file="src/main/java/run/jianyun/coplay/EnvironmentBroadcastDiagnostics.kt"
             line="10"
             column="1"/>
     </issue>
@@ -1179,7 +1179,7 @@
         errorLine1="    private var context: Context? = null"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/EnvironmentBroadcastDiagnostics.kt"
+            file="src/main/java/run/jianyun/coplay/EnvironmentBroadcastDiagnostics.kt"
             line="22"
             column="5"/>
     </issue>
@@ -1190,7 +1190,7 @@
         errorLine1="/**"
         errorLine2="^">
         <location
-            file="src/main/java/com/shihab/diplay/LauncherBubble.kt"
+            file="src/main/java/run/jianyun/coplay/LauncherBubble.kt"
             line="33"
             column="1"/>
     </issue>
@@ -1201,7 +1201,7 @@
         errorLine1="    private var root: View? = null"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/LauncherBubble.kt"
+            file="src/main/java/run/jianyun/coplay/LauncherBubble.kt"
             line="65"
             column="5"/>
     </issue>
@@ -1212,7 +1212,7 @@
         errorLine1="/** Follows [CarPlayGlance] and redraws every placed widget, at most once a second. */"
         errorLine2="^">
         <location
-            file="src/main/java/com/shihab/diplay/NavigationWidget.kt"
+            file="src/main/java/run/jianyun/coplay/NavigationWidget.kt"
             line="31"
             column="1"/>
     </issue>
@@ -1223,7 +1223,7 @@
         errorLine1="    @Volatile private var context: Context? = null"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/NavigationWidget.kt"
+            file="src/main/java/run/jianyun/coplay/NavigationWidget.kt"
             line="36"
             column="5"/>
     </issue>
@@ -1263,7 +1263,7 @@
         errorLine1="internal class CarPlayPicturePanel("
         errorLine2="               ~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayPicturePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayPicturePanel.kt"
             line="11"
             column="16"/>
     </issue>
@@ -1274,7 +1274,7 @@
         errorLine1="internal class CarPlaySurfaceViewport("
         errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySurfaceViewport.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySurfaceViewport.kt"
             line="13"
             column="16"/>
     </issue>
@@ -1285,7 +1285,7 @@
         errorLine1="internal class ClusterVideoTexture(context: Context, private val onPresented: (Surface) -> Unit = {},"
         errorLine2="               ~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/ClusterVideoTexture.kt"
+            file="src/main/java/run/jianyun/coplay/ClusterVideoTexture.kt"
             line="10"
             column="16"/>
     </issue>
@@ -1296,7 +1296,7 @@
         errorLine1="internal class SettingButton("
         errorLine2="               ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayControls.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayControls.kt"
             line="84"
             column="16"/>
     </issue>
@@ -1307,7 +1307,7 @@
         errorLine1="internal class SafeAreaEditorView("
         errorLine2="               ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/SafeAreaEditorView.kt"
+            file="src/main/java/run/jianyun/coplay/SafeAreaEditorView.kt"
             line="13"
             column="16"/>
     </issue>
@@ -1318,7 +1318,7 @@
         errorLine1="        val scaled = Bitmap.createScaledBitmap(decoded, MAX_PIXELS, MAX_PIXELS, true)"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayIconSizing.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayIconSizing.kt"
             line="26"
             column="22"/>
     </issue>
@@ -1329,7 +1329,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="153"
             column="9"/>
     </issue>
@@ -1340,7 +1340,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="163"
             column="9"/>
     </issue>
@@ -1351,7 +1351,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="193"
             column="9"/>
     </issue>
@@ -1362,7 +1362,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="208"
             column="9"/>
     </issue>
@@ -1373,7 +1373,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="213"
             column="9"/>
     </issue>
@@ -1384,7 +1384,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="223"
             column="9"/>
     </issue>
@@ -1395,7 +1395,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="233"
             column="9"/>
     </issue>
@@ -1406,7 +1406,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="243"
             column="9"/>
     </issue>
@@ -1417,7 +1417,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="254"
             column="9"/>
     </issue>
@@ -1428,7 +1428,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="264"
             column="9"/>
     </issue>
@@ -1439,7 +1439,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="288"
             column="9"/>
     </issue>
@@ -1450,7 +1450,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="293"
             column="9"/>
     </issue>
@@ -1461,7 +1461,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="304"
             column="9"/>
     </issue>
@@ -1472,7 +1472,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="317"
             column="9"/>
     </issue>
@@ -1483,7 +1483,7 @@
         errorLine1="            val editor = prefs.edit().putBoolean(KEY_NAVIGATION_USAGE_ROUTE_MIGRATED, true)"
         errorLine2="                         ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="329"
             column="26"/>
     </issue>
@@ -1494,7 +1494,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="338"
             column="9"/>
     </issue>
@@ -1505,7 +1505,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="349"
             column="9"/>
     </issue>
@@ -1516,7 +1516,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="362"
             column="9"/>
     </issue>
@@ -1527,7 +1527,7 @@
         errorLine1="        prefs.edit()"
         errorLine2="        ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="373"
             column="9"/>
     </issue>
@@ -1538,7 +1538,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="385"
             column="9"/>
     </issue>
@@ -1549,7 +1549,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="397"
             column="9"/>
     </issue>
@@ -1560,7 +1560,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="409"
             column="9"/>
     </issue>
@@ -1571,7 +1571,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="420"
             column="9"/>
     </issue>
@@ -1582,7 +1582,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="431"
             column="9"/>
     </issue>
@@ -1593,7 +1593,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="448"
             column="9"/>
     </issue>
@@ -1604,7 +1604,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="461"
             column="9"/>
     </issue>
@@ -1615,7 +1615,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="470"
             column="9"/>
     </issue>
@@ -1626,7 +1626,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="483"
             column="9"/>
     </issue>
@@ -1637,7 +1637,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="494"
             column="9"/>
     </issue>
@@ -1648,7 +1648,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="504"
             column="9"/>
     </issue>
@@ -1659,7 +1659,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="515"
             column="9"/>
     </issue>
@@ -1670,7 +1670,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="528"
             column="9"/>
     </issue>
@@ -1681,7 +1681,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="539"
             column="9"/>
     </issue>
@@ -1692,7 +1692,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="556"
             column="9"/>
     </issue>
@@ -1703,7 +1703,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="568"
             column="9"/>
     </issue>
@@ -1714,7 +1714,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="578"
             column="9"/>
     </issue>
@@ -1725,7 +1725,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="588"
             column="9"/>
     </issue>
@@ -1736,7 +1736,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="605"
             column="9"/>
     </issue>
@@ -1747,7 +1747,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="615"
             column="9"/>
     </issue>
@@ -1758,7 +1758,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="624"
             column="9"/>
     </issue>
@@ -1769,7 +1769,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="633"
             column="9"/>
     </issue>
@@ -1780,7 +1780,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="642"
             column="9"/>
     </issue>
@@ -1791,7 +1791,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="651"
             column="9"/>
     </issue>
@@ -1802,7 +1802,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="673"
             column="9"/>
     </issue>
@@ -1813,7 +1813,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="684"
             column="9"/>
     </issue>
@@ -1824,7 +1824,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="693"
             column="9"/>
     </issue>
@@ -1835,7 +1835,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="723"
             column="9"/>
     </issue>
@@ -1846,7 +1846,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="746"
             column="9"/>
     </issue>
@@ -1857,7 +1857,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="762"
             column="9"/>
     </issue>
@@ -1868,7 +1868,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_MAIN_BUFFERED_AUDIO, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="790"
             column="9"/>
     </issue>
@@ -1879,7 +1879,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_SPEECH_WITHOUT_8_16_KHZ, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="798"
             column="9"/>
     </issue>
@@ -1890,7 +1890,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_CALL_AT_CALL_RATE, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="806"
             column="9"/>
     </issue>
@@ -1901,7 +1901,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_CAR_BLUETOOTH_AUDIO, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="814"
             column="9"/>
     </issue>
@@ -1912,7 +1912,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_SMOOTH_VIDEO, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="821"
             column="9"/>
     </issue>
@@ -1920,10 +1920,10 @@
     <issue
         id="UseKtx"
         message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        context.getSharedPreferences(com.shihab.diplay.transport.NcmUsbBridge.NATIVE_DATA_PATH_PREFS, Context.MODE_PRIVATE)"
+        errorLine1="        context.getSharedPreferences(run.jianyun.coplay.transport.NcmUsbBridge.NATIVE_DATA_PATH_PREFS, Context.MODE_PRIVATE)"
         errorLine2="        ^">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="830"
             column="9"/>
     </issue>
@@ -1934,7 +1934,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="839"
             column="9"/>
     </issue>
@@ -1945,7 +1945,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_DIRECT_VIDEO_OUTPUT, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="847"
             column="9"/>
     </issue>
@@ -1956,7 +1956,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_FPS_COUNTER, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="854"
             column="9"/>
     </issue>
@@ -1967,7 +1967,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_LOW_LATENCY_DECODER, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="861"
             column="9"/>
     </issue>
@@ -1978,7 +1978,7 @@
         errorLine1="            prefs.edit()"
         errorLine2="            ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="868"
             column="13"/>
     </issue>
@@ -1989,7 +1989,7 @@
         errorLine1="            prefs.edit()"
         errorLine2="            ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="874"
             column="13"/>
     </issue>
@@ -2000,7 +2000,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_CALL_ECHO_CANCELLATION, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="885"
             column="9"/>
     </issue>
@@ -2011,7 +2011,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_CALL_VOICE_FILTER, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="893"
             column="9"/>
     </issue>
@@ -2022,7 +2022,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_CALL_SPEAKERPHONE, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="900"
             column="9"/>
     </issue>
@@ -2033,7 +2033,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="904"
             column="9"/>
     </issue>
@@ -2044,7 +2044,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="918"
             column="9"/>
     </issue>
@@ -2055,7 +2055,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="934"
             column="9"/>
     </issue>
@@ -2066,7 +2066,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="950"
             column="9"/>
     </issue>
@@ -2077,7 +2077,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_CLUSTER_MAP, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="960"
             column="9"/>
     </issue>
@@ -2088,7 +2088,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_CENTER_MAP_AUTO_HIDE, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="971"
             column="9"/>
     </issue>
@@ -2099,7 +2099,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_LAUNCHER_MAP_SHARING, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="979"
             column="9"/>
     </issue>
@@ -2110,7 +2110,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_LAUNCHER_BUBBLE, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="987"
             column="9"/>
     </issue>
@@ -2121,7 +2121,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="997"
             column="9"/>
     </issue>
@@ -2132,7 +2132,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1005"
             column="9"/>
     </issue>
@@ -2143,7 +2143,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1013"
             column="9"/>
     </issue>
@@ -2154,7 +2154,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1031"
             column="9"/>
     </issue>
@@ -2165,7 +2165,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1040"
             column="9"/>
     </issue>
@@ -2176,7 +2176,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1049"
             column="9"/>
     </issue>
@@ -2187,7 +2187,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1058"
             column="9"/>
     </issue>
@@ -2198,7 +2198,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_CENTER_MAP_OVERLAY, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1073"
             column="9"/>
     </issue>
@@ -2209,7 +2209,7 @@
         errorLine1="        preferences(context).edit().putBoolean(KEY_ADAPT_PIP_RESOLUTION, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1081"
             column="9"/>
     </issue>
@@ -2220,7 +2220,7 @@
         errorLine1="        preferences(context).edit().putString(KEY_CLUSTER_CONTENT, content.name).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1090"
             column="9"/>
     </issue>
@@ -2231,7 +2231,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1100"
             column="9"/>
     </issue>
@@ -2242,7 +2242,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1109"
             column="9"/>
     </issue>
@@ -2253,7 +2253,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1129"
             column="9"/>
     </issue>
@@ -2264,7 +2264,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1159"
             column="9"/>
     </issue>
@@ -2275,7 +2275,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1177"
             column="9"/>
     </issue>
@@ -2286,7 +2286,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1200"
             column="9"/>
     </issue>
@@ -2297,7 +2297,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1219"
             column="9"/>
     </issue>
@@ -2308,7 +2308,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1231"
             column="9"/>
     </issue>
@@ -2319,7 +2319,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1253"
             column="9"/>
     </issue>
@@ -2330,7 +2330,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1270"
             column="9"/>
     </issue>
@@ -2341,7 +2341,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1286"
             column="9"/>
     </issue>
@@ -2352,7 +2352,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1301"
             column="9"/>
     </issue>
@@ -2363,7 +2363,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1312"
             column="9"/>
     </issue>
@@ -2374,7 +2374,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1318"
             column="9"/>
     </issue>
@@ -2385,7 +2385,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1336"
             column="9"/>
     </issue>
@@ -2396,7 +2396,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1356"
             column="9"/>
     </issue>
@@ -2407,7 +2407,7 @@
         errorLine1="        preferences(context).edit().putInt(KEY_CLUSTER_MAP_SCALE, percent).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1371"
             column="9"/>
     </issue>
@@ -2418,7 +2418,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1379"
             column="9"/>
     </issue>
@@ -2429,7 +2429,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1388"
             column="9"/>
     </issue>
@@ -2440,7 +2440,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1398"
             column="9"/>
     </issue>
@@ -2451,7 +2451,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1408"
             column="9"/>
     </issue>
@@ -2462,7 +2462,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1418"
             column="9"/>
     </issue>
@@ -2473,7 +2473,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1428"
             column="9"/>
     </issue>
@@ -2484,7 +2484,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1433"
             column="9"/>
     </issue>
@@ -2495,7 +2495,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1442"
             column="9"/>
     </issue>
@@ -2506,7 +2506,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1452"
             column="9"/>
     </issue>
@@ -2517,7 +2517,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1462"
             column="9"/>
     </issue>
@@ -2528,7 +2528,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1473"
             column="9"/>
     </issue>
@@ -2539,7 +2539,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1483"
             column="9"/>
     </issue>
@@ -2550,7 +2550,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1494"
             column="9"/>
     </issue>
@@ -2561,7 +2561,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1504"
             column="9"/>
     </issue>
@@ -2572,7 +2572,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1515"
             column="9"/>
     </issue>
@@ -2583,7 +2583,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1528"
             column="9"/>
     </issue>
@@ -2594,7 +2594,7 @@
         errorLine1="            prefs.edit()"
         errorLine2="            ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1595"
             column="13"/>
     </issue>
@@ -2605,7 +2605,7 @@
         errorLine1="        prefs.edit()"
         errorLine2="        ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1616"
             column="9"/>
     </issue>
@@ -2616,7 +2616,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1651"
             column="9"/>
     </issue>
@@ -2627,7 +2627,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AirPlayPersistence.kt"
+            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="1665"
             column="9"/>
     </issue>
@@ -2638,7 +2638,7 @@
         errorLine1="            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AppLocale.kt"
+            file="src/main/java/run/jianyun/coplay/AppLocale.kt"
             line="54"
             column="13"/>
     </issue>
@@ -2649,7 +2649,7 @@
         errorLine1="            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AppLocale.kt"
+            file="src/main/java/run/jianyun/coplay/AppLocale.kt"
             line="57"
             column="13"/>
     </issue>
@@ -2660,7 +2660,7 @@
         errorLine1="                prefs.edit().putBoolean(KEY_MIGRATED, true).remove(KEY_LANGUAGE).apply()"
         errorLine2="                ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/AppLocale.kt"
+            file="src/main/java/run/jianyun/coplay/AppLocale.kt"
             line="73"
             column="17"/>
     </issue>
@@ -2671,7 +2671,7 @@
         errorLine1="        prefs(context).edit().putBoolean(KEY_AUTO_START_ON_BOOT, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/BootStartupPreferences.kt"
+            file="src/main/java/run/jianyun/coplay/BootStartupPreferences.kt"
             line="24"
             column="9"/>
     </issue>
@@ -2682,7 +2682,7 @@
         errorLine1="                    canvas.save()"
         errorLine2="                    ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayBlackCornerOverlay.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayBlackCornerOverlay.kt"
             line="52"
             column="21"/>
     </issue>
@@ -2693,7 +2693,7 @@
         errorLine1="            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_DOCK, dock.name).apply()"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayDock.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayDock.kt"
             line="25"
             column="13"/>
     </issue>
@@ -2704,7 +2704,7 @@
         errorLine1="        return menu.visibility == View.VISIBLE &amp;&amp; menu.isAttachedToWindow &amp;&amp;"
         errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="5480"
             column="16"/>
     </issue>
@@ -2715,7 +2715,7 @@
         errorLine1="                .firstOrNull { it.visibility == View.VISIBLE }, &quot;Wi-Fi details&quot;)"
         errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="5571"
             column="32"/>
     </issue>
@@ -2726,7 +2726,7 @@
         errorLine1="        val picture = Bitmap.createBitmap((bounds.width / 2).coerceAtLeast(1), (bounds.height / 2).coerceAtLeast(1),"
         errorLine2="                      ^">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="5793"
             column="23"/>
     </issue>
@@ -2737,7 +2737,7 @@
         errorLine1="        Uri.parse(server.publish(png))"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayMediaSession.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayMediaSession.kt"
             line="292"
             column="9"/>
     </issue>
@@ -2748,7 +2748,7 @@
         errorLine1="        return Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).also { square ->"
         errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayMediaSession.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayMediaSession.kt"
             line="902"
             column="16"/>
     </issue>
@@ -2759,7 +2759,7 @@
         errorLine1="        val editor = prefs.edit()"
         errorLine2="                     ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayPicture.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayPicture.kt"
             line="49"
             column="22"/>
     </issue>
@@ -2770,7 +2770,7 @@
         errorLine1="                    if (fromUser &amp;&amp; adjustmentsAvailable) prefs.edit().putInt(key, progress + range.first).apply()"
         errorLine2="                                                          ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayPicturePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayPicturePanel.kt"
             line="54"
             column="59"/>
     </issue>
@@ -2781,7 +2781,7 @@
         errorLine1="    fun setEnabled(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()"
         errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayRotation.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayRotation.kt"
             line="27"
             column="58"/>
     </issue>
@@ -2792,7 +2792,7 @@
         errorLine1="    fun setPicture(context: Context, picture: Picture) = prefs(context).edit().putString(KEY_PICTURE, picture.name).apply()"
         errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayRotation.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayRotation.kt"
             line="32"
             column="58"/>
     </issue>
@@ -2803,7 +2803,7 @@
         errorLine1="            val picture = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)"
         errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="591"
             column="27"/>
     </issue>
@@ -2814,7 +2814,7 @@
         errorLine1="                Log.i(TAG, &quot;queue item host=${android.net.Uri.parse(item.url).host} mediaType=${queued?.get(&quot;mediaType&quot;)}&quot;)"
         errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayVideo.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayVideo.kt"
             line="132"
             column="47"/>
     </issue>
@@ -2825,7 +2825,7 @@
         errorLine1="        Log.i(TAG, &quot;asked the iPhone to load a ${android.net.Uri.parse(url).scheme} URL request=$id&quot;)"
         errorLine2="                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayVideo.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayVideo.kt"
             line="189"
             column="50"/>
     </issue>
@@ -2836,7 +2836,7 @@
         errorLine1="        Log.i(TAG, &quot;loading video scheme=${Uri.parse(url).scheme.orEmpty()} ${playbackNetworkSummary()}&quot;)"
         errorLine2="                                           ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayVideoActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayVideoActivity.kt"
             line="271"
             column="44"/>
     </issue>
@@ -2847,7 +2847,7 @@
         errorLine1="        if (controls.visibility == View.VISIBLE) updatePlayPause()"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayVideoActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayVideoActivity.kt"
             line="283"
             column="13"/>
     </issue>
@@ -2858,7 +2858,7 @@
         errorLine1="            ?.let { android.net.Uri.parse(it).scheme ?: &quot;relative&quot; }"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayVideoActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayVideoActivity.kt"
             line="306"
             column="21"/>
     </issue>
@@ -2869,7 +2869,7 @@
         errorLine1="    fun setEnabled(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()"
         errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayViewAreas.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayViewAreas.kt"
             line="200"
             column="58"/>
     </issue>
@@ -2880,7 +2880,7 @@
         errorLine1="        prefs(context).edit().putFloat(&quot;${key}_screen_width&quot;, width).putFloat(&quot;${key}_screen_height&quot;, height).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayViewAreas.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayViewAreas.kt"
             line="246"
             column="9"/>
     </issue>
@@ -2891,7 +2891,7 @@
         errorLine1="                        prefs.edit().putInt(KEY_X, params.x).putInt(KEY_Y, params.y).putInt(KEY_WIDTH, params.width)"
         errorLine2="                        ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CenterMapOverlay.kt"
+            file="src/main/java/run/jianyun/coplay/CenterMapOverlay.kt"
             line="234"
             column="25"/>
     </issue>
@@ -2902,7 +2902,7 @@
         errorLine1="            prefs.edit().putString(KEY, (previous.takeLast(LIMIT - 1) + line).joinToString(&quot;\n&quot;)).apply()"
         errorLine2="            ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/ConnectionDiagnostics.kt"
+            file="src/main/java/run/jianyun/coplay/ConnectionDiagnostics.kt"
             line="34"
             column="13"/>
     </issue>
@@ -2913,7 +2913,7 @@
         errorLine1="        val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse(&quot;package:$packageName&quot;))"
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="427"
             column="72"/>
     </issue>
@@ -2924,7 +2924,7 @@
         errorLine1="            card.addView(button(getString(R.string.app_permissions), false) { openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse(&quot;package:$packageName&quot;))) }, matchButton(16, 60))"
         errorLine2="                                                                                                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="2386"
             column="143"/>
     </issue>
@@ -2935,7 +2935,7 @@
         errorLine1="        openSystem(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse(&quot;package:$packageName&quot;)))"
         errorLine2="                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="2692"
             column="66"/>
     </issue>
@@ -2946,7 +2946,7 @@
         errorLine1="            openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse(&quot;package:$packageName&quot;)))"
         errorLine2="                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="3046"
             column="77"/>
     </issue>
@@ -2957,7 +2957,7 @@
         errorLine1="                openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse(&quot;package:$packageName&quot;)))"
         errorLine2="                                                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="3108"
             column="81"/>
     </issue>
@@ -2968,7 +2968,7 @@
         errorLine1="            preferences.edit().putBoolean(&quot;notification_asked&quot;, true).apply()"
         errorLine2="            ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4765"
             column="13"/>
     </issue>
@@ -2979,7 +2979,7 @@
         errorLine1="            openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse(&quot;package:$packageName&quot;)))"
         errorLine2="                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="5053"
             column="77"/>
     </issue>
@@ -2990,7 +2990,7 @@
         errorLine1="        window.setBackgroundDrawable(ColorDrawable(palette.background))"
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="5559"
             column="38"/>
     </issue>
@@ -3001,7 +3001,7 @@
         errorLine1="        prefs(context).edit().putString(&quot;phone_address&quot;, address).putString(&quot;phone_name&quot;, name).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayBootstrap.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayBootstrap.kt"
             line="61"
             column="9"/>
     </issue>
@@ -3012,7 +3012,7 @@
         errorLine1="        prefs(context).edit().putString(&quot;default_connection_mode&quot;, mode.key).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayBootstrap.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayBootstrap.kt"
             line="66"
             column="9"/>
     </issue>
@@ -3023,7 +3023,7 @@
         errorLine1="        prefs(context).edit().putBoolean(&quot;auto_connect&quot;, value).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayBootstrap.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayBootstrap.kt"
             line="72"
             column="9"/>
     </issue>
@@ -3034,7 +3034,7 @@
         errorLine1="        prefs(context).edit().putBoolean(&quot;connect_on_phone_bluetooth&quot;, value).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayBootstrap.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayBootstrap.kt"
             line="76"
             column="9"/>
     </issue>
@@ -3045,7 +3045,7 @@
         errorLine1="        val checkpoint = canvas.save()"
         errorLine2="                         ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayControls.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayControls.kt"
             line="29"
             column="26"/>
     </issue>
@@ -3056,7 +3056,7 @@
         errorLine1="        val checkpoint = canvas.save()"
         errorLine2="                         ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayControls.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayControls.kt"
             line="68"
             column="26"/>
     </issue>
@@ -3067,7 +3067,7 @@
         errorLine1="        val checkpoint = canvas.save()"
         errorLine2="                         ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayControls.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayControls.kt"
             line="116"
             column="26"/>
     </issue>
@@ -3078,7 +3078,7 @@
         errorLine1="        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(&quot;selection&quot;,"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DisplayDiagnosticSnapshot.kt"
+            file="src/main/java/run/jianyun/coplay/DisplayDiagnosticSnapshot.kt"
             line="17"
             column="9"/>
     </issue>
@@ -3089,7 +3089,7 @@
         errorLine1="        val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DisplayDiagnosticSnapshot.kt"
+            file="src/main/java/run/jianyun/coplay/DisplayDiagnosticSnapshot.kt"
             line="24"
             column="22"/>
     </issue>
@@ -3100,7 +3100,7 @@
         errorLine1="        prefs.edit().putString(field, &quot;${stamp()} $safe&quot;).apply()"
         errorLine2="        ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DisplayDiagnosticSnapshot.kt"
+            file="src/main/java/run/jianyun/coplay/DisplayDiagnosticSnapshot.kt"
             line="49"
             column="9"/>
     </issue>
@@ -3111,7 +3111,7 @@
         errorLine1="            val save = canvas.save()"
         errorLine2="                       ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/ImageCropActivity.kt"
+            file="src/main/java/run/jianyun/coplay/ImageCropActivity.kt"
             line="241"
             column="24"/>
     </issue>
@@ -3122,7 +3122,7 @@
         errorLine1="            val output = Bitmap.createBitmap("
         errorLine2="                         ^">
         <location
-            file="src/main/java/com/shihab/diplay/ImageCropActivity.kt"
+            file="src/main/java/run/jianyun/coplay/ImageCropActivity.kt"
             line="329"
             column="26"/>
     </issue>
@@ -3133,7 +3133,7 @@
         errorLine1="        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY, choice).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/InterfaceSize.kt"
+            file="src/main/java/run/jianyun/coplay/InterfaceSize.kt"
             line="31"
             column="9"/>
     </issue>
@@ -3144,7 +3144,7 @@
         errorLine1="            return open(dataSpec.withUri(Uri.parse(location)), redirects + 1)"
         errorLine2="                                         ~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/IphoneResolvingDataSource.kt"
+            file="src/main/java/run/jianyun/coplay/IphoneResolvingDataSource.kt"
             line="47"
             column="42"/>
     </issue>
@@ -3155,7 +3155,7 @@
         errorLine1="        prefs(context).edit().putString(KEY_PROBLEM, problem.token).putLong(KEY_AT, System.currentTimeMillis()).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/LastConnectionProblem.kt"
+            file="src/main/java/run/jianyun/coplay/LastConnectionProblem.kt"
             line="61"
             column="9"/>
     </issue>
@@ -3166,7 +3166,7 @@
         errorLine1="    fun clear(context: Context) = prefs(context).edit().clear().apply()"
         errorLine2="                                  ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/LastConnectionProblem.kt"
+            file="src/main/java/run/jianyun/coplay/LastConnectionProblem.kt"
             line="64"
             column="35"/>
     </issue>
@@ -3177,7 +3177,7 @@
         errorLine1="                    prefs.edit().putBoolean(KEY_LOCKED, locked).apply()"
         errorLine2="                    ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/LauncherBubble.kt"
+            file="src/main/java/run/jianyun/coplay/LauncherBubble.kt"
             line="187"
             column="21"/>
     </issue>
@@ -3188,7 +3188,7 @@
         errorLine1="                        prefs.edit().putInt(KEY_X, params.x).putInt(KEY_Y, params.y).apply()"
         errorLine2="                        ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/LauncherBubble.kt"
+            file="src/main/java/run/jianyun/coplay/LauncherBubble.kt"
             line="238"
             column="25"/>
     </issue>
@@ -3199,7 +3199,7 @@
         errorLine1="                canvas.save()"
         errorLine2="                ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/LauncherBubble.kt"
+            file="src/main/java/run/jianyun/coplay/LauncherBubble.kt"
             line="358"
             column="17"/>
     </issue>
@@ -3210,7 +3210,7 @@
         errorLine1="        window.setBackgroundDrawable(ColorDrawable(palette.background))"
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/MainActivity.kt"
+            file="src/main/java/run/jianyun/coplay/MainActivity.kt"
             line="119"
             column="38"/>
     </issue>
@@ -3221,7 +3221,7 @@
         errorLine1="        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/MediaSessionSettings.kt"
+            file="src/main/java/run/jianyun/coplay/MediaSessionSettings.kt"
             line="34"
             column="9"/>
     </issue>
@@ -3232,7 +3232,7 @@
         errorLine1="        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(&quot;hy_siri_key&quot;, key.value).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/MediaSessionSettings.kt"
+            file="src/main/java/run/jianyun/coplay/MediaSessionSettings.kt"
             line="44"
             column="9"/>
     </issue>
@@ -3243,7 +3243,7 @@
         errorLine1="        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)"
         errorLine2="        ^">
         <location
-            file="src/main/java/com/shihab/diplay/MediaSessionSettings.kt"
+            file="src/main/java/run/jianyun/coplay/MediaSessionSettings.kt"
             line="52"
             column="9"/>
     </issue>
@@ -3254,7 +3254,7 @@
         errorLine1="        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_HY_ARTWORK, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/MediaSessionSettings.kt"
+            file="src/main/java/run/jianyun/coplay/MediaSessionSettings.kt"
             line="61"
             column="9"/>
     </issue>
@@ -3265,7 +3265,7 @@
         errorLine1="        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)"
         errorLine2="        ^">
         <location
-            file="src/main/java/com/shihab/diplay/MediaSessionSettings.kt"
+            file="src/main/java/run/jianyun/coplay/MediaSessionSettings.kt"
             line="71"
             column="9"/>
     </issue>
@@ -3276,7 +3276,7 @@
         errorLine1="        AirPlayPersistence.preferences(context).edit().putBoolean(trigger.key, value).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/MusicPause.kt"
+            file="src/main/java/run/jianyun/coplay/MusicPause.kt"
             line="74"
             column="9"/>
     </issue>
@@ -3287,7 +3287,7 @@
         errorLine1="        prefs(context).edit().putBoolean(&quot;enabled&quot;, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/NavigationWheelSettings.kt"
+            file="src/main/java/run/jianyun/coplay/NavigationWheelSettings.kt"
             line="10"
             column="9"/>
     </issue>
@@ -3298,7 +3298,7 @@
         errorLine1="        prefs(context).edit().putBoolean(&quot;authorized&quot;, true).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/NavigationWheelSettings.kt"
+            file="src/main/java/run/jianyun/coplay/NavigationWheelSettings.kt"
             line="15"
             column="9"/>
     </issue>
@@ -3309,7 +3309,7 @@
         errorLine1="        prefs.edit().putLong(&quot;last_launch_elapsed&quot;, now).commit()"
         errorLine2="        ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/PhoneBluetoothReceiver.kt"
+            file="src/main/java/run/jianyun/coplay/PhoneBluetoothReceiver.kt"
             line="49"
             column="9"/>
     </issue>
@@ -3320,7 +3320,7 @@
         errorLine1="        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/PhoneBluetoothReceiver.kt"
+            file="src/main/java/run/jianyun/coplay/PhoneBluetoothReceiver.kt"
             line="84"
             column="9"/>
     </issue>
@@ -3331,7 +3331,7 @@
         errorLine1="            prefs.edit().putString(&quot;events&quot;, (previous.takeLast(LIMIT - 1) + line).joinToString(&quot;\n&quot;)).apply()"
         errorLine2="            ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/SettingsActionDiagnostics.kt"
+            file="src/main/java/run/jianyun/coplay/SettingsActionDiagnostics.kt"
             line="20"
             column="13"/>
     </issue>
@@ -3342,7 +3342,7 @@
         errorLine1="            val editor = prefs.edit()"
         errorLine2="                         ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/backup/SettingsBackupCodec.kt"
+            file="src/main/java/run/jianyun/coplay/backup/SettingsBackupCodec.kt"
             line="144"
             column="26"/>
     </issue>
@@ -3353,7 +3353,7 @@
         errorLine1="        context.getSharedPreferences(&quot;diplay&quot;, Context.MODE_PRIVATE).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/SettingsLayoutPreferences.kt"
+            file="src/main/java/run/jianyun/coplay/SettingsLayoutPreferences.kt"
             line="17"
             column="9"/>
     </issue>
@@ -3364,7 +3364,7 @@
         errorLine1="                ColorStateList.valueOf(theme.ripple), null, android.graphics.drawable.ColorDrawable(Color.WHITE))"
         errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/settings/SettingsWidgets.kt"
+            file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
             line="161"
             column="61"/>
     </issue>
@@ -3375,7 +3375,7 @@
         errorLine1="                ColorStateList.valueOf(theme.ripple), null, android.graphics.drawable.ColorDrawable(Color.WHITE))"
         errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/settings/SettingsWidgets.kt"
+            file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
             line="161"
             column="61"/>
     </issue>
@@ -3386,7 +3386,7 @@
         errorLine1="                ColorStateList.valueOf(theme.ripple), null, android.graphics.drawable.ColorDrawable(Color.WHITE))"
         errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/settings/SettingsWidgets.kt"
+            file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
             line="250"
             column="61"/>
     </issue>
@@ -3397,7 +3397,7 @@
         errorLine1="                ColorStateList.valueOf(theme.ripple), null, android.graphics.drawable.ColorDrawable(Color.WHITE))"
         errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/settings/SettingsWidgets.kt"
+            file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
             line="250"
             column="61"/>
     </issue>
@@ -3408,7 +3408,7 @@
         errorLine1="                ColorStateList.valueOf(theme.ripple), null, android.graphics.drawable.ColorDrawable(Color.WHITE))"
         errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/settings/SettingsWidgets.kt"
+            file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
             line="275"
             column="61"/>
     </issue>
@@ -3419,7 +3419,7 @@
         errorLine1="                ColorStateList.valueOf(theme.ripple), null, android.graphics.drawable.ColorDrawable(Color.WHITE))"
         errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/settings/SettingsWidgets.kt"
+            file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
             line="275"
             column="61"/>
     </issue>
@@ -3430,7 +3430,7 @@
         errorLine1="        prefs(context).edit().putBoolean(&quot;setup_guide_seen&quot;, true).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/setup/SetupGuide.kt"
+            file="src/main/java/run/jianyun/coplay/setup/SetupGuide.kt"
             line="31"
             column="9"/>
     </issue>
@@ -3441,7 +3441,7 @@
         errorLine1="        val store = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/ShutdownDiagnosticSnapshot.kt"
+            file="src/main/java/run/jianyun/coplay/ShutdownDiagnosticSnapshot.kt"
             line="31"
             column="21"/>
     </issue>
@@ -3452,7 +3452,7 @@
         errorLine1="        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()"
         errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/ShutdownDiagnosticSnapshot.kt"
+            file="src/main/java/run/jianyun/coplay/ShutdownDiagnosticSnapshot.kt"
             line="43"
             column="16"/>
     </issue>
@@ -3463,7 +3463,7 @@
         errorLine1="        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/SidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/SidePanel.kt"
             line="20"
             column="9"/>
     </issue>
@@ -3474,7 +3474,7 @@
         errorLine1="        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_SIXTHS, sixths).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/SidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/SidePanel.kt"
             line="28"
             column="9"/>
     </issue>
@@ -3485,7 +3485,7 @@
         errorLine1="            prefs(context).edit().clear()"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/StartupDiagnosticSnapshot.kt"
+            file="src/main/java/run/jianyun/coplay/StartupDiagnosticSnapshot.kt"
             line="37"
             column="13"/>
     </issue>
@@ -3496,7 +3496,7 @@
         errorLine1="            val editor = prefs.edit()"
         errorLine2="                         ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/StartupDiagnosticSnapshot.kt"
+            file="src/main/java/run/jianyun/coplay/StartupDiagnosticSnapshot.kt"
             line="62"
             column="26"/>
     </issue>
@@ -3507,7 +3507,7 @@
         errorLine1="            prefs(context).edit()"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/StartupDiagnosticSnapshot.kt"
+            file="src/main/java/run/jianyun/coplay/StartupDiagnosticSnapshot.kt"
             line="82"
             column="13"/>
     </issue>
@@ -3518,7 +3518,7 @@
         errorLine1="        preferences(context).edit().putBoolean(BACKGROUND_CHECKS, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/UpdateAvailability.kt"
+            file="src/main/java/run/jianyun/coplay/update/UpdateAvailability.kt"
             line="40"
             column="9"/>
     </issue>
@@ -3529,7 +3529,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/UpdateAvailability.kt"
+            file="src/main/java/run/jianyun/coplay/update/UpdateAvailability.kt"
             line="61"
             column="9"/>
     </issue>
@@ -3540,7 +3540,7 @@
         errorLine1="        preferences(context).edit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/UpdateAvailability.kt"
+            file="src/main/java/run/jianyun/coplay/update/UpdateAvailability.kt"
             line="71"
             column="9"/>
     </issue>
@@ -3551,7 +3551,7 @@
         errorLine1="        preferences(context).edit().putString(INSTALLED_TAG, release.tagName).putString(INSTALLED_NOTES, release.notes).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/UpdateAvailability.kt"
+            file="src/main/java/run/jianyun/coplay/update/UpdateAvailability.kt"
             line="87"
             column="9"/>
     </issue>
@@ -3562,7 +3562,7 @@
         errorLine1="        val edit = preferences(context).edit().putString(MIRROR, choice)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/UpdateAvailability.kt"
+            file="src/main/java/run/jianyun/coplay/update/UpdateAvailability.kt"
             line="96"
             column="20"/>
     </issue>
@@ -3573,7 +3573,7 @@
         errorLine1="        preferences(context).edit().putString(LAST_WORKING_ROUTE, route).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/UpdateAvailability.kt"
+            file="src/main/java/run/jianyun/coplay/update/UpdateAvailability.kt"
             line="109"
             column="9"/>
     </issue>
@@ -3584,7 +3584,7 @@
         errorLine1="        preferences(context).edit().putLong(LAST_ATTEMPT_MILLIS, nowMillis).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/UpdateAvailability.kt"
+            file="src/main/java/run/jianyun/coplay/update/UpdateAvailability.kt"
             line="118"
             column="9"/>
     </issue>
@@ -3595,7 +3595,7 @@
         errorLine1="        preferences(context).edit().putString(LAST_RESULT, result).putLong(LAST_RESULT_MILLIS, nowMillis).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/UpdateAvailability.kt"
+            file="src/main/java/run/jianyun/coplay/update/UpdateAvailability.kt"
             line="122"
             column="9"/>
     </issue>
@@ -3606,7 +3606,7 @@
         errorLine1="        preferences(context).edit().putString(LAST_INSTALL, outcome).putLong(LAST_INSTALL_MILLIS, nowMillis).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/UpdateAvailability.kt"
+            file="src/main/java/run/jianyun/coplay/update/UpdateAvailability.kt"
             line="126"
             column="9"/>
     </issue>
@@ -3617,7 +3617,7 @@
         errorLine1="        preferences(context).edit().clear().commit()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/update/UpdateAvailability.kt"
+            file="src/main/java/run/jianyun/coplay/update/UpdateAvailability.kt"
             line="142"
             column="9"/>
     </issue>
@@ -3628,7 +3628,7 @@
         errorLine1="            context.getSharedPreferences(RESTORE_PREFS, Context.MODE_PRIVATE).edit()"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WheelKeyService.kt"
+            file="src/main/java/run/jianyun/coplay/WheelKeyService.kt"
             line="598"
             column="13"/>
     </issue>
@@ -3639,7 +3639,7 @@
         errorLine1="        prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WheelKeyService.kt"
+            file="src/main/java/run/jianyun/coplay/WheelKeyService.kt"
             line="916"
             column="9"/>
     </issue>
@@ -3650,7 +3650,7 @@
         errorLine1="        prefs(context).edit().putString(KEY_BEHAVIOUR, behaviour.name).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WheelKeyService.kt"
+            file="src/main/java/run/jianyun/coplay/WheelKeyService.kt"
             line="924"
             column="9"/>
     </issue>
@@ -3661,7 +3661,7 @@
         errorLine1="        prefs(context).edit().putBoolean(KEY_JOYSTICK, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WheelKeyService.kt"
+            file="src/main/java/run/jianyun/coplay/WheelKeyService.kt"
             line="931"
             column="9"/>
     </issue>
@@ -3672,7 +3672,7 @@
         errorLine1="        prefs(context).edit().putBoolean(KEY_JOYSTICK_AUTO_OFF, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WheelKeyService.kt"
+            file="src/main/java/run/jianyun/coplay/WheelKeyService.kt"
             line="938"
             column="9"/>
     </issue>
@@ -3683,7 +3683,7 @@
         errorLine1="        prefs(context).edit().putBoolean(KEY_MEDIA_PLAY_PAUSE, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WheelKeyService.kt"
+            file="src/main/java/run/jianyun/coplay/WheelKeyService.kt"
             line="947"
             column="9"/>
     </issue>
@@ -3694,7 +3694,7 @@
         errorLine1="        prefs(context).edit().putBoolean(KEY_SIRI, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WheelKeyService.kt"
+            file="src/main/java/run/jianyun/coplay/WheelKeyService.kt"
             line="952"
             column="9"/>
     </issue>
@@ -3705,7 +3705,7 @@
         errorLine1="        prefs(context).edit().putBoolean(KEY_SIRI_DOUBLE_PRESS, enabled).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WheelKeyService.kt"
+            file="src/main/java/run/jianyun/coplay/WheelKeyService.kt"
             line="959"
             column="9"/>
     </issue>
@@ -3716,7 +3716,7 @@
         errorLine1="        prefs(context).edit().putInt(KEY_SIRI_DOUBLE_PRESS_INTERVAL, value).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WheelKeyService.kt"
+            file="src/main/java/run/jianyun/coplay/WheelKeyService.kt"
             line="969"
             column="9"/>
     </issue>
@@ -3727,7 +3727,7 @@
         errorLine1="        prefs(context).edit().putInt(KEY_SIRI_TRIGGER_DELAY, value).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WheelKeyService.kt"
+            file="src/main/java/run/jianyun/coplay/WheelKeyService.kt"
             line="979"
             column="9"/>
     </issue>
@@ -3738,7 +3738,7 @@
         errorLine1="        prefs(context).edit().putString(&quot;key_${role.name}&quot;, key.encode()).apply()"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/WheelKeyService.kt"
+            file="src/main/java/run/jianyun/coplay/WheelKeyService.kt"
             line="1027"
             column="9"/>
     </issue>
@@ -3760,7 +3760,7 @@
         errorLine1="            setOnTouchListener { view, event -> onHostTouch(view, event) }"
         errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="1913"
             column="32"/>
     </issue>
@@ -3771,7 +3771,7 @@
         errorLine1="        panel.setOnTouchListener { view, event -> onSidePanelTouch(view, event) }"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="148"
             column="9"/>
     </issue>
@@ -3782,7 +3782,7 @@
         errorLine1="        panel.setOnTouchListener { view, event -> onSidePanelTouch(view, event) }"
         errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="148"
             column="34"/>
     </issue>
@@ -3793,7 +3793,7 @@
         errorLine1="        setOnTouchListener { view, event -> onSidePanelTabTouch(view, event) }"
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="340"
             column="28"/>
     </issue>
@@ -3804,7 +3804,7 @@
         errorLine1="        card.setOnTouchListener { view, event ->"
         errorLine2="        ^">
         <location
-            file="src/main/java/com/shihab/diplay/CenterMapOverlay.kt"
+            file="src/main/java/run/jianyun/coplay/CenterMapOverlay.kt"
             line="182"
             column="9"/>
     </issue>
@@ -3815,7 +3815,7 @@
         errorLine1="        card.setOnTouchListener { view, event ->"
         errorLine2="                                ^">
         <location
-            file="src/main/java/com/shihab/diplay/CenterMapOverlay.kt"
+            file="src/main/java/run/jianyun/coplay/CenterMapOverlay.kt"
             line="182"
             column="33"/>
     </issue>
@@ -3826,7 +3826,7 @@
         errorLine1="        bubble.setOnTouchListener { view, event ->"
         errorLine2="        ^">
         <location
-            file="src/main/java/com/shihab/diplay/LauncherBubble.kt"
+            file="src/main/java/run/jianyun/coplay/LauncherBubble.kt"
             line="206"
             column="9"/>
     </issue>
@@ -3837,7 +3837,7 @@
         errorLine1="        bubble.setOnTouchListener { view, event ->"
         errorLine2="                                  ^">
         <location
-            file="src/main/java/com/shihab/diplay/LauncherBubble.kt"
+            file="src/main/java/run/jianyun/coplay/LauncherBubble.kt"
             line="206"
             column="35"/>
     </issue>
@@ -3848,7 +3848,7 @@
         errorLine1="            text = &quot;${getString(R.string.app_name)} ${getString(R.string.settings)}&quot;"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="2589"
             column="20"/>
     </issue>
@@ -3859,7 +3859,7 @@
         errorLine1="        resolutionValueView?.text = &quot;${displayScalePercent}%&quot;"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="3942"
             column="37"/>
     </issue>
@@ -3870,7 +3870,7 @@
         errorLine1="            fun updateLabel(value: Int) { label.text = &quot;${context.getString(labels[index])}: $value&quot; }"
         errorLine2="                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayPicturePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayPicturePanel.kt"
             line="49"
             column="56"/>
     </issue>
@@ -3881,7 +3881,7 @@
         errorLine1="            text = &quot;‹  &quot; + getString(R.string.video_back_to_carplay)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayVideoActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayVideoActivity.kt"
             line="130"
             column="20"/>
     </issue>
@@ -3892,7 +3892,7 @@
         errorLine1="                    control.text = &quot;$title · ${choices[selection]}&quot;"
         errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="3309"
             column="36"/>
     </issue>
@@ -3903,7 +3903,7 @@
         errorLine1="                securityControl.text = &quot;${getString(R.string.security)} · $title&quot;"
         errorLine2="                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="3505"
             column="40"/>
     </issue>
@@ -3914,7 +3914,7 @@
         errorLine1="            setting.text = getString(R.string.settings_ecarx_cluster_safe_area) + VALUE_SEPARATOR +"
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4209"
             column="28"/>
     </issue>
@@ -3925,7 +3925,7 @@
         errorLine1="            setting.text = getString(R.string.settings_ecarx_cluster_safe_area) + VALUE_SEPARATOR +"
         errorLine2="                           ^">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4209"
             column="28"/>
     </issue>
@@ -3936,7 +3936,7 @@
         errorLine1="                setText(load().toString())"
         errorLine2="                        ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4374"
             column="25"/>
     </issue>
@@ -3947,7 +3947,7 @@
         errorLine1="                    input.setText(default.toString())"
         errorLine2="                                  ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4398"
             column="35"/>
     </issue>
@@ -3958,7 +3958,7 @@
         errorLine1="                setText(load().toString())"
         errorLine2="                        ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4452"
             column="25"/>
     </issue>
@@ -3969,7 +3969,7 @@
         errorLine1="                    input.setText(default.toString())"
         errorLine2="                                  ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4476"
             column="35"/>
     </issue>
@@ -3977,10 +3977,10 @@
     <issue
         id="SetTextI18n"
         message="Number formatting does not take into account locale settings. Consider using `String.format` instead."
-        errorLine1="                setText(AirPlayPersistence.loadAmbientLightThreshold(this@DiPlayActivity).lux.toString())"
+        errorLine1="                setText(AirPlayPersistence.loadAmbientLightThreshold(this@CoPlayActivity).lux.toString())"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4500"
             column="25"/>
     </issue>
@@ -3991,7 +3991,7 @@
         errorLine1="                    input.setText(AmbientLightThreshold.DEFAULT_LUX.toString())"
         errorLine2="                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="4524"
             column="35"/>
     </issue>
@@ -4002,7 +4002,7 @@
         errorLine1="                text = i.toString()"
         errorLine2="                       ~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="5115"
             column="24"/>
     </issue>
@@ -4013,7 +4013,7 @@
         errorLine1="            control.text = getString(title) + VALUE_SEPARATOR +"
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="5214"
             column="28"/>
     </issue>
@@ -4024,7 +4024,7 @@
         errorLine1="            control.text = getString(title) + VALUE_SEPARATOR +"
         errorLine2="                           ^">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="5214"
             column="28"/>
     </issue>
@@ -4035,7 +4035,7 @@
         errorLine1="                        button.text = &quot;$title · ${options[selection]}&quot;"
         errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="5302"
             column="39"/>
     </issue>
@@ -4046,7 +4046,7 @@
         errorLine1="            setText(&quot;/dev/i2c-1&quot;)"
         errorLine2="                     ~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/MainActivity.kt"
+            file="src/main/java/run/jianyun/coplay/MainActivity.kt"
             line="86"
             column="22"/>
     </issue>
@@ -4057,7 +4057,7 @@
         errorLine1="            text = &quot;Run MFi self-check&quot;"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/MainActivity.kt"
+            file="src/main/java/run/jianyun/coplay/MainActivity.kt"
             line="91"
             column="21"/>
     </issue>
@@ -4068,7 +4068,7 @@
         errorLine1="        titleText.text = &quot;Board I2C diagnostic&quot;"
         errorLine2="                          ~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/MainActivity.kt"
+            file="src/main/java/run/jianyun/coplay/MainActivity.kt"
             line="102"
             column="27"/>
     </issue>
@@ -4079,7 +4079,7 @@
         errorLine1="        noteText.text = &quot;CH341 requires deployment-specific VID/PID configuration.&quot;"
         errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/MainActivity.kt"
+            file="src/main/java/run/jianyun/coplay/MainActivity.kt"
             line="103"
             column="26"/>
     </issue>
@@ -4090,7 +4090,7 @@
         errorLine1="            text = &quot;$initial%&quot;"
         errorLine2="                   ~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/settings/SettingsWidgets.kt"
+            file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
             line="405"
             column="20"/>
     </issue>
@@ -4101,7 +4101,7 @@
         errorLine1="                        valueTextView.text = &quot;$percent%&quot;"
         errorLine2="                                             ~~~~~~~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/settings/SettingsWidgets.kt"
+            file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
             line="433"
             column="46"/>
     </issue>
@@ -4112,7 +4112,7 @@
         errorLine1="            root.addView(counter.view, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.RIGHT).apply {"
         errorLine2="                                                                                               ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlayHostActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlayHostActivity.kt"
             line="2070"
             column="96"/>
     </issue>
@@ -4123,7 +4123,7 @@
         errorLine1="                Gravity.END -> Gravity.RIGHT or Gravity.CENTER_VERTICAL"
         errorLine2="                                       ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="192"
             column="40"/>
     </issue>
@@ -4134,7 +4134,7 @@
         errorLine1="                else -> Gravity.LEFT or Gravity.CENTER_VERTICAL"
         errorLine2="                                ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="193"
             column="33"/>
     </issue>
@@ -4145,7 +4145,7 @@
         errorLine1="            Gravity.TOP or Gravity.LEFT,"
         errorLine2="                                   ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="314"
             column="36"/>
     </issue>
@@ -4156,7 +4156,7 @@
         errorLine1="            Gravity.TOP or Gravity.LEFT,"
         errorLine2="                                   ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="314"
             column="36"/>
     </issue>
@@ -4167,7 +4167,7 @@
         errorLine1="            Gravity.TOP or Gravity.LEFT).apply {"
         errorLine2="                                   ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="362"
             column="36"/>
     </issue>
@@ -4178,7 +4178,7 @@
         errorLine1="                Gravity.LEFT -> screen.left"
         errorLine2="                        ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="365"
             column="25"/>
     </issue>
@@ -4189,7 +4189,7 @@
         errorLine1="                Gravity.LEFT -> Gravity.LEFT or Gravity.CENTER_VERTICAL"
         errorLine2="                        ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="396"
             column="25"/>
     </issue>
@@ -4200,7 +4200,7 @@
         errorLine1="                Gravity.LEFT -> Gravity.LEFT or Gravity.CENTER_VERTICAL"
         errorLine2="                                        ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="396"
             column="41"/>
     </issue>
@@ -4211,7 +4211,7 @@
         errorLine1="                else -> Gravity.RIGHT or Gravity.CENTER_VERTICAL"
         errorLine2="                                ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="397"
             column="33"/>
     </issue>
@@ -4222,7 +4222,7 @@
         errorLine1="                Gravity.LEFT -> setLayerInsetLeft(0, dp(20))"
         errorLine2="                        ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="401"
             column="25"/>
     </issue>
@@ -4233,7 +4233,7 @@
         errorLine1="                    Gravity.LEFT -> Gravity.END"
         errorLine2="                            ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="434"
             column="29"/>
     </issue>
@@ -4244,7 +4244,7 @@
         errorLine1="                sidePanelTabDrag = floatArrayOf(position, 0f, across, if (from == Gravity.LEFT) 1f else -1f)"
         errorLine2="                                                                                          ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="438"
             column="91"/>
     </issue>
@@ -4255,7 +4255,7 @@
         errorLine1="                    gravity = Gravity.TOP or Gravity.LEFT"
         errorLine2="                                                     ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="466"
             column="54"/>
     </issue>
@@ -4266,7 +4266,7 @@
         errorLine1="                    gravity = Gravity.TOP or Gravity.LEFT"
         errorLine2="                                                     ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="466"
             column="54"/>
     </issue>
@@ -4277,7 +4277,7 @@
         errorLine1="                    Gravity.TOP or Gravity.LEFT).apply {"
         errorLine2="                                           ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="580"
             column="44"/>
     </issue>
@@ -4288,7 +4288,7 @@
         errorLine1="                    Gravity.TOP or Gravity.LEFT).apply {"
         errorLine2="                                           ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="580"
             column="44"/>
     </issue>
@@ -4299,7 +4299,7 @@
         errorLine1="            areas.areas[index].originX > 0 -> Gravity.LEFT"
         errorLine2="                                                      ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="655"
             column="55"/>
     </issue>
@@ -4310,7 +4310,7 @@
         errorLine1="            else -> Gravity.RIGHT"
         errorLine2="                            ~~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/CarPlaySidePanel.kt"
+            file="src/main/java/run/jianyun/coplay/CarPlaySidePanel.kt"
             line="656"
             column="29"/>
     </issue>
@@ -4321,7 +4321,7 @@
         errorLine1="            popup.showAtLocation(box.rootView, Gravity.TOP or Gravity.LEFT, left, top)"
         errorLine2="                                                                      ~~~~">
         <location
-            file="src/main/java/com/shihab/diplay/DiPlayActivity.kt"
+            file="src/main/java/run/jianyun/coplay/CoPlayActivity.kt"
             line="1771"
             column="71"/>
     </issue>

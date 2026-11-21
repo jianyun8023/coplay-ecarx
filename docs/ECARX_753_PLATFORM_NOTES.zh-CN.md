@@ -29,8 +29,8 @@
 | 仪表布局 | V3 1920×720，左侧 ADAS 面板限制居中矩形宽度；安全区 top 273 / bottom 100 / left 494 / right 494 | 实车标定 |
 | 仪表组件坐标 | 布局参考包 V3（工作区 `reference/instrument_cluster_essentials_v3.zip`）：`H` 底部状态栏 `[0,620,1920,100]`（含续航/燃油、安全带与驾驶模式、冷却液温度）、`G` 右侧菜单 `[1730,247,92,331]`、`C` 导航提示卡 `[735,164,445,109]`、`F` 左下车道辅助 `[169,443,325,137]`；原车 UI 由系统合成在投屏之上，不要往 `H` 里画会被盖住的内容 | 照片重建，约 10–15 px 不确定度 |
 | 中控分辨率 | 1920×1080 横屏，含车机底部 Dock | 实车截图 |
-| 应用安装位置 | `/data/app/com.shihab.diplay-*/base.apk`，平台签名，flags 无 `SYSTEM`／`PERSISTENT`；历史 UID 10125，2026-11-02 截图 UID 10105 | 实车 dumpsys、截图 |
-| 发布 ABI | 默认仅构建与发布 `arm64-v8a`（自 `26c23acb` / v153 起）；`armeabi-v7a`、`x86_64` 为按需显式构建（`-PdiplayAbis=...`） | 构建配置 |
+| 应用安装位置 | `/data/app/run.jianyun.coplay-*/base.apk`，平台签名，flags 无 `SYSTEM`／`PERSISTENT`；历史 UID 10125，2026-11-02 截图 UID 10105 | 实车 dumpsys、截图 |
+| 发布 ABI | 默认仅构建与发布 `arm64-v8a`（自 `26c23acb` / v153 起）；`armeabi-v7a`、`x86_64` 为按需显式构建（`-PcoplayAbis=...`） | 构建配置 |
 
 其他 Android 版本（10、11、13、15）只用于台架调试，不作为兼容承诺。小米 8（Android 15 / LineageOS）和 BOOX NoteX2（Android 11）出现在证据里时，都是台架。
 
@@ -160,7 +160,7 @@ stateDiagram-v2
 
 **主线程掉帧（Kotlin 层）**
 
-- `logs/cap-v104-20261031-session1/full.log:4939` 的 `Start proc 7470:com.shihab.diplay` 确认 PID 7470 是 DiPlay。主线程 PID/TID 均为 7470；18:33:11.220 掉 59 帧，18:33:17.388 掉 32 帧。多个 checkpoint 中相同时间戳的日志是同一事件，不能算作独立复现。现有 logcat 没有采样调用栈，不能据此把掉帧唯一归因到某个函数。
+- `logs/cap-v104-20261031-session1/full.log:4939` 的 `Start proc 7470:run.jianyun.coplay` 确认 PID 7470 是 DiPlay。主线程 PID/TID 均为 7470；18:33:11.220 掉 59 帧，18:33:17.388 掉 32 帧。多个 checkpoint 中相同时间戳的日志是同一事件，不能算作独立复现。现有 logcat 没有采样调用栈，不能据此把掉帧唯一归因到某个函数。
 - 设置搜索按分类分批构建，保留主线程上的 View 与输入连接；HiCar 状态、包启停及解码器查询使用后台线程。报告生成拒绝主线程调用，预览裁剪在后台完成，导出文件仍保留全文。
 - Activity 启动时的导航恢复和 DIM 初始化移至后台。固件 `ServiceConnector` 使用默认 `new Handler()`，要求当前线程有 Looper，并未限定为主 Looper；DIM 补建句柄使用专用后台 Looper。原厂导航延时拉起和进程确认也使用后台 Looper，保留 owned 标记、2 s 延时、确认重试和广播保活。
 - 单测只能验证线程路径与已有行为；[1920×1080 设置截图](screenshots/settings-hicar-background.png)检查异步查询后的控件位置。消除 59 帧停顿仍需用新 APK 在 753 / 820A 实车采集帧时间及调用栈确认。

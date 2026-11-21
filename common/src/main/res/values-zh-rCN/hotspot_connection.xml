@@ -4,7 +4,7 @@
     <string name="settings_hotspot_modify">修改原车热点</string>
     <string name="settings_hotspot_modify_when_off">请先关闭热点，再修改名称或密码。</string>
     <string name="settings_hotspot_modify_description">保存到原车热点，其他设备可能需要重新连接。修改在下次开启热点时生效。</string>
-    <string name="settings_hotspot_manual_description">仅保存到 DiPlay 供连接使用，不修改原车热点。</string>
+    <string name="settings_hotspot_manual_description">仅保存到 CoPlay 供连接使用，不修改原车热点。</string>
     <string name="settings_hotspot_save_to_car">保存到原车</string>
     <string name="settings_hotspot_more">更多热点设置</string>
     <string name="settings_hotspot_checking">正在检查原车热点…</string>

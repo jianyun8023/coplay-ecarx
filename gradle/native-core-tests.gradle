@@ -1,7 +1,7 @@
 // Only JVM Test tasks build the host core. Android APKs continue consuming the shipped ABIs.
-def coreDirectory = rootProject.file('shared/src/main/rust/diplay-media')
+def coreDirectory = rootProject.file('shared/src/main/rust/carplay-media')
 def hostTarget = rootProject.layout.buildDirectory.dir('native-core-tests')
-def hostLibrary = hostTarget.map { it.file('debug/' + System.mapLibraryName('diplay_media')) }
+def hostLibrary = hostTarget.map { it.file('debug/' + System.mapLibraryName('carplay_media')) }
 def prepareHostCore = rootProject.tasks.register('prepareHostCoreForTests', Exec) {
     inputs.files(rootProject.fileTree(coreDirectory) { include 'src/**/*.rs', 'build.rs', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml' })
         .withPathSensitivity(PathSensitivity.RELATIVE)

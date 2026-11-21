@@ -7,14 +7,14 @@ import test from 'node:test';
 
 // ast-grep's snippet tests exercise the matcher without applying its files/ignores.
 test('architecture rules apply at their production source paths', t => {
-  const root = mkdtempSync(join(tmpdir(), 'diplay-architecture-'));
+  const root = mkdtempSync(join(tmpdir(), 'coplay-architecture-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   cpSync('sgconfig.yml', join(root, 'sgconfig.yml'));
   cpSync('config/architecture/rules', join(root, 'config/architecture/rules'), { recursive: true });
 
-  const core = 'shared/src/main/rust/diplay-media/src';
+  const core = 'shared/src/main/rust/carplay-media/src';
   const binding = 'external fun read(): Long';
-  const loader = 'fun load() = System.loadLibrary("diplay_media")';
+  const loader = 'fun load() = System.loadLibrary("carplay_media")';
   const oracle = 'import org.concentus.OpusDecoder';
   const pointer = 'unsafe fn read(p: *const u8) -> u8 { *p }';
   const close = 'fn read(fd: i32) { unsafe { libc::close(fd); } }';
@@ -24,7 +24,7 @@ test('architecture rules apply at their production source paths', t => {
     ['samples/maphost/src/release/kotlin/Map.kt', binding, 'dp-host-jni'],
     ['shared/src/main/java/Owner.kt', binding],
     ['mobile/src/debug/kotlin/Host.kt', loader, 'dp-core-loader'],
-    ['shared/src/main/java/com/shihab/diplay/airplay/NativeMedia.kt', loader],
+    ['shared/src/main/java/run/jianyun/coplay/airplay/NativeMedia.kt', loader],
     ['common/src/main/kotlin/Host.kt', 'val hasCore = NativeMedia.available', 'dp-core-fallback'],
     ['common/src/main/kotlin/Guard.kt', 'fun begin() { check(NativeMedia.available) }', 'dp-core-fallback'],
     ['shared/src/main/kotlin/Codec.kt', oracle, 'dp-test-oracle'],

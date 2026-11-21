@@ -1,4 +1,4 @@
-# 构建 DiPlay 领克 01 / ECARX 753 移植版
+# 构建 CoPlay 领克 01 / ECARX 753 移植版
 
 > 通用流程（模块选择、Android Studio 用法、单元测试与 lint）见本仓库 [`docs/BUILD.md`](docs/BUILD.md)。
 > **本文只讲本移植版特有的那几件事**——尤其是签名与 MFi 身份，这两件决定了产物能不能用。
@@ -22,7 +22,7 @@ ECARX 接口通过运行时反射和动态代理调用。编译和单测**不需
 
 ## 1. 工具链与原生库前置
 
-完整的 JDK 25 / Android SDK 37 / Build-Tools 36.0.0 / NDK 28.2.13676358 / Rust 1.97.1 / CMake / Python 3 工具链要求、多 ABI 按需选项（`-PdiplayAbis=...`）及 `provenance.json` 校验契约，统一见 [`docs/BUILD.md`](docs/BUILD.md#prepare-the-build-environment)。
+完整的 JDK 25 / Android SDK 37 / Build-Tools 36.0.0 / NDK 28.2.13676358 / Rust 1.97.1 / CMake / Python 3 工具链要求、多 ABI 按需选项（`-PcoplayAbis=...`）及 `provenance.json` 校验契约，统一见 [`docs/BUILD.md`](docs/BUILD.md#prepare-the-build-environment)。
 
 在运行下方 Gradle APK 构建前，确保 `java -version` 为 25 并先准备默认 ARM64 原生库：
 
@@ -97,7 +97,7 @@ SHA256: C8:A2:E9:BC:CF:59:7C:2F:B6:DC:66:BE:E2:93:FC:13:F2:FC:47:EC:77:BC:6B:2B:
 
 ### 为什么必需
 
-CarPlay 需要可用的认证后端。下面是可选的离线身份输入：只有显式设置 `DIPLAY_AUTH_ASSETS_DIR` 时，构建才把它加入 APK 的 `assets/offline-mfi/`。**普通源码构建及当前公开 Actions Release 均不注入这些文件。**
+CarPlay 需要可用的认证后端。下面是可选的离线身份输入：只有显式设置 `COPLAY_AUTH_ASSETS_DIR` 时，构建才把它加入 APK 的 `assets/offline-mfi/`。**普通源码构建及当前公开 Actions Release 均不注入这些文件。**
 
 身份只在首次启动时从 APK 复制到应用私有目录 `no_backup/offline-mfi/`，之后一律从磁盘读取。所以同包名、同签名的公开 Release 覆盖升级会保留它，见下文「首装与升级」。全新安装或清除应用数据后，需要重新首装带身份的本地包，或在「设置 › 高级 › MFi 证书与签名目标」中导入 `identity.pk8` 与 `certificate.p7b`（应用会先校验私钥与证书匹配，再原子替换）。身份和签名密钥应位于仓库外，并由提供者核对其使用、再分发权限。
 
@@ -110,7 +110,7 @@ runtime-assets/
     └── certificate.p7b   # Apple 签发的证书链（PKCS#7）
 ```
 
-用 `DIPLAY_AUTH_ASSETS_DIR` 指向这个目录（**绝对路径**）。
+用 `COPLAY_AUTH_ASSETS_DIR` 指向这个目录（**绝对路径**）。
 
 ### 四条获取路径
 
@@ -127,7 +127,7 @@ runtime-assets/
 
 当前 `mobile/build.gradle.kts` 的行为是：
 
-1. `:mobile:assembleStandaloneDebug` 与 `:mobile:assembleStandaloneRelease` 要求显式设置 `DIPLAY_AUTH_ASSETS_DIR`，并检查两个身份文件存在且非空。
+1. `:mobile:assembleStandaloneDebug` 与 `:mobile:assembleStandaloneRelease` 要求显式设置 `COPLAY_AUTH_ASSETS_DIR`，并检查两个身份文件存在且非空。
    `:mobile:assembleDebug` 和 `:mobile:assembleRelease` 不要求身份输入；Release 仍需要 Android 签名配置。
 2. `rejectBundledCredentials` 白名单：APK 打包时会拒绝白名单之外的一切凭据容器
    （`*.pk8` / `*.p7b` / `*.key` / …），防止凭据被误塞进仓库或产物。
@@ -152,7 +152,7 @@ cp .env.example .env
 
 ```sh
 # 公开 Release / 源码构建不内置认证身份
-unset DIPLAY_AUTH_ASSETS_DIR
+unset COPLAY_AUTH_ASSETS_DIR
 
 # Release：使用与已安装车测包一致的平台签名
 export ANDROID_KEYSTORE_PATH=/absolute/path/to/platform.jks
@@ -160,34 +160,34 @@ export ANDROID_KEYSTORE_PASSWORD=android
 export ANDROID_KEY_ALIAS=aosp-platform
 export ANDROID_KEY_PASSWORD=android
 ./gradlew :mobile:assembleRelease
-# → mobile/build/outputs/apk/release/DiPlay-v<versionCode>-arm64-v8a-release.apk（默认仅 ARM64；加 -PdiplayAbis=arm64-v8a,armeabi-v7a,x86_64 可按需打出多 ABI）
+# → mobile/build/outputs/apk/release/CoPlay-v<versionCode>-arm64-v8a-release.apk（默认仅 ARM64；加 -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64 可按需打出多 ABI）
 
 # 普通源码 Debug
 ./gradlew :mobile:assembleDebug
-# → mobile/build/outputs/apk/debug/DiPlay-v<versionCode>-arm64-v8a-debug.apk
+# → mobile/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk
 
 # 仅在本地独立车测时显式注入身份
-DIPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets ./gradlew :mobile:assembleStandaloneDebug
-# → mobile/build/outputs/apk/debug/DiPlay-v<versionCode>-arm64-v8a-debug.apk
+COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets ./gradlew :mobile:assembleStandaloneDebug
+# → mobile/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk
 
 # 首装包：Release 包名 + 身份，之后由 GitHub 公开 Release 覆盖升级（签名变量同上）
-DIPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets ./gradlew :mobile:assembleStandaloneRelease
-# → mobile/build/outputs/apk/release/DiPlay-v<versionCode>-arm64-v8a-release.apk（含身份，不要分享）
+COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets ./gradlew :mobile:assembleStandaloneRelease
+# → mobile/build/outputs/apk/release/CoPlay-v<versionCode>-arm64-v8a-release.apk（含身份，不要分享）
 ```
 
 Release 默认开启 R8 代码与资源优化，主应用保留名称和源码调试信息供诊断使用。
 构建后保存对应的 `mobile/build/outputs/mapping/release/mapping.txt`；内联、类合并后的堆栈仍需它还原。
-GitHub Release 附带 `DiPlay-v<versionCode>-mapping.txt`，并将它纳入 `SHA256SUMS.txt`，详见 [构建说明](docs/BUILD.md#build-a-release-apk)。
+GitHub Release 附带 `CoPlay-v<versionCode>-mapping.txt`，并将它纳入 `SHA256SUMS.txt`，详见 [构建说明](docs/BUILD.md#build-a-release-apk)。
 
 ### 首装与升级
 
-1. 用 `assembleStandaloneRelease` 打首装包，覆盖安装到车机，**打开一次 DiPlay**，身份才写入 `no_backup/offline-mfi/`。
-2. 此后在「设置 › 关于」检查更新，或手动安装 GitHub Release 中对应本机 ABI 的 `DiPlay-v<versionCode>-<abi>-release.apk`。公开包不含身份，沿用磁盘上的那份。
-3. 应用内更新只对 Release 包名 `com.shihab.diplay` 开启，读取 `jianyun8023/diplay-ecarx` 最新 Release 的 `update.json`（CI 生成，含 tag、各 ABI 的 APK 名与 Release 正文作为更新说明；按本机 ABI 选对应平台的包）。Release tag 必须是 `v<versionCode>`（CI 会校验），比安装的 versionCode 大才算新版本。发布后再改 Release 正文不会更新 `update.json`，需重新运行发布任务。国内网络可在「设置 › 关于 › 下载来源」选加速站或自动切换。
+1. 用 `assembleStandaloneRelease` 打首装包，覆盖安装到车机，**打开一次 CoPlay**，身份才写入 `no_backup/offline-mfi/`。
+2. 此后在「设置 › 关于」检查更新，或手动安装 GitHub Release 中对应本机 ABI 的 `CoPlay-v<versionCode>-<abi>-release.apk`。公开包不含身份，沿用磁盘上的那份。
+3. 应用内更新只对 Release 包名 `run.jianyun.coplay` 开启，读取 `jianyun8023/diplay-ecarx` 最新 Release 的 `coplay-update.json`（CI 生成，含 tag、各 ABI 的 APK 名与 Release 正文作为更新说明；按本机 ABI 选对应平台的包）。Release tag 必须是 `v<versionCode>`（CI 会校验），比安装的 versionCode 大才算新版本。发布后再改 Release 正文不会更新 `coplay-update.json`，需重新运行发布任务。国内网络可在「设置 › 关于 › 下载来源」选加速站或自动切换。
 4. 首装包的 versionCode 不能高于随后要装的公开 Release，否则 Android 拒绝降级。
 5. 不要卸载或清除数据；身份丢失时用设置里的导入功能恢复。
 
-- 应用包名：release = `com.shihab.diplay`；debug = `com.shihab.diplay.hudtest`（**两个是不同应用，可共存**）。
+- 应用包名：release = `run.jianyun.coplay`；debug = `run.jianyun.coplay.dev`（**两个是不同应用，可共存**）。
 - 首次构建约 1.5–2.5 分钟（有缓存后更快）。
 - ⚠️ **不要在 Gradle 运行期间修改源码**——Kotlin 增量缓存会被锁死，
   需 `./gradlew --stop` 并删除 `build/` 下的 `built_in_kotlinc` 才能恢复。
@@ -203,7 +203,7 @@ GitHub Release 附带 `DiPlay-v<versionCode>-mapping.txt`，并将它纳入 `SHA
 
 ```sh
 BT="$ANDROID_HOME/build-tools/36.0.0"
-APK="mobile/build/outputs/apk/release/DiPlay-v<versionCode>-arm64-v8a-release.apk"
+APK="mobile/build/outputs/apk/release/CoPlay-v<versionCode>-arm64-v8a-release.apk"
 
 # ① 签名证书是不是那一把
 "$BT/apksigner" verify --print-certs "$APK" \
@@ -246,12 +246,12 @@ unzip -l "$APK" | grep -iE "\.jks|\.keystore|\.p12|\.pem"
 | --- | --- |
 | 能装但车机交互功能全无 | 没用 platform 密钥签名 ⇒ 见第 2 节 |
 | 能装但 CarPlay 连不上 | 缺 MFi 身份，或身份文件不对 ⇒ 见第 3 节 |
-| `assembleStandaloneDebug` 报缺少认证文件 | `DIPLAY_AUTH_ASSETS_DIR` 路径不对，或两个文件缺失/为空 |
+| `assembleStandaloneDebug` 报缺少认证文件 | `COPLAY_AUTH_ASSETS_DIR` 路径不对，或两个文件缺失/为空 |
 | 覆盖安装被拒（`INSTALL_FAILED_UPDATE_INCOMPATIBLE`） | 使用与现有应用一致的签名重新构建，保留已安装应用和数据 |
 | Gradle 报 Kotlin 编译错误但源码没问题 | 增量缓存损坏 ⇒ `./gradlew --stop` 后删 `build/` |
 | `dexdump` / `apktool` 无输出 | 路径含中文 ⇒ 换纯 ASCII 路径 |
 | Gradle 同步卡在下载 | 国内网络 ⇒ 配 Maven 镜像 |
-| 装了 EasyPlay 又想装 DiPlay | **两者只能装一个**，先卸载另一个；强停会残留 USB 授权 |
+| 装了 EasyPlay 又想装 CoPlay | **两者只能装一个**，先卸载另一个；强停会残留 USB 授权 |
 
 ---
 
@@ -276,4 +276,4 @@ unzip -l "$APK" | grep -iE "\.jks|\.keystore|\.p12|\.pem"
 - [ ] 复核类型增删符合本次改动；不打包厂商实现或测试夹具
 - [ ] `git status` 干净、`.gitattributes` 已钉死换行符
 - [ ] Release 说明准确声明实际认证输入；当前公开构建不内置 MFi 身份
-- [ ] 随二进制提供源码归档、GPL/AGPL 许可全文及适用第三方声明；APK 已打包 `assets/licenses/`，可从「关于 → 许可证与源码」离线查看。Actions 发布附件包含 `DiPlay-licenses.zip`、`DiPlay-source.tar.gz`、`SOURCE-REVISION.txt` 与校验和；本地修改包还须提供实际使用的修改后源码，见 [第三方声明](docs/THIRD_PARTY_NOTICES.md)
+- [ ] 随二进制提供源码归档、GPL/AGPL 许可全文及适用第三方声明；APK 已打包 `assets/licenses/`，可从「关于 → 许可证与源码」离线查看。Actions 发布附件包含 `CoPlay-licenses.zip`、`CoPlay-source.tar.gz`、`SOURCE-REVISION.txt` 与校验和；本地修改包还须提供实际使用的修改后源码，见 [第三方声明](docs/THIRD_PARTY_NOTICES.md)

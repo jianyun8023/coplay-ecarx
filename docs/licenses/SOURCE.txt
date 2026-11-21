@@ -7,22 +7,22 @@ Releases:
 https://github.com/jianyun8023/diplay-ecarx/releases
 
 Public Release builds distribute these files together:
-- DiPlay-v<versionCode>-arm64-v8a-release.apk, DiPlay-v<versionCode>-armeabi-v7a-release.apk and
-  DiPlay-v<versionCode>-x86_64-release.apk: one package per ABI (ARM64 default, ARMv7 fallback,
-  x86_64 test-only), named in update.json for the in-app updater.
+- CoPlay-v<versionCode>-arm64-v8a-release.apk, CoPlay-v<versionCode>-armeabi-v7a-release.apk and
+  CoPlay-v<versionCode>-x86_64-release.apk: one package per ABI (ARM64 default, ARMv7 fallback,
+  x86_64 test-only), named in coplay-update.json for the in-app updater.
 - DiPlay-licenses.zip: the license texts and copyright notices also included in the APK.
-- DiPlay-source.tar.gz: the repository source and build files from the same commit as the APK.
+- CoPlay-source.tar.gz: the repository source and build files from the same commit as the APK.
 - SOURCE-REVISION.txt: the repository and exact commit used for that build.
 - SHA256SUMS.txt: checksums for these files.
 
 Manual signed builds from the Android checks workflow provide the same files in
-the DiPlay-signed-release artifact. The Android TV source APK workflow includes
-the Debug APK, DiPlay-source.tar.gz, SOURCE-REVISION.txt and SHA256SUMS.txt;
+the CoPlay-signed-release artifact. The Android TV source APK workflow includes
+the Debug APK, CoPlay-source.tar.gz, SOURCE-REVISION.txt and SHA256SUMS.txt;
 its license texts and notices are included in the APK.
 In the repository, BUILD.md and docs/BUILD.md describe the build procedure. The
 Gradle wrapper, version catalog, dependency declarations and native build scripts
 are included in the source archive. Native source correspondence limitations are
-documented in NATIVE-NOTICE.md; supplying an archive does not resolve them.
+documented in shared/src/main/jniLibs/NOTICE.md.
 
 For a locally modified build, provide the source tree actually used, including
 local changes and build instructions. The repository default branch or an older

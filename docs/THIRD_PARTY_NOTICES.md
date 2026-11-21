@@ -16,20 +16,13 @@ The bplist, control-cipher, HID and pair-verify primitive tests reuse LIVI's pro
 
 ## Home and settings UI
 
-`common/src/main/java/com/shihab/diplay/DiPlayActivity.kt` adapts the palette, visual arrangement and interface copy of the [DiAuto project](https://github.com/shihabal3amri/DiAuto). DiAuto's source is licensed under AGPL version 3. The UI file is marked AGPL-3.0-only; its license text is included in `docs/licenses/DiAuto-AGPL-3.0.txt`.
+`common/src/main/java/run/jianyun/coplay/CoPlayActivity.kt` adapts the palette, visual arrangement and interface copy of the [DiAuto project](https://github.com/shihabal3amri/DiAuto). DiAuto's source is licensed under AGPL version 3. The UI file is marked AGPL-3.0-only; its license text is included in `docs/licenses/DiAuto-AGPL-3.0.txt`.
 
-## CarPlay icon
+## CoPlay icon
 
-The unmodified icon was obtained from Apple's developer site at:
-
-https://developer.apple.com/assets/elements/icons/carplay/carplay-96x96_2x.png
-
-CarPlay and the CarPlay icon are Apple Inc. marks/assets. This asset is not covered by the project's open-source code license. Its use here does not imply Apple approval or certification.
-
-The app retains `common/src/main/res/drawable/ic_carplay.png`; the old website and its icon copy have been removed.
-The repository records the download source but no separate Apple graphic-use authorization.
-Public availability of the download is not an open-source license; redistribution must be checked against
-[Apple's trademark and copyright guidelines](https://www.apple.com/legal/intellectual-property/guidelinesfor3rdparties.html).
+CoPlay uses original vector artwork in `common/src/main/res/drawable/ic_coplay.xml` and its
+adaptive launcher resources. The historical DiPlay artwork was distributed as `ic_carplay.png`.
+CarPlay is an Apple Inc. mark.
 
 ## ECARX and Geely runtime interfaces
 
@@ -60,14 +53,14 @@ Gradle dependency declarations and version catalog accompany the source. License
 
 ## Native call echo cancellation
 
-DiPlay vendors a subset of [SpeexDSP 1.2.1](https://github.com/xiph/speexdsp/tree/SpeexDSP-1.2.1) from Xiph.org Foundation and its contributors, including the acoustic echo canceller, preprocessor and FFT/filterbank support. Cargo statically links it into `libdiplay_media.so` for the optional experimental **Call echo cancellation** feature. Rust owns microphone buffers and invokes `shared/src/main/jni/speex_echo.c` directly; there is no separate Speex JNI library.
+DiPlay vendors a subset of [SpeexDSP 1.2.1](https://github.com/xiph/speexdsp/tree/SpeexDSP-1.2.1) from Xiph.org Foundation and its contributors, including the acoustic echo canceller, preprocessor and FFT/filterbank support. Cargo statically links it into `libcarplay_media.so` for the optional experimental **Call echo cancellation** feature. Rust owns microphone buffers and invokes `shared/src/main/jni/speex_echo.c` directly; there is no separate Speex JNI library.
 
 SpeexDSP uses a BSD-style three-clause license. The full copyright notices, redistribution conditions and disclaimer are retained in [the vendored COPYING file](../shared/src/main/jni/speexdsp/COPYING). Component source headers retain their additional notices, including KISS FFT's Mark Borgerding attribution, also copied to [KISS-FFT-LICENSE.txt](licenses/dependencies/KISS-FFT-LICENSE.txt). The [vendoring notes](../shared/src/main/jni/speexdsp/README.md) identify the source version and build configuration.
 
 ## Opus codec (libopus)
 
 Opus audio is decoded and the microphone is encoded by the reference [libopus](https://github.com/xiph/opus)
-(1.5 series), statically linked into `libdiplay_media.so` from the sources vendored by
+(1.5 series), statically linked into `libcarplay_media.so` from the sources vendored by
 [libopus_sys 0.3.3](https://crates.io/crates/libopus_sys/0.3.3). libopus is BSD-3-Clause and keeps the
 copyright notices of Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO,
 Gregory Maxwell, Mark Borgerding, Erik de Castro Lopo, Mozilla and Amazon; the full text is in
@@ -79,9 +72,9 @@ Concentus uses the Opus BSD-style license. The full copyright notices, redistrib
 
 ## Media data plane (ring)
 
-The CarPlay screen and audio streams are received and opened in `libdiplay_media.so`, with ChaCha20-Poly1305 from [ring 0.17.14](https://github.com/briansmith/ring)
+The CarPlay screen and audio streams are received and opened in `libcarplay_media.so`, with ChaCha20-Poly1305 from [ring 0.17.14](https://github.com/briansmith/ring)
 by Brian Smith, which carries ChaCha20 and Poly1305 assembly from Google's [BoringSSL](https://boringssl.googlesource.com/boringssl)
-and, through it, OpenSSL. They are compiled with the app-owned `diplay-media` crate into `libdiplay_media.so`, built and verified from current source via `scripts/check_rust_android_native.sh` (ARM64 default; ARMv7 and x86_64 are opt-in local targets). The crate also links jni-sys, libc, cfg-if
+and, through it, OpenSSL. They are compiled with the app-owned `carplay-media` crate into `libcarplay_media.so`, built and verified from current source via `scripts/check_rust_android_native.sh` (ARM64 default; ARMv7 and x86_64 are opt-in local targets). The crate also links jni-sys, libc, cfg-if
 and getrandom, each dual-licensed MIT or Apache-2.0.
 
 ring's own code and `untrusted` use ISC-style licenses; code taken from BoringSSL keeps its Apache-2.0, ISC or
@@ -107,7 +100,7 @@ for AES-128-CTR. Their additional locked dependencies are `cipher 0.4.4`, `crypt
 These nine crate notices use MIT, choosing the MIT option where dual-licensed. Their unmodified
 upstream license texts and copyrights, source archive checksums and revision links are retained in
 [the same license bundle](licenses/dependencies/Rust-crates-LICENSES.txt); exact package versions and
-registry checksums are fixed in [Cargo.lock](../shared/src/main/rust/diplay-media/Cargo.lock).
+registry checksums are fixed in [Cargo.lock](../shared/src/main/rust/carplay-media/Cargo.lock).
 
 ## Experimental authentication data
 
@@ -141,8 +134,8 @@ source availability information into every consuming APK's `assets/licenses/`. T
 **About → Licenses and source** entry reads these files offline, including selectable text and
 clickable source URLs. It does not replace the component-specific license terms.
 
-The Android release workflow supplies `DiPlay-licenses.zip` extracted from those APK assets and
-`DiPlay-source.tar.gz` archived from the same Git commit as the APK, together with the repository
+The Android release workflow supplies `CoPlay-licenses.zip` extracted from those APK assets and
+`CoPlay-source.tar.gz` archived from the same Git commit as the APK, together with the repository
 and commit in `SOURCE-REVISION.txt` and checksums in `SHA256SUMS.txt`. All files accompany the APK
 in published Releases and the manual signed-build artifact. The separate Android TV source APK
 workflow also includes the Debug APK with its embedded notices, the source archive, revision and
@@ -150,4 +143,3 @@ checksums. Local distributors must include their actual modified sources; a link
 
 The archive includes the retained native sources and build scripts, but the source correspondence
 of extracted native binaries remains unverified; see [the native provenance record](../shared/src/main/jniLibs/NOTICE.md).
-License delivery does not establish rights to the Apple icon or vendor/trademark assets.

@@ -13,6 +13,6 @@
 
 安装与使用提醒
 
-• 下载 DiPlay-release.apk；SHA256SUMS.txt 用于核对文件；update.json 供应用内更新读取。
+• 下载 CoPlay-release.apk；SHA256SUMS.txt 用于核对文件；coplay-update.json 供应用内更新读取。
 • 正式包由 GitHub Actions 使用现有平台证书签名，不内置 MFi 连接认证文件。覆盖安装会保留已有身份；请不要卸载或清除数据。身份丢失时可在设置中重新导入。
 • 熄火后自动重连、身份保留与导入已在小米 8 台架验证；日夜模式冷启动与应用内更新仍待实车复测。

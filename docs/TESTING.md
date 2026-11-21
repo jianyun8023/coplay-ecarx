@@ -151,7 +151,7 @@ With the car parked, open **Settings → Location → Report location to iPhone*
 - Check the current [platform interfaces](ECARX_753_PLATFORM_NOTES.zh-CN.md) before enabling vehicle-data reporting. Without a live provider, battery/wheel-speed/parked-video capability must remain unavailable; do not substitute guessed readings or a shell probe.
 - For automatic hotspot startup, a fresh preference defaults to enabled and an explicitly saved disabled value remains disabled. Only built-in hotspot mode may start tethering; Wi-Fi Direct, Same LAN and USB must not apply it.
 - On the Android 9 target, test native platform permission grants, hotspot readiness and saved credentials. Missing permissions must produce a useful diagnostic; application setup and recovery must work without ADB.
-- Verify actual ECARX media metadata/artwork and navigation through the [acceptance matrix](RUST_CORE_REMAINING.zh-CN.md), including disconnect restoration. The clock side panel is separate from instrument media output.
+- Verify actual ECARX media metadata/artwork and navigation through the [acceptance matrix](RUST_CORE_REMAINING.zh-CN.md), including disconnect restoration.
 
 ## Steering-wheel dashboard map zoom
 

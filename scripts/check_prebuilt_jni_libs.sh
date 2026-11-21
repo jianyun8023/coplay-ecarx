@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verifies the checked-in prebuilt C JNI libraries: ELF architecture, JNI export names,
-# absence of legacy Java_com_shilapi_xcertplay_* symbols, and SHA-256 registered in NOTICE.md.
+# absence of legacy JNI symbols, and SHA-256 registered in NOTICE.md.
 # Usage: ANDROID_NDK_HOME=/path/to/ndk/28.2.13676358 scripts/check_prebuilt_jni_libs.sh
 set -euo pipefail
 
@@ -19,11 +19,11 @@ NOTICE="$ROOT/shared/src/main/jniLibs/NOTICE.md"
 
 class_for() { case "$1" in arm64-v8a) echo ELF64 ;; armeabi-v7a) echo ELF32 ;; x86_64) echo ELF64 ;; esac; }
 mach_for() { case "$1" in arm64-v8a) echo AArch64 ;; armeabi-v7a) echo ARM ;; x86_64) echo "Advanced Micro Devices X86-64" ;; esac; }
-src_for() { case "$1" in liblocal_hotspot_radio) echo local_hotspot_radio.c ;; libdiplay_i2c) echo linux_i2c_jni.c ;; esac; }
+src_for() { case "$1" in liblocal_hotspot_radio) echo local_hotspot_radio.c ;; libcoplay_i2c) echo linux_i2c_jni.c ;; esac; }
 
 fail=0
 for abi in arm64-v8a armeabi-v7a x86_64; do
-  for lib in liblocal_hotspot_radio libdiplay_i2c; do
+  for lib in liblocal_hotspot_radio libcoplay_i2c; do
     file="$ROOT/shared/src/main/jniLibs/$abi/$lib.so"
     if [[ ! -s "$file" ]]; then
       echo "FAIL $abi/$lib.so is missing" >&2; fail=1; continue
@@ -36,13 +36,13 @@ for abi in arm64-v8a armeabi-v7a x86_64; do
       || { echo "FAIL $abi/$lib.so wrong machine (want $(mach_for "$abi"))" >&2; fail=1; }
 
     symbols="$("$NM" --dynamic --defined-only "$file" | awk 'NF { print $NF }' | LC_ALL=C sort)"
-    if grep -q '^Java_com_shilapi_xcertplay' <<<"$symbols"; then
-      echo "FAIL $abi/$lib.so still exports legacy Java_com_shilapi_xcertplay_* symbols" >&2; fail=1
+    if grep -Eq '^Java_com_(shilapi_xcertplay|shihab_diplay)_' <<<"$symbols"; then
+      echo "FAIL $abi/$lib.so still exports legacy JNI symbols" >&2; fail=1
     fi
     # Compare the complete sorted set, not just the count: a wrong symbol could otherwise slip through
     # when another one happens to make the totals equal.
-    exported_syms="$(grep '^Java_com_shihab_diplay_' <<<"$symbols" | LC_ALL=C sort -u)"
-    source_syms="$(grep -ho 'Java_com_shihab_diplay_[A-Za-z0-9_]*' "$ROOT/shared/src/main/jni/$(src_for "$lib")" | LC_ALL=C sort -u)"
+    exported_syms="$(grep '^Java_' <<<"$symbols" | LC_ALL=C sort -u)"
+    source_syms="$(grep -ho 'Java_run_jianyun_coplay_[A-Za-z0-9_]*' "$ROOT/shared/src/main/jni/$(src_for "$lib")" | LC_ALL=C sort -u)"
     if [[ "$exported_syms" != "$source_syms" ]]; then
       echo "FAIL $abi/$lib.so JNI export set differs from source $(src_for "$lib")" >&2
       diff -u <(printf '%s\n' "$source_syms") <(printf '%s\n' "$exported_syms") | sed 's/^/    /' >&2 || true

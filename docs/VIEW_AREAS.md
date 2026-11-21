@@ -1,46 +1,7 @@
-# CarPlay view areas: dock position, split screen and a turning screen
+# CarPlay dock position
 
-A CarPlay accessory may declare several **view areas** inside the main screen's video stream and tell the iPhone which one to draw in. DiPlay uses this for three optional settings, all without reconnecting CarPlay:
+Open **Settings → Display** to choose **Automatic**, **Driver’s side** or **Bottom**. Moving between the two fixed positions takes effect within the active session. Switching to or from Automatic takes effect after reconnecting.
 
-- **CarPlay dock** (Settings → Display → Display and performance, and the in-session menu): Automatic (default), Driver's side or Bottom.
-- **CarPlay in the head unit's split screen** (Settings → Advanced → Display (experimental), off by default): when the head unit shows DiPlay in half of the screen, CarPlay redraws for that window instead of shrinking with black bars, and returns to full screen.
-- **Turn CarPlay with the screen without reconnecting** (Settings → Advanced → Display (experimental), off by default): for head units whose screen turns, CarPlay redraws in the other orientation instead of reconnecting.
+For a fixed dock, CoPlay declares two full-canvas `viewAreas` on the main display, one for each dock edge. The areas have identical dimensions and origin, so selecting an area changes the dock edge while keeping video and touch geometry. Automatic uses the iPhone’s default placement on the full display. The ECARX 753 instrument display uses its own video stream.
 
-## How it works
-
-- `/info` lists the main display's `viewAreas`: rectangles of the stream (`widthPixels`, `heightPixels`, `originXPixels`, `originYPixels`) with their safe areas. With more than one, DiPlay adds `viewAreaTransitionControl = true`. Apple's own widescreen profile in Xcode's CarPlay Simulator declares two (the whole 1920×720 and the right 1280×720).
-- A view area may carry `viewAreaStatusBarEdge`, which places CarPlay's dock. CarPlay Simulator's StatusBarEdge enum has automatic, bottom and driver. DiPlay uses `1` for the bottom and `2` for the driver's side.
-- The car switches areas on the event channel with `updateViewArea {uuid, viewAreaIndex, animationDurationMillis, adjacentViewAreas}`. The key names sit next to `AirPlayReceiverSessionViewAreaUpdate` in CarPlaySDK's strings. The iPhone acted on it only with the animation duration and the adjacent areas.
-- The iPhone keeps streaming the whole frame. DiPlay lays out the canvas so that the area in use fills its window, and touches follow the same rectangle.
-
-DiPlay declares:
-
-| Settings | Areas |
-|---|---|
-| Automatic dock, no split screen | the whole screen as one area (as before) |
-| Fixed dock | the whole screen once per edge (driver's side, bottom) |
-| Split screen | the above, plus an area the size of DiPlay's split-screen window, once per dock edge |
-
-Moving the dock between the fixed edges switches to the same kind of area with the other edge. Entering or leaving the split screen switches between the whole-screen and split-screen areas with the same edge. Other window changes (a turn without the turning-screen setting, camera windows, floating windows of another shape) keep their existing handling.
-
-The split-screen window is remembered per screen orientation as a fraction of the full window. System bars can make the application window smaller than half the screen. The first time, DiPlay uses half the screen and learns the real size; from the next connection the area matches exactly. A session that starts while DiPlay is already in split screen sizes its canvas to that window and keeps one area.
-
-With any second area declared, CarPlay with an Automatic dock puts the dock at the bottom; choose Driver's side to keep it there.
-
-## Turning screen
-
-The stream's size is fixed for a session, so a screen that turns from 2560×1440 to 1440×2560 normally means a new connection. With the setting on, DiPlay asks for a square canvas instead, with the screen's two orientations as view areas anchored at its top-left corner:
-
-- a landscape area across the top (for example 2560×1440 of 2560×2560);
-- a portrait area down the left (1440×2560).
-
-When the screen turns, DiPlay moves CarPlay to the other area and lays out the canvas so it fills the window, without reconnecting. Split-screen areas for each orientation and the dock edges combine with it.
-
-- **Pixel density:** the square keeps the plain canvas's density, so CarPlay's scale (and the "CarPlay size" setting) is the same in both orientations.
-- **Safe area:** the custom safe area does not apply to the square.
-- **Cost:** a square is heavier to encode and decode. "Sharper" asks for the screen's long side (as large as the selected decoder takes). "Smoother" caps it at 1920 to reduce the canvas size. An unsupported default hardware decoder keeps the plain canvas; another decoder's capability cannot silently force software decoding. An explicitly selected software HEVC decoder is checked instead when that existing option is enabled.
-- **Starting in split screen:** a session that starts there keeps the plain canvas.
-
-## Validation
-
-Geometry and input mapping have host-test coverage. Current ECARX vehicle evidence belongs in the [acceptance matrix](RUST_CORE_REMAINING.zh-CN.md); rotating-screen support is not a production hardware claim.
+The main display declaration sends `viewAreaStatusBarEdge` as 1 for Bottom or 2 for Driver’s side. Fixed positions enable `viewAreaTransitionControl`. A live change sends `updateViewArea` with the display UUID, area index, animation duration and adjacent area.

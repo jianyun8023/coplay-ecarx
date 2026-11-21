@@ -12,8 +12,8 @@ import shutil
 import sys
 
 ABIS = {"arm64-v8a": (2, 183), "armeabi-v7a": (1, 40), "x86_64": (2, 62)}
-CRATE = "shared/src/main/rust/diplay-media"
-LIB = "libdiplay_media.so"
+CRATE = "shared/src/main/rust/carplay-media"
+LIB = "libcarplay_media.so"
 REBUILD = "Run scripts/check_rust_android_native.sh for the affected ABI(s), then retry Gradle."
 # Keep this list independent of Git so source archives follow the same contract.
 # Do not broadly ignore hidden files: .cargo/config.toml is a real build input.

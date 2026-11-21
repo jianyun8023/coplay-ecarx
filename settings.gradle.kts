@@ -22,7 +22,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "diplay"
+rootProject.name = "coplay"
 include(":common")
 include(":mobile")
 include(":shared")

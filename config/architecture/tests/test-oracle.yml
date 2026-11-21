@@ -1,6 +1,6 @@
 id: dp-test-oracle
 valid:
-  - "import com.shihab.diplay.airplay.NativeCrypto"
+  - "import run.jianyun.coplay.airplay.NativeCrypto"
   - "val notice = \"org.concentus.OpusDecoder\""
   - "import org.bouncycastletools.Trace"
 invalid:

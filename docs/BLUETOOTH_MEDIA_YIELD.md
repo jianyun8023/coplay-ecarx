@@ -95,7 +95,7 @@ CarPlay 报告会话 active 后，只查找已配对列表中与当前所选手�
 
 ### BOOX NoteX2 实机探测（Android 11 / API 30）
 
-2026-10-28 本地构建并覆盖安装 `com.shihab.diplay.hudtest`，保留原有应用数据。
+2026-10-28 本地构建并覆盖安装 `run.jianyun.coplay.dev`，保留原有应用数据。
 独立测试 APK 使用 `BluetoothMediaProbeInstrumentation`，在目标应用 UID 下执行；
 没有借用 shell 身份、修改系统权限、启用隐藏服务或改变非 SDK 限制。
 
@@ -124,7 +124,7 @@ Source 的权限拒绝是独立观测，不能据此断言 Sink 超时一定也�
 
 ```sh
 adb shell am instrument -w -e action inspect \
-  com.shihab.diplay.hudtest.test/com.shihab.diplay.BluetoothMediaProbeInstrumentation
+  run.jianyun.coplay.dev.test/run.jianyun.coplay.BluetoothMediaProbeInstrumentation
 ```
 
 验证生产 Sink 让位/恢复流程需显式指定已配对 iPhone 的地址；探针会还原原设置，
@@ -132,5 +132,5 @@ adb shell am instrument -w -e action inspect \
 
 ```sh
 adb shell am instrument -w -e action cycle -e peerAddress '<已配对 iPhone 地址>' \
-  com.shihab.diplay.hudtest.test/com.shihab.diplay.BluetoothMediaProbeInstrumentation
+  run.jianyun.coplay.dev.test/run.jianyun.coplay.BluetoothMediaProbeInstrumentation
 ```

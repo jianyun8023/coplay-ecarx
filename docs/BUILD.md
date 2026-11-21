@@ -1,24 +1,24 @@
-# Build DiPlay
+# Build CoPlay
 
-Use this procedure to build the DiPlay app for an Android head unit.
+Use this procedure to build the CoPlay app for an Android head unit.
 Run the commands from the repository root, where `gradlew` and `settings.gradle.kts` are located.
 
 ## Select the application
 
 This repository contains several Android applications.
-Select `mobile` to build the main DiPlay app.
+Select `mobile` to build the main CoPlay app.
 
 | Gradle module | Purpose | Debug APK |
 | --- | --- | --- |
-| `:mobile` | Main DiPlay app for Android head units | `mobile/build/outputs/apk/debug/DiPlay-v<versionCode>-<abi>-debug.apk` |
-| `:maphost` | Sample application that displays a map from DiPlay | `samples/maphost/build/outputs/apk/debug/maphost-debug.apk` |
+| `:mobile` | Main CoPlay app for Android head units | `mobile/build/outputs/apk/debug/CoPlay-v<versionCode>-<abi>-debug.apk` |
+| `:maphost` | Sample application that displays a map from CoPlay | `samples/maphost/build/outputs/apk/debug/maphost-debug.apk` |
 
 The `:common` and `:shared` modules are libraries.
 The main app uses them; the other applications do not package the Rust core.
 
-If the installed app is **DiPlay map host**, you selected `:maphost` or its APK.
+If the installed app is **CoPlay map host**, you selected `:maphost` or its APK.
 Build `:mobile` and select its `arm64-v8a` APK for the production target.
-The default build ships only ARM64 (`arm64-v8a`); ARMv7 and x86_64 are opt-in with `-PdiplayAbis=arm64-v8a,armeabi-v7a,x86_64`. Each main-app APK contains one ABI.
+The default build ships only ARM64 (`arm64-v8a`); ARMv7 and x86_64 are opt-in with `-PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64`. Each main-app APK contains one ABI.
 A command such as `./gradlew assembleDebug` can build more than one application.
 Use the module name in each build command to select the required application.
 
@@ -67,7 +67,7 @@ The output must identify Java 25.
 On Windows, use `gradlew.bat` in place of `./gradlew` in the commands below.
 The native Android build scripts use Linux/macOS NDK host directories. For Windows Gradle builds,
 use the matching ARM64 (or requested ABI) libraries and receipts from Android checks, or build them on Linux/macOS,
-then select their directory with `DIPLAY_JNI_LIBS_DIR` as described below.
+then select their directory with `COPLAY_JNI_LIBS_DIR` as described below.
 
 ### Prepare Rust Android inputs
 
@@ -79,7 +79,7 @@ export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
 scripts/check_rust_android_native.sh
 ```
 
-The script retains `libdiplay_media.so` and a `provenance.json` receipt for each built ABI in
+The script retains `libcarplay_media.so` and a `provenance.json` receipt for each built ABI in
 `.native/rust-android/`. It checks ELF architecture and shared-library type, the Java JNI
 exports and `JNI_OnLoad`. To also build ARMv7/x86_64 (opt-in), add their rustup targets and pass
 them explicitly: `scripts/check_rust_android_native.sh armeabi-v7a x86_64`; with more than one
@@ -100,7 +100,7 @@ the crate's `build.sh` alone does not produce verified receipts. A single-ABI re
 only if the other two ABIs already have receipts matching the same current inputs. Receipts
 detect accidental stale or mixed artifacts, not malicious forgery.
 
-To use another output directory, set `DIPLAY_JNI_LIBS_DIR` to the same absolute path for both
+To use another output directory, set `COPLAY_JNI_LIBS_DIR` to the same absolute path for both
 the native check script and Gradle. `./gradlew clean` removes generated staging but preserves
 `.native/` for revalidation. JVM-only tests build the host JNI library separately and do not
 require Android native artifacts.
@@ -116,11 +116,11 @@ For a source build without runtime authentication assets:
 Check that this file exists:
 
 ```text
-mobile/build/outputs/apk/debug/DiPlay-v<versionCode>-arm64-v8a-debug.apk
+mobile/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk
 ```
 
-The debug application ID is `com.shihab.diplay.hudtest`.
-The release application ID is `com.shihab.diplay`.
+The debug application ID is `run.jianyun.coplay.dev`.
+The release application ID is `run.jianyun.coplay`.
 
 The source APK contains no accessory identity unless you supply runtime authentication assets.
 Standalone CarPlay needs these assets to connect to an iPhone.
@@ -145,7 +145,7 @@ Select the APK from the `mobile` output directory.
 Run the Rust core unit tests, then the Android/JVM tests, lint checks, and main debug build:
 
 ```sh
-cargo test --locked --lib --manifest-path shared/src/main/rust/diplay-media/Cargo.toml
+cargo test --locked --lib --manifest-path shared/src/main/rust/carplay-media/Cargo.toml
 ./gradlew :shared:testDebugUnitTest :common:testDebugUnitTest :mobile:lintDebug :mobile:assembleDebug
 ```
 
@@ -162,7 +162,7 @@ python3 -m unittest discover -s scripts -p 'test_rust_android_inputs.py'
 The Android checks, release, and source-only workflows build and verify the ARM64 ABI artifact
 and use the same Gradle staging path. The Android checks workflow retains the freshly built
 libraries and receipts as an Actions artifact; it and the release workflow select their artifact
-directory through `DIPLAY_JNI_LIBS_DIR`. The source-only workflow uses `.native/rust-android/`.
+directory through `COPLAY_JNI_LIBS_DIR`. The source-only workflow uses `.native/rust-android/`.
 None of these workflows overwrites the checked-in Rust libraries or depends on byte-for-byte
 equality with them.
 Shared-only contracts that access internal core owners live in `shared/src/testCoreInternal/kotlin`
@@ -188,16 +188,16 @@ Use only the intended runtime files in this directory.
 Keep the directory and its private key outside Git.
 The build rejects unexpected credential containers in APK assets.
 
-1. Set `DIPLAY_AUTH_ASSETS_DIR` to the absolute directory path.
+1. Set `COPLAY_AUTH_ASSETS_DIR` to the absolute directory path.
 2. Run the standalone debug task.
 
 ```sh
-DIPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets ./gradlew :mobile:assembleStandaloneDebug
+COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets ./gradlew :mobile:assembleStandaloneDebug
 ```
 
 The task stops if either required file is absent or empty.
-Its ARM64 APK output is `mobile/build/outputs/apk/debug/DiPlay-v<versionCode>-arm64-v8a-debug.apk`.
-ARMv7 and x86_64 splits are built only when requested with `-PdiplayAbis=arm64-v8a,armeabi-v7a,x86_64`.
+Its ARM64 APK output is `mobile/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk`.
+ARMv7 and x86_64 splits are built only when requested with `-PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64`.
 Check both files in the APK against your selected local inputs:
 
 - `assets/offline-mfi/identity.pk8`.
@@ -210,7 +210,7 @@ Different signing keys cannot update the same installed application.
 ## Build a release APK
 
 Release automation signs the APK without bundling MFi authentication files.
-For a local build, set these signing variables and leave `DIPLAY_AUTH_ASSETS_DIR` unset:
+For a local build, set these signing variables and leave `COPLAY_AUTH_ASSETS_DIR` unset:
 
 | Variable | Value |
 | --- | --- |
@@ -227,17 +227,17 @@ Run the release checks and build:
 ```
 
 The default output is a single ARM64 APK under `mobile/build/outputs/apk/release/`:
-`DiPlay-v<versionCode>-arm64-v8a-release.apk`. ARMv7 and x86_64 release APKs appear only when built
-with `-PdiplayAbis=arm64-v8a,armeabi-v7a,x86_64`. Each APK carries exactly one ABI.
+`CoPlay-v<versionCode>-arm64-v8a-release.apk`. ARMv7 and x86_64 release APKs appear only when built
+with `-PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64`. Each APK carries exactly one ABI.
 Release builds enable R8 code and resource optimization. The main app disables name obfuscation and
 retains `SourceFile`/`LineNumberTable` metadata because its diagnostics identify app frames by package
 and report exception class names. Inlining, class merging and line-number remapping still require the
 matching `mobile/build/outputs/mapping/release/mapping.txt` for accurate retracing; save it with each APK.
-For example, run `retrace DiPlay-v146-mapping.txt crash.txt` with the SDK command-line tools.
+For example, run `retrace CoPlay-v146-mapping.txt crash.txt` with the SDK command-line tools.
 The APK excludes the Android signing key.
 An in-place update can reuse valid MFi files already installed in the app's private directory.
 A fresh install or cleared app data needs separately provisioned authentication or a supported hardware authenticator.
-For an explicit standalone local car-test build only, set `DIPLAY_AUTH_ASSETS_DIR` as described above.
+For an explicit standalone local car-test build only, set `COPLAY_AUTH_ASSETS_DIR` as described above.
 That opt-in embeds the runtime identity in the APK, where recipients can extract it.
 
 ### GitHub Release automation
@@ -252,12 +252,12 @@ The separate [Release workflow](../.github/workflows/release.yml) runs on a publ
 or manual dispatch. It rebuilds and verifies the native library, runs main-app Release lint,
 then signs the ARM64 Release APK. It does not rerun Rust/JVM tests or wait for the separate
 Android checks workflow. A published Release receives
-`DiPlay-v<versionCode>-arm64-v8a-release.apk`, `DiPlay-v<versionCode>-mapping.txt` and `SHA256SUMS.txt`.
-`update.json` carries an `apks` map so each device downloads the package built for its own ABI; the
+`CoPlay-v<versionCode>-arm64-v8a-release.apk`, `CoPlay-v<versionCode>-mapping.txt` and `SHA256SUMS.txt`.
+`coplay-update.json` carries an `apks` map so each device downloads the package built for its own ABI; the
 top-level `apk` remains the ARM64 default.
 The mapping is included in the checksums and retained as a Release asset beyond the Actions artifact retention period.
 A manually dispatched run builds the selected ref
-and uploads the same files as the `DiPlay-signed-release` Actions artifact without publishing a Release.
+and uploads the same files as the `CoPlay-signed-release` Actions artifact without publishing a Release.
 
 The released tag supplies `.github/workflows/release.yml` and the source to build.
 Creating a release branch, pushing a tag alone, or saving an unpublished draft does not publish an APK.
@@ -282,10 +282,10 @@ The retired `build-beta.py` helper is no longer part of the build procedure.
 
 APKs include GPL, AGPL, component license texts, copyright notices and source information in
 `assets/licenses/`. In the main app, open **About → Licenses and source** to read them offline.
-The Android release workflow attaches `DiPlay-licenses.zip`, `DiPlay-source.tar.gz`,
+The Android release workflow attaches `CoPlay-licenses.zip`, `CoPlay-source.tar.gz`,
 `SOURCE-REVISION.txt` and `SHA256SUMS.txt` beside the APK. The source archive is generated from the
 same commit as the APK; the revision file identifies that commit. Manual Actions builds include
-the same files in the `DiPlay-signed-release` artifact.
+the same files in the `CoPlay-signed-release` artifact.
 
 When distributing a locally modified build, provide the source actually used, including local
 changes. Check the remaining native source correspondence limits in [the notices](THIRD_PARTY_NOTICES.md)
@@ -296,7 +296,7 @@ archive does not establish correspondence for extracted native binaries.
 
 | Symptom | Action |
 | --- | --- |
-| Installed app is DiPlay map host | Select `mobile` in Android Studio. Build and install the APK from the `mobile` output directory. |
+| Installed app is CoPlay map host | Select `mobile` in Android Studio. Build and install the APK from the `mobile` output directory. |
 | Gradle cannot find the Android SDK | Set `ANDROID_HOME` or the `sdk.dir` value in `local.properties`. |
 | A required SDK or NDK package is absent | Install the listed package with SDK Manager. |
 | Java or Gradle JDK version is incorrect | Set the terminal JDK and Android Studio Gradle JDK to Java 25. |

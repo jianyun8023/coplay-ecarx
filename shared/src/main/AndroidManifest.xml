@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <!-- Lets DiPlay register a self-managed call with Telecom; a normal permission, no prompt. -->
+    <!-- Lets CoPlay register a self-managed call with Telecom; a normal permission, no prompt. -->
     <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.CONNECTIVITY_INTERNAL" android:maxSdkVersion="28" tools:ignore="ProtectedPermissions" />
@@ -81,13 +81,13 @@
 
     <application android:usesCleartextTraffic="true">
         <service
-            android:name="com.shihab.diplay.network.CarPlayVpnService"
+            android:name="run.jianyun.coplay.network.CarPlayVpnService"
             android:permission="android.permission.BIND_VPN_SERVICE"
             android:exported="false" />
 
         <!-- Only Telecom can bind it; it carries no UI or audio, see PhoneAudioRoute. -->
         <service
-            android:name="com.shihab.diplay.telecom.PhoneAudioConnectionService"
+            android:name="run.jianyun.coplay.telecom.PhoneAudioConnectionService"
             android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE"
             android:exported="true">
             <intent-filter>

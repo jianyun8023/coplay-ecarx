@@ -4,7 +4,7 @@
 
 ## 1. 正式环境与结论
 
-正式环境只有 **2021 款领克 01／亿咖通 753／高通 820A／Android 9（API 28）**，使用本车现有平台签名。Android 10、13 等只可能用于开发调试，不作为正式兼容承诺。当前构建与 GitHub Release 默认仅产出 **ARM64（`arm64-v8a`）** 正式包，应用内升级下载该包；`armeabi-v7a` 与 `x86_64` 仅保留在显式传入 `-PdiplayAbis=...` 时按需本地构建，默认不构建、不随 Release 发布。
+正式环境只有 **2021 款领克 01／亿咖通 753／高通 820A／Android 9（API 28）**，使用本车现有平台签名。Android 10、13 等只可能用于开发调试，不作为正式兼容承诺。当前构建与 GitHub Release 默认仅产出 **ARM64（`arm64-v8a`）** 正式包，应用内升级下载该包；`armeabi-v7a` 与 `x86_64` 仅保留在显式传入 `-PcoplayAbis=...` 时按需本地构建，默认不构建、不随 Release 发布。
 
 **本轮实现后，正式功能没有必须使用 ADB 的项目。** 应用内 ADB 客户端、密钥管理、5555 连接、ADB 授权流程及功能所用的 shell helper 均已删除。权限不足时明确失败、提供可用的系统设置入口或要求使用车机签名版本，不回退 ADB，也不要求先连接电脑或确认调试密钥。
 
@@ -91,12 +91,12 @@ BOOT_COMPLETED → BootReceiver 读取设置 → 请求打开 DiPlay
 
 ## 7. 实现与复核入口
 
-- [权限检查快照](../common/src/main/java/com/shihab/diplay/PermissionDiagnosticSnapshot.kt)：权限页面与导出报告共用的只读检查。
+- [权限检查快照](../common/src/main/java/run/jianyun/coplay/PermissionDiagnosticSnapshot.kt)：权限页面与导出报告共用的只读检查。
 - [公共 Manifest](../common/src/main/AndroidManifest.xml)、[共享 Manifest](../shared/src/main/AndroidManifest.xml)：权限声明。
-- [权限配置](../common/src/main/java/com/shihab/diplay/UsbPermissionSetup.kt)、[方向盘服务](../common/src/main/java/com/shihab/diplay/WheelKeyService.kt)：自身授权、服务名单保护及恢复。
-- [USB 原生授权](../shared/src/main/java/com/shihab/diplay/transport/IphoneUsbGrant.kt)、[VPN 原生授权](../common/src/main/java/com/shihab/diplay/VpnPreConsent.kt)：目标边界和写后验证。
-- [Wi-Fi 扫描控制](../shared/src/main/java/com/shihab/diplay/network/WifiScanPause.kt)、[恢复状态](../shared/src/main/java/com/shihab/diplay/network/WifiScanPauseSession.kt)：暂停、租约、恢复责任。
-- [系统热点](../shared/src/main/java/com/shihab/diplay/network/CarHotspotTethering.kt)、[开机诊断](../common/src/main/java/com/shihab/diplay/StartupDiagnosticSnapshot.kt)：自启与连接阶段分离。
+- [权限配置](../common/src/main/java/run/jianyun/coplay/UsbPermissionSetup.kt)、[方向盘服务](../common/src/main/java/run/jianyun/coplay/WheelKeyService.kt)：自身授权、服务名单保护及恢复。
+- [USB 原生授权](../shared/src/main/java/run/jianyun/coplay/transport/IphoneUsbGrant.kt)、[VPN 原生授权](../common/src/main/java/run/jianyun/coplay/VpnPreConsent.kt)：目标边界和写后验证。
+- [Wi-Fi 扫描控制](../shared/src/main/java/run/jianyun/coplay/network/WifiScanPause.kt)、[恢复状态](../shared/src/main/java/run/jianyun/coplay/network/WifiScanPauseSession.kt)：暂停、租约、恢复责任。
+- [系统热点](../shared/src/main/java/run/jianyun/coplay/network/CarHotspotTethering.kt)、[开机诊断](../common/src/main/java/run/jianyun/coplay/StartupDiagnosticSnapshot.kt)：自启与连接阶段分离。
 - 根 `build.gradle.kts` 限制所有应用的 ABI，`shared/build.gradle` 限制预编译库；最终以 APK 的 `lib/` 内容复核，不能只看库模块配置。
 
 ## 8. 包体与验收记录
@@ -107,7 +107,7 @@ BOOT_COMPLETED → BootReceiver 读取设置 → 请求打开 DiPlay
 
 本轮验证包括仓库规定的 shared／common／home 单元测试、mobile／home／maphost／siribridge 的 Lint 与 Debug 构建；同时静态检查 APK ABI、新增权限声明和 ADB 客户端缺失。已收到实车权限检查截图，完整重启与功能调用验收待进行。按用户要求，rebase 后只补跑 4 个测试类共 13 项，全部通过，未重复全量单测。
 
-PR [#23](https://github.com/jianyun8023/diplay-ecarx/pull/23) 提交后，已从源码 `d18a1b58` 构建 **v114 Release**（`0.2-car-test-noadb-v114`，包名 `com.shihab.diplay`）。Release Lint、Android 9 验签、zipalign、ARM ABI、五项 API 28 权限声明及 ADB 客户端缺失检查通过，签名与认证输入均与 v113 一致。
+PR [#23](https://github.com/jianyun8023/diplay-ecarx/pull/23) 提交后，已从源码 `d18a1b58` 构建 **v114 Release**（`0.2-car-test-noadb-v114`，包名 `run.jianyun.coplay`）。Release Lint、Android 9 验签、zipalign、ARM ABI、五项 API 28 权限声明及 ADB 客户端缺失检查通过，签名与认证输入均与 v113 一致。
 
 - APK：`DiPlay-noadb-release-v114.apk`，17,909,257 字节；比本地 v113 小 218,522 字节，该整体变化不只来自 ABI 删除。
 - SHA-256：`b22580ca8252cc226ddba0e82951bb1130e0bd45f46fcf0a3f99f05067c01d96`。

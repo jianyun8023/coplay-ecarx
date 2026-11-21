@@ -8,7 +8,7 @@ val mockitoAgent by configurations.creating {
 }
 
 android {
-    namespace = "com.shihab.diplay.host"
+    namespace = "run.jianyun.coplay.host"
     compileSdk {
         version = release(37)
     }

@@ -1,6 +1,6 @@
 # Compatibility
 
-This fork targets only Android 9 (API 28), ECARX 753, Qualcomm 820A with its existing platform signature. Releases ship the ARM64 (`arm64-v8a`) APK by default (the in-app updater downloads it); ARMv7 (`armeabi-v7a`) and x86_64 (emulator) are opt-in builds (`-PdiplayAbis=...`) and are not built or tested by default. Other Android releases are development/debug environments, not production support commitments. The app has no ADB runtime or authorization dependency; see [the permission checklist](ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md).
+This fork targets only Android 9 (API 28), ECARX 753, Qualcomm 820A with its existing platform signature. Releases ship the ARM64 (`arm64-v8a`) APK by default (the in-app updater downloads it); ARMv7 (`armeabi-v7a`) and x86_64 (emulator) are opt-in builds (`-PcoplayAbis=...`) and are not built or tested by default. Other Android releases are development/debug environments, not production support commitments. The app has no ADB runtime or authorization dependency; see [the permission checklist](ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md).
 
 Current vehicle evidence and remaining acceptance work are tracked in the [acceptance matrix](RUST_CORE_REMAINING.zh-CN.md).
 
@@ -49,9 +49,9 @@ AAC-LC buffered music is an independent, default-off experiment under **Settings
 ## Current settings and opt-in limits
 
 
-**Settings → Display** holds resolution, frame rate, icon/text size, appearance and Interface size; Interface size changes DiPlay controls, not CarPlay geometry. **Audio** holds routing and the ordinary music-buffer choice. **Navigation** holds location/ECARX guidance, **Vehicle** holds gestures/wheel keys/car-button controls, **Connection** holds transport/startup/permissions, **Advanced** holds experimental display/media and vehicle data, and **Diagnostics** exports reports.
+**Settings → Display** holds resolution, frame rate, icon and text size, CarPlay appearance, dock placement and system bars. Use **System & About → Diagnostics** to export a report.
 
-**Smooth video (experimental)**, **Call echo cancellation (experimental)** and **Clearer call voices (experimental)** are off by default under **Settings → Advanced → Video and audio**. Smooth video adds adaptive pacing delay, can delay touch response, and uses a SurfaceView path without picture adjustments. Changing it reconnects a running session. The call-processing controls apply at the next connection; source/JNI tests do not establish acoustic quality on a car. Optional rotation, split-screen areas and side panel are off by default under **Advanced → Display (experimental)**. Existing opted-in settings are retained during an in-place update.
+Call echo cancellation and call voice filtering default to off and apply at the next connection. Audio quality and interruption recovery require vehicle testing.
 
 USB requires a data-capable port and cable. Source-level framing and queue tests do not establish that every connection failure is fixed.
 

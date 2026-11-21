@@ -5,7 +5,7 @@
 #include "speex/speex_echo.h"
 #include "speex/speex_preprocess.h"
 
-struct DiPlaySpeex {
+struct CoPlaySpeex {
     SpeexEchoState *echo;
     SpeexPreprocessState *preprocess;
     spx_int16_t *mic;
@@ -13,7 +13,7 @@ struct DiPlaySpeex {
     int frame;
 };
 
-void diplay_speex_destroy(DiPlaySpeex *c) {
+void diplay_speex_destroy(CoPlaySpeex *c) {
     if (c == NULL) return;
     if (c->preprocess != NULL) speex_preprocess_state_destroy(c->preprocess);
     if (c->echo != NULL) speex_echo_state_destroy(c->echo);
@@ -22,9 +22,9 @@ void diplay_speex_destroy(DiPlaySpeex *c) {
     free(c);
 }
 
-DiPlaySpeex *diplay_speex_create(int frame, int filter, int rate, int suppress, int suppressActive) {
+CoPlaySpeex *diplay_speex_create(int frame, int filter, int rate, int suppress, int suppressActive) {
     if (frame <= 0 || filter < frame || rate <= 0) return 0;
-    DiPlaySpeex *c = calloc(1, sizeof(*c));
+    CoPlaySpeex *c = calloc(1, sizeof(*c));
     if (c == NULL) return 0;
     c->frame = frame;
     c->echo = speex_echo_state_init(frame, filter);
@@ -53,7 +53,7 @@ DiPlaySpeex *diplay_speex_create(int frame, int filter, int rate, int suppress, 
     return c;
 }
 
-int diplay_speex_process(DiPlaySpeex *c, uint8_t *bytes, size_t length,
+int diplay_speex_process(CoPlaySpeex *c, uint8_t *bytes, size_t length,
                         const int16_t *reference, size_t reference_samples) {
     if (c == NULL || bytes == NULL || reference == NULL ||
         length / 2 < (size_t) c->frame || reference_samples < (size_t) c->frame) return 0;

@@ -53,20 +53,20 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: shared/src/main/rust/diplay-media -> target
-          key: ${{ runner.os }}-diplay-media-host
+          workspaces: shared/src/main/rust/carplay-media -> target
+          key: ${{ runner.os }}-carplay-media-host
       - name: Rust Android provenance regression tests
         run: python3 -m unittest discover -s scripts -p 'test_rust_android_inputs.py'
       - name: Rust formatting
-        run: cargo fmt --manifest-path shared/src/main/rust/diplay-media/Cargo.toml --check
+        run: cargo fmt --manifest-path shared/src/main/rust/carplay-media/Cargo.toml --check
       - name: Rust core unit tests
-        run: cargo test --locked --lib --manifest-path shared/src/main/rust/diplay-media/Cargo.toml
+        run: cargo test --locked --lib --manifest-path shared/src/main/rust/carplay-media/Cargo.toml
       # Bug-level lints only (correctness/suspicious). The crate still carries style/complexity
       # warnings kept as tracked backlog; tighten to `-D warnings` after that cleanup lands.
       - name: Rust clippy (bug-level lints)
         run: >
           cargo clippy --locked --all-targets
-          --manifest-path shared/src/main/rust/diplay-media/Cargo.toml
+          --manifest-path shared/src/main/rust/carplay-media/Cargo.toml
           -- -D clippy::correctness -D clippy::suspicious
 
   # Architecture contracts and Kotlin static analysis. Runs the detekt CLI on JDK 21: the Gradle daemon pins
@@ -133,12 +133,12 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: shared/src/main/rust/diplay-media -> target
-          key: ${{ runner.os }}-diplay-media-${{ matrix.target }}
+          workspaces: shared/src/main/rust/carplay-media -> target
+          key: ${{ runner.os }}-carplay-media-${{ matrix.target }}
       - name: Build and verify ${{ matrix.abi }} runtime library
         run: |
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" \
-          DIPLAY_JNI_LIBS_DIR="$RUNNER_TEMP/rust-android-libs" \
+          COPLAY_JNI_LIBS_DIR="$RUNNER_TEMP/rust-android-libs" \
             scripts/check_rust_android_native.sh ${{ matrix.abi }}
       - name: Verify checked-in prebuilt C JNI libraries
         if: matrix.abi == 'arm64-v8a'
@@ -183,8 +183,8 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: shared/src/main/rust/diplay-media -> target
-          key: ${{ runner.os }}-diplay-media-host
+          workspaces: shared/src/main/rust/carplay-media -> target
+          key: ${{ runner.os }}-carplay-media-host
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0
@@ -229,8 +229,8 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: shared/src/main/rust/diplay-media -> target
-          key: ${{ runner.os }}-diplay-media-host
+          workspaces: shared/src/main/rust/carplay-media -> target
+          key: ${{ runner.os }}-carplay-media-host
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0
@@ -271,10 +271,10 @@ jobs:
         run: |
           set -euo pipefail
           d="$RUNNER_TEMP/rust-android-libs"
-          test -s "$d/arm64-v8a/libdiplay_media.so"
+          test -s "$d/arm64-v8a/libcarplay_media.so"
           test -s "$d/arm64-v8a-jni-symbols.txt"
       - name: Select verified Rust Android inputs for Gradle
-        run: echo "DIPLAY_JNI_LIBS_DIR=$RUNNER_TEMP/rust-android-libs" >> "$GITHUB_ENV"
+        run: echo "COPLAY_JNI_LIBS_DIR=$RUNNER_TEMP/rust-android-libs" >> "$GITHUB_ENV"
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0
@@ -301,7 +301,7 @@ jobs:
               apks = sorted(apk_dir.glob(f"*-{abi}-debug.apk"))
               assert len(apks) == 1, f"Expected one {abi} debug APK in {apk_dir}, found {apks}"
               apk = apks[0]
-              lib_path = f"lib/{abi}/libdiplay_media.so"
+              lib_path = f"lib/{abi}/libcarplay_media.so"
               with ZipFile(apk) as archive:
                   names = set(archive.namelist())
                   lib_abis = {n.split("/")[1] for n in names if n.startswith("lib/") and "/" in n}

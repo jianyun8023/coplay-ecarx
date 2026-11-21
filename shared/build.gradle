@@ -3,8 +3,8 @@ plugins {
     id 'org.jetbrains.kotlinx.kover'
 }
 
-// Default ships ARM64 only; request others with -PdiplayAbis=arm64-v8a,armeabi-v7a,x86_64.
-def diplayAbis = (findProperty('diplayAbis') ?: 'arm64-v8a')
+// Default ships ARM64 only; request others with -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64.
+def coplayAbis = (findProperty('coplayAbis') ?: 'arm64-v8a')
     .split(',').collect { it.trim() }.findAll { it }
 
 abstract class LicenseAssetsTask extends Sync {
@@ -29,7 +29,7 @@ def licenseAssets = tasks.register('prepareLicenseAssets', LicenseAssetsTask) {
 }
 
 android {
-    namespace = 'com.shihab.diplay.shared'
+    namespace = 'run.jianyun.coplay.shared'
     compileSdk = 37
 
     defaultConfig {
@@ -38,13 +38,13 @@ android {
         targetSdk = 37
 
         ndk {
-            // Default ships ARM64 only; request others with -PdiplayAbis=arm64-v8a,armeabi-v7a,x86_64.
-            abiFilters(*diplayAbis)
+            // Default ships ARM64 only; request others with -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64.
+            abiFilters(*coplayAbis)
         }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    // The native sources in src/main/jni (local_hotspot_radio, diplay_i2c) are built
+    // The native sources in src/main/jni (local_hotspot_radio, coplay_i2c) are built
     // with ndk-build. Ordinary Gradle APK builds consume the prebuilt jniLibs instead of compiling
     // them; those libraries are rebuilt from these sources with NDK 28.2.13676358 (see
     // src/main/jniLibs/NOTICE.md for provenance and rebuild steps). Keep the build path ASCII-only

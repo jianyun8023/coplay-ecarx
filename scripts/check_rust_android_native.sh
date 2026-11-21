@@ -9,7 +9,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CRATE_DIR="$ROOT/shared/src/main/rust/diplay-media"
+CRATE_DIR="$ROOT/shared/src/main/rust/carplay-media"
 
 : "${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME to NDK 28.2.13676358}"
 NDK_REVISION="$(sed -n 's/^Pkg.Revision = //p' "$ANDROID_NDK_HOME/source.properties" | tr -d '\r')"
@@ -79,7 +79,7 @@ for abi in "${SELECTED_ABIS[@]}"; do
   fi
 done
 
-OUTPUT_DIR="${DIPLAY_JNI_LIBS_DIR:-$ROOT/.native/rust-android}"
+OUTPUT_DIR="${COPLAY_JNI_LIBS_DIR:-$ROOT/.native/rust-android}"
 if [[ "$OUTPUT_DIR" != /* ]]; then
   OUTPUT_DIR="$ROOT/$OUTPUT_DIR"
 fi
@@ -98,7 +98,7 @@ for abi in "${SELECTED_ABIS[@]}"; do
 done
 
 # build.sh is the single source of truth for linker, API-level and ARMv7 flags.
-DIPLAY_JNI_LIBS_DIR="$OUTPUT_DIR" sh "$CRATE_DIR/build.sh" "${BUILD_TARGETS[@]}"
+COPLAY_JNI_LIBS_DIR="$OUTPUT_DIR" sh "$CRATE_DIR/build.sh" "${BUILD_TARGETS[@]}"
 
 READELF="$BIN/llvm-readelf"
 NM="$BIN/llvm-nm"
@@ -139,7 +139,7 @@ check_library() {
 
 for abi in "${SELECTED_ABIS[@]}"; do
   target="$(abi_target "$abi")"
-  check_library "$abi" "$OUTPUT_DIR/$abi/libdiplay_media.so"
+  check_library "$abi" "$OUTPUT_DIR/$abi/libcarplay_media.so"
 done
 
 if [[ "${#SELECTED_ABIS[@]}" -gt 1 ]]; then

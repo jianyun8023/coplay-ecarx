@@ -1,6 +1,6 @@
-# DiPlay 技术架构
+# CoPlay 技术架构
 
-本文说明 DiPlay 领克 01 / ECARX 753 移植版的模块划分、会话组成和当前 Rust 核心／Kotlin 薄宿主边界。代码归属的全局规则以根目录 [AGENTS.md](../AGENTS.md) 为准，详细契约按其[任务索引](../AGENTS.md#task-guides)读取对应指南；厂商接口与实车结论见[平台笔记](ECARX_753_PLATFORM_NOTES.zh-CN.md)。
+本文说明 CoPlay 领克 01 / ECARX 753 移植版的模块划分、会话组成和当前 Rust 核心／Kotlin 薄宿主边界。代码归属的全局规则以根目录 [AGENTS.md](../AGENTS.md) 为准，详细契约按其[任务索引](../AGENTS.md#task-guides)读取对应指南；厂商接口与实车结论见[平台笔记](ECARX_753_PLATFORM_NOTES.zh-CN.md)。
 
 原生媒体阶段 1 由 PR #94 合入 `dev`，阶段 2–6 及 AAudio 正确性修复经 PR #97 合入，Rust 核心主体迁移已完成。后续修复与验收按批记录；实现完成不等于所有实车场景通过。当前状态见[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)。
 
@@ -55,7 +55,7 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 | `dp-session-thread` | 在 Rust `session` 中直接引用 `thread::sleep` 或 `thread::spawn` | 状态机返回期限或动作，Android 宿主负责等待和执行。 |
 | `dp-receiver-close` | 在音频、缓冲音频或视频接收器中直接引用 `libc::close` | 启动返回零时由 Kotlin 回收 socket FD，启动成功后由 `platform::stream` 释放。 |
 | `dp-host-jni` | 在 `common`、`mobile` 或 `maphost` 生产 Kotlin 中声明 `external fun` | 将绑定放在 `shared` 的对应 owner，宿主调用其 Kotlin 接口。 |
-| `dp-core-loader` | 在 `NativeMedia.kt` 以外直接调用 JVM 加载器加载字面量 `"diplay_media"` | 由 `NativeMedia` 缓存加载结果，绑定使用 `requireAvailable()`。 |
+| `dp-core-loader` | 在 `NativeMedia.kt` 以外直接调用 JVM 加载器加载字面量 `"carplay_media"` | 由 `NativeMedia` 缓存加载结果，绑定使用 `requireAvailable()`。 |
 | `dp-core-fallback` | 在生产 Kotlin 中引用 `NativeMedia.available`（含 `check`／`require` 断言或保存为状态） | 核心调用统一走 `requireAvailable()`，保留原始加载异常的 cause 链；测试源集的可用性探针不受限，SDK 编解码能力仍由平台判断。 |
 | `dp-test-oracle` | 在生产 Kotlin 中导入或直接引用 `org.bouncycastle`、`org.concentus` | 使用生产配对或 Opus 接口，独立参照放在测试源集。 |
 
@@ -63,7 +63,7 @@ Kotlin 规则覆盖当前模块的 `main`、`debug`、`release` 源集。跨函�
 
 ## 1. 目标平台
 
-- 量产目标：Android 9 / API 28，ECARX 753（高通 820A），车机平台签名。当前适配的 820A 使用 `arm64-v8a`，作为默认（也是默认构建）的生产包；`armeabi-v7a` 回退包和模拟器 `x86_64` 包改为按需显式构建（`-PdiplayAbis=...` / `scripts/check_rust_android_native.sh <abi>`），默认不构建、不测试。构建覆盖不等于全部运行时验收。
+- 量产目标：Android 9 / API 28，ECARX 753（高通 820A），车机平台签名。当前适配的 820A 使用 `arm64-v8a`，作为默认（也是默认构建）的生产包；`armeabi-v7a` 回退包和模拟器 `x86_64` 包改为按需显式构建（`-PcoplayAbis=...` / `scripts/check_rust_android_native.sh <abi>`），默认不构建、不测试。构建覆盖不等于全部运行时验收。
 - 其他 Android 版本（小米 8 台架、模拟器）只用于调试与对照，不作为性能结论的唯一依据。
 - 运行、权限与恢复不能依赖 ADB。
 
@@ -71,8 +71,8 @@ Kotlin 规则覆盖当前模块的 `main`、`debug`、`release` 源集。跨函�
 
 | Gradle 模块 | 目录 | 职责 |
 | --- | --- | --- |
-| `:mobile` | `mobile/` | 车机安装的应用（`com.shihab.diplay`），打包与签名、R8 规则。 |
-| `:common` | `common/` | 宿主界面与生命周期：`CarPlayHostActivity`、`DiPlayActivity`（设置）、侧边栏、媒体会话、持久化。 |
+| `:mobile` | `mobile/` | 车机安装的应用（`run.jianyun.coplay`），打包与签名、R8 规则。 |
+| `:common` | `common/` | 宿主界面与生命周期：`CarPlayHostActivity`、`CoPlayActivity`（设置）、侧边栏、媒体会话、持久化。 |
 | `:shared` | `shared/` | 协议、连接编排、媒体管线与原生库。车机无关的核心都在这里。 |
 | `:maphost` | `samples/maphost/` | 仪表地图宿主示例。 |
 
@@ -150,14 +150,14 @@ Rust 已持有 codec 选型／probe／重试和输出门限／路由策略；Kot
 
 这些数据用于选择迁移方向。后续实验确认的主要收益来自视频解码循环变化；不能把减少数组分配直接等同于已测得的 GC 或体感改善。
 
-## 6. Rust 核心 `diplay-media`
+## 6. Rust 核心 `carplay-media`
 
 ### 6.1 库与构建
 
-- 一个 crate：`shared/src/main/rust/diplay-media`，产物 `libdiplay_media.so`，取代 `libdiplay_chacha.so`。
-- 源码按职责组织，[lib.rs](../shared/src/main/rust/diplay-media/src/lib.rs) 只组装六个正常 Rust namespace，不保留平铺兼容导出或 `#[path]` 别名：
+- 一个 crate：`shared/src/main/rust/carplay-media`，产物 `libcarplay_media.so`，取代 `libdiplay_chacha.so`。
+- 源码按职责组织，[lib.rs](../shared/src/main/rust/carplay-media/src/lib.rs) 只组装六个正常 Rust namespace，不保留平铺兼容导出或 `#[path]` 别名：
 
-| 目录（相对 `diplay-media/src`） | 职责 |
+| 目录（相对 `carplay-media/src`） | 职责 |
 | --- | --- |
 | `protocols/` | MQTT、RTSP 及 control／event 残留、bplist、control cipher、配对／SRP／MFiSAP、NTP、iAP2 编解码／link／文件传输、type130 和 tunnel 队列；JNI 与所属 owner 同目录。 |
 | `session/` | controller／VPN／wireless 代际、recovery／deadline／watchdog、AirPlay 协商、iAP2 握手与位置／EV 订阅；NowPlaying／导航播放状态、热点地址／readiness／radio-return 决策。 |
@@ -173,7 +173,7 @@ Rust 已持有 codec 选型／probe／重试和输出门限／路由策略；Kot
   麦克风上行按 20 ms／1275 字节的单帧预算验证 Opus 缓冲，保留码率与 VoIP 校准。当前台架／实车覆盖见[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)。
 - 构建：Rust 1.97.1、NDK 28.2.13676358、CMake、Python 3，默认目标为 `aarch64-linux-android`，最低 API 28；`armv7-linux-androideabi` 与 `x86_64-linux-android` 为按需显式目标，默认不构建、不测试。APK／AAR 打包前运行 `scripts/check_rust_android_native.sh`：通过 `build.sh` 从 `CARGO_TARGET_DIR`（缺省 `target`）提取所选 ABI 产物，校验 ELF 架构与 ET_DYN 类型、Java JNI 导出与 `JNI_OnLoad`（多 ABI 时另校验符号一致），默认保留在 `.native/rust-android/`，并写入每 ABI 的 `provenance.json`。具体导出数随验证批次记录。
 - 产物来源：receipt 绑定 crate 输入（含 Cargo.lock／工具链配置）、构建／验证脚本、Gradle staging 脚本与实际库字节的 SHA-256，保存逐文件指纹以定位第一个新增／删除／变更路径。指纹不依赖 Git 提交号，未提交源码与无 `.git` 源码包使用同一契约；忽略 Cargo 输出及常见 OS／编辑器／Python 缓存，但不忽略 `.cargo/config.toml` 等实际构建输入。Gradle 的所有 variant 只打包验证后生成的 JNI 目录：保留检入的 C 预编译库，排除历史检入的 Rust `.so`。缺 ABI／receipt、旧 receipt 格式、源码变化或库字节不符都会在打包前失败并提示重跑验证构建脚本；单独运行 `build.sh` 不会产生有效 receipt。该机制防止意外陈旧／混用，不是抗恶意篡改签名。
-- 构建入口：本地、Android checks、release 和 source-only workflow 均使用同一验证／staging 入口，不再覆盖检入的 Rust 库。自定义输出时，构建脚本与 Gradle 必须使用同一个 `DIPLAY_JNI_LIBS_DIR`；默认目录由 `gradlew clean` 保留以便下次验证复用。Android checks 保留本次库与 receipt artifact，不要求其与历史检入库跨主机字节相等。JVM-only 测试不需要 Android 产物，另构建并加载真实 host JNI；CI 也执行 `cargo test --locked --lib`。发布配置 `lto`、`panic = "abort"`、`strip`，并去掉构建机路径。完整命令见[构建文档](BUILD.md#prepare-rust-android-inputs)。
+- 构建入口：本地、Android checks、release 和 source-only workflow 均使用同一验证／staging 入口，不再覆盖检入的 Rust 库。自定义输出时，构建脚本与 Gradle 必须使用同一个 `COPLAY_JNI_LIBS_DIR`；默认目录由 `gradlew clean` 保留以便下次验证复用。Android checks 保留本次库与 receipt artifact，不要求其与历史检入库跨主机字节相等。JVM-only 测试不需要 Android 产物，另构建并加载真实 host JNI；CI 也执行 `cargo test --locked --lib`。发布配置 `lto`、`panic = "abort"`、`strip`，并去掉构建机路径。完整命令见[构建文档](BUILD.md#prepare-rust-android-inputs)。
 - 第三方许可写进 `shared/src/main/jniLibs/NOTICE.md` 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ### 6.2 边界约定
@@ -401,7 +401,7 @@ Kotlin 唯一持有完整暂存失败与恢复待办标记，并负责菜单可�
 供 Activity 日志关闭后的报告读取。Robolectric 测试必须在清空偏好、关闭日志和重置 sandbox 前，
 有界等待 guard worker 完成，并推进主线程上的 SDK 回调；仅调用异步 `restore()` 不代表清理完成。
 
-- 按包、按帧执行的逻辑放进 `diplay-media`，在 Kotlin 侧只暴露句柄与配置；不要在接收或渲染循环里新建 `ByteArray`。
+- 按包、按帧执行的逻辑放进 `carplay-media`，在 Kotlin 侧只暴露句柄与配置；不要在接收或渲染循环里新建 `ByteArray`。
 - 核心选型、回退、路由和恢复决策放在对应 Rust owner；平台焦点请求、SDK 调用和设置存储保留 Kotlin 适配层。改动时同步其调用方与测试，不新增第二份核心状态。
 - 新的 JNI 入口跟随所属 owner 的边界；独立桥接放在 owner 的私有 `jni` 子模块，共享 JVM／NDK 设施留在 `platform`。每个入口检查参数边界后才触碰内存；Rust 侧不 `panic` 跨越 FFI（发布配置为 abort），错误以返回码或既有异常契约交给 Kotlin。
 - 新的车机接口或属性先登记到平台笔记，再使用。

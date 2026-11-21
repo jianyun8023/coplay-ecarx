@@ -95,7 +95,7 @@ PS_NONCE_06 = b"\x00\x00\x00\x00PS-Msg06"
 
 def build_pair_verify() -> dict:
     accessory_seed = bytes([0x11] * 32)          # Ed25519 long-term accessory identity
-    accessory_id = b"diplay-accessory\x00id"
+    accessory_id = b"coplay-accessory\x00id"
     ephemeral_scalar = bytes([0x42] * 32)         # X25519 private scalar the responder must use
     controller_seed = bytes([0x33] * 32)          # Ed25519 controller long-term identity
     controller_ephemeral = bytes([0x24] * 32)     # X25519 controller ephemeral
@@ -151,7 +151,7 @@ def build_pair_setup() -> dict:
     client_proof = golden["M1"]           # SRP client proof
 
     accessory_seed = bytes([0x21] * 32)
-    accessory_id = b"diplay-accessory\x00id"
+    accessory_id = b"coplay-accessory\x00id"
     accessory_public = raw_ed_public(accessory_seed)
     controller_seed = bytes([0x31] * 32)
     controller_id = b"controller\x00id"

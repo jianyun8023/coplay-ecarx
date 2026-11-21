@@ -43,16 +43,16 @@ In DiPlay settings, turn on **Show CarPlay map on the car home screen** under **
 - **Draw over other apps**: the settings screen offers it, or over ADB:
 
   ```bash
-  adb shell appops set com.shihab.diplay SYSTEM_ALERT_WINDOW allow
+  adb shell appops set run.jianyun.coplay SYSTEM_ALERT_WINDOW allow
   ```
 
 - **Usage Access**, so the card shows only on home screens. Without it, the card shows over every app:
 
   ```bash
-  adb shell appops set com.shihab.diplay GET_USAGE_STATS allow
+  adb shell appops set run.jianyun.coplay GET_USAGE_STATS allow
   ```
 
-(Test builds use the package `com.shihab.diplay.hudtest`.)
+(Test builds use the package `run.jianyun.coplay.dev`.)
 
 The card shares the single stream-111 hardware decoder with the dashboard via `GlVideoFanout` (since v147 / #83), so the dashboard keeps its map without opening a second decoder. While the card shows the map, "Dashboard map only in Small and Full navi" does not pause the stream. If a launcher embeds the map (section 3), the card stays hidden.
 
@@ -66,13 +66,13 @@ Requirements:
 - **Settings → Advanced → Display (experimental) → Share the live map with other launchers** turned on in DiPlay;
 - CarPlay connected and sending the dashboard map. Devices without a physical cluster must connect after enabling sharing so DiPlay requests a virtual dashboard stream.
 
-See [`samples/maphost`](../samples/maphost/src/main/java/com/diplay/maphost/MainActivity.kt) for Android 11+.
+See [`samples/maphost`](../samples/maphost/src/main/java/run/jianyun/coplay/maphost/MainActivity.kt) for Android 11+.
 
 ### Protocol
 
 DiPlay exports a bound service. You talk to it with [`Messenger`](https://developer.android.com/reference/android/os/Messenger), so you need no AIDL or library. Every message you send must set `replyTo` to your own `Messenger`.
 
-Service action: `com.shihab.diplay.action.EMBED_MAP`. The package differs between release and test builds, so find the service by its action.
+Service action: `run.jianyun.coplay.action.EMBED_MAP`. The package differs between release and test builds, so find the service by its action.
 
 | Direction | `what` | Data (`Bundle`) | Meaning |
 |---|---|---|---|
@@ -94,7 +94,7 @@ The map is 8:3 on the 753 and 16:9 for the virtual dashboard. On Android 9 and 1
    ```xml
    <queries>
        <intent>
-           <action android:name="com.shihab.diplay.action.EMBED_MAP" />
+           <action android:name="run.jianyun.coplay.action.EMBED_MAP" />
        </intent>
    </queries>
    ```
@@ -102,7 +102,7 @@ The map is 8:3 on the 753 and 16:9 for the virtual dashboard. On Android 9 and 1
 2. Find and bind the service:
 
    ```kotlin
-   val intent = Intent("com.shihab.diplay.action.EMBED_MAP")
+   val intent = Intent("run.jianyun.coplay.action.EMBED_MAP")
    val info = packageManager.queryIntentServices(intent, 0).firstOrNull()?.serviceInfo
        ?: return // DiPlay is not installed
    intent.setClassName(info.packageName, info.name)
@@ -157,7 +157,7 @@ Turn it on under **Advanced → Home-screen bubble (experimental)** and allow **
 apps**. The settings card says whether that permission is granted, and it can be given over ADB:
 
 ```bash
-adb shell appops set com.shihab.diplay SYSTEM_ALERT_WINDOW allow
+adb shell appops set run.jianyun.coplay SYSTEM_ALERT_WINDOW allow
 ```
 
 Behaviour:

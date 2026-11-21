@@ -1,6 +1,6 @@
 # 文档索引
 
-DiPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里登记一行，并放进对应分组。
+CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里登记一行，并放进对应分组。
 仓库维护长期说明和按版本标注的脱敏验证摘要；原始日志、APK、私有车机资料与认证资产留在本地工作区。当前验收状态集中在验收矩阵，历史实验保留各自的版本与测量边界。变更记录以仓库根目录的 [CHANGELOG.md](../CHANGELOG.md) 为准。
 
 ## 使用说明（车主与安装者）
@@ -22,8 +22,8 @@ DiPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 - [协议样本与黄金向量](PROTOCOL_VECTORS.zh-CN.md) — 样本来源、独立预期、测试入口和外部证据缺口。
 - [领克 01 / ECARX 753 平台笔记](ECARX_753_PLATFORM_NOTES.zh-CN.md) — 厂商接口、固件行为、权限、验证矩阵与证据索引，长期维护；新接口先登记再使用。
 - [分支模型](BRANCHING.md) — 主干 `dev`、标签发版与分支收敛建议。
-- [构建 DiPlay 领克 01 / ECARX 753 移植版](../BUILD.md) — 本移植版特有的平台签名、`.env` 与 MFi 身份；通用构建流程见下一条。
-- [Build DiPlay](BUILD.md) — 模块、工具链、Rust 原生构建、Android Studio、单测与 lint 的通用流程。
+- [构建 CoPlay 领克 01 / ECARX 753 移植版](../BUILD.md) — 本移植版特有的平台签名、`.env` 与 MFi 身份；通用构建流程见下一条。
+- [Build CoPlay](BUILD.md) — 模块、工具链、Rust 原生构建、Android Studio、单测与 lint 的通用流程。
 - [753 车机权限与无 ADB 实施清单](ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md) — 平台权限与不依赖 ADB 的实施、验收基准。
 - [ECARX SDK 与麦克风 Policy 上下文](ECARX_SDK_CONTEXT.zh-CN.md) — 反射与动态代理访问厂商接口。
 - [Test checklist](TESTING.md) — 测试要点与主机单测。
@@ -43,9 +43,8 @@ DiPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 
 画面与布局：
 
-- [CarPlay view areas](VIEW_AREAS.md) — dock 位置、分屏与旋转。
+- [CarPlay view areas](VIEW_AREAS.md) — 程序坞位置与会话内切换。
 - [保留系统栏时的前台视频布局](FOREGROUND_VIDEO_LAYOUT.zh-CN.md)
-- [Side panel next to CarPlay (experimental)](SIDE_PANEL.md)
 - [高通私有低延迟解码实车验证](QUALCOMM_LOW_LATENCY.zh-CN.md)
 
 音频与媒体：
@@ -64,7 +63,7 @@ DiPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 
 - [verification/navigation-v109](verification/navigation-v109/) — 导航接管决策引用的 v109 导航验证素材。
 - [预编译 libopus 实测（2026-11-10）](benchmarks/native-opus-2026-11-10.md) — 选用原生 Opus 编码的性能依据（后续统一为静态链接 libopus，见技术架构）。
-- [媒体流原生解密实测（2026-11-11）](benchmarks/native-chacha-2026-11-11.md) — 原生 ChaCha 解密的性能依据（现并入 `libdiplay_media.so`）。
+- [媒体流原生解密实测（2026-11-11）](benchmarks/native-chacha-2026-11-11.md) — 原生 ChaCha 解密的性能依据（现并入 `libcarplay_media.so`）。
 - [车速、挡位与恢复复核（2026-11-14）](benchmarks/vehicle-speed-2026-11-14.md) — Ultra 实车证据、HY DCYTools 同源挡位、固件单位与订阅行为、本地恢复回归及实车待测范围。
 - [默认模式诊断手机实测（2026-11-15）](benchmarks/default-diagnostics-mi8-2026-11-15.md) — 两轮无线连接、日志导出和最终统计，不替代实车验收。
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn a GitHub release body into the plain text that update.json carries.
+"""Turn a GitHub release body into the plain text that coplay-update.json carries.
 
 Installed apps show the notes as plain text, and older ones show them verbatim, so the
 manifest must hold no Markdown syntax. Keep in step with UpdateNotes.kt.

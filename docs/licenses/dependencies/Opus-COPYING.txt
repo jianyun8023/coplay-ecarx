@@ -1,4 +1,4 @@
-Opus codec in libdiplay_media.so: xiph/opus (libopus) 1.5 series, statically linked from the
+Opus codec in libcarplay_media.so: xiph/opus (libopus) 1.5 series, statically linked from the
 sources vendored by libopus_sys 0.3.3 (https://crates.io/crates/libopus_sys/0.3.3).
 License text as shipped with libopus:
 

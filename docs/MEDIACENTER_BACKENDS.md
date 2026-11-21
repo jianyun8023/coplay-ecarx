@@ -41,7 +41,7 @@ ECARX 已取得媒体控制权时，Geely、ECARX 备用广播、前台 raw KeyE
 `GeelyWheelKeys.start()` 走 `shouldHandleSiriKey()`，ECARX 广播通道走 `managesVehicleKeys()`，
 两者在 `outputMode == ANDROID` 时都为假。因此在 Android 标准（HY 代理）模式下 DiPlay **不接管语音键**，
 按键由 HY 处理。独立的 DiPlay Siri 启动器已移除，不能再通过选择该应用来配置转发。
-主应用仍接受显式的 `com.shihab.diplay.action.SIRI` Intent，不会把 DiPlay 界面带到前台；
+主应用仍接受显式的 `run.jianyun.coplay.action.SIRI` Intent，不会把 DiPlay 界面带到前台；
 只有支持发送该 Intent 的外部调用方才能使用这条入口。
 `requestSiriFromAction()` 本身不检查接管方，所以显式 Intent 在两种模式下都可用。
 不恢复“打开应用唤醒 Siri”，也不调整导航、声音路由或声道配置。

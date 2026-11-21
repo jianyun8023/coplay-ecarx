@@ -21,27 +21,27 @@ val dotEnv: Map<String, String> = rootProject.file(".env").takeIf { it.isFile }?
 fun localInput(name: String): String? =
     providers.environmentVariable(name).orNull ?: dotEnv[name]?.takeIf { it.isNotEmpty() }
 
-val localAuthenticationAssets = localInput("DIPLAY_AUTH_ASSETS_DIR")
+val localAuthenticationAssets = localInput("COPLAY_AUTH_ASSETS_DIR")
     ?.let { file(it.replaceFirst("~", System.getProperty("user.home"))).canonicalFile }
 
-// Default ships ARM64 only; request others with -PdiplayAbis=arm64-v8a,armeabi-v7a,x86_64.
-val diplayAbis: List<String> = (providers.gradleProperty("diplayAbis").orNull ?: "arm64-v8a")
+// Default ships ARM64 only; request others with -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64.
+val coplayAbis: List<String> = (providers.gradleProperty("coplayAbis").orNull ?: "arm64-v8a")
     .split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
 android {
-    namespace = "com.shihab.diplay"
+    namespace = "run.jianyun.coplay"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.shihab.diplay"
+        applicationId = "run.jianyun.coplay"
         minSdk = 24
         targetSdk = 37
-        // ECARX release sequence; upstream baseline is v0.2.22.
-        versionCode = 154
-        versionName = "0.2"
-        testInstrumentationRunner = "com.shihab.diplay.BluetoothMediaProbeInstrumentation"
+        // CoPlay has its own release sequence.
+        versionCode = 1
+        versionName = "1.0.0"
+        testInstrumentationRunner = "run.jianyun.coplay.BluetoothMediaProbeInstrumentation"
 
     }
 
@@ -49,7 +49,7 @@ android {
     localAuthenticationAssets?.let { sourceSets.getByName("main").assets.srcDir(it) }
 
     // Default ships a single ARM64 APK. ARMv7 (fallback) and x86_64 (emulator) are opt-in via
-    // -PdiplayAbis=arm64-v8a,armeabi-v7a,x86_64; each split APK carries exactly one native
+    // -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64; each split APK carries exactly one native
     // ABI, so the in-app updater selects the package that matches the device's own ABI.
     // splits.abi owns the ABI selection here, so the inherited ndk.abiFilters must be cleared first.
     defaultConfig.ndk.abiFilters.clear()
@@ -57,7 +57,7 @@ android {
         abi {
             isEnable = true
             reset()
-            include(*diplayAbis.toTypedArray())
+            include(*coplayAbis.toTypedArray())
             isUniversalApk = false
         }
     }
@@ -76,9 +76,9 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".hudtest"
+            applicationIdSuffix = ".dev"
             versionNameSuffix = providers.gradleProperty("carTestLabel")
-                .map { "-hud-test-$it" }.getOrElse("-hud-test")
+                .map { "-dev-$it" }.getOrElse("-dev")
         }
         release {
             if (providers.gradleProperty("carTestLabel").isPresent) {
@@ -93,8 +93,8 @@ android {
     }
 }
 
-// APKs are named DiPlay-v<versionCode>-<buildType>.apk, the name the GitHub Release carries.
-base.archivesName = "DiPlay-v${android.defaultConfig.versionCode}"
+// APKs are named CoPlay-v<versionCode>-<buildType>.apk, the name the GitHub Release carries.
+base.archivesName = "CoPlay-v${android.defaultConfig.versionCode}"
 
 dependencies {
     implementation(project(":common"))
@@ -135,7 +135,7 @@ val verifyStandaloneAuthentication by tasks.registering {
     val directory = localAuthenticationAssets
     doLast {
         check(directory != null) {
-            "Standalone car builds require DIPLAY_AUTH_ASSETS_DIR; assembleDebug alone is source-only."
+            "Standalone car builds require COPLAY_AUTH_ASSETS_DIR; assembleDebug alone is source-only."
         }
         check(listOf("identity.pk8", "certificate.p7b").all {
             directory.resolve("offline-mfi/$it").let { file -> file.isFile && file.length() > 0 }

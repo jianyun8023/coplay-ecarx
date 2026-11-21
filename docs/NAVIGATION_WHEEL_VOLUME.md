@@ -15,7 +15,7 @@ A missing session, inactive guidance, an unbound service, a call or priority voi
 - `NavigationWheelSettings` owns the saved opt-in and authorization; `WheelKeyService` selects the eligible stream and changes its volume. `NavigationPlayback` tracks actual PCM playback and its quiet tail, scoped to renderer lifetimes.
 - The service uses `AudioManager` stream get/set operations and reads the value back. An unsupported route, failed write or mismatch passes the initial key through; reaching a confirmed volume limit still consumes it. Successful navigation captures do not change media volume.
 - On API 28 and later, all streams use the platform minimum; a rejected stream follows the existing pass-through behavior.
-- Accessibility restoration uses the existing platform-permission path and preserves unrelated services. The current implementation is in [WheelKeyService](../common/src/main/java/com/shihab/diplay/WheelKeyService.kt); the old upstream ADB restore instructions and one-attempt budget do not apply.
+- Accessibility restoration uses the existing platform-permission path and preserves unrelated services. The current implementation is in [WheelKeyService](../common/src/main/java/run/jianyun/coplay/WheelKeyService.kt); the old upstream ADB restore instructions and one-attempt budget do not apply.
 
 ## Validation
 

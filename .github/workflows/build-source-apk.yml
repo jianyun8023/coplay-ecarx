@@ -1,4 +1,4 @@
-name: Build DiPlay source-only debug APK
+name: Build CoPlay source-only debug APK
 
 on:
   workflow_dispatch:
@@ -24,8 +24,8 @@ jobs:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: shared/src/main/rust/diplay-media -> target
-          key: ${{ runner.os }}-diplay-media-source-apk
+          workspaces: shared/src/main/rust/carplay-media -> target
+          key: ${{ runner.os }}-carplay-media-source-apk
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358
@@ -39,16 +39,16 @@ jobs:
         run: |
           mkdir -p source-apk
           # One debug APK per shipped ABI (ARM64 default, ARMv7 fallback, x86_64 test-only).
-          cp mobile/build/outputs/apk/debug/DiPlay-v*-*-debug.apk source-apk/
-          git archive --format=tar.gz --prefix=DiPlay-source/ --output=source-apk/DiPlay-source.tar.gz HEAD
+          cp mobile/build/outputs/apk/debug/CoPlay-v*-*-debug.apk source-apk/
+          git archive --format=tar.gz --prefix=CoPlay-source/ --output=source-apk/CoPlay-source.tar.gz HEAD
           debug_source_revision=$(git rev-parse HEAD)
-          printf 'Repository: %s\nCommit: %s\nSource archive: DiPlay-source.tar.gz\n' \
+          printf 'Repository: %s\nCommit: %s\nSource archive: CoPlay-source.tar.gz\n' \
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$debug_source_revision" > source-apk/SOURCE-REVISION.txt
           cd source-apk
-          sha256sum DiPlay-v*-*-debug.apk DiPlay-source.tar.gz SOURCE-REVISION.txt > SHA256SUMS.txt
+          sha256sum CoPlay-v*-*-debug.apk CoPlay-source.tar.gz SOURCE-REVISION.txt > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: DiPlay-Android-TV-source-only
+          name: CoPlay-Android-TV-source-only
           path: source-apk/*
           if-no-files-found: error
           retention-days: 7

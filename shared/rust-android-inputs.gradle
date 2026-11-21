@@ -22,13 +22,13 @@ abstract class StageRustAndroidInputs extends DefaultTask {
     }
 }
 
-def configuredAbis = (providers.gradleProperty('diplayAbis').orNull ?: 'arm64-v8a')
+def configuredAbis = (providers.gradleProperty('coplayAbis').orNull ?: 'arm64-v8a')
     .split(',').collect { it.trim() }.findAll { it }
 
 def stagedRustInputs = tasks.register('stageRustAndroidInputs', StageRustAndroidInputs) {
     repositoryDirectory.set(rootProject.layout.projectDirectory)
     def repoPath = rootProject.projectDir.absolutePath
-    nativeInputsPath.set(providers.environmentVariable('DIPLAY_JNI_LIBS_DIR')
+    nativeInputsPath.set(providers.environmentVariable('COPLAY_JNI_LIBS_DIR')
         .map { new File(it).isAbsolute() ? it : new File(repoPath, it).absolutePath }
         .orElse(rootProject.file('.native/rust-android').absolutePath))
     abis.set(configuredAbis.join(','))
