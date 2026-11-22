@@ -10,6 +10,7 @@
 
     <!-- Top OEM Cockpit Header Bar -->
     <androidx.constraintlayout.widget.ConstraintLayout
+    app:layout_optimizationLevel="none"
         android:id="@+id/homeHeaderBar"
         android:layout_width="0dp"
         android:layout_height="@dimen/home_header_height"
@@ -147,6 +148,7 @@
 
     <!-- Main Cockpit Stage: 46% CarPlay Hero Left | 54% Right Split [Nav | Music] / Vehicle Telemetry -->
     <androidx.constraintlayout.widget.ConstraintLayout
+    app:layout_optimizationLevel="none"
         android:id="@+id/homeStageContainer"
         android:layout_width="0dp"
         android:layout_height="0dp"

@@ -10,6 +10,7 @@
     android:stateListAnimator="@animator/cockpit_press_elevation">
 
     <androidx.constraintlayout.widget.ConstraintLayout
+    app:layout_optimizationLevel="none"
         android:id="@+id/tileSurface"
         android:layout_width="match_parent"
         android:layout_height="match_parent"

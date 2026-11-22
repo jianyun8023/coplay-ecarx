@@ -67,6 +67,7 @@
 
     <!-- Main Turn-by-Turn Centerpiece -->
     <androidx.constraintlayout.widget.ConstraintLayout
+    app:layout_optimizationLevel="none"
         android:id="@+id/navCenterBlock"
         android:layout_width="0dp"
         android:layout_height="wrap_content"

@@ -75,6 +75,7 @@
 
     <!-- Media Hero: 98dp Sculptural Album Art + 3-Line Track Hierarchy -->
     <androidx.constraintlayout.widget.ConstraintLayout
+    app:layout_optimizationLevel="none"
         android:id="@+id/musicHeroRow"
         android:layout_width="0dp"
         android:layout_height="wrap_content"

@@ -7,6 +7,7 @@
     android:layout_height="match_parent">
 
     <androidx.constraintlayout.widget.ConstraintLayout
+    app:layout_optimizationLevel="none"
         android:id="@+id/heroCardSurface"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
