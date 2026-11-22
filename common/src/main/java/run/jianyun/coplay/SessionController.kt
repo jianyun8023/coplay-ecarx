@@ -1,5 +1,8 @@
 package run.jianyun.coplay
 
+import run.jianyun.coplay.connection.FailureReason
+import run.jianyun.coplay.connection.ConnectionPhase
+
 import run.jianyun.coplay.storage.PreferenceFiles
 
 import run.jianyun.coplay.ConnectionDiagnostics.Event as ConnectionTraceEvent
@@ -199,8 +202,7 @@ import kotlinx.coroutines.withContext
 
     internal fun CoPlayActivity.connectWithSource(wireless: Boolean, source: ConnectionTraceSource) {
         if (wireless && !CarPlayBackgroundSession.hasSession() && autoHotspotWanted()) {
-            connectionMachine.begin()
-            connectionMachine.waiting()
+            connectionMachine.begin() // hotspot bring-up = 准备中
             startCarHotspotOnLaunch(source)
             return
         }
@@ -219,7 +221,7 @@ import kotlinx.coroutines.withContext
         connectionMachine.begin()
         startupHotspotCancelled = true
         if (wireless && pendingCarHotspotSetup) { ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.HOTSPOT_SETUP_REQUIRED); toast(getString(R.string.save_your_hotspot_details_in_connection_setup_first)); page = "connection"; hotspotEntryChecked = true; render(); return }
-        if (setupError != null) { leaveCarPlayStartingPage(); ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.SETUP_BLOCKED); toast(setupError!!); return }
+        if (setupError != null) { connectionMachine.fail(FailureReason.SETUP_ERROR); leaveCarPlayStartingPage(); ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.SETUP_BLOCKED); toast(setupError!!); return }
         if (wireless && AirPlayPersistence.loadWirelessHotspotMode(this) == WirelessHotspotMode.MANUAL &&
             hotspotError(storedSsid(), storedPassword()) != null) {
             ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.HOTSPOT_SETUP_REQUIRED)
