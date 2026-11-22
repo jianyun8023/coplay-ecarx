@@ -220,8 +220,8 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     private var initialLaunch = true
     internal var notificationTransport = true
     internal var exportInProgress = false
-    private var usbPermissionOperation: UsbPermissionSetup.Operation? = null
-    private var usbPermissionDialog: AlertDialog? = null
+    internal var usbPermissionOperation: UsbPermissionSetup.Operation? = null
+    internal var usbPermissionDialog: AlertDialog? = null
     internal var usbPermissionOperationFactory: (Context) -> UsbPermissionSetup.Operation = {
         UsbPermissionSetup.Operation(it.applicationContext)
     }
@@ -650,123 +650,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     // An opted-in connection prepares the hotspot in the controller instead of stopping at this reminder.
 
     // "Left 20 %", "Centre · default", "Down 10 %": a signed step reads as a direction and a distance.
-    fun overlaySliderRow(title: String, values: List<Int>, current: Int, describe: (Int) -> String): OverlaySliderRow =
-        OverlaySliderRow(this, title, values, current, describe)
-
-    private fun overlayOffsetLabel(percent: Int, negative: String, positive: String, centre: Int): String {
-        val delta = percent - centre
-        return when {
-            delta == 0 -> getString(R.string.marker_centre_default)
-            delta < 0 -> "$negative ${-delta} %"
-            else -> "$positive $delta %"
-        }
-    }
-
-    fun promptEnableUsbAutoConfirm() {
-        if (UsbPermissionSetup.Permission.ACCESSIBILITY.granted(this)) {
-            toast(getString(R.string.usb_auto_confirm_status_on))
-            return
-        }
-        appDialogBuilder()
-            .setTitle(getString(R.string.usb_auto_confirm_title))
-            .setMessage(getString(R.string.usb_auto_confirm_dialog_msg))
-            .setPositiveButton(getString(R.string.btn_auto_apply_permissions)) { _, _ ->
-                autoApplyPermissions()
-            }
-            .setNeutralButton(getString(R.string.btn_open_accessibility_setting)) { _, _ ->
-                if (!UsbAutoConfirmService.openSettings(this)) {
-                    toast(getString(R.string.wheel_keys_no_settings))
-                }
-            }
-            .setNegativeButton(getString(R.string.cancel)) { _, _ ->
-                render()
-            }
-            .setOnCancelListener {
-                render()
-            }
-            .show()
-    }
-
-    private fun cancelUsbPermissionSetup() {
-        val operation = usbPermissionOperation
-        usbPermissionOperation = null
-        operation?.cancel()
-        val dialog = usbPermissionDialog
-        usbPermissionDialog = null
-        dialog?.dismiss()
-    }
-
-    fun autoApplyPermissions() {
-        if (usbPermissionOperation != null || isFinishing || isDestroyed) return
-        SettingsActionDiagnostics.record(applicationContext, SettingsActionDiagnostics.Action.USB_PERMISSIONS,
-            "phase=begin before=${UsbPermissionSetup.snapshot(this)}")
-        val operation = usbPermissionOperationFactory(applicationContext)
-        usbPermissionOperation = operation
-        val progress = appDialogBuilder()
-            .setTitle(R.string.auto_grant_title)
-            .setMessage(R.string.auto_grant_msg)
-            .setNegativeButton(R.string.cancel) { _, _ -> cancelUsbPermissionSetup() }
-            .create()
-        usbPermissionDialog = progress
-        progress.setOnCancelListener { cancelUsbPermissionSetup() }
-        progress.setOnDismissListener {
-            if (usbPermissionDialog === progress) cancelUsbPermissionSetup()
-        }
-        progress.show()
-        Thread({
-            val result = operation.run()
-            SettingsActionDiagnostics.record(applicationContext, SettingsActionDiagnostics.Action.USB_PERMISSIONS,
-                "phase=finished cancelled=${operation.isCancelled} " +
-                    "verified=${result.verified} failed=${result.failed}")
-            handler.post {
-                if (usbPermissionOperation !== operation || operation.isCancelled || isFinishing || isDestroyed) {
-                    return@post
-                }
-                usbPermissionOperation = null
-                usbPermissionDialog = null
-                progress.dismiss()
-                render()
-                if (result.complete) {
-                    appDialogBuilder()
-                        .setTitle(R.string.auto_grant_success_title)
-                        .setMessage(R.string.auto_grant_success_msg)
-                        .setPositiveButton(R.string.close, null)
-                        .show()
-                } else {
-                    showManualPermissionDialog(getString(R.string.auto_grant_incomplete))
-                }
-            }
-        }, "coplay-auto-permission").start()
-    }
-
-    private fun showManualPermissionDialog(reason: String) {
-        val body = column().apply { setPadding(dp(20), dp(10), dp(20), dp(10)) }
-        body.addView(label(reason, 15, MUTED).apply { setPadding(0, 0, 0, dp(12)) })
-
-        val autoConfirmOn = UsbPermissionSetup.Permission.ACCESSIBILITY.granted(this)
-        body.addView(button(if (autoConfirmOn) getString(R.string.usb_auto_confirm_status_on) else getString(R.string.btn_open_accessibility_setting), false) {
-            if (!UsbAutoConfirmService.openSettings(this)) toast(getString(R.string.wheel_keys_no_settings))
-        }, matchButton(0, 56))
-
-        val overlayOn = CenterMapOverlay.permitted(this)
-        body.addView(button(if (overlayOn) getString(R.string.center_map_overlay_allowed) else getString(R.string.btn_open_overlay_setting), false) {
-            openOverlayPermission()
-        }, matchButton(10, 56))
-
-        UsbPermissionSetup.snapshot(this).forEach { (permission, granted) ->
-            val title = getString(when (permission) {
-                UsbPermissionSetup.Permission.ACCESSIBILITY -> R.string.usb_auto_confirm_title
-                UsbPermissionSetup.Permission.USAGE -> R.string.center_map_auto_hide
-                UsbPermissionSetup.Permission.OVERLAY -> R.string.btn_open_overlay_setting
-            })
-            body.addView(label("$title: ${getString(if (granted) R.string.permission_enabled_ready else R.string.permission_not_enabled)}", 14, if (granted) MUTED else WARNING))
-        }
-        appDialogBuilder()
-            .setTitle(getString(R.string.permissions_and_connection_help))
-            .setView(ScrollView(appDialogContext()).apply { addView(body) })
-            .setPositiveButton(getString(R.string.close)) { _, _ -> render() }
-            .show()
-    }
 
     /** Optional guidance-volume routing through the existing wheel service. */
 
