@@ -240,7 +240,12 @@ import kotlinx.coroutines.withContext
                     panel.addView(label(getString(R.string.connecting_to_your_iphone), 26, TEXT, true).apply {
                         gravity = Gravity.CENTER
                     }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(24) })
-                    panel.addView(ProgressBar(this), LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+                    panel.addView(ProgressBar(this).apply {
+                        // Indeterminate spinner drives an infinite AnimatorSet frame loop; under
+                        // Robolectric that starves the paused-looper idle() of later tests. Keep the
+                        // real animation on-device, but freeze it in the test sandbox.
+                        if (isRobolectricSandbox()) isIndeterminate = false
+                    }, LinearLayout.LayoutParams(dp(40), dp(40)).apply {
                         gravity = Gravity.CENTER_HORIZONTAL
                         topMargin = dp(24)
                     })
@@ -463,3 +468,7 @@ import kotlinx.coroutines.withContext
     internal fun CoPlayActivity.home(content: LinearLayout) {
         content.addView(inflateHomeCockpitScreen(isCompactLayout), LinearLayout.LayoutParams(-1, -1))
     }
+
+private fun isRobolectricSandbox(): Boolean =
+    Build.FINGERPRINT.contains("robolectric", ignoreCase = true) ||
+        Build.HARDWARE.contains("robolectric", ignoreCase = true)

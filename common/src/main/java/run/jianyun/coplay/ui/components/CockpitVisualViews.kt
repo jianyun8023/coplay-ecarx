@@ -32,10 +32,15 @@ import kotlin.math.min
 import kotlin.math.sin
 
 private fun isRobolectricEnvironment(): Boolean =
-    Build.FINGERPRINT.contains("robolectric", ignoreCase = true) ||
+    robolectricOnClasspath() ||
+        Build.FINGERPRINT.contains("robolectric", ignoreCase = true) ||
         Build.HARDWARE.contains("robolectric", ignoreCase = true) ||
         CockpitHeroMedallionView::class.java.classLoader?.javaClass?.name?.contains("SandboxClassLoader") == true ||
         Thread.currentThread().contextClassLoader?.javaClass?.name?.contains("SandboxClassLoader") == true
+
+/** True only inside the Robolectric test sandbox (org.robolectric is on the test classpath). */
+private fun robolectricOnClasspath(): Boolean =
+    try { Class.forName("org.robolectric.Robolectric"); true } catch (_: Throwable) { false }
 
 private fun resolveDefaultPalette(context: Context): CoPlayPalette {
     val ta = context.obtainStyledAttributes(intArrayOf(R.attr.coplaySurface))
