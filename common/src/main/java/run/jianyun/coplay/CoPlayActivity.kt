@@ -132,7 +132,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     }
     private val hySiriKeys = HySiriKeys()
     private var hySiriBackgroundExpanded = false
-    private val handler = Handler(Looper.getMainLooper())
+    internal val handler = Handler(Looper.getMainLooper())
     internal var appNight = true
     override val currentAppNight: Boolean get() = appNight
     internal override var palette: CoPlayPalette = CoPlayPalette.DARK
@@ -155,8 +155,8 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     private var setupStep = SetupGuide.STEP_CONNECTION
     private var setupFromSettings = false
     private var customWheelKeysExpanded = false
-    private var audioTuningExpanded = false
-    private var settingsSectionFilter: Set<SettingsSection>? = null
+    internal var audioTuningExpanded = false
+    internal var settingsSectionFilter: Set<SettingsSection>? = null
     private var clusterSafeAreaDialog: Dialog? = null
     private var clusterContentRequestVersion = 0L
     private var pendingCarHotspotSetup = false
@@ -219,7 +219,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     private var bluetoothSettingsVisited = false
     private var initialLaunch = true
     private var notificationTransport = true
-    private var exportInProgress = false
+    internal var exportInProgress = false
     private var usbPermissionOperation: UsbPermissionSetup.Operation? = null
     private var usbPermissionDialog: AlertDialog? = null
     internal var usbPermissionOperationFactory: (Context) -> UsbPermissionSetup.Operation = {
@@ -228,7 +228,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     private var navigationStreamType = 14
     private var testToneTrack: AudioTrack? = null
     private var toneStop: Runnable? = null
-    private var exportButton: Button? = null
+    internal var exportButton: Button? = null
     private var rootScroll: ScrollView? = null
     private var settingsRailScroll: ScrollView? = null
     // Kept across renders so a rebuilt rail starts at the spacing that last fitted.
@@ -255,7 +255,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     /** The Settings category that opened the phone page, and the one to go back to. */
     private var backupOpenedFrom = SettingsCategory.ABOUT
     @Volatile private var backupSummary: String? = null
-    private var carButtonCard: LinearLayout? = null
+    internal var carButtonCard: LinearLayout? = null
     internal var hotspotStartupResult: CarHotspotTethering.Result? = null
     internal var hotspotStartupPhase: CarHotspotSetup.Phase? = null
     private var hotspotConnectSource: ConnectionTraceSource? = null
@@ -293,7 +293,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     private val bluetoothPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) choosePhone() else permissionHelp(getString(R.string.nearby_devices), getString(R.string.allow_nearby_devices_so_diplay_can_connect_to_your_paired))
     }
-    private val bluetoothAutoConnectPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    internal val bluetoothAutoConnectPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             if (CoPlayPreferences.phoneAddress(this) == null) choosePhone()
         } else {
@@ -453,7 +453,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         render()
     }
 
-    private fun openOverlayPermission() {
+    fun openOverlayPermission() {
         val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
         if (runCatching { startActivity(intent) }.isFailure) {
             android.widget.Toast.makeText(this, R.string.center_map_no_permission_screen, android.widget.Toast.LENGTH_LONG).show()
@@ -615,7 +615,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         if (hasFocus && AppLocale.enforce(this)) render()
     }
 
-    private fun applyFullscreenMode() {
+    fun applyFullscreenMode() {
         val multiWindow = Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = palette.systemBarIconsAreDark
@@ -1245,9 +1245,9 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.DISPLAY))
     }
 
-    private fun nightModeChoices() = carPlayNightModeChoices(AirPlayPersistence.isEcarxHeadUnit(this))
+    fun nightModeChoices() = carPlayNightModeChoices(AirPlayPersistence.isEcarxHeadUnit(this))
 
-    private fun nightModeLabels(modes: List<CarPlayNightMode>) = modes.map { mode ->
+    fun nightModeLabels(modes: List<CarPlayNightMode>) = modes.map { mode ->
         getString(when (mode) {
             CarPlayNightMode.SYSTEM -> R.string.carplay_night_system
             CarPlayNightMode.AMBIENT -> R.string.carplay_night_ambient
@@ -1278,7 +1278,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.DIAGNOSTICS))
     }
 
-    private fun showPermissionCheck() {
+    fun showPermissionCheck() {
         val body = column().apply { setPadding(dp(GROUP_GAP_DP), dp(CONTROL_GAP_DP), dp(GROUP_GAP_DP), dp(CONTROL_GAP_DP)) }
         fun refresh() {
             body.removeAllViews()
@@ -1677,540 +1677,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         }
     }
 
-    private fun allSettingsSections(content: LinearLayout) {
-        filteredSection(content, SettingsSection.CARPLAY_CONTROLS,
-            getString(R.string.carplay_controls), R.drawable.ic_dp_controls) { card ->
-            val gestureFingers = listOf(0, 2, 3, 4)
-            choice(card, getString(R.string.settings_gesture_fingers_label),
-                gestureFingers.map { if (it == 0) getString(R.string.settings_gesture_disabled) else getString(R.string.settings_gesture_fingers_option, it) },
-                gestureFingers.indexOf(AirPlayPersistence.loadSettingsGestureFingers(this)).coerceAtLeast(0),
-                reconnects = false) {
-                AirPlayPersistence.saveSettingsGestureFingers(this, gestureFingers[it])
-            }
-            card.addView(label(getString(R.string.settings_gesture_fingers_hint), 14, MUTED).apply {
-                setPadding(0, dp(10), 0, 0)
-            })
-
-        }
-        filteredSection(content, SettingsSection.WHEEL_KEYS,
-            getString(R.string.settings_wheel_keys), R.drawable.ic_dp_controls, ::wheelKeysSettings)
-        filteredSection(content, SettingsSection.CONNECTION_SETUP,
-            getString(R.string.connection_setup), R.drawable.ic_dp_connection) { card ->
-            if (searchIndexSink == null) checkHotspotOnEntry()
-            wirelessLinkControls(card)
-        }
-        filteredSection(content, SettingsSection.AUTHENTICATION,
-            getString(R.string.mfi_certificate_signing_target), R.drawable.ic_dp_connection) { card ->
-            val mfiTargets = listOf(MfiTarget.LOCAL, MfiTarget.USB_CH341)
-            val storedMfiTarget = AirPlayPersistence.loadMfiTarget(this)
-            if (storedMfiTarget in mfiTargets) {
-                choice(card, getString(R.string.mfi_certificate_signing_target), listOf(
-                    getString(R.string.local_offline),
-                    getString(R.string.usb_ch341),
-                ), mfiTargets.indexOf(storedMfiTarget)) { index ->
-                    val target = mfiTargets[index]
-                    AirPlayPersistence.saveMfiTarget(this, target)
-                    setupError = authenticationSetupError(target)
-                    render()
-                }
-                card.addView(label(getString(R.string.settings_mfi_target_description), 14, MUTED))
-            }
-        }
-        filteredSection(content, SettingsSection.MFI_IDENTITY,
-            getString(R.string.settings_mfi_identity_title), R.drawable.ic_dp_connection) { card ->
-            val installed = MfiIdentityStore.installed(noBackupFilesDir)
-            val statusRow = row().apply { gravity = Gravity.CENTER_VERTICAL }
-            statusRow.addView(
-                CoPlaySurfaceViews.createStatusBadge(
-                    context = this,
-                    label = getString(if (installed) R.string.home_identity_ready else R.string.home_identity_missing),
-                    dotColor = if (installed) READY else WARNING,
-                    textColor = if (installed) READY else WARNING,
-                    fillColor = if (installed) palette.successSoft else palette.warningSoft,
-                ),
-                LinearLayout.LayoutParams(-2, -2),
-            )
-            statusRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-            statusRow.addView(
-                compactActionButton(getString(R.string.settings_mfi_identity_import), primary = !installed) {
-                    pendingMfiIdentityFile = null
-                    chooseMfiIdentityFiles()
-                },
-                LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(12) },
-            )
-            card.addView(statusRow)
-        }
-        filteredSection(content, SettingsSection.DIAGNOSTICS,
-            getString(R.string.diagnostics), R.drawable.ic_dp_diagnostics) { card ->
-            val row1 = row()
-            row1.addView(
-                button(getString(R.string.settings_permission_check), false) { showPermissionCheck() }.apply { textSize = 16f },
-                LinearLayout.LayoutParams(0, dp(52), 1f),
-            )
-            exportButton = button(if (exportInProgress) getString(R.string.saving_report) else getString(R.string.save_diagnostic_report), false) {
-                saveReportToDownloads()
-            }.apply { isEnabled = !exportInProgress; textSize = 16f }
-            row1.addView(exportButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(12) })
-            card.addView(row1)
-
-            val row2 = row()
-            row2.addView(
-                button(getString(R.string.choose_save_location), false) { chooseReportDestination() }.apply { textSize = 16f },
-                LinearLayout.LayoutParams(0, dp(52), 1f),
-            )
-            row2.addView(
-                button(getString(R.string.settings_report_on_phone), false) { openBackup() }.apply { textSize = 16f },
-                LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(12) },
-            )
-            card.addView(row2)
-
-            val destination = getString(R.string.reports_save_to_downloads_diplay)
-            card.addView(label(destination + getString(R.string.nothing_is_sent_automatically_protocol_payloads_and_creden), 14, MUTED).apply { setPadding(0, dp(12), 0, 0) })
-
-        }
-        filteredSection(content, SettingsSection.AUTOMATIC_CONNECTION,
-            getString(R.string.automatic_connection), R.drawable.ic_dp_automation) { card ->
-            toggle(card, getString(R.string.connect_when_diplay_opens), getString(R.string.default_connection_description), CoPlayPreferences.autoConnect(this)) { CoPlayPreferences.saveAutoConnect(this, it) }
-            toggle(card, getString(R.string.connect_when_iphone_bluetooth_connects),
-                getString(R.string.connect_when_iphone_bluetooth_connects_description),
-                CoPlayPreferences.connectOnPhoneBluetooth(this)) { enabled ->
-                CoPlayPreferences.saveConnectOnPhoneBluetooth(this, enabled)
-                if (enabled && Build.VERSION.SDK_INT >= 31 &&
-                    checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-                    bluetoothAutoConnectPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
-                } else if (enabled && CoPlayPreferences.phoneAddress(this) == null) choosePhone()
-            }
-            val connectionModes = DefaultConnectionMode.entries
-            choice(card, getString(R.string.default_connection_mode), listOf(
-                getString(R.string.default_connection_last_used),
-                getString(R.string.default_connection_wireless),
-                getString(R.string.default_connection_usb)
-            ), connectionModes.indexOf(CoPlayPreferences.defaultConnectionMode(this)), reconnects = false) {
-                CoPlayPreferences.saveDefaultConnectionMode(this, connectionModes[it])
-            }
-            toggle(card,
-                getString(R.string.settings_usb_auto_takeover),
-                getString(R.string.settings_usb_auto_takeover_description),
-                AirPlayPersistence.loadUsbAutoTakeover(this)) { enabled ->
-                AirPlayPersistence.saveUsbAutoTakeover(this, enabled)
-            }
-            toggle(card, getString(R.string.open_after_the_car_starts),
-                getString(R.string.availability_depends_on_your_head_unit_s_startup_settings),
-                AirPlayPersistence.loadAutoStartOnBoot(this)) {
-                AirPlayPersistence.saveAutoStartOnBoot(this, it)
-            }
-            val autoConfirmActive = UsbPermissionSetup.Permission.ACCESSIBILITY.granted(this)
-            toggle(
-                card,
-                getString(R.string.usb_auto_confirm_title),
-                getString(R.string.usb_auto_confirm_subtitle),
-                autoConfirmActive,
-            ) { enabled ->
-                if (enabled) promptEnableUsbAutoConfirm()
-                else {
-                    if (!UsbAutoConfirmService.openSettings(this)) toast(getString(R.string.wheel_keys_no_settings))
-                    render()
-                }
-            }
-            if (!autoConfirmActive) {
-                card.addView(
-                    button(
-                        getString(R.string.btn_auto_apply_permissions),
-                        true,
-                    ) {
-                        autoApplyPermissions()
-                    },
-                    matchButton(8, 54),
-                )
-            } else {
-                card.addView(label(getString(R.string.usb_auto_confirm_active_hint), 14, READY).apply {
-                    setPadding(0, dp(4), 0, dp(8))
-                })
-            }
-            card.addView(button(chooseIphoneTitle(), false) { choosePhone() }, matchButton(12, 60))
-        }
-        filteredSection(content, SettingsSection.DISPLAY_AND_PERFORMANCE,
-            getString(R.string.display_and_performance), R.drawable.ic_dp_display) { card ->
-            val nightModes = nightModeChoices()
-            val nightMode = AirPlayPersistence.loadCarPlayNightMode(this)
-            // Outside light prefers the car's body twilight sensor; the lux threshold only applies
-            // to Android's own light sensor, which this head unit does not have.
-            val outsideUsesTwilight = run.jianyun.coplay.hud.EcarxTwilightSensor.supported(this)
-            val ambientControls = column().apply {
-                visibility = if (nightMode == CarPlayNightMode.AMBIENT) View.VISIBLE else View.GONE
-            }
-            val vehicleControls = column().apply {
-                visibility = if (nightMode == CarPlayNightMode.VEHICLE) View.VISIBLE else View.GONE
-            }
-            val scheduleControls = column().apply {
-                visibility = if (nightMode == CarPlayNightMode.SCHEDULE) View.VISIBLE else View.GONE
-            }
-            choice(
-                card,
-                getString(R.string.carplay_night_mode),
-                nightModeLabels(nightModes),
-                nightModes.indexOf(nightMode),
-                reconnects = false,
-            ) { index ->
-                AirPlayPersistence.saveCarPlayNightMode(this, nightModes[index])
-                ambientControls.visibility = if (nightModes[index] == CarPlayNightMode.AMBIENT) View.VISIBLE else View.GONE
-                vehicleControls.visibility = if (nightModes[index] == CarPlayNightMode.VEHICLE) View.VISIBLE else View.GONE
-                scheduleControls.visibility = if (nightModes[index] == CarPlayNightMode.SCHEDULE) View.VISIBLE else View.GONE
-                handler.post(::checkForAppearanceChange)
-            }
-            card.addView(label(getString(R.string.carplay_night_time_note), 14, MUTED).apply {
-                setPadding(0, 0, 0, dp(18))
-            })
-            val outsideHint = if (outsideUsesTwilight) R.string.settings_carplay_night_outside_twilight_hint
-            else R.string.carplay_night_ambient_hint
-            ambientControls.addView(label(getString(outsideHint), 14, MUTED).apply {
-                setPadding(0, 0, 0, dp(18))
-            })
-            if (!outsideUsesTwilight) ambientLightThresholdControl(ambientControls)
-            nightDelaySettingControl(ambientControls, R.string.ambient_delay_title, R.string.ambient_delay_hint,
-                0..60, 0, R.string.ambient_delay_summary, { AirPlayPersistence.loadAmbientDelaySeconds(this) },
-                save = { AirPlayPersistence.saveAmbientDelaySeconds(this, it) })
-            card.addView(ambientControls)
-            vehicleControls.addView(label(getString(R.string.carplay_night_vehicle_hint), 14, MUTED).apply {
-                setPadding(0, 0, 0, dp(18))
-            })
-            card.addView(vehicleControls)
-            scheduleControls.addView(label(getString(R.string.carplay_night_schedule_hint), 14, MUTED).apply {
-                setPadding(0, 0, 0, dp(18))
-            })
-            scheduleTimeControl(scheduleControls, start = true)
-            scheduleTimeControl(scheduleControls, start = false)
-            card.addView(scheduleControls)
-            val pictureRow = row().apply {
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(60)
-                setPadding(dp(18), dp(12), dp(14), dp(12))
-                isClickable = true
-                isFocusable = true
-                background = RippleDrawable(
-                    ColorStateList.valueOf(RIPPLE),
-                    CoPlaySurfaceViews.surfaceDrawable(this@CoPlayActivity, palette.surfaceElevated, palette.divider, 12),
-                    GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() },
-                )
-                foreground = focusRing(12)
-                setOnClickListener {
-                    OwnScreenStart.start(this@CoPlayActivity, CarPlayScreen.intent(this@CoPlayActivity)
-                        .putExtra("picture_controls", true).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-                }
-                val infoCol = column().apply {
-                    addView(label(getString(R.string.picture_adjustments), 17, TEXT, true))
-                    addView(label(getString(R.string.quick_control_subtitle_picture), 14, MUTED).apply {
-                        setPadding(0, dp(2), 0, 0)
-                    })
-                }
-                addView(infoCol, LinearLayout.LayoutParams(0, -2, 1f))
-                addView(
-                    ImageView(this@CoPlayActivity).apply {
-                        setImageResource(R.drawable.ic_dp_chevron)
-                        imageTintList = ColorStateList.valueOf(ACCENT)
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    },
-                    LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginStart = dp(12) },
-                )
-            }
-            searchIndexSink?.add(getString(R.string.picture_adjustments))
-            card.addView(pictureRow)
-            carPlaySizeControl(card)
-            resolutionSettingControl(
-                card, R.string.resolution, R.string.custom_resolution_hint,
-                CarPlayDisplayScale.MIN_PERCENT..CarPlayDisplayScale.MAX_PERCENT, 100,
-                R.string.custom_resolution_summary,
-                { AirPlayPersistence.loadDisplayScalePercent(this) }, reconnects = true,
-                save = { AirPlayPersistence.saveDisplayScalePercent(this, it) },
-            )
-            frameRateControl(card)
-            carPlayDockControl(card)
-            addSystemBarControls(
-                hideTopBar = AirPlayPersistence.loadHideTopBar(this),
-                hideBottomBar = AirPlayPersistence.loadHideBottomBar(this),
-                onHideTopBarChanged = { enabled ->
-                    AirPlayPersistence.saveHideTopBar(this, enabled)
-                    applyFullscreenMode()
-                },
-                onHideBottomBarChanged = { enabled ->
-                    AirPlayPersistence.saveHideBottomBar(this, enabled)
-                    applyFullscreenMode()
-                },
-            ) { labelRes, checked, onChanged ->
-                val descriptionRes = if (labelRes == R.string.hide_the_status_bar) {
-                    R.string.settings_hide_status_bar_description
-                } else {
-                    R.string.settings_hide_navigation_bar_description
-                }
-                toggle(card, getString(labelRes), getString(descriptionRes), checked, save = onChanged)
-            }
-        }
-        if (settingsSectionFilter?.contains(SettingsSection.ECARX_CLUSTER_DISPLAY) != false &&
-            run.jianyun.coplay.hud.EcarxCapabilities.detect(this).identified) filteredSection(content,
-            SettingsSection.ECARX_CLUSTER_DISPLAY, getString(R.string.settings_ecarx_cluster_display),
-            R.drawable.ic_dp_display) { card ->
-            lateinit var safeAreaButton: Button
-            safeAreaButton = button(getString(R.string.settings_ecarx_cluster_safe_area) + VALUE_SEPARATOR +
-                getString(if (AirPlayPersistence.loadClusterSafeAreaRect(this) == null)
-                    R.string.settings_ecarx_cluster_safe_area_default else R.string.settings_ecarx_cluster_safe_area_custom),
-                false) { openClusterSafeAreaEditor(safeAreaButton) }
-            safeAreaButton.tag = R.string.settings_ecarx_cluster_safe_area
-            safeAreaButton.minHeight = dp(CONTROL_HEIGHT_DP)
-            card.addView(safeAreaButton, LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(SETTINGS_BLOCK_GAP_DP)
-            })
-        }
-        filteredSection(content, SettingsSection.EXPERIMENTAL_DISPLAY,
-            getString(R.string.settings_experimental_display), R.drawable.ic_dp_display) { card ->
-            toggle(card, getString(R.string.settings_fps_counter), getString(R.string.settings_fps_counter_description),
-                AirPlayPersistence.loadFpsCounter(this)) { AirPlayPersistence.saveFpsCounter(this, it) }
-            toggle(card, getString(R.string.right_hand_drive), getString(R.string.place_carplay_s_controls_closer_to_the_driver), AirPlayPersistence.loadRightHandDrive(this)) { AirPlayPersistence.saveRightHandDrive(this, it); markReconnectNeeded() }
-            if (AirPlayPersistence.isEcarxHeadUnit(this)) {
-                toggle(card, getString(R.string.settings_ecarx_cluster_mirror_main),
-                    getString(R.string.settings_ecarx_cluster_mirror_main_description),
-                    EcarxOutputSettings.mirrorMainScreen(this)) { enabled ->
-                    EcarxOutputSettings.setMirrorMainScreen(this, enabled)
-                    markReconnectNeeded()
-                }
-            }
-            card.addView(button(getString(R.string.settings_hotspot_probe_title), false, ::openHotspotProbe),
-                matchButton(SETTINGS_BLOCK_GAP_DP, CONTROL_HEIGHT_DP))
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                toggle(card, getString(R.string.launcher_map_sharing),
-                    getString(R.string.launcher_map_sharing_description),
-                    AirPlayPersistence.loadLauncherMapSharing(this)) {
-                    AirPlayPersistence.saveLauncherMapSharing(this, it)
-                    if (!AirPlayPersistence.isEcarxHeadUnit(this) && !AirPlayPersistence.loadLauncherMapSharing(this)) {
-                        markReconnectNeeded()
-                    }
-                }
-            }
-        }
-        // Opt-in controls that can cost sound or video on some head units.
-        filteredSection(content, SettingsSection.MEDIA_OUTPUT,
-            getString(R.string.settings_media_output_mode), R.drawable.ic_dp_audio) { card ->
-            val modes = listOf(MediaSessionMode.ECARX, MediaSessionMode.ANDROID)
-            segments(card, getString(R.string.settings_media_output_mode), listOf(
-                getString(R.string.settings_media_output_ecarx),
-                getString(R.string.settings_media_output_android),
-            ), modes.indexOf(MediaSessionSettings.mode(this))) {
-                MediaSessionSettings.setMode(this, modes[it])
-                render()
-                markReconnectNeeded()
-            }
-            card.addView(label(getString(R.string.settings_media_output_description), 14, MUTED))
-            if (MediaSessionSettings.mode(this) == MediaSessionMode.ANDROID) {
-                toggle(card, getString(R.string.settings_hy_artwork_broadcast),
-                    getString(R.string.settings_hy_artwork_broadcast_description),
-                    MediaSessionSettings.hyArtworkBroadcast(this)) {
-                    MediaSessionSettings.setHyArtworkBroadcast(this, it)
-                }
-            }
-            // The door and engine triggers need the car's signals, so only ECARX head units offer them.
-            if (run.jianyun.coplay.hud.EcarxVehicleSignalProbe.supported(this)) {
-                for ((trigger, title, description) in listOf(
-                    Triple(MusicPauseTrigger.DOOR, R.string.settings_music_pause_door, R.string.settings_music_pause_door_description),
-                    Triple(MusicPauseTrigger.ENGINE_OFF, R.string.settings_music_pause_engine_off, R.string.settings_music_pause_engine_off_description),
-                )) {
-                    toggle(card, getString(title), getString(description), MusicPauseSettings.enabled(this, trigger)) {
-                        MusicPauseSettings.setEnabled(this, trigger, it)
-                    }
-                }
-            }
-        }
-        filteredSection(content, SettingsSection.ADVANCED_MEDIA,
-            getString(R.string.settings_advanced_media), R.drawable.ic_dp_advanced) { card ->
-            toggle(card, getString(R.string.efficient_video), getString(R.string.use_hevc_leave_off_for_the_widest_head_unit_compatibility), AirPlayPersistence.loadHevcEnabled(this)) {
-                AirPlayPersistence.saveHevcEnabled(this, it)
-                markReconnectNeeded()
-                render()
-            }
-            val hevc = AirPlayPersistence.loadHevcEnabled(this)
-            toggle(card, getString(R.string.settings_direct_video_output),
-                getString(R.string.settings_direct_video_output_description),
-                AirPlayPersistence.loadDirectVideoOutput(this)) {
-                AirPlayPersistence.saveDirectVideoOutput(this, it)
-                reconnectIfRunning()
-            }
-            toggle(card, getString(R.string.settings_native_wired_data_path),
-                getString(R.string.settings_native_wired_data_path_description),
-                AirPlayPersistence.loadNativeWiredDataPath(this)) {
-                AirPlayPersistence.saveNativeWiredDataPath(this, it)
-                markReconnectNeeded()
-            }
-            toggle(card, getString(R.string.settings_low_latency_decoder),
-                getString(R.string.settings_low_latency_decoder_description),
-                AirPlayPersistence.loadLowLatencyDecoder(this)) {
-                AirPlayPersistence.saveLowLatencyDecoder(this, it)
-                markReconnectNeeded()
-            }
-            toggle(card, getString(R.string.call_echo_cancellation), getString(R.string.call_echo_cancellation_description),
-                AirPlayPersistence.loadCallEchoCancellation(this)) {
-                AirPlayPersistence.saveCallEchoCancellation(this, it)
-                markReconnectNeeded()
-            }
-            toggle(card, getString(R.string.call_voice_filter), getString(R.string.call_voice_filter_description),
-                AirPlayPersistence.loadCallVoiceFilter(this)) {
-                AirPlayPersistence.saveCallVoiceFilter(this, it)
-                markReconnectNeeded()
-            }
-            toggle(card, getString(R.string.phone_audio_route), getString(R.string.phone_audio_route_description),
-                PhoneAudioRouteSettings.carPlayCalls(this)) {
-                PhoneAudioRouteSettings.setCarPlayCalls(this, it)
-                PhoneAudioRoute.settingsChanged(this)
-            }
-            toggle(card, getString(R.string.phone_audio_route_apps), getString(R.string.phone_audio_route_apps_description),
-                PhoneAudioRouteSettings.voipApps(this)) {
-                PhoneAudioRouteSettings.setVoipApps(this, it)
-                PhoneAudioRoute.settingsChanged(this)
-                // The watcher for other apps' calls needs CoPlay running outside a CarPlay session too, which
-                // the accessibility service provides.
-                if (it && !WheelKeyService.connected()) {
-                    Thread({ WheelKeyService.enable(this) }, "coplay-phone-audio-enable").start()
-                }
-            }
-            audioFocusControls(card)
-            if (resources.getBoolean(R.bool.config_advanced_audio_channel_mapping)) {
-                toggle(card, getString(R.string.advanced_audio_channel_mapping),
-                    getString(R.string.use_usage_content_type_routing_instead_of_stream_type),
-                    AirPlayPersistence.loadAdvancedAudioChannelMapping(this)) {
-                    AirPlayPersistence.saveAdvancedAudioChannelMapping(this, it)
-                    markReconnectNeeded()
-                }
-            }
-            toggle(card, getString(R.string.main_buffered_audio), getString(R.string.main_buffered_audio_description),
-                AirPlayPersistence.loadMainBufferedAudio(this)) {
-                AirPlayPersistence.saveMainBufferedAudio(this, it)
-                reconnectIfRunning()
-            }
-            toggle(card, getString(R.string.settings_speech_without_low_rates), getString(R.string.settings_speech_without_low_rates_description),
-                AirPlayPersistence.loadSpeechWithout8And16Khz(this)) {
-                AirPlayPersistence.saveSpeechWithout8And16Khz(this, it)
-                reconnectIfRunning()
-            }
-            toggle(card, getString(R.string.settings_call_at_call_rate), getString(R.string.settings_call_at_call_rate_description),
-                AirPlayPersistence.loadCallAtCallRate(this)) {
-                AirPlayPersistence.saveCallAtCallRate(this, it)
-                markReconnectNeeded()
-            }
-        }
-        filteredSection(content, SettingsSection.CAR_BUTTON,
-            getString(R.string.car_button_in_carplay), R.drawable.ic_dp_car) { card -> carButtonCard = card; carButtonControls(card) }
-        filteredSection(content, SettingsSection.AUDIO_ROUTING,
-            getString(R.string.audio_routing), R.drawable.ic_dp_audio) { card ->
-            val followsIphone = AirPlayPersistence.loadNavigationFollowsIphone(this)
-            if (run.jianyun.coplay.hud.EcarxCapabilities.detect(this).identified) {
-                toggle(card, getString(R.string.settings_navigation_follows_iphone),
-                    getString(R.string.settings_navigation_follows_iphone_description), followsIphone) {
-                    AirPlayPersistence.saveNavigationFollowsIphone(this, it)
-                    markReconnectNeeded()
-                    render()
-                }
-            }
-            // The car's own navigation volume sets the prompts then.
-            if (!followsIphone) {
-                val gainSlider = overlaySliderRow(
-                    getString(R.string.settings_navigation_attenuation),
-                    (run.jianyun.coplay.media.NavigationAudioGain.MIN_DB..
-                        run.jianyun.coplay.media.NavigationAudioGain.MAX_DB).toList(),
-                    AirPlayPersistence.loadNavigationAudioAttenuationDb(this),
-                ) { db -> getString(R.string.settings_navigation_attenuation_value, db) }
-                val gainTitle = getString(R.string.settings_navigation_attenuation)
-                gainSlider.slider.contentDescription = gainTitle + ": " +
-                    getString(R.string.settings_navigation_attenuation_value,
-                        AirPlayPersistence.loadNavigationAudioAttenuationDb(this))
-                gainSlider.onSave = { db ->
-                    AirPlayPersistence.saveNavigationAudioAttenuationDb(this, db)
-                    CarPlayBackgroundSession.snapshot()?.sink?.setNavigationAttenuationDb(db)
-                    gainSlider.slider.contentDescription = gainTitle + ": " +
-                        getString(R.string.settings_navigation_attenuation_value, db)
-                }
-                card.addView(gainSlider)
-                card.addView(label(getString(R.string.settings_navigation_attenuation_description), 14, MUTED).apply {
-                    setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
-                })
-            }
-            settingsDetails(card, R.string.settings_audio_tuning, audioTuningExpanded, { audioTuningExpanded = it }) { details ->
-                mediaChannelControl(details)
-                if (!followsIphone) navigationChannelControl(details)
-                musicBufferChoice(details, wireless = true)
-                musicBufferChoice(details, wireless = false)
-                val mediaYieldToggle = toggle(details, getString(R.string.settings_bluetooth_media_yield),
-                    getString(R.string.settings_bluetooth_media_yield_description),
-                    CarBluetoothProfileGuard.mediaOnlyEnabled(this),
-                    enabled = !AirPlayPersistence.loadCarBluetoothAudio(this)) {
-                    CarBluetoothProfileGuard.saveMediaOnlyEnabled(this, it)
-                    markReconnectNeeded()
-                }
-                toggle(details, getString(R.string.settings_car_bluetooth_audio), getString(R.string.settings_car_bluetooth_audio_description),
-                    AirPlayPersistence.loadCarBluetoothAudio(this)) {
-                    AirPlayPersistence.saveCarBluetoothAudio(this, it)
-                    mediaYieldToggle.isEnabled = !it
-                    reconnectIfRunning()
-                }
-            }
-        }
-        filteredSection(content, SettingsSection.NAVIGATION_WHEEL,
-            getString(R.string.settings_navigation_wheel_volume), R.drawable.ic_dp_audio) { card ->
-            navigationWheelControls(card)
-        }
-        filteredSection(content, SettingsSection.LOCATION,
-            getString(R.string.location), R.drawable.ic_dp_navigation) { card ->
-            toggle(card, getString(R.string.report_location_to_iphone),
-                getString(R.string.sends_precise_android_location_as_carplay_gps_data_when_th),
-                AirPlayPersistence.loadLocationReportingEnabled(this), save = ::onLocationReportingChanged)
-            card.addView(label(getString(R.string.location_reporting_reconnects), 14, MUTED))
-        }
-        // The ECARX (亿咖通) instrument-cluster output. It serves the turn-by-turn guidance goal, so it
-        // shares the Navigation category with the location card.
-        if (settingsSectionFilter?.contains(SettingsSection.LOCATION) != false &&
-            run.jianyun.coplay.hud.EcarxCapabilities.detect(this).identified) filteredSection(content, SettingsSection.LOCATION,
-            getString(R.string.ecarx_navigation), R.drawable.ic_dp_navigation) { card ->
-            ecarxNavigationOutputs(card)
-        }
-        // A launcher shortcut. Some head units' launchers list only their own cards, so a normally
-        // installed app never appears on the home screen; this app draws its own way back instead (#650).
-        filteredSection(content, SettingsSection.LAUNCHER_BUBBLE,
-            getString(R.string.settings_launcher_bubble), R.drawable.ic_dp_bubble) { card ->
-            toggle(card, getString(R.string.settings_launcher_bubble),
-                getString(R.string.settings_launcher_bubble_description),
-                AirPlayPersistence.loadLauncherBubble(this)) { enabled ->
-                AirPlayPersistence.saveLauncherBubble(this, enabled)
-                if (enabled && !LauncherBubble.permitted(this)) openOverlayPermission()
-                if (!enabled) LauncherBubble.hide()
-            }
-            if (AirPlayPersistence.loadLauncherBubble(this)) {
-                val sizes = LauncherBubbleLayout.sizePercents
-                choice(card, getString(R.string.settings_launcher_bubble_size),
-                    sizes.map { getString(R.string.percent_value, it) },
-                    sizes.indexOf(AirPlayPersistence.loadLauncherBubbleSize(this)), reconnects = false) {
-                    AirPlayPersistence.saveLauncherBubbleSize(this, sizes[it])
-                }
-                val overlay = LauncherBubble.permitted(this)
-                card.addView(label(if (overlay) getString(R.string.center_map_overlay_allowed)
-                    else getString(R.string.center_map_overlay_missing), 14, if (overlay) MUTED else WARNING))
-            }
-        }
-        filteredSection(content, SettingsSection.PERMISSIONS_AND_HELP,
-            getString(R.string.permissions_and_connection_help), R.drawable.ic_dp_permissions) { card ->
-            card.addView(label(getString(R.string.nearby_devices_connects_your_iphone_microphone_enables_sir), 15, MUTED))
-            val actions = row()
-            actions.addView(
-                button(getString(R.string.app_permissions), false) { openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }.apply { textSize = 15f },
-                LinearLayout.LayoutParams(0, dp(52), 1f),
-            )
-            actions.addView(
-                button(getString(R.string.bluetooth_settings), false) { openBluetoothSettings() }.apply { textSize = 15f },
-                LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(10) },
-            )
-            actions.addView(
-                button(getString(R.string.wireless_connection_help), false) { wirelessHelp() }.apply { textSize = 15f },
-                LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(10) },
-            )
-            card.addView(actions)
-        }
-        languageSettings(content)
-    }
 
     private fun about(content: LinearLayout) {
         settingsPageTitle(content, getString(R.string.settings_system_about))
@@ -2318,7 +1784,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         content.addView(labBar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
     }
 
-    private fun openBackup(from: SettingsCategory = SettingsCategory.ABOUT) {
+    fun openBackup(from: SettingsCategory = SettingsCategory.ABOUT) {
         backupOpenedFrom = from
         page = "backup"
         render()
@@ -2417,7 +1883,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         })
     }
 
-    private fun authenticationSetupError(target: MfiTarget): String? =
+    fun authenticationSetupError(target: MfiTarget): String? =
         runCatching { CoPlayBootstrap.ensure(this, target) }.exceptionOrNull()?.let {
             android.util.Log.e("CoPlaySetup", "CarPlay authentication could not be loaded", it)
             getString(if (it is MfiIdentityStore.Missing) R.string.setup_error_auth_missing else R.string.setup_error_auth)
@@ -2580,7 +2046,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     fun openWriteSettingsAccess() =
         openSystem(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
 
-    private fun openHotspotProbe() {
+    fun openHotspotProbe() {
         if (hotspotProbeDialog?.isShowing == true) return
         val controls = hotspotProbeControls ?: HotspotProbeControls(this,
             connectionBusy = { CarPlayBackgroundSession.hasSession() || projectionRequested || hotspotStartupRunning ||
@@ -2685,7 +2151,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     private fun autoHotspotWanted(): Boolean = CarHotspotSettings.enabled(this) &&
         (pendingCarHotspotSetup || AirPlayPersistence.loadWirelessHotspotMode(this) == WirelessHotspotMode.MANUAL)
 
-    private fun checkHotspotOnEntry() {
+    fun checkHotspotOnEntry() {
         if (hotspotEntryChecked) return
         hotspotEntryChecked = true
         handler.post {
@@ -2826,7 +2292,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     }
 
     /** Opens the head unit's Bluetooth screen, falling back to the standard settings page. */
-    private fun openBluetoothSettings() = openSystem(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+    fun openBluetoothSettings() = openSystem(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
 
     fun openCarWifiSettings() {
         val tether = "com.android.settings.WIFI_TETHER_SETTINGS"
@@ -2918,7 +2384,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     }
 
     /** "Choose iPhone · <name>" once an iPhone is chosen. Before that there is no name to show, only "Choose iPhone". */
-    private fun chooseIphoneTitle(): String =
+    fun chooseIphoneTitle(): String =
         if (CoPlayPreferences.phoneAddress(this) == null) getString(R.string.choose_iphone)
         else "${getString(R.string.choose_iphone_prefix)}${CoPlayPreferences.phoneName(this)}"
 
@@ -3007,7 +2473,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         }
     }
 
-    private fun wirelessLinkControls(parent: LinearLayout) {
+    fun wirelessLinkControls(parent: LinearLayout) {
         val mode = if (pendingCarHotspotSetup) WirelessHotspotMode.MANUAL else AirPlayPersistence.loadWirelessHotspotMode(this)
         val modes = listOf(WirelessHotspotMode.MANUAL, WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.EXISTING_WIFI)
         val titles = listOf(getString(R.string.settings_built_in_car_hotspot_recommended), getString(R.string.wifi_direct), getString(R.string.existing_wifi_title))
@@ -3225,7 +2691,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         })
     }
 
-    private fun mediaChannelControl(parent: LinearLayout) {
+    fun mediaChannelControl(parent: LinearLayout) {
         val summary: (Int) -> String = {
             getString(R.string.contrib_audio_home_choice_summary, getString(R.string.contrib_audio_home_media_channel_label), CoPlayFormatters.channelLabel(it))
         }
@@ -3241,7 +2707,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         parent.addView(control, matchButton(12, 60))
     }
 
-    private fun navigationChannelControl(parent: LinearLayout) {
+    fun navigationChannelControl(parent: LinearLayout) {
         val summary: (Int) -> String = {
             getString(R.string.contrib_audio_home_choice_summary, getString(R.string.contrib_audio_home_nav_channel_label), CoPlayFormatters.channelLabel(it))
         }
@@ -3456,7 +2922,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     }
 
     // "Left 20 %", "Centre · default", "Down 10 %": a signed step reads as a direction and a distance.
-    private fun overlaySliderRow(title: String, values: List<Int>, current: Int, describe: (Int) -> String): OverlaySliderRow =
+    fun overlaySliderRow(title: String, values: List<Int>, current: Int, describe: (Int) -> String): OverlaySliderRow =
         OverlaySliderRow(this, title, values, current, describe)
 
     private fun overlayOffsetLabel(percent: Int, negative: String, positive: String, centre: Int): String {
@@ -3468,7 +2934,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         }
     }
 
-    private fun promptEnableUsbAutoConfirm() {
+    fun promptEnableUsbAutoConfirm() {
         if (UsbPermissionSetup.Permission.ACCESSIBILITY.granted(this)) {
             toast(getString(R.string.usb_auto_confirm_status_on))
             return
@@ -3502,7 +2968,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         dialog?.dismiss()
     }
 
-    private fun autoApplyPermissions() {
+    fun autoApplyPermissions() {
         if (usbPermissionOperation != null || isFinishing || isDestroyed) return
         SettingsActionDiagnostics.record(applicationContext, SettingsActionDiagnostics.Action.USB_PERMISSIONS,
             "phase=begin before=${UsbPermissionSetup.snapshot(this)}")
@@ -3575,7 +3041,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     }
 
     /** Optional guidance-volume routing through the existing wheel service. */
-    private fun navigationWheelControls(card: LinearLayout) {
+    fun navigationWheelControls(card: LinearLayout) {
         toggle(card, getString(R.string.settings_navigation_wheel_volume), getString(R.string.settings_navigation_wheel_volume_description),
             NavigationWheelSettings.enabled(this)) {
             NavigationWheelSettings.setEnabled(this, it)
@@ -3599,7 +3065,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         }, matchButton(10, 56))
     }
 
-    private fun wheelKeysSettings(card: LinearLayout) {
+    fun wheelKeysSettings(card: LinearLayout) {
         val app = applicationContext
         settingsQuery(card, { EcarxHicarControl.state(app) }) { target, hicar ->
             if (hicar == null) return@settingsQuery
@@ -3982,7 +3448,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     }
 
     /** Guidance output and initial instrument-map visibility are independent choices. */
-    private fun ecarxNavigationOutputs(card: LinearLayout) {
+    fun ecarxNavigationOutputs(card: LinearLayout) {
         toggle(card, getString(R.string.ecarx_navigation_on_instrument_cluster),
             getString(R.string.ecarx_navigation_on_instrument_cluster_description),
             EcarxOutputSettings.enabled(this)) {
@@ -4015,7 +3481,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
 
     }
 
-    private fun openClusterSafeAreaEditor(setting: Button) {
+    fun openClusterSafeAreaEditor(setting: Button) {
         clusterSafeAreaDialog?.dismiss()
         val saved = AirPlayPersistence.loadClusterSafeAreaRect(this)
         val insets = CarPlayClusterDisplay.ECARX_SAFE_AREA
@@ -4127,12 +3593,12 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
 
     // The cluster screen is described at connection time, so a running session reconnects over
     // its current link. The position choices need no call: getString(R.string.apply_and_reconnect) already does it.
-    private fun reconnectIfRunning() {
+    fun reconnectIfRunning() {
         if (CarPlayBackgroundSession.hasSession()) connect(AirPlayPersistence.loadWirelessEnabled(this))
     }
 
     // Saved without dropping CarPlay; the reconnect bar lets the driver choose when.
-    private fun markReconnectNeeded() {
+    fun markReconnectNeeded() {
         CarPlayBackgroundSession.snapshot()?.controller?.let(PendingReconnect::mark)
         refreshReconnectBar()
     }
@@ -4155,7 +3621,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         refreshReconnectBar()
     }
 
-    private fun onLocationReportingChanged(enabled: Boolean) {
+    fun onLocationReportingChanged(enabled: Boolean) {
         if (enabled && !hasPreciseLocation()) {
             // Keep the switch off until precise location is actually granted.
             render()
@@ -4201,7 +3667,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
             .setNegativeButton(getString(R.string.cancel), null).show()
     }
 
-    private fun resolutionSettingControl(
+    fun resolutionSettingControl(
         parent: LinearLayout,
         titleId: Int,
         hintId: Int,
@@ -4279,7 +3745,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         decor.post { if (dialog.isShowing) decor.requestLayout() }
     }
 
-    private fun nightDelaySettingControl(
+    fun nightDelaySettingControl(
         parent: LinearLayout,
         titleId: Int,
         hintId: Int,
@@ -4332,7 +3798,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         parent.addView(space(12))
     }
 
-    private fun ambientLightThresholdControl(parent: LinearLayout) {
+    fun ambientLightThresholdControl(parent: LinearLayout) {
         val title = getString(R.string.ambient_light_threshold_title)
         fun summary(): String = getString(
             R.string.contrib_audio_home_choice_summary,
@@ -4406,7 +3872,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     }
 
     /** Where CarPlay puts its dock; between the two fixed edges it moves at once, otherwise on reconnect. */
-    private fun carPlayDockControl(card: LinearLayout) {
+    fun carPlayDockControl(card: LinearLayout) {
         val docks = CarPlayDock.entries
         segments(card, getString(R.string.carplay_dock), listOf(
             getString(R.string.carplay_dock_automatic),
@@ -4428,7 +3894,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         card.addView(label(getString(R.string.carplay_dock_hint), 14, MUTED).apply { setPadding(0, 0, 0, dp(18)) })
     }
 
-    private fun carButtonControls(parent: LinearLayout) {
+    fun carButtonControls(parent: LinearLayout) {
         val custom = AirPlayPersistence.loadCustomAirPlayIconFile(this)?.let { BitmapFactory.decodeFile(it.absolutePath) }
         val preview = row().apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -4491,7 +3957,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         normalizeSpacing(card)
     }
 
-    private fun carPlaySizeControl(parent: LinearLayout) {
+    fun carPlaySizeControl(parent: LinearLayout) {
         val title = getString(R.string.carplay_size)
         fun summary(): String {
             val saved = AirPlayPersistence.loadWidthPhysicalMm(this)
@@ -4523,7 +3989,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         })
     }
 
-    private fun frameRateControl(parent: LinearLayout) {
+    fun frameRateControl(parent: LinearLayout) {
         val rates = listOf(30, 60)
         segments(parent, getString(R.string.frame_rate), rates.map { "$it fps" }, rates.indexOf(AirPlayPersistence.loadFps(this))) {
             AirPlayPersistence.saveFps(this, rates[it])
@@ -4547,7 +4013,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
             .setNegativeButton(getString(R.string.cancel), null).show()
     }
 
-    private fun scheduleTimeControl(parent: LinearLayout, start: Boolean) {
+    fun scheduleTimeControl(parent: LinearLayout, start: Boolean) {
         val title = getString(if (start) R.string.carplay_night_start else R.string.carplay_night_end)
         fun labelFor(minute: Int) = "$title · ${String.format(Locale.getDefault(), "%02d:%02d", minute / 60, minute % 60)}"
         val initial = AirPlayPersistence.loadCarPlayNightSchedule(this)
@@ -4687,7 +4153,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
             .setNegativeButton(getString(R.string.cancel)) { _, _ -> pendingWireless = false }.show()
     }
 
-    private fun wirelessHelp() {
+    fun wirelessHelp() {
         appDialogBuilder().setTitle(getString(R.string.wireless_connection_help))
             .setMessage(getString(R.string.pair_your_iphone_with_the_car_s_bluetooth_keep_wi_fi_on_an))
             .setPositiveButton(getString(R.string.got_it), null)
@@ -4879,7 +4345,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         refreshReadiness()
     }
 
-    private fun saveReportToDownloads() {
+    fun saveReportToDownloads() {
         if (exportInProgress) return
         if (DiagnosticExportStore.needsStoragePermission(this)) {
             runCatching { reportStoragePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) }
@@ -4887,7 +4353,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         } else exportDiagnostics()
     }
 
-    private fun chooseReportDestination() {
+    fun chooseReportDestination() {
         // Some head units omit or disable DocumentsUI. Launch itself can throw, before
         // the result callback and the background writer's exception handler ever run.
         if (exportInProgress) return
@@ -4964,8 +4430,8 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
             openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }.setNegativeButton(getString(R.string.later), null).show()
     }
-    private fun openSystem(intent: Intent) { runCatching { startActivity(intent) }.onFailure { toast(getString(R.string.open_this_setting_from_your_car_s_settings_app)) } }
-    private fun toast(message: String) { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
+    fun openSystem(intent: Intent) { runCatching { startActivity(intent) }.onFailure { toast(getString(R.string.open_this_setting_from_your_car_s_settings_app)) } }
+    fun toast(message: String) { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
 
     private fun playTestTone(streamType: Int) {
         toneStop?.let { handler.removeCallbacks(it) }
@@ -5051,7 +4517,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         return grid
     }
     private fun displayVersion() = "${appVersionName()} (v${appBuildNumber()})"
-    private fun languageSettings(content: LinearLayout) {
+    fun languageSettings(content: LinearLayout) {
         filteredSection(content, SettingsSection.LANGUAGE,
             getString(R.string.language_section_title), R.drawable.ic_dp_language) { card ->
             card.addView(label(getString(R.string.language_hint), 14, MUTED))
@@ -5081,7 +4547,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         if (page == "settings") normalizeSpacing(card)
         parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(SETTINGS_BLOCK_GAP_DP) })
     }
-    private fun audioFocusControls(parent: LinearLayout) {
+    fun audioFocusControls(parent: LinearLayout) {
         toggle(parent, getString(R.string.settings_disable_media_key_audio_focus),
             getString(R.string.settings_disable_media_key_audio_focus_description),
             AirPlayPersistence.loadDisableMediaKeyAudioFocus(this)) {
@@ -5112,7 +4578,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         parent.addView(dependent)
     }
 
-    private fun settingsDetails(parent: LinearLayout, title: Int, expanded: Boolean,
+    fun settingsDetails(parent: LinearLayout, title: Int, expanded: Boolean,
         saveExpanded: (Boolean) -> Unit, build: (LinearLayout) -> Unit) {
         val details = column().apply {
             build(this)
@@ -5132,7 +4598,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         parent.addView(details)
     }
 
-    private fun filteredSection(
+    fun filteredSection(
         parent: LinearLayout,
         key: SettingsSection,
         title: String,
@@ -5162,7 +4628,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         }
     }
 
-    private fun segments(parent: LinearLayout, title: String, options: List<String>, value: Int, save: (Int) -> Unit) {
+    fun segments(parent: LinearLayout, title: String, options: List<String>, value: Int, save: (Int) -> Unit) {
         searchIndexSink?.add(title)
         val redundantHeading = parent.tag == title
         if (!redundantHeading) {
@@ -5187,7 +4653,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     private fun ambientBrightnessText(level: Int): String =
         if (level <= 0) getString(R.string.settings_ambient_minimum) else getString(R.string.settings_ambient_brightness_value, level)
 
-    private fun musicBufferChoice(card: LinearLayout, wireless: Boolean) {
+    fun musicBufferChoice(card: LinearLayout, wireless: Boolean) {
         val buffer = run.jianyun.coplay.media.MediaAudioBuffer
         val presets = if (wireless) buffer.wirelessPresets else buffer.wiredPresets
         val labels = presets.map { millis ->
@@ -5207,7 +4673,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     }
 
     // [announcesReconnect] labels a choice whose [save] reconnects by itself.
-    private fun choice(parent: LinearLayout, title: String, options: List<String>, current: Int, reconnects: Boolean = true,
+    fun choice(parent: LinearLayout, title: String, options: List<String>, current: Int, reconnects: Boolean = true,
         announcesReconnect: Boolean = reconnects, enabled: Boolean = true, save: (Int) -> Unit) {
         var selection = current
         val button = button("$title · ${options[selection]}", false) {}.apply { isEnabled = enabled }
@@ -5317,7 +4783,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         applyPendingAppearanceRender()
     }
 
-    private fun checkForAppearanceChange() {
+    fun checkForAppearanceChange() {
         if (refreshAppearance()) {
             requestAppearanceRender()
         }
@@ -5406,12 +4872,12 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         private const val SEARCH_HIGHLIGHT_MILLIS = 900L
         private const val SPACER = "spacer"
         private const val SEGMENT_LABEL = "segment_label"
-        private const val CONTROL_HEIGHT_DP = 60
+        internal const val CONTROL_HEIGHT_DP = 60
         private const val CONTROL_GAP_DP = 12
         private const val GROUP_GAP_DP = 20
         private const val NOTE_LINE_GAP_DP = 4
         private const val NOTE_ATTACH_GAP_DP = 6
-        private const val SETTINGS_BLOCK_GAP_DP = 16
+        internal const val SETTINGS_BLOCK_GAP_DP = 16
         /** The inset a control uses for its text, so a note below it lines up instead of starting at 0. */
         private const val SETTINGS_CONTROL_INSET_DP = 16
         /** Gap under an explanatory note, so it never touches the next control. */
