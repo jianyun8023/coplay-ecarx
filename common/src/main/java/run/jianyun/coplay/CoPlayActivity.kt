@@ -174,6 +174,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var carHotspotConfigGeneration = 0L
     internal var hotspotDetailsExpanded = false
 
+    internal val sessionState = SessionViewState()
     internal val settingsState = SettingsViewState()
     internal val homeState = HomeViewState()
 
@@ -200,13 +201,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
             }
         }
     }
-    internal var connectButton: Button? = null
-    internal var disconnectButton: Button? = null
-    internal var lastRunning: Boolean? = null
-    internal var pendingWireless = false
-    internal var bluetoothSettingsVisited = false
     private var initialLaunch = true
-    internal var notificationTransport = true
     internal var exportInProgress = false
     internal var usbPermissionOperation: UsbPermissionSetup.Operation? = null
     internal var usbPermissionDialog: AlertDialog? = null
@@ -236,7 +231,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     }
     @Volatile internal var startupHotspotCancelled = false
     internal val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        connect(notificationTransport)
+        connect(sessionState.notificationTransport)
     }
     private val tick = object : Runnable {
         override fun run() {

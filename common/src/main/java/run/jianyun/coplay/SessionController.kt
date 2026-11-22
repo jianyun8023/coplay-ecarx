@@ -231,12 +231,12 @@ import kotlinx.coroutines.withContext
         if (wireless && CoPlayPreferences.phoneAddress(this) == null) {
             leaveCarPlayStartingPage()
             ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.PHONE_SELECTION_REQUIRED)
-            pendingWireless = true; choosePhone(); return
+            sessionState.pendingWireless = true; choosePhone(); return
         }
         val preferences = getSharedPreferences(PreferenceFiles.SETTINGS, Context.MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !preferences.getBoolean("notification_asked", false)) {
             preferences.edit().putBoolean("notification_asked", true).apply()
-            notificationTransport = wireless
+            sessionState.notificationTransport = wireless
             ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.NOTIFICATION_PERMISSION)
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
@@ -268,7 +268,7 @@ import kotlinx.coroutines.withContext
         val adapter = getSystemService(BluetoothManager::class.java)?.adapter ?: BluetoothAdapter.getDefaultAdapter()
         if (adapter == null) {
             // Android here has no Bluetooth for apps at all, so there is no switch to send the driver to.
-            pendingWireless = false
+            sessionState.pendingWireless = false
             appDialogBuilder().setTitle(getString(R.string.wireless_carplay_2))
                 .setMessage(getString(R.string.bluetooth_cannot_open_connections))
                 .setPositiveButton(getString(R.string.got_it), null).show(); return
@@ -276,11 +276,11 @@ import kotlinx.coroutines.withContext
         if (!adapter.isEnabled) {
             // Back from Bluetooth settings and still off: on some head units the switch will not stay on.
             val message = getString(R.string.enable_the_car_s_bluetooth_and_pair_your_iphone_first) +
-                if (bluetoothSettingsVisited) "\n\n" + getString(R.string.bluetooth_will_not_stay_on_hint) else ""
+                if (sessionState.bluetoothSettingsVisited) "\n\n" + getString(R.string.bluetooth_will_not_stay_on_hint) else ""
             appDialogBuilder().setTitle(getString(R.string.turn_on_bluetooth))
                 .setMessage(message)
                 .setPositiveButton(getString(R.string.open_bluetooth)) { _, _ ->
-                    bluetoothSettingsVisited = true
+                    sessionState.bluetoothSettingsVisited = true
                     openBluetoothSettings()
                 }
                 .setNegativeButton(getString(R.string.later), null).show(); return
@@ -299,11 +299,11 @@ import kotlinx.coroutines.withContext
             }.toTypedArray()) { _, index ->
                 val device = devices[index]
                 CoPlayPreferences.savePhone(this, device.address, device.name ?: "iPhone")
-                val start = pendingWireless; pendingWireless = false
+                val start = sessionState.pendingWireless; sessionState.pendingWireless = false
                 render()
                 if (start) connect(true)
             }.setNeutralButton(getString(R.string.pair_another)) { _, _ -> openBluetoothSettings() }
-            .setNegativeButton(getString(R.string.cancel)) { _, _ -> pendingWireless = false }.show()
+            .setNegativeButton(getString(R.string.cancel)) { _, _ -> sessionState.pendingWireless = false }.show()
     }
 
     internal fun CoPlayActivity.wirelessHelp() {
@@ -477,13 +477,13 @@ import kotlinx.coroutines.withContext
             visibility = if (line == null) View.GONE else View.VISIBLE
             if (line != null) text = line
         }
-        if (lastRunning != running) {
-            connectButton?.text = if (running) getString(R.string.open_carplay) else getString(R.string.connect_phone)
-            disconnectButton?.visibility = if (running) View.VISIBLE else View.GONE
-            disconnectButton?.isEnabled = true
-            lastRunning = running
+        if (sessionState.lastRunning != running) {
+            sessionState.connectButton?.text = if (running) getString(R.string.open_carplay) else getString(R.string.connect_phone)
+            sessionState.disconnectButton?.visibility = if (running) View.VISIBLE else View.GONE
+            sessionState.disconnectButton?.isEnabled = true
+            sessionState.lastRunning = running
         }
-        connectButton?.isEnabled = setupError == null
+        sessionState.connectButton?.isEnabled = setupError == null
         val glance = AppServices.carPlaySession.glanceSnapshot()
         // Change-detected: only rebind the cards when the glance/media/vehicle data actually moved.
         val media = AppServices.carPlaySession.mediaSnapshot()

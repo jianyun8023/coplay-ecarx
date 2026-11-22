@@ -170,7 +170,7 @@ import kotlinx.coroutines.withContext
             (settingsState.settingsSearchExpanded && settingsState.settingsSearchBox?.hasFocus() == true)
         settingsState.settingsSearchBox = null
         if (page != "settings") clearSettingsSearchState()
-        status = null; homeState.homeConnectionHint = null; homeState.homeConnectedHint = null; homeState.homeLastProblem = null; connectButton = null; disconnectButton = null; lastRunning = null; carButtonCard = null
+        status = null; homeState.homeConnectionHint = null; homeState.homeConnectedHint = null; homeState.homeLastProblem = null; sessionState.connectButton = null; sessionState.disconnectButton = null; sessionState.lastRunning = null; carButtonCard = null
         homeState.homeStatusDot = null; homeState.homeStatusBadgeText = null; homeState.homeStatusBadge = null; homeState.homeHeroMedallion = null
         homeState.homeHeroAmbientGlow = null; homeState.homeHeaderLiveDot = null; homeState.homeHeaderLiveSummary = null
         homeState.homeDeviceValue = null; homeState.homeLinkValue = null; homeState.homeNavigationCard = null; homeState.homeMusicCard = null
