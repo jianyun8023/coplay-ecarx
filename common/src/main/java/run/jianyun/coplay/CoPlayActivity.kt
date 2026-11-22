@@ -91,6 +91,7 @@ import run.jianyun.coplay.update.UpdateAvailability
 import run.jianyun.coplay.update.UpdateMirror
 import run.jianyun.coplay.update.UpdateRelease
 import run.jianyun.coplay.glance.CarPlayGlance
+import run.jianyun.coplay.feature.DiagnosticsReportFormatter
 import run.jianyun.coplay.host.databinding.HomeCarplayHeroCardBinding
 import run.jianyun.coplay.host.databinding.HomeCockpitScreenBinding
 import run.jianyun.coplay.host.databinding.HomeCockpitScreenCompactBinding
@@ -5400,60 +5401,9 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }, "coplay-export").start()
     }
 
-    /**
-     * A selectable TextView cannot lay out a multi-megabyte report; the saved file keeps the full text.
-     * The view keeps the head (version, head unit, settings, snapshots and log identity)
-     * and the current log's newest part, with a "…" line between them.
-     */
-    private fun reportTail(report: String): String {
-        val history = SessionLogFile.REPORT_NAMES.drop(1)
-            .mapNotNull { report.indexOf("\n--- $it ---").takeIf { index -> index >= 0 } }.minOrNull() ?: -1
-        val current = report.indexOf("--- coplay.log ---")
-        if (report.length > REPORT_VIEW_MAX_CHARS && current >= 0 && history > current) {
-            // The dialog prioritizes the current run; copy/export still retains all history.
-            return reportTail(report.substring(0, history)) + "\n…\nHistory retained in the full exported report."
-        }
-        if (report.length <= REPORT_VIEW_MAX_CHARS) return report
-        val cut = report.length - REPORT_VIEW_MAX_CHARS
-        val lineStart = report.indexOf('\n', cut - 1) + 1
-        // A line start that leaves little text (a long final line) is worse than a mid-line cut.
-        val start = if (lineStart > 0 && report.length - lineStart >= REPORT_VIEW_MAX_CHARS / 2) lineStart
-        else if (Character.isLowSurrogate(report[cut])) cut + 1 else cut
-        val head = reportHead(report)
-        if (head.length >= start) return report
-        return head + "…\n" + report.substring(start)
-    }
-
-    private fun reportHead(report: String): String {
-        val firstLog = SessionLogFile.REPORT_NAMES
-            .map { name -> "--- $name ---" }
-            .mapNotNull { marker ->
-                if (report.startsWith(marker)) 0 else report.indexOf("\n$marker").takeIf { it >= 0 }?.plus(1)
-            }
-            .minOrNull() ?: return ""
-        var headEnd = firstLog
-        var lineStart = report.indexOf('\n', firstLog) + 1
-        while (lineStart > 0 && lineStart < report.length && lineStart < REPORT_HEAD_MAX_CHARS) {
-            val lineEnd = report.indexOf('\n', lineStart).takeIf { it >= 0 } ?: report.length
-            val line = report.substring(lineStart, lineEnd)
-            if (!line.startsWith("Log file ") && !line.startsWith("Log identity:") &&
-                !line.startsWith("CoPlay log started ")) break
-            headEnd = minOf(lineEnd + 1, report.length)
-            lineStart = headEnd
-        }
-        if (headEnd <= REPORT_HEAD_MAX_CHARS) return report.substring(0, headEnd)
-        val lineEnd = report.lastIndexOf('\n', REPORT_HEAD_MAX_CHARS - 1) + 1
-        val end = when {
-            lineEnd > 0 -> lineEnd
-            Character.isHighSurrogate(report[REPORT_HEAD_MAX_CHARS - 1]) -> REPORT_HEAD_MAX_CHARS - 1
-            else -> REPORT_HEAD_MAX_CHARS
-        }
-        return report.substring(0, end)
-    }
-
     private fun showDiagnosticReport(report: String) {
         lifecycleScope.launch {
-            val visibleReport = withContext(Dispatchers.Default) { reportTail(report) }
+            val visibleReport = withContext(Dispatchers.Default) { DiagnosticsReportFormatter.tail(report) }
             if (isFinishing || isDestroyed) return@launch
             val body = column().apply { setPadding(dp(24), dp(12), dp(24), dp(12)) }
             body.addView(label(getString(R.string.diagnostic_report_copy_hint), 14, MUTED))
@@ -6078,8 +6028,6 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 !intent.hasExtra("page")
 
         // Automatic launch timing lives in LaunchAutoConnectPolicy (no global fixed hotspot wait).
-        private const val REPORT_VIEW_MAX_CHARS = 200_000
-        private const val REPORT_HEAD_MAX_CHARS = 20_000
         private const val APPEARANCE_POLL_MILLIS = 2_000L
         private const val APPEARANCE_BUTTON_TAG = "app_appearance_button"
         private const val SETTINGS_SEARCH_BUTTON_TAG = "settings_search_button"
