@@ -92,6 +92,7 @@ import run.jianyun.coplay.update.UpdateMirror
 import run.jianyun.coplay.update.UpdateRelease
 import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.feature.DiagnosticsReportFormatter
+import run.jianyun.coplay.feature.CoPlayFormatters
 import run.jianyun.coplay.app.AppServices
 import run.jianyun.coplay.host.databinding.HomeCarplayHeroCardBinding
 import run.jianyun.coplay.host.databinding.HomeCockpitScreenBinding
@@ -3628,7 +3629,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun mediaChannelControl(parent: LinearLayout) {
         val summary: (Int) -> String = {
-            getString(R.string.contrib_audio_home_choice_summary, getString(R.string.contrib_audio_home_media_channel_label), channelLabel(it))
+            getString(R.string.contrib_audio_home_choice_summary, getString(R.string.contrib_audio_home_media_channel_label), CoPlayFormatters.channelLabel(it))
         }
         val control = button(summary(AirPlayPersistence.loadMediaAudioChannel(this)), false) {}
         control.setOnClickListener {
@@ -3644,7 +3645,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun navigationChannelControl(parent: LinearLayout) {
         val summary: (Int) -> String = {
-            getString(R.string.contrib_audio_home_choice_summary, getString(R.string.contrib_audio_home_nav_channel_label), channelLabel(it))
+            getString(R.string.contrib_audio_home_choice_summary, getString(R.string.contrib_audio_home_nav_channel_label), CoPlayFormatters.channelLabel(it))
         }
         val control = button(summary(AirPlayPersistence.loadNavigationAudioChannel(this)), false) {}
         control.setOnClickListener {
@@ -3688,7 +3689,6 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (CarPlayBackgroundSession.hasSession()) connect(AirPlayPersistence.loadWirelessEnabled(this))
     }
 
-    private fun channelLabel(value: Int): String = value.toString()
 
     private fun storedSsid() = AirPlayPersistence.loadManualHotspotSsid(this)
     private fun storedInterface() = AirPlayPersistence.loadManualHotspotInterface(this)
@@ -4565,12 +4565,6 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     /** Whether [status] has every reading an enabled switch needs; null [capabilities] is default mode. */
 
-    private fun gearLetter(value: Int): String = when (value) {
-        1 -> "P"
-        2 -> "R"
-        3 -> "N"
-        else -> "D"
-    }
 
     private fun reconnectForVehicleSetting() {
         if (CarPlayBackgroundSession.hasSession()) connect(AirPlayPersistence.loadWirelessEnabled(this))
@@ -5335,7 +5329,6 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         refreshReconnectBar()
         refreshReadiness()
     }
-    private fun reportFileName() = "CoPlay-${SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(Date())}.txt"
 
     private fun saveReportToDownloads() {
         if (exportInProgress) return
@@ -5349,7 +5342,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         // Some head units omit or disable DocumentsUI. Launch itself can throw, before
         // the result callback and the background writer's exception handler ever run.
         if (exportInProgress) return
-        runCatching { export.launch(reportFileName()) }.onFailure { exportDiagnostics() }
+        runCatching { export.launch(CoPlayFormatters.reportFileName()) }.onFailure { exportDiagnostics() }
     }
 
     private fun exportDiagnostics(uri: Uri? = null) {
@@ -5357,7 +5350,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         exportInProgress = true
         exportButton?.apply { isEnabled = false; text = getString(R.string.saving_report) }
         val appContext = applicationContext
-        val fileName = reportFileName()
+        val fileName = CoPlayFormatters.reportFileName()
         val setupReady = setupError == null
         Thread({
             val result = runCatching {
