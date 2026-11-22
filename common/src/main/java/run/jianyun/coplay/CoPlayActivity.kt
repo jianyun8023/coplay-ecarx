@@ -95,6 +95,7 @@ import run.jianyun.coplay.feature.DiagnosticsReportFormatter
 import run.jianyun.coplay.feature.CoPlayFormatters
 import run.jianyun.coplay.app.AppServices
 import run.jianyun.coplay.ui.home.HomeVehicleController
+import run.jianyun.coplay.ui.home.HomeViewState
 import run.jianyun.coplay.ui.overlay.OverlaySliderRow
 import run.jianyun.coplay.host.databinding.HomeCarplayHeroCardBinding
 import run.jianyun.coplay.host.databinding.HomeCockpitScreenBinding
@@ -167,21 +168,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     @Volatile internal var projectionRequested = false
     internal var setupError: String? = null
     internal var status: TextView? = null
-    internal var homeCardTitle: TextView? = null
-    internal var homeConnectionHint: TextView? = null
-    internal var homeConnectedHint: TextView? = null
-    internal var homeLastProblem: TextView? = null
-    internal var homeStatusDot: View? = null
-    internal var homeStatusBadgeText: TextView? = null
-    internal var homeStatusBadge: LinearLayout? = null
-    internal var homeHeroMedallion: CockpitHeroMedallionView? = null
-    internal var homeHeroAmbientGlow: CockpitAmbientGlowView? = null
-    internal var homeHeaderLiveDot: View? = null
-    internal var homeHeaderLiveSummary: TextView? = null
-    internal var homeDeviceValue: TextView? = null
-    internal var homeLinkValue: TextView? = null
-    internal var homeNavigationCard: HomeNavigationCard? = null
-    internal var homeMusicCard: HomeMusicCard? = null
     internal var railStatusDot: View? = null
     internal var railStatusText: TextView? = null
     internal var railStatusSubText: TextView? = null
@@ -193,28 +179,30 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var carHotspotConfigGeneration = 0L
     internal var hotspotDetailsExpanded = false
 
+    internal val homeState = HomeViewState()
+
     internal val homeVehicle = HomeVehicleController(this, { palette }, { appNight }, { appDialogContext() }, { appDialogBuilder() })
     internal var lastHomeGlance: CarPlayGlance.Snapshot? = null
     internal var lastHomeMedia: CarPlayMediaSession.NowPlayingUiSnapshot? = null
     private val homeGlanceListener: (CarPlayGlance.Snapshot) -> Unit = { snapshot ->
         handler.post {
             if (!isFinishing && !isDestroyed) {
-                homeNavigationCard?.bind(snapshot)
-                homeMusicCard?.bind(AppServices.carPlaySession.mediaSnapshot(), snapshot)
+                homeState.homeNavigationCard?.bind(snapshot)
+                homeState.homeMusicCard?.bind(AppServices.carPlaySession.mediaSnapshot(), snapshot)
             }
         }
     }
     private val homeLaneListener: (List<LaneGuidanceLane>) -> Unit = { lanes ->
         handler.post {
             if (!isFinishing && !isDestroyed) {
-                homeNavigationCard?.bindLanes(lanes)
+                homeState.homeNavigationCard?.bindLanes(lanes)
             }
         }
     }
     private val homeMediaListener: (CarPlayMediaSession.NowPlayingUiSnapshot) -> Unit = { media ->
         handler.post {
             if (!isFinishing && !isDestroyed) {
-                homeMusicCard?.bind(media, AppServices.carPlaySession.glanceSnapshot())
+                homeState.homeMusicCard?.bind(media, AppServices.carPlaySession.glanceSnapshot())
             }
         }
     }
@@ -477,8 +465,8 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         AppServices.carPlaySession.addLaneListener(homeLaneListener)
         AppServices.carPlaySession.addMediaListener(homeMediaListener)
         val currentGlance = AppServices.carPlaySession.glanceSnapshot()
-        homeNavigationCard?.bind(currentGlance, AppServices.carPlaySession.currentLanes())
-        homeMusicCard?.bind(AppServices.carPlaySession.mediaSnapshot(), currentGlance)
+        homeState.homeNavigationCard?.bind(currentGlance, AppServices.carPlaySession.currentLanes())
+        homeState.homeMusicCard?.bind(AppServices.carPlaySession.mediaSnapshot(), currentGlance)
         homeVehicle.start()
     }
 

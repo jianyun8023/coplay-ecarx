@@ -225,8 +225,8 @@ class CoPlayUiScreenshotsTest {
                     artworkId = 1,
                     connected = true,
                 )
-                ReflectionHelpers.getField<HomeNavigationCard>(activity, "homeNavigationCard").bind(liveGlance, sampleLanes())
-                ReflectionHelpers.getField<HomeMusicCard>(activity, "homeMusicCard").bind(liveMedia, liveGlance)
+                ReflectionHelpers.getField<run.jianyun.coplay.ui.home.HomeViewState>(activity, "homeState").homeNavigationCard!!.bind(liveGlance, sampleLanes())
+                ReflectionHelpers.getField<run.jianyun.coplay.ui.home.HomeViewState>(activity, "homeState").homeMusicCard!!.bind(liveMedia, liveGlance)
                 val root = activity.window.decorView
                 layout(root, 1920, 944)
                 capture(root, File(outputDir, "home-connected-live-${appearance.key}-1920x944.png"))
@@ -281,8 +281,8 @@ class CoPlayUiScreenshotsTest {
                         artwork = null,
                         connected = true,
                     )
-                    ReflectionHelpers.getField<HomeNavigationCard>(activity, "homeNavigationCard").bind(standbyGlance)
-                    ReflectionHelpers.getField<HomeMusicCard>(activity, "homeMusicCard").bind(standbyMedia, standbyGlance)
+                    ReflectionHelpers.getField<run.jianyun.coplay.ui.home.HomeViewState>(activity, "homeState").homeNavigationCard!!.bind(standbyGlance)
+                    ReflectionHelpers.getField<run.jianyun.coplay.ui.home.HomeViewState>(activity, "homeState").homeMusicCard!!.bind(standbyMedia, standbyGlance)
                     layout(root, 1920, 944)
                     capture(root, File(outputDir, "home-connected-standby-dark-1920x944.png"))
                     val standbyTexts = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
