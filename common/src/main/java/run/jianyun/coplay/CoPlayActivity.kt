@@ -182,8 +182,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal val homeState = HomeViewState()
 
     internal val homeVehicle = HomeVehicleController(this, { palette }, { appNight }, { appDialogContext() }, { appDialogBuilder() })
-    internal var lastHomeGlance: CarPlayGlance.Snapshot? = null
-    internal var lastHomeMedia: CarPlayMediaSession.NowPlayingUiSnapshot? = null
     private val homeGlanceListener: (CarPlayGlance.Snapshot) -> Unit = { snapshot ->
         handler.post {
             if (!isFinishing && !isDestroyed) {

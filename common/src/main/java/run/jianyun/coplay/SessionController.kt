@@ -364,12 +364,12 @@ import kotlinx.coroutines.withContext
         val running = CarPlayBackgroundSession.hasSession()
         // A USB session shares this card's status and Disconnect, but not its wireless title or Wi-Fi hint (#742).
         val wired = HomeCardTransport.wired(running, AirPlayPersistence.loadWirelessEnabled(this))
-        homeCardTitle?.text = getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)
-        homeConnectionHint?.visibility = if (wired || CarPlayBackgroundSession.active) View.GONE else View.VISIBLE
-        homeConnectedHint?.visibility = if (CarPlayBackgroundSession.active) View.VISIBLE else View.GONE
-        homeLinkValue?.text = homeVehicle.linkSummary(wired)
+        homeState.homeCardTitle?.text = getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)
+        homeState.homeConnectionHint?.visibility = if (wired || CarPlayBackgroundSession.active) View.GONE else View.VISIBLE
+        homeState.homeConnectedHint?.visibility = if (CarPlayBackgroundSession.active) View.VISIBLE else View.GONE
+        homeState.homeLinkValue?.text = homeVehicle.linkSummary(wired)
         val phoneLabel = CoPlayPreferences.phoneAddress(this)?.let { CoPlayPreferences.phoneName(this) }
-        homeDeviceValue?.text = phoneLabel ?: getString(R.string.home_device_unselected)
+        homeState.homeDeviceValue?.text = phoneLabel ?: getString(R.string.home_device_unselected)
         val badgeDotColor: Int
         val badgeBgColor: Int
         val badgeLabel: String
@@ -391,16 +391,16 @@ import kotlinx.coroutines.withContext
                 badgeLabel = getString(R.string.home_badge_ready)
             }
         }
-        (homeStatusDot?.background as? GradientDrawable)?.setColor(badgeDotColor)
-        homeStatusBadgeText?.apply {
+        (homeState.homeStatusDot?.background as? GradientDrawable)?.setColor(badgeDotColor)
+        homeState.homeStatusBadgeText?.apply {
             text = badgeLabel
             setTextColor(badgeDotColor)
         }
-        homeStatusBadge?.background = CoPlaySurfaceViews.surfaceDrawable(
+        homeState.homeStatusBadge?.background = CoPlaySurfaceViews.surfaceDrawable(
             this, badgeBgColor, null, CoPlayUiTokens.PILL_RADIUS_DP,
         )
-        homeHeroMedallion?.updateState(badgeDotColor, CarPlayBackgroundSession.active)
-        homeHeroAmbientGlow?.configure(
+        homeState.homeHeroMedallion?.updateState(badgeDotColor, CarPlayBackgroundSession.active)
+        homeState.homeHeroAmbientGlow?.configure(
             palette = palette,
             color = badgeDotColor,
             anchorX = 0.5f,
@@ -410,8 +410,8 @@ import kotlinx.coroutines.withContext
             peakAlphaLight = if (CarPlayBackgroundSession.active) 36 else 22,
             active = true,
         )
-        (homeHeaderLiveDot?.background as? GradientDrawable)?.setColor(badgeDotColor)
-        homeHeaderLiveSummary?.text = when {
+        (homeState.homeHeaderLiveDot?.background as? GradientDrawable)?.setColor(badgeDotColor)
+        homeState.homeHeaderLiveSummary?.text = when {
             CarPlayBackgroundSession.active && !phoneLabel.isNullOrBlank() ->
                 "${getString(R.string.carplay_connected)} · $phoneLabel"
             CarPlayBackgroundSession.active -> getString(R.string.carplay_connected)
@@ -472,7 +472,7 @@ import kotlinx.coroutines.withContext
             CoPlayPreferences.phoneAddress(this) != null -> "${getString(R.string.status_ready_for_prefix)}${CoPlayPreferences.phoneName(this)}"
             else -> getString(R.string.ready_when_you_are)
         }
-        homeLastProblem?.apply {
+        homeState.homeLastProblem?.apply {
             val line = if (CarPlayBackgroundSession.active) null else LastConnectionProblem.homeLine(this@refreshStatus)
             visibility = if (line == null) View.GONE else View.VISIBLE
             if (line != null) text = line
@@ -487,11 +487,11 @@ import kotlinx.coroutines.withContext
         val glance = AppServices.carPlaySession.glanceSnapshot()
         // Change-detected: only rebind the cards when the glance/media/vehicle data actually moved.
         val media = AppServices.carPlaySession.mediaSnapshot()
-        if (glance != lastHomeGlance || media != lastHomeMedia) {
-            lastHomeGlance = glance
-            lastHomeMedia = media
-            homeNavigationCard?.bind(glance)
-            homeMusicCard?.bind(media, glance)
+        if (glance != homeState.lastHomeGlance || media != homeState.lastHomeMedia) {
+            homeState.lastHomeGlance = glance
+            homeState.lastHomeMedia = media
+            homeState.homeNavigationCard?.bind(glance)
+            homeState.homeMusicCard?.bind(media, glance)
         }
         homeVehicle.refresh()
         refreshReconnectBar()

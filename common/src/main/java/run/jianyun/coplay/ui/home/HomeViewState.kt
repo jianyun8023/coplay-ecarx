@@ -6,6 +6,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
 import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
+import run.jianyun.coplay.glance.CarPlayGlance
+import run.jianyun.coplay.CarPlayMediaSession
 
 /**
  * View references owned by the Home page. Extracted from CoPlayActivity (C2 refactor) so the Home
@@ -27,4 +29,6 @@ internal class HomeViewState {
     var homeLinkValue: TextView? = null
     var homeNavigationCard: HomeNavigationCard? = null
     var homeMusicCard: HomeMusicCard? = null
+    var lastHomeGlance: CarPlayGlance.Snapshot? = null
+    var lastHomeMedia: CarPlayMediaSession.NowPlayingUiSnapshot? = null
 }
