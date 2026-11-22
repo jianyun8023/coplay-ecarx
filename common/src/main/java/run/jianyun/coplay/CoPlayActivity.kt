@@ -4205,13 +4205,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         WheelZoomSettings.Role.MEDIA_PLAY_PAUSE -> R.string.wheel_key_role_media_play_pause
     }
 
-    private class WindowKeyLearning(
-        val role: WheelZoomSettings.Role,
-        val cancelled: () -> Unit,
-        val refused: (WheelZoomSettings.Role) -> Unit,
-        val done: (WheelKey) -> Unit,
-    )
-
     private fun learnInWindow(role: WheelZoomSettings.Role, cancelled: () -> Unit,
         refused: (WheelZoomSettings.Role) -> Unit, done: (WheelKey) -> Unit): Boolean {
         cancelKeyLearning()
