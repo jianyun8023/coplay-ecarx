@@ -362,14 +362,14 @@ import kotlinx.coroutines.withContext
             closeSettingsSearch()
             return
         }
-        val returnCategory = connectionSettingsReturnCategory
+        val returnCategory = setupState.connectionSettingsReturnCategory
         when {
             page == "backup" -> {
                 stopBackupServer()
                 page = "settings"
                 settingsCategory = backupOpenedFrom
             }
-            page == "setup" && setupStep > SetupGuide.STEP_CONNECTION -> setupStep--
+            page == "setup" && setupState.setupStep > SetupGuide.STEP_CONNECTION -> setupState.setupStep--
             page == "setup" -> {
                 closeSetupGuide()
                 return
@@ -377,11 +377,11 @@ import kotlinx.coroutines.withContext
             page == "connection" && returnCategory != null -> {
                 page = "settings"
                 settingsCategory = returnCategory
-                connectionSettingsReturnCategory = null
+                setupState.connectionSettingsReturnCategory = null
             }
             else -> {
                 page = "home"
-                connectionSettingsReturnCategory = null
+                setupState.connectionSettingsReturnCategory = null
             }
         }
         render()

@@ -403,23 +403,23 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.openSetupGuide(fromSettings: Boolean) {
-        setupFromSettings = fromSettings
-        setupStep = SetupGuide.STEP_CONNECTION
+        setupState.setupFromSettings = fromSettings
+        setupState.setupStep = SetupGuide.STEP_CONNECTION
         page = "setup"
         render()
     }
 
     internal fun CoPlayActivity.closeSetupGuide(connectNow: Boolean = false) {
         SetupGuide.markSeen(this)
-        page = if (setupFromSettings) "settings" else "home"
-        setupFromSettings = false
-        setupStep = SetupGuide.STEP_CONNECTION
+        page = if (setupState.setupFromSettings) "settings" else "home"
+        setupState.setupFromSettings = false
+        setupState.setupStep = SetupGuide.STEP_CONNECTION
         render()
         if (connectNow) connect(AirPlayPersistence.loadWirelessEnabled(this))
     }
 
     internal fun CoPlayActivity.setupGuide(content: LinearLayout) {
-        val step = setupStep.coerceIn(SetupGuide.STEP_CONNECTION, SetupGuide.STEP_DONE)
+        val step = setupState.setupStep.coerceIn(SetupGuide.STEP_CONNECTION, SetupGuide.STEP_DONE)
         content.addView(label(getString(R.string.setup_step_of, step + 1, SetupGuide.STEP_COUNT), 13, ACCENT, true)
             .apply { letterSpacing = .12f })
         val progress = row().apply { setPadding(0, dp(10), 0, dp(20)) }
@@ -443,7 +443,7 @@ import kotlinx.coroutines.withContext
             LinearLayout.LayoutParams(0, dp(60), 1f))
         footer.addView(space(16), LinearLayout.LayoutParams(dp(16), 1))
         footer.addView(button(getString(R.string.setup_next), true) {
-            setupStep = step + 1; render()
+            setupState.setupStep = step + 1; render()
         },
             LinearLayout.LayoutParams(0, dp(60), 1f))
         content.addView(footer)
@@ -521,8 +521,8 @@ import kotlinx.coroutines.withContext
         card.addView(button(getString(R.string.connect_phone), true) { closeSetupGuide(connectNow = true) }, matchButton(0, 60))
         card.addView(button(getString(R.string.settings), false) {
             SetupGuide.markSeen(this)
-            setupFromSettings = false
-            setupStep = SetupGuide.STEP_CONNECTION
+            setupState.setupFromSettings = false
+            setupState.setupStep = SetupGuide.STEP_CONNECTION
             page = "settings"
             render()
         }, matchButton(12, 60))

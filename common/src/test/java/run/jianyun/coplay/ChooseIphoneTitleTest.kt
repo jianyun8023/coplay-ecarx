@@ -49,7 +49,7 @@ class ChooseIphoneTitleTest {
     private fun pages(): List<Pair<String, CoPlayActivity>> = listOf(
         "connection setup" to open("connection"),
         "setup guide" to open("setup").also {
-            ReflectionHelpers.setField(it, "setupStep", SetupGuide.STEP_IPHONE)
+            it.setupState.setupStep = SetupGuide.STEP_IPHONE
             it.render()
         },
         "settings" to open("settings").also {

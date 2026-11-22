@@ -148,9 +148,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var ecarxSwKeyHandle: run.jianyun.coplay.hud.EcarxSwKeyIntercept.Handle? = null
     internal var page = "home"
     internal var settingsCategory = SettingsCategory.CONNECTION
-    internal var connectionSettingsReturnCategory: SettingsCategory? = null
-    internal var setupStep = SetupGuide.STEP_CONNECTION
-    internal var setupFromSettings = false
     private var customWheelKeysExpanded = false
     internal var audioTuningExpanded = false
     internal var settingsSectionFilter: Set<SettingsSection>? = null
@@ -173,6 +170,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal val overlayState = OverlayState()
     internal val appearanceState = AppearanceState()
     internal val sessionState = SessionViewState()
+    internal val setupState = SetupState()
     internal val settingsState = SettingsViewState()
     internal val homeState = HomeViewState()
 
@@ -329,10 +327,10 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         settingsCategory = savedInstanceState?.getString("settings_category")
             ?.let { runCatching { SettingsCategory.valueOf(it) }.getOrNull() }
             ?: SettingsCategory.CONNECTION
-        connectionSettingsReturnCategory = savedInstanceState?.getString("connection_settings_return_category")
+        setupState.connectionSettingsReturnCategory = savedInstanceState?.getString("connection_settings_return_category")
             ?.let { runCatching { SettingsCategory.valueOf(it) }.getOrNull() }
-        setupStep = savedInstanceState?.getInt("setup_step") ?: SetupGuide.STEP_CONNECTION
-        setupFromSettings = savedInstanceState?.getBoolean("setup_from_settings") ?: false
+        setupState.setupStep = savedInstanceState?.getInt("setup_step") ?: SetupGuide.STEP_CONNECTION
+        setupState.setupFromSettings = savedInstanceState?.getBoolean("setup_from_settings") ?: false
         page = savedInstanceState?.getString("page") ?: requestedPage(intent)
             ?: when {
                 setupError == null && SetupGuide.shouldOpenOnLaunch(SetupGuide.seen(this),
@@ -362,7 +360,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent); setIntent(intent)
-        connectionSettingsReturnCategory = null
+        setupState.connectionSettingsReturnCategory = null
         // CarPlay runs in its own task, so the launcher icon resumes this one. Settings opened from
         // CarPlay carry a "page" extra, which isLauncherIntent rejects.
         if (isLauncherIntent(intent) && CarPlayBackgroundSession.hasSession()) {
@@ -397,10 +395,10 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         // may find nothing left to start, and would show its spinner with no way out.
         outState.putString("page", if (page == "carplay-starting") "home" else page)
         outState.putString("settings_category", settingsCategory.name)
-        connectionSettingsReturnCategory?.let { outState.putString("connection_settings_return_category", it.name) }
+        setupState.connectionSettingsReturnCategory?.let { outState.putString("connection_settings_return_category", it.name) }
         outState.putBoolean("pending_car_hotspot", pendingCarHotspotSetup)
-        outState.putInt("setup_step", setupStep)
-        outState.putBoolean("setup_from_settings", setupFromSettings)
+        outState.putInt("setup_step", setupState.setupStep)
+        outState.putBoolean("setup_from_settings", setupState.setupFromSettings)
         super.onSaveInstanceState(outState)
     }
     override fun onConfigurationChanged(newConfig: Configuration) {
