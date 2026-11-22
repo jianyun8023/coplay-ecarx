@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:layout_optimizationLevel="none"
     android:id="@+id/homeCockpitRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -10,14 +11,14 @@
 
     <!-- Top OEM Cockpit Header Bar -->
     <androidx.constraintlayout.widget.ConstraintLayout
-    app:layout_optimizationLevel="none"
+        app:layout_optimizationLevel="none"
         android:id="@+id/homeHeaderBar"
         android:layout_width="0dp"
         android:layout_height="@dimen/home_header_height"
         android:background="?attr/coplayHeaderSurface"
         android:elevation="4dp"
-        android:paddingStart="28dp"
-        android:paddingEnd="28dp"
+        android:paddingStart="@dimen/home_outer_pad_h"
+        android:paddingEnd="@dimen/home_outer_pad_h"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
@@ -26,7 +27,7 @@
             android:id="@+id/headerBrandIcon"
             android:layout_width="36dp"
             android:layout_height="36dp"
-            android:contentDescription="@string/carplay"
+            android:importantForAccessibility="no"
             android:src="@drawable/ic_coplay"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -37,51 +38,12 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
-            android:fontFamily="sans-serif-medium"
-            android:letterSpacing="0.01"
+            android:textStyle="bold"
             android:text="@string/diplay"
             android:textColor="?attr/coplayTextPrimary"
-            android:textSize="24sp"
+            android:textSize="@dimen/home_title_size"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toEndOf="@id/headerBrandIcon"
-            app:layout_constraintTop_toTopOf="parent" />
-
-        <View
-            android:id="@+id/headerBrandSeparator"
-            android:layout_width="1dp"
-            android:layout_height="20dp"
-            android:layout_marginStart="16dp"
-            android:background="?attr/coplayDivider"
-            android:importantForAccessibility="no"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintStart_toEndOf="@id/headerBrandTitle"
-            app:layout_constraintTop_toTopOf="parent" />
-
-        <View
-            android:id="@+id/headerLiveDot"
-            android:layout_width="7dp"
-            android:layout_height="7dp"
-            android:layout_marginStart="14dp"
-            android:importantForAccessibility="no"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintStart_toEndOf="@id/headerBrandSeparator"
-            app:layout_constraintTop_toTopOf="parent" />
-
-        <TextView
-            android:id="@+id/headerLiveSummary"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="16dp"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
-            android:text="@string/wireless_carplay"
-            android:textColor="?attr/coplayTextSecondary"
-            android:textSize="13.5sp"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/headerClock"
-            app:layout_constraintStart_toEndOf="@id/headerLiveDot"
             app:layout_constraintTop_toTopOf="parent" />
 
         <TextClock
@@ -93,16 +55,16 @@
             android:format12Hour="HH:mm"
             android:format24Hour="HH:mm"
             android:textColor="?attr/coplayTextSecondary"
-            android:textSize="17sp"
+            android:textSize="@dimen/home_status_size"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toStartOf="@id/headerThemeButton"
             app:layout_constraintTop_toTopOf="parent" />
 
         <ImageButton
             android:id="@+id/headerThemeButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginEnd="10dp"
+            android:layout_width="@dimen/home_hit_target"
+            android:layout_height="@dimen/home_hit_target"
+            android:layout_marginEnd="@dimen/home_gap_small"
             android:contentDescription="@string/settings_switch_to_light_appearance"
             android:padding="12dp"
             android:scaleType="centerInside"
@@ -114,10 +76,10 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/headerSettingsButton"
-            style="@style/Widget.CoPlay.HeaderPillButton"
+            style="@style/Widget.CoPlay.Home.HeaderButton"
             android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:layout_marginEnd="10dp"
+            android:layout_height="@dimen/home_hit_target"
+            android:layout_marginEnd="@dimen/home_gap_small"
             android:text="@string/settings"
             app:icon="@drawable/ic_dp_controls"
             app:layout_constraintBottom_toBottomOf="parent"
@@ -126,9 +88,9 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/headerCarHomeButton"
-            style="@style/Widget.CoPlay.HeaderPillButton"
+            style="@style/Widget.CoPlay.Home.HeaderButton"
             android:layout_width="wrap_content"
-            android:layout_height="48dp"
+            android:layout_height="@dimen/home_hit_target"
             android:text="@string/car_home"
             app:icon="@drawable/ic_dp_car"
             app:layout_constraintBottom_toBottomOf="parent"
@@ -146,87 +108,73 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/homeHeaderBar" />
 
-    <!-- Main Cockpit Stage: 46% CarPlay Hero Left | 54% Right Split [Nav | Music] / Vehicle Telemetry -->
-    <androidx.constraintlayout.widget.ConstraintLayout
-    app:layout_optimizationLevel="none"
-        android:id="@+id/homeStageContainer"
+    <run.jianyun.coplay.ui.home.HomeStageScrollView
+        android:id="@+id/homeStageScroll"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:paddingStart="@dimen/home_outer_pad_h"
-        android:paddingTop="@dimen/home_outer_pad_top"
-        android:paddingEnd="@dimen/home_outer_pad_h"
-        android:paddingBottom="@dimen/home_outer_pad_bottom"
+        android:fillViewport="true"
+        android:scrollbarStyle="insideInset"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/homeHeaderDivider">
 
-        <androidx.constraintlayout.widget.Guideline
-            android:id="@+id/guideColumns"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:id="@+id/homeStageContainer"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            app:layout_constraintGuide_percent="0.46" />
-
-        <androidx.constraintlayout.widget.Guideline
-            android:id="@+id/guideRightRows"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:baselineAligned="false"
             android:orientation="horizontal"
-            app:layout_constraintGuide_percent="0.46" />
+            android:paddingStart="@dimen/home_outer_pad_h"
+            android:paddingTop="@dimen/home_gap"
+            android:paddingEnd="@dimen/home_outer_pad_h"
+            android:paddingBottom="@dimen/home_gap">
 
-        <!-- Left (46%): Pure CarPlay Hero Stage -->
-        <include
-            android:id="@+id/heroCard"
-            layout="@layout/home_carplay_hero_card"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_marginEnd="11dp"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/guideColumns"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            <include
+                android:id="@+id/heroCard"
+                layout="@layout/home_carplay_hero_card"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="@dimen/home_gap"
+                android:layout_weight="42" />
 
-        <!-- Right-Top-Left: Turn-by-Turn Navigation + Lane Guidance -->
-        <run.jianyun.coplay.ui.home.HomeNavigationCard
-            android:id="@+id/homeNavigationCard"
-            style="@style/Widget.CoPlay.CockpitCard"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_marginStart="11dp"
-            android:layout_marginEnd="8dp"
-            android:layout_marginBottom="9dp"
-            app:layout_constraintBottom_toTopOf="@id/guideRightRows"
-            app:layout_constraintEnd_toStartOf="@id/homeMusicCard"
-            app:layout_constraintStart_toEndOf="@id/guideColumns"
-            app:layout_constraintTop_toTopOf="parent" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="58"
+                android:orientation="vertical">
 
-        <!-- Right-Top-Right: Rich Now Playing Music with Dynamic Album Aura -->
-        <run.jianyun.coplay.ui.home.HomeMusicCard
-            android:id="@+id/homeMusicCard"
-            style="@style/Widget.CoPlay.CockpitCard"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_marginStart="8dp"
-            android:layout_marginBottom="9dp"
-            app:layout_constraintBottom_toTopOf="@id/guideRightRows"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toEndOf="@id/homeNavigationCard"
-            app:layout_constraintTop_toTopOf="parent" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/home_gap"
+                    android:layout_weight="1"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
 
-        <!-- Right-Bottom: 2x2 Customizable ECARX Vehicle Telemetry -->
-        <run.jianyun.coplay.ui.home.HomeVehicleBasicsCard
-            android:id="@+id/homeVehicleCard"
-            style="@style/Widget.CoPlay.CockpitCard"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_marginStart="11dp"
-            android:layout_marginTop="9dp"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toEndOf="@id/guideColumns"
-            app:layout_constraintTop_toBottomOf="@id/guideRightRows" />
-    </androidx.constraintlayout.widget.ConstraintLayout>
+                    <run.jianyun.coplay.ui.home.HomeNavigationCard
+                        android:id="@+id/homeNavigationCard"
+                        style="@style/Widget.CoPlay.CockpitCard"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="@dimen/home_gap"
+                        android:layout_weight="1" />
+
+                    <run.jianyun.coplay.ui.home.HomeMusicCard
+                        android:id="@+id/homeMusicCard"
+                        style="@style/Widget.CoPlay.CockpitCard"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1" />
+                </LinearLayout>
+
+                <run.jianyun.coplay.ui.home.HomeVehicleBasicsCard
+                    android:id="@+id/homeVehicleCard"
+                    style="@style/Widget.CoPlay.CockpitCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1" />
+            </LinearLayout>
+        </LinearLayout>
+    </run.jianyun.coplay.ui.home.HomeStageScrollView>
 </androidx.constraintlayout.widget.ConstraintLayout>

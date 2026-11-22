@@ -11,7 +11,8 @@
     <LinearLayout
         android:id="@+id/homeCompactHeader"
         android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/home_header_height"
         android:background="?attr/coplayHeaderSurface"
         android:gravity="center_vertical"
         android:orientation="horizontal"
@@ -21,7 +22,7 @@
         <ImageView
             android:layout_width="30dp"
             android:layout_height="30dp"
-            android:contentDescription="@string/carplay"
+            android:importantForAccessibility="no"
             android:src="@drawable/ic_coplay" />
 
         <TextView
@@ -36,9 +37,9 @@
 
         <ImageButton
             android:id="@+id/compactThemeButton"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginEnd="8dp"
+            android:layout_width="@dimen/home_hit_target"
+            android:layout_height="@dimen/home_hit_target"
+            android:layout_marginEnd="@dimen/home_gap_small"
             android:contentDescription="@string/settings_switch_to_light_appearance"
             android:padding="10dp"
             android:scaleType="centerInside"
@@ -46,18 +47,18 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/compactSettingsButton"
-            style="@style/Widget.CoPlay.HeaderPillButton"
+            style="@style/Widget.CoPlay.Home.HeaderButton"
             android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:layout_marginEnd="8dp"
+            android:layout_height="@dimen/home_hit_target"
+            android:layout_marginEnd="@dimen/home_gap_small"
             android:text="@string/settings"
             app:icon="@drawable/ic_dp_controls" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/compactCarHomeButton"
-            style="@style/Widget.CoPlay.HeaderPillButton"
+            style="@style/Widget.CoPlay.Home.HeaderButton"
             android:layout_width="wrap_content"
-            android:layout_height="44dp"
+            android:layout_height="@dimen/home_hit_target"
             android:text="@string/car_home"
             app:icon="@drawable/ic_dp_car" />
     </LinearLayout>
@@ -104,7 +105,7 @@
                 android:id="@+id/compactVehicleCard"
                 style="@style/Widget.CoPlay.CockpitCard"
                 android:layout_width="match_parent"
-                android:layout_height="440dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="14dp" />
         </LinearLayout>
     </ScrollView>

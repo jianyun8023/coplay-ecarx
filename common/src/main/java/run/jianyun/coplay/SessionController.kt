@@ -371,7 +371,7 @@ import kotlinx.coroutines.withContext
         val running = CarPlayBackgroundSession.hasSession()
         // A USB session shares this card's status and Disconnect, but not its wireless title or Wi-Fi hint (#742).
         val wired = HomeCardTransport.wired(running, AirPlayPersistence.loadWirelessEnabled(this))
-        homeState.homeCardTitle?.text = getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)
+        homeState.homeCardTitle?.text = getString(if (wired) R.string.home_usb_carplay else R.string.home_wireless_carplay)
         homeState.homeConnectionHint?.visibility = if (wired || CarPlayBackgroundSession.active) View.GONE else View.VISIBLE
         homeState.homeConnectedHint?.visibility = if (CarPlayBackgroundSession.active) View.VISIBLE else View.GONE
         homeState.homeLinkValue?.text = homeVehicle.linkSummary(wired)
@@ -409,33 +409,12 @@ import kotlinx.coroutines.withContext
         }
         (homeState.homeStatusDot?.background as? GradientDrawable)?.setColor(badgeDotColor)
         homeState.homeStatusBadgeText?.apply {
-            text = badgeLabel
+            if (text != badgeLabel) text = badgeLabel
             setTextColor(badgeDotColor)
         }
         homeState.homeStatusBadge?.background = CoPlaySurfaceViews.surfaceDrawable(
             this, badgeBgColor, null, CoPlayUiTokens.PILL_RADIUS_DP,
         )
-        homeState.homeHeroMedallion?.updateState(badgeDotColor, CarPlayBackgroundSession.active)
-        homeState.homeHeroAmbientGlow?.configure(
-            palette = palette,
-            color = badgeDotColor,
-            anchorX = 0.5f,
-            anchorY = 0.34f,
-            radiusFraction = 0.80f,
-            peakAlphaDark = if (CarPlayBackgroundSession.active) 76 else 52,
-            peakAlphaLight = if (CarPlayBackgroundSession.active) 36 else 22,
-            active = true,
-        )
-        (homeState.homeHeaderLiveDot?.background as? GradientDrawable)?.setColor(badgeDotColor)
-        homeState.homeHeaderLiveSummary?.text = when {
-            CarPlayBackgroundSession.active && !phoneLabel.isNullOrBlank() ->
-                "${getString(R.string.carplay_connected)} · $phoneLabel"
-            CarPlayBackgroundSession.active -> getString(R.string.carplay_connected)
-            connectionPhase is ConnectionPhase.Preparing -> getString(R.string.home_badge_preparing)
-            running || connectionPhase is ConnectionPhase.Waiting -> getString(R.string.home_badge_connecting)
-            !phoneLabel.isNullOrBlank() -> "${getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)} · $phoneLabel"
-            else -> getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)
-        }
         val railDotColor = when {
             CarPlayBackgroundSession.active -> READY
             running -> ACCENT
@@ -483,17 +462,10 @@ import kotlinx.coroutines.withContext
                 )
             } else null
         }
-        status?.text = when {
-            setupError != null -> getString(R.string.setup_needs_attention)
-            CarPlayBackgroundSession.active -> getString(R.string.carplay_connected)
-            running -> getString(R.string.connecting_to_your_iphone)
-            CoPlayPreferences.phoneAddress(this) != null -> "${getString(R.string.status_ready_for_prefix)}${CoPlayPreferences.phoneName(this)}"
-            else -> getString(R.string.ready_when_you_are)
-        }
         homeState.homeLastProblem?.apply {
             val line = if (CarPlayBackgroundSession.active) null else LastConnectionProblem.homeLine(this@refreshStatus)
             visibility = if (line == null) View.GONE else View.VISIBLE
-            if (line != null) text = line
+            if (line != null && text != line) text = line
         }
         if (sessionState.lastRunning != running) {
             sessionState.connectButton?.text = if (running) getString(R.string.open_carplay) else getString(R.string.connect_phone)

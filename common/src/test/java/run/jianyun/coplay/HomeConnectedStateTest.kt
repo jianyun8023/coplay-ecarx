@@ -242,7 +242,12 @@ class HomeConnectedStateTest {
             val visibleConnected = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.toList()
             assertTrue(visibleConnected.any { it.text == activity.getString(R.string.home_usb_carplay) })
             assertTrue(visibleConnected.any { it.text == activity.getString(R.string.home_link_usb) })
-            assertTrue(visibleConnected.any { it.text == activity.getString(R.string.carplay_connected) })
+            assertTrue(visibleConnected.any { it.text == activity.getString(R.string.home_badge_connected) })
+
+            val openCarPlay = visibleConnected.filterIsInstance<Button>()
+                .single { it.text == activity.getString(R.string.open_carplay) }
+            openCarPlay.performClick()
+            assertEquals(CarPlayScreen.intent(activity).component, shadowOf(activity).nextStartedActivity.component)
 
             val disconnectBtn = visibleConnected.filterIsInstance<Button>()
                 .single { it.text == activity.getString(R.string.disconnect) }

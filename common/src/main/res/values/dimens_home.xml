@@ -1,13 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="home_card_radius">22dp</dimen>
+    <dimen name="home_card_radius">24dp</dimen>
     <dimen name="home_inner_radius">16dp</dimen>
     <dimen name="home_button_radius">15dp</dimen>
-    <dimen name="home_card_elevation">8dp</dimen>
+    <dimen name="home_card_elevation">0dp</dimen>
     <dimen name="home_tile_elevation">2dp</dimen>
     <dimen name="home_cta_elevation">6dp</dimen>
-    <dimen name="home_header_height">74dp</dimen>
-    <dimen name="home_outer_pad_h">28dp</dimen>
-    <dimen name="home_outer_pad_top">20dp</dimen>
-    <dimen name="home_outer_pad_bottom">24dp</dimen>
+    <dimen name="home_header_height">88dp</dimen>
+    <dimen name="home_outer_pad_h">40dp</dimen>
+    <dimen name="home_gap">24dp</dimen>
+    <dimen name="home_gap_small">12dp</dimen>
+    <dimen name="home_card_padding">24dp</dimen>
+    <dimen name="home_hit_target">64dp</dimen>
+    <dimen name="home_title_size">36sp</dimen>
+    <dimen name="home_section_size">34sp</dimen>
+    <dimen name="home_action_size">32sp</dimen>
+    <dimen name="home_status_size">24sp</dimen>
+    <dimen name="home_phase_size">38sp</dimen>
+    <dimen name="home_unit_size">26sp</dimen>
+    <dimen name="home_detail_size">20sp</dimen>
+    <dimen name="home_value_size">56sp</dimen>
 </resources>

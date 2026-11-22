@@ -10,9 +10,12 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Shader
 import android.os.Looper
+import android.os.Build
+import android.graphics.drawable.StateListDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
 import org.bouncycastle.asn1.ASN1Encodable
 import org.bouncycastle.asn1.ASN1Integer
@@ -39,11 +42,16 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 import run.jianyun.coplay.glance.CarPlayGlance
+import run.jianyun.coplay.connection.ConnectionPhase
+import run.jianyun.coplay.connection.FailureReason
 import run.jianyun.coplay.host.R
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.network.CarHotspotSettings
+import run.jianyun.coplay.network.WirelessStartupFailure
 import run.jianyun.coplay.orchestration.CarPlayController
+import run.jianyun.coplay.orchestration.CarPlayStatus
+import run.jianyun.coplay.orchestration.WirelessHotspotMode
 import run.jianyun.coplay.transport.VehicleGear
 import run.jianyun.coplay.ui.home.HomeMusicCard
 import run.jianyun.coplay.ui.home.HomeNavigationCard
@@ -235,7 +243,6 @@ class CoPlayUiScreenshotsTest {
                 // Left connected Hero Stage assertions
                 assertTrue(texts.any { it.text == activity.getString(R.string.home_badge_connected) })
                 assertTrue(texts.any { it.text == activity.getString(R.string.home_identity_ready) })
-                assertTrue(texts.any { it.text == activity.getString(R.string.carplay_connected) })
                 assertTrue(texts.any { it.text == activity.getString(R.string.home_connected_subtitle) })
                 assertTrue(texts.any { it.text == "Q-iPhone" })
                 assertTrue(texts.any { it.text.toString().contains("AndroidAP_2645") })
@@ -493,6 +500,221 @@ class CoPlayUiScreenshotsTest {
         } finally {
             controller.pause().stop().destroy()
         }
+    }
+
+    private data class HomeViewport(
+        val locale: String,
+        val appearance: AppAppearance,
+        val height: Int,
+        val fontScale: Float,
+        val configuredHeight: Int = height,
+    ) {
+        fun captureName(state: String) =
+            "api${Build.VERSION.SDK_INT}-$locale-${appearance.key}-1920x$height-font$fontScale-$state.png"
+    }
+
+    @Test
+    @Config(sdk = [28, 33])
+    fun homePhasesAndFailureReasonFitAboveTheVehicleDock() {
+        val cases = listOf(
+            HomeViewport("en", AppAppearance.LIGHT, 944, 1.3f),
+            HomeViewport("zh-rTW", AppAppearance.DARK, 944, 1.3f),
+        )
+        installSyntheticMfiIdentity()
+        AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.EXISTING_WIFI)
+        CarHotspotSettings.setOffReportIgnored(app, true)
+        for (viewport in cases) withHomeViewport(viewport) { activity, root ->
+            val badge = root.findViewById<TextView>(R.id.homeStatusBadgeText)
+            val primary = root.findViewById<Button>(R.id.homePrimaryButton)
+            val usb = root.findViewById<Button>(R.id.homeUsbButton)
+            val disconnect = root.findViewById<Button>(R.id.homeDisconnectButton)
+            val machine = activity.connectionMachine
+            assertEquals(viewport.fontScale, activity.resources.configuration.fontScale, 0.01f)
+            assertEquals(ConnectionPhase.Idle, machine.phase)
+
+            fun assertPhase(label: Int) {
+                layout(root, 1920, viewport.height)
+                assertEquals(activity.getString(label), badge.text)
+                assertFullyVisibleText(badge)
+                assertEquals(activity.resources.getDimension(R.dimen.home_phase_size), badge.textSize, 1f)
+                assertEquals(activity.getString(R.string.connect_phone), primary.text)
+                assertTrue(primary.isEnabled)
+                assertHitTarget(primary)
+                assertHitTarget(usb)
+                assertEquals(View.GONE, disconnect.visibility)
+            }
+
+            assertPhase(R.string.home_badge_ready)
+            val metrics = views(root.findViewById(R.id.homeVehicleCard)).filter { it.id == R.id.tileValue }.toList()
+            assertEquals(4, metrics.size)
+            assertTrue(metrics.map { (it as TextView).text.toString() }.none { it == "0" || it == "0.0" })
+            metrics.forEach(::assertVisibleAtFullSize)
+            capture(root, File(phase2Output, viewport.captureName("idle")))
+
+            machine.begin()
+            activity.refreshStatus()
+            assertPhase(R.string.home_badge_preparing)
+            capture(root, File(phase2Output, viewport.captureName("preparing")))
+
+            machine.waiting()
+            activity.refreshStatus()
+            assertPhase(R.string.home_badge_connecting)
+            capture(root, File(phase2Output, viewport.captureName("waiting")))
+
+            LastConnectionProblem.follow(activity, CarPlayStatus.Failed(
+                message = "test fixture",
+                startupFailure = WirelessStartupFailure.FIRST_TCP_TIMEOUT,
+            ))
+            machine.fail(FailureReason.TIMEOUT)
+            activity.refreshStatus()
+            assertPhase(R.string.home_badge_attention)
+            val reason = activity.homeState.homeLastProblem!!
+            assertTrue(reason.text.contains(activity.getString(R.string.first_tcp_timeout)))
+            assertFullyVisibleText(reason)
+            capture(root, File(phase2Output, viewport.captureName("failed")))
+            LastConnectionProblem.clear(activity)
+
+            machine.cancel()
+            activity.refreshStatus()
+            assertPhase(R.string.home_badge_ready)
+        }
+    }
+
+    @Test
+    @Config(sdk = [28, 33])
+    fun connectedHomeKeepsPrimaryActionNavigationMediaAndFourReadingsLegible() {
+        val cases = listOf(
+            HomeViewport("zh-rCN", AppAppearance.DARK, 1080, 1f),
+            HomeViewport("en", AppAppearance.LIGHT, 944, 1.3f, configuredHeight = 1080),
+        )
+        for (viewport in cases) {
+            startConnectedSession()
+            withHomeViewport(viewport) { activity, root ->
+                val road = if (viewport.locale == "en") "Northbound Sunshine Boulevard" else "世纪大道东向辅路"
+                val track = if (viewport.locale == "en") "A Long Drive Through the Mountains" else "沿着海岸看日出"
+                val glance = CarPlayGlance.Snapshot(
+                    connected = true, maneuverType = 2, distanceMeters = 350, road = road,
+                    destination = if (viewport.locale == "en") "The Central Station" else "陆家嘴中心",
+                    remainingMeters = 12_600, remainingSeconds = 1_080, arrivalEpochSeconds = 1_763_735_520,
+                )
+                activity.homeState.homeNavigationCard!!.bind(glance, sampleLanes())
+                activity.homeState.homeMusicCard!!.bind(
+                    CarPlayMediaSession.NowPlayingUiSnapshot(
+                        connected = true, playing = true, title = track, artist = "CoPlay Test",
+                        sourceApp = "Music", durationMillis = 269_000, elapsedMillis = 108_000,
+                    ),
+                    glance,
+                )
+                (ReflectionHelpers.getField(activity, "homeVehicle") as HomeVehicleController)
+                    .bindSnapshotForTest(sampleVehicleSnapshot())
+                layout(root, 1920, viewport.height)
+                capture(root, File(phase2Output, viewport.captureName("connected")))
+
+                val primary = root.findViewById<Button>(R.id.homePrimaryButton)
+                assertEquals(ConnectionPhase.Connected, activity.connectionMachine.phase)
+                assertEquals(activity.getString(R.string.open_carplay), primary.text)
+                assertEquals(activity.resources.getDimension(R.dimen.home_action_size), primary.textSize, 1f)
+                assertHitTarget(primary)
+                assertHitTarget(root.findViewById(R.id.homeDisconnectButton))
+                assertHitTarget(root.findViewById(R.id.musicPlayPauseButton))
+                assertHitTarget(root.findViewById(R.id.vehicleCustomizeChip))
+                assertHitTarget(root.findViewById(R.id.headerThemeButton))
+                assertHitTarget(root.findViewById(R.id.headerSettingsButton))
+                assertHitTarget(root.findViewById(R.id.headerCarHomeButton))
+
+                val hero = root.findViewById<View>(R.id.heroCard)
+                val stage = root.findViewById<View>(R.id.homeStageContainer)
+                val ratio = hero.width.toFloat() / (stage.width - stage.paddingLeft - stage.paddingRight)
+                assertTrue("Connection width share $ratio", ratio in 0.40f..0.45f)
+                val distance = root.findViewById<TextView>(R.id.navPrimaryText)
+                assertEquals("350", distance.text)
+                val valuePx = activity.resources.getDimension(R.dimen.home_value_size)
+                assertEquals(valuePx, distance.textSize, 1f)
+                assertFullyVisibleText(distance)
+                assertFullyVisibleText(root.findViewById(R.id.navPrimaryUnit))
+                val roadView = root.findViewById<TextView>(R.id.navSecondaryText)
+                assertEquals(road, roadView.text)
+                assertFullyVisibleText(roadView)
+                assertTrue(root.findViewById<View>(R.id.navArrowIcon).width >= 64)
+                val title = root.findViewById<TextView>(R.id.musicTitleView)
+                assertEquals(track, title.text)
+                assertTrue(title.textSize >= activity.resources.getDimension(R.dimen.home_section_size) - 1f)
+                assertFullyVisibleText(title, allowEllipsis = true)
+                val vehicleCard = root.findViewById<View>(R.id.homeVehicleCard)
+                val shortStage = viewport.height == 944
+                assertEquals(!shortStage, root.findViewById<View>(R.id.navTripDetails).isShown)
+                assertEquals(
+                    if (shortStage) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL,
+                    root.findViewById<LinearLayout>(R.id.vehicleGrid).orientation,
+                )
+                val readings = views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileValue }.toList()
+                assertEquals(4, readings.size)
+                readings.forEach(::assertVisibleAtFullSize)
+                for (value in listOf("39.4", "400", "62")) {
+                    val reading = readings.single { it.text == value }
+                    assertEquals(valuePx, reading.textSize, 1f)
+                    assertFullyVisibleText(reading)
+                }
+                for (unit in views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileUnit && it.isShown }) {
+                    assertTrue(unit.textSize >= activity.resources.getDimension(R.dimen.home_unit_size) - 1f)
+                    assertFullyVisibleText(unit)
+                }
+                assertTrue(primary.isFocusable)
+                assertTrue(primary.requestFocusFromTouch())
+                assertTrue(primary.isFocused)
+                assertTrue(primary.foreground is StateListDrawable)
+            }
+            CarPlayBackgroundSession.clear()
+        }
+    }
+
+    private val phase2Output = File("build/reports/coplay-home-phase2")
+
+    private fun withHomeViewport(viewport: HomeViewport, test: (CoPlayActivity, View) -> Unit) {
+        val oldQualifiers = RuntimeEnvironment.getQualifiers()
+        val oldFontScale = RuntimeEnvironment.getFontScale()
+        RuntimeEnvironment.setQualifiers("${viewport.locale}-w1920dp-h${viewport.configuredHeight}dp-land-mdpi")
+        RuntimeEnvironment.setFontScale(viewport.fontScale)
+        AirPlayPersistence.saveAppAppearance(app, viewport.appearance)
+        AppAppearanceRuntime.resetForTest()
+        phase2Output.mkdirs()
+        val controller = Robolectric.buildActivity(
+            CoPlayActivity::class.java,
+            Intent(app, CoPlayActivity::class.java).putExtra("page", "home"),
+        ).setup()
+        try {
+            test(controller.get(), controller.get().window.decorView)
+        } finally {
+            controller.pause().stop().destroy()
+            RuntimeEnvironment.setQualifiers(oldQualifiers)
+            RuntimeEnvironment.setFontScale(oldFontScale)
+        }
+    }
+
+    private fun assertHitTarget(view: View) {
+        assertTrue(view.isClickable)
+        assertTrue(view.isFocusable)
+        assertVisibleAtFullSize(view)
+        assertTrue("${view.resources.getResourceEntryName(view.id)} is ${view.width} x ${view.height}", view.width >= 64 && view.height >= 64)
+    }
+
+    private fun assertFullyVisibleText(view: TextView, allowEllipsis: Boolean = false) {
+        assertVisibleAtFullSize(view)
+        val textLayout = view.layout
+        assertTrue("No text layout for '${view.text}'", textLayout.lineCount > 0)
+        assertTrue("Clipped text '${view.text}'", textLayout.height <= view.height - view.totalPaddingTop - view.totalPaddingBottom)
+        if (!allowEllipsis) {
+            assertEquals(view.text.length, textLayout.getLineEnd(textLayout.lineCount - 1))
+            assertTrue((0 until textLayout.lineCount).all { textLayout.getEllipsisCount(it) == 0 })
+        }
+    }
+
+    private fun assertVisibleAtFullSize(view: View) {
+        val bounds = Rect()
+        val name = if (view is TextView) view.text.toString() else view.resources.getResourceEntryName(view.id)
+        assertTrue("Expected '$name' to be visible", view.getGlobalVisibleRect(bounds))
+        assertEquals("Visible width of '$name'", view.width, bounds.width())
+        assertEquals("Visible height of '$name'", view.height, bounds.height())
     }
 
     private fun categoryTitleRes(category: SettingsCategory): Int = when (category) {

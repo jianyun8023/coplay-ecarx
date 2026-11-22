@@ -5,7 +5,7 @@
         <item name="cardElevation">@dimen/home_card_elevation</item>
         <item name="cardUseCompatPadding">false</item>
         <item name="cardPreventCornerOverlap">false</item>
-        <item name="cardBackgroundColor">@android:color/transparent</item>
+        <item name="cardBackgroundColor">?attr/coplaySurface</item>
         <item name="strokeWidth">0dp</item>
         <item name="rippleColor">?attr/coplayRipple</item>
     </style>
@@ -92,5 +92,61 @@
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:fontFeatureSettings">tnum</item>
         <item name="android:textColor">?attr/coplayTextPrimary</item>
+    </style>
+    <style name="Widget.CoPlay.Home.HeaderButton" parent="Widget.CoPlay.HeaderPillButton">
+        <item name="android:textSize">@dimen/home_status_size</item>
+        <item name="iconSize">28dp</item>
+        <item name="strokeColor">#74747C</item>
+    </style>
+
+    <style name="Widget.CoPlay.Home.PrimaryAction" parent="Widget.Material3.Button">
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">@dimen/home_action_size</item>
+        <item name="android:minHeight">80dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="cornerRadius">@dimen/home_inner_radius</item>
+        <item name="rippleColor">?attr/coplayRipple</item>
+    </style>
+
+    <style name="Widget.CoPlay.Home.SecondaryAction" parent="Widget.CoPlay.TonalButton">
+        <item name="android:textSize">@dimen/home_status_size</item>
+        <item name="android:minHeight">@dimen/home_hit_target</item>
+        <item name="strokeColor">#74747C</item>
+    </style>
+
+    <style name="Widget.CoPlay.Home.DisconnectAction" parent="Widget.CoPlay.DangerButton">
+        <item name="android:textSize">@dimen/home_status_size</item>
+        <item name="android:minHeight">@dimen/home_hit_target</item>
+    </style>
+
+    <style name="TextAppearance.CoPlay.Home.Heading" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">@dimen/home_section_size</item>
+        <item name="android:textColor">?attr/coplayTextPrimary</item>
+    </style>
+
+    <style name="TextAppearance.CoPlay.Home.Detail" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">@dimen/home_detail_size</item>
+        <item name="android:textColor">?attr/coplayTextSecondary</item>
+    </style>
+
+    <style name="TextAppearance.CoPlay.Home.Status" parent="TextAppearance.CoPlay.Home.Detail">
+        <item name="android:textSize">@dimen/home_status_size</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="TextAppearance.CoPlay.Home.Unit" parent="TextAppearance.CoPlay.Home.Status">
+        <item name="android:textSize">@dimen/home_unit_size</item>
+    </style>
+
+    <style name="TextAppearance.CoPlay.Home.Value" parent="TextAppearance.CoPlay.TabularNumber">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">@dimen/home_value_size</item>
+        <item name="android:includeFontPadding">false</item>
     </style>
 </resources>

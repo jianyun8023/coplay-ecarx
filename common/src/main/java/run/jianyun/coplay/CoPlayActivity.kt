@@ -168,7 +168,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     @Volatile internal var hotspotStartupRunning = false
     @Volatile internal var projectionRequested = false
     internal var setupError: String? = null
-    internal var status: TextView? = null
     internal var carHotspotConfigStatus: Int? = null
 
     /** Explicit connection lifecycle (one owner of Preparing/Waiting/Connected/Failed/Cancelled). */
