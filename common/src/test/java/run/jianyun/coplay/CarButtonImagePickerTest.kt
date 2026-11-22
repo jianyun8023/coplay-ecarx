@@ -142,8 +142,8 @@ class CarButtonImagePickerTest {
         CarPlayBackgroundSession.active = true
         PendingReconnect.clear()
         try {
-            ReflectionHelpers.setField(activity, "page", "settings")
-            ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.VEHICLE)
+            activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
+            activity.coordinator.updateSettingsCategory(SettingsCategory.VEHICLE)
             activity.render()
             fun reconnectButton() = views(activity.window.decorView).filterIsInstance<Button>().single {
                 it.text == activity.getString(R.string.settings_reconnect_now)

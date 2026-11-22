@@ -45,7 +45,7 @@ class EcarxSettingsScreenshotsTest {
                 setBackgroundColor(CoPlayPalette.DARK.surface)
             }
             // Build the actual card so its normal spacing pass is included in the screenshot.
-            ReflectionHelpers.setField(activity, "page", "settings")
+            activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
             ReflectionHelpers.setField(activity, "settingsSectionFilter", setOf(SettingsSection.ECARX_CLUSTER_DISPLAY))
             activity.allSettingsSections(navigation)
             val cluster = navigation.getChildAt(0) as ViewGroup

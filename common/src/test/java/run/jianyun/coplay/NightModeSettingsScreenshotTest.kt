@@ -41,7 +41,7 @@ class NightModeSettingsScreenshotTest {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundColor(CoPlayPalette.DARK.surface)
             }
-            ReflectionHelpers.setField(activity, "page", "settings")
+            activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
             ReflectionHelpers.setField(activity, "settingsSectionFilter", setOf(SettingsSection.DISPLAY_AND_PERFORMANCE))
             activity.allSettingsSections(page)
             page.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),

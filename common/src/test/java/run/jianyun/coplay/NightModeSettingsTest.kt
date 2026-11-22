@@ -230,8 +230,8 @@ class NightModeSettingsTest {
         activity.getString(R.string.carplay_night_mode) + " · " + activity.getString(modeLabel(mode))
 
     private fun renderDisplayPage() {
-        ReflectionHelpers.setField(activity, "page", "settings")
-        ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.DISPLAY)
+        activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
+        activity.coordinator.updateSettingsCategory(SettingsCategory.DISPLAY)
         activity.render()
         page = ReflectionHelpers.getField<SettingsViewState>(activity, "settingsState").rootScroll!!.getChildAt(0) as LinearLayout
     }

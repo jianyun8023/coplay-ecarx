@@ -47,8 +47,8 @@ class FactoryHicarSettingsTest {
             applicationInfo = ApplicationInfo().apply { enabled = true }
         })
         shadowOf(application).grantPermissions(EcarxHicarControl.PERMISSION)
-        ReflectionHelpers.setField(activity, "page", "settings")
-        ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.VEHICLE)
+        activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
+        activity.coordinator.updateSettingsCategory(SettingsCategory.VEHICLE)
         ReflectionHelpers.setField(activity, "settingsSectionFilter", setOf(SettingsSection.WHEEL_KEYS))
     }
 

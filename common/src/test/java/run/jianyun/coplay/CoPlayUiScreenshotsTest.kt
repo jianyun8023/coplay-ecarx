@@ -451,7 +451,7 @@ class CoPlayUiScreenshotsTest {
             try {
                 val activity = controller.get()
                 for (category in SettingsCategory.entries) {
-                    ReflectionHelpers.setField(activity, "settingsCategory", category)
+                    activity.coordinator.updateSettingsCategory(category)
                     activity.render()
                     shadowOf(Looper.getMainLooper()).idle()
                     val root = activity.window.decorView

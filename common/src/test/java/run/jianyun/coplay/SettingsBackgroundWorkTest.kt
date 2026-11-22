@@ -19,8 +19,8 @@ class SettingsBackgroundWorkTest {
         val controller = Robolectric.buildActivity(CoPlayActivity::class.java).setup()
         val activity = controller.get()
         try {
-            ReflectionHelpers.setField(activity, "page", "settings")
-            ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.CONNECTION)
+            activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
+            activity.coordinator.updateSettingsCategory(SettingsCategory.CONNECTION)
             activity.render()
             val root = activity.findViewById<View>(android.R.id.content)
             val readiness = ReflectionHelpers.getField<SettingsViewState>(activity, "settingsState").readinessCard
@@ -30,7 +30,7 @@ class SettingsBackgroundWorkTest {
             assertTrue(mainResponded)
             assertSame(root, activity.findViewById(android.R.id.content))
             assertSame(readiness, ReflectionHelpers.getField<SettingsViewState>(activity, "settingsState").readinessCard)
-            assertEquals(SettingsCategory.CONNECTION, ReflectionHelpers.getField<SettingsCategory>(activity, "settingsCategory"))
+            assertEquals(SettingsCategory.CONNECTION, activity.settingsCategory)
             assertTrue(index.any { it.title == activity.getString(R.string.carplay_night_mode) })
         } finally { controller.pause().stop().destroy() }
     }

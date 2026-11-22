@@ -61,7 +61,7 @@ class ExternalIntentExtrasTest {
         return controller
     }
 
-    private fun page(activity: CoPlayActivity) = ReflectionHelpers.getField<String>(activity, "page")
+    private fun page(activity: CoPlayActivity) = activity.page
 
     private fun backupServer(activity: CoPlayActivity) =
         ReflectionHelpers.getField<Any?>(activity, "backupServer")

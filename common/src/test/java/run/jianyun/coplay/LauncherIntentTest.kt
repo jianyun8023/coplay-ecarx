@@ -131,7 +131,7 @@ class LauncherIntentTest {
         controller = Robolectric.buildActivity(CoPlayActivity::class.java,
             launcher().putExtra("page", "settings")).create()
         assertFalse(controller!!.get().isFinishing)
-        assertEquals("settings", ReflectionHelpers.getField<String>(controller!!.get(), "page"))
+        assertEquals("settings", controller!!.get().page)
         verifyNoInteractions(session)
         assertNull(shadowOf(controller!!.get()).nextStartedActivity)
     }
@@ -174,14 +174,14 @@ class LauncherIntentTest {
         activity.setupState.connectionSettingsReturnCategory = SettingsCategory.ADVANCED
         ReflectionHelpers.callInstanceMethod<Unit>(activity, "onNewIntent",
             ReflectionHelpers.ClassParameter(Intent::class.java, launcher()))
-        assertEquals("home", ReflectionHelpers.getField<String>(activity, "page"))
+        assertEquals("home", activity.page)
         assertNull(activity.setupState.connectionSettingsReturnCategory)
         assertEquals(CarPlayHostActivity::class.java.name,
             shadowOf(activity).nextStartedActivity?.component?.className)
         assertEquals(0, stops)
         ReflectionHelpers.callInstanceMethod<Unit>(activity, "onNewIntent",
             ReflectionHelpers.ClassParameter(Intent::class.java, launcher().putExtra("page", "settings")))
-        assertEquals("settings", ReflectionHelpers.getField<String>(activity, "page"))
+        assertEquals("settings", activity.page)
         assertNull(shadowOf(activity).nextStartedActivity)
     }
 
@@ -190,7 +190,7 @@ class LauncherIntentTest {
             .create(Bundle().apply { putString("page", "settings") })
         val activity = controller!!.get()
         assertFalse(activity.isFinishing)
-        assertEquals("settings", ReflectionHelpers.getField<String>(activity, "page"))
+        assertEquals("settings", activity.page)
         assertNull(shadowOf(activity).nextStartedActivity)
         assertEquals(0, stops)
     }
@@ -211,7 +211,7 @@ class LauncherIntentTest {
         controller!!.newIntent(bootLaunch())
         assertEquals(CarPlayHostActivity::class.java.name,
             shadowOf(activity).nextStartedActivity?.component?.className)
-        assertEquals("home", ReflectionHelpers.getField<String>(activity, "page"))
+        assertEquals("home", activity.page)
         assertEquals(0, stops)
     }
 
@@ -231,7 +231,7 @@ class LauncherIntentTest {
             shadowOf(Looper.getMainLooper()).idle()
             assertFalse(activity.isFinishing)
             assertEquals(if (autoConnect) "carplay-starting" else "home",
-                ReflectionHelpers.getField<String>(activity, "page"))
+                activity.page)
             assertNull(shadowOf(activity).nextStartedActivity)
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(5))
             assertEquals("autoConnect=$autoConnect", if (autoConnect) CarPlayHostActivity::class.java.name else null,

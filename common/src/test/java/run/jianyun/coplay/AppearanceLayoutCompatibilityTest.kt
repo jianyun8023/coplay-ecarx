@@ -31,9 +31,9 @@ class AppearanceLayoutCompatibilityTest {
                 activity.checkForAppearanceChange()
                 shadowOf(Looper.getMainLooper()).idle()
                 for (category in SettingsInformationArchitecture.primaryCategories) {
-                    ReflectionHelpers.setField(activity, "page", "settings")
+                    activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
                     activity.openSettingsCategory(category)
-                    assertEquals("settings", ReflectionHelpers.getField<String>(activity, "page"))
+                    assertEquals("settings", activity.page)
                 }
                 assertFalse(AirPlayPersistence.loadHideTopBar(activity))
                 assertFalse(AirPlayPersistence.loadHideBottomBar(activity))

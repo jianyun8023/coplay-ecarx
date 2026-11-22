@@ -35,7 +35,7 @@ class SimplifiedSettingsUiTest {
         shadowOf(activity.packageManager).installPackage(PackageInfo().apply {
             packageName = "com.ecarx.xui.service"
         })
-        ReflectionHelpers.setField(activity, "page", "settings")
+        activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
     }
 
     @After fun cleanup() {
@@ -243,7 +243,7 @@ class SimplifiedSettingsUiTest {
     }
 
     private fun settings(category: SettingsCategory): LinearLayout {
-        ReflectionHelpers.setField(activity, "settingsCategory", category)
+        activity.coordinator.updateSettingsCategory(category)
         ReflectionHelpers.setField(activity, "settingsSectionFilter",
             SettingsInformationArchitecture.sectionsByCategory.getValue(category))
         return LinearLayout(activity).apply {

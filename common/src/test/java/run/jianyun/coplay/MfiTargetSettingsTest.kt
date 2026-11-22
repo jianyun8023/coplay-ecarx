@@ -78,8 +78,8 @@ class MfiTargetSettingsTest {
     }
 
     private fun renderAdvanced() {
-        ReflectionHelpers.setField(activity, "page", "settings")
-        ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.ADVANCED)
+        activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
+        activity.coordinator.updateSettingsCategory(SettingsCategory.ADVANCED)
         activity.render()
         page = ReflectionHelpers.getField<SettingsViewState>(activity, "settingsState").rootScroll!!.getChildAt(0) as LinearLayout
     }

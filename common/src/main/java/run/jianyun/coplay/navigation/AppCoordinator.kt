@@ -35,6 +35,12 @@ internal class AppCoordinator {
 
     fun openSettings(category: SettingsCategory) = apply(Screen.Settings(category))
 
+    /** Update the retained category without forcing a page change (only reflects if already on Settings). */
+    fun updateSettingsCategory(category: SettingsCategory) {
+        settingsCategory = category
+        if (screen is Screen.Settings) screen = Screen.Settings(category)
+    }
+
     fun toHome() = apply(Screen.Home)
 
     private fun apply(next: Screen) {

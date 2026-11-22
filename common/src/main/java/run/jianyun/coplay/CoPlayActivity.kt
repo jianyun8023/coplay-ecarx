@@ -96,6 +96,8 @@ import run.jianyun.coplay.feature.CoPlayFormatters
 import run.jianyun.coplay.app.AppServices
 import run.jianyun.coplay.ui.home.HomeVehicleController
 import run.jianyun.coplay.ui.home.HomeViewState
+import run.jianyun.coplay.navigation.AppCoordinator
+import run.jianyun.coplay.navigation.Screen
 import run.jianyun.coplay.ui.overlay.OverlaySliderRow
 import run.jianyun.coplay.host.databinding.HomeCarplayHeroCardBinding
 import run.jianyun.coplay.host.databinding.HomeCockpitScreenBinding
@@ -146,8 +148,13 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var ecarxSwLearningCancelled: (() -> Unit)? = null
     internal val endEcarxSwLearning = Runnable { cancelEcarxSwLearning() }
     internal var ecarxSwKeyHandle: run.jianyun.coplay.hud.EcarxSwKeyIntercept.Handle? = null
-    internal var page = "home"
-    internal var settingsCategory = SettingsCategory.CONNECTION
+    internal val coordinator = AppCoordinator()
+    internal var page: String
+        get() = coordinator.pageId
+        set(value) { coordinator.navigate(Screen.fromRoute(value, coordinator.settingsCategory)) }
+    internal var settingsCategory: SettingsCategory
+        get() = coordinator.settingsCategory
+        set(value) { coordinator.updateSettingsCategory(value) }
     private var customWheelKeysExpanded = false
     internal var audioTuningExpanded = false
     internal var settingsSectionFilter: Set<SettingsSection>? = null

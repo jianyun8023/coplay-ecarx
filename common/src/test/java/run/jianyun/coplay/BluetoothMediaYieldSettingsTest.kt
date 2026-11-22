@@ -33,7 +33,7 @@ class BluetoothMediaYieldSettingsTest {
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         activity.getSharedPreferences("coplay_runtime", 0).edit().clear().commit()
         AirPlayPersistence.saveCarBluetoothAudio(activity, false)
-        ReflectionHelpers.setField(activity, "page", "settings")
+        activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
         ReflectionHelpers.setField(activity, "settingsSectionFilter", setOf(SettingsSection.AUDIO_ROUTING))
     }
 

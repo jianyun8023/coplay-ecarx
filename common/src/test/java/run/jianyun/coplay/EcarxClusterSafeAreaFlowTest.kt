@@ -227,7 +227,7 @@ class EcarxClusterSafeAreaFlowTest {
     }
 
     private fun advancedSettings(): LinearLayout {
-        ReflectionHelpers.setField(settings, "page", "settings")
+        settings.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(settings.settingsCategory))
         ReflectionHelpers.setField(settings, "settingsSectionFilter",
             setOf(SettingsSection.ECARX_CLUSTER_DISPLAY))
         return LinearLayout(settings).apply {

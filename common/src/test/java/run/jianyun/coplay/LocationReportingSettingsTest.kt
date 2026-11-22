@@ -117,7 +117,7 @@ class LocationReportingSettingsTest {
     private fun openSettings() {
         controller = Robolectric.buildActivity(CoPlayActivity::class.java,
             Intent(context, CoPlayActivity::class.java).putExtra("page", "settings")).setup()
-        ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.NAVIGATION)
+        activity.coordinator.updateSettingsCategory(SettingsCategory.NAVIGATION)
         activity.render()
     }
 

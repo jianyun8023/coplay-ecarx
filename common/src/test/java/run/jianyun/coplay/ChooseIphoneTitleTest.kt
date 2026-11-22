@@ -53,7 +53,7 @@ class ChooseIphoneTitleTest {
             it.render()
         },
         "settings" to open("settings").also {
-            ReflectionHelpers.setField(it, "settingsCategory", SettingsCategory.CONNECTION)
+            it.coordinator.updateSettingsCategory(SettingsCategory.CONNECTION)
             it.render()
         },
     )
