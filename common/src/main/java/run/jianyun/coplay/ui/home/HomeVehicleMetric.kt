@@ -1,7 +1,7 @@
 package run.jianyun.coplay.ui.home
 
 import android.content.Context
-import run.jianyun.coplay.AirPlayPersistence
+import run.jianyun.coplay.app.AppServices
 import run.jianyun.coplay.host.R
 
 /**
@@ -92,10 +92,10 @@ internal enum class HomeVehicleMetric(
         }
 
         fun loadSelected(context: Context): List<HomeVehicleMetric> =
-            decode(AirPlayPersistence.loadHomeVehicleMetrics(context))
+            decode(AppServices.settings.loadHomeVehicleMetrics(context))
 
         fun saveSelected(context: Context, metrics: List<HomeVehicleMetric>) {
-            AirPlayPersistence.saveHomeVehicleMetrics(context, encode(metrics))
+            AppServices.settings.saveHomeVehicleMetrics(context, encode(metrics))
         }
     }
 }
