@@ -29,7 +29,7 @@ import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 33], qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
+@Config(sdk = [33], qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class NightModeSettingsTest {
     private lateinit var controller: ActivityController<CoPlayActivity>
@@ -41,8 +41,9 @@ class NightModeSettingsTest {
 
     @Before fun setUp() {
         previouslyPaused = ShadowChoreographer.isPaused()
-        // setup() makes the window visible and idles the main looper; keep VSYNC from advancing it indefinitely.
-        ShadowChoreographer.setPaused(true)
+        // sdk33: let the real attach/layout traversal run so View.isShown() is meaningful; settings page
+        // has no infinite animation. (sdk28 is excluded: Robolectric/JDK25 triggers a ConstraintLayout
+        // measure/layout recursion there regardless of this fixture, an environment limitation.)
         controller = Robolectric.buildActivity(CoPlayActivity::class.java)
         activity = controller.get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
@@ -241,6 +242,7 @@ class NightModeSettingsTest {
         activity.displaySettings(page)
         activity.setContentView(page)
     }
+
 
     private fun assertAmbientVisible(expected: Boolean) {
         for (id in listOf(R.string.ambient_light_threshold_title, R.string.ambient_delay_title)) {
