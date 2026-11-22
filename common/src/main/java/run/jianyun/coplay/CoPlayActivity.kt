@@ -170,6 +170,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var carHotspotConfigGeneration = 0L
     internal var hotspotDetailsExpanded = false
 
+    internal val overlayState = OverlayState()
     internal val appearanceState = AppearanceState()
     internal val sessionState = SessionViewState()
     internal val settingsState = SettingsViewState()
@@ -200,11 +201,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     }
     private var initialLaunch = true
     internal var exportInProgress = false
-    internal var usbPermissionOperation: UsbPermissionSetup.Operation? = null
-    internal var usbPermissionDialog: AlertDialog? = null
-    internal var usbPermissionOperationFactory: (Context) -> UsbPermissionSetup.Operation = {
-        UsbPermissionSetup.Operation(it.applicationContext)
-    }
     internal var navigationStreamType = 14
     internal var testToneTrack: AudioTrack? = null
     internal var toneStop: Runnable? = null

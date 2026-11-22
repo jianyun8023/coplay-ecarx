@@ -161,29 +161,29 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.cancelUsbPermissionSetup() {
-        val operation = usbPermissionOperation
-        usbPermissionOperation = null
+        val operation = overlayState.usbPermissionOperation
+        overlayState.usbPermissionOperation = null
         operation?.cancel()
-        val dialog = usbPermissionDialog
-        usbPermissionDialog = null
+        val dialog = overlayState.usbPermissionDialog
+        overlayState.usbPermissionDialog = null
         dialog?.dismiss()
     }
 
     internal fun CoPlayActivity.autoApplyPermissions() {
-        if (usbPermissionOperation != null || isFinishing || isDestroyed) return
+        if (overlayState.usbPermissionOperation != null || isFinishing || isDestroyed) return
         SettingsActionDiagnostics.record(applicationContext, SettingsActionDiagnostics.Action.USB_PERMISSIONS,
             "phase=begin before=${UsbPermissionSetup.snapshot(this)}")
-        val operation = usbPermissionOperationFactory(applicationContext)
-        usbPermissionOperation = operation
+        val operation = overlayState.usbPermissionOperationFactory(applicationContext)
+        overlayState.usbPermissionOperation = operation
         val progress = appDialogBuilder()
             .setTitle(R.string.auto_grant_title)
             .setMessage(R.string.auto_grant_msg)
             .setNegativeButton(R.string.cancel) { _, _ -> cancelUsbPermissionSetup() }
             .create()
-        usbPermissionDialog = progress
+        overlayState.usbPermissionDialog = progress
         progress.setOnCancelListener { cancelUsbPermissionSetup() }
         progress.setOnDismissListener {
-            if (usbPermissionDialog === progress) cancelUsbPermissionSetup()
+            if (overlayState.usbPermissionDialog === progress) cancelUsbPermissionSetup()
         }
         progress.show()
         Thread({
@@ -192,11 +192,11 @@ import kotlinx.coroutines.withContext
                 "phase=finished cancelled=${operation.isCancelled} " +
                     "verified=${result.verified} failed=${result.failed}")
             handler.post {
-                if (usbPermissionOperation !== operation || operation.isCancelled || isFinishing || isDestroyed) {
+                if (overlayState.usbPermissionOperation !== operation || operation.isCancelled || isFinishing || isDestroyed) {
                     return@post
                 }
-                usbPermissionOperation = null
-                usbPermissionDialog = null
+                overlayState.usbPermissionOperation = null
+                overlayState.usbPermissionDialog = null
                 progress.dismiss()
                 render()
                 if (result.complete) {

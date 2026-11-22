@@ -95,7 +95,7 @@ class UsbPermissionSetupTest {
             entered.countDown()
             check(release.await(3, TimeUnit.SECONDS))
         }, granted = { false })
-        activity.usbPermissionOperationFactory = { operation }
+        activity.overlayState.usbPermissionOperationFactory = { operation }
         activity.autoApplyPermissions()
         val progress = ShadowAlertDialog.getLatestAlertDialog()
         try {
