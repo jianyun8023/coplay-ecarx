@@ -23,13 +23,13 @@ class SettingsBackgroundWorkTest {
             ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.CONNECTION)
             activity.render()
             val root = activity.findViewById<View>(android.R.id.content)
-            val readiness = ReflectionHelpers.getField<View>(activity, "readinessCard")
+            val readiness = ReflectionHelpers.getField<SettingsViewState>(activity, "settingsState").readinessCard
             var mainResponded = false
             Handler(Looper.getMainLooper()).post { mainResponded = true }
             val index = activity.settingsIndexForTest()
             assertTrue(mainResponded)
             assertSame(root, activity.findViewById(android.R.id.content))
-            assertSame(readiness, ReflectionHelpers.getField(activity, "readinessCard"))
+            assertSame(readiness, ReflectionHelpers.getField<SettingsViewState>(activity, "settingsState").readinessCard)
             assertEquals(SettingsCategory.CONNECTION, ReflectionHelpers.getField<SettingsCategory>(activity, "settingsCategory"))
             assertTrue(index.any { it.title == activity.getString(R.string.carplay_night_mode) })
         } finally { controller.pause().stop().destroy() }

@@ -125,7 +125,7 @@ internal class SettingsShell(
 
 /**
  * Caps inner content width so Settings cards and controls stay optically balanced on 1920px+ displays.
- * Extends [LinearLayout] so callers inspecting `rootScroll.getChildAt(0) as LinearLayout` keep working.
+ * Extends [LinearLayout] so callers inspecting `settingsState.rootScroll.getChildAt(0) as LinearLayout` keep working.
  */
 internal class MaxWidthSettingsContainer(
     context: Context,

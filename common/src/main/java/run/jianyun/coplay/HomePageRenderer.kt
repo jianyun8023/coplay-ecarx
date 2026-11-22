@@ -461,17 +461,17 @@ import kotlinx.coroutines.withContext
         }
 
         // Commanding Bottom MaterialButton Action Deck
-        connectButton = hero.homePrimaryButton.apply {
+        sessionState.connectButton = hero.homePrimaryButton.apply {
             setOnClickListener {
                 if (CarPlayBackgroundSession.hasSession()) openProjection()
                 else connect(true)
             }
         }
         hero.homeUsbButton.setOnClickListener { connect(false) }
-        disconnectButton = hero.homeDisconnectButton.apply {
+        sessionState.disconnectButton = hero.homeDisconnectButton.apply {
             visibility = View.GONE
             setOnClickListener {
-                disconnectButton?.isEnabled = false
+                sessionState.disconnectButton?.isEnabled = false
                 CarPlayBackgroundSession.stop { runOnUiThread { refreshStatus() } }
             }
         }
