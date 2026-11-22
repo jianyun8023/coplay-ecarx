@@ -68,6 +68,19 @@ class CarPlayHostMenuGestureTest {
         assertTrue(ReflectionHelpers.getField(activity, "gestureSequenceActive"))
         assertEquals(View.GONE, originalMenu.visibility)
 
+        // The menu must only open once the fingers actually leave the screen (ACTION_UP).
+        val upProps = Array(1) { MotionEvent.PointerProperties().apply { id = 0 } }
+        val upCoords = Array(1) { MotionEvent.PointerCoords().apply { x = 100f; y = 400f } }
+        val up = MotionEvent.obtain(0, 2, MotionEvent.ACTION_UP, 1, upProps, upCoords,
+            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        try {
+            assertTrue(ReflectionHelpers.callInstanceMethod(activity, "onHostTouch",
+                ClassParameter.from(View::class.java, gesture),
+                ClassParameter.from(MotionEvent::class.java, up)))
+        } finally {
+            up.recycle()
+        }
+
         shadowOf(Looper.getMainLooper()).idle()
         val menu = ReflectionHelpers.getField<View>(activity, "settingsMenu")
         root.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
@@ -80,5 +93,33 @@ class CarPlayHostMenuGestureTest {
         assertEquals(1920, menu.width)
         assertEquals(1080, menu.height)
         assertTrue((menu as FrameLayout).getChildAt(0).width > 0)
+    }
+
+    @Test fun swipeCancelledBeforeLiftingDoesNotOpenTheMenu() {
+        ReflectionHelpers.callInstanceMethod<FrameLayout>(activity, "buildContentView")
+        val gesture = ReflectionHelpers.getField<View>(activity, "gestureOverlay")
+        val originalMenu = ReflectionHelpers.getField<View>(activity, "settingsMenu")
+        ReflectionHelpers.setField(activity, "gestureFingerCount", 3)
+        ReflectionHelpers.setField(activity, "gestureSequenceActive", true)
+        ReflectionHelpers.setField(activity, "gestureTracking", true)
+        ReflectionHelpers.setField(activity, "gestureStartX", 100f)
+        ReflectionHelpers.setField(activity, "gestureStartY", 100f)
+        val pointers = Array(3) { i -> MotionEvent.PointerProperties().apply { id = i } }
+        val moved = Array(3) { i -> MotionEvent.PointerCoords().apply { x = 100f + i * 20f; y = 400f } }
+        val move = MotionEvent.obtain(0, 1, MotionEvent.ACTION_MOVE, 3, pointers, moved,
+            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        val down50 = Array(1) { MotionEvent.PointerProperties().apply { id = 0 } }
+        val cancelPos = Array(1) { MotionEvent.PointerCoords().apply { x = 100f; y = 400f } }
+        val cancel = MotionEvent.obtain(0, 2, MotionEvent.ACTION_CANCEL, 1, down50, cancelPos,
+            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        try {
+            ReflectionHelpers.callInstanceMethod<Any>(activity, "onHostTouch",
+                ClassParameter.from(View::class.java, gesture), ClassParameter.from(MotionEvent::class.java, move))
+            ReflectionHelpers.callInstanceMethod<Any>(activity, "onHostTouch",
+                ClassParameter.from(View::class.java, gesture), ClassParameter.from(MotionEvent::class.java, cancel))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(ReflectionHelpers.getField(activity, "menuOpen"))
+            assertEquals(View.GONE, originalMenu.visibility)
+        } finally { move.recycle(); cancel.recycle() }
     }
 }

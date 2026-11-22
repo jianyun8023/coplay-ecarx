@@ -626,6 +626,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var gestureTracking = false
     private var gestureStartX = 0f
     private var gestureStartY = 0f
+    private var pendingSwipe = 0 // 0 none, 1 down→open quick sheet, 2 up→system bars
     // With the settings swipe on, a new touch reaches the iPhone only after SETTINGS_SWIPE_HOLD_MILLIS,
     // a lift or a move past the touch slop. The swipe's other fingers land inside that time; a first
     // finger already pressed on the iPhone was released by the swipe and became a tap on what lay under it.
@@ -3614,6 +3615,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             MotionEvent.ACTION_DOWN -> {
                 gestureSequenceActive = false
                 gestureTracking = false
+                pendingSwipe = 0
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 if (gestureFingerCount > 0 && event.pointerCount == gestureFingerCount && !gestureSequenceActive) {
@@ -3621,6 +3623,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                     gestureTracking = true
                     gestureStartX = pointerCentroid(event, horizontal = true)
                     gestureStartY = pointerCentroid(event, horizontal = false)
+                    pendingSwipe = 0
                     releaseCarPlayTouches()
                     if (debugLogsEnabled) appendLog("Settings swipe tracking started; fingers=$gestureFingerCount")
                     return true
@@ -3636,9 +3639,19 @@ open class CarPlayHostActivity : ComponentActivity() {
                 if (event.actionMasked == MotionEvent.ACTION_UP ||
                     event.actionMasked == MotionEvent.ACTION_CANCEL
                 ) {
+                    val swipe = pendingSwipe
+                    pendingSwipe = 0
                     gestureSequenceActive = false
                     gestureTracking = false
+                    // Commit only on a completed gesture (last finger lifted); a CANCEL drops it.
+                    if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        when (swipe) {
+                            1 -> mainHandler.post { if (!isFinishing && !isDestroyed) openSettingsMenu() }
+                            2 -> showTemporarySystemBars()
+                        }
+                    }
                 } else if (event.actionMasked == MotionEvent.ACTION_POINTER_UP) {
+                    // Keep swallowing remaining lifts; the swipe commits on the final ACTION_UP.
                     gestureTracking = false
                 }
                 return true
@@ -3651,14 +3664,9 @@ open class CarPlayHostActivity : ComponentActivity() {
                     Math.abs(deltaY) >= deltaX * SETTINGS_SWIPE_DIRECTION_RATIO
                 ) {
                     gestureTracking = false
-                    if (deltaY > 0) {
-                        // Keep swallowing this gesture until the posted menu replaces the touch layer.
-                        mainHandler.post { if (!isFinishing && !isDestroyed) openSettingsMenu() }
-                    } else {
-                        // Keep swallowing remaining finger-up events. Forwarding a release
-                        // without its matching press creates phantom taps inside CarPlay.
-                        showTemporarySystemBars()
-                    }
+                    // Remember the completed direction, but act only when the fingers actually leave
+                    // the screen (ACTION_UP) so a half-finished swipe can never open/close the sheet.
+                    pendingSwipe = if (deltaY > 0) 1 else 2
                     return true
                 }
             }
