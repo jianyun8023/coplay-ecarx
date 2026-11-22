@@ -24,8 +24,10 @@ internal object CoPlayUiTokens {
     const val CONTROL_GAP_DP = 12
     const val COMPACT_GAP_DP = 8
 
-    /** Caps settings content measure on ultra-wide 1920px screens so rows never stretch 1500px+. */
-    const val SETTINGS_MAX_CONTENT_WIDTH_DP = 1120
+    const val SETTINGS_MAX_CONTENT_WIDTH_DP = 1360
+    const val SETTINGS_ROW_MIN_HEIGHT_DP = 88
+    const val SETTINGS_CHOICE_TEXT_MIN_WIDTH_DP = 208
+    const val SETTINGS_RAIL_WIDTH_DP = 280
 
     // Driver-facing quick controls and settings. These don't resize legacy screens in Phase 1.
     const val AUTOMOTIVE_CONTROL_RADIUS_DP = 16

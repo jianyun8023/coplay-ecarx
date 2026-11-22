@@ -101,6 +101,7 @@ import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
 import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
+import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import run.jianyun.coplay.ui.home.HomeMusicCard
 import run.jianyun.coplay.ui.home.HomeNavigationCard
@@ -394,20 +395,18 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.settingsHeader(compact: Boolean): LinearLayout = row().apply {
-        val controlHeight = dp(if (compact) 44 else 52)
+        val controlHeight = dp(CoPlayUiTokens.HIT_TARGET_DP)
         val iconOnlySearch = compact || resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         gravity = Gravity.CENTER_VERTICAL
-        addView(headerButton(getString(R.string.back), R.drawable.ic_dp_back, compact, ::navigateBack),
-            LinearLayout.LayoutParams(-2, if (compact) dp(44) else dp(52)))
-        val settingsTitle = label(getString(R.string.settings), if (compact) 20 else 26, TEXT, true,
-            centreGlyphs = true).apply {
-            setPadding(dp(12), 0, dp(12), 0)
-            setSingleLine(true)
-            ellipsize = android.text.TextUtils.TruncateAt.END
+        addView(settingsHeaderAction(R.drawable.ic_dp_back, getString(R.string.back), iconOnlySearch, ::navigateBack),
+            LinearLayout.LayoutParams(if (iconOnlySearch) controlHeight else -2, -2))
+        val settingsTitle = settingsLabel(getString(R.string.settings), AutomotiveText.PAGE_TITLE).apply {
+            val inset = dp(CoPlayUiTokens.CONTROL_GAP_DP)
+            setPaddingRelative(inset, 0, inset, 0)
+            ViewCompat.setAccessibilityHeading(this, true)
         }
-        // Reserve the action buttons first; only the title may shrink in a narrow header.
         addView(settingsTitle, LinearLayout.LayoutParams(
-            if (settingsState.settingsSearchExpanded) -2 else 0, controlHeight,
+            if (settingsState.settingsSearchExpanded) -2 else 0, -2,
             if (settingsState.settingsSearchExpanded) 0f else 1f,
         ))
         val searchGap = dp(if (compact) CoPlayActivity.SETTINGS_HEADER_COMPACT_GAP_DP else CoPlayActivity.SETTINGS_HEADER_GAP_DP)
@@ -434,21 +433,19 @@ import kotlinx.coroutines.withContext
                 render()
                 startSettingsSearchIndex()
             }
-            val searchButton = if (iconOnlySearch) {
-                iconButton(R.drawable.ic_dp_search, getString(R.string.settings_search), openSearch).apply {
-                    imageTintList = ColorStateList.valueOf(TEXT)
-                }
-            } else {
-                headerButton(getString(R.string.settings_search_hint), R.drawable.ic_dp_search, compact, openSearch)
-            }.apply {
+            val searchButton = settingsHeaderAction(R.drawable.ic_dp_search,
+                getString(R.string.settings_search_hint), iconOnlySearch, openSearch).apply {
                 tag = CoPlayActivity.SETTINGS_SEARCH_BUTTON_TAG
                 contentDescription = getString(R.string.settings_search)
             }
-            addView(searchButton, LinearLayout.LayoutParams(if (iconOnlySearch) controlHeight else -2, controlHeight).apply {
+            addView(searchButton, LinearLayout.LayoutParams(if (iconOnlySearch) controlHeight else -2, -2).apply {
                 marginEnd = searchGap
             })
         }
-        addView(appearanceButton(), LinearLayout.LayoutParams(controlHeight, controlHeight))
+        addView(appearanceButton().apply {
+            background = CoPlaySurfaceViews.automotiveRipple(context, palette, palette.button)
+            foreground = focusRing(CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
+        }, LinearLayout.LayoutParams(controlHeight, controlHeight))
     }
 
     internal fun CoPlayActivity.appearanceButton(): ImageButton = iconButton(

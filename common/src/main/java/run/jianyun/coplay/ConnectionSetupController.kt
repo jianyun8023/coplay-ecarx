@@ -101,6 +101,7 @@ import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
 import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
+import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import run.jianyun.coplay.ui.home.HomeMusicCard
 import run.jianyun.coplay.ui.home.HomeNavigationCard
@@ -556,63 +557,74 @@ import kotlinx.coroutines.withContext
         val mode = if (pendingCarHotspotSetup) WirelessHotspotMode.MANUAL else AirPlayPersistence.loadWirelessHotspotMode(this)
         val modes = listOf(WirelessHotspotMode.MANUAL, WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.EXISTING_WIFI)
         val titles = listOf(getString(R.string.settings_built_in_car_hotspot_recommended), getString(R.string.wifi_direct), getString(R.string.existing_wifi_title))
-        val wide = resources.configuration.screenWidthDp >= 850
-        val choices = if (wide) row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            val pad = dp(CoPlayUiTokens.SEGMENT_TRACK_PAD_DP)
-            setPadding(pad, pad, pad, pad)
-            background = CoPlaySurfaceViews.surfaceDrawable(
-                this@wirelessLinkControls, palette.track, BORDER, CoPlayUiTokens.SEGMENT_TRACK_RADIUS_DP,
-            )
-        } else column()
-        parent.addView(choices)
-        modes.forEachIndexed { index, candidate ->
-            val selected = mode == candidate
-            val labelText = "${if (selected) "✓  " else ""}${titles[index]}"
-            val onClick = {
-                if (candidate == WirelessHotspotMode.MANUAL) {
-                    invalidateCarHotspotConfig()
-                    pendingCarHotspotSetup = true
-                    render()
-                    if (CarHotspotSettings.enabled(this)) Handler(Looper.getMainLooper()).post { startCarHotspotOnLaunch() }
-                } else if (candidate == WirelessHotspotMode.EXISTING_WIFI) {
-                    askHotspotCredentials(existingWifi = true) { ssid, password, _, interfaceName ->
-                        AirPlayPersistence.saveExistingWifiCredentials(this, ssid, password)
-                        AirPlayPersistence.saveExistingWifiInterface(this, interfaceName)
-                        pendingCarHotspotSetup = false
-                        applyWirelessLink(candidate)
-                    }
-                } else {
+        val automotive = page == "settings"
+        fun choose(candidate: WirelessHotspotMode) {
+            if (candidate == WirelessHotspotMode.MANUAL) {
+                invalidateCarHotspotConfig()
+                pendingCarHotspotSetup = true
+                render()
+                if (CarHotspotSettings.enabled(this)) Handler(Looper.getMainLooper()).post { startCarHotspotOnLaunch() }
+            } else if (candidate == WirelessHotspotMode.EXISTING_WIFI) {
+                askHotspotCredentials(existingWifi = true) { ssid, password, _, interfaceName ->
+                    AirPlayPersistence.saveExistingWifiCredentials(this, ssid, password)
+                    AirPlayPersistence.saveExistingWifiInterface(this, interfaceName)
                     pendingCarHotspotSetup = false
                     applyWirelessLink(candidate)
                 }
-            }
-            if (wide) {
-                val segmentHeight = dp(CoPlayUiTokens.SEGMENT_HEIGHT_DP)
-                val btn = CoPlayButton(this).apply {
-                    text = labelText
-                    textSize = 15f
-                    minHeight = segmentHeight
-                    minimumHeight = segmentHeight
-                    setPadding(dp(12), 0, dp(12), 0)
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    isSelected = selected
-                    style(
-                        if (selected) CoPlayButtonKind.SEGMENT_ACTIVE else CoPlayButtonKind.SEGMENT_IDLE,
-                        palette,
-                        overlay = false,
-                    )
-                    searchIndexSink?.add(titles[index])
-                    setOnClickListener { onClick() }
-                }
-                choices.addView(btn, LinearLayout.LayoutParams(0, segmentHeight, 1f).apply {
-                    if (index > 0) marginStart = dp(4)
-                })
             } else {
-                val option = column()
-                choices.addView(option, LinearLayout.LayoutParams(-1, -2))
-                option.addView(button(labelText, selected, onClick), matchButton(CoPlayActivity.CONTROL_GAP_DP, 56))
+                pendingCarHotspotSetup = false
+                applyWirelessLink(candidate)
+            }
+        }
+        if (automotive) {
+            val labels = titles.mapIndexed { index, title -> if (modes[index] == mode) "✓  $title" else title }
+            searchIndexSink?.addAll(titles)
+            parent.addView(CoPlaySurfaceViews.createSegmentedTrack(
+                this, palette, labels, modes.indexOf(mode),
+                automotive = true, selectOnClick = false,
+            ) { choose(modes[it]) })
+        } else {
+            val wide = resources.configuration.screenWidthDp >= 850
+            val choices = if (wide) row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                val pad = dp(CoPlayUiTokens.SEGMENT_TRACK_PAD_DP)
+                setPadding(pad, pad, pad, pad)
+                background = CoPlaySurfaceViews.surfaceDrawable(
+                    this@wirelessLinkControls, palette.track, BORDER, CoPlayUiTokens.SEGMENT_TRACK_RADIUS_DP,
+                )
+            } else column()
+            parent.addView(choices)
+            modes.forEachIndexed { index, candidate ->
+                val selected = mode == candidate
+                val labelText = "${if (selected) "✓  " else ""}${titles[index]}"
+                val onClick = { choose(candidate) }
+                if (wide) {
+                    val segmentHeight = dp(CoPlayUiTokens.SEGMENT_HEIGHT_DP)
+                    val btn = CoPlayButton(this).apply {
+                        text = labelText
+                        textSize = 15f
+                        minHeight = segmentHeight
+                        minimumHeight = segmentHeight
+                        setPadding(dp(12), 0, dp(12), 0)
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        isSelected = selected
+                        style(
+                            if (selected) CoPlayButtonKind.SEGMENT_ACTIVE else CoPlayButtonKind.SEGMENT_IDLE,
+                            palette,
+                            overlay = false,
+                        )
+                        searchIndexSink?.add(titles[index])
+                        setOnClickListener { onClick() }
+                    }
+                    choices.addView(btn, LinearLayout.LayoutParams(0, segmentHeight, 1f).apply {
+                        if (index > 0) marginStart = dp(4)
+                    })
+                } else {
+                    val option = column()
+                    choices.addView(option, LinearLayout.LayoutParams(-1, -2))
+                    option.addView(button(labelText, selected, onClick), matchButton(CoPlayActivity.CONTROL_GAP_DP, 56))
+                }
             }
         }
         if (mode == WirelessHotspotMode.MANUAL) {
@@ -622,12 +634,18 @@ import kotlinx.coroutines.withContext
                 setPadding(dp(16), dp(12), dp(14), dp(12))
                 background = CoPlaySurfaceViews.surfaceDrawable(this@wirelessLinkControls, palette.surfaceElevated, palette.divider, 12)
                 val infoCol = column().apply {
-                    addView(label(getString(R.string.hotspot_setup), 16, TEXT, true))
-                    if (!detailsMissing) {
-                        addView(label(storedSsid(), 15, ACCENT, true).apply { setPadding(0, dp(2), 0, 0) })
-                    } else if (!CarHotspotConfigWrite.supported()) {
-                        addView(label(getString(R.string.settings_car_hotspot_config_unsupported), 14, MUTED).apply {
-                            setPadding(0, dp(2), 0, 0)
+                    addView(if (automotive) settingsLabel(getString(R.string.hotspot_setup), AutomotiveText.ROW_TITLE)
+                        else label(getString(R.string.hotspot_setup), 16, TEXT, true))
+                    val detail = when {
+                        !detailsMissing -> storedSsid()
+                        !CarHotspotConfigWrite.supported() -> getString(R.string.settings_car_hotspot_config_unsupported)
+                        else -> null
+                    }
+                    if (detail != null) {
+                        val color = if (detailsMissing) palette.automotiveSecondaryText else ACCENT
+                        addView((if (automotive) settingsLabel(detail, AutomotiveText.BODY, color)
+                        else label(detail, if (detailsMissing) 14 else 15, if (detailsMissing) MUTED else ACCENT, !detailsMissing)).apply {
+                            setPadding(0, dp(if (automotive) CoPlayUiTokens.COMPACT_GAP_DP else 2), 0, 0)
                         })
                     }
                 }

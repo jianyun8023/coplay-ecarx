@@ -101,6 +101,7 @@ import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
 import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
+import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import run.jianyun.coplay.ui.home.HomeMusicCard
 import run.jianyun.coplay.ui.home.HomeNavigationCard
@@ -329,24 +330,23 @@ import kotlinx.coroutines.withContext
             card.addView(scheduleControls)
             val pictureRow = row().apply {
                 gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(60)
-                setPadding(dp(18), dp(12), dp(14), dp(12))
+                minimumHeight = dp(CoPlayUiTokens.SETTINGS_ROW_MIN_HEIGHT_DP)
+                val inset = dp(CoPlayUiTokens.AUTOMOTIVE_INSET_DP)
+                val vertical = dp(CoPlayUiTokens.CONTROL_GAP_DP)
+                setPaddingRelative(inset, vertical, inset, vertical)
                 isClickable = true
                 isFocusable = true
-                background = RippleDrawable(
-                    ColorStateList.valueOf(RIPPLE),
-                    CoPlaySurfaceViews.surfaceDrawable(this@allSettingsSections, palette.surfaceElevated, palette.divider, 12),
-                    GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() },
-                )
-                foreground = focusRing(12)
+                background = CoPlaySurfaceViews.automotiveRipple(this@allSettingsSections, palette, palette.surface)
+                foreground = focusRing(CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
                 setOnClickListener {
                     OwnScreenStart.start(this@allSettingsSections, CarPlayScreen.intent(this@allSettingsSections)
                         .putExtra("picture_controls", true).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 }
                 val infoCol = column().apply {
-                    addView(label(getString(R.string.picture_adjustments), 17, TEXT, true))
-                    addView(label(getString(R.string.quick_control_subtitle_picture), 14, MUTED).apply {
-                        setPadding(0, dp(2), 0, 0)
+                    addView(settingsLabel(getString(R.string.picture_adjustments), AutomotiveText.ROW_TITLE))
+                    addView(settingsLabel(getString(R.string.quick_control_subtitle_picture), AutomotiveText.BODY,
+                        palette.automotiveSecondaryText).apply {
+                        setPadding(0, dp(CoPlayUiTokens.COMPACT_GAP_DP), 0, 0)
                     })
                 }
                 addView(infoCol, LinearLayout.LayoutParams(0, -2, 1f))
@@ -356,7 +356,9 @@ import kotlinx.coroutines.withContext
                         imageTintList = ColorStateList.valueOf(ACCENT)
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     },
-                    LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginStart = dp(12) },
+                    LinearLayout.LayoutParams(dp(CoPlayUiTokens.INLINE_ICON_DP), dp(CoPlayUiTokens.INLINE_ICON_DP)).apply {
+                        marginStart = dp(CoPlayUiTokens.CONTROL_GAP_DP)
+                    },
                 )
             }
             searchIndexSink?.add(getString(R.string.picture_adjustments))

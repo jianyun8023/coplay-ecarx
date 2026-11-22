@@ -16,6 +16,8 @@ import androidx.core.view.doOnLayout
 import android.widget.Switch
 import run.jianyun.coplay.settings.SettingsTheme
 import run.jianyun.coplay.settings.SettingsWidgets
+import run.jianyun.coplay.ui.components.AutomotiveText
+import run.jianyun.coplay.ui.components.applyAutomotiveText
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import kotlin.math.roundToInt
@@ -54,6 +56,35 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
             text = value; textSize = size.toFloat(); setTextColor(color); gravity = Gravity.CENTER_VERTICAL
             typeface = if (bold) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.create("sans-serif", Typeface.NORMAL)
             setLineSpacing(dp(3).toFloat(), 1f)
+        }
+
+    internal fun settingsLabel(value: String, role: AutomotiveText, color: Int = TEXT) =
+        TextView(this).apply {
+            text = value
+            setTextColor(color)
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            applyAutomotiveText(role)
+        }
+
+    internal fun settingsHeaderAction(icon: Int, title: String, iconOnly: Boolean, click: () -> Unit): View =
+        if (iconOnly) {
+            iconButton(icon, title, click).apply {
+                imageTintList = ColorStateList.valueOf(TEXT)
+                background = CoPlaySurfaceViews.automotiveRipple(context, palette, palette.button)
+                foreground = focusRing(CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
+                minimumHeight = dp(CoPlayUiTokens.HIT_TARGET_DP)
+                minimumWidth = dp(CoPlayUiTokens.HIT_TARGET_DP)
+            }
+        } else {
+            actionButton(title, primary = false, click).apply {
+                applyAutomotiveStyle(palette, header = true)
+                val size = dp(CoPlayUiTokens.INLINE_ICON_DP)
+                val iconDrawable = getDrawable(icon)?.mutate()?.apply {
+                    setTint(TEXT)
+                    setBounds(0, 0, size, size)
+                }
+                setCompoundDrawablesRelative(iconDrawable, null, null, null)
+            }
         }
 
     internal fun layoutCornerRadius(): Float = dp(CoPlayUiTokens.CONTROL_RADIUS_DP).toFloat()
@@ -134,7 +165,7 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
     }
 
 
-    internal fun button(title: String, primary: Boolean, click: () -> Unit) = SettingButton(this, MUTED, ACCENT).apply {
+    internal fun button(title: String, primary: Boolean, click: () -> Unit) = SettingButton(this, MUTED, ACCENT, primary).apply {
         val choiceRow = !primary && title.contains(VALUE_SEPARATOR)
         val fill = when {
             primary -> ACCENT
@@ -162,6 +193,7 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
         searchIndexSink?.add(title.substringBefore(VALUE_SEPARATOR))
         setOnClickListener { click() }
         doOnLayout {
+            if (automotiveStyled) return@doOnLayout
             val shape = shapeFor(height)
             background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), shape, null)
             foreground = focusRing((shape.cornerRadius / resources.displayMetrics.density).roundToInt())

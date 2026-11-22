@@ -101,6 +101,8 @@ import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
 import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
+import run.jianyun.coplay.ui.components.AutomotiveText
+import run.jianyun.coplay.ui.components.applyAutomotiveText
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import run.jianyun.coplay.ui.home.HomeMusicCard
 import run.jianyun.coplay.ui.home.HomeNavigationCard
@@ -137,22 +139,36 @@ import kotlinx.coroutines.withContext
 
     internal fun CoPlayActivity.section(parent: LinearLayout, title: String, icon: Int? = null, build: (LinearLayout) -> Unit) {
         searchIndexSink?.add(title)
-        val card = card().apply { tag = title }
+        val automotive = page == "settings"
+        val card = card().apply {
+            tag = title
+            if (automotive) background = CoPlaySurfaceViews.surfaceDrawable(this@section, palette.surface,
+                radiusDp = CoPlayUiTokens.AUTOMOTIVE_CARD_RADIUS_DP)
+        }
         val headingGroup = column().apply { setPadding(0, 0, 0, dp(14)) }
         val heading = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(12)) }
+        val iconSize = dp(if (automotive) CoPlayUiTokens.INLINE_ICON_DP else 22)
         if (icon != null) heading.addView(ImageView(this).apply {
             setImageResource(icon); imageTintList = ColorStateList.valueOf(ACCENT)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(10) })
-        heading.addView(label(title, 18, TEXT, true,
-            centreGlyphs = icon != null && usesChineseGlyphAlignment(resources.configuration.locales[0].language, title)),
-            LinearLayout.LayoutParams(0, -2, 1f))
+        }, LinearLayout.LayoutParams(iconSize, iconSize).apply {
+            marginEnd = dp(if (automotive) CoPlayUiTokens.CONTROL_GAP_DP else 10)
+        })
+        heading.addView(
+            if (automotive) settingsLabel(title, AutomotiveText.SECTION_TITLE).apply {
+                ViewCompat.setAccessibilityHeading(this, true)
+            } else label(title, 18, TEXT, true,
+                centreGlyphs = icon != null && usesChineseGlyphAlignment(resources.configuration.locales[0].language, title)),
+            LinearLayout.LayoutParams(0, -2, 1f),
+        )
         headingGroup.addView(heading)
         headingGroup.addView(CoPlaySurfaceViews.dividerView(this, palette))
         card.addView(headingGroup)
         build(card)
-        if (page == "settings") normalizeSpacing(card)
-        parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP) })
+        if (automotive) normalizeSpacing(card)
+        parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(if (automotive) CoPlayUiTokens.AUTOMOTIVE_INSET_DP else CoPlayActivity.SETTINGS_BLOCK_GAP_DP)
+        })
     }
     internal fun CoPlayActivity.audioFocusControls(parent: LinearLayout) {
         toggle(parent, getString(R.string.settings_disable_media_key_audio_focus),
@@ -237,9 +253,12 @@ import kotlinx.coroutines.withContext
 
     internal fun CoPlayActivity.segments(parent: LinearLayout, title: String, options: List<String>, value: Int, save: (Int) -> Unit) {
         searchIndexSink?.add(title)
+        val automotive = page == "settings"
         val redundantHeading = parent.tag == title
         if (!redundantHeading) {
-            parent.addView(label(title, 15, TEXT, true).apply { tag = CoPlayActivity.SEGMENT_LABEL }, LinearLayout.LayoutParams(-1, -2).apply {
+            parent.addView((if (automotive) settingsLabel(title, AutomotiveText.ROW_TITLE) else label(title, 15, TEXT, true)).apply {
+                tag = CoPlayActivity.SEGMENT_LABEL
+            }, LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = dp(CoPlayActivity.CONTROL_GAP_DP)
             })
         }
@@ -249,6 +268,7 @@ import kotlinx.coroutines.withContext
             options = options,
             selectedIndex = value,
             compact = isCompactLayout,
+            automotive = automotive,
             onSelected = save,
         )
         parent.addView(track, LinearLayout.LayoutParams(-1, -2).apply {
@@ -317,6 +337,7 @@ import kotlinx.coroutines.withContext
         fun isToggleRow(view: View?) = view is LinearLayout && view.orientation == LinearLayout.HORIZONTAL &&
             (0 until view.childCount).any { view.getChildAt(it) is Switch }
         fun isControl(view: View?) = view is Button || isToggleRow(view)
+        val automotive = page == "settings"
         var previous: View? = null
         var last: View? = null
         var noteFollowsButton = false
@@ -327,14 +348,17 @@ import kotlinx.coroutines.withContext
             when {
                 child is Button -> {
                     // The safe-area entry can wrap at large font sizes in the compact card.
-                    lp.height = if (child.tag == R.string.settings_ecarx_cluster_safe_area)
+                    if (automotive && child is SettingButton) child.applyAutomotiveStyle(palette)
+                    lp.height = if (automotive || child.tag == R.string.settings_ecarx_cluster_safe_area)
                         ViewGroup.LayoutParams.WRAP_CONTENT else dp(CoPlayActivity.CONTROL_HEIGHT_DP)
                     lp.topMargin = 0
                     lp.bottomMargin = dp(if (isNote(next)) CoPlayActivity.NOTE_ATTACH_GAP_DP else CoPlayActivity.CONTROL_GAP_DP)
                 }
                 // Toggle rows carried their own vertical padding, which doubled the gap after a button.
                 isToggleRow(child) -> {
-                    child.setPadding(child.paddingLeft, 0, child.paddingRight, 0)
+                    if (!automotive || !SettingsWidgets.applyAutomotiveSwitchRow(child as LinearLayout, palette)) {
+                        child.setPadding(child.paddingLeft, 0, child.paddingRight, 0)
+                    } else lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
                     lp.topMargin = 0
                     lp.bottomMargin = dp(if (isNote(next)) CoPlayActivity.NOTE_ATTACH_GAP_DP else CoPlayActivity.CONTROL_GAP_DP)
                 }
@@ -344,6 +368,10 @@ import kotlinx.coroutines.withContext
                         lp.topMargin = if (i > 1) dp(CoPlayActivity.NOTE_ATTACH_GAP_DP) else 0
                         lp.bottomMargin = dp(CoPlayActivity.NOTE_ATTACH_GAP_DP)
                     } else {
+                        if (automotive) {
+                            child.applyAutomotiveText(AutomotiveText.BODY)
+                            if (child.currentTextColor == MUTED) child.setTextColor(palette.automotiveSecondaryText)
+                        }
                         if (!isNote(previous)) noteFollowsButton = isControl(previous)
                         child.setPadding(child.paddingLeft, 0, child.paddingRight, 0)
                         lp.topMargin = 0

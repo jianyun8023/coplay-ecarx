@@ -43,7 +43,8 @@ internal class SettingsShell(
         val headerBar = LinearLayout(context).apply {
             orientation = VERTICAL
             setBackgroundColor(palette.railSurface)
-            setPadding(dp(24), dp(14), dp(24), dp(14))
+            setPaddingRelative(dp(CoPlayUiTokens.PAGE_EDGE_DP), dp(CoPlayUiTokens.CONTROL_GAP_DP),
+                dp(CoPlayUiTokens.PAGE_EDGE_DP), dp(CoPlayUiTokens.CONTROL_GAP_DP))
             addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
         addView(headerBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -59,10 +60,11 @@ internal class SettingsShell(
         // `rail` itself wraps its 6 destinations inside a weight-1 container so its height equals
         // its content height whenever all destinations fit without scrolling, while the column stays
         // full-height with the footer pinned to the bottom.
-        val railColumnWidth = dp(SettingsLayoutPolicy.railWidthDp(resources.configuration.fontScale) + 24)
+        val railColumnWidth = dp(SettingsLayoutPolicy.railWidthDp(resources.configuration.fontScale))
         rail.addView(LinearLayout(context).apply {
             orientation = VERTICAL
-            setPadding(dp(12), dp(14), dp(12), dp(12))
+            setPaddingRelative(dp(CoPlayUiTokens.CONTROL_GAP_DP), dp(CoPlayUiTokens.AUTOMOTIVE_GAP_DP),
+                dp(CoPlayUiTokens.CONTROL_GAP_DP), dp(CoPlayUiTokens.AUTOMOTIVE_GAP_DP))
             addView(destinations)
         })
         val railViewport = FrameLayout(context).apply {
@@ -104,6 +106,15 @@ internal class SettingsShell(
             LayoutParams(dp(1).coerceAtLeast(1), LayoutParams.MATCH_PARENT),
         )
 
+        // The right pane aligns with its leading edge; on extra-wide displays the
+        // content stops at the maximum width instead of centering in the unused space.
+        val maximum = pane.getChildAt(0) as? MaxWidthSettingsContainer
+        (maximum?.layoutParams as? FrameLayout.LayoutParams)?.gravity = Gravity.TOP or Gravity.START
+        maximum?.getChildAt(0)?.let { content ->
+            val edge = dp(CoPlayUiTokens.PAGE_EDGE_DP)
+            content.setPaddingRelative(edge, dp(CoPlayUiTokens.AUTOMOTIVE_INSET_DP), edge, edge)
+        }
+
         // Right scrolling content column
         val rightColumn = LinearLayout(context).apply {
             orientation = VERTICAL
@@ -111,9 +122,9 @@ internal class SettingsShell(
             addView(
                 reconnect,
                 LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                    leftMargin = dp(28)
-                    rightMargin = dp(28)
-                    topMargin = dp(16)
+                    marginStart = dp(CoPlayUiTokens.PAGE_EDGE_DP)
+                    marginEnd = dp(CoPlayUiTokens.PAGE_EDGE_DP)
+                    topMargin = dp(CoPlayUiTokens.AUTOMOTIVE_GAP_DP)
                 },
             )
             addView(pane, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))

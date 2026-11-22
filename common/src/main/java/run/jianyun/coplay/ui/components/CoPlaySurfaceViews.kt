@@ -196,19 +196,21 @@ internal object CoPlaySurfaceViews {
         options: List<String>,
         selectedIndex: Int,
         compact: Boolean = false,
+        automotive: Boolean = false,
+        selectOnClick: Boolean = true,
         onSelected: (Int) -> Unit,
     ): LinearLayout {
         val pad = CoPlayUiTokens.dp(context, CoPlayUiTokens.SEGMENT_TRACK_PAD_DP)
         val height = CoPlayUiTokens.dp(context, if (compact) 42 else CoPlayUiTokens.SEGMENT_HEIGHT_DP)
-        val track = LinearLayout(context).apply {
+        val track = (if (automotive) AutomotiveSegmentTrack(context) else LinearLayout(context)).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(pad, pad, pad, pad)
             background = surfaceDrawable(
                 context,
-                fill = palette.track,
-                stroke = palette.outline,
-                radiusDp = CoPlayUiTokens.SEGMENT_TRACK_RADIUS_DP,
+                fill = if (automotive) palette.background else palette.track,
+                stroke = if (automotive) null else palette.outline,
+                radiusDp = if (automotive) CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP else CoPlayUiTokens.SEGMENT_TRACK_RADIUS_DP,
             )
         }
         val buttons = mutableListOf<CoPlayButton>()
@@ -216,37 +218,86 @@ internal object CoPlaySurfaceViews {
             buttons.forEachIndexed { idx, btn ->
                 val active = idx == index
                 btn.isSelected = active
-                btn.style(
-                    if (active) CoPlayButtonKind.SEGMENT_ACTIVE else CoPlayButtonKind.SEGMENT_IDLE,
-                    palette,
-                    overlay = false,
-                )
+                if (automotive) {
+                    btn.setTextColor(if (active) palette.accent else palette.primaryText)
+                    btn.background = automotiveRipple(
+                        context, palette,
+                        fill = if (active) palette.button else palette.surface,
+                        stroke = if (active) palette.accent else palette.automotiveOutline,
+                    )
+                    btn.foreground = focusRingDrawable(context, palette, CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
+                } else {
+                    btn.style(
+                        if (active) CoPlayButtonKind.SEGMENT_ACTIVE else CoPlayButtonKind.SEGMENT_IDLE,
+                        palette,
+                        overlay = false,
+                    )
+                }
             }
         }
         options.forEachIndexed { index, option ->
             val btn = CoPlayButton(context).apply {
                 text = option
-                textSize = if (compact) 14f else 15f
-                minHeight = height
-                minimumHeight = height
-                setPadding(CoPlayUiTokens.dp(context, 14), 0, CoPlayUiTokens.dp(context, 14), 0)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
+                if (automotive) {
+                    applyAutomotiveText(AutomotiveText.CURRENT_VALUE)
+                    minHeight = CoPlayUiTokens.dp(context, CoPlayUiTokens.HIT_TARGET_DP)
+                    minimumHeight = minHeight
+                    minWidth = minHeight
+                    val horizontal = CoPlayUiTokens.dp(context, CoPlayUiTokens.CONTROL_GAP_DP)
+                    val vertical = CoPlayUiTokens.dp(context, CoPlayUiTokens.COMPACT_GAP_DP)
+                    setPaddingRelative(horizontal, vertical, horizontal, vertical)
+                } else {
+                    textSize = if (compact) 14f else 15f
+                    minHeight = height
+                    minimumHeight = height
+                    setPadding(CoPlayUiTokens.dp(context, 14), 0, CoPlayUiTokens.dp(context, 14), 0)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                }
                 setOnClickListener {
-                    select(index)
+                    if (selectOnClick) select(index)
                     onSelected(index)
                 }
             }
             buttons += btn
             track.addView(
                 btn,
-                LinearLayout.LayoutParams(0, height, 1f).apply {
+                if (automotive) LinearLayout.LayoutParams(-1, -2)
+                else LinearLayout.LayoutParams(0, height, 1f).apply {
                     if (index > 0) marginStart = CoPlayUiTokens.dp(context, 4)
                 },
             )
         }
         select(selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0)))
         return track
+    }
+
+    /** A native radio-style row when all choices fit; a list when the actual labels cannot. */
+    private class AutomotiveSegmentTrack(context: Context) : LinearLayout(context) {
+        private val gap = CoPlayUiTokens.dp(context, CoPlayUiTokens.CONTROL_GAP_DP)
+        private val minimum = CoPlayUiTokens.dp(context, CoPlayUiTokens.HIT_TARGET_DP)
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            if (childCount > 0) {
+                val available = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+                val itemWidth = (available - (childCount - 1) * gap) / childCount
+                val fitsInline = itemWidth >= minimum && (0 until childCount).all { index ->
+                    val button = getChildAt(index) as CoPlayButton
+                    android.text.Layout.getDesiredWidth(button.text, button.paint) +
+                        button.paddingLeft + button.paddingRight <= itemWidth
+                }
+                orientation = if (fitsInline) HORIZONTAL else VERTICAL
+                for (index in 0 until childCount) {
+                    val lp = getChildAt(index).layoutParams as LayoutParams
+                    lp.width = if (fitsInline) 0 else LayoutParams.MATCH_PARENT
+                    lp.weight = if (fitsInline) 1f else 0f
+                    lp.marginStart = if (fitsInline && index > 0) gap else 0
+                    lp.resolveLayoutDirection(layoutDirection)
+                    lp.topMargin = if (!fitsInline && index > 0) gap else 0
+                }
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
     }
 
     /** Small pill badge with optional leading status dot. */

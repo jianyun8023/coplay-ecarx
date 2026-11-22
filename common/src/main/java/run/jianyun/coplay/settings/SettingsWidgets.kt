@@ -7,6 +7,13 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import run.jianyun.coplay.CoPlayPalette
+import run.jianyun.coplay.ui.components.AutomotiveText
+import run.jianyun.coplay.ui.components.CoPlayUiTokens as Tokens
+import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
+import run.jianyun.coplay.ui.components.applyAutomotiveText
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -112,7 +119,7 @@ object SettingsWidgets {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val switch = Switch(context).apply {
+        val switch = RowOwnedSwitch(context).apply {
             isChecked = checked
             this.contentDescription = contentDescription
             isEnabled = enabled
@@ -149,7 +156,7 @@ object SettingsWidgets {
                 applyTextStyle(context, theme)
             }
             textCol.addView(labelView)
-            textCol.addView(descView)
+            textCol.addView(descView.apply { if (description.isBlank()) visibility = View.GONE })
             row.addView(textCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             row.addView(switch)
             // The whole row is the target; the switch stays out of the focus order so D-pad stops once.
@@ -178,6 +185,53 @@ object SettingsWidgets {
         }
 
         return SwitchRowResult(row, switch)
+    }
+
+    private class RowOwnedSwitch(context: Context) : Switch(context) {
+        var hitTarget: View? = null
+        override fun onTouchEvent(event: MotionEvent): Boolean =
+            if (hitTarget == null) super.onTouchEvent(event) else false
+
+        override fun setEnabled(enabled: Boolean) {
+            super.setEnabled(enabled)
+            hitTarget?.isEnabled = enabled
+        }
+    }
+
+    /** Upgrades the settings-page variant; keep the safe-area editor and setup guide independent. */
+    internal fun applyAutomotiveSwitchRow(row: LinearLayout, palette: CoPlayPalette): Boolean {
+        val control = row.getChildAt(1) as? RowOwnedSwitch ?: return false
+        val textColumn = row.getChildAt(0) as? LinearLayout ?: return false
+        val title = textColumn.getChildAt(0) as? TextView ?: return false
+        val detail = textColumn.getChildAt(1) as? TextView ?: return false
+        fun dp(value: Int) = Tokens.dp(row.context, value)
+        row.minimumHeight = dp(Tokens.SETTINGS_ROW_MIN_HEIGHT_DP)
+        row.setPaddingRelative(dp(Tokens.AUTOMOTIVE_INSET_DP), dp(Tokens.COMPACT_GAP_DP),
+            dp(Tokens.AUTOMOTIVE_INSET_DP), dp(Tokens.COMPACT_GAP_DP))
+        row.background = CoPlaySurfaceViews.automotiveRipple(row.context, palette, palette.surface, stroke = null)
+        row.foreground = CoPlaySurfaceViews.focusRingDrawable(row.context, palette, Tokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
+        title.applyAutomotiveText(AutomotiveText.ROW_TITLE)
+        detail.applyAutomotiveText(AutomotiveText.BODY)
+        detail.setTextColor(palette.automotiveSecondaryText)
+        detail.setPaddingRelative(0, dp(Tokens.COMPACT_GAP_DP), 0, 0)
+        textColumn.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        (control.layoutParams as LinearLayout.LayoutParams).marginStart = dp(Tokens.AUTOMOTIVE_GAP_DP)
+        applyLargeSwitchStyle(control, palette.onAccent, Color.WHITE, palette.accent, palette.automotiveOutline)
+        control.trackDrawable.alpha = 255
+        control.isClickable = false
+        control.isLongClickable = false
+        control.hitTarget = row
+        row.isEnabled = control.isEnabled
+        row.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = Switch::class.java.name
+                info.isCheckable = true
+                info.isChecked = control.isChecked
+                info.contentDescription = listOf(title.text, detail.text).filter { it.isNotBlank() }.joinToString(". ")
+            }
+        }
+        return true
     }
 
     data class StepperRowResult(

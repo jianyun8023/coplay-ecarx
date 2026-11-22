@@ -111,6 +111,8 @@ import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
 import run.jianyun.coplay.ui.home.wrapHomeMaterialContext
 import run.jianyun.coplay.ui.settings.MaxWidthSettingsContainer
 import run.jianyun.coplay.ui.settings.SettingsShell
+import run.jianyun.coplay.ui.components.AutomotiveText
+import run.jianyun.coplay.ui.components.applyAutomotiveText
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -138,7 +140,7 @@ import kotlinx.coroutines.withContext
         setPadding(dp(12), dp(10), dp(12), dp(12))
         val pill = row().apply {
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(54)
+            minimumHeight = dp(CoPlayUiTokens.HIT_TARGET_DP)
             setPadding(dp(14), dp(10), dp(12), dp(10))
             foreground = focusRing(12)
             val dot = View(this@settingsRailFooter).apply {
@@ -149,11 +151,8 @@ import kotlinx.coroutines.withContext
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }.also { settingsState.railStatusDot = it }
             val textCol = column().apply {
-                val primary = label(getString(R.string.settings_rail_status_standby), 14, MUTED, true).apply {
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                }.also { settingsState.railStatusText = it }
-                val sub = label("", 12, MUTED).apply {
+                val primary = settingsLabel(getString(R.string.settings_rail_status_standby), AutomotiveText.STATUS, palette.automotiveSecondaryText).also { settingsState.railStatusText = it }
+                val sub = settingsLabel("", AutomotiveText.DETAIL, palette.automotiveSecondaryText).apply {
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     visibility = View.GONE
@@ -179,12 +178,17 @@ import kotlinx.coroutines.withContext
 
     internal fun CoPlayActivity.settingsRail(): LinearLayout = column().apply {
         if (!isExpandedSettingsLayout) {
-            background = rounded(SURFACE, BORDER)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = CoPlaySurfaceViews.surfaceDrawable(this@settingsRail, palette.surface,
+                radiusDp = CoPlayUiTokens.AUTOMOTIVE_CARD_RADIUS_DP)
+            setPaddingRelative(dp(CoPlayUiTokens.CONTROL_GAP_DP), dp(CoPlayUiTokens.CONTROL_GAP_DP),
+                dp(CoPlayUiTokens.CONTROL_GAP_DP), dp(CoPlayUiTokens.CONTROL_GAP_DP))
         }
-        SettingsInformationArchitecture.primaryCategories.forEach { category ->
-            addView(settingsRailDestination(category), matchButton(0, settingsState.settingsRailSpacing.itemDp).apply {
-                bottomMargin = if (category == SettingsInformationArchitecture.primaryCategories.last()) 0 else dp(settingsState.settingsRailSpacing.gapDp)
+        val categories = SettingsInformationArchitecture.primaryCategories
+        categories.forEachIndexed { index, category ->
+            addView(settingsRailDestination(category).apply {
+                minimumHeight = dp(settingsState.settingsRailSpacing.itemDp)
+            }, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = if (index == categories.lastIndex) 0 else dp(settingsState.settingsRailSpacing.gapDp)
             })
         }
     }
@@ -192,19 +196,19 @@ import kotlinx.coroutines.withContext
     internal fun CoPlayActivity.settingsRailDestinations(): ViewGroup? =
         ((settingsState.settingsRailScroll?.getChildAt(0) as? ViewGroup)?.getChildAt(0)) as? ViewGroup
 
-    /** Fits every destination into the [heightPx] the rail now gets, so none sits behind the dock. */
+    /** Use the measured viewport; preserve the hit targets and scroll if the labels need more room. */
     internal fun CoPlayActivity.fitSettingsRail(heightPx: Int) {
         val destinations = settingsRailDestinations() ?: return
         val spacing = SettingsLayoutPolicy.railSpacing(heightPx / resources.displayMetrics.density, destinations.childCount)
-        if (spacing == settingsState.settingsRailSpacing && destinations.getChildAt(0)?.layoutParams?.height == dp(spacing.itemDp)) return
+        if (spacing == settingsState.settingsRailSpacing) return
         settingsState.settingsRailSpacing = spacing
         for (index in 0 until destinations.childCount) {
-            (destinations.getChildAt(index).layoutParams as LinearLayout.LayoutParams).apply {
-                height = dp(spacing.itemDp)
+            val destination = destinations.getChildAt(index)
+            destination.minimumHeight = dp(spacing.itemDp)
+            destination.layoutParams = (destination.layoutParams as LinearLayout.LayoutParams).apply {
                 bottomMargin = if (index == destinations.childCount - 1) 0 else dp(spacing.gapDp)
             }
         }
-        destinations.requestLayout()
     }
 
     internal fun CoPlayActivity.settingsRailDestination(category: SettingsCategory): View {
@@ -213,39 +217,33 @@ import kotlinx.coroutines.withContext
         val title = settingsCategoryTitle(category)
         return row().apply {
             gravity = Gravity.CENTER_VERTICAL
-            isClickable = true
             isFocusable = true
             isSelected = selected
-            foreground = focusRing(12)
+            foreground = focusRing(CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
             contentDescription = getString(R.string.settings_open_category, title)
-            background = android.graphics.drawable.RippleDrawable(
-                ColorStateList.valueOf(RIPPLE),
-                GradientDrawable().apply {
-                    setColor(if (selected) RAIL_SELECTED else Color.TRANSPARENT)
-                    cornerRadius = dp(12).toFloat()
-                    if (selected) setStroke(dp(1), RAIL_SELECTED_BORDER)
-                },
-                null,
-            )
-            setPadding(dp(8), 0, dp(12), 0)
+            background = CoPlaySurfaceViews.automotiveRipple(this@settingsRailDestination, palette,
+                fill = if (selected) palette.button else Color.TRANSPARENT,
+                stroke = if (selected) ACCENT else null)
+            val gap = dp(CoPlayUiTokens.CONTROL_GAP_DP)
+            val verticalPadding = dp(CoPlayUiTokens.COMPACT_GAP_DP)
+            setPaddingRelative(verticalPadding, verticalPadding, gap, verticalPadding)
             addView(View(this@settingsRailDestination).apply {
                 background = GradientDrawable().apply {
                     setColor(if (selected) ACCENT else Color.TRANSPARENT)
                     cornerRadius = dp(2).toFloat()
                 }
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(4), dp(34)).apply { marginEnd = dp(10) })
+            }, LinearLayout.LayoutParams(dp(4), dp(34)).apply { marginEnd = gap })
+            val iconSize = dp(CoPlayUiTokens.INLINE_ICON_DP)
             addView(ImageView(this@settingsRailDestination).apply {
                 setImageResource(settingsCategoryIcon(category))
                 imageTintList = ColorStateList.valueOf(if (selected) ACCENT else TEXT)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(12) })
-            addView(label(title, 16, if (selected) ACCENT else TEXT, true,
-                centreGlyphs = usesChineseGlyphAlignment(resources.configuration.locales[0].language, title)),
-                LinearLayout.LayoutParams(0, -1, 1f))
-            setOnClickListener {
-                openSettingsCategory(category)
-            }
+            }, LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = gap })
+            addView(settingsLabel(title, AutomotiveText.CATEGORY, if (selected) ACCENT else TEXT).apply {
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            setOnClickListener { openSettingsCategory(category) }
         }
     }
 
@@ -312,8 +310,10 @@ import kotlinx.coroutines.withContext
         }
         val bannerRow = row().apply { gravity = Gravity.CENTER_VERTICAL }
         val textCol = column()
-        textCol.addView(label(title, 20, tint, true))
-        textCol.addView(label(detail, 14, MUTED).apply { setPadding(0, dp(4), 0, 0) })
+        textCol.addView(settingsLabel(title, AutomotiveText.STATUS, tint))
+        textCol.addView(settingsLabel(detail, AutomotiveText.BODY, palette.automotiveSecondaryText).apply {
+            setPadding(0, dp(CoPlayUiTokens.COMPACT_GAP_DP), 0, 0)
+        })
         bannerRow.addView(textCol, LinearLayout.LayoutParams(0, -2, 1f))
         val action: Button? = when (state) {
             SettingsReadiness.CHOOSE_IPHONE -> button(getString(R.string.settings_choose_iphone_action), true) {
@@ -326,11 +326,10 @@ import kotlinx.coroutines.withContext
             else -> null
         }
         action?.let { btn ->
-            btn.textSize = 15f
-            btn.setPadding(dp(20), 0, dp(20), 0)
+            (btn as SettingButton).applyAutomotiveStyle(palette, header = true)
             bannerRow.addView(
                 btn,
-                LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(16) },
+                LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(CoPlayUiTokens.AUTOMOTIVE_GAP_DP) },
             )
         }
         card.addView(bannerRow)
@@ -344,8 +343,10 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.settingsPageTitle(content: LinearLayout, title: String) {
-        content.addView(label(title, if (isExpandedSettingsLayout) 28 else 24, TEXT, true))
-        content.addView(space(CoPlayActivity.SETTINGS_BLOCK_GAP_DP))
+        content.addView(settingsLabel(title, AutomotiveText.PAGE_TITLE).apply {
+            ViewCompat.setAccessibilityHeading(this, true)
+        })
+        content.addView(space(CoPlayUiTokens.AUTOMOTIVE_INSET_DP))
     }
 
     internal fun CoPlayActivity.connectionSettings(content: LinearLayout) {
@@ -573,9 +574,9 @@ import kotlinx.coroutines.withContext
         setSingleLine()
         hint = getString(R.string.settings_search_hint)
         contentDescription = getString(R.string.settings_search)
-        textSize = if (compact) 16f else 18f
+        applyAutomotiveText(AutomotiveText.BODY)
         setTextColor(TEXT)
-        setHintTextColor(MUTED)
+        setHintTextColor(palette.automotiveSecondaryText)
         // The editor scrolls long text sideways and its drawing canvas scrolls with it, but Android
         // draws the background unscrolled. The icon and focus ring live there, so they stay put
         // without compensating for scroll or for the text's vertical centring.
@@ -736,11 +737,12 @@ import kotlinx.coroutines.withContext
         contentDescription = "${result.title}, $category"
         foreground = android.graphics.drawable.LayerDrawable(arrayOf(
             android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), null, null), focusRing(12)))
-        minimumHeight = dp(56)
+        minimumHeight = dp(CoPlayUiTokens.SETTINGS_ROW_MIN_HEIGHT_DP)
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(12), dp(8), dp(12), dp(8))
-        addView(label(result.title, 17, TEXT, true))
-        addView(label(category, 13, MUTED))
+        setPaddingRelative(dp(CoPlayUiTokens.CONTROL_GAP_DP), dp(CoPlayUiTokens.COMPACT_GAP_DP),
+            dp(CoPlayUiTokens.CONTROL_GAP_DP), dp(CoPlayUiTokens.COMPACT_GAP_DP))
+        addView(settingsLabel(result.title, AutomotiveText.ROW_TITLE))
+        addView(settingsLabel(category, AutomotiveText.BODY, palette.automotiveSecondaryText))
         setOnClickListener { openSearchResult(result) }
     }
 

@@ -1,5 +1,7 @@
 package run.jianyun.coplay
 
+import run.jianyun.coplay.ui.components.CoPlayUiTokens
+
 /** Chooses the settings information architecture from usable window dimensions, not pixels. */
 internal object SettingsLayoutPolicy {
     // 840 keeps 1280-pixel units at 240 dpi (853 dp) on the rail.
@@ -8,7 +10,7 @@ internal object SettingsLayoutPolicy {
     const val EXPANDED_MIN_HEIGHT_DP = 400
     // Two overview columns need about 320 dp each beside the rail.
     const val OVERVIEW_TWO_COLUMN_MIN_WIDTH_DP = 1000
-    const val RAIL_WIDTH_DP = 240
+    const val RAIL_WIDTH_DP = CoPlayUiTokens.SETTINGS_RAIL_WIDTH_DP
     private const val MAX_RAIL_SCALE = 1.5f
 
     // Larger text needs proportionally more width before the rail and content fit side by side.
@@ -21,12 +23,12 @@ internal object SettingsLayoutPolicy {
 
     fun railWidthDp(fontScale: Float): Int = (RAIL_WIDTH_DP * fontScale.coerceIn(1f, MAX_RAIL_SCALE)).toInt()
 
-    const val RAIL_ITEM_DP = 52
-    const val RAIL_ITEM_MIN_DP = 40
-    const val RAIL_GAP_DP = 8
-    const val RAIL_GAP_MIN_DP = 2
+    const val RAIL_ITEM_DP = 72
+    const val RAIL_ITEM_MIN_DP = CoPlayUiTokens.HIT_TARGET_DP
+    const val RAIL_GAP_DP = CoPlayUiTokens.AUTOMOTIVE_GAP_DP
+    const val RAIL_GAP_MIN_DP = CoPlayUiTokens.CONTROL_GAP_DP
     /** The rail card's top and bottom padding plus the scroll's bottom inset. */
-    const val RAIL_FRAME_DP = 36
+    const val RAIL_FRAME_DP = CoPlayUiTokens.AUTOMOTIVE_GAP_DP * 2
 
     data class RailSpacing(val itemDp: Int, val gapDp: Int)
 
