@@ -188,8 +188,8 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var railStatusChevron: ImageView? = null
     internal var railFooterCard: LinearLayout? = null
     internal val homeVehicle = HomeVehicleController(this, { palette }, { appNight }, { appDialogContext() }, { appDialogBuilder() })
-    private var lastHomeGlance: CarPlayGlance.Snapshot? = null
-    private var lastHomeMedia: CarPlayMediaSession.NowPlayingUiSnapshot? = null
+    internal var lastHomeGlance: CarPlayGlance.Snapshot? = null
+    internal var lastHomeMedia: CarPlayMediaSession.NowPlayingUiSnapshot? = null
     private val homeGlanceListener: (CarPlayGlance.Snapshot) -> Unit = { snapshot ->
         handler.post {
             if (!isFinishing && !isDestroyed) {
@@ -214,11 +214,11 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     }
     internal var connectButton: Button? = null
     internal var disconnectButton: Button? = null
-    private var lastRunning: Boolean? = null
-    private var pendingWireless = false
-    private var bluetoothSettingsVisited = false
+    internal var lastRunning: Boolean? = null
+    internal var pendingWireless = false
+    internal var bluetoothSettingsVisited = false
     private var initialLaunch = true
-    private var notificationTransport = true
+    internal var notificationTransport = true
     internal var exportInProgress = false
     private var usbPermissionOperation: UsbPermissionSetup.Operation? = null
     private var usbPermissionDialog: AlertDialog? = null
@@ -233,7 +233,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var settingsRailScroll: ScrollView? = null
     // Kept across renders so a rebuilt rail starts at the spacing that last fitted.
     internal var settingsRailSpacing = SettingsLayoutPolicy.RailSpacing(SettingsLayoutPolicy.RAIL_ITEM_DP, SettingsLayoutPolicy.RAIL_GAP_DP)
-    private var reconnectBar: View? = null
+    internal var reconnectBar: View? = null
     internal var readinessCard: LinearLayout? = null
     internal var settingsSearchBox: EditText? = null
     internal var settingsSearchPopup: PopupWindow? = null
@@ -267,7 +267,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         }
     }
     @Volatile internal var startupHotspotCancelled = false
-    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+    internal val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         connect(notificationTransport)
     }
     private val tick = object : Runnable {
@@ -290,7 +290,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
             if (appearanceUpdatesResumed) handler.postDelayed(this, APPEARANCE_POLL_MILLIS)
         }
     }
-    private val bluetoothPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    internal val bluetoothPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) choosePhone() else permissionHelp(getString(R.string.nearby_devices), getString(R.string.allow_nearby_devices_so_diplay_can_connect_to_your_paired))
     }
     internal val bluetoothAutoConnectPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -302,7 +302,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
             permissionHelp(getString(R.string.nearby_devices), getString(R.string.allow_nearby_devices_so_diplay_can_connect_to_your_paired))
         }
     }
-    private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+    internal val locationPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (hasPreciseLocation()) {
             applyLocationReporting(true)
         } else {
@@ -1146,380 +1146,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     /** Whether [status] has every reading an enabled switch needs; null [capabilities] is default mode. */
 
 
-    private fun reconnectForVehicleSetting() {
-        if (CarPlayBackgroundSession.hasSession()) connect(AirPlayPersistence.loadWirelessEnabled(this))
-    }
-
-    private fun hasPreciseLocation() =
-        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-
-    // The cluster screen is described at connection time, so a running session reconnects over
-    // its current link. The position choices need no call: getString(R.string.apply_and_reconnect) already does it.
-    fun reconnectIfRunning() {
-        if (CarPlayBackgroundSession.hasSession()) connect(AirPlayPersistence.loadWirelessEnabled(this))
-    }
-
-    // Saved without dropping CarPlay; the reconnect bar lets the driver choose when.
-    fun markReconnectNeeded() {
-        CarPlayBackgroundSession.snapshot()?.controller?.let(PendingReconnect::mark)
-        refreshReconnectBar()
-    }
-
-    private fun refreshReconnectBar() {
-        reconnectBar?.visibility =
-            if (PendingReconnect.isPending(CarPlayBackgroundSession.snapshot()?.controller)) View.VISIBLE else View.GONE
-    }
-
-    fun reconnectBar(): View = row().apply {
-        gravity = Gravity.CENTER_VERTICAL
-        background = CoPlaySurfaceViews.surfaceDrawable(this@CoPlayActivity, palette.warningSoft, WARNING, 12)
-        setPadding(dp(18), dp(10), dp(12), dp(10))
-        addView(label(getString(R.string.settings_reconnect_pending), 15, TEXT, true), LinearLayout.LayoutParams(0, -2, 1f))
-        addView(button(getString(R.string.settings_reconnect_now), true) {
-            // No clear(): if connect() stops early (hotspot off, a permission prompt), the change is still pending.
-            reconnectIfRunning()
-        }.apply { textSize = 15f; setPadding(dp(18), 0, dp(18), 0) }, LinearLayout.LayoutParams(-2, dp(46)).apply { marginStart = dp(12) })
-        reconnectBar = this
-        refreshReconnectBar()
-    }
-
-    fun onLocationReportingChanged(enabled: Boolean) {
-        if (enabled && !hasPreciseLocation()) {
-            // Keep the switch off until precise location is actually granted.
-            render()
-            locationPermission.launch(arrayOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION,
-            ))
-            return
-        }
-        applyLocationReporting(enabled)
-    }
-
-    private fun applyLocationReporting(enabled: Boolean) {
-        if (AirPlayPersistence.loadLocationReportingEnabled(this) == enabled) return
-        AirPlayPersistence.saveLocationReportingEnabled(this, enabled)
-        render()
-        // Location support is advertised during iAP2 identification, so both enabling and
-        // disabling it require a new session. The host also refreshes its location service type.
-        if (CarPlayBackgroundSession.hasSession()) connect(AirPlayPersistence.loadWirelessEnabled(this))
-        else toast(getString(R.string.saved_for_your_next_connection))
-    }
-
-    fun applyWirelessLink(mode: WirelessHotspotMode) {
-        invalidateCarHotspotConfig()
-        startupHotspotCancelled = true
-        AirPlayPersistence.saveWirelessHotspotMode(this, mode)
-        render()
-        toast(getString(R.string.saved_for_your_next_connection))
-    }
-
-
-    fun manualHotspotBusy(): Boolean = carHotspotConfigBusy || hotspotProbeControls?.isBusy == true || manualHotspotControls?.isBusy == true ||
-        run.jianyun.coplay.network.ManualHotspotControl.isBusy()
-
-    fun connect(wireless: Boolean) = connectWithSource(wireless, ConnectionTraceSource.UI_OR_CONTINUATION)
-
-    private fun connectWithSource(wireless: Boolean, source: ConnectionTraceSource) {
-        if (wireless && !CarPlayBackgroundSession.hasSession() && autoHotspotWanted()) {
-            startCarHotspotOnLaunch(source)
-            return
-        }
-        connectPreparedWithSource(wireless, source)
-    }
-
-    fun leaveCarPlayStartingPage() {
-        if (page != "carplay-starting") return
-        page = "home"
-        render()
-    }
-
-    fun connectPreparedWithSource(wireless: Boolean, source: ConnectionTraceSource) {
-        if (manualHotspotBusy()) { leaveCarPlayStartingPage(); toast(getString(R.string.settings_manual_hotspot_working)); return }
-        ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.CONNECT_ENTERED)
-        startupHotspotCancelled = true
-        if (wireless && pendingCarHotspotSetup) { ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.HOTSPOT_SETUP_REQUIRED); toast(getString(R.string.save_your_hotspot_details_in_connection_setup_first)); page = "connection"; hotspotEntryChecked = true; render(); return }
-        if (setupError != null) { leaveCarPlayStartingPage(); ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.SETUP_BLOCKED); toast(setupError!!); return }
-        if (wireless && AirPlayPersistence.loadWirelessHotspotMode(this) == WirelessHotspotMode.MANUAL &&
-            hotspotError(storedSsid(), storedPassword()) != null) {
-            ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.HOTSPOT_SETUP_REQUIRED)
-            pendingCarHotspotSetup = true
-            page = "connection"
-            hotspotEntryChecked = true
-            render()
-            toast(getString(R.string.save_the_name_and_password_from_the_car_s_hotspot_settings))
-            return
-        }
-        if (wireless && carHotspotOff()) { leaveCarPlayStartingPage(); ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.HOTSPOT_OFF); carHotspotOffDialog(); return }
-        if (wireless && CoPlayPreferences.phoneAddress(this) == null) {
-            leaveCarPlayStartingPage()
-            ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.PHONE_SELECTION_REQUIRED)
-            pendingWireless = true; choosePhone(); return
-        }
-        val preferences = getSharedPreferences(PreferenceFiles.SETTINGS, MODE_PRIVATE)
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !preferences.getBoolean("notification_asked", false)) {
-            preferences.edit().putBoolean("notification_asked", true).apply()
-            notificationTransport = wireless
-            ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.NOTIFICATION_PERMISSION)
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            return
-        }
-        val open = {
-            ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.PROJECTION_REQUESTED)
-            if (wireless) CarPlayStartupTimeline.record(this, CarPlayStartupTimeline.Stage.PROJECTION_REQUEST,
-                AirPlayPersistence.loadWirelessHotspotMode(this))
-            AirPlayPersistence.saveWirelessEnabled(this, wireless)
-            openProjection()
-        }
-        if (CarPlayBackgroundSession.hasSession()) CarPlayBackgroundSession.stop { runOnUiThread { open() } }
-        else open()
-    }
-    fun openProjection() {
-        if (manualHotspotBusy()) { leaveCarPlayStartingPage(); toast(getString(R.string.settings_manual_hotspot_working)); return }
-        val startingCarPlay = page == "carplay-starting"
-        if (startingCarPlay) page = "home"
-        projectionRequested = true
-        if (!OwnScreenStart.start(this, CarPlayScreen.intent(this).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))) {
-            projectionRequested = false
-            if (startingCarPlay) render()
-        }
-    }
-    fun choosePhone() {
-        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT); return
-        }
-        val adapter = getSystemService(BluetoothManager::class.java)?.adapter ?: BluetoothAdapter.getDefaultAdapter()
-        if (adapter == null) {
-            // Android here has no Bluetooth for apps at all, so there is no switch to send the driver to.
-            pendingWireless = false
-            appDialogBuilder().setTitle(getString(R.string.wireless_carplay_2))
-                .setMessage(getString(R.string.bluetooth_cannot_open_connections))
-                .setPositiveButton(getString(R.string.got_it), null).show(); return
-        }
-        if (!adapter.isEnabled) {
-            // Back from Bluetooth settings and still off: on some head units the switch will not stay on.
-            val message = getString(R.string.enable_the_car_s_bluetooth_and_pair_your_iphone_first) +
-                if (bluetoothSettingsVisited) "\n\n" + getString(R.string.bluetooth_will_not_stay_on_hint) else ""
-            appDialogBuilder().setTitle(getString(R.string.turn_on_bluetooth))
-                .setMessage(message)
-                .setPositiveButton(getString(R.string.open_bluetooth)) { _, _ ->
-                    bluetoothSettingsVisited = true
-                    openBluetoothSettings()
-                }
-                .setNegativeButton(getString(R.string.later), null).show(); return
-        }
-        val devices = runCatching { adapter.bondedDevices.sortedBy { it.name ?: "" } }.getOrDefault(emptyList())
-        if (devices.isEmpty()) {
-            appDialogBuilder().setTitle(getString(R.string.pair_your_iphone))
-                .setMessage(getString(R.string.on_your_iphone_open_settings_bluetooth_and_pair_with_the_c))
-                .setPositiveButton(getString(R.string.open_bluetooth)) { _, _ -> openBluetoothSettings() }
-                .setNegativeButton(getString(R.string.got_it), null).show(); return
-        }
-        appDialogBuilder().setTitle(getString(R.string.choose_your_iphone))
-            .setItems(devices.map { device ->
-                val name = device.name ?: getString(R.string.paired_device)
-                if (devices.count { it.name == device.name } > 1) "$name · ${device.address.takeLast(5)}" else name
-            }.toTypedArray()) { _, index ->
-                val device = devices[index]
-                CoPlayPreferences.savePhone(this, device.address, device.name ?: "iPhone")
-                val start = pendingWireless; pendingWireless = false
-                render()
-                if (start) connect(true)
-            }.setNeutralButton(getString(R.string.pair_another)) { _, _ -> openBluetoothSettings() }
-            .setNegativeButton(getString(R.string.cancel)) { _, _ -> pendingWireless = false }.show()
-    }
-
-    fun wirelessHelp() {
-        appDialogBuilder().setTitle(getString(R.string.wireless_connection_help))
-            .setMessage(getString(R.string.pair_your_iphone_with_the_car_s_bluetooth_keep_wi_fi_on_an))
-            .setPositiveButton(getString(R.string.got_it), null)
-            .setNeutralButton(getString(R.string.reset_carplay_wi_fi)) { _, _ ->
-                confirmWirelessReset()
-            }.show()
-    }
-
-    private fun handleWirelessRecovery() {
-        if (page != "wireless-recovery") return
-        page = "home"; render()
-        confirmWirelessReset()
-    }
-
-    private fun confirmWirelessReset() {
-        appDialogBuilder().setTitle(getString(R.string.reset_carplay_wi_fi_2))
-            .setMessage(getString(R.string.this_ends_the_existing_wi_fi_direct_connection_including_o))
-            .setPositiveButton(getString(R.string.reset_and_connect)) { _, _ ->
-                CarPlayBackgroundSession.stop { runOnUiThread { resetWirelessGroup() } }
-            }.setNegativeButton(getString(R.string.cancel), null).show()
-    }
-
-    private fun resetWirelessGroup() {
-        val manager = getSystemService(android.net.wifi.p2p.WifiP2pManager::class.java)
-        if (manager == null) { toast(getString(R.string.this_head_unit_does_not_support_wi_fi_direct)); return }
-        val channel = manager.initialize(this, mainLooper, null)
-        try {
-            manager.requestGroupInfo(channel) { group ->
-                if (group == null) { channel.closeCompat(); connect(true); return@requestGroupInfo }
-                manager.removeGroup(channel, object : android.net.wifi.p2p.WifiP2pManager.ActionListener {
-                    override fun onSuccess() {
-                        val deadline = android.os.SystemClock.elapsedRealtime() + 4000
-                        fun waitUntilRemoved() {
-                            manager.requestGroupInfo(channel) { remaining ->
-                                when {
-                                    remaining == null -> { channel.closeCompat(); if (!isFinishing && !isDestroyed) connect(true) }
-                                    android.os.SystemClock.elapsedRealtime() >= deadline -> {
-                                        channel.closeCompat(); toast(getString(R.string.wi_fi_direct_is_still_busy_close_the_other_projection_app))
-                                    }
-                                    else -> handler.postDelayed({ waitUntilRemoved() }, 200)
-                                }
-                            }
-                        }
-                        waitUntilRemoved()
-                    }
-                    override fun onFailure(reason: Int) { channel.closeCompat(); toast(getString(R.string.could_not_reset_wi_fi_direct_close_the_other_projection_ap)) }
-                })
-            }
-        } catch (_: SecurityException) {
-            channel.closeCompat(); permissionHelp(getString(R.string.wireless_permissions), getString(R.string.allow_nearby_devices_and_on_older_android_versions_locatio))
-        }
-    }
-
-    fun refreshStatus() {
-        val running = CarPlayBackgroundSession.hasSession()
-        // A USB session shares this card's status and Disconnect, but not its wireless title or Wi-Fi hint (#742).
-        val wired = HomeCardTransport.wired(running, AirPlayPersistence.loadWirelessEnabled(this))
-        homeCardTitle?.text = getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)
-        homeConnectionHint?.visibility = if (wired || CarPlayBackgroundSession.active) View.GONE else View.VISIBLE
-        homeConnectedHint?.visibility = if (CarPlayBackgroundSession.active) View.VISIBLE else View.GONE
-        homeLinkValue?.text = homeVehicle.linkSummary(wired)
-        val phoneLabel = CoPlayPreferences.phoneAddress(this)?.let { CoPlayPreferences.phoneName(this) }
-        homeDeviceValue?.text = phoneLabel ?: getString(R.string.home_device_unselected)
-        val badgeDotColor: Int
-        val badgeBgColor: Int
-        val badgeLabel: String
-        when {
-            setupError != null -> {
-                badgeDotColor = WARNING; badgeBgColor = palette.warningSoft
-                badgeLabel = getString(R.string.home_badge_attention)
-            }
-            CarPlayBackgroundSession.active -> {
-                badgeDotColor = READY; badgeBgColor = palette.successSoft
-                badgeLabel = getString(R.string.home_badge_connected)
-            }
-            running -> {
-                badgeDotColor = ACCENT; badgeBgColor = palette.accentSoft
-                badgeLabel = getString(R.string.home_badge_connecting)
-            }
-            else -> {
-                badgeDotColor = ACCENT; badgeBgColor = palette.accentSoft
-                badgeLabel = getString(R.string.home_badge_ready)
-            }
-        }
-        (homeStatusDot?.background as? GradientDrawable)?.setColor(badgeDotColor)
-        homeStatusBadgeText?.apply {
-            text = badgeLabel
-            setTextColor(badgeDotColor)
-        }
-        homeStatusBadge?.background = CoPlaySurfaceViews.surfaceDrawable(
-            this, badgeBgColor, null, CoPlayUiTokens.PILL_RADIUS_DP,
-        )
-        homeHeroMedallion?.updateState(badgeDotColor, CarPlayBackgroundSession.active)
-        homeHeroAmbientGlow?.configure(
-            palette = palette,
-            color = badgeDotColor,
-            anchorX = 0.5f,
-            anchorY = 0.34f,
-            radiusFraction = 0.80f,
-            peakAlphaDark = if (CarPlayBackgroundSession.active) 76 else 52,
-            peakAlphaLight = if (CarPlayBackgroundSession.active) 36 else 22,
-            active = true,
-        )
-        (homeHeaderLiveDot?.background as? GradientDrawable)?.setColor(badgeDotColor)
-        homeHeaderLiveSummary?.text = when {
-            CarPlayBackgroundSession.active && !phoneLabel.isNullOrBlank() ->
-                "${getString(R.string.carplay_connected)} · $phoneLabel"
-            CarPlayBackgroundSession.active -> getString(R.string.carplay_connected)
-            running -> getString(R.string.home_badge_connecting)
-            !phoneLabel.isNullOrBlank() -> "${getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)} · $phoneLabel"
-            else -> getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)
-        }
-        val railDotColor = when {
-            CarPlayBackgroundSession.active -> READY
-            running -> ACCENT
-            else -> MUTED
-        }
-        (railStatusDot?.background as? GradientDrawable)?.setColor(railDotColor)
-        railStatusText?.apply {
-            text = when {
-                CarPlayBackgroundSession.active -> getString(R.string.open_carplay)
-                running -> getString(R.string.settings_rail_status_connecting)
-                else -> getString(R.string.settings_rail_status_standby)
-            }
-            setTextColor(
-                when {
-                    CarPlayBackgroundSession.active -> READY
-                    running -> ACCENT
-                    else -> MUTED
-                },
-            )
-        }
-        railStatusSubText?.apply {
-            val detail = when {
-                CarPlayBackgroundSession.active && !phoneLabel.isNullOrBlank() -> phoneLabel
-                CarPlayBackgroundSession.active -> getString(R.string.settings_rail_status_connected)
-                else -> ""
-            }
-            text = detail
-            visibility = if (detail.isNotEmpty()) View.VISIBLE else View.GONE
-        }
-        railStatusChevron?.visibility = if (running) View.VISIBLE else View.GONE
-        railFooterCard?.apply {
-            isClickable = running
-            isFocusable = running
-            background = if (running) {
-                RippleDrawable(
-                    ColorStateList.valueOf(RIPPLE),
-                    CoPlaySurfaceViews.surfaceDrawable(
-                        this@CoPlayActivity,
-                        if (CarPlayBackgroundSession.active) palette.successSoft else palette.accentSoft,
-                        if (CarPlayBackgroundSession.active) READY else ACCENT,
-                        12,
-                    ),
-                    GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() },
-                )
-            } else null
-        }
-        status?.text = when {
-            setupError != null -> getString(R.string.setup_needs_attention)
-            CarPlayBackgroundSession.active -> getString(R.string.carplay_connected)
-            running -> getString(R.string.connecting_to_your_iphone)
-            CoPlayPreferences.phoneAddress(this) != null -> "${getString(R.string.status_ready_for_prefix)}${CoPlayPreferences.phoneName(this)}"
-            else -> getString(R.string.ready_when_you_are)
-        }
-        homeLastProblem?.apply {
-            val line = if (CarPlayBackgroundSession.active) null else LastConnectionProblem.homeLine(this@CoPlayActivity)
-            visibility = if (line == null) View.GONE else View.VISIBLE
-            if (line != null) text = line
-        }
-        if (lastRunning != running) {
-            connectButton?.text = if (running) getString(R.string.open_carplay) else getString(R.string.connect_phone)
-            disconnectButton?.visibility = if (running) View.VISIBLE else View.GONE
-            disconnectButton?.isEnabled = true
-            lastRunning = running
-        }
-        connectButton?.isEnabled = setupError == null
-        val glance = AppServices.carPlaySession.glanceSnapshot()
-        // Change-detected: only rebind the cards when the glance/media/vehicle data actually moved.
-        val media = AppServices.carPlaySession.mediaSnapshot()
-        if (glance != lastHomeGlance || media != lastHomeMedia) {
-            lastHomeGlance = glance
-            lastHomeMedia = media
-            homeNavigationCard?.bind(glance)
-            homeMusicCard?.bind(media, glance)
-        }
-        homeVehicle.refresh()
-        refreshReconnectBar()
-        refreshReadiness()
-    }
 
     fun saveReportToDownloads() {
         if (exportInProgress) return
@@ -1601,7 +1227,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
                 .setPositiveButton(getString(R.string.close), null).show()
         }
     }
-    private fun permissionHelp(title: String, body: String) {
+    fun permissionHelp(title: String, body: String) {
         appDialogBuilder().setTitle(title).setMessage(body).setPositiveButton(getString(R.string.app_settings)) { _, _ ->
             openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }.setNegativeButton(getString(R.string.later), null).show()
