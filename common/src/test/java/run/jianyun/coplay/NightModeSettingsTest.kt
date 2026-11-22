@@ -2,6 +2,7 @@ package run.jianyun.coplay
 
 import android.app.AlertDialog
 import android.app.TimePickerDialog
+import android.content.Intent
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -18,6 +19,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
@@ -29,7 +31,7 @@ import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
+@Config(sdk = [28, 33], qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class NightModeSettingsTest {
     private lateinit var controller: ActivityController<CoPlayActivity>
@@ -41,10 +43,12 @@ class NightModeSettingsTest {
 
     @Before fun setUp() {
         previouslyPaused = ShadowChoreographer.isPaused()
-        // sdk33: let the real attach/layout traversal run so View.isShown() is meaningful; settings page
-        // has no infinite animation. (sdk28 is excluded: Robolectric/JDK25 triggers a ConstraintLayout
-        // measure/layout recursion there regardless of this fixture, an environment limitation.)
-        controller = Robolectric.buildActivity(CoPlayActivity::class.java)
+        // Start directly on the settings page so setup() never renders the animated home page; with frames
+        // running the real attach/layout traversal makes View.isShown() meaningful on both sdk28 and sdk33.
+        controller = Robolectric.buildActivity(
+            CoPlayActivity::class.java,
+            Intent(RuntimeEnvironment.getApplication(), CoPlayActivity::class.java).putExtra("page", "settings"),
+        )
         activity = controller.get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         activity.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
