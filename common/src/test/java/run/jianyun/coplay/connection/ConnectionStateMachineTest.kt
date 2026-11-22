@@ -102,4 +102,13 @@ class ConnectionStateMachineTest {
         assertEquals(ConnectionPhase.Idle, m.phase)
         assertEquals(null, s.action)
     }
+
+    @Test fun reportLabelsAreStable() {
+        assertEquals("idle", ConnectionPhase.Idle.reportLabel())
+        assertEquals("preparing", ConnectionPhase.Preparing.reportLabel())
+        assertEquals("waiting", ConnectionPhase.Waiting.reportLabel())
+        assertEquals("connected", ConnectionPhase.Connected.reportLabel())
+        assertEquals("failed(timeout)", ConnectionPhase.Failed(FailureReason.TIMEOUT).reportLabel())
+        assertEquals("cancelled", ConnectionPhase.Cancelled.reportLabel())
+    }
 }

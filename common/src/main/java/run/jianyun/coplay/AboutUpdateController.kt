@@ -1,5 +1,7 @@
 package run.jianyun.coplay
 
+import run.jianyun.coplay.connection.reportLabel
+
 import run.jianyun.coplay.storage.PreferenceFiles
 
 import run.jianyun.coplay.ConnectionDiagnostics.Event as ConnectionTraceEvent
@@ -282,7 +284,7 @@ import kotlinx.coroutines.withContext
                 page = backupPageHtml(),
                 export = { SettingsBackupCodec.export(this, appVersionName()) },
                 import = { SettingsBackupCodec.import(this, it) },
-                report = { diagnosticReportText(applicationContext, setupReady = setupError == null).toByteArray(Charsets.UTF_8) },
+                report = { diagnosticReportText(applicationContext, setupReady = setupError == null, connectionPhase = connectionMachine.phase.reportLabel()).toByteArray(Charsets.UTF_8) },
                 codePage = assets.open("settings-code.html").use { it.readBytes() },
             )
             created.onCodeEntryClosed = {

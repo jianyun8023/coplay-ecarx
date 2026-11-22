@@ -19,7 +19,7 @@ import java.io.File
  * Built on a background thread from the application context; [setupReady] is whether the Activity
  * found its CarPlay authentication, the one piece of Activity state the report mentions.
  */
-internal fun diagnosticReportText(appContext: Context, setupReady: Boolean): String = buildString {
+internal fun diagnosticReportText(appContext: Context, setupReady: Boolean, connectionPhase: String? = null): String = buildString {
     check(Looper.myLooper() != Looper.getMainLooper()) { "Build diagnostic reports off the main thread" }
     appendLine("CoPlay ${appContext.appVersionName()} · private beta diagnostic report")
     appendLine(LastConnectionProblem.report(appContext))
@@ -50,6 +50,7 @@ internal fun diagnosticReportText(appContext: Context, setupReady: Boolean): Str
     appendLine("Saved resolution preference (may differ from active session): ${AirPlayPersistence.loadDisplayScalePercent(appContext)}%")
     appendLine(runCatching { CarWifiClientGuard.diagnostic(appContext) }.getOrElse { "Car Wi-Fi client: unavailable=${it.javaClass.simpleName}" })
     appendLine("Session: ${if (CarPlayBackgroundSession.active) "active" else if (CarPlayBackgroundSession.hasSession()) "connecting" else "stopped"}")
+    if (connectionPhase != null) appendLine("Connection phase: $connectionPhase")
     CarPlayBackgroundSession.snapshot()?.sink?.let { appendLine(it.diagnosticReport()) }
     appendLine("CarPlay screen: ${CarPlayScreen.report()}")
     appendLine(PhoneWakeDiagnostics.report(appContext))

@@ -137,3 +137,13 @@ internal class ConnectionStateMachine(
         const val DEFAULT_TIMEOUT_MILLIS: Long = 60_000
     }
 }
+
+/** Stable, locale-free label for diagnostics (do not localise: reports are compared/supported offline). */
+internal fun ConnectionPhase.reportLabel(): String = when (this) {
+    ConnectionPhase.Idle -> "idle"
+    ConnectionPhase.Preparing -> "preparing"
+    ConnectionPhase.Waiting -> "waiting"
+    ConnectionPhase.Connected -> "connected"
+    is ConnectionPhase.Failed -> "failed(" + reason.name.lowercase() + ")"
+    ConnectionPhase.Cancelled -> "cancelled"
+}

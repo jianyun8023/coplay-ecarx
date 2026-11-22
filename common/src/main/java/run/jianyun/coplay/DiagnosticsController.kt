@@ -1,5 +1,7 @@
 package run.jianyun.coplay
 
+import run.jianyun.coplay.connection.reportLabel
+
 import run.jianyun.coplay.storage.PreferenceFiles
 
 import run.jianyun.coplay.ConnectionDiagnostics.Event as ConnectionTraceEvent
@@ -145,9 +147,10 @@ import kotlinx.coroutines.withContext
         val appContext = applicationContext
         val fileName = CoPlayFormatters.reportFileName()
         val setupReady = setupError == null
+        val connectionPhase = connectionMachine.phase.reportLabel()
         Thread({
             val result = runCatching {
-                val report = diagnosticReportText(appContext, setupReady)
+                val report = diagnosticReportText(appContext, setupReady, connectionPhase)
                 val savedReport = if (uri != null) {
                     DiagnosticExportStore.write(appContext.contentResolver, uri, report)
                     DiagnosticExportStore.SavedReport(uri)
