@@ -92,6 +92,7 @@ import run.jianyun.coplay.update.UpdateMirror
 import run.jianyun.coplay.update.UpdateRelease
 import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.feature.DiagnosticsReportFormatter
+import run.jianyun.coplay.app.AppServices
 import run.jianyun.coplay.host.databinding.HomeCarplayHeroCardBinding
 import run.jianyun.coplay.host.databinding.HomeCockpitScreenBinding
 import run.jianyun.coplay.host.databinding.HomeCockpitScreenCompactBinding
@@ -194,7 +195,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         handler.post {
             if (!isFinishing && !isDestroyed) {
                 homeNavigationCard?.bind(snapshot)
-                homeMusicCard?.bind(CarPlayMediaSession.uiSnapshot(), snapshot)
+                homeMusicCard?.bind(AppServices.carPlaySession.mediaSnapshot(), snapshot)
             }
         }
     }
@@ -208,7 +209,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private val homeMediaListener: (CarPlayMediaSession.NowPlayingUiSnapshot) -> Unit = { media ->
         handler.post {
             if (!isFinishing && !isDestroyed) {
-                homeMusicCard?.bind(media, CarPlayGlance.snapshot())
+                homeMusicCard?.bind(media, AppServices.carPlaySession.glanceSnapshot())
             }
         }
     }
@@ -468,20 +469,20 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         CenterMapOverlay.onCoPlayScreenShown()
         LauncherBubble.attach(this)
         LauncherBubble.onAppScreenShown()
-        CarPlayGlance.addListener(homeGlanceListener)
-        CarPlayGlance.addLaneListener(homeLaneListener)
-        CarPlayMediaSession.addUiListener(homeMediaListener)
-        val currentGlance = CarPlayGlance.snapshot()
-        homeNavigationCard?.bind(currentGlance, CarPlayGlance.currentLanes())
-        homeMusicCard?.bind(CarPlayMediaSession.uiSnapshot(), currentGlance)
+        AppServices.carPlaySession.addGlanceListener(homeGlanceListener)
+        AppServices.carPlaySession.addLaneListener(homeLaneListener)
+        AppServices.carPlaySession.addMediaListener(homeMediaListener)
+        val currentGlance = AppServices.carPlaySession.glanceSnapshot()
+        homeNavigationCard?.bind(currentGlance, AppServices.carPlaySession.currentLanes())
+        homeMusicCard?.bind(AppServices.carPlaySession.mediaSnapshot(), currentGlance)
         ensureHomeVehicleTelemetry().start()
         refreshHomeVehicleCard()
     }
 
     override fun onStop() {
-        CarPlayGlance.removeListener(homeGlanceListener)
-        CarPlayGlance.removeLaneListener(homeLaneListener)
-        CarPlayMediaSession.removeUiListener(homeMediaListener)
+        AppServices.carPlaySession.removeGlanceListener(homeGlanceListener)
+        AppServices.carPlaySession.removeLaneListener(homeLaneListener)
+        AppServices.carPlaySession.removeMediaListener(homeMediaListener)
         homeVehicleTelemetry?.stop()
         homeVehiclePickerDialog?.dismiss()
         homeVehiclePickerDialog = null
@@ -577,9 +578,9 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     override fun onDestroy() {
-        CarPlayGlance.removeListener(homeGlanceListener)
-        CarPlayGlance.removeLaneListener(homeLaneListener)
-        CarPlayMediaSession.removeUiListener(homeMediaListener)
+        AppServices.carPlaySession.removeGlanceListener(homeGlanceListener)
+        AppServices.carPlaySession.removeLaneListener(homeLaneListener)
+        AppServices.carPlaySession.removeMediaListener(homeMediaListener)
         homeVehicleTelemetry?.stop()
         homeVehicleTelemetry = null
         homeVehiclePickerDialog?.dismiss()
@@ -5318,9 +5319,9 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
             lastRunning = running
         }
         connectButton?.isEnabled = setupError == null
-        val glance = CarPlayGlance.snapshot()
+        val glance = AppServices.carPlaySession.glanceSnapshot()
         // Change-detected: only rebind the cards when the glance/media/vehicle data actually moved.
-        val media = CarPlayMediaSession.uiSnapshot()
+        val media = AppServices.carPlaySession.mediaSnapshot()
         if (glance != lastHomeGlance || media != lastHomeMedia) {
             lastHomeGlance = glance
             lastHomeMedia = media
