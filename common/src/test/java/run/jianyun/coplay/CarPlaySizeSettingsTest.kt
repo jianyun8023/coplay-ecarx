@@ -152,8 +152,7 @@ class CarPlaySizeSettingsTest {
 
     private fun sizeControl(): Button {
         val parent = LinearLayout(activity)
-        CoPlayActivity::class.java.getDeclaredMethod("carPlaySizeControl", LinearLayout::class.java)
-            .apply { isAccessible = true }.invoke(activity, parent)
+        activity.carPlaySizeControl(parent)
         return find(parent)!!
     }
 

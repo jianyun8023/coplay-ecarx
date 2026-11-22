@@ -49,8 +49,7 @@ class CenterMapFollowsDashboardTest {
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         ShadowSettings.setCanDrawOverlays(true)
         val card = LinearLayout(activity)
-        activity.javaClass.getDeclaredMethod("ecarxNavigationOutputs", LinearLayout::class.java)
-            .apply { isAccessible = true }.invoke(activity, card)
+        activity.ecarxNavigationOutputs(card)
         fun views(view: View): Sequence<View> = sequence {
             yield(view)
             if (view is ViewGroup) for (i in 0 until view.childCount) yieldAll(views(view.getChildAt(i)))

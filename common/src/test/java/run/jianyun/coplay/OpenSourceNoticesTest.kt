@@ -31,8 +31,7 @@ class OpenSourceNoticesTest {
         val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         val content = LinearLayout(activity)
-        activity.javaClass.getDeclaredMethod("about", LinearLayout::class.java)
-            .apply { isAccessible = true }.invoke(activity, content)
+        activity.about(content)
         val open = views(content).filterIsInstance<Button>().single {
             it.text.toString() == activity.getString(R.string.settings_open_source_licenses)
         }
@@ -83,8 +82,7 @@ class OpenSourceNoticesTest {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(CoPlayPalette.DARK.surface)
         }
-        activity.javaClass.getDeclaredMethod("about", LinearLayout::class.java)
-            .apply { isAccessible = true }.invoke(activity, content)
+        activity.about(content)
         val root = ScrollView(activity).apply { addView(content) }
         root.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY))

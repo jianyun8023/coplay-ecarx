@@ -14,6 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlertDialog
+import run.jianyun.coplay.feature.DiagnosticsReportFormatter
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
@@ -43,8 +44,7 @@ class DiagnosticReportViewTest {
             Intent(RuntimeEnvironment.getApplication(), CoPlayActivity::class.java).putExtra("page", "settings"),
         ).setup().get().also { activity = it }
         val started = System.nanoTime()
-        CoPlayActivity::class.java.getDeclaredMethod("showDiagnosticReport", String::class.java)
-            .apply { isAccessible = true }.invoke(screen, report)
+        screen.showDiagnosticReport(report)
         awaitSettingsWork { ShadowAlertDialog.getLatestAlertDialog()?.isShowing == true }
         val millis = (System.nanoTime() - started) / 1_000_000
         val dialog = ShadowAlertDialog.getLatestAlertDialog()
@@ -96,14 +96,7 @@ class DiagnosticReportViewTest {
 
     private val max = 200_000
 
-    private fun tail(report: String): String {
-        val screen = activity ?: Robolectric.buildActivity(
-            CoPlayActivity::class.java,
-            Intent(RuntimeEnvironment.getApplication(), CoPlayActivity::class.java).putExtra("page", "settings"),
-        ).setup().get().also { activity = it }
-        return CoPlayActivity::class.java.getDeclaredMethod("reportTail", String::class.java)
-            .apply { isAccessible = true }.invoke(screen, report) as String
-    }
+    private fun tail(report: String): String = DiagnosticsReportFormatter.tail(report)
 
     @Test fun reportOfExactlyTheLimitIsUnchangedAndOneMoreIsCut() {
         val exact = "a".repeat(max)

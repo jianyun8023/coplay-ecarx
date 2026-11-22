@@ -21,31 +21,44 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowChoreographer
+import java.time.Duration
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28, 33], qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
+@LooperMode(LooperMode.Mode.PAUSED)
 class NightModeSettingsTest {
     private lateinit var controller: ActivityController<CoPlayActivity>
     private lateinit var activity: CoPlayActivity
     private lateinit var page: LinearLayout
+    private var previouslyPaused = false
     // Robolectric is not an ECARX head unit, so Android's own theme stays a choice.
     private val choices = carPlayNightModeChoices(ecarx = false)
 
     @Before fun setUp() {
+        previouslyPaused = ShadowChoreographer.isPaused()
+        // setup() makes the window visible and idles the main looper; keep VSYNC from advancing it indefinitely.
+        ShadowChoreographer.setPaused(true)
         controller = Robolectric.buildActivity(CoPlayActivity::class.java)
         activity = controller.get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         activity.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
         CarPlayBackgroundSession.clear()
-        controller.setup().visible()
+        controller.setup()
     }
 
     @After fun tearDown() {
-        controller.pause().stop().destroy()
-        CarPlayBackgroundSession.clear()
+        try {
+            ShadowAlertDialog.getShownDialogs().forEach { it.dismiss() }
+            if (::controller.isInitialized) controller.pause().stop().destroy()
+        } finally {
+            ShadowChoreographer.setPaused(previouslyPaused)
+            CarPlayBackgroundSession.clear()
+        }
     }
 
     @Test fun savedModesShowAmbientSettingsOnlyForAmbientLight() {
@@ -68,8 +81,7 @@ class NightModeSettingsTest {
 
         for (mode in listOf(CarPlayNightMode.SYSTEM, CarPlayNightMode.DAY,
             CarPlayNightMode.NIGHT, CarPlayNightMode.SCHEDULE, CarPlayNightMode.AMBIENT)) {
-            selectMode(mode).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-            shadowOf(Looper.getMainLooper()).idle()
+            confirmNightChoice(selectMode(mode))
 
             assertEquals(mode, AirPlayPersistence.loadCarPlayNightMode(activity))
             assertAmbientVisible(mode == CarPlayNightMode.AMBIENT)
@@ -98,8 +110,7 @@ class NightModeSettingsTest {
             (0 until dialog.listView.adapter.count).map { dialog.listView.adapter.getItem(it) })
         assertEquals(0, dialog.listView.checkedItemPosition)
         dialog.listView.performItemClick(null, ecarx.indexOf(CarPlayNightMode.AMBIENT), 0)
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
+        confirmNightChoice(dialog)
         assertEquals(CarPlayNightMode.AMBIENT, AirPlayPersistence.loadCarPlayNightMode(activity))
         assertTrue(button(R.string.ambient_delay_title).isShown)
     }
@@ -177,8 +188,7 @@ class NightModeSettingsTest {
         val dialog = selectMode(CarPlayNightMode.SCHEDULE)
         assertEquals(activity.getString(R.string.carplay_night_schedule),
             dialog.listView.adapter.getItem(choices.indexOf(CarPlayNightMode.SCHEDULE)))
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
+        confirmNightChoice(dialog)
 
         assertEquals(CarPlayNightMode.SCHEDULE, AirPlayPersistence.loadCarPlayNightMode(activity))
         assertEquals(schedule, AirPlayPersistence.loadCarPlayNightSchedule(activity))
@@ -228,8 +238,7 @@ class NightModeSettingsTest {
 
     private fun renderSettings() {
         page = LinearLayout(activity)
-        CoPlayActivity::class.java.getDeclaredMethod("displaySettings", LinearLayout::class.java)
-            .apply { isAccessible = true }.invoke(activity, page)
+        activity.displaySettings(page)
         activity.setContentView(page)
     }
 
@@ -263,6 +272,14 @@ class NightModeSettingsTest {
         return ShadowAlertDialog.getLatestAlertDialog().also {
             it.listView.performItemClick(null, choices.indexOf(mode), 0)
         }
+    }
+
+    private fun confirmNightChoice(dialog: AlertDialog) {
+        val main = shadowOf(Looper.getMainLooper())
+        main.idle()
+        assertTrue("Mode dialog must be showing before Save", dialog.isShowing)
+        assertTrue("Save button click must be handled", dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick())
+        main.idleFor(Duration.ofMillis(16))
     }
 
     private fun editNumber(title: Int, value: Int) {

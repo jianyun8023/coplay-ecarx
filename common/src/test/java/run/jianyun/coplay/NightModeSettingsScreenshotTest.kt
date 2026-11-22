@@ -43,8 +43,7 @@ class NightModeSettingsScreenshotTest {
             }
             ReflectionHelpers.setField(activity, "page", "settings")
             ReflectionHelpers.setField(activity, "settingsSectionFilter", setOf(SettingsSection.DISPLAY_AND_PERFORMANCE))
-            activity.javaClass.getDeclaredMethod("allSettingsSections", LinearLayout::class.java)
-                .apply { isAccessible = true }.invoke(activity, page)
+            activity.allSettingsSections(page)
             page.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
             page.layout(0, 0, width, page.measuredHeight)

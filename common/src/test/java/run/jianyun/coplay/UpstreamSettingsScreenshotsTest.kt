@@ -27,10 +27,9 @@ class UpstreamSettingsScreenshotsTest {
                 setPadding(32, 32, 32, 32)
                 setBackgroundColor(CoPlayPalette.DARK.surface)
             }
-            for (method in listOf("carPlaySizeControl", "frameRateControl", "audioFocusControls")) {
-                CoPlayActivity::class.java.getDeclaredMethod(method, LinearLayout::class.java)
-                    .apply { isAccessible = true }.invoke(activity, root)
-            }
+            activity.carPlaySizeControl(root)
+            activity.frameRateControl(root)
+            activity.audioFocusControls(root)
             root.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY))
             root.layout(0, 0, 1920, 1080)

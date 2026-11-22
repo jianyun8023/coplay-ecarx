@@ -47,8 +47,7 @@ class EcarxSettingsScreenshotsTest {
             // Build the actual card so its normal spacing pass is included in the screenshot.
             ReflectionHelpers.setField(activity, "page", "settings")
             ReflectionHelpers.setField(activity, "settingsSectionFilter", setOf(SettingsSection.ECARX_CLUSTER_DISPLAY))
-            activity.javaClass.getDeclaredMethod("allSettingsSections", LinearLayout::class.java)
-                .apply { isAccessible = true }.invoke(activity, navigation)
+            activity.allSettingsSections(navigation)
             val cluster = navigation.getChildAt(0) as ViewGroup
             render(cluster, width, File(output, "cluster-controls-$name.png"))
             views(cluster).filterIsInstance<Button>().single {

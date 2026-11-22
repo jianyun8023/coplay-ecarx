@@ -17,8 +17,7 @@ class FrameRateSettingTest {
     @Test fun thirtyAndSixtyAreInlineChoices() {
         AirPlayPersistence.saveFps(activity, 60)
         val parent = LinearLayout(activity)
-        CoPlayActivity::class.java.getDeclaredMethod("frameRateControl", LinearLayout::class.java)
-            .apply { isAccessible = true }.invoke(activity, parent)
+        activity.frameRateControl(parent)
         val segments = parent.getChildAt(1) as LinearLayout
         val buttons = (0 until segments.childCount).map { segments.getChildAt(it) as Button }
         assertEquals(listOf("30 fps", "60 fps"), buttons.map { it.text.toString() })
