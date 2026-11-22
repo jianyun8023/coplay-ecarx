@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/musicCardSurface"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/coplayCardBackground">
+
+    <!-- Dynamic Palette-extracted Album Cover Ambient Atmosphere Glow -->
+    <run.jianyun.coplay.ui.components.CockpitAmbientGlowView
+        android:id="@+id/musicAmbientGlow"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:importantForAccessibility="no"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Header Row: Title + Animated Equalizer + Source App Badge -->
+    <TextView
+        android:id="@+id/musicHeaderTitle"
+        style="@style/TextAppearance.CoPlay.CardHeader"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="22dp"
+        android:layout_marginTop="20dp"
+        android:maxLines="1"
+        android:text="@string/home_music_title"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <run.jianyun.coplay.ui.components.AudioEqualizerView
+        android:id="@+id/musicEqualizer"
+        android:layout_width="16dp"
+        android:layout_height="13dp"
+        android:layout_marginStart="8dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@id/musicHeaderTitle"
+        app:layout_constraintStart_toEndOf="@id/musicHeaderTitle"
+        app:layout_constraintTop_toTopOf="@id/musicHeaderTitle" />
+
+    <LinearLayout
+        android:id="@+id/musicStatusBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="22dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="11dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="11dp"
+        android:paddingBottom="4dp"
+        app:layout_constraintBottom_toBottomOf="@id/musicHeaderTitle"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@id/musicHeaderTitle">
+
+        <View
+            android:id="@+id/musicStatusDot"
+            android:layout_width="6dp"
+            android:layout_height="6dp"
+            android:layout_marginEnd="6dp"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/musicStatusBadgeText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="@string/home_music_idle_badge"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Media Hero: 98dp Sculptural Album Art + 3-Line Track Hierarchy -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/musicHeroRow"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="22dp"
+        android:layout_marginBottom="8dp"
+        app:layout_constraintBottom_toTopOf="@id/musicProgressBar"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/musicHeaderTitle">
+
+        <run.jianyun.coplay.ui.components.AlbumArtworkView
+            android:id="@+id/musicArtwork"
+            android:layout_width="98dp"
+            android:layout_height="98dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:orientation="vertical"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/musicArtwork"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <TextView
+                android:id="@+id/musicTitleView"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="@string/home_music_idle_headline"
+                android:textColor="?attr/coplayTextPrimary"
+                android:textSize="22sp" />
+
+            <TextView
+                android:id="@+id/musicArtistView"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="@string/home_music_idle_artist"
+                android:textColor="?attr/coplayTextSecondary"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/musicAlbumView"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/home_music_idle_detail"
+                android:textColor="?attr/coplayTextSecondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- Luminous Progress Bar + Tabular Timestamps -->
+    <run.jianyun.coplay.ui.components.MediaProgressBarView
+        android:id="@+id/musicProgressBar"
+        android:layout_width="0dp"
+        android:layout_height="16dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        app:layout_constraintBottom_toTopOf="@id/musicTimeRow"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <LinearLayout
+        android:id="@+id/musicTimeRow"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="22dp"
+        android:layout_marginEnd="22dp"
+        android:layout_marginBottom="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        app:layout_constraintBottom_toTopOf="@id/musicTransportRow"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <TextView
+            android:id="@+id/musicElapsedView"
+            style="@style/TextAppearance.CoPlay.TabularNumber"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:text="--:--"
+            android:textColor="?attr/coplayTextSecondary"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/musicTransportHintView"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="?attr/coplayTextSecondary"
+            android:textSize="11.5sp" />
+
+        <TextView
+            android:id="@+id/musicDurationView"
+            style="@style/TextAppearance.CoPlay.TabularNumber"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:text="--:--"
+            android:textColor="?attr/coplayTextSecondary"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Asymmetric Sculptural Transport Controls (Circular Side Buttons + Elevated Center Pill) -->
+    <LinearLayout
+        android:id="@+id/musicTransportRow"
+        android:layout_width="0dp"
+        android:layout_height="54dp"
+        android:layout_marginStart="22dp"
+        android:layout_marginEnd="22dp"
+        android:layout_marginBottom="18dp"
+        android:gravity="center"
+        android:orientation="horizontal"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <ImageButton
+            android:id="@+id/musicPrevButton"
+            android:layout_width="64dp"
+            android:layout_height="46dp"
+            android:contentDescription="@string/home_music_prev"
+            android:padding="11dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_dp_media_prev"
+            android:stateListAnimator="@animator/cockpit_press_elevation" />
+
+        <ImageButton
+            android:id="@+id/musicPlayPauseButton"
+            android:layout_width="112dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:contentDescription="@string/home_music_play_pause"
+            android:elevation="4dp"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_dp_media_play"
+            android:stateListAnimator="@animator/cockpit_press_elevation" />
+
+        <ImageButton
+            android:id="@+id/musicNextButton"
+            android:layout_width="64dp"
+            android:layout_height="46dp"
+            android:contentDescription="@string/home_music_next"
+            android:padding="11dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_dp_media_next"
+            android:stateListAnimator="@animator/cockpit_press_elevation" />
+    </LinearLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>

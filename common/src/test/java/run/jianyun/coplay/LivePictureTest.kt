@@ -108,18 +108,19 @@ class LivePictureTest {
             if (view is ViewGroup) (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) }
             else emptyList()
 
-        assertEquals(
-            CoPlayPalette.LIGHT.overlayBackground,
-            (panel.background as android.graphics.drawable.ColorDrawable).color,
-        )
-        assertTrue(descendants(panel).filterIsInstance<android.widget.TextView>()
-            .filterNot { it is Button }
-            .all { it.currentTextColor == CoPlayPalette.LIGHT.overlayPrimaryText })
+        val title = panel.findViewById<android.widget.TextView>(R.id.pictureHeaderTitle)
+        val hint = panel.findViewById<android.widget.TextView>(R.id.pictureHintText)
+        val sliders = descendants(panel).filterIsInstance<SeekBar>()
+
+        assertEquals(CoPlayPalette.LIGHT, panel.currentPalette)
+        assertEquals(CoPlayPalette.LIGHT.overlayPrimaryText, title.currentTextColor)
+        assertEquals(CoPlayPalette.LIGHT.overlaySecondaryText, hint.currentTextColor)
+        assertTrue(sliders.all { it.progressTintList?.defaultColor == CoPlayPalette.LIGHT.overlayAccent })
 
         panel.applyPalette(CoPlayPalette.DARK)
-        assertEquals(
-            CoPlayPalette.DARK.overlayBackground,
-            (panel.background as android.graphics.drawable.ColorDrawable).color,
-        )
+        assertEquals(CoPlayPalette.DARK, panel.currentPalette)
+        assertEquals(CoPlayPalette.DARK.overlayPrimaryText, title.currentTextColor)
+        assertEquals(CoPlayPalette.DARK.overlaySecondaryText, hint.currentTextColor)
+        assertTrue(sliders.all { it.progressTintList?.defaultColor == CoPlayPalette.DARK.overlayAccent })
     }
 }

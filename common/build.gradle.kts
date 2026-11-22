@@ -22,12 +22,18 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
+    buildFeatures {
+        viewBinding = true
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        // The UI suite covers several SDKs and locale-specific resource sandboxes. 1g sat right at the
-        // ceiling: adding one more Robolectric class pushed a full run into OutOfMemoryError in
-        // unrelated tests, on CI and locally both.
-        unitTests.all { it.maxHeapSize = "2g" }
+        // The UI suite covers several SDKs and locale-specific resource sandboxes. With Material 3
+        // resources loaded across multiple Robolectric SDK sandboxes, 4g gives a single warm test
+        // JVM ample headroom without paying repeated Robolectric sandbox startup penalties.
+        unitTests.all {
+            it.maxHeapSize = "4g"
+        }
     }
     // Baseline existing lint findings (vendor/RestrictedApi/UseKtx/SetTextI18n legacy) so CI
     // gates only NEW regressions. Regenerate with `./gradlew :common:updateLintBaseline`.
@@ -41,6 +47,9 @@ dependencies {
     implementation(libs.androidx.activity)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.palette.ktx)
+    implementation(libs.google.material)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.exoplayer.hls)

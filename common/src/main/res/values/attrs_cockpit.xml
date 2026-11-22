@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="coplayCanvasBackground" format="reference" />
+    <attr name="coplayHeaderSurface" format="color" />
+    <attr name="coplayCardBackground" format="reference" />
+    <attr name="coplayInnerGlassBackground" format="reference" />
+    <attr name="coplayPrimaryCtaBackground" format="reference" />
+    <attr name="coplaySurface" format="color" />
+    <attr name="coplayButtonFill" format="color" />
+    <attr name="coplayOutline" format="color" />
+    <attr name="coplayDivider" format="color" />
+    <attr name="coplayTextPrimary" format="color" />
+    <attr name="coplayTextSecondary" format="color" />
+    <attr name="coplayAccent" format="color" />
+    <attr name="coplayOnAccent" format="color" />
+    <attr name="coplayAccentSoft" format="color" />
+    <attr name="coplaySuccess" format="color" />
+    <attr name="coplaySuccessSoft" format="color" />
+    <attr name="coplayWarning" format="color" />
+    <attr name="coplayWarningSoft" format="color" />
+    <attr name="coplayDanger" format="color" />
+    <attr name="coplayDangerSoft" format="color" />
+    <attr name="coplayRipple" format="color" />
+    <attr name="coplayShadowSpot" format="color" />
+</resources>

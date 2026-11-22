@@ -9,4 +9,7 @@
     <string name="picture_saturation">飽和度</string>
     <string name="picture_warmth">色溫</string>
     <string name="picture_reset">重設畫面</string>
+    <string name="picture_badge_live">即時預覽</string>
+    <string name="picture_badge_unavailable">暫不支援</string>
+    <string name="picture_show_original_subtitle">暫時比對未調整前的原始畫面</string>
 </resources>

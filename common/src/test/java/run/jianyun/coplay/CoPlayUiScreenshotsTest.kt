@@ -40,7 +40,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.host.R
-import run.jianyun.coplay.hud.EcarxOutputSettings
+import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.network.CarHotspotSettings
 import run.jianyun.coplay.orchestration.CarPlayController
@@ -139,18 +139,27 @@ class CoPlayUiScreenshotsTest {
 
     private fun sampleAlbumArt(): Bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).also { bmp ->
         val c = Canvas(bmp)
+        // Rich sunset coral-indigo artwork so Palette-driven dynamic ambient glow is visibly distinct from default teal
         val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 0f, 192f, 192f, 0xFF145E78.toInt(), 0xFF0FD3C2.toInt(), Shader.TileMode.CLAMP)
+            shader = LinearGradient(0f, 0f, 192f, 192f, 0xFFE86A42.toInt(), 0xFF4B2E83.toInt(), Shader.TileMode.CLAMP)
         }
         c.drawRect(0f, 0f, 192f, 192f, bg)
+        val sun = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFC168.toInt() }
+        c.drawCircle(96f, 84f, 34f, sun)
         val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(90, 255, 255, 255)
+            color = Color.argb(110, 255, 255, 255)
             style = Paint.Style.STROKE
-            strokeWidth = 6f
+            strokeWidth = 5f
         }
-        c.drawCircle(96f, 96f, 54f, ring)
-        c.drawCircle(96f, 96f, 22f, ring)
+        c.drawCircle(96f, 96f, 62f, ring)
     }
+
+    private fun sampleLanes(): List<LaneGuidanceLane> = listOf(
+        LaneGuidanceLane(index = 0, status = 0, angles = listOf(-90), highlightAngle = null),
+        LaneGuidanceLane(index = 1, status = 0, angles = listOf(0), highlightAngle = null),
+        LaneGuidanceLane(index = 2, status = 2, angles = listOf(0, 90), highlightAngle = 90),
+        LaneGuidanceLane(index = 3, status = 2, angles = listOf(90), highlightAngle = 90),
+    )
 
     @Test fun rendersHomeSettingsAndQuickControlSheetInDarkAndLight() {
         val sampleVehicle = sampleVehicleSnapshot()
@@ -172,8 +181,10 @@ class CoPlayUiScreenshotsTest {
                 val root = activity.window.decorView
                 layout(root, 1920, 944)
                 capture(root, File(outputDir, "home-${appearance.key}-1920x944.png"))
-                assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "39.4 L" })
-                assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "400 km" })
+                assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "39.4" })
+                assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "L" })
+                assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "400" })
+                assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "km" })
             } finally {
                 homeController.pause().stop().destroy()
             }
@@ -215,7 +226,7 @@ class CoPlayUiScreenshotsTest {
                     artworkId = 1,
                     connected = true,
                 )
-                ReflectionHelpers.getField<HomeNavigationCard>(activity, "homeNavigationCard").bind(liveGlance)
+                ReflectionHelpers.getField<HomeNavigationCard>(activity, "homeNavigationCard").bind(liveGlance, sampleLanes())
                 ReflectionHelpers.getField<HomeMusicCard>(activity, "homeMusicCard").bind(liveMedia, liveGlance)
                 val root = activity.window.decorView
                 layout(root, 1920, 944)
@@ -237,16 +248,20 @@ class CoPlayUiScreenshotsTest {
                 assertFitsInViewport(openCarPlayBtn, 1920, 944)
                 assertFitsInViewport(disconnectBtn, 1920, 944)
 
-                // Navigation & Music rich connected assertions
+                // Navigation (with split distance + lane guidance) & Music rich connected assertions
                 assertTrue(texts.any { it.text == activity.getString(R.string.home_nav_guiding_badge) })
+                assertTrue(texts.any { it.text == "350" })
                 assertTrue(texts.any { it.text == "世纪大道" })
                 assertTrue(texts.any { it.text == "前往 陆家嘴中心" })
+                assertEquals(View.VISIBLE, root.findViewById<View>(R.id.navLaneStrip).visibility)
                 assertTrue(texts.any { it.text == "晴天" })
                 assertTrue(texts.any { it.text == "周杰伦" })
                 assertTrue(texts.any { it.text == "叶惠美" })
                 assertTrue(texts.any { it.text == "Apple Music" })
                 assertTrue(texts.any { it.text == "01:48" })
                 assertTrue(texts.any { it.text == "04:29" })
+                assertTrue(texts.any { it.text == "62" })
+                assertTrue(texts.any { it.text == "D" })
 
                 // 2b. Connected standby state (no active route + paused music without album art)
                 if (appearance == AppAppearance.DARK) {
@@ -306,24 +321,75 @@ class CoPlayUiScreenshotsTest {
                 settingsController.pause().stop().destroy()
             }
 
-            // 4. QuickControlSheet overlay
+            // 4. QuickControlSheet overlay (verifies 3x2 order with Return to CoPlay Home at Row 2 Col 1)
+            var homeClicked = false
             val sheet = QuickControlSheet(
                 context = app,
                 palette = CoPlayPalette.of(appearance == AppAppearance.DARK),
                 toggleNight = {},
                 picture = {},
-                toggleClusterMap = {},
                 settings = {},
+                openHome = { homeClicked = true },
                 launcher = {},
                 disconnect = {},
                 close = {},
                 nightActive = appearance == AppAppearance.DARK,
-                clusterMapMode = EcarxOutputSettings.MapMode.GUIDANCE,
                 wirelessTransport = true,
             )
             layout(sheet, 1920, 1080)
             capture(sheet, File(outputDir, "quick-control-${appearance.key}-1920x1080.png"))
-            assertTrue(views(sheet).filterIsInstance<TextView>().any { it.text == app.getString(R.string.close) })
+            val sheetTexts = views(sheet).filterIsInstance<TextView>().map { it.text.toString() }.toList()
+            assertTrue(app.getString(R.string.close) in sheetTexts)
+            assertTrue(app.getString(R.string.quick_control_home) in sheetTexts)
+            assertFalse("仪表地图显隐" in sheetTexts)
+            val row2Col1Tile = sheet.findViewById<View>(R.id.quickTile3)
+            assertEquals(app.getString(R.string.quick_control_home), row2Col1Tile.contentDescription)
+            row2Col1Tile.performClick()
+            assertTrue(homeClicked)
+
+            // 5. CarPlayPicturePanel floating overlay (simulated over un-dimmed CarPlay canvas)
+            CarPlayPicture.preferences(app).edit()
+                .putInt(CarPlayPicture.BRIGHTNESS, 12)
+                .putInt(CarPlayPicture.CONTRAST, 114)
+                .putInt(CarPlayPicture.SATURATION, 108)
+                .putInt(CarPlayPicture.WARMTH, -6)
+                .commit()
+            val pictureBackdrop = android.widget.FrameLayout(app).apply {
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    if (appearance == AppAppearance.DARK) {
+                        intArrayOf(0xFF0E1824.toInt(), 0xFF152938.toInt(), 0xFF0B1117.toInt())
+                    } else {
+                        intArrayOf(0xFFD9E6F2.toInt(), 0xFFEAF0F6.toInt(), 0xFFC5D5E4.toInt())
+                    },
+                )
+                val panel = CarPlayPicturePanel(
+                    context = app,
+                    adjustmentsAvailable = true,
+                    initialPalette = CoPlayPalette.of(appearance == AppAppearance.DARK),
+                    close = {},
+                )
+                addView(
+                    panel,
+                    android.widget.FrameLayout.LayoutParams(460, 606, android.view.Gravity.END or android.view.Gravity.TOP).apply {
+                        topMargin = 16
+                        marginEnd = 16
+                    },
+                )
+            }
+            layout(pictureBackdrop, 1920, 1080)
+            capture(pictureBackdrop, File(outputDir, "picture-panel-${appearance.key}-1920x1080.png"))
+            val pictureTexts = views(pictureBackdrop).filterIsInstance<TextView>().map { it.text.toString() }.toList()
+            assertTrue(app.getString(R.string.picture_adjustments) in pictureTexts)
+            assertTrue("+12" in pictureTexts)
+            assertTrue("114%" in pictureTexts)
+            assertTrue("-6" in pictureTexts)
+            val scroll = pictureBackdrop.findViewById<android.widget.ScrollView>(R.id.pictureSlidersScroll)
+            assertTrue(
+                "All 4 sliders should fit inside the 606dp floating picture panel without clipping (scrollHeight=${scroll.height}, childHeight=${scroll.getChildAt(0).height})",
+                scroll.getChildAt(0).height <= scroll.height,
+            )
+            CarPlayPicture.preferences(app).edit().clear().commit()
         }
     }
 

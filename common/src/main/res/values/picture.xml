@@ -9,4 +9,7 @@
     <string name="picture_saturation">Saturation</string>
     <string name="picture_warmth">Warmth</string>
     <string name="picture_reset">Reset picture</string>
+    <string name="picture_badge_live">Live preview</string>
+    <string name="picture_badge_unavailable">Unavailable</string>
+    <string name="picture_show_original_subtitle">Temporarily bypass adjustments</string>
 </resources>

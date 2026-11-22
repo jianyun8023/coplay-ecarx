@@ -906,7 +906,7 @@
     <string name="settings_cluster_map_always">一律顯示</string>
     <string name="quick_control_night">日夜切換</string>
     <string name="quick_control_picture">畫面調整</string>
-    <string name="quick_control_cluster">儀表地圖顯示</string>
+    <string name="quick_control_home">返回 CoPlay 主頁</string>
     <string name="quick_control_settings">CoPlay 設定</string>
     <string name="quick_control_launcher">返回車機桌面</string>
     <string name="quick_control_disconnect">中斷並退出</string>
@@ -1008,6 +1008,7 @@
     <string name="quick_control_subtitle_night">目前：夜間</string>
     <string name="quick_control_subtitle_day">目前：日間</string>
     <string name="quick_control_subtitle_picture">亮度與畫面參數</string>
+    <string name="quick_control_subtitle_home">保持背景並回到主頁</string>
     <string name="quick_control_subtitle_settings">進入完整設定</string>
     <string name="quick_control_subtitle_launcher">保持背景執行</string>
     <string name="quick_control_subtitle_disconnect">結束目前投螢幕</string>

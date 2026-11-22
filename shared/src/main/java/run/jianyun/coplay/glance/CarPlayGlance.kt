@@ -56,6 +56,25 @@ object CarPlayGlance {
     /** Lane guidance from 0x5204, on the iAP2 thread; empty when the lane strip goes away. */
     @Volatile var laneListener: ((List<LaneGuidanceLane>) -> Unit)? = null
 
+    private val extraLaneListeners = java.util.concurrent.CopyOnWriteArrayList<(List<LaneGuidanceLane>) -> Unit>()
+    @Volatile private var latestLanes: List<LaneGuidanceLane> = emptyList()
+
+    fun addLaneListener(observer: (List<LaneGuidanceLane>) -> Unit) {
+        if (!extraLaneListeners.contains(observer)) extraLaneListeners.add(observer)
+    }
+
+    fun removeLaneListener(observer: (List<LaneGuidanceLane>) -> Unit) {
+        extraLaneListeners.remove(observer)
+    }
+
+    fun currentLanes(): List<LaneGuidanceLane> = latestLanes
+
+    private fun dispatchLanes(lanes: List<LaneGuidanceLane>) {
+        latestLanes = lanes
+        laneListener?.invoke(lanes)
+        for (observer in extraLaneListeners) observer(lanes)
+    }
+
     /** The last strip written to the log: Apple Maps repeats it while the overlap lasts. */
     private var loggedLanes: List<LaneGuidanceLane>? = null
 
@@ -75,7 +94,7 @@ object CarPlayGlance {
                 loggedLanes = lanes
                 android.util.Log.i(TAG, "0x5204 " + describeLanes(lanes, frame.payload))
             }
-            laneListener?.invoke(lanes)
+            dispatchLanes(lanes)
             return
         }
         val changed = synchronized(this) {
@@ -103,8 +122,12 @@ object CarPlayGlance {
             if (!next) {
                 route.clear()
                 song.clear()
+                latestLanes = emptyList()
             }
             publishLocked()
+        }
+        if (!next) {
+            for (observer in extraLaneListeners) observer(emptyList())
         }
         changed?.let(::dispatch)
     }

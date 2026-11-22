@@ -2010,19 +2010,12 @@ open class CarPlayHostActivity : ComponentActivity() {
             reloadNightSettings()
         },
         picture = ::openPicturePanel,
-        toggleClusterMap = {
-            val next = if (EcarxOutputSettings.mapMode(this) == EcarxOutputSettings.MapMode.OFF) {
-                EcarxOutputSettings.MapMode.ALWAYS
-            } else EcarxOutputSettings.MapMode.OFF
-            EcarxOutputSettings.setMapMode(this, next)
-            NavigationOutputs.mapModeChanged()
-        },
         settings = { showCoPlayHome("settings", cancelIfNotConnected = false) },
+        openHome = { showCoPlayHome("home", cancelIfNotConnected = false) },
         launcher = { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) },
         disconnect = ::exitApplication,
         close = ::cancelSettingsEdits,
         nightActive = darkMode,
-        clusterMapMode = EcarxOutputSettings.mapMode(this),
         wirelessTransport = useWirelessTransport,
     )
 
@@ -3344,11 +3337,11 @@ open class CarPlayHostActivity : ComponentActivity() {
                 initialPalette = overlayPalette,
                 close = ::closePicturePanel,
             )
-            val availableWidth = (root.width - dp(24)).coerceAtLeast(1)
-            val width = minOf(dp(420), if (root.width < dp(800)) availableWidth else (root.width * 0.42f).toInt())
-            val height = minOf(dp(540), root.height - dp(24)).coerceAtLeast(1)
+            val availableWidth = (root.width - dp(32)).coerceAtLeast(1)
+            val width = minOf(dp(460), if (root.width < dp(800)) availableWidth else (root.width * 0.42f).toInt())
+            val height = minOf(dp(606), root.height - dp(32)).coerceAtLeast(1)
             root.addView(panel, FrameLayout.LayoutParams(width, height, Gravity.END or Gravity.TOP).apply {
-                topMargin = dp(12); marginEnd = dp(12)
+                topMargin = dp(16); marginEnd = dp(16)
             })
             picturePanel = panel
         }

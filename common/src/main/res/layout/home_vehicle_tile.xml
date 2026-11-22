@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/tileCardRoot"
+    style="@style/Widget.CoPlay.InnerGlassCard"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clickable="true"
+    android:focusable="true"
+    android:stateListAnimator="@animator/cockpit_press_elevation">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/tileSurface"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="?attr/coplayInnerGlassBackground"
+        android:minHeight="126dp"
+        android:paddingStart="22dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="18dp"
+        android:paddingBottom="16dp">
+
+        <!-- Status Dot + Metric Label -->
+        <View
+            android:id="@+id/tileDot"
+            android:layout_width="7dp"
+            android:layout_height="7dp"
+            android:importantForAccessibility="no"
+            app:layout_constraintBottom_toBottomOf="@id/tileLabel"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="@id/tileLabel" />
+
+        <TextView
+            android:id="@+id/tileLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="10dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:textColor="?attr/coplayTextSecondary"
+            android:textSize="14sp"
+            app:layout_constraintBottom_toTopOf="@id/tileValue"
+            app:layout_constraintEnd_toStartOf="@id/tileDial"
+            app:layout_constraintStart_toEndOf="@id/tileDot"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintVertical_chainStyle="packed" />
+
+        <!-- Split Tabular Value + Baseline-Aligned Unit + Optional Sculpted Gear Badge -->
+        <TextView
+            android:id="@+id/tileValue"
+            style="@style/TextAppearance.CoPlay.TabularNumber"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="--"
+            android:textSize="34sp"
+            app:layout_constrainedWidth="true"
+            app:layout_constraintBottom_toTopOf="@id/tileDetail"
+            app:layout_constraintEnd_toStartOf="@id/tileUnit"
+            app:layout_constraintHorizontal_bias="0"
+            app:layout_constraintHorizontal_chainStyle="packed"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tileLabel" />
+
+        <TextView
+            android:id="@+id/tileUnit"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:textColor="?attr/coplayTextSecondary"
+            android:textSize="15sp"
+            android:visibility="gone"
+            app:layout_constraintBaseline_toBaselineOf="@id/tileValue"
+            app:layout_constraintEnd_toStartOf="@id/tileGearBadge"
+            app:layout_constraintStart_toEndOf="@id/tileValue" />
+
+        <TextView
+            android:id="@+id/tileGearBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="10dp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:minWidth="28dp"
+            android:paddingStart="8dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="2dp"
+            android:textSize="13sp"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="@id/tileValue"
+            app:layout_constraintEnd_toStartOf="@id/tileDial"
+            app:layout_constraintStart_toEndOf="@id/tileUnit"
+            app:layout_constraintTop_toTopOf="@id/tileValue" />
+
+        <TextView
+            android:id="@+id/tileDetail"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginEnd="10dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="?attr/coplayTextSecondary"
+            android:textSize="13sp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/tileDial"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tileValue" />
+
+        <!-- Precision 270° Sweep-Gradient Ticked Instrument Dial -->
+        <run.jianyun.coplay.ui.components.VehicleDialGaugeView
+            android:id="@+id/tileDial"
+            android:layout_width="78dp"
+            android:layout_height="78dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</com.google.android.material.card.MaterialCardView>

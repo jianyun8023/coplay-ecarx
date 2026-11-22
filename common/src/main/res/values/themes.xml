@@ -29,4 +29,65 @@
         <item name="android:colorAccent">#006F66</item>
         <item name="android:windowBackground">@color/dialog_background_light</item>
     </style>
+
+    <!-- Standardized Material 3 Cockpit themes used by XML/ViewBinding Home layouts -->
+    <style name="Theme.CoPlay.Home.Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#0FD3C2</item>
+        <item name="colorOnPrimary">#071716</item>
+        <item name="colorSurface">#1D1D1F</item>
+        <item name="colorOnSurface">#FFFFFF</item>
+        <item name="colorOutline">#33363C</item>
+        <item name="coplayCanvasBackground">@drawable/bg_cockpit_canvas_dark</item>
+        <item name="coplayHeaderSurface">#16171A</item>
+        <item name="coplayCardBackground">@drawable/bg_cockpit_card_dark</item>
+        <item name="coplayInnerGlassBackground">@drawable/bg_inner_glass_dark</item>
+        <item name="coplayPrimaryCtaBackground">@drawable/bg_primary_cta_dark</item>
+        <item name="coplaySurface">#1D1D1F</item>
+        <item name="coplayButtonFill">#26282D</item>
+        <item name="coplayOutline">#32353B</item>
+        <item name="coplayDivider">#26FFFFFF</item>
+        <item name="coplayTextPrimary">#FFFFFF</item>
+        <item name="coplayTextSecondary">#969AA3</item>
+        <item name="coplayAccent">#0FD3C2</item>
+        <item name="coplayOnAccent">#071716</item>
+        <item name="coplayAccentSoft">#240FD3C2</item>
+        <item name="coplaySuccess">#34D07B</item>
+        <item name="coplaySuccessSoft">#2634D07B</item>
+        <item name="coplayWarning">#FF9B26</item>
+        <item name="coplayWarningSoft">#28FF9B26</item>
+        <item name="coplayDanger">#F25C5C</item>
+        <item name="coplayDangerSoft">#2BE54D4D</item>
+        <item name="coplayRipple">#330FD3C2</item>
+        <item name="coplayShadowSpot">#AA000000</item>
+    </style>
+
+    <style name="Theme.CoPlay.Home.Light" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#006F66</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#1C1C1E</item>
+        <item name="colorOutline">#D6D9E0</item>
+        <item name="coplayCanvasBackground">@drawable/bg_cockpit_canvas_light</item>
+        <item name="coplayHeaderSurface">#F4F6F9</item>
+        <item name="coplayCardBackground">@drawable/bg_cockpit_card_light</item>
+        <item name="coplayInnerGlassBackground">@drawable/bg_inner_glass_light</item>
+        <item name="coplayPrimaryCtaBackground">@drawable/bg_primary_cta_light</item>
+        <item name="coplaySurface">#FFFFFF</item>
+        <item name="coplayButtonFill">#E9ECF2</item>
+        <item name="coplayOutline">#D6DBE3</item>
+        <item name="coplayDivider">#1A000000</item>
+        <item name="coplayTextPrimary">#181A1F</item>
+        <item name="coplayTextSecondary">#5D626E</item>
+        <item name="coplayAccent">#006F66</item>
+        <item name="coplayOnAccent">#FFFFFF</item>
+        <item name="coplayAccentSoft">#1A006F66</item>
+        <item name="coplaySuccess">#137B46</item>
+        <item name="coplaySuccessSoft">#1A137B46</item>
+        <item name="coplayWarning">#B35E00</item>
+        <item name="coplayWarningSoft">#1EB35E00</item>
+        <item name="coplayDanger">#C62828</item>
+        <item name="coplayDangerSoft">#1CC62828</item>
+        <item name="coplayRipple">#22006F66</item>
+        <item name="coplayShadowSpot">#26162030</item>
+    </style>
 </resources>

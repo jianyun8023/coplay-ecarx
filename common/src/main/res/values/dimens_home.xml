@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="home_card_radius">22dp</dimen>
+    <dimen name="home_inner_radius">16dp</dimen>
+    <dimen name="home_button_radius">15dp</dimen>
+    <dimen name="home_pill_radius">999dp</dimen>
+    <dimen name="home_card_elevation">8dp</dimen>
+    <dimen name="home_tile_elevation">2dp</dimen>
+    <dimen name="home_cta_elevation">6dp</dimen>
+    <dimen name="home_header_height">74dp</dimen>
+    <dimen name="home_outer_pad_h">28dp</dimen>
+    <dimen name="home_outer_pad_top">20dp</dimen>
+    <dimen name="home_outer_pad_bottom">24dp</dimen>
+    <dimen name="home_column_gap">22dp</dimen>
+    <dimen name="home_card_gap">18dp</dimen>
+    <dimen name="home_tile_gap">14dp</dimen>
+</resources>

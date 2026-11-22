@@ -948,7 +948,7 @@
     <string name="settings_cluster_map_always">Always</string>
     <string name="quick_control_night">Day / night</string>
     <string name="quick_control_picture">Adjust picture</string>
-    <string name="quick_control_cluster">Toggle instrument map</string>
+    <string name="quick_control_home">CoPlay Home</string>
     <string name="quick_control_settings">CoPlay settings</string>
     <string name="quick_control_launcher">Return to car home</string>
     <string name="quick_control_disconnect">Disconnect and exit</string>
@@ -1050,6 +1050,7 @@
     <string name="quick_control_subtitle_night">Currently night</string>
     <string name="quick_control_subtitle_day">Currently day</string>
     <string name="quick_control_subtitle_picture">Brightness &amp; contrast</string>
+    <string name="quick_control_subtitle_home">Keep CarPlay in background</string>
     <string name="quick_control_subtitle_settings">All preferences</string>
     <string name="quick_control_subtitle_launcher">Keep CarPlay running</string>
     <string name="quick_control_subtitle_disconnect">End current session</string>

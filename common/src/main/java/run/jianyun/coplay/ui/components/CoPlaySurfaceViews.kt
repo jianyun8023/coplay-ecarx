@@ -50,6 +50,57 @@ internal object CoPlaySurfaceViews {
         }
     }
 
+    /** Sculpted vertical-lit glass tile with chamfered top highlight for overlays (QuickControlSheet). */
+    fun overlayTileDrawable(
+        context: Context,
+        palette: CoPlayPalette,
+        active: Boolean = false,
+        danger: Boolean = false,
+        radiusDp: Int = 18,
+    ): android.graphics.drawable.LayerDrawable {
+        val isDark = ColorUtils.calculateLuminance(palette.surface) < 0.5
+        val r = CoPlayUiTokens.dpf(context, radiusDp.toFloat())
+        val strokePx = CoPlayUiTokens.dp(context, 1).coerceAtLeast(1)
+        val topFill = when {
+            danger && isDark -> ColorUtils.blendARGB(0xFF282024.toInt(), palette.danger, 0.22f)
+            danger -> ColorUtils.blendARGB(Color.WHITE, palette.danger, 0.11f)
+            active && isDark -> ColorUtils.blendARGB(0xFF1E2B2B.toInt(), palette.accent, 0.20f)
+            active -> ColorUtils.blendARGB(Color.WHITE, palette.accent, 0.10f)
+            isDark -> 0xFF282B31.toInt()
+            else -> 0xFFFFFFFF.toInt()
+        }
+        val bottomFill = when {
+            danger && isDark -> ColorUtils.blendARGB(0xFF1D171A.toInt(), palette.danger, 0.14f)
+            danger -> ColorUtils.blendARGB(0xFFFBF5F5.toInt(), palette.danger, 0.06f)
+            active && isDark -> ColorUtils.blendARGB(0xFF172122.toInt(), palette.accent, 0.12f)
+            active -> ColorUtils.blendARGB(0xFFF3FBF9.toInt(), palette.accent, 0.05f)
+            isDark -> 0xFF1E2025.toInt()
+            else -> 0xFFF3F6FA.toInt()
+        }
+        val rimColor = when {
+            danger -> ColorUtils.setAlphaComponent(palette.danger, if (isDark) 0x85 else 0x62)
+            active -> ColorUtils.setAlphaComponent(palette.accent, if (isDark) 0x85 else 0x60)
+            isDark -> 0x2BFFFFFF
+            else -> 0x1E102030
+        }
+        val outer = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(topFill, bottomFill)).apply {
+            cornerRadius = r
+            setStroke(strokePx, rimColor)
+        }
+        val inner = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                ColorUtils.blendARGB(topFill, if (isDark) Color.WHITE else Color.WHITE, if (isDark) 0.015f else 0f),
+                bottomFill,
+            ),
+        ).apply {
+            cornerRadius = (r - strokePx).coerceAtLeast(0f)
+        }
+        return android.graphics.drawable.LayerDrawable(arrayOf(outer, inner)).apply {
+            setLayerInset(1, strokePx, (strokePx * 1.5f).toInt().coerceAtLeast(1), strokePx, strokePx)
+        }
+    }
+
     /** Soft translucent inner tile eliminating heavy nested-box clutter ("框套框"). */
     fun glassTileDrawable(
         context: Context,

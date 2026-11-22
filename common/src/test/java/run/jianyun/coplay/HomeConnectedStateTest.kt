@@ -282,6 +282,11 @@ class HomeConnectedStateTest {
                 group(0) { string(1, "七里香"); string(12, "周杰伦") }
                 group(1) { u8(0, 1) }
             })
+            CarPlayGlance.onFrame(Iap2Messages.buildRaw(0x5204) {
+                u16(0, 42); u16(1, 1)
+                group(2) { u16(0, 0); u8(1, 0); i16(2, 0) }
+                group(2) { u16(0, 1); u8(1, 2); i16(2, 0); i16(3, 90) }
+            })
             shadowOf(Looper.getMainLooper()).idle()
 
             val visibleTexts = views(activity.window.decorView)
@@ -291,6 +296,12 @@ class HomeConnectedStateTest {
             assertTrue("深南大道" in visibleTexts)
             assertTrue("七里香" in visibleTexts)
             assertTrue("周杰伦" in visibleTexts)
+            assertEquals(View.VISIBLE, activity.window.decorView.findViewById<View>(R.id.navLaneStrip).visibility)
+
+            // Empty 0x5204 clears lane guidance strip cleanly
+            CarPlayGlance.onFrame(Iap2Messages.buildRaw(0x5204) { })
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(View.GONE, activity.window.decorView.findViewById<View>(R.id.navLaneStrip).visibility)
         } finally {
             controller.pause().stop().destroy()
         }

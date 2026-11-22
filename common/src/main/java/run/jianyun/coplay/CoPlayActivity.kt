@@ -45,6 +45,7 @@ import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.graphics.ColorUtils
 import androidx.core.widget.doAfterTextChanged
 import androidx.core.view.doOnLayout
 import androidx.core.view.WindowCompat
@@ -90,16 +91,21 @@ import run.jianyun.coplay.update.UpdateAvailability
 import run.jianyun.coplay.update.UpdateMirror
 import run.jianyun.coplay.update.UpdateRelease
 import run.jianyun.coplay.glance.CarPlayGlance
+import run.jianyun.coplay.host.databinding.HomeCarplayHeroCardBinding
+import run.jianyun.coplay.host.databinding.HomeCockpitScreenBinding
+import run.jianyun.coplay.host.databinding.HomeCockpitScreenCompactBinding
+import run.jianyun.coplay.iap2.message.LaneGuidanceLane
+import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
 import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import run.jianyun.coplay.ui.home.HomeMusicCard
 import run.jianyun.coplay.ui.home.HomeNavigationCard
-import run.jianyun.coplay.ui.home.HomePane
 import run.jianyun.coplay.ui.home.HomeVehicleBasicsCard
 import run.jianyun.coplay.ui.home.HomeVehicleMetric
 import run.jianyun.coplay.ui.home.HomeVehicleMetricPickerDialog
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
+import run.jianyun.coplay.ui.home.wrapHomeMaterialContext
 import run.jianyun.coplay.ui.settings.MaxWidthSettingsContainer
 import run.jianyun.coplay.ui.settings.SettingsShell
 import java.io.File
@@ -164,6 +170,9 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private var homeStatusBadgeText: TextView? = null
     private var homeStatusBadge: LinearLayout? = null
     private var homeHeroMedallion: CockpitHeroMedallionView? = null
+    private var homeHeroAmbientGlow: CockpitAmbientGlowView? = null
+    private var homeHeaderLiveDot: View? = null
+    private var homeHeaderLiveSummary: TextView? = null
     private var homeDeviceValue: TextView? = null
     private var homeLinkValue: TextView? = null
     private var homeNavigationCard: HomeNavigationCard? = null
@@ -182,6 +191,13 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
             if (!isFinishing && !isDestroyed) {
                 homeNavigationCard?.bind(snapshot)
                 homeMusicCard?.bind(CarPlayMediaSession.uiSnapshot(), snapshot)
+            }
+        }
+    }
+    private val homeLaneListener: (List<LaneGuidanceLane>) -> Unit = { lanes ->
+        handler.post {
+            if (!isFinishing && !isDestroyed) {
+                homeNavigationCard?.bindLanes(lanes)
             }
         }
     }
@@ -449,9 +465,10 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         LauncherBubble.attach(this)
         LauncherBubble.onAppScreenShown()
         CarPlayGlance.addListener(homeGlanceListener)
+        CarPlayGlance.addLaneListener(homeLaneListener)
         CarPlayMediaSession.addUiListener(homeMediaListener)
         val currentGlance = CarPlayGlance.snapshot()
-        homeNavigationCard?.bind(currentGlance)
+        homeNavigationCard?.bind(currentGlance, CarPlayGlance.currentLanes())
         homeMusicCard?.bind(CarPlayMediaSession.uiSnapshot(), currentGlance)
         ensureHomeVehicleTelemetry().start()
         refreshHomeVehicleCard()
@@ -459,6 +476,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     override fun onStop() {
         CarPlayGlance.removeListener(homeGlanceListener)
+        CarPlayGlance.removeLaneListener(homeLaneListener)
         CarPlayMediaSession.removeUiListener(homeMediaListener)
         homeVehicleTelemetry?.stop()
         homeVehiclePickerDialog?.dismiss()
@@ -556,6 +574,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     override fun onDestroy() {
         CarPlayGlance.removeListener(homeGlanceListener)
+        CarPlayGlance.removeLaneListener(homeLaneListener)
         CarPlayMediaSession.removeUiListener(homeMediaListener)
         homeVehicleTelemetry?.stop()
         homeVehicleTelemetry = null
@@ -673,6 +692,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (page != "settings") clearSettingsSearchState()
         status = null; homeConnectionHint = null; homeConnectedHint = null; homeLastProblem = null; connectButton = null; disconnectButton = null; lastRunning = null; carButtonCard = null
         homeStatusDot = null; homeStatusBadgeText = null; homeStatusBadge = null; homeHeroMedallion = null
+        homeHeroAmbientGlow = null; homeHeaderLiveDot = null; homeHeaderLiveSummary = null
         homeDeviceValue = null; homeLinkValue = null; homeNavigationCard = null; homeMusicCard = null; homeVehicleCard = null
         railStatusDot = null; railStatusText = null; railStatusSubText = null; railStatusChevron = null; railFooterCard = null
         reconnectBar = null
@@ -703,23 +723,9 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
             )
             settingsCategoryContent(content)
             expandedSettingsShell(header, scroll)
-        } else if (page == "home" && !compact) {
-            scroll.addView(content)
-            content.setPadding(dp(32), dp(24), dp(32), dp(28))
-            home(content)
-            column().apply {
-                setBackgroundColor(BG)
-                addView(
-                    column().apply {
-                        setBackgroundColor(palette.railSurface)
-                        setPadding(dp(28), dp(14), dp(28), dp(14))
-                        addView(header)
-                    },
-                    LinearLayout.LayoutParams(-1, -2),
-                )
-                addView(CoPlaySurfaceViews.dividerView(this@CoPlayActivity, palette))
-                addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-            }
+        } else if (page == "home") {
+            rootScroll = null
+            inflateHomeCockpitScreen(compact)
         } else {
             scroll.addView(content)
             if (compact) content.setPadding(dp(12), dp(10), dp(12), dp(12))
@@ -1007,16 +1013,136 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         WirelessHotspotMode.WIFI_P2P -> getString(R.string.home_link_p2p)
     }
 
-    private fun home(content: LinearLayout) {
-        val compact = isCompactLayout
+    /**
+     * Inflates the standardized XML + ConstraintLayout + Material Components + ViewBinding Home screen.
+     * Switches cleanly between Theme.CoPlay.Home.Dark and Theme.CoPlay.Home.Light without hand-built layouts.
+     */
+    private fun inflateHomeCockpitScreen(compact: Boolean): View {
         val landscape = !compact && resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
             resources.configuration.screenWidthDp >= 720
-        fun homeButton(title: String, primary: Boolean, click: () -> Unit) = button(title, primary, click)
+        val themedContext = wrapHomeMaterialContext(this, palette)
+        val inflater = android.view.LayoutInflater.from(themedContext)
 
-        // Left column: Pure CarPlay-First Hero Stage (no quick settings/config clutter)
-        val connectionCard = card().apply {
-            if (!compact) setPadding(dp(28), dp(24), dp(28), dp(24))
+        fun styleThemeButton(btn: ImageButton) {
+            btn.setImageResource(if (appNight) R.drawable.ic_dp_night else R.drawable.ic_dp_day)
+            btn.imageTintList = ColorStateList.valueOf(ACCENT)
+            btn.contentDescription = getString(
+                if (appNight) R.string.settings_switch_to_light_appearance else R.string.settings_switch_to_dark_appearance,
+            )
+            btn.tag = APPEARANCE_BUTTON_TAG
+            val shape = CoPlaySurfaceViews.surfaceDrawable(this, palette.button, palette.outline, CoPlayUiTokens.CHIP_RADIUS_DP)
+            btn.background = RippleDrawable(
+                ColorStateList.valueOf(RIPPLE),
+                shape,
+                GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(999).toFloat() },
+            )
+            btn.foreground = focusRing(CoPlayUiTokens.CHIP_RADIUS_DP)
+            btn.setOnClickListener {
+                AirPlayPersistence.saveAppAppearance(
+                    this,
+                    if (appNight) AppAppearance.LIGHT else AppAppearance.DARK,
+                )
+                rememberLaunchAppearance()
+                requestAppearanceRender(focusAppearanceButton = true)
+            }
         }
+
+        fun bindCardsAndHero(
+            heroBinding: HomeCarplayHeroCardBinding,
+            navCard: HomeNavigationCard,
+            musicCard: HomeMusicCard,
+            vehicleCard: HomeVehicleBasicsCard,
+        ) {
+            bindHomeHeroCard(heroBinding, compact, landscape)
+            homeNavigationCard = navCard.apply {
+                configure(palette, compact) {
+                    if (CarPlayBackgroundSession.hasSession()) openProjection()
+                }
+            }
+            homeMusicCard = musicCard.apply {
+                configure(
+                    palette = palette,
+                    compact = compact,
+                    onReturnToCarPlay = { if (CarPlayBackgroundSession.hasSession()) openProjection() },
+                    onMediaCommand = { command -> CarPlayMediaSession.dispatchUiMediaCommand(command) },
+                )
+            }
+            homeVehicleCard = vehicleCard.apply {
+                configure(
+                    palette = palette,
+                    compact = compact,
+                    onCustomize = ::openVehicleMetricsPicker,
+                    onMetricClick = { metric ->
+                        when (metric) {
+                            HomeVehicleMetric.DAY_NIGHT -> {
+                                AirPlayPersistence.saveAppAppearance(
+                                    this@CoPlayActivity,
+                                    if (appNight) AppAppearance.LIGHT else AppAppearance.DARK,
+                                )
+                                rememberLaunchAppearance()
+                                requestAppearanceRender()
+                            }
+                            HomeVehicleMetric.LOCATION_SOURCE -> {
+                                page = "settings"
+                                settingsCategory = SettingsCategory.NAVIGATION
+                                render()
+                            }
+                            else -> openVehicleMetricsPicker()
+                        }
+                    },
+                )
+            }
+            refreshHomeVehicleCard()
+        }
+
+        return if (landscape) {
+            val binding = HomeCockpitScreenBinding.inflate(inflater)
+            styleThemeButton(binding.headerThemeButton)
+            binding.headerSettingsButton.setOnClickListener {
+                page = "settings"
+                render()
+            }
+            binding.headerCarHomeButton.setOnClickListener {
+                startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+            }
+            binding.headerLiveDot.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(ACCENT)
+            }
+            homeHeaderLiveDot = binding.headerLiveDot
+            homeHeaderLiveSummary = binding.headerLiveSummary
+            bindCardsAndHero(
+                heroBinding = binding.heroCard,
+                navCard = binding.homeNavigationCard,
+                musicCard = binding.homeMusicCard,
+                vehicleCard = binding.homeVehicleCard,
+            )
+            binding.root
+        } else {
+            val binding = HomeCockpitScreenCompactBinding.inflate(inflater)
+            styleThemeButton(binding.compactThemeButton)
+            binding.compactSettingsButton.setOnClickListener {
+                page = "settings"
+                render()
+            }
+            binding.compactCarHomeButton.setOnClickListener {
+                startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+            }
+            bindCardsAndHero(
+                heroBinding = binding.compactHeroCard,
+                navCard = binding.compactNavigationCard,
+                musicCard = binding.compactMusicCard,
+                vehicleCard = binding.compactVehicleCard,
+            )
+            binding.root
+        }
+    }
+
+    private fun bindHomeHeroCard(
+        hero: HomeCarplayHeroCardBinding,
+        compact: Boolean,
+        landscape: Boolean,
+    ) {
         val identityInstalled = MfiIdentityStore.installed(noBackupFilesDir)
         val startupProblem = hotspotStartupResult?.takeIf {
             it != CarHotspotTethering.Result.READY && it != CarHotspotTethering.Result.CANCELLED &&
@@ -1025,77 +1151,58 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         val hasInlineWarningBanner = startupProblem != null || carHotspotOff() || !identityInstalled
 
-        // 1. Top Status Bar: Status pill left, MFi readiness & transport capsules right
-        val statusDot = View(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(ACCENT)
-            }
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }.also { homeStatusDot = it }
-        val badgeText = label(getString(R.string.home_badge_ready), 13, ACCENT, true).apply {
-            maxLines = 1
-        }.also { homeStatusBadgeText = it }
-        val statusBadge = row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-            background = CoPlaySurfaceViews.surfaceDrawable(
-                this@CoPlayActivity, palette.accentSoft, null, CoPlayUiTokens.PILL_RADIUS_DP,
-            )
-            addView(statusDot, LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(7) })
-            addView(badgeText, LinearLayout.LayoutParams(-2, -2))
-        }.also { homeStatusBadge = it }
-        homeCardTitle = CoPlaySurfaceViews.createTagChip(
-            context = this,
-            palette = palette,
-            label = getString(R.string.wireless_carplay),
-            textColor = MUTED,
-            fillColor = palette.button,
-            strokeColor = null,
-        )
-
-        val badgeRow = row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(statusBadge, LinearLayout.LayoutParams(-2, -2))
-            addView(View(this@CoPlayActivity), LinearLayout.LayoutParams(0, 1, 1f))
-            if (identityInstalled && !compact) {
-                val readyBadge = row().apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(11), dp(6), dp(11), dp(6))
-                    background = CoPlaySurfaceViews.surfaceDrawable(
-                        this@CoPlayActivity, palette.successSoft, null, CoPlayUiTokens.PILL_RADIUS_DP,
-                    )
-                    addView(
-                        View(this@CoPlayActivity).apply {
-                            background = GradientDrawable().apply {
-                                shape = GradientDrawable.OVAL
-                                setColor(READY)
-                            }
-                        },
-                        LinearLayout.LayoutParams(dp(6), dp(6)).apply { marginEnd = dp(6) },
-                    )
-                    addView(label(getString(R.string.home_identity_ready), 12, READY, true))
-                }
-                addView(readyBadge, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-            }
-            addView(homeCardTitle, LinearLayout.LayoutParams(-2, -2))
+        if (Build.VERSION.SDK_INT >= 28) {
+            hero.heroCardRoot.outlineSpotShadowColor = if (appNight) 0xCC000000.toInt() else 0x26142030
+            hero.heroCardRoot.outlineAmbientShadowColor = if (appNight) 0x80000000.toInt() else 0x16142030
         }
-        connectionCard.addView(badgeRow, LinearLayout.LayoutParams(-1, -2))
 
-        // 2. Centered Iconic CarPlay Hero Stage (commanding visual focal point)
-        status = label(
-            getString(R.string.ready_when_you_are),
-            when {
-                compact -> 21
-                hasInlineWarningBanner -> 24
-                else -> 32
-            },
-            TEXT,
-            true,
-        ).apply {
-            gravity = if (landscape) Gravity.CENTER_HORIZONTAL else Gravity.START
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
+        // Top badges
+        hero.homeStatusDot.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(ACCENT)
+        }
+        homeStatusDot = hero.homeStatusDot
+        homeStatusBadgeText = hero.homeStatusBadgeText
+        homeStatusBadge = hero.homeStatusBadge
+
+        if (identityInstalled && !compact) {
+            hero.homeIdentityReadyBadge.visibility = View.VISIBLE
+            hero.homeIdentityReadyBadge.background = CoPlaySurfaceViews.surfaceDrawable(
+                this, palette.successSoft, null, CoPlayUiTokens.PILL_RADIUS_DP,
+            )
+            hero.homeIdentityReadyDot.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(READY)
+            }
+            hero.homeIdentityReadyText.setTextColor(READY)
+        } else {
+            hero.homeIdentityReadyBadge.visibility = View.GONE
+        }
+
+        hero.homeTransportChip.background = CoPlaySurfaceViews.surfaceDrawable(
+            this, palette.button, null, CoPlayUiTokens.CHIP_RADIUS_DP,
+        )
+        homeCardTitle = hero.homeTransportChip
+
+        // Center Hero Stage
+        homeHeroAmbientGlow = hero.heroAmbientGlow
+        homeHeroMedallion = hero.homeHeroMedallion.apply {
+            applyPalette(palette)
+            val sizePx = dp(
+                when {
+                    !landscape || compact -> 96
+                    hasInlineWarningBanner -> 92
+                    else -> 196
+                },
+            )
+            layoutParams = layoutParams.apply { width = sizePx; height = sizePx }
+        }
+        status = hero.homeStatusTitle.apply {
+            textSize = when {
+                compact -> 22f
+                hasInlineWarningBanner -> 24f
+                else -> 34f
+            }
         }
         val connectionHint = when (AirPlayPersistence.loadWirelessHotspotMode(this)) {
             WirelessHotspotMode.EXISTING_WIFI -> getString(R.string.existing_wifi_hint)
@@ -1103,85 +1210,53 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
             WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> getString(R.string.hotspot_hint_local)
             else -> getString(R.string.hotspot_hint_p2p)
         }
-        homeConnectionHint = if (compact) null else label(connectionHint, if (hasInlineWarningBanner) 13 else 15, MUTED).apply {
-            gravity = if (landscape) Gravity.CENTER_HORIZONTAL else Gravity.START
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setLineSpacing(dp(3).toFloat(), 1f)
+        homeConnectionHint = hero.homeConnectionHint.apply {
+            text = connectionHint
+            visibility = if (compact) View.GONE else View.VISIBLE
         }
-        homeConnectedHint = if (compact) null else label(getString(R.string.home_connected_subtitle), if (hasInlineWarningBanner) 13 else 15, MUTED).apply {
-            gravity = if (landscape) Gravity.CENTER_HORIZONTAL else Gravity.START
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setLineSpacing(dp(3).toFloat(), 1f)
+        homeConnectedHint = hero.homeConnectedHint.apply {
             visibility = View.GONE
         }
 
-        if (landscape && !compact) {
-            val medallionSize = dp(if (hasInlineWarningBanner) 104 else 212)
-            val medallion = CockpitHeroMedallionView(this, palette).also { homeHeroMedallion = it }
-            val heroStage = column().apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(12), dp(8), dp(12), dp(8))
-                addView(medallion, LinearLayout.LayoutParams(medallionSize, medallionSize))
-                addView(status, LinearLayout.LayoutParams(-1, -2).apply {
-                    topMargin = dp(if (hasInlineWarningBanner) 10 else 14)
-                })
-                homeConnectionHint?.let {
-                    addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-                }
-                homeConnectedHint?.let {
-                    addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-                }
-            }
-            connectionCard.addView(heroStage, LinearLayout.LayoutParams(-1, 0, 1f))
-        } else {
-            connectionCard.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-            homeConnectionHint?.let {
-                connectionCard.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-            }
-            homeConnectedHint?.let {
-                connectionCard.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-            }
-        }
-
+        // Inline Warning / Recovery / Update Banners
+        val banners = hero.heroBannersContainer
+        banners.removeAllViews()
         if (hotspotStartupRunning) {
-            connectionCard.addView(label(getString(when (hotspotStartupPhase) {
+            banners.addView(label(getString(when (hotspotStartupPhase) {
                 CarHotspotSetup.Phase.STARTING -> R.string.settings_hotspot_starting
                 CarHotspotSetup.Phase.WAITING_FOR_NETWORK -> R.string.settings_hotspot_waiting_network
                 else -> R.string.settings_hotspot_checking
             }), 14, MUTED).apply {
-                gravity = if (landscape) Gravity.CENTER_HORIZONTAL else Gravity.START
-                setPadding(0, dp(6), 0, 0)
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(0, 0, 0, dp(8))
             })
         }
         if (startupProblem != null) {
             val allowOnSystemScreen = startupProblem == CarHotspotTethering.Result.PERMISSION_REQUIRED &&
                 CarHotspotTethering.appStartSupported()
-            connectionCard.addView(label(if (allowOnSystemScreen) getString(R.string.settings_write_settings_missing)
-                else hotspotResultText(startupProblem), 14, WARNING).apply { setPadding(0, dp(6), 0, 0) })
-            if (!compact) connectionCard.addView(
-                if (allowOnSystemScreen) homeButton(getString(R.string.settings_write_settings_allow), false) { openWriteSettingsAccess() }
-                else homeButton(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() },
-                matchButton(CONTROL_GAP_DP, 46),
+            banners.addView(label(if (allowOnSystemScreen) getString(R.string.settings_write_settings_missing)
+                else hotspotResultText(startupProblem), 13, WARNING).apply { setPadding(0, 0, 0, dp(6)) })
+            if (!compact) banners.addView(
+                if (allowOnSystemScreen) button(getString(R.string.settings_write_settings_allow), false) { openWriteSettingsAccess() }
+                else button(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() },
+                LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(10) },
             )
         } else if (carHotspotOff()) {
             val name = AirPlayPersistence.loadManualHotspotSsid(this)
             val off = if (name.isBlank()) getString(R.string.hotspot_details_off) else getString(R.string.msg_car_hotspot_off, name)
-            connectionCard.addView(label(off, 14, WARNING).apply { setPadding(0, dp(6), 0, 0) })
-            if (!compact) connectionCard.addView(
-                homeButton(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() },
-                matchButton(CONTROL_GAP_DP, 46),
+            banners.addView(label(off, 13, WARNING).apply { setPadding(0, 0, 0, dp(6)) })
+            if (!compact) banners.addView(
+                button(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() },
+                LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(10) },
             )
         } else {
-            homeLastProblem = label("", 14, WARNING).apply {
-                gravity = if (landscape) Gravity.CENTER_HORIZONTAL else Gravity.START
-                setPadding(0, dp(6), 0, 0)
+            homeLastProblem = label("", 13, WARNING).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(0, 0, 0, dp(8))
                 visibility = View.GONE
-            }.also(connectionCard::addView)
+            }.also(banners::addView)
         }
 
-        var setupErrorShownInCard = false
         if (!identityInstalled) {
             val alertRow = row().apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -1190,7 +1265,6 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 val textCol = column().apply {
                     addView(label(getString(R.string.home_identity_missing), 14, WARNING, true))
                     setupError?.let { errorLine ->
-                        setupErrorShownInCard = true
                         addView(label(errorLine, 12, MUTED).apply { setPadding(0, dp(2), 0, 0) })
                     }
                 }
@@ -1210,7 +1284,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) },
                 )
             }
-            connectionCard.addView(alertRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
+            banners.addView(alertRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         }
 
         updates.availableUpdate?.let { release ->
@@ -1221,9 +1295,9 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 cornerRadius = dp(12).toFloat()
                 setStroke(dp(1), tint(0x80))
             }
-            connectionCard.addView(label(message, 14, WARNING, true).apply {
+            banners.addView(label(message, 14, WARNING, true).apply {
                 gravity = Gravity.CENTER
-                minHeight = dp(44)
+                minHeight = dp(42)
                 setPadding(dp(12), dp(8), dp(12), dp(8))
                 isClickable = true
                 isFocusable = true
@@ -1235,10 +1309,10 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 )
                 foreground = focusRing(radiusDp = 12)
                 setOnClickListener { openAvailableUpdate(release) }
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         }
 
-        // 3. Pure CarPlay Connection Info Strip (Device + Link Mode — zero settings clutter)
+        // Automotive-grade Dual Connection Info Tiles (Device + Link Mode)
         val phoneName = CoPlayPreferences.phoneAddress(this)?.let {
             CoPlayPreferences.phoneName(this)
         } ?: getString(R.string.home_device_unselected)
@@ -1246,180 +1320,60 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
             CarPlayBackgroundSession.hasSession(),
             AirPlayPersistence.loadWirelessEnabled(this),
         )
-
-        fun stripCell(iconRes: Int, caption: String, initialValue: String, onClick: () -> Unit): Pair<LinearLayout, TextView> {
-            val valueView = label(initialValue, if (compact) 14 else 15, TEXT, true).apply {
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            }
-            val cell = row().apply {
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(if (compact) 54 else 66)
-                setPadding(dp(16), dp(10), dp(14), dp(10))
-                isClickable = true
-                isFocusable = true
-                background = RippleDrawable(
-                    ColorStateList.valueOf(RIPPLE),
-                    null,
-                    GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(16).toFloat() },
-                )
-                foreground = focusRing(16)
-                setOnClickListener { onClick() }
-                addView(
-                    ImageView(this@CoPlayActivity).apply {
-                        setImageResource(iconRes)
-                        imageTintList = ColorStateList.valueOf(ACCENT)
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    },
-                    LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(12) },
-                )
-                val col = column().apply {
-                    addView(label(caption, 12, MUTED).apply { maxLines = 1 })
-                    addView(valueView, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
-                }
-                addView(col, LinearLayout.LayoutParams(0, -2, 1f))
-                addView(
-                    ImageView(this@CoPlayActivity).apply {
-                        setImageResource(R.drawable.ic_dp_chevron)
-                        imageTintList = ColorStateList.valueOf(MUTED)
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    },
-                    LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginStart = dp(6) },
-                )
-            }
-            return cell to valueView
+        val iconPodBg = {
+            CoPlaySurfaceViews.surfaceDrawable(
+                this,
+                fill = palette.accentSoft,
+                stroke = ColorUtils.setAlphaComponent(palette.accent, if (appNight) 0x48 else 0x36),
+                radiusDp = 13,
+            )
         }
-
-        val (deviceCell, deviceValueView) = stripCell(R.drawable.ic_dp_car, getString(R.string.home_detail_device), phoneName) {
-            choosePhone()
+        hero.homeDeviceIconPod.background = iconPodBg()
+        hero.homeLinkIconPod.background = iconPodBg()
+        hero.homeDeviceCell.foreground = focusRing(18)
+        hero.homeLinkCell.foreground = focusRing(18)
+        if (compact) {
+            hero.homeDeviceCell.minimumHeight = dp(68)
+            hero.homeLinkCell.minimumHeight = dp(68)
+            hero.homeDeviceValue.textSize = 15.5f
+            hero.homeLinkValue.textSize = 15.5f
+            hero.homePrimaryButton.layoutParams = hero.homePrimaryButton.layoutParams.apply { height = dp(58) }
+            hero.homePrimaryButton.textSize = 18f
+            hero.homeSecondaryActionRow.layoutParams = hero.homeSecondaryActionRow.layoutParams.apply { height = dp(50) }
+            hero.homeUsbButton.textSize = 15f
+            hero.homeDisconnectButton.textSize = 15f
         }
-        homeDeviceValue = deviceValueView
-        val (linkCell, linkValueView) = stripCell(R.drawable.ic_dp_connection, getString(R.string.home_detail_link), homeLinkSummary(initialWired)) {
+        hero.homeDeviceValue.text = phoneName
+        homeDeviceValue = hero.homeDeviceValue
+        hero.homeDeviceCell.setOnClickListener { choosePhone() }
+
+        hero.homeLinkValue.text = homeLinkSummary(initialWired)
+        homeLinkValue = hero.homeLinkValue
+        hero.homeLinkCell.setOnClickListener {
             page = "settings"
             settingsCategory = SettingsCategory.CONNECTION
             render()
         }
-        homeLinkValue = linkValueView
-        val infoStrip = row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            background = CoPlaySurfaceViews.glassTileDrawable(this@CoPlayActivity, palette, active = false, radiusDp = 16)
-            addView(deviceCell, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(
-                View(this@CoPlayActivity).apply {
-                    setBackgroundColor(palette.divider)
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                },
-                LinearLayout.LayoutParams(dp(1).coerceAtLeast(1), dp(34)),
-            )
-            addView(linkCell, LinearLayout.LayoutParams(0, -2, 1f))
-        }
-        connectionCard.addView(infoStrip, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(SETTINGS_BLOCK_GAP_DP)
-        })
 
-        // 4. Commanding Bottom CarPlay Action Deck
-        connectButton = homeButton(getString(R.string.connect_phone), true) {
-            if (CarPlayBackgroundSession.hasSession()) openProjection()
-            else connect(true)
-        }.apply { textSize = if (compact) 17f else 20f }
-        connectionCard.addView(
-            connectButton,
-            matchButton(SETTINGS_BLOCK_GAP_DP, if (compact) 52 else 64),
-        )
-
-        val usbButton = homeButton(getString(R.string.connect_with_usb), false) { connect(false) }.apply {
-            action = true
-            text = getString(R.string.connect_with_usb)
-            textSize = 15f
+        // Commanding Bottom MaterialButton Action Deck
+        connectButton = hero.homePrimaryButton.apply {
+            setOnClickListener {
+                if (CarPlayBackgroundSession.hasSession()) openProjection()
+                else connect(true)
+            }
         }
-        disconnectButton = CoPlayButton(this).apply {
-            text = getString(R.string.disconnect)
-            textSize = 15f
-            style(CoPlayButtonKind.TONAL_DANGER, palette, overlay = false)
+        hero.homeUsbButton.setOnClickListener { connect(false) }
+        disconnectButton = hero.homeDisconnectButton.apply {
             visibility = View.GONE
             setOnClickListener {
                 disconnectButton?.isEnabled = false
                 CarPlayBackgroundSession.stop { runOnUiThread { refreshStatus() } }
             }
         }
-        val actionRow = row()
-        actionRow.addView(usbButton, LinearLayout.LayoutParams(0, dp(if (compact) 46 else 52), 1f))
-        actionRow.addView(
-            disconnectButton,
-            LinearLayout.LayoutParams(0, dp(if (compact) 46 else 52), 1f).apply { marginStart = dp(12) },
-        )
-        connectionCard.addView(actionRow, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(CONTROL_GAP_DP)
-        })
+    }
 
-        // Right column: Top split row [Live Navigation | Rich Now Playing Music] (45%) + 2x2 Vehicle Telemetry (55%)
-        val rightStack = column()
-        val navCard = HomeNavigationCard(
-            context = this,
-            palette = palette,
-            compact = compact,
-            onReturnToCarPlay = { if (CarPlayBackgroundSession.hasSession()) openProjection() },
-        ).also { homeNavigationCard = it }
-        val musicCard = HomeMusicCard(
-            context = this,
-            palette = palette,
-            compact = compact,
-            onReturnToCarPlay = { if (CarPlayBackgroundSession.hasSession()) openProjection() },
-            onMediaCommand = { command -> CarPlayMediaSession.dispatchUiMediaCommand(command) },
-        ).also { homeMusicCard = it }
-        val vehicleCard = HomeVehicleBasicsCard(
-            context = this,
-            palette = palette,
-            compact = compact,
-            onCustomize = ::openVehicleMetricsPicker,
-            onMetricClick = { metric ->
-                when (metric) {
-                    HomeVehicleMetric.DAY_NIGHT -> {
-                        AirPlayPersistence.saveAppAppearance(
-                            this,
-                            if (appNight) AppAppearance.LIGHT else AppAppearance.DARK,
-                        )
-                        rememberLaunchAppearance()
-                        requestAppearanceRender()
-                    }
-                    HomeVehicleMetric.LOCATION_SOURCE -> {
-                        page = "settings"
-                        settingsCategory = SettingsCategory.NAVIGATION
-                        render()
-                    }
-                    else -> openVehicleMetricsPicker()
-                }
-            },
-        ).also { homeVehicleCard = it }
-        if (landscape) {
-            val topMediaNavRow = row().apply {
-                addView(navCard, LinearLayout.LayoutParams(0, -1, 1f))
-                addView(musicCard, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(16) })
-            }
-            rightStack.addView(topMediaNavRow, LinearLayout.LayoutParams(-1, 0, 0.45f))
-            rightStack.addView(vehicleCard, LinearLayout.LayoutParams(-1, 0, 0.55f).apply {
-                topMargin = dp(GROUP_GAP_DP)
-            })
-        } else {
-            rightStack.addView(navCard, LinearLayout.LayoutParams(-1, -2))
-            rightStack.addView(musicCard, LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(SETTINGS_BLOCK_GAP_DP)
-            })
-            rightStack.addView(vehicleCard, LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(SETTINGS_BLOCK_GAP_DP)
-            })
-        }
-        refreshHomeVehicleCard()
-
-        val pane = HomePane(this, connectionCard, rightStack)
-        content.addView(
-            pane,
-            if (landscape) LinearLayout.LayoutParams(-1, 0, 1f)
-            else LinearLayout.LayoutParams(-1, -2),
-        )
-        if (!setupErrorShownInCard) {
-            setupError?.let { content.addView(label(it, 15, WARNING).apply { setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0) }) }
-        }
+    private fun home(content: LinearLayout) {
+        content.addView(inflateHomeCockpitScreen(isCompactLayout), LinearLayout.LayoutParams(-1, -1))
     }
 
     private fun expandedSettingsShell(header: View, categoryScroll: ScrollView) = SettingsShell(
@@ -5271,6 +5225,25 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
             this, badgeBgColor, null, CoPlayUiTokens.PILL_RADIUS_DP,
         )
         homeHeroMedallion?.updateState(badgeDotColor, CarPlayBackgroundSession.active)
+        homeHeroAmbientGlow?.configure(
+            palette = palette,
+            color = badgeDotColor,
+            anchorX = 0.5f,
+            anchorY = 0.34f,
+            radiusFraction = 0.80f,
+            peakAlphaDark = if (CarPlayBackgroundSession.active) 76 else 52,
+            peakAlphaLight = if (CarPlayBackgroundSession.active) 36 else 22,
+            active = true,
+        )
+        (homeHeaderLiveDot?.background as? GradientDrawable)?.setColor(badgeDotColor)
+        homeHeaderLiveSummary?.text = when {
+            CarPlayBackgroundSession.active && !phoneLabel.isNullOrBlank() ->
+                "${getString(R.string.carplay_connected)} · $phoneLabel"
+            CarPlayBackgroundSession.active -> getString(R.string.carplay_connected)
+            running -> getString(R.string.home_badge_connecting)
+            !phoneLabel.isNullOrBlank() -> "${getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)} · $phoneLabel"
+            else -> getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)
+        }
         val railDotColor = when {
             CarPlayBackgroundSession.active -> READY
             running -> ACCENT
