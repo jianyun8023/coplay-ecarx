@@ -136,10 +136,10 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var appNight = true
     override val currentAppNight: Boolean get() = appNight
     internal override var palette: CoPlayPalette = CoPlayPalette.DARK
-    private var appearanceObserverRemoval: (() -> Unit)? = null
-    private var appearanceUpdatesResumed = false
-    private var appearanceRenderPending = false
-    private var appearanceButtonFocusPending = false
+    internal var appearanceObserverRemoval: (() -> Unit)? = null
+    internal var appearanceUpdatesResumed = false
+    internal var appearanceRenderPending = false
+    internal var appearanceButtonFocusPending = false
     internal var windowLearning: WindowKeyLearning? = null
     internal val windowLearningPresses = WheelKeyPresses()
     internal val endWindowLearning = Runnable { cancelKeyLearning() }
@@ -284,7 +284,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
             handler.postDelayed(this, 1000)
         }
     }
-    private val appearancePoll = object : Runnable {
+    internal val appearancePoll = object : Runnable {
         override fun run() {
             checkForAppearanceChange()
             if (appearanceUpdatesResumed) handler.postDelayed(this, APPEARANCE_POLL_MILLIS)
@@ -1149,85 +1149,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
 
     // Rounded, not truncated: below 160 dpi dp(1) became 0 and every border vanished.
 
-    private fun startAppearanceUpdates() {
-        appearanceUpdatesResumed = true
-        appearanceObserverRemoval?.invoke()
-        appearanceObserverRemoval = AppAppearanceRuntime.observeHost {
-            if (Looper.myLooper() == Looper.getMainLooper()) {
-                checkForAppearanceChange()
-            } else {
-                handler.post { if (appearanceUpdatesResumed) checkForAppearanceChange() }
-            }
-        }
-        handler.removeCallbacks(appearancePoll)
-        handler.post(appearancePoll)
-        applyPendingAppearanceRender()
-    }
-
-    fun checkForAppearanceChange() {
-        if (refreshAppearance()) {
-            requestAppearanceRender()
-        }
-    }
-
-    fun requestAppearanceRender(focusAppearanceButton: Boolean = false) {
-        appearanceRenderPending = true
-        appearanceButtonFocusPending = appearanceButtonFocusPending || focusAppearanceButton
-        if (!appearanceUpdatesResumed || shouldDeferAppearanceRender(
-                windowKeyLearning = windowLearning != null,
-                serviceKeyLearning = WheelKeyService.isLearning(),
-            )
-        ) return
-        appearanceRenderPending = false
-        val restoreAppearanceButton = appearanceButtonFocusPending
-        appearanceButtonFocusPending = false
-        render(
-            appearanceOnly = true,
-            preferredFocusTag = APPEARANCE_BUTTON_TAG.takeIf { restoreAppearanceButton },
-        )
-    }
-
-    fun applyPendingAppearanceRender() {
-        if (!appearanceRenderPending) return
-        handler.post {
-            if (appearanceRenderPending && appearanceUpdatesResumed &&
-                !shouldDeferAppearanceRender(
-                    windowKeyLearning = windowLearning != null,
-                    serviceKeyLearning = WheelKeyService.isLearning(),
-                )
-            ) {
-                requestAppearanceRender()
-            }
-        }
-    }
-
-    private fun refreshAppearance(): Boolean {
-        val resolved = resolveAppNightNow()
-        if (resolved == appNight && palette === CoPlayPalette.of(resolved)) return false
-        appNight = resolved
-        palette = CoPlayPalette.of(resolved)
-        return true
-    }
-
-    // The system draws the next launch's starting window before any app code runs. API 33 is the first
-    // release that lets the app choose it; older head units keep the dark frame. Auto stays dark: the time
-    // of the next launch is unknown, and a dark frame in daylight is safer than a bright frame at night.
-    fun rememberLaunchAppearance() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val light = AirPlayPersistence.loadAppAppearance(this) == AppAppearance.LIGHT
-        splashScreen.setSplashScreenTheme(if (light) R.style.Theme_CoPlay_Light else R.style.Theme_CoPlay)
-    }
-
-    private fun applyWindowAppearance() {
-        window.setBackgroundDrawable(ColorDrawable(palette.background))
-        window.statusBarColor = palette.systemBar
-        window.navigationBarColor = palette.systemBar
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = palette.systemBarIconsAreDark
-            isAppearanceLightNavigationBars = palette.systemBarIconsAreDark
-        }
-        applyFullscreenMode()
-    }
 
 
     companion object {
