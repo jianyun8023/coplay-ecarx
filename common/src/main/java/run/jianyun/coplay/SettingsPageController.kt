@@ -132,7 +132,7 @@ import kotlinx.coroutines.withContext
         pane = categoryScroll,
         railHeightChanged = ::fitSettingsRail,
         railFooter = settingsRailFooter(),
-    ).also { settingsRailScroll = it.rail }
+    ).also { settingsState.settingsRailScroll = it.rail }
 
     internal fun CoPlayActivity.settingsRailFooter(): View = column().apply {
         setPadding(dp(12), dp(10), dp(12), dp(12))
@@ -147,17 +147,17 @@ import kotlinx.coroutines.withContext
                     setColor(MUTED)
                 }
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }.also { railStatusDot = it }
+            }.also { settingsState.railStatusDot = it }
             val textCol = column().apply {
                 val primary = label(getString(R.string.settings_rail_status_standby), 14, MUTED, true).apply {
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
-                }.also { railStatusText = it }
+                }.also { settingsState.railStatusText = it }
                 val sub = label("", 12, MUTED).apply {
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     visibility = View.GONE
-                }.also { railStatusSubText = it }
+                }.also { settingsState.railStatusSubText = it }
                 addView(primary)
                 addView(sub)
             }
@@ -166,14 +166,14 @@ import kotlinx.coroutines.withContext
                 imageTintList = ColorStateList.valueOf(READY)
                 visibility = View.GONE
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }.also { railStatusChevron = it }
+            }.also { settingsState.railStatusChevron = it }
             addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(10) })
             addView(textCol, LinearLayout.LayoutParams(0, -2, 1f))
             addView(chevron, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginStart = dp(6) })
             setOnClickListener {
                 if (CarPlayBackgroundSession.hasSession()) openProjection()
             }
-        }.also { railFooterCard = it }
+        }.also { settingsState.railFooterCard = it }
         addView(pill, LinearLayout.LayoutParams(-1, -2))
     }
 
@@ -183,21 +183,21 @@ import kotlinx.coroutines.withContext
             setPadding(dp(12), dp(12), dp(12), dp(12))
         }
         SettingsInformationArchitecture.primaryCategories.forEach { category ->
-            addView(settingsRailDestination(category), matchButton(0, settingsRailSpacing.itemDp).apply {
-                bottomMargin = if (category == SettingsInformationArchitecture.primaryCategories.last()) 0 else dp(settingsRailSpacing.gapDp)
+            addView(settingsRailDestination(category), matchButton(0, settingsState.settingsRailSpacing.itemDp).apply {
+                bottomMargin = if (category == SettingsInformationArchitecture.primaryCategories.last()) 0 else dp(settingsState.settingsRailSpacing.gapDp)
             })
         }
     }
 
     internal fun CoPlayActivity.settingsRailDestinations(): ViewGroup? =
-        ((settingsRailScroll?.getChildAt(0) as? ViewGroup)?.getChildAt(0)) as? ViewGroup
+        ((settingsState.settingsRailScroll?.getChildAt(0) as? ViewGroup)?.getChildAt(0)) as? ViewGroup
 
     /** Fits every destination into the [heightPx] the rail now gets, so none sits behind the dock. */
     internal fun CoPlayActivity.fitSettingsRail(heightPx: Int) {
         val destinations = settingsRailDestinations() ?: return
         val spacing = SettingsLayoutPolicy.railSpacing(heightPx / resources.displayMetrics.density, destinations.childCount)
-        if (spacing == settingsRailSpacing && destinations.getChildAt(0)?.layoutParams?.height == dp(spacing.itemDp)) return
-        settingsRailSpacing = spacing
+        if (spacing == settingsState.settingsRailSpacing && destinations.getChildAt(0)?.layoutParams?.height == dp(spacing.itemDp)) return
+        settingsState.settingsRailSpacing = spacing
         for (index in 0 until destinations.childCount) {
             (destinations.getChildAt(index).layoutParams as LinearLayout.LayoutParams).apply {
                 height = dp(spacing.itemDp)
@@ -304,10 +304,10 @@ import kotlinx.coroutines.withContext
     )
 
     internal fun CoPlayActivity.refreshReadiness() {
-        val card = readinessCard ?: return
+        val card = settingsState.readinessCard ?: return
         val state = currentReadiness()
-        if (state == renderedReadiness) return
-        renderedReadiness = state
+        if (state == settingsState.renderedReadiness) return
+        settingsState.renderedReadiness = state
         card.removeAllViews()
         val title = getString(when (state) {
             SettingsReadiness.SETUP_ERROR, SettingsReadiness.HOTSPOT_SETUP -> R.string.setup_needs_attention
@@ -371,8 +371,8 @@ import kotlinx.coroutines.withContext
     internal fun CoPlayActivity.connectionSettings(content: LinearLayout) {
         settingsPageTitle(content, getString(R.string.connection))
         val readiness = card()
-        readinessCard = readiness
-        renderedReadiness = null
+        settingsState.readinessCard = readiness
+        settingsState.renderedReadiness = null
         refreshReadiness()
         content.addView(readiness, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP) })
         renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.CONNECTION))
@@ -488,8 +488,8 @@ import kotlinx.coroutines.withContext
         val index = categories.associateByTo(linkedMapOf(), ::settingsCategoryTitle)
         for (category in categories) {
             val selected = settingsCategory
-            val liveReadiness = readinessCard
-            val liveRenderedReadiness = renderedReadiness
+            val liveReadiness = settingsState.readinessCard
+            val liveRenderedReadiness = settingsState.renderedReadiness
             val liveExport = exportButton
             val liveCarButton = carButtonCard
             val titles = mutableListOf(settingsCategoryTitle(category))
@@ -503,8 +503,8 @@ import kotlinx.coroutines.withContext
                 searchIndexSink = null
                 settingsState.searchIndexJobs = null
                 settingsCategory = selected
-                readinessCard = liveReadiness
-                renderedReadiness = liveRenderedReadiness
+                settingsState.readinessCard = liveReadiness
+                settingsState.renderedReadiness = liveRenderedReadiness
                 exportButton = liveExport
                 carButtonCard = liveCarButton
             }
@@ -559,10 +559,10 @@ import kotlinx.coroutines.withContext
         clearSettingsSearchState()
         if (result.category == SettingsCategory.AUDIO) audioTuningExpanded = true
         openSettingsCategory(result.category)
-        val scroll = rootScroll ?: return
+        val scroll = settingsState.rootScroll ?: return
         lifecycleScope.launch {
             settingsState.settingsQueryJobs.toList().joinAll()
-            if (rootScroll !== scroll) return@launch
+            if (settingsState.rootScroll !== scroll) return@launch
             val match = descendants(scroll).filterIsInstance<TextView>().firstOrNull {
                 it.text.toString() == result.title || it.text.startsWith(result.title + VALUE_SEPARATOR)
             } ?: return@launch

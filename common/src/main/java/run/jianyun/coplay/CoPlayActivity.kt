@@ -168,11 +168,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     @Volatile internal var projectionRequested = false
     internal var setupError: String? = null
     internal var status: TextView? = null
-    internal var railStatusDot: View? = null
-    internal var railStatusText: TextView? = null
-    internal var railStatusSubText: TextView? = null
-    internal var railStatusChevron: ImageView? = null
-    internal var railFooterCard: LinearLayout? = null
     internal var carHotspotConfigStatus: Int? = null
     @Volatile internal var carHotspotConfigBusy = false
     // Main-thread ownership of preference/UI commits, separate from a worker still using the API.
@@ -222,18 +217,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var testToneTrack: AudioTrack? = null
     internal var toneStop: Runnable? = null
     internal var exportButton: Button? = null
-    internal var rootScroll: ScrollView? = null
-    internal var settingsRailScroll: ScrollView? = null
     // Kept across renders so a rebuilt rail starts at the spacing that last fitted.
-    internal var settingsRailSpacing = SettingsLayoutPolicy.RailSpacing(SettingsLayoutPolicy.RAIL_ITEM_DP, SettingsLayoutPolicy.RAIL_GAP_DP)
-    internal var reconnectBar: View? = null
-    internal var readinessCard: LinearLayout? = null
-    internal var renderedReadiness: SettingsReadiness? = null
-    internal var renderedPage: String? = null
-    internal var renderedSettingsCategory: SettingsCategory? = null
-    internal var pendingScrollY: Int? = null
-    internal var pendingRailScrollY: Int? = null
-    internal var pendingRailFocus = false
     @Volatile internal var backupServer: SettingsBackupServer? = null
     @Volatile internal var backupEndpoint: SettingsBackupEndpoint? = null
     /** The Settings category that opened the phone page, and the one to go back to. */

@@ -200,7 +200,7 @@ class NightModeSettingsTest {
             it.title == activity.getString(R.string.carplay_night_mode) && it.category == SettingsCategory.DISPLAY
         })
         assertEquals(CarPlayNightMode.SCHEDULE, AirPlayPersistence.loadCarPlayNightMode(activity))
-        val current = ReflectionHelpers.getField<ScrollView>(activity, "rootScroll")
+        val current = ReflectionHelpers.getField<SettingsViewState>(activity, "settingsState").rootScroll!!
         val appearance = views(current).filterIsInstance<Button>().single {
             it.text.startsWith(activity.getString(R.string.carplay_night_mode) + " · ")
         }
@@ -223,7 +223,7 @@ class NightModeSettingsTest {
         ReflectionHelpers.setField(activity, "page", "settings")
         ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.DISPLAY)
         activity.render()
-        page = ReflectionHelpers.getField<ScrollView>(activity, "rootScroll").getChildAt(0) as LinearLayout
+        page = ReflectionHelpers.getField<SettingsViewState>(activity, "settingsState").rootScroll!!.getChildAt(0) as LinearLayout
     }
 
     private fun renderSettings() {

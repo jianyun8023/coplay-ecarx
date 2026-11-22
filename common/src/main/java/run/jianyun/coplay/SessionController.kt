@@ -143,7 +143,7 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.refreshReconnectBar() {
-        reconnectBar?.visibility =
+        settingsState.reconnectBar?.visibility =
             if (PendingReconnect.isPending(CarPlayBackgroundSession.snapshot()?.controller)) View.VISIBLE else View.GONE
     }
 
@@ -156,7 +156,7 @@ import kotlinx.coroutines.withContext
             // No clear(): if connect() stops early (hotspot off, a permission prompt), the change is still pending.
             reconnectIfRunning()
         }.apply { textSize = 15f; setPadding(dp(18), 0, dp(18), 0) }, LinearLayout.LayoutParams(-2, dp(46)).apply { marginStart = dp(12) })
-        reconnectBar = this
+        settingsState.reconnectBar = this
         refreshReconnectBar()
     }
 
@@ -424,8 +424,8 @@ import kotlinx.coroutines.withContext
             running -> ACCENT
             else -> MUTED
         }
-        (railStatusDot?.background as? GradientDrawable)?.setColor(railDotColor)
-        railStatusText?.apply {
+        (settingsState.railStatusDot?.background as? GradientDrawable)?.setColor(railDotColor)
+        settingsState.railStatusText?.apply {
             text = when {
                 CarPlayBackgroundSession.active -> getString(R.string.open_carplay)
                 running -> getString(R.string.settings_rail_status_connecting)
@@ -439,7 +439,7 @@ import kotlinx.coroutines.withContext
                 },
             )
         }
-        railStatusSubText?.apply {
+        settingsState.railStatusSubText?.apply {
             val detail = when {
                 CarPlayBackgroundSession.active && !phoneLabel.isNullOrBlank() -> phoneLabel
                 CarPlayBackgroundSession.active -> getString(R.string.settings_rail_status_connected)
@@ -448,8 +448,8 @@ import kotlinx.coroutines.withContext
             text = detail
             visibility = if (detail.isNotEmpty()) View.VISIBLE else View.GONE
         }
-        railStatusChevron?.visibility = if (running) View.VISIBLE else View.GONE
-        railFooterCard?.apply {
+        settingsState.railStatusChevron?.visibility = if (running) View.VISIBLE else View.GONE
+        settingsState.railFooterCard?.apply {
             isClickable = running
             isFocusable = running
             background = if (running) {

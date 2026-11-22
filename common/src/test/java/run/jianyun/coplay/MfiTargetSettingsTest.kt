@@ -81,7 +81,7 @@ class MfiTargetSettingsTest {
         ReflectionHelpers.setField(activity, "page", "settings")
         ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.ADVANCED)
         activity.render()
-        page = ReflectionHelpers.getField<ScrollView>(activity, "rootScroll").getChildAt(0) as LinearLayout
+        page = ReflectionHelpers.getField<SettingsViewState>(activity, "settingsState").rootScroll!!.getChildAt(0) as LinearLayout
     }
 
     private fun targetButton() = views(page).filterIsInstance<Button>().single {

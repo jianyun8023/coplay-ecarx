@@ -153,16 +153,16 @@ import kotlinx.coroutines.withContext
             } ?: preferredFocusTag?.let { CoPlayActivity.FocusSnapshot(it, null, null) }
         } else null
         // A restore still waiting for layout keeps its target: the old page was never laid out.
-        val sameDestination = renderedPage == page &&
-            (page != "settings" || renderedSettingsCategory == settingsCategory)
-        val previousScrollY = (pendingScrollY ?: rootScroll?.scrollY)?.takeIf { sameDestination }
+        val sameDestination = settingsState.renderedPage == page &&
+            (page != "settings" || settingsState.renderedSettingsCategory == settingsCategory)
+        val previousScrollY = (settingsState.pendingScrollY ?: settingsState.rootScroll?.scrollY)?.takeIf { sameDestination }
         // The rail is one destination even when its selected category changes.
-        val keepRailPosition = renderedPage == "settings" && page == "settings"
-        val previousRailScrollY = (pendingRailScrollY ?: settingsRailScroll?.scrollY)
+        val keepRailPosition = settingsState.renderedPage == "settings" && page == "settings"
+        val previousRailScrollY = (settingsState.pendingRailScrollY ?: settingsState.settingsRailScroll?.scrollY)
             ?.takeIf { keepRailPosition }
         val restoreRailFocus = keepRailPosition &&
-            (pendingRailFocus || settingsRailScroll?.hasFocus() == true)
-        settingsRailScroll = null
+            (settingsState.pendingRailFocus || settingsState.settingsRailScroll?.hasFocus() == true)
+        settingsState.settingsRailScroll = null
         // The results hang off the old header; the new header reopens them if the search continues.
         settingsState.settingsSearchPopup?.dismiss()
         settingsState.settingsSearchPopup = null
@@ -176,13 +176,13 @@ import kotlinx.coroutines.withContext
         homeState.homeDeviceValue = null; homeState.homeLinkValue = null; homeState.homeNavigationCard = null; homeState.homeMusicCard = null
         homeState.lastHomeGlance = null; homeState.lastHomeMedia = null
         homeVehicle.detach()
-        railStatusDot = null; railStatusText = null; railStatusSubText = null; railStatusChevron = null; railFooterCard = null
-        reconnectBar = null
-        readinessCard = null
+        settingsState.railStatusDot = null; settingsState.railStatusText = null; settingsState.railStatusSubText = null; settingsState.railStatusChevron = null; settingsState.railFooterCard = null
+        settingsState.reconnectBar = null
+        settingsState.readinessCard = null
         exportButton = null
         val compact = isCompactLayout
         val scroll = ScrollView(this).apply { setBackgroundColor(BG); isFillViewport = true; clipToPadding = false }
-        rootScroll = scroll
+        settingsState.rootScroll = scroll
         val content = column()
         val header = if (page == "settings") settingsHeader(compact) else standardHeader(compact)
         val root: View = if (page == "settings" && isExpandedSettingsLayout) {
@@ -206,7 +206,7 @@ import kotlinx.coroutines.withContext
             settingsCategoryContent(content)
             expandedSettingsShell(header, scroll)
         } else if (page == "home") {
-            rootScroll = null
+            settingsState.rootScroll = null
             inflateHomeCockpitScreen(compact)
         } else {
             scroll.addView(content)
@@ -272,8 +272,8 @@ import kotlinx.coroutines.withContext
         }
         setContentView(root)
         ViewCompat.requestApplyInsets(root)
-        renderedPage = page
-        renderedSettingsCategory = settingsCategory.takeIf { page == "settings" }
+        settingsState.renderedPage = page
+        settingsState.renderedSettingsCategory = settingsCategory.takeIf { page == "settings" }
         refreshStatus()
         focusSnapshot?.let { snapshot ->
             root.doOnLayout {
@@ -288,22 +288,22 @@ import kotlinx.coroutines.withContext
                 }?.requestFocus()
             }
         }
-        pendingScrollY = previousScrollY
+        settingsState.pendingScrollY = previousScrollY
         // A stopped window still dispatches pre-draw but skips layout, so wait for a real layout;
         // the listener stays on this view and goes away with it.
         previousScrollY?.let { y ->
             scroll.doOnLayout {
-                if (rootScroll === scroll) {
+                if (settingsState.rootScroll === scroll) {
                     scroll.scrollTo(0, y)
-                    pendingScrollY = null
+                    settingsState.pendingScrollY = null
                 }
             }
         }
-        val rail = settingsRailScroll
-        pendingRailScrollY = previousRailScrollY.takeIf { rail != null }
-        pendingRailFocus = restoreRailFocus && rail != null
+        val rail = settingsState.settingsRailScroll
+        settingsState.pendingRailScrollY = previousRailScrollY.takeIf { rail != null }
+        settingsState.pendingRailFocus = restoreRailFocus && rail != null
         rail?.doOnLayout {
-            if (settingsRailScroll !== rail) return@doOnLayout
+            if (settingsState.settingsRailScroll !== rail) return@doOnLayout
             previousRailScrollY?.let { rail.scrollTo(0, it) }
             val destinations = settingsRailDestinations() ?: return@doOnLayout
             val selected = (0 until destinations.childCount)
@@ -312,8 +312,8 @@ import kotlinx.coroutines.withContext
                 if (restoreRailFocus) selected.requestFocus()
                 selected.requestRectangleOnScreen(android.graphics.Rect(0, 0, selected.width, selected.height), true)
             }
-            pendingRailScrollY = null
-            pendingRailFocus = false
+            settingsState.pendingRailScrollY = null
+            settingsState.pendingRailFocus = false
         }
     }
 
