@@ -97,12 +97,9 @@ class CarHotspotLaunchFlowTest {
             CarHotspotTethering.Result.READY
         }
         try {
-            ReflectionHelpers.callInstanceMethod<Unit>(activity, "startCarHotspotOnLaunch",
-                ReflectionHelpers.ClassParameter.from(ConnectionDiagnostics.Source::class.java, null))
+            activity.startCarHotspotOnLaunch(null)
             assertTrue(started.await(2, TimeUnit.SECONDS))
-            ReflectionHelpers.callInstanceMethod<Unit>(activity, "connectWithSource",
-                ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, true),
-                ReflectionHelpers.ClassParameter.from(ConnectionDiagnostics.Source::class.java, ConnectionDiagnostics.Source.APP_LAUNCH))
+            activity.connectWithSource(true, ConnectionDiagnostics.Source.APP_LAUNCH)
             release.countDown()
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
             while (ReflectionHelpers.getField<Boolean>(activity, "hotspotStartupRunning") && System.nanoTime() < deadline) {

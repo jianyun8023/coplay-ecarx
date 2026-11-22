@@ -151,12 +151,9 @@ class CarHotspotConfigCompletionTest {
         assertFalse("worker did not finish", ReflectionHelpers.getField(activity, "carHotspotConfigBusy"))
     }
 
-    private fun read() = ReflectionHelpers.callInstanceMethod<Unit>(activity, "importCarHotspotConfig",
-        ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, false))
-    private fun write() = ReflectionHelpers.callInstanceMethod<Unit>(activity, "writeCarHotspotConfigNow",
-        ReflectionHelpers.ClassParameter.from(HotspotCredentials::class.java, desired))
-    private fun select(mode: WirelessHotspotMode) = ReflectionHelpers.callInstanceMethod<Unit>(activity, "applyWirelessLink",
-        ReflectionHelpers.ClassParameter.from(WirelessHotspotMode::class.java, mode))
+    private fun read() = activity.importCarHotspotConfig(false)
+    private fun write() = activity.writeCarHotspotConfigNow(desired)
+    private fun select(mode: WirelessHotspotMode) = activity.applyWirelessLink(mode)
 
     private fun assertUnchanged(mode: WirelessHotspotMode) {
         assertEquals(mode, AirPlayPersistence.loadWirelessHotspotMode(app))

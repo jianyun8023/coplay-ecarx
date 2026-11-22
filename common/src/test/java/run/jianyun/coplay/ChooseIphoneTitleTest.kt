@@ -50,11 +50,11 @@ class ChooseIphoneTitleTest {
         "connection setup" to open("connection"),
         "setup guide" to open("setup").also {
             ReflectionHelpers.setField(it, "setupStep", SetupGuide.STEP_IPHONE)
-            ReflectionHelpers.callInstanceMethod<Unit>(it, "render")
+            it.render()
         },
         "settings" to open("settings").also {
             ReflectionHelpers.setField(it, "settingsCategory", SettingsCategory.CONNECTION)
-            ReflectionHelpers.callInstanceMethod<Unit>(it, "render")
+            it.render()
         },
     )
 

@@ -96,7 +96,7 @@ class UsbPermissionSetupTest {
             check(release.await(3, TimeUnit.SECONDS))
         }, granted = { false })
         activity.usbPermissionOperationFactory = { operation }
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "autoApplyPermissions")
+        activity.autoApplyPermissions()
         val progress = ShadowAlertDialog.getLatestAlertDialog()
         try {
             assertTrue(entered.await(3, TimeUnit.SECONDS))

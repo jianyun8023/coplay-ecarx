@@ -65,7 +65,7 @@ class HomeLastConnectionProblemTest {
         if (view is ViewGroup) for (index in 0 until view.childCount) yieldAll(descendants(view.getChildAt(index)))
     }
 
-    private fun refresh(home: CoPlayActivity) = ReflectionHelpers.callInstanceMethod<Unit>(home, "refreshStatus")
+    private fun refresh(home: CoPlayActivity) = home.refreshStatus()
 
     private fun reportLines(): List<String> {
         val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()

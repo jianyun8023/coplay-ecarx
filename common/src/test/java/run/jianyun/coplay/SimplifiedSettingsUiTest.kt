@@ -48,8 +48,7 @@ class SimplifiedSettingsUiTest {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(CoPlayPalette.DARK.surface)
         }
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "about",
-            ReflectionHelpers.ClassParameter.from(LinearLayout::class.java, root))
+        activity.about(root)
         assertTrue(hasTitle(root, R.string.settings_system_about))
         assertTrue(hasTitle(root, R.string.backup_open))
         assertFalse(hasTitle(root, R.string.update_check))
@@ -141,9 +140,7 @@ class SimplifiedSettingsUiTest {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(CoPlayPalette.DARK.surface)
         }
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "renderSections",
-            ReflectionHelpers.ClassParameter.from(LinearLayout::class.java, root),
-            ReflectionHelpers.ClassParameter.from(Set::class.java, setOf(SettingsSection.ADVANCED_MEDIA)))
+        activity.renderSections(root, setOf(SettingsSection.ADVANCED_MEDIA))
         val control = views(root).filterIsInstance<android.widget.Switch>().single {
             it.contentDescription == activity.getString(R.string.settings_native_wired_data_path)
         }
@@ -178,9 +175,7 @@ class SimplifiedSettingsUiTest {
             setPadding(24, 16, 24, 16)
             setBackgroundColor(CoPlayPalette.DARK.surface)
         }
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "renderSections",
-            ReflectionHelpers.ClassParameter.from(LinearLayout::class.java, focused),
-            ReflectionHelpers.ClassParameter.from(Set::class.java, setOf(SettingsSection.MEDIA_OUTPUT)))
+        activity.renderSections(focused, setOf(SettingsSection.MEDIA_OUTPUT))
         assertTrue(hasTitle(focused, R.string.settings_media_output_mode))
         screenshot(focused, "media-session-mode")
     }
@@ -189,8 +184,7 @@ class SimplifiedSettingsUiTest {
         ReflectionHelpers.setField(activity, "settingsSectionFilter", null)
         val result = SettingsSearchResult(
             activity.getString(R.string.wheel_siri_key), SettingsCategory.VEHICLE)
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "openSearchResult",
-            ReflectionHelpers.ClassParameter.from(SettingsSearchResult::class.java, result))
+        activity.openSearchResult(result)
         val siri = views(activity.window.decorView).filterIsInstance<TextView>().first {
             it.contentDescription == result.title
         }
@@ -211,8 +205,7 @@ class SimplifiedSettingsUiTest {
             setPadding(24, 16, 24, 16)
             setBackgroundColor(CoPlayPalette.DARK.surface)
         }
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "wirelessLinkControls",
-            ReflectionHelpers.ClassParameter.from(LinearLayout::class.java, root))
+        activity.wirelessLinkControls(root)
         val read = views(root).filterIsInstance<Button>().single {
             it.text == activity.getString(R.string.settings_car_hotspot_config_title)
         }
@@ -242,8 +235,7 @@ class SimplifiedSettingsUiTest {
     @Test @Config(sdk = [28, 33]) fun carHotspotOffersStandardControlsWithoutExperimentalRepair() {
         AirPlayPersistence.saveWirelessHotspotMode(activity, run.jianyun.coplay.orchestration.WirelessHotspotMode.MANUAL)
         val root = LinearLayout(activity)
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "wirelessLinkControls",
-            ReflectionHelpers.ClassParameter.from(LinearLayout::class.java, root))
+        activity.wirelessLinkControls(root)
         assertEquals(android.os.Build.VERSION.SDK_INT == 28, hasTitle(root, R.string.settings_car_hotspot_config_title))
         assertTrue(hasTitle(root, R.string.auto_car_hotspot_title))
         assertTrue(hasTitle(root, R.string.settings_manual_hotspot_title))
@@ -258,8 +250,7 @@ class SimplifiedSettingsUiTest {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 16, 24, 16)
             setBackgroundColor(CoPlayPalette.DARK.surface)
-            ReflectionHelpers.callInstanceMethod<Unit>(activity, "allSettingsSections",
-                ReflectionHelpers.ClassParameter.from(LinearLayout::class.java, this))
+            activity.allSettingsSections(this)
         }
     }
 

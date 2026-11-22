@@ -60,7 +60,7 @@ class CarHotspotOffConnectTest {
     private fun openHome(): CoPlayActivity = Robolectric.buildActivity(CoPlayActivity::class.java,
         Intent(context, CoPlayActivity::class.java).putExtra("page", "home")).setup().get().also { opened += it }
 
-    private fun carHotspotOff(home: CoPlayActivity): Boolean = ReflectionHelpers.callInstanceMethod(home, "carHotspotOff")
+    private fun carHotspotOff(home: CoPlayActivity): Boolean = home.carHotspotOff()
 
     private fun offDialogs(home: CoPlayActivity) = ShadowDialog.getShownDialogs().filterIsInstance<AlertDialog>()
         .filter { shadowOf(it).title == home.getString(R.string.car_hotspot_is_off) }
@@ -70,7 +70,7 @@ class CarHotspotOffConnectTest {
         // Robolectric has no MFi setup; a real head unit gets this far.
         ReflectionHelpers.setField(home, "setupError", null)
         assertTrue(carHotspotOff(home))
-        ReflectionHelpers.callInstanceMethod<Unit>(home, "connect", ReflectionHelpers.ClassParameter.from(Boolean::class.java, true))
+        home.connect(true)
         val dialog = ShadowAlertDialog.getLatestAlertDialog()
         assertEquals(home.getString(R.string.car_hotspot_is_off), shadowOf(dialog).title)
 

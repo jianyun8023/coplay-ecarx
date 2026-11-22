@@ -82,9 +82,7 @@ class CarHotspotPreflightFallbackTest {
     private fun attempt(result: Result) {
         app.getSharedPreferences("coplay_diagnostics", 0).edit().clear().commit()
         activity.prepareHotspot = { _, _ -> result }
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "connectWithSource",
-            ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, true),
-            ReflectionHelpers.ClassParameter.from(ConnectionDiagnostics.Source::class.java, ConnectionDiagnostics.Source.UI_OR_CONTINUATION))
+        activity.connectWithSource(true, ConnectionDiagnostics.Source.UI_OR_CONTINUATION)
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
         while (ReflectionHelpers.getField<Boolean>(activity, "hotspotStartupRunning") && System.nanoTime() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()

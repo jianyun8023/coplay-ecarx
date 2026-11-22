@@ -42,7 +42,7 @@ class ChooseIphoneBluetoothDialogTest {
         Robolectric.buildActivity(CoPlayActivity::class.java).setup().get().also { activity = it }
 
     private fun choosePhone(screen: CoPlayActivity): AlertDialog {
-        ReflectionHelpers.callInstanceMethod<Unit>(screen, "choosePhone")
+        screen.choosePhone()
         shadowOf(Looper.getMainLooper()).idle()
         return ShadowAlertDialog.getLatestAlertDialog()
     }

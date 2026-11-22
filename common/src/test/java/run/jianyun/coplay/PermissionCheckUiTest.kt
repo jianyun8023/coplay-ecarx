@@ -41,8 +41,7 @@ class PermissionCheckUiTest {
         shadowOf(activity.application).denyPermissions(Manifest.permission.WRITE_SECURE_SETTINGS)
         try {
             val settings = LinearLayout(activity)
-            ReflectionHelpers.callInstanceMethod<Unit>(activity, "about",
-                ReflectionHelpers.ClassParameter.from(LinearLayout::class.java, settings))
+            activity.about(settings)
             val entry = views(settings).filterIsInstance<TextView>()
                 .single { it.text.toString() == activity.getString(R.string.settings_permission_check) }
             entry.performClick()

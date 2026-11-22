@@ -187,6 +187,12 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var railStatusSubText: TextView? = null
     internal var railStatusChevron: ImageView? = null
     internal var railFooterCard: LinearLayout? = null
+    internal var carHotspotConfigStatus: Int? = null
+    @Volatile internal var carHotspotConfigBusy = false
+    // Main-thread ownership of preference/UI commits, separate from a worker still using the API.
+    internal var carHotspotConfigGeneration = 0L
+    internal var hotspotDetailsExpanded = false
+
     internal val homeVehicle = HomeVehicleController(this, { palette }, { appNight }, { appDialogContext() }, { appDialogBuilder() })
     internal var lastHomeGlance: CarPlayGlance.Snapshot? = null
     internal var lastHomeMedia: CarPlayMediaSession.NowPlayingUiSnapshot? = null

@@ -116,18 +116,10 @@ class HotspotProbeControlsTest {
 
     @Test fun actualDiagnosticPanelFitsTheCurrentHeadUnit() {
         val production = HotspotProbeControls(activity, { false }, backend,
-            labelFactory = { text ->
-                activity.javaClass.getDeclaredMethod("label", String::class.java, Int::class.javaPrimitiveType,
-                    Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType)
-                    .apply { isAccessible = true }.invoke(activity, text, 15, 0xffdddddd.toInt(), false, false) as android.widget.TextView
-            },
-            buttonFactory = { title, click ->
-                activity.javaClass.getDeclaredMethod("button", String::class.java, Boolean::class.javaPrimitiveType,
-                    kotlin.jvm.functions.Function0::class.java).apply { isAccessible = true }
-                    .invoke(activity, title, false, click) as Button
-            })
+            labelFactory = { text -> activity.label(text, 15, 0xffdddddd.toInt(), false, false) },
+            buttonFactory = { title, click -> activity.button(title, false, click) })
         ReflectionHelpers.setField(activity, "hotspotProbeControls", production)
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "openHotspotProbe")
+        activity.openHotspotProbe()
         val dialog = ReflectionHelpers.getField<Dialog>(activity, "hotspotProbeDialog")
         val decor = dialog.window!!.decorView
         val width = dialog.window!!.attributes.width

@@ -246,12 +246,6 @@ import kotlinx.coroutines.withContext
         }
     }
 
-    internal var carHotspotConfigStatus: Int? = null
-    @Volatile internal var carHotspotConfigBusy = false
-    // Main-thread ownership of preference/UI commits, separate from a worker still using the API.
-    internal var carHotspotConfigGeneration = 0L
-    internal var hotspotDetailsExpanded = false
-
     internal fun CoPlayActivity.invalidateCarHotspotConfig() {
         carHotspotConfigGeneration++
         carHotspotConfigStatus = null

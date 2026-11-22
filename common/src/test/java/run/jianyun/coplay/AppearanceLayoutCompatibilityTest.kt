@@ -28,12 +28,11 @@ class AppearanceLayoutCompatibilityTest {
         try {
             for (appearance in AppAppearance.entries) {
                 AirPlayPersistence.saveAppAppearance(activity, appearance)
-                ReflectionHelpers.callInstanceMethod<Unit>(activity, "checkForAppearanceChange")
+                activity.checkForAppearanceChange()
                 shadowOf(Looper.getMainLooper()).idle()
                 for (category in SettingsInformationArchitecture.primaryCategories) {
                     ReflectionHelpers.setField(activity, "page", "settings")
-                    ReflectionHelpers.callInstanceMethod<Unit>(activity, "openSettingsCategory",
-                        ReflectionHelpers.ClassParameter(SettingsCategory::class.java, category))
+                    activity.openSettingsCategory(category)
                     assertEquals("settings", ReflectionHelpers.getField<String>(activity, "page"))
                 }
                 assertFalse(AirPlayPersistence.loadHideTopBar(activity))
