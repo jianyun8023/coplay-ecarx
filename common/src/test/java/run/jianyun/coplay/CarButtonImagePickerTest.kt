@@ -34,12 +34,16 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.LooperMode
+import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.util.ReflectionHelpers
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28, 33], qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
+@LooperMode(LooperMode.Mode.PAUSED)
 class CarButtonImagePickerTest {
     @Test fun carButtonHasOneImageChoiceThatOpensDocumentLocations() = withHome { activity ->
         val buttons = homeButtons(activity)
@@ -119,8 +123,7 @@ class CarButtonImagePickerTest {
         withHome { activity ->
             AirPlayPersistence.clearCustomAirPlayIcon(activity)
             val controls = LinearLayout(activity)
-            CoPlayActivity::class.java.getDeclaredMethod("carButtonControls", LinearLayout::class.java)
-                .apply { isAccessible = true }.invoke(activity, controls)
+            activity.carButtonControls(controls)
             val preview = views(controls).filterIsInstance<ImageView>().single()
             assertPackagedDefaultIcon(activity.resources, preview)
         }
@@ -142,8 +145,10 @@ class CarButtonImagePickerTest {
             ReflectionHelpers.setField(activity, "page", "settings")
             ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.VEHICLE)
             activity.render()
-            val bar = ReflectionHelpers.getField<View>(activity, "reconnectBar")
-            assertEquals(View.GONE, bar.visibility)
+            fun reconnectButton() = views(activity.window.decorView).filterIsInstance<Button>().single {
+                it.text == activity.getString(R.string.settings_reconnect_now)
+            }
+            assertFalse(reconnectButton().isShown)
             val name = views(activity.window.decorView).filterIsInstance<Button>().single {
                 it.text.startsWith(activity.getString(R.string.car_button_name) + " · ")
             }
@@ -151,11 +156,11 @@ class CarButtonImagePickerTest {
             val dialog = requireNotNull(ShadowAlertDialog.getLatestAlertDialog())
             views(dialog.window!!.decorView).filterIsInstance<EditText>().single().setText("My car")
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-            shadowOf(Looper.getMainLooper()).idle()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(32))
 
             assertEquals("My car", AirPlayPersistence.loadOemLabel(activity))
             assertTrue(PendingReconnect.isPending(session))
-            assertEquals(View.VISIBLE, bar.visibility)
+            assertTrue(reconnectButton().isShown)
             assertSame(session, CarPlayBackgroundSession.snapshot()?.controller)
             assertEquals(0, stops)
             assertNull(shadowOf(activity).nextStartedActivity)
@@ -179,8 +184,7 @@ class CarButtonImagePickerTest {
 
     private fun homeButtons(activity: CoPlayActivity): List<Button> {
         val controls = LinearLayout(activity)
-        CoPlayActivity::class.java.getDeclaredMethod("carButtonControls", LinearLayout::class.java)
-            .apply { isAccessible = true }.invoke(activity, controls)
+        activity.carButtonControls(controls)
         return views(controls).filterIsInstance<Button>().toList()
     }
 
@@ -193,14 +197,22 @@ class CarButtonImagePickerTest {
 
     private fun withHome(check: (CoPlayActivity) -> Unit) {
         CarPlayBackgroundSession.clear()
-        val controller = Robolectric.buildActivity(CoPlayActivity::class.java)
-        val activity = controller.get()
-        activity.setTheme(android.R.style.Theme_Material_NoActionBar)
-        controller.setup().visible()
+        val previouslyPaused = ShadowChoreographer.isPaused()
+        // setup() already makes the window visible and drains its pending work.
+        ShadowChoreographer.setPaused(true)
         try {
-            check(activity)
+            val controller = Robolectric.buildActivity(CoPlayActivity::class.java)
+            val activity = controller.get()
+            activity.setTheme(android.R.style.Theme_Material_NoActionBar)
+            controller.setup()
+            try {
+                check(activity)
+            } finally {
+                ShadowAlertDialog.getShownDialogs().forEach { it.dismiss() }
+                controller.pause().stop().destroy()
+            }
         } finally {
-            controller.pause().stop().destroy()
+            ShadowChoreographer.setPaused(previouslyPaused)
             CarPlayBackgroundSession.clear()
         }
     }

@@ -19,16 +19,24 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.LooperMode
+import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi", shadows = [CarHotspotOffConnectTest.HotspotState::class])
+@LooperMode(LooperMode.Mode.PAUSED)
 class HomeLastConnectionProblemTest {
     private val context: Context = RuntimeEnvironment.getApplication()
-    private val opened = mutableListOf<CoPlayActivity>()
+    private val opened = mutableListOf<ActivityController<CoPlayActivity>>()
+    private var previouslyPaused = false
 
     @Before fun setUp() {
+        previouslyPaused = ShadowChoreographer.isPaused()
+        // Prevent setup()'s implicit main-looper drain from chasing rendered frames.
+        ShadowChoreographer.setPaused(true)
         clearSettings()
         CarPlayBackgroundSession.clear()
         CarHotspotOffConnectTest.HotspotState.on = true
@@ -38,11 +46,15 @@ class HomeLastConnectionProblemTest {
     }
 
     @After fun tearDown() {
-        opened.forEach { runCatching { it.finish() } }
-        AppAppearanceRuntime.resetForTest()
-        CarPlayBackgroundSession.clear()
-        CarHotspotOffConnectTest.HotspotState.on = true
-        clearSettings()
+        try {
+            opened.asReversed().forEach { it.pause().stop().destroy() }
+        } finally {
+            ShadowChoreographer.setPaused(previouslyPaused)
+            AppAppearanceRuntime.resetForTest()
+            CarPlayBackgroundSession.clear()
+            CarHotspotOffConnectTest.HotspotState.on = true
+            clearSettings()
+        }
     }
 
     private fun clearSettings() {
@@ -55,7 +67,7 @@ class HomeLastConnectionProblemTest {
         CarPlayStatus.Failed("failed", startupFailure = WirelessStartupFailure.HOTSPOT_CONFIGURATION, knownCause = cause))
 
     private fun openHome(): CoPlayActivity = Robolectric.buildActivity(CoPlayActivity::class.java,
-        Intent(context, CoPlayActivity::class.java).putExtra("page", "home")).setup().get().also { opened += it }
+        Intent(context, CoPlayActivity::class.java).putExtra("page", "home")).setup().also { opened += it }.get()
 
     private fun shown(screen: CoPlayActivity): List<String> =
         descendants(screen.window.decorView).filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }.toList()
