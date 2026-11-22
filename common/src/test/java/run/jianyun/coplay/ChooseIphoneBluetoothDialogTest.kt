@@ -63,7 +63,7 @@ class ChooseIphoneBluetoothDialogTest {
 
     /** Run already-posted main-thread tasks without draining future/re-posting frame callbacks. */
     private fun settle() {
-        shadowOf(Looper.getMainLooper()).idle()
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16))
     }
 
     /** Advance the paused frame clock by a bounded number of frames (no runToEndOfTasks). */
