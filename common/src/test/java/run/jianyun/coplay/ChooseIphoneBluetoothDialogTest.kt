@@ -18,32 +18,63 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.shadows.ShadowBluetoothAdapter
-import org.robolectric.util.ReflectionHelpers
+import org.robolectric.shadows.ShadowChoreographer
+import java.time.Duration
 
 /** What "Choose iPhone" says when Android's Bluetooth is missing, off, or will not stay on. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
+@LooperMode(LooperMode.Mode.PAUSED)
 class ChooseIphoneBluetoothDialogTest {
     private val context: Context = RuntimeEnvironment.getApplication()
     private var activity: CoPlayActivity? = null
+    private var controller: ActivityController<CoPlayActivity>? = null
+    private var previousChoreographerPaused = false
 
     @After fun tearDown() {
-        activity?.finish()
+        // Close any dialog this test opened before tearing the window down.
+        ShadowAlertDialog.getShownDialogs().forEach { it.dismiss() }
+        // Drive the Activity through its real lifecycle to detach views and cancel animators.
+        controller?.let { ctl ->
+            ctl.pause()
+            ctl.stop()
+            ctl.destroy()
+        }
+        ShadowChoreographer.setPaused(previousChoreographerPaused)
         ShadowBluetoothAdapter.setIsBluetoothSupported(true)
         AppAppearanceRuntime.resetForTest()
         context.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
         context.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
     }
 
-    private fun open(): CoPlayActivity =
-        Robolectric.buildActivity(CoPlayActivity::class.java).setup().get().also { activity = it }
+    /** Pause the frame clock before the window is created so Robolectric's visible()/idle() cannot spin an
+     *  infinite home animation; the caller restores it in tearDown. Frames are advanced explicitly below. */
+    private fun open(): CoPlayActivity {
+        previousChoreographerPaused = ShadowChoreographer.isPaused()
+        ShadowChoreographer.setPaused(true)
+        return Robolectric.buildActivity(CoPlayActivity::class.java).setup()
+            .also { controller = it }.get().also { activity = it }
+    }
+
+    /** Run already-posted main-thread tasks without draining future/re-posting frame callbacks. */
+    private fun settle() {
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    /** Advance the paused frame clock by a bounded number of frames (no runToEndOfTasks). */
+    private fun frames(count: Int = 2) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16L * count))
+    }
 
     private fun choosePhone(screen: CoPlayActivity): AlertDialog {
         screen.choosePhone()
-        shadowOf(Looper.getMainLooper()).idle()
+        settle()
+        frames()
         return ShadowAlertDialog.getLatestAlertDialog()
     }
 
@@ -86,7 +117,9 @@ class ChooseIphoneBluetoothDialogTest {
         val first = choosePhone(screen)
         assertFalse(texts(first).toString(), texts(first).any { hint in it })
         first.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
+        settle()
+        frames()
+        assertFalse("first dialog should be dismissed after Open Bluetooth", first.isShowing)
 
         val second = choosePhone(screen)
         val message = texts(second).single { screen.getString(R.string.enable_the_car_s_bluetooth_and_pair_your_iphone_first) in it }
@@ -99,7 +132,8 @@ class ChooseIphoneBluetoothDialogTest {
         shadowOf(context.getSystemService(BluetoothManager::class.java).adapter).setEnabled(false)
         val screen = open()
         choosePhone(screen).getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
+        settle()
+        frames()
         val again = texts(choosePhone(screen))
         assertFalse(again.toString(), again.any { screen.getString(R.string.bluetooth_will_not_stay_on_hint) in it })
     }
