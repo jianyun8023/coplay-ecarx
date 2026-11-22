@@ -137,10 +137,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var appNight = true
     override val currentAppNight: Boolean get() = appNight
     internal override var palette: CoPlayPalette = CoPlayPalette.DARK
-    internal var appearanceObserverRemoval: (() -> Unit)? = null
-    internal var appearanceUpdatesResumed = false
-    internal var appearanceRenderPending = false
-    internal var appearanceButtonFocusPending = false
     internal var windowLearning: WindowKeyLearning? = null
     internal val windowLearningPresses = WheelKeyPresses()
     internal val endWindowLearning = Runnable { cancelKeyLearning() }
@@ -174,6 +170,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var carHotspotConfigGeneration = 0L
     internal var hotspotDetailsExpanded = false
 
+    internal val appearanceState = AppearanceState()
     internal val sessionState = SessionViewState()
     internal val settingsState = SettingsViewState()
     internal val homeState = HomeViewState()
@@ -250,7 +247,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal val appearancePoll = object : Runnable {
         override fun run() {
             checkForAppearanceChange()
-            if (appearanceUpdatesResumed) handler.postDelayed(this, APPEARANCE_POLL_MILLIS)
+            if (appearanceState.resumed) handler.postDelayed(this, APPEARANCE_POLL_MILLIS)
         }
     }
     internal val bluetoothPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -527,9 +524,9 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         }
     }
     override fun onPause() {
-        appearanceUpdatesResumed = false
-        appearanceObserverRemoval?.invoke()
-        appearanceObserverRemoval = null
+        appearanceState.resumed = false
+        appearanceState.appearanceObserverRemoval?.invoke()
+        appearanceState.appearanceObserverRemoval = null
         handler.removeCallbacks(appearancePoll)
         cancelKeyLearning()
         handler.removeCallbacks(tick)
@@ -544,8 +541,8 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         homeVehicle.dismissPicker()
         invalidateCarHotspotConfig()
         settingsState.settingsSearchPopup?.dismiss()
-        appearanceObserverRemoval?.invoke()
-        appearanceObserverRemoval = null
+        appearanceState.appearanceObserverRemoval?.invoke()
+        appearanceState.appearanceObserverRemoval = null
         handler.removeCallbacks(appearancePoll)
         manualHotspotControls?.close()
         hotspotProbeDialog?.dismiss()

@@ -124,13 +124,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
     internal fun CoPlayActivity.startAppearanceUpdates() {
-        appearanceUpdatesResumed = true
-        appearanceObserverRemoval?.invoke()
-        appearanceObserverRemoval = AppAppearanceRuntime.observeHost {
+        appearanceState.resumed = true
+        appearanceState.appearanceObserverRemoval?.invoke()
+        appearanceState.appearanceObserverRemoval = AppAppearanceRuntime.observeHost {
             if (Looper.myLooper() == Looper.getMainLooper()) {
                 checkForAppearanceChange()
             } else {
-                handler.post { if (appearanceUpdatesResumed) checkForAppearanceChange() }
+                handler.post { if (appearanceState.resumed) checkForAppearanceChange() }
             }
         }
         handler.removeCallbacks(appearancePoll)
@@ -145,16 +145,16 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.requestAppearanceRender(focusAppearanceButton: Boolean = false) {
-        appearanceRenderPending = true
-        appearanceButtonFocusPending = appearanceButtonFocusPending || focusAppearanceButton
-        if (!appearanceUpdatesResumed || shouldDeferAppearanceRender(
+        appearanceState.renderPending = true
+        appearanceState.buttonFocusPending = appearanceState.buttonFocusPending || focusAppearanceButton
+        if (!appearanceState.resumed || shouldDeferAppearanceRender(
                 windowKeyLearning = windowLearning != null,
                 serviceKeyLearning = WheelKeyService.isLearning(),
             )
         ) return
-        appearanceRenderPending = false
-        val restoreAppearanceButton = appearanceButtonFocusPending
-        appearanceButtonFocusPending = false
+        appearanceState.renderPending = false
+        val restoreAppearanceButton = appearanceState.buttonFocusPending
+        appearanceState.buttonFocusPending = false
         render(
             appearanceOnly = true,
             preferredFocusTag = CoPlayActivity.APPEARANCE_BUTTON_TAG.takeIf { restoreAppearanceButton },
@@ -162,9 +162,9 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.applyPendingAppearanceRender() {
-        if (!appearanceRenderPending) return
+        if (!appearanceState.renderPending) return
         handler.post {
-            if (appearanceRenderPending && appearanceUpdatesResumed &&
+            if (appearanceState.renderPending && appearanceState.resumed &&
                 !shouldDeferAppearanceRender(
                     windowKeyLearning = windowLearning != null,
                     serviceKeyLearning = WheelKeyService.isLearning(),
