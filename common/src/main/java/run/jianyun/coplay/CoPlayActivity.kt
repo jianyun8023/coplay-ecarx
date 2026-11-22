@@ -151,7 +151,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var ecarxSwKeyHandle: run.jianyun.coplay.hud.EcarxSwKeyIntercept.Handle? = null
     internal var page = "home"
     internal var settingsCategory = SettingsCategory.CONNECTION
-    private var connectionSettingsReturnCategory: SettingsCategory? = null
+    internal var connectionSettingsReturnCategory: SettingsCategory? = null
     internal var setupStep = SetupGuide.STEP_CONNECTION
     internal var setupFromSettings = false
     private var customWheelKeysExpanded = false
@@ -245,11 +245,11 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal val settingsQueryJobs = mutableListOf<Job>()
     internal var settingsSearchRestoreFocus = false
     internal var renderedReadiness: SettingsReadiness? = null
-    private var renderedPage: String? = null
-    private var renderedSettingsCategory: SettingsCategory? = null
-    private var pendingScrollY: Int? = null
-    private var pendingRailScrollY: Int? = null
-    private var pendingRailFocus = false
+    internal var renderedPage: String? = null
+    internal var renderedSettingsCategory: SettingsCategory? = null
+    internal var pendingScrollY: Int? = null
+    internal var pendingRailScrollY: Int? = null
+    internal var pendingRailFocus = false
     @Volatile internal var backupServer: SettingsBackupServer? = null
     @Volatile internal var backupEndpoint: SettingsBackupEndpoint? = null
     /** The Settings category that opened the phone page, and the one to go back to. */
@@ -638,352 +638,12 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal val isExpandedSettingsLayout: Boolean
         get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    private data class FocusSnapshot(
+    internal data class FocusSnapshot(
         val tag: Any?,
         val contentDescription: String?,
         val label: String?,
     )
 
-    private fun focusLabel(view: View): String? = when (view) {
-        is TextView -> view.text?.toString()
-        is ViewGroup -> descendants(view).filterIsInstance<TextView>()
-            .firstOrNull { it.text.isNotEmpty() }?.text?.toString()
-        else -> null
-    }
-
-    fun render() = render(appearanceOnly = false)
-
-    fun render(appearanceOnly: Boolean, preferredFocusTag: Any? = null) {
-        settingsQueryJobs.forEach { it.cancel() }
-        settingsQueryJobs.clear()
-        if (page != "connection" && page != "setup" && (page != "settings" || settingsCategory != SettingsCategory.CONNECTION)) hotspotEntryChecked = false
-        AppLocale.enforce(this)
-        refreshAppearance()
-        applyWindowAppearance()
-        // A pending assignment belongs to the widgets being replaced, never to another page.
-        if (!appearanceOnly) cancelKeyLearning()
-        // The backup server lives only while its page is shown, however the driver left it.
-        if (page != "backup" && backupServer != null) stopBackupServer()
-        val focusSnapshot = if (appearanceOnly) {
-            currentFocus?.let { focused ->
-                FocusSnapshot(
-                    tag = preferredFocusTag ?: focused.tag,
-                    contentDescription = focused.contentDescription?.toString(),
-                    label = focusLabel(focused),
-                )
-            } ?: preferredFocusTag?.let { FocusSnapshot(it, null, null) }
-        } else null
-        // A restore still waiting for layout keeps its target: the old page was never laid out.
-        val sameDestination = renderedPage == page &&
-            (page != "settings" || renderedSettingsCategory == settingsCategory)
-        val previousScrollY = (pendingScrollY ?: rootScroll?.scrollY)?.takeIf { sameDestination }
-        // The rail is one destination even when its selected category changes.
-        val keepRailPosition = renderedPage == "settings" && page == "settings"
-        val previousRailScrollY = (pendingRailScrollY ?: settingsRailScroll?.scrollY)
-            ?.takeIf { keepRailPosition }
-        val restoreRailFocus = keepRailPosition &&
-            (pendingRailFocus || settingsRailScroll?.hasFocus() == true)
-        settingsRailScroll = null
-        // The results hang off the old header; the new header reopens them if the search continues.
-        settingsSearchPopup?.dismiss()
-        settingsSearchPopup = null
-        settingsSearchRestoreFocus = settingsSearchRestoreFocus ||
-            (settingsSearchExpanded && settingsSearchBox?.hasFocus() == true)
-        settingsSearchBox = null
-        if (page != "settings") clearSettingsSearchState()
-        status = null; homeConnectionHint = null; homeConnectedHint = null; homeLastProblem = null; connectButton = null; disconnectButton = null; lastRunning = null; carButtonCard = null
-        homeStatusDot = null; homeStatusBadgeText = null; homeStatusBadge = null; homeHeroMedallion = null
-        homeHeroAmbientGlow = null; homeHeaderLiveDot = null; homeHeaderLiveSummary = null
-        homeDeviceValue = null; homeLinkValue = null; homeNavigationCard = null; homeMusicCard = null
-        lastHomeGlance = null; lastHomeMedia = null
-        homeVehicle.detach()
-        railStatusDot = null; railStatusText = null; railStatusSubText = null; railStatusChevron = null; railFooterCard = null
-        reconnectBar = null
-        readinessCard = null
-        exportButton = null
-        val compact = isCompactLayout
-        val scroll = ScrollView(this).apply { setBackgroundColor(BG); isFillViewport = true; clipToPadding = false }
-        rootScroll = scroll
-        val content = column()
-        val header = if (page == "settings") settingsHeader(compact) else standardHeader(compact)
-        val root: View = if (page == "settings" && isExpandedSettingsLayout) {
-            content.setPadding(dp(28), dp(22), dp(28), dp(36))
-            scroll.addView(
-                MaxWidthSettingsContainer(this).apply {
-                    addView(
-                        content,
-                        LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ),
-                    )
-                },
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.CENTER_HORIZONTAL,
-                ),
-            )
-            settingsCategoryContent(content)
-            expandedSettingsShell(header, scroll)
-        } else if (page == "home") {
-            rootScroll = null
-            inflateHomeCockpitScreen(compact)
-        } else {
-            scroll.addView(content)
-            if (compact) content.setPadding(dp(12), dp(10), dp(12), dp(12))
-            else content.setPadding(dp(32), dp(24), dp(32), dp(32))
-            content.addView(header)
-            content.addView(space(when {
-                compact && (page == "settings" || page == "home") -> SETTINGS_BLOCK_GAP_DP
-                compact -> 8
-                else -> 24
-            }))
-            if (page == "settings") content.addView(reconnectBar(), LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = dp(SETTINGS_BLOCK_GAP_DP)
-            })
-            when (page) {
-                "connection" -> connectionSetup(content)
-                "setup" -> setupGuide(content)
-                "settings" -> {
-                    content.addView(settingsRail())
-                    content.addView(space(SETTINGS_BLOCK_GAP_DP))
-                    settingsCategoryContent(content)
-                }
-                "backup" -> backup(content)
-                "carplay-starting" -> {
-                    val panel = column().apply { gravity = Gravity.CENTER }
-                    panel.addView(ImageView(this).apply {
-                        setImageResource(R.drawable.ic_coplay)
-                        contentDescription = getString(R.string.carplay_icon)
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                    }, LinearLayout.LayoutParams(dp(112), dp(112)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-                    panel.addView(label(getString(R.string.connecting_to_your_iphone), 26, TEXT, true).apply {
-                        gravity = Gravity.CENTER
-                    }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(24) })
-                    panel.addView(ProgressBar(this), LinearLayout.LayoutParams(dp(40), dp(40)).apply {
-                        gravity = Gravity.CENTER_HORIZONTAL
-                        topMargin = dp(24)
-                    })
-                    content.addView(panel, LinearLayout.LayoutParams(-1, 0, 1f))
-                }
-                else -> home(content)
-            }
-            scroll
-        }
-        // Keep the background full screen, but all controls inside the camera and
-        // visible system/keyboard bounds. Insets are physical pixels, not scaled dp.
-        val baseLeft = root.paddingLeft
-        val baseTop = root.paddingTop
-        val baseRight = root.paddingRight
-        val baseBottom = root.paddingBottom
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val safe = insets.getInsets(
-                WindowInsetsCompat.Type.displayCutout() or
-                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()
-            )
-            view.setPadding(baseLeft + safe.left, baseTop + safe.top,
-                baseRight + safe.right, baseBottom + safe.bottom)
-            insets
-        }
-        setContentView(root)
-        ViewCompat.requestApplyInsets(root)
-        renderedPage = page
-        renderedSettingsCategory = settingsCategory.takeIf { page == "settings" }
-        refreshStatus()
-        focusSnapshot?.let { snapshot ->
-            root.doOnLayout {
-                descendants(root).firstOrNull { candidate ->
-                    candidate.isFocusable && when {
-                        snapshot.tag != null -> candidate.tag == snapshot.tag
-                        snapshot.contentDescription != null ->
-                            candidate.contentDescription?.toString() == snapshot.contentDescription
-                        snapshot.label != null -> focusLabel(candidate) == snapshot.label
-                        else -> false
-                    }
-                }?.requestFocus()
-            }
-        }
-        pendingScrollY = previousScrollY
-        // A stopped window still dispatches pre-draw but skips layout, so wait for a real layout;
-        // the listener stays on this view and goes away with it.
-        previousScrollY?.let { y ->
-            scroll.doOnLayout {
-                if (rootScroll === scroll) {
-                    scroll.scrollTo(0, y)
-                    pendingScrollY = null
-                }
-            }
-        }
-        val rail = settingsRailScroll
-        pendingRailScrollY = previousRailScrollY.takeIf { rail != null }
-        pendingRailFocus = restoreRailFocus && rail != null
-        rail?.doOnLayout {
-            if (settingsRailScroll !== rail) return@doOnLayout
-            previousRailScrollY?.let { rail.scrollTo(0, it) }
-            val destinations = settingsRailDestinations() ?: return@doOnLayout
-            val selected = (0 until destinations.childCount)
-                .map(destinations::getChildAt).firstOrNull { it.isSelected }
-            if (selected != null) {
-                if (restoreRailFocus) selected.requestFocus()
-                selected.requestRectangleOnScreen(android.graphics.Rect(0, 0, selected.width, selected.height), true)
-            }
-            pendingRailScrollY = null
-            pendingRailFocus = false
-        }
-    }
-
-    private fun standardHeader(compact: Boolean): LinearLayout = row().apply {
-        gravity = Gravity.CENTER_VERTICAL
-        val controlHeight = dp(if (compact) 44 else 50)
-        val logoSize = dp(if (compact) 30 else 36)
-        addView(ImageView(this@CoPlayActivity).apply {
-            setImageResource(R.drawable.ic_coplay)
-            contentDescription = getString(R.string.carplay)
-        }, LinearLayout.LayoutParams(logoSize, logoSize))
-        val titleRow = row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(if (compact) dp(8) else dp(12), 0, 0, 0)
-            addView(
-                label(getString(R.string.diplay), if (compact) 20 else 25, TEXT, true,
-                    centreGlyphs = resources.configuration.locales[0].language != "zh"),
-                LinearLayout.LayoutParams(-2, controlHeight),
-            )
-        }
-        addView(titleRow, LinearLayout.LayoutParams(0, controlHeight, 1f))
-        addView(appearanceButton(), LinearLayout.LayoutParams(controlHeight, controlHeight).apply {
-            marginEnd = dp(if (compact) 8 else 10)
-        })
-        if (page == "home") {
-            addView(
-                headerButton(getString(R.string.settings), R.drawable.ic_dp_controls, compact) {
-                    page = "settings"
-                    render()
-                },
-                LinearLayout.LayoutParams(-2, controlHeight).apply {
-                    marginEnd = dp(if (compact) 8 else 10)
-                },
-            )
-        }
-        addView(headerButton(if (page == "home") getString(R.string.car_home) else getString(R.string.back),
-            if (page == "home") R.drawable.ic_dp_car else R.drawable.ic_dp_back, compact) {
-            if (page == "home") startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
-            else navigateBack()
-        }, LinearLayout.LayoutParams(-2, controlHeight))
-    }
-
-    private fun navigateBack() {
-        // Back closes an open search first, like a system search bar.
-        if (page == "settings" && settingsSearchExpanded) {
-            closeSettingsSearch()
-            return
-        }
-        val returnCategory = connectionSettingsReturnCategory
-        when {
-            page == "backup" -> {
-                stopBackupServer()
-                page = "settings"
-                settingsCategory = backupOpenedFrom
-            }
-            page == "setup" && setupStep > SetupGuide.STEP_CONNECTION -> setupStep--
-            page == "setup" -> {
-                closeSetupGuide()
-                return
-            }
-            page == "connection" && returnCategory != null -> {
-                page = "settings"
-                settingsCategory = returnCategory
-                connectionSettingsReturnCategory = null
-            }
-            else -> {
-                page = "home"
-                connectionSettingsReturnCategory = null
-            }
-        }
-        render()
-    }
-
-    private fun settingsHeader(compact: Boolean): LinearLayout = row().apply {
-        val controlHeight = dp(if (compact) 44 else 52)
-        val iconOnlySearch = compact || resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-        gravity = Gravity.CENTER_VERTICAL
-        addView(headerButton(getString(R.string.back), R.drawable.ic_dp_back, compact, ::navigateBack),
-            LinearLayout.LayoutParams(-2, if (compact) dp(44) else dp(52)))
-        val settingsTitle = label(getString(R.string.settings), if (compact) 20 else 26, TEXT, true,
-            centreGlyphs = true).apply {
-            setPadding(dp(12), 0, dp(12), 0)
-            setSingleLine(true)
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }
-        // Reserve the action buttons first; only the title may shrink in a narrow header.
-        addView(settingsTitle, LinearLayout.LayoutParams(
-            if (settingsSearchExpanded) -2 else 0, controlHeight,
-            if (settingsSearchExpanded) 0f else 1f,
-        ))
-        val searchGap = dp(if (compact) SETTINGS_HEADER_COMPACT_GAP_DP else SETTINGS_HEADER_GAP_DP)
-        if (settingsSearchExpanded) {
-            val searchField = settingsSearchField(compact)
-            addView(searchField, LinearLayout.LayoutParams(0, controlHeight, 1f).apply {
-                marginEnd = searchGap
-            })
-            searchField.doOnLayout {
-                // Give a squeezed editor the title's space, using the current locale and font scale.
-                val hintWidth = searchField.paint.measureText(searchField.hint.toString())
-                val requiredWidth = hintWidth + searchField.compoundPaddingLeft + searchField.compoundPaddingRight
-                if (searchField.width < requiredWidth) {
-                    settingsTitle.visibility = View.GONE
-                    searchField.layoutParams = (searchField.layoutParams as LinearLayout.LayoutParams).apply {
-                        marginStart = searchGap
-                    }
-                }
-            }
-        } else {
-            val openSearch = {
-                settingsSearchExpanded = true
-                settingsSearchRestoreFocus = true
-                render()
-                startSettingsSearchIndex()
-            }
-            val searchButton = if (iconOnlySearch) {
-                iconButton(R.drawable.ic_dp_search, getString(R.string.settings_search), openSearch).apply {
-                    imageTintList = ColorStateList.valueOf(TEXT)
-                }
-            } else {
-                headerButton(getString(R.string.settings_search_hint), R.drawable.ic_dp_search, compact, openSearch)
-            }.apply {
-                tag = SETTINGS_SEARCH_BUTTON_TAG
-                contentDescription = getString(R.string.settings_search)
-            }
-            addView(searchButton, LinearLayout.LayoutParams(if (iconOnlySearch) controlHeight else -2, controlHeight).apply {
-                marginEnd = searchGap
-            })
-        }
-        addView(appearanceButton(), LinearLayout.LayoutParams(controlHeight, controlHeight))
-    }
-
-    private fun appearanceButton(): ImageButton = iconButton(
-        icon = if (appNight) R.drawable.ic_dp_night else R.drawable.ic_dp_day,
-        description = getString(if (appNight) R.string.settings_switch_to_light_appearance
-            else R.string.settings_switch_to_dark_appearance),
-    ) {
-        AirPlayPersistence.saveAppAppearance(
-            this,
-            if (appNight) AppAppearance.LIGHT else AppAppearance.DARK,
-        )
-        rememberLaunchAppearance()
-        requestAppearanceRender(focusAppearanceButton = true)
-    }.apply {
-        tag = APPEARANCE_BUTTON_TAG
-    }
-
-    /**
-     * Inflates the standardized XML + ConstraintLayout + Material Components + ViewBinding Home screen.
-     * Switches cleanly between Theme.CoPlay.Home.Dark and Theme.CoPlay.Home.Light without hand-built layouts.
-     */
-
-    private fun home(content: LinearLayout) {
-        content.addView(inflateHomeCockpitScreen(isCompactLayout), LinearLayout.LayoutParams(-1, -1))
-    }
 
 
 
@@ -1166,8 +826,8 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         private const val APPEARANCE_POLL_MILLIS = 2_000L
         internal const val APPEARANCE_BUTTON_TAG = "app_appearance_button"
         internal const val SETTINGS_SEARCH_BUTTON_TAG = "settings_search_button"
-        private const val SETTINGS_HEADER_COMPACT_GAP_DP = 8
-        private const val SETTINGS_HEADER_GAP_DP = 12
+        internal const val SETTINGS_HEADER_COMPACT_GAP_DP = 8
+        internal const val SETTINGS_HEADER_GAP_DP = 12
         internal const val SETTINGS_SEARCH_RESULTS_GAP_DP = 6
         internal const val SETTINGS_SEARCH_RESULTS_SHORT_HEIGHT_DP = 200
         internal const val SETTINGS_SEARCH_RESULTS_HEIGHT_DP = 380

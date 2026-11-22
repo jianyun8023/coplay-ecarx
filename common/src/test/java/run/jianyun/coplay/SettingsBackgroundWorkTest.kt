@@ -21,7 +21,7 @@ class SettingsBackgroundWorkTest {
         try {
             ReflectionHelpers.setField(activity, "page", "settings")
             ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.CONNECTION)
-            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            activity.render()
             val root = activity.findViewById<View>(android.R.id.content)
             val readiness = ReflectionHelpers.getField<View>(activity, "readinessCard")
             var mainResponded = false

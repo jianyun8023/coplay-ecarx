@@ -118,7 +118,7 @@ class LocationReportingSettingsTest {
         controller = Robolectric.buildActivity(CoPlayActivity::class.java,
             Intent(context, CoPlayActivity::class.java).putExtra("page", "settings")).setup()
         ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.NAVIGATION)
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+        activity.render()
     }
 
     private fun locationSwitch(): Switch = descendants(activity.window.decorView)

@@ -141,7 +141,7 @@ class CarButtonImagePickerTest {
         try {
             ReflectionHelpers.setField(activity, "page", "settings")
             ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.VEHICLE)
-            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            activity.render()
             val bar = ReflectionHelpers.getField<View>(activity, "reconnectBar")
             assertEquals(View.GONE, bar.visibility)
             val name = views(activity.window.decorView).filterIsInstance<Button>().single {

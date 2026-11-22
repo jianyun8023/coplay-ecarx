@@ -222,7 +222,7 @@ class NightModeSettingsTest {
     private fun renderDisplayPage() {
         ReflectionHelpers.setField(activity, "page", "settings")
         ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.DISPLAY)
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+        activity.render()
         page = ReflectionHelpers.getField<ScrollView>(activity, "rootScroll").getChildAt(0) as LinearLayout
     }
 

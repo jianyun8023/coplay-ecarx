@@ -80,7 +80,7 @@ class MfiTargetSettingsTest {
     private fun renderAdvanced() {
         ReflectionHelpers.setField(activity, "page", "settings")
         ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.ADVANCED)
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+        activity.render()
         page = ReflectionHelpers.getField<ScrollView>(activity, "rootScroll").getChildAt(0) as LinearLayout
     }
 
