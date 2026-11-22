@@ -357,31 +357,26 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.navigateBack() {
-        // Back closes an open search first, like a system search bar.
-        if (page == "settings" && settingsState.settingsSearchExpanded) {
-            closeSettingsSearch()
-            return
-        }
-        val returnCategory = setupState.connectionSettingsReturnCategory
-        when {
-            page == "backup" -> {
-                stopBackupServer()
-                page = "settings"
-                settingsCategory = backupOpenedFrom
+        val decision = CoPlayBackPolicy.decide(
+            page = page,
+            searchExpanded = settingsState.settingsSearchExpanded,
+            setupStep = setupState.setupStep,
+            connectionReturnCategory = setupState.connectionSettingsReturnCategory,
+            backupOpenedFrom = backupOpenedFrom,
+        )
+        when (decision) {
+            CoPlayBackPolicy.Decision.CloseSearch -> { closeSettingsSearch(); return }
+            is CoPlayBackPolicy.Decision.CloseBackup -> {
+                stopBackupServer(); page = "settings"; settingsCategory = decision.category
             }
-            page == "setup" && setupState.setupStep > SetupGuide.STEP_CONNECTION -> setupState.setupStep--
-            page == "setup" -> {
-                closeSetupGuide()
-                return
-            }
-            page == "connection" && returnCategory != null -> {
-                page = "settings"
-                settingsCategory = returnCategory
+            CoPlayBackPolicy.Decision.SetupPrevious -> setupState.setupStep--
+            CoPlayBackPolicy.Decision.CloseSetup -> { closeSetupGuide(); return }
+            is CoPlayBackPolicy.Decision.ReturnFromConnection -> {
+                page = "settings"; settingsCategory = decision.category
                 setupState.connectionSettingsReturnCategory = null
             }
-            else -> {
-                page = "home"
-                setupState.connectionSettingsReturnCategory = null
+            CoPlayBackPolicy.Decision.Home -> {
+                page = "home"; setupState.connectionSettingsReturnCategory = null
             }
         }
         render()
