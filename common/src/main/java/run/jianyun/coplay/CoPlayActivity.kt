@@ -175,8 +175,11 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     private val connectionScheduler = android.os.Handler(android.os.Looper.getMainLooper())
     internal val connectionMachine: ConnectionStateMachine by lazy {
         ConnectionStateMachine(scheduler = object : ConnectionStateMachine.Scheduler {
-            override fun postDelayed(delayMillis: Long, action: () -> Unit): Any? =
-                connectionScheduler.postDelayed(action, delayMillis)
+            override fun postDelayed(delayMillis: Long, action: () -> Unit): Any {
+                val runnable = Runnable(action)
+                connectionScheduler.postDelayed(runnable, delayMillis)
+                return runnable
+            }
             override fun cancel(token: Any?) { (token as? Runnable)?.let(connectionScheduler::removeCallbacks) }
         })
     }
