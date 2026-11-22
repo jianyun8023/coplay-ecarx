@@ -24,6 +24,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.util.ReflectionHelpers
+import org.robolectric.shadows.ShadowChoreographer
 
 /** CoPlayActivity is exported, so any app can send it extras. */
 @RunWith(RobolectricTestRunner::class)
@@ -33,6 +34,7 @@ class ExternalIntentExtrasTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private val phone = "12:34:56:78:9A:BC"
     private val controllers = mutableListOf<ActivityController<CoPlayActivity>>()
+    private var prevChoreo: Boolean? = null
 
     @Before fun reset() {
         app.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
@@ -43,10 +45,13 @@ class ExternalIntentExtrasTest {
 
     @After fun cleanup() {
         controllers.forEach { runCatching { it.pause().stop().destroy() } }
+        prevChoreo?.let { ShadowChoreographer.setPaused(it) }
         CarPlayBackgroundSession.clear()
     }
 
     private fun open(intent: Intent): ActivityController<CoPlayActivity> {
+        if (prevChoreo == null) prevChoreo = ShadowChoreographer.isPaused()
+        ShadowChoreographer.setPaused(true)
         val controller = Robolectric.buildActivity(CoPlayActivity::class.java, intent).create()
         controllers += controller
         // Source-only test builds have no authentication assets.
