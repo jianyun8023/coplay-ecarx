@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.TextView
 import run.jianyun.coplay.network.ManualHotspotControl
 import java.io.File
@@ -33,14 +32,9 @@ class ManualHotspotScreenshotsTest {
             override fun execute(block: () -> Unit) = error("Screenshot must never queue work")
         }
         // Use the same app widgets as the production Connection card, not platform test substitutes.
-        val buttonMethod = activity.javaClass.getDeclaredMethod("button", String::class.java,
-            Boolean::class.javaPrimitiveType, kotlin.jvm.functions.Function0::class.java).apply { isAccessible = true }
-        val labelMethod = activity.javaClass.getDeclaredMethod("label", String::class.java,
-            Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
-            Boolean::class.javaPrimitiveType).apply { isAccessible = true }
         val controls = ManualHotspotControls(activity, { false }, {}, {}, backend,
-            labelFactory = { labelMethod.invoke(activity, it, 15, 0xffdddddd.toInt(), false, false) as TextView },
-            buttonFactory = { title, click -> buttonMethod.invoke(activity, title, false, click) as Button })
+            labelFactory = { activity.label(it, 15, 0xffdddddd.toInt(), false, false) },
+            buttonFactory = { title, click -> activity.button(title, false, click) })
         try {
             val root = controls.build().apply {
                 layoutDirection = activity.resources.configuration.layoutDirection
