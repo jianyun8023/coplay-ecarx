@@ -228,8 +228,7 @@ class NightModeSettingsTest {
 
     private fun renderSettings() {
         page = LinearLayout(activity)
-        CoPlayActivity::class.java.getDeclaredMethod("displaySettings", LinearLayout::class.java)
-            .apply { isAccessible = true }.invoke(activity, page)
+        activity.displaySettings(page)
         activity.setContentView(page)
     }
 
