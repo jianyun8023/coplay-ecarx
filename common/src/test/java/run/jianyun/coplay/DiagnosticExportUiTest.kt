@@ -77,7 +77,7 @@ class DiagnosticExportUiTest {
         SettingsActionDiagnostics.record(context, SettingsActionDiagnostics.Action.MANUAL_HOTSPOT,
             "phase=finished enabled=true result=TIMED_OUT after=OFF")
         try {
-            ReflectionHelpers.callInstanceMethod<Unit>(activity, "chooseReportDestination")
+            activity.chooseReportDestination()
             val saved = awaitAlertDialog()
             val reports = File(context.getExternalFilesDir(null)!!, "diagnostic-reports")
             val file = reports.listFiles()!!.single()

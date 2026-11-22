@@ -225,9 +225,9 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var usbPermissionOperationFactory: (Context) -> UsbPermissionSetup.Operation = {
         UsbPermissionSetup.Operation(it.applicationContext)
     }
-    private var navigationStreamType = 14
-    private var testToneTrack: AudioTrack? = null
-    private var toneStop: Runnable? = null
+    internal var navigationStreamType = 14
+    internal var testToneTrack: AudioTrack? = null
+    internal var toneStop: Runnable? = null
     internal var exportButton: Button? = null
     internal var rootScroll: ScrollView? = null
     internal var settingsRailScroll: ScrollView? = null
@@ -326,12 +326,12 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         registerForActivityResult(ActivityResultContracts.GetMultipleContents(), ::importMfiIdentity)
     // Pickers that ignore multiple selection return one file; the next pick completes the pair.
     internal var pendingMfiIdentityFile: Uri? = null
-    private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+    internal val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) exportDiagnostics(uri)
     }
     // Android 9: storage access puts the report in the visible Downloads/CoPlay folder.
     // A denial still saves the report, only in CoPlay's own storage.
-    private val reportStoragePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+    internal val reportStoragePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         exportDiagnostics()
     }
 
@@ -1147,177 +1147,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
 
 
 
-    fun saveReportToDownloads() {
-        if (exportInProgress) return
-        if (DiagnosticExportStore.needsStoragePermission(this)) {
-            runCatching { reportStoragePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) }
-                .onFailure { exportDiagnostics() }
-        } else exportDiagnostics()
-    }
-
-    fun chooseReportDestination() {
-        // Some head units omit or disable DocumentsUI. Launch itself can throw, before
-        // the result callback and the background writer's exception handler ever run.
-        if (exportInProgress) return
-        runCatching { export.launch(CoPlayFormatters.reportFileName()) }.onFailure { exportDiagnostics() }
-    }
-
-    private fun exportDiagnostics(uri: Uri? = null) {
-        if (exportInProgress) return
-        exportInProgress = true
-        exportButton?.apply { isEnabled = false; text = getString(R.string.saving_report) }
-        val appContext = applicationContext
-        val fileName = CoPlayFormatters.reportFileName()
-        val setupReady = setupError == null
-        Thread({
-            val result = runCatching {
-                val report = diagnosticReportText(appContext, setupReady)
-                val savedReport = if (uri != null) {
-                    DiagnosticExportStore.write(appContext.contentResolver, uri, report)
-                    DiagnosticExportStore.SavedReport(uri)
-                } else DiagnosticExportStore.saveWithoutPicker(appContext, fileName, report)
-                savedReport to report
-            }
-            runOnUiThread {
-                exportInProgress = false
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                exportButton?.apply { isEnabled = true; text = getString(R.string.save_diagnostic_report) }
-                if (result.isSuccess) {
-                    val (savedReport, report) = result.getOrThrow()
-                    appDialogBuilder().setTitle(getString(R.string.diagnostic_report_saved))
-                        .setMessage(when {
-                            savedReport.savedInApp -> getString(R.string.diagnostic_report_saved_in_app)
-                            savedReport.savedPath != null -> getString(R.string.diagnostic_report_saved_to_path, savedReport.savedPath)
-                            uri == null -> "Downloads/CoPlay/$fileName"
-                            else -> getString(R.string.your_report_was_saved_to_the_selected_location)
-                        })
-                        .setPositiveButton(getString(R.string.view_diagnostic_report)) { _, _ -> showDiagnosticReport(report) }
-                        .setNegativeButton(getString(R.string.done), null)
-                        .setNeutralButton(getString(R.string.share)) { _, _ ->
-                            runCatching {
-                                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"; putExtra(Intent.EXTRA_STREAM, savedReport.uri)
-                                    clipData = android.content.ClipData.newRawUri(getString(R.string.report_clip_label), savedReport.uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }, getString(R.string.share_diagnostic_report)))
-                            }.onFailure { showDiagnosticReport(report) }
-                        }.show()
-                } else {
-                    appDialogBuilder().setTitle(getString(R.string.could_not_save_the_report))
-                        .setMessage(getString(R.string.check_that_storage_is_available_or_choose_another_save_loc))
-                        .setPositiveButton(getString(R.string.choose_location)) { _, _ -> chooseReportDestination() }
-                        .setNegativeButton(getString(R.string.close), null).show()
-                }
-            }
-        }, "coplay-export").start()
-    }
-
-    private fun showDiagnosticReport(report: String) {
-        lifecycleScope.launch {
-            val visibleReport = withContext(Dispatchers.Default) { DiagnosticsReportFormatter.tail(report) }
-            if (isFinishing || isDestroyed) return@launch
-            val body = column().apply { setPadding(dp(24), dp(12), dp(24), dp(12)) }
-            body.addView(label(getString(R.string.diagnostic_report_copy_hint), 14, MUTED))
-            body.addView(label(visibleReport, 13, TEXT).apply {
-                typeface = Typeface.MONOSPACE
-                setTextIsSelectable(true)
-            })
-            appDialogBuilder().setTitle(getString(R.string.view_diagnostic_report))
-                .setView(ScrollView(appDialogContext()).apply { addView(body) })
-                .setPositiveButton(getString(R.string.close), null).show()
-        }
-    }
-    fun permissionHelp(title: String, body: String) {
-        appDialogBuilder().setTitle(title).setMessage(body).setPositiveButton(getString(R.string.app_settings)) { _, _ ->
-            openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-        }.setNegativeButton(getString(R.string.later), null).show()
-    }
-    fun openSystem(intent: Intent) { runCatching { startActivity(intent) }.onFailure { toast(getString(R.string.open_this_setting_from_your_car_s_settings_app)) } }
-    fun toast(message: String) { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
-
-    private fun playTestTone(streamType: Int) {
-        toneStop?.let { handler.removeCallbacks(it) }
-        toneStop = null
-        testToneTrack?.let { runCatching { it.stop(); it.release() } }
-        testToneTrack = null
-        var candidate: AudioTrack? = null
-        val track = try {
-            val pcm = assets.open("navigation_test.pcm").use { it.readBytes() }
-            AudioTrack(streamType, 44100, AudioFormat.CHANNEL_OUT_MONO,
-                AudioFormat.ENCODING_PCM_16BIT, pcm.size, AudioTrack.MODE_STREAM).also {
-                candidate = it
-                check(it.state == AudioTrack.STATE_INITIALIZED)
-                check(it.write(pcm, 0, pcm.size) == pcm.size)
-                it.play()
-            }
-        } catch (error: Exception) {
-            val state = candidate?.state ?: AudioTrack.STATE_UNINITIALIZED
-            candidate?.let { runCatching { it.release() } }
-            Log.w("CoPlay", "playTestTone streamType=$streamType unavailable", error)
-            toast(getString(R.string.audio_stream_unavailable, streamType, state))
-            return
-        }
-        Log.i("CoPlay", "playTestTone streamType=$streamType state=${track.state} playState=${track.playState}")
-        testToneTrack = track
-        val stop = Runnable {
-            track.stop()
-            track.release()
-            if (testToneTrack === track) testToneTrack = null
-            toneStop = null
-        }
-        toneStop = stop
-        handler.postDelayed(stop, 4500)
-    }
-
-    private val channelButtons = mutableListOf<Button>()
-
-    private fun paintChannel(index: Int, selected: Boolean) {
-        val target = channelButtons.getOrNull(index) ?: return
-        target.isSelected = selected
-        target.setTextColor(if (selected) ON_ACCENT else TEXT)
-        target.background = android.graphics.drawable.RippleDrawable(
-            ColorStateList.valueOf(RIPPLE),
-            buttonShape(if (selected) ACCENT else SURFACE, if (selected) ACCENT else BORDER, target.height),
-            null
-        )
-    }
-
-    private fun channelSelector(): ViewGroup {
-        channelButtons.clear()
-        val grid = GridLayout(this).apply {
-            columnCount = 7
-            rowCount = 3
-            setPadding(0, dp(8), 0, dp(8))
-        }
-        for (i in 0..20) {
-            val btn = Button(this).apply {
-                text = i.toString()
-                isAllCaps = false
-                textSize = 16f
-                minHeight = dp(48)
-                stateListAnimator = null
-                setOnClickListener {
-                    val previous = navigationStreamType
-                    navigationStreamType = i
-                    if (previous != i) {
-                        paintChannel(previous, false)
-                        paintChannel(i, true)
-                    }
-                    playTestTone(i)
-                }
-            }
-            val params = GridLayout.LayoutParams().apply {
-                width = 0
-                height = dp(48)
-                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                setMargins(dp(4), dp(4), dp(4), dp(4))
-            }
-            grid.addView(btn, params)
-            channelButtons.add(btn)
-            paintChannel(i, i == navigationStreamType)
-        }
-        return grid
-    }
     fun displayVersion() = "${appVersionName()} (v${appBuildNumber()})"
     fun languageSettings(content: LinearLayout) {
         filteredSection(content, SettingsSection.LANGUAGE,
