@@ -2,6 +2,7 @@
 // UI copy and visual language adapted from DiAuto. See docs/THIRD_PARTY_NOTICES.md.
 package run.jianyun.coplay
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import android.graphics.Canvas
@@ -21,6 +22,7 @@ import kotlin.math.roundToInt
 
 internal const val VALUE_SEPARATOR = " · "
 
+@SuppressLint("AppCompatCustomView")
 internal class SettingsSearchEditText(context: android.content.Context) : EditText(context) {
     private val glyphBounds = android.graphics.Rect()
     private var measuredHint: String? = null
@@ -69,6 +71,7 @@ internal class SettingsSearchEditText(context: android.content.Context) : EditTe
     }
 }
 
+@SuppressLint("AppCompatCustomView")
 internal class HeaderTitleView(context: android.content.Context) : TextView(context) {
     private val glyphBounds = android.graphics.Rect()
 
@@ -91,6 +94,7 @@ internal class HeaderTitleView(context: android.content.Context) : TextView(cont
  * start-aligned, muted value, chevron. Any other text stays a centred action button.
  * The plain text is unchanged, so callers and tests keep matching "Title · Value".
  */
+@SuppressLint("AppCompatCustomView")
 internal class SettingButton(
     context: android.content.Context,
     private val muted: Int,

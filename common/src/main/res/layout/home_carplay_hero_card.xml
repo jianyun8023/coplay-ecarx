@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:id="@+id/heroCardRoot"
@@ -120,12 +121,12 @@
                 android:gravity="center_vertical"
                 android:padding="@dimen/home_gap_small"
                 android:layout_marginEnd="@dimen/home_gap_small">
-                <ImageView
+                <androidx.appcompat.widget.AppCompatImageView
                     android:layout_width="28dp"
                     android:layout_height="28dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_dp_car"
-                    android:tint="?attr/coplayAccent"
+                    app:tint="?attr/coplayAccent"
                     android:layout_marginEnd="@dimen/home_gap_small" />
                 <LinearLayout
                     android:layout_width="0dp"
@@ -146,12 +147,12 @@
                         android:id="@+id/homeDeviceValue"
                         android:text="@string/home_device_unselected" />
                 </LinearLayout>
-                <ImageView
+                <androidx.appcompat.widget.AppCompatImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_dp_chevron"
-                    android:tint="?attr/coplayTextSecondary"
+                    app:tint="?attr/coplayTextSecondary"
                     android:layout_marginStart="@dimen/home_gap_small" />
             </LinearLayout>
             <LinearLayout
@@ -163,12 +164,12 @@
                 android:minHeight="@dimen/home_hit_target"
                 android:gravity="center_vertical"
                 android:padding="@dimen/home_gap_small">
-                <ImageView
+                <androidx.appcompat.widget.AppCompatImageView
                     android:layout_width="28dp"
                     android:layout_height="28dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_dp_connection"
-                    android:tint="?attr/coplayAccent"
+                    app:tint="?attr/coplayAccent"
                     android:layout_marginEnd="@dimen/home_gap_small" />
                 <LinearLayout
                     android:layout_width="0dp"
@@ -189,12 +190,12 @@
                         android:id="@+id/homeLinkValue"
                         android:text="@string/home_link_hotspot" />
                 </LinearLayout>
-                <ImageView
+                <androidx.appcompat.widget.AppCompatImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_dp_chevron"
-                    android:tint="?attr/coplayTextSecondary"
+                    app:tint="?attr/coplayTextSecondary"
                     android:layout_marginStart="@dimen/home_gap_small" />
             </LinearLayout>
         </LinearLayout>

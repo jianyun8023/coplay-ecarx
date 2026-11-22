@@ -9,6 +9,7 @@ import run.jianyun.coplay.ConnectionDiagnostics.Event as ConnectionTraceEvent
 import run.jianyun.coplay.ConnectionDiagnostics.Source as ConnectionTraceSource
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.app.Dialog
 import android.app.TimePickerDialog
@@ -268,6 +269,8 @@ import kotlinx.coroutines.withContext
             connectionMachine.waiting()
         }
     }
+    // API 31+ BLUETOOTH_CONNECT is checked right at the entry of this method before touching bondedDevices/name.
+    @SuppressLint("MissingPermission")
     internal fun CoPlayActivity.choosePhone() {
         if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT); return

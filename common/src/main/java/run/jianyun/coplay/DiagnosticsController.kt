@@ -233,7 +233,7 @@ import kotlinx.coroutines.withContext
             val state = candidate?.state ?: AudioTrack.STATE_UNINITIALIZED
             candidate?.let { runCatching { it.release() } }
             Log.w("CoPlay", "playTestTone streamType=$streamType unavailable", error)
-            toast(getString(R.string.audio_stream_unavailable, streamType, state))
+            toast(getString(R.string.audio_stream_unavailable, streamType, state.toString()))
             return
         }
         Log.i("CoPlay", "playTestTone streamType=$streamType state=${track.state} playState=${track.playState}")

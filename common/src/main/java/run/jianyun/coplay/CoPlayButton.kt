@@ -1,5 +1,6 @@
 package run.jianyun.coplay
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -23,6 +24,7 @@ internal enum class CoPlayButtonKind {
  * Button for views built in code outside `CoPlayActivity`, whose own `button()` stays private.
  * Uses crisp Lynk & Co automotive corner radii with touch-safe ripple and D-pad focus rings.
  */
+@SuppressLint("AppCompatCustomView")
 internal class CoPlayButton(context: Context) : Button(context) {
     private var kind = CoPlayButtonKind.SECONDARY
     private var palette: CoPlayPalette? = null

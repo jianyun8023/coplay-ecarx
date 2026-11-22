@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import run.jianyun.coplay.host.R
 import run.jianyun.coplay.hud.EcarxHicarControl
+import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import java.io.File
 import org.junit.After
 import org.junit.Assert.*
@@ -152,8 +153,11 @@ class FactoryHicarSettingsTest {
         val siri = views(root).filterIsInstance<Switch>().single {
             it.contentDescription == activity.getString(R.string.wheel_siri_key)
         }.parent as View
-        assertEquals(0, hicar.paddingTop)
-        assertEquals(0, hicar.paddingBottom)
+        assertEquals(activity.dp(CoPlayUiTokens.COMPACT_GAP_DP), hicar.paddingTop)
+        assertEquals(siri.paddingTop, hicar.paddingTop)
+        assertEquals(siri.paddingBottom, hicar.paddingBottom)
+        assertEquals(siri.paddingStart, hicar.paddingStart)
+        assertEquals(siri.paddingEnd, hicar.paddingEnd)
         assertEquals((siri.layoutParams as LinearLayout.LayoutParams).bottomMargin,
             (hicar.layoutParams as LinearLayout.LayoutParams).bottomMargin)
     }
