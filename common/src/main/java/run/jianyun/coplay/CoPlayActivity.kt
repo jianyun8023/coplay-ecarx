@@ -94,6 +94,7 @@ import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.feature.DiagnosticsReportFormatter
 import run.jianyun.coplay.feature.CoPlayFormatters
 import run.jianyun.coplay.app.AppServices
+import run.jianyun.coplay.ui.home.HomeVehicleController
 import run.jianyun.coplay.host.databinding.HomeCarplayHeroCardBinding
 import run.jianyun.coplay.host.databinding.HomeCockpitScreenBinding
 import run.jianyun.coplay.host.databinding.HomeCockpitScreenCompactBinding
@@ -180,18 +181,14 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     private var homeLinkValue: TextView? = null
     private var homeNavigationCard: HomeNavigationCard? = null
     private var homeMusicCard: HomeMusicCard? = null
-    private var homeVehicleCard: HomeVehicleBasicsCard? = null
     private var railStatusDot: View? = null
     private var railStatusText: TextView? = null
     private var railStatusSubText: TextView? = null
     private var railStatusChevron: ImageView? = null
     private var railFooterCard: LinearLayout? = null
-    private var homeVehicleTelemetry: HomeVehicleTelemetry? = null
-    private var homeVehicleSnapshot = HomeVehicleTelemetry.Snapshot()
+    private val homeVehicle = HomeVehicleController(this, { palette }, { appNight }, { appDialogContext() }, { appDialogBuilder() })
     private var lastHomeGlance: CarPlayGlance.Snapshot? = null
     private var lastHomeMedia: CarPlayMediaSession.NowPlayingUiSnapshot? = null
-    private var lastHomeVehicleSnapshot: HomeVehicleTelemetry.Snapshot? = null
-    private var homeVehiclePickerDialog: AlertDialog? = null
     private val homeGlanceListener: (CarPlayGlance.Snapshot) -> Unit = { snapshot ->
         handler.post {
             if (!isFinishing && !isDestroyed) {
@@ -475,17 +472,15 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         val currentGlance = AppServices.carPlaySession.glanceSnapshot()
         homeNavigationCard?.bind(currentGlance, AppServices.carPlaySession.currentLanes())
         homeMusicCard?.bind(AppServices.carPlaySession.mediaSnapshot(), currentGlance)
-        ensureHomeVehicleTelemetry().start()
-        refreshHomeVehicleCard()
+        homeVehicle.start()
     }
 
     override fun onStop() {
         AppServices.carPlaySession.removeGlanceListener(homeGlanceListener)
         AppServices.carPlaySession.removeLaneListener(homeLaneListener)
         AppServices.carPlaySession.removeMediaListener(homeMediaListener)
-        homeVehicleTelemetry?.stop()
-        homeVehiclePickerDialog?.dismiss()
-        homeVehiclePickerDialog = null
+        homeVehicle.stop()
+        homeVehicle.dismissPicker()
         cancelUsbPermissionSetup()
         clusterSafeAreaDialog?.dismiss()
         startupHotspotCancelled = true
@@ -581,10 +576,8 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         AppServices.carPlaySession.removeGlanceListener(homeGlanceListener)
         AppServices.carPlaySession.removeLaneListener(homeLaneListener)
         AppServices.carPlaySession.removeMediaListener(homeMediaListener)
-        homeVehicleTelemetry?.stop()
-        homeVehicleTelemetry = null
-        homeVehiclePickerDialog?.dismiss()
-        homeVehiclePickerDialog = null
+        homeVehicle.stop()
+        homeVehicle.dismissPicker()
         invalidateCarHotspotConfig()
         settingsSearchPopup?.dismiss()
         appearanceObserverRemoval?.invoke()
@@ -700,8 +693,9 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         status = null; homeConnectionHint = null; homeConnectedHint = null; homeLastProblem = null; connectButton = null; disconnectButton = null; lastRunning = null; carButtonCard = null
         homeStatusDot = null; homeStatusBadgeText = null; homeStatusBadge = null; homeHeroMedallion = null
         homeHeroAmbientGlow = null; homeHeaderLiveDot = null; homeHeaderLiveSummary = null
-        homeDeviceValue = null; homeLinkValue = null; homeNavigationCard = null; homeMusicCard = null; homeVehicleCard = null
-        lastHomeGlance = null; lastHomeMedia = null; lastHomeVehicleSnapshot = null
+        homeDeviceValue = null; homeLinkValue = null; homeNavigationCard = null; homeMusicCard = null
+        lastHomeGlance = null; lastHomeMedia = null
+        homeVehicle.detach()
         railStatusDot = null; railStatusText = null; railStatusSubText = null; railStatusChevron = null; railFooterCard = null
         reconnectBar = null
         readinessCard = null
@@ -981,47 +975,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         tag = APPEARANCE_BUTTON_TAG
     }
 
-    private fun ensureHomeVehicleTelemetry(): HomeVehicleTelemetry =
-        homeVehicleTelemetry ?: HomeVehicleTelemetry(this) { snapshot ->
-            homeVehicleSnapshot = snapshot
-            lastHomeVehicleSnapshot = snapshot
-            refreshHomeVehicleCard()
-        }.also { homeVehicleTelemetry = it }
-
-    private fun refreshHomeVehicleCard() {
-        homeVehicleCard?.bind(
-            selectedMetrics = HomeVehicleMetric.loadSelected(this),
-            snapshot = homeVehicleSnapshot,
-            nightNow = appNight,
-        )
-    }
-
-    private fun openVehicleMetricsPicker() {
-        homeVehiclePickerDialog?.dismiss()
-        homeVehiclePickerDialog = HomeVehicleMetricPickerDialog.show(
-            context = appDialogContext(),
-            dialogBuilder = appDialogBuilder(),
-            palette = palette,
-            currentSelection = HomeVehicleMetric.loadSelected(this),
-        ) { chosen ->
-            HomeVehicleMetric.saveSelected(this, chosen)
-            refreshHomeVehicleCard()
-        }
-    }
-
-    private fun homeLinkSummary(wired: Boolean): String = if (wired) {
-        getString(R.string.home_link_usb)
-    } else when (AirPlayPersistence.loadWirelessHotspotMode(this)) {
-        WirelessHotspotMode.MANUAL -> {
-            val ssid = AirPlayPersistence.loadManualHotspotSsid(this).trim()
-            if (ssid.isNotEmpty()) "${getString(R.string.home_link_hotspot)} · $ssid"
-            else getString(R.string.home_link_hotspot)
-        }
-        WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> getString(R.string.home_link_local_hotspot)
-        WirelessHotspotMode.EXISTING_WIFI -> getString(R.string.home_link_existing_wifi)
-        WirelessHotspotMode.WIFI_P2P -> getString(R.string.home_link_p2p)
-    }
-
     /**
      * Inflates the standardized XML + ConstraintLayout + Material Components + ViewBinding Home screen.
      * Switches cleanly between Theme.CoPlay.Home.Dark and Theme.CoPlay.Home.Light without hand-built layouts.
@@ -1076,11 +1029,11 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
                     onMediaCommand = { command -> CarPlayMediaSession.dispatchUiMediaCommand(command) },
                 )
             }
-            homeVehicleCard = vehicleCard.apply {
+            homeVehicle.bindCard(vehicleCard.apply {
                 configure(
                     palette = palette,
                     compact = compact,
-                    onCustomize = ::openVehicleMetricsPicker,
+                    onCustomize = { homeVehicle.openPicker() },
                     onMetricClick = { metric ->
                         when (metric) {
                             HomeVehicleMetric.DAY_NIGHT -> {
@@ -1096,13 +1049,11 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
                                 settingsCategory = SettingsCategory.NAVIGATION
                                 render()
                             }
-                            else -> openVehicleMetricsPicker()
+                            else -> homeVehicle.openPicker()
                         }
                     },
                 )
-            }
-            refreshHomeVehicleCard()
-            lastHomeVehicleSnapshot = homeVehicleSnapshot
+            })
         }
 
         return if (landscape) {
@@ -1357,7 +1308,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         homeDeviceValue = hero.homeDeviceValue
         hero.homeDeviceCell.setOnClickListener { choosePhone() }
 
-        hero.homeLinkValue.text = homeLinkSummary(initialWired)
+        hero.homeLinkValue.text = homeVehicle.linkSummary(initialWired)
         homeLinkValue = hero.homeLinkValue
         hero.homeLinkCell.setOnClickListener {
             page = "settings"
@@ -5195,7 +5146,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         homeCardTitle?.text = getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)
         homeConnectionHint?.visibility = if (wired || CarPlayBackgroundSession.active) View.GONE else View.VISIBLE
         homeConnectedHint?.visibility = if (CarPlayBackgroundSession.active) View.VISIBLE else View.GONE
-        homeLinkValue?.text = homeLinkSummary(wired)
+        homeLinkValue?.text = homeVehicle.linkSummary(wired)
         val phoneLabel = CoPlayPreferences.phoneAddress(this)?.let { CoPlayPreferences.phoneName(this) }
         homeDeviceValue?.text = phoneLabel ?: getString(R.string.home_device_unselected)
         val badgeDotColor: Int
@@ -5321,10 +5272,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
             homeNavigationCard?.bind(glance)
             homeMusicCard?.bind(media, glance)
         }
-        if (homeVehicleSnapshot != lastHomeVehicleSnapshot) {
-            lastHomeVehicleSnapshot = homeVehicleSnapshot
-            refreshHomeVehicleCard()
-        }
+        homeVehicle.refresh()
         refreshReconnectBar()
         refreshReadiness()
     }

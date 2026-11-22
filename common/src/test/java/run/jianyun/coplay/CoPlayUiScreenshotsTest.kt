@@ -47,6 +47,7 @@ import run.jianyun.coplay.orchestration.CarPlayController
 import run.jianyun.coplay.transport.VehicleGear
 import run.jianyun.coplay.ui.home.HomeMusicCard
 import run.jianyun.coplay.ui.home.HomeNavigationCard
+import run.jianyun.coplay.ui.home.HomeVehicleController
 import run.jianyun.coplay.ui.home.HomeVehicleMetric
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
 import run.jianyun.coplay.ui.overlay.QuickControlSheet
@@ -176,8 +177,7 @@ class CoPlayUiScreenshotsTest {
             ).setup()
             try {
                 val activity = homeController.get()
-                ReflectionHelpers.setField(activity, "homeVehicleSnapshot", sampleVehicle)
-                ReflectionHelpers.callInstanceMethod<Unit>(activity, "refreshHomeVehicleCard")
+                (ReflectionHelpers.getField(activity, "homeVehicle") as HomeVehicleController).bindSnapshotForTest(sampleVehicle)
                 val root = activity.window.decorView
                 layout(root, 1920, 944)
                 capture(root, File(outputDir, "home-${appearance.key}-1920x944.png"))
@@ -198,8 +198,7 @@ class CoPlayUiScreenshotsTest {
             ).setup()
             try {
                 val activity = connectedController.get()
-                ReflectionHelpers.setField(activity, "homeVehicleSnapshot", sampleVehicle)
-                ReflectionHelpers.callInstanceMethod<Unit>(activity, "refreshHomeVehicleCard")
+                (ReflectionHelpers.getField(activity, "homeVehicle") as HomeVehicleController).bindSnapshotForTest(sampleVehicle)
                 val liveGlance = CarPlayGlance.Snapshot(
                     connected = true,
                     maneuverType = 2,
@@ -408,7 +407,7 @@ class CoPlayUiScreenshotsTest {
                 .single { it.text == activity.getString(R.string.home_vehicle_customize) }
             customize.performClick()
             shadowOf(Looper.getMainLooper()).idle()
-            val dialog = ReflectionHelpers.getField<AlertDialog>(activity, "homeVehiclePickerDialog")
+            val dialog = (ReflectionHelpers.getField(activity, "homeVehicle") as HomeVehicleController).pickerForTest()!!
             assertTrue(dialog.isShowing)
             assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
 
