@@ -12,6 +12,9 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.core.app.ActivityOptionsCompat
 import run.jianyun.coplay.host.R
 import org.junit.Assert.*
+import org.junit.Before
+import org.junit.After
+import org.robolectric.shadows.ShadowChoreographer
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -28,6 +31,17 @@ import java.util.concurrent.TimeUnit
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], qualifiers = "en-w1920dp-h1080dp-land-mdpi", shadows = [FileProviderPathTestShadow::class])
 class DiagnosticExportUiTest {
+    private var previousPaused = false
+
+    @Before fun pauseFrames() {
+        previousPaused = ShadowChoreographer.isPaused()
+        // A prior class can leave a repeating AnimatorSet queued; with the frame clock paused its callbacks
+        // are never "due", so setup()/idle() cannot spin. Assertions do not depend on layout/traversal.
+        ShadowChoreographer.setPaused(true)
+    }
+
+    @After fun restoreFrames() { ShadowChoreographer.setPaused(previousPaused) }
+
     @Test fun exportKeepsCurrentAndLegacyIdentitySeparateWithCaptureHealth() {
         val controller = Robolectric.buildActivity(CoPlayActivity::class.java).setup()
         val context = controller.get().applicationContext
@@ -124,7 +138,7 @@ class DiagnosticExportUiTest {
     ): android.app.AlertDialog {
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
         while (System.nanoTime() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle()
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16))
             val candidate = ShadowAlertDialog.getLatestAlertDialog()
             if (candidate != null && candidate !== exclude) return candidate
             Thread.sleep(20)
