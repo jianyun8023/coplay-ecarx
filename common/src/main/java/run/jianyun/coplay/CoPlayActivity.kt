@@ -124,7 +124,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** DiAuto's visual language, with a connection flow for an independent CarPlay receiver. */
-class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
+class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal val updates = CoPlayUpdates(this) { aboutOnly ->
         if (!aboutOnly || (page == "settings" && settingsCategory == SettingsCategory.ABOUT)) render()
     }
@@ -133,7 +133,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private val handler = Handler(Looper.getMainLooper())
     private var appNight = true
     override val currentAppNight: Boolean get() = appNight
-    private var palette = CoPlayPalette.DARK
+    internal override var palette: CoPlayPalette = CoPlayPalette.DARK
     private var appearanceObserverRemoval: (() -> Unit)? = null
     private var appearanceUpdatesResumed = false
     private var appearanceRenderPending = false
@@ -5694,19 +5694,6 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         parent.addView(button, matchButton(0, 60)); parent.addView(space(12))
     }
-    private fun card() = column().apply {
-        background = CoPlaySurfaceViews.cockpitCardDrawable(this@CoPlayActivity, palette)
-        setPadding(dp(CoPlayUiTokens.CARD_PADDING_H_DP), dp(CoPlayUiTokens.CARD_PADDING_V_DP),
-            dp(CoPlayUiTokens.CARD_PADDING_H_DP), dp(CoPlayUiTokens.CARD_PADDING_V_DP))
-    }
-    private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(-1, -2) }
-    private fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2) }
-    private fun label(value: String, size: Int, color: Int, bold: Boolean = false, centreGlyphs: Boolean = false) =
-        (if (centreGlyphs) HeaderTitleView(this) else TextView(this)).apply {
-        text = value; textSize = size.toFloat(); setTextColor(color); gravity = Gravity.CENTER_VERTICAL
-        typeface = if (bold) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.create("sans-serif", Typeface.NORMAL)
-        setLineSpacing(dp(3).toFloat(), 1f)
-    }
     private fun headerIconSize(compact: Boolean) = dp(if (compact) 20 else 24)
 
     private fun headerButton(title: String, icon: Int, compact: Boolean, click: () -> Unit) = button(title, false, click).apply {
@@ -5741,15 +5728,6 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
     }
 
-    private fun layoutCornerRadius(): Float = dp(CoPlayUiTokens.CONTROL_RADIUS_DP).toFloat()
-
-    private fun buttonShape(color: Int, stroke: Int, heightPx: Int = 0) = rounded(color, stroke).apply {
-        cornerRadius = if (heightPx > 0) minOf(dp(15).toFloat(), heightPx * 0.28f) else layoutCornerRadius()
-    }
-
-    private fun buttonFocusRing() = focusRing(
-        (layoutCornerRadius() / resources.displayMetrics.density).roundToInt(),
-    )
 
     private fun button(title: String, primary: Boolean, click: () -> Unit) = SettingButton(this, MUTED, ACCENT).apply {
         val choiceRow = !primary && title.contains(VALUE_SEPARATOR)
@@ -5817,17 +5795,6 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         button(title, primary, click).apply { action = true; text = title }
 
     // Remote and D-pad users need to see where they are; touch mode never shows it.
-    private fun focusRing(radiusDp: Int = 20) = android.graphics.drawable.StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
-            setColor(Color.TRANSPARENT); cornerRadius = dp(radiusDp).toFloat(); setStroke(dp(3), FOCUS_RING)
-        })
-    }
-
-    private fun rounded(color: Int, stroke: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(CoPlayUiTokens.CARD_RADIUS_DP).toFloat()
-        setStroke(dp(1).coerceAtLeast(1), stroke)
-    }
     private fun matchButton(top: Int = 0, height: Int = 68) = LinearLayout.LayoutParams(-1, dp(height)).apply { topMargin = dp(top) }
     private fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)); tag = SPACER }
 
@@ -5913,7 +5880,6 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
     }
     // Rounded, not truncated: below 160 dpi dp(1) became 0 and every border vanished.
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
     private fun startAppearanceUpdates() {
         appearanceUpdatesResumed = true
@@ -5995,20 +5961,6 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         applyFullscreenMode()
     }
 
-    private val BG get() = palette.background
-    private val SURFACE get() = palette.surface
-    private val BUTTON get() = palette.button
-    private val BORDER get() = palette.outline
-    private val ACCENT get() = palette.accent
-    private val ON_ACCENT get() = palette.onAccent
-    private val RAIL_SELECTED get() = palette.railSelected
-    private val RAIL_SELECTED_BORDER get() = palette.railSelectedOutline
-    private val TEXT get() = palette.primaryText
-    private val MUTED get() = palette.secondaryText
-    private val WARNING get() = palette.warning
-    private val READY get() = palette.success
-    private val RIPPLE get() = palette.ripple
-    private val FOCUS_RING get() = palette.focusRing
 
     companion object {
         // Any app can start this exported activity, so an intent may only open pages that do nothing on their own.
