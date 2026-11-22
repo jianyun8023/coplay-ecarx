@@ -127,6 +127,7 @@ object CarPlayGlance {
             publishLocked()
         }
         if (!next) {
+            laneListener?.invoke(emptyList())
             for (observer in extraLaneListeners) observer(emptyList())
         }
         changed?.let(::dispatch)

@@ -514,6 +514,11 @@ internal class VehicleDialGaugeView @JvmOverloads constructor(
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         fontFeatureSettings = "tnum"
     }
+    // Cached shaders so onDraw does not allocate gradients every frame (see review M2/perf).
+    private var glowShaderKey: Long = Long.MIN_VALUE
+    private var sweepShaderKey: Long = Long.MIN_VALUE
+    private var glowShader: android.graphics.Shader? = null
+    private var sweepShader: android.graphics.Shader? = null
 
     fun applyPalette(palette: CoPlayPalette) {
         this.palette = palette
@@ -552,17 +557,23 @@ internal class VehicleDialGaugeView @JvmOverloads constructor(
         arcBounds.set(cx - half, cy - half, cx + half, cy + half)
 
         // 1. Subtle inner radial ambient glow
-        glowPaint.shader = RadialGradient(
-            cx,
-            cy,
-            half * 0.96f,
-            intArrayOf(
-                ColorUtils.setAlphaComponent(dialColor, if (isDark) 42 else 24),
-                Color.TRANSPARENT,
-            ),
-            null,
-            Shader.TileMode.CLAMP,
-        )
+        val glowKey = (width.toLong() shl 33) xor (height.toLong() shl 1) xor
+            (dialColor.toLong() and 0xffffffffL) xor (if (isDark) 1L else 0L)
+        if (glowKey != glowShaderKey) {
+            glowShaderKey = glowKey
+            glowShader = RadialGradient(
+                cx,
+                cy,
+                half * 0.96f,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(dialColor, if (isDark) 42 else 24),
+                    Color.TRANSPARENT,
+                ),
+                null,
+                Shader.TileMode.CLAMP,
+            )
+        }
+        glowPaint.shader = glowShader
         canvas.drawCircle(cx, cy, half * 0.96f, glowPaint)
 
         // 2. 19 fine radial cockpit graduation ticks inside the 270° sweep
@@ -592,21 +603,28 @@ internal class VehicleDialGaugeView @JvmOverloads constructor(
         // 4. Multi-stop SweepGradient foreground progress arc + glowing leading orb
         if (fraction > 0.005f) {
             val sweepDeg = (270f * fraction).coerceAtLeast(8f)
-            val gradient = SweepGradient(
-                cx,
-                cy,
-                intArrayOf(
-                    ColorUtils.blendARGB(dialColor, if (isDark) Color.BLACK else dialColor, 0.22f),
-                    dialColor,
-                    dialEndColor,
-                    dialEndColor,
-                ),
-                floatArrayOf(0f, 0.35f, 0.75f, 1f),
-            )
-            sweepMatrix.setRotate(130f, cx, cy)
-            gradient.setLocalMatrix(sweepMatrix)
+            val sweepKey = (width.toLong() shl 33) xor (height.toLong() shl 3) xor
+                (dialColor.toLong() and 0xffffffffL) xor ((dialEndColor.toLong() and 0xffffffffL) shl 1) xor
+                (if (isDark) 1L else 0L)
+            if (sweepKey != sweepShaderKey) {
+                sweepShaderKey = sweepKey
+                val gradient = SweepGradient(
+                    cx,
+                    cy,
+                    intArrayOf(
+                        ColorUtils.blendARGB(dialColor, if (isDark) Color.BLACK else dialColor, 0.22f),
+                        dialColor,
+                        dialEndColor,
+                        dialEndColor,
+                    ),
+                    floatArrayOf(0f, 0.35f, 0.75f, 1f),
+                )
+                sweepMatrix.setRotate(130f, cx, cy)
+                gradient.setLocalMatrix(sweepMatrix)
+                sweepShader = gradient
+            }
             progressPaint.strokeWidth = stroke
-            progressPaint.shader = gradient
+            progressPaint.shader = sweepShader
             canvas.drawArc(arcBounds, 135f, sweepDeg, false, progressPaint)
 
             val tipRad = Math.toRadians((135f + sweepDeg).toDouble())

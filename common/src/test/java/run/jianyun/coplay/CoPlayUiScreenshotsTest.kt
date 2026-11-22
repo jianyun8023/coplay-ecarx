@@ -343,7 +343,10 @@ class CoPlayUiScreenshotsTest {
             assertTrue(app.getString(R.string.quick_control_home) in sheetTexts)
             assertFalse("仪表地图显隐" in sheetTexts)
             val row2Col1Tile = sheet.findViewById<View>(R.id.quickTile3)
-            assertEquals(app.getString(R.string.quick_control_home), row2Col1Tile.contentDescription)
+            assertEquals(
+                app.getString(R.string.quick_control_home) + "，" + app.getString(R.string.quick_control_subtitle_home),
+                row2Col1Tile.contentDescription,
+            )
             row2Col1Tile.performClick()
             assertTrue(homeClicked)
 

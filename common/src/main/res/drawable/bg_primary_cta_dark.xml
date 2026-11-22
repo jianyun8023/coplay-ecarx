@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33FFFFFF">
+  <item>
+  <layer-list>
     <!-- Top specular highlight shell -->
     <item>
         <shape android:shape="rectangle">
@@ -32,3 +35,6 @@
         </shape>
     </item>
 </layer-list>
+  </item>
+</ripple>
+

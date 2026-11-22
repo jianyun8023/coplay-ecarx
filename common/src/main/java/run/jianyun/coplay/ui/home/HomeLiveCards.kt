@@ -301,7 +301,14 @@ internal class HomeMusicCard @JvmOverloads constructor(
     private val binding: HomeMusicCardBinding
     private var currentlyConnected = false
     private var lastArtworkKey: Long = 0L
-    private var cachedArtworkAccent: Int? = null
+    @Volatile private var cachedArtworkAccent: Int? = null
+
+    private companion object {
+        val PALETTE_EXECUTOR: java.util.concurrent.ExecutorService =
+            java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+                Thread(r, "coplay-home-palette").apply { isDaemon = true }
+            }
+    }
 
     constructor(
         context: Context,
@@ -363,16 +370,23 @@ internal class HomeMusicCard @JvmOverloads constructor(
         val key = (System.identityHashCode(bmp).toLong() shl 32) xor ((bmp.width.toLong() shl 16) or bmp.height.toLong())
         if (key == lastArtworkKey) return cachedArtworkAccent
         lastArtworkKey = key
-        val extracted = runCatching {
-            val p = Palette.from(bmp).maximumColorCount(12).generate()
-            val candidate = p.vibrantSwatch?.rgb
-                ?: p.lightVibrantSwatch?.rgb
-                ?: p.dominantSwatch?.rgb
-                ?: p.mutedSwatch?.rgb
-            candidate?.let { normalizeAtmosphereTint(it) }
-        }.getOrNull()
-        cachedArtworkAccent = extracted
-        return extracted
+        cachedArtworkAccent = null
+        // Extract off the main thread; callers fall back to palette.accent until the swatch is ready.
+        PALETTE_EXECUTOR.execute {
+            val extracted = runCatching {
+                val p = Palette.from(bmp).maximumColorCount(12).generate()
+                val candidate = p.vibrantSwatch?.rgb
+                    ?: p.lightVibrantSwatch?.rgb
+                    ?: p.dominantSwatch?.rgb
+                    ?: p.mutedSwatch?.rgb
+                candidate?.let { normalizeAtmosphereTint(it) }
+            }.getOrNull()
+            if (key == lastArtworkKey) {
+                cachedArtworkAccent = extracted
+                post { requestLayout(); invalidate() }
+            }
+        }
+        return cachedArtworkAccent
     }
 
     /** Ensures extracted album color stays luminous in dark mode and tasteful/readable in light mode. */
@@ -698,7 +712,7 @@ internal class HomeVehicleBasicsCard @JvmOverloads constructor(
                 HomeVehicleTelemetry.Tone.DANGER -> palette.danger
             }
             val dialColor = when (display.tone) {
-                HomeVehicleTelemetry.Tone.NEUTRAL -> if (display.value == "--") palette.secondaryText else palette.accent
+                HomeVehicleTelemetry.Tone.NEUTRAL -> if (!display.available) palette.secondaryText else palette.accent
                 else -> accentColor
             }
             val dotColor = if (display.tone == HomeVehicleTelemetry.Tone.NEUTRAL) palette.secondaryText else accentColor
@@ -746,9 +760,9 @@ internal class HomeVehicleBasicsCard @JvmOverloads constructor(
                 snapshot = snapshot,
                 nightNow = nightNow,
                 semanticColor = dialColor,
-                hasSignal = display.value != "--",
+                hasSignal = display.available,
             )
-            tile.tileCardRoot.contentDescription = "${context.getString(metric.labelRes)} ${display.value}"
+            tile.tileCardRoot.contentDescription = "${context.getString(metric.labelRes)} ${display.value}${if (display.detail.isNotEmpty()) "，" + display.detail else ""}"
         }
     }
 }

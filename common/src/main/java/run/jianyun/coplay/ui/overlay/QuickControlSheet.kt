@@ -294,7 +294,7 @@ internal class QuickControlSheet(
         tile.quickTileSubtitle.text = spec.subtitle
         tile.quickTileSubtitle.setTextColor(subtitleColor)
 
-        tile.quickTileCard.contentDescription = title
+        tile.quickTileCard.contentDescription = if (spec.subtitle.isNotBlank()) "$title，${spec.subtitle}" else title
         tile.quickTileCard.foreground = CoPlaySurfaceViews.focusRingDrawable(themedContext, palette, 18)
         tile.quickTileCard.setOnClickListener {
             close()

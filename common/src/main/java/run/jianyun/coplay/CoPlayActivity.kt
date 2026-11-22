@@ -185,6 +185,9 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private var railFooterCard: LinearLayout? = null
     private var homeVehicleTelemetry: HomeVehicleTelemetry? = null
     private var homeVehicleSnapshot = HomeVehicleTelemetry.Snapshot()
+    private var lastHomeGlance: CarPlayGlance.Snapshot? = null
+    private var lastHomeMedia: CarPlayMediaSession.NowPlayingUiSnapshot? = null
+    private var lastHomeVehicleSnapshot: HomeVehicleTelemetry.Snapshot? = null
     private var homeVehiclePickerDialog: AlertDialog? = null
     private val homeGlanceListener: (CarPlayGlance.Snapshot) -> Unit = { snapshot ->
         handler.post {
@@ -604,8 +607,10 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private val isCompactLayout: Boolean
         // Window size only: a multi-window task can fill the whole screen, and in multi-window the
         // configuration already reports the window's own size.
+        // Compact (single-column, scrollable) whenever the window is too narrow for the 2-column
+        // cockpit grid or too short vertically for the fixed-height hero content (M5).
         get() = resources.configuration.screenWidthDp < 550 ||
-            resources.configuration.screenHeightDp < 450
+            resources.configuration.screenHeightDp < 600
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -694,6 +699,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         homeStatusDot = null; homeStatusBadgeText = null; homeStatusBadge = null; homeHeroMedallion = null
         homeHeroAmbientGlow = null; homeHeaderLiveDot = null; homeHeaderLiveSummary = null
         homeDeviceValue = null; homeLinkValue = null; homeNavigationCard = null; homeMusicCard = null; homeVehicleCard = null
+        lastHomeGlance = null; lastHomeMedia = null; lastHomeVehicleSnapshot = null
         railStatusDot = null; railStatusText = null; railStatusSubText = null; railStatusChevron = null; railFooterCard = null
         reconnectBar = null
         readinessCard = null
@@ -976,6 +982,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun ensureHomeVehicleTelemetry(): HomeVehicleTelemetry =
         homeVehicleTelemetry ?: HomeVehicleTelemetry(this) { snapshot ->
             homeVehicleSnapshot = snapshot
+            lastHomeVehicleSnapshot = snapshot
             refreshHomeVehicleCard()
         }.also { homeVehicleTelemetry = it }
 
@@ -1093,6 +1100,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 )
             }
             refreshHomeVehicleCard()
+            lastHomeVehicleSnapshot = homeVehicleSnapshot
         }
 
         return if (landscape) {
@@ -5310,9 +5318,18 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         connectButton?.isEnabled = setupError == null
         val glance = CarPlayGlance.snapshot()
-        homeNavigationCard?.bind(glance)
-        homeMusicCard?.bind(CarPlayMediaSession.uiSnapshot(), glance)
-        refreshHomeVehicleCard()
+        // Change-detected: only rebind the cards when the glance/media/vehicle data actually moved.
+        val media = CarPlayMediaSession.uiSnapshot()
+        if (glance != lastHomeGlance || media != lastHomeMedia) {
+            lastHomeGlance = glance
+            lastHomeMedia = media
+            homeNavigationCard?.bind(glance)
+            homeMusicCard?.bind(media, glance)
+        }
+        if (homeVehicleSnapshot != lastHomeVehicleSnapshot) {
+            lastHomeVehicleSnapshot = homeVehicleSnapshot
+            refreshHomeVehicleCard()
+        }
         refreshReconnectBar()
         refreshReadiness()
     }

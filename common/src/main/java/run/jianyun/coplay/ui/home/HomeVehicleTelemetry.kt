@@ -39,6 +39,7 @@ internal class HomeVehicleTelemetry(
         val value: String,
         val detail: String,
         val tone: Tone = Tone.NEUTRAL,
+        val available: Boolean = true,
     )
 
     internal data class TireReading(
@@ -487,7 +488,7 @@ internal class HomeVehicleTelemetry(
             HomeVehicleMetric.FUEL_LEVEL -> {
                 val liters = snapshot.fuelLiters
                 if (liters == null) {
-                    TileDisplay(metric, "-- L", context.getString(R.string.home_vehicle_signal_unavailable))
+                    TileDisplay(metric, "-- L", context.getString(R.string.home_vehicle_signal_unavailable), available = false)
                 } else {
                     val value = String.format(Locale.getDefault(), "%.1f L", liters)
                     val lowFuel = liters <= 8.0f
@@ -504,7 +505,7 @@ internal class HomeVehicleTelemetry(
             HomeVehicleMetric.RANGE -> {
                 val km = snapshot.rangeKm
                 if (km == null) {
-                    TileDisplay(metric, "-- km", context.getString(R.string.home_vehicle_signal_unavailable))
+                    TileDisplay(metric, "-- km", context.getString(R.string.home_vehicle_signal_unavailable), available = false)
                 } else {
                     val rounded = km.roundToInt()
                     val lowRange = rounded <= 80
@@ -533,7 +534,8 @@ internal class HomeVehicleTelemetry(
                     metric = metric,
                     value = value,
                     detail = detail,
-                    tone = if (speed != null || gear != null) Tone.NEUTRAL else Tone.NEUTRAL,
+                    tone = Tone.NEUTRAL,
+                    available = speed != null || gear != null,
                 )
             }
 
@@ -546,6 +548,7 @@ internal class HomeVehicleTelemetry(
                         value = powerLabel ?: "--",
                         detail = if (powerLabel != null) context.getString(R.string.home_vehicle_power_only)
                         else context.getString(R.string.home_vehicle_signal_unavailable),
+                        available = powerLabel != null,
                     )
                 } else {
                     val openDoors = doors.filterValues { it }.keys
@@ -576,7 +579,7 @@ internal class HomeVehicleTelemetry(
             HomeVehicleMetric.ODOMETER -> {
                 val km = snapshot.odometerKm
                 if (km == null) {
-                    TileDisplay(metric, "-- km", context.getString(R.string.home_vehicle_signal_unavailable))
+                    TileDisplay(metric, "-- km", context.getString(R.string.home_vehicle_signal_unavailable), available = false)
                 } else {
                     val formatted = NumberFormat.getIntegerInstance(Locale.getDefault()).format(km.roundToInt())
                     TileDisplay(
@@ -643,7 +646,7 @@ internal class HomeVehicleTelemetry(
             tires: Map<Int, TireReading>,
         ): TileDisplay {
             if (tires.isEmpty()) {
-                return TileDisplay(metric, "-- kPa", context.getString(R.string.home_vehicle_signal_unavailable))
+                return TileDisplay(metric, "-- kPa", context.getString(R.string.home_vehicle_signal_unavailable), available = false)
             }
             val hardWarn = tires.values.any { it.warningLevel == TIRE_WARN_HARD || it.pressureWarning }
             val softWarn = tires.values.any { it.warningLevel == TIRE_WARN_SOFT || it.warningLevel == TIRE_WARN_FAULT }
@@ -665,7 +668,7 @@ internal class HomeVehicleTelemetry(
                 validPressures.isNotEmpty() -> Tone.SUCCESS
                 else -> Tone.NEUTRAL
             }
-            return TileDisplay(metric, value, detail, tone)
+            return TileDisplay(metric, value, detail, tone, available = tires.isNotEmpty())
         }
 
         private fun usageModeLabel(context: Context, mode: Int?): String? = when (mode) {

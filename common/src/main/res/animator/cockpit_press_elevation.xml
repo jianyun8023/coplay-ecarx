@@ -12,11 +12,6 @@
                 android:propertyName="scaleY"
                 android:valueTo="0.985"
                 android:valueType="floatType" />
-            <objectAnimator
-                android:duration="90"
-                android:propertyName="translationZ"
-                android:valueTo="-2dp"
-                android:valueType="floatType" />
         </set>
     </item>
     <item>
@@ -30,11 +25,6 @@
                 android:duration="140"
                 android:propertyName="scaleY"
                 android:valueTo="1.0"
-                android:valueType="floatType" />
-            <objectAnimator
-                android:duration="140"
-                android:propertyName="translationZ"
-                android:valueTo="0dp"
                 android:valueType="floatType" />
         </set>
     </item>
