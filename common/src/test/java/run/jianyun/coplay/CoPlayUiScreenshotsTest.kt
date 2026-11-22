@@ -441,6 +441,72 @@ class CoPlayUiScreenshotsTest {
         }
     }
 
+    /** P0 golden coverage: every SettingsCategory page renders in dark & light with its page title. */
+    @Test fun settingsCategoryPagesRenderInDarkAndLight() {
+        for (appearance in listOf(AppAppearance.DARK, AppAppearance.LIGHT)) {
+            AirPlayPersistence.saveAppAppearance(app, appearance)
+            val controller = Robolectric.buildActivity(
+                CoPlayActivity::class.java,
+                Intent(app, CoPlayActivity::class.java).putExtra("page", "settings"),
+            ).setup()
+            try {
+                val activity = controller.get()
+                for (category in SettingsCategory.entries) {
+                    ReflectionHelpers.setField(activity, "settingsCategory", category)
+                    ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+                    shadowOf(Looper.getMainLooper()).idle()
+                    val root = activity.window.decorView
+                    layout(root, 1920, 944)
+                    val key = category.name.lowercase()
+                    capture(root, File(outputDir, "settings-$key-${appearance.key}-1920x944.png"))
+                    val texts = views(root).filterIsInstance<TextView>()
+                        .filter { it.visibility == View.VISIBLE }.map { it.text.toString() }.toList()
+                    val expectedTitle = activity.getString(categoryTitleRes(category))
+                    assertTrue(
+                        "Category $category should render page title '$expectedTitle'; got ${texts.take(14)}",
+                        texts.contains(expectedTitle),
+                    )
+                }
+            } finally {
+                controller.pause().stop().destroy()
+            }
+        }
+    }
+
+    /** P0 golden coverage: the setup guide page renders without crashing. */
+    @Test fun setupGuidePageRenders() {
+        AirPlayPersistence.saveAppAppearance(app, AppAppearance.DARK)
+        val controller = Robolectric.buildActivity(
+            CoPlayActivity::class.java,
+            Intent(app, CoPlayActivity::class.java).putExtra("page", "setup"),
+        ).setup()
+        try {
+            val activity = controller.get()
+            val root = activity.window.decorView
+            layout(root, 1920, 944)
+            capture(root, File(outputDir, "setup-guide-dark-1920x944.png"))
+            assertTrue(
+                "Setup guide should render some non-empty text",
+                views(root).filterIsInstance<TextView>().any { it.visibility == View.VISIBLE && it.text.isNotBlank() },
+            )
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    private fun categoryTitleRes(category: SettingsCategory): Int = when (category) {
+        SettingsCategory.OVERVIEW -> R.string.connection
+        SettingsCategory.CONNECTION -> R.string.connection
+        SettingsCategory.DISPLAY -> R.string.settings_display
+        SettingsCategory.AUDIO -> R.string.audio
+        SettingsCategory.NAVIGATION -> R.string.settings_navigation_cluster
+        SettingsCategory.VEHICLE -> R.string.settings_vehicle_controls
+        SettingsCategory.DIAGNOSTICS -> R.string.diagnostics
+        SettingsCategory.ADVANCED -> R.string.settings_engineering_lab
+        SettingsCategory.LANGUAGE -> R.string.language_section_title
+        SettingsCategory.ABOUT -> R.string.settings_system_about
+    }
+
     private fun assertFitsInViewport(view: View, width: Int, height: Int) {
         val bounds = Rect()
         assertTrue(view.getGlobalVisibleRect(bounds))
