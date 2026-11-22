@@ -124,7 +124,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** DiAuto's visual language, with a connection flow for an independent CarPlay receiver. */
-class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
+internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal val updates = CoPlayUpdates(this) { aboutOnly ->
         if (!aboutOnly || (page == "settings" && settingsCategory == SettingsCategory.ABOUT)) render()
     }
@@ -237,7 +237,6 @@ class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     private var settingsRailSpacing = SettingsLayoutPolicy.RailSpacing(SettingsLayoutPolicy.RAIL_ITEM_DP, SettingsLayoutPolicy.RAIL_GAP_DP)
     private var reconnectBar: View? = null
     private var readinessCard: LinearLayout? = null
-    private var searchIndexSink: MutableList<String>? = null
     private var settingsSearchBox: EditText? = null
     private var settingsSearchPopup: PopupWindow? = null
     private var settingsSearchIndex: List<SettingsSearchResult>? = null
@@ -5694,109 +5693,6 @@ class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         }
         parent.addView(button, matchButton(0, 60)); parent.addView(space(12))
     }
-    private fun headerIconSize(compact: Boolean) = dp(if (compact) 20 else 24)
-
-    private fun headerButton(title: String, icon: Int, compact: Boolean, click: () -> Unit) = button(title, false, click).apply {
-        alignVisibleGlyphs = false
-        if (compact) textSize = 16f
-        includeFontPadding = false
-        setTextColor(TEXT)
-        setSingleLine(true)
-        gravity = Gravity.CENTER
-        val iconSize = headerIconSize(compact)
-        val drawable = getDrawable(icon)?.mutate()?.apply {
-            setTint(TEXT)
-            setBounds(0, 0, iconSize, iconSize)
-        }
-        setCompoundDrawablesRelative(drawable, null, null, null)
-        compoundDrawablePadding = dp(8)
-        setPadding(dp(if (compact) 14 else 18), 0, dp(if (compact) 14 else 18), 0)
-        doOnLayout {
-            val pill = CoPlaySurfaceViews.glassTileDrawable(this@CoPlayActivity, palette, active = false, radiusDp = CoPlayUiTokens.PILL_RADIUS_DP)
-            background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), pill, null)
-            foreground = focusRing(CoPlayUiTokens.PILL_RADIUS_DP)
-            // Use the same text alignment reference as other buttons in this locale.
-            if (baseline >= 0 && text.isNotEmpty()) {
-                val glyphCentre = textAlignmentCentreY()
-                val drawableCentre = paddingTop + (height - paddingTop - paddingBottom) / 2f
-                val offset = (glyphCentre - drawableCentre).roundToInt()
-                drawable?.setBounds(0, offset, iconSize, iconSize + offset)
-                // Move the aligned icon/text group to the button's visual centre.
-                contentOffsetY = drawableCentre - glyphCentre
-                invalidate()
-            }
-        }
-    }
-
-
-    private fun button(title: String, primary: Boolean, click: () -> Unit) = SettingButton(this, MUTED, ACCENT).apply {
-        val choiceRow = !primary && title.contains(VALUE_SEPARATOR)
-        val fill = when {
-            primary -> ACCENT
-            choiceRow -> palette.surfaceElevated
-            else -> BUTTON
-        }
-        val stroke = when {
-            primary -> ACCENT
-            choiceRow -> palette.divider
-            else -> BORDER
-        }
-        fun shapeFor(h: Int) = if (primary) {
-            val radius = if (h > 0) minOf(dp(16).toFloat(), h * 0.28f) else layoutCornerRadius()
-            CoPlaySurfaceViews.primaryGradientDrawable(this@CoPlayActivity, palette, radius)
-        } else {
-            buttonShape(fill, stroke, h)
-        }
-        isAllCaps = false; textSize = 17f; setTextColor(if (primary) ON_ACCENT else TEXT)
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), shapeFor(0), null)
-        setPadding(dp(18), 0, dp(18), 0); minHeight = dp(54); stateListAnimator = null
-        compoundDrawablePadding = dp(12)
-        foreground = buttonFocusRing()
-        text = title
-        searchIndexSink?.add(title.substringBefore(VALUE_SEPARATOR))
-        setOnClickListener { click() }
-        doOnLayout {
-            val shape = shapeFor(height)
-            background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), shape, null)
-            foreground = focusRing((shape.cornerRadius / resources.displayMetrics.density).roundToInt())
-        }
-    }
-
-    private fun compactActionButton(title: String, primary: Boolean, click: () -> Unit) =
-        button(title, primary, click).apply {
-            action = true
-            text = title
-            textSize = 15f
-            minHeight = dp(46)
-            setPadding(dp(20), 0, dp(20), 0)
-        }
-
-    private fun iconButton(icon: Int, description: String, click: () -> Unit) = ImageButton(this).apply {
-        setImageResource(icon)
-        imageTintList = ColorStateList.valueOf(ACCENT)
-        contentDescription = description
-        scaleType = ImageView.ScaleType.CENTER
-        setPadding(dp(12), dp(12), dp(12), dp(12))
-        minimumWidth = dp(48)
-        minimumHeight = dp(48)
-        stateListAnimator = null
-        background = android.graphics.drawable.RippleDrawable(
-            ColorStateList.valueOf(RIPPLE),
-            CoPlaySurfaceViews.glassTileDrawable(this@CoPlayActivity, palette, active = false, radiusDp = CoPlayUiTokens.PILL_RADIUS_DP),
-            null,
-        )
-        foreground = focusRing(CoPlayUiTokens.PILL_RADIUS_DP)
-        setOnClickListener { click() }
-    }
-
-    // For an action whose label happens to contain the separator, such as "Turn on … · ADB".
-    private fun actionButton(title: String, primary: Boolean, click: () -> Unit) =
-        button(title, primary, click).apply { action = true; text = title }
-
-    // Remote and D-pad users need to see where they are; touch mode never shows it.
-    private fun matchButton(top: Int = 0, height: Int = 68) = LinearLayout.LayoutParams(-1, dp(height)).apply { topMargin = dp(top) }
-    private fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)); tag = SPACER }
 
     /**
      * The one-line explanation under a choice row: same 16 dp inset as the control's text so the two
