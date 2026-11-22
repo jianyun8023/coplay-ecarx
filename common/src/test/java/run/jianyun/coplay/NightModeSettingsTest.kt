@@ -24,6 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.shadows.ShadowChoreographer
+import java.time.Duration
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 
@@ -80,8 +81,7 @@ class NightModeSettingsTest {
 
         for (mode in listOf(CarPlayNightMode.SYSTEM, CarPlayNightMode.DAY,
             CarPlayNightMode.NIGHT, CarPlayNightMode.SCHEDULE, CarPlayNightMode.AMBIENT)) {
-            selectMode(mode).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-            shadowOf(Looper.getMainLooper()).idle()
+            confirmNightChoice(selectMode(mode))
 
             assertEquals(mode, AirPlayPersistence.loadCarPlayNightMode(activity))
             assertAmbientVisible(mode == CarPlayNightMode.AMBIENT)
@@ -110,8 +110,7 @@ class NightModeSettingsTest {
             (0 until dialog.listView.adapter.count).map { dialog.listView.adapter.getItem(it) })
         assertEquals(0, dialog.listView.checkedItemPosition)
         dialog.listView.performItemClick(null, ecarx.indexOf(CarPlayNightMode.AMBIENT), 0)
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
+        confirmNightChoice(dialog)
         assertEquals(CarPlayNightMode.AMBIENT, AirPlayPersistence.loadCarPlayNightMode(activity))
         assertTrue(button(R.string.ambient_delay_title).isShown)
     }
@@ -189,8 +188,7 @@ class NightModeSettingsTest {
         val dialog = selectMode(CarPlayNightMode.SCHEDULE)
         assertEquals(activity.getString(R.string.carplay_night_schedule),
             dialog.listView.adapter.getItem(choices.indexOf(CarPlayNightMode.SCHEDULE)))
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
+        confirmNightChoice(dialog)
 
         assertEquals(CarPlayNightMode.SCHEDULE, AirPlayPersistence.loadCarPlayNightMode(activity))
         assertEquals(schedule, AirPlayPersistence.loadCarPlayNightSchedule(activity))
@@ -274,6 +272,14 @@ class NightModeSettingsTest {
         return ShadowAlertDialog.getLatestAlertDialog().also {
             it.listView.performItemClick(null, choices.indexOf(mode), 0)
         }
+    }
+
+    private fun confirmNightChoice(dialog: AlertDialog) {
+        val main = shadowOf(Looper.getMainLooper())
+        main.idle()
+        assertTrue("Mode dialog must be showing before Save", dialog.isShowing)
+        assertTrue("Save button click must be handled", dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick())
+        main.idleFor(Duration.ofMillis(16))
     }
 
     private fun editNumber(title: Int, value: Int) {
