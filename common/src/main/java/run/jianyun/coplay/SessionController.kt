@@ -377,6 +377,7 @@ import kotlinx.coroutines.withContext
         homeState.homeLinkValue?.text = homeVehicle.linkSummary(wired)
         val phoneLabel = CoPlayPreferences.phoneAddress(this)?.let { CoPlayPreferences.phoneName(this) }
         homeState.homeDeviceValue?.text = phoneLabel ?: getString(R.string.home_device_unselected)
+        val connectionPhase = connectionMachine.phase
         val badgeDotColor: Int
         val badgeBgColor: Int
         val badgeLabel: String
@@ -389,7 +390,15 @@ import kotlinx.coroutines.withContext
                 badgeDotColor = READY; badgeBgColor = palette.successSoft
                 badgeLabel = getString(R.string.home_badge_connected)
             }
-            running -> {
+            connectionPhase is ConnectionPhase.Failed -> {
+                badgeDotColor = WARNING; badgeBgColor = palette.warningSoft
+                badgeLabel = getString(R.string.home_badge_attention)
+            }
+            connectionPhase is ConnectionPhase.Preparing -> {
+                badgeDotColor = ACCENT; badgeBgColor = palette.accentSoft
+                badgeLabel = getString(R.string.home_badge_preparing)
+            }
+            running || connectionPhase is ConnectionPhase.Waiting -> {
                 badgeDotColor = ACCENT; badgeBgColor = palette.accentSoft
                 badgeLabel = getString(R.string.home_badge_connecting)
             }
@@ -422,7 +431,8 @@ import kotlinx.coroutines.withContext
             CarPlayBackgroundSession.active && !phoneLabel.isNullOrBlank() ->
                 "${getString(R.string.carplay_connected)} · $phoneLabel"
             CarPlayBackgroundSession.active -> getString(R.string.carplay_connected)
-            running -> getString(R.string.home_badge_connecting)
+            connectionPhase is ConnectionPhase.Preparing -> getString(R.string.home_badge_preparing)
+            running || connectionPhase is ConnectionPhase.Waiting -> getString(R.string.home_badge_connecting)
             !phoneLabel.isNullOrBlank() -> "${getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)} · $phoneLabel"
             else -> getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)
         }
@@ -435,7 +445,8 @@ import kotlinx.coroutines.withContext
         settingsState.railStatusText?.apply {
             text = when {
                 CarPlayBackgroundSession.active -> getString(R.string.open_carplay)
-                running -> getString(R.string.settings_rail_status_connecting)
+                connectionPhase is ConnectionPhase.Preparing -> getString(R.string.settings_rail_status_preparing)
+                running || connectionPhase is ConnectionPhase.Waiting -> getString(R.string.settings_rail_status_connecting)
                 else -> getString(R.string.settings_rail_status_standby)
             }
             setTextColor(

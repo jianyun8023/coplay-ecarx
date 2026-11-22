@@ -1079,4 +1079,6 @@
     <string name="home_music_prev">Previous track</string>
     <string name="home_music_play_pause">Play or pause</string>
     <string name="home_music_next">Next track</string>
+    <string name="home_badge_preparing">Preparing</string>
+    <string name="settings_rail_status_preparing">Preparing</string>
 </resources>

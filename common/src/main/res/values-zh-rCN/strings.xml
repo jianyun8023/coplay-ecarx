@@ -1037,4 +1037,6 @@
     <string name="home_music_prev">上一首</string>
     <string name="home_music_play_pause">播放或暂停</string>
     <string name="home_music_next">下一首</string>
+    <string name="home_badge_preparing">准备中</string>
+    <string name="settings_rail_status_preparing">准备中</string>
 </resources>
