@@ -17,7 +17,7 @@ internal fun awaitSettingsWork(done: () -> Boolean) {
     assertTrue("Settings background work did not finish", done())
 }
 
-internal fun CoPlayActivity.settingsIndexForTest(): List<CoPlayActivity.SettingsSearchResult> {
+internal fun CoPlayActivity.settingsIndexForTest(): List<SettingsSearchResult> {
     val index = lifecycleScope.async { buildSettingsSearchIndex() }
     awaitSettingsWork { index.isCompleted }
     return runBlocking { index.await() }

@@ -187,10 +187,10 @@ class SimplifiedSettingsUiTest {
 
     @Test fun searchFindsTheSiriSwitchWithoutTheLearningList() {
         ReflectionHelpers.setField(activity, "settingsSectionFilter", null)
-        val result = CoPlayActivity.SettingsSearchResult(
+        val result = SettingsSearchResult(
             activity.getString(R.string.wheel_siri_key), SettingsCategory.VEHICLE)
         ReflectionHelpers.callInstanceMethod<Unit>(activity, "openSearchResult",
-            ReflectionHelpers.ClassParameter.from(CoPlayActivity.SettingsSearchResult::class.java, result))
+            ReflectionHelpers.ClassParameter.from(SettingsSearchResult::class.java, result))
         val siri = views(activity.window.decorView).filterIsInstance<TextView>().first {
             it.contentDescription == result.title
         }

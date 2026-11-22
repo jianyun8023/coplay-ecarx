@@ -182,11 +182,11 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var homeLinkValue: TextView? = null
     internal var homeNavigationCard: HomeNavigationCard? = null
     internal var homeMusicCard: HomeMusicCard? = null
-    private var railStatusDot: View? = null
-    private var railStatusText: TextView? = null
-    private var railStatusSubText: TextView? = null
-    private var railStatusChevron: ImageView? = null
-    private var railFooterCard: LinearLayout? = null
+    internal var railStatusDot: View? = null
+    internal var railStatusText: TextView? = null
+    internal var railStatusSubText: TextView? = null
+    internal var railStatusChevron: ImageView? = null
+    internal var railFooterCard: LinearLayout? = null
     internal val homeVehicle = HomeVehicleController(this, { palette }, { appNight }, { appDialogContext() }, { appDialogBuilder() })
     private var lastHomeGlance: CarPlayGlance.Snapshot? = null
     private var lastHomeMedia: CarPlayMediaSession.NowPlayingUiSnapshot? = null
@@ -229,22 +229,22 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     private var testToneTrack: AudioTrack? = null
     private var toneStop: Runnable? = null
     internal var exportButton: Button? = null
-    private var rootScroll: ScrollView? = null
-    private var settingsRailScroll: ScrollView? = null
+    internal var rootScroll: ScrollView? = null
+    internal var settingsRailScroll: ScrollView? = null
     // Kept across renders so a rebuilt rail starts at the spacing that last fitted.
-    private var settingsRailSpacing = SettingsLayoutPolicy.RailSpacing(SettingsLayoutPolicy.RAIL_ITEM_DP, SettingsLayoutPolicy.RAIL_GAP_DP)
+    internal var settingsRailSpacing = SettingsLayoutPolicy.RailSpacing(SettingsLayoutPolicy.RAIL_ITEM_DP, SettingsLayoutPolicy.RAIL_GAP_DP)
     private var reconnectBar: View? = null
-    private var readinessCard: LinearLayout? = null
-    private var settingsSearchBox: EditText? = null
-    private var settingsSearchPopup: PopupWindow? = null
-    private var settingsSearchIndex: List<SettingsSearchResult>? = null
+    internal var readinessCard: LinearLayout? = null
+    internal var settingsSearchBox: EditText? = null
+    internal var settingsSearchPopup: PopupWindow? = null
+    internal var settingsSearchIndex: List<SettingsSearchResult>? = null
     internal var settingsSearchQuery = ""
-    private var settingsSearchExpanded = false
-    private var settingsSearchJob: Job? = null
-    private var searchIndexJobs: MutableList<Job>? = null
-    private val settingsQueryJobs = mutableListOf<Job>()
-    private var settingsSearchRestoreFocus = false
-    private var renderedReadiness: SettingsReadiness? = null
+    internal var settingsSearchExpanded = false
+    internal var settingsSearchJob: Job? = null
+    internal var searchIndexJobs: MutableList<Job>? = null
+    internal val settingsQueryJobs = mutableListOf<Job>()
+    internal var settingsSearchRestoreFocus = false
+    internal var renderedReadiness: SettingsReadiness? = null
     private var renderedPage: String? = null
     private var renderedSettingsCategory: SettingsCategory? = null
     private var pendingScrollY: Int? = null
@@ -635,7 +635,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         ViewCompat.requestApplyInsets(window.decorView)
     }
 
-    private val isExpandedSettingsLayout: Boolean
+    internal val isExpandedSettingsLayout: Boolean
         get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     private data class FocusSnapshot(
@@ -985,674 +985,8 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         content.addView(inflateHomeCockpitScreen(isCompactLayout), LinearLayout.LayoutParams(-1, -1))
     }
 
-    private fun expandedSettingsShell(header: View, categoryScroll: ScrollView) = SettingsShell(
-        context = this,
-        palette = palette,
-        header = header,
-        reconnect = reconnectBar(),
-        destinations = settingsRail(),
-        pane = categoryScroll,
-        railHeightChanged = ::fitSettingsRail,
-        railFooter = settingsRailFooter(),
-    ).also { settingsRailScroll = it.rail }
 
-    private fun settingsRailFooter(): View = column().apply {
-        setPadding(dp(12), dp(10), dp(12), dp(12))
-        val pill = row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(54)
-            setPadding(dp(14), dp(10), dp(12), dp(10))
-            foreground = focusRing(12)
-            val dot = View(this@CoPlayActivity).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(MUTED)
-                }
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }.also { railStatusDot = it }
-            val textCol = column().apply {
-                val primary = label(getString(R.string.settings_rail_status_standby), 14, MUTED, true).apply {
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                }.also { railStatusText = it }
-                val sub = label("", 12, MUTED).apply {
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    visibility = View.GONE
-                }.also { railStatusSubText = it }
-                addView(primary)
-                addView(sub)
-            }
-            val chevron = ImageView(this@CoPlayActivity).apply {
-                setImageResource(R.drawable.ic_dp_chevron)
-                imageTintList = ColorStateList.valueOf(READY)
-                visibility = View.GONE
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }.also { railStatusChevron = it }
-            addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(10) })
-            addView(textCol, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(chevron, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginStart = dp(6) })
-            setOnClickListener {
-                if (CarPlayBackgroundSession.hasSession()) openProjection()
-            }
-        }.also { railFooterCard = it }
-        addView(pill, LinearLayout.LayoutParams(-1, -2))
-    }
-
-    private fun settingsRail(): LinearLayout = column().apply {
-        if (!isExpandedSettingsLayout) {
-            background = rounded(SURFACE, BORDER)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-        }
-        SettingsInformationArchitecture.primaryCategories.forEach { category ->
-            addView(settingsRailDestination(category), matchButton(0, settingsRailSpacing.itemDp).apply {
-                bottomMargin = if (category == SettingsInformationArchitecture.primaryCategories.last()) 0 else dp(settingsRailSpacing.gapDp)
-            })
-        }
-    }
-
-    private fun settingsRailDestinations(): ViewGroup? =
-        ((settingsRailScroll?.getChildAt(0) as? ViewGroup)?.getChildAt(0)) as? ViewGroup
-
-    /** Fits every destination into the [heightPx] the rail now gets, so none sits behind the dock. */
-    private fun fitSettingsRail(heightPx: Int) {
-        val destinations = settingsRailDestinations() ?: return
-        val spacing = SettingsLayoutPolicy.railSpacing(heightPx / resources.displayMetrics.density, destinations.childCount)
-        if (spacing == settingsRailSpacing && destinations.getChildAt(0)?.layoutParams?.height == dp(spacing.itemDp)) return
-        settingsRailSpacing = spacing
-        for (index in 0 until destinations.childCount) {
-            (destinations.getChildAt(index).layoutParams as LinearLayout.LayoutParams).apply {
-                height = dp(spacing.itemDp)
-                bottomMargin = if (index == destinations.childCount - 1) 0 else dp(spacing.gapDp)
-            }
-        }
-        destinations.requestLayout()
-    }
-
-    private fun settingsRailDestination(category: SettingsCategory): View {
-        val selected = settingsCategory == category || category == SettingsCategory.ABOUT &&
-            settingsCategory in setOf(SettingsCategory.ADVANCED, SettingsCategory.DIAGNOSTICS, SettingsCategory.LANGUAGE)
-        val title = settingsCategoryTitle(category)
-        return row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            isClickable = true
-            isFocusable = true
-            isSelected = selected
-            foreground = focusRing(12)
-            contentDescription = getString(R.string.settings_open_category, title)
-            background = android.graphics.drawable.RippleDrawable(
-                ColorStateList.valueOf(RIPPLE),
-                GradientDrawable().apply {
-                    setColor(if (selected) RAIL_SELECTED else Color.TRANSPARENT)
-                    cornerRadius = dp(12).toFloat()
-                    if (selected) setStroke(dp(1), RAIL_SELECTED_BORDER)
-                },
-                null,
-            )
-            setPadding(dp(8), 0, dp(12), 0)
-            addView(View(this@CoPlayActivity).apply {
-                background = GradientDrawable().apply {
-                    setColor(if (selected) ACCENT else Color.TRANSPARENT)
-                    cornerRadius = dp(2).toFloat()
-                }
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(4), dp(34)).apply { marginEnd = dp(10) })
-            addView(ImageView(this@CoPlayActivity).apply {
-                setImageResource(settingsCategoryIcon(category))
-                imageTintList = ColorStateList.valueOf(if (selected) ACCENT else TEXT)
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(12) })
-            addView(label(title, 16, if (selected) ACCENT else TEXT, true,
-                centreGlyphs = usesChineseGlyphAlignment(resources.configuration.locales[0].language, title)),
-                LinearLayout.LayoutParams(0, -1, 1f))
-            setOnClickListener {
-                openSettingsCategory(category)
-            }
-        }
-    }
-
-    private fun settingsCategoryIcon(category: SettingsCategory): Int = when (category) {
-        SettingsCategory.OVERVIEW -> R.drawable.ic_dp_overview
-        SettingsCategory.CONNECTION -> R.drawable.ic_dp_connection
-        SettingsCategory.DISPLAY -> R.drawable.ic_dp_display
-        SettingsCategory.AUDIO -> R.drawable.ic_dp_audio
-        SettingsCategory.NAVIGATION -> R.drawable.ic_dp_navigation
-        SettingsCategory.VEHICLE -> R.drawable.ic_dp_car
-        SettingsCategory.DIAGNOSTICS -> R.drawable.ic_dp_diagnostics
-        SettingsCategory.ADVANCED -> R.drawable.ic_dp_advanced
-        SettingsCategory.LANGUAGE -> R.drawable.ic_dp_language
-        SettingsCategory.ABOUT -> R.drawable.ic_dp_about
-    }
-
-    private fun settingsCategoryTitle(category: SettingsCategory): String = getString(when (category) {
-        SettingsCategory.OVERVIEW -> R.string.settings_overview
-        SettingsCategory.CONNECTION -> R.string.connection
-        SettingsCategory.DISPLAY -> R.string.settings_display
-        SettingsCategory.AUDIO -> R.string.audio
-        SettingsCategory.NAVIGATION -> R.string.settings_navigation_cluster
-        SettingsCategory.VEHICLE -> R.string.settings_vehicle_controls
-        SettingsCategory.DIAGNOSTICS -> R.string.diagnostics
-        SettingsCategory.ADVANCED -> R.string.settings_advanced
-        SettingsCategory.LANGUAGE -> R.string.language_section_title
-        SettingsCategory.ABOUT -> R.string.settings_system_about
-    })
-
-    private fun settingsCategoryContent(content: LinearLayout) {
-        when (settingsCategory) {
-            SettingsCategory.OVERVIEW -> connectionSettings(content)
-            SettingsCategory.CONNECTION -> connectionSettings(content)
-            SettingsCategory.DISPLAY -> displaySettings(content)
-            SettingsCategory.AUDIO -> audioSettings(content)
-            SettingsCategory.NAVIGATION -> navigationSettings(content)
-            SettingsCategory.VEHICLE -> vehicleSettings(content)
-            SettingsCategory.DIAGNOSTICS -> diagnosticsSettings(content)
-            SettingsCategory.ADVANCED -> advancedSettings(content)
-            SettingsCategory.LANGUAGE -> {
-                settingsPageTitle(content, getString(R.string.language_section_title))
-                renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.LANGUAGE))
-            }
-            SettingsCategory.ABOUT -> about(content)
-        }
-    }
-
-    private fun currentReadiness() = SettingsReadiness.of(
-        setupError = setupError != null,
-        active = CarPlayBackgroundSession.active,
-        running = CarPlayBackgroundSession.hasSession(),
-        wireless = AirPlayPersistence.loadWirelessEnabled(this),
-        phoneChosen = CoPlayPreferences.phoneAddress(this) != null,
-        hotspotSetupNeeded = AirPlayPersistence.loadWirelessHotspotMode(this) == WirelessHotspotMode.MANUAL &&
-            carHotspotDetailsMissing(),
-    )
-
-    private fun refreshReadiness() {
-        val card = readinessCard ?: return
-        val state = currentReadiness()
-        if (state == renderedReadiness) return
-        renderedReadiness = state
-        card.removeAllViews()
-        val title = getString(when (state) {
-            SettingsReadiness.SETUP_ERROR, SettingsReadiness.HOTSPOT_SETUP -> R.string.setup_needs_attention
-            SettingsReadiness.CONNECTED -> R.string.carplay_connected
-            SettingsReadiness.CONNECTING -> R.string.connecting_to_your_iphone
-            SettingsReadiness.CHOOSE_IPHONE -> R.string.settings_choose_iphone_title
-            SettingsReadiness.READY_WIRELESS, SettingsReadiness.READY_USB -> R.string.ready
-        })
-        val detail = when (state) {
-            SettingsReadiness.SETUP_ERROR -> setupError.orEmpty()
-            SettingsReadiness.HOTSPOT_SETUP -> getString(R.string.save_the_name_and_password_from_the_car_s_hotspot_settings)
-            SettingsReadiness.CONNECTED -> getString(R.string.settings_ready_connected)
-            SettingsReadiness.CONNECTING -> getString(R.string.settings_connecting_description)
-            SettingsReadiness.CHOOSE_IPHONE -> getString(R.string.settings_choose_iphone_description)
-            SettingsReadiness.READY_WIRELESS -> getString(R.string.settings_ready_wireless, CoPlayPreferences.phoneName(this))
-            SettingsReadiness.READY_USB -> getString(R.string.settings_ready_usb)
-        }
-        val tint = when {
-            state.needsAction -> WARNING
-            state == SettingsReadiness.CONNECTED -> READY
-            else -> TEXT
-        }
-        val bannerRow = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        val textCol = column()
-        textCol.addView(label(title, 20, tint, true))
-        textCol.addView(label(detail, 14, MUTED).apply { setPadding(0, dp(4), 0, 0) })
-        bannerRow.addView(textCol, LinearLayout.LayoutParams(0, -2, 1f))
-        val action: Button? = when (state) {
-            SettingsReadiness.CHOOSE_IPHONE -> button(getString(R.string.settings_choose_iphone_action), true) {
-                choosePhone()
-            }
-            SettingsReadiness.SETUP_ERROR -> button(getString(R.string.settings_mfi_identity_import), true) {
-                pendingMfiIdentityFile = null
-                chooseMfiIdentityFiles()
-            }
-            else -> null
-        }
-        action?.let { btn ->
-            btn.textSize = 15f
-            btn.setPadding(dp(20), 0, dp(20), 0)
-            bannerRow.addView(
-                btn,
-                LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(16) },
-            )
-        }
-        card.addView(bannerRow)
-    }
-
-    private fun openSettingsCategory(category: SettingsCategory) {
-        setSearchKeyboard(settingsSearchBox, false)
-        clearSettingsSearchState()
-        settingsCategory = category
-        render()
-    }
-
-    private fun settingsPageTitle(content: LinearLayout, title: String) {
-        content.addView(label(title, if (isExpandedSettingsLayout) 28 else 24, TEXT, true))
-        content.addView(space(SETTINGS_BLOCK_GAP_DP))
-    }
-
-    private fun connectionSettings(content: LinearLayout) {
-        settingsPageTitle(content, getString(R.string.connection))
-        val readiness = card()
-        readinessCard = readiness
-        renderedReadiness = null
-        refreshReadiness()
-        content.addView(readiness, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(SETTINGS_BLOCK_GAP_DP) })
-        renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.CONNECTION))
-    }
-
-    private fun displaySettings(content: LinearLayout) {
-        settingsPageTitle(content, getString(R.string.settings_display))
-        renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.DISPLAY))
-    }
-
-    fun nightModeChoices() = carPlayNightModeChoices(AirPlayPersistence.isEcarxHeadUnit(this))
-
-    fun nightModeLabels(modes: List<CarPlayNightMode>) = modes.map { mode ->
-        getString(when (mode) {
-            CarPlayNightMode.SYSTEM -> R.string.carplay_night_system
-            CarPlayNightMode.AMBIENT -> R.string.carplay_night_ambient
-            CarPlayNightMode.VEHICLE -> R.string.carplay_night_vehicle
-            CarPlayNightMode.DAY -> R.string.carplay_night_day
-            CarPlayNightMode.NIGHT -> R.string.carplay_night_night
-            CarPlayNightMode.SCHEDULE -> R.string.carplay_night_schedule
-        })
-    }
-
-    private fun audioSettings(content: LinearLayout) {
-        settingsPageTitle(content, getString(R.string.audio))
-        renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.AUDIO))
-    }
-
-    private fun navigationSettings(content: LinearLayout) {
-        settingsPageTitle(content, getString(R.string.settings_navigation_cluster))
-        renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.NAVIGATION))
-    }
-
-    private fun vehicleSettings(content: LinearLayout) {
-        settingsPageTitle(content, getString(R.string.settings_vehicle_controls))
-        renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.VEHICLE))
-    }
-
-    private fun diagnosticsSettings(content: LinearLayout) {
-        settingsPageTitle(content, getString(R.string.diagnostics))
-        renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.DIAGNOSTICS))
-    }
-
-    fun showPermissionCheck() {
-        val body = column().apply { setPadding(dp(GROUP_GAP_DP), dp(CONTROL_GAP_DP), dp(GROUP_GAP_DP), dp(CONTROL_GAP_DP)) }
-        fun refresh() {
-            body.removeAllViews()
-            fun row(title: String, value: String, color: Int) {
-                body.addView(LinearLayout(this).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(NOTE_LINE_GAP_DP), 0, dp(NOTE_LINE_GAP_DP))
-                    addView(label(title, 16, TEXT), LinearLayout.LayoutParams(0, -2, 1f))
-                    addView(label(value, 16, color), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(SETTINGS_CONTROL_INSET_DP) })
-                })
-            }
-            fun access(title: Int, granted: Boolean) = row(getString(title),
-                getString(if (granted) R.string.settings_permission_granted else R.string.settings_permission_denied),
-                if (granted) READY else WARNING)
-            val snapshot = PermissionDiagnosticSnapshot.read(this)
-            body.addView(label(getString(R.string.settings_permission_uid, snapshot.uid), 14, MUTED))
-            val signature = when (snapshot.signature) {
-                PackageManager.SIGNATURE_MATCH -> R.string.settings_permission_signature_match
-                PackageManager.SIGNATURE_UNKNOWN_PACKAGE -> R.string.settings_permission_unknown
-                else -> R.string.settings_permission_signature_mismatch
-            }
-            row(getString(R.string.settings_permission_signature), getString(signature),
-                if (snapshot.signature == PackageManager.SIGNATURE_MATCH) READY else WARNING)
-            body.addView(label(getString(R.string.settings_permission_access), 18, TEXT).apply { setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, dp(NOTE_ATTACH_GAP_DP)) })
-            snapshot.access.forEach { (permission, granted) ->
-                access(when (permission) {
-                    UsbPermissionSetup.Permission.ACCESSIBILITY -> R.string.settings_permission_usb_service
-                    UsbPermissionSetup.Permission.USAGE -> R.string.settings_permission_usage
-                    UsbPermissionSetup.Permission.OVERLAY -> R.string.settings_permission_overlay
-                }, granted)
-            }
-            access(R.string.settings_permission_wheel_service, snapshot.wheelAllowed)
-            row(getString(R.string.settings_permission_wheel_connection),
-                getString(if (snapshot.wheelConnected) R.string.settings_permission_connected else R.string.settings_permission_disconnected),
-                if (snapshot.wheelConnected) READY else MUTED)
-            body.addView(label(getString(R.string.settings_permission_manifest), 18, TEXT).apply { setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, dp(NOTE_ATTACH_GAP_DP)) })
-            snapshot.permissions.forEach { permission ->
-                val status = when (permission.state) {
-                    PermissionDiagnosticSnapshot.State.GRANTED -> R.string.settings_permission_granted
-                    PermissionDiagnosticSnapshot.State.DENIED -> R.string.settings_permission_denied
-                    PermissionDiagnosticSnapshot.State.UNAVAILABLE -> R.string.settings_permission_unavailable
-                    PermissionDiagnosticSnapshot.State.UNKNOWN -> R.string.settings_permission_unknown
-                }
-                val color = when (permission.state) {
-                    PermissionDiagnosticSnapshot.State.GRANTED -> READY
-                    PermissionDiagnosticSnapshot.State.DENIED, PermissionDiagnosticSnapshot.State.UNKNOWN -> WARNING
-                    PermissionDiagnosticSnapshot.State.UNAVAILABLE -> MUTED
-                }
-                row(permission.name.removePrefix("android.permission."), getString(status), color)
-            }
-        }
-        refresh()
-        val dialog = appDialogBuilder().setTitle(R.string.settings_permission_check)
-            .setView(ScrollView(appDialogContext()).apply { addView(body) })
-            .setNeutralButton(R.string.settings_permission_refresh, null)
-            .setPositiveButton(R.string.close, null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener { refresh() }
-        }
-        dialog.show()
-    }
-
-    internal data class SettingsSearchResult(val title: String, val category: SettingsCategory)
-
-    // Views stay on main; yield between categories and await their background capability queries.
-    internal suspend fun buildSettingsSearchIndex(): List<SettingsSearchResult> {
-        // Category names first, so a card that only links to a category cannot claim its name.
-        val categories = SettingsInformationArchitecture.primaryCategories
-        val index = categories.associateByTo(linkedMapOf(), ::settingsCategoryTitle)
-        for (category in categories) {
-            val selected = settingsCategory
-            val liveReadiness = readinessCard
-            val liveRenderedReadiness = renderedReadiness
-            val liveExport = exportButton
-            val liveCarButton = carButtonCard
-            val titles = mutableListOf(settingsCategoryTitle(category))
-            val jobs = mutableListOf<Job>()
-            try {
-                settingsCategory = category
-                searchIndexSink = titles
-                searchIndexJobs = jobs
-                settingsCategoryContent(column())
-            } finally {
-                searchIndexSink = null
-                searchIndexJobs = null
-                settingsCategory = selected
-                readinessCard = liveReadiness
-                renderedReadiness = liveRenderedReadiness
-                exportButton = liveExport
-                carButtonCard = liveCarButton
-            }
-            jobs.joinAll()
-            titles.forEach { index.putIfAbsent(it, category) }
-            delay(16)
-        }
-        return index.map { SettingsSearchResult(it.key, it.value) }
-    }
-
-    private fun startSettingsSearchIndex() {
-        if (settingsSearchIndex != null || settingsSearchJob?.isActive == true) return
-        settingsSearchJob = lifecycleScope.launch {
-            settingsSearchIndex = buildSettingsSearchIndex()
-            showSettingsSearchResults()
-        }
-    }
-
-    fun <T> settingsQuery(parent: LinearLayout, read: () -> T, build: (LinearLayout, T) -> Unit) {
-        val target = column()
-        parent.addView(target)
-        val titles = searchIndexSink
-        val job = lifecycleScope.launch {
-            val value = withContext(Dispatchers.IO) { runCatching(read) }.getOrElse {
-                Log.w("CoPlay", "Settings query failed", it)
-                return@launch
-            }
-            val previous = searchIndexSink
-            try {
-                searchIndexSink = titles
-                build(target, value)
-                // The card was normalized before this group existed; give its rows the same gaps.
-                normalizeSpacing(target, isCard = false)
-            } finally {
-                searchIndexSink = previous
-            }
-        }
-        (searchIndexJobs ?: settingsQueryJobs).add(job)
-    }
-
-    private fun searchSettings(index: List<SettingsSearchResult>, query: String): List<SettingsSearchResult> {
-        val words = query.trim().lowercase(Locale.getDefault()).split(Regex("\\s+")).filter(String::isNotEmpty)
-        if (words.isEmpty()) return emptyList()
-        return index.filter { result ->
-            val haystack = "${result.title} ${settingsCategoryTitle(result.category)}".lowercase(Locale.getDefault())
-            words.all(haystack::contains)
-        }
-    }
-
-    private fun openSearchResult(result: SettingsSearchResult) {
-        setSearchKeyboard(settingsSearchBox, false)
-        clearSettingsSearchState()
-        if (result.category == SettingsCategory.AUDIO) audioTuningExpanded = true
-        openSettingsCategory(result.category)
-        val scroll = rootScroll ?: return
-        lifecycleScope.launch {
-            settingsQueryJobs.toList().joinAll()
-            if (rootScroll !== scroll) return@launch
-            val match = descendants(scroll).filterIsInstance<TextView>().firstOrNull {
-                it.text.toString() == result.title || it.text.startsWith(result.title + VALUE_SEPARATOR)
-            } ?: return@launch
-            val target = generateSequence<View>(match) { it.parent as? View }.firstOrNull { it.isClickable } ?: match
-            scroll.doOnLayout {
-                var top = 0
-                var view: View? = target
-                while (view != null && view !== scroll) { top += view.top; view = view.parent as? View }
-                scroll.smoothScrollTo(0, (top - dp(24)).coerceAtLeast(0))
-                target.requestFocus()
-                target.isPressed = true
-                handler.postDelayed({ target.isPressed = false }, SEARCH_HIGHLIGHT_MILLIS)
-            }
-        }
-    }
-
-    private fun descendants(view: View): Sequence<View> = sequence {
-        yield(view)
-        if (view is ViewGroup) for (i in 0 until view.childCount) yieldAll(descendants(view.getChildAt(i)))
-    }
-
-    /**
-     * The settings header search box; matches drop down under it as the driver types.
-     * Indexing leaves this editor and its keyboard input connection in place.
-     */
-    private fun settingsSearchField(compact: Boolean): EditText = SettingsSearchEditText(this).apply {
-        settingsSearchBox = this
-        setSingleLine()
-        hint = getString(R.string.settings_search_hint)
-        contentDescription = getString(R.string.settings_search)
-        textSize = if (compact) 16f else 18f
-        setTextColor(TEXT)
-        setHintTextColor(MUTED)
-        // The editor scrolls long text sideways and its drawing canvas scrolls with it, but Android
-        // draws the background unscrolled. The icon and focus ring live there, so they stay put
-        // without compensating for scroll or for the text's vertical centring.
-        val iconSize = headerIconSize(compact)
-        val icon = getDrawable(R.drawable.ic_dp_search)?.mutate()?.apply { setTint(MUTED) }
-        background = android.graphics.drawable.LayerDrawable(
-            listOfNotNull(buttonShape(BUTTON, BORDER), icon, buttonFocusRing()).toTypedArray(),
-        ).apply {
-            if (icon != null) {
-                setLayerGravity(1, Gravity.START or Gravity.CENTER_VERTICAL)
-                setLayerSize(1, iconSize, iconSize)
-                setLayerInsetRelative(1, dp(16), 0, 0, 0)
-            }
-        }
-        gravity = Gravity.CENTER_VERTICAL or Gravity.START
-        includeFontPadding = false
-        setPaddingRelative(dp(16) + if (icon != null) iconSize + dp(10) else 0, 0, dp(16), 0)
-        inputType = android.text.InputType.TYPE_CLASS_TEXT
-        // Landscape head units would otherwise cover the results with a full-screen editor.
-        imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI or
-            android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
-        // Touch focus waits for a tap, so opening settings never focuses the box or raises the keyboard.
-        isFocusableInTouchMode = settingsSearchRestoreFocus
-        setText(settingsSearchQuery)
-        setSelection(text.length)
-        setOnClickListener {
-            if (!isFocusableInTouchMode) {
-                isFocusableInTouchMode = true
-                requestFocus()
-                setSearchKeyboard(this, true)
-            }
-            showSettingsSearchResults()
-        }
-        setOnFocusChangeListener { _, focused -> if (focused) showSettingsSearchResults() }
-        setOnEditorActionListener { _, actionId, event ->
-            val search = actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
-                event?.keyCode == KeyEvent.KEYCODE_ENTER
-            if (!search) return@setOnEditorActionListener false
-            if (event == null || event.action == KeyEvent.ACTION_DOWN) settingsSearchResults().firstOrNull()?.let(::openSearchResult)
-            true
-        }
-        doAfterTextChanged { onSettingsSearchChanged(this) }
-        // The keyboard resizes the window, not this field, so follow window layouts. A listener added
-        // here would join the window's observer and outlive every rebuilt field; register it only
-        // while this field is attached.
-        val followWindow = android.view.ViewTreeObserver.OnGlobalLayoutListener {
-            if (settingsSearchBox === this && settingsSearchPopup?.isShowing == true) {
-                positionSettingsSearchResults(this, settingsSearchPopup!!)
-            }
-        }
-        addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(view: View) = view.viewTreeObserver.addOnGlobalLayoutListener(followWindow)
-            override fun onViewDetachedFromWindow(view: View) = view.viewTreeObserver.removeOnGlobalLayoutListener(followWindow)
-        })
-        if (settingsSearchRestoreFocus) {
-            settingsSearchRestoreFocus = false
-            post {
-                if (settingsSearchBox !== this) return@post
-                requestFocus()
-                setSearchKeyboard(this, true)
-                showSettingsSearchResults()
-            }
-        }
-    }
-
-    private fun onSettingsSearchChanged(box: EditText) {
-        if (box !== settingsSearchBox) return
-        settingsSearchQuery = box.text.toString()
-        if (settingsSearchQuery.isEmpty()) {
-            // Keep this search's index when the query is cleared. Closing search invalidates it.
-            settingsSearchPopup?.dismiss()
-            return
-        }
-        if (settingsSearchIndex != null) {
-            showSettingsSearchResults()
-            return
-        }
-        startSettingsSearchIndex()
-    }
-
-    private fun settingsSearchResults(): List<SettingsSearchResult> =
-        settingsSearchIndex?.let { searchSettings(it, settingsSearchQuery) }.orEmpty()
-
-    private fun showSettingsSearchResults() {
-        val box = settingsSearchBox ?: return
-        if (settingsSearchIndex == null || settingsSearchQuery.isBlank() || !box.isAttachedToWindow) {
-            settingsSearchPopup?.dismiss()
-            return
-        }
-        val results = settingsSearchResults()
-        val list = column().apply { setPadding(dp(8), dp(8), dp(8), dp(8)) }
-        if (results.isEmpty()) {
-            list.addView(label(getString(R.string.settings_search_empty), 15, MUTED).apply {
-                setPadding(dp(12), dp(12), dp(12), dp(12))
-            })
-        }
-        results.forEach { list.addView(settingsSearchRow(it)) }
-        val existing = settingsSearchPopup?.takeIf { it.isShowing }
-        val scroll = (existing?.contentView as? ScrollView) ?: ScrollView(this)
-        scroll.removeAllViews()
-        scroll.addView(list)
-        if (existing != null) {
-            positionSettingsSearchResults(box, existing)
-            return
-        }
-        settingsSearchPopup = PopupWindow(scroll, box.width, 0, false).apply {
-            setBackgroundDrawable(rounded(SURFACE, BORDER))
-            elevation = dp(8).toFloat()
-            // Tapping elsewhere closes the list and keeps the query; tapping the box reopens it.
-            isOutsideTouchable = true
-            inputMethodMode = PopupWindow.INPUT_METHOD_NEEDED
-            // The list is placed in screen coordinates. Android 10 made this call public; before it the
-            // same switch is setLayoutInScreenEnabled, and calling the new name stops the app.
-            if (Build.VERSION.SDK_INT >= 29) setIsLaidOutInScreen(true)
-            else runCatching {
-                PopupWindow::class.java.getMethod("setLayoutInScreenEnabled", Boolean::class.javaPrimitiveType)
-                    .invoke(this, true)
-            }
-            positionSettingsSearchResults(box, this)
-        }
-    }
-
-    private fun positionSettingsSearchResults(box: EditText, popup: PopupWindow) {
-        val visible = android.graphics.Rect()
-        box.getWindowVisibleDisplayFrame(visible)
-        val location = IntArray(2)
-        box.getLocationOnScreen(location)
-        val top = location[1] + box.height + dp(SETTINGS_SEARCH_RESULTS_GAP_DP)
-        val width = minOf(box.width, visible.width())
-        val maxHeight = minOf(
-            visible.bottom - top,
-            dp(if (resources.configuration.screenHeightDp < 600)
-                SETTINGS_SEARCH_RESULTS_SHORT_HEIGHT_DP else SETTINGS_SEARCH_RESULTS_HEIGHT_DP),
-        )
-        // Never let Android flip the list above its anchor and cover the field.
-        if (width <= 0 || maxHeight <= 0) {
-            popup.dismiss()
-            return
-        }
-        val left = location[0].coerceIn(visible.left, visible.right - width)
-        val content = popup.contentView
-        content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST))
-        val height = content.measuredHeight.coerceIn(1, maxHeight)
-        if (popup.isShowing) {
-            popup.update(left, top, width, height)
-        } else {
-            popup.width = width
-            popup.height = height
-            popup.showAtLocation(box.rootView, Gravity.TOP or Gravity.LEFT, left, top)
-        }
-    }
-
-    private fun settingsSearchRow(result: SettingsSearchResult): View = column().apply {
-        val category = settingsCategoryTitle(result.category)
-        isClickable = true
-        isFocusable = true
-        contentDescription = "${result.title}, $category"
-        foreground = android.graphics.drawable.LayerDrawable(arrayOf(
-            android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), null, null), focusRing(12)))
-        minimumHeight = dp(56)
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(12), dp(8), dp(12), dp(8))
-        addView(label(result.title, 17, TEXT, true))
-        addView(label(category, 13, MUTED))
-        setOnClickListener { openSearchResult(result) }
-    }
-
-    private fun closeSettingsSearch() {
-        val box = settingsSearchBox
-        setSearchKeyboard(box, false)
-        clearSettingsSearchState()
-        box?.clearFocus()
-        render()
-        descendants(window.decorView).firstOrNull { it.tag == SETTINGS_SEARCH_BUTTON_TAG }?.requestFocus()
-    }
-
-    private fun clearSettingsSearchState() {
-        settingsSearchJob?.cancel()
-        settingsSearchJob = null
-        settingsSearchQuery = ""
-        settingsSearchExpanded = false
-        settingsSearchIndex = null
-        settingsSearchRestoreFocus = false
-        settingsSearchPopup?.dismiss()
-    }
-
-    private fun setSearchKeyboard(view: View?, show: Boolean) {
-        view ?: return
-        val keyboard = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-        if (show) keyboard.showSoftInput(view, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
-        else keyboard.hideSoftInputFromWindow(view.windowToken, 0)
-    }
-
-    private fun advancedSettings(content: LinearLayout) {
+    fun advancedSettings(content: LinearLayout) {
         settingsPageTitle(content, getString(R.string.settings_engineering_lab))
         val caution = card().apply {
             addView(label(getString(R.string.settings_advanced_caution_title), 18, WARNING, true))
@@ -1664,7 +998,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.ADVANCED))
     }
 
-    private fun renderSections(
+    fun renderSections(
         content: LinearLayout,
         sections: Set<SettingsSection>,
     ) {
@@ -1678,7 +1012,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     }
 
 
-    private fun about(content: LinearLayout) {
+    fun about(content: LinearLayout) {
         settingsPageTitle(content, getString(R.string.settings_system_about))
         section(content, getString(R.string.about_ecarx_edition_version, displayVersion()), R.drawable.ic_dp_about) { card ->
             card.addView(label(getString(R.string.an_independent_carplay_receiver_for_android_head_units_wir), 15, MUTED))
@@ -2220,7 +1554,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
             if (PendingReconnect.isPending(CarPlayBackgroundSession.snapshot()?.controller)) View.VISIBLE else View.GONE
     }
 
-    private fun reconnectBar(): View = row().apply {
+    fun reconnectBar(): View = row().apply {
         gravity = Gravity.CENTER_VERTICAL
         background = CoPlaySurfaceViews.surfaceDrawable(this@CoPlayActivity, palette.warningSoft, WARNING, 12)
         setPadding(dp(18), dp(10), dp(12), dp(10))
@@ -3089,23 +2423,23 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         // Automatic launch timing lives in LaunchAutoConnectPolicy (no global fixed hotspot wait).
         private const val APPEARANCE_POLL_MILLIS = 2_000L
         internal const val APPEARANCE_BUTTON_TAG = "app_appearance_button"
-        private const val SETTINGS_SEARCH_BUTTON_TAG = "settings_search_button"
+        internal const val SETTINGS_SEARCH_BUTTON_TAG = "settings_search_button"
         private const val SETTINGS_HEADER_COMPACT_GAP_DP = 8
         private const val SETTINGS_HEADER_GAP_DP = 12
-        private const val SETTINGS_SEARCH_RESULTS_GAP_DP = 6
-        private const val SETTINGS_SEARCH_RESULTS_SHORT_HEIGHT_DP = 200
-        private const val SETTINGS_SEARCH_RESULTS_HEIGHT_DP = 380
-        private const val SEARCH_HIGHLIGHT_MILLIS = 900L
+        internal const val SETTINGS_SEARCH_RESULTS_GAP_DP = 6
+        internal const val SETTINGS_SEARCH_RESULTS_SHORT_HEIGHT_DP = 200
+        internal const val SETTINGS_SEARCH_RESULTS_HEIGHT_DP = 380
+        internal const val SEARCH_HIGHLIGHT_MILLIS = 900L
         private const val SPACER = "spacer"
         private const val SEGMENT_LABEL = "segment_label"
         internal const val CONTROL_HEIGHT_DP = 60
         internal const val CONTROL_GAP_DP = 12
-        private const val GROUP_GAP_DP = 20
-        private const val NOTE_LINE_GAP_DP = 4
+        internal const val GROUP_GAP_DP = 20
+        internal const val NOTE_LINE_GAP_DP = 4
         internal const val NOTE_ATTACH_GAP_DP = 6
         internal const val SETTINGS_BLOCK_GAP_DP = 16
         /** The inset a control uses for its text, so a note below it lines up instead of starting at 0. */
-        private const val SETTINGS_CONTROL_INSET_DP = 16
+        internal const val SETTINGS_CONTROL_INSET_DP = 16
         /** Gap under an explanatory note, so it never touches the next control. */
         private const val SETTINGS_NOTE_GAP_DP = 12
     }
