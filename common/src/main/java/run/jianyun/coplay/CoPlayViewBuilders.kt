@@ -13,6 +13,9 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.core.view.doOnLayout
+import android.widget.Switch
+import run.jianyun.coplay.settings.SettingsTheme
+import run.jianyun.coplay.settings.SettingsWidgets
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import kotlin.math.roundToInt
@@ -92,6 +95,8 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
 
     private companion object {
         private const val SPACER = "spacer"
+        private const val SETTINGS_CONTROL_INSET_DP = 16
+        private const val SETTINGS_NOTE_GAP_DP = 12
     }
 
     protected fun headerIconSize(compact: Boolean) = dp(if (compact) 20 else 24)
@@ -197,4 +202,30 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
     // Remote and D-pad users need to see where they are; touch mode never shows it.
     protected fun matchButton(top: Int = 0, height: Int = 68) = LinearLayout.LayoutParams(-1, dp(height)).apply { topMargin = dp(top) }
     protected fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)); tag = SPACER }
+    protected fun toggle(parent: LinearLayout, title: String, description: String, value: Boolean, enabled: Boolean = true, save: (Boolean) -> Unit): Switch {
+        searchIndexSink?.add(title)
+        val result = SettingsWidgets.createSwitchRow(
+            context = this,
+            label = title,
+            description = description,
+            checked = value,
+            theme = SettingsTheme.card(palette),
+            contentDescription = title,
+            enabled = enabled,
+            onChanged = save,
+        )
+        parent.addView(result.rowView)
+        return result.switch
+    }
+
+    /**
+     * The one-line explanation under a choice row: same 16 dp inset as the control's text so the two
+     * line up, and a bottom gap so the note does not touch the control below it.
+     */
+    protected fun choiceNote(value: String) = label(value, 13, MUTED).apply {
+        setPadding(
+            dp(SETTINGS_CONTROL_INSET_DP), 0,
+            dp(SETTINGS_CONTROL_INSET_DP), dp(SETTINGS_NOTE_GAP_DP),
+        )
+    }
 }

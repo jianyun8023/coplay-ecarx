@@ -5633,21 +5633,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         })
     }
 
-    private fun toggle(parent: LinearLayout, title: String, description: String, value: Boolean, enabled: Boolean = true, save: (Boolean) -> Unit): Switch {
-        searchIndexSink?.add(title)
-        val result = SettingsWidgets.createSwitchRow(
-            context = this,
-            label = title,
-            description = description,
-            checked = value,
-            theme = SettingsTheme.card(palette),
-            contentDescription = title,
-            enabled = enabled,
-            onChanged = save,
-        )
-        parent.addView(result.rowView)
-        return result.switch
-    }
     // Save music rhythm only after the vehicle audio interface is reachable.
     private fun ambientBrightnessText(level: Int): String =
         if (level <= 0) getString(R.string.settings_ambient_minimum) else getString(R.string.settings_ambient_brightness_value, level)
@@ -5694,16 +5679,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         parent.addView(button, matchButton(0, 60)); parent.addView(space(12))
     }
 
-    /**
-     * The one-line explanation under a choice row: same 16 dp inset as the control's text so the two
-     * line up, and a bottom gap so the note does not touch the control below it.
-     */
-    private fun choiceNote(value: String) = label(value, 13, MUTED).apply {
-        setPadding(
-            dp(SETTINGS_CONTROL_INSET_DP), 0,
-            dp(SETTINGS_CONTROL_INSET_DP), dp(SETTINGS_NOTE_GAP_DP),
-        )
-    }
 
     /**
      * One vertical rhythm for every card, whatever margins each control builder chose:
