@@ -108,8 +108,7 @@ class ExistingWifiSettingsTest {
 
     private fun controls(): List<View> {
         val parent = LinearLayout(activity)
-        CoPlayActivity::class.java.getDeclaredMethod("wirelessLinkControls", LinearLayout::class.java)
-            .apply { isAccessible = true }.invoke(activity, parent)
+        activity.wirelessLinkControls(parent)
         activity.setContentView(parent)
         return descendants(parent).toList()
     }

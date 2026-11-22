@@ -36,8 +36,7 @@ class WheelKeysSettingsScreenshotsTest {
         MediaSessionSettings.setWheelSiriEnabled(activity, true)
         try {
             val row = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-            CoPlayActivity::class.java.getDeclaredMethod("wheelKeysSettings", LinearLayout::class.java)
-                .apply { isAccessible = true }.invoke(activity, row)
+            activity.wheelKeysSettings(row)
             val texts = allViews(row).filterIsInstance<TextView>()
                 .map { it.contentDescription?.toString() ?: it.text.toString() }
                 .toList()
@@ -73,8 +72,7 @@ class WheelKeysSettingsScreenshotsTest {
             for (enabled in listOf(true, false)) {
                 MediaSessionSettings.setWheelSiriEnabled(activity, enabled)
                 val row = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-                CoPlayActivity::class.java.getDeclaredMethod("wheelKeysSettings", LinearLayout::class.java)
-                    .apply { isAccessible = true }.invoke(activity, row)
+                activity.wheelKeysSettings(row)
                 val texts = allViews(row).filterIsInstance<TextView>().map { it.text.toString() }.toList()
                 assertTrue(texts.any { it.contains(activity.getString(R.string.wheel_siri_key)) })
                 assertTrue(texts.any { it.startsWith(activity.getString(R.string.settings_hy_siri_key) + " · ") } == enabled)
@@ -104,8 +102,7 @@ class WheelKeysSettingsScreenshotsTest {
             if (granted) org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.READ_LOGS)
             else org.robolectric.Shadows.shadowOf(app).denyPermissions(android.Manifest.permission.READ_LOGS)
             val row = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-            CoPlayActivity::class.java.getDeclaredMethod("wheelKeysSettings", LinearLayout::class.java)
-                .apply { isAccessible = true }.invoke(activity, row)
+            activity.wheelKeysSettings(row)
             val buttonExists = allViews(row).filterIsInstance<TextView>()
                 .any { it.text == activity.getString(R.string.settings_hy_siri_grant_failed) }
             assertTrue(buttonExists == !granted)

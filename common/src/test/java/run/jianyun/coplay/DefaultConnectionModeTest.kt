@@ -115,8 +115,7 @@ class DefaultConnectionModeTest {
         val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         val controls = LinearLayout(activity)
-        CoPlayActivity::class.java.getDeclaredMethod("connectionSettings", LinearLayout::class.java)
-            .apply { isAccessible = true }.invoke(activity, controls)
+        activity.connectionSettings(controls)
         fun descendants(view: View): List<View> = listOf(view) +
             if (view is ViewGroup) (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()
         val button = descendants(controls).filterIsInstance<Button>().single {

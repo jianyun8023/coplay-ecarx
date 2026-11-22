@@ -62,10 +62,8 @@ class ConnectionDiagnosticsTest {
         run.jianyun.coplay.network.CarHotspotSettings.setEnabled(app, false)
         val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()
         ReflectionHelpers.setField(activity, "setupError", "Private setup details")
-        val connect = CoPlayActivity::class.java.getDeclaredMethod("connectWithSource", Boolean::class.javaPrimitiveType,
-            Source::class.java).apply { isAccessible = true }
-        connect.invoke(activity, true, Source.PHONE_ACL)
-        connect.invoke(activity, true, Source.APP_LAUNCH)
+        activity.connectWithSource(true, Source.PHONE_ACL)
+        activity.connectWithSource(true, Source.APP_LAUNCH)
         val report = ConnectionDiagnostics.report(app)
         assertTrue(report.contains("source=PHONE_ACL event=CONNECT_ENTERED"))
         assertTrue(report.contains("source=APP_LAUNCH event=SETUP_BLOCKED"))

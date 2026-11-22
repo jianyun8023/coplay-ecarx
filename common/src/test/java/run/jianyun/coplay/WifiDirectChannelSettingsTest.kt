@@ -137,8 +137,7 @@ class WifiDirectChannelSettingsTest {
     }
 
     private fun controls() = LinearLayout(activity).also {
-        CoPlayActivity::class.java.getDeclaredMethod("wirelessLinkControls", LinearLayout::class.java)
-            .apply { isAccessible = true }.invoke(activity, it)
+        activity.wirelessLinkControls(it)
     }
 
     private fun channelControl(view: View): Button? {

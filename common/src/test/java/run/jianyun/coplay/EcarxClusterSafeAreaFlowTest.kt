@@ -232,8 +232,7 @@ class EcarxClusterSafeAreaFlowTest {
             setOf(SettingsSection.ECARX_CLUSTER_DISPLAY))
         return LinearLayout(settings).apply {
             orientation = LinearLayout.VERTICAL
-            settings.javaClass.getDeclaredMethod("allSettingsSections", LinearLayout::class.java)
-                .apply { isAccessible = true }.invoke(settings, this)
+            settings.allSettingsSections(this)
         }
     }
 

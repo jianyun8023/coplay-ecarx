@@ -23,12 +23,8 @@ class NightModeDialogsTest {
     @Test fun numericDialogsKeepNaturalHeightWhenResetting() {
         val a = Robolectric.buildActivity(CoPlayActivity::class.java).get()
         val parent = LinearLayout(a)
-        val integer = CoPlayActivity::class.java.declaredMethods.first { it.name == "nightDelaySettingControl" }
-        integer.isAccessible = true
-        val threshold = CoPlayActivity::class.java.getDeclaredMethod("ambientLightThresholdControl", LinearLayout::class.java)
-        threshold.isAccessible = true
-        threshold.invoke(a, parent)
-        integer.invoke(a, parent, R.string.ambient_delay_title, R.string.ambient_delay_hint,
+        a.ambientLightThresholdControl(parent)
+        a.nightDelaySettingControl(parent, R.string.ambient_delay_title, R.string.ambient_delay_hint,
             0..60, 2, R.string.ambient_delay_summary, { 13 }, false, { _: Int -> })
         for (index in listOf(0,2)) {
             parent.getChildAt(index).performClick()

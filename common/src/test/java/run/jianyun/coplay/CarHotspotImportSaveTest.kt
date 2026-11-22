@@ -57,8 +57,7 @@ class CarHotspotImportSaveTest {
 
     private fun editCredentials(): AlertDialog {
         val parent = LinearLayout(activity)
-        CoPlayActivity::class.java.getDeclaredMethod("wirelessLinkControls", LinearLayout::class.java)
-            .apply { isAccessible = true }.invoke(activity, parent)
+        activity.wirelessLinkControls(parent)
         activity.setContentView(parent)
         descendants(parent).filterIsInstance<Button>().first { it.text.startsWith("Edit saved hotspot") }.performClick()
         shadowOf(Looper.getMainLooper()).idle()

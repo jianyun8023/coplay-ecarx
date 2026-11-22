@@ -191,7 +191,7 @@ class ManualHotspotControlsTest {
         val f = Fixture()
         f.click(R.string.settings_manual_hotspot_off); f.confirm()
         org.robolectric.util.ReflectionHelpers.setField(f.activity, "manualHotspotControls", f.controls)
-        f.activity.javaClass.getDeclaredMethod("openProjection").apply { isAccessible = true }.invoke(f.activity)
+        f.activity.openProjection()
         assertNull(shadowOf(f.activity).nextStartedActivity)
         assertTrue(f.controls.isBusy)
         f.controls.close(); f.finishWork()

@@ -60,8 +60,7 @@ class FactoryHicarSettingsTest {
 
     private fun settings(): LinearLayout = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
-        activity.javaClass.getDeclaredMethod("allSettingsSections", LinearLayout::class.java)
-            .apply { isAccessible = true }.invoke(activity, this)
+        activity.allSettingsSections(this)
         awaitSettingsWork {
             activity.lifecycleScope.coroutineContext[Job]!!.children.none { it.isActive }
         }

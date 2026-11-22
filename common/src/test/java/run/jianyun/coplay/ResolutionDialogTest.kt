@@ -27,9 +27,7 @@ class ResolutionDialogTest {
         val a = Robolectric.buildActivity(CoPlayActivity::class.java).get()
         val parent = LinearLayout(a)
         var saved = 56
-        val integer = CoPlayActivity::class.java.declaredMethods.first { it.name == "resolutionSettingControl" }
-        integer.isAccessible = true
-        integer.invoke(a, parent, R.string.resolution, R.string.custom_resolution_hint,
+        a.resolutionSettingControl(parent, R.string.resolution, R.string.custom_resolution_hint,
             CarPlayDisplayScale.MIN_PERCENT..CarPlayDisplayScale.MAX_PERCENT, 100,
             R.string.custom_resolution_summary, { saved }, false, { value: Int -> saved = value })
         for (index in listOf(0)) {
