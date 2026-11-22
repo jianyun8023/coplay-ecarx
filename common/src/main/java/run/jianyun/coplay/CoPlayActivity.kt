@@ -72,6 +72,7 @@ import run.jianyun.coplay.network.CarHotspotConfigRead
 import run.jianyun.coplay.network.CarHotspotConfigWrite
 import run.jianyun.coplay.network.CarHotspotSavedCredentials
 import run.jianyun.coplay.network.CarHotspotSettings
+import run.jianyun.coplay.network.CarHotspotStatus
 import run.jianyun.coplay.network.CarHotspotTethering
 import run.jianyun.coplay.network.CarWifiClientGuard
 import run.jianyun.coplay.network.HotspotCredentials
@@ -88,7 +89,18 @@ import run.jianyun.coplay.update.BackgroundUpdateScheduler
 import run.jianyun.coplay.update.UpdateAvailability
 import run.jianyun.coplay.update.UpdateMirror
 import run.jianyun.coplay.update.UpdateRelease
+import run.jianyun.coplay.glance.CarPlayGlance
+import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
+import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
+import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.home.HomeMusicCard
+import run.jianyun.coplay.ui.home.HomeNavigationCard
 import run.jianyun.coplay.ui.home.HomePane
+import run.jianyun.coplay.ui.home.HomeVehicleBasicsCard
+import run.jianyun.coplay.ui.home.HomeVehicleMetric
+import run.jianyun.coplay.ui.home.HomeVehicleMetricPickerDialog
+import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
+import run.jianyun.coplay.ui.settings.MaxWidthSettingsContainer
 import run.jianyun.coplay.ui.settings.SettingsShell
 import java.io.File
 import java.text.SimpleDateFormat
@@ -146,7 +158,40 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private var status: TextView? = null
     private var homeCardTitle: TextView? = null
     private var homeConnectionHint: TextView? = null
+    private var homeConnectedHint: TextView? = null
     private var homeLastProblem: TextView? = null
+    private var homeStatusDot: View? = null
+    private var homeStatusBadgeText: TextView? = null
+    private var homeStatusBadge: LinearLayout? = null
+    private var homeHeroMedallion: CockpitHeroMedallionView? = null
+    private var homeDeviceValue: TextView? = null
+    private var homeLinkValue: TextView? = null
+    private var homeNavigationCard: HomeNavigationCard? = null
+    private var homeMusicCard: HomeMusicCard? = null
+    private var homeVehicleCard: HomeVehicleBasicsCard? = null
+    private var railStatusDot: View? = null
+    private var railStatusText: TextView? = null
+    private var railStatusSubText: TextView? = null
+    private var railStatusChevron: ImageView? = null
+    private var railFooterCard: LinearLayout? = null
+    private var homeVehicleTelemetry: HomeVehicleTelemetry? = null
+    private var homeVehicleSnapshot = HomeVehicleTelemetry.Snapshot()
+    private var homeVehiclePickerDialog: AlertDialog? = null
+    private val homeGlanceListener: (CarPlayGlance.Snapshot) -> Unit = { snapshot ->
+        handler.post {
+            if (!isFinishing && !isDestroyed) {
+                homeNavigationCard?.bind(snapshot)
+                homeMusicCard?.bind(CarPlayMediaSession.uiSnapshot(), snapshot)
+            }
+        }
+    }
+    private val homeMediaListener: (CarPlayMediaSession.NowPlayingUiSnapshot) -> Unit = { media ->
+        handler.post {
+            if (!isFinishing && !isDestroyed) {
+                homeMusicCard?.bind(media, CarPlayGlance.snapshot())
+            }
+        }
+    }
     private var connectButton: Button? = null
     private var disconnectButton: Button? = null
     private var lastRunning: Boolean? = null
@@ -403,9 +448,21 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         CenterMapOverlay.onCoPlayScreenShown()
         LauncherBubble.attach(this)
         LauncherBubble.onAppScreenShown()
+        CarPlayGlance.addListener(homeGlanceListener)
+        CarPlayMediaSession.addUiListener(homeMediaListener)
+        val currentGlance = CarPlayGlance.snapshot()
+        homeNavigationCard?.bind(currentGlance)
+        homeMusicCard?.bind(CarPlayMediaSession.uiSnapshot(), currentGlance)
+        ensureHomeVehicleTelemetry().start()
+        refreshHomeVehicleCard()
     }
 
     override fun onStop() {
+        CarPlayGlance.removeListener(homeGlanceListener)
+        CarPlayMediaSession.removeUiListener(homeMediaListener)
+        homeVehicleTelemetry?.stop()
+        homeVehiclePickerDialog?.dismiss()
+        homeVehiclePickerDialog = null
         cancelUsbPermissionSetup()
         clusterSafeAreaDialog?.dismiss()
         startupHotspotCancelled = true
@@ -498,6 +555,12 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     override fun onDestroy() {
+        CarPlayGlance.removeListener(homeGlanceListener)
+        CarPlayMediaSession.removeUiListener(homeMediaListener)
+        homeVehicleTelemetry?.stop()
+        homeVehicleTelemetry = null
+        homeVehiclePickerDialog?.dismiss()
+        homeVehiclePickerDialog = null
         invalidateCarHotspotConfig()
         settingsSearchPopup?.dismiss()
         appearanceObserverRemoval?.invoke()
@@ -608,7 +671,10 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
             (settingsSearchExpanded && settingsSearchBox?.hasFocus() == true)
         settingsSearchBox = null
         if (page != "settings") clearSettingsSearchState()
-        status = null; homeLastProblem = null; connectButton = null; disconnectButton = null; lastRunning = null; carButtonCard = null
+        status = null; homeConnectionHint = null; homeConnectedHint = null; homeLastProblem = null; connectButton = null; disconnectButton = null; lastRunning = null; carButtonCard = null
+        homeStatusDot = null; homeStatusBadgeText = null; homeStatusBadge = null; homeHeroMedallion = null
+        homeDeviceValue = null; homeLinkValue = null; homeNavigationCard = null; homeMusicCard = null; homeVehicleCard = null
+        railStatusDot = null; railStatusText = null; railStatusSubText = null; railStatusChevron = null; railFooterCard = null
         reconnectBar = null
         readinessCard = null
         exportButton = null
@@ -616,13 +682,46 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val scroll = ScrollView(this).apply { setBackgroundColor(BG); isFillViewport = true; clipToPadding = false }
         rootScroll = scroll
         val content = column()
-        scroll.addView(content)
         val header = if (page == "settings") settingsHeader(compact) else standardHeader(compact)
         val root: View = if (page == "settings" && isExpandedSettingsLayout) {
-            content.setPadding(0, 0, 0, dp(32))
+            content.setPadding(dp(28), dp(22), dp(28), dp(36))
+            scroll.addView(
+                MaxWidthSettingsContainer(this).apply {
+                    addView(
+                        content,
+                        LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ),
+                    )
+                },
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER_HORIZONTAL,
+                ),
+            )
             settingsCategoryContent(content)
             expandedSettingsShell(header, scroll)
+        } else if (page == "home" && !compact) {
+            scroll.addView(content)
+            content.setPadding(dp(32), dp(24), dp(32), dp(28))
+            home(content)
+            column().apply {
+                setBackgroundColor(BG)
+                addView(
+                    column().apply {
+                        setBackgroundColor(palette.railSurface)
+                        setPadding(dp(28), dp(14), dp(28), dp(14))
+                        addView(header)
+                    },
+                    LinearLayout.LayoutParams(-1, -2),
+                )
+                addView(CoPlaySurfaceViews.dividerView(this@CoPlayActivity, palette))
+                addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            }
         } else {
+            scroll.addView(content)
             if (compact) content.setPadding(dp(12), dp(10), dp(12), dp(12))
             else content.setPadding(dp(32), dp(24), dp(32), dp(32))
             content.addView(header)
@@ -727,23 +826,41 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun standardHeader(compact: Boolean): LinearLayout = row().apply {
         gravity = Gravity.CENTER_VERTICAL
+        val controlHeight = dp(if (compact) 44 else 50)
         val logoSize = dp(if (compact) 30 else 36)
         addView(ImageView(this@CoPlayActivity).apply {
             setImageResource(R.drawable.ic_coplay)
             contentDescription = getString(R.string.carplay)
         }, LinearLayout.LayoutParams(logoSize, logoSize))
-        addView(label(getString(R.string.diplay), if (compact) 20 else 26, TEXT, true,
-            centreGlyphs = resources.configuration.locales[0].language != "zh").apply {
+        val titleRow = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(if (compact) dp(8) else dp(12), 0, 0, 0)
-        }, LinearLayout.LayoutParams(0, if (compact) dp(44) else dp(52), 1f))
-        addView(appearanceButton(), LinearLayout.LayoutParams(dp(if (compact) 44 else 52), dp(if (compact) 44 else 52)).apply {
-            marginEnd = dp(if (compact) 8 else 12)
+            addView(
+                label(getString(R.string.diplay), if (compact) 20 else 25, TEXT, true,
+                    centreGlyphs = resources.configuration.locales[0].language != "zh"),
+                LinearLayout.LayoutParams(-2, controlHeight),
+            )
+        }
+        addView(titleRow, LinearLayout.LayoutParams(0, controlHeight, 1f))
+        addView(appearanceButton(), LinearLayout.LayoutParams(controlHeight, controlHeight).apply {
+            marginEnd = dp(if (compact) 8 else 10)
         })
+        if (page == "home") {
+            addView(
+                headerButton(getString(R.string.settings), R.drawable.ic_dp_controls, compact) {
+                    page = "settings"
+                    render()
+                },
+                LinearLayout.LayoutParams(-2, controlHeight).apply {
+                    marginEnd = dp(if (compact) 8 else 10)
+                },
+            )
+        }
         addView(headerButton(if (page == "home") getString(R.string.car_home) else getString(R.string.back),
             if (page == "home") R.drawable.ic_dp_car else R.drawable.ic_dp_back, compact) {
             if (page == "home") startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
             else navigateBack()
-        }, LinearLayout.LayoutParams(-2, if (compact) dp(44) else dp(52)))
+        }, LinearLayout.LayoutParams(-2, controlHeight))
     }
 
     private fun navigateBack() {
@@ -850,86 +967,263 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         tag = APPEARANCE_BUTTON_TAG
     }
 
+    private fun ensureHomeVehicleTelemetry(): HomeVehicleTelemetry =
+        homeVehicleTelemetry ?: HomeVehicleTelemetry(this) { snapshot ->
+            homeVehicleSnapshot = snapshot
+            refreshHomeVehicleCard()
+        }.also { homeVehicleTelemetry = it }
+
+    private fun refreshHomeVehicleCard() {
+        homeVehicleCard?.bind(
+            selectedMetrics = HomeVehicleMetric.loadSelected(this),
+            snapshot = homeVehicleSnapshot,
+            nightNow = appNight,
+        )
+    }
+
+    private fun openVehicleMetricsPicker() {
+        homeVehiclePickerDialog?.dismiss()
+        homeVehiclePickerDialog = HomeVehicleMetricPickerDialog.show(
+            context = appDialogContext(),
+            dialogBuilder = appDialogBuilder(),
+            palette = palette,
+            currentSelection = HomeVehicleMetric.loadSelected(this),
+        ) { chosen ->
+            HomeVehicleMetric.saveSelected(this, chosen)
+            refreshHomeVehicleCard()
+        }
+    }
+
+    private fun homeLinkSummary(wired: Boolean): String = if (wired) {
+        getString(R.string.home_link_usb)
+    } else when (AirPlayPersistence.loadWirelessHotspotMode(this)) {
+        WirelessHotspotMode.MANUAL -> {
+            val ssid = AirPlayPersistence.loadManualHotspotSsid(this).trim()
+            if (ssid.isNotEmpty()) "${getString(R.string.home_link_hotspot)} · $ssid"
+            else getString(R.string.home_link_hotspot)
+        }
+        WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> getString(R.string.home_link_local_hotspot)
+        WirelessHotspotMode.EXISTING_WIFI -> getString(R.string.home_link_existing_wifi)
+        WirelessHotspotMode.WIFI_P2P -> getString(R.string.home_link_p2p)
+    }
+
     private fun home(content: LinearLayout) {
         val compact = isCompactLayout
+        val landscape = !compact && resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+            resources.configuration.screenWidthDp >= 720
         fun homeButton(title: String, primary: Boolean, click: () -> Unit) = button(title, primary, click)
-        val card = card()
-        homeCardTitle = label(getString(R.string.wireless_carplay), 12, ACCENT, true).apply { letterSpacing = .12f }
-        card.addView(homeCardTitle)
-        status = label(getString(R.string.ready_when_you_are), 24, TEXT, true).apply { setPadding(0, dp(10), 0, dp(16)) }
-        card.addView(status)
-        connectButton = homeButton(getString(R.string.connect_phone), true) {
-            if (CarPlayBackgroundSession.hasSession()) openProjection()
-            else connect(true)
+
+        // Left column: Pure CarPlay-First Hero Stage (no quick settings/config clutter)
+        val connectionCard = card().apply {
+            if (!compact) setPadding(dp(28), dp(24), dp(28), dp(24))
         }
-        card.addView(connectButton, matchButton(height = if (compact) 54 else 68))
+        val identityInstalled = MfiIdentityStore.installed(noBackupFilesDir)
+        val startupProblem = hotspotStartupResult?.takeIf {
+            it != CarHotspotTethering.Result.READY && it != CarHotspotTethering.Result.CANCELLED &&
+                CarHotspotSettings.shouldEnable(this, true, AirPlayPersistence.loadWirelessHotspotMode(this)) &&
+                CarHotspotStatus.isEnabled(this) != true
+        }
+        val hasInlineWarningBanner = startupProblem != null || carHotspotOff() || !identityInstalled
+
+        // 1. Top Status Bar: Status pill left, MFi readiness & transport capsules right
+        val statusDot = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(ACCENT)
+            }
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }.also { homeStatusDot = it }
+        val badgeText = label(getString(R.string.home_badge_ready), 13, ACCENT, true).apply {
+            maxLines = 1
+        }.also { homeStatusBadgeText = it }
+        val statusBadge = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = CoPlaySurfaceViews.surfaceDrawable(
+                this@CoPlayActivity, palette.accentSoft, null, CoPlayUiTokens.PILL_RADIUS_DP,
+            )
+            addView(statusDot, LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(7) })
+            addView(badgeText, LinearLayout.LayoutParams(-2, -2))
+        }.also { homeStatusBadge = it }
+        homeCardTitle = CoPlaySurfaceViews.createTagChip(
+            context = this,
+            palette = palette,
+            label = getString(R.string.wireless_carplay),
+            textColor = MUTED,
+            fillColor = palette.button,
+            strokeColor = null,
+        )
+
+        val badgeRow = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(statusBadge, LinearLayout.LayoutParams(-2, -2))
+            addView(View(this@CoPlayActivity), LinearLayout.LayoutParams(0, 1, 1f))
+            if (identityInstalled && !compact) {
+                val readyBadge = row().apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(11), dp(6), dp(11), dp(6))
+                    background = CoPlaySurfaceViews.surfaceDrawable(
+                        this@CoPlayActivity, palette.successSoft, null, CoPlayUiTokens.PILL_RADIUS_DP,
+                    )
+                    addView(
+                        View(this@CoPlayActivity).apply {
+                            background = GradientDrawable().apply {
+                                shape = GradientDrawable.OVAL
+                                setColor(READY)
+                            }
+                        },
+                        LinearLayout.LayoutParams(dp(6), dp(6)).apply { marginEnd = dp(6) },
+                    )
+                    addView(label(getString(R.string.home_identity_ready), 12, READY, true))
+                }
+                addView(readyBadge, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+            }
+            addView(homeCardTitle, LinearLayout.LayoutParams(-2, -2))
+        }
+        connectionCard.addView(badgeRow, LinearLayout.LayoutParams(-1, -2))
+
+        // 2. Centered Iconic CarPlay Hero Stage (commanding visual focal point)
+        status = label(
+            getString(R.string.ready_when_you_are),
+            when {
+                compact -> 21
+                hasInlineWarningBanner -> 24
+                else -> 32
+            },
+            TEXT,
+            true,
+        ).apply {
+            gravity = if (landscape) Gravity.CENTER_HORIZONTAL else Gravity.START
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
         val connectionHint = when (AirPlayPersistence.loadWirelessHotspotMode(this)) {
             WirelessHotspotMode.EXISTING_WIFI -> getString(R.string.existing_wifi_hint)
             WirelessHotspotMode.MANUAL -> getString(R.string.hotspot_hint_manual)
             WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> getString(R.string.hotspot_hint_local)
             else -> getString(R.string.hotspot_hint_p2p)
         }
-        homeConnectionHint = if (compact) null else label(connectionHint, 15, MUTED).apply { setPadding(0, dp(14), 0, 0) }
-        homeConnectionHint?.let(card::addView)
+        homeConnectionHint = if (compact) null else label(connectionHint, if (hasInlineWarningBanner) 13 else 15, MUTED).apply {
+            gravity = if (landscape) Gravity.CENTER_HORIZONTAL else Gravity.START
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }
+        homeConnectedHint = if (compact) null else label(getString(R.string.home_connected_subtitle), if (hasInlineWarningBanner) 13 else 15, MUTED).apply {
+            gravity = if (landscape) Gravity.CENTER_HORIZONTAL else Gravity.START
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setLineSpacing(dp(3).toFloat(), 1f)
+            visibility = View.GONE
+        }
+
+        if (landscape && !compact) {
+            val medallionSize = dp(if (hasInlineWarningBanner) 104 else 212)
+            val medallion = CockpitHeroMedallionView(this, palette).also { homeHeroMedallion = it }
+            val heroStage = column().apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                addView(medallion, LinearLayout.LayoutParams(medallionSize, medallionSize))
+                addView(status, LinearLayout.LayoutParams(-1, -2).apply {
+                    topMargin = dp(if (hasInlineWarningBanner) 10 else 14)
+                })
+                homeConnectionHint?.let {
+                    addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+                }
+                homeConnectedHint?.let {
+                    addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+                }
+            }
+            connectionCard.addView(heroStage, LinearLayout.LayoutParams(-1, 0, 1f))
+        } else {
+            connectionCard.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+            homeConnectionHint?.let {
+                connectionCard.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            }
+            homeConnectedHint?.let {
+                connectionCard.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            }
+        }
+
         if (hotspotStartupRunning) {
-            card.addView(label(getString(when (hotspotStartupPhase) {
+            connectionCard.addView(label(getString(when (hotspotStartupPhase) {
                 CarHotspotSetup.Phase.STARTING -> R.string.settings_hotspot_starting
                 CarHotspotSetup.Phase.WAITING_FOR_NETWORK -> R.string.settings_hotspot_waiting_network
                 else -> R.string.settings_hotspot_checking
-            }), 15, MUTED))
-        }
-        val startupProblem = hotspotStartupResult?.takeIf {
-            it != CarHotspotTethering.Result.READY && it != CarHotspotTethering.Result.CANCELLED &&
-                CarHotspotSettings.shouldEnable(this, true, AirPlayPersistence.loadWirelessHotspotMode(this)) &&
-                run.jianyun.coplay.network.CarHotspotStatus.isEnabled(this) != true
+            }), 14, MUTED).apply {
+                gravity = if (landscape) Gravity.CENTER_HORIZONTAL else Gravity.START
+                setPadding(0, dp(6), 0, 0)
+            })
         }
         if (startupProblem != null) {
-            // On some units the access is allowed on Android's "Modify system settings" screen; ADB plays no part.
             val allowOnSystemScreen = startupProblem == CarHotspotTethering.Result.PERMISSION_REQUIRED &&
                 CarHotspotTethering.appStartSupported()
-            card.addView(label(if (allowOnSystemScreen) getString(R.string.settings_write_settings_missing)
-                else hotspotResultText(startupProblem), 15, WARNING))
-            if (!compact) card.addView(
+            connectionCard.addView(label(if (allowOnSystemScreen) getString(R.string.settings_write_settings_missing)
+                else hotspotResultText(startupProblem), 14, WARNING).apply { setPadding(0, dp(6), 0, 0) })
+            if (!compact) connectionCard.addView(
                 if (allowOnSystemScreen) homeButton(getString(R.string.settings_write_settings_allow), false) { openWriteSettingsAccess() }
                 else homeButton(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() },
-                matchButton(CONTROL_GAP_DP, 56))
+                matchButton(CONTROL_GAP_DP, 46),
+            )
         } else if (carHotspotOff()) {
-            // No name is saved before Connection setup, and the sentence that quotes it would show “”.
             val name = AirPlayPersistence.loadManualHotspotSsid(this)
             val off = if (name.isBlank()) getString(R.string.hotspot_details_off) else getString(R.string.msg_car_hotspot_off, name)
-            card.addView(label(off, 15, WARNING).apply { setPadding(0, dp(14), 0, 0) })
-            if (!compact) card.addView(homeButton(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() }, matchButton(CONTROL_GAP_DP, 56))
+            connectionCard.addView(label(off, 14, WARNING).apply { setPadding(0, dp(6), 0, 0) })
+            if (!compact) connectionCard.addView(
+                homeButton(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() },
+                matchButton(CONTROL_GAP_DP, 46),
+            )
         } else {
-            homeLastProblem = label("", 15, MUTED).apply { setPadding(0, dp(14), 0, 0) }.also(card::addView)
+            homeLastProblem = label("", 14, WARNING).apply {
+                gravity = if (landscape) Gravity.CENTER_HORIZONTAL else Gravity.START
+                setPadding(0, dp(6), 0, 0)
+                visibility = View.GONE
+            }.also(connectionCard::addView)
         }
-        card.addView(homeButton(chooseIphoneTitle(), false) { choosePhone() }, matchButton(if (compact) CONTROL_GAP_DP else 16, if (compact) 46 else 56))
-        disconnectButton = homeButton(getString(R.string.disconnect), false) {
-            disconnectButton?.isEnabled = false
-            CarPlayBackgroundSession.stop { runOnUiThread { refreshStatus() } }
-        }.apply { visibility = View.GONE }
-        card.addView(disconnectButton, matchButton(if (compact) CONTROL_GAP_DP else 16, if (compact) 46 else 56))
-        val right = card()
-        right.addView(homeButton(getString(R.string.connect_with_usb), false) { connect(false) },
-            matchButton(height = if (compact) 54 else 68))
-        right.addView(homeButton(getString(R.string.settings), false) { page = "settings"; render() },
-            matchButton(CONTROL_GAP_DP, if (compact) 54 else 68))
-        val identity = MfiIdentityStore.installed(noBackupFilesDir)
-        right.addView(label(displayVersion(), 14, MUTED), LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(SETTINGS_BLOCK_GAP_DP)
-        })
-        right.addView(label(getString(if (identity) R.string.home_identity_ready else R.string.home_identity_missing),
-            14, if (identity) palette.success else WARNING))
+
+        var setupErrorShownInCard = false
+        if (!identityInstalled) {
+            val alertRow = row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(10), dp(12), dp(10))
+                background = CoPlaySurfaceViews.surfaceDrawable(this@CoPlayActivity, palette.warningSoft, WARNING, 14)
+                val textCol = column().apply {
+                    addView(label(getString(R.string.home_identity_missing), 14, WARNING, true))
+                    setupError?.let { errorLine ->
+                        setupErrorShownInCard = true
+                        addView(label(errorLine, 12, MUTED).apply { setPadding(0, dp(2), 0, 0) })
+                    }
+                }
+                addView(textCol, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(
+                    CoPlaySurfaceViews.createTagChip(
+                        context = this@CoPlayActivity,
+                        palette = palette,
+                        label = getString(R.string.settings_mfi_identity_import),
+                        textColor = WARNING,
+                        fillColor = palette.surface,
+                        strokeColor = WARNING,
+                    ) {
+                        pendingMfiIdentityFile = null
+                        chooseMfiIdentityFiles()
+                    },
+                    LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) },
+                )
+            }
+            connectionCard.addView(alertRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
+        }
+
         updates.availableUpdate?.let { release ->
             val message = getString(R.string.update_available_home)
             val tint = { alpha: Int -> (WARNING and 0x00FFFFFF) or (alpha shl 24) }
             val chip = GradientDrawable().apply {
                 setColor(tint(0x26))
-                cornerRadius = dp(16).toFloat()
+                cornerRadius = dp(12).toFloat()
                 setStroke(dp(1), tint(0x80))
             }
-            right.addView(label(message, 14, WARNING, true).apply {
+            connectionCard.addView(label(message, 14, WARNING, true).apply {
                 gravity = Gravity.CENTER
-                minHeight = dp(60)
+                minHeight = dp(44)
                 setPadding(dp(12), dp(8), dp(12), dp(8))
                 isClickable = true
                 isFocusable = true
@@ -937,23 +1231,256 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 background = RippleDrawable(
                     ColorStateList.valueOf(RIPPLE),
                     chip,
+                    GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() },
+                )
+                foreground = focusRing(radiusDp = 12)
+                setOnClickListener { openAvailableUpdate(release) }
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
+        }
+
+        // 3. Pure CarPlay Connection Info Strip (Device + Link Mode — zero settings clutter)
+        val phoneName = CoPlayPreferences.phoneAddress(this)?.let {
+            CoPlayPreferences.phoneName(this)
+        } ?: getString(R.string.home_device_unselected)
+        val initialWired = HomeCardTransport.wired(
+            CarPlayBackgroundSession.hasSession(),
+            AirPlayPersistence.loadWirelessEnabled(this),
+        )
+
+        fun stripCell(iconRes: Int, caption: String, initialValue: String, onClick: () -> Unit): Pair<LinearLayout, TextView> {
+            val valueView = label(initialValue, if (compact) 14 else 15, TEXT, true).apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+            val cell = row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(if (compact) 54 else 66)
+                setPadding(dp(16), dp(10), dp(14), dp(10))
+                isClickable = true
+                isFocusable = true
+                background = RippleDrawable(
+                    ColorStateList.valueOf(RIPPLE),
+                    null,
                     GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(16).toFloat() },
                 )
-                foreground = focusRing(radiusDp = 16)
-                setOnClickListener { openAvailableUpdate(release) }
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+                foreground = focusRing(16)
+                setOnClickListener { onClick() }
+                addView(
+                    ImageView(this@CoPlayActivity).apply {
+                        setImageResource(iconRes)
+                        imageTintList = ColorStateList.valueOf(ACCENT)
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(12) },
+                )
+                val col = column().apply {
+                    addView(label(caption, 12, MUTED).apply { maxLines = 1 })
+                    addView(valueView, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
+                }
+                addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(
+                    ImageView(this@CoPlayActivity).apply {
+                        setImageResource(R.drawable.ic_dp_chevron)
+                        imageTintList = ColorStateList.valueOf(MUTED)
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginStart = dp(6) },
+                )
+            }
+            return cell to valueView
         }
-        content.addView(HomePane(this, card, right))
-        setupError?.let { content.addView(label(it, 16, WARNING).apply { setPadding(0, dp(16), 0, 0) }) }
+
+        val (deviceCell, deviceValueView) = stripCell(R.drawable.ic_dp_car, getString(R.string.home_detail_device), phoneName) {
+            choosePhone()
+        }
+        homeDeviceValue = deviceValueView
+        val (linkCell, linkValueView) = stripCell(R.drawable.ic_dp_connection, getString(R.string.home_detail_link), homeLinkSummary(initialWired)) {
+            page = "settings"
+            settingsCategory = SettingsCategory.CONNECTION
+            render()
+        }
+        homeLinkValue = linkValueView
+        val infoStrip = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = CoPlaySurfaceViews.glassTileDrawable(this@CoPlayActivity, palette, active = false, radiusDp = 16)
+            addView(deviceCell, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(
+                View(this@CoPlayActivity).apply {
+                    setBackgroundColor(palette.divider)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                LinearLayout.LayoutParams(dp(1).coerceAtLeast(1), dp(34)),
+            )
+            addView(linkCell, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        connectionCard.addView(infoStrip, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(SETTINGS_BLOCK_GAP_DP)
+        })
+
+        // 4. Commanding Bottom CarPlay Action Deck
+        connectButton = homeButton(getString(R.string.connect_phone), true) {
+            if (CarPlayBackgroundSession.hasSession()) openProjection()
+            else connect(true)
+        }.apply { textSize = if (compact) 17f else 20f }
+        connectionCard.addView(
+            connectButton,
+            matchButton(SETTINGS_BLOCK_GAP_DP, if (compact) 52 else 64),
+        )
+
+        val usbButton = homeButton(getString(R.string.connect_with_usb), false) { connect(false) }.apply {
+            action = true
+            text = getString(R.string.connect_with_usb)
+            textSize = 15f
+        }
+        disconnectButton = CoPlayButton(this).apply {
+            text = getString(R.string.disconnect)
+            textSize = 15f
+            style(CoPlayButtonKind.TONAL_DANGER, palette, overlay = false)
+            visibility = View.GONE
+            setOnClickListener {
+                disconnectButton?.isEnabled = false
+                CarPlayBackgroundSession.stop { runOnUiThread { refreshStatus() } }
+            }
+        }
+        val actionRow = row()
+        actionRow.addView(usbButton, LinearLayout.LayoutParams(0, dp(if (compact) 46 else 52), 1f))
+        actionRow.addView(
+            disconnectButton,
+            LinearLayout.LayoutParams(0, dp(if (compact) 46 else 52), 1f).apply { marginStart = dp(12) },
+        )
+        connectionCard.addView(actionRow, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(CONTROL_GAP_DP)
+        })
+
+        // Right column: Top split row [Live Navigation | Rich Now Playing Music] (45%) + 2x2 Vehicle Telemetry (55%)
+        val rightStack = column()
+        val navCard = HomeNavigationCard(
+            context = this,
+            palette = palette,
+            compact = compact,
+            onReturnToCarPlay = { if (CarPlayBackgroundSession.hasSession()) openProjection() },
+        ).also { homeNavigationCard = it }
+        val musicCard = HomeMusicCard(
+            context = this,
+            palette = palette,
+            compact = compact,
+            onReturnToCarPlay = { if (CarPlayBackgroundSession.hasSession()) openProjection() },
+            onMediaCommand = { command -> CarPlayMediaSession.dispatchUiMediaCommand(command) },
+        ).also { homeMusicCard = it }
+        val vehicleCard = HomeVehicleBasicsCard(
+            context = this,
+            palette = palette,
+            compact = compact,
+            onCustomize = ::openVehicleMetricsPicker,
+            onMetricClick = { metric ->
+                when (metric) {
+                    HomeVehicleMetric.DAY_NIGHT -> {
+                        AirPlayPersistence.saveAppAppearance(
+                            this,
+                            if (appNight) AppAppearance.LIGHT else AppAppearance.DARK,
+                        )
+                        rememberLaunchAppearance()
+                        requestAppearanceRender()
+                    }
+                    HomeVehicleMetric.LOCATION_SOURCE -> {
+                        page = "settings"
+                        settingsCategory = SettingsCategory.NAVIGATION
+                        render()
+                    }
+                    else -> openVehicleMetricsPicker()
+                }
+            },
+        ).also { homeVehicleCard = it }
+        if (landscape) {
+            val topMediaNavRow = row().apply {
+                addView(navCard, LinearLayout.LayoutParams(0, -1, 1f))
+                addView(musicCard, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(16) })
+            }
+            rightStack.addView(topMediaNavRow, LinearLayout.LayoutParams(-1, 0, 0.45f))
+            rightStack.addView(vehicleCard, LinearLayout.LayoutParams(-1, 0, 0.55f).apply {
+                topMargin = dp(GROUP_GAP_DP)
+            })
+        } else {
+            rightStack.addView(navCard, LinearLayout.LayoutParams(-1, -2))
+            rightStack.addView(musicCard, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(SETTINGS_BLOCK_GAP_DP)
+            })
+            rightStack.addView(vehicleCard, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(SETTINGS_BLOCK_GAP_DP)
+            })
+        }
+        refreshHomeVehicleCard()
+
+        val pane = HomePane(this, connectionCard, rightStack)
+        content.addView(
+            pane,
+            if (landscape) LinearLayout.LayoutParams(-1, 0, 1f)
+            else LinearLayout.LayoutParams(-1, -2),
+        )
+        if (!setupErrorShownInCard) {
+            setupError?.let { content.addView(label(it, 15, WARNING).apply { setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0) }) }
+        }
     }
 
     private fun expandedSettingsShell(header: View, categoryScroll: ScrollView) = SettingsShell(
-        this, BG, header, reconnectBar(), settingsRail(), categoryScroll, ::fitSettingsRail,
+        context = this,
+        palette = palette,
+        header = header,
+        reconnect = reconnectBar(),
+        destinations = settingsRail(),
+        pane = categoryScroll,
+        railHeightChanged = ::fitSettingsRail,
+        railFooter = settingsRailFooter(),
     ).also { settingsRailScroll = it.rail }
 
+    private fun settingsRailFooter(): View = column().apply {
+        setPadding(dp(12), dp(10), dp(12), dp(12))
+        val pill = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(54)
+            setPadding(dp(14), dp(10), dp(12), dp(10))
+            foreground = focusRing(12)
+            val dot = View(this@CoPlayActivity).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(MUTED)
+                }
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }.also { railStatusDot = it }
+            val textCol = column().apply {
+                val primary = label(getString(R.string.settings_rail_status_standby), 14, MUTED, true).apply {
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }.also { railStatusText = it }
+                val sub = label("", 12, MUTED).apply {
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    visibility = View.GONE
+                }.also { railStatusSubText = it }
+                addView(primary)
+                addView(sub)
+            }
+            val chevron = ImageView(this@CoPlayActivity).apply {
+                setImageResource(R.drawable.ic_dp_chevron)
+                imageTintList = ColorStateList.valueOf(READY)
+                visibility = View.GONE
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }.also { railStatusChevron = it }
+            addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(10) })
+            addView(textCol, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(chevron, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginStart = dp(6) })
+            setOnClickListener {
+                if (CarPlayBackgroundSession.hasSession()) openProjection()
+            }
+        }.also { railFooterCard = it }
+        addView(pill, LinearLayout.LayoutParams(-1, -2))
+    }
+
     private fun settingsRail(): LinearLayout = column().apply {
-        background = rounded(SURFACE, BORDER)
-        setPadding(dp(12), dp(12), dp(12), dp(12))
+        if (!isExpandedSettingsLayout) {
+            background = rounded(SURFACE, BORDER)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
         SettingsInformationArchitecture.primaryCategories.forEach { category ->
             addView(settingsRailDestination(category), matchButton(0, settingsRailSpacing.itemDp).apply {
                 bottomMargin = if (category == SettingsInformationArchitecture.primaryCategories.last()) 0 else dp(settingsRailSpacing.gapDp)
@@ -1102,18 +1629,30 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
             state == SettingsReadiness.CONNECTED -> READY
             else -> TEXT
         }
-        card.addView(label(title, 22, tint, true))
-        card.addView(label(detail, 15, MUTED).apply { setPadding(0, dp(6), 0, 0) })
-        when (state) {
-            SettingsReadiness.CHOOSE_IPHONE -> card.addView(button(getString(R.string.settings_choose_iphone_action), true) {
+        val bannerRow = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        val textCol = column()
+        textCol.addView(label(title, 20, tint, true))
+        textCol.addView(label(detail, 14, MUTED).apply { setPadding(0, dp(4), 0, 0) })
+        bannerRow.addView(textCol, LinearLayout.LayoutParams(0, -2, 1f))
+        val action: Button? = when (state) {
+            SettingsReadiness.CHOOSE_IPHONE -> button(getString(R.string.settings_choose_iphone_action), true) {
                 choosePhone()
-            }, matchButton(12, 56))
-            SettingsReadiness.SETUP_ERROR -> card.addView(button(getString(R.string.settings_mfi_identity_import), true) {
+            }
+            SettingsReadiness.SETUP_ERROR -> button(getString(R.string.settings_mfi_identity_import), true) {
                 pendingMfiIdentityFile = null
                 chooseMfiIdentityFiles()
-            }, matchButton(CONTROL_GAP_DP, CONTROL_HEIGHT_DP))
-            else -> Unit
+            }
+            else -> null
         }
+        action?.let { btn ->
+            btn.textSize = 15f
+            btn.setPadding(dp(20), 0, dp(20), 0)
+            bannerRow.addView(
+                btn,
+                LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(16) },
+            )
+        }
+        card.addView(bannerRow)
     }
 
     private fun openSettingsCategory(category: SettingsCategory) {
@@ -1124,7 +1663,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun settingsPageTitle(content: LinearLayout, title: String) {
-        content.addView(label(title, if (isExpandedSettingsLayout) 34 else 26, TEXT, true))
+        content.addView(label(title, if (isExpandedSettingsLayout) 28 else 24, TEXT, true))
         content.addView(space(SETTINGS_BLOCK_GAP_DP))
     }
 
@@ -1617,22 +2156,51 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         filteredSection(content, SettingsSection.MFI_IDENTITY,
             getString(R.string.settings_mfi_identity_title), R.drawable.ic_dp_connection) { card ->
             val installed = MfiIdentityStore.installed(noBackupFilesDir)
-            card.addView(label(getString(if (installed) R.string.home_identity_ready else R.string.home_identity_missing),
-                14, if (installed) palette.success else WARNING))
-            card.addView(button(getString(R.string.settings_mfi_identity_import), false) {
-                pendingMfiIdentityFile = null
-                chooseMfiIdentityFiles()
-            }, matchButton(SETTINGS_BLOCK_GAP_DP, CONTROL_HEIGHT_DP))
+            val statusRow = row().apply { gravity = Gravity.CENTER_VERTICAL }
+            statusRow.addView(
+                CoPlaySurfaceViews.createStatusBadge(
+                    context = this,
+                    label = getString(if (installed) R.string.home_identity_ready else R.string.home_identity_missing),
+                    dotColor = if (installed) READY else WARNING,
+                    textColor = if (installed) READY else WARNING,
+                    fillColor = if (installed) palette.successSoft else palette.warningSoft,
+                ),
+                LinearLayout.LayoutParams(-2, -2),
+            )
+            statusRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            statusRow.addView(
+                compactActionButton(getString(R.string.settings_mfi_identity_import), primary = !installed) {
+                    pendingMfiIdentityFile = null
+                    chooseMfiIdentityFiles()
+                },
+                LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(12) },
+            )
+            card.addView(statusRow)
         }
         filteredSection(content, SettingsSection.DIAGNOSTICS,
             getString(R.string.diagnostics), R.drawable.ic_dp_diagnostics) { card ->
-            card.addView(button(getString(R.string.settings_permission_check), false) { showPermissionCheck() }, matchButton(SETTINGS_BLOCK_GAP_DP, CONTROL_HEIGHT_DP))
+            val row1 = row()
+            row1.addView(
+                button(getString(R.string.settings_permission_check), false) { showPermissionCheck() }.apply { textSize = 16f },
+                LinearLayout.LayoutParams(0, dp(52), 1f),
+            )
             exportButton = button(if (exportInProgress) getString(R.string.saving_report) else getString(R.string.save_diagnostic_report), false) {
                 saveReportToDownloads()
-            }.apply { isEnabled = !exportInProgress }
-            card.addView(exportButton, matchButton(10, 60))
-            card.addView(button(getString(R.string.choose_save_location), false) { chooseReportDestination() }, matchButton(10, 60))
-            card.addView(button(getString(R.string.settings_report_on_phone), false) { openBackup() }, matchButton(10, 60))
+            }.apply { isEnabled = !exportInProgress; textSize = 16f }
+            row1.addView(exportButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(12) })
+            card.addView(row1)
+
+            val row2 = row()
+            row2.addView(
+                button(getString(R.string.choose_save_location), false) { chooseReportDestination() }.apply { textSize = 16f },
+                LinearLayout.LayoutParams(0, dp(52), 1f),
+            )
+            row2.addView(
+                button(getString(R.string.settings_report_on_phone), false) { openBackup() }.apply { textSize = 16f },
+                LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(12) },
+            )
+            card.addView(row2)
+
             val destination = getString(R.string.reports_save_to_downloads_diplay)
             card.addView(label(destination + getString(R.string.nothing_is_sent_automatically_protocol_payloads_and_creden), 14, MUTED).apply { setPadding(0, dp(12), 0, 0) })
 
@@ -1750,10 +2318,40 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
             scheduleTimeControl(scheduleControls, start = true)
             scheduleTimeControl(scheduleControls, start = false)
             card.addView(scheduleControls)
-            card.addView(button(getString(R.string.picture_adjustments), false) {
-                OwnScreenStart.start(this, CarPlayScreen.intent(this)
-                    .putExtra("picture_controls", true).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-            }, matchButton(0, 56).apply { bottomMargin = dp(24) })
+            val pictureRow = row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(60)
+                setPadding(dp(18), dp(12), dp(14), dp(12))
+                isClickable = true
+                isFocusable = true
+                background = RippleDrawable(
+                    ColorStateList.valueOf(RIPPLE),
+                    CoPlaySurfaceViews.surfaceDrawable(this@CoPlayActivity, palette.surfaceElevated, palette.divider, 12),
+                    GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() },
+                )
+                foreground = focusRing(12)
+                setOnClickListener {
+                    OwnScreenStart.start(this@CoPlayActivity, CarPlayScreen.intent(this@CoPlayActivity)
+                        .putExtra("picture_controls", true).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                }
+                val infoCol = column().apply {
+                    addView(label(getString(R.string.picture_adjustments), 17, TEXT, true))
+                    addView(label(getString(R.string.quick_control_subtitle_picture), 14, MUTED).apply {
+                        setPadding(0, dp(2), 0, 0)
+                    })
+                }
+                addView(infoCol, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(
+                    ImageView(this@CoPlayActivity).apply {
+                        setImageResource(R.drawable.ic_dp_chevron)
+                        imageTintList = ColorStateList.valueOf(ACCENT)
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginStart = dp(12) },
+                )
+            }
+            searchIndexSink?.add(getString(R.string.picture_adjustments))
+            card.addView(pictureRow)
             carPlaySizeControl(card)
             resolutionSettingControl(
                 card, R.string.resolution, R.string.custom_resolution_hint,
@@ -1764,10 +2362,24 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
             )
             frameRateControl(card)
             carPlayDockControl(card)
-            toggle(card, getString(R.string.full_screen), getString(R.string.settings_full_screen_description),
-                AirPlayPersistence.loadHideTopBar(this) && AirPlayPersistence.loadHideBottomBar(this)) { enabled ->
-                AirPlayPersistence.saveHideSystemBars(this, enabled)
-                applyFullscreenMode()
+            addSystemBarControls(
+                hideTopBar = AirPlayPersistence.loadHideTopBar(this),
+                hideBottomBar = AirPlayPersistence.loadHideBottomBar(this),
+                onHideTopBarChanged = { enabled ->
+                    AirPlayPersistence.saveHideTopBar(this, enabled)
+                    applyFullscreenMode()
+                },
+                onHideBottomBarChanged = { enabled ->
+                    AirPlayPersistence.saveHideBottomBar(this, enabled)
+                    applyFullscreenMode()
+                },
+            ) { labelRes, checked, onChanged ->
+                val descriptionRes = if (labelRes == R.string.hide_the_status_bar) {
+                    R.string.settings_hide_status_bar_description
+                } else {
+                    R.string.settings_hide_navigation_bar_description
+                }
+                toggle(card, getString(labelRes), getString(descriptionRes), checked, save = onChanged)
             }
         }
         if (settingsSectionFilter?.contains(SettingsSection.ECARX_CLUSTER_DISPLAY) != false &&
@@ -2018,28 +2630,57 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         filteredSection(content, SettingsSection.PERMISSIONS_AND_HELP,
             getString(R.string.permissions_and_connection_help), R.drawable.ic_dp_permissions) { card ->
-            card.addView(label(getString(R.string.nearby_devices_connects_your_iphone_microphone_enables_sir), 16, MUTED))
-            card.addView(button(getString(R.string.app_permissions), false) { openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }, matchButton(16, 60))
-            card.addView(button(getString(R.string.bluetooth_settings), false) { openBluetoothSettings() }, matchButton(10, 60))
-            card.addView(button(getString(R.string.wireless_connection_help), false) { wirelessHelp() }, matchButton(10, 60))
+            card.addView(label(getString(R.string.nearby_devices_connects_your_iphone_microphone_enables_sir), 15, MUTED))
+            val actions = row()
+            actions.addView(
+                button(getString(R.string.app_permissions), false) { openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }.apply { textSize = 15f },
+                LinearLayout.LayoutParams(0, dp(52), 1f),
+            )
+            actions.addView(
+                button(getString(R.string.bluetooth_settings), false) { openBluetoothSettings() }.apply { textSize = 15f },
+                LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(10) },
+            )
+            actions.addView(
+                button(getString(R.string.wireless_connection_help), false) { wirelessHelp() }.apply { textSize = 15f },
+                LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(10) },
+            )
+            card.addView(actions)
         }
         languageSettings(content)
     }
 
     private fun about(content: LinearLayout) {
         settingsPageTitle(content, getString(R.string.settings_system_about))
-        section(content, getString(R.string.about_ecarx_edition_version, displayVersion())) { card ->
-            card.addView(label(getString(R.string.an_independent_carplay_receiver_for_android_head_units_wir), 17, TEXT))
+        section(content, getString(R.string.about_ecarx_edition_version, displayVersion()), R.drawable.ic_dp_about) { card ->
+            card.addView(label(getString(R.string.an_independent_carplay_receiver_for_android_head_units_wir), 15, MUTED))
             if (UpdateAvailability.enabled(this)) {
-                card.addView(updateRow())
-                installedNotesRow(card)
+                val build = appBuildNumber()
+                val installedNotes = UpdateAvailability.installedNotes(this, build)
+                val notesCollapsed = !updates.installedNotesShown || (installedNotes == null && !updates.installedNotesLoading)
+                val canPairButtons = (updates.updateStage == CoPlayUpdates.Stage.IDLE || updates.updateStage == CoPlayUpdates.Stage.FAILED) &&
+                    notesCollapsed && updates.updateMessage == null && !updates.installedNotesShown
+                if (canPairButtons) {
+                    val actionPair = row()
+                    actionPair.addView(
+                        button(getString(R.string.update_check), false) { updates.checkForUpdates() }.apply { textSize = 16f },
+                        LinearLayout.LayoutParams(0, dp(52), 1f),
+                    )
+                    actionPair.addView(
+                        button(getString(R.string.settings_installed_notes), false) { updates.showInstalledNotes() }.apply { textSize = 16f },
+                        LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(12) },
+                    )
+                    card.addView(actionPair)
+                } else {
+                    card.addView(updateRow())
+                    installedNotesRow(card)
+                }
                 updateSourceChoice(card)
                 toggle(card, getString(R.string.settings_background_update_checks),
                     getString(R.string.settings_background_update_checks_description),
                     UpdateAvailability.backgroundChecksEnabled(this)) { UpdateAvailability.saveBackgroundChecksEnabled(this, it) }
             }
         }
-        section(content, getString(R.string.settings_app_appearance)) { card ->
+        section(content, getString(R.string.settings_app_appearance), R.drawable.ic_dp_display) { card ->
             val appearances = listOf(AppAppearance.AUTO, AppAppearance.DARK, AppAppearance.LIGHT)
             segments(card, getString(R.string.settings_app_appearance), listOf(
                 getString(R.string.settings_app_appearance_auto), getString(R.string.settings_app_appearance_dark),
@@ -2051,33 +2692,67 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
             }
         }
         renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.ABOUT))
-        section(content, getString(R.string.backup_title)) { card ->
-            card.addView(button(getString(R.string.backup_open), false) { openBackup() }, matchButton(0, 60))
-            card.addView(label(getString(R.string.backup_open_description), 14, MUTED).apply { setPadding(0, dp(10), 0, 0) })
+        section(content, getString(R.string.backup_title), R.drawable.ic_dp_advanced) { card ->
+            val backupRow = row().apply { gravity = Gravity.CENTER_VERTICAL }
+            backupRow.addView(
+                label(getString(R.string.backup_open_description), 15, MUTED),
+                LinearLayout.LayoutParams(0, -2, 1f),
+            )
+            backupRow.addView(
+                compactActionButton(getString(R.string.backup_open), primary = false) { openBackup() },
+                LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(16) },
+            )
+            card.addView(backupRow)
         }
-        section(content, getString(R.string.made_possible_by_open_source)) { card ->
-            card.addView(label(getString(R.string.receiver_based_on_xcertplay_licensed_under_gpl_3_0_diplay), 16, MUTED))
-            card.addView(button(getString(R.string.settings_open_source_licenses), false) {
-                val files = assets.list("licenses").orEmpty().sorted().toTypedArray()
-                appDialogBuilder().setTitle(R.string.settings_open_source_licenses)
-                    .setItems(files) { _, index ->
-                        val text = assets.open("licenses/${files[index]}").bufferedReader().use { it.readText() }
-                        val body = label(text, 14, TEXT).apply {
-                            setPadding(dp(SETTINGS_BLOCK_GAP_DP), dp(SETTINGS_BLOCK_GAP_DP),
-                                dp(SETTINGS_BLOCK_GAP_DP), dp(SETTINGS_BLOCK_GAP_DP))
-                            setTextIsSelectable(true)
-                            Linkify.addLinks(this, Linkify.WEB_URLS)
+        section(content, getString(R.string.made_possible_by_open_source), R.drawable.ic_dp_about) { card ->
+            val licenseRow = row().apply { gravity = Gravity.CENTER_VERTICAL }
+            licenseRow.addView(
+                label(getString(R.string.receiver_based_on_xcertplay_licensed_under_gpl_3_0_diplay), 15, MUTED),
+                LinearLayout.LayoutParams(0, -2, 1f),
+            )
+            licenseRow.addView(
+                compactActionButton(getString(R.string.settings_open_source_licenses), primary = false) {
+                    val files = assets.list("licenses").orEmpty().sorted().toTypedArray()
+                    appDialogBuilder().setTitle(R.string.settings_open_source_licenses)
+                        .setItems(files) { _, index ->
+                            val text = assets.open("licenses/${files[index]}").bufferedReader().use { it.readText() }
+                            val body = label(text, 14, TEXT).apply {
+                                setPadding(dp(SETTINGS_BLOCK_GAP_DP), dp(SETTINGS_BLOCK_GAP_DP),
+                                    dp(SETTINGS_BLOCK_GAP_DP), dp(SETTINGS_BLOCK_GAP_DP))
+                                setTextIsSelectable(true)
+                                Linkify.addLinks(this, Linkify.WEB_URLS)
+                            }
+                            appDialogBuilder().setTitle(files[index])
+                                .setView(ScrollView(appDialogContext()).apply { addView(body) })
+                                .setPositiveButton(R.string.close, null).show()
                         }
-                        appDialogBuilder().setTitle(files[index])
-                            .setView(ScrollView(appDialogContext()).apply { addView(body) })
-                            .setPositiveButton(R.string.close, null).show()
-                    }
-                    .setPositiveButton(R.string.close, null).show()
-            }, matchButton(SETTINGS_BLOCK_GAP_DP, 60))
+                        .setPositiveButton(R.string.close, null).show()
+                },
+                LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(16) },
+            )
+            card.addView(licenseRow)
         }
-        content.addView(button(getString(R.string.settings_engineering_lab), false) {
-            openSettingsCategory(SettingsCategory.ADVANCED)
-        }, matchButton(SETTINGS_BLOCK_GAP_DP, CONTROL_HEIGHT_DP))
+        val labBar = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(14), dp(16), dp(14))
+            background = rounded(SURFACE, BORDER)
+            addView(ImageView(this@CoPlayActivity).apply {
+                setImageResource(R.drawable.ic_dp_advanced)
+                imageTintList = ColorStateList.valueOf(MUTED)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(12) })
+            addView(
+                label(getString(R.string.settings_advanced_caution_title), 15, MUTED),
+                LinearLayout.LayoutParams(0, -2, 1f),
+            )
+            addView(
+                compactActionButton(getString(R.string.settings_engineering_lab), primary = false) {
+                    openSettingsCategory(SettingsCategory.ADVANCED)
+                },
+                LinearLayout.LayoutParams(-2, dp(46)).apply { marginStart = dp(12) },
+            )
+        }
+        content.addView(labBar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
     }
 
     private fun openBackup(from: SettingsCategory = SettingsCategory.ABOUT) {
@@ -2774,14 +3449,19 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val modes = listOf(WirelessHotspotMode.MANUAL, WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.EXISTING_WIFI)
         val titles = listOf(getString(R.string.settings_built_in_car_hotspot_recommended), getString(R.string.wifi_direct), getString(R.string.existing_wifi_title))
         val wide = resources.configuration.screenWidthDp >= 850
-        val choices = if (wide) row().apply { gravity = Gravity.TOP } else column()
+        val choices = if (wide) row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            val pad = dp(CoPlayUiTokens.SEGMENT_TRACK_PAD_DP)
+            setPadding(pad, pad, pad, pad)
+            background = CoPlaySurfaceViews.surfaceDrawable(
+                this@CoPlayActivity, palette.track, BORDER, CoPlayUiTokens.SEGMENT_TRACK_RADIUS_DP,
+            )
+        } else column()
         parent.addView(choices)
         modes.forEachIndexed { index, candidate ->
-            val option = column()
-            choices.addView(option, if (wide) LinearLayout.LayoutParams(0, -2, 1f).apply {
-                if (index > 0) marginStart = dp(16)
-            } else LinearLayout.LayoutParams(-1, -2))
-            option.addView(button("${if (mode == candidate) "✓  " else ""}${titles[index]}", mode == candidate) {
+            val selected = mode == candidate
+            val labelText = "${if (selected) "✓  " else ""}${titles[index]}"
+            val onClick = {
                 if (candidate == WirelessHotspotMode.MANUAL) {
                     invalidateCarHotspotConfig()
                     pendingCarHotspotSetup = true
@@ -2798,22 +3478,66 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     pendingCarHotspotSetup = false
                     applyWirelessLink(candidate)
                 }
-            }, matchButton(12, 60))
+            }
+            if (wide) {
+                val segmentHeight = dp(CoPlayUiTokens.SEGMENT_HEIGHT_DP)
+                val btn = CoPlayButton(this).apply {
+                    text = labelText
+                    textSize = 15f
+                    minHeight = segmentHeight
+                    minimumHeight = segmentHeight
+                    setPadding(dp(12), 0, dp(12), 0)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    isSelected = selected
+                    style(
+                        if (selected) CoPlayButtonKind.SEGMENT_ACTIVE else CoPlayButtonKind.SEGMENT_IDLE,
+                        palette,
+                        overlay = false,
+                    )
+                    searchIndexSink?.add(titles[index])
+                    setOnClickListener { onClick() }
+                }
+                choices.addView(btn, LinearLayout.LayoutParams(0, segmentHeight, 1f).apply {
+                    if (index > 0) marginStart = dp(4)
+                })
+            } else {
+                val option = column()
+                choices.addView(option, LinearLayout.LayoutParams(-1, -2))
+                option.addView(button(labelText, selected, onClick), matchButton(CONTROL_GAP_DP, 56))
+            }
         }
         if (mode == WirelessHotspotMode.MANUAL) {
-            parent.addView(label(getString(R.string.hotspot_setup), 22, TEXT, true))
             val detailsMissing = carHotspotDetailsMissing()
-            if (!detailsMissing) parent.addView(label(storedSsid(), 18, TEXT))
-            if (CarHotspotConfigWrite.supported()) {
-                parent.addView(button(getString(R.string.settings_car_hotspot_config_title), false) {
-                    importCarHotspotConfig()
-                }.apply { isEnabled = !carHotspotConfigBusy }, matchButton(CONTROL_GAP_DP, CONTROL_HEIGHT_DP))
-            } else {
-                parent.addView(label(getString(R.string.settings_car_hotspot_config_unsupported), 15, MUTED).apply {
-                    setPadding(0, dp(CONTROL_GAP_DP), 0, 0)
-                })
+            val hotspotHeader = row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(12), dp(14), dp(12))
+                background = CoPlaySurfaceViews.surfaceDrawable(this@CoPlayActivity, palette.surfaceElevated, palette.divider, 12)
+                val infoCol = column().apply {
+                    addView(label(getString(R.string.hotspot_setup), 16, TEXT, true))
+                    if (!detailsMissing) {
+                        addView(label(storedSsid(), 15, ACCENT, true).apply { setPadding(0, dp(2), 0, 0) })
+                    } else if (!CarHotspotConfigWrite.supported()) {
+                        addView(label(getString(R.string.settings_car_hotspot_config_unsupported), 14, MUTED).apply {
+                            setPadding(0, dp(2), 0, 0)
+                        })
+                    }
+                }
+                addView(infoCol, LinearLayout.LayoutParams(0, -2, 1f))
+                if (CarHotspotConfigWrite.supported()) {
+                    addView(
+                        compactActionButton(getString(R.string.settings_car_hotspot_config_title), primary = false) {
+                            importCarHotspotConfig()
+                        }.apply { isEnabled = !carHotspotConfigBusy },
+                        LinearLayout.LayoutParams(-2, dp(46)).apply { marginStart = dp(12) },
+                    )
+                }
             }
-            carHotspotConfigStatus?.let { parent.addView(label(getString(it), 15, MUTED)) }
+            parent.addView(hotspotHeader)
+            if (!detailsMissing && !CarHotspotConfigWrite.supported()) {
+                parent.addView(label(getString(R.string.settings_car_hotspot_config_unsupported), 14, MUTED))
+            }
+            carHotspotConfigStatus?.let { parent.addView(label(getString(it), 14, MUTED)) }
             toggle(parent, getString(R.string.auto_car_hotspot_title),
                 getString(R.string.settings_auto_hotspot_short), CarHotspotSettings.enabled(this)) { enabled ->
                 CarHotspotSettings.setEnabled(this, enabled)
@@ -3910,13 +4634,13 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun reconnectBar(): View = row().apply {
         gravity = Gravity.CENTER_VERTICAL
-        background = rounded(RAIL_SELECTED, RAIL_SELECTED_BORDER)
-        setPadding(dp(20), dp(10), dp(12), dp(10))
-        addView(label(getString(R.string.settings_reconnect_pending), 16, TEXT), LinearLayout.LayoutParams(0, -2, 1f))
+        background = CoPlaySurfaceViews.surfaceDrawable(this@CoPlayActivity, palette.warningSoft, WARNING, 12)
+        setPadding(dp(18), dp(10), dp(12), dp(10))
+        addView(label(getString(R.string.settings_reconnect_pending), 15, TEXT, true), LinearLayout.LayoutParams(0, -2, 1f))
         addView(button(getString(R.string.settings_reconnect_now), true) {
             // No clear(): if connect() stops early (hotspot off, a permission prompt), the change is still pending.
             reconnectIfRunning()
-        }, LinearLayout.LayoutParams(-2, dp(52)).apply { marginStart = dp(12) })
+        }.apply { textSize = 15f; setPadding(dp(18), 0, dp(18), 0) }, LinearLayout.LayoutParams(-2, dp(46)).apply { marginStart = dp(12) })
         reconnectBar = this
         refreshReconnectBar()
     }
@@ -4196,31 +4920,43 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun carButtonControls(parent: LinearLayout) {
         val custom = AirPlayPersistence.loadCustomAirPlayIconFile(this)?.let { BitmapFactory.decodeFile(it.absolutePath) }
-        val preview = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        val preview = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = CoPlaySurfaceViews.surfaceDrawable(this@CoPlayActivity, palette.surfaceElevated, palette.divider, 12)
+        }
         preview.addView(ImageView(this).apply {
             setImageBitmap(custom ?: BitmapFactory.decodeResource(resources, R.raw.ic_car_home))
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = rounded(SURFACE, BORDER)
             clipToOutline = true
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(dp(72), dp(72)).apply { marginEnd = dp(16) })
+        }, LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginEnd = dp(16) })
         val text = column()
-        text.addView(label(getString(R.string.car_button_icon), 18, TEXT, true))
-        text.addView(label(getString(if (custom != null) R.string.car_button_icon_custom else R.string.default_icon), 14, MUTED).apply { setPadding(0, dp(6), 0, 0) })
+        text.addView(label(getString(R.string.car_button_icon), 17, TEXT, true))
+        text.addView(label(getString(if (custom != null) R.string.car_button_icon_custom else R.string.default_icon), 14, MUTED).apply { setPadding(0, dp(4), 0, 0) })
         preview.addView(text, LinearLayout.LayoutParams(0, -2, 1f))
+        if (custom != null) {
+            preview.addView(
+                compactActionButton(getString(R.string.default_icon), primary = false) {
+                    AirPlayPersistence.clearCustomAirPlayIcon(this)
+                    refreshCarButton()
+                    carButtonSaved()
+                },
+                LinearLayout.LayoutParams(-2, dp(46)).apply { marginStart = dp(10) },
+            )
+        }
+        preview.addView(
+            compactActionButton(getString(R.string.choose_image), primary = false) {
+                launchCarButtonImagePicker(
+                    openDocument = { iconDocumentPicker.launch(arrayOf("image/*")) },
+                    getContent = { iconPicker.launch("image/*") },
+                    documentPickerIsSystem = documentPickerIsSystem(),
+                ).onFailure { toast(getString(R.string.this_head_unit_has_no_image_picker)) }
+            },
+            LinearLayout.LayoutParams(-2, dp(46)).apply { marginStart = dp(10) },
+        )
         parent.addView(preview)
-        parent.addView(button(getString(R.string.choose_image), false) {
-            launchCarButtonImagePicker(
-                openDocument = { iconDocumentPicker.launch(arrayOf("image/*")) },
-                getContent = { iconPicker.launch("image/*") },
-                documentPickerIsSystem = documentPickerIsSystem(),
-            ).onFailure { toast(getString(R.string.this_head_unit_has_no_image_picker)) }
-        }, matchButton(16, 60))
-        if (custom != null) parent.addView(button(getString(R.string.default_icon), false) {
-            AirPlayPersistence.clearCustomAirPlayIcon(this)
-            refreshCarButton()
-            carButtonSaved()
-        }, matchButton(10, 60))
         val name = AirPlayPersistence.loadOemLabel(this)
         parent.addView(button("${getString(R.string.car_button_name)} · $name", false) {
             textInput(getString(R.string.car_button_name), name, secret = false) {
@@ -4500,7 +5236,87 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         // A USB session shares this card's status and Disconnect, but not its wireless title or Wi-Fi hint (#742).
         val wired = HomeCardTransport.wired(running, AirPlayPersistence.loadWirelessEnabled(this))
         homeCardTitle?.text = getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)
-        homeConnectionHint?.visibility = if (wired) View.GONE else View.VISIBLE
+        homeConnectionHint?.visibility = if (wired || CarPlayBackgroundSession.active) View.GONE else View.VISIBLE
+        homeConnectedHint?.visibility = if (CarPlayBackgroundSession.active) View.VISIBLE else View.GONE
+        homeLinkValue?.text = homeLinkSummary(wired)
+        val phoneLabel = CoPlayPreferences.phoneAddress(this)?.let { CoPlayPreferences.phoneName(this) }
+        homeDeviceValue?.text = phoneLabel ?: getString(R.string.home_device_unselected)
+        val badgeDotColor: Int
+        val badgeBgColor: Int
+        val badgeLabel: String
+        when {
+            setupError != null -> {
+                badgeDotColor = WARNING; badgeBgColor = palette.warningSoft
+                badgeLabel = getString(R.string.home_badge_attention)
+            }
+            CarPlayBackgroundSession.active -> {
+                badgeDotColor = READY; badgeBgColor = palette.successSoft
+                badgeLabel = getString(R.string.home_badge_connected)
+            }
+            running -> {
+                badgeDotColor = ACCENT; badgeBgColor = palette.accentSoft
+                badgeLabel = getString(R.string.home_badge_connecting)
+            }
+            else -> {
+                badgeDotColor = ACCENT; badgeBgColor = palette.accentSoft
+                badgeLabel = getString(R.string.home_badge_ready)
+            }
+        }
+        (homeStatusDot?.background as? GradientDrawable)?.setColor(badgeDotColor)
+        homeStatusBadgeText?.apply {
+            text = badgeLabel
+            setTextColor(badgeDotColor)
+        }
+        homeStatusBadge?.background = CoPlaySurfaceViews.surfaceDrawable(
+            this, badgeBgColor, null, CoPlayUiTokens.PILL_RADIUS_DP,
+        )
+        homeHeroMedallion?.updateState(badgeDotColor, CarPlayBackgroundSession.active)
+        val railDotColor = when {
+            CarPlayBackgroundSession.active -> READY
+            running -> ACCENT
+            else -> MUTED
+        }
+        (railStatusDot?.background as? GradientDrawable)?.setColor(railDotColor)
+        railStatusText?.apply {
+            text = when {
+                CarPlayBackgroundSession.active -> getString(R.string.open_carplay)
+                running -> getString(R.string.settings_rail_status_connecting)
+                else -> getString(R.string.settings_rail_status_standby)
+            }
+            setTextColor(
+                when {
+                    CarPlayBackgroundSession.active -> READY
+                    running -> ACCENT
+                    else -> MUTED
+                },
+            )
+        }
+        railStatusSubText?.apply {
+            val detail = when {
+                CarPlayBackgroundSession.active && !phoneLabel.isNullOrBlank() -> phoneLabel
+                CarPlayBackgroundSession.active -> getString(R.string.settings_rail_status_connected)
+                else -> ""
+            }
+            text = detail
+            visibility = if (detail.isNotEmpty()) View.VISIBLE else View.GONE
+        }
+        railStatusChevron?.visibility = if (running) View.VISIBLE else View.GONE
+        railFooterCard?.apply {
+            isClickable = running
+            isFocusable = running
+            background = if (running) {
+                RippleDrawable(
+                    ColorStateList.valueOf(RIPPLE),
+                    CoPlaySurfaceViews.surfaceDrawable(
+                        this@CoPlayActivity,
+                        if (CarPlayBackgroundSession.active) palette.successSoft else palette.accentSoft,
+                        if (CarPlayBackgroundSession.active) READY else ACCENT,
+                        12,
+                    ),
+                    GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() },
+                )
+            } else null
+        }
         status?.text = when {
             setupError != null -> getString(R.string.setup_needs_attention)
             CarPlayBackgroundSession.active -> getString(R.string.carplay_connected)
@@ -4520,6 +5336,10 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
             lastRunning = running
         }
         connectButton?.isEnabled = setupError == null
+        val glance = CarPlayGlance.snapshot()
+        homeNavigationCard?.bind(glance)
+        homeMusicCard?.bind(CarPlayMediaSession.uiSnapshot(), glance)
+        refreshHomeVehicleCard()
         refreshReconnectBar()
         refreshReadiness()
     }
@@ -4761,16 +5581,19 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun section(parent: LinearLayout, title: String, icon: Int? = null, build: (LinearLayout) -> Unit) {
         searchIndexSink?.add(title)
-        val card = card()
-        val heading = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(16)) }
+        val card = card().apply { tag = title }
+        val headingGroup = column().apply { setPadding(0, 0, 0, dp(14)) }
+        val heading = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(12)) }
         if (icon != null) heading.addView(ImageView(this).apply {
             setImageResource(icon); imageTintList = ColorStateList.valueOf(ACCENT)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(12) })
-        heading.addView(label(title, 22, TEXT, true,
+        }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(10) })
+        heading.addView(label(title, 18, TEXT, true,
             centreGlyphs = icon != null && usesChineseGlyphAlignment(resources.configuration.locales[0].language, title)),
             LinearLayout.LayoutParams(0, -2, 1f))
-        card.addView(heading)
+        headingGroup.addView(heading)
+        headingGroup.addView(CoPlaySurfaceViews.dividerView(this, palette))
+        card.addView(headingGroup)
         build(card)
         if (page == "settings") normalizeSpacing(card)
         parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(SETTINGS_BLOCK_GAP_DP) })
@@ -4858,28 +5681,23 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun segments(parent: LinearLayout, title: String, options: List<String>, value: Int, save: (Int) -> Unit) {
         searchIndexSink?.add(title)
-        parent.addView(label(title, 16, TEXT, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
-        val controls = row()
-        fun select(index: Int) {
-            for (item in options.indices) {
-                (controls.getChildAt(item) as CoPlayButton).apply {
-                    isSelected = item == index
-                    style(if (isSelected) CoPlayButtonKind.PRIMARY else CoPlayButtonKind.SECONDARY, palette, overlay = false)
-                }
-            }
+        val redundantHeading = parent.tag == title
+        if (!redundantHeading) {
+            parent.addView(label(title, 15, TEXT, true).apply { tag = SEGMENT_LABEL }, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(CONTROL_GAP_DP)
+            })
         }
-        options.forEachIndexed { index, option ->
-            controls.addView(CoPlayButton(this).apply {
-                text = option
-                textSize = 16f
-                setOnClickListener { save(index); select(index) }
-            },
-                LinearLayout.LayoutParams(0, dp(CONTROL_HEIGHT_DP), 1f).apply {
-                    if (index > 0) marginStart = dp(CONTROL_GAP_DP)
-                })
-        }
-        select(value)
-        parent.addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
+        val track = CoPlaySurfaceViews.createSegmentedTrack(
+            context = this,
+            palette = palette,
+            options = options,
+            selectedIndex = value,
+            compact = isCompactLayout,
+            onSelected = save,
+        )
+        parent.addView(track, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(if (redundantHeading) 0 else NOTE_ATTACH_GAP_DP)
+        })
     }
 
     private fun toggle(parent: LinearLayout, title: String, description: String, value: Boolean, enabled: Boolean = true, save: (Boolean) -> Unit): Switch {
@@ -4942,7 +5760,11 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         parent.addView(button, matchButton(0, 60)); parent.addView(space(12))
     }
-    private fun card() = column().apply { background = rounded(SURFACE, BORDER); setPadding(dp(24), dp(24), dp(24), dp(24)) }
+    private fun card() = column().apply {
+        background = CoPlaySurfaceViews.cockpitCardDrawable(this@CoPlayActivity, palette)
+        setPadding(dp(CoPlayUiTokens.CARD_PADDING_H_DP), dp(CoPlayUiTokens.CARD_PADDING_V_DP),
+            dp(CoPlayUiTokens.CARD_PADDING_H_DP), dp(CoPlayUiTokens.CARD_PADDING_V_DP))
+    }
     private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(-1, -2) }
     private fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2) }
     private fun label(value: String, size: Int, color: Int, bold: Boolean = false, centreGlyphs: Boolean = false) =
@@ -4967,7 +5789,11 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         setCompoundDrawablesRelative(drawable, null, null, null)
         compoundDrawablePadding = dp(8)
+        setPadding(dp(if (compact) 14 else 18), 0, dp(if (compact) 14 else 18), 0)
         doOnLayout {
+            val pill = CoPlaySurfaceViews.glassTileDrawable(this@CoPlayActivity, palette, active = false, radiusDp = CoPlayUiTokens.PILL_RADIUS_DP)
+            background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), pill, null)
+            foreground = focusRing(CoPlayUiTokens.PILL_RADIUS_DP)
             // Use the same text alignment reference as other buttons in this locale.
             if (baseline >= 0 && text.isNotEmpty()) {
                 val glyphCentre = textAlignmentCentreY()
@@ -4981,13 +5807,10 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
     }
 
-    private fun layoutCornerRadius(): Float {
-        val compact = isCompactLayout
-        return dp(if (compact) 44 else 52) * 20f / 56
-    }
+    private fun layoutCornerRadius(): Float = dp(CoPlayUiTokens.CONTROL_RADIUS_DP).toFloat()
 
     private fun buttonShape(color: Int, stroke: Int, heightPx: Int = 0) = rounded(color, stroke).apply {
-        cornerRadius = if (heightPx > 0) minOf(dp(24).toFloat(), heightPx * 20f / 56) else layoutCornerRadius()
+        cornerRadius = if (heightPx > 0) minOf(dp(15).toFloat(), heightPx * 0.28f) else layoutCornerRadius()
     }
 
     private fun buttonFocusRing() = focusRing(
@@ -4995,21 +5818,47 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
     )
 
     private fun button(title: String, primary: Boolean, click: () -> Unit) = SettingButton(this, MUTED, ACCENT).apply {
-        isAllCaps = false; textSize = 18f; setTextColor(if (primary) ON_ACCENT else TEXT)
+        val choiceRow = !primary && title.contains(VALUE_SEPARATOR)
+        val fill = when {
+            primary -> ACCENT
+            choiceRow -> palette.surfaceElevated
+            else -> BUTTON
+        }
+        val stroke = when {
+            primary -> ACCENT
+            choiceRow -> palette.divider
+            else -> BORDER
+        }
+        fun shapeFor(h: Int) = if (primary) {
+            val radius = if (h > 0) minOf(dp(16).toFloat(), h * 0.28f) else layoutCornerRadius()
+            CoPlaySurfaceViews.primaryGradientDrawable(this@CoPlayActivity, palette, radius)
+        } else {
+            buttonShape(fill, stroke, h)
+        }
+        isAllCaps = false; textSize = 17f; setTextColor(if (primary) ON_ACCENT else TEXT)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), buttonShape(if (primary) ACCENT else BUTTON, if (primary) ACCENT else BORDER), null)
-        setPadding(dp(16), 0, dp(16), 0); minHeight = dp(56); stateListAnimator = null
+        background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), shapeFor(0), null)
+        setPadding(dp(18), 0, dp(18), 0); minHeight = dp(54); stateListAnimator = null
         compoundDrawablePadding = dp(12)
         foreground = buttonFocusRing()
         text = title
         searchIndexSink?.add(title.substringBefore(VALUE_SEPARATOR))
         setOnClickListener { click() }
         doOnLayout {
-            val shape = buttonShape(if (primary) ACCENT else BUTTON, if (primary) ACCENT else BORDER, height)
+            val shape = shapeFor(height)
             background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), shape, null)
             foreground = focusRing((shape.cornerRadius / resources.displayMetrics.density).roundToInt())
         }
     }
+
+    private fun compactActionButton(title: String, primary: Boolean, click: () -> Unit) =
+        button(title, primary, click).apply {
+            action = true
+            text = title
+            textSize = 15f
+            minHeight = dp(46)
+            setPadding(dp(20), 0, dp(20), 0)
+        }
 
     private fun iconButton(icon: Int, description: String, click: () -> Unit) = ImageButton(this).apply {
         setImageResource(icon)
@@ -5022,10 +5871,10 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         stateListAnimator = null
         background = android.graphics.drawable.RippleDrawable(
             ColorStateList.valueOf(RIPPLE),
-            buttonShape(BUTTON, BORDER),
+            CoPlaySurfaceViews.glassTileDrawable(this@CoPlayActivity, palette, active = false, radiusDp = CoPlayUiTokens.PILL_RADIUS_DP),
             null,
         )
-        foreground = buttonFocusRing()
+        foreground = focusRing(CoPlayUiTokens.PILL_RADIUS_DP)
         setOnClickListener { click() }
     }
 
@@ -5040,7 +5889,11 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         })
     }
 
-    private fun rounded(color: Int, stroke: Int) = GradientDrawable().apply { setColor(color); cornerRadius = layoutCornerRadius() * 1.35f; setStroke(dp(1), stroke) }
+    private fun rounded(color: Int, stroke: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(CoPlayUiTokens.CARD_RADIUS_DP).toFloat()
+        setStroke(dp(1).coerceAtLeast(1), stroke)
+    }
     private fun matchButton(top: Int = 0, height: Int = 68) = LinearLayout.LayoutParams(-1, dp(height)).apply { topMargin = dp(top) }
     private fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)); tag = SPACER }
 
@@ -5065,7 +5918,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         for (i in container.childCount - 1 downTo 0) {
             if (container.getChildAt(i).tag == SPACER) container.removeViewAt(i)
         }
-        fun isNote(view: View?) = view is TextView && view !is Button
+        fun isNote(view: View?) = view is TextView && view !is Button && view.tag != SEGMENT_LABEL
         fun isToggleRow(view: View?) = view is LinearLayout && view.orientation == LinearLayout.HORIZONTAL &&
             (0 until view.childCount).any { view.getChildAt(it) is Switch }
         fun isControl(view: View?) = view is Button || isToggleRow(view)
@@ -5091,19 +5944,27 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     lp.bottomMargin = dp(if (isNote(next)) NOTE_ATTACH_GAP_DP else CONTROL_GAP_DP)
                 }
                 child is TextView -> {
-                    if (!isNote(previous)) noteFollowsButton = isControl(previous)
-                    child.setPadding(child.paddingLeft, 0, child.paddingRight, 0)
-                    lp.topMargin = 0
-                    // Lines of one note stay together; the gap after the last line closes the group.
-                    lp.bottomMargin = dp(when {
-                        isNote(next) -> NOTE_LINE_GAP_DP
-                        noteFollowsButton -> GROUP_GAP_DP
-                        else -> CONTROL_GAP_DP
-                    })
+                    if (child.tag == SEGMENT_LABEL) {
+                        child.setPadding(child.paddingLeft, 0, child.paddingRight, 0)
+                        lp.topMargin = if (i > 1) dp(NOTE_ATTACH_GAP_DP) else 0
+                        lp.bottomMargin = dp(NOTE_ATTACH_GAP_DP)
+                    } else {
+                        if (!isNote(previous)) noteFollowsButton = isControl(previous)
+                        child.setPadding(child.paddingLeft, 0, child.paddingRight, 0)
+                        lp.topMargin = 0
+                        // Lines of one note stay together; the gap after the last line closes the group.
+                        lp.bottomMargin = dp(when {
+                            isNote(next) -> NOTE_LINE_GAP_DP
+                            noteFollowsButton -> GROUP_GAP_DP
+                            else -> CONTROL_GAP_DP
+                        })
+                    }
                 }
                 child is LinearLayout && child.orientation == LinearLayout.VERTICAL -> {
-                    normalizeSpacing(child, isCard = false)
-                    lp.topMargin = 0; lp.bottomMargin = 0
+                    if (i > 0 || !isCard) {
+                        normalizeSpacing(child, isCard = false)
+                        lp.topMargin = 0; lp.bottomMargin = 0
+                    }
                 }
                 // Any other row (an icon preview, a status line) gets the same gap; the card heading keeps its padding.
                 i > 0 || !isCard -> { lp.topMargin = 0; lp.bottomMargin = dp(CONTROL_GAP_DP) }
@@ -5239,6 +6100,7 @@ class CoPlayActivity : ComponentActivity(), AppAppearanceOwner {
         private const val SETTINGS_SEARCH_RESULTS_HEIGHT_DP = 380
         private const val SEARCH_HIGHLIGHT_MILLIS = 900L
         private const val SPACER = "spacer"
+        private const val SEGMENT_LABEL = "segment_label"
         private const val CONTROL_HEIGHT_DP = 60
         private const val CONTROL_GAP_DP = 12
         private const val GROUP_GAP_DP = 20

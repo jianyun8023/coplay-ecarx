@@ -61,13 +61,12 @@ object SettingsWidgets {
     }
 
     /**
-     * Replaces the platform switch (about a 36x14dp track) with a 60x34dp track and a 28dp thumb,
-     * so the state reads at arm's length on a head unit.
+     * Replaces the platform switch with a crisp 60x34dp OEM pill track and 28dp thumb,
+     * so ON/OFF state reads clearly at arm's length in both dark and light cockpit lighting.
      */
     fun applyLargeSwitchStyle(switch: Switch, thumbOn: Int, thumbOff: Int, trackOn: Int, trackOff: Int) {
         val density = switch.resources.displayMetrics.density
-        fun px(value: Int) = (value * density).roundToInt()
-        // Switch stretches the thumb to the full track height, so the inset keeps a margin around it.
+        fun px(value: Int) = (value * density).roundToInt().coerceAtLeast(1)
         val thumbInset = px(3)
         switch.thumbDrawable = InsetDrawable(
             GradientDrawable().apply {
@@ -81,8 +80,7 @@ object SettingsWidgets {
             cornerRadius = px(17).toFloat()
             setSize(px(60), px(34))
             setColor(Color.WHITE)
-            // Same 30% track as the platform switch, so the colours match the smaller switches.
-            alpha = (0.3f * 255).roundToInt()
+            alpha = (0.72f * 255).roundToInt()
         }
         switch.switchMinWidth = px(60)
         switch.showText = false

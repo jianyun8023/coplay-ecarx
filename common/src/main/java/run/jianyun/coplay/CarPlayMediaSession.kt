@@ -110,6 +110,72 @@ internal object CarPlayMediaSession {
     private var commandsSent = 0L
     private var lastCommand = "none"
 
+    internal data class NowPlayingUiSnapshot(
+        val title: String? = null,
+        val artist: String? = null,
+        val album: String? = null,
+        val sourceApp: String? = null,
+        val durationMillis: Long? = null,
+        val elapsedMillis: Long? = null,
+        val elapsedUpdatedAtMs: Long = 0L,
+        val playing: Boolean = false,
+        val artwork: Bitmap? = null,
+        val artworkId: Int? = null,
+        val connected: Boolean = false,
+    ) {
+        fun currentElapsedMillis(nowElapsedRealtimeMs: Long = SystemClock.elapsedRealtime()): Long? {
+            val base = elapsedMillis ?: return null
+            val extrapolated = if (playing && elapsedUpdatedAtMs > 0L && nowElapsedRealtimeMs >= elapsedUpdatedAtMs) {
+                base + (nowElapsedRealtimeMs - elapsedUpdatedAtMs)
+            } else {
+                base
+            }
+            val cap = durationMillis?.takeIf { it > 0L }
+            return if (cap != null) extrapolated.coerceIn(0L, cap) else extrapolated.coerceAtLeast(0L)
+        }
+    }
+
+    private val uiListeners = java.util.concurrent.CopyOnWriteArrayList<(NowPlayingUiSnapshot) -> Unit>()
+
+    fun addUiListener(listener: (NowPlayingUiSnapshot) -> Unit) {
+        if (!uiListeners.contains(listener)) uiListeners.add(listener)
+    }
+
+    fun removeUiListener(listener: (NowPlayingUiSnapshot) -> Unit) {
+        uiListeners.remove(listener)
+    }
+
+    @Synchronized
+    fun uiSnapshot(): NowPlayingUiSnapshot = NowPlayingUiSnapshot(
+        title = nowPlaying.title,
+        artist = nowPlaying.artist,
+        album = nowPlaying.album,
+        sourceApp = nowPlaying.sourceApp,
+        durationMillis = nowPlaying.durationMillis,
+        elapsedMillis = nowPlaying.elapsedMillis,
+        elapsedUpdatedAtMs = elapsedUpdatedAt,
+        playing = nowPlaying.playing,
+        artwork = artwork?.takeUnless { it.isRecycled },
+        artworkId = nowPlaying.artworkTransferId,
+        connected = controller != null && (activePhoneSession != null || CarPlayBackgroundSession.active),
+    )
+
+    private fun notifyUiListenersLocked() {
+        if (uiListeners.isEmpty()) return
+        val snapshot = uiSnapshot()
+        mainHandler.post {
+            for (listener in uiListeners) listener(snapshot)
+        }
+    }
+
+    /** Sends a media transport button press from the Home UI directly to the active CarPlay session. */
+    fun dispatchUiMediaCommand(index: Int): Boolean {
+        val hasController = synchronized(this) { controller != null }
+        if (!hasController) return false
+        send(index, "home-ui")
+        return true
+    }
+
     /** Fixed state only; do not export song titles, session tokens or device identifiers. */
     @Synchronized
     fun diagnosticReport(): String =
@@ -235,6 +301,7 @@ internal object CarPlayMediaSession {
                 }
                 publishPlaybackStateLocked()
                 publishHyDisplayLocked()
+                notifyUiListenersLocked()
             }
         }
     }
@@ -281,6 +348,7 @@ internal object CarPlayMediaSession {
                 publishMediaCenter(nowPlaying, uri, "artwork-decoded")
                 session?.setMetadata(androidMetadata(nowPlaying, artwork, artworkUri))
                 publishHyDisplayLocked()
+                notifyUiListenersLocked()
             }
             controller?.let(::updateInitialAlbumRecovery)
         }
@@ -553,6 +621,7 @@ internal object CarPlayMediaSession {
         focusRequest = null
         focusHeld = false
         transientFocusInterrupted = false
+        notifyUiListenersLocked()
     }
 
     private fun publishPlaybackStateLocked() {
@@ -663,6 +732,7 @@ internal object CarPlayMediaSession {
             }
         }
         updateLocked(mediaAudioActive)
+        notifyUiListenersLocked()
         if (outputMode == MediaSessionMode.ECARX) publishMediaCenter(nowPlaying, artworkUri, "session-active")
         if (voiceKeySession === session) return
         releaseVoiceKeyLocked()

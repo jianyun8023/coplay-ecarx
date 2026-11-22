@@ -10,11 +10,18 @@ import android.graphics.drawable.StateListDrawable
 import android.widget.Button
 import androidx.core.graphics.ColorUtils
 
-internal enum class CoPlayButtonKind { PRIMARY, SECONDARY, DANGER, TONAL_DANGER }
+internal enum class CoPlayButtonKind {
+    PRIMARY,
+    SECONDARY,
+    DANGER,
+    TONAL_DANGER,
+    SEGMENT_ACTIVE,
+    SEGMENT_IDLE,
+}
 
 /**
  * Button for views built in code outside `CoPlayActivity`, whose own `button()` stays private.
- * The corner radius follows the control height, as in `CoPlayActivity.buttonShape`.
+ * Uses crisp Lynk & Co automotive corner radii with touch-safe ripple and D-pad focus rings.
  */
 internal class CoPlayButton(context: Context) : Button(context) {
     private var kind = CoPlayButtonKind.SECONDARY
@@ -46,6 +53,7 @@ internal class CoPlayButton(context: Context) : Button(context) {
         val fill: Int
         val text: Int
         val stroke: Int
+        val strokeWidth = (1 * density).toInt().coerceAtLeast(1)
         when (kind) {
             CoPlayButtonKind.PRIMARY -> {
                 fill = if (overlay) palette.overlayAccent else palette.accent
@@ -70,24 +78,45 @@ internal class CoPlayButton(context: Context) : Button(context) {
                 else palette.overlayDanger
                 stroke = ColorUtils.blendARGB(surface, palette.overlayDanger, 0.48f)
             }
+            CoPlayButtonKind.SEGMENT_ACTIVE -> {
+                fill = palette.segmentedActive
+                text = palette.accent
+                stroke = palette.segmentedActiveOutline
+            }
+            CoPlayButtonKind.SEGMENT_IDLE -> {
+                fill = Color.TRANSPARENT
+                text = palette.secondaryText
+                stroke = Color.TRANSPARENT
+            }
         }
-        val radius = minOf(24f * density, (if (height > 0) height else minHeight) * 20f / 56)
+        val radius = when (kind) {
+            CoPlayButtonKind.SEGMENT_ACTIVE, CoPlayButtonKind.SEGMENT_IDLE -> 10f * density
+            else -> minOf(15f * density, (if (height > 0) height else minHeight) * 0.28f)
+        }
         setTextColor(text)
-        background = RippleDrawable(
-            ColorStateList.valueOf(palette.ripple),
+        val shape = if (kind == CoPlayButtonKind.PRIMARY && !overlay) {
+            run.jianyun.coplay.ui.components.CoPlaySurfaceViews.primaryGradientDrawable(context, palette, radius)
+        } else {
             GradientDrawable().apply {
                 setColor(fill)
                 cornerRadius = radius
-                setStroke((1 * density).toInt().coerceAtLeast(1), stroke)
+                if (stroke != Color.TRANSPARENT) setStroke(strokeWidth, stroke)
+            }
+        }
+        background = RippleDrawable(
+            ColorStateList.valueOf(palette.ripple),
+            shape,
+            GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = radius
             },
-            null,
         )
         // Remote and D-pad users need to see where they are; touch mode never shows it.
         foreground = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
                 cornerRadius = radius
-                setStroke((3 * density).toInt(), palette.focusRing)
+                setStroke((3 * density).toInt().coerceAtLeast(1), palette.focusRing)
             })
         }
     }

@@ -24,6 +24,7 @@ object CarPlayGlance {
         val remainingMeters: Long? = null,
         val song: String? = null,
         val playing: Boolean = false,
+        val destination: String = "",
     )
 
     private const val LANE_GUIDANCE_UPDATE = 0x5204
@@ -37,6 +38,21 @@ object CarPlayGlance {
     /** Called with each new snapshot, on the thread that changed it. */
     @Volatile var listener: ((Snapshot) -> Unit)? = null
 
+    private val extraListeners = java.util.concurrent.CopyOnWriteArrayList<(Snapshot) -> Unit>()
+
+    fun addListener(observer: (Snapshot) -> Unit) {
+        if (!extraListeners.contains(observer)) extraListeners.add(observer)
+    }
+
+    fun removeListener(observer: (Snapshot) -> Unit) {
+        extraListeners.remove(observer)
+    }
+
+    private fun dispatch(snapshot: Snapshot) {
+        listener?.invoke(snapshot)
+        for (observer in extraListeners) observer(snapshot)
+    }
+
     /** Lane guidance from 0x5204, on the iAP2 thread; empty when the lane strip goes away. */
     @Volatile var laneListener: ((List<LaneGuidanceLane>) -> Unit)? = null
 
@@ -46,7 +62,7 @@ object CarPlayGlance {
     /** Refresh time-dependent guidance even when no new metadata frame has arrived. */
     fun snapshot(): Snapshot {
         val (changed, current) = synchronized(this) { publishLocked() to last }
-        changed?.let { listener?.invoke(it) }
+        changed?.let(::dispatch)
         return current
     }
 
@@ -77,7 +93,7 @@ object CarPlayGlance {
             }
             publishLocked()
         }
-        changed?.let { listener?.invoke(it) }
+        changed?.let(::dispatch)
     }
 
     fun setConnected(next: Boolean) {
@@ -90,7 +106,7 @@ object CarPlayGlance {
             }
             publishLocked()
         }
-        changed?.let { listener?.invoke(it) }
+        changed?.let(::dispatch)
     }
 
     /**
@@ -121,6 +137,7 @@ object CarPlayGlance {
             remainingMeters = maneuver?.remainingMeters,
             song = current?.text,
             playing = current?.playing ?: false,
+            destination = if (maneuver != null) route.destinationName.trim() else "",
         )
         if (next == last) return null
         last = next

@@ -2021,6 +2021,9 @@ open class CarPlayHostActivity : ComponentActivity() {
         launcher = { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) },
         disconnect = ::exitApplication,
         close = ::cancelSettingsEdits,
+        nightActive = darkMode,
+        clusterMapMode = EcarxOutputSettings.mapMode(this),
+        wirelessTransport = useWirelessTransport,
     )
 
     private fun mfiTargetLabel(target: MfiTarget): String = when (target) {

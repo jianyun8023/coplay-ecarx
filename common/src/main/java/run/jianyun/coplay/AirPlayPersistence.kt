@@ -113,6 +113,7 @@ object AirPlayPersistence {
     private const val KEY_RIGHT_HAND_DRIVE = "right_hand_drive"
     private const val KEY_HIDE_TOP_BAR = "hide_top_bar"
     private const val KEY_HIDE_BOTTOM_BAR = "hide_bottom_bar"
+    private const val KEY_HOME_VEHICLE_METRICS = "home_vehicle_metrics"
     private const val KEY_TEMPORARY_SYSTEM_BARS = "temporary_system_bars"
     private const val KEY_SAFE_AREA_DRAW_OUTSIDE = "safe_area_draw_outside"
     private const val KEY_MAIN_DISPLAY_DISABLE_SAFE_AREA = "main_display_disable_safe_area"
@@ -1546,6 +1547,13 @@ object AirPlayPersistence {
             .remove(KEY_LOCKDOWN_ROOT_PRIVATE)
             .remove(KEY_LOCKDOWN_ROOT_CERT)
             .apply()
+    }
+
+    fun loadHomeVehicleMetrics(context: Context): String? =
+        preferences(context).getString(KEY_HOME_VEHICLE_METRICS, null)
+
+    fun saveHomeVehicleMetrics(context: Context, encoded: String) {
+        preferences(context).edit().putString(KEY_HOME_VEHICLE_METRICS, encoded).apply()
     }
 
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it.toInt() and 0xff) }

@@ -1,0 +1,407 @@
+package run.jianyun.coplay
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Shader
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.TextView
+import org.bouncycastle.asn1.ASN1Encodable
+import org.bouncycastle.asn1.ASN1Integer
+import org.bouncycastle.asn1.DERBitString
+import org.bouncycastle.asn1.DERSequence
+import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
+import org.bouncycastle.asn1.x509.Time
+import org.bouncycastle.asn1.x509.V3TBSCertificateGenerator
+import org.bouncycastle.asn1.x9.X9ObjectIdentifiers
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.Mockito.mock
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
+import run.jianyun.coplay.glance.CarPlayGlance
+import run.jianyun.coplay.host.R
+import run.jianyun.coplay.hud.EcarxOutputSettings
+import run.jianyun.coplay.media.AndroidMediaSink
+import run.jianyun.coplay.network.CarHotspotSettings
+import run.jianyun.coplay.orchestration.CarPlayController
+import run.jianyun.coplay.transport.VehicleGear
+import run.jianyun.coplay.ui.home.HomeMusicCard
+import run.jianyun.coplay.ui.home.HomeNavigationCard
+import run.jianyun.coplay.ui.home.HomeVehicleMetric
+import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
+import run.jianyun.coplay.ui.overlay.QuickControlSheet
+import java.io.File
+import java.math.BigInteger
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.security.spec.ECGenParameterSpec
+import java.util.Date
+
+/** Visual and interactive verification for the Lynk & Co OEM Home, Settings, and QuickControlSheet UI. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class CoPlayUiScreenshotsTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+    private val outputDir = File("build/reports/coplay-oem-ui").apply { mkdirs() }
+
+    @After fun tearDown() {
+        CarPlayBackgroundSession.clear()
+        CarPlayGlance.setConnected(false)
+        MfiIdentityStore.directory(app.noBackupFilesDir).deleteRecursively()
+        AppAppearanceRuntime.resetForTest()
+    }
+
+    private fun installSyntheticMfiIdentity() {
+        val generator = KeyPairGenerator.getInstance("EC")
+        generator.initialize(ECGenParameterSpec("secp256r1"))
+        val pair = generator.generateKeyPair()
+        val algorithm = AlgorithmIdentifier(X9ObjectIdentifiers.ecdsa_with_SHA256)
+        val name = X500Name("CN=CoPlay synthetic test only")
+        val tbs = V3TBSCertificateGenerator().apply {
+            setSerialNumber(ASN1Integer(BigInteger.ONE))
+            setSignature(algorithm)
+            setIssuer(name)
+            setSubject(name)
+            setStartDate(Time(Date(0)))
+            setEndDate(Time(Date(4102444800000L)))
+            setSubjectPublicKeyInfo(SubjectPublicKeyInfo.getInstance(pair.public.encoded))
+        }.generateTBSCertificate()
+        val signer = Signature.getInstance("SHA256withECDSA")
+        signer.initSign(pair.private)
+        signer.update(tbs.encoded)
+        val certificate = DERSequence(arrayOf<ASN1Encodable>(tbs, algorithm, DERBitString(signer.sign()))).encoded
+        MfiIdentityStore.install(app.noBackupFilesDir, pair.private.encoded, certificate)
+    }
+
+    private fun startConnectedSession() {
+        installSyntheticMfiIdentity()
+        CoPlayPreferences.savePhone(app, "AA:BB:CC:DD:EE:FF", "Q-iPhone")
+        AirPlayPersistence.saveManualHotspotSsid(app, "AndroidAP_2645")
+        AirPlayPersistence.saveWirelessEnabled(app, true)
+        CarHotspotSettings.setOffReportIgnored(app, true)
+        val display = CarPlaySessionDisplay(
+            width = 1920,
+            height = 968,
+            rotation = 0,
+            hideTopBar = false,
+            hideBottomBar = false,
+            windowWidth = 1920,
+            windowHeight = 968,
+        )
+        CarPlayBackgroundSession.store(
+            controller = mock(CarPlayController::class.java),
+            sink = mock(AndroidMediaSink::class.java),
+            width = 1920,
+            height = 968,
+            owner = Any(),
+            display = display,
+        ) { done ->
+            CarPlayBackgroundSession.clear()
+            done()
+        }
+        CarPlayBackgroundSession.active = true
+    }
+
+    private fun sampleVehicleSnapshot() = HomeVehicleTelemetry.Snapshot(
+        fuelLiters = 39.4f,
+        rangeKm = 400f,
+        odometerKm = 63_883f,
+        speedKmh = 62f,
+        gear = VehicleGear.DRIVE,
+        usageMode = 13,
+        doorsOpen = mapOf(HomeVehicleTelemetry.DOOR_DRIVER to false),
+        tires = mapOf(
+            1 to HomeVehicleTelemetry.TireReading(1, 240f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
+            3 to HomeVehicleTelemetry.TireReading(3, 244f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
+        ),
+    )
+
+    private fun sampleAlbumArt(): Bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).also { bmp ->
+        val c = Canvas(bmp)
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, 0f, 192f, 192f, 0xFF145E78.toInt(), 0xFF0FD3C2.toInt(), Shader.TileMode.CLAMP)
+        }
+        c.drawRect(0f, 0f, 192f, 192f, bg)
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(90, 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = 6f
+        }
+        c.drawCircle(96f, 96f, 54f, ring)
+        c.drawCircle(96f, 96f, 22f, ring)
+    }
+
+    @Test fun rendersHomeSettingsAndQuickControlSheetInDarkAndLight() {
+        val sampleVehicle = sampleVehicleSnapshot()
+
+        for (appearance in listOf(AppAppearance.DARK, AppAppearance.LIGHT)) {
+            AirPlayPersistence.saveAppAppearance(app, appearance)
+            CarPlayBackgroundSession.clear()
+            MfiIdentityStore.directory(app.noBackupFilesDir).deleteRecursively()
+
+            // 1. Disconnected / unconfigured Home screen (with warning banners)
+            val homeController = Robolectric.buildActivity(
+                CoPlayActivity::class.java,
+                Intent(app, CoPlayActivity::class.java).putExtra("page", "home"),
+            ).setup()
+            try {
+                val activity = homeController.get()
+                ReflectionHelpers.setField(activity, "homeVehicleSnapshot", sampleVehicle)
+                ReflectionHelpers.callInstanceMethod<Unit>(activity, "refreshHomeVehicleCard")
+                val root = activity.window.decorView
+                layout(root, 1920, 944)
+                capture(root, File(outputDir, "home-${appearance.key}-1920x944.png"))
+                assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "39.4 L" })
+                assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "400 km" })
+            } finally {
+                homeController.pause().stop().destroy()
+            }
+
+            // 2. Full Connected Home screen: MFi ready + CarPlay connected + active navigation + playing music with artwork
+            startConnectedSession()
+            val sampleArtwork = sampleAlbumArt()
+            val connectedController = Robolectric.buildActivity(
+                CoPlayActivity::class.java,
+                Intent(app, CoPlayActivity::class.java).putExtra("page", "home"),
+            ).setup()
+            try {
+                val activity = connectedController.get()
+                ReflectionHelpers.setField(activity, "homeVehicleSnapshot", sampleVehicle)
+                ReflectionHelpers.callInstanceMethod<Unit>(activity, "refreshHomeVehicleCard")
+                val liveGlance = CarPlayGlance.Snapshot(
+                    connected = true,
+                    maneuverType = 2,
+                    drivingSide = 0,
+                    distanceMeters = 350,
+                    road = "世纪大道",
+                    arrivalEpochSeconds = 1_763_735_520L,
+                    remainingSeconds = 1_080L,
+                    remainingMeters = 12_600L,
+                    song = "晴天 — 周杰伦",
+                    playing = true,
+                    destination = "陆家嘴中心",
+                )
+                val liveMedia = CarPlayMediaSession.NowPlayingUiSnapshot(
+                    title = "晴天",
+                    artist = "周杰伦",
+                    album = "叶惠美",
+                    sourceApp = "Apple Music",
+                    durationMillis = 269_000L,
+                    elapsedMillis = 108_000L,
+                    elapsedUpdatedAtMs = 0L,
+                    playing = true,
+                    artwork = sampleArtwork,
+                    artworkId = 1,
+                    connected = true,
+                )
+                ReflectionHelpers.getField<HomeNavigationCard>(activity, "homeNavigationCard").bind(liveGlance)
+                ReflectionHelpers.getField<HomeMusicCard>(activity, "homeMusicCard").bind(liveMedia, liveGlance)
+                val root = activity.window.decorView
+                layout(root, 1920, 944)
+                capture(root, File(outputDir, "home-connected-live-${appearance.key}-1920x944.png"))
+
+                val texts = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.toList()
+                // Left connected Hero Stage assertions
+                assertTrue(texts.any { it.text == activity.getString(R.string.home_badge_connected) })
+                assertTrue(texts.any { it.text == activity.getString(R.string.home_identity_ready) })
+                assertTrue(texts.any { it.text == activity.getString(R.string.carplay_connected) })
+                assertTrue(texts.any { it.text == activity.getString(R.string.home_connected_subtitle) })
+                assertTrue(texts.any { it.text == "Q-iPhone" })
+                assertTrue(texts.any { it.text.toString().contains("AndroidAP_2645") })
+                assertFalse(texts.any { it.text == activity.getString(R.string.home_identity_missing) })
+                val openCarPlayBtn = texts.filterIsInstance<Button>().single { it.text == activity.getString(R.string.open_carplay) }
+                val disconnectBtn = texts.filterIsInstance<Button>().single { it.text == activity.getString(R.string.disconnect) }
+                assertTrue(openCarPlayBtn.isEnabled)
+                assertTrue(disconnectBtn.isEnabled)
+                assertFitsInViewport(openCarPlayBtn, 1920, 944)
+                assertFitsInViewport(disconnectBtn, 1920, 944)
+
+                // Navigation & Music rich connected assertions
+                assertTrue(texts.any { it.text == activity.getString(R.string.home_nav_guiding_badge) })
+                assertTrue(texts.any { it.text == "世纪大道" })
+                assertTrue(texts.any { it.text == "前往 陆家嘴中心" })
+                assertTrue(texts.any { it.text == "晴天" })
+                assertTrue(texts.any { it.text == "周杰伦" })
+                assertTrue(texts.any { it.text == "叶惠美" })
+                assertTrue(texts.any { it.text == "Apple Music" })
+                assertTrue(texts.any { it.text == "01:48" })
+                assertTrue(texts.any { it.text == "04:29" })
+
+                // 2b. Connected standby state (no active route + paused music without album art)
+                if (appearance == AppAppearance.DARK) {
+                    val standbyGlance = CarPlayGlance.Snapshot(
+                        connected = true,
+                        song = "夜曲 — 周杰伦",
+                        playing = false,
+                    )
+                    val standbyMedia = CarPlayMediaSession.NowPlayingUiSnapshot(
+                        title = null,
+                        artist = null,
+                        album = null,
+                        sourceApp = null,
+                        durationMillis = 226_000L,
+                        elapsedMillis = 64_000L,
+                        elapsedUpdatedAtMs = 0L,
+                        playing = false,
+                        artwork = null,
+                        connected = true,
+                    )
+                    ReflectionHelpers.getField<HomeNavigationCard>(activity, "homeNavigationCard").bind(standbyGlance)
+                    ReflectionHelpers.getField<HomeMusicCard>(activity, "homeMusicCard").bind(standbyMedia, standbyGlance)
+                    layout(root, 1920, 944)
+                    capture(root, File(outputDir, "home-connected-standby-dark-1920x944.png"))
+                    val standbyTexts = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
+                    assertTrue(activity.getString(R.string.home_nav_footer_connected) in standbyTexts)
+                    assertTrue("夜曲" in standbyTexts)
+                    assertTrue("周杰伦" in standbyTexts)
+                    assertTrue(activity.getString(R.string.home_glance_paused) in standbyTexts)
+                }
+            } finally {
+                connectedController.pause().stop().destroy()
+                sampleArtwork.recycle()
+            }
+
+            // 3. Settings Display screen while connected (verifies emerald rail "打开 CarPlay" footer)
+            val settingsController = Robolectric.buildActivity(
+                CoPlayActivity::class.java,
+                Intent(app, CoPlayActivity::class.java).putExtra("page", "settings"),
+            ).setup()
+            try {
+                val activity = settingsController.get()
+                views(activity.window.decorView)
+                    .single {
+                        it.contentDescription == activity.getString(
+                            R.string.settings_open_category,
+                            activity.getString(R.string.settings_display),
+                        )
+                    }.performClick()
+                val root = activity.window.decorView
+                layout(root, 1920, 944)
+                capture(root, File(outputDir, "settings-display-${appearance.key}-1920x944.png"))
+                val settingsTexts = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
+                assertTrue(activity.getString(R.string.open_carplay) in settingsTexts)
+                assertTrue("Q-iPhone" in settingsTexts)
+            } finally {
+                settingsController.pause().stop().destroy()
+            }
+
+            // 4. QuickControlSheet overlay
+            val sheet = QuickControlSheet(
+                context = app,
+                palette = CoPlayPalette.of(appearance == AppAppearance.DARK),
+                toggleNight = {},
+                picture = {},
+                toggleClusterMap = {},
+                settings = {},
+                launcher = {},
+                disconnect = {},
+                close = {},
+                nightActive = appearance == AppAppearance.DARK,
+                clusterMapMode = EcarxOutputSettings.MapMode.GUIDANCE,
+                wirelessTransport = true,
+            )
+            layout(sheet, 1920, 1080)
+            capture(sheet, File(outputDir, "quick-control-${appearance.key}-1920x1080.png"))
+            assertTrue(views(sheet).filterIsInstance<TextView>().any { it.text == app.getString(R.string.close) })
+        }
+    }
+
+    @Test fun homeVehicleCustomizeDialogUpdatesSelectedFourMetrics() {
+        HomeVehicleMetric.saveSelected(app, HomeVehicleMetric.DEFAULTS)
+        val controller = Robolectric.buildActivity(
+            CoPlayActivity::class.java,
+            Intent(app, CoPlayActivity::class.java).putExtra("page", "home"),
+        ).setup()
+        try {
+            val activity = controller.get()
+            val customize = views(activity.window.decorView).filterIsInstance<TextView>()
+                .single { it.text == activity.getString(R.string.home_vehicle_customize) }
+            customize.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val dialog = ReflectionHelpers.getField<AlertDialog>(activity, "homeVehiclePickerDialog")
+            assertTrue(dialog.isShowing)
+            assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
+
+            val dialogRoot = dialog.window!!.decorView
+            // Deselect DOORS -> count drops to 3 -> Save disabled
+            val doorsLabel = views(dialogRoot).filterIsInstance<TextView>()
+                .first { it.text == activity.getString(R.string.home_vehicle_metric_doors) }
+            (doorsLabel.parent.parent as View).performClick()
+            assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
+
+            // Select TIRE_PRESSURE -> count returns to 4 -> Save enabled
+            val tpmsLabel = views(dialogRoot).filterIsInstance<TextView>()
+                .first { it.text == activity.getString(R.string.home_vehicle_metric_tire_pressure) }
+            (tpmsLabel.parent.parent as View).performClick()
+            assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
+
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(
+                listOf(
+                    HomeVehicleMetric.FUEL_LEVEL,
+                    HomeVehicleMetric.RANGE,
+                    HomeVehicleMetric.SPEED_GEAR,
+                    HomeVehicleMetric.TIRE_PRESSURE,
+                ),
+                HomeVehicleMetric.loadSelected(app),
+            )
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    private fun assertFitsInViewport(view: View, width: Int, height: Int) {
+        val bounds = Rect()
+        assertTrue(view.getGlobalVisibleRect(bounds))
+        assertTrue("Expected bounds $bounds inside 0..$width x 0..$height",
+            bounds.left >= 0 && bounds.top >= 0 && bounds.right <= width && bounds.bottom <= height)
+    }
+
+    private fun layout(root: View, width: Int, height: Int) {
+        repeat(2) {
+            root.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+            )
+            root.layout(0, 0, width, height)
+            if (it == 0) shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
+
+    private fun capture(root: View, file: File) {
+        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        try {
+            root.draw(Canvas(bitmap))
+            file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun views(view: View): Sequence<View> = sequence {
+        yield(view)
+        if (view is ViewGroup) for (i in 0 until view.childCount) yieldAll(views(view.getChildAt(i)))
+    }
+}

@@ -68,11 +68,11 @@ class SettingsWidgetsTest {
         assertEquals(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 20f, context.resources.displayMetrics),
             label.textSize, 0.01f)
         assertFalse(label.includeFontPadding)
-        assertEquals(Color.rgb(170, 180, 190), label.currentTextColor)
-        assertEquals(Color.rgb(127, 205, 154), row.switch.thumbTintList!!.getColorForState(
+        assertEquals(CoPlayPalette.DARK.overlaySecondaryText, label.currentTextColor)
+        assertEquals(CoPlayPalette.DARK.overlayAccent, row.switch.thumbTintList!!.getColorForState(
             intArrayOf(android.R.attr.state_enabled, android.R.attr.state_checked), 0))
         val heading = SettingsWidgets.createCategoryHeader(context, "Heading")
-        assertEquals(Color.rgb(127, 205, 154), heading.currentTextColor)
+        assertEquals(CoPlayPalette.DARK.overlayAccent, heading.currentTextColor)
         assertFalse(heading.includeFontPadding)
     }
 

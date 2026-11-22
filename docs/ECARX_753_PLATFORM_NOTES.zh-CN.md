@@ -74,6 +74,8 @@
 | 桌面启动批次 | 桌面首次 resume 后发 `com.ecarx.intent.action.EAS_LAUNCH_BAT_0ST`，之后批次陆续启动（含 `ecarx.xsf.inputservice`） | 接收广播后再打开 CarPlay | `EcarxLauncherStartup` | 实车 2026-11-06 / 11-07 |
 | 启动采样开机标识 | `Settings.Global.BOOT_COUNT`（只读）+ 进程 PID + controller owner + generation | 区分跨开机、进程重启及连接代次；读不到开机标识时仅保留原始事件 | `CarPlayStartupTimeline` | Robolectric；待实车 |
 | 音量 | `dumpsys car_service`：组 0 媒体、组 1 导航，每级 150 mB，-4800（0 级）到 +1050（39 级） | 读 `Settings.Global` | `CarNavigationVolume` | 实车 2026-11-07 |
+| 首屏车况（油量／续航／总里程） | `Car.create(context)`／`ICar.getSensorManager()` → `ISensor` 的 `1050112`（`SENSOR_TYPE_FUEL_LEVEL`，单位 mL ÷ 1000 → L）、`1050624`（`SENSOR_TYPE_ENDURANCE_MILEAGE`，km）、`1050368`（`SENSOR_TYPE_ODOMETER`，km）；`isSensorSupported` 为 `active` 后读取／订阅 `RATE_NORMAL(3)` | 纯反射后台线程只读，不引入 vendor JAR；NaN／负值／`Float.MIN_VALUE` 显示 `--` | `HomeVehicleTelemetry` | 2026-11-21 实车探针已确认 active；首屏卡片待实车复核 |
+| 首屏胎压（TPMS） | `TPMS.create(context)` → `isTirePressureCalibrationSupported(MODE_DTPMS=1)` 为 `active` 后读 `getTireState(1..4)`（`getPressure()` kPa、`getTireWarning()`、`hasPressureWarning()`）并订阅 `ITireStateMonitor` | 纯反射后台线程只读；仅作为首屏可选扩展项，未返回时显示 `-- kPa` | `HomeVehicleTelemetry` | 源码与原车 `VehicleOverviewView` 确认；待实车复核 |
 
 ## 4. 固件与第三方行为（已确认的坑）
 

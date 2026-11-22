@@ -1,32 +1,32 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.CoPlay" parent="android:Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#4DA3FF</item>
+        <item name="android:colorAccent">#0FD3C2</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:navigationBarColor">#090B0E</item>
-        <item name="android:statusBarColor">#090B0E</item>
+        <item name="android:navigationBarColor">#111112</item>
+        <item name="android:statusBarColor">#111112</item>
         <item name="android:windowBackground">@color/window_background_dark</item>
         <!-- Without it, API 31+ draws a white splash before the dark Home screen. -->
-        <item name="android:windowSplashScreenBackground" tools:targetApi="31">#090B0E</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">#111112</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
     <style name="Theme.CoPlay.Light">
-        <item name="android:colorAccent">#245A9C</item>
+        <item name="android:colorAccent">#006F66</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:navigationBarColor">#EEF1F5</item>
-        <item name="android:statusBarColor">#EEF1F5</item>
+        <item name="android:navigationBarColor">#F2F2F3</item>
+        <item name="android:statusBarColor">#F2F2F3</item>
         <item name="android:windowBackground">@color/window_background_light</item>
-        <item name="android:windowSplashScreenBackground" tools:targetApi="31">#EEF1F5</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">#F2F2F3</item>
     </style>
     <style name="Theme.CoPlay.Dialog.Dark" parent="android:Theme.Material.Dialog.Alert">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#4DA3FF</item>
+        <item name="android:colorAccent">#0FD3C2</item>
         <item name="android:windowBackground">@color/dialog_background_dark</item>
     </style>
     <style name="Theme.CoPlay.Dialog.Light" parent="android:Theme.Material.Light.Dialog.Alert">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#245A9C</item>
+        <item name="android:colorAccent">#006F66</item>
         <item name="android:windowBackground">@color/dialog_background_light</item>
     </style>
 </resources>

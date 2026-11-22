@@ -1,0 +1,35 @@
+package run.jianyun.coplay.ui.components
+
+import android.content.Context
+import kotlin.math.roundToInt
+
+/**
+ * Automotive UI rhythm and geometry tokens shared across Home, Settings, and QuickControlSheet.
+ * All values are logical dp so head-unit scaling (100%–150%) remains proportional.
+ */
+internal object CoPlayUiTokens {
+    const val CARD_RADIUS_DP = 20
+    const val CONTROL_RADIUS_DP = 14
+    const val SEGMENT_TRACK_RADIUS_DP = 14
+    const val CHIP_RADIUS_DP = 999
+    const val PILL_RADIUS_DP = 999
+    const val SHEET_RADIUS_DP = 22
+
+    const val CARD_PADDING_H_DP = 24
+    const val CARD_PADDING_V_DP = 20
+    const val ROW_MIN_HEIGHT_DP = 54
+    const val SEGMENT_HEIGHT_DP = 46
+    const val SEGMENT_TRACK_PAD_DP = 4
+    const val SECTION_GAP_DP = 16
+    const val CONTROL_GAP_DP = 12
+    const val COMPACT_GAP_DP = 8
+
+    /** Caps settings content measure on ultra-wide 1920px screens so rows never stretch 1500px+. */
+    const val SETTINGS_MAX_CONTENT_WIDTH_DP = 1120
+
+    fun dp(context: Context, value: Int): Int =
+        (value * context.resources.displayMetrics.density).roundToInt()
+
+    fun dpf(context: Context, value: Float): Float =
+        value * context.resources.displayMetrics.density
+}

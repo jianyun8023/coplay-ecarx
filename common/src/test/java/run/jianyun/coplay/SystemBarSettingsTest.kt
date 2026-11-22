@@ -27,17 +27,28 @@ class SystemBarSettingsTest {
         controller?.pause()?.stop()?.destroy()
     }
 
-    @Test fun fullScreenIsOneSwitchAndUpdatesBothBars() {
+    @Test fun topAndBottomSystemBarsAreIndependentSwitches() {
         openSettings()
-        assertTrue(fullScreenSwitch().isChecked)
-        fullScreenSwitch().performClick()
+        assertTrue(statusBarSwitch().isChecked)
+        assertTrue(navigationBarSwitch().isChecked)
+
+        // Turning off top bar leaves bottom bar untouched.
+        statusBarSwitch().performClick()
+        assertFalse(AirPlayPersistence.loadHideTopBar(context))
+        assertTrue(AirPlayPersistence.loadHideBottomBar(context))
+
+        // Turning off bottom bar persists independently across recreate.
+        navigationBarSwitch().performClick()
         assertFalse(AirPlayPersistence.loadHideTopBar(context))
         assertFalse(AirPlayPersistence.loadHideBottomBar(context))
 
         requireNotNull(controller).recreate()
-        assertFalse(fullScreenSwitch().isChecked)
-        fullScreenSwitch().performClick()
-        assertTrue(AirPlayPersistence.loadHideTopBar(context))
+        assertFalse(statusBarSwitch().isChecked)
+        assertFalse(navigationBarSwitch().isChecked)
+
+        // Turning only bottom bar back on leaves top bar off.
+        navigationBarSwitch().performClick()
+        assertFalse(AirPlayPersistence.loadHideTopBar(context))
         assertTrue(AirPlayPersistence.loadHideBottomBar(context))
     }
 
@@ -52,8 +63,13 @@ class SystemBarSettingsTest {
             .performClick()
     }
 
-    private fun fullScreenSwitch(): Switch = descendants(activity.window.decorView)
-        .filterIsInstance<Switch>().single { it.contentDescription == activity.getString(R.string.full_screen) }
+    private fun statusBarSwitch(): Switch = descendants(activity.window.decorView)
+        .filterIsInstance<Switch>()
+        .single { it.contentDescription == activity.getString(R.string.hide_the_status_bar) }
+
+    private fun navigationBarSwitch(): Switch = descendants(activity.window.decorView)
+        .filterIsInstance<Switch>()
+        .single { it.contentDescription == activity.getString(R.string.hide_the_navigation_bar) }
 
     private fun descendants(view: View): Sequence<View> = sequence {
         yield(view)

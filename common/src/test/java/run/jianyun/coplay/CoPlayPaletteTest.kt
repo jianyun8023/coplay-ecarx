@@ -17,29 +17,29 @@ import kotlin.math.pow
 class CoPlayPaletteTest {
     @Test fun darkPaletteUsesTheCockpitColors() {
         val palette = CoPlayPalette.DARK
-        assertEquals(Color.rgb(9, 11, 14), palette.background)
-        assertEquals(Color.rgb(20, 24, 31), palette.surface)
-        assertEquals(Color.rgb(29, 36, 45), palette.button)
-        assertEquals(Color.rgb(36, 43, 54), palette.outline)
-        assertEquals(Color.rgb(25, 43, 64), palette.railSelected)
-        assertEquals(Color.rgb(50, 87, 127), palette.railSelectedOutline)
-        assertEquals(Color.rgb(244, 247, 250), palette.primaryText)
-        assertEquals(Color.rgb(142, 155, 170), palette.secondaryText)
-        assertEquals(Color.rgb(77, 163, 255), palette.accent)
-        assertEquals(Color.rgb(245, 166, 35), palette.warning)
-        assertEquals(Color.rgb(52, 199, 89), palette.success)
-        assertEquals(Color.rgb(190, 45, 45), palette.danger)
-        assertEquals(0x336F9FD9, palette.ripple)
+        assertEquals(0xFF111112.toInt(), palette.background)
+        assertEquals(0xFF1D1D1F.toInt(), palette.surface)
+        assertEquals(0xFF272729.toInt(), palette.button)
+        assertEquals(0xFF2E2E32.toInt(), palette.outline)
+        assertEquals(0xFF252528.toInt(), palette.railSelected)
+        assertEquals(0xFF3A3A40.toInt(), palette.railSelectedOutline)
+        assertEquals(0xFFFFFFFF.toInt(), palette.primaryText)
+        assertEquals(0xFF949499.toInt(), palette.secondaryText)
+        assertEquals(0xFF0FD3C2.toInt(), palette.accent)
+        assertEquals(0xFFFF9B26.toInt(), palette.warning)
+        assertEquals(0xFF34D07B.toInt(), palette.success)
+        assertEquals(0xFFE54D4D.toInt(), palette.danger)
+        assertEquals(0x330CB7B4, palette.ripple)
         assertFalse(palette.systemBarIconsAreDark)
     }
 
     @Test fun waitingScreenDelegationKeepsItsExactLightAndDarkColors() {
         assertEquals(
-            WaitingScreenColors(Color.rgb(9, 11, 14), Color.rgb(244, 247, 250), Color.rgb(142, 155, 170)),
+            WaitingScreenColors(0xFF111112.toInt(), 0xFFFFFFFF.toInt(), 0xFF949499.toInt()),
             WaitingScreenColors.of(night = true),
         )
         assertEquals(
-            WaitingScreenColors(Color.rgb(238, 241, 245), Color.rgb(20, 24, 31), Color.rgb(90, 100, 116)),
+            WaitingScreenColors(0xFFF2F2F3.toInt(), 0xFF1C1C1E.toInt(), 0xFF5B5B61.toInt()),
             WaitingScreenColors.of(night = false),
         )
     }

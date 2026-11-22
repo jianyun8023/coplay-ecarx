@@ -5,8 +5,8 @@
     getResourceId(), so a literal colour there leaves the window with no background at all and
     dialogs draw over the screen behind them (#640, #617).
     -->
-    <color name="window_background_dark">#090B0E</color>
-    <color name="window_background_light">#EEF1F5</color>
-    <color name="dialog_background_dark">#14181F</color>
+    <color name="window_background_dark">#111112</color>
+    <color name="window_background_light">#F2F2F3</color>
+    <color name="dialog_background_dark">#1D1D1F</color>
     <color name="dialog_background_light">#FFFFFF</color>
 </resources>
