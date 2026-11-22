@@ -249,31 +249,11 @@ import kotlinx.coroutines.withContext
         }
     }
 
-    internal fun CoPlayActivity.settingsCategoryIcon(category: SettingsCategory): Int = when (category) {
-        SettingsCategory.OVERVIEW -> R.drawable.ic_dp_overview
-        SettingsCategory.CONNECTION -> R.drawable.ic_dp_connection
-        SettingsCategory.DISPLAY -> R.drawable.ic_dp_display
-        SettingsCategory.AUDIO -> R.drawable.ic_dp_audio
-        SettingsCategory.NAVIGATION -> R.drawable.ic_dp_navigation
-        SettingsCategory.VEHICLE -> R.drawable.ic_dp_car
-        SettingsCategory.DIAGNOSTICS -> R.drawable.ic_dp_diagnostics
-        SettingsCategory.ADVANCED -> R.drawable.ic_dp_advanced
-        SettingsCategory.LANGUAGE -> R.drawable.ic_dp_language
-        SettingsCategory.ABOUT -> R.drawable.ic_dp_about
-    }
+    internal fun CoPlayActivity.settingsCategoryIcon(category: SettingsCategory): Int =
+        SettingsCategoryPresentation.iconRes(category)
 
-    internal fun CoPlayActivity.settingsCategoryTitle(category: SettingsCategory): String = getString(when (category) {
-        SettingsCategory.OVERVIEW -> R.string.settings_overview
-        SettingsCategory.CONNECTION -> R.string.connection
-        SettingsCategory.DISPLAY -> R.string.settings_display
-        SettingsCategory.AUDIO -> R.string.audio
-        SettingsCategory.NAVIGATION -> R.string.settings_navigation_cluster
-        SettingsCategory.VEHICLE -> R.string.settings_vehicle_controls
-        SettingsCategory.DIAGNOSTICS -> R.string.diagnostics
-        SettingsCategory.ADVANCED -> R.string.settings_advanced
-        SettingsCategory.LANGUAGE -> R.string.language_section_title
-        SettingsCategory.ABOUT -> R.string.settings_system_about
-    })
+    internal fun CoPlayActivity.settingsCategoryTitle(category: SettingsCategory): String =
+        getString(SettingsCategoryPresentation.titleRes(category))
 
     internal fun CoPlayActivity.settingsCategoryContent(content: LinearLayout) {
         when (settingsCategory) {
