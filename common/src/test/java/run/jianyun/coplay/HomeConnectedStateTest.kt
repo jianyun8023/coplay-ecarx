@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.TextView
 import org.bouncycastle.asn1.ASN1Encodable
 import org.bouncycastle.asn1.ASN1Integer
@@ -244,6 +245,8 @@ class HomeConnectedStateTest {
             assertTrue(visibleConnected.any { it.text == activity.getString(R.string.home_link_usb) })
             assertTrue(visibleConnected.any { it.text == activity.getString(R.string.home_badge_connected) })
 
+            val link = root.findViewById<ImageView>(R.id.homeLinkIcon)
+            assertEquals(R.drawable.ic_home_usb, shadowOf(link.drawable).createdFromResId)
             val openCarPlay = visibleConnected.filterIsInstance<Button>()
                 .single { it.text == activity.getString(R.string.open_carplay) }
             openCarPlay.performClick()
@@ -256,6 +259,7 @@ class HomeConnectedStateTest {
 
             assertTrue(stopCalled)
             assertEquals(View.GONE, disconnectBtn.visibility)
+            assertEquals(R.drawable.ic_dp_connection, shadowOf(link.drawable).createdFromResId)
             val visibleAfterStop = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
             assertTrue(activity.getString(R.string.connect_phone) in visibleAfterStop)
             assertTrue(activity.getString(R.string.home_badge_ready) in visibleAfterStop)

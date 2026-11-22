@@ -1,84 +1,90 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/vehicleCardSurface"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:id="@+id/vehicleCardSurface"
-    android:padding="@dimen/home_card_padding">
+    android:paddingStart="@dimen/home_card_padding"
+    android:paddingTop="20dp"
+    android:paddingEnd="@dimen/home_card_padding"
+    android:paddingBottom="20dp">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
+        android:baselineAligned="false"
         android:gravity="center_vertical"
-        android:baselineAligned="false">
+        android:orientation="horizontal">
         <TextView
+            android:id="@+id/vehicleCardTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.CoPlay.Home.Heading"
-            android:accessibilityHeading="true"
             android:layout_weight="1"
-            android:id="@+id/vehicleCardTitle"
-            android:text="@string/home_vehicle_title" />
+            android:accessibilityHeading="true"
+            android:text="@string/home_vehicle_title"
+            android:textAppearance="@style/TextAppearance.CoPlay.Home.Heading" />
         <TextView
+            android:id="@+id/vehicleCustomizeChip"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.CoPlay.Home.Status"
-            android:minHeight="@dimen/home_hit_target"
-            android:minWidth="@dimen/home_hit_target"
-            android:paddingStart="@dimen/home_gap_small"
-            android:paddingEnd="@dimen/home_gap_small"
-            android:gravity="center"
             android:layout_marginStart="@dimen/home_gap_small"
-            android:id="@+id/vehicleCustomizeChip"
-            android:text="@string/home_vehicle_customize" />
+            android:gravity="center"
+            android:minWidth="@dimen/home_hit_target"
+            android:minHeight="@dimen/home_hit_target"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:text="@string/home_vehicle_customize"
+            android:textAppearance="@style/TextAppearance.CoPlay.Home.Status" />
     </LinearLayout>
     <LinearLayout
         android:id="@+id/vehicleGrid"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/home_gap_small"
+        android:layout_marginTop="10dp"
+        android:layout_weight="1"
         android:baselineAligned="false"
         android:orientation="vertical">
         <LinearLayout
+            android:id="@+id/vehicleFirstRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:id="@+id/vehicleFirstRow"
-            android:baselineAligned="false">
+            android:layout_weight="1"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
             <include
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
                 android:id="@+id/vehicleTile0"
                 layout="@layout/home_vehicle_tile"
-                android:layout_weight="1"
-                android:layout_marginEnd="@dimen/home_gap_small" />
-            <include
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginEnd="@dimen/home_gap_small"
+                android:layout_weight="1" />
+            <include
                 android:id="@+id/vehicleTile1"
                 layout="@layout/home_vehicle_tile"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
                 android:layout_weight="1" />
         </LinearLayout>
         <LinearLayout
+            android:id="@+id/vehicleSecondRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:id="@+id/vehicleSecondRow"
             android:layout_marginTop="@dimen/home_gap_small"
-            android:baselineAligned="false">
+            android:layout_weight="1"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
             <include
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
                 android:id="@+id/vehicleTile2"
                 layout="@layout/home_vehicle_tile"
-                android:layout_weight="1"
-                android:layout_marginEnd="@dimen/home_gap_small" />
-            <include
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginEnd="@dimen/home_gap_small"
+                android:layout_weight="1" />
+            <include
                 android:id="@+id/vehicleTile3"
                 layout="@layout/home_vehicle_tile"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
                 android:layout_weight="1" />
         </LinearLayout>
     </LinearLayout>

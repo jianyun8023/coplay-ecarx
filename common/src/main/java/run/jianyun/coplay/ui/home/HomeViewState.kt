@@ -2,10 +2,11 @@
 package run.jianyun.coplay.ui.home
 
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.CarPlayMediaSession
+import run.jianyun.coplay.glance.CarPlayGlance
 
 /**
  * View references owned by the Home page. Extracted from CoPlayActivity (C2 refactor) so the Home
@@ -16,11 +17,14 @@ internal class HomeViewState {
     var homeConnectionHint: TextView? = null
     var homeConnectedHint: TextView? = null
     var homeLastProblem: TextView? = null
+    var homeLastProblemContainer: View? = null
+    var homeBannersContainer: LinearLayout? = null
     var homeStatusDot: View? = null
     var homeStatusBadgeText: TextView? = null
     var homeStatusBadge: LinearLayout? = null
     var homeDeviceValue: TextView? = null
     var homeLinkValue: TextView? = null
+    var homeLinkIcon: ImageView? = null
     var homeNavigationCard: HomeNavigationCard? = null
     var homeMusicCard: HomeMusicCard? = null
     var lastHomeGlance: CarPlayGlance.Snapshot? = null

@@ -351,9 +351,9 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
         if (lanes.isEmpty() || width <= 0 || height <= 0) return
         val d = resources.displayMetrics.density
         val visibleLanes = lanes.take(6)
-        val laneW = (34f * d).coerceAtMost(width.toFloat() / visibleLanes.size)
-        val totalW = laneW * visibleLanes.size + 14f * d
-        val startX = (width - totalW) / 2f
+        val laneW = (36f * d).coerceAtMost(width.toFloat() / visibleLanes.size)
+        val totalW = (laneW * visibleLanes.size + 14f * d).coerceAtMost(width.toFloat())
+        val startX = 0f
         val r = 10f * d
         pillRect.set(startX, 1f * d, startX + totalW, height - 1f * d)
 

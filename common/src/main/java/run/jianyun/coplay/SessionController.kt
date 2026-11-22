@@ -377,7 +377,7 @@ import kotlinx.coroutines.withContext
         homeState.homeCardTitle?.text = getString(if (wired) R.string.home_usb_carplay else R.string.home_wireless_carplay)
         homeState.homeConnectionHint?.visibility = if (wired || CarPlayBackgroundSession.active) View.GONE else View.VISIBLE
         homeState.homeConnectedHint?.visibility = if (CarPlayBackgroundSession.active) View.VISIBLE else View.GONE
-        homeState.homeLinkValue?.text = homeVehicle.linkSummary(wired)
+        renderHomeLink(wired)
         val phoneLabel = CoPlayPreferences.phoneAddress(this)?.let { CoPlayPreferences.phoneName(this) }
         homeState.homeDeviceValue?.text = phoneLabel ?: getString(R.string.home_device_unselected)
         val connectionPhase = connectionMachine.phase
@@ -467,11 +467,17 @@ import kotlinx.coroutines.withContext
         }
         homeState.homeLastProblem?.apply {
             val line = if (CarPlayBackgroundSession.active) null else LastConnectionProblem.homeLine(this@refreshStatus)
-            visibility = if (line == null) View.GONE else View.VISIBLE
+            val vis = if (line == null) View.GONE else View.VISIBLE
+            visibility = vis
+            homeState.homeLastProblemContainer?.visibility = vis
             if (line != null && text != line) text = line
         }
+        syncHomeBannersVisibility()
         if (sessionState.lastRunning != running) {
             sessionState.connectButton?.text = if (running) getString(R.string.open_carplay) else getString(R.string.connect_phone)
+            (sessionState.connectButton as? com.google.android.material.button.MaterialButton)?.setIconResource(
+                if (running) R.drawable.ic_dp_car else R.drawable.ic_dp_connection,
+            )
             sessionState.disconnectButton?.visibility = if (running) View.VISIBLE else View.GONE
             sessionState.disconnectButton?.isEnabled = true
             sessionState.lastRunning = running

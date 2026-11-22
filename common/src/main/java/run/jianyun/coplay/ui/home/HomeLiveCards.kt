@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.text.Layout
 import android.text.TextUtils
 import android.text.format.DateFormat
 import android.util.AttributeSet
@@ -20,6 +21,7 @@ import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.annotation.DimenRes
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.card.MaterialCardView
 import run.jianyun.coplay.CarPlayMediaSession
@@ -39,6 +41,7 @@ import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import java.util.Date
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 private fun isDarkPalette(palette: CoPlayPalette): Boolean =
@@ -77,6 +80,38 @@ internal fun splitMetricNumberAndUnit(raw: String): Pair<String, String?> {
     return if (looksNumeric && tail.isNotEmpty()) head to tail else trimmed to null
 }
 
+/** Keeps metric value and unit baseline-aligned on one line whenever they fit, stacking vertically only on overflow. */
+internal class InlineMetricReadingLayout @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0,
+) : LinearLayout(context, attrs, defStyleAttr) {
+    private val inlineGapPx = CoPlayUiTokens.dp(context, 8)
+    private val stackedGapPx = CoPlayUiTokens.dp(context, 2)
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val valueView = getChildAt(0) as? TextView
+        val unitView = getChildAt(1) as? TextView
+        if (valueView != null && unitView != null && unitView.visibility == View.VISIBLE) {
+            val available = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+            val mode = MeasureSpec.getMode(widthMeasureSpec)
+            val needed = ceil(Layout.getDesiredWidth(valueView.text, valueView.paint)).toInt() +
+                valueView.paddingLeft + valueView.paddingRight +
+                inlineGapPx +
+                ceil(Layout.getDesiredWidth(unitView.text, unitView.paint)).toInt() +
+                unitView.paddingLeft + unitView.paddingRight
+            val fitsInline = mode == MeasureSpec.UNSPECIFIED || available <= 0 || needed <= available
+            orientation = if (fitsInline) HORIZONTAL else VERTICAL
+            isBaselineAligned = fitsInline
+            val unitLp = unitView.layoutParams as LayoutParams
+            unitLp.marginStart = if (fitsInline) inlineGapPx else 0
+            unitLp.topMargin = if (fitsInline) 0 else stackedGapPx
+            unitLp.resolveLayoutDirection(layoutDirection)
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+}
+
 /**
  * Right-top-left Home card dedicated to live CarPlay turn-by-turn navigation guidance,
  * real-time 0x5204 lane guidance strip, destination, and structured 3-column trip computer.
@@ -105,7 +140,8 @@ internal class HomeNavigationCard @JvmOverloads constructor(
         cardElevation = resources.getDimension(R.dimen.home_card_elevation)
         radius = resources.getDimension(R.dimen.home_card_radius)
         setCardBackgroundColor(palette.surface)
-        strokeWidth = 0
+        strokeColor = palette.outline
+        strokeWidth = CoPlayUiTokens.dp(this.context, 1).coerceAtLeast(1)
         preventCornerOverlap = false
         useCompatPadding = false
 
@@ -114,6 +150,8 @@ internal class HomeNavigationCard @JvmOverloads constructor(
             shape = GradientDrawable.OVAL
             setColor(palette.automotiveSecondaryText)
         }
+        binding.navMetricsBar.background = CoPlaySurfaceViews.surfaceDrawable(this.context, palette.button, stroke = null, radiusDp = 14)
+        binding.navFooterHintBar.background = CoPlaySurfaceViews.surfaceDrawable(this.context, palette.accentSoft, stroke = null, radiusDp = 14)
         binding.navLaneStrip.applyPalette(palette)
         foreground = CoPlaySurfaceViews.focusRingDrawable(this.context, palette, 24)
         setOnClickListener { if (currentlyConnected) onReturnToCarPlay() }
@@ -127,10 +165,22 @@ internal class HomeNavigationCard @JvmOverloads constructor(
     ) {
         this.palette = palette
         this.onReturnToCarPlay = onReturnToCarPlay
+        setCardBackgroundColor(palette.surface)
+        strokeColor = palette.outline
+        binding.navMetricsBar.background = CoPlaySurfaceViews.surfaceDrawable(context, palette.button, stroke = null, radiusDp = 14)
+        binding.navFooterHintBar.background = CoPlaySurfaceViews.surfaceDrawable(context, palette.accentSoft, stroke = null, radiusDp = 14)
         binding.navLaneStrip.applyPalette(palette)
-        if (compact) binding.navArrowBox.layoutParams = binding.navArrowBox.layoutParams.apply {
-            width = CoPlayUiTokens.dp(context, 80)
-            height = width
+        if (compact) {
+            binding.navArrowBox.layoutParams = binding.navArrowBox.layoutParams.apply {
+                width = CoPlayUiTokens.dp(context, 76)
+                height = width
+            }
+            binding.navHeroStage.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = CoPlayUiTokens.dp(context, 10)
+            }
         }
         bind(CarPlayGlance.snapshot(), CarPlayGlance.currentLanes())
     }
@@ -190,7 +240,7 @@ internal class HomeNavigationCard @JvmOverloads constructor(
 
         when {
             !snapshot.connected -> {
-                binding.navArrowBox.background = CoPlaySurfaceViews.glassTileDrawable(context, palette, active = false, radiusDp = 20)
+                binding.navArrowBox.background = CoPlaySurfaceViews.surfaceDrawable(context, palette.button, stroke = null, radiusDp = 20)
                 binding.navArrowIcon.setImageResource(R.drawable.ic_dp_navigation)
                 binding.navArrowIcon.imageTintList = ColorStateList.valueOf(palette.automotiveSecondaryText)
                 binding.navPrimaryText.text = context.getString(R.string.home_glance_idle_headline)
@@ -202,7 +252,7 @@ internal class HomeNavigationCard @JvmOverloads constructor(
                 binding.navFooterHintBar.visibility = View.GONE
             }
             maneuver == null -> {
-                binding.navArrowBox.background = CoPlaySurfaceViews.glassTileDrawable(context, palette, active = true, radiusDp = 20)
+                binding.navArrowBox.background = CoPlaySurfaceViews.surfaceDrawable(context, palette.accentSoft, stroke = null, radiusDp = 20)
                 binding.navArrowIcon.setImageResource(R.drawable.ic_dp_navigation)
                 binding.navArrowIcon.imageTintList = ColorStateList.valueOf(palette.accent)
                 binding.navPrimaryText.text = context.getString(R.string.home_glance_no_route_headline)
@@ -217,7 +267,7 @@ internal class HomeNavigationCard @JvmOverloads constructor(
                 binding.navFooterHintText.setTextColor(palette.accent)
             }
             else -> {
-                binding.navArrowBox.background = CoPlaySurfaceViews.glassTileDrawable(context, palette, active = true, radiusDp = 20)
+                binding.navArrowBox.background = CoPlaySurfaceViews.surfaceDrawable(context, palette.accentSoft, stroke = null, radiusDp = 20)
                 binding.navArrowIcon.setImageResource(NavigationWidgetUpdater.arrow(maneuver, snapshot.drivingSide))
                 binding.navArrowIcon.imageTintList = ColorStateList.valueOf(palette.accent)
 
@@ -290,15 +340,12 @@ internal class HomeMusicCard @JvmOverloads constructor(
         cardElevation = resources.getDimension(R.dimen.home_card_elevation)
         radius = resources.getDimension(R.dimen.home_card_radius)
         setCardBackgroundColor(palette.surface)
-        strokeWidth = 0
+        strokeColor = palette.outline
+        strokeWidth = CoPlayUiTokens.dp(this.context, 1).coerceAtLeast(1)
         preventCornerOverlap = false
         useCompatPadding = false
 
         binding = HomeMusicCardBinding.inflate(LayoutInflater.from(this.context), this, true)
-        binding.musicStatusDot.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(palette.automotiveSecondaryText)
-        }
         binding.musicArtwork.applyPalette(palette)
         binding.musicProgressBar.applyPalette(palette)
         foreground = CoPlaySurfaceViews.focusRingDrawable(this.context, palette, 24)
@@ -323,13 +370,29 @@ internal class HomeMusicCard @JvmOverloads constructor(
         this.palette = palette
         this.onReturnToCarPlay = onReturnToCarPlay
         this.onMediaCommand = onMediaCommand
+        setCardBackgroundColor(palette.surface)
+        strokeColor = palette.outline
         binding.musicArtwork.applyPalette(palette)
         binding.musicProgressBar.applyPalette(palette)
-        if (compact) binding.musicArtwork.layoutParams = binding.musicArtwork.layoutParams.apply {
-            width = CoPlayUiTokens.dp(context, 64)
-            height = width
+        sizeArtwork(if (compact) R.dimen.home_artwork_compact_size else R.dimen.home_artwork_size)
+        if (compact) {
+            binding.musicHeroStage.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = CoPlayUiTokens.dp(context, 10)
+            }
         }
         bind(CarPlayMediaSession.uiSnapshot(), CarPlayGlance.snapshot())
+    }
+
+    fun sizeArtwork(@DimenRes dimension: Int) {
+        val edge = resources.getDimensionPixelSize(dimension)
+        val params = binding.musicArtwork.layoutParams
+        if (params.width == edge) return
+        params.width = edge
+        params.height = edge
+        binding.musicArtwork.layoutParams = params
     }
 
     fun bind(media: CarPlayMediaSession.NowPlayingUiSnapshot, glance: CarPlayGlance.Snapshot) {
@@ -355,7 +418,7 @@ internal class HomeMusicCard @JvmOverloads constructor(
             else -> palette.automotiveSecondaryText
         }
         val badgeBg = if (playing) palette.accentSoft else palette.button
-        (binding.musicStatusDot.background as? GradientDrawable)?.setColor(badgeColor)
+        binding.musicStatusIcon.imageTintList = ColorStateList.valueOf(badgeColor)
         binding.musicStatusBadgeText.text = when {
             resolvedSource != null -> resolvedSource
             playing -> context.getString(R.string.home_glance_playing)
@@ -411,18 +474,26 @@ internal class HomeMusicCard @JvmOverloads constructor(
         }
 
         binding.musicPlayPauseButton.setImageResource(if (playing) R.drawable.ic_dp_media_pause else R.drawable.ic_dp_media_play)
-        binding.musicPrevButton.background = CoPlaySurfaceViews.automotiveRipple(context, palette, palette.button, radiusDp = 999)
-        binding.musicNextButton.background = CoPlaySurfaceViews.automotiveRipple(context, palette, palette.button, radiusDp = 999)
+        binding.musicPrevButton.background = CoPlaySurfaceViews.automotiveRipple(
+            context, palette, palette.button, stroke = palette.outline, radiusDp = 999,
+        )
+        binding.musicNextButton.background = CoPlaySurfaceViews.automotiveRipple(
+            context, palette, palette.button, stroke = palette.outline, radiusDp = 999,
+        )
         binding.musicPlayPauseButton.background = CoPlaySurfaceViews.automotiveRipple(
-            context, palette, if (connected) palette.accentSoft else palette.button, radiusDp = 999,
+            context,
+            palette,
+            fill = if (connected) palette.accent else palette.button,
+            stroke = if (connected) null else palette.outline,
+            radiusDp = 999,
         )
         binding.musicPrevButton.imageTintList = ColorStateList.valueOf(if (connected) palette.primaryText else palette.automotiveSecondaryText)
         binding.musicNextButton.imageTintList = ColorStateList.valueOf(if (connected) palette.primaryText else palette.automotiveSecondaryText)
-        binding.musicPlayPauseButton.imageTintList = ColorStateList.valueOf(if (connected) palette.accent else palette.automotiveSecondaryText)
+        binding.musicPlayPauseButton.imageTintList = ColorStateList.valueOf(if (connected) palette.onAccent else palette.automotiveSecondaryText)
         binding.musicPrevButton.isEnabled = connected
         binding.musicPlayPauseButton.isEnabled = connected
         binding.musicNextButton.isEnabled = connected
-        binding.musicTransportRow.alpha = if (connected) 1f else 0.68f
+        binding.musicTransportRow.alpha = if (connected) 1f else 0.62f
     }
 
     private fun formatTime(millis: Long): String {
@@ -446,6 +517,7 @@ internal class HomeVehicleBasicsCard @JvmOverloads constructor(
 ) : MaterialCardView(wrapHomeMaterialContext(context, resolvePaletteFromContext(context)), attrs, defStyleAttr) {
 
     private var palette: CoPlayPalette = resolvePaletteFromContext(this.context)
+    private var compactMode = false
     private var onCustomize: () -> Unit = {}
     private var onMetricClick: (HomeVehicleMetric) -> Unit = { onCustomize() }
     private val binding: HomeVehicleCardBinding
@@ -466,7 +538,8 @@ internal class HomeVehicleBasicsCard @JvmOverloads constructor(
         cardElevation = resources.getDimension(R.dimen.home_card_elevation)
         radius = resources.getDimension(R.dimen.home_card_radius)
         setCardBackgroundColor(palette.surface)
-        strokeWidth = 0
+        strokeColor = palette.outline
+        strokeWidth = CoPlayUiTokens.dp(this.context, 1).coerceAtLeast(1)
         preventCornerOverlap = false
         useCompatPadding = false
 
@@ -484,8 +557,10 @@ internal class HomeVehicleBasicsCard @JvmOverloads constructor(
 
     private fun styleCustomizeChip() {
         binding.vehicleCustomizeChip.setTextColor(palette.primaryText)
-        binding.vehicleCustomizeChip.background = CoPlaySurfaceViews.automotiveRipple(context, palette, palette.button)
-        binding.vehicleCustomizeChip.foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, CoPlayUiTokens.CHIP_RADIUS_DP)
+        binding.vehicleCustomizeChip.background = CoPlaySurfaceViews.automotiveRipple(
+            context, palette, palette.button, stroke = palette.outline, radiusDp = CoPlayUiTokens.PILL_RADIUS_DP,
+        )
+        binding.vehicleCustomizeChip.foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, CoPlayUiTokens.PILL_RADIUS_DP)
     }
 
     fun configure(
@@ -495,13 +570,34 @@ internal class HomeVehicleBasicsCard @JvmOverloads constructor(
         onMetricClick: (HomeVehicleMetric) -> Unit = { onCustomize() },
     ) {
         this.palette = palette
+        this.compactMode = compact
         this.onCustomize = onCustomize
         this.onMetricClick = onMetricClick
+        setCardBackgroundColor(palette.surface)
+        strokeColor = palette.outline
         styleCustomizeChip()
-        if (compact) binding.vehicleCardSurface.setPadding(
-            CoPlayUiTokens.dp(context, 16), CoPlayUiTokens.dp(context, 16),
-            CoPlayUiTokens.dp(context, 16), CoPlayUiTokens.dp(context, 16),
-        )
+        if (compact) {
+            binding.vehicleCardSurface.setPadding(
+                CoPlayUiTokens.dp(context, 16), CoPlayUiTokens.dp(context, 16),
+                CoPlayUiTokens.dp(context, 16), CoPlayUiTokens.dp(context, 16),
+            )
+            binding.vehicleGrid.layoutParams = (binding.vehicleGrid.layoutParams as LinearLayout.LayoutParams).apply {
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                weight = 0f
+            }
+            val gap = resources.getDimensionPixelSize(R.dimen.home_gap_small)
+            binding.vehicleFirstRow.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+            binding.vehicleSecondRow.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = gap }
+            for (tile in tileBindings) {
+                tile.tileReadingSpacer.visibility = View.GONE
+            }
+        }
     }
 
     fun useSingleRow(singleRow: Boolean) {
@@ -513,20 +609,45 @@ internal class HomeVehicleBasicsCard @JvmOverloads constructor(
         val match = ViewGroup.LayoutParams.MATCH_PARENT
         binding.vehicleFirstRow.layoutParams = if (singleRow) {
             LinearLayout.LayoutParams(0, match, 1f).apply { marginEnd = gap }
-        } else {
+        } else if (compactMode) {
             LinearLayout.LayoutParams(match, wrap)
+        } else {
+            LinearLayout.LayoutParams(match, wrap, 1f)
         }
         binding.vehicleSecondRow.layoutParams = if (singleRow) {
             LinearLayout.LayoutParams(0, match, 1f)
-        } else {
+        } else if (compactMode) {
             LinearLayout.LayoutParams(match, wrap).apply { topMargin = gap }
+        } else {
+            LinearLayout.LayoutParams(match, wrap, 1f).apply { topMargin = gap }
         }
-        for (tile in tileBindings) {
-            tile.tileReading.orientation = if (singleRow) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-            tile.tileUnit.layoutParams = (tile.tileUnit.layoutParams as LinearLayout.LayoutParams).apply {
-                marginStart = if (singleRow) 0 else CoPlayUiTokens.dp(context, 8)
+        updateColumnWeights()
+    }
+
+    private fun updateColumnWeights() {
+        val singleRow = binding.vehicleGrid.orientation == LinearLayout.HORIZONTAL
+        // Reserve room for long readings without moving the other tiles as the values change.
+        val weights = boundMetrics.map { metric ->
+            if (!singleRow) 1f else when (metric) {
+                HomeVehicleMetric.ODOMETER -> 1.35f
+                HomeVehicleMetric.TIRE_PRESSURE -> 1.7f
+                else -> 1f
             }
         }
+        for ((tile, weight) in tileBindings.zip(weights)) {
+            setColumnWeight(tile.tileCardRoot, weight)
+        }
+        if (singleRow) {
+            setColumnWeight(binding.vehicleFirstRow, weights[0] + weights[1])
+            setColumnWeight(binding.vehicleSecondRow, weights[2] + weights[3])
+        }
+    }
+
+    private fun setColumnWeight(view: View, weight: Float) {
+        val params = view.layoutParams as LinearLayout.LayoutParams
+        if (params.weight == weight) return
+        params.weight = weight
+        view.layoutParams = params
     }
 
     private fun gearLetter(gear: VehicleGear?): String? = when (gear) {
@@ -554,6 +675,21 @@ internal class HomeVehicleBasicsCard @JvmOverloads constructor(
                 HomeVehicleTelemetry.Tone.WARNING -> palette.warning
                 HomeVehicleTelemetry.Tone.DANGER -> palette.automotiveDanger
             }
+            tile.tileMetricIcon.setImageResource(
+                when (metric) {
+                    HomeVehicleMetric.FUEL_LEVEL -> R.drawable.ic_home_fuel
+                    HomeVehicleMetric.RANGE -> R.drawable.ic_home_range
+                    HomeVehicleMetric.SPEED_GEAR -> R.drawable.ic_dp_dashboard
+                    HomeVehicleMetric.DOORS -> R.drawable.ic_home_doors
+                    HomeVehicleMetric.ODOMETER -> R.drawable.ic_home_odometer
+                    HomeVehicleMetric.TIRE_PRESSURE -> R.drawable.ic_home_tire
+                    HomeVehicleMetric.DAY_NIGHT -> if (nightNow) R.drawable.ic_dp_night else R.drawable.ic_dp_day
+                    HomeVehicleMetric.LOCATION_SOURCE -> R.drawable.ic_home_location
+                },
+            )
+            tile.tileMetricIcon.imageTintList = ColorStateList.valueOf(
+                if (display.tone == HomeVehicleTelemetry.Tone.NEUTRAL) palette.accent else accentColor,
+            )
             tile.tileLabel.text = context.getString(metric.labelRes)
             tile.tileDetail.text = display.detail
             val showDetail = !display.available || display.tone == HomeVehicleTelemetry.Tone.WARNING ||
@@ -593,6 +729,7 @@ internal class HomeVehicleBasicsCard @JvmOverloads constructor(
             }
             tile.tileCardRoot.contentDescription = "${context.getString(metric.labelRes)} ${display.value}${if (display.detail.isNotEmpty()) "，" + display.detail else ""}"
         }
+        if (binding.vehicleGrid.orientation == LinearLayout.HORIZONTAL) updateColumnWeights()
     }
 }
 

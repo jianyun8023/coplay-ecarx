@@ -1,195 +1,249 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/navCardSurface"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:id="@+id/navCardSurface"
     android:padding="@dimen/home_card_padding">
+
+    <!-- Header -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
+        android:baselineAligned="false"
         android:gravity="center_vertical"
-        android:baselineAligned="false">
+        android:orientation="horizontal">
         <TextView
+            android:id="@+id/navHeaderTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.CoPlay.Home.Heading"
-            android:accessibilityHeading="true"
             android:layout_weight="1"
-            android:id="@+id/navHeaderTitle"
-            android:text="@string/home_nav_title" />
+            android:accessibilityHeading="true"
+            android:text="@string/home_nav_title"
+            android:textAppearance="@style/TextAppearance.CoPlay.Home.Heading" />
         <LinearLayout
+            android:id="@+id/navStatusBadge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:id="@+id/navStatusBadge"
             android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:paddingStart="12dp"
-            android:paddingEnd="12dp"
             android:paddingTop="4dp"
+            android:paddingEnd="14dp"
             android:paddingBottom="4dp">
             <View
-                android:layout_width="12dp"
-                android:layout_height="12dp"
                 android:id="@+id/navStatusDot"
-                android:importantForAccessibility="no"
-                android:layout_marginEnd="8dp" />
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginEnd="7dp"
+                android:importantForAccessibility="no" />
             <TextView
+                android:id="@+id/navStatusBadgeText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail"
-                android:id="@+id/navStatusBadgeText" />
+                android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Vertically centered primary navigation stage -->
     <LinearLayout
+        android:id="@+id/navHeroStage"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
+        android:layout_marginTop="12dp"
+        android:layout_weight="1"
         android:gravity="center_vertical"
-        android:layout_marginTop="@dimen/home_gap_small"
-        android:baselineAligned="false">
-        <FrameLayout
-            android:layout_width="96dp"
-            android:layout_height="96dp"
-            android:id="@+id/navArrowBox"
-            android:layout_marginEnd="@dimen/home_gap_small">
-            <ImageView
-                android:layout_width="68dp"
-                android:layout_height="68dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_dp_navigation"
-                android:id="@+id/navArrowIcon"
-                android:layout_gravity="center" />
-        </FrameLayout>
+        android:orientation="vertical">
+
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_weight="1">
-            <TextView
-                android:layout_width="wrap_content"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <FrameLayout
+                android:id="@+id/navArrowBox"
+                android:layout_width="88dp"
+                android:layout_height="88dp"
+                android:layout_marginEnd="16dp">
+                <ImageView
+                    android:id="@+id/navArrowIcon"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_dp_navigation" />
+            </FrameLayout>
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:textAppearance="@style/TextAppearance.CoPlay.Home.Value"
-                android:id="@+id/navPrimaryText" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textAppearance="@style/TextAppearance.CoPlay.Home.Unit"
-                android:layout_marginStart="8dp"
-                android:id="@+id/navPrimaryUnit" />
+                android:layout_weight="1"
+                android:baselineAligned="true"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/navPrimaryText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.CoPlay.Home.Value" />
+                <TextView
+                    android:id="@+id/navPrimaryUnit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:textAppearance="@style/TextAppearance.CoPlay.Home.Unit" />
+            </LinearLayout>
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/navSecondaryText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:ellipsize="end"
+            android:lineSpacingMultiplier="1.2"
+            android:maxLines="2"
+            android:textAppearance="@style/TextAppearance.CoPlay.Home.Heading" />
+
+        <run.jianyun.coplay.ui.components.LaneGuidanceStripView
+            android:id="@+id/navLaneStrip"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginTop="8dp" />
     </LinearLayout>
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textAppearance="@style/TextAppearance.CoPlay.Home.Heading"
-        android:maxLines="2"
-        android:ellipsize="end"
-        android:layout_marginTop="8dp"
-        android:id="@+id/navSecondaryText" />
-    <run.jianyun.coplay.ui.components.LaneGuidanceStripView
-        android:layout_width="match_parent"
-        android:layout_height="38dp"
-        android:id="@+id/navLaneStrip"
-        android:layout_marginTop="8dp" />
+
+    <!-- Bottom-anchored trip computer -->
     <LinearLayout
         android:id="@+id/navTripDetails"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
         android:orientation="vertical">
         <TextView
+            android:id="@+id/navDestinationText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail"
-            android:layout_marginTop="4dp"
-            android:maxLines="1"
+            android:layout_marginBottom="8dp"
             android:ellipsize="end"
-            android:visibility="gone"
-            android:id="@+id/navDestinationText" />
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail"
+            android:visibility="gone" />
         <LinearLayout
+            android:id="@+id/navMetricsBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:id="@+id/navMetricsBar"
-            android:layout_marginTop="8dp"
             android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="10dp"
             android:visibility="gone">
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
                 android:layout_weight="1"
+                android:orientation="vertical"
                 android:paddingEnd="8dp">
                 <TextView
+                    android:id="@+id/navEtaValue"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:maxLines="1"
                     android:textAppearance="@style/TextAppearance.CoPlay.Home.Status"
-                    android:textColor="?attr/coplayTextPrimary"
-                    android:id="@+id/navEtaValue" />
+                    android:textColor="?attr/coplayTextPrimary" />
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail"
-                    android:text="@string/home_nav_metric_eta" />
+                    android:maxLines="1"
+                    android:text="@string/home_nav_metric_eta"
+                    android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail" />
             </LinearLayout>
+            <View
+                android:layout_width="1dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="12dp"
+                android:background="?attr/coplayDivider"
+                android:importantForAccessibility="no" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
                 android:layout_weight="1"
+                android:orientation="vertical"
                 android:paddingEnd="8dp">
                 <TextView
+                    android:id="@+id/navDistanceValue"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:maxLines="1"
                     android:textAppearance="@style/TextAppearance.CoPlay.Home.Status"
-                    android:textColor="?attr/coplayTextPrimary"
-                    android:id="@+id/navDistanceValue" />
+                    android:textColor="?attr/coplayTextPrimary" />
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail"
-                    android:text="@string/home_nav_metric_distance" />
+                    android:maxLines="1"
+                    android:text="@string/home_nav_metric_distance"
+                    android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail" />
             </LinearLayout>
+            <View
+                android:layout_width="1dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="12dp"
+                android:background="?attr/coplayDivider"
+                android:importantForAccessibility="no" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
                 android:layout_weight="1"
-                android:paddingEnd="8dp">
+                android:orientation="vertical">
                 <TextView
+                    android:id="@+id/navTimeValue"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:maxLines="1"
                     android:textAppearance="@style/TextAppearance.CoPlay.Home.Status"
-                    android:textColor="?attr/coplayTextPrimary"
-                    android:id="@+id/navTimeValue" />
+                    android:textColor="?attr/coplayTextPrimary" />
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail"
-                    android:text="@string/home_nav_metric_time" />
+                    android:maxLines="1"
+                    android:text="@string/home_nav_metric_time"
+                    android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Grounded footer hint bar when connected without active route -->
     <LinearLayout
+        android:id="@+id/navFooterHintBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:id="@+id/navFooterHintBar"
-        android:layout_marginTop="8dp"
-        android:gravity="center_vertical">
+        android:paddingStart="14dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="10dp"
+        android:visibility="gone">
+        <TextView
+            android:id="@+id/navFooterHintText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail" />
         <ImageView
+            android:id="@+id/navFooterHintIcon"
             android:layout_width="20dp"
             android:layout_height="20dp"
+            android:layout_marginStart="8dp"
             android:importantForAccessibility="no"
-            android:src="@drawable/ic_dp_chevron"
-            android:id="@+id/navFooterHintIcon"
-            android:layout_marginEnd="8dp" />
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail"
-            android:id="@+id/navFooterHintText" />
+            android:src="@drawable/ic_dp_chevron" />
     </LinearLayout>
 </LinearLayout>

@@ -15,6 +15,7 @@ import android.graphics.drawable.StateListDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.bouncycastle.asn1.ASN1Encodable
@@ -103,10 +104,10 @@ class CoPlayUiScreenshotsTest {
         MfiIdentityStore.install(app.noBackupFilesDir, pair.private.encoded, certificate)
     }
 
-    private fun startConnectedSession() {
+    private fun startConnectedSession(phoneName: String = "Q-iPhone", hotspotName: String = "AndroidAP_2645") {
         installSyntheticMfiIdentity()
-        CoPlayPreferences.savePhone(app, "AA:BB:CC:DD:EE:FF", "Q-iPhone")
-        AirPlayPersistence.saveManualHotspotSsid(app, "AndroidAP_2645")
+        CoPlayPreferences.savePhone(app, "AA:BB:CC:DD:EE:FF", phoneName)
+        AirPlayPersistence.saveManualHotspotSsid(app, hotspotName)
         AirPlayPersistence.saveWirelessEnabled(app, true)
         CarHotspotSettings.setOffReportIgnored(app, true)
         val display = CarPlaySessionDisplay(
@@ -189,10 +190,17 @@ class CoPlayUiScreenshotsTest {
                 val root = activity.window.decorView
                 layout(root, 1920, 944)
                 capture(root, File(outputDir, "home-${appearance.key}-1920x944.png"))
+                assertFitsInViewport(root.findViewById(R.id.homeDeviceCell), 1920, 944)
+                assertFitsInViewport(root.findViewById(R.id.homeLinkCell), 1920, 944)
                 assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "39.4" })
                 assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "L" })
                 assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "400" })
                 assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "km" })
+                // Verify normal fontScale keeps numeric values + units inline even on 1920x944
+                for (tileId in listOf(R.id.vehicleTile0, R.id.vehicleTile1, R.id.vehicleTile2)) {
+                    val reading = root.findViewById<View>(tileId).findViewById<LinearLayout>(R.id.tileReading)
+                    assertEquals("Tile $tileId reading should stay inline on 1920x944 at fontScale=1.0", LinearLayout.HORIZONTAL, reading.orientation)
+                }
             } finally {
                 homeController.pause().stop().destroy()
             }
@@ -535,7 +543,7 @@ class CoPlayUiScreenshotsTest {
             fun assertPhase(label: Int) {
                 layout(root, 1920, viewport.height)
                 assertEquals(activity.getString(label), badge.text)
-                assertFullyVisibleText(badge)
+                assertHomeBadgesFit(root)
                 assertEquals(activity.resources.getDimension(R.dimen.home_phase_size), badge.textSize, 1f)
                 assertEquals(activity.getString(R.string.connect_phone), primary.text)
                 assertTrue(primary.isEnabled)
@@ -586,86 +594,194 @@ class CoPlayUiScreenshotsTest {
         val cases = listOf(
             HomeViewport("zh-rCN", AppAppearance.DARK, 1080, 1f),
             HomeViewport("en", AppAppearance.LIGHT, 944, 1.3f, configuredHeight = 1080),
+            HomeViewport("zh-rTW", AppAppearance.DARK, 944, 1.3f, configuredHeight = 1080),
         )
         for (viewport in cases) {
-            startConnectedSession()
-            withHomeViewport(viewport) { activity, root ->
-                val road = if (viewport.locale == "en") "Northbound Sunshine Boulevard" else "世纪大道东向辅路"
-                val track = if (viewport.locale == "en") "A Long Drive Through the Mountains" else "沿着海岸看日出"
-                val glance = CarPlayGlance.Snapshot(
-                    connected = true, maneuverType = 2, distanceMeters = 350, road = road,
-                    destination = if (viewport.locale == "en") "The Central Station" else "陆家嘴中心",
-                    remainingMeters = 12_600, remainingSeconds = 1_080, arrivalEpochSeconds = 1_763_735_520,
-                )
-                activity.homeState.homeNavigationCard!!.bind(glance, sampleLanes())
-                activity.homeState.homeMusicCard!!.bind(
-                    CarPlayMediaSession.NowPlayingUiSnapshot(
+            startConnectedSession(phoneName = "Demo iPhone", hotspotName = "Demo Wi-Fi")
+            HomeVehicleMetric.saveSelected(app, HomeVehicleMetric.DEFAULTS)
+            val albumArt = sampleAlbumArt()
+            try {
+                withHomeViewport(viewport) { activity, root ->
+                    val road = if (viewport.locale == "en") "Northbound Sunshine Boulevard" else "世纪大道东向辅路"
+                    val track = if (viewport.locale == "en") "A Long Drive Through the Mountains" else "沿着海岸看日出"
+                    val glance = CarPlayGlance.Snapshot(
+                        connected = true, maneuverType = 2, distanceMeters = 350, road = road,
+                        destination = if (viewport.locale == "en") "The Central Station" else "陆家嘴中心",
+                        remainingMeters = 12_600, remainingSeconds = 1_080, arrivalEpochSeconds = 1_763_735_520,
+                    )
+                    activity.homeState.homeNavigationCard!!.bind(glance, sampleLanes())
+                    val media = CarPlayMediaSession.NowPlayingUiSnapshot(
                         connected = true, playing = true, title = track, artist = "CoPlay Test",
                         sourceApp = "Music", durationMillis = 269_000, elapsedMillis = 108_000,
-                    ),
-                    glance,
-                )
-                (ReflectionHelpers.getField(activity, "homeVehicle") as HomeVehicleController)
-                    .bindSnapshotForTest(sampleVehicleSnapshot())
-                layout(root, 1920, viewport.height)
-                capture(root, File(phase2Output, viewport.captureName("connected")))
+                        artwork = albumArt,
+                    )
+                    val music = activity.homeState.homeMusicCard!!
+                    music.bind(media, glance)
+                    val vehicle = activity.homeVehicle
+                    vehicle.bindSnapshotForTest(sampleVehicleSnapshot())
+                    layout(root, 1920, viewport.height)
+                    capture(root, File(phase2Output, viewport.captureName("connected-artwork")))
+                    assertHomeBadgesFit(root)
+                    assertIcon(root.findViewById(R.id.homeDeviceIcon), R.drawable.ic_home_phone)
+                    assertIcon(root.findViewById(R.id.homeLinkIcon), R.drawable.ic_dp_connection)
+                    assertIcon(root.findViewById(R.id.musicStatusIcon), R.drawable.ic_dp_audio)
 
-                val primary = root.findViewById<Button>(R.id.homePrimaryButton)
-                assertEquals(ConnectionPhase.Connected, activity.connectionMachine.phase)
-                assertEquals(activity.getString(R.string.open_carplay), primary.text)
-                assertEquals(activity.resources.getDimension(R.dimen.home_action_size), primary.textSize, 1f)
-                assertHitTarget(primary)
-                assertHitTarget(root.findViewById(R.id.homeDisconnectButton))
-                assertHitTarget(root.findViewById(R.id.musicPlayPauseButton))
-                assertHitTarget(root.findViewById(R.id.vehicleCustomizeChip))
-                assertHitTarget(root.findViewById(R.id.headerThemeButton))
-                assertHitTarget(root.findViewById(R.id.headerSettingsButton))
-                assertHitTarget(root.findViewById(R.id.headerCarHomeButton))
+                    val primary = root.findViewById<Button>(R.id.homePrimaryButton)
+                    assertEquals(ConnectionPhase.Connected, activity.connectionMachine.phase)
+                    assertEquals(activity.getString(R.string.open_carplay), primary.text)
+                    assertEquals(activity.resources.getDimension(R.dimen.home_action_size), primary.textSize, 1f)
+                    assertHitTarget(primary)
+                    assertHitTarget(root.findViewById(R.id.homeDisconnectButton))
+                    assertHitTarget(root.findViewById(R.id.musicPlayPauseButton))
+                    assertHitTarget(root.findViewById(R.id.vehicleCustomizeChip))
+                    assertHitTarget(root.findViewById(R.id.headerThemeButton))
+                    assertHitTarget(root.findViewById(R.id.headerSettingsButton))
+                    assertHitTarget(root.findViewById(R.id.headerCarHomeButton))
 
-                val hero = root.findViewById<View>(R.id.heroCard)
-                val stage = root.findViewById<View>(R.id.homeStageContainer)
-                val ratio = hero.width.toFloat() / (stage.width - stage.paddingLeft - stage.paddingRight)
-                assertTrue("Connection width share $ratio", ratio in 0.40f..0.45f)
-                val distance = root.findViewById<TextView>(R.id.navPrimaryText)
-                assertEquals("350", distance.text)
-                val valuePx = activity.resources.getDimension(R.dimen.home_value_size)
-                assertEquals(valuePx, distance.textSize, 1f)
-                assertFullyVisibleText(distance)
-                assertFullyVisibleText(root.findViewById(R.id.navPrimaryUnit))
-                val roadView = root.findViewById<TextView>(R.id.navSecondaryText)
-                assertEquals(road, roadView.text)
-                assertFullyVisibleText(roadView)
-                assertTrue(root.findViewById<View>(R.id.navArrowIcon).width >= 64)
-                val title = root.findViewById<TextView>(R.id.musicTitleView)
-                assertEquals(track, title.text)
-                assertTrue(title.textSize >= activity.resources.getDimension(R.dimen.home_section_size) - 1f)
-                assertFullyVisibleText(title, allowEllipsis = true)
-                val vehicleCard = root.findViewById<View>(R.id.homeVehicleCard)
-                val shortStage = viewport.height == 944
-                assertEquals(!shortStage, root.findViewById<View>(R.id.navTripDetails).isShown)
-                assertEquals(
-                    if (shortStage) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL,
-                    root.findViewById<LinearLayout>(R.id.vehicleGrid).orientation,
-                )
-                val readings = views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileValue }.toList()
-                assertEquals(4, readings.size)
-                readings.forEach(::assertVisibleAtFullSize)
-                for (value in listOf("39.4", "400", "62")) {
-                    val reading = readings.single { it.text == value }
-                    assertEquals(valuePx, reading.textSize, 1f)
-                    assertFullyVisibleText(reading)
+                    val hero = root.findViewById<View>(R.id.heroCard)
+                    val stage = root.findViewById<View>(R.id.homeStageContainer)
+                    val ratio = hero.width.toFloat() / (stage.width - stage.paddingLeft - stage.paddingRight)
+                    assertTrue("Connection width share $ratio", ratio in 0.40f..0.45f)
+                    val distance = root.findViewById<TextView>(R.id.navPrimaryText)
+                    assertEquals("350", distance.text)
+                    val valuePx = activity.resources.getDimension(R.dimen.home_value_size)
+                    assertEquals(valuePx, distance.textSize, 1f)
+                    assertFullyVisibleText(distance)
+                    assertFullyVisibleText(root.findViewById(R.id.navPrimaryUnit))
+                    val roadView = root.findViewById<TextView>(R.id.navSecondaryText)
+                    assertEquals(road, roadView.text)
+                    assertFullyVisibleText(roadView)
+                    assertTrue(root.findViewById<View>(R.id.navArrowIcon).width >= 64)
+                    val title = root.findViewById<TextView>(R.id.musicTitleView)
+                    assertEquals(track, title.text)
+                    assertTrue(title.textSize >= activity.resources.getDimension(R.dimen.home_section_size) - 1f)
+                    assertFullyVisibleText(title, allowEllipsis = true)
+                    val vehicleCard = root.findViewById<View>(R.id.homeVehicleCard)
+                    val shortStage = viewport.height == 944
+                    assertEquals(!shortStage, root.findViewById<View>(R.id.navTripDetails).isShown)
+                    assertEquals(
+                        if (shortStage) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL,
+                        root.findViewById<LinearLayout>(R.id.vehicleGrid).orientation,
+                    )
+                    val readings = views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileValue }.toList()
+                    assertEquals(4, readings.size)
+                    readings.forEach(::assertVisibleAtFullSize)
+                    for (value in listOf("39.4", "400", "62")) {
+                        val reading = readings.single { it.text == value }
+                        assertEquals(valuePx, reading.textSize, 1f)
+                        assertFullyVisibleText(reading)
+                    }
+                    for (unit in views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileUnit && it.isShown }) {
+                        assertTrue(unit.textSize >= activity.resources.getDimension(R.dimen.home_unit_size) - 1f)
+                        assertFullyVisibleText(unit)
+                    }
+                    assertMetricIcons(vehicleCard, listOf(
+                        R.drawable.ic_home_fuel, R.drawable.ic_home_range, R.drawable.ic_dp_dashboard, R.drawable.ic_home_doors,
+                    ))
+                    val expectedArtworkEdge = activity.resources.getDimensionPixelSize(
+                        if (shortStage || viewport.fontScale >= 1.25f) R.dimen.home_artwork_short_size else R.dimen.home_artwork_size,
+                    )
+                    assertMediaLayout(root, expectedArtworkEdge)
+                    music.bind(media.copy(artwork = null), glance)
+                    layout(root, 1920, viewport.height)
+                    assertMediaLayout(root, expectedArtworkEdge)
+                    capture(root, File(phase2Output, viewport.captureName("connected-placeholder")))
+
+                    if (shortStage) {
+                        HomeVehicleMetric.saveSelected(activity, listOf(
+                            HomeVehicleMetric.LOCATION_SOURCE, HomeVehicleMetric.ODOMETER,
+                            HomeVehicleMetric.DAY_NIGHT, HomeVehicleMetric.TIRE_PRESSURE,
+                        ))
+                        vehicle.bindSnapshotForTest(sampleVehicleSnapshot())
+                        music.bind(media, glance)
+                        layout(root, 1920, viewport.height)
+                        capture(root, File(phase2Output, viewport.captureName("custom-metrics-artwork")))
+                        assertMetricIcons(vehicleCard, listOf(
+                            R.drawable.ic_home_location,
+                            R.drawable.ic_home_odometer,
+                            if (activity.appNight) R.drawable.ic_dp_night else R.drawable.ic_dp_day,
+                            R.drawable.ic_home_tire,
+                        ))
+                    } else {
+                        // Also verify 1920x1080 2x2 tiles never clip detail lines when sensors are unavailable
+                        vehicle.bindSnapshotForTest(HomeVehicleTelemetry.Snapshot())
+                        layout(root, 1920, viewport.height)
+                        for (detail in views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileDetail && it.isShown }) {
+                            assertFullyVisibleText(detail)
+                        }
+                        vehicle.bindSnapshotForTest(sampleVehicleSnapshot())
+                        layout(root, 1920, viewport.height)
+                    }
+                    assertTrue(primary.isFocusable)
+                    assertTrue(primary.requestFocusFromTouch())
+                    assertTrue(primary.isFocused)
+                    assertTrue(primary.foreground is StateListDrawable)
                 }
-                for (unit in views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileUnit && it.isShown }) {
-                    assertTrue(unit.textSize >= activity.resources.getDimension(R.dimen.home_unit_size) - 1f)
-                    assertFullyVisibleText(unit)
-                }
-                assertTrue(primary.isFocusable)
-                assertTrue(primary.requestFocusFromTouch())
-                assertTrue(primary.isFocused)
-                assertTrue(primary.foreground is StateListDrawable)
+            } finally {
+                albumArt.recycle()
             }
             CarPlayBackgroundSession.clear()
         }
+    }
+
+    private fun assertHomeBadgesFit(root: View) {
+        val brand = root.findViewById<ImageView>(R.id.homeBrandBadge)
+        val badge = root.findViewById<View>(R.id.homeStatusBadge)
+        val primary = root.findViewById<View>(R.id.homePrimaryButton)
+        assertIcon(brand, R.drawable.ic_coplay)
+        assertVisibleAtFullSize(badge)
+        assertFullyVisibleText(root.findViewById(R.id.homeStatusBadgeText))
+        assertTrue("The phase badge takes the full action width", badge.width < primary.width)
+        assertDisjoint(brand, badge)
+        assertDisjoint(brand, primary)
+        assertDisjoint(badge, primary)
+    }
+
+    private fun assertMediaLayout(root: View, edge: Int) {
+        val artwork = root.findViewById<View>(R.id.musicArtwork)
+        val title = root.findViewById<TextView>(R.id.musicTitleView)
+        val artist = root.findViewById<TextView>(R.id.musicArtistView)
+        val play = root.findViewById<View>(R.id.musicPlayPauseButton)
+        val progress = root.findViewById<View>(R.id.musicProgressBar)
+        assertVisibleAtFullSize(artwork)
+        assertEquals(edge, artwork.width)
+        assertEquals(edge, artwork.height)
+        assertFullyVisibleText(title, allowEllipsis = true)
+        assertFullyVisibleText(artist)
+        assertHitTarget(play)
+        assertVisibleAtFullSize(progress)
+        for (neighbor in listOf(title, artist, play, progress)) assertDisjoint(artwork, neighbor)
+        assertDisjoint(play, progress)
+    }
+
+    private fun assertMetricIcons(card: View, resources: List<Int>) {
+        val tiles = listOf(R.id.vehicleTile0, R.id.vehicleTile1, R.id.vehicleTile2, R.id.vehicleTile3)
+        for ((id, resource) in tiles.zip(resources)) {
+            val tile = card.findViewById<View>(id)
+            val icon = tile.findViewById<ImageView>(R.id.tileMetricIcon)
+            val value = tile.findViewById<TextView>(R.id.tileValue)
+            assertIcon(icon, resource)
+            assertEquals(26, icon.width)
+            assertEquals(26, icon.height)
+            assertFullyVisibleText(value)
+            val unit = tile.findViewById<TextView>(R.id.tileUnit)
+            if (unit.isShown) assertFullyVisibleText(unit)
+            assertDisjoint(icon, value)
+        }
+    }
+
+    private fun assertIcon(view: ImageView, resource: Int) {
+        assertVisibleAtFullSize(view)
+        assertEquals(resource, shadowOf(view.drawable).createdFromResId)
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, view.importantForAccessibility)
+    }
+
+    private fun assertDisjoint(first: View, second: View) {
+        val firstBounds = Rect()
+        val secondBounds = Rect()
+        assertTrue(first.getGlobalVisibleRect(firstBounds))
+        assertTrue(second.getGlobalVisibleRect(secondBounds))
+        assertFalse("${first.id} $firstBounds overlaps ${second.id} $secondBounds", Rect.intersects(firstBounds, secondBounds))
     }
 
     private val phase2Output = File("build/reports/coplay-home-phase2")

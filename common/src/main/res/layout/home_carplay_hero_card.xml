@@ -11,218 +11,306 @@
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:padding="@dimen/home_card_padding">
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.CoPlay.Home.Heading"
-            android:accessibilityHeading="true"
-            android:textSize="@dimen/home_title_size"
-            android:textStyle="bold"
-            android:id="@+id/homeTransportChip"
-            android:text="@string/home_wireless_carplay" />
+
+        <!-- Brand emblem, transport eyebrow, MFi badge, and unmistakable primary status -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:id="@+id/homeStatusBadge"
+            android:baselineAligned="false"
             android:gravity="center_vertical"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:layout_marginTop="@dimen/home_gap_small"
-            android:accessibilityLiveRegion="polite">
-            <View
-                android:layout_width="12dp"
-                android:layout_height="12dp"
-                android:id="@+id/homeStatusDot"
-                android:importantForAccessibility="no"
-                android:layout_marginEnd="8dp" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textAppearance="@style/TextAppearance.CoPlay.Home.Heading"
-                android:textSize="@dimen/home_phase_size"
-                android:textStyle="bold"
-                android:id="@+id/homeStatusBadgeText"
-                android:text="@string/home_badge_ready" />
-        </LinearLayout>
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:id="@+id/heroBannersContainer"
-            android:layout_marginTop="@dimen/home_gap_small" />
-        <com.google.android.material.button.MaterialButton
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:id="@+id/homePrimaryButton"
-            android:text="@string/connect_phone"
-            style="@style/Widget.CoPlay.Home.PrimaryAction"
-            android:layout_marginTop="@dimen/home_gap_small" />
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:id="@+id/homeSecondaryActionRow"
-            android:baselineAligned="false"
-            android:layout_marginTop="@dimen/home_gap_small">
-            <com.google.android.material.button.MaterialButton
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:id="@+id/homeUsbButton"
-                android:text="@string/connect_with_usb"
-                style="@style/Widget.CoPlay.Home.SecondaryAction"
-                android:layout_weight="1" />
-            <com.google.android.material.button.MaterialButton
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:id="@+id/homeDisconnectButton"
-                android:text="@string/disconnect"
-                style="@style/Widget.CoPlay.Home.DisconnectAction"
-                android:layout_weight="1"
-                android:layout_marginStart="@dimen/home_gap_small"
-                android:visibility="gone" />
-        </LinearLayout>
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail"
-            android:layout_marginTop="@dimen/home_gap_small"
-            android:maxLines="2"
-            android:ellipsize="end"
-            android:textSize="@dimen/home_status_size"
-            android:id="@+id/homeConnectionHint" />
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail"
-            android:layout_marginTop="@dimen/home_gap_small"
-            android:maxLines="2"
-            android:ellipsize="end"
-            android:visibility="gone"
-            android:textSize="@dimen/home_status_size"
-            android:id="@+id/homeConnectedHint"
-            android:text="@string/home_connected_subtitle" />
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:id="@+id/homeConnectionTilesRow"
-            android:baselineAligned="false"
-            android:layout_marginTop="@dimen/home_gap">
+            android:orientation="horizontal">
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/homeBrandBadgeFrame"
+                android:layout_width="@dimen/home_brand_badge_size"
+                android:layout_height="@dimen/home_brand_badge_size"
+                android:layout_marginEnd="16dp"
+                app:cardBackgroundColor="@color/coplay_launcher_background"
+                app:cardCornerRadius="18dp"
+                app:cardElevation="0dp"
+                app:cardPreventCornerOverlap="false"
+                app:strokeColor="?attr/coplayOutline"
+                app:strokeWidth="1dp">
+                <ImageView
+                    android:id="@+id/homeBrandBadge"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_coplay" />
+            </com.google.android.material.card.MaterialCardView>
+
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:orientation="horizontal"
-                android:id="@+id/homeDeviceCell"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:minHeight="@dimen/home_hit_target"
-                android:gravity="center_vertical"
-                android:padding="@dimen/home_gap_small"
-                android:layout_marginEnd="@dimen/home_gap_small">
-                <androidx.appcompat.widget.AppCompatImageView
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_dp_car"
-                    app:tint="?attr/coplayAccent"
-                    android:layout_marginEnd="@dimen/home_gap_small" />
+                android:orientation="vertical">
+
                 <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/homeTransportChip"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:accessibilityHeading="true"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/home_wireless_carplay"
+                        android:textAppearance="@style/TextAppearance.CoPlay.Home.Status"
+                        android:textColor="?attr/coplayTextSecondary" />
+
+                    <LinearLayout
+                        android:id="@+id/homeIdentityReadyBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="10dp"
+                        android:paddingTop="3dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="3dp"
+                        android:visibility="gone">
+                        <View
+                            android:id="@+id/homeIdentityReadyDot"
+                            android:layout_width="8dp"
+                            android:layout_height="8dp"
+                            android:layout_marginEnd="6dp"
+                            android:importantForAccessibility="no" />
+                        <TextView
+                            android:id="@+id/homeIdentityReadyText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:text="@string/home_identity_ready"
+                            android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/homeStatusBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="5dp">
+                    <View
+                        android:id="@+id/homeStatusDot"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:layout_marginEnd="10dp"
+                        android:importantForAccessibility="no" />
+                    <TextView
+                        android:id="@+id/homeStatusBadgeText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:text="@string/home_badge_ready"
+                        android:textAppearance="@style/TextAppearance.CoPlay.Home.Heading"
+                        android:textSize="@dimen/home_phase_size"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Concise 1-2 line context right below state -->
+        <TextView
+            android:id="@+id/homeConnectionHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:ellipsize="end"
+            android:lineSpacingMultiplier="1.2"
+            android:maxLines="2"
+            android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail"
+            android:textSize="@dimen/home_status_size" />
+
+        <TextView
+            android:id="@+id/homeConnectedHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:ellipsize="end"
+            android:lineSpacingMultiplier="1.2"
+            android:maxLines="2"
+            android:text="@string/home_connected_subtitle"
+            android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail"
+            android:textSize="@dimen/home_status_size"
+            android:visibility="gone" />
+
+        <!-- Actionable alerts (Hotspot off, MFi missing, Last error, Update) -->
+        <LinearLayout
+            android:id="@+id/heroBannersContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical"
+            android:visibility="gone" />
+
+        <!-- Primary & secondary connection actions -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/homePrimaryButton"
+            style="@style/Widget.CoPlay.Home.PrimaryAction"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="@string/connect_phone"
+            app:icon="@drawable/ic_dp_connection" />
+
+        <LinearLayout
+            android:id="@+id/homeSecondaryActionRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/homeUsbButton"
+                style="@style/Widget.CoPlay.Home.SecondaryAction"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/connect_with_usb"
+                app:icon="@drawable/ic_home_usb" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/homeDisconnectButton"
+                style="@style/Widget.CoPlay.Home.DisconnectAction"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/home_gap_small"
+                android:layout_weight="1"
+                android:text="@string/disconnect"
+                android:visibility="gone"
+                app:icon="@drawable/ic_dp_disconnect" />
+        </LinearLayout>
+
+        <!-- Flexible space anchors the Device & Link rows flush to the bottom of the Hero card -->
+        <View
+            android:id="@+id/heroBottomSpacer"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:importantForAccessibility="no"
+            android:minHeight="16dp" />
+
+        <View
+            android:id="@+id/heroRowsDivider"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginBottom="16dp"
+            android:background="?attr/coplayDivider"
+            android:importantForAccessibility="no" />
+
+        <!-- Full-width OEM quick-access rows for Phone & Link Mode -->
+        <LinearLayout
+            android:id="@+id/homeConnectionTilesRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/homeDeviceCell"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="72dp"
+                android:orientation="horizontal"
+                android:paddingStart="18dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="12dp">
+                <androidx.appcompat.widget.AppCompatImageView
+                    android:id="@+id/homeDeviceIcon"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="14dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_home_phone"
+                    app:tint="?attr/coplayAccent" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/home_detail_device"
+                    android:textAppearance="@style/TextAppearance.CoPlay.Home.Status"
+                    android:textColor="?attr/coplayTextSecondary" />
+                <TextView
+                    android:id="@+id/homeDeviceValue"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:layout_weight="1">
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail"
-                        android:text="@string/home_detail_device" />
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="@style/TextAppearance.CoPlay.Home.Status"
-                        android:layout_marginTop="4dp"
-                        android:textColor="?attr/coplayTextPrimary"
-                        android:id="@+id/homeDeviceValue"
-                        android:text="@string/home_device_unselected" />
-                </LinearLayout>
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="1"
+                    android:text="@string/home_device_unselected"
+                    android:textAppearance="@style/TextAppearance.CoPlay.Home.Status"
+                    android:textColor="?attr/coplayTextPrimary" />
                 <androidx.appcompat.widget.AppCompatImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
+                    android:layout_marginStart="10dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_dp_chevron"
-                    app:tint="?attr/coplayTextSecondary"
-                    android:layout_marginStart="@dimen/home_gap_small" />
+                    app:tint="?attr/coplayTextSecondary" />
             </LinearLayout>
+
             <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:orientation="horizontal"
                 android:id="@+id/homeLinkCell"
-                android:layout_weight="1"
-                android:minHeight="@dimen/home_hit_target"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
                 android:gravity="center_vertical"
-                android:padding="@dimen/home_gap_small">
+                android:minHeight="72dp"
+                android:orientation="horizontal"
+                android:paddingStart="18dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="12dp">
                 <androidx.appcompat.widget.AppCompatImageView
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
+                    android:id="@+id/homeLinkIcon"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="14dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_dp_connection"
-                    app:tint="?attr/coplayAccent"
-                    android:layout_marginEnd="@dimen/home_gap_small" />
-                <LinearLayout
+                    app:tint="?attr/coplayAccent" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/home_detail_link"
+                    android:textAppearance="@style/TextAppearance.CoPlay.Home.Status"
+                    android:textColor="?attr/coplayTextSecondary" />
+                <TextView
+                    android:id="@+id/homeLinkValue"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:layout_weight="1">
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail"
-                        android:text="@string/home_detail_link" />
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="@style/TextAppearance.CoPlay.Home.Status"
-                        android:layout_marginTop="4dp"
-                        android:textColor="?attr/coplayTextPrimary"
-                        android:id="@+id/homeLinkValue"
-                        android:text="@string/home_link_hotspot" />
-                </LinearLayout>
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="1"
+                    android:text="@string/home_link_hotspot"
+                    android:textAppearance="@style/TextAppearance.CoPlay.Home.Status"
+                    android:textColor="?attr/coplayTextPrimary" />
                 <androidx.appcompat.widget.AppCompatImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
+                    android:layout_marginStart="10dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_dp_chevron"
-                    app:tint="?attr/coplayTextSecondary"
-                    android:layout_marginStart="@dimen/home_gap_small" />
+                    app:tint="?attr/coplayTextSecondary" />
             </LinearLayout>
-        </LinearLayout>
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:id="@+id/homeIdentityReadyBadge"
-            android:gravity="center_vertical"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:layout_marginTop="@dimen/home_gap_small"
-            android:visibility="gone">
-            <View
-                android:layout_width="12dp"
-                android:layout_height="12dp"
-                android:id="@+id/homeIdentityReadyDot"
-                android:importantForAccessibility="no"
-                android:layout_marginEnd="8dp" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textAppearance="@style/TextAppearance.CoPlay.Home.Detail"
-                android:id="@+id/homeIdentityReadyText"
-                android:text="@string/home_identity_ready" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

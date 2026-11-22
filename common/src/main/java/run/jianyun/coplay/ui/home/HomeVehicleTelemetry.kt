@@ -140,6 +140,10 @@ internal class HomeVehicleTelemetry(
     }
 
     private fun openSensors(active: Run) {
+        if (appContext.checkSelfPermission(VENDOR_EXTENSION_PERMISSION) != PackageManager.PERMISSION_GRANTED) {
+            Log.i(TAG, "AdaptAPI sensors skipped: $VENDOR_EXTENSION_PERMISSION not granted")
+            return
+        }
         runCatching {
             val carType = Class.forName(ADAPT_CAR)
             val vehicle = carType.getMethod("create", Context::class.java).invoke(null, appContext) ?: return
@@ -209,6 +213,10 @@ internal class HomeVehicleTelemetry(
     }
 
     private fun openTpms(active: Run) {
+        if (appContext.checkSelfPermission(VENDOR_EXTENSION_PERMISSION) != PackageManager.PERMISSION_GRANTED) {
+            Log.i(TAG, "AdaptAPI TPMS skipped: $VENDOR_EXTENSION_PERMISSION not granted")
+            return
+        }
         runCatching {
             val tpmsType = Class.forName(TPMS_CLASS)
             val tpms = tpmsType.getMethod("create", Context::class.java).invoke(null, appContext) ?: return
@@ -424,6 +432,7 @@ internal class HomeVehicleTelemetry(
         private const val PROPERTY_LISTENER =
             "android.car.hardware.property.CarPropertyManager\$CarPropertyEventListener"
         private const val POWERTRAIN_PERMISSION = "android.car.permission.CAR_POWERTRAIN"
+        private const val VENDOR_EXTENSION_PERMISSION = "android.car.permission.CAR_VENDOR_EXTENSION"
         private val INT = Int::class.javaPrimitiveType!!
 
         internal const val SENSOR_TYPE_CAR_SPEED = 1048832
