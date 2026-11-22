@@ -670,7 +670,7 @@ import kotlinx.coroutines.withContext
                 }
             }, matchButton(CoPlayActivity.CONTROL_GAP_DP, CoPlayActivity.CONTROL_HEIGHT_DP))
             settingsDetails(parent, R.string.settings_hotspot_more,
-                hotspotDetailsExpanded || settingsSearchQuery.isNotBlank(), { hotspotDetailsExpanded = it }) { more ->
+                hotspotDetailsExpanded || settingsState.settingsSearchQuery.isNotBlank(), { hotspotDetailsExpanded = it }) { more ->
                 // Android 9 only: there the car settings app turns its Wi-Fi client on, which stops the hotspot.
                 if (Build.VERSION.SDK_INT == Build.VERSION_CODES.P && CarHotspotSettings.enabled(this)) {
                     toggle(more, getString(R.string.settings_keep_car_wifi_off_title),

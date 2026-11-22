@@ -179,6 +179,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var carHotspotConfigGeneration = 0L
     internal var hotspotDetailsExpanded = false
 
+    internal val settingsState = SettingsViewState()
     internal val homeState = HomeViewState()
 
     internal val homeVehicle = HomeVehicleController(this, { palette }, { appNight }, { appDialogContext() }, { appDialogBuilder() })
@@ -227,15 +228,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var settingsRailSpacing = SettingsLayoutPolicy.RailSpacing(SettingsLayoutPolicy.RAIL_ITEM_DP, SettingsLayoutPolicy.RAIL_GAP_DP)
     internal var reconnectBar: View? = null
     internal var readinessCard: LinearLayout? = null
-    internal var settingsSearchBox: EditText? = null
-    internal var settingsSearchPopup: PopupWindow? = null
-    internal var settingsSearchIndex: List<SettingsSearchResult>? = null
-    internal var settingsSearchQuery = ""
-    internal var settingsSearchExpanded = false
-    internal var settingsSearchJob: Job? = null
-    internal var searchIndexJobs: MutableList<Job>? = null
-    internal val settingsQueryJobs = mutableListOf<Job>()
-    internal var settingsSearchRestoreFocus = false
     internal var renderedReadiness: SettingsReadiness? = null
     internal var renderedPage: String? = null
     internal var renderedSettingsCategory: SettingsCategory? = null
@@ -572,7 +564,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         homeVehicle.stop()
         homeVehicle.dismissPicker()
         invalidateCarHotspotConfig()
-        settingsSearchPopup?.dismiss()
+        settingsState.settingsSearchPopup?.dismiss()
         appearanceObserverRemoval?.invoke()
         appearanceObserverRemoval = null
         handler.removeCallbacks(appearancePoll)

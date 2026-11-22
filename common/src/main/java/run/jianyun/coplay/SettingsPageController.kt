@@ -357,7 +357,7 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.openSettingsCategory(category: SettingsCategory) {
-        setSearchKeyboard(settingsSearchBox, false)
+        setSearchKeyboard(settingsState.settingsSearchBox, false)
         clearSettingsSearchState()
         settingsCategory = category
         render()
@@ -497,11 +497,11 @@ import kotlinx.coroutines.withContext
             try {
                 settingsCategory = category
                 searchIndexSink = titles
-                searchIndexJobs = jobs
+                settingsState.searchIndexJobs = jobs
                 settingsCategoryContent(column())
             } finally {
                 searchIndexSink = null
-                searchIndexJobs = null
+                settingsState.searchIndexJobs = null
                 settingsCategory = selected
                 readinessCard = liveReadiness
                 renderedReadiness = liveRenderedReadiness
@@ -516,9 +516,9 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.startSettingsSearchIndex() {
-        if (settingsSearchIndex != null || settingsSearchJob?.isActive == true) return
-        settingsSearchJob = lifecycleScope.launch {
-            settingsSearchIndex = buildSettingsSearchIndex()
+        if (settingsState.settingsSearchIndex != null || settingsState.settingsSearchJob?.isActive == true) return
+        settingsState.settingsSearchJob = lifecycleScope.launch {
+            settingsState.settingsSearchIndex = buildSettingsSearchIndex()
             showSettingsSearchResults()
         }
     }
@@ -542,7 +542,7 @@ import kotlinx.coroutines.withContext
                 searchIndexSink = previous
             }
         }
-        (searchIndexJobs ?: settingsQueryJobs).add(job)
+        (settingsState.searchIndexJobs ?: settingsState.settingsQueryJobs).add(job)
     }
 
     internal fun CoPlayActivity.searchSettings(index: List<SettingsSearchResult>, query: String): List<SettingsSearchResult> {
@@ -555,13 +555,13 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.openSearchResult(result: SettingsSearchResult) {
-        setSearchKeyboard(settingsSearchBox, false)
+        setSearchKeyboard(settingsState.settingsSearchBox, false)
         clearSettingsSearchState()
         if (result.category == SettingsCategory.AUDIO) audioTuningExpanded = true
         openSettingsCategory(result.category)
         val scroll = rootScroll ?: return
         lifecycleScope.launch {
-            settingsQueryJobs.toList().joinAll()
+            settingsState.settingsQueryJobs.toList().joinAll()
             if (rootScroll !== scroll) return@launch
             val match = descendants(scroll).filterIsInstance<TextView>().firstOrNull {
                 it.text.toString() == result.title || it.text.startsWith(result.title + VALUE_SEPARATOR)
@@ -589,7 +589,7 @@ import kotlinx.coroutines.withContext
      * Indexing leaves this editor and its keyboard input connection in place.
      */
     internal fun CoPlayActivity.settingsSearchField(compact: Boolean): EditText = SettingsSearchEditText(this).apply {
-        settingsSearchBox = this
+        settingsState.settingsSearchBox = this
         setSingleLine()
         hint = getString(R.string.settings_search_hint)
         contentDescription = getString(R.string.settings_search)
@@ -618,8 +618,8 @@ import kotlinx.coroutines.withContext
         imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI or
             android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
         // Touch focus waits for a tap, so opening settings never focuses the box or raises the keyboard.
-        isFocusableInTouchMode = settingsSearchRestoreFocus
-        setText(settingsSearchQuery)
+        isFocusableInTouchMode = settingsState.settingsSearchRestoreFocus
+        setText(settingsState.settingsSearchQuery)
         setSelection(text.length)
         setOnClickListener {
             if (!isFocusableInTouchMode) {
@@ -642,18 +642,18 @@ import kotlinx.coroutines.withContext
         // here would join the window's observer and outlive every rebuilt field; register it only
         // while this field is attached.
         val followWindow = android.view.ViewTreeObserver.OnGlobalLayoutListener {
-            if (settingsSearchBox === this && settingsSearchPopup?.isShowing == true) {
-                positionSettingsSearchResults(this, settingsSearchPopup!!)
+            if (settingsState.settingsSearchBox === this && settingsState.settingsSearchPopup?.isShowing == true) {
+                positionSettingsSearchResults(this, settingsState.settingsSearchPopup!!)
             }
         }
         addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) = view.viewTreeObserver.addOnGlobalLayoutListener(followWindow)
             override fun onViewDetachedFromWindow(view: View) = view.viewTreeObserver.removeOnGlobalLayoutListener(followWindow)
         })
-        if (settingsSearchRestoreFocus) {
-            settingsSearchRestoreFocus = false
+        if (settingsState.settingsSearchRestoreFocus) {
+            settingsState.settingsSearchRestoreFocus = false
             post {
-                if (settingsSearchBox !== this) return@post
+                if (settingsState.settingsSearchBox !== this) return@post
                 requestFocus()
                 setSearchKeyboard(this, true)
                 showSettingsSearchResults()
@@ -662,14 +662,14 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.onSettingsSearchChanged(box: EditText) {
-        if (box !== settingsSearchBox) return
-        settingsSearchQuery = box.text.toString()
-        if (settingsSearchQuery.isEmpty()) {
+        if (box !== settingsState.settingsSearchBox) return
+        settingsState.settingsSearchQuery = box.text.toString()
+        if (settingsState.settingsSearchQuery.isEmpty()) {
             // Keep this search's index when the query is cleared. Closing search invalidates it.
-            settingsSearchPopup?.dismiss()
+            settingsState.settingsSearchPopup?.dismiss()
             return
         }
-        if (settingsSearchIndex != null) {
+        if (settingsState.settingsSearchIndex != null) {
             showSettingsSearchResults()
             return
         }
@@ -677,12 +677,12 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.settingsSearchResults(): List<SettingsSearchResult> =
-        settingsSearchIndex?.let { searchSettings(it, settingsSearchQuery) }.orEmpty()
+        settingsState.settingsSearchIndex?.let { searchSettings(it, settingsState.settingsSearchQuery) }.orEmpty()
 
     internal fun CoPlayActivity.showSettingsSearchResults() {
-        val box = settingsSearchBox ?: return
-        if (settingsSearchIndex == null || settingsSearchQuery.isBlank() || !box.isAttachedToWindow) {
-            settingsSearchPopup?.dismiss()
+        val box = settingsState.settingsSearchBox ?: return
+        if (settingsState.settingsSearchIndex == null || settingsState.settingsSearchQuery.isBlank() || !box.isAttachedToWindow) {
+            settingsState.settingsSearchPopup?.dismiss()
             return
         }
         val results = settingsSearchResults()
@@ -693,7 +693,7 @@ import kotlinx.coroutines.withContext
             })
         }
         results.forEach { list.addView(settingsSearchRow(it)) }
-        val existing = settingsSearchPopup?.takeIf { it.isShowing }
+        val existing = settingsState.settingsSearchPopup?.takeIf { it.isShowing }
         val scroll = (existing?.contentView as? ScrollView) ?: ScrollView(this)
         scroll.removeAllViews()
         scroll.addView(list)
@@ -701,7 +701,7 @@ import kotlinx.coroutines.withContext
             positionSettingsSearchResults(box, existing)
             return
         }
-        settingsSearchPopup = PopupWindow(scroll, box.width, 0, false).apply {
+        settingsState.settingsSearchPopup = PopupWindow(scroll, box.width, 0, false).apply {
             setBackgroundDrawable(rounded(SURFACE, BORDER))
             elevation = dp(8).toFloat()
             // Tapping elsewhere closes the list and keeps the query; tapping the box reopens it.
@@ -765,7 +765,7 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.closeSettingsSearch() {
-        val box = settingsSearchBox
+        val box = settingsState.settingsSearchBox
         setSearchKeyboard(box, false)
         clearSettingsSearchState()
         box?.clearFocus()
@@ -774,13 +774,13 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.clearSettingsSearchState() {
-        settingsSearchJob?.cancel()
-        settingsSearchJob = null
-        settingsSearchQuery = ""
-        settingsSearchExpanded = false
-        settingsSearchIndex = null
-        settingsSearchRestoreFocus = false
-        settingsSearchPopup?.dismiss()
+        settingsState.settingsSearchJob?.cancel()
+        settingsState.settingsSearchJob = null
+        settingsState.settingsSearchQuery = ""
+        settingsState.settingsSearchExpanded = false
+        settingsState.settingsSearchIndex = null
+        settingsState.settingsSearchRestoreFocus = false
+        settingsState.settingsSearchPopup?.dismiss()
     }
 
     internal fun CoPlayActivity.setSearchKeyboard(view: View?, show: Boolean) {

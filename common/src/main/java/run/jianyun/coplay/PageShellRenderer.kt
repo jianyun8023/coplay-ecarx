@@ -133,8 +133,8 @@ import kotlinx.coroutines.withContext
     internal fun CoPlayActivity.render() = render(appearanceOnly = false)
 
     internal fun CoPlayActivity.render(appearanceOnly: Boolean, preferredFocusTag: Any? = null) {
-        settingsQueryJobs.forEach { it.cancel() }
-        settingsQueryJobs.clear()
+        settingsState.settingsQueryJobs.forEach { it.cancel() }
+        settingsState.settingsQueryJobs.clear()
         if (page != "connection" && page != "setup" && (page != "settings" || settingsCategory != SettingsCategory.CONNECTION)) hotspotEntryChecked = false
         AppLocale.enforce(this)
         refreshAppearance()
@@ -164,11 +164,11 @@ import kotlinx.coroutines.withContext
             (pendingRailFocus || settingsRailScroll?.hasFocus() == true)
         settingsRailScroll = null
         // The results hang off the old header; the new header reopens them if the search continues.
-        settingsSearchPopup?.dismiss()
-        settingsSearchPopup = null
-        settingsSearchRestoreFocus = settingsSearchRestoreFocus ||
-            (settingsSearchExpanded && settingsSearchBox?.hasFocus() == true)
-        settingsSearchBox = null
+        settingsState.settingsSearchPopup?.dismiss()
+        settingsState.settingsSearchPopup = null
+        settingsState.settingsSearchRestoreFocus = settingsState.settingsSearchRestoreFocus ||
+            (settingsState.settingsSearchExpanded && settingsState.settingsSearchBox?.hasFocus() == true)
+        settingsState.settingsSearchBox = null
         if (page != "settings") clearSettingsSearchState()
         status = null; homeState.homeConnectionHint = null; homeState.homeConnectedHint = null; homeState.homeLastProblem = null; connectButton = null; disconnectButton = null; lastRunning = null; carButtonCard = null
         homeState.homeStatusDot = null; homeState.homeStatusBadgeText = null; homeState.homeStatusBadge = null; homeState.homeHeroMedallion = null
@@ -358,7 +358,7 @@ import kotlinx.coroutines.withContext
 
     internal fun CoPlayActivity.navigateBack() {
         // Back closes an open search first, like a system search bar.
-        if (page == "settings" && settingsSearchExpanded) {
+        if (page == "settings" && settingsState.settingsSearchExpanded) {
             closeSettingsSearch()
             return
         }
@@ -401,11 +401,11 @@ import kotlinx.coroutines.withContext
         }
         // Reserve the action buttons first; only the title may shrink in a narrow header.
         addView(settingsTitle, LinearLayout.LayoutParams(
-            if (settingsSearchExpanded) -2 else 0, controlHeight,
-            if (settingsSearchExpanded) 0f else 1f,
+            if (settingsState.settingsSearchExpanded) -2 else 0, controlHeight,
+            if (settingsState.settingsSearchExpanded) 0f else 1f,
         ))
         val searchGap = dp(if (compact) CoPlayActivity.SETTINGS_HEADER_COMPACT_GAP_DP else CoPlayActivity.SETTINGS_HEADER_GAP_DP)
-        if (settingsSearchExpanded) {
+        if (settingsState.settingsSearchExpanded) {
             val searchField = settingsSearchField(compact)
             addView(searchField, LinearLayout.LayoutParams(0, controlHeight, 1f).apply {
                 marginEnd = searchGap
@@ -423,8 +423,8 @@ import kotlinx.coroutines.withContext
             }
         } else {
             val openSearch = {
-                settingsSearchExpanded = true
-                settingsSearchRestoreFocus = true
+                settingsState.settingsSearchExpanded = true
+                settingsState.settingsSearchRestoreFocus = true
                 render()
                 startSettingsSearchIndex()
             }

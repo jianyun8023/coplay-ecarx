@@ -160,12 +160,12 @@ import kotlinx.coroutines.withContext
             vehicleCard: HomeVehicleBasicsCard,
         ) {
             bindHomeHeroCard(heroBinding, compact, landscape)
-            homeNavigationCard = navCard.apply {
+            homeState.homeNavigationCard = navCard.apply {
                 configure(palette, compact) {
                     if (CarPlayBackgroundSession.hasSession()) openProjection()
                 }
             }
-            homeMusicCard = musicCard.apply {
+            homeState.homeMusicCard = musicCard.apply {
                 configure(
                     palette = palette,
                     compact = compact,
@@ -214,8 +214,8 @@ import kotlinx.coroutines.withContext
                 shape = GradientDrawable.OVAL
                 setColor(ACCENT)
             }
-            homeHeaderLiveDot = binding.headerLiveDot
-            homeHeaderLiveSummary = binding.headerLiveSummary
+            homeState.homeHeaderLiveDot = binding.headerLiveDot
+            homeState.homeHeaderLiveSummary = binding.headerLiveSummary
             bindCardsAndHero(
                 heroBinding = binding.heroCard,
                 navCard = binding.homeNavigationCard,
@@ -266,9 +266,9 @@ import kotlinx.coroutines.withContext
             shape = GradientDrawable.OVAL
             setColor(ACCENT)
         }
-        homeStatusDot = hero.homeStatusDot
-        homeStatusBadgeText = hero.homeStatusBadgeText
-        homeStatusBadge = hero.homeStatusBadge
+        homeState.homeStatusDot = hero.homeStatusDot
+        homeState.homeStatusBadgeText = hero.homeStatusBadgeText
+        homeState.homeStatusBadge = hero.homeStatusBadge
 
         if (identityInstalled && !compact) {
             hero.homeIdentityReadyBadge.visibility = View.VISIBLE
@@ -287,11 +287,11 @@ import kotlinx.coroutines.withContext
         hero.homeTransportChip.background = CoPlaySurfaceViews.surfaceDrawable(
             this, palette.button, null, CoPlayUiTokens.CHIP_RADIUS_DP,
         )
-        homeCardTitle = hero.homeTransportChip
+        homeState.homeCardTitle = hero.homeTransportChip
 
         // Center Hero Stage
-        homeHeroAmbientGlow = hero.heroAmbientGlow
-        homeHeroMedallion = hero.homeHeroMedallion.apply {
+        homeState.homeHeroAmbientGlow = hero.heroAmbientGlow
+        homeState.homeHeroMedallion = hero.homeHeroMedallion.apply {
             applyPalette(palette)
             val sizePx = dp(
                 when {
@@ -315,11 +315,11 @@ import kotlinx.coroutines.withContext
             WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> getString(R.string.hotspot_hint_local)
             else -> getString(R.string.hotspot_hint_p2p)
         }
-        homeConnectionHint = hero.homeConnectionHint.apply {
+        homeState.homeConnectionHint = hero.homeConnectionHint.apply {
             text = connectionHint
             visibility = if (compact) View.GONE else View.VISIBLE
         }
-        homeConnectedHint = hero.homeConnectedHint.apply {
+        homeState.homeConnectedHint = hero.homeConnectedHint.apply {
             visibility = View.GONE
         }
 
@@ -355,7 +355,7 @@ import kotlinx.coroutines.withContext
                 LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(10) },
             )
         } else {
-            homeLastProblem = label("", 13, WARNING).apply {
+            homeState.homeLastProblem = label("", 13, WARNING).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(0, 0, 0, dp(8))
                 visibility = View.GONE
@@ -449,11 +449,11 @@ import kotlinx.coroutines.withContext
             hero.homeDisconnectButton.textSize = 15f
         }
         hero.homeDeviceValue.text = phoneName
-        homeDeviceValue = hero.homeDeviceValue
+        homeState.homeDeviceValue = hero.homeDeviceValue
         hero.homeDeviceCell.setOnClickListener { choosePhone() }
 
         hero.homeLinkValue.text = homeVehicle.linkSummary(initialWired)
-        homeLinkValue = hero.homeLinkValue
+        homeState.homeLinkValue = hero.homeLinkValue
         hero.homeLinkCell.setOnClickListener {
             page = "settings"
             settingsCategory = SettingsCategory.CONNECTION
