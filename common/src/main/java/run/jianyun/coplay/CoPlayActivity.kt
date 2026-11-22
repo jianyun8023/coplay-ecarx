@@ -98,6 +98,7 @@ import run.jianyun.coplay.ui.home.HomeVehicleController
 import run.jianyun.coplay.ui.home.HomeViewState
 import run.jianyun.coplay.navigation.AppCoordinator
 import run.jianyun.coplay.navigation.Screen
+import run.jianyun.coplay.connection.ConnectionStateMachine
 import run.jianyun.coplay.ui.overlay.OverlaySliderRow
 import run.jianyun.coplay.host.databinding.HomeCarplayHeroCardBinding
 import run.jianyun.coplay.host.databinding.HomeCockpitScreenBinding
@@ -169,6 +170,16 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var setupError: String? = null
     internal var status: TextView? = null
     internal var carHotspotConfigStatus: Int? = null
+
+    /** Explicit connection lifecycle (one owner of Preparing/Waiting/Connected/Failed/Cancelled). */
+    private val connectionScheduler = android.os.Handler(android.os.Looper.getMainLooper())
+    internal val connectionMachine: ConnectionStateMachine by lazy {
+        ConnectionStateMachine(scheduler = object : ConnectionStateMachine.Scheduler {
+            override fun postDelayed(delayMillis: Long, action: () -> Unit): Any? =
+                connectionScheduler.postDelayed(action, delayMillis)
+            override fun cancel(token: Any?) { (token as? Runnable)?.let(connectionScheduler::removeCallbacks) }
+        })
+    }
     @Volatile internal var carHotspotConfigBusy = false
     // Main-thread ownership of preference/UI commits, separate from a worker still using the API.
     internal var carHotspotConfigGeneration = 0L
@@ -534,6 +545,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     }
 
     override fun onDestroy() {
+        connectionMachine.cleanup()
         AppServices.carPlaySession.removeGlanceListener(homeGlanceListener)
         AppServices.carPlaySession.removeLaneListener(homeLaneListener)
         AppServices.carPlaySession.removeMediaListener(homeMediaListener)

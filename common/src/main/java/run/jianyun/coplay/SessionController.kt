@@ -199,6 +199,8 @@ import kotlinx.coroutines.withContext
 
     internal fun CoPlayActivity.connectWithSource(wireless: Boolean, source: ConnectionTraceSource) {
         if (wireless && !CarPlayBackgroundSession.hasSession() && autoHotspotWanted()) {
+            connectionMachine.begin()
+            connectionMachine.waiting()
             startCarHotspotOnLaunch(source)
             return
         }
@@ -214,6 +216,7 @@ import kotlinx.coroutines.withContext
     internal fun CoPlayActivity.connectPreparedWithSource(wireless: Boolean, source: ConnectionTraceSource) {
         if (manualHotspotBusy()) { leaveCarPlayStartingPage(); toast(getString(R.string.settings_manual_hotspot_working)); return }
         ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.CONNECT_ENTERED)
+        connectionMachine.begin()
         startupHotspotCancelled = true
         if (wireless && pendingCarHotspotSetup) { ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.HOTSPOT_SETUP_REQUIRED); toast(getString(R.string.save_your_hotspot_details_in_connection_setup_first)); page = "connection"; hotspotEntryChecked = true; render(); return }
         if (setupError != null) { leaveCarPlayStartingPage(); ConnectionDiagnostics.record(this, source, ConnectionTraceEvent.SETUP_BLOCKED); toast(setupError!!); return }
@@ -259,6 +262,8 @@ import kotlinx.coroutines.withContext
         if (!OwnScreenStart.start(this, CarPlayScreen.intent(this).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))) {
             projectionRequested = false
             if (startingCarPlay) render()
+        } else {
+            connectionMachine.waiting()
         }
     }
     internal fun CoPlayActivity.choosePhone() {

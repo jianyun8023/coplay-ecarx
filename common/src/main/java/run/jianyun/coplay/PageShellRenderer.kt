@@ -132,7 +132,18 @@ import kotlinx.coroutines.withContext
 
     internal fun CoPlayActivity.render() = render(appearanceOnly = false)
 
+    /** Reflect authoritative runtime flags into the single connection state machine (no control flow). */
+    private fun CoPlayActivity.syncConnectionPhase() {
+        connectionMachine.observe(
+            active = run.jianyun.coplay.CarPlayBackgroundSession.active,
+            session = run.jianyun.coplay.CarPlayBackgroundSession.hasSession(),
+            projectionRequested = projectionRequested,
+            setupError = setupError != null,
+        )
+    }
+
     internal fun CoPlayActivity.render(appearanceOnly: Boolean, preferredFocusTag: Any? = null) {
+        syncConnectionPhase()
         settingsState.settingsQueryJobs.forEach { it.cancel() }
         settingsState.settingsQueryJobs.clear()
         if (page != "connection" && page != "setup" && (page != "settings" || settingsCategory != SettingsCategory.CONNECTION)) hotspotEntryChecked = false
