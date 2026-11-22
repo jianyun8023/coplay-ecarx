@@ -21,31 +21,43 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28, 33], qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
+@LooperMode(LooperMode.Mode.PAUSED)
 class NightModeSettingsTest {
     private lateinit var controller: ActivityController<CoPlayActivity>
     private lateinit var activity: CoPlayActivity
     private lateinit var page: LinearLayout
+    private var previouslyPaused = false
     // Robolectric is not an ECARX head unit, so Android's own theme stays a choice.
     private val choices = carPlayNightModeChoices(ecarx = false)
 
     @Before fun setUp() {
+        previouslyPaused = ShadowChoreographer.isPaused()
+        // setup() makes the window visible and idles the main looper; keep VSYNC from advancing it indefinitely.
+        ShadowChoreographer.setPaused(true)
         controller = Robolectric.buildActivity(CoPlayActivity::class.java)
         activity = controller.get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         activity.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
         CarPlayBackgroundSession.clear()
-        controller.setup().visible()
+        controller.setup()
     }
 
     @After fun tearDown() {
-        controller.pause().stop().destroy()
-        CarPlayBackgroundSession.clear()
+        try {
+            ShadowAlertDialog.getShownDialogs().forEach { it.dismiss() }
+            if (::controller.isInitialized) controller.pause().stop().destroy()
+        } finally {
+            ShadowChoreographer.setPaused(previouslyPaused)
+            CarPlayBackgroundSession.clear()
+        }
     }
 
     @Test fun savedModesShowAmbientSettingsOnlyForAmbientLight() {
