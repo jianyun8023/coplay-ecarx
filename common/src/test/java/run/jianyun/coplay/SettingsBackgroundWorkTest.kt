@@ -11,10 +11,22 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
+import org.robolectric.shadows.ShadowChoreographer
+import org.junit.Before
+import org.junit.After
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
 class SettingsBackgroundWorkTest {
+    private var previousPaused = false
+
+    @Before fun pauseFrames() {
+        previousPaused = ShadowChoreographer.isPaused()
+        ShadowChoreographer.setPaused(true)
+    }
+
+    @After fun restoreFrames() { ShadowChoreographer.setPaused(previousPaused) }
+
     @Test fun indexYieldsToMainAndKeepsTheLiveSettingsPage() {
         val controller = Robolectric.buildActivity(CoPlayActivity::class.java).setup()
         val activity = controller.get()
