@@ -95,6 +95,7 @@ import run.jianyun.coplay.feature.DiagnosticsReportFormatter
 import run.jianyun.coplay.feature.CoPlayFormatters
 import run.jianyun.coplay.app.AppServices
 import run.jianyun.coplay.ui.home.HomeVehicleController
+import run.jianyun.coplay.ui.overlay.OverlaySliderRow
 import run.jianyun.coplay.host.databinding.HomeCarplayHeroCardBinding
 import run.jianyun.coplay.host.databinding.HomeCockpitScreenBinding
 import run.jianyun.coplay.host.databinding.HomeCockpitScreenCompactBinding
@@ -3810,45 +3811,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     // "Left 20 %", "Centre · default", "Down 10 %": a signed step reads as a direction and a distance.
     private fun overlaySliderRow(title: String, values: List<Int>, current: Int, describe: (Int) -> String): OverlaySliderRow =
         OverlaySliderRow(this, title, values, current, describe)
-
-    private inner class OverlaySliderRow(
-        context: android.content.Context,
-        title: String,
-        private val steps: List<Int>,
-        current: Int,
-        private val describe: (Int) -> String,
-    ) : LinearLayout(context) {
-        var onSave: (Int) -> Unit = {}
-        /** Fired once when the finger leaves the slider, for saves that need a reconnect. */
-        var onCommit: () -> Unit = {}
-        val slider: SeekBar
-
-        init {
-            searchIndexSink?.add(title)
-            orientation = VERTICAL
-            val valueView = label(describe(current), 16, ACCENT, true)
-            val head = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, 0) }
-            head.addView(label(title, 16, TEXT, true), LinearLayout.LayoutParams(0, -2, 1f))
-            head.addView(valueView)
-            addView(head)
-            slider = SeekBar(context).apply {
-                max = steps.lastIndex
-                progress = steps.indexOf(current).coerceIn(steps.indices)
-                // ProgressBar.setMinHeight needs API 29; the view minimum keeps the touch target before that.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) minHeight = dp(44) else minimumHeight = dp(44)
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                        val value = steps[progress.coerceIn(steps.indices)]
-                        valueView.text = describe(value)
-                        if (fromUser) onSave(value)
-                    }
-                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                    override fun onStopTrackingTouch(seekBar: SeekBar?) { onCommit() }
-                })
-            }
-            addView(slider, LinearLayout.LayoutParams(-1, dp(44)))
-        }
-    }
 
     private fun overlayOffsetLabel(percent: Int, negative: String, positive: String, centre: Int): String {
         val delta = percent - centre

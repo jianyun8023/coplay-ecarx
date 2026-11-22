@@ -29,11 +29,11 @@ import kotlin.math.roundToInt
 internal abstract class CoPlayViewBuilders : ComponentActivity() {
     internal abstract val palette: CoPlayPalette
     /** Sink used by [button] to register settings-search titles while a page is being built. */
-    protected var searchIndexSink: MutableList<String>? = null
+    internal var searchIndexSink: MutableList<String>? = null
 
-    protected fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
+    internal fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
-    protected fun card() = column().apply {
+    internal fun card() = column().apply {
         background = CoPlaySurfaceViews.cockpitCardDrawable(this@CoPlayViewBuilders, palette)
         setPadding(
             dp(CoPlayUiTokens.CARD_PADDING_H_DP), dp(CoPlayUiTokens.CARD_PADDING_V_DP),
@@ -41,57 +41,57 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
         )
     }
 
-    protected fun column() = LinearLayout(this).apply {
+    internal fun column() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(-1, -2)
     }
 
-    protected fun row() = LinearLayout(this).apply {
+    internal fun row() = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2)
     }
 
-    protected fun label(value: String, size: Int, color: Int, bold: Boolean = false, centreGlyphs: Boolean = false) =
+    internal fun label(value: String, size: Int, color: Int, bold: Boolean = false, centreGlyphs: Boolean = false) =
         (if (centreGlyphs) HeaderTitleView(this) else TextView(this)).apply {
             text = value; textSize = size.toFloat(); setTextColor(color); gravity = Gravity.CENTER_VERTICAL
             typeface = if (bold) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.create("sans-serif", Typeface.NORMAL)
             setLineSpacing(dp(3).toFloat(), 1f)
         }
 
-    protected fun layoutCornerRadius(): Float = dp(CoPlayUiTokens.CONTROL_RADIUS_DP).toFloat()
+    internal fun layoutCornerRadius(): Float = dp(CoPlayUiTokens.CONTROL_RADIUS_DP).toFloat()
 
-    protected fun buttonShape(color: Int, stroke: Int, heightPx: Int = 0) = rounded(color, stroke).apply {
+    internal fun buttonShape(color: Int, stroke: Int, heightPx: Int = 0) = rounded(color, stroke).apply {
         cornerRadius = if (heightPx > 0) minOf(dp(15).toFloat(), heightPx * 0.28f) else layoutCornerRadius()
     }
 
-    protected fun buttonFocusRing() = focusRing(
+    internal fun buttonFocusRing() = focusRing(
         (layoutCornerRadius() / resources.displayMetrics.density).roundToInt(),
     )
 
-    protected fun focusRing(radiusDp: Int = 20) = android.graphics.drawable.StateListDrawable().apply {
+    internal fun focusRing(radiusDp: Int = 20) = android.graphics.drawable.StateListDrawable().apply {
         addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
             setColor(Color.TRANSPARENT); cornerRadius = dp(radiusDp).toFloat(); setStroke(dp(3), FOCUS_RING)
         })
     }
 
-    protected fun rounded(color: Int, stroke: Int) = GradientDrawable().apply {
+    internal fun rounded(color: Int, stroke: Int) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = dp(CoPlayUiTokens.CARD_RADIUS_DP).toFloat()
         setStroke(dp(1).coerceAtLeast(1), stroke)
     }
 
-    protected val BG get() = palette.background
-    protected val SURFACE get() = palette.surface
-    protected val BUTTON get() = palette.button
-    protected val BORDER get() = palette.outline
-    protected val ACCENT get() = palette.accent
-    protected val ON_ACCENT get() = palette.onAccent
-    protected val RAIL_SELECTED get() = palette.railSelected
-    protected val RAIL_SELECTED_BORDER get() = palette.railSelectedOutline
-    protected val TEXT get() = palette.primaryText
-    protected val MUTED get() = palette.secondaryText
-    protected val WARNING get() = palette.warning
-    protected val READY get() = palette.success
-    protected val RIPPLE get() = palette.ripple
-    protected val FOCUS_RING get() = palette.focusRing
+    internal val BG get() = palette.background
+    internal val SURFACE get() = palette.surface
+    internal val BUTTON get() = palette.button
+    internal val BORDER get() = palette.outline
+    internal val ACCENT get() = palette.accent
+    internal val ON_ACCENT get() = palette.onAccent
+    internal val RAIL_SELECTED get() = palette.railSelected
+    internal val RAIL_SELECTED_BORDER get() = palette.railSelectedOutline
+    internal val TEXT get() = palette.primaryText
+    internal val MUTED get() = palette.secondaryText
+    internal val WARNING get() = palette.warning
+    internal val READY get() = palette.success
+    internal val RIPPLE get() = palette.ripple
+    internal val FOCUS_RING get() = palette.focusRing
 
     private companion object {
         private const val SPACER = "spacer"
@@ -99,9 +99,9 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
         private const val SETTINGS_NOTE_GAP_DP = 12
     }
 
-    protected fun headerIconSize(compact: Boolean) = dp(if (compact) 20 else 24)
+    internal fun headerIconSize(compact: Boolean) = dp(if (compact) 20 else 24)
 
-    protected fun headerButton(title: String, icon: Int, compact: Boolean, click: () -> Unit) = button(title, false, click).apply {
+    internal fun headerButton(title: String, icon: Int, compact: Boolean, click: () -> Unit) = button(title, false, click).apply {
         alignVisibleGlyphs = false
         if (compact) textSize = 16f
         includeFontPadding = false
@@ -134,7 +134,7 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
     }
 
 
-    protected fun button(title: String, primary: Boolean, click: () -> Unit) = SettingButton(this, MUTED, ACCENT).apply {
+    internal fun button(title: String, primary: Boolean, click: () -> Unit) = SettingButton(this, MUTED, ACCENT).apply {
         val choiceRow = !primary && title.contains(VALUE_SEPARATOR)
         val fill = when {
             primary -> ACCENT
@@ -168,7 +168,7 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
         }
     }
 
-    protected fun compactActionButton(title: String, primary: Boolean, click: () -> Unit) =
+    internal fun compactActionButton(title: String, primary: Boolean, click: () -> Unit) =
         button(title, primary, click).apply {
             action = true
             text = title
@@ -177,7 +177,7 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
             setPadding(dp(20), 0, dp(20), 0)
         }
 
-    protected fun iconButton(icon: Int, description: String, click: () -> Unit) = ImageButton(this).apply {
+    internal fun iconButton(icon: Int, description: String, click: () -> Unit) = ImageButton(this).apply {
         setImageResource(icon)
         imageTintList = ColorStateList.valueOf(ACCENT)
         contentDescription = description
@@ -196,13 +196,13 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
     }
 
     // For an action whose label happens to contain the separator, such as "Turn on … · ADB".
-    protected fun actionButton(title: String, primary: Boolean, click: () -> Unit) =
+    internal fun actionButton(title: String, primary: Boolean, click: () -> Unit) =
         button(title, primary, click).apply { action = true; text = title }
 
     // Remote and D-pad users need to see where they are; touch mode never shows it.
-    protected fun matchButton(top: Int = 0, height: Int = 68) = LinearLayout.LayoutParams(-1, dp(height)).apply { topMargin = dp(top) }
-    protected fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)); tag = SPACER }
-    protected fun toggle(parent: LinearLayout, title: String, description: String, value: Boolean, enabled: Boolean = true, save: (Boolean) -> Unit): Switch {
+    internal fun matchButton(top: Int = 0, height: Int = 68) = LinearLayout.LayoutParams(-1, dp(height)).apply { topMargin = dp(top) }
+    internal fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)); tag = SPACER }
+    internal fun toggle(parent: LinearLayout, title: String, description: String, value: Boolean, enabled: Boolean = true, save: (Boolean) -> Unit): Switch {
         searchIndexSink?.add(title)
         val result = SettingsWidgets.createSwitchRow(
             context = this,
@@ -222,7 +222,7 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
      * The one-line explanation under a choice row: same 16 dp inset as the control's text so the two
      * line up, and a bottom gap so the note does not touch the control below it.
      */
-    protected fun choiceNote(value: String) = label(value, 13, MUTED).apply {
+    internal fun choiceNote(value: String) = label(value, 13, MUTED).apply {
         setPadding(
             dp(SETTINGS_CONTROL_INSET_DP), 0,
             dp(SETTINGS_CONTROL_INSET_DP), dp(SETTINGS_NOTE_GAP_DP),
