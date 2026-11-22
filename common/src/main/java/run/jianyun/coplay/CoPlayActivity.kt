@@ -130,7 +130,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal val updates = CoPlayUpdates(this) { aboutOnly ->
         if (!aboutOnly || (page == "settings" && settingsCategory == SettingsCategory.ABOUT)) render()
     }
-    private val hySiriKeys = HySiriKeys()
+    internal val hySiriKeys = HySiriKeys()
     internal var hySiriBackgroundExpanded = false
     internal val handler = Handler(Looper.getMainLooper())
     internal var appNight = true
@@ -653,38 +653,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
 
     /** Optional guidance-volume routing through the existing wheel service. */
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        CarPlayMediaSession.handleHySiriKey(event, hySiriKeys)?.let {
-            return it || super.dispatchKeyEvent(event)
-        }
-        if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return super.dispatchKeyEvent(event)
-        // ECARX steering-wheel learning (the reference app's SWKeyActivity): capture the next key for the
-        // pending action. BACK cancels; a call never learns.
-        val ecarxLearning = ecarxSwLearning
-        if (ecarxLearning != null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-                cancelEcarxSwLearning()
-                return true
-            }
-            if (inCall(this)) {
-                cancelEcarxSwLearning()
-                return super.dispatchKeyEvent(event)
-            }
-            learnEcarxSwKey(event.keyCode)
-            return true
-        }
-        val action = windowLearningPresses.filter(
-            Triple(event.deviceId, event.keyCode, event.scanCode),
-            event.action == KeyEvent.ACTION_DOWN, event.repeatCount == 0,
-        ) {
-            val learning = windowLearning
-            if (learning == null || event.keyCode == KeyEvent.KEYCODE_BACK) return@filter WheelZoomKeys.Action.PASS
-            if (completeWindowLearning(learning, WheelKey.of(event), "the settings window")) {
-                WheelZoomKeys.Action.CONSUME
-            } else WheelZoomKeys.Action.PASS
-        }
-        return action != WheelZoomKeys.Action.PASS || super.dispatchKeyEvent(event)
-    }
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = handleKeyEvent(event) { super.dispatchKeyEvent(it) }
 
     /** Whether [status] has every reading an enabled switch needs; null [capabilities] is default mode. */
 
