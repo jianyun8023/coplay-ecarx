@@ -27,6 +27,23 @@ internal object CoPlayUiTokens {
     /** Caps settings content measure on ultra-wide 1920px screens so rows never stretch 1500px+. */
     const val SETTINGS_MAX_CONTENT_WIDTH_DP = 1120
 
+    // Driver-facing quick controls and settings. These don't resize legacy screens in Phase 1.
+    const val AUTOMOTIVE_CONTROL_RADIUS_DP = 16
+    const val AUTOMOTIVE_CARD_RADIUS_DP = 24
+    const val AUTOMOTIVE_OVERLAY_RADIUS_DP = 28
+    const val AUTOMOTIVE_INSET_DP = 24
+    const val AUTOMOTIVE_GAP_DP = 16
+    const val PAGE_EDGE_DP = 40
+    const val HIT_TARGET_DP = 64
+    const val INLINE_ICON_DP = 28
+    const val ACTION_ICON_DP = 36
+    const val QUICK_MAX_WIDTH_DP = 1400
+    const val QUICK_TILE_MIN_HEIGHT_DP = 144
+    const val QUICK_WIDE_WINDOW_DP = 840
+    const val QUICK_TALL_WINDOW_DP = 560
+    const val QUICK_THREE_COLUMNS_DP = 870
+    const val QUICK_TWO_COLUMNS_DP = 480
+
     fun dp(context: Context, value: Int): Int =
         (value * context.resources.displayMetrics.density).roundToInt()
 

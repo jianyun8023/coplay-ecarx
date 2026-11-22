@@ -42,6 +42,12 @@ internal data class CoPlayPalette(
     val successSoft: Int,
     val dangerSoft: Int,
 ) {
+    // Stronger semantic foregrounds and control edges for the large-text surfaces.
+    val automotiveSecondaryText: Int get() = if (systemBarIconsAreDark) secondaryText else 0xFFB8B8BE.toInt()
+    val automotiveOutline: Int get() = 0xFF74747C.toInt()
+    val automotiveDanger: Int get() = if (systemBarIconsAreDark) 0xFFA32735.toInt() else 0xFFFF8585.toInt()
+    val automotiveDangerSurface: Int get() = if (systemBarIconsAreDark) 0xFFFCE5E7.toInt() else 0xFF491D23.toInt()
+
     companion object {
         fun of(night: Boolean): CoPlayPalette = if (night) DARK else LIGHT
 

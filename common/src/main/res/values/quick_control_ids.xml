@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="quickSheetCard" type="id" />
+    <item name="quickCloseButton" type="id" />
+    <item name="quickTile0" type="id" />
+    <item name="quickTile1" type="id" />
+    <item name="quickTile2" type="id" />
+    <item name="quickTile3" type="id" />
+    <item name="quickTile4" type="id" />
+    <item name="quickTile5" type="id" />
+</resources>

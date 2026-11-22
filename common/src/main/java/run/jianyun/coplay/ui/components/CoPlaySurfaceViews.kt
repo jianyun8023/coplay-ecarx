@@ -34,6 +34,18 @@ internal object CoPlaySurfaceViews {
         }
     }
 
+    fun automotiveRipple(
+        context: Context,
+        palette: CoPlayPalette,
+        fill: Int,
+        stroke: Int? = palette.automotiveOutline,
+        radiusDp: Int = CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP,
+    ): RippleDrawable = RippleDrawable(
+        ColorStateList.valueOf(palette.ripple),
+        surfaceDrawable(context, fill, stroke, radiusDp),
+        surfaceDrawable(context, Color.WHITE, radiusDp = radiusDp),
+    )
+
     /** Architectural cockpit card with subtle vertical surface lighting and hairline rim. */
     fun cockpitCardDrawable(
         context: Context,
