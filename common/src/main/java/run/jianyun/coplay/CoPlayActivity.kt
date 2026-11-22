@@ -170,6 +170,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal val overlayState = OverlayState()
     internal val appearanceState = AppearanceState()
     internal val sessionState = SessionViewState()
+    internal val diagnosticsState = DiagnosticsViewState()
     internal val setupState = SetupState()
     internal val settingsState = SettingsViewState()
     internal val homeState = HomeViewState()
@@ -198,11 +199,9 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         }
     }
     private var initialLaunch = true
-    internal var exportInProgress = false
     internal var navigationStreamType = 14
     internal var testToneTrack: AudioTrack? = null
     internal var toneStop: Runnable? = null
-    internal var exportButton: Button? = null
     // Kept across renders so a rebuilt rail starts at the spacing that last fitted.
     @Volatile internal var backupServer: SettingsBackupServer? = null
     @Volatile internal var backupEndpoint: SettingsBackupEndpoint? = null

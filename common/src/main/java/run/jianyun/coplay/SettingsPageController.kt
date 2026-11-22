@@ -470,7 +470,7 @@ import kotlinx.coroutines.withContext
             val selected = settingsCategory
             val liveReadiness = settingsState.readinessCard
             val liveRenderedReadiness = settingsState.renderedReadiness
-            val liveExport = exportButton
+            val liveExport = diagnosticsState.exportButton
             val liveCarButton = carButtonCard
             val titles = mutableListOf(settingsCategoryTitle(category))
             val jobs = mutableListOf<Job>()
@@ -485,7 +485,7 @@ import kotlinx.coroutines.withContext
                 settingsCategory = selected
                 settingsState.readinessCard = liveReadiness
                 settingsState.renderedReadiness = liveRenderedReadiness
-                exportButton = liveExport
+                diagnosticsState.exportButton = liveExport
                 carButtonCard = liveCarButton
             }
             jobs.joinAll()

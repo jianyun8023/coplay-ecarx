@@ -193,10 +193,10 @@ import kotlinx.coroutines.withContext
                 button(getString(R.string.settings_permission_check), false) { showPermissionCheck() }.apply { textSize = 16f },
                 LinearLayout.LayoutParams(0, dp(52), 1f),
             )
-            exportButton = button(if (exportInProgress) getString(R.string.saving_report) else getString(R.string.save_diagnostic_report), false) {
+            diagnosticsState.exportButton = button(if (diagnosticsState.exportInProgress) getString(R.string.saving_report) else getString(R.string.save_diagnostic_report), false) {
                 saveReportToDownloads()
-            }.apply { isEnabled = !exportInProgress; textSize = 16f }
-            row1.addView(exportButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(12) })
+            }.apply { isEnabled = !diagnosticsState.exportInProgress; textSize = 16f }
+            row1.addView(diagnosticsState.exportButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(12) })
             card.addView(row1)
 
             val row2 = row()

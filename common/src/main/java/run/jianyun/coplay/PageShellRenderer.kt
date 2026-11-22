@@ -179,7 +179,7 @@ import kotlinx.coroutines.withContext
         settingsState.railStatusDot = null; settingsState.railStatusText = null; settingsState.railStatusSubText = null; settingsState.railStatusChevron = null; settingsState.railFooterCard = null
         settingsState.reconnectBar = null
         settingsState.readinessCard = null
-        exportButton = null
+        diagnosticsState.exportButton = null
         val compact = isCompactLayout
         val scroll = ScrollView(this).apply { setBackgroundColor(BG); isFillViewport = true; clipToPadding = false }
         settingsState.rootScroll = scroll

@@ -124,7 +124,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
     internal fun CoPlayActivity.saveReportToDownloads() {
-        if (exportInProgress) return
+        if (diagnosticsState.exportInProgress) return
         if (DiagnosticExportStore.needsStoragePermission(this)) {
             runCatching { reportStoragePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) }
                 .onFailure { exportDiagnostics() }
@@ -134,14 +134,14 @@ import kotlinx.coroutines.withContext
     internal fun CoPlayActivity.chooseReportDestination() {
         // Some head units omit or disable DocumentsUI. Launch itself can throw, before
         // the result callback and the background writer's exception handler ever run.
-        if (exportInProgress) return
+        if (diagnosticsState.exportInProgress) return
         runCatching { export.launch(CoPlayFormatters.reportFileName()) }.onFailure { exportDiagnostics() }
     }
 
     internal fun CoPlayActivity.exportDiagnostics(uri: Uri? = null) {
-        if (exportInProgress) return
-        exportInProgress = true
-        exportButton?.apply { isEnabled = false; text = getString(R.string.saving_report) }
+        if (diagnosticsState.exportInProgress) return
+        diagnosticsState.exportInProgress = true
+        diagnosticsState.exportButton?.apply { isEnabled = false; text = getString(R.string.saving_report) }
         val appContext = applicationContext
         val fileName = CoPlayFormatters.reportFileName()
         val setupReady = setupError == null
@@ -155,9 +155,9 @@ import kotlinx.coroutines.withContext
                 savedReport to report
             }
             runOnUiThread {
-                exportInProgress = false
+                diagnosticsState.exportInProgress = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                exportButton?.apply { isEnabled = true; text = getString(R.string.save_diagnostic_report) }
+                diagnosticsState.exportButton?.apply { isEnabled = true; text = getString(R.string.save_diagnostic_report) }
                 if (result.isSuccess) {
                     val (savedReport, report) = result.getOrThrow()
                     appDialogBuilder().setTitle(getString(R.string.diagnostic_report_saved))
