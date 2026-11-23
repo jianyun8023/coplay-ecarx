@@ -117,6 +117,10 @@ public class NaviFixture implements INaviInteraction {
     }
     public void notifyTurnByTurnStarted() { FixtureLog.capture("notifyTurnByTurnStarted"); }
     public void notifyTurnByTurnStopped() { FixtureLog.capture("notifyTurnByTurnStopped"); }
+    public void unregisterNavigationInteractionCallback(INavigationInteractionCallback value) {
+        FixtureLog.capture("unregisterNavigationInteractionCallback");
+        if (callback == value) callback = null;
+    }
     public void registerNavigationInteractionCallback(INavigationInteractionCallback value) {
         FixtureLog.capture("registerNavigationInteractionCallback"); callback = value;
     }

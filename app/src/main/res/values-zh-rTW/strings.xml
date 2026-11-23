@@ -502,7 +502,7 @@
     <string name="settings_ecarx_arrival_strip_description">在投到儀表的地圖右下角畫一條玻璃條，顯示到達時間、剩餘時間和剩餘距離。CoPlay 每秒重繪一次，不額外佔用解碼器、不新增 Surface，也不改動視訊串流。關閉後地圖完全按手機畫的樣子顯示。立即生效。</string>
     <string name="ecarx_navigation">億咖通導航</string>
     <string name="ecarx_navigation_on_instrument_cluster">HUD／儀表導航提示</string>
-    <string name="ecarx_navigation_on_instrument_cluster_description">顯示 CarPlay 轉向、距離、路名、預計到達時間與車道指引，與儀表地圖分別控制，立即生效。引導期間暫停原廠導航服務；753 車機的原廠桌面導航卡片可能需要手動重新加入。</string>
+    <string name="ecarx_navigation_on_instrument_cluster_description">顯示 CarPlay 轉向、距離、路名、預計到達時間與車道指引，與儀表地圖分別控制，立即生效。直連模式在引導期間暫停原廠導航服務，753 車機的原廠桌面導航卡片可能需要重新加入。導航服務模式會維持原廠服務運作。</string>
     <string name="ecarx_sw_key_action_answer">接聽電話</string>
     <string name="ecarx_sw_key_action_hangup">掛斷電話</string>
     <string name="ecarx_sw_key_action_next">下一曲</string>
@@ -588,6 +588,9 @@
     <string name="settings_installed_notes">本版更新說明</string>
     <string name="settings_installed_notes_loading">正在載入更新說明…</string>
     <string name="settings_installed_notes_failed">未能取得本版更新說明。請檢查網路或更換下載來源；未在 GitHub 發布的版本沒有說明。</string>
+    <string name="settings_cluster_output">儀表輸出方式</string>
+    <string name="settings_cluster_output_direct">直連儀表</string>
+    <string name="settings_cluster_output_service">導航服務</string>
     <string name="settings_cluster_map_mode">儀表地圖</string>
     <string name="settings_cluster_map_off">關閉</string>
     <string name="settings_cluster_map_guidance">導航時顯示</string>

@@ -408,6 +408,12 @@ internal fun CoPlayActivity.ecarxNavigationOutputs(card: LinearLayout) {
         EcarxOutputSettings.setEnabled(this, it)
         NavigationOutputs.ecarxChanged()
     }
+    segments(card, getString(R.string.settings_cluster_output), listOf(
+        getString(R.string.settings_cluster_output_direct), getString(R.string.settings_cluster_output_service),
+    ), if (EcarxOutputSettings.useNavigationService(this)) 1 else 0) { index ->
+        EcarxOutputSettings.setUseNavigationService(this, index == 1)
+        markReconnectNeeded()
+    }
     val modes = EcarxOutputSettings.MapMode.entries
     val names = modes.map { mode ->
         getString(when (mode) {

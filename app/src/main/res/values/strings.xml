@@ -525,7 +525,7 @@
     <string name="settings_hotspot_interface_description">Keep automatic detection unless Android cannot identify the vehicle hotspot interface. In that case enter its interface name, such as eth0.3 on some Qualcomm-based Geely or Lynk &amp; Co units.</string>
     <string name="ecarx_navigation">ECARX navigation</string>
     <string name="ecarx_navigation_on_instrument_cluster">HUD and cluster guidance</string>
-    <string name="ecarx_navigation_on_instrument_cluster_description">Show CarPlay turns, distance, road names, ETA and lanes independently of the cluster map. Applies immediately. During guidance, CoPlay pauses factory navigation. On 753 units, you may need to add the home screen navigation card again afterward.</string>
+    <string name="ecarx_navigation_on_instrument_cluster_description">Show CarPlay turns, distance, road names, ETA and lanes independently of the cluster map. Applies immediately. Direct mode pauses factory navigation during guidance. On 753 units, its home screen card may need to be added again. Service mode keeps factory navigation enabled.</string>
     <string name="settings_ecarx_arrival_strip">Arrival time and distance on the cluster map</string>
     <string name="settings_ecarx_arrival_strip_description">Draws the arrival time, remaining time and remaining distance in a glass bar at the bottom right of the projected cluster map. CoPlay redraws it once a second; it adds no decoder, no Surface and nothing to the video stream. Off leaves the map exactly as the phone draws it. Takes effect immediately.</string>
     <string name="ecarx_sw_key_title">ECARX steering-wheel keys</string>
@@ -613,6 +613,9 @@
     <string name="settings_installed_notes">Notes for this version</string>
     <string name="settings_installed_notes_loading">Loading the notes…</string>
     <string name="settings_installed_notes_failed">Could not get the notes for this version. Check the network or choose another download source. A build that is not published on GitHub has no notes.</string>
+    <string name="settings_cluster_output">Instrument output</string>
+    <string name="settings_cluster_output_direct">Direct</string>
+    <string name="settings_cluster_output_service">Navigation service</string>
     <string name="settings_cluster_map_mode">Instrument map</string>
     <string name="settings_cluster_map_off">Off</string>
     <string name="settings_cluster_map_guidance">When navigating</string>

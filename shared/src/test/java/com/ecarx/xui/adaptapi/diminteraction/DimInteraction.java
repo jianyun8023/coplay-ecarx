@@ -64,6 +64,10 @@ public final class DimInteraction {
         navi.sendNavigationEvent(show ? "firstFrameReady" : "naviAppOff");
         if (show && navi.ongoingNavigationActive) navi.resendOngoing = true;
     }
+    public void unregisterInteractionCallback(IInteractionCallback value) {
+        FixtureLog.capture("unregisterInteractionCallback");
+        if (callback == value) callback = null;
+    }
     public void registerInteractionCallback(IInteractionCallback value) {
         FixtureLog.capture("registerInteractionCallback");
         callback = value;

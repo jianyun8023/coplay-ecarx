@@ -112,6 +112,15 @@ internal object EcarxDimApi {
         null
     }
 
+    fun unregisterCallbacks(dim: DimHandle?, displayCallback: Any?, navi: NaviHandle?, navigationCallback: Any?) {
+        if (dim != null && displayCallback != null) dispatch("unregisterInteractionCallback") {
+            call(dim.api, "unregisterInteractionCallback", arrayOf(Class.forName(EcarxCapabilities.DIM_CALLBACK)), displayCallback)
+        }
+        if (navi != null && navigationCallback != null) dispatch("unregisterNavigationInteractionCallback") {
+            call(navi.api, "unregisterNavigationInteractionCallback", arrayOf(Class.forName(EcarxCapabilities.NAVI_CALLBACK)), navigationCallback)
+        }
+    }
+
     fun updateNavigationInfo(navi: NaviHandle, guidance: Guidance): EcarxResult = dispatch("updateNavigationInfo") {
         val type = Class.forName(EcarxCapabilities.NAVI_INFO)
         val info = proxy(type, "EcarxNavigationInfo") { method, _ ->

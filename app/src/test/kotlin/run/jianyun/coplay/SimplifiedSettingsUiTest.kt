@@ -125,6 +125,10 @@ class SimplifiedSettingsUiTest {
         }
         val controls = views(root).filterIsInstance<Button>().toList()
         val map = run.jianyun.coplay.hud.EcarxOutputSettings
+        assertFalse(map.useNavigationService(activity))
+        controls.single { it.text == activity.getString(R.string.settings_cluster_output_service) }.performClick()
+        assertTrue(map.useNavigationService(activity))
+        assertTrue(map.enabled(activity))
         hud.performClick()
         assertFalse(map.enabled(activity))
         for ((title, mode) in listOf(
@@ -133,6 +137,7 @@ class SimplifiedSettingsUiTest {
             R.string.settings_cluster_map_always to run.jianyun.coplay.hud.EcarxOutputSettings.MapMode.ALWAYS,
         )) {
             controls.single { it.text == activity.getString(title) }.performClick()
+            assertTrue(map.useNavigationService(activity))
             assertEquals(mode, map.mapMode(activity))
             assertFalse(map.enabled(activity))
         }

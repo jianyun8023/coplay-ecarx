@@ -89,11 +89,12 @@ object NavigationOutputs {
         val app = context.applicationContext
         useEcarx = EcarxCapabilities.detect(app).identified
         if (useEcarx) {
+            val sessionAtStart = currentSession
             ecarx.start(clear = scopedClear()) {
                 mqtt.start()
                 recoverFactoryNavigationIfIdle(app)
-                EcarxHudBridge.initialize(app)
-                EcarxHudBridge.setCurrentSession(currentSession)
+                EcarxHudBridge.prepareConnection(app)
+                EcarxHudBridge.setCurrentSession(sessionAtStart)
             }
         }
     }
@@ -153,7 +154,7 @@ object NavigationOutputs {
         currentSession = isCurrent
         if (useEcarx) ecarx.submit {
             clearPrevious?.invoke()
-            EcarxHudBridge.setCurrentSession(isCurrent)
+            EcarxHudBridge.setCurrentSession(newSession, isCurrent)
         }
     }
 

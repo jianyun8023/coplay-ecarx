@@ -25,6 +25,16 @@ object EcarxOutputSettings {
 
     enum class MapMode { OFF, GUIDANCE, ALWAYS }
 
+    const val USE_NAVIGATION_SERVICE = "use_navigation_service"
+
+    fun useNavigationService(context: Context): Boolean = prefs(context).getBoolean(USE_NAVIGATION_SERVICE, false)
+
+    fun setUseNavigationService(context: Context, enabled: Boolean) {
+        check(prefs(context).edit().putBoolean(USE_NAVIGATION_SERVICE, enabled).commit()) {
+            "Could not persist the ECARX instrument output mode"
+        }
+    }
+
     fun mapMode(context: Context): MapMode {
         val stored = prefs(context).getString(CLUSTER_MAP_MODE, null)
         return MapMode.entries.firstOrNull { it.name == stored } ?: MapMode.GUIDANCE

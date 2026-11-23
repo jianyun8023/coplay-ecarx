@@ -56,6 +56,7 @@
 | --- | --- | --- | --- | --- |
 | 车型配图 | `persist.device.car.config.01.cache`，128 对应样本领克 01，133 对应样本领克 05 | 非紧凑首页建树及桌面 CoPlay 卡片无路线时读取配置字。`Build.MODEL` 精确匹配 `Lynkco 01 DCY11` 的台架按 01 显示。其余未识别设备在暗色首页和暗色 CoPlay 样式桌面卡片省略车图，亮色和原厂样式使用通用车图 | `EcarxVehicleModel`、`CoPlayArtwork`、`NavigationWidgetUpdater` | 2026-11-23 实车采集与原厂枚举对照见第 2 节。2026-11-26 Android 9 台架截图核对 01，05 切图已通过宿主截图测试 |
 | 仪表导航（DIM） | `INaviInteraction`：`updateNavigationInfo`（15 个 getter 的 `INavigationInfo`）、`updateTurnByTurnArrow(int/String/Bitmap)`、`updateDistanceToDestination`、`updateDistanceToNextGuidancePoint`、`updateETA`、`updateNextGuidancePointName`、`updateLaneInfo(ILaneInfo[])`、`notifyTurnByTurnStarted/Stopped` | 反射 + 动态代理，每 1 s 一次与原厂投屏工具相同的调用序列 | `EcarxHudBridge`、`EcarxDimApi` | 原厂投屏工具与 `ecarx.naviservice` 反编译 |
+| 仪表导航（可选服务模式） | `ecarx.naviservice.NAVI_EXTERNAL_SOURCE` v1（服务端提交 `10a2cc7`） | 签名权限、绑定注册表并持租约上报 | `NaviServiceOutput` | [双模式接入及实车验收范围](NAVIGATION_TAKEOVER_DECISION.zh-CN.md#导航服务兼容模式) |
 | 仪表箭头编号 | 101–143 有图标；与原厂 amap 映射重合处逐点一致（102 左、103 右、108 掉头、109 直行、111/112 环岛、115 终点、101 起点） | `updateTurnByTurnArrow(int)`，缺失时退 SVG 字符串或本地位图 | `EcarxArrowCode` | `ecarx.naviservice` smali + 另一移植项目实车扫描 |
 | 仪表回调 | `DimInteraction$IInteractionCallback`、`INaviInteraction$INavigationInteractionCallback`；方控 `onDoInteractionAction(2, null)` 是原厂 `stopNavi()`，即退出路线请求 | 注册后接收仪表侧请求 | `EcarxDimApi` | 原厂 `NaviDashboardManager` |
 | 仪表媒体卡片 | `IMediaInteraction`：`IPlaybackInfo`（20 getter）、`IMedia`（14 getter，`updatePlaylist`） | 反射 | `EcarxHudBridge` | 原厂工具反编译 |

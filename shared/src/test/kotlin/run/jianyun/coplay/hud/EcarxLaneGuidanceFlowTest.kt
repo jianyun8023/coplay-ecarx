@@ -1,5 +1,8 @@
 package run.jianyun.coplay.hud
 
+import android.content.ComponentName
+import android.content.Intent
+import ecarx.naviservice.external.ExternalNaviFrame
 import android.content.Context
 import android.cevt.dimsupportservice.DimSupportManager
 import android.content.pm.ApplicationInfo
@@ -1541,6 +1544,64 @@ class EcarxLaneGuidanceFlowTest {
         repeat(5) { tick() }
         assertEquals(2, calls("updateLaneInfo").size)
         assertEquals(18, ((calls("updateLaneInfo").last().payload["lanes"] as List<*>).single() as Map<*, *>)["iconId"])
+    }
+
+    @Test fun selectedServiceConsumesPhoneFramesAndChangesToDirectOnlyOnReconnect() {
+        val api = RecordingNavigationRegistry()
+        val component = ComponentName("ecarx.naviservice", "Registry")
+        val device = context
+        val shadow = shadowOf(device)
+        val intent = Intent("ecarx.naviservice.NAVI_EXTERNAL_SOURCE").setPackage(component.packageName)
+        shadow.setComponentNameAndServiceForBindServiceForIntent(intent, component, api)
+        EcarxOutputSettings.setUseNavigationService(device, false)
+        NavigationOutputs.onAppOpened(device)
+        EcarxOutputSettings.setUseNavigationService(device, true)
+        EcarxOutputSettings.setMapMode(device, EcarxOutputSettings.MapMode.ALWAYS)
+        FixtureLog.reset()
+        try {
+            NavigationOutputs.start(device)
+            NavigationOutputs.onSessionActive { true }
+            awaitNavigation { api.frames.isNotEmpty() }
+            FixtureLog.reset() // First connection has finished handing off the idle direct backend.
+            assertEquals(0, api.frames.last().navigationStatus)
+            assertTrue(NavigationOutputs.requestPresentation(device, true, "first frame"))
+            awaitNavigation { api.frames.last().presentation == ExternalNaviFrame.PRESENTATION_ON }
+
+            EcarxOutputSettings.setUseNavigationService(device, false)
+            NavigationOutputs.onFrame(Iap2Messages.buildRaw(0x5202) { u16(1, 7); u8(3, 2); string(4, "River") })
+            NavigationOutputs.onFrame(Iap2Messages.buildRaw(0x5201) { u8(1, 1); u16List(0x0d, listOf(7)); u32(0x0a, 100) })
+            awaitNavigation { api.frames.any { it.frameType == ExternalNaviFrame.TYPE_GUIDANCE && it.nextRoadName == "River" } }
+            NavigationOutputs.onFrame(Iap2Messages.buildRaw(0x5204) {
+                u16(0, 42); u16(1, 0); group(2) { u16(0, 0); u8(1, 2); i16(2, 90) }
+            })
+            awaitNavigation { api.frames.any { it.frameType == ExternalNaviFrame.TYPE_LANES && it.laneIconIds.isNotEmpty() } }
+            NavigationOutputs.onFrame(Iap2Messages.buildRaw(0x5201) { u8(1, 2) })
+            awaitNavigation { api.frames.any { it.frameType == ExternalNaviFrame.TYPE_LIFECYCLE } &&
+                api.frames.last().presentation == ExternalNaviFrame.PRESENTATION_ON }
+            assertEquals(1, api.registration)
+            assertEquals(0, api.releases)
+            assertTrue(FixtureLog.calls().none { it.method == "create" || it.method == "setPresentationToDimSwitch" })
+
+            NavigationOutputs.endNow()
+            awaitNavigation { api.releases == 1 }
+            NavigationOutputs.start(device)
+            NavigationOutputs.onSessionActive { true }
+            awaitOutputWorker()
+            assertTrue(calls("registerNavigationInteractionCallback").isNotEmpty())
+            assertEquals(1, api.registration)
+
+            EcarxOutputSettings.setUseNavigationService(device, true)
+            NavigationOutputs.endNow()
+            NavigationOutputs.start(device)
+            NavigationOutputs.onSessionActive { true }
+            awaitNavigation { api.registration == 2 }
+            assertEquals(1, FixtureLog.calls().count { it.method == "unregisterNavigationInteractionCallback" })
+            assertEquals(1, FixtureLog.calls().count { it.method == "unregisterInteractionCallback" })
+        } finally {
+            NavigationOutputs.endNow()
+            awaitOutputWorker()
+            set("serviceOutput", null)
+        }
     }
 
     @Test fun replacingSessionClearsOldOutputAndCachesBeforeInstallingNewProbe() {

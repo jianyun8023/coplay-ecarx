@@ -4,6 +4,7 @@
         android:name="${applicationId}.USB_PERMISSION_RESULT"
         android:protectionLevel="signature" />
     <uses-permission android:name="${applicationId}.USB_PERMISSION_RESULT" />
+    <uses-permission android:name="ecarx.oem.permission.NAVI_EXTERNAL_SOURCE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

@@ -71,6 +71,8 @@ internal object EcarxHudBridge {
     private val route = RouteGuidanceState(liveSession = { currentSession?.invoke() == true })
     private var context: Context? = null
     private var ecarxDetected = false
+    private var serviceOutput: NaviServiceOutput? = null
+    private var directRegistration = 0L
     private var dim: EcarxDimApi.DimHandle? = null
     private var navi: EcarxDimApi.NaviHandle? = null
     private var protocol: Any? = null
@@ -107,7 +109,8 @@ internal object EcarxHudBridge {
     private var clusterPresentationRequested: ((ClusterMapIntent) -> Unit)? = null
 
     private val mapIntent: ClusterMapIntent get() =
-        if (context?.let(EcarxOutputSettings::mapMode) == EcarxOutputSettings.MapMode.OFF) ClusterMapIntent.HIDDEN
+        if (serviceOutput?.granted == false) ClusterMapIntent.NO_ROUTE
+        else if (context?.let(EcarxOutputSettings::mapMode) == EcarxOutputSettings.MapMode.OFF) ClusterMapIntent.HIDDEN
         else publication.mapIntent(cruiseShown, true)
 
     private val cruiseShown: Boolean get() {
@@ -158,6 +161,16 @@ internal object EcarxHudBridge {
         }
         publication.clusterVisibleWanted = idleWanted(app)
         publication.presentationOption = 0
+        if (EcarxOutputSettings.useNavigationService(app)) {
+            serviceOutput = newServiceOutput(app)
+            startTickerLocked()
+            return@synchronized
+        }
+        initializeDirect(app)
+        startTickerLocked()
+    }
+
+    private fun initializeDirect(app: Context) {
         val pending = EcarxOutputSettings.presentationReleasePending(app)
         publication.releaseStalePresentation = pending
         startupReleaseOrigin = if (pending) "pending" else "none"
@@ -172,7 +185,6 @@ internal object EcarxHudBridge {
                 "projection=${publication.presentationWanted} ${EcarxCapabilities.describe(app)}",
         )
         report("cluster visibility default wanted=${publication.clusterVisibleWanted} platformOption=unknown")
-        startTickerLocked()
     }
 
     fun attachReport(sink: (String) -> Unit) = synchronized(lock) {
@@ -196,6 +208,8 @@ internal object EcarxHudBridge {
 
     private fun reclaimLocked(): Boolean {
         val app = context ?: return false
+        if (serviceOutput != null) return false
+        val registration = directRegistration
         val hadNavi = navi != null
         if (dim == null && Looper.myLooper() == null) {
             dimHandler.post { synchronized(lock) { reclaimLocked() } }
@@ -210,6 +224,7 @@ internal object EcarxHudBridge {
             dimCallback = EcarxDimApi.registerInteractionCallback(interaction, "coplay") { option ->
                 main.post {
                     synchronized(lock) {
+                        if (registration != directRegistration) return@synchronized
                         if (lastRawOption != option) {
                             NavigationOutputs.diagnostic("map option=$option firstSinceBoundary=${lastRawOption == null} source=platform driverInput=unknown")
                             lastRawOption = option
@@ -224,6 +239,7 @@ internal object EcarxHudBridge {
         if (naviRef != null && naviCallback == null) {
             naviCallback = EcarxDimApi.registerNavigationInteractionCallback(naviRef, "coplay") { action ->
                 if (action == 2) Handler(Looper.getMainLooper()).post {
+                    if (synchronized(lock) { registration != directRegistration }) return@post
                     val id = NavigationOutputs.navigationExitAction()
                     val queued = NavigationOutputs.requestNavigationExit?.invoke(id) == true
                     if (!queued) NavigationOutputs.diagnostic("exit queue failed", id)
@@ -344,9 +360,66 @@ internal object EcarxHudBridge {
         }
     }
 
-    fun setCurrentSession(isCurrent: (() -> Boolean)?) = synchronized(lock) {
+    private fun newServiceOutput(app: Context) = NaviServiceOutput(app, ownershipChanged = { output ->
+        synchronized(lock) {
+            if (serviceOutput === output) {
+                if (!output.granted) publication.acceptPresentation(false)
+                updateServiceOutput()
+                clusterPresentationRequested?.invoke(mapIntent)
+            }
+        }
+    }, cancelRoute = { output ->
+        synchronized(lock) {
+            if (serviceOutput === output && output.granted && currentSession?.invoke() == true) {
+                val id = NavigationOutputs.navigationExitAction()
+                if (NavigationOutputs.requestNavigationExit?.invoke(id) != true) {
+                    NavigationOutputs.diagnostic("service exit queue failed", id)
+                }
+            }
+        }
+    })
+
+    private fun selectSessionOutput(app: Context) {
+        val useService = EcarxOutputSettings.useNavigationService(app)
+        val old = serviceOutput
+        if (useService == (old != null)) return
+        if (old == null) {
+            if (publication.guidanceActive || publication.hudActive) endLocked("output mode changed")
+            if (presentedPackage != null || EcarxOutputSettings.presentationReleasePending(app)) {
+                applyPresentationLocked(false)
+            }
+            directRegistration++
+            EcarxDimApi.unregisterCallbacks(dim, dimCallback, navi, naviCallback)
+            dimCallback = null
+            naviCallback = null
+            dim = null
+            navi = null
+            protocol = null
+            if (displayWatchRegistered) {
+                app.getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayWatch)
+                displayWatchRegistered = false
+            }
+        } else {
+            old.close()
+        }
+        publication.reset()
+        publication.clusterVisibleWanted = idleWanted(app)
+        serviceOutput = if (useService) newServiceOutput(app) else null
+        if (!useService) initializeDirect(app)
+    }
+
+    fun prepareConnection(app: Context) = synchronized(lock) {
+        initialize(app)
+        if (ecarxDetected) selectSessionOutput(app)
+    }
+
+    fun setCurrentSession(isCurrent: (() -> Boolean)?) = setCurrentSession(false, isCurrent)
+
+    fun setCurrentSession(newSession: Boolean, isCurrent: (() -> Boolean)?) = synchronized(lock) {
+        if (newSession && ecarxDetected) context?.let(::selectSessionOutput)
         lastRawOption = null
         currentSession = isCurrent
+        updateServiceOutput()
         if (context?.let(EcarxOutputSettings::cruiseMap) == true) clusterPresentationRequested?.invoke(mapIntent)
     }
 
@@ -355,6 +428,7 @@ internal object EcarxHudBridge {
         val mode = EcarxOutputSettings.mapMode(app)
         if (publication.guidanceActive) publication.visibility(mode != EcarxOutputSettings.MapMode.OFF)
         else publication.idleVisibility(mode == EcarxOutputSettings.MapMode.ALWAYS)
+        updateServiceOutput()
         report("cluster map mode=$mode routeActive=${publication.guidanceActive} panel=$mapIntent")
         clusterPresentationRequested?.invoke(mapIntent)
     }
@@ -362,7 +436,15 @@ internal object EcarxHudBridge {
     fun clear() = synchronized(lock) {
         currentSession = null
         route.clear()
-        if (publication.guidanceActive || publication.hudActive) endLocked("reason=clear-or-session-stop") else {
+        val service = serviceOutput
+        if (service != null) {
+            serviceOutput = context?.let(::newServiceOutput)
+            service.close()
+            publication.reset()
+            context?.let { publication.idleVisibility(idleWanted(it)) }
+            clusterPresentationRequested?.invoke(ClusterMapIntent.NO_ROUTE)
+            NavigationOutputs.navigationExitFinished("session-closed")
+        } else if (publication.guidanceActive || publication.hudActive) endLocked("reason=clear-or-session-stop") else {
             clearLanesLocked()
             context?.let { report(EcarxFactoryNavigationRestore.restoreIfPausedByUs(it)) }
             NavigationOutputs.navigationExitFinished("session-closed")
@@ -392,6 +474,10 @@ internal object EcarxHudBridge {
             return EcarxDimApi.EcarxResult.failed("cluster display not requested")
         }
         publication.acceptPresentation(show)
+        if (serviceOutput != null) {
+            updateServiceOutput()
+            return EcarxDimApi.EcarxResult.ok("queued for navigation service")
+        }
         if (!show) {
             if (publication.guidanceActive) return EcarxDimApi.EcarxResult.ok("map source detached; navigation retained")
             return applyPresentationLocked(false)
@@ -455,6 +541,10 @@ internal object EcarxHudBridge {
 
     private fun tick() = synchronized(lock) {
         if (!ecarxDetected) return@synchronized
+        if (serviceOutput != null) {
+            pushLocked(force = false)
+            return@synchronized
+        }
         runCatching {
             if (dim == null || navi == null) reclaimLocked()
             val releaseInterval = publication.presentationDue(true, dim != null)
@@ -488,6 +578,17 @@ internal object EcarxHudBridge {
 
     private fun pushLocked(force: Boolean) {
         val app = context ?: return
+        if (serviceOutput != null) {
+            val maneuver = route.currentForDim()
+            if (maneuver != null && !publication.guidanceActive) {
+                startGuidanceLocked(maneuver, guidanceFor(maneuver, -1))
+            } else if (publication.guidanceActive && route.expired) {
+                endLocked(route.diagnosticState())
+                return
+            }
+            updateServiceOutput()
+            return
+        }
         val naviRef = navi ?: return
         val hudEnabled = EcarxOutputSettings.enabled(app)
         if (!hudEnabled && publication.hudActive) stopGuidanceOutputLocked()
@@ -632,7 +733,39 @@ internal object EcarxHudBridge {
         lastNavigationRefreshOutcome = state
     }
 
+    /** Both output modes consume the same Rust route and lane selection and the same ready Surface. */
+    private fun updateServiceOutput() {
+        val service = serviceOutput ?: return
+        val app = context ?: return
+        val active = publication.guidanceActive
+        val hudEnabled = EcarxOutputSettings.enabled(app)
+        if (currentSession?.invoke() != true ||
+            !(cruiseShown || active && (hudEnabled || EcarxOutputSettings.autoShowMap(app)))) {
+            service.update(null)
+            return
+        }
+        val maneuver = route.currentForDim()
+        val eta = route.arrivalEpochSeconds?.let { (it - epochSeconds()).coerceIn(0, Int.MAX_VALUE.toLong()).toInt() } ?: -1
+        val guide = if (active && hudEnabled) {
+            maneuver?.let { guidanceFor(it, eta) } ?: EcarxDimApi.Guidance(
+                turnId = EcarxArrowCode.NO_ARROW, status = NAVI_STATUS_ACTIVE,
+                distanceToDestinationMeters = route.remainingMeters ?: -1L, etaRemainingSeconds = eta,
+            )
+        } else null
+        publication.hudActive = service.granted && guide != null
+        val lanes = publication.lanePlan(false, route.laneGuidanceIndex, route.laneGuidanceShowing,
+            maneuver != null, route.activeIndex, hudEnabled && active)
+        if (lanes.clear || guide == null) publication.lastLanePushed = null
+        else if (lanes.publish != null) publication.lastLanePushed = lanes.publish
+        service.update(ServiceClusterFrame(active, guide, route.destinationName, publication.lastLanePushed.orEmpty(),
+            publication.presentationWanted && mapIntent == ClusterMapIntent.SHOWN))
+    }
+
     private fun pushLaneLocked(force: Boolean) {
+        if (serviceOutput != null) {
+            updateServiceOutput()
+            return
+        }
         val naviRef = navi ?: return
         if (!publication.guidanceActive) return
         val cursor = route.laneGuidanceIndex
@@ -663,6 +796,11 @@ internal object EcarxHudBridge {
 
     private fun clearLanesLocked(force: Boolean = false) {
         if (!publication.clearLanes(force)) return
+        if (serviceOutput != null) {
+            publication.lastLanePushed = null
+            updateServiceOutput()
+            return
+        }
         val naviRef = navi ?: return
         val result = EcarxDimApi.clearLaneInfo(naviRef)
         NavigationOutputs.diagnostic("route=$routeNumber cleanup laneAccepted=${result.ok}")
@@ -734,6 +872,17 @@ internal object EcarxHudBridge {
     }
 
     private fun endLocked(reason: String) {
+        if (serviceOutput != null) {
+            publication.clearCache(true)
+            publication.lastLanePushed = null
+            publication.guidanceActive = false
+            context?.let { publication.idleVisibility(idleWanted(it)) }
+            if (!cruiseShown) publication.acceptPresentation(false)
+            updateServiceOutput()
+            clusterPresentationRequested?.invoke(mapIntent)
+            NavigationOutputs.navigationExitFinished(reason.substringBefore(' '))
+            return
+        }
         try {
             lastGuidanceEnd = "$reason elapsedMs=${SystemClock.elapsedRealtime()}"
             publication.clearCache(true)
@@ -967,6 +1116,7 @@ internal object EcarxHudBridge {
         append(" media=").append(EcarxOutputSettings.mediaEnabled(context))
         append(" factoryNavigation=[").append(EcarxFactoryNavigationRestore.state(context)).append(']')
         synchronized(lock) {
+            append(" output=").append(serviceOutput?.let { "service ${it.status}" } ?: "direct")
             append(" wired=").append(ecarxDetected)
             append(" dim=").append(dim != null)
             append(" navi=").append(navi != null)

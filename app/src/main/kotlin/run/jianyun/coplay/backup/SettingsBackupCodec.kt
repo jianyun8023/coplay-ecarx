@@ -29,7 +29,7 @@ object SettingsBackupCodec {
         "safe_area_draw_outside", "speech_without_8_16_khz", "temporary_system_bars",
         "wifi_direct_scan_pause", "wireless_enabled", "usb_auto_takeover",
         "connect_on_phone_bluetooth", "auto_enable", "config_write", "ecarx", "wheel_siri_enabled",
-        "hy_artwork_broadcast", "cluster_arrival_strip", "dim_navigation_enabled", "dim_media_enabled",
+        EcarxOutputSettings.USE_NAVIGATION_SERVICE, "hy_artwork_broadcast", "cluster_arrival_strip", "dim_navigation_enabled", "dim_media_enabled",
         "dim_mirror_main_screen", "cluster_speedometer_enabled", "cluster_speedometer_album_color",
     )
     private val integerKeys = setOf(
