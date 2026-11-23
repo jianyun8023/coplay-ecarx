@@ -17,6 +17,7 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import run.jianyun.coplay.CoPlayPalette
+import run.jianyun.coplay.CarPlayNightMode
 import run.jianyun.coplay.host.R
 import run.jianyun.coplay.ui.components.ActionButton
 import run.jianyun.coplay.ui.components.AutomotiveText
@@ -32,7 +33,9 @@ import kotlin.math.roundToInt
 internal class QuickControlSheet(
     context: Context,
     palette: CoPlayPalette,
-    toggleNight: () -> Unit,
+    nightMode: CarPlayNightMode,
+    automaticMode: CarPlayNightMode,
+    selectNightMode: (CarPlayNightMode) -> Unit,
     settings: () -> Unit,
     openHome: () -> Unit,
     launcher: () -> Unit,
@@ -77,11 +80,12 @@ internal class QuickControlSheet(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        val title = text(R.string.quick_control_header_title, AutomotiveText.PAGE_TITLE, colors.primaryText).apply {
+            ViewCompat.setAccessibilityHeading(this, true)
+        }
         val heading = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text(R.string.quick_control_header_title, AutomotiveText.PAGE_TITLE, colors.primaryText).apply {
-                ViewCompat.setAccessibilityHeading(this, true)
-            })
+            addView(title)
             addView(text(
                 if (wirelessTransport) R.string.wireless_carplay else R.string.home_usb_carplay,
                 AutomotiveText.STATUS, colors.automotiveSecondaryText,
@@ -106,17 +110,32 @@ internal class QuickControlSheet(
         panel.addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
         val grid = QuickActionGrid(context)
+        val actions = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val nightStatus = when {
+            nightMode.isAutomatic && nightActive -> R.string.quick_control_auto_night
+            nightMode.isAutomatic -> R.string.quick_control_auto_day
+            nightActive -> R.string.quick_control_subtitle_night
+            else -> R.string.quick_control_subtitle_day
+        }
         listOf(
             Action(R.id.quickTile0, if (nightActive) R.drawable.ic_dp_night else R.drawable.ic_dp_day,
-                R.string.quick_control_night, toggleNight,
-                if (nightActive) R.string.quick_control_subtitle_night else R.string.quick_control_subtitle_day),
-            Action(R.id.quickTile2, R.drawable.ic_dp_controls, R.string.quick_control_settings, settings),
-            Action(R.id.quickTile3, R.drawable.ic_dp_home, R.string.quick_control_home, openHome),
-            Action(R.id.quickTile4, R.drawable.ic_dp_car, R.string.quick_control_launcher, launcher),
+                R.string.quick_control_night, {
+                    val modes = listOf(automaticMode, CarPlayNightMode.DAY, CarPlayNightMode.NIGHT)
+                    val selected = modes.indexOf(nightMode)
+                    val picker = CoPlaySurfaceViews.createSegmentedTrack(context, CoPlayTokens.Color.dashboard(palette),
+                        listOf(R.string.auto, R.string.carplay_night_day, R.string.carplay_night_night).map(context::getString),
+                        selected, automotive = true) { index -> dismiss { selectNightMode(modes[index]) } }
+                    title.setText(R.string.quick_control_night)
+                    actions.removeAllViews()
+                    actions.addView(picker)
+                    picker.getChildAt(selected).requestFocus()
+                }, nightStatus),
+            Action(R.id.quickTile2, R.drawable.ic_dp_controls, R.string.quick_control_settings, { dismiss(settings) }),
+            Action(R.id.quickTile3, R.drawable.ic_dp_home, R.string.quick_control_home, { dismiss(openHome) }),
+            Action(R.id.quickTile4, R.drawable.ic_dp_car, R.string.quick_control_launcher, { dismiss(launcher) }),
         ).forEach { grid.addView(tile(it)) }
 
-        val actions = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
+        actions.apply {
             addView(grid, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(ActionButton(wrapHomeMaterialContext(context, colors), colors, ActionButton.Kind.DANGER,
                 radiusDp = CoPlayTokens.Radius.tile).apply {
@@ -222,7 +241,7 @@ internal class QuickControlSheet(
                 info.className = Button::class.java.name
             }
         }
-        setOnClickListener { dismiss(action.invoke) }
+        setOnClickListener { action.invoke() }
     }
 
     private fun dp(value: Int) = Tokens.dp(context, value)

@@ -135,15 +135,15 @@ import kotlinx.coroutines.withContext
             connectionBusy = { CarPlayBackgroundSession.hasSession() || projectionRequested || hotspotStartupRunning ||
                 manualHotspotControls?.isBusy == true },
             labelFactory = { label(it, 15, MUTED) },
-            buttonFactory = { title, click -> button(title, false, click) })
+            buttonFactory = { title, click -> dialogAction(title, onClick = click) })
             .also { hotspotProbeControls = it }
         val content = column().apply {
             setPadding(dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP), dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP),
                 dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP), dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP))
-            setBackgroundColor(SURFACE)
             addView(label(getString(R.string.settings_hotspot_probe_title), 22, TEXT, true))
             addView(ScrollView(this@openHotspotProbe).apply { addView(controls.build()) }, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(button(getString(R.string.close), false) { hotspotProbeDialog?.dismiss() }, matchButton(CoPlayActivity.CONTROL_GAP_DP, CoPlayActivity.CONTROL_HEIGHT_DP))
+            addView(dialogAction(getString(R.string.close)) { hotspotProbeDialog?.dismiss() },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CoPlayActivity.CONTROL_GAP_DP) })
         }
         val dialog = appDialog().apply { setContentView(content) }
         hotspotProbeDialog = dialog

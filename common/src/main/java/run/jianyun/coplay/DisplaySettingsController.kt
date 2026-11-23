@@ -8,7 +8,6 @@ import run.jianyun.coplay.ConnectionDiagnostics.Source as ConnectionTraceSource
 import android.Manifest
 import android.app.AlertDialog
 import android.app.Dialog
-import android.app.TimePickerDialog
 import android.view.Window
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
@@ -98,6 +97,7 @@ import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
 import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
+import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import run.jianyun.coplay.ui.home.MediaCard
 import run.jianyun.coplay.ui.home.NavigationCard
@@ -481,19 +481,51 @@ import kotlinx.coroutines.withContext
         control.setOnClickListener {
             val current = AirPlayPersistence.loadCarPlayNightSchedule(this)
             val selected = if (start) current.startMinute else current.endMinute
-            TimePickerDialog(this, appDialogTheme(), { _, hour, minute ->
-                val updatedMinute = hour * 60 + minute
-                val other = if (start) current.endMinute else current.startMinute
-                if (updatedMinute == other) {
-                    toast(getString(R.string.carplay_night_schedule_same_time))
-                } else {
-                    val updated = if (start) current.copy(startMinute = updatedMinute)
-                        else current.copy(endMinute = updatedMinute)
-                    AirPlayPersistence.saveCarPlayNightSchedule(this, updated)
-                    control.text = labelFor(updatedMinute)
-                    handler.post(::checkForAppearanceChange)
+            val builder = appDialogBuilder()
+            val fields = row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                val inset = dp(CoPlayUiTokens.AUTOMOTIVE_INSET_DP)
+                setPadding(inset, 0, inset, 0)
+            }
+            fun field(label: Int, value: Int) = EditText(builder.context).apply {
+                setSingleLine()
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                filters = arrayOf(android.text.InputFilter.LengthFilter(2))
+                hint = getString(label)
+                contentDescription = hint
+                gravity = Gravity.CENTER
+                setText(String.format(Locale.getDefault(), "%02d", value))
+                setSelectAllOnFocus(true)
+                fields.addView(this, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            val hour = field(R.string.schedule_hours, selected / 60)
+            fields.addView(settingsLabel(":", AutomotiveText.CURRENT_VALUE))
+            val minute = field(R.string.schedule_minutes, selected % 60)
+            val dialog = builder.setTitle(title).setView(fields)
+                .setPositiveButton(R.string.save, null).setNegativeButton(R.string.cancel, null).show()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener saveTime@{
+                val h = hour.text.toString().toIntOrNull()
+                val m = minute.text.toString().toIntOrNull()
+                if (h == null || h !in 0..23) {
+                    hour.error = getString(R.string.custom_number_error, 0, 23)
+                    return@saveTime
                 }
-            }, selected / 60, selected % 60, true).show()
+                if (m == null || m !in 0..59) {
+                    minute.error = getString(R.string.custom_number_error, 0, 59)
+                    return@saveTime
+                }
+                val updatedMinute = h * 60 + m
+                if (updatedMinute == (if (start) current.endMinute else current.startMinute)) {
+                    toast(getString(R.string.carplay_night_schedule_same_time))
+                    return@saveTime
+                }
+                val updated = if (start) current.copy(startMinute = updatedMinute)
+                    else current.copy(endMinute = updatedMinute)
+                AirPlayPersistence.saveCarPlayNightSchedule(this, updated)
+                control.text = labelFor(updatedMinute)
+                dialog.dismiss()
+                handler.post(::checkForAppearanceChange)
+            }
         }
         parent.addView(control, matchButton(0, 60))
         parent.addView(space(12))

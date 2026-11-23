@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="quick_control_auto_day">自動 · 日間</string>
+    <string name="quick_control_auto_night">自動 · 夜間</string>
+    <string name="schedule_hours">小時</string>
+    <string name="schedule_minutes">分鐘</string>
     <string name="carplay_night_mode">CarPlay 日夜模式</string>
     <string name="settings_app_appearance">App 外觀</string>
     <string name="settings_app_appearance_dark">深色</string>

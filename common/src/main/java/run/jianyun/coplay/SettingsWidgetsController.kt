@@ -273,23 +273,29 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.choice(parent: LinearLayout, title: String, options: List<String>, current: Int, reconnects: Boolean = true,
-        enabled: Boolean = true, save: (Int) -> Unit) {
+        enabled: Boolean = true, optionIcons: List<Int>? = null, save: (Int) -> Unit) {
         var selection = current
         val button = button("$title · ${options[selection]}", false) {}.apply { isEnabled = enabled }
         button.setOnClickListener {
             var pendingSelection = selection
-            appDialogBuilder().setTitle(title)
-                .setSingleChoiceItems(options.toTypedArray(), selection) { _, index -> pendingSelection = index }
-                .setPositiveButton(getString(if (reconnects && CarPlayBackgroundSession.hasSession()) R.string.apply_and_reconnect else R.string.save)) { _, _ ->
-                    if (pendingSelection != selection) {
-                        selection = pendingSelection
-                        save(selection)
-                        button.text = "$title · ${options[selection]}"
-                        if (reconnects && CarPlayBackgroundSession.hasSession()) {
-                            connect(AirPlayPersistence.loadWirelessEnabled(this))
-                        }
+            val builder = appDialogBuilder().setTitle(title)
+            if (optionIcons == null) {
+                builder.setSingleChoiceItems(options.toTypedArray(), selection) { _, index -> pendingSelection = index }
+            } else {
+                builder.setIcon(getDrawable(R.drawable.ic_cp_settings)?.mutate()?.apply { setTint(palette.accent) })
+                builder.setChoiceTiles(options, optionIcons, selection) { pendingSelection = it }
+            }
+            val confirm = if (reconnects && CarPlayBackgroundSession.hasSession()) R.string.apply_and_reconnect else R.string.save
+            builder.setPositiveButton(confirm) { _, _ ->
+                if (pendingSelection != selection) {
+                    selection = pendingSelection
+                    save(selection)
+                    button.text = "$title · ${options[selection]}"
+                    if (reconnects && CarPlayBackgroundSession.hasSession()) {
+                        connect(AirPlayPersistence.loadWirelessEnabled(this))
                     }
-                }.setNegativeButton(getString(R.string.cancel), null).show()
+                }
+            }.setNegativeButton(R.string.cancel, null).show()
         }
         parent.addView(button, matchButton(0, 60)); parent.addView(space(12))
     }

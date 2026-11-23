@@ -16,11 +16,17 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import run.jianyun.coplay.host.R
+import run.jianyun.coplay.ui.components.ActionButton
+import run.jianyun.coplay.ui.components.AutomotiveText
+import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
+import run.jianyun.coplay.ui.components.applyAutomotiveText
+import run.jianyun.coplay.ui.home.wrapHomeMaterialContext
+import run.jianyun.coplay.ui.theme.CoPlayTheme
+import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import kotlin.math.ceil
@@ -48,10 +54,13 @@ class ImageCropActivity : Activity() {
             return
         }
 
+        val palette = CoPlayTokens.Color.dashboard(CoPlayTheme.colors(this))
+        val controlsContext = wrapHomeMaterialContext(this, palette)
         cropView = SquareCropView(this)
         statusView = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 16f
+            setTextColor(palette.primaryText)
+            applyAutomotiveText(AutomotiveText.BODY)
+            background = CoPlaySurfaceViews.surfaceDrawable(context, palette.surface, palette.border, CoPlayTokens.Radius.inner)
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(8), dp(12), dp(8))
             text = getString(R.string.loading_image)
@@ -63,9 +72,8 @@ class ImageCropActivity : Activity() {
             setPadding(dp(16), dp(10), dp(16), dp(16))
         }
         controls.addView(
-            Button(this).apply {
+            ActionButton(controlsContext, palette, ActionButton.Kind.SECONDARY).apply {
                 text = getString(R.string.cancel)
-                isAllCaps = false
                 setOnClickListener {
                     setResult(RESULT_CANCELED)
                     finish()
@@ -74,9 +82,8 @@ class ImageCropActivity : Activity() {
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         controls.addView(
-            Button(this).apply {
+            ActionButton(controlsContext, palette, ActionButton.Kind.PRIMARY).apply {
                 text = getString(R.string.save_1_1)
-                isAllCaps = false
                 setOnClickListener { saveCrop() }
             },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {

@@ -574,7 +574,6 @@ import kotlinx.coroutines.withContext
         val panel = column().apply {
             setPadding(dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP), dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP),
                 dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP), dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP))
-            setBackgroundColor(SURFACE)
         }
         panel.addView(label(getString(R.string.settings_ecarx_cluster_safe_area), 20, TEXT, true))
         panel.addView(label(getString(R.string.settings_ecarx_cluster_safe_area_description), 14, MUTED),
@@ -594,15 +593,15 @@ import kotlinx.coroutines.withContext
             topMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP)
             bottomMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP)
         })
-        panel.addView(button(getString(R.string.reset), false) {
+        panel.addView(dialogAction(getString(R.string.reset)) {
             useDefault = true
             editor.setRect(defaultRect, 1920, 720)
         }, LinearLayout.LayoutParams(-1, -2))
         val actions = row()
-        actions.addView(button(getString(R.string.cancel), false) { dialog.dismiss() },
+        actions.addView(dialogAction(getString(R.string.cancel)) { dialog.dismiss() },
             LinearLayout.LayoutParams(0, -1, 1f))
-        actions.addView(button(getString(R.string.save), true) {
-            val rect = editor.currentRectForSource() ?: return@button
+        actions.addView(dialogAction(getString(R.string.save), primary = true) {
+            val rect = editor.currentRectForSource() ?: return@dialogAction
             if (useDefault) AirPlayPersistence.clearClusterSafeAreaRect(this)
             else AirPlayPersistence.saveClusterSafeAreaRect(this, rect)
             setting.text = getString(R.string.settings_ecarx_cluster_safe_area) + VALUE_SEPARATOR +

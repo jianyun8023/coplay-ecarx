@@ -288,6 +288,16 @@ import kotlinx.coroutines.withContext
                 nightModeLabels(nightModes),
                 nightModes.indexOf(nightMode),
                 reconnects = false,
+                optionIcons = nightModes.map { mode ->
+                    when (mode) {
+                        CarPlayNightMode.SYSTEM -> R.drawable.ic_cp_display
+                        CarPlayNightMode.VEHICLE -> R.drawable.ic_dp_car
+                        CarPlayNightMode.AMBIENT -> R.drawable.ic_cp_ambient_light
+                        CarPlayNightMode.SCHEDULE -> R.drawable.ic_cp_clock
+                        CarPlayNightMode.DAY -> R.drawable.ic_cp_sun
+                        CarPlayNightMode.NIGHT -> R.drawable.ic_cp_moon
+                    }
+                },
             ) { index ->
                 AirPlayPersistence.saveCarPlayNightMode(this, nightModes[index])
                 ambientControls.visibility = if (nightModes[index] == CarPlayNightMode.AMBIENT) View.VISIBLE else View.GONE

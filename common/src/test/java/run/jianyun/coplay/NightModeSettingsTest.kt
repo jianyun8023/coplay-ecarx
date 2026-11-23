@@ -1,13 +1,13 @@
 package run.jianyun.coplay
 
 import android.app.AlertDialog
-import android.app.TimePickerDialog
 import android.content.Intent
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.GridView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -112,12 +112,29 @@ class NightModeSettingsTest {
         val dialog = ShadowAlertDialog.getLatestAlertDialog()
         val ecarx = carPlayNightModeChoices(ecarx = true)
         assertEquals(ecarx.map { activity.getString(modeLabel(it)) },
-            (0 until dialog.listView.adapter.count).map { dialog.listView.adapter.getItem(it) })
-        assertEquals(0, dialog.listView.checkedItemPosition)
-        dialog.listView.performItemClick(null, ecarx.indexOf(CarPlayNightMode.AMBIENT), 0)
+            (0 until dialog.modeGrid.adapter.count).map { dialog.modeGrid.adapter.getItem(it) })
+        assertEquals(0, dialog.modeGrid.checkedItemPosition)
+        dialog.modeGrid.performItemClick(null, ecarx.indexOf(CarPlayNightMode.AMBIENT), 0)
         confirmNightChoice(dialog)
         assertEquals(CarPlayNightMode.AMBIENT, AirPlayPersistence.loadCarPlayNightMode(activity))
         assertTrue(button(R.string.ambient_delay_title).isShown)
+    }
+
+    @Test @Config(qualifiers = "en-w480dp-h360dp-land-mdpi")
+    fun compactModePickerScrollsInOneColumnWithVisibleActions() {
+        renderSettings()
+        button(R.string.carplay_night_mode).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val dialog = ShadowAlertDialog.getLatestAlertDialog()
+        val grid = dialog.modeGrid
+        assertEquals(1, grid.numColumns)
+        assertTrue(grid.canScrollVertically(1))
+        for (which in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE)) {
+            val action = dialog.getButton(which)
+            val visible = android.graphics.Rect()
+            assertTrue(action.getGlobalVisibleRect(visible))
+            assertEquals(action.height, visible.height())
+        }
     }
 
     @Test fun cancellingModeChoiceKeepsSavedModeAndVisibility() {
@@ -175,10 +192,10 @@ class NightModeSettingsTest {
             assertEquals(appearanceSummary(mode), button(R.string.carplay_night_mode).text.toString())
             button(R.string.carplay_night_mode).performClick()
             val dialog = ShadowAlertDialog.getLatestAlertDialog()
-            assertEquals(choices.size, dialog.listView.adapter.count)
-            assertEquals(choices.indexOf(mode), dialog.listView.checkedItemPosition)
+            assertEquals(choices.size, dialog.modeGrid.adapter.count)
+            assertEquals(choices.indexOf(mode), dialog.modeGrid.checkedItemPosition)
             assertEquals(activity.getString(modeLabel(mode)),
-                dialog.listView.adapter.getItem(dialog.listView.checkedItemPosition))
+                dialog.modeGrid.adapter.getItem(dialog.modeGrid.checkedItemPosition))
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
             assertEquals(mode, AirPlayPersistence.loadCarPlayNightMode(activity))
         }
@@ -192,7 +209,7 @@ class NightModeSettingsTest {
 
         val dialog = selectMode(CarPlayNightMode.SCHEDULE)
         assertEquals(activity.getString(R.string.carplay_night_schedule),
-            dialog.listView.adapter.getItem(choices.indexOf(CarPlayNightMode.SCHEDULE)))
+            dialog.modeGrid.adapter.getItem(choices.indexOf(CarPlayNightMode.SCHEDULE)))
         confirmNightChoice(dialog)
 
         assertEquals(CarPlayNightMode.SCHEDULE, AirPlayPersistence.loadCarPlayNightMode(activity))
@@ -265,18 +282,22 @@ class NightModeSettingsTest {
         }
     }
 
-    private fun timeDialog(title: Int, hour: Int, minute: Int): TimePickerDialog {
+    private fun timeDialog(title: Int, hour: Int, minute: Int): AlertDialog {
         button(title).performClick()
-        val dialog = ShadowAlertDialog.getLatestAlertDialog() as TimePickerDialog
+        val dialog = ShadowAlertDialog.getLatestAlertDialog()
         shadowOf(Looper.getMainLooper()).idle()
-        dialog.updateTime(hour, minute)
+        val fields = views(dialog.window!!.decorView).filterIsInstance<EditText>().toList()
+        fields.single { it.hint == activity.getString(R.string.schedule_hours) }.setText(hour.toString())
+        fields.single { it.hint == activity.getString(R.string.schedule_minutes) }.setText(minute.toString())
         return dialog
     }
+
+    private val AlertDialog.modeGrid: GridView get() = findViewById(R.id.settingsChoiceGrid)
 
     private fun selectMode(mode: CarPlayNightMode): AlertDialog {
         button(R.string.carplay_night_mode).performClick()
         return ShadowAlertDialog.getLatestAlertDialog().also {
-            it.listView.performItemClick(null, choices.indexOf(mode), 0)
+            it.modeGrid.performItemClick(null, choices.indexOf(mode), 0)
         }
     }
 

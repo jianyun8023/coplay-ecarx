@@ -49,6 +49,7 @@ object SettingsBackupCodec {
     private val textKeys = setOf(
         "app_appearance", "cluster_content", "manual_hotspot_band", "manual_hotspot_security",
         "wireless_hotspot_mode", "carplay_night_mode", "oem_label", "home_vehicle_metrics",
+        AirPlayPersistence.KEY_LAST_AUTO_NIGHT_MODE,
     )
     private val allowedKeys = booleanKeys + integerKeys + textKeys + EcarxOutputSettings.CLUSTER_MAP_MODE + "dock" + DefaultConnectionMode.PREF_KEY
 

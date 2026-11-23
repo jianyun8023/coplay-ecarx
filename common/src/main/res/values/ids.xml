@@ -5,6 +5,7 @@
     accessibility tooling keep resolving the same nodes.
 -->
 <resources>
+    <item name="settingsChoiceGrid" type="id" />
     <item name="compactCarHomeButton" type="id" />
     <item name="compactHeroCard" type="id" />
     <item name="compactMusicCard" type="id" />

@@ -354,11 +354,7 @@ internal class VehicleCard @JvmOverloads constructor(
 
     private fun styleTile(tile: VehicleMetricCard) {
         val radiusDp = CoPlayTokens.Radius.tile
-        tile.root.background = RippleDrawable(
-            ColorStateList.valueOf(palette.ripple),
-            CoPlayArtwork.material(context, palette, CoPlaySurfaceViews.panelTileDrawable(context, palette, radiusDp), radiusDp),
-            CoPlaySurfaceViews.surfaceDrawable(context, palette.primaryText, null, radiusDp),
-        )
+        tile.root.background = CoPlayArtwork.tileSurface(context, palette)
         tile.root.foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, radiusDp)
         val ink = CoPlayTokens.Color.instrumentText(palette)
         tile.label.setTextColor(if (HomeKit.isDark(palette)) ColorUtils.blendARGB(ink, CoPlayTokens.Color.instrumentUnit(palette), 0.52f) else ink)

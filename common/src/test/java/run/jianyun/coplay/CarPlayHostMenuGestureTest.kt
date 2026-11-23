@@ -6,6 +6,8 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
+import androidx.core.view.descendants
+import run.jianyun.coplay.host.R
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
@@ -121,5 +123,24 @@ class CarPlayHostMenuGestureTest {
             assertFalse(ReflectionHelpers.getField(activity, "menuOpen"))
             assertEquals(View.GONE, originalMenu.visibility)
         } finally { move.recycle(); cancel.recycle() }
+    }
+
+    @Test fun quickDayAndNightCanReturnToTheConfiguredSchedule() {
+        AirPlayPersistence.saveCarPlayNightMode(activity, CarPlayNightMode.SCHEDULE)
+        val root = ReflectionHelpers.callInstanceMethod<FrameLayout>(activity, "buildContentView")
+        for ((label, expected) in listOf(
+            R.string.carplay_night_day to CarPlayNightMode.DAY,
+            R.string.carplay_night_night to CarPlayNightMode.NIGHT,
+            R.string.auto to CarPlayNightMode.SCHEDULE,
+        )) {
+            ReflectionHelpers.callInstanceMethod<Void>(activity, "openSettingsMenu")
+            val tile = root.findViewById<View>(R.id.quickTile0)
+            tile.performClick()
+            val menu = ReflectionHelpers.getField<FrameLayout>(activity, "settingsMenu")
+            menu.descendants.filterIsInstance<CoPlayButton>().single { it.text == activity.getString(label) }.performClick()
+            assertFalse(ReflectionHelpers.getField(activity, "menuOpen"))
+            assertEquals(expected, AirPlayPersistence.loadCarPlayNightMode(activity))
+            assertEquals(expected, ReflectionHelpers.getField<CarPlayNightMode>(activity, "carPlayNightMode"))
+        }
     }
 }

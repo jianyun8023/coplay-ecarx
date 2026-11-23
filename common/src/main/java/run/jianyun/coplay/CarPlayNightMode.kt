@@ -12,6 +12,8 @@ enum class CarPlayNightMode(val key: String) {
     NIGHT("night"),
     SCHEDULE("schedule");
 
+    val isAutomatic: Boolean get() = this != DAY && this != NIGHT
+
     companion object {
         fun fromKey(key: String?): CarPlayNightMode = entries.firstOrNull { it.key == key } ?: SYSTEM
     }

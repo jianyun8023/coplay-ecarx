@@ -1,7 +1,6 @@
 package run.jianyun.coplay
 
 import android.content.ContextWrapper
-import android.graphics.drawable.ColorDrawable
 import run.jianyun.coplay.host.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -72,7 +71,8 @@ class AppDialogsTest {
         )
         try {
             assertEquals(palette.accent, attributes.getColor(0, 0))
-            assertEquals(palette.surface, (attributes.getDrawable(1) as ColorDrawable).color)
+            assertEquals(if (palette.systemBarIconsAreDark) R.drawable.bg_cockpit_card_light else R.drawable.bg_cockpit_card_dark,
+                attributes.getResourceId(1, 0))
         } finally {
             attributes.recycle()
         }

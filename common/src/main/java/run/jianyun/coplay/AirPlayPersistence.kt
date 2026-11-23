@@ -67,6 +67,7 @@ object AirPlayPersistence {
     private const val KEY_OEM_LABEL = "oem_label"
     private const val KEY_APP_APPEARANCE = "app_appearance"
     private const val KEY_CARPLAY_NIGHT_MODE = "carplay_night_mode"
+    internal const val KEY_LAST_AUTO_NIGHT_MODE = "carplay_last_auto_night_mode"
     private const val KEY_AMBIENT_DELAY_SECONDS = "ambient_delay_seconds"
     private const val KEY_RECENT_NIGHT_PREFIX = "carplay_recent_night_"
     private const val KEY_CARPLAY_NIGHT_START = "carplay_night_start_minute"
@@ -608,8 +609,20 @@ object AirPlayPersistence {
     const val RECENT_NIGHT_MAX_AGE_MILLIS = 30 * 60_000L
 
     fun saveCarPlayNightMode(context: Context, mode: CarPlayNightMode) {
-        preferences(context).edit()
-            .putString(KEY_CARPLAY_NIGHT_MODE, mode.key).apply()
+        val prefs = preferences(context)
+        val editor = prefs.edit()
+        val previous = prefs.getString(KEY_CARPLAY_NIGHT_MODE, null)
+        if (!mode.isAutomatic && CarPlayNightMode.fromKey(previous).isAutomatic) {
+            editor.putString(KEY_LAST_AUTO_NIGHT_MODE, previous)
+        }
+        editor.putString(KEY_CARPLAY_NIGHT_MODE, mode.key).apply()
+    }
+
+    fun automaticCarPlayNightMode(context: Context, current: CarPlayNightMode): CarPlayNightMode {
+        if (current.isAutomatic) return current
+        val saved = preferences(context).getString(KEY_LAST_AUTO_NIGHT_MODE, null)
+        val mode = CarPlayNightMode.fromKey(saved)
+        return effectiveCarPlayNightMode(mode.takeIf { it.isAutomatic }?.key, isEcarxHeadUnit(context))
     }
 
     fun loadCarPlayNightSchedule(context: Context): CarPlayNightSchedule {

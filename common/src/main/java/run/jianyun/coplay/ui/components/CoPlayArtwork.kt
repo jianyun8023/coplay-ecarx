@@ -2,6 +2,7 @@
 package run.jianyun.coplay.ui.components
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.BitmapShader
 import android.graphics.Outline
 import android.graphics.Rect
@@ -11,6 +12,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.PaintDrawable
+import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
@@ -40,6 +42,18 @@ internal object CoPlayArtwork {
             setStroke(CoPlayTokens.dp(context, CoPlayTokens.Border.width), ColorUtils.blendARGB(palette.border, palette.surfaceTop, 0.46f))
         }
         return material(context, palette, face, CoPlayTokens.Radius.card, grain = true)
+    }
+
+    /** The tappable tile used inside the Home vehicle card and cockpit pickers. */
+    fun tileSurface(context: Context, palette: CoPlayPalette, selected: Boolean = false): Drawable {
+        val radius = CoPlayTokens.Radius.tile
+        val face = CoPlaySurfaceViews.panelTileDrawable(context, palette, radius)
+        if (selected) {
+            face.colors = intArrayOf(ColorUtils.blendARGB(palette.panelTop, palette.accentSoft, 0.65f), palette.accentSoft)
+            face.setStroke(CoPlayTokens.dp(context, CoPlayTokens.Border.width), palette.accent)
+        }
+        return RippleDrawable(ColorStateList.valueOf(palette.ripple), material(context, palette, face, radius),
+            CoPlaySurfaceViews.surfaceDrawable(context, palette.primaryText, null, radius))
     }
 
     /** Baked contact shadow, tiled grain and a narrow top reflection. No per-frame blur or mask. */

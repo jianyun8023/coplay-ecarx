@@ -38,6 +38,25 @@ class CarPlayNightModePersistenceTest {
         assertEquals(AmbientLightThreshold(), AirPlayPersistence.loadAmbientLightThreshold(context))
     }
 
+    @Test fun manualSelectionsRememberThePreviousAutomaticRuleIncludingOlderSettings() {
+        for (source in CarPlayNightMode.entries.filter { it.isAutomatic }) {
+            prefs.edit().clear().putString("carplay_night_mode", source.key).apply()
+            AirPlayPersistence.saveCarPlayNightMode(context, CarPlayNightMode.DAY)
+            AirPlayPersistence.saveCarPlayNightMode(context, CarPlayNightMode.NIGHT)
+            val restored = AirPlayPersistence.automaticCarPlayNightMode(context, AirPlayPersistence.loadCarPlayNightMode(context))
+            assertEquals(source, restored)
+            AirPlayPersistence.saveCarPlayNightMode(context, restored)
+            assertEquals(source, AirPlayPersistence.loadCarPlayNightMode(context))
+        }
+    }
+
+    @Test fun legacyFixedModeWithoutAnAutomaticRuleUsesTheDevicesDefault() {
+        prefs.edit().putString("carplay_night_mode", "day").apply()
+        assertEquals(CarPlayNightMode.SYSTEM, AirPlayPersistence.automaticCarPlayNightMode(context, CarPlayNightMode.DAY))
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = "com.ecarx.xui.service" })
+        assertEquals(CarPlayNightMode.VEHICLE, AirPlayPersistence.automaticCarPlayNightMode(context, CarPlayNightMode.DAY))
+    }
+
     @Test fun invalidStoredThresholdRestoresTheDefault() {
         for (lux in listOf(-1, 0, 200_001)) {
             prefs.edit().putInt("ambient_lux_threshold", lux).apply()

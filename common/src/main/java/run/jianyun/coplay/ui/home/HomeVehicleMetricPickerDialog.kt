@@ -19,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import run.jianyun.coplay.CoPlayPalette
+import run.jianyun.coplay.appDialogWidth
 import run.jianyun.coplay.host.R
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
@@ -61,7 +62,7 @@ internal object HomeVehicleMetricPickerDialog {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), 0, dp(20), dp(10))
         }
-        val targetWidth = dp(860).coerceAtMost((context.resources.displayMetrics.widthPixels * 0.88f).toInt())
+        val targetWidth = context.appDialogWidth()
         val columns = if (targetWidth >= dp(710) && context.resources.configuration.fontScale < 1.3f) 2 else 1
         val tileHolders = linkedMapOf<HomeVehicleMetric, ChoiceTile>()
         var displayedOrder = emptyList<HomeVehicleMetric>()

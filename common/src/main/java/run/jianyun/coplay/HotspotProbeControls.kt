@@ -60,17 +60,18 @@ internal class HotspotProbeControls(
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             }.also(::attach)
             for (action in listOf(Action.INSPECT, Action.READ)) attach(actionButton(action))
-            name = EditText(activity).apply {
+            val fieldContext = activity.appDialogContext()
+            name = EditText(fieldContext).apply {
                 hint = activity.getString(R.string.hotspot_name)
                 setSingleLine()
                 inputType = InputType.TYPE_CLASS_TEXT
             }.also(::attach)
-            key = EditText(activity).apply {
+            key = EditText(fieldContext).apply {
                 hint = activity.getString(R.string.hotspot_password)
                 setSingleLine()
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             }.also(::attach)
-            attach(CheckBox(activity).apply {
+            attach(CheckBox(fieldContext).apply {
                 text = activity.getString(R.string.show_password)
                 setOnCheckedChangeListener { _, checked ->
                     key?.transformationMethod = if (checked) null else android.text.method.PasswordTransformationMethod.getInstance()

@@ -151,7 +151,7 @@ class CoPlayLargeControlsTest {
     @Test fun quickControlsDispatchOnlyTheirOwnActionOnceAndCloseOnlyDismisses() {
         val ctx = context(Locale.ENGLISH, 1f)
         withHost { host ->
-            for (id in tileIds + R.id.quickTile5) {
+            for (id in tileIds.drop(1) + R.id.quickTile5) {
                 val events = mutableListOf<String>()
                 val sheet = sheet(ctx, CoPlayPalette.DARK, onClose = { events += "close" }) { events += "$it" }
                 host.setContentView(sheet)
@@ -174,6 +174,31 @@ class CoPlayLargeControlsTest {
             overlay.findViewById<View>(R.id.quickCloseButton).performClick()
             assertEquals(listOf("close"), closeEvents)
         }
+    }
+
+    @Test fun nightTileOffersAutoDayAndNightAndOnlyAppliesTheTappedMode() {
+        val ctx = context(Locale.ENGLISH, 1f)
+        val modes = listOf(CarPlayNightMode.SCHEDULE, CarPlayNightMode.DAY, CarPlayNightMode.NIGHT)
+        for (current in modes) for (pick in modes.indices) {
+            val applied = mutableListOf<CarPlayNightMode>()
+            var closed = 0
+            val sheet = sheet(ctx, CoPlayPalette.DARK, nightMode = current, onNightMode = applied::add, onClose = { closed++ })
+            val tile = sheet.findViewById<View>(R.id.quickTile0)
+            if (current.isAutomatic) assertTrue(tile.contentDescription.contains(ctx.getString(R.string.quick_control_auto_night)))
+            tile.performClick()
+            assertEquals(0, closed)
+            assertTrue(applied.isEmpty())
+            val buttons = views(sheet).filterIsInstance<CoPlayButton>().toList()
+            assertEquals(3, buttons.size)
+            assertTrue(buttons[modes.indexOf(current)].isSelected)
+            buttons[pick].performClick()
+            buttons[pick].performClick()
+            assertEquals(1, closed)
+            assertEquals(listOf(modes[pick]), applied)
+        }
+        val cancelled = sheet(ctx, CoPlayPalette.DARK, onNightMode = { error("Closing must not change the mode") })
+        cancelled.findViewById<View>(R.id.quickTile0).performClick()
+        cancelled.findViewById<View>(R.id.quickCloseButton).performClick()
     }
 
     @Test fun settingsSwitchIsOneAccessibleTargetAndWrapsAtLargeFont() {
@@ -267,10 +292,13 @@ class CoPlayLargeControlsTest {
 
     private fun sheet(
         context: Context, palette: CoPlayPalette,
+        nightMode: CarPlayNightMode = if (palette.systemBarIconsAreDark) CarPlayNightMode.DAY else CarPlayNightMode.NIGHT,
+        onNightMode: (CarPlayNightMode) -> Unit = {},
         onClose: () -> Unit = {},
         onAction: (Int) -> Unit = {},
     ) = QuickControlSheet(context, palette,
-        toggleNight = { onAction(R.id.quickTile0) }, settings = { onAction(R.id.quickTile2) },
+        nightMode = nightMode, automaticMode = CarPlayNightMode.SCHEDULE, selectNightMode = onNightMode,
+        settings = { onAction(R.id.quickTile2) },
         openHome = { onAction(R.id.quickTile3) }, launcher = { onAction(R.id.quickTile4) },
         disconnect = { onAction(R.id.quickTile5) },
         nightActive = !palette.systemBarIconsAreDark, close = onClose)

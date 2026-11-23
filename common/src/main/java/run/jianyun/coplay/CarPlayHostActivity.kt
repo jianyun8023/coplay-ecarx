@@ -1993,8 +1993,10 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     private fun buildSettingsMenu(): View = QuickControlSheet(
         this, overlayPalette,
-        toggleNight = {
-            AirPlayPersistence.saveCarPlayNightMode(this, if (darkMode) CarPlayNightMode.DAY else CarPlayNightMode.NIGHT)
+        nightMode = carPlayNightMode,
+        automaticMode = AirPlayPersistence.automaticCarPlayNightMode(this, carPlayNightMode),
+        selectNightMode = { mode ->
+            AirPlayPersistence.saveCarPlayNightMode(this, mode)
             reloadNightSettings()
         },
         settings = { showCoPlayHome("settings", cancelIfNotConnected = false) },

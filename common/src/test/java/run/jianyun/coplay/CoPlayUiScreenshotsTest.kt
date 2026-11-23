@@ -2,10 +2,12 @@ package run.jianyun.coplay
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Shader
@@ -41,6 +43,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSystemProperties
@@ -326,6 +329,7 @@ class CoPlayUiScreenshotsTest {
             }
 
             // 3. Settings Display screen while connected (verifies emerald rail "打开 CarPlay" footer)
+            shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = "com.ecarx.xui.service" })
             val settingsController = Robolectric.buildActivity(
                 CoPlayActivity::class.java,
                 Intent(app, CoPlayActivity::class.java).putExtra("page", "settings"),
@@ -345,8 +349,36 @@ class CoPlayUiScreenshotsTest {
                 val settingsTexts = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
                 assertTrue(activity.getString(R.string.open_carplay) in settingsTexts)
                 assertTrue("Q-iPhone" in settingsTexts)
+                views(root).filterIsInstance<Button>().single {
+                    it.text.startsWith(activity.getString(R.string.carplay_night_mode) + VALUE_SEPARATOR)
+                }.performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                val dialog = ShadowAlertDialog.getLatestAlertDialog()
+                val decor = dialog.window!!.decorView
+                assertEquals(activity.appDialogWidth(), decor.width)
+                // Drawing resolves the background bounds before we inspect each control's outline.
+                capture(decor, File(outputDir, "settings-night-picker-${appearance.key}.png"))
+                val choices = dialog.findViewById<android.widget.GridView>(R.id.settingsChoiceGrid)
+                assertEquals(2, choices.numColumns)
+                assertEquals(5, choices.count)
+                assertTrue(choices.getChildAt(0).height >= activity.dp(88))
+                val cardOutline = Outline().also { decor.background.getOutline(it) }
+                assertEquals(activity.dp(CoPlayTokens.Radius.card).toFloat(), cardOutline.radius, 0.1f)
+                val save = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                val cancel = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+                val footer = save.parent as ViewGroup
+                assertTrue(save.width >= decor.width / 3)
+                assertEquals(cancel.width, save.width)
+                assertTrue(footer.paddingBottom >= activity.dp(CoPlayTokens.Space.cardPaddingCompact))
+                for (button in listOf(cancel, save)) {
+                    assertTrue(button.height >= activity.dp(CoPlayTokens.Size.secondaryAction))
+                    val outline = Outline().also { button.background.getOutline(it) }
+                    assertEquals(activity.dp(CoPlayTokens.Radius.control).toFloat(), outline.radius, 0.1f)
+                }
+                dialog.dismiss()
             } finally {
                 settingsController.pause().stop().destroy()
+                shadowOf(app.packageManager).removePackage("com.ecarx.xui.service")
             }
 
             // 4. Quick controls, with CoPlay Home at the start of the second row.
@@ -354,7 +386,9 @@ class CoPlayUiScreenshotsTest {
             val sheet = QuickControlSheet(
                 context = app,
                 palette = CoPlayPalette.of(appearance == AppAppearance.DARK),
-                toggleNight = {},
+                nightMode = CarPlayNightMode.VEHICLE,
+                automaticMode = CarPlayNightMode.VEHICLE,
+                selectNightMode = {},
                 settings = {},
                 openHome = { homeClicked = true },
                 launcher = {},
