@@ -1,178 +1,92 @@
 package run.jianyun.coplay
 
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.content.res.Configuration
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.button.MaterialButton
 import run.jianyun.coplay.host.R
-import run.jianyun.coplay.host.databinding.HomeCarplayHeroCardBinding
-import run.jianyun.coplay.host.databinding.HomeCockpitScreenBinding
-import run.jianyun.coplay.host.databinding.HomeCockpitScreenCompactBinding
 import run.jianyun.coplay.network.CarHotspotSettings
 import run.jianyun.coplay.network.CarHotspotStatus
 import run.jianyun.coplay.network.CarHotspotTethering
 import run.jianyun.coplay.orchestration.WirelessHotspotMode
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
-import run.jianyun.coplay.ui.home.HomeMusicCard
-import run.jianyun.coplay.ui.home.HomeNavigationCard
-import run.jianyun.coplay.ui.home.HomeVehicleBasicsCard
+import run.jianyun.coplay.ui.home.HomeCockpitScreen
+import run.jianyun.coplay.ui.theme.CoPlayTheme
+import run.jianyun.coplay.ui.home.ConnectionCard
 import run.jianyun.coplay.ui.home.HomeVehicleMetric
-import run.jianyun.coplay.ui.home.wrapHomeMaterialContext
 
-private const val HOME_WIDE_MIN_WIDTH_DP = 1440
-private const val HOME_SINGLE_ROW_MIN_WIDTH_DP = 1760
-private const val HOME_SHORT_STAGE_HEIGHT_DP = 880
-
+/**
+ * Home screen assembly and binding.
+ *
+ * The screen itself is a Kotlin-composed [HomeCockpitScreen] (no XML, no ViewBinding, no
+ * ConstraintLayout); this file only wires state sources to that screen and owns the hero binder.
+ */
 internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
-    val landscape = !compact && resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
-        resources.configuration.screenWidthDp >= HOME_WIDE_MIN_WIDTH_DP
-    val themedContext = wrapHomeMaterialContext(this, palette)
-    val inflater = LayoutInflater.from(themedContext)
+    val landscape = !compact && resources.configuration.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE &&
+        resources.configuration.screenWidthDp >= 1440
 
-    fun styleThemeButton(btn: ImageButton) {
-        btn.setImageResource(if (appNight) R.drawable.ic_dp_night else R.drawable.ic_dp_day)
-        btn.imageTintList = ColorStateList.valueOf(ACCENT)
-        btn.contentDescription = getString(
-            if (appNight) R.string.settings_switch_to_light_appearance else R.string.settings_switch_to_dark_appearance,
-        )
-        btn.tag = CoPlayActivity.APPEARANCE_BUTTON_TAG
-        val shape = CoPlaySurfaceViews.surfaceDrawable(this, palette.button, palette.outline, CoPlayUiTokens.CHIP_RADIUS_DP)
-        btn.background = RippleDrawable(
-            ColorStateList.valueOf(RIPPLE),
-            shape,
-            GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(999).toFloat() },
-        )
-        btn.foreground = focusRing(CoPlayUiTokens.CHIP_RADIUS_DP)
-        btn.setOnClickListener {
-            AirPlayPersistence.saveAppAppearance(
-                this,
-                if (appNight) AppAppearance.LIGHT else AppAppearance.DARK,
-            )
-            rememberLaunchAppearance()
-            requestAppearanceRender(focusAppearanceButton = true)
-        }
+    fun toggleAppearance() {
+        CoPlayTheme.toggle(this)
+        rememberLaunchAppearance()
+        requestAppearanceRender(focusAppearanceButton = true)
     }
 
-    fun bindCardsAndHero(
-        heroBinding: HomeCarplayHeroCardBinding,
-        navCard: HomeNavigationCard,
-        musicCard: HomeMusicCard,
-        vehicleCard: HomeVehicleBasicsCard,
-    ) {
-        bindHomeHeroCard(heroBinding, compact, landscape)
-        homeState.homeNavigationCard = navCard.apply {
-            configure(palette, compact) {
-                if (CarPlayBackgroundSession.hasSession()) openProjection()
+    val screen = HomeCockpitScreen(
+        context = this,
+        palette = palette,
+        compact = compact,
+        onTheme = { toggleAppearance() },
+        onSettings = {
+            page = "settings"
+            render()
+        },
+        onCarHome = {
+            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        },
+        onSettingsCategory = { category ->
+            page = "settings"
+            settingsCategory = category
+            render()
+        },
+        onQuickSettings = {
+            page = "settings"
+            settingsCategory = SettingsCategory.VEHICLE
+            render()
+        },
+        onReturnToCarPlay = { if (CarPlayBackgroundSession.hasSession()) openProjection() },
+        onMediaCommand = { command -> CarPlayMediaSession.dispatchUiMediaCommand(command) },
+        onCustomizeVehicle = { homeVehicle.openPicker() },
+        onVehicleMetric = { metric ->
+            when (metric) {
+                HomeVehicleMetric.DAY_NIGHT -> toggleAppearance()
+                HomeVehicleMetric.LOCATION_SOURCE -> {
+                    page = "settings"
+                    settingsCategory = SettingsCategory.NAVIGATION
+                    render()
+                }
+                else -> homeVehicle.openPicker()
             }
-        }
-        homeState.homeMusicCard = musicCard.apply {
-            configure(
-                palette = palette,
-                compact = compact,
-                onReturnToCarPlay = { if (CarPlayBackgroundSession.hasSession()) openProjection() },
-                onMediaCommand = { command -> CarPlayMediaSession.dispatchUiMediaCommand(command) },
-            )
-        }
-        homeVehicle.bindCard(vehicleCard.apply {
-            configure(
-                palette = palette,
-                compact = compact,
-                onCustomize = { homeVehicle.openPicker() },
-                onMetricClick = { metric ->
-                    when (metric) {
-                        HomeVehicleMetric.DAY_NIGHT -> {
-                            AirPlayPersistence.saveAppAppearance(
-                                this@inflateHomeCockpitScreen,
-                                if (appNight) AppAppearance.LIGHT else AppAppearance.DARK,
-                            )
-                            rememberLaunchAppearance()
-                            requestAppearanceRender()
-                        }
-                        HomeVehicleMetric.LOCATION_SOURCE -> {
-                            page = "settings"
-                            settingsCategory = SettingsCategory.NAVIGATION
-                            render()
-                        }
-                        else -> homeVehicle.openPicker()
-                    }
-                },
-            )
-        })
-    }
+        },
+    )
 
-    return if (landscape) {
-        val binding = HomeCockpitScreenBinding.inflate(inflater)
-        binding.root.setBackgroundColor(palette.background)
-        binding.homeStageScroll.onMeasureViewport = { width, height ->
-            val shortStage = height <= dp(HOME_SHORT_STAGE_HEIGHT_DP)
-            val largeText = resources.configuration.fontScale >= 1.25f
-            binding.homeNavigationCard.showTripDetails(!shortStage || !largeText)
-            binding.homeMusicCard.sizeArtwork(
-                if (shortStage || largeText) R.dimen.home_artwork_short_size else R.dimen.home_artwork_size,
-            )
-            binding.homeVehicleCard.useSingleRow(shortStage && width >= dp(HOME_SINGLE_ROW_MIN_WIDTH_DP))
-        }
-        styleThemeButton(binding.headerThemeButton)
-        binding.headerSettingsButton.setOnClickListener {
-            page = "settings"
-            render()
-        }
-        binding.headerCarHomeButton.setOnClickListener {
-            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
-        }
-        binding.headerSettingsButton.foreground = focusRing(CoPlayUiTokens.PILL_RADIUS_DP)
-        binding.headerCarHomeButton.foreground = focusRing(CoPlayUiTokens.PILL_RADIUS_DP)
-        bindCardsAndHero(
-            heroBinding = binding.heroCard,
-            navCard = binding.homeNavigationCard,
-            musicCard = binding.homeMusicCard,
-            vehicleCard = binding.homeVehicleCard,
-        )
-        binding.root
-    } else {
-        val binding = HomeCockpitScreenCompactBinding.inflate(inflater)
-        binding.root.setBackgroundColor(palette.background)
-        styleThemeButton(binding.compactThemeButton)
-        binding.compactSettingsButton.setOnClickListener {
-            page = "settings"
-            render()
-        }
-        binding.compactCarHomeButton.setOnClickListener {
-            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
-        }
-        for (button in listOf(binding.compactSettingsButton, binding.compactCarHomeButton)) {
-            button.foreground = focusRing(CoPlayUiTokens.PILL_RADIUS_DP)
-            button.contentDescription = button.text
-            button.text = ""
-            button.iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
-            button.layoutParams = button.layoutParams.apply { width = dp(CoPlayUiTokens.HIT_TARGET_DP) }
-            button.setPadding(0, 0, 0, 0)
-            button.iconPadding = 0
-        }
-        bindCardsAndHero(
-            heroBinding = binding.compactHeroCard,
-            navCard = binding.compactNavigationCard,
-            musicCard = binding.compactMusicCard,
-            vehicleCard = binding.compactVehicleCard,
-        )
-        binding.root
-    }
+    screen.header.appearanceButton.tag = CoPlayActivity.APPEARANCE_BUTTON_TAG
+
+    homeState.homeNavigationCard = screen.homeNavigationCard
+    homeState.homeMusicCard = screen.homeMusicCard
+    homeVehicle.bindCard(screen.homeVehicleCard)
+
+    bindHomeHeroCard(screen.heroCard, compact, landscape)
+    return screen
 }
 
 private fun CoPlayActivity.bindHomeHeroCard(
-    hero: HomeCarplayHeroCardBinding,
+    hero: ConnectionCard,
     compact: Boolean,
     landscape: Boolean,
 ) {
@@ -182,23 +96,9 @@ private fun CoPlayActivity.bindHomeHeroCard(
             CarHotspotSettings.shouldEnable(this, true, AirPlayPersistence.loadWirelessHotspotMode(this)) &&
             CarHotspotStatus.isEnabled(this) != true
     }
-    if (!landscape) {
-        val size = resources.getDimensionPixelSize(R.dimen.home_brand_badge_compact_size)
-        hero.homeBrandBadgeFrame.layoutParams = hero.homeBrandBadgeFrame.layoutParams.apply {
-            width = size
-            height = size
-        }
-        hero.heroBottomSpacer.visibility = View.GONE
-        (hero.heroRowsDivider.layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(16)
-    }
 
-    hero.homeStatusDot.background = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(ACCENT)
-    }
     homeState.homeStatusDot = hero.homeStatusDot
     homeState.homeStatusBadgeText = hero.homeStatusBadgeText
-    homeState.homeStatusBadge = hero.homeStatusBadge
 
     if (identityInstalled && !compact) {
         hero.homeIdentityReadyBadge.visibility = View.VISIBLE
@@ -250,12 +150,12 @@ private fun CoPlayActivity.bindHomeHeroCard(
             orientation = LinearLayout.VERTICAL
         }
         textCol.addView(
-            label(primaryMessage, 20, color, bold = secondaryMessage != null),
+            label(primaryMessage, 18, color, bold = secondaryMessage != null),
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
         if (!secondaryMessage.isNullOrBlank()) {
             textCol.addView(
-                label(secondaryMessage, 20, color),
+                label(secondaryMessage, 18, color),
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                     .apply { topMargin = dp(2) },
             )
@@ -271,7 +171,7 @@ private fun CoPlayActivity.bindHomeHeroCard(
         if (actionTitle != null && onAction != null) {
             val actionBtn = button(actionTitle, false, onAction).apply {
                 applyAutomotiveStyle(palette)
-                textSize = 20f
+                textSize = 18f
                 minHeight = dp(CoPlayUiTokens.HIT_TARGET_DP)
                 minimumHeight = dp(CoPlayUiTokens.HIT_TARGET_DP)
                 setPadding(dp(14), dp(8), dp(14), dp(8))
@@ -340,7 +240,7 @@ private fun CoPlayActivity.bindHomeHeroCard(
             ),
         )
     } else {
-        val problemText = label("", 20, WARNING)
+        val problemText = label("", 18, WARNING)
         val problemBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = CoPlaySurfaceViews.surfaceDrawable(
@@ -392,19 +292,10 @@ private fun CoPlayActivity.bindHomeHeroCard(
         CarPlayBackgroundSession.hasSession(),
         AirPlayPersistence.loadWirelessEnabled(this),
     )
-    val connectionCells = listOf(hero.homeDeviceCell, hero.homeLinkCell)
-    for (cell in connectionCells) {
-        cell.background = CoPlaySurfaceViews.automotiveRipple(
-            cell.context, palette, palette.button, stroke = palette.outline,
-        )
-        cell.foreground = focusRing(CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
-    }
-    if (!landscape) {
-        hero.homeDeviceValue.maxLines = 2
-        hero.homeLinkValue.maxLines = 2
-    }
     hero.homeDeviceValue.text = phoneName
+    hero.homeDeviceSummary.text = phoneName
     homeState.homeDeviceValue = hero.homeDeviceValue
+    homeState.homeDeviceSummary = hero.homeDeviceSummary
     hero.homeDeviceCell.setOnClickListener { choosePhone() }
 
     homeState.homeLinkValue = hero.homeLinkValue
@@ -417,20 +308,13 @@ private fun CoPlayActivity.bindHomeHeroCard(
     }
 
     sessionState.connectButton = hero.homePrimaryButton.apply {
-        foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette.copy(focusRing = ON_ACCENT), 16)
         setOnClickListener {
             if (CarPlayBackgroundSession.hasSession()) openProjection()
             else connect(true)
         }
     }
-    hero.homeUsbButton.foreground = focusRing(16)
     hero.homeUsbButton.setOnClickListener { connect(false) }
     sessionState.disconnectButton = hero.homeDisconnectButton.apply {
-        setTextColor(palette.automotiveDanger)
-        iconTint = ColorStateList.valueOf(palette.automotiveDanger)
-        backgroundTintList = ColorStateList.valueOf(palette.automotiveDangerSurface)
-        strokeColor = ColorStateList.valueOf(palette.automotiveDanger)
-        foreground = focusRing(16)
         visibility = View.GONE
         setOnClickListener {
             sessionState.disconnectButton?.isEnabled = false
@@ -441,7 +325,7 @@ private fun CoPlayActivity.bindHomeHeroCard(
 
 internal fun CoPlayActivity.renderHomeLink(wired: Boolean) {
     homeState.homeLinkValue?.text = homeVehicle.linkSummary(wired)
-    homeState.homeLinkIcon?.setImageResource(if (wired) R.drawable.ic_home_usb else R.drawable.ic_dp_connection)
+    homeState.homeLinkIcon?.setImageResource(if (wired) R.drawable.ic_cp_usb else R.drawable.ic_cp_wifi)
 }
 
 internal fun CoPlayActivity.syncHomeBannersVisibility() {

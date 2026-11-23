@@ -24,7 +24,7 @@ internal class HomeVehicleController(
     private var telemetry: HomeVehicleTelemetry? = null
     private var snapshot = HomeVehicleTelemetry.Snapshot()
     private var lastBound: HomeVehicleTelemetry.Snapshot? = null
-    private var card: HomeVehicleBasicsCard? = null
+    private var card: VehicleCard? = null
     private var picker: AlertDialog? = null
 
     fun start() {
@@ -46,7 +46,7 @@ internal class HomeVehicleController(
         lastBound = null
     }
 
-    fun bindCard(next: HomeVehicleBasicsCard) {
+    fun bindCard(next: VehicleCard) {
         card = next
         lastBound = null
         refresh()

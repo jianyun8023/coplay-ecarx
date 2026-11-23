@@ -94,9 +94,6 @@ import run.jianyun.coplay.feature.CoPlayFormatters
 import run.jianyun.coplay.app.AppServices
 import run.jianyun.coplay.ui.home.HomeVehicleController
 import run.jianyun.coplay.ui.overlay.OverlaySliderRow
-import run.jianyun.coplay.host.databinding.HomeCarplayHeroCardBinding
-import run.jianyun.coplay.host.databinding.HomeCockpitScreenBinding
-import run.jianyun.coplay.host.databinding.HomeCockpitScreenCompactBinding
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
 import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
@@ -104,9 +101,9 @@ import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.applyAutomotiveText
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
-import run.jianyun.coplay.ui.home.HomeMusicCard
-import run.jianyun.coplay.ui.home.HomeNavigationCard
-import run.jianyun.coplay.ui.home.HomeVehicleBasicsCard
+import run.jianyun.coplay.ui.home.MediaCard
+import run.jianyun.coplay.ui.home.NavigationCard
+import run.jianyun.coplay.ui.home.VehicleCard
 import run.jianyun.coplay.ui.home.HomeVehicleMetric
 import run.jianyun.coplay.ui.home.HomeVehicleMetricPickerDialog
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry

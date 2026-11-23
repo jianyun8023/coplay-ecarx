@@ -38,8 +38,8 @@ import run.jianyun.coplay.iap2.message.Iap2Messages
 import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.network.CarHotspotSettings
 import run.jianyun.coplay.orchestration.CarPlayController
-import run.jianyun.coplay.ui.home.HomeMusicCard
-import run.jianyun.coplay.ui.home.HomeNavigationCard
+import run.jianyun.coplay.ui.home.MediaCard
+import run.jianyun.coplay.ui.home.NavigationCard
 import java.math.BigInteger
 import java.security.KeyPairGenerator
 import java.security.Signature
@@ -134,7 +134,7 @@ class HomeConnectedStateTest {
     @Test fun homeMusicCardDispatchesTransportCommandsOnlyWhenConnectedAndDeduplicatesSourceApp() {
         var returnedToCarPlay = 0
         val commands = mutableListOf<Int>()
-        val card = HomeMusicCard(
+        val card = MediaCard(
             context = app,
             palette = CoPlayPalette.DARK,
             compact = false,
@@ -196,7 +196,7 @@ class HomeConnectedStateTest {
 
     @Test fun homeNavigationCardReturnsToCarPlayOnlyWhenConnectedAndHidesDuplicateDestination() {
         var returns = 0
-        val card = HomeNavigationCard(
+        val card = NavigationCard(
             context = app,
             palette = CoPlayPalette.DARK,
             compact = false,
@@ -246,7 +246,7 @@ class HomeConnectedStateTest {
             assertTrue(visibleConnected.any { it.text == activity.getString(R.string.home_badge_connected) })
 
             val link = root.findViewById<ImageView>(R.id.homeLinkIcon)
-            assertEquals(R.drawable.ic_home_usb, shadowOf(link.drawable).createdFromResId)
+            assertEquals(R.drawable.ic_cp_usb, shadowOf(link.drawable).createdFromResId)
             val openCarPlay = visibleConnected.filterIsInstance<Button>()
                 .single { it.text == activity.getString(R.string.open_carplay) }
             openCarPlay.performClick()
@@ -259,7 +259,7 @@ class HomeConnectedStateTest {
 
             assertTrue(stopCalled)
             assertEquals(View.GONE, disconnectBtn.visibility)
-            assertEquals(R.drawable.ic_dp_connection, shadowOf(link.drawable).createdFromResId)
+            assertEquals(R.drawable.ic_cp_wifi, shadowOf(link.drawable).createdFromResId)
             val visibleAfterStop = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
             assertTrue(activity.getString(R.string.connect_phone) in visibleAfterStop)
             assertTrue(activity.getString(R.string.home_badge_ready) in visibleAfterStop)

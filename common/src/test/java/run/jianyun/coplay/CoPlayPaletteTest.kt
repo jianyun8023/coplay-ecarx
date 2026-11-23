@@ -17,29 +17,36 @@ import kotlin.math.pow
 class CoPlayPaletteTest {
     @Test fun darkPaletteUsesTheCockpitColors() {
         val palette = CoPlayPalette.DARK
-        assertEquals(0xFF111112.toInt(), palette.background)
-        assertEquals(0xFF1D1D1F.toInt(), palette.surface)
-        assertEquals(0xFF272729.toInt(), palette.button)
-        assertEquals(0xFF2E2E32.toInt(), palette.outline)
-        assertEquals(0xFF252528.toInt(), palette.railSelected)
-        assertEquals(0xFF3A3A40.toInt(), palette.railSelectedOutline)
-        assertEquals(0xFFFFFFFF.toInt(), palette.primaryText)
-        assertEquals(0xFF949499.toInt(), palette.secondaryText)
-        assertEquals(0xFF0FD3C2.toInt(), palette.accent)
-        assertEquals(0xFFFF9B26.toInt(), palette.warning)
-        assertEquals(0xFF34D07B.toInt(), palette.success)
-        assertEquals(0xFFE54D4D.toInt(), palette.danger)
-        assertEquals(0x330CB7B4, palette.ripple)
+        assertEquals(0xFF081321.toInt(), palette.background)
+        assertEquals(0xFF0D1B2B.toInt(), palette.backgroundTop)
+        assertEquals(0xFF12243A.toInt(), palette.surface)
+        assertEquals(0xFF182B43.toInt(), palette.surfaceTop)
+        assertEquals(0xFF1A3048.toInt(), palette.panel)
+        assertEquals(0xFF1A3048.toInt(), palette.button)
+        assertEquals(0xFF314A63.toInt(), palette.outline)
+        assertEquals(0xFF314A63.toInt(), palette.border)
+        assertEquals(0xFF203850.toInt(), palette.railSelected)
+        assertEquals(0xFF3B5877.toInt(), palette.railSelectedOutline)
+        assertEquals(0xFFF3F7FC.toInt(), palette.primaryText)
+        assertEquals(0xFFB0C0D2.toInt(), palette.secondaryText)
+        assertEquals(0xFF8FA4BA.toInt(), palette.subtle)
+        assertEquals(0xFF16D7C6.toInt(), palette.accent)
+        assertEquals(0xFF0EB8AA.toInt(), palette.accentEnd)
+        assertEquals(0xFF43A7F7.toInt(), palette.blue)
+        assertEquals(0xFFF3B34F.toInt(), palette.warning)
+        assertEquals(0xFF20D58B.toInt(), palette.success)
+        assertEquals(0xFFFF7B86.toInt(), palette.danger)
+        assertEquals(androidx.core.graphics.ColorUtils.setAlphaComponent(0xFF5578A6.toInt(), 0x33), palette.ripple)
         assertFalse(palette.systemBarIconsAreDark)
     }
 
     @Test fun waitingScreenDelegationKeepsItsExactLightAndDarkColors() {
         assertEquals(
-            WaitingScreenColors(0xFF111112.toInt(), 0xFFFFFFFF.toInt(), 0xFF949499.toInt()),
+            WaitingScreenColors(0xFF081321.toInt(), 0xFFF3F7FC.toInt(), 0xFFB0C0D2.toInt()),
             WaitingScreenColors.of(night = true),
         )
         assertEquals(
-            WaitingScreenColors(0xFFF2F2F3.toInt(), 0xFF1C1C1E.toInt(), 0xFF5B5B61.toInt()),
+            WaitingScreenColors(0xFFEAF1F9.toInt(), 0xFF17283B.toInt(), 0xFF52677F.toInt()),
             WaitingScreenColors.of(night = false),
         )
     }

@@ -32,6 +32,10 @@ internal object CoPlayUiTokens {
     // Driver-facing quick controls and settings. These don't resize legacy screens in Phase 1.
     const val AUTOMOTIVE_CONTROL_RADIUS_DP = 16
     const val AUTOMOTIVE_CARD_RADIUS_DP = 24
+    const val HOME_TILE_RADIUS_DP = 17
+    const val HOME_HERO_RADIUS_DP = 24
+    const val HOME_QUICK_ACTIONS_HEIGHT_DP = 64
+    const val HOME_VEHICLE_CARD_HEIGHT_DP = 196
     const val AUTOMOTIVE_OVERLAY_RADIUS_DP = 28
     const val AUTOMOTIVE_INSET_DP = 24
     const val AUTOMOTIVE_GAP_DP = 16

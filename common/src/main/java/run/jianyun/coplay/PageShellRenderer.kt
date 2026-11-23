@@ -94,18 +94,15 @@ import run.jianyun.coplay.feature.CoPlayFormatters
 import run.jianyun.coplay.app.AppServices
 import run.jianyun.coplay.ui.home.HomeVehicleController
 import run.jianyun.coplay.ui.overlay.OverlaySliderRow
-import run.jianyun.coplay.host.databinding.HomeCarplayHeroCardBinding
-import run.jianyun.coplay.host.databinding.HomeCockpitScreenBinding
-import run.jianyun.coplay.host.databinding.HomeCockpitScreenCompactBinding
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
 import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
-import run.jianyun.coplay.ui.home.HomeMusicCard
-import run.jianyun.coplay.ui.home.HomeNavigationCard
-import run.jianyun.coplay.ui.home.HomeVehicleBasicsCard
+import run.jianyun.coplay.ui.home.MediaCard
+import run.jianyun.coplay.ui.home.NavigationCard
+import run.jianyun.coplay.ui.home.VehicleCard
 import run.jianyun.coplay.ui.home.HomeVehicleMetric
 import run.jianyun.coplay.ui.home.HomeVehicleMetricPickerDialog
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
@@ -184,7 +181,7 @@ import kotlinx.coroutines.withContext
         if (page != "settings") clearSettingsSearchState()
         homeState.homeConnectionHint = null; homeState.homeConnectedHint = null; homeState.homeLastProblem = null; homeState.homeLastProblemContainer = null; homeState.homeBannersContainer = null
         sessionState.connectButton = null; sessionState.disconnectButton = null; sessionState.lastRunning = null; carButtonCard = null
-        homeState.homeStatusDot = null; homeState.homeStatusBadgeText = null; homeState.homeStatusBadge = null
+        homeState.homeStatusDot = null; homeState.homeStatusBadgeText = null
         homeState.homeDeviceValue = null; homeState.homeLinkValue = null; homeState.homeLinkIcon = null
         homeState.homeNavigationCard = null; homeState.homeMusicCard = null
         homeState.lastHomeGlance = null; homeState.lastHomeMedia = null
@@ -465,8 +462,9 @@ import kotlinx.coroutines.withContext
     }
 
     /**
-     * Inflates the standardized XML + ConstraintLayout + Material Components + ViewBinding Home screen.
-     * Switches cleanly between Theme.CoPlay.Home.Dark and Theme.CoPlay.Home.Light without hand-built layouts.
+     * Builds the Kotlin-composed Home cockpit ([HomeCockpitScreen]): header, connection hero,
+     * guidance/media row, quick actions and the vehicle card. No XML, no ViewBinding, no
+     * ConstraintLayout (see the p4 solver-recursion fix).
      */
 
     internal fun CoPlayActivity.home(content: LinearLayout) {

@@ -21,12 +21,12 @@ internal class HomeViewState {
     var homeBannersContainer: LinearLayout? = null
     var homeStatusDot: View? = null
     var homeStatusBadgeText: TextView? = null
-    var homeStatusBadge: LinearLayout? = null
     var homeDeviceValue: TextView? = null
+    var homeDeviceSummary: TextView? = null
     var homeLinkValue: TextView? = null
     var homeLinkIcon: ImageView? = null
-    var homeNavigationCard: HomeNavigationCard? = null
-    var homeMusicCard: HomeMusicCard? = null
+    var homeNavigationCard: NavigationCard? = null
+    var homeMusicCard: MediaCard? = null
     var lastHomeGlance: CarPlayGlance.Snapshot? = null
     var lastHomeMedia: CarPlayMediaSession.NowPlayingUiSnapshot? = null
 }

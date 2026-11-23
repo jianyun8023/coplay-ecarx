@@ -98,17 +98,14 @@ import run.jianyun.coplay.feature.CoPlayFormatters
 import run.jianyun.coplay.app.AppServices
 import run.jianyun.coplay.ui.home.HomeVehicleController
 import run.jianyun.coplay.ui.overlay.OverlaySliderRow
-import run.jianyun.coplay.host.databinding.HomeCarplayHeroCardBinding
-import run.jianyun.coplay.host.databinding.HomeCockpitScreenBinding
-import run.jianyun.coplay.host.databinding.HomeCockpitScreenCompactBinding
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
 import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
-import run.jianyun.coplay.ui.home.HomeMusicCard
-import run.jianyun.coplay.ui.home.HomeNavigationCard
-import run.jianyun.coplay.ui.home.HomeVehicleBasicsCard
+import run.jianyun.coplay.ui.home.MediaCard
+import run.jianyun.coplay.ui.home.NavigationCard
+import run.jianyun.coplay.ui.home.VehicleCard
 import run.jianyun.coplay.ui.home.HomeVehicleMetric
 import run.jianyun.coplay.ui.home.HomeVehicleMetricPickerDialog
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
@@ -380,33 +377,33 @@ import kotlinx.coroutines.withContext
         renderHomeLink(wired)
         val phoneLabel = CoPlayPreferences.phoneAddress(this)?.let { CoPlayPreferences.phoneName(this) }
         homeState.homeDeviceValue?.text = phoneLabel ?: getString(R.string.home_device_unselected)
+        homeState.homeDeviceSummary?.text = phoneLabel ?: getString(R.string.home_device_unselected)
         val connectionPhase = connectionMachine.phase
         val badgeDotColor: Int
-        val badgeBgColor: Int
         val badgeLabel: String
         when {
             setupError != null -> {
-                badgeDotColor = WARNING; badgeBgColor = palette.warningSoft
+                badgeDotColor = WARNING
                 badgeLabel = getString(R.string.home_badge_attention)
             }
             CarPlayBackgroundSession.active -> {
-                badgeDotColor = READY; badgeBgColor = palette.successSoft
+                badgeDotColor = READY
                 badgeLabel = getString(R.string.home_badge_connected)
             }
             connectionPhase is ConnectionPhase.Failed -> {
-                badgeDotColor = WARNING; badgeBgColor = palette.warningSoft
+                badgeDotColor = WARNING
                 badgeLabel = getString(R.string.home_badge_attention)
             }
             connectionPhase is ConnectionPhase.Preparing -> {
-                badgeDotColor = ACCENT; badgeBgColor = palette.accentSoft
+                badgeDotColor = ACCENT
                 badgeLabel = getString(R.string.home_badge_preparing)
             }
             running || connectionPhase is ConnectionPhase.Waiting -> {
-                badgeDotColor = ACCENT; badgeBgColor = palette.accentSoft
+                badgeDotColor = ACCENT
                 badgeLabel = getString(R.string.home_badge_connecting)
             }
             else -> {
-                badgeDotColor = ACCENT; badgeBgColor = palette.accentSoft
+                badgeDotColor = ACCENT
                 badgeLabel = getString(R.string.home_badge_ready)
             }
         }
@@ -415,9 +412,6 @@ import kotlinx.coroutines.withContext
             if (text != badgeLabel) text = badgeLabel
             setTextColor(badgeDotColor)
         }
-        homeState.homeStatusBadge?.background = CoPlaySurfaceViews.surfaceDrawable(
-            this, badgeBgColor, null, CoPlayUiTokens.PILL_RADIUS_DP,
-        )
         val railDotColor = when {
             CarPlayBackgroundSession.active -> READY
             running -> ACCENT
@@ -475,9 +469,6 @@ import kotlinx.coroutines.withContext
         syncHomeBannersVisibility()
         if (sessionState.lastRunning != running) {
             sessionState.connectButton?.text = if (running) getString(R.string.open_carplay) else getString(R.string.connect_phone)
-            (sessionState.connectButton as? com.google.android.material.button.MaterialButton)?.setIconResource(
-                if (running) R.drawable.ic_dp_car else R.drawable.ic_dp_connection,
-            )
             sessionState.disconnectButton?.visibility = if (running) View.VISIBLE else View.GONE
             sessionState.disconnectButton?.isEnabled = true
             sessionState.lastRunning = running

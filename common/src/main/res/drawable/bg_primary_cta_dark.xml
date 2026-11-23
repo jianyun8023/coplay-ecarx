@@ -1,40 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#33FFFFFF">
-  <item>
-  <layer-list>
-    <!-- Top specular highlight shell -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33FFFFFF">
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="0"
-                android:startColor="#0AAFA2"
-                android:centerColor="#13DEC9"
-                android:endColor="#3DF2DE"
+                android:startColor="#16D7C6"
+                android:endColor="#0EB8AA"
                 android:type="linear" />
             <corners android:radius="@dimen/home_button_radius" />
-            <stroke
-                android:width="1dp"
-                android:color="#55FFFFFF" />
+            <stroke android:width="1dp" android:color="#16D7C6" />
         </shape>
     </item>
-    <!-- Main satin luminous gradient fill -->
-    <item
-        android:top="1.5dp"
-        android:left="1dp"
-        android:right="1dp"
-        android:bottom="1dp">
-        <shape android:shape="rectangle">
-            <gradient
-                android:angle="0"
-                android:startColor="#08A69B"
-                android:centerColor="#0FD3C2"
-                android:endColor="#2EE8D6"
-                android:type="linear" />
-            <corners android:radius="14dp" />
-        </shape>
-    </item>
-</layer-list>
-  </item>
 </ripple>
-

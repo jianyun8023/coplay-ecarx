@@ -1040,4 +1040,11 @@
     <string name="home_music_next">下一首</string>
     <string name="home_badge_preparing">准备中</string>
     <string name="settings_rail_status_preparing">准备中</string>
+
+    <!-- Home quick actions (design kit 1.0.0). -->
+    <string name="home_quick_actions">快速操作</string>
+    <string name="home_quick_carplay_settings">CarPlay 设置</string>
+    <string name="home_quick_audio_output">音频输出</string>
+    <string name="home_quick_projection_mode">投屏模式</string>
+    <string name="home_quick_shortcuts">快捷功能</string>
 </resources>

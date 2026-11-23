@@ -46,19 +46,93 @@ internal object CoPlaySurfaceViews {
         surfaceDrawable(context, Color.WHITE, radiusDp = radiusDp),
     )
 
-    /** Architectural cockpit card with subtle vertical surface lighting and hairline rim. */
+    /** Page canvas: the kit's `backgroundTop` fading down into `background`. */
+    fun canvasDrawable(palette: CoPlayPalette): GradientDrawable =
+        GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(palette.backgroundTop, palette.background),
+        )
+
+    /**
+     * Cockpit card: kit `surfaceTop` fading into `surface`, 1dp `border` rim.
+     * No outer shadow — the kit reserves elevation for the hero card only, and an unbounded
+     * ShadowLayer is expensive on the 820A GPU.
+     */
     fun cockpitCardDrawable(
         context: Context,
         palette: CoPlayPalette,
-        radiusDp: Int = CoPlayUiTokens.CARD_RADIUS_DP,
-    ): GradientDrawable {
-        val isDark = ColorUtils.calculateLuminance(palette.surface) < 0.5
-        val topColor = if (isDark) ColorUtils.blendARGB(palette.surface, Color.WHITE, 0.032f) else palette.surface
-        val bottomColor = if (isDark) ColorUtils.blendARGB(palette.surface, Color.BLACK, 0.14f) else ColorUtils.blendARGB(palette.surface, palette.background, 0.25f)
-        val borderColor = if (isDark) ColorUtils.blendARGB(palette.outline, Color.WHITE, 0.06f) else palette.outline
-        return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(topColor, bottomColor)).apply {
-            cornerRadius = CoPlayUiTokens.dp(context, radiusDp).toFloat()
-            setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), borderColor)
+        radiusDp: Int = CoPlayUiTokens.AUTOMOTIVE_CARD_RADIUS_DP,
+    ): GradientDrawable = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(palette.surfaceTop, palette.surface),
+    ).apply {
+        cornerRadius = CoPlayUiTokens.dp(context, radiusDp).toFloat()
+        setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), palette.border)
+    }
+
+    /** Metric tile / inner panel: kit `panelTop` fading into `panel`, hairline rim. */
+    fun panelTileDrawable(
+        context: Context,
+        palette: CoPlayPalette,
+        radiusDp: Int = CoPlayUiTokens.HOME_TILE_RADIUS_DP,
+    ): GradientDrawable = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(palette.panelTop, palette.panel),
+    ).apply {
+        cornerRadius = CoPlayUiTokens.dp(context, radiusDp).toFloat()
+        setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), palette.border)
+    }
+
+    /** Primary action: horizontal `accent` -> `accentEnd` satin gradient, 16dp corners. */
+    fun primaryActionDrawable(
+        context: Context,
+        palette: CoPlayPalette,
+        radiusDp: Int = CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP,
+    ): GradientDrawable = GradientDrawable(
+        GradientDrawable.Orientation.LEFT_RIGHT,
+        intArrayOf(palette.accent, palette.accentEnd),
+    ).apply {
+        cornerRadius = CoPlayUiTokens.dp(context, radiusDp).toFloat()
+        setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), palette.accent)
+    }
+
+    /**
+     * Horizontal 6dp track with a rounded fill. Drawn directly instead of a ProgressBar so the
+     * level is deterministic under Robolectric (no animator, no drawable level plumbing).
+     */
+    class ProgressStripView(context: Context, private val showPosition: Boolean = false) : View(context) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val trackPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private var fraction = 0f
+        var fillColor: Int = Color.WHITE
+            set(value) { field = value; invalidate() }
+        var trackColor: Int = Color.DKGRAY
+            set(value) { field = value; invalidate() }
+
+        fun setFraction(value: Float) {
+            fraction = value.coerceIn(0f, 1f)
+            invalidate()
+        }
+
+        init {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(CoPlayUiTokens.dp(context, 4), heightMeasureSpec))
+        }
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val h = height.toFloat()
+            val rail = if (showPosition) h * 0.45f else h
+            val top = (h - rail) / 2
+            val radius = rail / 2
+            trackPaint.color = trackColor
+            paint.color = fillColor
+            canvas.drawRoundRect(0f, top, width.toFloat(), top + rail, radius, radius, trackPaint)
+            val end = width * fraction
+            if (end > 0f) canvas.drawRoundRect(0f, top, end, top + rail, radius, radius, paint)
+            if (showPosition && width >= h) canvas.drawCircle(end.coerceIn(h / 2, width - h / 2), h / 2, h / 2, paint)
         }
     }
 
@@ -74,26 +148,19 @@ internal object CoPlaySurfaceViews {
         val r = CoPlayUiTokens.dpf(context, radiusDp.toFloat())
         val strokePx = CoPlayUiTokens.dp(context, 1).coerceAtLeast(1)
         val topFill = when {
-            danger && isDark -> ColorUtils.blendARGB(0xFF282024.toInt(), palette.danger, 0.22f)
-            danger -> ColorUtils.blendARGB(Color.WHITE, palette.danger, 0.11f)
-            active && isDark -> ColorUtils.blendARGB(0xFF1E2B2B.toInt(), palette.accent, 0.20f)
-            active -> ColorUtils.blendARGB(Color.WHITE, palette.accent, 0.10f)
-            isDark -> 0xFF282B31.toInt()
-            else -> 0xFFFFFFFF.toInt()
+            danger -> ColorUtils.blendARGB(palette.panelTop, palette.danger, if (isDark) 0.28f else 0.12f)
+            active -> ColorUtils.blendARGB(palette.panelTop, palette.accent, if (isDark) 0.22f else 0.10f)
+            else -> palette.panelTop
         }
         val bottomFill = when {
-            danger && isDark -> ColorUtils.blendARGB(0xFF1D171A.toInt(), palette.danger, 0.14f)
-            danger -> ColorUtils.blendARGB(0xFFFBF5F5.toInt(), palette.danger, 0.06f)
-            active && isDark -> ColorUtils.blendARGB(0xFF172122.toInt(), palette.accent, 0.12f)
-            active -> ColorUtils.blendARGB(0xFFF3FBF9.toInt(), palette.accent, 0.05f)
-            isDark -> 0xFF1E2025.toInt()
-            else -> 0xFFF3F6FA.toInt()
+            danger -> ColorUtils.blendARGB(palette.panel, palette.danger, if (isDark) 0.18f else 0.08f)
+            active -> ColorUtils.blendARGB(palette.panel, palette.accent, if (isDark) 0.14f else 0.06f)
+            else -> palette.panel
         }
         val rimColor = when {
             danger -> ColorUtils.setAlphaComponent(palette.danger, if (isDark) 0x85 else 0x62)
             active -> ColorUtils.setAlphaComponent(palette.accent, if (isDark) 0x85 else 0x60)
-            isDark -> 0x2BFFFFFF
-            else -> 0x1E102030
+            else -> ColorUtils.setAlphaComponent(palette.border, if (isDark) 0xCC else 0x99)
         }
         val outer = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(topFill, bottomFill)).apply {
             cornerRadius = r
@@ -125,13 +192,12 @@ internal object CoPlaySurfaceViews {
         val fill = when {
             active && isDark -> ColorUtils.setAlphaComponent(activeColor, 0x1D)
             active -> ColorUtils.setAlphaComponent(activeColor, 0x14)
-            isDark -> 0x0FFFFFFF
-            else -> 0xFFF4F6F9.toInt()
+            isDark -> ColorUtils.setAlphaComponent(palette.panelTop, 0x14)
+            else -> palette.panel
         }
         val stroke = when {
             active -> ColorUtils.setAlphaComponent(activeColor, if (isDark) 0x55 else 0x45)
-            isDark -> 0x16FFFFFF
-            else -> 0x14000000
+            else -> ColorUtils.setAlphaComponent(palette.border, if (isDark) 0x99 else 0x80)
         }
         return GradientDrawable().apply {
             setColor(fill)
@@ -140,23 +206,17 @@ internal object CoPlaySurfaceViews {
         }
     }
 
-    /** Luminous gradient primary CTA background. */
+    /** Luminous gradient primary CTA background (kit `primary` -> `primaryEnd`). */
     fun primaryGradientDrawable(
         context: Context,
         palette: CoPlayPalette,
         radiusPx: Float,
-    ): GradientDrawable {
-        val isDark = ColorUtils.calculateLuminance(palette.surface) < 0.5
-        val start = if (isDark) ColorUtils.blendARGB(palette.accent, 0xFF00998C.toInt(), 0.35f)
-        else ColorUtils.blendARGB(palette.accent, Color.WHITE, 0.08f)
-        val end = if (isDark) ColorUtils.blendARGB(palette.accent, Color.WHITE, 0.12f)
-        else ColorUtils.blendARGB(palette.accent, Color.BLACK, 0.14f)
-        return GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(start, end)).apply {
-            cornerRadius = radiusPx
-            if (isDark) {
-                setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), ColorUtils.setAlphaComponent(Color.WHITE, 0x2A))
-            }
-        }
+    ): GradientDrawable = GradientDrawable(
+        GradientDrawable.Orientation.LEFT_RIGHT,
+        intArrayOf(palette.accent, palette.accentEnd),
+    ).apply {
+        cornerRadius = radiusPx
+        setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), palette.accent)
     }
 
     fun focusRingDrawable(context: Context, palette: CoPlayPalette, radiusDp: Int): StateListDrawable =

@@ -54,8 +54,9 @@ import run.jianyun.coplay.orchestration.CarPlayController
 import run.jianyun.coplay.orchestration.CarPlayStatus
 import run.jianyun.coplay.orchestration.WirelessHotspotMode
 import run.jianyun.coplay.transport.VehicleGear
-import run.jianyun.coplay.ui.home.HomeMusicCard
-import run.jianyun.coplay.ui.home.HomeNavigationCard
+import run.jianyun.coplay.ui.home.MediaCard
+import run.jianyun.coplay.ui.tokens.CoPlayTokens
+import run.jianyun.coplay.ui.home.NavigationCard
 import run.jianyun.coplay.ui.home.HomeVehicleController
 import run.jianyun.coplay.ui.home.HomeVehicleMetric
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
@@ -544,7 +545,7 @@ class CoPlayUiScreenshotsTest {
                 layout(root, 1920, viewport.height)
                 assertEquals(activity.getString(label), badge.text)
                 assertHomeBadgesFit(root)
-                assertEquals(activity.resources.getDimension(R.dimen.home_phase_size), badge.textSize, 1f)
+                assertEquals(activity.resources.spToPx(CoPlayTokens.Type.status), badge.textSize, 1f)
                 assertEquals(activity.getString(R.string.connect_phone), primary.text)
                 assertTrue(primary.isEnabled)
                 assertHitTarget(primary)
@@ -593,6 +594,9 @@ class CoPlayUiScreenshotsTest {
     fun connectedHomeKeepsPrimaryActionNavigationMediaAndFourReadingsLegible() {
         val cases = listOf(
             HomeViewport("zh-rCN", AppAppearance.DARK, 1080, 1f),
+            HomeViewport("zh-rCN", AppAppearance.LIGHT, 1080, 1f),
+            HomeViewport("zh-rCN", AppAppearance.DARK, 944, 1f, configuredHeight = 1080),
+            HomeViewport("zh-rCN", AppAppearance.LIGHT, 944, 1f, configuredHeight = 1080),
             HomeViewport("en", AppAppearance.LIGHT, 944, 1.3f, configuredHeight = 1080),
             HomeViewport("zh-rTW", AppAppearance.DARK, 944, 1.3f, configuredHeight = 1080),
         )
@@ -622,14 +626,14 @@ class CoPlayUiScreenshotsTest {
                     layout(root, 1920, viewport.height)
                     capture(root, File(phase2Output, viewport.captureName("connected-artwork")))
                     assertHomeBadgesFit(root)
-                    assertIcon(root.findViewById(R.id.homeDeviceIcon), R.drawable.ic_home_phone)
-                    assertIcon(root.findViewById(R.id.homeLinkIcon), R.drawable.ic_dp_connection)
+                    assertIcon(root.findViewById(R.id.homeDeviceIcon), R.drawable.ic_cp_phone)
+                    assertIcon(root.findViewById(R.id.homeLinkIcon), R.drawable.ic_cp_wifi)
                     assertIcon(root.findViewById(R.id.musicStatusIcon), R.drawable.ic_dp_audio)
 
                     val primary = root.findViewById<Button>(R.id.homePrimaryButton)
                     assertEquals(ConnectionPhase.Connected, activity.connectionMachine.phase)
                     assertEquals(activity.getString(R.string.open_carplay), primary.text)
-                    assertEquals(activity.resources.getDimension(R.dimen.home_action_size), primary.textSize, 1f)
+                    assertEquals(activity.resources.spToPx(CoPlayTokens.Type.action), primary.textSize, 1f)
                     assertHitTarget(primary)
                     assertHitTarget(root.findViewById(R.id.homeDisconnectButton))
                     assertHitTarget(root.findViewById(R.id.musicPlayPauseButton))
@@ -641,45 +645,59 @@ class CoPlayUiScreenshotsTest {
                     val hero = root.findViewById<View>(R.id.heroCard)
                     val stage = root.findViewById<View>(R.id.homeStageContainer)
                     val ratio = hero.width.toFloat() / (stage.width - stage.paddingLeft - stage.paddingRight)
-                    assertTrue("Connection width share $ratio", ratio in 0.40f..0.45f)
+                    assertTrue("Connection width share $ratio (concept 39.5%)", ratio in 0.37f..0.41f)
                     val distance = root.findViewById<TextView>(R.id.navPrimaryText)
                     assertEquals("350", distance.text)
-                    val valuePx = activity.resources.getDimension(R.dimen.home_value_size)
+                    val valuePx = activity.resources.spToPx(CoPlayTokens.Type.navDistance)
                     assertEquals(valuePx, distance.textSize, 1f)
                     assertFullyVisibleText(distance)
                     assertFullyVisibleText(root.findViewById(R.id.navPrimaryUnit))
                     val roadView = root.findViewById<TextView>(R.id.navSecondaryText)
                     assertEquals(road, roadView.text)
                     assertFullyVisibleText(roadView)
-                    assertTrue(root.findViewById<View>(R.id.navArrowIcon).width >= 64)
+                    assertTrue(root.findViewById<View>(R.id.navArrowIcon).width >= 56)
                     val title = root.findViewById<TextView>(R.id.musicTitleView)
                     assertEquals(track, title.text)
-                    assertTrue(title.textSize >= activity.resources.getDimension(R.dimen.home_section_size) - 1f)
+                    assertTrue(title.textSize >= activity.resources.spToPx(CoPlayTokens.Type.cardTitle) - 1f)
                     assertFullyVisibleText(title, allowEllipsis = true)
                     val vehicleCard = root.findViewById<View>(R.id.homeVehicleCard)
                     val shortStage = viewport.height == 944
-                    assertEquals(!shortStage, root.findViewById<View>(R.id.navTripDetails).isShown)
+                    assertVisibleAtFullSize(root.findViewById(R.id.navTripDetails))
+                    assertVisibleAtFullSize(root.findViewById(R.id.navLaneStrip))
+                    assertVisibleAtFullSize(vehicleCard)
+                    val heroBounds = Rect()
+                    val vehicleBounds = Rect()
+                    hero.getGlobalVisibleRect(heroBounds)
+                    vehicleCard.getGlobalVisibleRect(vehicleBounds)
+                    assertEquals("Both columns finish on the same baseline", heroBounds.bottom, vehicleBounds.bottom)
+                    // Kit layout: four metric tiles share one row at every stage height.
                     assertEquals(
-                        if (shortStage) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL,
+                        LinearLayout.HORIZONTAL,
                         root.findViewById<LinearLayout>(R.id.vehicleGrid).orientation,
                     )
                     val readings = views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileValue }.toList()
                     assertEquals(4, readings.size)
                     readings.forEach(::assertVisibleAtFullSize)
+                    val metricValuePx = activity.resources.spToPx(CoPlayTokens.Type.keyValue)
                     for (value in listOf("39.4", "400", "62")) {
                         val reading = readings.single { it.text == value }
-                        assertEquals(valuePx, reading.textSize, 1f)
+                        assertEquals(metricValuePx, reading.textSize, 1f)
                         assertFullyVisibleText(reading)
                     }
                     for (unit in views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileUnit && it.isShown }) {
-                        assertTrue(unit.textSize >= activity.resources.getDimension(R.dimen.home_unit_size) - 1f)
+                        assertTrue(unit.textSize >= activity.resources.spToPx(CoPlayTokens.Type.unit) - 1f)
                         assertFullyVisibleText(unit)
                     }
                     assertMetricIcons(vehicleCard, listOf(
-                        R.drawable.ic_home_fuel, R.drawable.ic_home_range, R.drawable.ic_dp_dashboard, R.drawable.ic_home_doors,
+                        R.drawable.ic_cp_fuel, R.drawable.ic_cp_range, R.drawable.ic_cp_speed, R.drawable.ic_cp_doors,
                     ))
-                    val expectedArtworkEdge = activity.resources.getDimensionPixelSize(
-                        if (shortStage || viewport.fontScale >= 1.25f) R.dimen.home_artwork_short_size else R.dimen.home_artwork_size,
+                    val expectedArtworkEdge = CoPlayTokens.dp(
+                        activity,
+                        if (viewport.fontScale >= 1.25f) {
+                            CoPlayTokens.Size.artworkShort
+                        } else {
+                            CoPlayTokens.Size.artwork
+                        },
                     )
                     assertMediaLayout(root, expectedArtworkEdge)
                     music.bind(media.copy(artwork = null), glance)
@@ -699,11 +717,19 @@ class CoPlayUiScreenshotsTest {
                         assertMetricIcons(vehicleCard, listOf(
                             R.drawable.ic_home_location,
                             R.drawable.ic_home_odometer,
-                            if (activity.appNight) R.drawable.ic_dp_night else R.drawable.ic_dp_day,
+                            if (activity.appNight) R.drawable.ic_cp_moon else R.drawable.ic_cp_sun,
                             R.drawable.ic_home_tire,
                         ))
                     } else {
-                        // Also verify 1920x1080 2x2 tiles never clip detail lines when sensors are unavailable
+                        // A dock resize must reflow the existing page and keep both columns in view.
+                        layout(root, 1920, 944)
+                        assertVisibleAtFullSize(hero)
+                        assertVisibleAtFullSize(vehicleCard)
+                        hero.getGlobalVisibleRect(heroBounds)
+                        vehicleCard.getGlobalVisibleRect(vehicleBounds)
+                        assertEquals(heroBounds.bottom, vehicleBounds.bottom)
+                        layout(root, 1920, viewport.height)
+                        // Keep detail lines visible when the vehicle has no readings.
                         vehicle.bindSnapshotForTest(HomeVehicleTelemetry.Snapshot())
                         layout(root, 1920, viewport.height)
                         for (detail in views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileDetail && it.isShown }) {
@@ -724,11 +750,18 @@ class CoPlayUiScreenshotsTest {
         }
     }
 
+    private fun android.content.res.Resources.spToPx(sp: Float): Float =
+        android.util.TypedValue.applyDimension(
+            android.util.TypedValue.COMPLEX_UNIT_SP,
+            sp,
+            displayMetrics,
+        )
+
     private fun assertHomeBadgesFit(root: View) {
         val brand = root.findViewById<ImageView>(R.id.homeBrandBadge)
         val badge = root.findViewById<View>(R.id.homeStatusBadge)
         val primary = root.findViewById<View>(R.id.homePrimaryButton)
-        assertIcon(brand, R.drawable.ic_coplay)
+        assertIcon(brand, R.drawable.ic_cp_brand)
         assertVisibleAtFullSize(badge)
         assertFullyVisibleText(root.findViewById(R.id.homeStatusBadgeText))
         assertTrue("The phase badge takes the full action width", badge.width < primary.width)
@@ -761,8 +794,9 @@ class CoPlayUiScreenshotsTest {
             val icon = tile.findViewById<ImageView>(R.id.tileMetricIcon)
             val value = tile.findViewById<TextView>(R.id.tileValue)
             assertIcon(icon, resource)
-            assertEquals(26, icon.width)
-            assertEquals(26, icon.height)
+            val iconEdge = CoPlayTokens.dp(card.context, CoPlayTokens.Icon.control)
+            assertEquals(iconEdge, icon.width)
+            assertEquals(iconEdge, icon.height)
             assertFullyVisibleText(value)
             val unit = tile.findViewById<TextView>(R.id.tileUnit)
             if (unit.isShown) assertFullyVisibleText(unit)

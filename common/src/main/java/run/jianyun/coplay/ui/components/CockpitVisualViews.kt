@@ -212,7 +212,7 @@ internal class CockpitHeroMedallionView @JvmOverloads constructor(
         // 2. Concentric precision wireless radar rings
         ringPaint.strokeWidth = (1.15f * d).coerceAtLeast(1f)
         val radii = floatArrayOf(size * 0.468f, size * 0.384f, size * 0.300f)
-        val alphas = if (isDark) intArrayOf(32, 58, 108) else intArrayOf(26, 48, 84)
+        val alphas = if (isDark) intArrayOf(48, 88, 170) else intArrayOf(26, 48, 84)
         for (i in radii.indices) {
             ringPaint.color = ColorUtils.setAlphaComponent(glowColor, alphas[i])
             canvas.drawCircle(cx, cy, radii[i], ringPaint)
@@ -351,13 +351,13 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
         if (lanes.isEmpty() || width <= 0 || height <= 0) return
         val d = resources.displayMetrics.density
         val visibleLanes = lanes.take(6)
-        val laneW = (36f * d).coerceAtMost(width.toFloat() / visibleLanes.size)
+        val laneW = (66f * d).coerceAtMost((width - 14f * d).coerceAtLeast(0f) / visibleLanes.size)
         val totalW = (laneW * visibleLanes.size + 14f * d).coerceAtMost(width.toFloat())
         val startX = 0f
         val r = 10f * d
         pillRect.set(startX, 1f * d, startX + totalW, height - 1f * d)
 
-        bgPaint.color = if (isDark) 0x1AFFFFFF else 0x10000000
+        bgPaint.color = palette.panelTop
         canvas.drawRoundRect(pillRect, r, r, bgPaint)
         borderPaint.strokeWidth = (1f * d).coerceAtLeast(1f)
         borderPaint.color = if (isDark) 0x26FFFFFF else 0x1A000000
@@ -377,7 +377,7 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
                 val divX = contentLeft + laneW * idx
                 canvas.drawLine(divX, 7f * d, divX, height - 7f * d, dividerPaint)
             }
-            val mutedColor = if (isDark) 0x55FFFFFF else 0x45000000
+            val mutedColor = palette.subtle
             val activeColor = if (lane.recommended) palette.accent else palette.primaryText
             val angles = if (lane.angles.isEmpty()) listOfNotNull(lane.highlightAngle) else lane.angles
             // Draw muted non-highlighted arrows first, then highlighted arrow crisp on top
@@ -402,7 +402,7 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
         highlighted: Boolean,
     ) {
         arrowPaint.color = color
-        arrowPaint.strokeWidth = ((if (highlighted) 2.6f else 1.8f) * d).coerceAtLeast(1.5f)
+        arrowPaint.strokeWidth = ((if (highlighted) 4f else 3f) * d).coerceAtLeast(1.5f)
         val stemBottom = cy + r * 0.95f
         val stemMid = cy + r * 0.05f
         val norm = ((angleDeg + 180) % 360 + 360) % 360 - 180

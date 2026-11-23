@@ -1082,4 +1082,11 @@
     <string name="home_music_next">Next track</string>
     <string name="home_badge_preparing">Preparing</string>
     <string name="settings_rail_status_preparing">Preparing</string>
+
+    <!-- Home quick actions (design kit 1.0.0). -->
+    <string name="home_quick_actions">Quick actions</string>
+    <string name="home_quick_carplay_settings">CarPlay settings</string>
+    <string name="home_quick_audio_output">Audio output</string>
+    <string name="home_quick_projection_mode">Projection mode</string>
+    <string name="home_quick_shortcuts">Shortcuts</string>
 </resources>
