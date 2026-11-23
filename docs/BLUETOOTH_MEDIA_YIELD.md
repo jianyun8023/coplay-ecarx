@@ -90,7 +90,7 @@ CarPlay 报告会话 active 后，只查找已配对列表中与当前所选手�
 - 2350 项通过、0 项失败，1 项因主机允许通配和指定地址 socket 监听重叠而跳过，与本次改动无关。
 - 新增蓝牙专项 58 项（29 个场景 × Android 9/13），设置和截图 6 项，均通过。
 - 公共源码树凭据检查与 `git diff --check` 通过。
-- 截图：`common/build/reports/bluetooth-media-yield-ui/`；验证汇总：`build/bluetooth-media-yield/verification.json`。
+- 截图：`mobile/build/reports/bluetooth-media-yield-ui/`；验证汇总：`build/bluetooth-media-yield/verification.json`。
 - 未进行实车验证（本批）。2026-11-14 更新：蓝牙媒体让位已随用户收尾确认 OK、默认开启，不再列为待验项。
 
 ### BOOX NoteX2 实机探测（Android 11 / API 30）

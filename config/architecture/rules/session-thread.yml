@@ -1,7 +1,7 @@
 id: dp-session-thread
 language: Rust
 severity: error
-files: [shared/src/main/rust/carplay-media/src/session/**/*.rs]
+files: [native/src/session/**/*.rs]
 rule:
   any:
     - pattern: std::thread::sleep

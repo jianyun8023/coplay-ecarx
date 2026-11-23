@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 # Bug-level Kotlin static analysis via the detekt CLI.
 #
-# Why the CLI and a JDK<=22 guard: detekt 1.23.8 (latest on Maven Central) bundles a Kotlin
-# compiler that rejects JDK 25, which is the JVM this repository's Gradle daemon pins
-# (gradle/gradle-daemon-jvm.properties toolchainVersion=25). The Gradle detekt plugin therefore
-# cannot run under that daemon, so this runs as a standalone step on JDK 21.
+# detekt 1.23.8 runs on the repository JDK 21.
 #
 # Scope: config/detekt/detekt.yml enables bug-level rules only (potential-bugs/coroutines/
 # performance minus SpreadOperator) and disables the opinionated style/complexity/naming groups.
@@ -30,18 +27,11 @@ if [ ! -f "$JAR" ]; then
 fi
 
 cd "$ROOT"
-inputs=""
-for module in shared common; do
-  if [ -d "$module/src/main/java" ]; then
-    inputs="${inputs:+$inputs,}$module/src/main/java"
-  fi
-done
-
 mkdir -p build/reports/detekt
 exec java -jar "$JAR" \
   --build-upon-default-config \
   --config "$ROOT/config/detekt/detekt.yml" \
   --parallel \
-  --input "$inputs" \
+  --input "shared/src/main/kotlin,mobile/src/main/kotlin" \
   --report "txt:$ROOT/build/reports/detekt/detekt.txt" \
   --report "sarif:$ROOT/build/reports/detekt/detekt.sarif"

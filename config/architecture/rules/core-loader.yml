@@ -2,7 +2,7 @@ id: dp-core-loader
 language: Kotlin
 severity: error
 files: ['**/src/{main,release,debug}/**/*.kt']
-ignores: [shared/src/main/java/run/jianyun/coplay/airplay/NativeMedia.kt]
+ignores: [shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeMedia.kt]
 rule:
   any:
     - pattern: System.loadLibrary("carplay_media")

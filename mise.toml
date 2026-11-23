@@ -1,0 +1,45 @@
+[tools]
+java = "zulu-21"
+rust = { version = "1.97.1", components = "clippy,rustfmt", targets = "aarch64-linux-android" }
+node = "22"
+android-sdk = "17.0"
+cmake = "4.4.0"
+python = "3.12"
+
+[env]
+COPLAY_NDK_VERSION = "28.2.13676358"
+
+[tasks.sdk]
+description = "Install the Android platform and packaging tools"
+raw = true
+run = """bash scripts/install_android_packages.sh platform-tools 'platforms;android-37.0' 'build-tools;36.0.0'"""
+
+[tasks.ndk]
+description = "Install the Android SDK and NDK for a native build"
+depends = ["sdk"]
+raw = true
+run = 'bash scripts/install_android_packages.sh "ndk;$COPLAY_NDK_VERSION"'
+
+[tasks.native]
+description = "Build and verify the ARM64 Android library"
+depends = ["ndk"]
+run = 'ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/$COPLAY_NDK_VERSION}" scripts/check_rust_android_native.sh'
+
+[tasks.build]
+description = "Build the CoPlay debug APK"
+depends = ["native"]
+run = "./gradlew :mobile:assembleDebug"
+
+[tasks.test]
+description = "Run Rust and Android JVM unit tests"
+depends = ["sdk"]
+run = [
+  "cargo test --locked --lib --manifest-path native/Cargo.toml",
+  "./gradlew :shared:testDebugUnitTest :mobile:testDebugUnitTest",
+]
+
+[tasks.architecture]
+run = "bash scripts/check_architecture.sh"
+
+[tasks.detekt]
+run = "bash scripts/run_detekt.sh"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/test-watchdog.sh :common:testDebugUnitTest --tests '...'
+# Usage: scripts/test-watchdog.sh :mobile:testDebugUnitTest --tests '...'
 # STARTUP_SECS=900 (before first test), NO_PROGRESS_SECS=60 (during tests),
 # TOTAL_SECS=2400 (whole invocation, 0 to disable),
 # ARTIFACT_DIR=build/test-watchdog, JAVA_BIN_DIR (optional, contains jcmd).

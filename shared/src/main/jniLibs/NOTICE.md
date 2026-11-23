@@ -90,7 +90,7 @@ The provenance receipt digest is the SHA-256 of the sorted per-file `shasum -a 2
 for the crate's Rust sources, manifests/lockfile, toolchain pin, build script and any crate Cargo configuration:
 
 ```sh
-rg --files --hidden shared/src/main/rust/carplay-media \
+rg --files --hidden native \
   -g '*.rs' -g 'Cargo.toml' -g 'Cargo.lock' -g 'build.sh' \
   -g 'rust-toolchain.toml' -g '**/.cargo/config*' -g '*.cmake' -g '!**/target/**' |
   LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256

@@ -44,7 +44,7 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 
 ## 可执行的架构规则
 
-在仓库根目录运行 `bash scripts/check_architecture.sh`。CI 使用 Node.js 22 和 npm，首次运行会下载固定版本的 ast-grep。脚本先验证规则的正反样例和目录范围，再扫描四个 Android 模块。命中规则会输出文件、行号、规则 ID 和修复方向，并以非零状态退出。PR 的 `kotlin_static` 任务运行同一脚本，其结果计入 `check`。
+在仓库根目录运行 `bash scripts/check_architecture.sh`。CI 使用 Node.js 22 和 npm，首次运行会下载固定版本的 ast-grep。脚本先验证规则的正反样例和目录范围，再扫描三个 Android 模块和 `native/src`。命中规则会输出文件、行号、规则 ID 和修复方向，并以非零状态退出。PR 的 `kotlin_static` 任务运行同一脚本，其结果计入 `check`。
 
 | 规则 ID | 拦截的写法 | 修复位置 |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 | `dp-jni-panic` | 在 `Java_*` 或 `JNI_OnLoad` 函数体直接使用 `panic!`、`todo!`、`unimplemented!`、`expect`、`expect_err`，对变量、`get`、`get_mut` 的结果调用 `unwrap()`，或使用 `try_into().unwrap()` 完成未校验的转换 | 发布构建使用 `panic = "abort"`。按该入口的契约返回错误或设置 Java 异常；先校验布局，再以固定类型向内传递。 |
 | `dp-session-thread` | 在 Rust `session` 中直接引用 `thread::sleep` 或 `thread::spawn` | 状态机返回期限或动作，Android 宿主负责等待和执行。 |
 | `dp-receiver-close` | 在音频、缓冲音频或视频接收器中直接引用 `libc::close` | 启动返回零时由 Kotlin 回收 socket FD，启动成功后由 `platform::stream` 释放。 |
-| `dp-host-jni` | 在 `common`、`mobile` 或 `maphost` 生产 Kotlin 中声明 `external fun` | 将绑定放在 `shared` 的对应 owner，宿主调用其 Kotlin 接口。 |
+| `dp-host-jni` | 在 `mobile` 或 `maphost` 生产 Kotlin 中声明 `external fun` | 将绑定放在 `shared` 的对应 owner，宿主调用其 Kotlin 接口。 |
 | `dp-core-loader` | 在 `NativeMedia.kt` 以外直接调用 JVM 加载器加载字面量 `"carplay_media"` | 由 `NativeMedia` 缓存加载结果，绑定使用 `requireAvailable()`。 |
 | `dp-core-fallback` | 在生产 Kotlin 中引用 `NativeMedia.available`（含 `check`／`require` 断言或保存为状态） | 核心调用统一走 `requireAvailable()`，保留原始加载异常的 cause 链；测试源集的可用性探针不受限，SDK 编解码能力仍由平台判断。 |
 | `dp-test-oracle` | 在生产 Kotlin 中导入或直接引用 `org.bouncycastle`、`org.concentus` | 使用生产配对或 Opus 接口，独立参照放在测试源集。 |
@@ -71,9 +71,8 @@ Kotlin 规则覆盖当前模块的 `main`、`debug`、`release` 源集。跨函�
 
 | Gradle 模块 | 目录 | 职责 |
 | --- | --- | --- |
-| `:mobile` | `mobile/` | 车机安装的应用（`run.jianyun.coplay`），打包与签名、R8 规则。 |
-| `:common` | `common/` | 宿主界面与生命周期：`CarPlayHostActivity`、`CoPlayActivity`（设置）、侧边栏、媒体会话、持久化。 |
-| `:shared` | `shared/` | 协议、连接编排、媒体管线与原生库。车机无关的核心都在这里。 |
+| `:mobile` | `mobile/` | 车机安装的应用（`run.jianyun.coplay`），打包与签名、R8 规则，以及宿主界面与生命周期，包括 `CarPlayHostActivity`、`CoPlayActivity`（设置）、侧边栏、媒体会话、持久化。 |
+| `:shared` | `shared/` | Android 平台适配、连接与媒体 I/O、JNI 绑定；打包来自 `native/` 的已验证原生库。 |
 | `:maphost` | `samples/maphost/` | 仪表地图宿主示例。 |
 
 `shared` 的包分层：
@@ -162,10 +161,10 @@ Rust 已持有 codec 选型／probe／重试和输出门限／路由策略；Kot
 
 ### 6.1 库与构建
 
-- 一个 crate：`shared/src/main/rust/carplay-media`，产物 `libcarplay_media.so`，取代 `libdiplay_chacha.so`。
-- 源码按职责组织，[lib.rs](../shared/src/main/rust/carplay-media/src/lib.rs) 只组装六个正常 Rust namespace，不保留平铺兼容导出或 `#[path]` 别名：
+- Rust crate `carplay-media` 位于 `native/`，产物 `libcarplay_media.so`，取代 `libdiplay_chacha.so`。
+- 源码按职责组织，[lib.rs](../native/src/lib.rs) 只组装六个正常 Rust namespace，不保留平铺兼容导出或 `#[path]` 别名：
 
-| 目录（相对 `carplay-media/src`） | 职责 |
+| 目录（相对 `native/src`） | 职责 |
 | --- | --- |
 | `protocols/` | MQTT、RTSP 及 control／event 残留、bplist、control cipher、配对／SRP／MFiSAP、NTP、iAP2 编解码／link／文件传输、type130 和 tunnel 队列；JNI 与所属 owner 同目录。 |
 | `session/` | controller／VPN／wireless 代际、recovery／deadline／watchdog、AirPlay 协商、iAP2 握手与位置／EV 订阅；NowPlaying／导航播放状态、热点地址／readiness／radio-return 决策。 |

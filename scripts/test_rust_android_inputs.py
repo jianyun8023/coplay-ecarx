@@ -19,9 +19,9 @@ class RustAndroidInputsTest(unittest.TestCase):
         (self.root / 'scripts').mkdir()
         for name in ['check_rust_android_native.sh', 'rust_android_inputs.py']:
             (self.root / 'scripts' / name).write_text(name)
-        (self.root / 'shared/rust-android-inputs.gradle').write_text('Gradle JNI staging')
         self.speex = self.root / 'shared/src/main/jni'
         (self.speex / 'speexdsp').mkdir(parents=True)
+        (self.root / 'shared/rust-android-inputs.gradle').write_text('Gradle JNI staging')
         (self.speex / 'speex_echo.c').write_text('PCM bridge')
         (self.speex / 'speex_echo.h').write_text('PCM ABI')
         (self.speex / 'speexdsp/mdf.c').write_text('Speex implementation')

@@ -2,9 +2,9 @@ id: dp-receiver-close
 language: Rust
 severity: error
 files:
-  - shared/src/main/rust/carplay-media/src/media/audio/receiver.rs
-  - shared/src/main/rust/carplay-media/src/media/audio/buffered.rs
-  - shared/src/main/rust/carplay-media/src/media/video/receiver.rs
+  - native/src/media/audio/receiver.rs
+  - native/src/media/audio/buffered.rs
+  - native/src/media/video/receiver.rs
 rule:
   any:
     - pattern: libc::close

@@ -22,16 +22,18 @@ ECARX 接口通过运行时反射和动态代理调用。编译和单测**不需
 
 ## 1. 工具链与原生库前置
 
-完整的 JDK 25 / Android SDK 37 / Build-Tools 36.0.0 / NDK 28.2.13676358 / Rust 1.97.1 / CMake / Python 3 工具链要求、多 ABI 按需选项（`-PcoplayAbis=...`）及 `provenance.json` 校验契约，统一见 [`docs/BUILD.md`](docs/BUILD.md#prepare-the-build-environment)。
+仓库通过 [mise.toml](mise.toml) 管理 JDK 21 LTS、Rust 1.97.1、Node.js 22、Android 命令行工具 17.0、CMake 和 Python。Android Studio 的 Gradle JDK 选择同一个 JDK 21。主应用最低 API 28，正式环境是 Android 9，较高版本用于测试。
 
-在运行下方 Gradle APK 构建前，确保 `java -version` 为 25 并先准备默认 ARM64 原生库：
+准备好主机 C/C++ 编译器后，在仓库根目录运行下列命令。已有 SDK 且包含 `cmdline-tools/17.0` 时，可先用 `mise link android-sdk@17.0 /已有的/Android/SDK` 复用。
 
 ```sh
-export JAVA_HOME=/path/to/jdk-25
-export ANDROID_HOME=/path/to/android-sdk
-export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-scripts/check_rust_android_native.sh
+mise trust
+mise install
+mise run build
+mise run test
 ```
+
+`mise run sdk` 准备 Platform-Tools、Android API 37 和 Build-Tools 36.0.0。`mise run ndk` 还会安装 NDK 28.2.13676358。首次安装按 sdkmanager 提示确认许可。`mise run build` 自动完成这些步骤，再构建并核验 ARM64 原生库，最后用 Gradle Wrapper 打包。`mise run architecture` 和 `mise run detekt` 运行静态检查。多 ABI 构建和原生库校验见[构建文档](docs/BUILD.md#prepare-rust-android-inputs)。
 
 **国内网络**：`repo.maven.apache.org` / `dl.google.com` 可能不可达，需在 `settings.gradle.kts` 或 `init.gradle` 里配镜像，否则首次同步会长时间卡住。
 

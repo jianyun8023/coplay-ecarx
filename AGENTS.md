@@ -8,7 +8,7 @@ Production targets Android 9 / API 28, ECARX 753 / Qualcomm 820A, with the vehic
 
 ## Checks
 
-Match local validation to the actual change:
+Use mise for JDK 21 LTS, Rust, Node, Android SDK/NDK, CMake and Python. From the repository root, `mise run build` builds the ARM64 debug APK and `mise run test` runs the Rust and Android JVM suites. Match local validation to the actual change:
 
 - Documentation, comments, credits and translation/string-only edits that do not change behavior, layout, resource keys/placeholders or build configuration need only `git diff --check` and a focused review of content, references, locale consistency and resource escaping. Do not launch full Gradle tests, lint, APK builds or native compilation for these changes; leave full validation to CI. Do not delay an explicitly requested commit or push while waiting for local full checks.
 - For code, behavior or build changes, run relevant local checks. Run the full suite locally only when concrete integration risk requires it, when investigating a CI failure, or when the user requests it.
@@ -17,8 +17,8 @@ Match local validation to the actual change:
 The full CI command from `.github/workflows/android.yml` is a reference, not a requirement for every delivery:
 
 ```sh
-./gradlew :shared:testDebugUnitTest :common:testDebugUnitTest \
-  :mobile:lintDebug :maphost:lintDebug \
+./gradlew :shared:testDebugUnitTest :mobile:testDebugUnitTest \
+  :mobile:lintDebug :maphost:lintDebug :shared:lintDebug \
   :mobile:assembleDebug :maphost:assembleDebug
 ```
 
@@ -50,8 +50,8 @@ The linked ownership guides describe production boundaries. Change one coherent 
 
 For behavior changes, run affected-module tests according to the Checks policy above. Track current acceptance and remaining work in [the acceptance matrix](docs/RUST_CORE_REMAINING.zh-CN.md), with links to supporting issues/PRs. Closed issues #96/#98/#99 preserve history; their closure does not establish every device/car acceptance item.
 
-Keep shared-only internal-owner contracts in `shared/src/testCoreInternal/kotlin`, included by shared JVM/androidTest source sets only. General `testCore` references and `testCoreShadows` remain available to common tests; do not make production internal APIs public to compile fixtures in unrelated modules.
+Keep shared-only internal-owner contracts in `shared/src/testCoreInternal/kotlin`, included by shared JVM/androidTest source sets only. General `testCore` references and `testCoreShadows` remain available to mobile tests; do not make production internal APIs public to compile fixtures in unrelated modules.
 
 Migrated production core facades require native, including protocols, pairing, NTP, session state, media queues/clocks/DSP, navigation/HUD and vehicle conversion. Keep independent Kotlin test references and an explicit required-core load failure at startup. Bouncy Castle and Concentus are test-only; hardware/SDK capability fallbacks have separate platform requirements. Source implementation and necessary compilation do not establish combined device acceptance.
 
-Rust sources live under `shared/src/main/rust/carplay-media/src/`: `protocols` (wire codecs/crypto/pairing/timing), `session` (lifecycle/recovery/deadlines/subscriptions), `media/audio` and `media/video` (media owners), `vehicle` (HID/vehicle/navigation/location), `platform` (JVM/NDK/shared stream lifetime), and `transport` (USBMUX/Lockdown/NCM). `lib.rs` only assembles these six namespaces. Keep an owner's private JNI module with that owner; do not add root compatibility re-exports, `#[path]` aliases, a catch-all utilities layer or split private state merely to relocate FFI. Preserve target-specific cfg, JNI/C ABI and existing public/private boundaries when moving code.
+Rust sources live under `native/src/`: `protocols` (wire codecs/crypto/pairing/timing), `session` (lifecycle/recovery/deadlines/subscriptions), `media/audio` and `media/video` (media owners), `vehicle` (HID/vehicle/navigation/location), `platform` (JVM/NDK/shared stream lifetime), and `transport` (USBMUX/Lockdown/NCM). `lib.rs` only assembles these six namespaces. Keep an owner's private JNI module with that owner; do not add root compatibility re-exports, `#[path]` aliases, a catch-all utilities layer or split private state merely to relocate FFI. Preserve target-specific cfg, JNI/C ABI and existing public/private boundaries when moving code.

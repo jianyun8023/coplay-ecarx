@@ -46,31 +46,28 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: jdx/mise-action@v3
         with:
-          toolchain: '1.97.1'
-          components: clippy, rustfmt
+          install_args: rust cmake python
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: shared/src/main/rust/carplay-media -> target
+          workspaces: native -> target
           key: ${{ runner.os }}-carplay-media-host
       - name: Rust Android provenance regression tests
         run: python3 -m unittest discover -s scripts -p 'test_rust_android_inputs.py'
       - name: Rust formatting
-        run: cargo fmt --manifest-path shared/src/main/rust/carplay-media/Cargo.toml --check
+        run: cargo fmt --manifest-path native/Cargo.toml --check
       - name: Rust core unit tests
-        run: cargo test --locked --lib --manifest-path shared/src/main/rust/carplay-media/Cargo.toml
+        run: cargo test --locked --lib --manifest-path native/Cargo.toml
       # Bug-level lints only (correctness/suspicious). The crate still carries style/complexity
       # warnings kept as tracked backlog; tighten to `-D warnings` after that cleanup lands.
       - name: Rust clippy (bug-level lints)
         run: >
           cargo clippy --locked --all-targets
-          --manifest-path shared/src/main/rust/carplay-media/Cargo.toml
+          --manifest-path native/Cargo.toml
           -- -D clippy::correctness -D clippy::suspicious
 
-  # Architecture contracts and Kotlin static analysis. Runs the detekt CLI on JDK 21: the Gradle daemon pins
-  # JDK 25 (gradle/gradle-daemon-jvm.properties) and detekt 1.23's embedded compiler rejects it.
   kotlin_static:
     needs: changes
     if: needs.changes.outputs.core == 'true'
@@ -78,22 +75,18 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: jdx/mise-action@v3
         with:
-          node-version: '22'
+          install_args: java node
       - name: Rust and Kotlin architecture rules
-        run: bash scripts/check_architecture.sh
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
+        run: mise run architecture
       - name: Cache detekt CLI
         uses: actions/cache@v4
         with:
           path: ~/.cache/detekt
           key: detekt-${{ runner.os }}-1.23.8
       - name: detekt (bug-level Kotlin rules)
-        run: bash scripts/run_detekt.sh
+        run: mise run detekt
       - name: Upload detekt report
         if: always()
         uses: actions/upload-artifact@v4
@@ -117,33 +110,24 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: jdx/mise-action@v3
         with:
-          toolchain: '1.97.1'
-          targets: ${{ matrix.target }}
-      - name: Cache Android NDK
-        uses: actions/cache@v4
-        continue-on-error: true
-        with:
-          path: /usr/local/lib/android/sdk/ndk/28.2.13676358
-          key: ndk-28.2.13676358-${{ runner.os }}
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: ndk;28.2.13676358
+          install_args: java rust android-sdk cmake python
+      - run: mise run ndk
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: shared/src/main/rust/carplay-media -> target
+          workspaces: native -> target
           key: ${{ runner.os }}-carplay-media-${{ matrix.target }}
       - name: Build and verify ${{ matrix.abi }} runtime library
         run: |
-          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" \
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$COPLAY_NDK_VERSION" \
           COPLAY_JNI_LIBS_DIR="$RUNNER_TEMP/rust-android-libs" \
             scripts/check_rust_android_native.sh ${{ matrix.abi }}
       - name: Verify checked-in prebuilt C JNI libraries
         if: matrix.abi == 'arm64-v8a'
         run: |
-          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" scripts/check_prebuilt_jni_libs.sh
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$COPLAY_NDK_VERSION" scripts/check_prebuilt_jni_libs.sh
 
       - name: Upload ${{ matrix.abi }} runtime library
         uses: actions/upload-artifact@v4
@@ -154,7 +138,7 @@ jobs:
 
   # The suite used to run every module in one serial job (~9-11 min, the pipeline's
   # critical path). Split it into parallel legs so the slowest module alone bounds the
-  # time: `common` (largest UI/Robolectric suite) runs alone, `shared` runs in
+  # time: `mobile` (largest UI/Robolectric suite) runs alone, `shared` runs in
   # the other leg. Each leg runs its test classes in two forked JVMs (TEST_FORKS;
   # Robolectric sandboxes each class, forks are isolated processes) while legs run
   # concurrently. Build cache is enabled so repeated compiles are reused across runs.
@@ -165,33 +149,27 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - leg: common
-            tasks: ':common:testDebugUnitTest'
+          - leg: mobile
+            tasks: ':mobile:testDebugUnitTest'
           - leg: shared
             tasks: ':shared:testDebugUnitTest'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: jdx/mise-action@v3
         with:
-          distribution: temurin
-          java-version: '25'
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: '1.97.1'
+          install_args: java rust android-sdk cmake python
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: shared/src/main/rust/carplay-media -> target
+          workspaces: native -> target
           key: ${{ runner.os }}-carplay-media-host
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools platforms;android-37.0 build-tools;36.0.0
+      - run: mise run sdk
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests (${{ matrix.leg }}; forked JVMs)
         env:
-          # Two forked JVMs let the large common suite use the runner's cores.
+          # Two forked JVMs let the large mobile suite use the runner's cores.
           TEST_FORKS: '2'
         run: >
           ./gradlew ${{ matrix.tasks }}
@@ -203,11 +181,11 @@ jobs:
           name: unit-test-reports-${{ matrix.leg }}
           path: |
             shared/build/reports/tests/
-            common/build/reports/tests/
-            common/build/reports/album-artwork-ui/
-            common/build/reports/foreground-layout-ui/
-            common/build/reports/open-source-ui/
-            common/build/reports/side-panel-ui/
+            mobile/build/reports/tests/
+            mobile/build/reports/album-artwork-ui/
+            mobile/build/reports/foreground-layout-ui/
+            mobile/build/reports/open-source-ui/
+            mobile/build/reports/side-panel-ui/
 
   # Non-blocking coverage (Kover). Deliberately not part of the required `check` aggregate:
   # it publishes trends without failing a PR on coverage thresholds.
@@ -219,27 +197,21 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: jdx/mise-action@v3
         with:
-          distribution: temurin
-          java-version: '25'
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: '1.97.1'
+          install_args: java rust android-sdk cmake python
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: shared/src/main/rust/carplay-media -> target
+          workspaces: native -> target
           key: ${{ runner.os }}-carplay-media-host
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools platforms;android-37.0 build-tools;36.0.0
+      - run: mise run sdk
       - uses: gradle/actions/setup-gradle@v4
-      - name: Kover coverage (shared + common)
+      - name: Kover coverage (shared + mobile)
         run: >
           ./gradlew
-          :shared:koverXmlReportDebug :common:koverXmlReportDebug
-          :shared:koverHtmlReportDebug :common:koverHtmlReportDebug
+          :shared:koverXmlReportDebug :mobile:koverXmlReportDebug
+          :shared:koverHtmlReportDebug :mobile:koverHtmlReportDebug
           --build-cache --stacktrace
       - name: Upload coverage reports
         if: always()
@@ -248,7 +220,7 @@ jobs:
           name: coverage-reports
           path: |
             shared/build/reports/kover/
-            common/build/reports/kover/
+            mobile/build/reports/kover/
           if-no-files-found: ignore
 
   build:
@@ -258,10 +230,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: jdx/mise-action@v3
         with:
-          distribution: temurin
-          java-version: '25'
+          install_args: java android-sdk python
       - uses: actions/download-artifact@v4
         with:
           pattern: rust-lib-*
@@ -275,14 +246,12 @@ jobs:
           test -s "$d/arm64-v8a-jni-symbols.txt"
       - name: Select verified Rust Android inputs for Gradle
         run: echo "COPLAY_JNI_LIBS_DIR=$RUNNER_TEMP/rust-android-libs" >> "$GITHUB_ENV"
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools platforms;android-37.0 build-tools;36.0.0
+      - run: mise run sdk
       - uses: gradle/actions/setup-gradle@v4
       - name: Lint, debug APKs and release optimization (parallel)
         run: >
           ./gradlew
-          :mobile:lintDebug :maphost:lintDebug :shared:lintDebug :common:lintDebug
+          :mobile:lintDebug :maphost:lintDebug :shared:lintDebug
           :mobile:assembleDebug :maphost:assembleDebug
           :mobile:minifyReleaseWithR8 :maphost:minifyReleaseWithR8
           --parallel --max-workers=4 --build-cache --configuration-cache --stacktrace

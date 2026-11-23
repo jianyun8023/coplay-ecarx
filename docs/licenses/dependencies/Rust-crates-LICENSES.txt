@@ -1,6 +1,6 @@
 Licenses of Rust crates used to build or linked into libcarplay_media.so
 (including locked build-only and target-specific dependencies)
-(shared/src/main/rust/carplay-media; versions pinned in Cargo.lock).
+(native; versions pinned in Cargo.lock).
 libopus_sys 0.3.3 (MIT) is listed below; its vendored libopus (BSD-3-Clause) notices are in Opus-COPYING.txt.
 
 ================================================================

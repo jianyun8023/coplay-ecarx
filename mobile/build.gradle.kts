@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
+    id("org.jetbrains.kotlinx.kover")
 }
 
 // Optional local-only inputs. An environment variable wins; otherwise a git-ignored `.env` at the
@@ -28,6 +29,10 @@ val localAuthenticationAssets = localInput("COPLAY_AUTH_ASSETS_DIR")
 val coplayAbis: List<String> = (providers.gradleProperty("coplayAbis").orNull ?: "arm64-v8a")
     .split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
+val mockitoAgent by configurations.creating {
+    isTransitive = false
+}
+
 android {
     namespace = "run.jianyun.coplay"
     compileSdk {
@@ -36,23 +41,19 @@ android {
 
     defaultConfig {
         applicationId = "run.jianyun.coplay"
-        minSdk = 24
+        minSdk = 28
         targetSdk = 37
         // CoPlay has its own release sequence.
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "run.jianyun.coplay.BluetoothMediaProbeInstrumentation"
-
     }
-
 
     localAuthenticationAssets?.let { sourceSets.getByName("main").assets.srcDir(it) }
 
     // Default ships a single ARM64 APK. ARMv7 (fallback) and x86_64 (emulator) are opt-in via
     // -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64; each split APK carries exactly one native
     // ABI, so the in-app updater selects the package that matches the device's own ABI.
-    // splits.abi owns the ABI selection here, so the inherited ndk.abiFilters must be cleared first.
-    defaultConfig.ndk.abiFilters.clear()
     splits {
         abi {
             isEnable = true
@@ -87,6 +88,24 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
     }
+    buildFeatures {
+        viewBinding = true
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // The UI suite covers several SDKs and locale-specific resource sandboxes. With Material 3
+        // resources loaded across multiple Robolectric SDK sandboxes, 4g gives a single warm test
+        // JVM ample headroom without paying repeated Robolectric sandbox startup penalties.
+        unitTests.all {
+            it.maxHeapSize = "4g"
+        }
+    }
+    // Baseline existing lint findings (vendor/RestrictedApi/UseKtx/SetTextI18n legacy) so CI
+    // gates only NEW regressions. Regenerate with `./gradlew :mobile:updateLintBaseline`.
+    lint {
+        baseline = file("lint-baseline.xml")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -97,10 +116,38 @@ android {
 base.archivesName = "CoPlay-v${android.defaultConfig.versionCode}"
 
 dependencies {
-    implementation(project(":common"))
     implementation(project(":shared"))
+    implementation(libs.androidx.activity)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.palette.ktx)
+    implementation(libs.google.material)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.exoplayer.hls)
+    implementation(libs.androidx.media3.ui)
+    implementation(libs.zxing.core)
+    testImplementation(libs.junit)
+    testImplementation("org.robolectric:robolectric:4.17")
+    val mockito = "org.mockito:mockito-core:5.20.0"
+    testImplementation(mockito)
+    mockitoAgent(mockito)
+    testImplementation(libs.jmdns)
+}
+
+abstract class MockitoAgentProvider : CommandLineArgumentProvider {
+    @get:Classpath
+    abstract val agentJar: ConfigurableFileCollection
+
+    override fun asArguments(): Iterable<String> = listOf("-javaagent:${agentJar.singleFile.absolutePath}")
+}
+
+tasks.withType<Test>().configureEach {
+    // Load instrumentation at startup; inline mocks must not rely on dynamic JVM attachment.
+    jvmArgumentProviders.add(objects.newInstance<MockitoAgentProvider>().apply {
+        agentJar.from(mockitoAgent)
+    })
 }
 
 // No implicit import. Only the two explicitly selected local runtime assets are allowed.

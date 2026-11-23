@@ -1,0 +1,191 @@
+<!-- The launcher inflates these RemoteViews with framework ImageViews. -->
+<LinearLayout xmlns:tools="http://schemas.android.com/tools"
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layout_margin="@dimen/widget_large_inset"
+    android:background="?attr/widgetCardFace"
+    android:orientation="vertical"
+    android:padding="@dimen/widget_large_padding">
+
+    <include layout="@layout/widget_navigation_header" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/widget_turn"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/widget_arrow"
+                android:layout_width="@dimen/widget_large_maneuver"
+                android:layout_height="@dimen/widget_large_maneuver"
+                android:contentDescription="@null"
+                tools:ignore="UseAppTint"
+                android:tint="?attr/coplayAccent" />
+
+            <TextView
+                android:id="@+id/widget_distance"
+                style="@style/WidgetLargeValue"
+                android:layout_marginTop="@dimen/widget_large_gap"
+                android:textSize="@dimen/widget_large_title"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_road"
+                style="@style/WidgetLargeValue"
+                android:layout_marginTop="4dp"
+                android:maxLines="2"
+                android:textSize="@dimen/widget_large_road"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/widget_illustration"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/widget_large_car" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_idle_title"
+        style="@style/WidgetLargeValue"
+        android:maxLines="2"
+        android:text="@string/widget_not_connected"
+        android:textSize="@dimen/widget_large_road"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_destination"
+        style="@style/WidgetLargeCaption"
+        android:layout_marginTop="4dp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/widget_trip"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/widget_large_gap"
+        android:background="?attr/coplayInnerGlassBackground"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="@dimen/widget_large_gap"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/widget_trip_arrival"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_trip_arrival_value"
+                style="@style/WidgetLargeValue" />
+
+            <TextView
+                style="@style/WidgetLargeCaption"
+                android:layout_marginTop="4dp"
+                android:text="@string/home_nav_metric_eta" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_trip_distance"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_trip_distance_value"
+                style="@style/WidgetLargeValue" />
+
+            <TextView
+                style="@style/WidgetLargeCaption"
+                android:layout_marginTop="4dp"
+                android:text="@string/home_nav_metric_distance" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_trip_time"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_trip_time_value"
+                style="@style/WidgetLargeValue" />
+
+            <TextView
+                style="@style/WidgetLargeCaption"
+                android:layout_marginTop="4dp"
+                android:text="@string/home_nav_metric_time" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_media"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/widget_large_gap"
+        android:background="?attr/coplayInnerGlassBackground"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="@dimen/widget_large_gap"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/widget_footer_icon"
+            android:layout_width="@dimen/widget_large_mark"
+            android:layout_height="@dimen/widget_large_mark"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_cp_music"
+            tools:ignore="UseAppTint"
+            android:tint="?attr/coplayAccent" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/widget_large_gap"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_playback_state"
+                style="@style/WidgetLargeCaption" />
+
+            <TextView
+                android:id="@+id/widget_footer_title"
+                style="@style/WidgetLargeValue" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_entry"
+        style="@style/WidgetLargeValue"
+        android:layout_marginTop="@dimen/widget_large_gap"
+        android:background="?attr/coplayPrimaryCtaBackground"
+        android:drawableStart="@drawable/ic_cp_link"
+        android:drawableEnd="@drawable/ic_cp_chevron_right"
+        android:drawableTint="?attr/coplayOnAccent"
+        android:gravity="center"
+        android:padding="@dimen/widget_large_gap"
+        android:text="@string/widget_open_coplay"
+        android:textColor="?attr/coplayOnAccent" />
+</LinearLayout>

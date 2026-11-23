@@ -12,7 +12,7 @@ test('architecture rules apply at their production source paths', t => {
   cpSync('sgconfig.yml', join(root, 'sgconfig.yml'));
   cpSync('config/architecture/rules', join(root, 'config/architecture/rules'), { recursive: true });
 
-  const core = 'shared/src/main/rust/carplay-media/src';
+  const core = 'native/src';
   const binding = 'external fun read(): Long';
   const loader = 'fun load() = System.loadLibrary("carplay_media")';
   const oracle = 'import org.concentus.OpusDecoder';
@@ -20,16 +20,16 @@ test('architecture rules apply at their production source paths', t => {
   const close = 'fn read(fd: i32) { unsafe { libc::close(fd); } }';
   const schedule = 'fn retry() { std::thread::sleep(delay); }';
   const cases = [
-    ['common/src/main/java/Host.kt', binding, 'dp-host-jni'],
+    ['mobile/src/main/kotlin/Binding.kt', binding, 'dp-host-jni'],
     ['samples/maphost/src/release/kotlin/Map.kt', binding, 'dp-host-jni'],
-    ['shared/src/main/java/Owner.kt', binding],
+    ['shared/src/main/kotlin/Owner.kt', binding],
     ['mobile/src/debug/kotlin/Host.kt', loader, 'dp-core-loader'],
-    ['shared/src/main/java/run/jianyun/coplay/airplay/NativeMedia.kt', loader],
-    ['common/src/main/kotlin/Host.kt', 'val hasCore = NativeMedia.available', 'dp-core-fallback'],
-    ['common/src/main/kotlin/Guard.kt', 'fun begin() { check(NativeMedia.available) }', 'dp-core-fallback'],
+    ['shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeMedia.kt', loader],
+    ['mobile/src/main/kotlin/Host.kt', 'val hasCore = NativeMedia.available', 'dp-core-fallback'],
+    ['mobile/src/main/kotlin/Guard.kt', 'fun begin() { check(NativeMedia.available) }', 'dp-core-fallback'],
     ['shared/src/main/kotlin/Codec.kt', oracle, 'dp-test-oracle'],
     ['shared/src/testCore/kotlin/Codec.kt', oracle],
-    ['common/src/test/kotlin/Host.kt', binding],
+    ['mobile/src/test/kotlin/Host.kt', binding],
     [`${core}/lib.rs`, 'pub use media::audio;', 'dp-rust-crate-root'],
     [`${core}/vehicle/mod.rs`, '#[path = "../old.rs"] mod compat;', 'dp-rust-module-path'],
     [`${core}/protocols/rtsp/mod.rs`, pointer, 'dp-rust-protocol-unsafe'],
@@ -48,7 +48,7 @@ test('architecture rules apply at their production source paths', t => {
     writeFileSync(join(root, file), source + '\n');
     if (rule) expected.push(`${file} ${rule}`);
   }
-  const scan = spawnSync('ast-grep', ['scan', '--json=compact', 'shared', 'common', 'mobile', 'samples'], {
+  const scan = spawnSync('ast-grep', ['scan', '--json=compact', 'native', 'shared', 'mobile', 'samples'], {
     cwd: root, encoding: 'utf8',
   });
   assert.ifError(scan.error);

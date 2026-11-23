@@ -33,6 +33,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
+        // The APK sets the vehicle floor at 28. Keep legacy adapter regression fixtures runnable.
         minSdk = 24
         consumerProguardFiles 'ambient-consumer-rules.pro'
         targetSdk = 37

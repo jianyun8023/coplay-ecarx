@@ -14,33 +14,20 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v3
+        with:
+          install_args: java rust android-sdk cmake python
       - name: Reject credential files in public source
         run: python3 scripts/check_public_tree.py
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: '1.97.1'
-          targets: aarch64-linux-android
       - name: Cache Rust build (ARM64 Android target)
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: shared/src/main/rust/carplay-media -> target
+          workspaces: native -> target
           key: ${{ runner.os }}-carplay-media-release
-      - name: Cache Android NDK
-        uses: actions/cache@v4
-        continue-on-error: true
-        with:
-          path: /usr/local/lib/android/sdk/ndk/28.2.13676358
-          key: ndk-28.2.13676358-${{ runner.os }}
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358
+      - run: mise run ndk
       - name: Build and verify Rust Android shared libraries
         run: |
-          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" \
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$COPLAY_NDK_VERSION" \
           COPLAY_JNI_LIBS_DIR="$RUNNER_TEMP/rust-android-libs" \
             scripts/check_rust_android_native.sh
       - name: Select verified Rust Android inputs for Gradle

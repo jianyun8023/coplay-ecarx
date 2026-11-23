@@ -7,7 +7,7 @@
         errorLine1="        val accepted = runCatching { adapter.enable() }.getOrDefault(false)"
         errorLine2="                                     ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
+            file="src/main/kotlin/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
             line="312"
             column="38"/>
     </issue>
@@ -18,7 +18,7 @@
         errorLine1="            adapter.bondedDevices.firstOrNull { it.address.equals(state.peerAddress, ignoreCase = true) }"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
+            file="src/main/kotlin/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
             line="439"
             column="13"/>
     </issue>
@@ -29,7 +29,7 @@
         errorLine1="                        synchronized(lock) { current() &amp;&amp; adapter.enable() }"
         errorLine2="                                                          ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
+            file="src/main/kotlin/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
             line="680"
             column="59"/>
     </issue>
@@ -40,7 +40,7 @@
         errorLine1="            adapter.bondedDevices.orEmpty()"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
+            file="src/main/kotlin/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
             line="809"
             column="13"/>
     </issue>
@@ -51,7 +51,7 @@
         errorLine1="                device.name?.contains(&quot;iPhone&quot;, ignoreCase = true) == true"
         errorLine2="                ~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
+            file="src/main/kotlin/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
             line="822"
             column="17"/>
     </issue>
@@ -62,7 +62,7 @@
         errorLine1="                            &quot;wireless selected Bluetooth target name=${device.name ?: &quot;unknown&quot;} &quot; +"
         errorLine2="                                                                       ~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/orchestration/CarPlayController.kt"
+            file="src/main/kotlin/run/jianyun/coplay/orchestration/CarPlayController.kt"
             line="2516"
             column="72"/>
     </issue>
@@ -73,7 +73,7 @@
         errorLine1="                adapter.address"
         errorLine2="                ~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/orchestration/CarPlayController.kt"
+            file="src/main/kotlin/run/jianyun/coplay/orchestration/CarPlayController.kt"
             line="3669"
             column="17"/>
     </issue>
@@ -84,7 +84,7 @@
         errorLine1="        wifiManager.startLocalOnlyHotspot(callback, main)"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
             line="224"
             column="9"/>
     </issue>
@@ -95,7 +95,7 @@
         errorLine1="            AudioRecord.Builder()"
         errorLine2="            ^">
         <location
-            file="src/main/java/run/jianyun/coplay/media/MicrophoneUplink.kt"
+            file="src/main/kotlin/run/jianyun/coplay/media/MicrophoneUplink.kt"
             line="141"
             column="13"/>
     </issue>
@@ -106,7 +106,7 @@
         errorLine1="            p2pManager.requestGroupInfo(current) { result.set(it); latch.countDown() }"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
             line="88"
             column="13"/>
     </issue>
@@ -117,7 +117,7 @@
         errorLine1="                            p2pManager.createGroup(p2pChannel, createActionListener(attempt, request))"
         errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
             line="248"
             column="29"/>
     </issue>
@@ -128,7 +128,7 @@
         errorLine1="                            p2pManager.createGroup(p2pChannel, config, createActionListener(attempt, request))"
         errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
             line="250"
             column="29"/>
     </issue>
@@ -139,7 +139,7 @@
         errorLine1="            p2pManager.requestGroupInfo(channel) { result.set(it); reply.countDown() }"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
             line="454"
             column="13"/>
     </issue>
@@ -150,7 +150,7 @@
         errorLine1="        p2pManager.requestGroupInfo(channel) {"
         errorLine2="        ^">
         <location
-            file="src/main/java/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
             line="665"
             column="9"/>
     </issue>
@@ -161,7 +161,7 @@
         errorLine1="            p2pManager.requestGroupInfo(channel) { current ->"
         errorLine2="            ^">
         <location
-            file="src/main/java/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
             line="875"
             column="13"/>
     </issue>
@@ -172,7 +172,7 @@
         errorLine1="        val bonded = adapter.bondedDevices.orEmpty()"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/orchestration/WirelessBluetoothConnection.kt"
+            file="src/main/kotlin/run/jianyun/coplay/orchestration/WirelessBluetoothConnection.kt"
             line="59"
             column="22"/>
     </issue>
@@ -183,7 +183,7 @@
         errorLine1="            device.name?.contains(&quot;iPhone&quot;, ignoreCase = true) == true"
         errorLine2="            ~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/orchestration/WirelessBluetoothConnection.kt"
+            file="src/main/kotlin/run/jianyun/coplay/orchestration/WirelessBluetoothConnection.kt"
             line="70"
             column="13"/>
     </issue>
@@ -194,7 +194,7 @@
         errorLine1="                    connectedIPhones.joinToString { &quot;${it.name ?: &quot;iPhone&quot;} (${it.address})&quot; },"
         errorLine2="                                                       ~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/orchestration/WirelessBluetoothConnection.kt"
+            file="src/main/kotlin/run/jianyun/coplay/orchestration/WirelessBluetoothConnection.kt"
             line="90"
             column="56"/>
     </issue>
@@ -205,7 +205,7 @@
         errorLine1="        val candidates = adapter.bondedDevices.orEmpty().filter { device ->"
         errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/orchestration/WirelessBluetoothConnection.kt"
+            file="src/main/kotlin/run/jianyun/coplay/orchestration/WirelessBluetoothConnection.kt"
             line="116"
             column="26"/>
     </issue>
@@ -216,7 +216,7 @@
         errorLine1="            device.name?.contains(&quot;iPhone&quot;, ignoreCase = true) == true &amp;&amp;"
         errorLine2="            ~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/orchestration/WirelessBluetoothConnection.kt"
+            file="src/main/kotlin/run/jianyun/coplay/orchestration/WirelessBluetoothConnection.kt"
             line="117"
             column="13"/>
     </issue>
@@ -227,7 +227,7 @@
         errorLine1="                        store.edit().putString(KEY_RESTORE_DIAGNOSTIC, diagnostic).commit()"
         errorLine2="                                                                                   ~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
+            file="src/main/kotlin/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
             line="265"
             column="84"/>
     </issue>
@@ -238,7 +238,7 @@
         errorLine1="                            .putBoolean(KEY_MEDIA_CONNECTED, remaining.first() in connected).commit()"
         errorLine2="                                                                                             ~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
+            file="src/main/kotlin/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
             line="776"
             column="94"/>
     </issue>
@@ -249,7 +249,7 @@
         errorLine1="            if (failed || message.startsWith(&quot;factoryNavigation restore=running&quot;)) editor.commit()"
         errorLine2="                                                                                          ~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxFactoryNavigationRestore.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxFactoryNavigationRestore.kt"
             line="170"
             column="91"/>
     </issue>
@@ -260,7 +260,7 @@
         errorLine1="                editor.putBoolean(MIGRATED, true).commit()"
         errorLine2="                                                  ~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/storage/LegacyPreferences.kt"
+            file="src/main/kotlin/run/jianyun/coplay/storage/LegacyPreferences.kt"
             line="115"
             column="51"/>
     </issue>
@@ -271,7 +271,7 @@
         errorLine1="        else prefs.edit().remove(&quot;confirmed&quot;).commit()"
         errorLine2="                                              ~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/P2pConfigurationMemory.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/P2pConfigurationMemory.kt"
             line="35"
             column="47"/>
     </issue>
@@ -282,7 +282,7 @@
         errorLine1="            config.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.WPA2_PSK)"
         errorLine2="                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/CarHotspotConfigWrite.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/CarHotspotConfigWrite.kt"
             line="152"
             column="45"/>
     </issue>
@@ -293,7 +293,7 @@
         errorLine1="            ManualHotspotSecurity.WPA2 -> saved.allowedKeyManagement.get(WifiConfiguration.KeyMgmt.WPA2_PSK) &amp;&amp;"
         errorLine2="                                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/CarHotspotConfigWrite.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/CarHotspotConfigWrite.kt"
             line="165"
             column="74"/>
     </issue>
@@ -304,7 +304,7 @@
         errorLine1="        ?.takeUnless { it == WifiManager.UNKNOWN_SSID || it.isEmpty() }"
         errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/ExistingWifiManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/ExistingWifiManager.kt"
             line="197"
             column="30"/>
     </issue>
@@ -315,7 +315,7 @@
         errorLine1="                        .invoke(builder, preferredChannel, SoftApConfiguration.BAND_5GHZ)"
         errorLine2="                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
             line="203"
             column="60"/>
     </issue>
@@ -326,7 +326,7 @@
         errorLine1="                        .invoke(builder, SoftApConfiguration.BAND_5GHZ)"
         errorLine2="                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
             line="208"
             column="42"/>
     </issue>
@@ -337,7 +337,7 @@
         errorLine1="        val wpa2 = keyManagement.get(WifiConfiguration.KeyMgmt.WPA2_PSK)"
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
             line="712"
             column="38"/>
     </issue>
@@ -348,7 +348,7 @@
         errorLine1="        val sae = keyManagement.get(WifiConfiguration.KeyMgmt.SAE)"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
             line="713"
             column="37"/>
     </issue>
@@ -359,7 +359,7 @@
         errorLine1="        val owe = keyManagement.get(WifiConfiguration.KeyMgmt.OWE)"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
             line="714"
             column="37"/>
     </issue>
@@ -370,7 +370,7 @@
         errorLine1="        val wpa2 = keyManagement.get(WifiConfiguration.KeyMgmt.WPA2_PSK)"
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/ManualHotspotManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/ManualHotspotManager.kt"
             line="380"
             column="38"/>
     </issue>
@@ -381,7 +381,7 @@
         errorLine1="        val sae = keyManagement.get(WifiConfiguration.KeyMgmt.SAE)"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/ManualHotspotManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/ManualHotspotManager.kt"
             line="381"
             column="37"/>
     </issue>
@@ -392,7 +392,7 @@
         errorLine1="                    failure.reason == WifiP2pManager.NO_PERMISSION || failure.reason == WifiP2pManager.P2P_UNSUPPORTED)) {"
         errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/P2pStartupRecovery.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/P2pStartupRecovery.kt"
             line="82"
             column="39"/>
     </issue>
@@ -403,7 +403,7 @@
         errorLine1="            if (lowLatency) keys[MediaFormat.KEY_LOW_LATENCY] = 1"
         errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/media/VideoDecoder.kt"
+            file="src/main/kotlin/run/jianyun/coplay/media/VideoDecoder.kt"
             line="538"
             column="34"/>
     </issue>
@@ -425,7 +425,7 @@
         errorLine1="                &quot;routeId=${currentTrack?.routedDevice?.id ?: -1} routeType=${currentTrack?.routedDevice?.type ?: -1} routeAddress=${currentTrack?.routedDevice?.address ?: &quot;none&quot;} &quot; +"
         errorLine2="                                                                                                                                                                ~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/media/AudioRenderer.kt"
+            file="src/main/kotlin/run/jianyun/coplay/media/AudioRenderer.kt"
             line="880"
             column="161"/>
     </issue>
@@ -436,7 +436,7 @@
         errorLine1="                val speaker = manager.availableCommunicationDevices"
         errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/media/CallSpeaker.kt"
+            file="src/main/kotlin/run/jianyun/coplay/media/CallSpeaker.kt"
             line="21"
             column="39"/>
     </issue>
@@ -447,7 +447,7 @@
         errorLine1="                if (!manager.setCommunicationDevice(speaker)) return null"
         errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/media/CallSpeaker.kt"
+            file="src/main/kotlin/run/jianyun/coplay/media/CallSpeaker.kt"
             line="23"
             column="30"/>
     </issue>
@@ -458,7 +458,7 @@
         errorLine1="                CallSpeaker { manager.clearCommunicationDevice() }"
         errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/media/CallSpeaker.kt"
+            file="src/main/kotlin/run/jianyun/coplay/media/CallSpeaker.kt"
             line="24"
             column="39"/>
     </issue>
@@ -469,7 +469,7 @@
         errorLine1="            val proposed = WifiConfiguration(current)"
         errorLine2="                           ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/CarHotspotBand.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/CarHotspotBand.kt"
             line="80"
             column="28"/>
     </issue>
@@ -480,7 +480,7 @@
         errorLine1="            val config = if (sdk == 28) WifiConfiguration(current!!).apply {"
         errorLine2="                                        ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/CarHotspotConfigWrite.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/CarHotspotConfigWrite.kt"
             line="81"
             column="41"/>
     </issue>
@@ -491,7 +491,7 @@
         errorLine1="                    if (original == null) original = WifiConfiguration(config)"
         errorLine2="                                                     ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/CarHotspotProbe.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/CarHotspotProbe.kt"
             line="57"
             column="54"/>
     </issue>
@@ -502,7 +502,7 @@
         errorLine1="                    val desired = WifiConfiguration(if (action == Action.RESTORE) backup else"
         errorLine2="                                  ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/CarHotspotProbe.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/CarHotspotProbe.kt"
             line="65"
             column="35"/>
     </issue>
@@ -513,7 +513,7 @@
         errorLine1="                val builder = SoftApConfiguration.Builder()"
         errorLine2="                                                  ~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
             line="189"
             column="51"/>
     </issue>
@@ -524,7 +524,7 @@
         errorLine1="                SoftApConfiguration.Builder::class.java.getMethod(&quot;setSsid&quot;, String::class.java)"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
             line="190"
             column="17"/>
     </issue>
@@ -535,7 +535,7 @@
         errorLine1="                SoftApConfiguration.Builder::class.java.getMethod(&quot;setPassphrase&quot;, String::class.java, Int::class.javaPrimitiveType)"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
             line="192"
             column="17"/>
     </issue>
@@ -546,7 +546,7 @@
         errorLine1="                    SoftApConfiguration.Builder::class.java.getMethod(&quot;setChannel&quot;, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
             line="202"
             column="21"/>
     </issue>
@@ -557,7 +557,7 @@
         errorLine1="                    SoftApConfiguration.Builder::class.java.getMethod(&quot;setBand&quot;, Int::class.javaPrimitiveType)"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
             line="207"
             column="21"/>
     </issue>
@@ -568,7 +568,7 @@
         errorLine1="                    WifiManager.LocalOnlyHotspotCallback::class.java).invoke(wifiManager, builder.build(), executor, callback)"
         errorLine2="                                                                                                  ~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt"
             line="212"
             column="99"/>
     </issue>
@@ -579,7 +579,7 @@
         errorLine1="            observed = publicTethering?.interfaces ?: legacyApInterfaces(),"
         errorLine2="                                        ~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/ManualHotspotInterfaces.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/ManualHotspotInterfaces.kt"
             line="53"
             column="41"/>
     </issue>
@@ -590,7 +590,7 @@
         errorLine1="    override fun close() { publicTethering?.close() }"
         errorLine2="                                            ~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/ManualHotspotInterfaces.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/ManualHotspotInterfaces.kt"
             line="135"
             column="45"/>
     </issue>
@@ -601,7 +601,7 @@
         errorLine1="            watcher?.stop()"
         errorLine2="                     ~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/telecom/PhoneAudioRoute.kt"
+            file="src/main/kotlin/run/jianyun/coplay/telecom/PhoneAudioRoute.kt"
             line="197"
             column="22"/>
     </issue>
@@ -612,7 +612,7 @@
         errorLine1="            val manager = Class.forName(&quot;android.os.ServiceManager&quot;)"
         errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
+            file="src/main/kotlin/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
             line="908"
             column="27"/>
     </issue>
@@ -623,7 +623,7 @@
         errorLine1="        val carType = Class.forName(CAR_CLASS)"
         errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxDayNight.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxDayNight.kt"
             line="297"
             column="23"/>
     </issue>
@@ -634,7 +634,7 @@
         errorLine1="        val listenerType = Class.forName(PROPERTY_LISTENER)"
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxDayNight.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxDayNight.kt"
             line="298"
             column="28"/>
     </issue>
@@ -645,7 +645,7 @@
         errorLine1="            Class.forName(&quot;android.cevt.dimsupportservice.DimSupportManager&quot;)"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxDimApi.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxDimApi.kt"
             line="152"
             column="13"/>
     </issue>
@@ -656,7 +656,7 @@
         errorLine1="        val listenerType = Class.forName(PROPERTY_LISTENER)"
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxVehicleSignalProbe.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSignalProbe.kt"
             line="46"
             column="28"/>
     </issue>
@@ -667,7 +667,7 @@
         errorLine1="        val created = Class.forName(CAR_CLASS)"
         errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxVehicleSignalProbe.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSignalProbe.kt"
             line="90"
             column="23"/>
     </issue>
@@ -678,7 +678,7 @@
         errorLine1="        val listenerType = Class.forName(PROPERTY_LISTENER)"
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxVehicleSpeedSource.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSpeedSource.kt"
             line="132"
             column="28"/>
     </issue>
@@ -689,7 +689,7 @@
         errorLine1="        val propertyCar = requireNotNull(Class.forName(CAR).getMethod(&quot;createCar&quot;, Context::class.java,"
         errorLine2="                                         ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxVehicleSpeedSource.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSpeedSource.kt"
             line="164"
             column="42"/>
     </issue>
@@ -700,7 +700,7 @@
         errorLine1="            runCatching { properties.javaClass.getMethod(&quot;unregisterListener&quot;, Class.forName(PROPERTY_LISTENER)).invoke(properties, listener) }"
         errorLine2="                                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxVehicleSpeedSource.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSpeedSource.kt"
             line="208"
             column="80"/>
     </issue>
@@ -711,7 +711,7 @@
         errorLine1="            val type = Class.forName(&quot;android.net.wifi.WifiManager\$SoftApCallback&quot;)"
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/LocalOnlyHotspotRadioInfo.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotRadioInfo.kt"
             line="37"
             column="24"/>
     </issue>
@@ -722,7 +722,7 @@
         errorLine1="            invokePlatform(service, Class.forName(&quot;android.net.IConnectivityManager&quot;), context.packageName, enabled, response)"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/ManualHotspotControl.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/ManualHotspotControl.kt"
             line="234"
             column="37"/>
     </issue>
@@ -733,7 +733,7 @@
         errorLine1="                runCatching { Class.forName(&quot;android.net.IConnectivityManager&quot;) }"
         errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/PlatformTetheringStart.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/PlatformTetheringStart.kt"
             line="51"
             column="31"/>
     </issue>
@@ -744,7 +744,7 @@
         errorLine1="            val binder = Class.forName(&quot;android.os.ServiceManager&quot;)"
         errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/PlatformTetheringStart.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/PlatformTetheringStart.kt"
             line="125"
             column="26"/>
     </issue>
@@ -755,7 +755,7 @@
         errorLine1="            Class.forName(&quot;android.net.IConnectivityManager\$Stub&quot;)"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/PlatformTetheringStart.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/PlatformTetheringStart.kt"
             line="127"
             column="13"/>
     </issue>
@@ -766,7 +766,7 @@
         errorLine1="            val service = ConnectivityManager::class.java.getDeclaredField(&quot;mService&quot;)"
         errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/ManualHotspotControl.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/ManualHotspotControl.kt"
             line="231"
             column="27"/>
     </issue>
@@ -777,7 +777,7 @@
         errorLine1="            val service = ConnectivityManager::class.java.getDeclaredField(&quot;mService&quot;)"
         errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/PlatformTetheringStart.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/PlatformTetheringStart.kt"
             line="115"
             column="27"/>
     </issue>
@@ -799,7 +799,7 @@
         errorLine1="        val attributes = AudioAttributes.Builder().setContentType(content)"
         errorLine2="                                                                  ~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/media/NavigationAudioAttributes.kt"
+            file="src/main/kotlin/run/jianyun/coplay/media/NavigationAudioAttributes.kt"
             line="9"
             column="67"/>
     </issue>
@@ -810,7 +810,7 @@
         errorLine1="                    adapter.getProfileConnectionState(profile) == BluetoothProfile.STATE_CONNECTED"
         errorLine2="                                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/orchestration/WirelessBluetoothConnection.kt"
+            file="src/main/kotlin/run/jianyun/coplay/orchestration/WirelessBluetoothConnection.kt"
             line="243"
             column="67"/>
     </issue>
@@ -854,7 +854,7 @@
         errorLine1="        else appContext.registerReceiver(receiver, IntentFilter(AMAP_ACTION))"
         errorLine2="             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxDayNight.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxDayNight.kt"
             line="230"
             column="14"/>
     </issue>
@@ -865,7 +865,7 @@
         errorLine1="        else context.registerReceiver(receiver, filter)"
         errorLine2="             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxKeyBroadcasts.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxKeyBroadcasts.kt"
             line="73"
             column="14"/>
     </issue>
@@ -876,7 +876,7 @@
         errorLine1="        else context.registerReceiver(receiver, filter)"
         errorLine2="             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxKeyBroadcasts.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxKeyBroadcasts.kt"
             line="91"
             column="14"/>
     </issue>
@@ -887,7 +887,7 @@
         errorLine1="                else app.registerReceiver(receiver, IntentFilter(READY))"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxSwKeyIntercept.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxSwKeyIntercept.kt"
             line="126"
             column="22"/>
     </issue>
@@ -898,7 +898,7 @@
         errorLine1="            appContext.registerReceiver(receiver, filter)"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/transport/IphoneUsbHost.kt"
+            file="src/main/kotlin/run/jianyun/coplay/transport/IphoneUsbHost.kt"
             line="388"
             column="13"/>
     </issue>
@@ -909,7 +909,7 @@
         errorLine1="            context.registerReceiver(receiver, filter, senderPermission(context), null)"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/transport/UsbPermissionBroadcast.kt"
+            file="src/main/kotlin/run/jianyun/coplay/transport/UsbPermissionBroadcast.kt"
             line="21"
             column="13"/>
     </issue>
@@ -920,7 +920,7 @@
         errorLine1="                reassert = worker.scheduleAtFixedRate("
         errorLine2="                           ^">
         <location
-            file="src/main/java/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
+            file="src/main/kotlin/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
             line="644"
             column="28"/>
     </issue>
@@ -931,7 +931,7 @@
         errorLine1="        Executors.newSingleThreadScheduledExecutor { runnable ->"
         errorLine2="        ^">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxHudBridge.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxHudBridge.kt"
             line="414"
             column="9"/>
     </issue>
@@ -942,7 +942,7 @@
         errorLine1="                adapter.address"
         errorLine2="                ~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/orchestration/CarPlayController.kt"
+            file="src/main/kotlin/run/jianyun/coplay/orchestration/CarPlayController.kt"
             line="3669"
             column="17"/>
     </issue>
@@ -953,7 +953,7 @@
         errorLine1="        val id = runCatching { Settings.Secure.getString(appContext.contentResolver, Settings.Secure.ANDROID_ID) }"
         errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
+            file="src/main/kotlin/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
             line="65"
             column="32"/>
     </issue>
@@ -964,7 +964,7 @@
         errorLine1="    private var session: Session? = null"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
+            file="src/main/kotlin/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt"
             line="97"
             column="5"/>
     </issue>
@@ -975,7 +975,7 @@
         errorLine1="    private var context: Context? = null"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/run/jianyun/coplay/hud/EcarxHudBridge.kt"
+            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxHudBridge.kt"
             line="157"
             column="5"/>
     </issue>

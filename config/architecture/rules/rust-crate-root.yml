@@ -1,7 +1,7 @@
 id: dp-rust-crate-root
 language: Rust
 severity: error
-files: [shared/src/main/rust/carplay-media/src/lib.rs]
+files: [native/src/lib.rs]
 rule:
   kind: source_file
   has:

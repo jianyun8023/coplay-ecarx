@@ -16,11 +16,11 @@ The bplist, control-cipher, HID and pair-verify primitive tests reuse LIVI's pro
 
 ## Home and settings UI
 
-`common/src/main/java/run/jianyun/coplay/CoPlayActivity.kt` adapts the palette, visual arrangement and interface copy of the [DiAuto project](https://github.com/shihabal3amri/DiAuto). DiAuto's source is licensed under AGPL version 3. The UI file is marked AGPL-3.0-only; its license text is included in `docs/licenses/DiAuto-AGPL-3.0.txt`.
+`mobile/src/main/kotlin/run/jianyun/coplay/CoPlayActivity.kt` adapts the palette, visual arrangement and interface copy of the [DiAuto project](https://github.com/shihabal3amri/DiAuto). DiAuto's source is licensed under AGPL version 3. The UI file is marked AGPL-3.0-only; its license text is included in `docs/licenses/DiAuto-AGPL-3.0.txt`.
 
 ## CoPlay icon
 
-CoPlay uses original vector artwork in `common/src/main/res/drawable/ic_coplay.xml` and its
+CoPlay uses original vector artwork in `mobile/src/main/res/drawable/ic_coplay.xml` and its
 adaptive launcher resources. The historical DiPlay artwork was distributed as `ic_carplay.png`.
 CarPlay is an Apple Inc. mark.
 
@@ -100,7 +100,7 @@ for AES-128-CTR. Their additional locked dependencies are `cipher 0.4.4`, `crypt
 These nine crate notices use MIT, choosing the MIT option where dual-licensed. Their unmodified
 upstream license texts and copyrights, source archive checksums and revision links are retained in
 [the same license bundle](licenses/dependencies/Rust-crates-LICENSES.txt); exact package versions and
-registry checksums are fixed in [Cargo.lock](../shared/src/main/rust/carplay-media/Cargo.lock).
+registry checksums are fixed in [Cargo.lock](../native/Cargo.lock).
 
 ## Experimental authentication data
 

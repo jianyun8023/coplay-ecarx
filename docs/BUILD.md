@@ -13,8 +13,7 @@ Select `mobile` to build the main CoPlay app.
 | `:mobile` | Main CoPlay app for Android head units | `mobile/build/outputs/apk/debug/CoPlay-v<versionCode>-<abi>-debug.apk` |
 | `:maphost` | Sample application that displays a map from CoPlay | `samples/maphost/build/outputs/apk/debug/maphost-debug.apk` |
 
-The `:common` and `:shared` modules are libraries.
-The main app uses them; the other applications do not package the Rust core.
+The main app owns the Android UI and depends on `:shared` for the platform adapters and the Rust core in `native/`. The map host is a separate sample APK.
 
 If the installed app is **CoPlay map host**, you selected `:maphost` or its APK.
 Build `:mobile` and select its `arm64-v8a` APK for the production target.
@@ -24,9 +23,13 @@ Use the module name in each build command to select the required application.
 
 ## Prepare the build environment
 
-Install these tools:
+From the repository root, run `mise trust` and `mise install`. The project declares JDK 21, Rust, Node, Android command-line tools 17.0, CMake and Python in [mise.toml](../mise.toml). `mise run build` installs the Android platform and NDK as needed and builds the ARM64 debug APK. `mise run test` prepares the Android platform and runs Rust and JVM tests. On first use, sdkmanager prompts for any required SDK licenses.
 
-- JDK 25.
+To reuse an existing SDK that already contains `cmdline-tools/17.0`, run `mise link android-sdk@17.0 /absolute/path/to/android-sdk` before `mise install`. The plugin exports `ANDROID_HOME` for the selected SDK. Use `mise exec --` for individual commands if shell activation is disabled.
+
+The production head unit runs Android 9 (API 28), the minimum supported by the main APK. The shared library retains API 24 for isolated adapter regression tests. Newer Android versions can be used to test the main app. Build prerequisites:
+
+- JDK 21.
 - Android SDK Platform 37 (`platforms;android-37.0`).
 - Android SDK Build-Tools 36.0.0.
 - Android SDK Platform-Tools.
@@ -44,13 +47,11 @@ The test fixtures cannot catch a misspelled vendor method. To check the adapters
 See [the SDK context](ECARX_SDK_CONTEXT.zh-CN.md) for the runtime contract and remaining provenance limits.
 
 1. Open the repository root in Android Studio.
-2. Install the Android SDK packages with **Tools → SDK Manager**.
-3. Set **Gradle JDK** to JDK 25 in the Android Studio Gradle settings.
+2. Run `mise run ndk` to install the Android components, then select the SDK directory printed by `mise where android-sdk`.
+3. Set **Gradle JDK** to the directory printed by `mise exec -- printenv JAVA_HOME`.
 4. Wait for Gradle sync to finish.
 
-For a terminal build, set `JAVA_HOME` to your JDK 25 directory.
-Set `ANDROID_HOME` to your Android SDK directory.
-You can also specify the SDK directory in the root `local.properties` file:
+If the root `local.properties` specifies `sdk.dir`, point it at the same SDK as mise. For example:
 
 ```properties
 sdk.dir=/absolute/path/to/Android/sdk
@@ -60,10 +61,10 @@ Keep `local.properties` outside Git.
 Check the Java version before the build:
 
 ```sh
-java -version
+mise exec -- java -version
 ```
 
-The output must identify Java 25.
+The output must identify Java 21.
 On Windows, use `gradlew.bat` in place of `./gradlew` in the commands below.
 The native Android build scripts use Linux/macOS NDK host directories. For Windows Gradle builds,
 use the matching ARM64 (or requested ABI) libraries and receipts from Android checks, or build them on Linux/macOS,
@@ -144,8 +145,8 @@ Select the APK from the `mobile` output directory.
 Run the Rust core unit tests, then the Android/JVM tests, lint checks, and main debug build:
 
 ```sh
-cargo test --locked --lib --manifest-path shared/src/main/rust/carplay-media/Cargo.toml
-./gradlew :shared:testDebugUnitTest :common:testDebugUnitTest :mobile:lintDebug :mobile:assembleDebug
+cargo test --locked --lib --manifest-path native/Cargo.toml
+./gradlew :shared:testDebugUnitTest :mobile:testDebugUnitTest :mobile:lintDebug :mobile:assembleDebug
 ```
 
 Check that Gradle reports `BUILD SUCCESSFUL`.
@@ -165,7 +166,7 @@ directory through `COPLAY_JNI_LIBS_DIR`. The source-only workflow uses `.native/
 None of these workflows overwrites the checked-in Rust libraries or depends on byte-for-byte
 equality with them.
 Shared-only contracts that access internal core owners live in `shared/src/testCoreInternal/kotlin`
-and are included only in shared JVM/Android tests. Common tests reuse the general test references and
+and are included only in shared JVM/Android tests. Mobile tests reuse the general test references and
 real-host JNI shadows without compiling those internal contracts.
 For the complete CI procedure, see [the Android workflow](../.github/workflows/android.yml).
 That workflow checks and builds the `mobile` and `maphost` applications,
@@ -222,7 +223,7 @@ Keep the keystore and passwords outside Git.
 Run the release checks and build:
 
 ```sh
-./gradlew :shared:testDebugUnitTest :common:testDebugUnitTest :mobile:lintRelease :mobile:assembleRelease
+./gradlew :shared:testDebugUnitTest :mobile:testDebugUnitTest :mobile:lintRelease :mobile:assembleRelease
 ```
 
 The default output is a single ARM64 APK under `mobile/build/outputs/apk/release/`:
@@ -297,8 +298,8 @@ archive does not establish correspondence for extracted native binaries.
 | --- | --- |
 | Installed app is CoPlay map host | Select `mobile` in Android Studio. Build and install the APK from the `mobile` output directory. |
 | Gradle cannot find the Android SDK | Set `ANDROID_HOME` or the `sdk.dir` value in `local.properties`. |
-| A required SDK or NDK package is absent | Install the listed package with SDK Manager. |
-| Java or Gradle JDK version is incorrect | Set the terminal JDK and Android Studio Gradle JDK to Java 25. |
+| A required SDK or NDK package is absent | Run `mise run ndk` from the repository root. |
+| Java or Gradle JDK version is incorrect | Set the terminal JDK and Android Studio Gradle JDK to Java 21. |
 | Source APK cannot start standalone CarPlay | Supply runtime authentication assets. Use `:mobile:assembleStandaloneDebug`. |
 | Standalone task reports missing authentication files | Check the external directory path and both required files. |
 | Android rejects an app update | Use the same application ID and signing key as the installed app. |
