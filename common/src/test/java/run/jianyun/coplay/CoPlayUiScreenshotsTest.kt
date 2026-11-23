@@ -11,6 +11,7 @@ import android.graphics.Rect
 import android.graphics.Shader
 import android.os.Looper
 import android.os.Build
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.View
 import android.view.ViewGroup
@@ -41,6 +42,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemProperties
 import org.robolectric.util.ReflectionHelpers
 import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.connection.ConnectionPhase
@@ -520,6 +522,35 @@ class CoPlayUiScreenshotsTest {
     ) {
         fun captureName(state: String) =
             "api${Build.VERSION.SDK_INT}-$locale-${appearance.key}-1920x$height-font$fontScale-$state.png"
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun connectionArtMatchesTheVehicleAndThemeInTheDockedHome() {
+        startConnectedSession()
+        for (appearance in listOf(AppAppearance.LIGHT, AppAppearance.DARK)) {
+            val day = appearance == AppAppearance.LIGHT
+            val cases = listOf(
+                Triple("128", "01", if (day) R.drawable.art_home_car_01_light else R.drawable.art_home_car_01_dark),
+                Triple("133", "05", if (day) R.drawable.art_home_car_05_light else R.drawable.art_home_car_05_dark),
+                Triple("", "unknown", if (day) R.drawable.art_home_car_light else R.drawable.art_home_car_dark),
+            )
+            val viewport = HomeViewport("zh-rCN", appearance, 944, 1f)
+            for ((config, model, resource) in cases) {
+                ShadowSystemProperties.override("persist.device.car.config.01.cache", config)
+                withHomeViewport(viewport) { _, root ->
+                    layout(root, 1920, viewport.height)
+                    val card = root.findViewById<LinearLayout>(R.id.heroCard)
+                    capture(card, File(phase2Output, viewport.captureName("vehicle-$model")))
+                    val introduction = card.getChildAt(0)
+                    val car = (introduction.background as LayerDrawable).getDrawable(0)
+                    assertEquals(resource, shadowOf(car).createdFromResId)
+                    assertEquals(introduction.height, car.bounds.bottom)
+                    assertEquals(introduction.width, car.bounds.right)
+                    assertHitTarget(root.findViewById(R.id.homePrimaryButton))
+                }
+            }
+        }
     }
 
     @Test

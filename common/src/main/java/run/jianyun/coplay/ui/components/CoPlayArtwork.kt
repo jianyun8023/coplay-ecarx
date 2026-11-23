@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
 import run.jianyun.coplay.CoPlayPalette
+import run.jianyun.coplay.EcarxVehicleModel
 import run.jianyun.coplay.host.R
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import kotlin.math.roundToInt
@@ -49,7 +50,12 @@ internal object CoPlayArtwork {
     }
 
     fun connectionIllustration(context: Context, palette: CoPlayPalette, widthFraction: Float): Drawable {
-        val car = if (palette.systemBarIconsAreDark) R.drawable.art_home_car_light else R.drawable.art_home_car_dark
+        val light = palette.systemBarIconsAreDark
+        val car = when (EcarxVehicleModel.read()) {
+            EcarxVehicleModel.LYNK_CO_01 -> if (light) R.drawable.art_home_car_01_light else R.drawable.art_home_car_01_dark
+            EcarxVehicleModel.LYNK_CO_05 -> if (light) R.drawable.art_home_car_05_light else R.drawable.art_home_car_05_dark
+            EcarxVehicleModel.UNKNOWN -> if (light) R.drawable.art_home_car_light else R.drawable.art_home_car_dark
+        }
         val image = context.getDrawable(car)!!
         return object : LayerDrawable(arrayOf(image)) {
             override fun getMinimumWidth() = 0

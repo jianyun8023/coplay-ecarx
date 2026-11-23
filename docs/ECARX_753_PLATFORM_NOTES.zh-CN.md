@@ -17,7 +17,7 @@
 
 | 项 | 值 | 来源 |
 | --- | --- | --- |
-| 车型 | 2021 款领克 01（内部代号 DCY11） | 实车记录 |
+| 车型 | 2021 款领克 01，车辆配置字 1 为 128（CX11）；这台车使用 dcy11 固件 | 实车记录；2026-11-23 与领克 05 对照，见下文 |
 | 车机 | 亿咖通（ECARX）753，高通 820A | 实车记录 |
 | 系统 | Android 9（API 28） | 实车 dumpsys |
 | 固件标记 | `WifiServiceImpl.checkAndStartWifi` 跳过 `"dcy11"`，其他车机行为以此为界 | 固件反编译 |
@@ -46,10 +46,13 @@
 
 厂商类全部在车机系统镜像里，APK 不打包、不编译依赖任何厂商 JAR；单测用 `src/test` 内自写的最小接口夹具。可选的 `EcarxAdaptapiAbiTest` 用 `-PecarxAdaptapiJar=<path>` 指定仓库外 JAR 核对方法签名，不给路径就跳过。
 
+**首页车型配图（2026-11-23）**　01 和 05 的实车样本都出现了 `ro.product.name=dcy11_a1`。两车的厂商 `DeviceImpl` 均记录了配置字 1 的实际值。01 在 `logs/cap-v104-20261031-session1` 和 `logs/cap-v150-20261114-session1/prior-build/full.log` 中读到 128。车主确认的 05 在 `车机研究_20261104.zip` 的 `car_verify.log` 和 `SPP双端日志包_20261105.zip` 的 `car_spp4.log` 中读到 133。固件枚举 `vendor.cevt.hardware.automotive.vehicle.geely.V2_0.CarConfig1Values` 将 128 定义为 CX11、133 定义为 DCY11。上述对应关系只用于选择首页装饰图。两款车上安装新版后的切图效果仍待实车核验。
+
 ## 3. 使用的厂商接口与系统面
 
 | 子系统 | 接口 / 载体 | 访问方式 | 代码 | 出处 |
 | --- | --- | --- | --- | --- |
+| 首页车型配图 | `persist.device.car.config.01.cache`，128 对应样本领克 01，133 对应样本领克 05 | 非紧凑首页建树时只读系统属性。缺失、读取失败或其他取值均显示通用车图 | `EcarxVehicleModel`、`CoPlayArtwork` | 2026-11-23 两款实车采集与原厂枚举对照，见第 2 节 |
 | 仪表导航（DIM） | `INaviInteraction`：`updateNavigationInfo`（15 个 getter 的 `INavigationInfo`）、`updateTurnByTurnArrow(int/String/Bitmap)`、`updateDistanceToDestination`、`updateDistanceToNextGuidancePoint`、`updateETA`、`updateNextGuidancePointName`、`updateLaneInfo(ILaneInfo[])`、`notifyTurnByTurnStarted/Stopped` | 反射 + 动态代理，每 1 s 一次与原厂投屏工具相同的调用序列 | `EcarxHudBridge`、`EcarxDimApi` | 原厂投屏工具与 `ecarx.naviservice` 反编译 |
 | 仪表箭头编号 | 101–143 有图标；与原厂 amap 映射重合处逐点一致（102 左、103 右、108 掉头、109 直行、111/112 环岛、115 终点、101 起点） | `updateTurnByTurnArrow(int)`，缺失时退 SVG 字符串或本地位图 | `EcarxArrowCode` | `ecarx.naviservice` smali + 另一移植项目实车扫描 |
 | 仪表回调 | `DimInteraction$IInteractionCallback`、`INaviInteraction$INavigationInteractionCallback`；方控 `onDoInteractionAction(2, null)` 是原厂 `stopNavi()`，即退出路线请求 | 注册后接收仪表侧请求 | `EcarxDimApi` | 原厂 `NaviDashboardManager` |
