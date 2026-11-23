@@ -1600,7 +1600,7 @@ class EcarxLaneGuidanceFlowTest {
         } finally {
             NavigationOutputs.endNow()
             awaitOutputWorker()
-            set("serviceOutput", null)
+            setBridgeField("serviceOutput", null)
         }
     }
 

@@ -591,6 +591,13 @@
     <string name="settings_cluster_output">仪表输出方式</string>
     <string name="settings_cluster_output_direct">直连仪表</string>
     <string name="settings_cluster_output_service">导航服务</string>
+    <string name="cluster_service_available">建议选择导航服务，由车机协调 CoPlay 和原车导航的仪表输出。</string>
+    <string name="cluster_service_no_interface">未检测到兼容的导航服务接口，建议选择直连仪表。</string>
+    <string name="cluster_service_permission">CoPlay 缺少使用导航服务的权限，建议选择直连仪表。</string>
+    <string name="cluster_service_paused">CoPlay 已为直连导航临时停用导航服务，结束导航后会重新检测。</string>
+    <string name="cluster_service_disabled">导航服务已停用，可启用服务或选择直连仪表。</string>
+    <string name="cluster_service_no_lease">本次连接未取得或已失去仪表输出权，重新连接后可再试。</string>
+    <string name="cluster_service_unavailable">本次连接无法使用导航服务，可重新连接或选择直连仪表。</string>
     <string name="settings_cluster_map_mode">仪表地图</string>
     <string name="settings_cluster_map_off">关闭</string>
     <string name="settings_cluster_map_guidance">导航时显示</string>

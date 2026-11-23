@@ -13,7 +13,7 @@ import android.os.Process
 import android.util.Log
 
 object EcarxFactoryNavigationRestore {
-    private const val PACKAGE_NAME = "ecarx.naviservice"
+    private const val PACKAGE_NAME = NavigationServiceAvailability.PACKAGE_NAME
     private const val SERVICE_CLASS = "ecarx.naviservice.service.NaviService"
     private const val PREFS = PreferenceFiles.RUNTIME
     private const val KEY_OWNED = "owned"
@@ -88,9 +88,12 @@ object EcarxFactoryNavigationRestore {
         }
     }
 
+    internal fun ownsPause(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_OWNED, false)
+
     @Synchronized
     fun state(context: Context): String {
-        val owned = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_OWNED, false)
+        val owned = ownsPause(context)
         val setting = runCatching { context.packageManager.getApplicationEnabledSetting(PACKAGE_NAME) }.getOrNull()
         return "$lastResult; owned=$owned setting=$setting pending=${pending != null} async=$lastAsyncResult"
     }
@@ -160,7 +163,7 @@ object EcarxFactoryNavigationRestore {
         return message
     }
 
-    private fun isDisabled(state: Int): Boolean =
+    internal fun isDisabled(state: Int): Boolean =
         state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ||
             state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
             state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED

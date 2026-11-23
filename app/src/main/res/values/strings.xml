@@ -616,6 +616,13 @@
     <string name="settings_cluster_output">Instrument output</string>
     <string name="settings_cluster_output_direct">Direct</string>
     <string name="settings_cluster_output_service">Navigation service</string>
+    <string name="cluster_service_available">Navigation service is recommended so the vehicle can coordinate instrument output for CoPlay and factory navigation.</string>
+    <string name="cluster_service_no_interface">No compatible navigation service interface found. Direct is recommended.</string>
+    <string name="cluster_service_permission">CoPlay lacks permission to use the navigation service. Direct is recommended.</string>
+    <string name="cluster_service_paused">CoPlay paused the navigation service for direct guidance. Availability will be checked again when guidance ends.</string>
+    <string name="cluster_service_disabled">The navigation service is disabled. Enable it or choose Direct.</string>
+    <string name="cluster_service_no_lease">CoPlay has no instrument output lease for this connection. Reconnect to try again.</string>
+    <string name="cluster_service_unavailable">The navigation service is unavailable for this connection. Reconnect or choose Direct.</string>
     <string name="settings_cluster_map_mode">Instrument map</string>
     <string name="settings_cluster_map_off">Off</string>
     <string name="settings_cluster_map_guidance">When navigating</string>

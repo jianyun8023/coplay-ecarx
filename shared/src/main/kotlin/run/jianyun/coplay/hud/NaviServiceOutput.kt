@@ -17,12 +17,10 @@ import ecarx.naviservice.external.INaviExternalSource
 import ecarx.naviservice.external.INaviExternalSourceRegistry
 import java.util.concurrent.CountDownLatch
 
-/** Implemented by the host application. The service uses this target for a navigation-card tap. */
 interface NavigationWindowProvider {
     fun navigationWindow(): Intent
 }
 
-/** Desired output for the selected phone session. Null withdraws all demand for the instrument. */
 internal data class ServiceClusterFrame(
     val routeActive: Boolean,
     val guidance: EcarxDimApi.Guidance?,
@@ -31,7 +29,6 @@ internal data class ServiceClusterFrame(
     val showMap: Boolean,
 )
 
-/** One phone session. All Binder calls and lease transitions are serialized off the phone and UI threads. */
 internal class NaviServiceOutput(
     private val app: Context,
     private val ownershipChanged: (NaviServiceOutput) -> Unit,
@@ -48,6 +45,8 @@ internal class NaviServiceOutput(
     @Volatile var granted = false
         private set
     @Volatile var status = "idle"
+        private set
+    @Volatile var issue: NavigationServiceAvailability? = null
         private set
     private var latest: ServiceClusterFrame? = null
     private var sent: ServiceClusterFrame? = null
@@ -67,7 +66,6 @@ internal class NaviServiceOutput(
         }
     }
 
-    /** Called on the navigation worker before the next output may initialize its writer. */
     fun close() {
         val released = CountDownLatch(1)
         io.post {
@@ -91,12 +89,12 @@ internal class NaviServiceOutput(
         private val source = app.packageName
         private val callback = object : INaviExternalSource.Stub() {
             override fun onRevoked(reason: Int, graceMs: Int) {
-                io.post { fail("revoked reason=$reason") }
+                io.post { fail("revoked reason=$reason", NavigationServiceAvailability.LEASE_UNAVAILABLE) }
             }
 
             override fun onOwnershipChanged(state: Int, generation: Long) {
                 if (state != 2) io.post {
-                    if (generation == this@Lease.generation) fail("ownership lost")
+                    if (generation == this@Lease.generation) fail("ownership lost", NavigationServiceAvailability.LEASE_UNAVAILABLE)
                 }
             }
 
@@ -111,7 +109,6 @@ internal class NaviServiceOutput(
                 if (connection !== this@Lease) return
                 invokeRegistry {
                     it.renewSource(source, generation)
-                    // v1 can grant before the DIM handle attaches. Replay only while we own output.
                     if (++renewals % 10 == 0) publish(refresh = true)
                     if (granted) io.postDelayed(this, 1000)
                 }
@@ -121,12 +118,12 @@ internal class NaviServiceOutput(
         fun bind() {
             connection = this
             status = "binding"
-            val intent = Intent("ecarx.naviservice.NAVI_EXTERNAL_SOURCE").setPackage("ecarx.naviservice")
+            val intent = NavigationServiceAvailability.registryIntent()
             try {
                 bound = app.bindService(intent, this, Context.BIND_AUTO_CREATE)
                 if (!bound) fail("service unavailable")
             } catch (denied: SecurityException) {
-                fail("binding denied: ${denied.message}")
+                fail("binding denied: ${denied.message}", NavigationServiceAvailability.PERMISSION_REQUIRED)
             }
         }
 
@@ -137,7 +134,7 @@ internal class NaviServiceOutput(
                 invokeRegistry { api ->
                     val version = api.contractVersion
                     if (version < 1) {
-                        fail("unsupported contract $version")
+                        fail("unsupported contract $version", NavigationServiceAvailability.NO_INTERFACE)
                         return@invokeRegistry
                     }
                     val window = (app as? NavigationWindowProvider)?.navigationWindow()?.let {
@@ -145,7 +142,7 @@ internal class NaviServiceOutput(
                     }
                     generation = api.registerSource(source, CAPABILITIES, token, callback, window).toLong()
                     if (generation <= 0) {
-                        fail("lease denied")
+                        fail("lease denied", NavigationServiceAvailability.LEASE_UNAVAILABLE)
                         return@invokeRegistry
                     }
                     status = "granted v$version gen=$generation"
@@ -169,12 +166,13 @@ internal class NaviServiceOutput(
             } catch (failure: RemoteException) {
                 fail("transport failure: ${failure.message}")
             } catch (failure: SecurityException) {
-                fail("permission denied: ${failure.message}")
+                fail("permission denied: ${failure.message}", NavigationServiceAvailability.PERMISSION_REQUIRED)
             }
         }
 
-        private fun fail(reason: String) {
+        private fun fail(reason: String, cause: NavigationServiceAvailability = NavigationServiceAvailability.SERVICE_UNAVAILABLE) {
             if (connection !== this) return
+            issue = cause
             stopped = true
             finish(reason)
         }

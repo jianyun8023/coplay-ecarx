@@ -72,6 +72,10 @@ internal object EcarxHudBridge {
     private var context: Context? = null
     private var ecarxDetected = false
     private var serviceOutput: NaviServiceOutput? = null
+        set(value) {
+            field = value
+            NavigationServiceAvailability.updateSessionIssue(null)
+        }
     private var directRegistration = 0L
     private var dim: EcarxDimApi.DimHandle? = null
     private var navi: EcarxDimApi.NaviHandle? = null
@@ -363,6 +367,7 @@ internal object EcarxHudBridge {
     private fun newServiceOutput(app: Context) = NaviServiceOutput(app, ownershipChanged = { output ->
         synchronized(lock) {
             if (serviceOutput === output) {
+                NavigationServiceAvailability.updateSessionIssue(output.issue)
                 if (!output.granted) publication.acceptPresentation(false)
                 updateServiceOutput()
                 clusterPresentationRequested?.invoke(mapIntent)
@@ -733,7 +738,6 @@ internal object EcarxHudBridge {
         lastNavigationRefreshOutcome = state
     }
 
-    /** Both output modes consume the same Rust route and lane selection and the same ready Surface. */
     private fun updateServiceOutput() {
         val service = serviceOutput ?: return
         val app = context ?: return

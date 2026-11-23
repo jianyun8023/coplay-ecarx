@@ -108,6 +108,7 @@ class NaviServiceOutputTest {
         val oldCallback = api.callback
         oldCallback.onRevoked(3, 400)
         awaitNavigation { !output.granted && api.releases == 1 }
+        assertEquals(NavigationServiceAvailability.LEASE_UNAVAILABLE, output.issue)
         oldCallback.onInteraction(ExternalInteraction().apply { action = 2 })
         output.update(null)
         output.update(cruise)
@@ -121,6 +122,7 @@ class NaviServiceOutputTest {
         api.grant = 0
         output.update(cruise)
         awaitNavigation { output.status == "lease denied" }
+        assertEquals(NavigationServiceAvailability.LEASE_UNAVAILABLE, output.issue)
         output.update(cruise)
         output.close()
         assertTrue(api.frames.isEmpty())
@@ -130,8 +132,10 @@ class NaviServiceOutputTest {
         try {
             next.update(cruise)
             awaitNavigation { next.granted }
+            assertNull(next.issue)
             connection.onServiceDisconnected(component)
             awaitNavigation { next.status == "service disconnected" }
+            assertEquals(NavigationServiceAvailability.SERVICE_UNAVAILABLE, next.issue)
             assertFalse(next.granted)
         } finally {
             next.close()

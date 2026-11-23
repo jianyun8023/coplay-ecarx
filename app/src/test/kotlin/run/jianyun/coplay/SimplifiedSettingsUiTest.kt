@@ -118,6 +118,24 @@ class SimplifiedSettingsUiTest {
         assertTrue(hasTitle(settings(SettingsCategory.NAVIGATION), R.string.report_location_to_iphone))
     }
 
+    @Test fun missingServiceShowsDirectAdviceAndLeavesTheDriverInControl() {
+        val output = run.jianyun.coplay.hud.EcarxOutputSettings
+        output.setUseNavigationService(activity, true)
+        val root = settings(SettingsCategory.NAVIGATION)
+        val host = Robolectric.buildActivity(android.app.Activity::class.java).setup()
+        try {
+            host.get().setContentView(root)
+            assertTrue(hasTitle(root, R.string.cluster_service_no_interface))
+            assertTrue(output.useNavigationService(activity))
+            views(root).filterIsInstance<Button>().single {
+                it.text == activity.getString(R.string.settings_cluster_output_direct)
+            }.performClick()
+            assertFalse(output.useNavigationService(activity))
+        } finally {
+            host.pause().stop().destroy()
+        }
+    }
+
     @Test fun navigationAndTheThreeMapModesSaveIndependentChoices() {
         val root = settings(SettingsCategory.NAVIGATION)
         val hud = views(root).filterIsInstance<androidx.appcompat.widget.SwitchCompat>().single {

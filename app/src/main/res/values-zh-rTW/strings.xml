@@ -591,6 +591,13 @@
     <string name="settings_cluster_output">儀表輸出方式</string>
     <string name="settings_cluster_output_direct">直連儀表</string>
     <string name="settings_cluster_output_service">導航服務</string>
+    <string name="cluster_service_available">建議選擇導航服務，由車機協調 CoPlay 和原車導航的儀表輸出。</string>
+    <string name="cluster_service_no_interface">未偵測到相容的導航服務介面，建議選擇直連儀表。</string>
+    <string name="cluster_service_permission">CoPlay 缺少使用導航服務的權限，建議選擇直連儀表。</string>
+    <string name="cluster_service_paused">CoPlay 已為直連導航暫時停用導航服務，結束導航後會重新偵測。</string>
+    <string name="cluster_service_disabled">導航服務已停用，可啟用服務或選擇直連儀表。</string>
+    <string name="cluster_service_no_lease">本次連線未取得或已失去儀表輸出權，重新連線後可再試。</string>
+    <string name="cluster_service_unavailable">本次連線無法使用導航服務，可重新連線或選擇直連儀表。</string>
     <string name="settings_cluster_map_mode">儀表地圖</string>
     <string name="settings_cluster_map_off">關閉</string>
     <string name="settings_cluster_map_guidance">導航時顯示</string>

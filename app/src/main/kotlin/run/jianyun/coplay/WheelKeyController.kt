@@ -7,6 +7,7 @@ import android.os.Build
 import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.Window
@@ -29,6 +30,7 @@ import run.jianyun.coplay.hud.EcarxHicarControl
 import run.jianyun.coplay.hud.EcarxOutputSettings
 import run.jianyun.coplay.hud.EcarxSwKeyIntercept
 import run.jianyun.coplay.hud.NavigationOutputs
+import run.jianyun.coplay.hud.NavigationServiceAvailability
 import java.util.Locale
 
 private fun CoPlayActivity.enableWheelService(workerName: String) {
@@ -414,6 +416,29 @@ internal fun CoPlayActivity.ecarxNavigationOutputs(card: LinearLayout) {
         EcarxOutputSettings.setUseNavigationService(this, index == 1)
         markReconnectNeeded()
     }
+    val advice = label("", 14, MUTED)
+    advice.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        private var observation: AutoCloseable? = null
+        override fun onViewAttachedToWindow(view: View) {
+            observation = NavigationServiceAvailability.observe(view.context) { availability ->
+                advice.setText(when (availability) {
+                    NavigationServiceAvailability.AVAILABLE -> R.string.cluster_service_available
+                    NavigationServiceAvailability.NO_INTERFACE -> R.string.cluster_service_no_interface
+                    NavigationServiceAvailability.PERMISSION_REQUIRED -> R.string.cluster_service_permission
+                    NavigationServiceAvailability.PAUSED_BY_COPLAY -> R.string.cluster_service_paused
+                    NavigationServiceAvailability.DISABLED -> R.string.cluster_service_disabled
+                    NavigationServiceAvailability.LEASE_UNAVAILABLE -> R.string.cluster_service_no_lease
+                    NavigationServiceAvailability.SERVICE_UNAVAILABLE -> R.string.cluster_service_unavailable
+                })
+            }
+        }
+
+        override fun onViewDetachedFromWindow(view: View) {
+            observation?.close()
+            observation = null
+        }
+    })
+    card.addView(advice)
     val modes = EcarxOutputSettings.MapMode.entries
     val names = modes.map { mode ->
         getString(when (mode) {
