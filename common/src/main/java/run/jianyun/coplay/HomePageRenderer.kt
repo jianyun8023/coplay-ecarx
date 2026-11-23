@@ -98,6 +98,7 @@ private fun CoPlayActivity.bindHomeHeroCard(
     }
 
     homeState.homeStatusDot = hero.homeStatusDot
+    homeState.homeStatusIcon = hero.homeStatusIcon
     homeState.homeStatusBadgeText = hero.homeStatusBadgeText
 
     if (identityInstalled && !compact) {

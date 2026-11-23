@@ -67,6 +67,7 @@ internal class NavigationCard @JvmOverloads constructor(
     private val statusDot: View
     private val statusText: TextView
     private val heroStage: LinearLayout
+    private val mapArt: ImageView
     private val arrowBox: FrameLayout
     private val arrowIcon: ImageView
     private val primaryReading: InlineMetricReadingLayout
@@ -147,9 +148,10 @@ internal class NavigationCard @JvmOverloads constructor(
         )
 
         // 2. Hero stage: vertically centred maneuver + distance + road + lanes.
-        heroStage = HomeKit.column(context).apply {
+        heroStage = HomeKit.row(context).apply {
             id = R.id.navHeroStage
             gravity = Gravity.CENTER_VERTICAL
+            isBaselineAligned = false
         }
         card.addView(
             heroStage,
@@ -201,7 +203,17 @@ internal class NavigationCard @JvmOverloads constructor(
             LinearLayout.LayoutParams(dp(HERO_BOX_DP), dp(HERO_BOX_DP)).apply { marginEnd = dp(16) },
         )
         heroRow.addView(primaryReading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        heroStage.addView(
+        val guidance = HomeKit.column(context)
+        heroStage.addView(guidance, LinearLayout.LayoutParams(0, -2, 64f))
+        mapArt = ImageView(context).apply {
+            id = R.id.navMapArt
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            maxHeight = dp(CoPlayTokens.Size.navigationArtHeight)
+        }
+        heroStage.addView(mapArt, LinearLayout.LayoutParams(0, -1, 36f))
+        guidance.addView(
             heroRow,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
@@ -217,7 +229,7 @@ internal class NavigationCard @JvmOverloads constructor(
             id = R.id.navSecondaryText
             typeface = Typeface.DEFAULT_BOLD
         }
-        heroStage.addView(
+        guidance.addView(
             secondaryText,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = dp(CoPlayTokens.Space.gapHairline)
@@ -244,7 +256,7 @@ internal class NavigationCard @JvmOverloads constructor(
                 ),
             )
         }
-        heroStage.addView(
+        guidance.addView(
             laneStage,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -405,6 +417,7 @@ internal class NavigationCard @JvmOverloads constructor(
 
         val maneuver = snapshot.maneuverType
         val guiding = snapshot.connected && maneuver != null
+        mapArt.visibility = if (guiding && !compactMode && !largeText) VISIBLE else GONE
 
         // Status pill: guiding -> success, connected -> accent, idle -> muted on button fill.
         val badgeColor = when {
@@ -506,7 +519,8 @@ internal class NavigationCard @JvmOverloads constructor(
     }
 
     private fun applyPaletteStyles() {
-        card.background = CoPlayArtwork.navigationCard(context, palette)
+        card.background = CoPlayArtwork.cardSurface(context, palette)
+        mapArt.setImageResource(if (palette.systemBarIconsAreDark) R.drawable.art_home_map_light else R.drawable.art_home_map_dark)
         val horizontal = dp(CoPlayTokens.Space.cardPaddingV)
         val vertical = dp(if (largeText) CoPlayTokens.Space.gapHairline else CoPlayTokens.Space.gapSmall)
         card.setPadding(horizontal, vertical, horizontal, vertical)
@@ -558,9 +572,7 @@ internal class NavigationCard @JvmOverloads constructor(
 
     private fun applyLanes(lanes: List<LaneGuidanceLane>) {
         laneStrip.bind(lanes)
-        val visible = lanes.isNotEmpty()
-        laneStrip.visibility = if (visible) View.VISIBLE else View.GONE
-        laneStage.visibility = if (visible) View.VISIBLE else View.GONE
+        laneStage.visibility = laneStrip.visibility
     }
 
     private fun showFooterHint() {

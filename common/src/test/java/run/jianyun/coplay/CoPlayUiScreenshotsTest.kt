@@ -541,10 +541,10 @@ class CoPlayUiScreenshotsTest {
             assertEquals(viewport.fontScale, activity.resources.configuration.fontScale, 0.01f)
             assertEquals(ConnectionPhase.Idle, machine.phase)
 
-            fun assertPhase(label: Int) {
+            fun assertPhase(label: Int, icon: Int) {
                 layout(root, 1920, viewport.height)
                 assertEquals(activity.getString(label), badge.text)
-                assertHomeBadgesFit(root)
+                assertHomeBadgesFit(root, icon)
                 assertEquals(activity.resources.spToPx(CoPlayTokens.Type.status), badge.textSize, 1f)
                 assertEquals(activity.getString(R.string.connect_phone), primary.text)
                 assertTrue(primary.isEnabled)
@@ -553,7 +553,7 @@ class CoPlayUiScreenshotsTest {
                 assertEquals(View.GONE, disconnect.visibility)
             }
 
-            assertPhase(R.string.home_badge_ready)
+            assertPhase(R.string.home_badge_ready, R.drawable.art_home_connection_waiting)
             val metrics = views(root.findViewById(R.id.homeVehicleCard)).filter { it.id == R.id.tileValue }.toList()
             assertEquals(4, metrics.size)
             assertTrue(metrics.map { (it as TextView).text.toString() }.none { it == "0" || it == "0.0" })
@@ -562,12 +562,12 @@ class CoPlayUiScreenshotsTest {
 
             machine.begin()
             activity.refreshStatus()
-            assertPhase(R.string.home_badge_preparing)
+            assertPhase(R.string.home_badge_preparing, R.drawable.art_home_connection_connecting)
             capture(root, File(phase2Output, viewport.captureName("preparing")))
 
             machine.waiting()
             activity.refreshStatus()
-            assertPhase(R.string.home_badge_connecting)
+            assertPhase(R.string.home_badge_connecting, R.drawable.art_home_connection_connecting)
             capture(root, File(phase2Output, viewport.captureName("waiting")))
 
             LastConnectionProblem.follow(activity, CarPlayStatus.Failed(
@@ -576,7 +576,7 @@ class CoPlayUiScreenshotsTest {
             ))
             machine.fail(FailureReason.TIMEOUT)
             activity.refreshStatus()
-            assertPhase(R.string.home_badge_attention)
+            assertPhase(R.string.home_badge_attention, R.drawable.art_home_connection_brand)
             val reason = activity.homeState.homeLastProblem!!
             assertTrue(reason.text.contains(activity.getString(R.string.first_tcp_timeout)))
             assertFullyVisibleText(reason)
@@ -585,7 +585,13 @@ class CoPlayUiScreenshotsTest {
 
             machine.cancel()
             activity.refreshStatus()
-            assertPhase(R.string.home_badge_ready)
+            assertPhase(R.string.home_badge_ready, R.drawable.art_home_connection_waiting)
+
+            activity.setupError = activity.getString(R.string.setup_error_auth_missing)
+            activity.refreshStatus()
+            layout(root, 1920, viewport.height)
+            assertHomeBadgesFit(root, R.drawable.art_home_connection_mfi_required)
+            assertFalse(primary.isEnabled)
         }
     }
 
@@ -625,7 +631,7 @@ class CoPlayUiScreenshotsTest {
                     vehicle.bindSnapshotForTest(sampleVehicleSnapshot())
                     layout(root, 1920, viewport.height)
                     capture(root, File(phase2Output, viewport.captureName("connected-artwork")))
-                    assertHomeBadgesFit(root)
+                    assertHomeBadgesFit(root, R.drawable.art_home_connection_brand)
                     assertIcon(root.findViewById(R.id.homeDeviceIcon), R.drawable.ic_cp_phone)
                     assertIcon(root.findViewById(R.id.homeLinkIcon), R.drawable.ic_cp_wifi)
                     assertIcon(root.findViewById(R.id.musicStatusIcon), R.drawable.ic_dp_audio)
@@ -664,6 +670,14 @@ class CoPlayUiScreenshotsTest {
                     val shortStage = viewport.height == 944
                     assertVisibleAtFullSize(root.findViewById(R.id.navTripDetails))
                     assertVisibleAtFullSize(root.findViewById(R.id.navLaneStrip))
+                    val mapArt = root.findViewById<ImageView>(R.id.navMapArt)
+                    if (viewport.fontScale >= 1.25f) {
+                        assertEquals(View.GONE, mapArt.visibility)
+                    } else {
+                        assertVisibleAtFullSize(mapArt)
+                        assertDisjoint(mapArt, roadView)
+                        assertDisjoint(mapArt, root.findViewById(R.id.navTripDetails))
+                    }
                     assertVisibleAtFullSize(vehicleCard)
                     val heroBounds = Rect()
                     val vehicleBounds = Rect()
@@ -704,6 +718,28 @@ class CoPlayUiScreenshotsTest {
                     layout(root, 1920, viewport.height)
                     assertMediaLayout(root, expectedArtworkEdge)
                     capture(root, File(phase2Output, viewport.captureName("connected-placeholder")))
+
+                    val nav = activity.homeState.homeNavigationCard!!
+                    val strip = root.findViewById<View>(R.id.navLaneStrip)
+                    val laneBand = strip.parent as View
+                    val tripBounds = Rect()
+                    root.findViewById<View>(R.id.navTripDetails).getGlobalVisibleRect(tripBounds)
+                    nav.bind(glance, emptyList())
+                    layout(root, 1920, viewport.height)
+                    assertEquals(View.GONE, laneBand.visibility)
+                    assertEquals("350", distance.text.toString())
+                    assertFullyVisibleText(roadView)
+                    val boundsWithoutLanes = Rect()
+                    root.findViewById<View>(R.id.navTripDetails).getGlobalVisibleRect(boundsWithoutLanes)
+                    assertEquals(tripBounds, boundsWithoutLanes)
+                    capture(root, File(phase2Output, viewport.captureName("guiding-without-lanes")))
+
+                    val unknownLane = LaneGuidanceLane(0, 0, emptyList(), null)
+                    nav.bind(glance, listOf(unknownLane))
+                    assertEquals(View.GONE, laneBand.visibility)
+                    nav.bind(glance, listOf(unknownLane.copy(highlightAngle = 0)))
+                    assertEquals(View.VISIBLE, laneBand.visibility)
+                    nav.bind(glance, sampleLanes())
 
                     if (shortStage) {
                         HomeVehicleMetric.saveSelected(activity, listOf(
@@ -757,11 +793,11 @@ class CoPlayUiScreenshotsTest {
             displayMetrics,
         )
 
-    private fun assertHomeBadgesFit(root: View) {
+    private fun assertHomeBadgesFit(root: View, icon: Int) {
         val brand = root.findViewById<ImageView>(R.id.homeBrandBadge)
         val badge = root.findViewById<View>(R.id.homeStatusBadge)
         val primary = root.findViewById<View>(R.id.homePrimaryButton)
-        assertIcon(brand, R.drawable.ic_cp_brand)
+        assertIcon(brand, icon)
         assertVisibleAtFullSize(badge)
         assertFullyVisibleText(root.findViewById(R.id.homeStatusBadgeText))
         assertTrue("The phase badge takes the full action width", badge.width < primary.width)

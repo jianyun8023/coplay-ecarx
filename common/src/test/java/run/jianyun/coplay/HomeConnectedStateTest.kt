@@ -206,6 +206,10 @@ class HomeConnectedStateTest {
         card.bind(CarPlayGlance.Snapshot(connected = false))
         card.performClick()
         assertEquals(0, returns)
+        val mapArt = card.findViewById<ImageView>(R.id.navMapArt)
+        assertEquals(View.GONE, mapArt.visibility)
+        card.bind(CarPlayGlance.Snapshot(connected = true))
+        assertEquals(View.GONE, mapArt.visibility)
 
         card.bind(
             CarPlayGlance.Snapshot(
@@ -218,6 +222,7 @@ class HomeConnectedStateTest {
                 remainingSeconds = 360L,
             ),
         )
+        assertEquals(View.VISIBLE, mapArt.visibility)
         card.performClick()
         assertEquals(1, returns)
         val visibleTexts = views(card).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }

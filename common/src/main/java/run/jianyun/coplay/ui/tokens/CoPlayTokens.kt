@@ -125,6 +125,7 @@ internal object CoPlayTokens {
         const val headerBrandIcon = 54
         const val headerAction = 64
         const val brandBadge = 104
+        const val navigationArtHeight = 192
         const val primaryAction = 88
         const val secondaryAction = 72
         const val infoRow = 76

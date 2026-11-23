@@ -340,9 +340,10 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
     }
 
     fun bind(nextLanes: List<LaneGuidanceLane>) {
-        if (lanes == nextLanes) return
-        lanes = nextLanes
-        visibility = if (nextLanes.isEmpty()) GONE else VISIBLE
+        val visibleLanes = nextLanes.take(6)
+        visibility = if (visibleLanes.any { it.angles.isNotEmpty() || it.highlightAngle != null }) VISIBLE else GONE
+        if (lanes == visibleLanes) return
+        lanes = visibleLanes
         invalidate()
     }
 
@@ -350,9 +351,8 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
         super.onDraw(canvas)
         if (lanes.isEmpty() || width <= 0 || height <= 0) return
         val d = resources.displayMetrics.density
-        val visibleLanes = lanes.take(6)
-        val laneW = (66f * d).coerceAtMost((width - 14f * d).coerceAtLeast(0f) / visibleLanes.size)
-        val totalW = (laneW * visibleLanes.size + 14f * d).coerceAtMost(width.toFloat())
+        val laneW = (66f * d).coerceAtMost((width - 14f * d).coerceAtLeast(0f) / lanes.size)
+        val totalW = (laneW * lanes.size + 14f * d).coerceAtMost(width.toFloat())
         val startX = 0f
         val r = 10f * d
         pillRect.set(startX, 1f * d, startX + totalW, height - 1f * d)
@@ -371,7 +371,7 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
         val cy = height / 2f
         val glyphR = min(laneW, height.toFloat()) * 0.34f
 
-        visibleLanes.forEachIndexed { idx, lane ->
+        lanes.forEachIndexed { idx, lane ->
             val cx = contentLeft + laneW * (idx + 0.5f)
             if (idx > 0) {
                 val divX = contentLeft + laneW * idx
@@ -665,10 +665,7 @@ internal class VehicleDialGaugeView @JvmOverloads constructor(
     }
 }
 
-/**
- * Sculptural rounded-square album artwork view with realistic elevation drop shadow,
- * specular top glass reflection, and a brushed vinyl-record fallback emblem when idle.
- */
+/** Clips the real album art or the themed placeholder to the same square. */
 internal class AlbumArtworkView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -676,10 +673,10 @@ internal class AlbumArtworkView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr) {
 
     private var palette: CoPlayPalette = resolveDefaultPalette(context)
-    private var isDark: Boolean = ColorUtils.calculateLuminance(palette.surface) < 0.5
+    private var isDark = !palette.systemBarIconsAreDark
     private var artworkBitmap: Bitmap? = null
     private var active: Boolean = false
-    private val fallbackIcon: Drawable? = ContextCompat.getDrawable(context, R.drawable.ic_dp_audio)?.mutate()
+    private var placeholder = context.getDrawable(if (isDark) R.drawable.art_home_album_dark else R.drawable.art_home_album_light)!!
 
     private val clipPath = Path()
     private val shadowRect = RectF()
@@ -688,14 +685,16 @@ internal class AlbumArtworkView @JvmOverloads constructor(
     private val dstRect = Rect()
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val groovePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
     fun applyPalette(palette: CoPlayPalette) {
         this.palette = palette
-        this.isDark = ColorUtils.calculateLuminance(palette.surface) < 0.5
+        val dark = !palette.systemBarIconsAreDark
+        if (isDark != dark) {
+            isDark = dark
+            placeholder = context.getDrawable(if (isDark) R.drawable.art_home_album_dark else R.drawable.art_home_album_light)!!
+        }
         invalidate()
     }
 
@@ -722,7 +721,7 @@ internal class AlbumArtworkView @JvmOverloads constructor(
         shadowPaint.color = if (isDark) 0x70000000 else 0x22101A28
         canvas.drawRoundRect(shadowRect, radius, radius, shadowPaint)
 
-        // 2. Clipped cover art or brushed vinyl record emblem
+        // 2. Clipped album artwork or themed placeholder
         val saveCount = canvas.save()
         clipPath.reset()
         clipPath.addRoundRect(boundsF, radius, radius, Path.Direction.CW)
@@ -746,47 +745,8 @@ internal class AlbumArtworkView @JvmOverloads constructor(
             )
             canvas.drawRect(boundsF.left, boundsF.top, boundsF.right, boundsF.top + boundsF.height() * 0.34f, sheenPaint)
         } else {
-            val topCol = if (isDark) {
-                if (active) ColorUtils.blendARGB(palette.surface, palette.accent, 0.20f) else 0xFF282B32.toInt()
-            } else {
-                if (active) ColorUtils.blendARGB(Color.WHITE, palette.accent, 0.12f) else 0xFFF2F4F8.toInt()
-            }
-            val botCol = if (isDark) 0xFF15171B.toInt() else 0xFFE2E7F0.toInt()
-            bgPaint.shader = LinearGradient(0f, boundsF.top, 0f, boundsF.bottom, topCol, botCol, Shader.TileMode.CLAMP)
-            canvas.drawRect(boundsF, bgPaint)
-
-            // Subtle diagonal brushed light sheen across vinyl surface
-            sheenPaint.shader = LinearGradient(
-                boundsF.left, boundsF.top, boundsF.right, boundsF.bottom,
-                intArrayOf(Color.TRANSPARENT, if (isDark) 0x16FFFFFF else 0x44FFFFFF, Color.TRANSPARENT),
-                floatArrayOf(0.15f, 0.5f, 0.85f),
-                Shader.TileMode.CLAMP,
-            )
-            canvas.drawRect(boundsF, sheenPaint)
-
-            val cx = boundsF.centerX()
-            val cy = boundsF.centerY()
-            val minSide = min(boundsF.width(), boundsF.height())
-            val tint = if (active) palette.accent else palette.secondaryText
-            groovePaint.strokeWidth = (1.05f * d).coerceAtLeast(1f)
-            val grooveRadii = floatArrayOf(minSide * 0.42f, minSide * 0.34f, minSide * 0.26f, minSide * 0.19f)
-            val grooveAlphas = if (active) intArrayOf(34, 54, 76, 118) else intArrayOf(20, 32, 44, 64)
-            for (i in grooveRadii.indices) {
-                groovePaint.color = ColorUtils.setAlphaComponent(tint, grooveAlphas[i])
-                canvas.drawCircle(cx, cy, grooveRadii[i], groovePaint)
-            }
-
-            fallbackIcon?.let { icon ->
-                icon.setTint(tint)
-                val iconHalf = (minSide * 0.145f).toInt().coerceAtLeast(1)
-                icon.setBounds(
-                    (cx - iconHalf).toInt(),
-                    (cy - iconHalf).toInt(),
-                    (cx + iconHalf).toInt(),
-                    (cy + iconHalf).toInt(),
-                )
-                icon.draw(canvas)
-            }
+            placeholder.setBounds(boundsF.left.toInt(), boundsF.top.toInt(), boundsF.right.toInt(), boundsF.bottom.toInt())
+            placeholder.draw(canvas)
         }
         canvas.restoreToCount(saveCount)
 

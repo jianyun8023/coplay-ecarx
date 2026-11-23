@@ -381,30 +381,43 @@ import kotlinx.coroutines.withContext
         val connectionPhase = connectionMachine.phase
         val badgeDotColor: Int
         val badgeLabel: String
+        val badgeIcon: Int
         when {
             setupError != null -> {
+                badgeIcon = R.drawable.art_home_connection_mfi_required
                 badgeDotColor = WARNING
                 badgeLabel = getString(R.string.home_badge_attention)
             }
             CarPlayBackgroundSession.active -> {
+                badgeIcon = R.drawable.art_home_connection_brand
                 badgeDotColor = READY
                 badgeLabel = getString(R.string.home_badge_connected)
             }
             connectionPhase is ConnectionPhase.Failed -> {
+                badgeIcon = R.drawable.art_home_connection_brand
                 badgeDotColor = WARNING
                 badgeLabel = getString(R.string.home_badge_attention)
             }
             connectionPhase is ConnectionPhase.Preparing -> {
+                badgeIcon = R.drawable.art_home_connection_connecting
                 badgeDotColor = ACCENT
                 badgeLabel = getString(R.string.home_badge_preparing)
             }
             running || connectionPhase is ConnectionPhase.Waiting -> {
+                badgeIcon = R.drawable.art_home_connection_connecting
                 badgeDotColor = ACCENT
                 badgeLabel = getString(R.string.home_badge_connecting)
             }
             else -> {
+                badgeIcon = R.drawable.art_home_connection_waiting
                 badgeDotColor = ACCENT
                 badgeLabel = getString(R.string.home_badge_ready)
+            }
+        }
+        homeState.homeStatusIcon?.let { icon ->
+            if (icon.tag != badgeIcon) {
+                icon.setImageResource(badgeIcon)
+                icon.tag = badgeIcon
             }
         }
         (homeState.homeStatusDot?.background as? GradientDrawable)?.setColor(badgeDotColor)

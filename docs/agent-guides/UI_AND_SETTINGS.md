@@ -26,8 +26,12 @@ no ConstraintLayout (on API 28 its solver recursed on the nested cards and froze
   connects them to existing actions and state sources.
 - The dark and light concept previews govern visual proportions. Keep the four shortcuts between
   the navigation/media row and vehicle readings. Leave the OEM bars to the system.
-- `HomeKit` supplies native layout and control primitives. `CoPlayArtwork` positions the three
-  exported illustrations within their own regions. View ids live in `res/values/ids.xml`.
+- `HomeKit` supplies native layout and control primitives. The v1.1 mountain strip fills the app
+  header. The SUV is cropped to the lower right of the connection introduction, above the actions.
+  The navigation card gives the illustrated route marker its own column during guidance and gives
+  that space to directions in compact or large-text layouts. The lane band collapses when no
+  displayed lane has a direction. The turn, road and trip details still render. The media card falls
+  back to the themed music illustration when artwork is unavailable. View ids live in `res/values/ids.xml`.
 - Measure against the space left below the header. In the wide 944 and 1080 layouts the two columns
   finish together, with four vehicle metrics in one row. Preserve the compact stacked layout for
   narrower screens and the driver's font setting and touch targets at both dashboard heights.

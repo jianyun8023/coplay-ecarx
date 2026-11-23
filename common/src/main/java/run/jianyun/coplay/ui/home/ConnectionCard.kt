@@ -33,7 +33,7 @@ internal class ConnectionCard(
     private val palette: CoPlayPalette,
     compact: Boolean = false,
 ) : LinearLayout(wrapHomeMaterialContext(baseContext, palette)) {
-    private val homeBrandBadgeFrame: FrameLayout
+    val homeStatusIcon: ImageView
     val homeTransportChip: TextView
     val homeIdentityReadyBadge: LinearLayout
     val homeIdentityReadyDot: View
@@ -69,29 +69,21 @@ internal class ConnectionCard(
             clipChildren = true
             setPadding(dp(CoPlayTokens.Space.gapTiny), dp(CoPlayTokens.Space.gapSmall), 0, 0)
         }
+        val carWidthFraction = when {
+            compact -> 0f
+            resources.configuration.fontScale >= 1.25f -> 0.34f
+            else -> 0.44f
+        }
+        if (!compact) introduction.background = CoPlayArtwork.connectionIllustration(context, palette, carWidthFraction)
         addView(introduction, LinearLayout.LayoutParams(-1, -2, 0.85f).apply { marginEnd = -paddingRight })
 
         // ---- Header: brand emblem, transport eyebrow, MFi identity ----
-        homeBrandBadgeFrame = FrameLayout(context).apply {
-            id = R.id.homeBrandBadgeFrame
-            background = CoPlaySurfaceViews.surfaceDrawable(
-                context,
-                palette.panel,
-                palette.border,
-                20,
-            )
-            addView(
-                ImageView(context).apply {
-                    id = R.id.homeBrandBadge
-                    setImageResource(R.drawable.ic_cp_brand)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = null
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    setPadding(dp(10), dp(10), dp(10), dp(10))
-                },
-                FrameLayout.LayoutParams(-1, -1),
-            )
-            layoutParams = LinearLayout.LayoutParams(dp(CoPlayTokens.Size.brandBadge), dp(CoPlayTokens.Size.brandBadge))
+        val badgeSize = dp(if (compact) CoPlayTokens.Touch.minimum else CoPlayTokens.Size.brandBadge)
+        homeStatusIcon = ImageView(context).apply {
+            id = R.id.homeBrandBadge
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            layoutParams = LinearLayout.LayoutParams(badgeSize, badgeSize)
         }
 
         homeTransportChip = HomeKit.label(context, "", CoPlayTokens.Type.heroTransport, palette.secondaryText, medium = true, maxLines = 2).apply {
@@ -131,7 +123,7 @@ internal class ConnectionCard(
         }
         val headerRow = HomeKit.row(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(homeBrandBadgeFrame)
+            addView(homeStatusIcon)
             addView(
                 headerColumn,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) },
@@ -204,7 +196,7 @@ internal class ConnectionCard(
             addView(homeConnectedHint)
         }
         introduction.addView(HomeKit.row(context).apply {
-            weightSum = if (compact) 1f else 1.62f
+            weightSum = 1f / (1f - carWidthFraction)
             addView(hints, LinearLayout.LayoutParams(0, -2, 1f))
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CoPlayTokens.Space.cardPaddingV) })
 
@@ -286,14 +278,7 @@ internal class ConnectionCard(
         homeLinkValue.setTextColor(palette.primaryText)
         styleConnectionCell(homeDeviceCell, palette)
         styleConnectionCell(homeLinkCell, palette)
-        introduction.background = if (compact) null else CoPlayArtwork.connectionIllustration(context, palette)
-        homeBrandBadgeFrame.background = CoPlaySurfaceViews.cockpitCardDrawable(context, CoPlayPalette.DARK, CoPlayTokens.Radius.tile)
         elevation = CoPlayTokens.dpf(context, CoPlayTokens.Elevation.heroCard)
-        val badgeSize = dp(if (compact) CoPlayTokens.Touch.minimum else CoPlayTokens.Size.brandBadge)
-        homeBrandBadgeFrame.layoutParams = homeBrandBadgeFrame.layoutParams.apply {
-            width = badgeSize
-            height = badgeSize
-        }
         if (compact) {
             heroBottomSpacer.visibility = GONE
             homeConnectionHint.visibility = GONE

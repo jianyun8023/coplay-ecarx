@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="104dp" android:height="104dp"
+    android:viewportWidth="128" android:viewportHeight="128">
+    <path android:fillColor="?attr/coplaySurface" android:pathData="M34,4h60a30,30 0,0 1,30 30v60a30,30 0,0 1,-30 30H34A30,30 0,0 1,4 94V34A30,30 0,0 1,34 4Z" />
+    <path android:fillColor="?attr/coplayButtonFill" android:pathData="M64,21a43,43 0,1 0,0 86a43,43 0,1 0,0 -86Z" />
+    <path android:fillColor="@android:color/transparent"
+        android:strokeColor="?attr/coplayAccent" android:strokeWidth="6"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M57,36h14a5,5 0,0 1,5 5v40a5,5 0,0 1,-5 5H57a5,5 0,0 1,-5 -5V41a5,5 0,0 1,5 -5Z M60 78h8" />
+</vector>

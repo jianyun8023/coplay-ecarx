@@ -48,7 +48,7 @@ internal object CoPlayArtwork {
         }
     }
 
-    fun connectionIllustration(context: Context, palette: CoPlayPalette): Drawable {
+    fun connectionIllustration(context: Context, palette: CoPlayPalette, widthFraction: Float): Drawable {
         val car = if (palette.systemBarIconsAreDark) R.drawable.art_home_car_light else R.drawable.art_home_car_dark
         val image = context.getDrawable(car)!!
         return object : LayerDrawable(arrayOf(image)) {
@@ -58,25 +58,13 @@ internal object CoPlayArtwork {
             // Reserve the upper right of the introduction. The action buttons are siblings below it.
             override fun onBoundsChange(bounds: Rect) {
                 super.onBoundsChange(bounds)
-                val width = (bounds.width() * 0.50f).roundToInt()
-                val height = width * image.intrinsicHeight / image.intrinsicWidth
-                val top = bounds.bottom - height
-                image.setBounds(bounds.right - width, top, bounds.right, bounds.bottom)
-            }
-        }
-    }
-
-    fun navigationCard(context: Context, palette: CoPlayPalette): Drawable {
-        val route = if (palette.systemBarIconsAreDark) R.drawable.art_home_map_light else R.drawable.art_home_map_dark
-        val image = context.getDrawable(route)!!
-        val surface = cardSurface(context, palette)
-        return object : LayerDrawable(arrayOf(surface, image)) {
-            override fun onBoundsChange(bounds: Rect) {
-                super.onBoundsChange(bounds)
-                val height = (bounds.height() * 0.78f).roundToInt()
-                val width = height * image.intrinsicWidth / image.intrinsicHeight
-                val top = bounds.top + (bounds.height() - height) / 2
-                image.setBounds(bounds.right - width, top, bounds.right, top + height)
+                val scale = minOf(
+                    bounds.width() * widthFraction / image.intrinsicWidth,
+                    bounds.height() * 0.92f / image.intrinsicHeight,
+                )
+                val width = (image.intrinsicWidth * scale).roundToInt()
+                val height = (image.intrinsicHeight * scale).roundToInt()
+                image.setBounds(bounds.right - width, bounds.bottom - height, bounds.right, bounds.bottom)
             }
         }
     }

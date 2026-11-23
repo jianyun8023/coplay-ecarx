@@ -24,7 +24,6 @@
     <item name="heroCardRoot" type="id" />
     <item name="heroRowsDivider" type="id" />
     <item name="homeBrandBadge" type="id" />
-    <item name="homeBrandBadgeFrame" type="id" />
     <item name="homeCockpitRoot" type="id" />
     <item name="homeCompactHeader" type="id" />
     <item name="homeCompactRoot" type="id" />
@@ -85,6 +84,7 @@
     <item name="navFooterHintText" type="id" />
     <item name="navHeaderTitle" type="id" />
     <item name="navHeroStage" type="id" />
+    <item name="navMapArt" type="id" />
     <item name="navLaneStrip" type="id" />
     <item name="navMetricsBar" type="id" />
     <item name="navPrimaryText" type="id" />

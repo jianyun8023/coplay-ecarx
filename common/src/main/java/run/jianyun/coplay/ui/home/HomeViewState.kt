@@ -20,6 +20,7 @@ internal class HomeViewState {
     var homeLastProblemContainer: View? = null
     var homeBannersContainer: LinearLayout? = null
     var homeStatusDot: View? = null
+    var homeStatusIcon: ImageView? = null
     var homeStatusBadgeText: TextView? = null
     var homeDeviceValue: TextView? = null
     var homeDeviceSummary: TextView? = null
