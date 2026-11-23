@@ -186,7 +186,7 @@ internal class ActionButton @JvmOverloads constructor(
         iconTint = android.content.res.ColorStateList.valueOf(textColor)
         background = android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(palette.ripple),
-            fill,
+            CoPlayArtwork.material(context, palette, fill, CoPlayTokens.Radius.control, accentShadow = kind == Kind.PRIMARY),
             CoPlaySurfaceViews.surfaceDrawable(context, Color.WHITE, null, CoPlayTokens.Radius.control),
         )
         setForeground(CoPlaySurfaceViews.focusRingDrawable(context, palette, CoPlayTokens.Radius.control))

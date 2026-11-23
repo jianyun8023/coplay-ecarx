@@ -543,7 +543,11 @@ class CoPlayUiScreenshotsTest {
                     val card = root.findViewById<LinearLayout>(R.id.heroCard)
                     capture(card, File(phase2Output, viewport.captureName("vehicle-$model")))
                     val introduction = card.getChildAt(0)
-                    val car = (introduction.background as LayerDrawable).getDrawable(0)
+                    val art = introduction.background as LayerDrawable
+                    val lighting = art.getDrawable(0)
+                    assertEquals(if (day) R.drawable.art_home_car_lighting_light else R.drawable.art_home_car_lighting_dark, shadowOf(lighting).createdFromResId)
+                    val car = art.getDrawable(1)
+                    assertTrue(lighting.bounds.left < car.bounds.left)
                     assertEquals(resource, shadowOf(car).createdFromResId)
                     assertEquals(introduction.height, car.bounds.bottom)
                     assertEquals(introduction.width, car.bounds.right)
@@ -666,6 +670,17 @@ class CoPlayUiScreenshotsTest {
                     assertIcon(root.findViewById(R.id.homeDeviceIcon), R.drawable.ic_cp_phone)
                     assertIcon(root.findViewById(R.id.homeLinkIcon), R.drawable.ic_cp_wifi)
                     assertIcon(root.findViewById(R.id.musicStatusIcon), R.drawable.ic_dp_audio)
+
+                    val shortcuts = root.findViewById<LinearLayout>(R.id.homeQuickActions)
+                    val labels = views(shortcuts).filterIsInstance<TextView>().toList()
+                    assertEquals(4, labels.size)
+                    val ink = CoPlayTokens.Color.instrumentText(if (viewport.appearance == AppAppearance.LIGHT) CoPlayPalette.LIGHT else CoPlayPalette.DARK)
+                    for (label in labels) {
+                        assertFullyVisibleText(label)
+                        assertHitTarget(label.parent as View)
+                        assertEquals(ink, label.currentTextColor)
+                        assertEquals(activity.resources.spToPx(CoPlayTokens.Type.quickAction), label.textSize, 1f)
+                    }
 
                     val primary = root.findViewById<Button>(R.id.homePrimaryButton)
                     assertEquals(ConnectionPhase.Connected, activity.connectionMachine.phase)
@@ -799,6 +814,8 @@ class CoPlayUiScreenshotsTest {
                         // Keep detail lines visible when the vehicle has no readings.
                         vehicle.bindSnapshotForTest(HomeVehicleTelemetry.Snapshot())
                         layout(root, 1920, viewport.height)
+                        val doors = vehicleCard.findViewById<View>(R.id.vehicleTile3)
+                        assertEquals(View.GONE, doors.findViewById<View>(R.id.tileDoorConfirmation).visibility)
                         for (detail in views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileDetail && it.isShown }) {
                             assertFullyVisibleText(detail)
                         }
@@ -860,6 +877,7 @@ class CoPlayUiScreenshotsTest {
             val tile = card.findViewById<View>(id)
             val icon = tile.findViewById<ImageView>(R.id.tileMetricIcon)
             val value = tile.findViewById<TextView>(R.id.tileValue)
+            assertFullyVisibleText(tile.findViewById(R.id.tileLabel))
             assertIcon(icon, resource)
             val iconEdge = CoPlayTokens.dp(card.context, CoPlayTokens.Icon.control)
             assertEquals(iconEdge, icon.width)
@@ -867,7 +885,17 @@ class CoPlayUiScreenshotsTest {
             assertFullyVisibleText(value)
             val unit = tile.findViewById<TextView>(R.id.tileUnit)
             if (unit.isShown) assertFullyVisibleText(unit)
+            val detail = tile.findViewById<TextView>(R.id.tileDetail)
+            if (detail.isShown) assertFullyVisibleText(detail)
             assertDisjoint(icon, value)
+            val confirmation = tile.findViewById<ImageView>(R.id.tileDoorConfirmation)
+            if (resource == R.drawable.ic_cp_doors) {
+                assertIcon(confirmation, R.drawable.ic_vehicle_confirmation)
+                assertDisjoint(confirmation, value)
+                assertDisjoint(confirmation, detail)
+            } else {
+                assertEquals(View.GONE, confirmation.visibility)
+            }
         }
     }
 
@@ -912,7 +940,7 @@ class CoPlayUiScreenshotsTest {
         assertTrue(view.isClickable)
         assertTrue(view.isFocusable)
         assertVisibleAtFullSize(view)
-        assertTrue("${view.resources.getResourceEntryName(view.id)} is ${view.width} x ${view.height}", view.width >= 64 && view.height >= 64)
+        assertTrue("Touch target ${view.contentDescription ?: view.id} is ${view.width} x ${view.height}", view.width >= 64 && view.height >= 64)
     }
 
     private fun assertFullyVisibleText(view: TextView, allowEllipsis: Boolean = false) {
@@ -928,7 +956,7 @@ class CoPlayUiScreenshotsTest {
 
     private fun assertVisibleAtFullSize(view: View) {
         val bounds = Rect()
-        val name = if (view is TextView) view.text.toString() else view.resources.getResourceEntryName(view.id)
+        val name = if (view is TextView) view.text else view.contentDescription ?: view.id
         assertTrue("Expected '$name' to be visible", view.getGlobalVisibleRect(bounds))
         assertEquals("Visible width of '$name'", view.width, bounds.width())
         assertEquals("Visible height of '$name'", view.height, bounds.height())

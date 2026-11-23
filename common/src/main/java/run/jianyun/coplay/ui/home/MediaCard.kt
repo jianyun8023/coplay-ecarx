@@ -5,6 +5,8 @@ import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.util.AttributeSet
 import android.view.Gravity
@@ -14,6 +16,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import run.jianyun.coplay.CarPlayMediaSession
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.ui.components.CoPlayArtwork
@@ -434,7 +437,15 @@ internal class MediaCard @JvmOverloads constructor(
 
     /** Applies the kit ripple, press shape and focus ring; returns the ripple so state changes reuse it. */
     private fun styleTransportButton(button: ImageButton, fill: Int, stroke: Int?): Drawable? {
-        HomeKit.applyRipple(button, palette, fill, stroke, CoPlayUiTokens.PILL_RADIUS_DP)
+        val radius = CoPlayUiTokens.PILL_RADIUS_DP
+        val face = CoPlaySurfaceViews.surfaceDrawable(context, fill, stroke, radius)
+        face.orientation = GradientDrawable.Orientation.TOP_BOTTOM
+        face.colors = intArrayOf(ColorUtils.blendARGB(fill, palette.surfaceTop, 0.09f), fill)
+        button.background = RippleDrawable(
+            ColorStateList.valueOf(palette.ripple),
+            CoPlayArtwork.material(context, palette, face, radius, accentShadow = fill == palette.accent, circular = true),
+            CoPlaySurfaceViews.surfaceDrawable(context, palette.primaryText, null, radius),
+        )
         HomeKit.applyFocus(button, palette, CoPlayUiTokens.PILL_RADIUS_DP)
         return button.background
     }

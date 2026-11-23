@@ -88,9 +88,6 @@ internal class HomeCockpitScreen(
         }
         val quickActions = QuickActionBar(context, dashboardPalette, onSettingsCategory, onQuickSettings)
 
-        listOf(homeNavigationCard, homeMusicCard, quickActions, homeVehicleCard).forEach {
-            it.elevation = CoPlayTokens.dpf(context, CoPlayTokens.Elevation.tile)
-        }
         homeVehicleCard.useSingleRow(!compact)
         if (compact) {
             homeStageContainer.addView(heroCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -110,7 +107,7 @@ internal class HomeCockpitScreen(
                 quickActions,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    HomeKit.dp(context, CoPlayTokens.Size.quickActionBand),
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply { topMargin = HomeKit.dp(context, 12) },
             )
             homeStageContainer.addView(
@@ -145,7 +142,7 @@ internal class HomeCockpitScreen(
                     quickActions,
                     LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
-                        HomeKit.dp(context, CoPlayTokens.Size.quickActionBand),
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
                     ).apply { topMargin = HomeKit.dp(context, CoPlayTokens.Space.sectionGap) },
                 )
                 // The viewport allocates the two content rows around the shortcut strip.

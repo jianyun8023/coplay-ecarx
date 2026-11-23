@@ -75,7 +75,7 @@ internal class ConnectionCard(
             else -> 0.44f
         }
         if (!compact) introduction.background = CoPlayArtwork.connectionIllustration(context, palette, carWidthFraction)
-        addView(introduction, LinearLayout.LayoutParams(-1, -2, 0.85f).apply { marginEnd = -paddingRight })
+        addView(introduction, LinearLayout.LayoutParams(-1, -2, 0.85f).apply { marginEnd = dp(CoPlayTokens.Material.side) - paddingRight })
 
         // ---- Header: brand emblem, transport eyebrow, MFi identity ----
         val badgeSize = dp(if (compact) CoPlayTokens.Touch.minimum else CoPlayTokens.Size.brandBadge)
@@ -278,7 +278,6 @@ internal class ConnectionCard(
         homeLinkValue.setTextColor(palette.primaryText)
         styleConnectionCell(homeDeviceCell, palette)
         styleConnectionCell(homeLinkCell, palette)
-        elevation = CoPlayTokens.dpf(context, CoPlayTokens.Elevation.heroCard)
         if (compact) {
             heroBottomSpacer.visibility = GONE
             homeConnectionHint.visibility = GONE

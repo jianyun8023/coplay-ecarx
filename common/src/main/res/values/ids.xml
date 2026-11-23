@@ -96,6 +96,7 @@
     <item name="navTimeValue" type="id" />
     <item name="navTripDetails" type="id" />
     <item name="tileCardRoot" type="id" />
+    <item name="tileDoorConfirmation" type="id" />
     <item name="tileDetail" type="id" />
     <item name="tileGearBadge" type="id" />
     <item name="tileLabel" type="id" />

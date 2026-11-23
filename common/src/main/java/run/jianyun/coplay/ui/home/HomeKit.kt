@@ -39,6 +39,12 @@ import kotlin.math.ceil
  */
 internal object HomeKit {
 
+    val semibold: Typeface = if (android.os.Build.VERSION.SDK_INT >= 28) {
+        Typeface.create(Typeface.DEFAULT, 600, false)
+    } else {
+        Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+
     fun dp(context: Context, value: Int): Int = CoPlayUiTokens.dp(context, value)
 
     fun dpf(context: Context, value: Float): Float = value * context.resources.displayMetrics.density

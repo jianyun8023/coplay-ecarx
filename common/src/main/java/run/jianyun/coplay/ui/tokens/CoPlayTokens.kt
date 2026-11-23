@@ -27,7 +27,18 @@ internal object CoPlayTokens {
             border = 0xFF24384C.toInt(),
         )
 
-        private val dayDashboard = CoPlayPalette.LIGHT.copy(accent = 0xFF0069ED.toInt(), accentEnd = 0xFF0073F0.toInt())
+        private val dayDashboard = CoPlayPalette.LIGHT.copy(
+            backgroundTop = 0xFFE1EAF7.toInt(),
+            background = 0xFFE8EFF8.toInt(),
+            accent = 0xFF0069ED.toInt(),
+            accentEnd = 0xFF0073F0.toInt(),
+        )
+
+        fun instrumentText(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF0B1425.toInt() else 0xFFF4F7FD.toInt()
+        fun instrumentUnit(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF465572.toInt() else 0xFFCFD9E6.toInt()
+        fun instrumentSuccess(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF008A52.toInt() else 0xFF28E587.toInt()
+        fun instrumentFuelFill(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF00A666.toInt() else 0xFF1BDD80.toInt()
+        fun instrumentTrack(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFFD1DBEE.toInt() else 0xFF23354C.toInt()
 
         fun dashboard(palette: CoPlayPalette): CoPlayPalette =
             if (palette.systemBarIconsAreDark) dayDashboard else nightDashboard
@@ -44,7 +55,7 @@ internal object CoPlayTokens {
         const val navRoad = 31f
         const val keyValue = 56f
         const val keyValueLong = 40f
-        const val unit = 24f
+        const val unit = 25f
         const val navUnit = 24f
         const val body = 24f
         const val meta = 18f
@@ -60,10 +71,12 @@ internal object CoPlayTokens {
         const val mediaTitle = 30f
         const val mediaArtist = 24f
         const val mediaAlbum = 21f
-        const val vehicleLabel = 22f
-        const val vehicleNote = 24f
-        const val quickAction = 24f
-        const val gearBadge = 22f
+        const val vehicleTitle = 30f
+        const val vehicleStatus = 44f
+        const val vehicleLabel = 24f
+        const val vehicleNote = 26f
+        const val quickAction = 26f
+        const val gearBadge = 27f
         const val heroTransport = 27f
     }
 
@@ -77,6 +90,7 @@ internal object CoPlayTokens {
         const val cardPaddingCompact = 20
         const val tilePaddingH = 16
         const val tilePaddingV = 12
+        const val vehicleTileInset = 22
         const val gap = 28
         const val gapSmall = 16
         const val gapTiny = 10
@@ -95,18 +109,20 @@ internal object CoPlayTokens {
         const val sheet = 32
     }
 
-    /** Elevation tokens (dp). The kit only lifts the primary connection card. */
-    object Elevation {
-        const val card = 0f
-        const val heroCard = 6f
-        const val tile = 2f
-        const val control = 0f
-    }
-
     /** Border tokens (dp). */
     object Border {
         const val width = 1
         const val focusWidth = 3
+    }
+
+    /** Face insets leave room for the pre-rendered contact shadow within the hit target. */
+    object Material {
+        const val side = 3
+        const val top = 1
+        const val bottom = 6
+        const val edgeWidthInset = 18
+        const val edgeHeight = 18
+        const val darkCardEdgeHeight = 52
     }
 
     /** Icon tokens (dp). */
@@ -114,6 +130,7 @@ internal object CoPlayTokens {
         const val inline = 22
         const val control = 26
         const val cardHeader = 28
+        const val vehicleTitle = 34
         const val navHero = 72
         const val phone = 32
         const val sheet = 40
@@ -134,6 +151,7 @@ internal object CoPlayTokens {
         const val quickActionBand = 76
         const val navRow = 408
         const val quickActionItem = 64
+        const val quickActionDivider = 28
         const val vehicleBand = 288
         const val vehicleHeader = 88
         const val navHeroBox = 72
@@ -144,7 +162,9 @@ internal object CoPlayTokens {
         const val mediaPrimaryButton = 84
         const val laneStrip = 56
         const val progress = 14
-        const val vehicleProgress = 16
+        const val vehicleProgress = 20
+        const val vehicleShield = 88
+        const val vehicleGear = 46
         const val divider = 1
     }
 

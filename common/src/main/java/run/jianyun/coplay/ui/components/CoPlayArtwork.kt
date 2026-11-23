@@ -2,22 +2,26 @@
 package run.jianyun.coplay.ui.components
 
 import android.content.Context
+import android.graphics.BitmapShader
+import android.graphics.Outline
 import android.graphics.Rect
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import androidx.core.graphics.ColorUtils
+import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.PaintDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
+import androidx.core.graphics.ColorUtils
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.EcarxVehicleModel
 import run.jianyun.coplay.host.R
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import kotlin.math.roundToInt
 
-/** The three exported illustrations occupy independent regions of the home screen. */
+/** Static cockpit artwork and the finishes used by its native controls. */
 internal object CoPlayArtwork {
     fun pageBackground(context: Context, palette: CoPlayPalette): Drawable {
         val scenic = if (palette.systemBarIconsAreDark) R.drawable.art_home_scenic_light else R.drawable.art_home_scenic_dark
@@ -27,24 +31,74 @@ internal object CoPlayArtwork {
         }
     }
 
-    fun cardSurface(context: Context, palette: CoPlayPalette): GradientDrawable =
-        CoPlaySurfaceViews.cockpitCardDrawable(context, palette, CoPlayTokens.Radius.card).apply {
+    fun cardSurface(context: Context, palette: CoPlayPalette): Drawable {
+        val face = CoPlaySurfaceViews.cockpitCardDrawable(context, palette, CoPlayTokens.Radius.card).apply {
             orientation = GradientDrawable.Orientation.TL_BR
-            colors = intArrayOf(palette.surfaceTop, palette.surface, ColorUtils.blendARGB(palette.panelTop, palette.blue, 0.06f))
-            setStroke(CoPlayTokens.dp(context, CoPlayTokens.Border.width), ColorUtils.blendARGB(palette.border, palette.blue, 0.14f))
+            colors = intArrayOf(palette.surfaceTop, palette.surface, ColorUtils.blendARGB(palette.surface, palette.blue, 0.035f))
+            setStroke(CoPlayTokens.dp(context, CoPlayTokens.Border.width), ColorUtils.blendARGB(palette.border, palette.surfaceTop, 0.46f))
         }
+        return material(context, palette, face, CoPlayTokens.Radius.card, grain = true)
+    }
+
+    /** Baked contact shadow, tiled grain and a narrow top reflection. No per-frame blur or mask. */
+    fun material(
+        context: Context,
+        palette: CoPlayPalette,
+        face: GradientDrawable,
+        radiusDp: Int,
+        accentShadow: Boolean = false,
+        grain: Boolean = false,
+        circular: Boolean = false,
+    ): Drawable {
+        val light = palette.systemBarIconsAreDark
+        val shadow = context.getDrawable(if (circular) R.drawable.art_home_round_shadow else R.drawable.art_home_soft_shadow)!!.mutate()
+        val shadowColor = if (accentShadow) palette.accent else palette.shadow
+        // RippleDrawable changes its children's alpha during a press. Keep the contact strength in the tint.
+        shadow.setTint(ColorUtils.setAlphaComponent(shadowColor, if (accentShadow) 74 else if (light) 83 else 100))
+        val layers = mutableListOf(shadow, face)
+        val radius = CoPlayTokens.dpf(context, radiusDp.toFloat())
+        if (grain) {
+            val texture = context.getDrawable(if (light) R.drawable.art_home_grain_light else R.drawable.art_home_grain_dark) as BitmapDrawable
+            layers += PaintDrawable().apply {
+                setCornerRadius(radius)
+                paint.shader = BitmapShader(texture.bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+            }
+        }
+        layers += context.getDrawable(if (light) R.drawable.art_home_edge_light else R.drawable.art_home_edge_dark)!!
+        val side = CoPlayTokens.dp(context, CoPlayTokens.Material.side)
+        val top = CoPlayTokens.dp(context, CoPlayTokens.Material.top)
+        val bottom = CoPlayTokens.dp(context, CoPlayTokens.Material.bottom)
+        return object : LayerDrawable(layers.toTypedArray()) {
+            override fun getPadding(padding: Rect): Boolean {
+                padding.setEmpty()
+                return false
+            }
+            override fun getMinimumWidth() = 0
+            override fun getMinimumHeight() = 0
+            override fun getOutline(outline: Outline) = outline.setRoundRect(bounds, radius)
+        }.apply {
+            paddingMode = LayerDrawable.PADDING_MODE_STACK
+            for (index in 1 until layers.lastIndex) setLayerInset(index, side, top, side, bottom)
+            val rim = side + CoPlayTokens.dp(context, CoPlayTokens.Material.edgeWidthInset)
+            setLayerInset(layers.lastIndex, rim, top, rim, 0)
+            val edgeHeight = if (grain && !light) CoPlayTokens.Material.darkCardEdgeHeight else CoPlayTokens.Material.edgeHeight
+            setLayerHeight(layers.lastIndex, CoPlayTokens.dp(context, edgeHeight))
+            setLayerGravity(layers.lastIndex, Gravity.TOP or Gravity.FILL_HORIZONTAL)
+        }
+    }
 
     fun connectionSurface(context: Context, palette: CoPlayPalette): Drawable {
-        val glow = GradientDrawable().apply {
-            gradientType = GradientDrawable.RADIAL_GRADIENT
-            colors = intArrayOf(ColorUtils.setAlphaComponent(palette.blue, if (palette.systemBarIconsAreDark) 46 else 90), Color.TRANSPARENT)
-            setGradientCenter(0.88f, 0.28f)
-            cornerRadius = CoPlayTokens.dpf(context, CoPlayTokens.Radius.card.toFloat())
-        }
+        val glow = context.getDrawable(if (palette.systemBarIconsAreDark) R.drawable.art_home_ambient_light else R.drawable.art_home_ambient_dark)!!
+        glow.alpha = if (palette.systemBarIconsAreDark) 148 else 92
         return object : LayerDrawable(arrayOf(cardSurface(context, palette), glow)) {
+            override fun getMinimumWidth() = 0
+            override fun getMinimumHeight() = 0
             override fun onBoundsChange(bounds: Rect) {
                 super.onBoundsChange(bounds)
-                glow.gradientRadius = bounds.width() * 0.56f
+                val size = bounds.width()
+                val left = bounds.left + size / 4
+                val top = bounds.top - size / 5
+                glow.setBounds(left, top, left + size, top + size)
             }
         }
     }
@@ -57,7 +111,8 @@ internal object CoPlayArtwork {
             EcarxVehicleModel.UNKNOWN -> if (light) R.drawable.art_home_car_light else R.drawable.art_home_car_dark
         }
         val image = context.getDrawable(car)!!
-        return object : LayerDrawable(arrayOf(image)) {
+        val lighting = context.getDrawable(if (light) R.drawable.art_home_car_lighting_light else R.drawable.art_home_car_lighting_dark)!!
+        return object : LayerDrawable(arrayOf(lighting, image)) {
             override fun getMinimumWidth() = 0
             override fun getMinimumHeight() = 0
 
@@ -70,6 +125,9 @@ internal object CoPlayArtwork {
                 )
                 val width = (image.intrinsicWidth * scale).roundToInt()
                 val height = (image.intrinsicHeight * scale).roundToInt()
+                val lightWidth = (width * 1.46f).roundToInt()
+                val lightHeight = (height * 1.19f).roundToInt().coerceAtMost(bounds.height())
+                lighting.setBounds(bounds.right - lightWidth, bounds.bottom - lightHeight, bounds.right, bounds.bottom)
                 image.setBounds(bounds.right - width, bounds.bottom - height, bounds.right, bounds.bottom)
             }
         }
