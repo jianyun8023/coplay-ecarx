@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
 private const val TAG = "CoPlay-PhoneAudio"
 private const val ACCOUNT_ID = "coplay-car-phone-audio"
 private const val ACCOUNT_LABEL = "CoPlay call audio"
-private const val ADDRESS = "carplay@diplay"
+private const val ADDRESS = "carplay@coplay"
 private const val START_TIMEOUT_MILLIS = 3_000L
 
 /** Places the self-managed call through Telecom and waits until the system has accepted it. */

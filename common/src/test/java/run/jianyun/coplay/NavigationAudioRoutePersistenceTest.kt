@@ -60,38 +60,7 @@ class NavigationAudioRoutePersistenceTest {
         assertFalse(exported.contains("navigation_oem_content"))
     }
 
-    @Test fun formerLegacy13UsesNavigationAttributesAfterUpgrade() {
-        for (key in listOf("navigation_audio_channel", "navigation_stream_type")) {
-            prefs.edit().clear().putInt(key, 13).putInt("media_audio_channel", 3).commit()
-            assertEquals(0, AirPlayPersistence.loadNavigationAudioChannel(context))
-            assertEquals(0, prefs.getInt("navigation_audio_channel", -1))
-            assertEquals(3, AirPlayPersistence.loadMediaAudioChannel(context))
-            AirPlayPersistence.saveNavigationAudioChannel(context, 13)
-            assertEquals(13, AirPlayPersistence.loadNavigationAudioChannel(context))
-        }
-    }
-
-    @Test fun defaultsAndOtherExistingChoicesRemainUnchanged() {
-        for (channel in listOf(0, 3, 14, 15)) {
-            prefs.edit().clear().putInt("navigation_audio_channel", channel)
-                .putInt("navigation_stream_type", 13).commit()
-            assertEquals(channel, AirPlayPersistence.loadNavigationAudioChannel(context))
-        }
-        prefs.edit().clear().commit()
-        assertEquals(0, AirPlayPersistence.loadNavigationAudioChannel(context))
-        assertTrue(AirPlayPersistence.applySetupNavigationAudioChannelDefault(context, 15))
-        assertEquals(15, AirPlayPersistence.loadNavigationAudioChannel(context))
-    }
-
-    @Test fun newExplicitAndSetupChoicesAreNotMistakenForOldSettings() {
-        AirPlayPersistence.saveNavigationAudioChannel(context, 13)
-        assertEquals(13, AirPlayPersistence.loadNavigationAudioChannel(context))
-        prefs.edit().clear().commit()
-        assertTrue(AirPlayPersistence.applySetupNavigationAudioChannelDefault(context, 13))
-        assertEquals(13, AirPlayPersistence.loadNavigationAudioChannel(context))
-    }
-
-    @Test fun backupPreservesAChannelChosenAfterMigration() {
+    @Test fun backupRestoresExplicitNavigationChannel13() {
         AirPlayPersistence.saveNavigationAudioChannel(context, 13)
         val document = SettingsBackupCodec.export(context, "test")
         prefs.edit().clear().commit()

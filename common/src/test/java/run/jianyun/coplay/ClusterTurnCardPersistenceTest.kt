@@ -34,15 +34,19 @@ class ClusterTurnCardPersistenceTest {
         assertEquals(35, AirPlayPersistence.loadClusterTurnCardOverlaySizePercent(context))
     }
 
-    @Test fun legacyMarkerStepsMigrateAroundTheSlidersCentre() {
+    @Test fun markerPercentagesRoundTripIndependentlyForEachWindow() {
         assertEquals(50, AirPlayPersistence.loadClusterMarkerXPercent(context))
         assertEquals(45, AirPlayPersistence.loadClusterMarkerYPercent(context))
-        AirPlayPersistence.saveClusterMarkerHorizontalStep(context, 1)
-        AirPlayPersistence.saveClusterMarkerVerticalStep(context, -2)
-        assertEquals(60, AirPlayPersistence.loadClusterMarkerXPercent(context))
-        assertEquals(25, AirPlayPersistence.loadClusterMarkerYPercent(context))
+        assertEquals(80, AirPlayPersistence.loadClusterSmallWindowMarkerXPercent(context))
+        assertEquals(45, AirPlayPersistence.loadClusterSmallWindowMarkerYPercent(context))
         AirPlayPersistence.saveClusterMarkerXPercent(context, 37)
+        AirPlayPersistence.saveClusterMarkerYPercent(context, 28)
+        AirPlayPersistence.saveClusterSmallWindowMarkerXPercent(context, 82)
+        AirPlayPersistence.saveClusterSmallWindowMarkerYPercent(context, 63)
         assertEquals(37, AirPlayPersistence.loadClusterMarkerXPercent(context))
+        assertEquals(28, AirPlayPersistence.loadClusterMarkerYPercent(context))
+        assertEquals(82, AirPlayPersistence.loadClusterSmallWindowMarkerXPercent(context))
+        assertEquals(63, AirPlayPersistence.loadClusterSmallWindowMarkerYPercent(context))
     }
 
     @Test fun smallWindowCardDefaultsRightOfCentreUntilTheFullScreenCardWasMoved() {
@@ -64,16 +68,6 @@ class ClusterTurnCardPersistenceTest {
         assertEquals(85, AirPlayPersistence.loadClusterSmallWindowCardXPercent(context))
         assertEquals(20, AirPlayPersistence.loadClusterSmallWindowCardYPercent(context))
         assertEquals(35, AirPlayPersistence.loadClusterSmallWindowCardSizePercent(context))
-    }
-
-    @Test fun legacyLeftCentreRightMigrateToPercents() {
-        val prefs = context.getSharedPreferences("coplay_settings", 0)
-        prefs.edit().putString("cluster_turn_card_overlay_position", "LEFT").apply()
-        assertEquals(20, AirPlayPersistence.loadClusterTurnCardOverlayXPercent(context))
-        prefs.edit().putString("cluster_turn_card_overlay_position", "CENTER").apply()
-        assertEquals(50, AirPlayPersistence.loadClusterTurnCardOverlayXPercent(context))
-        prefs.edit().putString("cluster_turn_card_overlay_position", "RIGHT").apply()
-        assertEquals(76, AirPlayPersistence.loadClusterTurnCardOverlayXPercent(context))
     }
 
     @Test fun overlaySaveNotifiesTheHostWithoutReconnecting() {

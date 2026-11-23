@@ -1,7 +1,7 @@
 name: Android checks
 on:
   push:
-    branches: [main, dev]
+    branches: [coplay, main, dev]
   pull_request:
   workflow_dispatch:
 concurrency:

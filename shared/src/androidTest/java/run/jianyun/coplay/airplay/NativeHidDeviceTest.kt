@@ -53,7 +53,7 @@ class NativeHidDeviceTest {
             AirPlayHid.mediaHidDevice("main"), AirPlayHid.telephonyHidDevice("main")).withIndex()) {
             assertEquals(listOf("hidProductID", "hidVendorID", "hidCountryCode", "uuid", "name", "displayUUID", "hidDescriptor"), device.keys.toList())
             assertEquals((AirPlayHid.TOUCH_HID_UID + kind).toString(16), device["uuid"])
-            assertEquals("xcertplay ${listOf("Touchscreen", "Knob", "Media", "Telephony")[kind]}", device["name"])
+            assertEquals("CoPlay ${listOf("Touchscreen", "Knob", "Media", "Telephony")[kind]}", device["name"])
             assertEquals(1L, device["hidProductID"]); assertEquals(2L, device["hidVendorID"])
             assertEquals(0L, device["hidCountryCode"]); assertEquals("main", device["displayUUID"])
             assertArrayEquals(KotlinAirPlayHid.descriptor(kind, 1920, 1080), device["hidDescriptor"] as ByteArray)

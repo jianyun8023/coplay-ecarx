@@ -25,7 +25,7 @@ class NightModeDialogsTest {
         val parent = LinearLayout(a)
         a.ambientLightThresholdControl(parent)
         a.nightDelaySettingControl(parent, R.string.ambient_delay_title, R.string.ambient_delay_hint,
-            0..60, 2, R.string.ambient_delay_summary, { 13 }, false, { _: Int -> })
+            0..60, 2, R.string.ambient_delay_summary, { 13 }, { _: Int -> })
         for (index in listOf(0,2)) {
             parent.getChildAt(index).performClick()
             val d = ShadowAlertDialog.getLatestAlertDialog()

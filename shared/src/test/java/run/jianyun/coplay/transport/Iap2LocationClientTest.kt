@@ -78,6 +78,8 @@ class Iap2LocationClientTest {
         )
 
         assertNull(baseParameters.firstOrNull { it.id == 22 })
+        val protocol = parameters(baseParameters.single { it.id == 10 }.payload)
+        assertEquals("run.jianyun.coplay\u0000", protocol.single { it.id == 1 }.payload.decodeToString())
         assertFalse(0xfffb in u16Values(baseParameters.single { it.id == 6 }.payload))
         assertFalse(0xfffa in u16Values(baseParameters.single { it.id == 7 }.payload))
 
@@ -85,7 +87,7 @@ class Iap2LocationClientTest {
         assertNotNull(component)
         val fields = parameters(component.payload)
         assertTrue(fields.single { it.id == 0 }.payload.contentEquals(byteArrayOf(0, 0)))
-        assertTrue(fields.single { it.id == 1 }.payload.contentEquals("xcertplay\u0000".encodeToByteArray()))
+        assertTrue(fields.single { it.id == 1 }.payload.contentEquals("CoPlay\u0000".encodeToByteArray()))
         assertTrue(fields.any { it.id == 17 && it.payload.isEmpty() })
         assertTrue(fields.any { it.id == 18 && it.payload.isEmpty() })
         assertTrue(0xfffb in u16Values(enabledParameters.single { it.id == 6 }.payload))
@@ -116,10 +118,10 @@ class Iap2LocationClientTest {
     }
 
     private fun wiredIdentification(locationInformationEnabled: Boolean) = Iap2IdentificationConfig(
-        name = "xcertplay",
-        modelIdentifier = "xcertplay",
-        manufacturer = "xcertplay",
-        serialNumber = "xcertplay",
+        name = "CoPlay",
+        modelIdentifier = "CoPlay",
+        manufacturer = "CoPlay",
+        serialNumber = "CoPlay",
         firmwareVersion = "1.0.0",
         hardwareVersion = "1.0",
         carPlayUsbInterfaceNumber = 3,

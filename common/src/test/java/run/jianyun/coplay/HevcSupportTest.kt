@@ -11,19 +11,14 @@ class HevcSupportTest {
 
     @Test fun onlyASoftwareDecoderFallsBackToH264() {
         // #727: a Spreadtrum SC7731E head unit has only Android's software HEVC decoder.
-        assertFalse(HevcSupport.usable(requested = true, softwareChosen = false, decoders = listOf(software)))
+        assertFalse(HevcSupport.usable(requested = true, decoders = listOf(software)))
     }
 
     @Test fun aHardwareDecoderKeepsHevc() {
-        assertTrue(HevcSupport.usable(requested = true, softwareChosen = false, decoders = listOf(hardware, software)))
-    }
-
-    @Test fun theDriversSoftwareChoiceKeepsHevc() {
-        assertTrue(HevcSupport.usable(requested = true, softwareChosen = true, decoders = listOf(software)))
-        assertFalse(HevcSupport.usable(requested = true, softwareChosen = true, decoders = emptyList()))
+        assertTrue(HevcSupport.usable(requested = true, decoders = listOf(hardware, software)))
     }
 
     @Test fun theSettingOffNeverAsksForHevc() {
-        assertFalse(HevcSupport.usable(requested = false, softwareChosen = true, decoders = listOf(hardware)))
+        assertFalse(HevcSupport.usable(requested = false, decoders = listOf(hardware)))
     }
 }

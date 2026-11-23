@@ -24,7 +24,7 @@ class CarPlayBonjourTest {
                 java.net.SocketTimeoutException("Private phone secret")).diagnosticSummary())
     }
     private val config = AirPlayConfig(
-        deviceName = "xcertplay",
+        deviceName = "CoPlay",
         deviceId = "02:00:00:00:00:02",
         btMac = "02:00:00:00:00:02",
         sourceVersion = "366.0",

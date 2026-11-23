@@ -65,7 +65,7 @@ internal object LauncherBubble {
     private val main = Handler(Looper.getMainLooper())
     private var appContext: Context? = null
     private var root: View? = null
-    private val showIfBackground = Runnable { if (!diPlayInFront()) show() }
+    private val showIfBackground = Runnable { if (!isAppInForeground()) show() }
 
     /** Remembers the application context, so a stopped screen can still bring the bubble back. */
     fun attach(context: Context) {
@@ -92,7 +92,7 @@ internal object LauncherBubble {
     fun show(): Boolean {
         if (root != null) return true
         // The bubble belongs on the launcher's screen, never over CoPlay's own screens.
-        if (diPlayInFront()) return false
+        if (isAppInForeground()) return false
         val context = appContext ?: return false
         if (!AirPlayPersistence.loadLauncherBubble(context)) return false
         if (!permitted(context)) return false
@@ -299,7 +299,7 @@ internal object LauncherBubble {
     }
 
     // A CoPlay activity in front makes the process foreground; the session service alone does not.
-    private fun diPlayInFront(): Boolean {
+    private fun isAppInForeground(): Boolean {
         val state = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(state)
         return state.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND

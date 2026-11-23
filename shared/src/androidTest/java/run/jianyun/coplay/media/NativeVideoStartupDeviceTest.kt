@@ -261,7 +261,7 @@ class NativeVideoStartupDeviceTest {
             pipe.hold(true)
             pipe.submit(HeapPacket(HEVC.bytes), 0, 0)
             val failed = pipe.configure(
-                "diplay.test.missing.decoder", HEVC.mime, WIDTH, HEIGHT, emptyMap(), HEVC.csd,
+                "coplay.test.missing.decoder", HEVC.mime, WIDTH, HEIGHT, emptyMap(), HEVC.csd,
                 session.surface, hevc = true, reportVendorFormat = false,
             )
             assertNotEquals("The deliberately absent decoder must fail creation", 0, failed.status)

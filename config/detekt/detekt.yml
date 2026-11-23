@@ -1,4 +1,4 @@
-# DiPlay detekt configuration (applied to :shared and :common, main sources).
+# CoPlay detekt configuration (applied to :shared and :common, main sources).
 #
 # Scope: this gate is tuned to catch likely BUGS, not style. The codebase is a platform
 # adapter that intentionally uses vendor/reflective calls, specific-exception handling and

@@ -9,7 +9,6 @@ import run.jianyun.coplay.airplay.CarPlayDisplayScale
 import run.jianyun.coplay.airplay.CarPlayClusterDisplay
 import run.jianyun.coplay.airplay.ClusterSpeedometerOverlay
 import run.jianyun.coplay.airplay.ClusterTurnCardOverlay
-import run.jianyun.coplay.airplay.CarPlayUiScale
 import run.jianyun.coplay.airplay.AirPlayIdentity
 import run.jianyun.coplay.airplay.PairingStore
 import run.jianyun.coplay.airplay.SafeAreaCodec
@@ -40,10 +39,7 @@ object AirPlayPersistence {
     private const val KEY_LOCKDOWN_HOST_CERT = "lockdown_host_cert"
     private const val KEY_LOCKDOWN_ROOT_PRIVATE = "lockdown_root_private"
     private const val KEY_LOCKDOWN_ROOT_CERT = "lockdown_root_cert"
-    private const val KEY_DISPLAY_SCALE_TENTHS = "display_scale_tenths"
-    private const val KEY_UI_SCALE_PERCENT = "ui_scale_percent"
     private const val KEY_HEVC_ENABLED = "hevc_enabled"
-    private const val KEY_HEVC_SOFTWARE_DECODER = "hevc_software_decoder"
     private const val KEY_ADVANCED_AUDIO_CHANNEL_MAPPING = "advanced_audio_channel_mapping"
     private const val KEY_AUDIO_FOCUS_ENABLED = "audio_focus_enabled"
     private const val KEY_AUDIO_FOCUS_AUTO_YIELD = "audio_focus_auto_yield"
@@ -52,9 +48,7 @@ object AirPlayPersistence {
     private const val KEY_DISABLE_MEDIA_KEY_AUDIO_FOCUS = "disable_media_key_audio_focus"
     private const val KEY_MEDIA_AUDIO_CHANNEL = "media_audio_channel"
     private const val KEY_NAVIGATION_AUDIO_CHANNEL = "navigation_audio_channel"
-    private const val KEY_NAVIGATION_USAGE_ROUTE_MIGRATED = "navigation_usage_route_migrated"
     private const val KEY_NAVIGATION_AUDIO_ATTENUATION = "navigation_audio_attenuation_db"
-    private const val KEY_NAVIGATION_STREAM_TYPE = "navigation_stream_type"
     private const val KEY_WIRELESS_ENABLED = "wireless_enabled"
     private const val KEY_USB_AUTO_TAKEOVER = "usb_auto_takeover"
     private const val KEY_WIRELESS_HOTSPOT_MODE = "wireless_hotspot_mode"
@@ -91,23 +85,16 @@ object AirPlayPersistence {
     private const val KEY_DIRECT_VIDEO_OUTPUT = "direct_video_output"
     private const val KEY_LOW_LATENCY_DECODER = "low_latency_decoder"
     private const val KEY_FPS_COUNTER = "fps_counter"
-    private const val KEY_CENTER_MAP_OVERLAY = "center_map_overlay"
+    internal const val KEY_CENTER_MAP_OVERLAY = "center_map_overlay"
     private const val KEY_CENTER_MAP_AUTO_HIDE = "center_map_auto_hide"
     private const val KEY_LAUNCHER_MAP_SHARING = "launcher_map_sharing"
     private const val KEY_LAUNCHER_BUBBLE = "launcher_bubble"
     private const val KEY_LAUNCHER_BUBBLE_SIZE = "launcher_bubble_size"
     private const val KEY_CLUSTER_MAP_SCALE = "cluster_map_scale_percent"
     private const val KEY_CLUSTER_CONTENT = "cluster_content"
-    private const val KEY_CLUSTER_MARKER_X = "cluster_marker_horizontal_step"
-    private const val KEY_CLUSTER_MARKER_Y = "cluster_marker_vertical_step"
     private const val KEY_CLUSTER_SMALL_WINDOW_MODE = "cluster_small_window_mode"
-    private const val KEY_CLUSTER_SMALL_WINDOW_MARKER_X = "cluster_small_window_marker_x"
-    private const val KEY_CLUSTER_SMALL_WINDOW_MARKER_Y = "cluster_small_window_marker_y"
-    private const val KEY_CLUSTER_TURN_CARD_OVERLAY_POSITION = "cluster_turn_card_overlay_position"
-    private const val KEY_CLUSTER_TURN_CARD_OVERLAY_SIZE = "cluster_turn_card_overlay_size"
     private const val KEY_CLUSTER_TURN_CARD_OVERLAY_X = "cluster_turn_card_overlay_x_percent"
     private const val KEY_CLUSTER_TURN_CARD_OVERLAY_Y = "cluster_turn_card_overlay_y_percent"
-    private const val KEY_CENTER_MAP_FOLLOWS_DASHBOARD = "center_map_follows_dashboard"
     private const val KEY_SETTINGS_GESTURE_FINGERS = "settings_gesture_fingers"
     private const val KEY_WIDTH_PHYSICAL_MM = "display_width_physical_mm"
     private const val KEY_RIGHT_HAND_DRIVE = "right_hand_drive"
@@ -144,7 +131,7 @@ object AirPlayPersistence {
 
     fun loadDisplayScalePercent(context: Context): Int =
         preferences(context)
-            .getInt("display_scale_percent", loadDisplayScaleTenths(context) * 10)
+            .getInt("display_scale_percent", 100)
             .coerceIn(CarPlayDisplayScale.MIN_PERCENT, CarPlayDisplayScale.MAX_PERCENT)
 
     fun saveDisplayScalePercent(context: Context, percent: Int) {
@@ -170,46 +157,13 @@ object AirPlayPersistence {
     private const val KEY_CLUSTER_SMALL_WINDOW_CARD_Y = "cluster_small_window_card_y"
     private const val KEY_CLUSTER_SMALL_WINDOW_CARD_OPACITY = "cluster_small_window_card_opacity_percent"
 
-    fun loadDisplayScaleTenths(context: Context): Int {
-        val prefs = preferences(context)
-        return CarPlayDisplayScale.sanitize(
-            prefs.getInt(KEY_DISPLAY_SCALE_TENTHS, CarPlayDisplayScale.DEFAULT_TENTHS),
-        )
-    }
-
-    fun saveDisplayScaleTenths(context: Context, tenths: Int) {
-        preferences(context).edit()
-            .putInt(KEY_DISPLAY_SCALE_TENTHS, CarPlayDisplayScale.sanitize(tenths))
-            .apply()
-    }
-
     fun loadHevcEnabled(context: Context): Boolean =
         preferences(context)
             .getBoolean(KEY_HEVC_ENABLED, false)
 
-    fun loadUiScalePercent(context: Context): Int = CarPlayUiScale.sanitize(
-        preferences(context)
-            .getInt(KEY_UI_SCALE_PERCENT, CarPlayUiScale.DEFAULT),
-    )
-
-    fun saveUiScalePercent(context: Context, percent: Int) {
-        preferences(context).edit()
-            .putInt(KEY_UI_SCALE_PERCENT, CarPlayUiScale.sanitize(percent)).apply()
-    }
-
     fun saveHevcEnabled(context: Context, enabled: Boolean) {
         preferences(context).edit()
             .putBoolean(KEY_HEVC_ENABLED, enabled)
-            .apply()
-    }
-
-    fun loadHevcSoftwareDecoderEnabled(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_HEVC_SOFTWARE_DECODER, false)
-
-    fun saveHevcSoftwareDecoderEnabled(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_HEVC_SOFTWARE_DECODER, enabled)
             .apply()
     }
 
@@ -220,16 +174,6 @@ object AirPlayPersistence {
     fun saveAdvancedAudioChannelMapping(context: Context, enabled: Boolean) {
         preferences(context).edit()
             .putBoolean(KEY_ADVANCED_AUDIO_CHANNEL_MAPPING, enabled)
-            .apply()
-    }
-
-    fun loadNavigationStreamType(context: Context): Int =
-        preferences(context)
-            .getInt(KEY_NAVIGATION_STREAM_TYPE, 14)
-
-    fun saveNavigationStreamType(context: Context, streamType: Int) {
-        preferences(context).edit()
-            .putInt(KEY_NAVIGATION_STREAM_TYPE, streamType)
             .apply()
     }
 
@@ -307,25 +251,12 @@ object AirPlayPersistence {
             .apply()
     }
 
-    fun loadNavigationAudioChannel(context: Context): Int {
-        val prefs = preferences(context)
-        // Inherit the legacy value only when the new key is absent; preserve fresh-install and explicit 0 defaults.
-        val channel = prefs.getInt(KEY_NAVIGATION_AUDIO_CHANNEL, prefs.getInt(KEY_NAVIGATION_STREAM_TYPE, 0))
-            .takeIf { it in AUDIO_CHANNELS } ?: 0
-        if (!prefs.getBoolean(KEY_NAVIGATION_USAGE_ROUTE_MIGRATED, false)) {
-            // Replace the former legacy 13 choice once; 0 uses navigation usage12/content1.
-            val editor = prefs.edit().putBoolean(KEY_NAVIGATION_USAGE_ROUTE_MIGRATED, true)
-            if (channel == 13) editor.putInt(KEY_NAVIGATION_AUDIO_CHANNEL, 0)
-            editor.apply()
-            return if (channel == 13) 0 else channel
-        }
-        return channel
-    }
+    fun loadNavigationAudioChannel(context: Context): Int =
+        preferences(context).getInt(KEY_NAVIGATION_AUDIO_CHANNEL, 0).takeIf { it in AUDIO_CHANNELS } ?: 0
 
     fun saveNavigationAudioChannel(context: Context, channel: Int) {
         preferences(context).edit()
             .putInt(KEY_NAVIGATION_AUDIO_CHANNEL, channel.takeIf { it in AUDIO_CHANNELS } ?: 0)
-            .putBoolean(KEY_NAVIGATION_USAGE_ROUTE_MIGRATED, true)
             .apply()
     }
 
@@ -340,18 +271,6 @@ object AirPlayPersistence {
             .putInt(KEY_NAVIGATION_AUDIO_ATTENUATION,
                 run.jianyun.coplay.media.NavigationAudioGain.clamp(db))
             .apply()
-    }
-
-    /** Applies a nonzero setup-guide default only when no current or legacy choice exists. */
-    fun applySetupNavigationAudioChannelDefault(context: Context, channel: Int): Boolean {
-        if (channel !in AUDIO_CHANNELS || channel == 0) return false
-        val prefs = preferences(context)
-        if (prefs.contains(KEY_NAVIGATION_AUDIO_CHANNEL) || prefs.contains(KEY_NAVIGATION_STREAM_TYPE)) return false
-        prefs.edit()
-            .putInt(KEY_NAVIGATION_AUDIO_CHANNEL, channel)
-            .putBoolean(KEY_NAVIGATION_USAGE_ROUTE_MIGRATED, true)
-            .apply()
-        return true
     }
 
     fun loadWirelessEnabled(context: Context): Boolean =
@@ -410,21 +329,17 @@ object AirPlayPersistence {
             .apply()
     }
 
+    internal val wirelessHotspotModes = listOf(
+        WirelessHotspotMode.MANUAL, WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.EXISTING_WIFI,
+    )
+
     fun loadWirelessHotspotMode(context: Context): WirelessHotspotMode {
-        val prefs = preferences(context)
-        val stored = prefs.getString(KEY_WIRELESS_HOTSPOT_MODE, null)
-        val mode = WirelessHotspotMode.entries.firstOrNull { it.name == stored }
-            ?: WirelessHotspotMode.MANUAL
-        val supported = if (mode == WirelessHotspotMode.LOCAL_ONLY_HOTSPOT) WirelessHotspotMode.MANUAL else mode
-        if (stored != supported.name) saveWirelessHotspotMode(context, supported)
-        return supported
+        val stored = preferences(context).getString(KEY_WIRELESS_HOTSPOT_MODE, null)
+        return wirelessHotspotModes.firstOrNull { it.name == stored } ?: WirelessHotspotMode.MANUAL
     }
 
     fun saveWirelessHotspotMode(context: Context, mode: WirelessHotspotMode) {
-        val supported = if (mode == WirelessHotspotMode.LOCAL_ONLY_HOTSPOT) WirelessHotspotMode.MANUAL else mode
-        preferences(context).edit()
-            .putString(KEY_WIRELESS_HOTSPOT_MODE, supported.name)
-            .apply()
+        preferences(context).edit().putString(KEY_WIRELESS_HOTSPOT_MODE, mode.name).apply()
     }
 
     fun loadWifiP2pPreferredChannel(context: Context): Int = runCatching {
@@ -990,29 +905,11 @@ object AirPlayPersistence {
             .putInt(KEY_SETTINGS_GESTURE_FINGERS, if (fingers == 0) 0 else fingers.coerceIn(2, 4)).apply()
     }
 
-    fun loadCenterMapFollowsDashboard(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_CENTER_MAP_FOLLOWS_DASHBOARD, true)
-
-    fun saveCenterMapFollowsDashboard(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_CENTER_MAP_FOLLOWS_DASHBOARD, enabled).apply()
-    }
-
-    fun loadClusterTurnCardOverlaySizePercent(context: Context): Int {
-        val prefs = preferences(context)
-        if (prefs.contains(KEY_CLUSTER_TURN_CARD_OVERLAY_SIZE_PERCENT)) {
-            return ClusterTurnCardOverlay.snap(
-                prefs.getInt(KEY_CLUSTER_TURN_CARD_OVERLAY_SIZE_PERCENT, ClusterTurnCardOverlay.DEFAULT_SIZE_PERCENT),
-                ClusterTurnCardOverlay.sizePercents,
-            )
-        }
-        return when (prefs.getString(KEY_CLUSTER_TURN_CARD_OVERLAY_SIZE, null)) {
-            "SMALL" -> 40
-            "LARGE" -> 70
-            else -> ClusterTurnCardOverlay.DEFAULT_SIZE_PERCENT
-        }
-    }
+    fun loadClusterTurnCardOverlaySizePercent(context: Context): Int =
+        ClusterTurnCardOverlay.snap(
+            preferences(context).getInt(KEY_CLUSTER_TURN_CARD_OVERLAY_SIZE_PERCENT, ClusterTurnCardOverlay.DEFAULT_SIZE_PERCENT),
+            ClusterTurnCardOverlay.sizePercents,
+        )
 
     fun saveClusterTurnCardOverlaySizePercent(context: Context, percent: Int) {
         preferences(context).edit()
@@ -1028,21 +925,11 @@ object AirPlayPersistence {
             .getInt(KEY_CLUSTER_TURN_CARD_OPACITY, ClusterTurnCardOverlay.DEFAULT_OPACITY_PERCENT)
             .coerceIn(20, 100)
 
-    /**
-     * Full-screen marker on the same 1 % grid as the small-window one. The old 10 % steps migrate
-     * around the centre the sliders show (50 / 45), so an untouched marker reads as the default.
-     */
-    fun loadClusterMarkerXPercent(context: Context): Int {
-        val prefs = preferences(context)
-        if (prefs.contains(KEY_CLUSTER_MARKER_X_PERCENT)) {
-            return ClusterTurnCardOverlay.snap(prefs.getInt(KEY_CLUSTER_MARKER_X_PERCENT, 50), CarPlayClusterDisplay.markerXPercents)
-        }
-        val step = prefs.getInt(KEY_CLUSTER_MARKER_X, 0)
-        return ClusterTurnCardOverlay.snap(
-            50 + step * CarPlayClusterDisplay.MARKER_STEP_PERCENT,
+    fun loadClusterMarkerXPercent(context: Context): Int =
+        ClusterTurnCardOverlay.snap(
+            preferences(context).getInt(KEY_CLUSTER_MARKER_X_PERCENT, 50),
             CarPlayClusterDisplay.markerXPercents,
         )
-    }
 
     fun saveClusterMarkerXPercent(context: Context, percent: Int) {
         preferences(context).edit()
@@ -1050,17 +937,11 @@ object AirPlayPersistence {
                 ClusterTurnCardOverlay.snap(percent, CarPlayClusterDisplay.markerXPercents)).apply()
     }
 
-    fun loadClusterMarkerYPercent(context: Context): Int {
-        val prefs = preferences(context)
-        if (prefs.contains(KEY_CLUSTER_MARKER_Y_PERCENT)) {
-            return ClusterTurnCardOverlay.snap(prefs.getInt(KEY_CLUSTER_MARKER_Y_PERCENT, 45), CarPlayClusterDisplay.markerYPercents)
-        }
-        val step = prefs.getInt(KEY_CLUSTER_MARKER_Y, 0)
-        return ClusterTurnCardOverlay.snap(
-            45 + step * CarPlayClusterDisplay.MARKER_STEP_PERCENT,
+    fun loadClusterMarkerYPercent(context: Context): Int =
+        ClusterTurnCardOverlay.snap(
+            preferences(context).getInt(KEY_CLUSTER_MARKER_Y_PERCENT, 45),
             CarPlayClusterDisplay.markerYPercents,
         )
-    }
 
     fun saveClusterMarkerYPercent(context: Context, percent: Int) {
         preferences(context).edit()
@@ -1068,22 +949,11 @@ object AirPlayPersistence {
                 ClusterTurnCardOverlay.snap(percent, CarPlayClusterDisplay.markerYPercents)).apply()
     }
 
-    /**
-     * Right of centre by default: the small navi window sits on the right half of the panel.
-     * The old step values migrate onto the 1 % grid.
-     */
-    fun loadClusterSmallWindowMarkerXPercent(context: Context): Int {
-        val prefs = preferences(context)
-        if (prefs.contains(KEY_CLUSTER_SMALL_WINDOW_MARKER_X_PERCENT)) {
-            return ClusterTurnCardOverlay.snap(
-                prefs.getInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_X_PERCENT, 80),
-                CarPlayClusterDisplay.markerXPercents,
-            )
-        }
-        val legacyStep = prefs.getInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_X, 3)
-        val legacyPercent = (Math.round((49.5 + legacyStep * 10) / 5) * 5).toInt()
-        return ClusterTurnCardOverlay.snap(legacyPercent, CarPlayClusterDisplay.markerXPercents)
-    }
+    fun loadClusterSmallWindowMarkerXPercent(context: Context): Int =
+        ClusterTurnCardOverlay.snap(
+            preferences(context).getInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_X_PERCENT, 80),
+            CarPlayClusterDisplay.markerXPercents,
+        )
 
     fun saveClusterSmallWindowMarkerXPercent(context: Context, percent: Int) {
         preferences(context).edit()
@@ -1091,18 +961,11 @@ object AirPlayPersistence {
                 ClusterTurnCardOverlay.snap(percent, CarPlayClusterDisplay.markerXPercents)).apply()
     }
 
-    fun loadClusterSmallWindowMarkerYPercent(context: Context): Int {
-        val prefs = preferences(context)
-        if (prefs.contains(KEY_CLUSTER_SMALL_WINDOW_MARKER_Y_PERCENT)) {
-            return ClusterTurnCardOverlay.snap(
-                prefs.getInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_Y_PERCENT, 45),
-                CarPlayClusterDisplay.markerYPercents,
-            )
-        }
-        val legacyStep = prefs.getInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_Y, 0)
-        val legacyPercent = (Math.round((45.5 + legacyStep * 10) / 5) * 5).toInt()
-        return ClusterTurnCardOverlay.snap(legacyPercent, CarPlayClusterDisplay.markerYPercents)
-    }
+    fun loadClusterSmallWindowMarkerYPercent(context: Context): Int =
+        ClusterTurnCardOverlay.snap(
+            preferences(context).getInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_Y_PERCENT, 45),
+            CarPlayClusterDisplay.markerYPercents,
+        )
 
     fun saveClusterSmallWindowMarkerYPercent(context: Context, percent: Int) {
         preferences(context).edit()
@@ -1130,7 +993,7 @@ object AirPlayPersistence {
         val prefs = preferences(context)
         val size = when {
             prefs.contains(KEY_CLUSTER_SMALL_WINDOW_CARD_SIZE) -> prefs.getInt(KEY_CLUSTER_SMALL_WINDOW_CARD_SIZE, 40)
-            prefs.contains(KEY_CLUSTER_TURN_CARD_OVERLAY_SIZE_PERCENT) || prefs.contains(KEY_CLUSTER_TURN_CARD_OVERLAY_SIZE) ->
+            prefs.contains(KEY_CLUSTER_TURN_CARD_OVERLAY_SIZE_PERCENT) ->
                 loadClusterTurnCardOverlaySizePercent(context)
             else -> 40
         }
@@ -1147,7 +1010,7 @@ object AirPlayPersistence {
         val prefs = preferences(context)
         val x = when {
             prefs.contains(KEY_CLUSTER_SMALL_WINDOW_CARD_X) -> prefs.getInt(KEY_CLUSTER_SMALL_WINDOW_CARD_X, 80)
-            prefs.contains(KEY_CLUSTER_TURN_CARD_OVERLAY_X) || prefs.contains(KEY_CLUSTER_TURN_CARD_OVERLAY_POSITION) ->
+            prefs.contains(KEY_CLUSTER_TURN_CARD_OVERLAY_X) ->
                 loadClusterTurnCardOverlayXPercent(context)
             else -> 80
         }
@@ -1208,17 +1071,11 @@ object AirPlayPersistence {
         overlaySettingsListener?.invoke()
     }
 
-    fun loadClusterTurnCardOverlayXPercent(context: Context): Int {
-        val prefs = preferences(context)
-        val raw = if (prefs.contains(KEY_CLUSTER_TURN_CARD_OVERLAY_X)) {
-            prefs.getInt(KEY_CLUSTER_TURN_CARD_OVERLAY_X, ClusterTurnCardOverlay.DEFAULT_X_PERCENT)
-        } else when (prefs.getString(KEY_CLUSTER_TURN_CARD_OVERLAY_POSITION, null)) {
-            "LEFT" -> 20
-            "CENTER" -> 50
-            else -> ClusterTurnCardOverlay.DEFAULT_X_PERCENT
-        }
-        return ClusterTurnCardOverlay.snap(raw, ClusterTurnCardOverlay.xPercents)
-    }
+    fun loadClusterTurnCardOverlayXPercent(context: Context): Int =
+        ClusterTurnCardOverlay.snap(
+            preferences(context).getInt(KEY_CLUSTER_TURN_CARD_OVERLAY_X, ClusterTurnCardOverlay.DEFAULT_X_PERCENT),
+            ClusterTurnCardOverlay.xPercents,
+        )
 
     fun saveClusterTurnCardOverlayXPercent(context: Context, percent: Int) {
         preferences(context).edit()
@@ -1259,24 +1116,6 @@ object AirPlayPersistence {
         preferences(context).edit().putInt(KEY_CLUSTER_MAP_SCALE, percent).apply()
     }
 
-    fun loadClusterMarkerHorizontalStep(context: Context): Int =
-        preferences(context).getInt(KEY_CLUSTER_MARKER_X, 0)
-            .coerceIn(CarPlayClusterDisplay.horizontalSteps)
-
-    fun saveClusterMarkerHorizontalStep(context: Context, step: Int) {
-        preferences(context).edit()
-            .putInt(KEY_CLUSTER_MARKER_X, step.coerceIn(CarPlayClusterDisplay.horizontalSteps)).apply()
-    }
-
-    fun loadClusterMarkerVerticalStep(context: Context): Int =
-        preferences(context).getInt(KEY_CLUSTER_MARKER_Y, 0)
-            .coerceIn(CarPlayClusterDisplay.verticalSteps)
-
-    fun saveClusterMarkerVerticalStep(context: Context, step: Int) {
-        preferences(context).edit()
-            .putInt(KEY_CLUSTER_MARKER_Y, step.coerceIn(CarPlayClusterDisplay.verticalSteps)).apply()
-    }
-
     /** 0 off, 1 always small-window positions, 2 auto from the cluster. Default off. */
     fun loadClusterSmallWindowMode(context: Context): Int =
         preferences(context)
@@ -1285,26 +1124,6 @@ object AirPlayPersistence {
     fun saveClusterSmallWindowMode(context: Context, mode: Int) {
         preferences(context).edit()
             .putInt(KEY_CLUSTER_SMALL_WINDOW_MODE, mode.coerceIn(0, 2)).apply()
-    }
-
-    fun loadClusterSmallWindowMarkerHorizontalStep(context: Context): Int =
-        preferences(context)
-            .getInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_X, 3)
-            .coerceIn(CarPlayClusterDisplay.horizontalSteps)
-
-    fun saveClusterSmallWindowMarkerHorizontalStep(context: Context, step: Int) {
-        preferences(context).edit()
-            .putInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_X, step.coerceIn(CarPlayClusterDisplay.horizontalSteps)).apply()
-    }
-
-    fun loadClusterSmallWindowMarkerVerticalStep(context: Context): Int =
-        preferences(context)
-            .getInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_Y, 0)
-            .coerceIn(CarPlayClusterDisplay.verticalSteps)
-
-    fun saveClusterSmallWindowMarkerVerticalStep(context: Context, step: Int) {
-        preferences(context).edit()
-            .putInt(KEY_CLUSTER_SMALL_WINDOW_MARKER_Y, step.coerceIn(CarPlayClusterDisplay.verticalSteps)).apply()
     }
 
     // Cluster mapping has its own key; never reuse the main display mapping at the same resolution.

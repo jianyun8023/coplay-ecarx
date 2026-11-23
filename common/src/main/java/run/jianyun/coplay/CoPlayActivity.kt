@@ -26,7 +26,6 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.media.AudioFormat
-import android.media.AudioTrack
 import android.media.MediaFormat
 import android.net.Uri
 import android.os.Build
@@ -154,6 +153,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         get() = coordinator.settingsCategory
         set(value) { coordinator.updateSettingsCategory(value) }
     private var customWheelKeysExpanded = false
+    internal var usbOptionsExpanded = false
     internal var audioTuningExpanded = false
     internal var settingsSectionFilter: Set<SettingsSection>? = null
     internal var clusterSafeAreaDialog: Dialog? = null
@@ -216,9 +216,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         }
     }
     private var initialLaunch = true
-    internal var navigationStreamType = 14
-    internal var testToneTrack: AudioTrack? = null
-    internal var toneStop: Runnable? = null
     // Kept across renders so a rebuilt rail starts at the spacing that last fitted.
     @Volatile internal var backupServer: SettingsBackupServer? = null
     @Volatile internal var backupEndpoint: SettingsBackupEndpoint? = null
@@ -261,7 +258,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         }
     }
     internal val bluetoothPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) choosePhone() else permissionHelp(getString(R.string.nearby_devices), getString(R.string.allow_nearby_devices_so_diplay_can_connect_to_your_paired))
+        if (granted) choosePhone() else permissionHelp(getString(R.string.nearby_devices), getString(R.string.permission_nearby_devices_pairing_hint))
     }
     internal val bluetoothAutoConnectPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -269,7 +266,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         } else {
             CoPlayPreferences.saveConnectOnPhoneBluetooth(this, false)
             render()
-            permissionHelp(getString(R.string.nearby_devices), getString(R.string.allow_nearby_devices_so_diplay_can_connect_to_your_paired))
+            permissionHelp(getString(R.string.nearby_devices), getString(R.string.permission_nearby_devices_pairing_hint))
         }
     }
     internal val locationPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -277,7 +274,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
             applyLocationReporting(true)
         } else {
             render()
-            permissionHelp(getString(R.string.location), getString(R.string.allow_precise_location_for_diplay_in_the_head_unit_s_app_p))
+            permissionHelp(getString(R.string.location), getString(R.string.permission_precise_location_hint))
         }
     }
     internal val iconPicker = registerForActivityResult(ActivityResultContracts.GetContent(), ::cropIcon)

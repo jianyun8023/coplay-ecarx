@@ -222,7 +222,7 @@ class LauncherIntentTest {
         AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.WIFI_P2P)
         app.getSharedPreferences("coplay_settings", 0).edit().putBoolean("notification_asked", true).commit()
         for (autoConnect in listOf(false, true)) {
-            CoPlayPreferences.saveAutoConnect(app, autoConnect)
+            CoPlayPreferences.saveDefaultConnectionMode(app, if (autoConnect) DefaultConnectionMode.LAST_USED else DefaultConnectionMode.HOME)
             val home = Robolectric.buildActivity(CoPlayActivity::class.java, bootLaunch()).create()
             val activity = home.get()
             // Source-only test builds have no authentication assets; exercise the startup decision.

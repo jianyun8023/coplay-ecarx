@@ -29,16 +29,16 @@ object AirPlayHid {
     internal const val TOUCH_CONTACTS = 2
 
     fun touchHidDevice(xMax: Int, yMax: Int, displayUuid: String): Map<String, Any?> =
-        hidDeviceEntry(TOUCH_HID_UID, "xcertplay Touchscreen", descriptor(0, xMax, yMax), displayUuid)
+        hidDeviceEntry(TOUCH_HID_UID, "CoPlay Touchscreen", descriptor(0, xMax, yMax), displayUuid)
 
     fun knobHidDevice(displayUuid: String): Map<String, Any?> =
-        hidDeviceEntry(KNOB_HID_UID, "xcertplay Knob", descriptor(1), displayUuid)
+        hidDeviceEntry(KNOB_HID_UID, "CoPlay Knob", descriptor(1), displayUuid)
 
     fun mediaHidDevice(displayUuid: String): Map<String, Any?> =
-        hidDeviceEntry(MEDIA_HID_UID, "xcertplay Media", descriptor(2), displayUuid)
+        hidDeviceEntry(MEDIA_HID_UID, "CoPlay Media", descriptor(2), displayUuid)
 
     fun telephonyHidDevice(displayUuid: String): Map<String, Any?> =
-        hidDeviceEntry(TELEPHONY_HID_UID, "xcertplay Telephony", descriptor(3), displayUuid)
+        hidDeviceEntry(TELEPHONY_HID_UID, "CoPlay Telephony", descriptor(3), displayUuid)
 
     /** Selection by slot id, rounding and packing happen in one native call per report. */
     fun touchReport(contacts: List<AirPlayContact>): ByteArray {

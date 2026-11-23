@@ -84,7 +84,6 @@
     <string name="msg_car_hotspot_connect">CoPlay connects through the car hotspot “%1$s”. Turn it on in the car settings, then connect.</string>
     <string name="edit_saved_hotspot_prefix">Edit saved hotspot ·\u0020</string>
     <string name="status_ready_for_prefix">Ready for\u0020</string>
-    <string name="audio_stream_unavailable">Stream type %1$d is unavailable here (state=%2$s)</string>
     <string name="resolution_handshake_prefix">Handshake resolution:\u0020</string>
     <string name="safe_area_full_screen_at">Safe area: full screen at\u0020</string>
     <string name="safe_area_mapping_summary">Safe area: %1$d x %2$d at (%3$d, %4$d) in %5$d x %6$d</string>
@@ -100,15 +99,14 @@
     <string name="a_familiar_drive">A familiar drive.</string>
     <string name="a_previous_wi_fi_direct_connection_is_still_running_reset">A previous Wi-Fi Direct connection is still running. Reset it to connect.</string>
     <string name="about">About</string>
-    <string name="about_diplay">About CoPlay</string>
     <string name="active">Active</string>
     <string name="advanced_audio_channel_mapping">Advanced audio channel mapping</string>
     <string name="airplay_icon">AirPlay icon</string>
     <string name="allow_carplay_ui_outside_the_safe_area">Allow CarPlay UI outside the safe area</string>
     <string name="allow_nearby_devices_and_on_older_android_versions_locatio">Allow Nearby devices and, on older Android versions, Location before resetting CarPlay Wi-Fi.</string>
-    <string name="allow_nearby_devices_for_diplay_in_the_head_unit_s_app_per">Allow Nearby devices for CoPlay in the head unit’s app permissions.</string>
-    <string name="allow_nearby_devices_so_diplay_can_connect_to_your_paired">Allow Nearby devices so CoPlay can connect to your paired iPhone.</string>
-    <string name="allow_precise_location_for_diplay_in_the_head_unit_s_app_p">Allow precise Location for CoPlay in the head unit’s app permissions.</string>
+    <string name="permission_nearby_devices_hint">Allow Nearby devices for CoPlay in the head unit’s app permissions.</string>
+    <string name="permission_nearby_devices_pairing_hint">Allow Nearby devices so CoPlay can connect to your paired iPhone.</string>
+    <string name="permission_precise_location_hint">Allow precise Location for CoPlay in the head unit’s app permissions.</string>
     <string name="allow_the_connection_permission_to_continue">Allow the connection permission to continue</string>
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">An independent CarPlay receiver for Android head units, supporting wired and wireless connections.\n\nPublic builds contain no MFi accessory identity. Standalone CarPlay requires separately supplied authentication. Compatibility depends on the iPhone and head unit. This project is not Apple certified.</string>
     <string name="android_9_compatibility">Android 9 compatibility</string>
@@ -121,13 +119,13 @@
     <string name="auto_start_on_boot">Auto-start on boot</string>
     <string name="automatic_connection">Automatic connection</string>
     <string name="settings_usb_auto_takeover">Allow USB to take over wireless CarPlay</string>
-    <string name="settings_usb_auto_takeover_description">Off: plugging the iPhone into the car\'s USB data port only records the device. CoPlay keeps the wireless connection and does not ask for VPN approval. Wired CarPlay still starts from Connect with USB. Applies the next time the iPhone is plugged in.</string>
+    <string name="settings_usb_auto_takeover_description">Turn on to switch from wireless CarPlay to USB when you plug in the iPhone. Choosing USB as the startup connection also allows this switch.</string>
     <string name="usb_auto_confirm_title">Auto-confirm USB permission</string>
     <string name="usb_auto_confirm_subtitle">Automatically accept the Android USB permission prompt when an iPhone is connected via cable (requires Accessibility Service)</string>
     <string name="usb_auto_confirm_desc">Automatically checks Always allow and confirms the Android USB accessory prompt for CarPlay</string>
     <string name="availability_depends_on_your_head_unit_s_startup_settings">If CoPlay does not open after a restart, allow it to start in the background in the car settings.</string>
     <string name="back">Back</string>
-    <string name="back_to_diplay">Back to CoPlay</string>
+    <string name="back_to_coplay">Back to CoPlay</string>
     <string name="band">Band</string>
     <string name="bluetooth_settings">Bluetooth settings</string>
     <string name="cancel">Cancel</string>
@@ -147,7 +145,7 @@
     <string name="carplay_session_ended_reconnecting">CarPlay session ended; reconnecting</string>
     <string name="carplay_settings">CarPlay settings</string>
     <string name="carplay_size">CarPlay size</string>
-    <string name="changes_the_size_of_carplay_icons_and_text_applying_a_size">Changes the size of CarPlay icons and text. Applying a size reconnects CarPlay.</string>
+    <string name="changes_the_size_of_carplay_icons_and_text_applying_a_size">Changes the size of CarPlay icons and text. Changes apply on the next connection.</string>
     <string name="channel_0_auto">Channel (0 = auto)</string>
     <string name="channel_is_not_valid_for_the_selected_band">Channel is not valid for the selected band</string>
     <string name="channel_must_be_0_or_1_196">Channel must be 0 or 1-196</string>
@@ -163,7 +161,6 @@
     <string name="close">Close</string>
     <string name="connect">Connect</string>
     <string name="connect_phone">Connect phone</string>
-    <string name="connect_when_diplay_opens">Connect when CoPlay opens</string>
     <string name="connect_when_iphone_bluetooth_connects">Connect when the selected iPhone reconnects</string>
     <string name="connect_when_iphone_bluetooth_connects_description">After the car wakes, open CoPlay and start wireless CarPlay when the selected iPhone connects over Bluetooth. Some head units restrict background launches.</string>
     <string name="connect_with_usb">Connect with USB</string>
@@ -182,14 +179,13 @@
     <string name="could_not_reset_wi_fi_direct_close_the_other_projection_ap">Could not reset Wi-Fi Direct. Close the other projection app and try again.</string>
     <string name="could_not_save_image">Could not save image</string>
     <string name="could_not_save_the_report">Could not save the report</string>
-    <string name="could_not_start_carplay_return_to_diplay_and_check_app_per">Could not start CarPlay. Return to CoPlay and check app permissions.</string>
+    <string name="connection_start_check_permissions">Could not start CarPlay. Return to CoPlay and check app permissions.</string>
     <string name="custom_1_1_icon">Custom 1:1 icon</string>
     <string name="debug_logs">Debug logs</string>
     <string name="default_icon">Default icon</string>
     <string name="default_placeholder_icon">Default placeholder icon</string>
     <string name="diagnostic_report_saved">Diagnostic report saved</string>
     <string name="diagnostics">Diagnostics</string>
-    <string name="diplay">CoPlay</string>
     <string name="discard_changes_and_exit_settings">Discard changes and exit settings</string>
     <string name="disconnect">Disconnect</string>
     <string name="discovering_iphone">Discovering iPhone</string>
@@ -213,8 +209,6 @@
     <string name="getting_carplay_ready">Getting CarPlay ready…</string>
     <string name="got_it">Got it</string>
     <string name="handshake_resolution_waiting_for_display">Handshake resolution: waiting for display</string>
-    <string name="hevc_h_265_video_transport">HEVC H.265 video transport</string>
-    <string name="hevc_software_decoder">HEVC software decoder</string>
     <string name="hide_bottom_bar">Hide bottom bar</string>
     <string name="hide_keyboard">Hide keyboard</string>
     <string name="hide_the_car_s_system_bars_while_carplay_is_open">Hide the selected system bar in CoPlay and CarPlay.</string>
@@ -235,7 +229,6 @@
     <string name="i2c_device_path_contains_u_0000">I2C device path contains U+0000</string>
     <string name="i2c_device_path_is_required">I2C device path is required</string>
     <string name="image_is_not_ready">Image is not ready</string>
-    <string name="in_carplay_swipe_down_with_three_fingers_to_open_diplay_se">In CarPlay, swipe down with three fingers to open CoPlay settings.</string>
     <string name="instrument_contrast">Instrument contrast</string>
     <string name="instrument_theme">Instrument theme</string>
     <string name="keep_bluetooth_and_wi_fi_on_your_iphone_pair_with_the_car">Keep Bluetooth and Wi-Fi on your iPhone. Pair with the car’s Bluetooth, then select your iPhone here. Allow Nearby devices when asked.</string>
@@ -250,7 +243,6 @@
     <string name="longest_height">Longest height</string>
     <string name="looking_for_your_paired_iphone">Looking for your paired iPhone…</string>
     <string name="made_possible_by_open_source">Made possible by open source</string>
-    <string name="make_diplay_feel_right_for_your_car">Make CoPlay feel right for your car.</string>
     <string name="manual_hotspot">Manual hotspot</string>
     <string name="manufacturer">Manufacturer</string>
     <string name="mfi_authentication_ready">MFi authentication ready</string>
@@ -292,7 +284,7 @@
     <string name="preparing_mfi_authentication">Preparing MFi authentication</string>
     <string name="ready">Ready</string>
     <string name="ready_when_you_are">Ready when you are</string>
-    <string name="receiver_based_on_xcertplay_licensed_under_gpl_3_0_diplay">This project is derived from DiPlay, DiPlay-ECARX and xcertplay, with ongoing adaptation for Lynk &amp; Co / ECARX head units. The core, including protocols, sessions, audio/video processing and scheduling, has been rewritten in Rust. Kotlin handles the Android interface and platform adaptation.\n\nThe receiver and related modifications retain the GPL-3.0 license. Parts of the interface are adapted from DiAuto and retain the AGPL-3.0 license.\n\nThanks to LIVI (Lasse Heitgres) for protocol references and test vectors, and to Showcase for protocol research. Core dependencies include ring, RustCrypto, curve25519-dalek, num-bigint, libopus and SpeexDSP. See “Licenses and source” for the full dependencies and licenses.\n\nCarPlay and the CarPlay icon belong to Apple Inc. DiPlay is an independent project.</string>
+    <string name="open_source_attribution">This project is derived from DiPlay, DiPlay-ECARX and xcertplay, with ongoing adaptation for Lynk &amp; Co / ECARX head units. The core, including protocols, sessions, audio/video processing and scheduling, has been rewritten in Rust. Kotlin handles the Android interface and platform adaptation.\n\nThe receiver and related modifications retain the GPL-3.0 license. Parts of the interface are adapted from DiAuto and retain the AGPL-3.0 license.\n\nThanks to LIVI (Lasse Heitgres) for protocol references and test vectors, and to Showcase for protocol research. Core dependencies include ring, RustCrypto, curve25519-dalek, num-bigint, libopus and SpeexDSP. See “Licenses and source” for the full dependencies and licenses.\n\nCarPlay and the CarPlay icon belong to Apple Inc. DiPlay is an independent project.</string>
     <string name="reconnecting_to_your_iphone">Reconnecting to your iPhone…</string>
     <string name="remote">Remote</string>
     <string name="remote_server_address_contains_u_0000">Remote server address contains U+0000</string>
@@ -302,7 +294,7 @@
     <string name="report_android_location_to_the_iphone">Report Android location to the iPhone</string>
     <string name="report_location_to_iphone">Report location to iPhone</string>
     <string name="report_saved_open_it_from_your_file_manager_to_share_it">Report saved. Open it from your file manager to share it.</string>
-    <string name="reports_save_to_downloads_diplay">Reports save to Downloads/CoPlay.\u0020</string>
+    <string name="reports_download_directory_hint">Reports save to Downloads/CoPlay.\u0020</string>
     <string name="requesting_iphone_usb_permission">Requesting iPhone USB permission</string>
     <string name="requesting_mfi_usb_permission">Requesting MFi USB permission</string>
     <string name="reset">Reset</string>
@@ -311,7 +303,7 @@
     <string name="reset_carplay_wi_fi">Reset CarPlay Wi-Fi</string>
     <string name="reset_carplay_wi_fi_2">Reset CarPlay Wi-Fi?</string>
     <string name="resolution">Resolution</string>
-    <string name="return_from_car_settings_to_diplay_then_connect_accept_the">Return from car settings to CoPlay, then connect. Accept the CarPlay prompt on your iPhone. A car internet plan is not required; mobile data availability depends on your phone’s network settings.</string>
+    <string name="connection_return_from_car_settings_hint">Return from car settings to CoPlay, then connect. Accept the CarPlay prompt on your iPhone. A car internet plan is not required; mobile data availability depends on your phone’s network settings.</string>
     <string name="review_app_permissions">Review app permissions</string>
     <string name="right_hand_drive">Right-hand drive</string>
     <string name="running">Running</string>
@@ -401,7 +393,6 @@
     <string name="still_waiting_for_usage_access_check_that_the_command_ran">Still waiting for Usage Access. Check that the command ran successfully for this car, then try again.</string>
     <string name="the_head_unit_couldn_t_start_carplay_wi_fi_check_wi_fi_and">The head unit couldn’t start CarPlay Wi-Fi. Check Wi-Fi and close other projection apps. Retrying…</string>
     <string name="this_ends_the_existing_wi_fi_direct_connection_including_o">This ends the existing Wi-Fi Direct connection, including one left behind after reinstalling. Close other projection apps first. Your car’s internet Wi-Fi stays on.</string>
-    <string name="this_head_unit_cannot_use_the_smaller_size_at_this_resolut">This head unit cannot use the smaller size at this resolution. Using Default.</string>
     <string name="this_head_unit_could_not_open_a_save_location_please_try_s">This head unit could not open a save location. Please try saving to Downloads again.</string>
     <string name="this_head_unit_does_not_support_wi_fi_direct">This head unit does not support Wi-Fi Direct.</string>
     <string name="this_head_unit_has_no_available_file_picker_to_save_the_re">This head unit has no available file picker to save the report.</string>
@@ -419,7 +410,6 @@
     <string name="use_a_usb_data_cable_and_unlock_your_iphone_allow_trust_an">Use a USB data cable and unlock your iPhone.\nAllow Trust and CarPlay if your iPhone asks.</string>
     <string name="iphone_usb_mode_rejected">Your iPhone didn’t switch to wired CarPlay. Unlock it and reconnect the cable. On iOS 15 or earlier, update iOS or use wireless CarPlay.</string>
     <string name="use_hevc_leave_off_for_the_widest_head_unit_compatibility">Use HEVC. Leave off for the widest head-unit compatibility.</string>
-    <string name="use_software_hevc_decoder">Use software HEVC decoder</string>
     <string name="use_usage_content_type_routing_instead_of_stream_type">Use usage / content-type routing instead of stream type</string>
     <string name="use_your_last_connection_type_and_selected_iphone">Use your last connection type and selected iPhone.</string>
     <string name="vpn_authorization_unavailable">This head unit cannot open VPN authorization. Return to CoPlay to check connection permissions or use wireless.</string>
@@ -437,7 +427,6 @@
     <string name="wireless_carplay_2">Wireless CarPlay</string>
     <string name="wireless_carplay_active">Wireless CarPlay active</string>
     <string name="wireless_carplay_control_running">Wireless CarPlay control running</string>
-    <string name="wireless_carplay_transport">Wireless CarPlay transport</string>
     <string name="wireless_connection_help">Wireless connection help</string>
     <string name="wireless_hotspot_off">Wireless hotspot: off</string>
     <string name="wireless_permissions">Wireless permissions</string>
@@ -564,7 +553,7 @@
     <string name="retry_auto_grant">Retry Auto-Grant</string>
     <string name="btn_open_accessibility_setting">Open System Accessibility Settings</string>
     <string name="btn_open_overlay_setting">Open System Overlay Settings</string>
-    <string name="open_diplay_settings_hint">In CarPlay, swipe down with %1$d fingers to open the quick menu.</string>
+    <string name="quick_menu_gesture_hint">In CarPlay, swipe down with %1$d fingers to open the quick menu.</string>
     <string name="carplay_controls">CarPlay controls</string>
     <string name="settings_gesture_fingers">Quick menu · swipe with %1$d fingers (tap to change)</string>
     <string name="settings_gesture_fingers_label">Quick menu · swipe-down fingers</string>
@@ -664,9 +653,9 @@
     <string name="auto_grant_incomplete">Some permissions are still unavailable. Check the statuses below and use the system settings, or install the vehicle-signed build and retry. Existing permissions are preserved.</string>
     <string name="carplay_call_controls_experimental">CarPlay call, Siri and media keys (experimental)</string>
     <string name="main_buffered_audio">Buffered music (experimental)</string>
-    <string name="main_buffered_audio_description">Apps that support it, such as Apple Music, send up to about two minutes of music ahead, so short Wi-Fi gaps are not heard. Other apps keep the normal stream. Reconnects CarPlay.</string>
+    <string name="main_buffered_audio_description">Apps that support it, such as Apple Music, send up to about two minutes of music ahead, so short Wi-Fi gaps are not heard. Other apps keep the normal stream. Changes apply on the next connection.</string>
     <string name="settings_car_bluetooth_audio">CarPlay audio over the car\'s Bluetooth (experimental)</string>
-    <string name="settings_car_bluetooth_audio_description">CoPlay offers the iPhone no CarPlay audio, so music, navigation and calls should go over the iPhone\'s Bluetooth connection with the car. Keep the iPhone paired with the car and choose Bluetooth as the car\'s audio source. If the sound plays on the iPhone instead, turn this off. Reconnects CarPlay.</string>
+    <string name="settings_car_bluetooth_audio_description">CoPlay offers the iPhone no CarPlay audio, so music, navigation and calls should go over the iPhone\'s Bluetooth connection with the car. Keep the iPhone paired with the car and choose Bluetooth as the car\'s audio source. If the sound plays on the iPhone instead, turn this off. Changes apply on the next connection.</string>
     <string name="call_echo_cancellation">Call echo cancellation (experimental)</string>
     <string name="call_echo_cancellation_description">Tries to reduce speaker echo sent to the other person during CarPlay calls. Results depend on the head unit. Applies at the next CarPlay connection.</string>
     <string name="call_voice_filter">Clearer call voices (experimental)</string>
@@ -676,7 +665,7 @@
     <string name="phone_audio_route_apps">Car phone audio for VoIP calls in other apps (experimental)</string>
     <string name="phone_audio_route_apps_description">Does the same while another app, such as WhatsApp, Telegram or Zoom, is in a voice or video call. Voice notes and plain recordings are left alone because the car mutes the plain microphone in this state. Needs CoPlay running, so this also turns on the wheel-key accessibility service. Off by default.</string>
     <string name="settings_direct_video_output">Direct video output (experimental)</string>
-    <string name="settings_direct_video_output_description">Sends the CarPlay picture straight to the head unit\'s compositor instead of drawing it inside the CoPlay window. Can lower the delay by about one screen refresh. Picture adjustments do not apply. Reconnects CarPlay.</string>
+    <string name="settings_direct_video_output_description">Sends the CarPlay picture straight to the head unit\'s compositor instead of drawing it inside the CoPlay window. Can lower the delay by about one screen refresh. Picture adjustments do not apply. Changes apply on the next connection.</string>
     <string name="settings_native_wired_data_path">Native wired data path (experimental)</string>
     <string name="settings_native_wired_data_path_description">Moves wired CarPlay\'s USB data between the iPhone and Android in CoPlay\'s native library instead of Java. Takes effect at the next wired connection. Not yet verified on a car: turn it off if wired CarPlay stops connecting.</string>
     <string name="settings_low_latency_decoder">Qualcomm low-latency decoding (experimental)</string>
@@ -751,7 +740,7 @@
     <string name="settings_navigation_prompt_audio_focus_description">During each CarPlay navigation prompt, CoPlay requests temporary audio focus that lets other sound duck, and releases it after the prompt. Try this if prompts are silent until music plays, or if music should get quieter during prompts. The head unit’s own audio may get quieter or pause during prompts. Applies at the next CarPlay connection.</string>
     <string name="settings_hotspot_name_non_english">Names with Chinese or other non-English characters can leave CarPlay on “Getting CarPlay ready…”: some head units broadcast them in a form the iPhone doesn’t find. If that happens, rename the car hotspot with English letters and digits.</string>
     <string name="settings_speech_without_low_rates">Clearer navigation voice over USB (experimental)</string>
-    <string name="settings_speech_without_low_rates_description">Over USB the iPhone can send navigation prompts and Siri’s spoken replies as 8 kHz phone-quality audio. This stops offering 8 and 16 kHz for that audio so the iPhone picks a higher rate. If prompts go silent, turn it off. Reconnects CarPlay.</string>
+    <string name="settings_speech_without_low_rates_description">Over USB the iPhone can send navigation prompts and Siri’s spoken replies as 8 kHz phone-quality audio. This stops offering 8 and 16 kHz for that audio so the iPhone picks a higher rate. If prompts go silent, turn it off. Changes apply on the next connection.</string>
     <string name="settings_call_at_call_rate">Calls at the call\'s own rate (experimental)</string>
     <string name="settings_call_at_call_rate_description">Offer calls as PCM at the call\'s own rate (8, 16, 24 or 32 kHz) instead of 48 kHz Opus, as the stock CarPlay receiver does. Takes effect at the next connection. If a call has no sound, turn this off.</string>
     <string name="bluetooth_connections_not_real">This head unit’s Android Bluetooth reports a connection, but nothing reaches the iPhone: even a connection to a service that does not exist succeeds. Bluetooth here is handled by the maker’s own module, which apps cannot use, so wireless CarPlay cannot work on this head unit. Try a USB connection.</string>

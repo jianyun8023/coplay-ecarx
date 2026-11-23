@@ -330,6 +330,10 @@ import kotlinx.coroutines.withContext
             )
         }
         card.addView(bannerRow)
+        if (state != SettingsReadiness.CHOOSE_IPHONE) {
+            card.addView(button(chooseIphoneTitle(), false) { choosePhone() },
+                matchButton(CoPlayActivity.SETTINGS_BLOCK_GAP_DP, CoPlayActivity.CONTROL_HEIGHT_DP))
+        }
     }
 
     internal fun CoPlayActivity.openSettingsCategory(category: SettingsCategory) {
@@ -536,6 +540,9 @@ import kotlinx.coroutines.withContext
         setSearchKeyboard(settingsState.settingsSearchBox, false)
         clearSettingsSearchState()
         if (result.category == SettingsCategory.AUDIO) audioTuningExpanded = true
+        if (result.category == SettingsCategory.CONNECTION && listOf(
+                R.string.settings_usb_auto_takeover, R.string.usb_auto_confirm_title, R.string.btn_auto_apply_permissions,
+            ).any { result.title == getString(it) }) usbOptionsExpanded = true
         openSettingsCategory(result.category)
         val scroll = settingsState.rootScroll ?: return
         lifecycleScope.launch {

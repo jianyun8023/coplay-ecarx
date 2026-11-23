@@ -56,10 +56,10 @@ internal object KotlinAirPlayInfoPlist {
         info["extendedFeatures"] = listOf("vocoderInfo", "enhancedRequestCarUI")
         info["displays"] = displays
         info["hidDevices"] = listOf(
-            hidDevice(0, AirPlayHid.TOUCH_HID_UID, "xcertplay Touchscreen", config.main.widthPixels, config.main.heightPixels),
-            hidDevice(1, AirPlayHid.KNOB_HID_UID, "xcertplay Knob"),
-            hidDevice(2, AirPlayHid.MEDIA_HID_UID, "xcertplay Media"),
-            hidDevice(3, AirPlayHid.TELEPHONY_HID_UID, "xcertplay Telephony"),
+            hidDevice(0, AirPlayHid.TOUCH_HID_UID, "CoPlay Touchscreen", config.main.widthPixels, config.main.heightPixels),
+            hidDevice(1, AirPlayHid.KNOB_HID_UID, "CoPlay Knob"),
+            hidDevice(2, AirPlayHid.MEDIA_HID_UID, "CoPlay Media"),
+            hidDevice(3, AirPlayHid.TELEPHONY_HID_UID, "CoPlay Telephony"),
         )
         if (config.icons.isNotEmpty()) {
             info["oemIconVisible"] = true

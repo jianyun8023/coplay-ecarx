@@ -8,28 +8,28 @@ use super::{echo, uplink::Uplink};
 use std::ffi::c_void;
 
 extern "C" {
-    fn diplay_speex_create(
+    fn coplay_speex_create(
         frame: i32,
         filter: i32,
         rate: i32,
         suppress: i32,
         active: i32,
     ) -> *mut c_void;
-    fn diplay_speex_process(
+    fn coplay_speex_process(
         owner: *mut c_void,
         frame: *mut u8,
         length: usize,
         reference: *const i16,
         samples: usize,
     ) -> i32;
-    fn diplay_speex_destroy(owner: *mut c_void);
+    fn coplay_speex_destroy(owner: *mut c_void);
 }
 
 struct Speex(*mut c_void);
 impl Speex {
     fn new(samples: usize, rate: i32) -> Option<Self> {
         let handle = unsafe {
-            diplay_speex_create(
+            coplay_speex_create(
                 samples as i32,
                 (rate / 4).max(samples as i32),
                 rate,
@@ -41,7 +41,7 @@ impl Speex {
     }
     fn process(&mut self, frame: &mut [u8], reference: &[i16]) -> bool {
         unsafe {
-            diplay_speex_process(
+            coplay_speex_process(
                 self.0,
                 frame.as_mut_ptr(),
                 frame.len(),
@@ -53,7 +53,7 @@ impl Speex {
 }
 impl Drop for Speex {
     fn drop(&mut self) {
-        unsafe { diplay_speex_destroy(self.0) };
+        unsafe { coplay_speex_destroy(self.0) };
     }
 }
 

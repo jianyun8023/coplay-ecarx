@@ -13,7 +13,7 @@ struct CoPlaySpeex {
     int frame;
 };
 
-void diplay_speex_destroy(CoPlaySpeex *c) {
+void coplay_speex_destroy(CoPlaySpeex *c) {
     if (c == NULL) return;
     if (c->preprocess != NULL) speex_preprocess_state_destroy(c->preprocess);
     if (c->echo != NULL) speex_echo_state_destroy(c->echo);
@@ -22,7 +22,7 @@ void diplay_speex_destroy(CoPlaySpeex *c) {
     free(c);
 }
 
-CoPlaySpeex *diplay_speex_create(int frame, int filter, int rate, int suppress, int suppressActive) {
+CoPlaySpeex *coplay_speex_create(int frame, int filter, int rate, int suppress, int suppressActive) {
     if (frame <= 0 || filter < frame || rate <= 0) return 0;
     CoPlaySpeex *c = calloc(1, sizeof(*c));
     if (c == NULL) return 0;
@@ -32,7 +32,7 @@ CoPlaySpeex *diplay_speex_create(int frame, int filter, int rate, int suppress, 
     c->mic = calloc((size_t) frame, sizeof(*c->mic));
     c->out = calloc((size_t) frame, sizeof(*c->out));
     if (c->echo == NULL || c->preprocess == NULL || c->mic == NULL || c->out == NULL) {
-        diplay_speex_destroy(c);
+        coplay_speex_destroy(c);
         return 0;
     }
     spx_int32_t value = rate;
@@ -53,7 +53,7 @@ CoPlaySpeex *diplay_speex_create(int frame, int filter, int rate, int suppress, 
     return c;
 }
 
-int diplay_speex_process(CoPlaySpeex *c, uint8_t *bytes, size_t length,
+int coplay_speex_process(CoPlaySpeex *c, uint8_t *bytes, size_t length,
                         const int16_t *reference, size_t reference_samples) {
     if (c == NULL || bytes == NULL || reference == NULL ||
         length / 2 < (size_t) c->frame || reference_samples < (size_t) c->frame) return 0;

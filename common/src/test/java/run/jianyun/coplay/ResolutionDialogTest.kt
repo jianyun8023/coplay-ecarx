@@ -29,7 +29,7 @@ class ResolutionDialogTest {
         var saved = 56
         a.resolutionSettingControl(parent, R.string.resolution, R.string.custom_resolution_hint,
             CarPlayDisplayScale.MIN_PERCENT..CarPlayDisplayScale.MAX_PERCENT, 100,
-            R.string.custom_resolution_summary, { saved }, false, { value: Int -> saved = value })
+            R.string.custom_resolution_summary, { saved }, { value: Int -> saved = value })
         for (index in listOf(0)) {
             parent.getChildAt(index).performClick()
             shadowOf(Looper.getMainLooper()).idle()

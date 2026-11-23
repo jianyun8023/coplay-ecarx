@@ -11,9 +11,8 @@ import android.os.Build
 internal object HevcSupport {
     data class Decoder(val name: String, val hardware: Boolean)
 
-    /** The driver's software-HEVC choice keeps HEVC whenever any decoder exists. */
-    fun usable(requested: Boolean, softwareChosen: Boolean, decoders: List<Decoder>): Boolean =
-        requested && (decoders.any { it.hardware } || softwareChosen && decoders.isNotEmpty())
+    fun usable(requested: Boolean, decoders: List<Decoder>): Boolean =
+        requested && decoders.any { it.hardware }
 
     fun decoders(): List<Decoder> = runCatching {
         MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { info ->

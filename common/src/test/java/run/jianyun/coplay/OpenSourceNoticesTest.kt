@@ -59,7 +59,8 @@ class OpenSourceNoticesTest {
             assertTrue(body.isTextSelectable)
             if (name == "SOURCE.txt") {
                 val spans = (body.text as Spanned).getSpans(0, body.text.length, URLSpan::class.java)
-                assertTrue(spans.any { it.url == "https://github.com/jianyun8023/diplay-ecarx" })
+                assertTrue(spans.any { it.url == "https://git.jianyun.run/jianyun/coplay-ecarx" })
+                assertTrue(spans.any { it.url == "https://github.com/jianyun8023/diplay-ecarx/releases" })
             }
             document.dismiss()
             menu.dismiss()

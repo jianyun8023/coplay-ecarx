@@ -243,7 +243,7 @@ That opt-in embeds the runtime identity in the APK, where recipients can extract
 
 The [Android checks workflow](../.github/workflows/android.yml) runs locked Rust core and JVM tests,
 cross-compiles and verifies the ARM64 Rust Android ABI, builds Debug APKs,
-and checks Release R8 optimization on `dev`/`main` pushes and pull requests. It verifies that the
+and checks Release R8 optimization on `coplay`, `dev` and `main` pushes and pull requests. It verifies that the
 debug APK contains only its own Rust ABI. Documentation-only changes skip the heavy jobs
 and still report the aggregate `check` result.
 

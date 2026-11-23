@@ -206,7 +206,7 @@ import kotlinx.coroutines.withContext
         section(content, getString(R.string.made_possible_by_open_source), R.drawable.ic_dp_about) { card ->
             val licenseRow = row().apply { gravity = Gravity.CENTER_VERTICAL }
             licenseRow.addView(
-                label(getString(R.string.receiver_based_on_xcertplay_licensed_under_gpl_3_0_diplay), 15, MUTED),
+                label(getString(R.string.open_source_attribution), 15, MUTED),
                 LinearLayout.LayoutParams(0, -2, 1f),
             )
             licenseRow.addView(

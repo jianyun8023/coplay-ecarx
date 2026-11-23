@@ -40,4 +40,4 @@ The Home page is built with native Android Views composed in Kotlin. The current
 
 ## Preference files
 
-`PreferenceFiles` names the four credential-encrypted files for settings, identity, runtime state and diagnostics. Keep the device-encrypted `coplay_boot` file limited to the auto-start boolean. The backup codec transfers only allowlisted typed settings and never reads the identity store. Old DiPlay settings arrive through backup import.
+`PreferenceFiles` names the four credential-encrypted files for settings, identity, runtime state and diagnostics. Keep the device-encrypted `coplay_boot` file limited to the auto-start boolean. The backup codec transfers only allowlisted typed settings and never reads the identity store. Backup import accepts only the versioned CoPlay format.

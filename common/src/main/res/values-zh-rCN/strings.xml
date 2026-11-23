@@ -84,7 +84,6 @@
     <string name="msg_car_hotspot_connect">CoPlay 通过车机热点“%1$s”连接。请在车机设置中开启热点后连接。</string>
     <string name="edit_saved_hotspot_prefix">编辑已保存的热点 ·\u0020</string>
     <string name="status_ready_for_prefix">已准备连接：</string>
-    <string name="audio_stream_unavailable">流类型 %1$d 在此不可用（状态=%2$s）</string>
     <string name="resolution_handshake_prefix">握手分辨率：</string>
     <string name="safe_area_full_screen_at">安全区域：全屏，</string>
     <string name="settings_android9_compat">以下设置在 Android 9（API 28）上不可用且已隐藏：\n• HEVC 软解码器 — 将改用硬件解码。</string>
@@ -92,15 +91,14 @@
     <string name="a_familiar_drive">熟悉的驾乘体验。</string>
     <string name="a_previous_wi_fi_direct_connection_is_still_running_reset">之前的 Wi-Fi Direct 连接仍在运行。请重置后再连接。</string>
     <string name="about">关于</string>
-    <string name="about_diplay">关于 CoPlay</string>
     <string name="active">已启用</string>
     <string name="advanced_audio_channel_mapping">高级音频通道映射</string>
     <string name="airplay_icon">AirPlay 图标</string>
     <string name="allow_carplay_ui_outside_the_safe_area">允许 CarPlay 界面超出安全区域</string>
     <string name="allow_nearby_devices_and_on_older_android_versions_locatio">重置 CarPlay Wi-Fi 前，请授予“附近的设备”权限；较旧的 Android 版本还需要位置权限。</string>
-    <string name="allow_nearby_devices_for_diplay_in_the_head_unit_s_app_per">请在车机应用权限中允许 CoPlay 访问附近的设备。</string>
-    <string name="allow_nearby_devices_so_diplay_can_connect_to_your_paired">请允许 CoPlay 访问附近的设备，以连接已配对的 iPhone。</string>
-    <string name="allow_precise_location_for_diplay_in_the_head_unit_s_app_p">请在车机应用权限中允许 CoPlay 使用精确位置信息。</string>
+    <string name="permission_nearby_devices_hint">请在车机应用权限中允许 CoPlay 访问附近的设备。</string>
+    <string name="permission_nearby_devices_pairing_hint">请允许 CoPlay 访问附近的设备，以连接已配对的 iPhone。</string>
+    <string name="permission_precise_location_hint">请在车机应用权限中允许 CoPlay 使用精确位置信息。</string>
     <string name="allow_the_connection_permission_to_continue">请授予连接权限以继续</string>
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">面向 Android 车机的独立 CarPlay 接收器，支持有线和无线连接。\n\n公开构建不内置 MFi 配件身份，独立连接需另行提供认证身份。兼容性取决于 iPhone 和车机。本项目未经 Apple 认证。</string>
     <string name="android_9_compatibility">Android 9 兼容性</string>
@@ -114,13 +112,13 @@
     <string name="auto_start_on_boot">开机后自动启动</string>
     <string name="automatic_connection">自动连接</string>
     <string name="settings_usb_auto_takeover">允许 USB 插入自动接管无线 CarPlay</string>
-    <string name="settings_usb_auto_takeover_description">关闭时，插入 USB 只会记录设备状态，不会打断已连接的无线 CarPlay，也不会请求 VPN 授权；仍可通过“通过 USB 连接”主动使用有线。下次插入 iPhone 时生效。</string>
+    <string name="settings_usb_auto_takeover_description">开启后，插入 iPhone 会从无线 CarPlay 切换到 USB。「打开 CoPlay 时」选择 USB 也会允许切换。</string>
     <string name="usb_auto_confirm_title">自动确认 USB 权限</string>
     <string name="usb_auto_confirm_subtitle">有线连接 iPhone 时自动确认系统 USB 权限弹窗（需要无障碍服务）</string>
     <string name="usb_auto_confirm_desc">在出现 CarPlay USB 权限弹窗时自动勾选默认并点击确定</string>
     <string name="availability_depends_on_your_head_unit_s_startup_settings">若重启后没有打开 CoPlay，请在车机设置中允许 CoPlay 后台自启动。</string>
     <string name="back">返回</string>
-    <string name="back_to_diplay">返回 CoPlay</string>
+    <string name="back_to_coplay">返回 CoPlay</string>
     <string name="band">频段</string>
     <string name="bluetooth_settings">蓝牙设置</string>
     <string name="cancel">取消</string>
@@ -140,7 +138,7 @@
     <string name="carplay_session_ended_reconnecting">CarPlay 会话已结束；正在重新连接</string>
     <string name="carplay_settings">CarPlay 设置</string>
     <string name="carplay_size">CarPlay 尺寸</string>
-    <string name="changes_the_size_of_carplay_icons_and_text_applying_a_size">更改 CarPlay 图标和文字的大小。应用尺寸后会重新连接 CarPlay。</string>
+    <string name="changes_the_size_of_carplay_icons_and_text_applying_a_size">更改 CarPlay 图标和文字的大小。下次连接时生效。</string>
     <string name="channel_0_auto">信道（0 = 自动）</string>
     <string name="channel_is_not_valid_for_the_selected_band">所选频段不支持此信道</string>
     <string name="channel_must_be_0_or_1_196">信道必须为 0 或 1–196</string>
@@ -157,7 +155,6 @@
     <string name="common_cancel">取消</string>
     <string name="connect">连接</string>
     <string name="connect_phone">连接手机</string>
-    <string name="connect_when_diplay_opens">打开 CoPlay 时连接</string>
     <string name="connect_when_iphone_bluetooth_connects">已选 iPhone 重连蓝牙时自动连接</string>
     <string name="connect_when_iphone_bluetooth_connects_description">车机唤醒后，已选 iPhone 连上蓝牙时打开 CoPlay 并启动无线 CarPlay。部分车机会限制后台启动。</string>
     <string name="connect_with_usb">通过 USB 连接</string>
@@ -176,14 +173,13 @@
     <string name="could_not_reset_wi_fi_direct_close_the_other_projection_ap">无法重置 Wi-Fi Direct。请关闭其他投屏应用后重试。</string>
     <string name="could_not_save_image">无法保存图片</string>
     <string name="could_not_save_the_report">无法保存报告</string>
-    <string name="could_not_start_carplay_return_to_diplay_and_check_app_per">无法启动 CarPlay。请返回 CoPlay 检查应用权限。</string>
+    <string name="connection_start_check_permissions">无法启动 CarPlay。请返回 CoPlay 检查应用权限。</string>
     <string name="custom_1_1_icon">自定义 1:1 图标</string>
     <string name="debug_logs">调试日志</string>
     <string name="default_icon">默认图标</string>
     <string name="default_placeholder_icon">默认占位图标</string>
     <string name="diagnostic_report_saved">诊断报告已保存</string>
     <string name="diagnostics">诊断</string>
-    <string name="diplay">CoPlay</string>
     <string name="discard_changes_and_exit_settings">放弃更改并退出设置</string>
     <string name="disconnect">断开连接</string>
     <string name="discovering_iphone">正在查找 iPhone</string>
@@ -207,8 +203,6 @@
     <string name="getting_carplay_ready">正在准备 CarPlay…</string>
     <string name="got_it">知道了</string>
     <string name="handshake_resolution_waiting_for_display">握手分辨率：正在等待显示屏</string>
-    <string name="hevc_h_265_video_transport">HEVC H.265 视频传输</string>
-    <string name="hevc_software_decoder">HEVC 软件解码器</string>
     <string name="hide_bottom_bar">隐藏底部导航栏</string>
     <string name="hide_keyboard">隐藏键盘</string>
     <string name="hide_the_car_s_system_bars_while_carplay_is_open">在 CoPlay 与 CarPlay 中隐藏对应的系统栏。</string>
@@ -229,7 +223,6 @@
     <string name="i2c_device_path_contains_u_0000">I2C 设备路径包含 U+0000</string>
     <string name="i2c_device_path_is_required">必须填写 I2C 设备路径</string>
     <string name="image_is_not_ready">图片尚未准备好</string>
-    <string name="in_carplay_swipe_down_with_three_fingers_to_open_diplay_se">在 CarPlay 界面用三指向下滑动，可打开 CoPlay 设置。</string>
     <string name="instrument_contrast">仪表盘对比度</string>
     <string name="instrument_theme">仪表盘主题</string>
     <string name="keep_bluetooth_and_wi_fi_on_your_iphone_pair_with_the_car">保持 iPhone 的蓝牙和 Wi-Fi 开启。先与车机蓝牙配对，然后在此选择你的 iPhone。出现提示时允许“附近的设备”。</string>
@@ -249,7 +242,6 @@
     <string name="longest_height">较长边</string>
     <string name="looking_for_your_paired_iphone">正在查找已配对的 iPhone…</string>
     <string name="made_possible_by_open_source">开源项目鸣谢</string>
-    <string name="make_diplay_feel_right_for_your_car">按需调整 CoPlay 设置。</string>
     <string name="manual_hotspot">手动热点</string>
     <string name="manufacturer">制造商</string>
     <string name="mfi_authentication_ready">MFi 认证已就绪</string>
@@ -291,7 +283,7 @@
     <string name="preparing_mfi_authentication">正在准备 MFi 认证</string>
     <string name="ready">就绪</string>
     <string name="ready_when_you_are">一切就绪</string>
-    <string name="receiver_based_on_xcertplay_licensed_under_gpl_3_0_diplay">本项目源自 DiPlay、DiPlay-ECARX 和 xcertplay，并持续针对领克／ECARX 车机适配。协议、会话、音视频处理与调度等核心现已使用 Rust 重写，Kotlin 负责 Android 界面与平台适配。\n\n接收端及相关修改保留 GPL-3.0 许可；部分界面改编自 DiAuto，保留 AGPL-3.0 许可。\n\n感谢 LIVI（Lasse Heitgres）的协议参考与测试向量，以及 Showcase 的协议研究。核心依赖包括 ring、RustCrypto、curve25519-dalek、num-bigint、libopus 和 SpeexDSP。完整依赖与许可见「许可证与源码」。\n\nCarPlay 和 CarPlay 图标归 Apple Inc. 所有。DiPlay 是独立项目。</string>
+    <string name="open_source_attribution">本项目源自 DiPlay、DiPlay-ECARX 和 xcertplay，并持续针对领克／ECARX 车机适配。协议、会话、音视频处理与调度等核心现已使用 Rust 重写，Kotlin 负责 Android 界面与平台适配。\n\n接收端及相关修改保留 GPL-3.0 许可；部分界面改编自 DiAuto，保留 AGPL-3.0 许可。\n\n感谢 LIVI（Lasse Heitgres）的协议参考与测试向量，以及 Showcase 的协议研究。核心依赖包括 ring、RustCrypto、curve25519-dalek、num-bigint、libopus 和 SpeexDSP。完整依赖与许可见「许可证与源码」。\n\nCarPlay 和 CarPlay 图标归 Apple Inc. 所有。DiPlay 是独立项目。</string>
     <string name="reconnecting_to_your_iphone">正在重新连接 iPhone…</string>
     <string name="remote">远程</string>
     <string name="remote_server_address_contains_u_0000">远程服务器地址包含 U+0000</string>
@@ -301,7 +293,7 @@
     <string name="report_android_location_to_the_iphone">向 iPhone 报告 Android 位置</string>
     <string name="report_location_to_iphone">向 iPhone 报告位置</string>
     <string name="report_saved_open_it_from_your_file_manager_to_share_it">报告已保存。在文件管理器中打开即可分享。</string>
-    <string name="reports_save_to_downloads_diplay">报告将保存到 Downloads/CoPlay。</string>
+    <string name="reports_download_directory_hint">报告将保存到 Downloads/CoPlay。</string>
     <string name="requesting_iphone_usb_permission">正在请求 iPhone USB 权限</string>
     <string name="requesting_mfi_usb_permission">正在请求 MFi USB 权限</string>
     <string name="reset">重置</string>
@@ -310,7 +302,7 @@
     <string name="reset_carplay_wi_fi">重置 CarPlay Wi-Fi</string>
     <string name="reset_carplay_wi_fi_2">重置 CarPlay Wi-Fi？</string>
     <string name="resolution">分辨率</string>
-    <string name="return_from_car_settings_to_diplay_then_connect_accept_the">从车机设置返回 CoPlay，然后连接。在 iPhone 上接受 CarPlay 提示。无需车机流量套餐；移动数据可用性取决于手机的网络设置。</string>
+    <string name="connection_return_from_car_settings_hint">从车机设置返回 CoPlay，然后连接。在 iPhone 上接受 CarPlay 提示。无需车机流量套餐；移动数据可用性取决于手机的网络设置。</string>
     <string name="review_app_permissions">查看应用权限</string>
     <string name="right_hand_drive">右舵</string>
     <string name="running">运行中</string>
@@ -362,7 +354,6 @@
     <string name="still_waiting_for_usage_access_check_that_the_command_ran">仍在等待使用访问权限。请确认命令已在本车机上成功运行，然后重试。</string>
     <string name="the_head_unit_couldn_t_start_carplay_wi_fi_check_wi_fi_and">车机无法启动 CarPlay Wi-Fi。请检查 Wi-Fi 并关闭其他投屏应用，正在重试…</string>
     <string name="this_ends_the_existing_wi_fi_direct_connection_including_o">这会结束现有的 Wi-Fi Direct 连接，包括重新安装后遗留的连接。请先关闭其他投屏应用。车机的互联网 Wi-Fi 不受影响。</string>
-    <string name="this_head_unit_cannot_use_the_smaller_size_at_this_resolut">此车机在当前分辨率下无法使用更小的尺寸，将使用默认尺寸。</string>
     <string name="this_head_unit_could_not_open_a_save_location_please_try_s">车机无法打开保存位置，请重试保存到 Downloads。</string>
     <string name="this_head_unit_does_not_support_wi_fi_direct">此车机不支持 Wi-Fi Direct。</string>
     <string name="this_head_unit_has_no_available_file_picker_to_save_the_re">此车机没有可用于保存报告的文件选择器。</string>
@@ -380,7 +371,6 @@
     <string name="use_a_usb_data_cable_and_unlock_your_iphone_allow_trust_an">请使用 USB 数据线并解锁 iPhone。\niPhone 出现提示时允许“信任”和使用 CarPlay。</string>
     <string name="iphone_usb_mode_rejected">iPhone 未切换到有线 CarPlay。请解锁 iPhone 并重新插拔数据线。iOS 15 及更早版本请升级 iOS 或使用无线 CarPlay。</string>
     <string name="use_hevc_leave_off_for_the_widest_head_unit_compatibility">使用 HEVC。关闭后可兼容更多车机。</string>
-    <string name="use_software_hevc_decoder">使用 HEVC 软件解码器</string>
     <string name="use_usage_content_type_routing_instead_of_stream_type">使用 usage / content-type 路由代替流类型</string>
     <string name="use_your_last_connection_type_and_selected_iphone">使用上次的连接方式和已选 iPhone。</string>
     <string name="vpn_authorization_unavailable">此车机无法打开 VPN 授权界面。请返回 CoPlay 检查连接权限，或使用无线连接。</string>
@@ -398,7 +388,6 @@
     <string name="wireless_carplay_2">无线 CarPlay</string>
     <string name="wireless_carplay_active">无线 CarPlay 已启用</string>
     <string name="wireless_carplay_control_running">无线 CarPlay 控制通道运行中</string>
-    <string name="wireless_carplay_transport">无线 CarPlay 连接</string>
     <string name="wireless_connection_help">无线连接帮助</string>
     <string name="wireless_hotspot_off">无线热点：关闭</string>
     <string name="wireless_permissions">无线连接权限</string>
@@ -526,7 +515,7 @@
     <string name="retry_auto_grant">重试一键授权</string>
     <string name="btn_open_accessibility_setting">前往系统设置开启【无障碍服务】</string>
     <string name="btn_open_overlay_setting">前往开启【显示在其他应用上层】</string>
-    <string name="open_diplay_settings_hint">在 CarPlay 中用 %1$d 指下滑，以打开快捷菜单。</string>
+    <string name="quick_menu_gesture_hint">在 CarPlay 中用 %1$d 指下滑，以打开快捷菜单。</string>
     <string name="carplay_controls">CarPlay 操作</string>
     <string name="settings_gesture_fingers">快捷菜单 · %1$d 指下滑（点按切换）</string>
     <string name="settings_gesture_fingers_label">快捷菜单 · 下滑手指数</string>
@@ -626,9 +615,9 @@
     <string name="auto_grant_incomplete">部分权限尚未取得。请查看下方状态，在系统设置中启用，或安装车机签名版本后重试。已取得的权限会保留。</string>
     <string name="carplay_call_controls_experimental">CarPlay 通话、Siri 与媒体按键（实验性）</string>
     <string name="main_buffered_audio">缓冲音乐（实验性）</string>
-    <string name="main_buffered_audio_description">支持此功能的应用（如 Apple Music）会提前发送约两分钟的音乐，因此短暂的 Wi-Fi 中断不会被听到。其他应用保持原样。会重新连接 CarPlay。</string>
+    <string name="main_buffered_audio_description">支持此功能的应用（如 Apple Music）会提前发送约两分钟的音乐，因此短暂的 Wi-Fi 中断不会被听到。其他应用保持原样。下次连接时生效。</string>
     <string name="settings_car_bluetooth_audio">通过车辆蓝牙播放 CarPlay 音频（实验性）</string>
-    <string name="settings_car_bluetooth_audio_description">CoPlay 不向 iPhone 提供 CarPlay 音频，因此音乐、导航和通话应通过 iPhone 与车辆的蓝牙连接传输。请保持 iPhone 与车辆配对，并将车辆音源设为蓝牙。如果声音改从 iPhone 播放，请关闭此选项。会重新连接 CarPlay。</string>
+    <string name="settings_car_bluetooth_audio_description">CoPlay 不向 iPhone 提供 CarPlay 音频，因此音乐、导航和通话应通过 iPhone 与车辆的蓝牙连接传输。请保持 iPhone 与车辆配对，并将车辆音源设为蓝牙。如果声音改从 iPhone 播放，请关闭此选项。下次连接时生效。</string>
     <string name="call_echo_cancellation">通话回声消除（实验性）</string>
     <string name="call_echo_cancellation_description">尝试减少 CarPlay 通话中发送给对方的扬声器回声。效果取决于车载主机。下次连接 CarPlay 时生效。</string>
     <string name="call_voice_filter">更清晰的通话人声（实验性）</string>
@@ -638,7 +627,7 @@
     <string name="phone_audio_route_apps">其他应用的 VoIP 通话使用车机电话音频（实验性）</string>
     <string name="phone_audio_route_apps_description">当 WhatsApp、Telegram、Zoom 等其他应用处于语音或视频通话时执行同样操作。语音留言和普通录音不受影响，因为车机在此状态下会静音普通麦克风。需要 CoPlay 保持运行，因此同时会开启方向盘按键无障碍服务。默认关闭。</string>
     <string name="settings_direct_video_output">直接视频输出（实验性）</string>
-    <string name="settings_direct_video_output_description">将 CarPlay 画面直接交给车机的系统合成器，而不是在 CoPlay 窗口内绘制。可将延迟降低约一次屏幕刷新。画面调整不适用。会重新连接 CarPlay。</string>
+    <string name="settings_direct_video_output_description">将 CarPlay 画面直接交给车机的系统合成器，而不是在 CoPlay 窗口内绘制。可将延迟降低约一次屏幕刷新。画面调整不适用。下次连接时生效。</string>
     <string name="settings_native_wired_data_path">有线数据通路原生化（实验性）</string>
     <string name="settings_native_wired_data_path_description">有线 CarPlay 的 USB 数据在 iPhone 与 Android 之间改由 CoPlay 原生库搬运，不再经过 Java。下次有线连接时生效。尚未实车验证：有线 CarPlay 连不上时请关闭。</string>
     <string name="settings_low_latency_decoder">高通低延迟解码（实验性）</string>
@@ -709,7 +698,7 @@
     <string name="settings_navigation_prompt_audio_focus_description">每次 CarPlay 导航播报期间，CoPlay 申请可压低其他声音的临时音频焦点，播报结束后释放。适用于不放音乐时导航没有声音，或希望导航播报时压低音乐的情况。播报期间车机自身的声音可能变小或暂停。下次连接 CarPlay 时生效。</string>
     <string name="settings_hotspot_name_non_english">热点名称含中文或其他非英文字符时，部分车机广播的名称 iPhone 找不到，CarPlay 会停在「正在准备 CarPlay…」。如出现这种情况，请把车机热点改为英文字母和数字的名称。</string>
     <string name="settings_speech_without_low_rates">USB 下更清晰的导航语音（实验性）</string>
-    <string name="settings_speech_without_low_rates_description">USB 连接时，iPhone 可能以 8 kHz 电话音质发送导航播报和 Siri 的语音回答。开启后不再为这类声音提供 8 和 16 kHz，让 iPhone 选择更高的采样率。如果播报没有声音，请关闭。会重新连接 CarPlay。</string>
+    <string name="settings_speech_without_low_rates_description">USB 连接时，iPhone 可能以 8 kHz 电话音质发送导航播报和 Siri 的语音回答。开启后不再为这类声音提供 8 和 16 kHz，让 iPhone 选择更高的采样率。如果播报没有声音，请关闭。下次连接时生效。</string>
     <string name="settings_call_at_call_rate">通话使用其自身采样率（实验性）</string>
     <string name="settings_call_at_call_rate_description">以通话自身的采样率（8、16、24 或 32 kHz）的 PCM 提供通话音频，而不是 48 kHz 的 Opus，与原厂 CarPlay 接收器一致。下次连接时生效。如果通话没有声音，请关闭此项。</string>
     <string name="bluetooth_connections_not_real">此车机的系统蓝牙回报“已连接”，但实际上没有连到 iPhone：连一个不存在的服务也回报成功。这里的蓝牙由厂商自己的模块处理，应用无法使用，所以此车机无法使用无线 CarPlay。请尝试 USB 连接。</string>

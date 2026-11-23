@@ -33,6 +33,8 @@ class AirPlayHidWireTest {
     @Test fun registrationOrderUidsAndDescriptorSizesStayStable() {
         val devices = listOf(AirPlayHid.touchHidDevice(1920, 1080, "main"), AirPlayHid.knobHidDevice("main"),
             AirPlayHid.mediaHidDevice("main"), AirPlayHid.telephonyHidDevice("main"))
+        assertEquals(listOf("CoPlay Touchscreen", "CoPlay Knob", "CoPlay Media", "CoPlay Telephony"),
+            devices.map { it["name"] })
         for ((index, device) in devices.withIndex()) {
             assertEquals(listOf("hidProductID", "hidVendorID", "hidCountryCode", "uuid", "name", "displayUUID", "hidDescriptor"), device.keys.toList())
             assertEquals((AirPlayHid.TOUCH_HID_UID + index).toString(16), device["uuid"])

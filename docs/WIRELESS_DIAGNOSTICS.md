@@ -1,6 +1,6 @@
 # Wireless startup diagnostics
 
-When a wireless connection stalls, reproduce it once and export DiPlay's diagnostic report while it is still connecting. Startup observations are emitted immediately after Bonjour starts, every ten seconds, and at session activation or teardown. They observe the connection without changing its address family, handshake, timeouts or retries.
+When a wireless connection stalls, reproduce it once and export CoPlay's diagnostic report while it is still connecting. Startup observations are emitted immediately after Bonjour starts, every ten seconds, and at session activation or teardown. They observe the connection without changing its address family, handshake, timeouts or retries.
 
 The report includes:
 
@@ -15,7 +15,7 @@ The report includes:
 | `control probe stage` | Attempt to connect to the iPhone's control endpoint, established TCP, and sent `/connect` request. |
 | `control probe failed after` | Last completed probe stage and exception class for each failed attempt. Exception messages and endpoint identities are omitted. |
 | `connectProbe2xx`, `lastProbe` | Successful HTTP response count and latest probe outcome. |
-| `airplay TCP accepted`, `tcpAccepted` | Incoming TCP reached DiPlay's AirPlay listener. This alone does not prove CarPlay negotiation succeeded or identify the peer as the selected iPhone. |
+| `airplay TCP accepted`, `tcpAccepted` | Incoming TCP reached CoPlay's AirPlay listener. This alone does not prove CarPlay negotiation succeeded or identify the peer as the selected iPhone. |
 | `airplay control request/response` | Fixed method/route category, byte counts and response status for protocol negotiation. Payloads, headers, query strings and unknown path values are omitted. Frequent feedback/command traffic is excluded. |
 | `iap2 availability` | Decoded wired/wireless/theme availability flags, without transport identifiers. Malformed metadata is logged without changing the existing reply behavior. |
 | `sessionActive`, `waitingFor` | Whether AirPlay established a session and the next startup milestone still missing. |
@@ -40,7 +40,7 @@ without the existing authenticated-tunnel proof.
 
 Wireless CarPlay's local Wi-Fi transport can coexist with cellular internet. A missing Wi-Fi indicator/checkmark is not proof of failed association, and manually joining the hotspot is not required for normal CarPlay.
 
-The public Android P2P client list may omit legacy Wi-Fi stations. Therefore the report explicitly keeps `association=unknown` and `legacyClients=not_exposed`, even when the list is empty. Manual and local-only hotspots retain `association=not_exposed`. On Android 9, DiPlay additionally *attempts* to register the hidden, read-only `WifiManager.registerSoftApCallback(SoftApCallback, Handler)` when a manual hotspot is attached. The callback reports `wireless SoftAP associatedClients=<count>` on count changes, including zero. Its registration/unregistration runs off the connection thread; no hotspot restart or Wi-Fi setting change is performed. The observer is closed with its own manual hotspot manager so late callbacks cannot contaminate a new connection run.
+The public Android P2P client list may omit legacy Wi-Fi stations. Therefore the report explicitly keeps `association=unknown` and `legacyClients=not_exposed`, even when the list is empty. Manual and local-only hotspots retain `association=not_exposed`. On Android 9, CoPlay additionally *attempts* to register the hidden, read-only `WifiManager.registerSoftApCallback(SoftApCallback, Handler)` when a manual hotspot is attached. The callback reports `wireless SoftAP associatedClients=<count>` on count changes, including zero. Its registration/unregistration runs off the connection thread; no hotspot restart or Wi-Fi setting change is performed. The observer is closed with its own manual hotspot manager so late callbacks cannot contaminate a new connection run.
 
 `softApClients=0` is the framework's snapshot of the **system hotspot** client count, not proof that the selected iPhone was never associated. The result may be delayed or incomplete on OEM firmware; in particular, a car with 2.4/5 GHz companion networks may expose an aggregate count. `softApClients>0` does not identify a specific station. `softApClients=unknown` means no callback yet; `softApClients=unavailable` means registration was blocked or unsupported. No SSID, password, client MAC or IP is exported. This data is diagnostic only: the existing first-TCP timeout (30 s), address-family preference, wireless retry and wired startup paths remain unchanged.
 

@@ -62,6 +62,6 @@ class CoPlaySessionService : Service() {
     }
     companion object {
         const val ACTION_STOP = "run.jianyun.coplay.DISCONNECT"
-        private const val CHANNEL = "diplay_connection"
+        private const val CHANNEL = "coplay_connection"
     }
 }

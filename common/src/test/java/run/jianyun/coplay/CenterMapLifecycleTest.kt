@@ -32,7 +32,6 @@ class CenterMapLifecycleTest {
     @Before fun setUp() {
         app.getSharedPreferences("coplay_settings", 0).edit().clear().apply()
         AirPlayPersistence.saveCenterMapOverlay(app, true)
-        AirPlayPersistence.saveCenterMapFollowsDashboard(app, true)
         AirPlayPersistence.saveCenterMapAutoHide(app, false)
         ShadowSettings.setCanDrawOverlays(true)
         shadowOf(app.getSystemService(ActivityManager::class.java)).setProcesses(listOf(

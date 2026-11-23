@@ -109,13 +109,13 @@ class AirPlayInfoPlistTest {
                 sourceVersion = "366.0",
                 main = AirPlayDisplayConfig(widthPixels = 1280, heightPixels = 720),
                 icons = listOf(AirPlayIcon(1, 1, iconBytes)),
-                oemLabel = "xcertplay",
+                oemLabel = "CoPlay",
             ),
         )
 
         val icon = (info["oemIcons"] as List<*>).single() as Map<*, *>
         assertEquals(true, info["oemIconVisible"])
-        assertEquals("xcertplay", info["oemIconLabel"])
+        assertEquals("CoPlay", info["oemIconLabel"])
         assertEquals(1, icon["widthPixels"])
         assertEquals(1, icon["heightPixels"])
         assertTrue((icon["imageData"] as ByteArray).contentEquals(iconBytes))

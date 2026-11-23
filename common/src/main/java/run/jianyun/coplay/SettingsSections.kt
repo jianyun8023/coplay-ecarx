@@ -208,13 +208,18 @@ import kotlinx.coroutines.withContext
             )
             card.addView(row2)
 
-            val destination = getString(R.string.reports_save_to_downloads_diplay)
+            val destination = getString(R.string.reports_download_directory_hint)
             card.addView(label(destination + getString(R.string.nothing_is_sent_automatically_protocol_payloads_and_creden), 14, MUTED).apply { setPadding(0, dp(12), 0, 0) })
 
         }
         filteredSection(content, SettingsSection.AUTOMATIC_CONNECTION,
             getString(R.string.automatic_connection), R.drawable.ic_dp_automation) { card ->
-            toggle(card, getString(R.string.connect_when_diplay_opens), getString(R.string.default_connection_description), CoPlayPreferences.autoConnect(this)) { CoPlayPreferences.saveAutoConnect(this, it) }
+            toggle(card, getString(R.string.open_after_the_car_starts),
+                getString(R.string.availability_depends_on_your_head_unit_s_startup_settings),
+                AirPlayPersistence.loadAutoStartOnBoot(this)) {
+                AirPlayPersistence.saveAutoStartOnBoot(this, it)
+            }
+            appOpenActionControl(card)
             toggle(card, getString(R.string.connect_when_iphone_bluetooth_connects),
                 getString(R.string.connect_when_iphone_bluetooth_connects_description),
                 CoPlayPreferences.connectOnPhoneBluetooth(this)) { enabled ->
@@ -224,54 +229,42 @@ import kotlinx.coroutines.withContext
                     bluetoothAutoConnectPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
                 } else if (enabled && CoPlayPreferences.phoneAddress(this) == null) choosePhone()
             }
-            val connectionModes = DefaultConnectionMode.entries
-            choice(card, getString(R.string.default_connection_mode), listOf(
-                getString(R.string.default_connection_last_used),
-                getString(R.string.default_connection_wireless),
-                getString(R.string.default_connection_usb)
-            ), connectionModes.indexOf(CoPlayPreferences.defaultConnectionMode(this)), reconnects = false) {
-                CoPlayPreferences.saveDefaultConnectionMode(this, connectionModes[it])
-            }
-            toggle(card,
-                getString(R.string.settings_usb_auto_takeover),
-                getString(R.string.settings_usb_auto_takeover_description),
-                AirPlayPersistence.loadUsbAutoTakeover(this)) { enabled ->
-                AirPlayPersistence.saveUsbAutoTakeover(this, enabled)
-            }
-            toggle(card, getString(R.string.open_after_the_car_starts),
-                getString(R.string.availability_depends_on_your_head_unit_s_startup_settings),
-                AirPlayPersistence.loadAutoStartOnBoot(this)) {
-                AirPlayPersistence.saveAutoStartOnBoot(this, it)
-            }
-            val autoConfirmActive = UsbPermissionSetup.Permission.ACCESSIBILITY.granted(this)
-            toggle(
-                card,
-                getString(R.string.usb_auto_confirm_title),
-                getString(R.string.usb_auto_confirm_subtitle),
-                autoConfirmActive,
-            ) { enabled ->
-                if (enabled) promptEnableUsbAutoConfirm()
-                else {
-                    if (!UsbAutoConfirmService.openSettings(this)) toast(getString(R.string.wheel_keys_no_settings))
-                    render()
+            settingsDetails(card, R.string.connection_usb_options, usbOptionsExpanded, { usbOptionsExpanded = it }) { details ->
+                toggle(details,
+                    getString(R.string.settings_usb_auto_takeover),
+                    getString(R.string.settings_usb_auto_takeover_description),
+                    AirPlayPersistence.loadUsbAutoTakeover(this)) { enabled ->
+                    AirPlayPersistence.saveUsbAutoTakeover(this, enabled)
+                }
+                val autoConfirmActive = UsbPermissionSetup.Permission.ACCESSIBILITY.granted(this)
+                toggle(
+                    details,
+                    getString(R.string.usb_auto_confirm_title),
+                    getString(R.string.usb_auto_confirm_subtitle),
+                    autoConfirmActive,
+                ) { enabled ->
+                    if (enabled) promptEnableUsbAutoConfirm()
+                    else {
+                        if (!UsbAutoConfirmService.openSettings(this)) toast(getString(R.string.wheel_keys_no_settings))
+                        render()
+                    }
+                }
+                if (!autoConfirmActive) {
+                    details.addView(
+                        button(
+                            getString(R.string.btn_auto_apply_permissions),
+                            true,
+                        ) {
+                            autoApplyPermissions()
+                        },
+                        matchButton(8, 54),
+                    )
+                } else {
+                    details.addView(label(getString(R.string.usb_auto_confirm_active_hint), 14, READY).apply {
+                        setPadding(0, dp(4), 0, dp(8))
+                    })
                 }
             }
-            if (!autoConfirmActive) {
-                card.addView(
-                    button(
-                        getString(R.string.btn_auto_apply_permissions),
-                        true,
-                    ) {
-                        autoApplyPermissions()
-                    },
-                    matchButton(8, 54),
-                )
-            } else {
-                card.addView(label(getString(R.string.usb_auto_confirm_active_hint), 14, READY).apply {
-                    setPadding(0, dp(4), 0, dp(8))
-                })
-            }
-            card.addView(button(chooseIphoneTitle(), false) { choosePhone() }, matchButton(12, 60))
         }
         filteredSection(content, SettingsSection.DISPLAY_AND_PERFORMANCE,
             getString(R.string.display_and_performance), R.drawable.ic_dp_display) { card ->
@@ -365,7 +358,7 @@ import kotlinx.coroutines.withContext
                 card, R.string.resolution, R.string.custom_resolution_hint,
                 CarPlayDisplayScale.MIN_PERCENT..CarPlayDisplayScale.MAX_PERCENT, 100,
                 R.string.custom_resolution_summary,
-                { AirPlayPersistence.loadDisplayScalePercent(this) }, reconnects = true,
+                { AirPlayPersistence.loadDisplayScalePercent(this) },
                 save = { AirPlayPersistence.saveDisplayScalePercent(this, it) },
             )
             frameRateControl(card)
@@ -468,14 +461,12 @@ import kotlinx.coroutines.withContext
             toggle(card, getString(R.string.efficient_video), getString(R.string.use_hevc_leave_off_for_the_widest_head_unit_compatibility), AirPlayPersistence.loadHevcEnabled(this)) {
                 AirPlayPersistence.saveHevcEnabled(this, it)
                 markReconnectNeeded()
-                render()
             }
-            val hevc = AirPlayPersistence.loadHevcEnabled(this)
             toggle(card, getString(R.string.settings_direct_video_output),
                 getString(R.string.settings_direct_video_output_description),
                 AirPlayPersistence.loadDirectVideoOutput(this)) {
                 AirPlayPersistence.saveDirectVideoOutput(this, it)
-                reconnectIfRunning()
+                markReconnectNeeded()
             }
             toggle(card, getString(R.string.settings_native_wired_data_path),
                 getString(R.string.settings_native_wired_data_path_description),
@@ -526,12 +517,12 @@ import kotlinx.coroutines.withContext
             toggle(card, getString(R.string.main_buffered_audio), getString(R.string.main_buffered_audio_description),
                 AirPlayPersistence.loadMainBufferedAudio(this)) {
                 AirPlayPersistence.saveMainBufferedAudio(this, it)
-                reconnectIfRunning()
+                markReconnectNeeded()
             }
             toggle(card, getString(R.string.settings_speech_without_low_rates), getString(R.string.settings_speech_without_low_rates_description),
                 AirPlayPersistence.loadSpeechWithout8And16Khz(this)) {
                 AirPlayPersistence.saveSpeechWithout8And16Khz(this, it)
-                reconnectIfRunning()
+                markReconnectNeeded()
             }
             toggle(card, getString(R.string.settings_call_at_call_rate), getString(R.string.settings_call_at_call_rate_description),
                 AirPlayPersistence.loadCallAtCallRate(this)) {
@@ -591,7 +582,7 @@ import kotlinx.coroutines.withContext
                     AirPlayPersistence.loadCarBluetoothAudio(this)) {
                     AirPlayPersistence.saveCarBluetoothAudio(this, it)
                     mediaYieldToggle.isEnabled = !it
-                    reconnectIfRunning()
+                    markReconnectNeeded()
                 }
             }
         }

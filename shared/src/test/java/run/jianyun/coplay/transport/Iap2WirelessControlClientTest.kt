@@ -88,6 +88,8 @@ class Iap2WirelessControlClientTest {
 
         assertNull(parameters.firstOrNull { it.id == 16 })
         assertArrayEquals(byteArrayOf(0), parameters.single { it.id == 8 }.payload)
+        val protocol = parameters(parameters.single { it.id == 10 }.payload)
+        assertEquals("run.jianyun.coplay\u0000", protocol.single { it.id == 1 }.payload.decodeToString())
 
         val bluetooth = parameters(parameters.single { it.id == 17 }.payload)
         assertEquals("blue\u0000", bluetooth.single { it.id == 1 }.payload.decodeToString())

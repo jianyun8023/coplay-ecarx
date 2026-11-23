@@ -30,14 +30,14 @@ class MediaCenterProbeTest {
         val service = ServiceInfo().apply { exported = true; enabled = true; applicationInfo = ApplicationInfo().apply { enabled = true } }
         init {
             `when`(context.packageManager).thenReturn(pm)
-            `when`(context.packageName).thenReturn("actual.diplay")
-            `when`(pm.getPackageInfo("actual.diplay", PackageManager.GET_PERMISSIONS)).thenReturn(PackageInfo().apply {
+            `when`(context.packageName).thenReturn("actual.coplay")
+            `when`(pm.getPackageInfo("actual.coplay", PackageManager.GET_PERMISSIONS)).thenReturn(PackageInfo().apply {
                 requestedPermissions = arrayOf(MediaCenterProbe.PERMISSION)
             })
             @Suppress("DEPRECATION") // Match the permission definition read on the API 28 head unit.
             `when`(pm.getPermissionInfo(MediaCenterProbe.PERMISSION, 0)).thenReturn(PermissionInfo().apply { protectionLevel = 18 })
-            `when`(pm.checkPermission(MediaCenterProbe.PERMISSION, "actual.diplay")).thenReturn(PackageManager.PERMISSION_GRANTED)
-            `when`(pm.checkSignatures("actual.diplay", "android")).thenReturn(PackageManager.SIGNATURE_MATCH)
+            `when`(pm.checkPermission(MediaCenterProbe.PERMISSION, "actual.coplay")).thenReturn(PackageManager.PERMISSION_GRANTED)
+            `when`(pm.checkSignatures("actual.coplay", "android")).thenReturn(PackageManager.SIGNATURE_MATCH)
             `when`(pm.getServiceInfo(MediaCenterProbe.component, 0)).thenReturn(service)
         }
     }
@@ -50,16 +50,16 @@ class MediaCenterProbeTest {
     }
     @Test fun neitherSignedIsNotAPlatformSignatureMatch() {
         val f = Fixture()
-        `when`(f.pm.checkSignatures("actual.diplay", "android")).thenReturn(PackageManager.SIGNATURE_NEITHER_SIGNED)
+        `when`(f.pm.checkSignatures("actual.coplay", "android")).thenReturn(PackageManager.SIGNATURE_NEITHER_SIGNED)
         assertTrue(MediaCenterProbe.access(f.context).report.contains("platformSignatureMatch=false"))
     }
     @Test fun actualGrantAndExportedServiceAreIndependentPrerequisites() {
         val f = Fixture(); f.service.exported = false
         assertFalse(MediaCenterProbe.access(f.context).serviceUsable)
         f.service.exported = true; f.service.permission = "actual.service.permission"
-        `when`(f.pm.checkPermission("actual.service.permission", "actual.diplay")).thenReturn(PackageManager.PERMISSION_DENIED)
+        `when`(f.pm.checkPermission("actual.service.permission", "actual.coplay")).thenReturn(PackageManager.PERMISSION_DENIED)
         assertFalse(MediaCenterProbe.access(f.context).serviceUsable)
-        `when`(f.pm.checkPermission(MediaCenterProbe.PERMISSION, "actual.diplay")).thenReturn(PackageManager.PERMISSION_DENIED)
+        `when`(f.pm.checkPermission(MediaCenterProbe.PERMISSION, "actual.coplay")).thenReturn(PackageManager.PERMISSION_DENIED)
         assertFalse(MediaCenterProbe.access(f.context).granted)
     }
 }

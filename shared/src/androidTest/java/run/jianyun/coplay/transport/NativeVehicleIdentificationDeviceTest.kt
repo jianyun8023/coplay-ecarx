@@ -47,7 +47,7 @@ class NativeVehicleIdentificationDeviceTest {
 
     @Test fun actualIdentificationKeepsVehicleCapabilityGatesAndComponentBytes() {
         assertTrue(NativeMedia.available)
-        val config = Iap2IdentificationConfig("xcertplay", "model", "测试车", "serial", "1", "1", 0,
+        val config = Iap2IdentificationConfig("CoPlay", "model", "测试车", "serial", "1", "1", 0,
             vehicleStatusEnabled = true)
         val frame = Iap2IdentificationClient.identificationInformation(config)
         val expected = Iap2ParameterList.parse(components(false, config.manufacturer, config.chargingConnectors))

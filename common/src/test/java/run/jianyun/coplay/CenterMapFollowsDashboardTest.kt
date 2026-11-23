@@ -33,17 +33,6 @@ class CenterMapFollowsDashboardTest {
         context.getSharedPreferences("coplay_settings", 0).edit().clear().apply()
     }
 
-    @Test fun defaultKeepsHomeScreenMapInSync() {
-        assertTrue(AirPlayPersistence.loadCenterMapFollowsDashboard(context))
-    }
-
-    @Test fun separateDisplayCanBeSaved() {
-        AirPlayPersistence.saveCenterMapFollowsDashboard(context, false)
-        assertFalse(AirPlayPersistence.loadCenterMapFollowsDashboard(context))
-        AirPlayPersistence.saveCenterMapFollowsDashboard(context, true)
-        assertTrue(AirPlayPersistence.loadCenterMapFollowsDashboard(context))
-    }
-
     @Test fun navigationSettingsEnableAndDisableTheDesktopMap() {
         val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
@@ -60,11 +49,9 @@ class CenterMapFollowsDashboardTest {
         assertFalse(toggle.isChecked)
         toggle.isChecked = true
         assertTrue(AirPlayPersistence.loadCenterMapOverlay(context))
-        assertTrue(AirPlayPersistence.loadCenterMapFollowsDashboard(context))
         assertFalse(AirPlayPersistence.loadLauncherMapSharing(context))
         toggle.isChecked = false
         assertFalse(AirPlayPersistence.loadCenterMapOverlay(context))
-        assertFalse(AirPlayPersistence.loadCenterMapFollowsDashboard(context))
         CenterMapOverlay.onCoPlayScreenShown()
         activity.finish()
     }
@@ -96,7 +83,7 @@ class CenterMapFollowsDashboardTest {
             MapMirrors.reapply()
             verify(replacement).setMirrorSurface(111, MapMirrors.CARD, surface)
             CenterMapOverlay.hide()
-            AirPlayPersistence.saveCenterMapFollowsDashboard(context, false)
+            AirPlayPersistence.saveCenterMapOverlay(context, false)
             lifecycle.show()
             assertFalse("Disabling sync keeps the desktop card hidden", CenterMapOverlay.shown)
             assertEquals(setOf(111), streams)

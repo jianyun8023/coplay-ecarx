@@ -458,7 +458,7 @@
         errorLine1="agp = &quot;9.3.0&quot;"
         errorLine2="      ~~~~~~~">
         <location
-            file="$HOME/Developer/project/github/jianyun8023/diplay-ecarx/gradle/libs.versions.toml"
+            file="../gradle/libs.versions.toml"
             line="2"
             column="7"/>
     </issue>
@@ -469,7 +469,7 @@
         errorLine1="coreKtx = &quot;1.19.0&quot;"
         errorLine2="          ~~~~~~~~">
         <location
-            file="$HOME/Developer/project/github/jianyun8023/diplay-ecarx/gradle/libs.versions.toml"
+            file="../gradle/libs.versions.toml"
             line="3"
             column="11"/>
     </issue>
@@ -480,7 +480,7 @@
         errorLine1="lifecycleRuntimeKtx = &quot;2.6.1&quot;"
         errorLine2="                      ~~~~~~~">
         <location
-            file="$HOME/Developer/project/github/jianyun8023/diplay-ecarx/gradle/libs.versions.toml"
+            file="../gradle/libs.versions.toml"
             line="4"
             column="23"/>
     </issue>
@@ -491,7 +491,7 @@
         errorLine1="activity = &quot;1.8.0&quot;"
         errorLine2="           ~~~~~~~">
         <location
-            file="$HOME/Developer/project/github/jianyun8023/diplay-ecarx/gradle/libs.versions.toml"
+            file="../gradle/libs.versions.toml"
             line="5"
             column="12"/>
     </issue>
@@ -502,7 +502,7 @@
         errorLine1="annotation = &quot;1.10.0&quot;"
         errorLine2="             ~~~~~~~~">
         <location
-            file="$HOME/Developer/project/github/jianyun8023/diplay-ecarx/gradle/libs.versions.toml"
+            file="../gradle/libs.versions.toml"
             line="6"
             column="14"/>
     </issue>
@@ -513,14 +513,14 @@
         errorLine1="bouncycastle = &quot;1.79&quot;"
         errorLine2="               ~~~~~~">
         <location
-            file="$HOME/Developer/project/github/jianyun8023/diplay-ecarx/gradle/libs.versions.toml"
+            file="../gradle/libs.versions.toml"
             line="8"
             column="16"/>
     </issue>
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="    override fun dispatchKeyEvent(event: KeyEvent): Boolean {"
         errorLine2="                 ~~~~~~~~~~~~~~~~">
         <location
@@ -531,7 +531,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="            return it || super.dispatchKeyEvent(event)"
         errorLine2="                               ~~~~~~~~~~~~~~~~">
         <location
@@ -542,7 +542,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="            return it || super.dispatchKeyEvent(event)"
         errorLine2="                                                ~~~~~">
         <location
@@ -553,7 +553,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="            return super.dispatchKeyEvent(event)"
         errorLine2="                         ~~~~~~~~~~~~~~~~">
         <location
@@ -564,7 +564,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="            return super.dispatchKeyEvent(event)"
         errorLine2="                                          ~~~~~">
         <location
@@ -575,7 +575,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="            return super.dispatchKeyEvent(event)"
         errorLine2="                         ~~~~~~~~~~~~~~~~">
         <location
@@ -586,7 +586,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="            return super.dispatchKeyEvent(event)"
         errorLine2="                                          ~~~~~">
         <location
@@ -597,7 +597,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="            return if (calling) super.dispatchKeyEvent(event) else true"
         errorLine2="                                      ~~~~~~~~~~~~~~~~">
         <location
@@ -608,7 +608,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="            return if (calling) super.dispatchKeyEvent(event) else true"
         errorLine2="                                                       ~~~~~">
         <location
@@ -619,7 +619,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="        if (downOrUp &amp;&amp; assignedKey) return super.dispatchKeyEvent(event)"
         errorLine2="                                                  ~~~~~~~~~~~~~~~~">
         <location
@@ -630,7 +630,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="        if (downOrUp &amp;&amp; assignedKey) return super.dispatchKeyEvent(event)"
         errorLine2="                                                                   ~~~~~">
         <location
@@ -641,7 +641,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="                if (press.isSiri &amp;&amp; !CarPlayMediaSession.shouldHandleSiriKey(this)) return super.dispatchKeyEvent(event)"
         errorLine2="                                                                                                 ~~~~~~~~~~~~~~~~">
         <location
@@ -652,7 +652,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="                if (press.isSiri &amp;&amp; !CarPlayMediaSession.shouldHandleSiriKey(this)) return super.dispatchKeyEvent(event)"
         errorLine2="                                                                                                                  ~~~~~">
         <location
@@ -663,7 +663,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="        if (!CarPlayMediaButton.opensSiri(event.keyCode)) return super.dispatchKeyEvent(event)"
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~">
         <location
@@ -674,7 +674,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="        if (!CarPlayMediaButton.opensSiri(event.keyCode)) return super.dispatchKeyEvent(event)"
         errorLine2="                                                                                        ~~~~~">
         <location
@@ -685,7 +685,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="    override fun dispatchKeyEvent(event: KeyEvent): Boolean {"
         errorLine2="                 ~~~~~~~~~~~~~~~~">
         <location
@@ -696,7 +696,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="            return it || super.dispatchKeyEvent(event)"
         errorLine2="                               ~~~~~~~~~~~~~~~~">
         <location
@@ -707,7 +707,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="            return it || super.dispatchKeyEvent(event)"
         errorLine2="                                                ~~~~~">
         <location
@@ -718,7 +718,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="        if (event.action != KeyEvent.ACTION_DOWN &amp;&amp; event.action != KeyEvent.ACTION_UP) return super.dispatchKeyEvent(event)"
         errorLine2="                                                                                                     ~~~~~~~~~~~~~~~~">
         <location
@@ -729,7 +729,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="        if (event.action != KeyEvent.ACTION_DOWN &amp;&amp; event.action != KeyEvent.ACTION_UP) return super.dispatchKeyEvent(event)"
         errorLine2="                                                                                                                      ~~~~~">
         <location
@@ -740,7 +740,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="                return super.dispatchKeyEvent(event)"
         errorLine2="                             ~~~~~~~~~~~~~~~~">
         <location
@@ -751,7 +751,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="                return super.dispatchKeyEvent(event)"
         errorLine2="                                              ~~~~~">
         <location
@@ -762,7 +762,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="        return action != WheelZoomKeys.Action.PASS || super.dispatchKeyEvent(event)"
         errorLine2="                                                            ~~~~~~~~~~~~~~~~">
         <location
@@ -773,7 +773,7 @@
 
     <issue
         id="RestrictedApi"
-        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`diplay`)"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`coplay`)"
         errorLine1="        return action != WheelZoomKeys.Action.PASS || super.dispatchKeyEvent(event)"
         errorLine2="                                                                             ~~~~~">
         <location
@@ -943,7 +943,7 @@
     <issue
         id="PluralsCandidate"
         message="Formatting %d followed by words (&quot;fingers&quot;): This should probably be a plural rather than a string"
-        errorLine1="    &lt;string name=&quot;open_diplay_settings_hint&quot;>In CarPlay, swipe down with %1$d fingers to open the quick menu.&lt;/string>"
+        errorLine1="    &lt;string name=&quot;quick_menu_gesture_hint&quot;>In CarPlay, swipe down with %1$d fingers to open the quick menu.&lt;/string>"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/values/strings.xml"
@@ -1475,17 +1475,6 @@
             file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
             line="317"
             column="9"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="            val editor = prefs.edit().putBoolean(KEY_NAVIGATION_USAGE_ROUTE_MIGRATED, true)"
-        errorLine2="                         ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/run/jianyun/coplay/AirPlayPersistence.kt"
-            line="329"
-            column="26"/>
     </issue>
 
     <issue
@@ -3349,17 +3338,6 @@
 
     <issue
         id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        context.getSharedPreferences(&quot;diplay&quot;, Context.MODE_PRIVATE).edit()"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/run/jianyun/coplay/SettingsLayoutPreferences.kt"
-            line="17"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
         message="Use the KTX extension function `Int.toDrawable` instead?"
         errorLine1="                ColorStateList.valueOf(theme.ripple), null, android.graphics.drawable.ColorDrawable(Color.WHITE))"
         errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
@@ -3377,50 +3355,6 @@
         <location
             file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
             line="161"
-            column="61"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `Int.toDrawable` instead?"
-        errorLine1="                ColorStateList.valueOf(theme.ripple), null, android.graphics.drawable.ColorDrawable(Color.WHITE))"
-        errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
-            line="250"
-            column="61"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `Int.toDrawable` instead?"
-        errorLine1="                ColorStateList.valueOf(theme.ripple), null, android.graphics.drawable.ColorDrawable(Color.WHITE))"
-        errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
-            line="250"
-            column="61"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `Int.toDrawable` instead?"
-        errorLine1="                ColorStateList.valueOf(theme.ripple), null, android.graphics.drawable.ColorDrawable(Color.WHITE))"
-        errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
-            line="275"
-            column="61"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `Int.toDrawable` instead?"
-        errorLine1="                ColorStateList.valueOf(theme.ripple), null, android.graphics.drawable.ColorDrawable(Color.WHITE))"
-        errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
-            line="275"
             column="61"/>
     </issue>
 
@@ -4082,28 +4016,6 @@
             file="src/main/java/run/jianyun/coplay/MainActivity.kt"
             line="103"
             column="26"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
-        errorLine1="            text = &quot;$initial%&quot;"
-        errorLine2="                   ~~~~~~~~~~~">
-        <location
-            file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
-            line="405"
-            column="20"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
-        errorLine1="                        valueTextView.text = &quot;$percent%&quot;"
-        errorLine2="                                             ~~~~~~~~~~~">
-        <location
-            file="src/main/java/run/jianyun/coplay/settings/SettingsWidgets.kt"
-            line="433"
-            column="46"/>
     </issue>
 
     <issue

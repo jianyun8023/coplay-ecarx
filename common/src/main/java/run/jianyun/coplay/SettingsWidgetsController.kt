@@ -228,26 +228,6 @@ import kotlinx.coroutines.withContext
         if (settingsSectionFilter?.contains(key) == false) return
         section(parent, title, icon, build)
     }
-    // Routing changes affect the live cluster surface as soon as the host resumes.
-    // Ask before saving them instead of promising to defer only part of the change.
-    internal fun CoPlayActivity.reconnectingToggle(parent: LinearLayout, title: String, description: String,
-        value: Boolean, save: (Boolean) -> Unit) {
-        toggle(parent, title, description, value) { selected ->
-            if (!CarPlayBackgroundSession.hasSession()) {
-                save(selected)
-            } else {
-                appDialogBuilder().setTitle(title).setMessage(description)
-                    .setPositiveButton(R.string.apply_and_reconnect) { _, _ ->
-                        save(selected)
-                        reconnectIfRunning()
-                    }
-                    .setNegativeButton(R.string.cancel) { _, _ -> render() }
-                    .setOnCancelListener { render() }
-                    .show()
-            }
-        }
-    }
-
     internal fun CoPlayActivity.segments(parent: LinearLayout, title: String, options: List<String>, value: Int, save: (Int) -> Unit) {
         searchIndexSink?.add(title)
         val automotive = page == "settings"
@@ -288,24 +268,23 @@ import kotlinx.coroutines.withContext
             }
         }
         val title = getString(if (wireless) R.string.settings_music_buffer_wireless else R.string.settings_music_buffer_wired)
-        val sessionTransport = AirPlayPersistence.loadWirelessEnabled(this) == wireless
         choice(card, title, labels,
             presets.indexOf(AirPlayPersistence.loadMediaBufferMillis(this, wireless)).coerceAtLeast(0),
-            reconnects = sessionTransport) {
+            reconnects = false) {
             AirPlayPersistence.saveMediaBufferMillis(this, wireless, presets[it])
+            if (AirPlayPersistence.loadWirelessEnabled(this) == wireless) markReconnectNeeded()
         }
     }
 
-    // [announcesReconnect] labels a choice whose [save] reconnects by itself.
     internal fun CoPlayActivity.choice(parent: LinearLayout, title: String, options: List<String>, current: Int, reconnects: Boolean = true,
-        announcesReconnect: Boolean = reconnects, enabled: Boolean = true, save: (Int) -> Unit) {
+        enabled: Boolean = true, save: (Int) -> Unit) {
         var selection = current
         val button = button("$title · ${options[selection]}", false) {}.apply { isEnabled = enabled }
         button.setOnClickListener {
             var pendingSelection = selection
             appDialogBuilder().setTitle(title)
                 .setSingleChoiceItems(options.toTypedArray(), selection) { _, index -> pendingSelection = index }
-                .setPositiveButton(getString(if (announcesReconnect && CarPlayBackgroundSession.hasSession()) R.string.apply_and_reconnect else R.string.save)) { _, _ ->
+                .setPositiveButton(getString(if (reconnects && CarPlayBackgroundSession.hasSession()) R.string.apply_and_reconnect else R.string.save)) { _, _ ->
                     if (pendingSelection != selection) {
                         selection = pendingSelection
                         save(selection)

@@ -60,7 +60,6 @@ internal class CenterMapLifecycle(
     fun show() {
         if (!available() || hostStarted) return
         if (!AirPlayPersistence.loadCenterMapOverlay(context)) return
-        if (!AirPlayPersistence.loadCenterMapFollowsDashboard(context)) return
         if (MapMirrors.launcherShowsMap) return
         if (!streamActive()) return
         if (!CenterMapOverlay.permitted(context)) {
@@ -92,9 +91,9 @@ internal class CenterMapLifecycle(
         log("Centre map: home screen ${if (visible) "in front" else "not in front"}")
         if (!AirPlayPersistence.loadCenterMapAutoHide(context)) {
             homeMonitor?.stop()
-            if (!hostStarted && !CenterMapOverlay.diPlayInFront()) show()
+            if (!hostStarted && !CenterMapOverlay.isAppInForeground()) show()
         } else if (!visible) CenterMapOverlay.hide()
-        else if (!hostStarted && !CenterMapOverlay.diPlayInFront()) show()
+        else if (!hostStarted && !CenterMapOverlay.isAppInForeground()) show()
     }
 
     fun close() {

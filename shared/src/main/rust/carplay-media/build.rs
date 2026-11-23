@@ -23,5 +23,5 @@ fn main() {
     ] {
         build.file(source.join(format!("speexdsp/{name}.c")));
     }
-    build.compile("diplay_speex");
+    build.compile("coplay_speex");
 }

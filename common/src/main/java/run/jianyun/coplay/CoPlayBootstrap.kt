@@ -42,16 +42,18 @@ internal object CoPlayBootstrap {
 }
 
 internal enum class DefaultConnectionMode(val key: String) {
-    LAST_USED("last_used"), WIRELESS("wireless"), USB("usb");
+    HOME("home"), LAST_USED("last_used"), WIRELESS("wireless"), USB("usb");
 
     fun wireless(lastUsedWireless: Boolean): Boolean = when (this) {
-        LAST_USED -> lastUsedWireless
+        HOME, LAST_USED -> lastUsedWireless
         WIRELESS -> true
         USB -> false
     }
 
     companion object {
-        fun fromKey(key: String?): DefaultConnectionMode = entries.firstOrNull { it.key == key } ?: LAST_USED
+        const val PREF_KEY = "app_open_action"
+
+        fun fromKey(key: String?): DefaultConnectionMode = entries.firstOrNull { it.key == key } ?: HOME
     }
 }
 
@@ -63,16 +65,13 @@ internal object CoPlayPreferences {
         context.getSharedPreferences(PreferenceFiles.IDENTITY, Context.MODE_PRIVATE).edit().putString("phone_address", address).putString("phone_name", name).apply()
     }
     fun defaultConnectionMode(context: Context) =
-        DefaultConnectionMode.fromKey(prefs(context).getString("default_connection_mode", null))
+        DefaultConnectionMode.fromKey(prefs(context).getString(DefaultConnectionMode.PREF_KEY, null))
     fun saveDefaultConnectionMode(context: Context, mode: DefaultConnectionMode) {
-        prefs(context).edit().putString("default_connection_mode", mode.key).apply()
+        prefs(context).edit().putString(DefaultConnectionMode.PREF_KEY, mode.key).apply()
     }
     fun autoConnectWireless(context: Context) =
         defaultConnectionMode(context).wireless(AirPlayPersistence.loadWirelessEnabled(context))
-    fun autoConnect(context: Context) = prefs(context).getBoolean("auto_connect", false)
-    fun saveAutoConnect(context: Context, value: Boolean) {
-        prefs(context).edit().putBoolean("auto_connect", value).apply()
-    }
+    fun autoConnect(context: Context) = defaultConnectionMode(context) != DefaultConnectionMode.HOME
     fun connectOnPhoneBluetooth(context: Context) = prefs(context).getBoolean("connect_on_phone_bluetooth", false)
     fun saveConnectOnPhoneBluetooth(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean("connect_on_phone_bluetooth", value).apply()

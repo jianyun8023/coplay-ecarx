@@ -549,9 +549,8 @@ import kotlinx.coroutines.withContext
         }
         toggle(card, getString(R.string.center_map_follows_dashboard),
             getString(R.string.center_map_follows_dashboard_description),
-            AirPlayPersistence.loadCenterMapOverlay(this) && AirPlayPersistence.loadCenterMapFollowsDashboard(this)) { on ->
+            AirPlayPersistence.loadCenterMapOverlay(this)) { on ->
             AirPlayPersistence.saveCenterMapOverlay(this, on)
-            AirPlayPersistence.saveCenterMapFollowsDashboard(this, on)
             if (on) {
                 if (!CenterMapOverlay.permitted(this)) openOverlayPermission()
                 CenterMapOverlay.scheduleShow()

@@ -41,7 +41,6 @@ class DefaultConnectionModeTest {
     }
 
     @Test fun initialLaunchUsesTheFixedDefaultInsteadOfTheLastManualTransport() {
-        CoPlayPreferences.saveAutoConnect(app, true)
         CoPlayPreferences.savePhone(app, "00:11:22:33:44:55", "Test iPhone")
         AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.WIFI_P2P)
         app.getSharedPreferences("coplay_settings", 0).edit().putBoolean("notification_asked", true).commit()
@@ -66,7 +65,6 @@ class DefaultConnectionModeTest {
     }
 
     @Test fun openingSettingsDoesNotAutoConnectOrChangeTheLastTransport() {
-        CoPlayPreferences.saveAutoConnect(app, true)
         CoPlayPreferences.saveDefaultConnectionMode(app, DefaultConnectionMode.USB)
         AirPlayPersistence.saveWirelessEnabled(app, true)
         val controller = Robolectric.buildActivity(CoPlayActivity::class.java,
@@ -80,13 +78,14 @@ class DefaultConnectionModeTest {
         controller.pause().stop().destroy()
     }
 
-    @Test fun existingInstallationsKeepLastUsedBehaviorAndUnknownValuesFallBack() {
+    @Test fun freshInstallAndUnknownActionOpenHome() {
+        assertFalse(CoPlayPreferences.autoConnect(app))
         for (lastWireless in listOf(false, true)) {
             AirPlayPersistence.saveWirelessEnabled(app, lastWireless)
             assertEquals(lastWireless, CoPlayPreferences.autoConnectWireless(app))
             app.getSharedPreferences("coplay_settings", 0).edit()
-                .putString("default_connection_mode", "future_mode").commit()
-            assertEquals(DefaultConnectionMode.LAST_USED, CoPlayPreferences.defaultConnectionMode(app))
+                .putString(DefaultConnectionMode.PREF_KEY, "future_mode").commit()
+            assertEquals(DefaultConnectionMode.HOME, CoPlayPreferences.defaultConnectionMode(app))
             assertEquals(lastWireless, CoPlayPreferences.autoConnectWireless(app))
         }
     }
@@ -106,7 +105,7 @@ class DefaultConnectionModeTest {
                 assertEquals(expectedWireless[index], CoPlayPreferences.autoConnectWireless(app))
                 assertEquals(lastWireless, AirPlayPersistence.loadWirelessEnabled(app))
             }
-            assertFalse(CoPlayPreferences.autoConnect(app))
+            assertTrue(CoPlayPreferences.autoConnect(app))
             assertEquals("00:11:22:33:44:55", CoPlayPreferences.phoneAddress(app))
         }
     }
@@ -123,7 +122,7 @@ class DefaultConnectionModeTest {
         }
         button.performClick()
         var dialog = ShadowAlertDialog.getLatestAlertDialog()
-        dialog.listView.performItemClick(null, 2, 0)
+        dialog.listView.performItemClick(null, 3, 0)
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(DefaultConnectionMode.USB, CoPlayPreferences.defaultConnectionMode(app))
@@ -134,6 +133,14 @@ class DefaultConnectionModeTest {
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(DefaultConnectionMode.USB, CoPlayPreferences.defaultConnectionMode(app))
+        assertTrue(CoPlayPreferences.autoConnect(app))
+        button.performClick()
+        dialog = ShadowAlertDialog.getLatestAlertDialog()
+        dialog.listView.performItemClick(null, 0, 0)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
         assertFalse(CoPlayPreferences.autoConnect(app))
+        assertEquals(DefaultConnectionMode.HOME, CoPlayPreferences.defaultConnectionMode(app))
+        assertTrue(button.text.toString().endsWith(activity.getString(R.string.connection_open_home)))
     }
 }

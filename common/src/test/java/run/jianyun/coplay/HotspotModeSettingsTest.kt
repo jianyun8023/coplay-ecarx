@@ -11,28 +11,20 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], manifest = Config.NONE)
-class HotspotModeMigrationTest {
+class HotspotModeSettingsTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val prefs get() = context.getSharedPreferences("coplay_settings", Context.MODE_PRIVATE)
-
-    @Test fun oldLocalSelectionMigratesWithoutLosingCarHotspotDetails() {
-        prefs.edit().putString("wireless_hotspot_mode", "LOCAL_ONLY_HOTSPOT").apply()
-        AirPlayPersistence.saveManualHotspotSsid(context, "Test car")
-        AirPlayPersistence.saveManualHotspotPassphrase(context, "test-password")
-        assertEquals(WirelessHotspotMode.MANUAL, AirPlayPersistence.loadWirelessHotspotMode(context))
-        assertEquals("MANUAL", prefs.getString("wireless_hotspot_mode", null))
-        assertEquals("Test car", AirPlayPersistence.loadManualHotspotSsid(context))
-        assertEquals("test-password", AirPlayPersistence.loadManualHotspotPassphrase(context))
-    }
 
     @Test fun freshInstallUsesBuiltInHotspot() {
         prefs.edit().clear().apply()
         assertEquals(WirelessHotspotMode.MANUAL, AirPlayPersistence.loadWirelessHotspotMode(context))
     }
 
-    @Test fun existingWifiDirectSelectionIsPreserved() {
-        AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.WIFI_P2P)
-        assertEquals(WirelessHotspotMode.WIFI_P2P, AirPlayPersistence.loadWirelessHotspotMode(context))
+    @Test fun eachSelectableModeRoundTrips() {
+        for (mode in listOf(WirelessHotspotMode.MANUAL, WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.EXISTING_WIFI)) {
+            AirPlayPersistence.saveWirelessHotspotMode(context, mode)
+            assertEquals(mode, AirPlayPersistence.loadWirelessHotspotMode(context))
+        }
     }
 
     @Test @Config(sdk = [28]) fun olderAndroidKeepsWifiDirectSelected() {

@@ -143,7 +143,6 @@ import kotlinx.coroutines.withContext
         default: Int,
         summaryId: Int,
         load: () -> Int,
-        reconnects: Boolean = false,
         save: (Int) -> Unit,
     ) {
         val title = getString(titleId)
@@ -159,7 +158,7 @@ import kotlinx.coroutines.withContext
             fields.addView(input)
             fields.addView(label(getString(hintId), 14, MUTED))
             val dialog = appDialogBuilder().setTitle(title).setView(fields)
-                .setPositiveButton(getString(if (reconnects && CarPlayBackgroundSession.hasSession()) R.string.apply_and_reconnect else R.string.save), null)
+                .setPositiveButton(R.string.save, null)
                 .setNegativeButton(getString(R.string.cancel), null)
                 .setNeutralButton(getString(R.string.resolution_reset_defaults), null).create()
             dialog.setOnShowListener {
@@ -172,9 +171,7 @@ import kotlinx.coroutines.withContext
                         save(value)
                         control.text = summary()
                         dialog.dismiss()
-                        if (changed && reconnects && CarPlayBackgroundSession.hasSession()) {
-                            connect(AirPlayPersistence.loadWirelessEnabled(this))
-                        }
+                        if (changed) markReconnectNeeded()
                     }
                 }
                 dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
@@ -221,7 +218,6 @@ import kotlinx.coroutines.withContext
         default: Int,
         summaryId: Int,
         load: () -> Int,
-        reconnects: Boolean = false,
         save: (Int) -> Unit,
     ) {
         val title = getString(titleId)
@@ -237,7 +233,7 @@ import kotlinx.coroutines.withContext
             fields.addView(input)
             fields.addView(label(getString(hintId), 14, MUTED))
             val dialog = appDialogBuilder().setTitle(title).setView(fields)
-                .setPositiveButton(getString(if (reconnects && CarPlayBackgroundSession.hasSession()) R.string.apply_and_reconnect else R.string.save), null)
+                .setPositiveButton(R.string.save, null)
                 .setNegativeButton(getString(R.string.cancel), null)
                 .setNeutralButton(getString(R.string.ambient_light_reset_defaults), null).create()
             dialog.setOnShowListener {
@@ -246,13 +242,9 @@ import kotlinx.coroutines.withContext
                     if (value == null || value !in range) {
                         input.error = getString(R.string.custom_number_error, range.first, range.last)
                     } else {
-                        val changed = value != load()
                         save(value)
                         control.text = summary()
                         dialog.dismiss()
-                        if (changed && reconnects && CarPlayBackgroundSession.hasSession()) {
-                            connect(AirPlayPersistence.loadWirelessEnabled(this))
-                        }
                     }
                 }
                 dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
@@ -437,7 +429,7 @@ import kotlinx.coroutines.withContext
         fun apply(millimeters: Int) {
             AirPlayPersistence.saveWidthPhysicalMm(this, millimeters)
             refresh()
-            if (CarPlayBackgroundSession.hasSession()) connect(AirPlayPersistence.loadWirelessEnabled(this))
+            markReconnectNeeded()
         }
         button.setOnClickListener {
             val saved = AirPlayPersistence.loadWidthPhysicalMm(this)
@@ -445,7 +437,7 @@ import kotlinx.coroutines.withContext
             var pending = choices.indexOfFirst { it.widthMillimeters == saved }
             appDialogBuilder().setTitle(title)
                 .setSingleChoiceItems(choices.map { it.label }.toTypedArray(), pending) { _, index -> pending = index }
-                .setPositiveButton(getString(if (CarPlayBackgroundSession.hasSession()) R.string.apply_and_reconnect else R.string.save)) { _, _ ->
+                .setPositiveButton(R.string.save) { _, _ ->
                     val pick = choices[pending]
                     if (pick.custom) askCarPlayLength(pick.widthMillimeters, ::apply)
                     else if (pick.widthMillimeters != saved) apply(pick.widthMillimeters)
@@ -475,7 +467,7 @@ import kotlinx.coroutines.withContext
         row.onSave = { length = it }
         appDialogBuilder().setTitle(getString(R.string.carplay_size))
             .setView(row.apply { setPadding(dp(24), 0, dp(24), 0) })
-            .setPositiveButton(getString(if (CarPlayBackgroundSession.hasSession()) R.string.apply_and_reconnect else R.string.save)) { _, _ ->
+            .setPositiveButton(R.string.save) { _, _ ->
                 if (length != start) onApply(length)
             }
             .setNegativeButton(getString(R.string.cancel), null).show()

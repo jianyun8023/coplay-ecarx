@@ -1,15 +1,15 @@
 # CarPlay on your launcher's home screen
 
-DiPlay can put CarPlay information on a launcher's home screen in four ways:
+CoPlay can put CarPlay information on a launcher's home screen in four ways:
 
 | | What it shows | Works with | Needs |
 |---|---|---|---|
 | [Navigation widget](#1-navigation-widget) | Next turn arrow, distance, road, arrival, song | Any launcher that hosts standard Android widgets | Nothing extra |
 | [Map card](#2-map-card) | The live CarPlay map, as a card on the home screen | Launchers recognized as a home screen | Two permissions (see below) |
 | [Embedded map](#3-embedded-live-map-for-launcher-developers) | The live CarPlay map inside the launcher's own layout | Launchers that add support for it | Launcher code, Android 9+ |
-| [Home-screen bubble](#4-home-screen-bubble) | The DiPlay icon as a shortcut back to CarPlay | Any launcher, including ones that list only their own cards | Display over other apps |
+| [Home-screen bubble](#4-home-screen-bubble) | The CoPlay icon as a shortcut back to CarPlay | Any launcher, including ones that list only their own cards | Display over other apps |
 
-The live map is CarPlay's instrument-cluster map: the map the iPhone draws for the dashboard. The map card and the embedded map need **CarPlay map on instrument cluster** turned on in DiPlay. Without it, the iPhone does not send that map.
+The live map is CarPlay's instrument-cluster map: the map the iPhone draws for the dashboard. The map card and the embedded map need **CarPlay map on instrument cluster** turned on in CoPlay. Without it, the iPhone does not send that map.
 
 Why the live map is not a widget: Android widgets are drawn by the launcher from a fixed set of views (text, images, buttons, lists). An app cannot run a video decoder inside another app's widget. So the widget shows text and arrows, and the live map needs the card or the embedding protocol.
 
@@ -22,11 +22,11 @@ Add **CarPlay navigation** from your launcher's widget list (it is a 4×2 widget
 - the song playing in CarPlay;
 - "CarPlay is not connected" or "No route" when there is nothing to show.
 
-Tap the widget to open CarPlay, or DiPlay when CarPlay is not connected. The widget updates at most once a second.
+Tap the widget to open CarPlay, or CoPlay when CarPlay is not connected. The widget updates at most once a second.
 
 ## 2. Map card
 
-While DiPlay is in the background, a card with the live map shows on the home screen:
+While CoPlay is in the background, a card with the live map shows on the home screen:
 
 - on whichever launcher is set as the default home, for example a third-party car launcher.
 
@@ -38,7 +38,7 @@ Use the card:
 
 Size and place are remembered. The card goes when you open another app and comes back on the home screen. It also goes when CarPlay disconnects.
 
-In DiPlay settings, turn on **Show CarPlay map on the car home screen** under **Settings → Navigation → ECARX navigation** on ECARX 753 head units (or **Dashboard map on the centre screen** under **Settings → Advanced → Display (experimental)** on other head units; off by default) and give two permissions:
+In CoPlay settings, turn on **Show CarPlay map on the car home screen** under **Settings → Navigation → ECARX navigation** on ECARX 753 head units (or **Dashboard map on the centre screen** under **Settings → Advanced → Display (experimental)** on other head units; off by default) and give two permissions:
 
 - **Draw over other apps**: the settings screen offers it, or over ADB:
 
@@ -58,38 +58,38 @@ The card shares the single stream-111 hardware decoder with the dashboard via `G
 
 ## 3. Embedded live map (for launcher developers)
 
-On Android 11+, DiPlay returns a [`SurfaceControlViewHost.SurfacePackage`](https://developer.android.com/reference/android/view/SurfaceControlViewHost.SurfacePackage) for your `SurfaceView`. On Android 9 and 10, your launcher passes its `Surface` to DiPlay, which decodes the same CarPlay dashboard stream onto it.
+On Android 11+, CoPlay returns a [`SurfaceControlViewHost.SurfacePackage`](https://developer.android.com/reference/android/view/SurfaceControlViewHost.SurfacePackage) for your `SurfaceView`. On Android 9 and 10, your launcher passes its `Surface` to CoPlay, which decodes the same CarPlay dashboard stream onto it.
 
 Requirements:
 
 - Android 9 (API 28) or newer on the head unit;
-- **Settings → Advanced → Display (experimental) → Share the live map with other launchers** turned on in DiPlay;
-- CarPlay connected and sending the dashboard map. Devices without a physical cluster must connect after enabling sharing so DiPlay requests a virtual dashboard stream.
+- **Settings → Advanced → Display (experimental) → Share the live map with other launchers** turned on in CoPlay;
+- CarPlay connected and sending the dashboard map. Devices without a physical cluster must connect after enabling sharing so CoPlay requests a virtual dashboard stream.
 
 See [`samples/maphost`](../samples/maphost/src/main/java/run/jianyun/coplay/maphost/MainActivity.kt) for Android 11+.
 
 ### Protocol
 
-DiPlay exports a bound service. You talk to it with [`Messenger`](https://developer.android.com/reference/android/os/Messenger), so you need no AIDL or library. Every message you send must set `replyTo` to your own `Messenger`.
+CoPlay exports a bound service. You talk to it with [`Messenger`](https://developer.android.com/reference/android/os/Messenger), so you need no AIDL or library. Every message you send must set `replyTo` to your own `Messenger`.
 
 Service action: `run.jianyun.coplay.action.EMBED_MAP`. The package differs between release and test builds, so find the service by its action.
 
 | Direction | `what` | Data (`Bundle`) | Meaning |
 |---|---|---|---|
-| launcher → DiPlay | `1` ATTACH | `hostToken` (IBinder) and `displayId` (int) on Android 11+, or `surface` (Surface from `surfaceView.holder.surface`) on Android 9–10. `width`, `height` (int, px) | Show the map in this view |
-| launcher → DiPlay | `2` RESIZE | `width`, `height` | The view changed size on Android 11+ |
-| launcher → DiPlay | `3` DETACH | — | Stop showing the map |
-| DiPlay → launcher | `101` ATTACHED | `surfacePackage` (SurfacePackage, Android 11+), `streamActive` (boolean), `streamAspect` (float) | The decoder has a destination |
-| DiPlay → launcher | `102` STREAM_STATE | `streamActive` (boolean), `streamAspect` (float) | Stream state, including aspect changes on Android 9–10 |
-| DiPlay → launcher | `199` ERROR | `error`: `disabled`, `unsupported`, `bad_request` or `too_many` | The map cannot be shown |
+| launcher → CoPlay | `1` ATTACH | `hostToken` (IBinder) and `displayId` (int) on Android 11+, or `surface` (Surface from `surfaceView.holder.surface`) on Android 9–10. `width`, `height` (int, px) | Show the map in this view |
+| launcher → CoPlay | `2` RESIZE | `width`, `height` | The view changed size on Android 11+ |
+| launcher → CoPlay | `3` DETACH | — | Stop showing the map |
+| CoPlay → launcher | `101` ATTACHED | `surfacePackage` (SurfacePackage, Android 11+), `streamActive` (boolean), `streamAspect` (float) | The decoder has a destination |
+| CoPlay → launcher | `102` STREAM_STATE | `streamActive` (boolean), `streamAspect` (float) | Stream state, including aspect changes on Android 9–10 |
+| CoPlay → launcher | `199` ERROR | `error`: `disabled`, `unsupported`, `bad_request` or `too_many` | The map cannot be shown |
 
 Turning sharing off releases every attached map and sends `ERROR` with `disabled` to its launcher. Treat this as a detach. Enabling sharing again requires a fresh `ATTACH`; old views do not reconnect automatically.
 
-The map is 8:3 on the 753 and 16:9 for the virtual dashboard. On Android 9 and 10, the launcher sizes the surface using `streamAspect` and handles taps and the waiting state. On Android 11+, DiPlay crops the map to the view and handles taps and the waiting state.
+The map is 8:3 on the 753 and 16:9 for the virtual dashboard. On Android 9 and 10, the launcher sizes the surface using `streamAspect` and handles taps and the waiting state. On Android 11+, CoPlay crops the map to the view and handles taps and the waiting state.
 
 ### Steps for Android 11+
 
-1. Declare that you look for DiPlay (package visibility on Android 11+):
+1. Declare that you look for CoPlay (package visibility on Android 11+):
 
    ```xml
    <queries>
@@ -104,7 +104,7 @@ The map is 8:3 on the 753 and 16:9 for the virtual dashboard. On Android 9 and 1
    ```kotlin
    val intent = Intent("run.jianyun.coplay.action.EMBED_MAP")
    val info = packageManager.queryIntentServices(intent, 0).firstOrNull()?.serviceInfo
-       ?: return // DiPlay is not installed
+       ?: return // CoPlay is not installed
    intent.setClassName(info.packageName, info.name)
    bindService(intent, connection, Context.BIND_AUTO_CREATE)
    ```
@@ -137,14 +137,14 @@ The map is 8:3 on the 753 and 16:9 for the virtual dashboard. On Android 9 and 1
    })
    ```
 
-5. Send RESIZE (`2`) from `surfaceChanged`. Send DETACH (`3`) and unbind when your screen stops. DiPlay also cleans up when your process dies.
+5. Send RESIZE (`2`) from `surfaceChanged`. Send DETACH (`3`) and unbind when your screen stops. CoPlay also cleans up when your process dies.
 
 ### Notes
 
-- Attached views share DiPlay's single stream-111 hardware decoder via `GlVideoFanout`. Attach one view rather than one per page to avoid redundant surface fanout.
-- Once the driver turns sharing on, any app on the head unit could ask for the map. DiPlay logs which package asked (log tag `DiPlay-MapEmbed`).
-- If DiPlay restarts, your `ServiceConnection` is disconnected and reconnected; attach again then.
-- The protocol is new. Handle `ERROR` and a missing or older DiPlay gracefully.
+- Attached views share CoPlay's single stream-111 hardware decoder via `GlVideoFanout`. Attach one view rather than one per page to avoid redundant surface fanout.
+- Once the driver turns sharing on, any app on the head unit could ask for the map. CoPlay logs which package asked (log tag `CoPlay-MapEmbed`).
+- If CoPlay restarts, your `ServiceConnection` is disconnected and reconnected; attach again then.
+- The protocol is new. Handle `ERROR` and a missing or older CoPlay gracefully.
 
 ## 4. Home-screen bubble
 
@@ -165,21 +165,21 @@ Behaviour:
 - it draws the app's own icon, the same tile the launcher's app list shows;
 - its height defaults to 10% of the screen height and the width follows the icon; **Bubble size** in
   the same card changes it (8 / 10 / 12 / 16%);
-- it hides as soon as any DiPlay screen is in front, so it never covers CarPlay or the settings, and
-  it comes back about half a second after you leave DiPlay;
+- it hides as soon as any CoPlay screen is in front, so it never covers CarPlay or the settings, and
+  it comes back about half a second after you leave CoPlay;
 - a drag moves it and the place is remembered;
 - hold it to lock the place (a light sweeps across the icon while you hold) and hold it again to
   unlock, so it cannot be moved by accident;
-- tapping it opens CarPlay when a session is up, and DiPlay's settings when it is not.
+- tapping it opens CarPlay when a session is up, and CoPlay's settings when it is not.
 
 ## Troubleshooting
 
 | Problem | Check |
 |---|---|
 | No card | Card switch on; "Draw over other apps" allowed; CarPlay connected; dashboard map on; you are on a home screen. |
-| Card shows over every app | Usage Access is not allowed for DiPlay. |
-| Card missing on a launcher | Make that launcher the default home; DiPlay reads the default home when the card starts. |
-| Embedded map says `disabled` | Turn on "Share the live map with other launchers" in DiPlay. |
+| Card shows over every app | Usage Access is not allowed for CoPlay. |
+| Card missing on a launcher | Make that launcher the default home; CoPlay reads the default home when the card starts. |
+| Embedded map says `disabled` | Turn on "Share the live map with other launchers" in CoPlay. |
 | Embedded map stays on "waiting" | CarPlay is not connected, or "CarPlay map on instrument cluster" is off. |
-| Widget says "CarPlay is not connected" while CarPlay works | Open DiPlay once after installing it; the widget follows the running session. |
-| Bubble is missing | "Home-screen bubble" is on, "Draw over other apps" is allowed, and no DiPlay screen is in front. |
+| Widget says "CarPlay is not connected" while CarPlay works | Open CoPlay once after installing it; the widget follows the running session. |
+| Bubble is missing | "Home-screen bubble" is on, "Draw over other apps" is allowed, and no CoPlay screen is in front. |

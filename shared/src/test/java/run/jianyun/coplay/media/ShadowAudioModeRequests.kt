@@ -14,14 +14,14 @@ import org.robolectric.shadows.ShadowAudioManager
  */
 @Implements(AudioManager::class)
 open class ShadowAudioModeRequests : ShadowAudioManager() {
-    @Implementation override fun setMode(mode: Int) = request(DIPLAY, mode)
+    @Implementation override fun setMode(mode: Int) = request(COPLAY, mode)
 
     @Implementation override fun getMode(): Int = synchronized(requests) {
         requests.firstOrNull()?.second ?: AudioManager.MODE_NORMAL
     }
 
     companion object {
-        private const val DIPLAY = "coplay_settings"
+        private const val COPLAY = "coplay_settings"
         private const val OTHER = "other"
         private val requests = mutableListOf<Pair<String, Int>>() // newest first
 

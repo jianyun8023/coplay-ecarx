@@ -480,6 +480,22 @@ import kotlinx.coroutines.withContext
         content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP) })
     }
 
+    internal fun CoPlayActivity.appOpenActionControl(card: LinearLayout) {
+        val modes = DefaultConnectionMode.entries
+        val labels = modes.map { mode ->
+            getString(when (mode) {
+                DefaultConnectionMode.HOME -> R.string.connection_open_home
+                DefaultConnectionMode.LAST_USED -> R.string.default_connection_last_used
+                DefaultConnectionMode.WIRELESS -> R.string.default_connection_wireless
+                DefaultConnectionMode.USB -> R.string.default_connection_usb
+            })
+        }
+        choice(card, getString(R.string.default_connection_mode), labels,
+            modes.indexOf(CoPlayPreferences.defaultConnectionMode(this)), reconnects = false) { index ->
+            CoPlayPreferences.saveDefaultConnectionMode(this, modes[index])
+        }
+    }
+
     /** The optional features, with how well each one is proven on this head unit. */
     internal fun CoPlayActivity.setupFeaturesStep(content: LinearLayout) {
         setupTitle(content, R.string.setup_features_title, getString(R.string.setup_features_description))
@@ -487,10 +503,7 @@ import kotlinx.coroutines.withContext
         SetupGuide.features().forEach { entry ->
             val before = card.childCount
             when (entry.feature) {
-                SetupGuide.Feature.AUTO_CONNECT -> toggle(card, getString(R.string.connect_when_diplay_opens),
-                    getString(R.string.default_connection_description), CoPlayPreferences.autoConnect(this)) {
-                    CoPlayPreferences.saveAutoConnect(this, it)
-                }
+                SetupGuide.Feature.AUTO_CONNECT -> appOpenActionControl(card)
                 SetupGuide.Feature.LOCATION -> toggle(card, getString(R.string.report_location_to_iphone),
                     getString(R.string.sends_precise_android_location_as_carplay_gps_data_when_th),
                     AirPlayPersistence.loadLocationReportingEnabled(this), save = ::onLocationReportingChanged)
@@ -541,7 +554,7 @@ import kotlinx.coroutines.withContext
             }, matchButton(12, 60))
         }
         section(content, getString(R.string.s_3_connect)) { card ->
-            card.addView(label(getString(R.string.return_from_car_settings_to_diplay_then_connect_accept_the), 16, MUTED))
+            card.addView(label(getString(R.string.connection_return_from_car_settings_hint), 16, MUTED))
             card.addView(button(getString(R.string.connect_phone), true) { connect(true) }, matchButton(12, 60))
         }
         section(content, getString(R.string.prefer_a_cable)) { card ->
@@ -552,7 +565,7 @@ import kotlinx.coroutines.withContext
 
     internal fun CoPlayActivity.wirelessLinkControls(parent: LinearLayout) {
         val mode = if (pendingCarHotspotSetup) WirelessHotspotMode.MANUAL else AirPlayPersistence.loadWirelessHotspotMode(this)
-        val modes = listOf(WirelessHotspotMode.MANUAL, WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.EXISTING_WIFI)
+        val modes = AirPlayPersistence.wirelessHotspotModes
         val titles = listOf(getString(R.string.settings_built_in_car_hotspot_recommended), getString(R.string.wifi_direct), getString(R.string.existing_wifi_title))
         val automotive = page == "settings"
         fun choose(candidate: WirelessHotspotMode) {
@@ -826,7 +839,7 @@ import kotlinx.coroutines.withContext
         var selection = current.coerceIn(channels.first, channels.last)
         appDialogBuilder().setTitle(title)
             .setSingleChoiceItems(labels, selection) { _, which -> selection = which }
-            .setPositiveButton(if (CarPlayBackgroundSession.hasSession()) getString(R.string.apply_and_reconnect) else getString(R.string.save)) { _, _ ->
+            .setPositiveButton(R.string.save) { _, _ ->
                 onApply(selection)
             }
             .setNegativeButton(getString(R.string.cancel), null)
@@ -837,14 +850,14 @@ import kotlinx.coroutines.withContext
         if (value == previous) return
         AirPlayPersistence.saveMediaAudioChannel(this, value)
         control.text = summary(value)
-        if (CarPlayBackgroundSession.hasSession()) connect(AirPlayPersistence.loadWirelessEnabled(this))
+        markReconnectNeeded()
     }
 
     internal fun CoPlayActivity.applyNavigationChannel(value: Int, previous: Int, control: Button, summary: (Int) -> String) {
         if (value == previous) return
         AirPlayPersistence.saveNavigationAudioChannel(this, value)
         control.text = summary(value)
-        if (CarPlayBackgroundSession.hasSession()) connect(AirPlayPersistence.loadWirelessEnabled(this))
+        markReconnectNeeded()
     }
 
 

@@ -74,7 +74,6 @@ import run.jianyun.coplay.airplay.AirPlayConfig
 import run.jianyun.coplay.airplay.AirPlayDisplaySettings
 import run.jianyun.coplay.airplay.AirPlayPhysicalSizeMm
 import run.jianyun.coplay.airplay.CarPlayDisplayScale
-import run.jianyun.coplay.airplay.CarPlayUiScale
 import run.jianyun.coplay.airplay.AirPlayDisplayConfig
 import run.jianyun.coplay.airplay.AirPlayIdentity
 import run.jianyun.coplay.airplay.AirPlayIcon
@@ -178,7 +177,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             name = "Lynk&Co",
             modelIdentifier = normalizedModel(),
             manufacturer = normalizedManufacturer(),
-            serialNumber = "DIPLAY-" + CoPlayBootstrap.deviceId(airPlayIdentity).replace(":", ""),
+            serialNumber = "COPLAY-" + CoPlayBootstrap.deviceId(airPlayIdentity).replace(":", ""),
             firmwareVersion = "0.1.0",
             hardwareVersion = "1.0",
             carPlayUsbInterfaceNumber = 3,
@@ -419,19 +418,15 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var sessionDisplay: CarPlaySessionDisplay? = null
     private var touchOutsideContent = false
     private var displayScalePercent = 100
-    private var displayScaleTenths = CarPlayDisplayScale.DEFAULT_TENTHS
-    private var uiScalePercent = CarPlayUiScale.DEFAULT
     private var displayDiagnosticAttempt: String? = null
     // Default off for the widest head-unit compatibility; overridden by persisted settings in loadSettings().
     private var hevcEnabled = false
-    private var hevcSoftwareDecoderEnabled = false
     private val hevcDecoders by lazy { HevcSupport.decoders() }
     /** The codec a session asks for: the HEVC setting falls back to H.264 without a decoder for it (#727). */
     private val sessionHevc: Boolean
-        get() = HevcSupport.usable(hevcEnabled, hevcSoftwareDecoderEnabled, hevcDecoders)
+        get() = HevcSupport.usable(hevcEnabled, hevcDecoders)
     private var advancedAudioChannelMappingSupported = false
     private var advancedAudioChannelMapping = false
-    private var navigationStreamType = 14
     @Volatile private var debugLogsEnabled = false
     @Volatile private var logRepeatLimiter = SessionLogRepeatLimiter(SystemClock::elapsedRealtime)
     private var autoStartOnBoot = false
@@ -931,17 +926,10 @@ open class CarPlayHostActivity : ComponentActivity() {
         )
         gestureFingerCount = AirPlayPersistence.loadSettingsGestureFingers(this)
         displayScalePercent = AirPlayPersistence.loadDisplayScalePercent(this)
-        displayScaleTenths = CarPlayDisplayScale.sanitize((displayScalePercent + 5) / 10)
-        // Size is now chosen only through CarPlaySize; ignore the canvas scale older builds stored.
-        uiScalePercent = CarPlayUiScale.DEFAULT
         hevcEnabled = AirPlayPersistence.loadHevcEnabled(this)
-        hevcSoftwareDecoderEnabled =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                AirPlayPersistence.loadHevcSoftwareDecoderEnabled(this)
         advancedAudioChannelMapping =
             advancedAudioChannelMappingSupported &&
                 AirPlayPersistence.loadAdvancedAudioChannelMapping(this)
-        navigationStreamType = AirPlayPersistence.loadNavigationStreamType(this)
         debugLogsEnabled = AirPlayPersistence.loadDebugLogsEnabled(this)
         autoStartOnBoot = AirPlayPersistence.loadAutoStartOnBoot(this)
         manufacturer = AirPlayPersistence.loadManufacturer(this)
@@ -1227,7 +1215,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         refreshAppAppearance()
         if (!menuOpen) {
             displayScalePercent = AirPlayPersistence.loadDisplayScalePercent(this)
-            displayScaleTenths = CarPlayDisplayScale.sanitize((displayScalePercent + 5) / 10)
         }
         if (intent.getBooleanExtra("picture_controls", false)) {
             intent.removeExtra("picture_controls")
@@ -1816,7 +1803,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         panel.addView(icon, LinearLayout.LayoutParams(dp(88), dp(88)))
         val title = TextView(this).apply {
-            text = getString(R.string.diplay)
+            text = getString(R.string.app_name)
             gravity = Gravity.CENTER
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
@@ -1859,7 +1846,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         panel.addView(retry, LinearLayout.LayoutParams(dp(300), dp(64)).apply { bottomMargin = dp(12) })
         val back = CoPlayButton(this).apply {
-            text = getString(R.string.back_to_diplay)
+            text = getString(R.string.back_to_coplay)
             setOnClickListener { showCoPlayHome() }
         }
         panel.addView(back, LinearLayout.LayoutParams(dp(300), dp(64)))
@@ -2002,7 +1989,7 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     private fun settingsGestureHintText(): String =
         if (gestureFingerCount == 0) getString(R.string.settings_gesture_disabled_hint)
-        else getString(R.string.open_diplay_settings_hint, gestureFingerCount)
+        else getString(R.string.quick_menu_gesture_hint, gestureFingerCount)
 
     private fun buildSettingsMenu(): View = QuickControlSheet(
         this, overlayPalette,
@@ -2068,7 +2055,6 @@ open class CarPlayHostActivity : ComponentActivity() {
                 display.widthPixels, display.heightPixels, display.fps.toDouble()) == true
             val reason = when {
                 !hardware -> "software_decoder"
-                sessionHevc && hevcSoftwareDecoderEnabled -> "software_hevc_selected"
                 video == null -> "no_video_capabilities"
                 !sizeSupported -> "canvas_dimensions_unsupported"
                 !rateSupported -> "frame_rate_unsupported"
@@ -2108,55 +2094,21 @@ open class CarPlayHostActivity : ComponentActivity() {
                 "touchscreen=${resources.configuration.touchscreen}",
         )
         val requestedResolutionPercent = displayScalePercent
-        val requestedResolutionDisplay = CarPlayDisplayScale.applyPercent(baseDisplay, requestedResolutionPercent)
-        var resolutionDisplay = requestedResolutionDisplay
-        val requestedPercent = uiScalePercent
-        var scaledDisplay = CarPlayUiScale.apply(resolutionDisplay, uiScalePercent)
-        val candidate = scaledDisplay
-        var support = when {
-            uiScalePercent < CarPlayUiScale.DEFAULT && scaledDisplay === resolutionDisplay ->
-                CanvasSupport(false, "canvas_4k_limit", "Decoder capability check skipped: canvas exceeds enlargement limit")
-            uiScalePercent < CarPlayUiScale.DEFAULT || scaledDisplay.widthPixels > baseDisplay.widthPixels ||
-                scaledDisplay.heightPixels > baseDisplay.heightPixels -> largerCanvasSupport(scaledDisplay)
-            else -> CanvasSupport(true, "not_enlarging", "Decoder capability enlargement check not required")
+        val candidate = CarPlayDisplayScale.applyPercent(baseDisplay, requestedResolutionPercent)
+        val support = if (candidate.widthPixels > baseDisplay.widthPixels || candidate.heightPixels > baseDisplay.heightPixels) {
+            largerCanvasSupport(candidate)
+        } else {
+            CanvasSupport(true, "not_enlarging", "Decoder capability enlargement check not required")
         }
-        var smallerUiFallback = false
-        var resolutionFallback = false
-        if (!support.supported && uiScalePercent < CarPlayUiScale.DEFAULT) {
-            val failedCanvas = support
-            smallerUiFallback = true
-            uiScalePercent = CarPlayUiScale.DEFAULT
-            AirPlayPersistence.saveUiScalePercent(this, uiScalePercent)
-            scaledDisplay = resolutionDisplay
-            appendLog("Larger CarPlay canvas unavailable reason=${failedCanvas.reason}; using Default icon and text size")
-            // Removing the smaller-controls enlargement may leave a separately enlarged resolution.
-            if (displayScalePercent > 100) {
-                val resolutionSupport = largerCanvasSupport(scaledDisplay)
-                support = resolutionSupport.copy(
-                    reason = if (resolutionSupport.supported) failedCanvas.reason else resolutionSupport.reason,
-                    details = "${failedCanvas.details}\n${resolutionSupport.details}",
-                )
-            }
-        }
-        if (!support.supported && displayScalePercent > 100) {
-            resolutionFallback = true
+        val scaledDisplay = if (support.supported) candidate else {
             displayScalePercent = 100
-            displayScaleTenths = CarPlayDisplayScale.DEFAULT_TENTHS
             AirPlayPersistence.saveDisplayScalePercent(this, displayScalePercent)
-            AirPlayPersistence.saveDisplayScaleTenths(this, displayScaleTenths)
-            resolutionDisplay = baseDisplay
-            scaledDisplay = CarPlayUiScale.apply(resolutionDisplay, uiScalePercent)
             appendLog("Enlarged CarPlay resolution unavailable reason=${support.reason}; using 100%")
-        }
-        if (smallerUiFallback || resolutionFallback) {
             runOnUiThread {
-                android.widget.Toast.makeText(this,
-                    getString(if (resolutionFallback) R.string.resolution_canvas_unsupported
-                        else R.string.this_head_unit_cannot_use_the_smaller_size_at_this_resolut),
-                    android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(this, R.string.resolution_canvas_unsupported, android.widget.Toast.LENGTH_LONG).show()
             }
+            baseDisplay
         }
-        appendLog("CarPlay size=${CarPlayUiScale.label(uiScalePercent)} canvas=${scaledDisplay.widthPixels}x${scaledDisplay.heightPixels}")
         val nativeMasks = blackCornerRadiusDp == CarPlayBlackCornerOverlay.IPHONE_MASK
         val disableSafeArea = safeArea.mainDisplayDisableSafeArea || nativeMasks
         val display = scaledDisplay.copy(
@@ -2175,12 +2127,10 @@ open class CarPlayHostActivity : ComponentActivity() {
         val viewAreas = CarPlayViewAreas.build(display.widthPixels, display.heightPixels, CarPlayDock.load(this))
         pendingViewAreas = viewAreas
         val declared = viewAreas?.let { display.copy(viewAreas = it.areas, initialViewArea = it.current) } ?: display
-        val requestSummary = "Display request selected=${CarPlayUiScale.label(requestedPercent)} percent=$requestedPercent " +
-            "surface=${size.width}x${size.height} resolution=${requestedResolutionPercent}% " +
-            "base=${requestedResolutionDisplay.widthPixels}x${requestedResolutionDisplay.heightPixels} " +
+        val requestSummary = "Display request surface=${size.width}x${size.height} resolution=${requestedResolutionPercent}% " +
             "candidate=${candidate.widthPixels}x${candidate.heightPixels} fps=$fps " +
-            "codec=${if (sessionHevc) "HEVC" else "H.264"} softwareHevc=$hevcSoftwareDecoderEnabled"
-        val effectiveSummary = "Display effective percent=$uiScalePercent resolution=${displayScalePercent}% " +
+            "codec=${if (sessionHevc) "HEVC" else "H.264"}"
+        val effectiveSummary = "Display effective resolution=${displayScalePercent}% " +
             "canvas=${display.widthPixels}x${display.heightPixels} decision=${support.reason} " +
             "physical=${physical.widthMm}x${physical.heightMm}mm safeArea=${display.safeArea} " +
             "drawOutside=${display.safeAreaDrawOutside}"
@@ -2315,7 +2265,6 @@ open class CarPlayHostActivity : ComponentActivity() {
             videoHeight = videoHeight,
             clusterVideoWidth = cluster?.widthPixels ?: 0,
             clusterVideoHeight = cluster?.heightPixels ?: 0,
-            preferSoftwareHevcDecoder = hevcSoftwareDecoderEnabled,
             advancedAudioChannelMapping = advancedAudioChannelMapping,
             audioFocusEnabled = AirPlayPersistence.loadAudioFocusEnabled(this),
             audioFocusAutoYield = AirPlayPersistence.loadAudioFocusAutoYield(this),
@@ -2324,7 +2273,6 @@ open class CarPlayHostActivity : ComponentActivity() {
             navigationFollowsIphone = AirPlayPersistence.loadNavigationFollowsIphone(this),
             navigationAttenuationDb = AirPlayPersistence.loadNavigationAudioAttenuationDb(this),
             context = this,
-            navigationStreamType = navigationStreamType,
             onScreenStreamActiveChanged = { type, active ->
                 onScreenStreamStateChanged(controllerGeneration, type, active)
             },
@@ -2787,7 +2735,6 @@ open class CarPlayHostActivity : ComponentActivity() {
                 "physical=${airPlayConfig.main.widthPhysicalMm}x" +
                 "${airPlayConfig.main.heightPhysicalMm}mm " +
                 "video=${if (airPlayConfig.hevc) "HEVC" else "H.264"} " +
-                "decoder=${if (airPlayConfig.hevc && hevcSoftwareDecoderEnabled) "software" else "hardware"} " +
                 "microphone=${airPlayConfig.microphone} " +
                 "location=${if (config.locationReportingEnabled) "enabled" else "disabled"}" +
                 "${if (config.identification.vehicleSpeedEnabled) "+wheel-speed" else ""} " +
@@ -2800,7 +2747,6 @@ open class CarPlayHostActivity : ComponentActivity() {
                 "negotiated=${airPlayConfig.main.widthPixels}x${airPlayConfig.main.heightPixels} " +
                 "scale=${displayScalePercent}% " +
                 "hevc=${airPlayConfig.hevc} " +
-                "softwareHevc=${airPlayConfig.hevc && hevcSoftwareDecoderEnabled} " +
                 "microphone=${airPlayConfig.microphone} " +
                 "location=${config.locationReportingEnabled} " +
                 "mfi=${config.mfiTarget}",
@@ -2862,7 +2808,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         } catch (error: RuntimeException) {
             appendLog("Connection could not start: ${error.javaClass.simpleName}")
             shutdown(false, "foreground service could not start")
-            setConnectionStage(R.string.could_not_start_carplay_return_to_diplay_and_check_app_per)
+            setConnectionStage(R.string.connection_start_check_permissions)
         }
     }
 
@@ -3841,7 +3787,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             message == getString(R.string.usb_trust_timed_out) ||
             message == getString(R.string.usb_trust_cancelled) -> message
         // It says where to look itself; its word "permissions" would turn it into the generic permission line.
-        message == getString(R.string.could_not_start_carplay_return_to_diplay_and_check_app_per) -> message
+        message == getString(R.string.connection_start_check_permissions) -> message
         message == getString(R.string.waiting_for_mfi_coprocessor) ||
             message == getString(R.string.requesting_mfi_usb_permission) -> message
         // A startup failure that names its cause, and a line saying the retries stopped, are shown as they are.
@@ -3855,8 +3801,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         englishMessage.contains("CarPlay configuration request", true) -> getString(R.string.iphone_usb_mode_rejected)
         englishMessage.contains("Turn on Wi-Fi", true) -> getString(R.string.turn_on_wi_fi_in_the_head_unit_s_settings_to_connect)
         englishMessage.contains(BluetoothRadioCheck.RADIO_OFF_MARK, true) -> getString(R.string.turn_on_bluetooth_in_the_head_unit_s_settings_to_connect)
-        englishMessage.contains("Allow precise Location", true) -> getString(R.string.allow_precise_location_for_diplay_in_the_head_unit_s_app_p)
-        englishMessage.contains("Allow Nearby devices", true) -> getString(R.string.allow_nearby_devices_for_diplay_in_the_head_unit_s_app_per)
+        englishMessage.contains("Allow precise Location", true) -> getString(R.string.permission_precise_location_hint)
+        englishMessage.contains("Allow Nearby devices", true) -> getString(R.string.permission_nearby_devices_hint)
         englishMessage.contains("createGroup failed", true) -> getString(R.string.the_head_unit_couldn_t_start_carplay_wi_fi_check_wi_fi_and)
         englishMessage.contains("needs a reset", true) -> getString(R.string.a_previous_wi_fi_direct_connection_is_still_running_reset)
         englishMessage.contains(BluetoothLinkCheck.UNREAL_MARK, true) -> getString(R.string.bluetooth_connections_not_real)

@@ -10,7 +10,6 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -35,7 +34,7 @@ class CarPlaySizeSettingsTest {
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
     }
 
-    @Test fun aLengthFromTheQuickMenuIsShownAsSavedAndSurvivesOpeningSettings() {
+    @Test fun savedCustomLengthIsSelectedWhenOpeningSettings() {
         AirPlayPersistence.saveWidthPhysicalMm(activity, 275)
         assertEquals("CarPlay size · Custom · 275 mm", sizeControl().text.toString())
         sizeControl().performClick()
@@ -70,11 +69,10 @@ class CarPlaySizeSettingsTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(300, AirPlayPersistence.loadWidthPhysicalMm(activity))
         assertEquals("CarPlay size · Medium · 300 mm", control.text.toString())
-        assertFalse(items(ShadowAlertDialog.getLatestAlertDialog()).isEmpty())
     }
 
-    @Test fun lengthsSavedWithTheEarlier25MmStepsLoadUnchanged() {
-        for (mm in listOf(100, 125, 200, 225, 275, 325, 375, 400)) {
+    @Test fun savedPhysicalWidthsAreShownByTheSizeControl() {
+        for (mm in listOf(100, 145, 230, 325, 400)) {
             prefs.edit().putInt("display_width_physical_mm", mm).commit()
             assertEquals(mm, AirPlayPersistence.loadWidthPhysicalMm(activity))
             assertTrue(sizeControl().text.toString().endsWith("$mm mm"))

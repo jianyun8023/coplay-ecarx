@@ -134,6 +134,49 @@ class SimplifiedSettingsUiTest {
         }
     }
 
+    @Test fun audioAndVideoChangesShareOnePendingReconnect() {
+        val controller = org.mockito.Mockito.mock(run.jianyun.coplay.orchestration.CarPlayController::class.java)
+        val sink = org.mockito.Mockito.mock(run.jianyun.coplay.media.AndroidMediaSink::class.java)
+        val bar = activity.reconnectBar()
+        assertEquals(View.GONE, bar.visibility)
+        CarPlayBackgroundSession.store(controller, sink, 800, 480, this,
+            CarPlaySessionDisplay(800, 480, android.view.Surface.ROTATION_0, false, false, 800, 480)) {}
+        try {
+            val root = LinearLayout(activity)
+            activity.renderSections(root, setOf(SettingsSection.ADVANCED_MEDIA))
+            val switches = views(root).filterIsInstance<android.widget.Switch>().toList()
+            for (id in listOf(R.string.settings_direct_video_output, R.string.main_buffered_audio)) {
+                switches.single { it.contentDescription == activity.getString(id) }.performClick()
+                assertTrue(PendingReconnect.isPending(controller))
+                assertEquals(View.VISIBLE, bar.visibility)
+                assertNull(shadowOf(activity).nextStartedActivity)
+            }
+            assertSame(controller, CarPlayBackgroundSession.snapshot()?.controller)
+        } finally {
+            CarPlayBackgroundSession.clear()
+            PendingReconnect.clear()
+        }
+    }
+
+    @Test fun usbOptionsExpandWithoutChangingBootOrBluetoothSettings() {
+        val root = settings(SettingsCategory.CONNECTION)
+        val details = views(root).filterIsInstance<Button>().single {
+            it.text.startsWith(activity.getString(R.string.connection_usb_options))
+        }
+        val takeover = views(root).filterIsInstance<android.widget.Switch>().single {
+            it.contentDescription == activity.getString(R.string.settings_usb_auto_takeover)
+        }
+        assertFalse(visible(takeover))
+        val boot = AirPlayPersistence.loadAutoStartOnBoot(activity)
+        val bluetooth = CoPlayPreferences.connectOnPhoneBluetooth(activity)
+        details.performClick()
+        assertTrue(visible(takeover))
+        details.performClick()
+        assertFalse(visible(takeover))
+        assertEquals(boot, AirPlayPersistence.loadAutoStartOnBoot(activity))
+        assertEquals(bluetooth, CoPlayPreferences.connectOnPhoneBluetooth(activity))
+    }
+
     @Test fun nativeWiredPathDefaultsOnAndPreservesOptOutInSettingsBackup() {
         assertTrue(AirPlayPersistence.loadNativeWiredDataPath(activity))
         val root = LinearLayout(activity).apply {

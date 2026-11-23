@@ -339,7 +339,7 @@ import kotlinx.coroutines.withContext
             gravity = Gravity.CENTER_VERTICAL
             setPadding(if (compact) dp(8) else dp(12), 0, 0, 0)
             addView(
-                label(getString(R.string.diplay), if (compact) 20 else 25, TEXT, true,
+                label(getString(R.string.app_name), if (compact) 20 else 25, TEXT, true,
                     centreGlyphs = resources.configuration.locales[0].language != "zh"),
                 LinearLayout.LayoutParams(-2, controlHeight),
             )

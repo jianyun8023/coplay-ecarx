@@ -10,7 +10,6 @@ class SettingsTheme private constructor(
     val accent: Int,
     val accentTrack: Int,
     val trackOff: Int,
-    val buttonText: Int,
     val ripple: Int,
     val focusRing: Int,
 ) {
@@ -19,11 +18,6 @@ class SettingsTheme private constructor(
         (value * context.resources.displayMetrics.density).toInt()
 
     companion object {
-        /** Dark aliases keep existing overlay callers source-compatible until Phase 4. */
-        @JvmField val CARD = card(CoPlayPalette.DARK)
-        @JvmField val OVERLAY = overlay(CoPlayPalette.DARK)
-        @JvmField val entries = listOf(CARD, OVERLAY)
-
         internal fun card(palette: CoPlayPalette) = SettingsTheme(
             isOverlay = false,
             textPrimary = palette.primaryText,
@@ -31,7 +25,6 @@ class SettingsTheme private constructor(
             accent = palette.accent,
             accentTrack = palette.accentTrack,
             trackOff = palette.trackOff,
-            buttonText = palette.onAccent,
             ripple = palette.ripple,
             focusRing = palette.focusRing,
         )
@@ -43,7 +36,6 @@ class SettingsTheme private constructor(
             accent = palette.overlayAccent,
             accentTrack = palette.overlayAccentTrack,
             trackOff = palette.overlayTrackOff,
-            buttonText = palette.overlayOnAccent,
             ripple = palette.ripple,
             focusRing = palette.focusRing,
         )

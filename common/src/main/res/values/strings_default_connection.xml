@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="default_connection_mode">Default connection mode</string>
-    <string name="default_connection_last_used">Last used</string>
-    <string name="default_connection_wireless">Wireless</string>
-    <string name="default_connection_usb">USB</string>
-    <string name="default_connection_description">Use the default connection mode and selected iPhone when CoPlay opens. Manual connection buttons use the mode you choose.</string>
+    <string name="default_connection_mode">When CoPlay opens</string>
+    <string name="default_connection_last_used">Connect the same way as last time</string>
+    <string name="default_connection_wireless">Connect wirelessly</string>
+    <string name="default_connection_usb">Connect via USB</string>
+    <string name="connection_open_home">Open the home screen</string>
+    <string name="connection_usb_options">USB connection options</string>
 </resources>

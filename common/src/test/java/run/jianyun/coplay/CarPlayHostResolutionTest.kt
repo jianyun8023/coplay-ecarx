@@ -48,6 +48,9 @@ class CarPlayHostResolutionTest {
         assertEquals(990, display.heightPixels)
         assertEquals(100, get("displayScalePercent"))
         assertEquals(100, AirPlayPersistence.loadDisplayScalePercent(activity))
+        val report = DisplayDiagnosticSnapshot.report(activity)
+        assertTrue(report.contains("resolution=160%"))
+        assertTrue(report.contains("Display effective resolution=100%"))
     }
 
     @Test fun supportedEnlargedResolutionKeepsItsPrecisePercentAndPhysicalSize() {
@@ -71,24 +74,6 @@ class CarPlayHostResolutionTest {
         val display = config(160, height = 978).main
         assertEquals(1920, display.widthPixels)
         assertEquals(978, display.heightPixels)
-    }
-
-    @Test fun failedSmallerUiCanvasCanKeepASupportedSupersampledResolution() {
-        decoder(maxWidth = 3120, maxHeight = 1700)
-        val display = config(150, uiPercent = 75).main
-        assertEquals(DisplayDiagnosticSnapshot.report(activity), 2880, display.widthPixels)
-        assertEquals(1486, display.heightPixels)
-        assertEquals(100, get("uiScalePercent"))
-        assertEquals(150, AirPlayPersistence.loadDisplayScalePercent(activity))
-    }
-
-    @Test fun capabilityCheckUsesTheActualCanvasIncludingLargerUiControls() {
-        decoder(maxWidth = 2200, maxHeight = 1200)
-        val display = config(130, uiPercent = 115).main
-        assertEquals(DisplayDiagnosticSnapshot.report(activity), 2170, display.widthPixels)
-        assertEquals(1120, display.heightPixels)
-        assertEquals(130, get("displayScalePercent"))
-        assertEquals(115, get("uiScalePercent"))
     }
 
     @Test fun supersamplingCannotBypassTheExistingFourKEnlargementLimit() {
@@ -129,11 +114,9 @@ class CarPlayHostResolutionTest {
         assertTrue("later size must keep the 500 ms debounce, was ${delay}ms", delay >= 250L)
     }
 
-    private fun config(percent: Int, uiPercent: Int = 100, width: Int = 1920, height: Int = 990): AirPlayConfig {
+    private fun config(percent: Int, width: Int = 1920, height: Int = 990): AirPlayConfig {
         set("displayScalePercent", percent)
-        set("uiScalePercent", uiPercent)
         AirPlayPersistence.saveDisplayScalePercent(activity, percent)
-        AirPlayPersistence.saveUiScalePercent(activity, uiPercent)
         val sizeClass = Class.forName("run.jianyun.coplay.CarPlayHostActivity\$DisplaySize")
         val size = sizeClass.getDeclaredConstructor(Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
             .apply { isAccessible = true }.newInstance(width, height)

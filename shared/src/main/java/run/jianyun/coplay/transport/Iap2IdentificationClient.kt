@@ -8,6 +8,8 @@ import run.jianyun.coplay.iap2.wire.Iap2Frame
 import run.jianyun.coplay.transport.Iap2VehicleStatus.electricVehicleComponents
 import java.io.IOException
 
+private const val COPLAY_EA_PROTOCOL = "run.jianyun.coplay"
+
 /** The wireless transport identity advertised on the Bluetooth identification session. */
 class Iap2WirelessIdentification(
     val bluetoothMac: String,
@@ -45,7 +47,7 @@ data class Iap2IdentificationConfig(
     val carPlayUsbInterfaceNumber: Int,
     val language: String = "en",
     /** This app's own EA protocol identifier; it deliberately does not claim a CarPlay EA flag. */
-    val externalAccessoryProtocol: String = "com.shilapi.xcertplay",
+    val externalAccessoryProtocol: String = COPLAY_EA_PROTOCOL,
     /** Non-null selects the wireless Bluetooth and WirelessCarPlay transport components. */
     val wireless: Iap2WirelessIdentification? = null,
     /** Advertises and enables iAP2 LocationInformation from the accessory to the phone. */
@@ -66,7 +68,7 @@ data class Iap2IdentificationConfig(
         hardwareVersion: String,
         wireless: Iap2WirelessIdentification,
         language: String = "en",
-        externalAccessoryProtocol: String = "com.shilapi.xcertplay",
+        externalAccessoryProtocol: String = COPLAY_EA_PROTOCOL,
     ) : this(
         name = name,
         modelIdentifier = modelIdentifier,

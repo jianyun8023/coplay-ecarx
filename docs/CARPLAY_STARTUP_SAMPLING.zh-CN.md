@@ -7,8 +7,8 @@
 
 ## 导出与采样
 
-- 车机：DiPlay → 设置 → 诊断 → 保存诊断报告，查看 `Wireless startup timeline` 和紧随其后的 `Wireless startup metrics`，保留最近 80 个阶段事件并从中计算各代次指标。每轮结束立即导出，避免后续重连挤掉本轮证据。时间线还写入 `DiPlay-Startup` logcat 标签；不保存 SSID、设备地址、密码、MFi 内容或异常消息。
-- 开发台架可执行 `adb logcat -v threadtime -s DiPlay-Startup:I`，但量产运行**不依赖 ADB**。
+- 车机：CoPlay → 设置 → 诊断 → 保存诊断报告，查看 `Wireless startup timeline` 和紧随其后的 `Wireless startup metrics`，保留最近 80 个阶段事件并从中计算各代次指标。每轮结束立即导出，避免后续重连挤掉本轮证据。时间线还写入 `CoPlay-Startup` logcat 标签；不保存 SSID、设备地址、密码、MFi 内容或异常消息。
+- 开发台架可执行 `adb logcat -v threadtime -s CoPlay-Startup:I`，但量产运行**不依赖 ADB**。
 - 分别测试整车冷启动、ACC 唤醒、应用冷启动。关闭/开启热点自启动、已有热点、已有同 LAN 为不同实验条件；固定设备、iOS、频段和版本，交错至少 10 轮，所有超时/失败均保留。
 - `BOOT_BROADCAST` 仅表示 `BOOT_COMPLETED` 已被应用收到，**不等于 ACC 上电时刻**；ACC 真实起点需外部摄像/车辆信号。设备若只休眠唤醒，可能根本没有此广播。
 - `VIDEO_FIRST_FRAME` 表示主屏视频解码首次回调；`UI_FIRST_FRAME_CALLBACK` 表示 Host 主线程处理该回调，**均不是物理屏幕首次可操作/可见时刻**。最终应配合外部录像验证画面出现与输入可操作。
@@ -49,7 +49,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 待车测填写 | 未测 | 未测 | 未测 | 未测 | 未测 |
 
-验收先要求证据完整：同条件对照上一车测包，记录上述三项分位数和成功率；出现新失败、成功率下降或耗时回退要逐轮解释并复测。尚无足够冷启动基线，暂不承诺固定秒数或虚设耗时门槛。外部录像另记点火至可见/可操作时刻；自动指标仅用于分段定位。原厂导航还需覆盖“DiPlay 暂停导航后重启且关闭自启”和“解锁已开始 CarPlay 导航，随后收到 BOOT_COMPLETED”两条路径。
+验收先要求证据完整：同条件对照上一车测包，记录上述三项分位数和成功率；出现新失败、成功率下降或耗时回退要逐轮解释并复测。尚无足够冷启动基线，暂不承诺固定秒数或虚设耗时门槛。外部录像另记点火至可见/可操作时刻；自动指标仅用于分段定位。原厂导航还需覆盖“CoPlay 暂停导航后重启且关闭自启”和“解锁已开始 CarPlay 导航，随后收到 BOOT_COMPLETED”两条路径。
 
 ## 基线
 
@@ -59,7 +59,7 @@
 
 - 现有 Wi-Fi：已有 `ExistingWifiManager.start()` 在后台等待单个 Wi-Fi Network / IP，因此应用自动重连可立即进入原控制器，不再统一等待 5 秒；仍必须经原网络校验，不能预先声称连接成功。
 - 手动管理的车机热点：Android 报告 AP 为 ON 时马上连接，其余状态按 200ms 检查，最多保留原有 5s 等待；`ManualHotspotManager` 继续负责地址和接口的实际验证。OEM 无法读取热点状态时保留原回退行为。
-- DiPlay 自己开启车机热点：继续复用已有的异步 prepare → READY → connect 流程，不额外启动第二次热点，也不改默认恢复和超时。
+- CoPlay 自己开启车机热点：继续复用已有的异步 prepare → READY → connect 流程，不额外启动第二次热点，也不改默认恢复和超时。
 - 有线及 P2P：维持原有调度；不缩短 iAP2/MFi、first-TCP 的失败超时。
 
 对照需要确认：AUTO_CONNECT_DISPATCH 是否提前，NETWORK_BACKEND_READY 至首帧是否无异常恶化；记录重复连接、热点未启动、异常失败和完整冷启动的 p50/p95，不能把节省的固定等待直接当成最终上屏收益。

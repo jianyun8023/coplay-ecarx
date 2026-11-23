@@ -10,6 +10,9 @@
 
 | 范围 | 已有证据 | 当前边界与下一步 |
 | --- | --- | --- |
+| 首版设置 | CoPlay 1.0.0 ARM64 release（SHA-256 `4468a5a9c8ea2e51611ad7072818a41cb401067c8ad6356c816668b9f8da3d6c`）已在一加 3T OP3-Car 覆盖安装，设备包哈希一致。真机打开设置后，已核对四种应用启动行为以及默认折叠的 USB 接入选项。148 项定向 JVM 测试通过，覆盖备份往返、多项音视频更改共用一次重连提示、桌面地图开关和启动策略。 | 已连接 iPhone 时确认重连后的音视频效果、ECARX 桌面地图实车显示待验。 |
+| 首版设置清理 | CoPlay 1.0.0 ARM64 release 已在一加 3T OP3-Car 覆盖安装，设备与本地 APK 的 SHA-256 均为 `9a8ad20d337fd9b893b23cfb3d2f1566e083e31bbb55fcd1314f82992f42b584`。设置页成功打开并显示连接、显示和音频分类。194 项定向 JVM 测试及移动端 lint 通过，覆盖当前备份字段、分辨率回退、热点选择和仪表地图百分比。 | iPhone 会话内的画面和音频效果、ECARX 桌面与仪表地图实车输出待验。 |
+| CoPlay 配件身份 | CoPlay 1.0.0 ARM64 release（SHA-256 `65fe4885c5ace51a8f76f64bc7e2808ee93aa9766740513889948f2a74ab06b5`）已在一加 3T OP3-Car 覆盖安装并启动。JVM 测试核对了有线、无线 iAP2 声明中的 `run.jianyun.coplay` 和四个 HID 名称。一加 3T 上的 [HID](../shared/src/androidTest/java/run/jianyun/coplay/airplay/NativeHidDeviceTest.kt) 与 [车辆识别](../shared/src/androidTest/java/run/jianyun/coplay/transport/NativeVehicleIdentificationDeviceTest.kt) 原生用例共 9 项通过。 | 新序列号前缀 `COPLAY-` 下的既有 iPhone 重连、首次配对、触控、方向盘输入和通话音频待实车验证。 |
 | AAudio 关闭 | v149 含 `d16ed0a1` 已在 ECARX／API 28 实车通过：音乐和导航使用 AAudio，正常拆除，未复现 PAUSING flush 错误（[#96 实车审计](https://github.com/jianyun8023/diplay-ecarx/issues/96#issuecomment-6841704520)）。 | 已验证，不因版本变动笼统重开已通过项目。#111 亦已收尾。 |
 | Siri、通话、echo 恢复 | 小米 8＋真实 iPhone 已通过 Siri 语音／播放恢复和约 16 秒运营商通话（[#96 勘误](https://github.com/jianyun8023/diplay-ecarx/issues/96#issuecomment-6842219271)）；#111 echo reference 切换已由用户确认收尾。 | 历史通话轨 312 采样帧（48 kHz 约 6.5 ms）保留为观察记录；方控 Siri 属单列场景。 |
 | 原生 USB NCM／重连 | 2026-11-13 小米 8 实测 4 次主动拔插、#104 3 轮重启及 156 秒有线采样通过；2026-11-14 用户确认收尾，原生路径默认开启并保留显式关闭与启动失败回退。 | 已收尾移出待办；长时运行、故障注入和目标固件新组合仍是证据边界，不追认为全面通过。 |

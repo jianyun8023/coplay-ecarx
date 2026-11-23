@@ -2,7 +2,7 @@
 
 Production scope: Android 9 / ECARX 753 / 820A, ARM64 (`arm64-v8a`) by default (ARMv7 and x86_64 are opt-in local builds), with the vehicle platform signature. Other devices are debugging environments. See [the permission checklist](ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md).
 
-Install the matching DiPlay APK on the car, not on the iPhone. Update in place with a matching package and signing certificate to preserve settings. Built-in car hotspot is the default; Wi-Fi Direct, Same LAN and USB remain available. Save the car's actual hotspot credentials before connecting.
+Install the matching CoPlay APK on the car, not on the iPhone. Update in place with a matching package and signing certificate to preserve settings. Built-in car hotspot is the default; Wi-Fi Direct, Same LAN and USB remain available. Save the car's actual hotspot credentials before connecting.
 
 ## In-session settings and authentication
 In CarPlay, swipe down with the configured number of fingers (2, 3 or 4;
@@ -24,7 +24,7 @@ the menu open and preserves the previously saved authentication choice.
 ## Built-in hotspot setup
 1. In the car's settings, turn on its built-in Wi-Fi hotspot. Select 5 GHz
    if available. Note the hotspot name and password exactly.
-2. Open DiPlay on the car. Go to Settings → Connection setup
+2. Open CoPlay on the car. Go to Settings → Connection setup
    (tap Open connection setup if shown).
 3. Select Built-in car hotspot. Tap Save hotspot details and use this mode
    (or Edit saved hotspot), enter the car's hotspot name and password, and
@@ -32,7 +32,7 @@ the menu open and preserves the previously saved authentication choice.
 4. Turn on Bluetooth and Wi-Fi on your phone. Pair it with the car's
    Bluetooth. Allow the app permissions requested on the car.
 5. Return to the app and tap Connect phone. Select your phone when asked.
-   In DiPlay, use Choose iPhone if you need to select a different phone.
+   In CoPlay, use Choose iPhone if you need to select a different phone.
 6. Accept the CarPlay prompts on your iPhone.
 
 You do not need to join the hotspot manually on your phone before tapping
@@ -45,7 +45,7 @@ Test one projection app at a time.
 
 ## Existing Wi-Fi / Same LAN
 Connect the car and iPhone to the same external router or portable Wi-Fi in
-system settings. In DiPlay Connection setup, select Existing Wi-Fi / Same LAN
+system settings. In CoPlay Connection setup, select Existing Wi-Fi / Same LAN
 and save that network's exact name and WPA2 password. Keep Bluetooth enabled,
 then connect as usual. No car hotspot or Wi-Fi Direct group is created. Disable
 router client isolation. See [Existing Wi-Fi](EXISTING_WIFI.md) for build
@@ -53,25 +53,25 @@ requirements, network limitations and device validation.
 
 ## Wi-Fi Direct channel
 In Settings → Connection setup, choose Wi-Fi Direct, then Preferred channel.
-Auto is the default and keeps DiPlay's automatic channel selection. You can
+Auto is the default and keeps CoPlay's automatic channel selection. You can
 choose a 5 GHz channel (36, 40, 44, 48, 149, 153, 157, 161 or 165), or a
 2.4 GHz channel (1–11). The car and its regional Wi-Fi settings must support
 the selected channel. Save applies the choice to the next Wi-Fi Direct
 connection; an existing connection continues until you disconnect/reconnect.
-If the car rejects the channel or creates a different one, DiPlay reports an
+If the car rejects the channel or creates a different one, CoPlay reports an
 error. Choose Auto or another channel and reconnect. Switching to the built-in
 hotspot preserves this choice without applying it to the car hotspot.
 
 ## Vehicle permissions
 The Android 9 vehicle build uses system permissions directly for hotspot control, accessibility setup, own-app AppOps, and USB/VPN authorization when the OEM dialog is missing. The app contains no ADB client or debugging-key setup. Missing permissions are reported and do not trigger shell commands.
 
-Automatic hotspot startup is a separate option from opening DiPlay at boot or connecting on app launch. Existing hotspot credentials and active hotspot bands are preserved. Wi-Fi Direct scan control keeps its durable restore record and retries restoration after disconnect or app restart. Both paths need vehicle validation with network debugging disabled.
+Automatic hotspot startup is a separate option from opening CoPlay at boot or connecting on app launch. Existing hotspot credentials and active hotspot bands are preserved. Wi-Fi Direct scan control keeps its durable restore record and retries restoration after disconnect or app restart. Both paths need vehicle validation with network debugging disabled.
 
 ## Testing and reports
 Check first connection, reconnect after restarting the app/car, maps,
 music/audio, and any instrument-map features supported by your car.
 If something fails, note the time and steps, car model, ECARX/Android
-version, iPhone/iOS version, and the DiPlay build. Export a diagnostic report
+version, iPhone/iOS version, and the CoPlay build. Export a diagnostic report
 from Settings → Diagnostics → Save diagnostic report. Use the location shown in the export confirmation; see the
 [installation guide](INSTALL.md) for storage fallbacks. Share the report with your test
 feedback; do not include your hotspot password.

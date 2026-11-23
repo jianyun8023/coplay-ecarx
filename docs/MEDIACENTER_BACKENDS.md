@@ -13,7 +13,7 @@
 | DiPlay 直接接管 | 发布 | DiPlay 的 MediaCenterSessionEngine 注册、发布和清理 | 不发送 |
 | Android 标准（v145 前称「HY 代理」） | 发布 | HY 或其他桌面读取标准会话后代理；DiPlay 不注册、不申请播放归属 | 开启「给 HY 补发封面通知」（默认开）且当前匹配封面就绪后定向发送 |
 
-沿用 `diplay_media_session/ecarx` 偏好：原“亿咖通”（true / ECARX）对应“DiPlay 直接接管”；
+使用 `coplay_settings/ecarx` 偏好：原“亿咖通”（true / ECARX）对应“DiPlay 直接接管”；
 原“标准安卓”（false / ANDROID）对应“Android 标准”（v145 前称“HY 代理”）。没有新增模式枚举或改变旧值；
 v145 起在“Android 标准”模式下新增独立的「给 HY 补发封面通知」开关（默认开启，偏好键 `hy_artwork_broadcast`），
 用于控制是否向 HY 发送 `dashboard` 封面广播。

@@ -97,10 +97,10 @@ class Iap2VehicleStatusTest {
     }
 
     private fun identification(vehicleStatusEnabled: Boolean) = Iap2IdentificationConfig(
-        name = "xcertplay",
-        modelIdentifier = "xcertplay",
-        manufacturer = "xcertplay",
-        serialNumber = "xcertplay",
+        name = "CoPlay",
+        modelIdentifier = "CoPlay",
+        manufacturer = "CoPlay",
+        serialNumber = "CoPlay",
         firmwareVersion = "1.0.0",
         hardwareVersion = "1.0",
         carPlayUsbInterfaceNumber = 3,
