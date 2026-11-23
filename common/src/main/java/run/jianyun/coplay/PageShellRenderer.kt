@@ -97,6 +97,8 @@ import run.jianyun.coplay.ui.overlay.OverlaySliderRow
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
 import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
+import run.jianyun.coplay.ui.components.CoPlayArtwork
+import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
@@ -107,7 +109,6 @@ import run.jianyun.coplay.ui.home.HomeVehicleMetric
 import run.jianyun.coplay.ui.home.HomeVehicleMetricPickerDialog
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
 import run.jianyun.coplay.ui.home.wrapHomeMaterialContext
-import run.jianyun.coplay.ui.settings.MaxWidthSettingsContainer
 import run.jianyun.coplay.ui.settings.SettingsShell
 import java.io.File
 import java.text.SimpleDateFormat
@@ -194,25 +195,10 @@ import kotlinx.coroutines.withContext
         val scroll = ScrollView(this).apply { setBackgroundColor(BG); isFillViewport = true; clipToPadding = false }
         settingsState.rootScroll = scroll
         val content = column()
-        val header = if (page == "settings") settingsHeader(compact) else standardHeader(compact)
+        val header = if (usesSettingsLayout) settingsHeader(compact) else standardHeader(compact)
         val root: View = if (page == "settings" && isExpandedSettingsLayout) {
-            content.setPadding(dp(28), dp(22), dp(28), dp(36))
-            scroll.addView(
-                MaxWidthSettingsContainer(this).apply {
-                    addView(
-                        content,
-                        LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ),
-                    )
-                },
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.CENTER_HORIZONTAL,
-                ),
-            )
+            content.setPaddingRelative(0, 0, 0, dp(CoPlayTokens.Space.gapSmall))
+            scroll.addView(content)
             settingsCategoryContent(content)
             expandedSettingsShell(header, scroll)
         } else if (page == "home") {
@@ -222,12 +208,10 @@ import kotlinx.coroutines.withContext
             scroll.addView(content)
             if (compact) content.setPadding(dp(12), dp(10), dp(12), dp(12))
             else content.setPadding(dp(32), dp(24), dp(32), dp(32))
-            content.addView(header)
-            content.addView(space(when {
-                compact && (page == "settings" || page == "home") -> CoPlayActivity.SETTINGS_BLOCK_GAP_DP
-                compact -> 8
-                else -> 24
-            }))
+            if (!usesSettingsLayout) {
+                content.addView(header)
+                content.addView(space(if (compact) 8 else 24))
+            }
             if (page == "settings") content.addView(reconnectBar(), LinearLayout.LayoutParams(-1, -2).apply {
                 bottomMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP)
             })
@@ -263,7 +247,11 @@ import kotlinx.coroutines.withContext
                 }
                 else -> home(content)
             }
-            scroll
+            if (usesSettingsLayout) column().apply {
+                setBackgroundColor(BG)
+                addView(header)
+                addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            } else scroll
         }
         // Keep the background full screen, but all controls inside the camera and
         // visible system/keyboard bounds. Insets are physical pixels, not scaled dp.
@@ -393,12 +381,18 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.settingsHeader(compact: Boolean): LinearLayout = row().apply {
+        background = CoPlayArtwork.headerPanorama(context, palette)
+        minimumHeight = dp(CoPlayTokens.Size.headerHeight)
+        val horizontal = dp(if (compact) CoPlayTokens.Space.gapTiny else CoPlayTokens.Space.pageH)
+        val vertical = dp(CoPlayUiTokens.COMPACT_GAP_DP)
+        setPaddingRelative(horizontal, vertical, horizontal, vertical)
         val controlHeight = dp(CoPlayUiTokens.HIT_TARGET_DP)
         val iconOnlySearch = compact || resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         gravity = Gravity.CENTER_VERTICAL
         addView(settingsHeaderAction(R.drawable.ic_dp_back, getString(R.string.back), iconOnlySearch, ::navigateBack),
             LinearLayout.LayoutParams(if (iconOnlySearch) controlHeight else -2, -2))
-        val settingsTitle = settingsLabel(getString(R.string.settings), AutomotiveText.PAGE_TITLE).apply {
+        val mainSettings = page == "settings"
+        val settingsTitle = settingsLabel(getString(if (mainSettings) R.string.settings else R.string.app_name), AutomotiveText.PAGE_TITLE).apply {
             val inset = dp(CoPlayUiTokens.CONTROL_GAP_DP)
             setPaddingRelative(inset, 0, inset, 0)
             ViewCompat.setAccessibilityHeading(this, true)
@@ -424,7 +418,7 @@ import kotlinx.coroutines.withContext
                     }
                 }
             }
-        } else {
+        } else if (mainSettings) {
             val openSearch = {
                 settingsState.settingsSearchExpanded = true
                 settingsState.settingsSearchRestoreFocus = true
@@ -441,8 +435,8 @@ import kotlinx.coroutines.withContext
             })
         }
         addView(appearanceButton().apply {
-            background = CoPlaySurfaceViews.automotiveRipple(context, palette, palette.button)
-            foreground = focusRing(CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
+            background = CoPlaySurfaceViews.automotiveRipple(context, palette, Color.TRANSPARENT, null, CoPlayUiTokens.PILL_RADIUS_DP)
+            foreground = focusRing(CoPlayUiTokens.PILL_RADIUS_DP)
         }, LinearLayout.LayoutParams(controlHeight, controlHeight))
     }
 

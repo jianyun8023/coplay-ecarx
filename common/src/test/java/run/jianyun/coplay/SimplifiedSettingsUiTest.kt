@@ -80,6 +80,15 @@ class SimplifiedSettingsUiTest {
         screenshot(root, "vehicle-wheel-keys")
     }
 
+    @Test fun pairedPhoneUsesTheFullSettingsRowInTheReadinessCard() {
+        CoPlayPreferences.savePhone(activity, "00:11:22:33:44:55", "Test iPhone")
+        activity.connectionSettings(LinearLayout(activity))
+        val phone = views(activity.settingsState.readinessCard!!).filterIsInstance<SettingButton>()
+            .single { it.text.toString() == activity.chooseIphoneTitle() }
+        assertTrue(phone.minimumHeight >= activity.dp(run.jianyun.coplay.ui.components.CoPlayUiTokens.SETTINGS_ROW_MIN_HEIGHT_DP))
+        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, phone.layoutParams.height)
+    }
+
     @Test fun settingsLiveWhereDriversLookForThem() {
         val audio = settings(SettingsCategory.AUDIO)
         assertTrue(hasTitle(audio, R.string.settings_bluetooth_media_yield))

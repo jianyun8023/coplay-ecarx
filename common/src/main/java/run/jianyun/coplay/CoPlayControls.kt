@@ -13,6 +13,7 @@ import android.content.res.ColorStateList
 import android.util.TypedValue
 import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
+import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import run.jianyun.coplay.ui.components.CoPlayUiTokens as Tokens
 import run.jianyun.coplay.ui.components.applyAutomotiveText
 import android.view.Gravity
@@ -130,16 +131,15 @@ internal class SettingButton(
             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
             intArrayOf(if (primary) color else palette.automotiveSecondaryText, color),
         ))
-        background = CoPlaySurfaceViews.automotiveRipple(
-            context, palette,
-            when {
-                primary -> palette.accent
-                header -> palette.button
-                else -> palette.surface
-            },
-            stroke = if (primary) null else palette.automotiveOutline,
-        )
-        foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, Tokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
+        val radius = if (header) CoPlayTokens.Radius.pill else CoPlayTokens.Radius.inner
+        background = if (primary) {
+            android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(palette.ripple),
+                CoPlaySurfaceViews.primaryActionDrawable(context, palette, radius), null)
+        } else {
+            CoPlaySurfaceViews.automotiveRipple(context, palette, palette.panel,
+                stroke = palette.border, radiusDp = radius)
+        }
+        foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, radius)
         setPaddingRelative(inset, paddingY, inset, paddingY)
         // Native text is retained for accessibility and for clients that update a choice in place.
         if (!header) setText(text, BufferType.NORMAL)

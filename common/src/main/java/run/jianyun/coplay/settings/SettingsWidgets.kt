@@ -180,7 +180,7 @@ object SettingsWidgets {
         row.minimumHeight = dp(Tokens.SETTINGS_ROW_MIN_HEIGHT_DP)
         row.setPaddingRelative(dp(Tokens.AUTOMOTIVE_INSET_DP), dp(Tokens.COMPACT_GAP_DP),
             dp(Tokens.AUTOMOTIVE_INSET_DP), dp(Tokens.COMPACT_GAP_DP))
-        row.background = CoPlaySurfaceViews.automotiveRipple(row.context, palette, palette.surface, stroke = null)
+        row.background = CoPlaySurfaceViews.automotiveRipple(row.context, palette, palette.panel, stroke = null)
         row.foreground = CoPlaySurfaceViews.focusRingDrawable(row.context, palette, Tokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
         title.applyAutomotiveText(AutomotiveText.ROW_TITLE)
         detail.applyAutomotiveText(AutomotiveText.BODY)

@@ -603,6 +603,12 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         ViewCompat.requestApplyInsets(window.decorView)
     }
 
+    internal val usesSettingsLayout: Boolean
+        get() = when (coordinator.screen) {
+            is Screen.Settings, Screen.Backup, Screen.Connection, Screen.Setup -> true
+            else -> false
+        }
+
     internal val isExpandedSettingsLayout: Boolean
         get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 

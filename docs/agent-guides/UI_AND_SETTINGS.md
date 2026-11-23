@@ -32,6 +32,7 @@ The Home page is built with native Android Views composed in Kotlin. The current
 
 `SettingsInformationArchitecture.primaryCategories` defines the six rail destinations. A setting appears in one category based on the driver's goal. Advanced display, transport and recovery controls belong in the engineering lab off System & about. Keep headings brief and explanation next to the action that needs it.
 
+- Settings uses the Home dashboard palette, header panorama and card surfaces from `CoPlayTokens` and `CoPlayArtwork`. The expanded shell keeps the rail and reconnect action visible while the category scrolls.
 - Use `SettingsSection` and its category assignment for a settings card. Update `SettingsLayoutPolicyTest.everySettingsSectionHasExactlyOneDestination` and relevant UI assertions when assignments change.
 - Use an inline selector for two or three options. Use named dp dimensions for control heights and gaps, and keep controls reachable when the OEM dock reduces the window height.
 - After saving a setting that needs a new connection, call `markReconnectNeeded()`. Reconnect a live session only after the driver's explicit confirmation.

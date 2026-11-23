@@ -97,6 +97,7 @@ import run.jianyun.coplay.ui.overlay.OverlaySliderRow
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
 import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
+import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import run.jianyun.coplay.ui.home.MediaCard
@@ -175,8 +176,7 @@ import kotlinx.coroutines.withContext
 
     internal fun CoPlayActivity.settingsRail(): LinearLayout = column().apply {
         if (!isExpandedSettingsLayout) {
-            background = CoPlaySurfaceViews.surfaceDrawable(this@settingsRail, palette.surface,
-                radiusDp = CoPlayUiTokens.AUTOMOTIVE_CARD_RADIUS_DP)
+            background = CoPlayArtwork.cardSurface(this@settingsRail, palette)
             setPaddingRelative(dp(CoPlayUiTokens.CONTROL_GAP_DP), dp(CoPlayUiTokens.CONTROL_GAP_DP),
                 dp(CoPlayUiTokens.CONTROL_GAP_DP), dp(CoPlayUiTokens.CONTROL_GAP_DP))
         }
@@ -219,8 +219,8 @@ import kotlinx.coroutines.withContext
             foreground = focusRing(CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
             contentDescription = getString(R.string.settings_open_category, title)
             background = CoPlaySurfaceViews.automotiveRipple(this@settingsRailDestination, palette,
-                fill = if (selected) palette.button else Color.TRANSPARENT,
-                stroke = if (selected) ACCENT else null)
+                fill = if (selected) palette.accentSoft else Color.TRANSPARENT,
+                stroke = if (selected) palette.railSelectedOutline else null)
             val gap = dp(CoPlayUiTokens.CONTROL_GAP_DP)
             val verticalPadding = dp(CoPlayUiTokens.COMPACT_GAP_DP)
             setPaddingRelative(verticalPadding, verticalPadding, gap, verticalPadding)
@@ -312,7 +312,7 @@ import kotlinx.coroutines.withContext
             setPadding(0, dp(CoPlayUiTokens.COMPACT_GAP_DP), 0, 0)
         })
         bannerRow.addView(textCol, LinearLayout.LayoutParams(0, -2, 1f))
-        val action: Button? = when (state) {
+        val action = when (state) {
             SettingsReadiness.CHOOSE_IPHONE -> button(getString(R.string.settings_choose_iphone_action), true) {
                 choosePhone()
             }
@@ -323,7 +323,7 @@ import kotlinx.coroutines.withContext
             else -> null
         }
         action?.let { btn ->
-            (btn as SettingButton).applyAutomotiveStyle(palette, header = true)
+            btn.applyAutomotiveStyle(palette, header = true)
             bannerRow.addView(
                 btn,
                 LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(CoPlayUiTokens.AUTOMOTIVE_GAP_DP) },
@@ -331,8 +331,12 @@ import kotlinx.coroutines.withContext
         }
         card.addView(bannerRow)
         if (state != SettingsReadiness.CHOOSE_IPHONE) {
-            card.addView(button(chooseIphoneTitle(), false) { choosePhone() },
-                matchButton(CoPlayActivity.SETTINGS_BLOCK_GAP_DP, CoPlayActivity.CONTROL_HEIGHT_DP))
+            val phone = button(chooseIphoneTitle(), false) { choosePhone() }.apply {
+                applyAutomotiveStyle(palette)
+            }
+            card.addView(phone, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP)
+            })
         }
     }
 

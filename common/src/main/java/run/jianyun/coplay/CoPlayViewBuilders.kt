@@ -18,6 +18,7 @@ import run.jianyun.coplay.settings.SettingsTheme
 import run.jianyun.coplay.settings.SettingsWidgets
 import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.applyAutomotiveText
+import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import kotlin.math.roundToInt
@@ -36,7 +37,7 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
     internal fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
     internal fun card() = column().apply {
-        background = CoPlaySurfaceViews.cockpitCardDrawable(this@CoPlayViewBuilders, palette)
+        background = CoPlayArtwork.cardSurface(this@CoPlayViewBuilders, palette)
         setPadding(
             dp(CoPlayUiTokens.CARD_PADDING_H_DP), dp(CoPlayUiTokens.CARD_PADDING_V_DP),
             dp(CoPlayUiTokens.CARD_PADDING_H_DP), dp(CoPlayUiTokens.CARD_PADDING_V_DP),
@@ -70,8 +71,8 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
         if (iconOnly) {
             iconButton(icon, title, click).apply {
                 imageTintList = ColorStateList.valueOf(TEXT)
-                background = CoPlaySurfaceViews.automotiveRipple(context, palette, palette.button)
-                foreground = focusRing(CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
+                background = CoPlaySurfaceViews.automotiveRipple(context, palette, palette.panel, palette.border, CoPlayUiTokens.PILL_RADIUS_DP)
+                foreground = focusRing(CoPlayUiTokens.PILL_RADIUS_DP)
                 minimumHeight = dp(CoPlayUiTokens.HIT_TARGET_DP)
                 minimumWidth = dp(CoPlayUiTokens.HIT_TARGET_DP)
             }

@@ -98,6 +98,7 @@ import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
 import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
+import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import run.jianyun.coplay.ui.home.MediaCard
 import run.jianyun.coplay.ui.home.NavigationCard
@@ -173,8 +174,9 @@ import kotlinx.coroutines.withContext
     }
 
     internal fun CoPlayActivity.refreshAppearance(): Boolean {
-        val colors = run.jianyun.coplay.ui.theme.CoPlayTheme.colors(this)
-        val night = colors === CoPlayPalette.DARK
+        val appearance = run.jianyun.coplay.ui.theme.CoPlayTheme.colors(this)
+        val night = appearance === CoPlayPalette.DARK
+        val colors = if (usesSettingsLayout) CoPlayTokens.Color.dashboard(appearance) else appearance
         if (night == appNight && palette === colors) return false
         appNight = night
         palette = colors

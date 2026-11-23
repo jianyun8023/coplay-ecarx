@@ -23,9 +23,11 @@ import kotlin.math.roundToInt
 
 /** Static cockpit artwork and the finishes used by its native controls. */
 internal object CoPlayArtwork {
+    fun headerPanorama(context: Context, palette: CoPlayPalette): Drawable =
+        context.getDrawable(if (palette.systemBarIconsAreDark) R.drawable.art_home_scenic_light else R.drawable.art_home_scenic_dark)!!
+
     fun pageBackground(context: Context, palette: CoPlayPalette): Drawable {
-        val scenic = if (palette.systemBarIconsAreDark) R.drawable.art_home_scenic_light else R.drawable.art_home_scenic_dark
-        return LayerDrawable(arrayOf(CoPlaySurfaceViews.canvasDrawable(palette), context.getDrawable(scenic)!!)).apply {
+        return LayerDrawable(arrayOf(CoPlaySurfaceViews.canvasDrawable(palette), headerPanorama(context, palette))).apply {
             setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL)
             setLayerHeight(1, CoPlayTokens.dp(context, CoPlayTokens.Size.headerHeight))
         }

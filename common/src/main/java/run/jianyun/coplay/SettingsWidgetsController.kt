@@ -137,11 +137,7 @@ import kotlinx.coroutines.withContext
     internal fun CoPlayActivity.section(parent: LinearLayout, title: String, icon: Int? = null, build: (LinearLayout) -> Unit) {
         searchIndexSink?.add(title)
         val automotive = page == "settings"
-        val card = card().apply {
-            tag = title
-            if (automotive) background = CoPlaySurfaceViews.surfaceDrawable(this@section, palette.surface,
-                radiusDp = CoPlayUiTokens.AUTOMOTIVE_CARD_RADIUS_DP)
-        }
+        val card = card().apply { tag = title }
         val headingGroup = column().apply { setPadding(0, 0, 0, dp(14)) }
         val heading = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(12)) }
         val iconSize = dp(if (automotive) CoPlayUiTokens.INLINE_ICON_DP else 22)

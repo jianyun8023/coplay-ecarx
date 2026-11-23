@@ -99,6 +99,7 @@ import run.jianyun.coplay.ui.overlay.OverlaySliderRow
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
 import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
+import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import run.jianyun.coplay.ui.home.MediaCard
@@ -269,11 +270,11 @@ import kotlinx.coroutines.withContext
         val addresses = SettingsBackupServer.addressCandidates(preferredPrefix)
         // The same page serves both; opened from Diagnostics, it says what the driver came for.
         val forReport = backupOpenedFrom == SettingsCategory.DIAGNOSTICS
-        content.addView(label(getString(if (forReport) R.string.settings_report_on_phone else R.string.backup_title), 40, TEXT, true))
+        settingsPageTitle(content, getString(if (forReport) R.string.settings_report_on_phone else R.string.backup_title))
         var endpoint = backupEndpoint
         if ((backupServer == null || endpoint == null) && addresses.isEmpty()) {
             content.addView(space(CoPlayActivity.SETTINGS_BLOCK_GAP_DP))
-            content.addView(label(getString(R.string.backup_no_network), 16, MUTED))
+            content.addView(settingsLabel(getString(R.string.backup_no_network), AutomotiveText.BODY, MUTED))
             return
         }
         if (backupServer == null || endpoint == null) {
@@ -311,7 +312,7 @@ import kotlinx.coroutines.withContext
             if (endpoint == null) {
                 created.stop()
                 content.addView(space(CoPlayActivity.SETTINGS_BLOCK_GAP_DP))
-                content.addView(label(getString(R.string.backup_no_network), 16, MUTED))
+                content.addView(settingsLabel(getString(R.string.backup_no_network), AutomotiveText.BODY, MUTED))
                 return
             }
             backupServer = created
@@ -327,7 +328,7 @@ import kotlinx.coroutines.withContext
         }
         content.addView(space(CoPlayActivity.SETTINGS_BLOCK_GAP_DP))
         content.addView(card().apply {
-            addView(label(getString(if (forReport) R.string.settings_report_on_phone_hint else R.string.backup_page_hint), 16, MUTED))
+            addView(settingsLabel(getString(if (forReport) R.string.settings_report_on_phone_hint else R.string.backup_page_hint), AutomotiveText.BODY, MUTED))
             addView(qr, LinearLayout.LayoutParams(dp(240) + dp(24), dp(240) + dp(24)).apply {
                 topMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP); gravity = Gravity.CENTER_HORIZONTAL
             })

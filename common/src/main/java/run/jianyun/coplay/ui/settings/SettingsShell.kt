@@ -8,17 +8,12 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.SettingsLayoutPolicy
+import run.jianyun.coplay.ui.components.CoPlayArtwork
+import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 
-/**
- * Full-height Lynk & Co OEM two-pane Settings shell:
- * - Anchored top bar (`palette.railSurface` + bottom hairline divider).
- * - Full-height left rail column (`palette.railSurface` + right hairline divider) containing the
- *   6-item [rail] ScrollView on top and an anchored [railFooter] below so no dead void appears.
- * - Right pane (`palette.background`) keeping the reconnect banner pinned above the scrollable
- *   content, constrained cleanly by [CoPlayUiTokens.SETTINGS_MAX_CONTENT_WIDTH_DP].
- */
+/** Fixed settings header and category rail with independently scrolling controls. */
 internal class SettingsShell(
     context: Context,
     palette: CoPlayPalette,
@@ -39,27 +34,15 @@ internal class SettingsShell(
         orientation = VERTICAL
         setBackgroundColor(palette.background)
 
-        // Anchored top header chrome
-        val headerBar = LinearLayout(context).apply {
-            orientation = VERTICAL
-            setBackgroundColor(palette.railSurface)
-            setPaddingRelative(dp(CoPlayUiTokens.PAGE_EDGE_DP), dp(CoPlayUiTokens.CONTROL_GAP_DP),
-                dp(CoPlayUiTokens.PAGE_EDGE_DP), dp(CoPlayUiTokens.CONTROL_GAP_DP))
-            addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        }
-        addView(headerBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        addView(CoPlaySurfaceViews.dividerView(context, palette))
+        addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
-        // Main two-pane split
         val body = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.TOP
+            val edge = dp(CoPlayTokens.Space.pageH)
+            setPaddingRelative(edge, dp(CoPlayTokens.Space.pageV), edge, dp(CoPlayTokens.Space.pageBottom))
         }
 
-        // Left anchored navigation rail column (full height).
-        // `rail` itself wraps its 6 destinations inside a weight-1 container so its height equals
-        // its content height whenever all destinations fit without scrolling, while the column stays
-        // full-height with the footer pinned to the bottom.
         val railColumnWidth = dp(SettingsLayoutPolicy.railWidthDp(resources.configuration.fontScale))
         rail.addView(LinearLayout(context).apply {
             orientation = VERTICAL
@@ -85,7 +68,7 @@ internal class SettingsShell(
         }
         val railColumn = LinearLayout(context).apply {
             orientation = VERTICAL
-            setBackgroundColor(palette.railSurface)
+            background = CoPlayArtwork.cardSurface(context, palette)
             addView(railViewport, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
             if (railFooter != null) {
                 addView(CoPlaySurfaceViews.dividerView(context, palette))
@@ -97,46 +80,27 @@ internal class SettingsShell(
         }
         body.addView(railColumn, LayoutParams(railColumnWidth, LayoutParams.MATCH_PARENT))
 
-        // Vertical hairline divider between rail and content pane
-        body.addView(
-            View(context).apply {
-                setBackgroundColor(palette.divider)
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            },
-            LayoutParams(dp(1).coerceAtLeast(1), LayoutParams.MATCH_PARENT),
-        )
-
-        // The right pane aligns with its leading edge; on extra-wide displays the
-        // content stops at the maximum width instead of centering in the unused space.
-        val maximum = pane.getChildAt(0) as? MaxWidthSettingsContainer
-        (maximum?.layoutParams as? FrameLayout.LayoutParams)?.gravity = Gravity.TOP or Gravity.START
-        maximum?.getChildAt(0)?.let { content ->
-            val edge = dp(CoPlayUiTokens.PAGE_EDGE_DP)
-            content.setPaddingRelative(edge, dp(CoPlayUiTokens.AUTOMOTIVE_INSET_DP), edge, edge)
-        }
-
-        // Right scrolling content column
-        val rightColumn = LinearLayout(context).apply {
-            orientation = VERTICAL
-            setBackgroundColor(palette.background)
+        val rightColumn = MaxWidthSettingsContainer(context).apply {
             addView(
                 reconnect,
                 LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-                    marginStart = dp(CoPlayUiTokens.PAGE_EDGE_DP)
-                    marginEnd = dp(CoPlayUiTokens.PAGE_EDGE_DP)
-                    topMargin = dp(CoPlayUiTokens.AUTOMOTIVE_GAP_DP)
+                    bottomMargin = dp(CoPlayTokens.Space.gapSmall)
                 },
             )
             addView(pane, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         }
-        body.addView(rightColumn, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        val contentViewport = FrameLayout(context).apply {
+            addView(rightColumn, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL))
+        }
+        body.addView(contentViewport, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
+            marginStart = dp(CoPlayTokens.Space.gap)
+        })
         addView(body, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
     }
 }
 
 /**
  * Caps inner content width so Settings cards and controls stay optically balanced on 1920px+ displays.
- * Extends [LinearLayout] so callers inspecting `settingsState.rootScroll.getChildAt(0) as LinearLayout` keep working.
  */
 internal class MaxWidthSettingsContainer(
     context: Context,
