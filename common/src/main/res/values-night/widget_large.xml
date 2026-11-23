@@ -1,0 +1,7 @@
+<resources>
+    <style name="WidgetCoPlayAppearance" parent="@style/Theme.CoPlay.Home.Dark" />
+    <style name="WidgetLargeBrand" />
+    <item type="drawable" name="widget_large_map">@drawable/art_home_map_dark</item>
+    <item type="drawable" name="widget_large_car">@drawable/art_home_car_dark</item>
+    <item type="drawable" name="widget_large_edge">@drawable/art_home_edge_dark</item>
+</resources>

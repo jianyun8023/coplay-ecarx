@@ -520,6 +520,7 @@
     <string name="video_pause">Pause</string>
     <string name="video_cannot_play">This video can\'t play on the car screen. Protected video, such as Apple TV+, needs a licensed receiver.</string>
     <string name="navigation_widget_label">CarPlay navigation</string>
+    <string name="widget_open_coplay">Open CoPlay</string>
     <string name="navigation_widget_description">Next turn, distance, arrival and song from CarPlay</string>
     <string name="widget_not_connected">CarPlay is not connected</string>
     <string name="widget_no_route">No route</string>

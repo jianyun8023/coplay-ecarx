@@ -1,0 +1,36 @@
+<resources>
+    <style name="WidgetCoPlayAppearance" parent="@style/Theme.CoPlay.Home.Light" />
+    <style name="WidgetLargeBrand">
+        <item name="android:tint">?attr/coplayAccent</item>
+    </style>
+    <item type="drawable" name="widget_large_map">@drawable/art_home_map_light</item>
+    <item type="drawable" name="widget_large_car">@drawable/art_home_car_light</item>
+    <item type="drawable" name="widget_large_edge">@drawable/art_home_edge_light</item>
+    <dimen name="widget_large_inset">4dp</dimen>
+    <dimen name="widget_large_padding">10dp</dimen>
+    <dimen name="widget_large_gap">6dp</dimen>
+    <dimen name="widget_large_title">28sp</dimen>
+    <dimen name="widget_large_road">16sp</dimen>
+    <dimen name="widget_large_caption">11sp</dimen>
+    <dimen name="widget_large_value">14sp</dimen>
+    <dimen name="widget_large_mark">22dp</dimen>
+    <dimen name="widget_large_maneuver">32dp</dimen>
+    <dimen name="widget_large_edge_height">8dp</dimen>
+
+    <style name="WidgetLargeValue">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">?attr/coplayTextPrimary</item>
+        <item name="android:textSize">@dimen/widget_large_value</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="WidgetLargeCaption" parent="WidgetLargeValue">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">?attr/coplayTextSecondary</item>
+        <item name="android:textSize">@dimen/widget_large_caption</item>
+    </style>
+</resources>

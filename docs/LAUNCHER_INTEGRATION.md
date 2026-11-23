@@ -15,7 +15,9 @@ Why the live map is not a widget: Android widgets are drawn by the launcher from
 
 ## 1. Navigation widget
 
-Add **CarPlay navigation** from your launcher's widget list (it is a 4×2 widget and can be resized). It shows:
+Choose **CarPlay navigation** for the resizable 4×2 widget or **CoPlay** for the portrait card. The portrait card matches the ECARX media widget’s 1×2 slot. On the 1920×1080 mdpi OnePlus 3 bench, the slot is 610×830 px with a 20 px gutter on each edge. The stock factory picker filters by package name. Launchers that accept standard Android home widgets can list CoPlay directly.
+
+Both widgets show:
 
 - the next maneuver's arrow and distance, and the road it leads to;
 - arrival time, remaining distance and remaining time;
