@@ -628,8 +628,6 @@
     <string name="phone_audio_route_apps_description">当 WhatsApp、Telegram、Zoom 等其他应用处于语音或视频通话时执行同样操作。语音留言和普通录音不受影响，因为车机在此状态下会静音普通麦克风。需要 CoPlay 保持运行，因此同时会开启方向盘按键无障碍服务。默认关闭。</string>
     <string name="settings_direct_video_output">直接视频输出（实验性）</string>
     <string name="settings_direct_video_output_description">将 CarPlay 画面直接交给车机的系统合成器，而不是在 CoPlay 窗口内绘制。可将延迟降低约一次屏幕刷新。画面调整不适用。下次连接时生效。</string>
-    <string name="settings_native_wired_data_path">有线数据通路原生化（实验性）</string>
-    <string name="settings_native_wired_data_path_description">有线 CarPlay 的 USB 数据在 iPhone 与 Android 之间改由 CoPlay 原生库搬运，不再经过 Java。下次有线连接时生效。尚未实车验证：有线 CarPlay 连不上时请关闭。</string>
     <string name="settings_low_latency_decoder">高通低延迟解码（实验性）</string>
     <string name="settings_low_latency_decoder_description">请求高通私有低延迟模式，支持在 Android 9 上尝试。配置或解码失败时，自动撤掉私有参数重试。诊断日志区分请求、驱动报告值与实际出帧，但不能证明硬件模式已生效。如有花屏或卡顿请关闭。下次 CarPlay 连接时生效。</string>
     <string name="settings_fps_counter">FPS 计数器</string>

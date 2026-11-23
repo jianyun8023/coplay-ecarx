@@ -20,7 +20,7 @@ import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [NcmLifetimeMediaShadow::class, NcmWriteConnectionShadow::class])
+@Config(sdk = [28], manifest = Config.NONE, shadows = [NcmLifetimeMediaShadow::class, NcmStartConnectionShadow::class])
 class NcmNativeLifetimeTest {
     @Test fun trafficQueryFinishesBeforeConcurrentClosesRetireOnce() = race { it.trafficSummary(null) }
     @Test fun attemptQueryFinishesBeforeConcurrentClosesRetireOnce() = race { it.connectionAttemptSince(7000, 0) }

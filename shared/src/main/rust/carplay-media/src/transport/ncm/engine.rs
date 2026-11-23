@@ -1,8 +1,7 @@
-//! Moves the wired link's bytes (Kotlin's `NativeNcmBridge`): bulk IN → NTB16 → Ethernet → IPv6 →
+//! Forwards the wired link's packets: bulk IN → NTB16 → Ethernet → IPv6 →
 //! tun, and tun → Ethernet → NTB16 → bulk OUT, on two threads with synchronous usbdevfs transfers on
 //! a duplicate of the claimed `UsbDeviceConnection` fd. Kotlin keeps the interface claim, the status
-//! endpoint, the VPN and the lifecycle. Enabled by default, with an Advanced setting opt-out and
-//! a Kotlin I/O fallback when the engine cannot start.
+//! endpoint, the VPN and the lifecycle.
 
 use super::{
     ethernet_frame, fix_neighbor_advertisement, ipv6_payload, multicast_mac, ntb16_build, Drained,

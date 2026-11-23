@@ -90,7 +90,7 @@ Kotlin 规则覆盖当前模块的 `main`、`debug`、`release` 源集。跨函�
 ## 3. 一次会话的组成
 
 1. **发现与引导**：蓝牙 RFCOMM 上跑 iAP2，交换 Wi-Fi 凭据（无线）或经 USB 走 iAP2 / NCM（有线）。
-2. **网络**：无线时 iPhone 连到车机热点、本地热点、Wi-Fi Direct 或同一现有 Wi-Fi；有线时 `NcmUsbBridge` 收发 USB NCM 帧，经 `CarPlayVpnService` 的 tun 接口进入内核网络栈。
+2. **网络**：无线时 iPhone 连到车机热点、本地热点、Wi-Fi Direct 或同一现有 Wi-Fi；有线时 `NcmUsbBridge` 认领 USB 接口，Rust 引擎在 USB NCM 端点与 `CarPlayVpnService` 建立的 tun 接口之间收发数据。
 3. **AirPlay 控制会话**：`AirPlaySession` 处理 RTSP、Pair-Setup / Pair-Verify、MFi SAP，之后控制通道加密（`ControlCipher`）。`SETUP` 按流类型建立媒体流，`CarPlayMediaEngine` 为每条流创建接收端并把解密后的数据交给 `MediaSink`。
 4. **媒体流**（类型号为 CarPlay 协议值）：
 
@@ -117,7 +117,6 @@ Kotlin 规则覆盖当前模块的 `main`、`debug`、`release` 源集。跨函�
 | Java MediaCodec 视频循环 | 已删除备用喂帧／出帧循环及输出线程开关；所有视频均创建 Rust／NDK pipe。API < 28 或 pipe 创建失败明确报错。 | v150 实车 18 次首输入、18 次首渲染均为原生路径。保留原生 codec 重试／软解／厂商参数降级，以及 Java 硬件可用性探测；验收边界见[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)。 |
 | AudioTrack／旧式流类型 | usage 音乐和导航尝试 AAudio；通话、Siri、指定 legacy stream 正常使用 AudioTrack，AAudio 打开失败也使用它。 | 属于正式音路，不能按旧核心后备删除。AAC／SDK Opus 对象创建、配置和关闭仍由平台执行，喂帧、取帧和 PCM 缓冲由 Rust 管理。 |
 | 麦克风原生采集链 | Rust 自建 UDP socket，持有分帧、echo lease、统计与编码发送；Speex C 直接处理原生 PCM。 | 按 2026-11-15 用户要求删除 Java socket／SDK Opus 编码后备；原生初始化失败明确报错并释放录音器。 |
-| Kotlin USB／TUN I/O | 用户显式关闭原生通路或 `startNative` 无法启动时使用；NCM framing／路由核心仍是 Rust。 | 属于显式设置及 SDK I/O 适配；USB 已确认 OK 并收尾，不顺带取消设置或能力分支。 |
 | AEC、厂商麦克风、HUD SDK 回退 | 静态链接的 Speex C／平台 AEC、厂商授权及显示接口按能力选择。 | 属于车机适配，不是 Rust 迁移残留；保留现有车辆校准。 |
 
 已有实车日志确认 v150 接收统计 `impl=rust`、PCM `native=true`、Siri sender `native encoder=libopus`；这些与生产入口共同确认 Rust 主路径已运行。已确认 OK 的功能不再追加验收（见[当前状态](RUST_CORE_REMAINING.zh-CN.md)）；是否取消上述平台分支属于兼容行为变更，不由正常路径日志自动决定。
@@ -241,7 +240,7 @@ session 引用及 Handler 留 Kotlin；Host／服务的 pending、1500 ms 释放
 | UDP 音频 | Rust 接收、开封并默认直入 renderer Rust 队列；诊断 wiretap 保留原生包句柄交付。Opus 用 libopus 解码；AAC 的组装、输入调度和提交由 Rust 经 JNI 完成，解码保留系统 MediaCodec；LPCM 字节序、通话高通、有声检测、导航衰减与淡入在 Rust 处理。音乐和导航的 usage 路径尝试 AAudio；通话、Siri、旧式流类型及打开失败时使用 `AudioTrack`。 |
 | 缓冲音乐 | Rust 读长度前缀、开封并直接入有界队列，拥有锚点、SETRATE／FLUSH、暂停预填保留、填充节奏与 TCP 回压；Android worker 拉取核心发送步骤，串行执行平台开始／交付／停止。 |
 | 麦克风 | Kotlin 保留 AudioRecord／timestamp／音效会话与重启取消。Rust 持有分帧、采集时钟、回声引用、统计、编码／RTP／加密／UDP socket；Speex C 直接处理原生缓冲。无 Kotlin 数据处理或 Java 发送回退。 |
-| 有线 | Kotlin 保留 USB 接口认领、VPN 与生命周期。未保存过原生数据通路选择时，默认尝试 Rust usbdevfs 同步 bulk、NTB16 重组、邻居通告修补与 tun 转发；显式关闭或原生引擎无法启动时使用 Java USB／tun I/O 适配，NCM framing／路由核心仍由 Rust 执行。 |
+| 有线 | Kotlin 保留 USB 接口认领、VPN 与生命周期。Rust 引擎负责 usbdevfs 同步 bulk、NTB16 重组、邻居通告修补与 tun 转发。引擎启动失败时释放 USB 和 tun，并向连接流程报告错误。 |
 
 ## 7. 分阶段与验收
 
@@ -255,7 +254,7 @@ session 引用及 Handler 留 Kotlin；Host／服务的 pending、1500 ms 释放
 | 3 | 视频解码循环：NDK `AMediaCodec` 异步模式，回调只排队、专用喂帧线程调用编解码器；Rust 内节拍、关键帧门控与背压恢复 | `MediaCodec_loop` 与解码线程 CPU 下降；首帧、恢复、Surface 切换与停放行为不变 |
 | 4 | 音频输出：AAudio（按 usage 路由的音乐与导航），通话、Siri 与旧式流类型保留 `AudioTrack`；焦点压低音量改为 PCM 增益，时钟微调改为 Rust 重采样 | 实车各声道路由、焦点、欠载不变 |
 | 5 | 麦克风发送：libopus 编码、RTP、封装、`sendto` 一次调用；采集仍是 `AudioRecord`（车机麦克风策略与平台音效挂在它的会话上），Speex 回声消除仍是原 C 库 | Siri 与通话实车可用；同输入下上行包与 Kotlin 逐字节一致 |
-| 6 | 有线 NCM ↔ tun：usbdevfs 同步 bulk、NTB16 重组与重同步、邻居通告修补、流量计数全在 Rust；高级设置“有线数据通路原生化（实验性）”未保存选择时默认开启，保留显式关闭和能力回退 | 有线连接、断开、重连实车可用；有线帧率与 CPU 对照 |
+| 6 | 有线 NCM ↔ tun：usbdevfs 同步 bulk、NTB16 重组与重同步、邻居通告修补、流量计数全在 Rust | 有线连接、断开、重连实车可用；有线帧率与 CPU 对照 |
 
 阶段 0 / 1 结果（小米 8，Android 15，请求 60 fps，两路视频合计约 57 个接收消息/秒，并播放音乐；A/B/A/B 各 300 秒，2026-11-11）。两路均值约为 22 和 35，日志没有流 ID，不把合计值写成主屏帧率：
 

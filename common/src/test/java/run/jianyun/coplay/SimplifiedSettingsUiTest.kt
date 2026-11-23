@@ -186,26 +186,6 @@ class SimplifiedSettingsUiTest {
         assertEquals(bluetooth, CoPlayPreferences.connectOnPhoneBluetooth(activity))
     }
 
-    @Test fun nativeWiredPathDefaultsOnAndPreservesOptOutInSettingsBackup() {
-        assertTrue(AirPlayPersistence.loadNativeWiredDataPath(activity))
-        val root = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(CoPlayPalette.DARK.surface)
-        }
-        activity.renderSections(root, setOf(SettingsSection.ADVANCED_MEDIA))
-        val control = views(root).filterIsInstance<android.widget.Switch>().single {
-            it.contentDescription == activity.getString(R.string.settings_native_wired_data_path)
-        }
-        assertTrue(control.isChecked)
-        screenshot(root, "native-wired-data-path")
-        control.performClick()
-        assertFalse(AirPlayPersistence.loadNativeWiredDataPath(activity))
-        val backup = run.jianyun.coplay.backup.SettingsBackupCodec.export(activity, "test")
-        AirPlayPersistence.saveNativeWiredDataPath(activity, true)
-        assertFalse(run.jianyun.coplay.backup.SettingsBackupCodec.import(activity, backup).invalid)
-        assertFalse(AirPlayPersistence.loadNativeWiredDataPath(activity))
-    }
-
     @Test @Config(sdk = [28]) fun carHotspotBootSwitchSavesWithoutAdb() {
         AirPlayPersistence.saveWirelessHotspotMode(activity, run.jianyun.coplay.orchestration.WirelessHotspotMode.MANUAL)
         run.jianyun.coplay.network.CarHotspotSettings.setEnabled(activity, true)

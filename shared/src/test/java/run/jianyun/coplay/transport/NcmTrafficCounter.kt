@@ -4,7 +4,7 @@ import run.jianyun.coplay.airplay.NativeMedia
 
 /** Rust-owned bounded header counters; the GC token remains queryable after the USB owner closes. */
 internal class NcmTrafficCounter(private val nanoTime: () -> Long = System::nanoTime) {
-    private val state = run { NativeMedia.requireAvailable(); NativeNcm.valueCreate(1) }
+    private val state = run { NativeMedia.requireAvailable(); NativeNcm.trafficCreate() }
     @Synchronized fun received(frame: ByteArray) {
         val port = NativeNcm.trafficHeader(state, frame)
         if (port >= 0) NativeNcm.trafficTime(state, port, nanoTime())

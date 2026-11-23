@@ -1,6 +1,5 @@
 package run.jianyun.coplay.network
 
-import android.content.Context
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
@@ -32,42 +31,35 @@ import org.robolectric.shadow.api.Shadow
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/** The real attachment owns selection and cleanup; platform adapters do not perform USB I/O here. */
+/** The real attachment owns native startup and cleanup; platform adapters do not perform USB I/O here. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, shadows = [
     NcmDataPathVpnBuilderShadow::class, NcmDataPathUsbShadow::class,
-    NcmDataPathFallbackShadow::class, NcmDataPathListenerShadow::class,
+    NcmDataPathListenerShadow::class,
 ])
 class CarPlayVpnNativeDataPathTest {
     @Before fun reset() { NcmDataPathBoundary.reset() }
 
-    @Test fun absentPreferenceStartsNativeAndDetachReleasesTheOwnedLink() {
-        attach(preference = null, expected = listOf("native-start", "listener", "usb-close"))
+    @Test fun nativeAttachmentReleasesTheOwnedLinkOnDetach() {
+        attach(expected = listOf("native-start", "listener", "usb-close"))
     }
 
-    @Test fun explicitFalseSkipsNativeAndKeepsThePlatformBridge() {
-        attach(preference = false, expected = listOf("fallback-start", "listener", "fallback-close", "usb-close"))
-    }
-
-    @Test fun nativeStartupFailureFallsBackUsingTheSameTunnel() {
+    @Test fun nativeStartupFailureReleasesTheLinkBeforeOpeningAListener() {
         NcmDataPathBoundary.nativeStarts = false
-        attach(preference = null, expected = listOf("native-start", "fallback-start", "listener", "fallback-close", "usb-close"))
+        attach(expected = listOf("native-start", "usb-close"), failure = "Native USB NCM data path could not start")
     }
 
     @Test fun failureAfterNativeHandoffReleasesTheLinkAndTunnel() {
         NcmDataPathBoundary.listenerFailure = IOException("listener rejected")
-        attach(preference = true, expected = listOf("native-start", "listener", "usb-close"))
+        attach(expected = listOf("native-start", "listener", "usb-close"), failure = "listener rejected")
     }
 
-    private fun attach(preference: Boolean?, expected: List<String>) {
+    private fun attach(expected: List<String>, failure: String? = null) {
         val controller = Robolectric.buildService(CarPlayVpnService::class.java).create()
         val service = controller.get()
         val pipe = ParcelFileDescriptor.createPipe()
         val tunDescriptor = pipe[0].fileDescriptor
         NcmDataPathBoundary.tun = pipe[0]
-        val preferences = service.getSharedPreferences(NcmUsbBridge.NATIVE_DATA_PATH_PREFS, Context.MODE_PRIVATE)
-        preferences.edit().clear().commit()
-        preference?.let { preferences.edit().putBoolean(NcmUsbBridge.NATIVE_DATA_PATH_KEY, it).commit() }
         val connection = ReflectionHelpers.callConstructor(UsbDeviceConnection::class.java,
             ClassParameter.from(UsbDevice::class.java, null))
         fun endpoint(address: Int): UsbEndpoint = ReflectionHelpers.callConstructor(UsbEndpoint::class.java,
@@ -81,8 +73,9 @@ class CarPlayVpnNativeDataPathTest {
                 AirPlayConfig("test", "00:00:00:00:00:01", "00:00:00:00:00:02", "1", AirPlayDisplayConfig(800, 480), port = 0),
                 AirPlayIdentity(ByteArray(32), ByteArray(32), "test"), PairingStore(), null,
                 object : AirPlaySessionListener {}, object : AirPlayMediaHandler {})
-            if (NcmDataPathBoundary.listenerFailure != null) {
-                assertEquals(CarPlayVpnService.AttachResult.Failed("listener rejected"), result)
+            if (failure != null) {
+                assertEquals(CarPlayVpnService.AttachResult.Failed(failure), result)
+                assertTrue(service.lastAttachFailure.orEmpty().contains(failure))
             } else {
                 assertEquals(CarPlayVpnService.AttachResult.Started, result)
                 assertTrue(service.isAttached())
@@ -132,21 +125,6 @@ class NcmDataPathUsbShadow {
     @Implementation fun close() {
         NcmDataPathBoundary.calls += "usb-close"
         Shadow.directlyOn<Unit, NcmUsbBridge>(bridge, NcmUsbBridge::class.java, "close")
-    }
-}
-
-@Implements(Ipv6NcmBridge::class, isInAndroidSdk = false)
-class NcmDataPathFallbackShadow {
-    @RealObject private lateinit var bridge: Ipv6NcmBridge
-    @Implementation fun start() {
-        assertTrue(ReflectionHelpers.getField<ParcelFileDescriptor>(bridge, "tun") === NcmDataPathBoundary.tun)
-        assertTrue(NcmDataPathBoundary.tun.fileDescriptor.valid())
-        NcmDataPathBoundary.calls += "fallback-start"
-    }
-    @Implementation fun close() {
-        NcmDataPathBoundary.calls += "fallback-close"
-        ReflectionHelpers.getField<NcmUsbBridge>(bridge, "ncm").close()
-        ReflectionHelpers.getField<ParcelFileDescriptor>(bridge, "tun").close()
     }
 }
 

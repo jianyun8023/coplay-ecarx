@@ -93,7 +93,7 @@ class CarPlayVpnService : VpnService() {
     @Volatile private var attachment: AirPlayAttachment? = null
     private var serverSocket: ServerSocket? = null
     private var additionalServers: List<ServerSocket> = emptyList()
-    private var bridge: java.io.Closeable? = null
+    private var bridge: NcmUsbBridge? = null
     private var tun: ParcelFileDescriptor? = null
     private var wiredOwner: WiredOwner? = null
 
@@ -145,22 +145,12 @@ class CarPlayVpnService : VpnService() {
                 ?: throw IOException("VpnService.establish returned null")
             tun = tunFd
 
-            val nativePath = getSharedPreferences(NcmUsbBridge.NATIVE_DATA_PATH_PREFS, MODE_PRIVATE)
-                .getBoolean(NcmUsbBridge.NATIVE_DATA_PATH_KEY, true) &&
-                ncm.startNative(tunFd, hostMac, { line -> runCatching { listener.onDebugLog(line) } }) { error ->
-                    onTransportError(generation, callbacks, error)
-                }
-            runCatching { listener.onDebugLog("wired data path=${if (nativePath) "native" else "kotlin"}") }
-            bridge = if (nativePath) {
-                java.io.Closeable {
-                    ncm.close()
-                    tunFd.close()
-                }
-            } else {
-                Ipv6NcmBridge(ncm, tunFd, hostMac) { error ->
-                    onTransportError(generation, callbacks, error)
-                }.also { it.start() }
+            bridge = ncm
+            val started = ncm.startNative(tunFd, hostMac, { line -> runCatching { listener.onDebugLog(line) } }) { error ->
+                onTransportError(generation, callbacks, error)
             }
+            if (!started) throw IOException("Native USB NCM data path could not start")
+            runCatching { listener.onDebugLog("wired data path=native") }
 
             startAirPlayServer(
                 generation,

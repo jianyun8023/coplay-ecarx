@@ -679,16 +679,6 @@ object AirPlayPersistence {
         preferences(context).edit().putBoolean(KEY_CAR_BLUETOOTH_AUDIO, enabled).apply()
     }
 
-    /** Native wired forwarding defaults on; an explicit opt-out applies at the next wired connection. */
-    fun loadNativeWiredDataPath(context: Context): Boolean =
-        context.getSharedPreferences(run.jianyun.coplay.transport.NcmUsbBridge.NATIVE_DATA_PATH_PREFS, Context.MODE_PRIVATE)
-            .getBoolean(run.jianyun.coplay.transport.NcmUsbBridge.NATIVE_DATA_PATH_KEY, true)
-
-    fun saveNativeWiredDataPath(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(run.jianyun.coplay.transport.NcmUsbBridge.NATIVE_DATA_PATH_PREFS, Context.MODE_PRIVATE)
-            .edit().putBoolean(run.jianyun.coplay.transport.NcmUsbBridge.NATIVE_DATA_PATH_KEY, enabled).apply()
-    }
-
     fun loadDirectVideoOutput(context: Context): Boolean =
         preferences(context).getBoolean(KEY_DIRECT_VIDEO_OUTPUT, true)
 

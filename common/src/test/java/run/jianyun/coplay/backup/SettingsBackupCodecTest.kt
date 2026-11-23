@@ -40,6 +40,7 @@ class SettingsBackupCodecTest {
         prefs("coplay_settings").edit()
             .putInt("display_fps", 60)
             .putInt("black_corner_radius_dp", 24)
+            .putBoolean("native_wired_data_path", false)
             .putString("identity_private", "secret")
             .putString("manual_hotspot_passphrase", "wifi-pass")
             .putStringSet("pairing_ids", setOf("pair-1"))
@@ -61,6 +62,7 @@ class SettingsBackupCodecTest {
         assertEquals(60, airplay.getInt("display_fps"))
         assertEquals(24, airplay.getInt("black_corner_radius_dp"))
         assertEquals("ALWAYS", airplay.getString("cluster_map_mode"))
+        assertFalse(airplay.has("native_wired_data_path"))
         assertFalse(airplay.has("manual_hotspot_ssid"))
         assertFalse(airplay.has("pairing.0F7A"))
         assertFalse(airplay.has("mfi_target"))
@@ -78,19 +80,20 @@ class SettingsBackupCodecTest {
     fun importAppliesKnownKeysAndSkipsUnknownOrForbidden() {
         val document = """
             {"format": "coplay-settings", "version": 1, "settings": {
-              "coplay_settings": {"display_fps": 48, "brand_new_key": 7, "manual_hotspot_passphrase": "x",
+              "coplay_settings": {"display_fps": 48, "brand_new_key": 7, "native_wired_data_path": false, "manual_hotspot_passphrase": "x",
                 "pairing.attacker": "00ff", "app_open_action": "wireless", "page": "about", "brightness": 66}
             }}
         """.trimIndent()
         val outcome = SettingsBackupCodec.import(context, document.toByteArray())
         assertEquals(false, outcome.invalid)
         assertEquals(3, outcome.applied)
-        assertEquals(4, outcome.skipped)
+        assertEquals(5, outcome.skipped)
         assertEquals(48, prefs("coplay_settings").getInt("display_fps", 0))
         assertFalse(prefs("coplay_settings").contains("manual_hotspot_passphrase"))
         // Only listed settings travel: an imported file cannot add an iPhone pairing key or any unknown key.
         assertFalse(prefs("coplay_settings").contains("pairing.attacker"))
         assertFalse(prefs("coplay_settings").contains("brand_new_key"))
+        assertFalse(prefs("coplay_settings").contains("native_wired_data_path"))
         assertEquals(DefaultConnectionMode.WIRELESS, CoPlayPreferences.defaultConnectionMode(context))
         assertFalse(prefs("coplay_settings").contains("page"))
         assertEquals(66, prefs("coplay_settings").getInt("brightness", 0))

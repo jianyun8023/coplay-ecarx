@@ -24,7 +24,7 @@ object SettingsBackupCodec {
         "car_bluetooth_audio", "center_map_auto_hide", AirPlayPersistence.KEY_CENTER_MAP_OVERLAY,
         "disable_media_key_audio_focus", "direct_video_output", "fps_counter", "hevc_enabled",
         "hide_bottom_bar", "hide_top_bar", "launcher_bubble", "location_reporting_enabled",
-        "low_latency_decoder", "main_buffered_audio", "main_display_disable_safe_area", "native_wired_data_path",
+        "low_latency_decoder", "main_buffered_audio", "main_display_disable_safe_area",
         "navigation_follows_iphone", "music_pause_door", "music_pause_engine_off", "navigation_prompt_audio_focus", "right_hand_drive",
         "safe_area_draw_outside", "speech_without_8_16_khz", "temporary_system_bars",
         "wifi_direct_scan_pause", "wireless_enabled", "usb_auto_takeover",

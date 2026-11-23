@@ -1,15 +1,10 @@
-//! The wired data path between the iPhone's NCM link and Android's VPN tun (Kotlin's `Ipv6NcmBridge`
-//! over `NcmUsbBridge`'s bulk transfers): NTB16 framing, the Ethernet II header, the neighbor
-//! advertisement fix-up and the traffic counters, ported one to one from `Ntb16Codec`,
-//! `EthernetIpv6Codec`, `NcmTrafficCounter` and the bridge's reassembly and resync. The engine that
-//! moves the bytes ([crate::transport::ncm::engine]) is attempted by default; an explicit opt-out or
-//! startup failure keeps Kotlin USB/tun I/O over this core.
+//! Wired CarPlay NTB16 framing, Ethernet/IPv6 routing, reassembly and traffic counters.
 
 #[cfg(any(target_os = "android", target_os = "linux"))]
 pub mod engine;
 
-mod jni;
-mod platform_core;
+#[cfg(not(target_os = "android"))]
+mod host_test_jni;
 
 use std::collections::{HashMap, VecDeque};
 
@@ -121,8 +116,8 @@ fn ntb16_parse_origin(block: &[u8], nonzero_origin: bool) -> Vec<&[u8]> {
     frames
 }
 
-/// Reassembles NTB16 blocks from bulk-IN completions that may split or merge them (the bridge's
-/// `drainFrames`): honours the optional short-packet pad and resynchronizes at the next plausible
+/// Reassembles NTB16 blocks from bulk-IN completions that may split or merge them.
+/// Honours the optional short-packet pad and resynchronizes at the next plausible
 /// header after damage, failing only when damage keeps recurring.
 pub struct Reassembler {
     buffered: Vec<u8>,
@@ -132,7 +127,6 @@ pub struct Reassembler {
     resync_reason: Option<String>,
     pub resync_count: i32,
     resync_skipped: i32,
-    needs_time_reason: Option<String>,
     pending_report: Option<String>,
 }
 
@@ -145,9 +139,7 @@ pub enum Drained {
     Failed(String),
 }
 
-// One boundary at a time lets the platform sample its clock and emit diagnostics in original order.
 enum ReassemblyStep {
-    NeedTime,
     Progress,
     Block(Vec<Vec<u8>>),
     Report(String),
@@ -165,7 +157,6 @@ impl Reassembler {
             resync_reason: None,
             resync_count: 0,
             resync_skipped: 0,
-            needs_time_reason: None,
             pending_report: None,
         }
     }
@@ -175,23 +166,19 @@ impl Reassembler {
         self.buffered.extend_from_slice(chunk);
         let mut frames = Vec::new();
         loop {
-            match self.step(Some(now_ns)) {
+            match self.step(now_ns) {
                 ReassemblyStep::Block(block) => frames.extend(block),
                 ReassemblyStep::Report(line) => reports.push(line),
                 ReassemblyStep::Progress => {}
                 ReassemblyStep::Idle => return Drained::Frames(frames),
                 ReassemblyStep::Failed(error) => return Drained::Failed(error),
-                ReassemblyStep::NeedTime => unreachable!(),
             }
         }
     }
 
-    fn step(&mut self, now_ns: Option<i64>) -> ReassemblyStep {
+    fn step(&mut self, now_ns: i64) -> ReassemblyStep {
         if let Some(line) = self.pending_report.take() {
             return ReassemblyStep::Report(line);
-        }
-        if let Some(reason) = self.needs_time_reason.take() {
-            return self.resync_step(&reason, now_ns);
         }
         if self.optional_pad && !self.buffered.is_empty() {
             self.optional_pad = false;
@@ -239,12 +226,8 @@ impl Reassembler {
         ReassemblyStep::Block(frames)
     }
 
-    fn resync_step(&mut self, reason: &str, now_ns: Option<i64>) -> ReassemblyStep {
-        if self.resync_reason.is_none() && now_ns.is_none() {
-            self.needs_time_reason = Some(reason.to_string());
-            return ReassemblyStep::NeedTime;
-        }
-        match self.resynchronize(reason, now_ns.unwrap_or(0)) {
+    fn resync_step(&mut self, reason: &str, now_ns: i64) -> ReassemblyStep {
+        match self.resynchronize(reason, now_ns) {
             Ok(true) => ReassemblyStep::Progress,
             Ok(false) => ReassemblyStep::Idle,
             Err(error) => ReassemblyStep::Failed(error),
@@ -555,6 +538,50 @@ mod tests {
         };
         assert_eq!(f, vec![vec![0xaa; 40]]);
         assert_eq!(reports.len(), 1);
+    }
+
+    #[test]
+    fn aligned_frames_arrive_immediately_with_or_without_a_split_pad() {
+        for packet_size in [64, 512] {
+            let frame = vec![0xaa; packet_size - DATAGRAM_INDEX];
+            let next = ntb16_build(&[0xbb; 20], 2, packet_size).unwrap();
+            for pad in [false, true] {
+                let mut r = Reassembler::new(packet_size);
+                let mut reports = Vec::new();
+                let block = ntb16_build(&frame, 1, packet_size).unwrap();
+                assert!(matches!(r.push(&block[..packet_size], 1, &mut reports),
+                    Drained::Frames(frames) if frames == [frame.clone()]));
+                let mut tail = Vec::new();
+                if pad {
+                    tail.push(0);
+                }
+                tail.extend_from_slice(&next);
+                let mut recovered = Vec::new();
+                for part in tail.chunks(3) {
+                    let Drained::Frames(frames) = r.push(part, 2, &mut reports) else {
+                        panic!("valid split block rejected")
+                    };
+                    recovered.extend(frames);
+                }
+                assert_eq!(recovered, [vec![0xbb; 20]]);
+                assert!(reports.is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn repeated_damage_ends_the_link_after_the_resync_budget() {
+        let block = ntb16_build(&[0xbb; 20], 1, 512).unwrap();
+        let mut damaged = vec![0x55];
+        damaged.extend(block);
+        let mut r = Reassembler::new(512);
+        let mut reports = Vec::new();
+        for _ in 0..MAX_RESYNCS_PER_WINDOW {
+            assert!(matches!(r.push(&damaged, 1, &mut reports),
+                Drained::Frames(frames) if frames == [vec![0xbb; 20]]));
+        }
+        assert!(matches!(r.push(&damaged, 1, &mut reports),
+            Drained::Failed(message) if message.ends_with("(repeated)")));
     }
 
     #[test]

@@ -1,7 +1,5 @@
-use super::{
-    platform_core::{self, ReceiveCore, ReceiveStep, Transmit},
-    *,
-};
+//! Host JVM bindings for the protocol regression tests.
+use super::*;
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jobjectArray, jstring, JNIEnv,
 };
@@ -44,24 +42,6 @@ unsafe fn words(env: *mut JNIEnv, value: jlongArray) -> Option<Vec<i64>> {
     let length = (f.GetArrayLength.unwrap())(env, value);
     let mut data = vec![0; length as usize];
     (f.GetLongArrayRegion.unwrap())(env, value, 0, length, data.as_mut_ptr());
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
-        None
-    } else {
-        Some(data)
-    }
-}
-unsafe fn prefix(env: *mut JNIEnv, value: jbyteArray, length: jint) -> Option<Vec<u8>> {
-    let f = &**env;
-    if value.is_null() {
-        bad(env);
-        return None;
-    }
-    if length < 0 || length > (f.GetArrayLength.unwrap())(env, value) {
-        bad(env);
-        return None;
-    }
-    let mut data = vec![0u8; length as usize];
-    (f.GetByteArrayRegion.unwrap())(env, value, 0, length, data.as_mut_ptr().cast());
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         None
     } else {
@@ -134,30 +114,8 @@ unsafe fn arrays(env: *mut JNIEnv, rows: &[&[u8]]) -> jobjectArray {
     }
     array
 }
-unsafe fn tx(env: *mut JNIEnv, token: jlongArray) -> Option<Transmit> {
-    let state = Transmit::decode(&words(env, token)?);
-    if state.is_none() {
-        bad(env);
-    }
-    state
-}
 unsafe fn traffic(env: *mut JNIEnv, token: jlongArray) -> Option<Traffic> {
     let state = Traffic::decode(&words(env, token)?);
-    if state.is_none() {
-        bad(env);
-    }
-    state
-}
-unsafe fn rx<'a>(env: *mut JNIEnv, handle: jlong) -> Option<&'a mut ReceiveCore> {
-    if handle == 0 {
-        bad(env);
-        None
-    } else {
-        Some(&mut *(handle as *mut ReceiveCore))
-    }
-}
-unsafe fn peer(env: *mut JNIEnv, token: jlongArray) -> Option<Option<[u8; 6]>> {
-    let state = platform_core::peer_decode(&words(env, token)?);
     if state.is_none() {
         bad(env);
     }
@@ -181,20 +139,11 @@ unsafe fn build_result(env: *mut JNIEnv, result: Result<Vec<u8>, &'static str>) 
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_valueCreate(
+pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_trafficCreate(
     env: *mut JNIEnv,
     _class: jclass,
-    kind: jint,
 ) -> jlongArray {
-    match kind {
-        0 => long_array(env, &Transmit::new().encode()),
-        1 => long_array(env, &Traffic::default().encode()),
-        2 => long_array(env, &[0]),
-        _ => {
-            bad(env);
-            null_mut()
-        }
-    }
+    long_array(env, &Traffic::default().encode())
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_ntbBuild(
@@ -206,7 +155,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_ntbBui
     let Some(frame) = bytes(env, frame) else {
         return null_mut();
     };
-    build_result(env, platform_core::build(&frame, sequence))
+    build_result(env, build(&frame, sequence))
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_ntbParse(
@@ -397,220 +346,71 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_traffi
     };
     u16::try_from(port).is_ok_and(|port| state.attempt_since(port, since)) as jboolean
 }
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_txSequence(
-    env: *mut JNIEnv,
-    _class: jclass,
-    token: jlongArray,
-) -> jint {
-    let Some(mut state) = tx(env, token) else {
-        return 0;
-    };
-    let sequence = state.next_sequence();
-    save(env, token, &state.encode());
-    sequence as jint
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_txTimeout(
-    env: *mut JNIEnv,
-    _class: jclass,
-    token: jlongArray,
-    requested: jint,
-) -> jint {
-    tx(env, token)
-        .map(|state| state.timeout(requested))
-        .unwrap_or(0)
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_txBegin(
-    env: *mut JNIEnv,
-    _class: jclass,
-    token: jlongArray,
-    transferred: jint,
-) -> jlongArray {
-    let Some(mut state) = tx(env, token) else {
-        return null_mut();
-    };
-    let result = state.begin(transferred);
-    save(env, token, &state.encode());
-    if ((**env).ExceptionCheck.unwrap())(env) != 0 {
-        return null_mut();
-    }
-    long_array(env, &result)
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_txOpened(
-    env: *mut JNIEnv,
-    _class: jclass,
-    token: jlongArray,
-    now: jlong,
-) {
-    let Some(mut state) = tx(env, token) else {
-        return;
-    };
-    state.opened(now);
-    save(env, token, &state.encode());
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_txOpenedAt(
-    env: *mut JNIEnv,
-    _class: jclass,
-    token: jlongArray,
-) -> jlongArray {
-    let Some(state) = tx(env, token) else {
-        return null_mut();
-    };
-    long_array(env, &state.opened_at().into_iter().collect::<Vec<_>>())
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_txFinish(
-    env: *mut JNIEnv,
-    _class: jclass,
-    token: jlongArray,
-    transferred: jint,
-    expected: jint,
-) -> jint {
-    let Some(mut state) = tx(env, token) else {
-        return -1;
-    };
-    let result = state.finish(transferred, expected);
-    save(env, token, &state.encode());
-    result
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_receiveCreate(
-    env: *mut JNIEnv,
-    _class: jclass,
-    packet_size: jint,
-) -> jlong {
-    if packet_size <= 0 {
-        bad(env);
-        return 0;
-    }
-    Box::into_raw(Box::new(ReceiveCore::new(packet_size as usize))) as jlong
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_receiveAppend(
-    env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    chunk: jbyteArray,
-    length: jint,
-) {
-    let Some(state) = rx(env, handle) else {
-        return;
-    };
-    let Some(chunk) = prefix(env, chunk, length) else {
-        return;
-    };
-    state.append(&chunk);
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_receiveStep(
-    env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    has_time: jboolean,
-    now: jlong,
-    details: jobjectArray,
-) -> jint {
-    let Some(state) = rx(env, handle) else {
-        return 0;
-    };
-    let f = &**env;
-    if details.is_null() || (f.GetArrayLength.unwrap())(env, details) != 1 {
-        bad(env);
-        return 0;
-    }
-    let (code, detail) = match state.step((has_time != 0).then_some(now)) {
-        ReceiveStep::Idle => (0, None),
-        ReceiveStep::NeedTime => (1, None),
-        ReceiveStep::Report(line) => (2, Some(line)),
-        ReceiveStep::Failed(error) => (-1, Some(error)),
-    };
-    if let Some(text) = detail {
-        let text = string(env, &text);
-        if text.is_null() {
-            return 0;
+
+impl Traffic {
+    fn encode(&self) -> Vec<i64> {
+        let mut words = vec![0; 36];
+        words[..4].copy_from_slice(&[
+            self.from_iphone as i64,
+            self.ipv6 as i64,
+            self.ipv4 as i64,
+            self.to_iphone as i64,
+        ]);
+        for row in words[4..].chunks_exact_mut(4) {
+            row[0] = -1;
         }
-        (f.SetObjectArrayElement.unwrap())(env, details, 0, text);
+        for (row, &(port, count)) in words[4..].chunks_exact_mut(4).zip(&self.syns_by_port) {
+            row[0] = port as i64;
+            row[1] = count as i32 as i64;
+            if let Some(&at) = self.last_syn_ns.get(&port) {
+                row[2] = 1;
+                row[3] = at;
+            }
+        }
+        words
     }
-    code
+    fn decode(words: &[i64]) -> Option<Self> {
+        if words.len() != 36 {
+            return None;
+        }
+        let mut traffic = Self {
+            from_iphone: words[0] as u64,
+            ipv6: words[1] as u64,
+            ipv4: words[2] as u64,
+            to_iphone: words[3] as u64,
+            ..Self::default()
+        };
+        let mut ended = false;
+        for row in words[4..].chunks_exact(4) {
+            if row[0] == -1 {
+                ended = true;
+                continue;
+            }
+            if ended || !(0..=1).contains(&row[2]) {
+                return None;
+            }
+            let port = u16::try_from(row[0]).ok()?;
+            if traffic.syns_by_port.iter().any(|entry| entry.0 == port) {
+                return None;
+            }
+            traffic
+                .syns_by_port
+                .push((port, i32::try_from(row[1]).ok()? as u32));
+            if row[2] != 0 {
+                traffic.last_syn_ns.insert(port, row[3]);
+            }
+        }
+        Some(traffic)
+    }
 }
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_receivePoll(
-    env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-) -> jbyteArray {
-    let Some(state) = rx(env, handle) else {
-        return null_mut();
-    };
-    state
-        .poll()
-        .map(|frame| byte_array(env, &frame))
-        .unwrap_or(null_mut())
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_receiveClose(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-) {
-    if handle != 0 {
-        drop(Box::from_raw(handle as *mut ReceiveCore));
+
+fn build(frame: &[u8], sequence: i32) -> Result<Vec<u8>, &'static str> {
+    if frame.is_empty() {
+        return Err("frame must not be empty");
     }
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_routeInbound(
-    env: *mut JNIEnv,
-    _class: jclass,
-    token: jlongArray,
-    frame: jbyteArray,
-) -> jintArray {
-    if peer(env, token).is_none() {
-        return null_mut();
+    if frame.len() > 0xffff - 28 {
+        return Err("frame exceeds the NTB16 length field");
     }
-    let Some(frame) = bytes(env, frame) else {
-        return null_mut();
-    };
-    let Some((mac, _)) = ipv6_payload(&frame) else {
-        return null_mut();
-    };
-    save(env, token, &[platform_core::peer_encode(mac)]);
-    if ((**env).ExceptionCheck.unwrap())(env) != 0 {
-        return null_mut();
-    }
-    int_array(env, &view(&frame).unwrap())
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_routeDestination(
-    env: *mut JNIEnv,
-    _class: jclass,
-    token: jlongArray,
-    ipv6: jbyteArray,
-    details: jlongArray,
-) -> jbyteArray {
-    let Some(peer) = peer(env, token) else {
-        return null_mut();
-    };
-    let Some(ipv6) = bytes(env, ipv6) else {
-        return null_mut();
-    };
-    let Some(output) = words(env, details) else {
-        return null_mut();
-    };
-    if output.len() != 1 {
-        bad(env);
-        return null_mut();
-    }
-    let group = multicast_mac(&ipv6);
-    save(env, details, &[group.is_some() as i64]);
-    if ((**env).ExceptionCheck.unwrap())(env) != 0 {
-        return null_mut();
-    }
-    group
-        .or(peer)
-        .map(|mac| byte_array(env, &mac))
-        .unwrap_or(null_mut())
+    let sequence = u16::try_from(sequence).map_err(|_| "sequence must fit in u16")?;
+    Ok(ntb16_build(frame, sequence, 512).unwrap())
 }

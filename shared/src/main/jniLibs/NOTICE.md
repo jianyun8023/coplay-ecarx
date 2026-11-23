@@ -66,12 +66,12 @@ screen and audio streams, owns compressed audio queues, buffered-music anchors/c
 runs the video decode loop, decodes and encodes Opus, processes PCM, plays through AAudio,
 frames/encodes RTSP and binary plists, owns PairVerify/PairSetup/SRP/MFiSAP, control/event encryption, NTP and route guidance,
 controller/VPN/wireless generations, recovery, watchdogs, AirPlay negotiation and iAP2 handshake/reporting state,
-USBMUX/Lockdown, iAP2 framing/body/link/file transfer, type130/tunnel queues and the default NCM core.
+USBMUX/Lockdown, iAP2 framing/body/link/file transfer, type130/tunnel queues and the NCM core.
 It owns audio receiver-to-renderer routing, AAC/PCM processing, output scheduling, shared call PCM/capture clocks,
 video timing/queues/codec policy, incremental playback state, hotspot address/readiness and Wi-Fi Direct retry policy,
 AirPlay info/control/video field schemas and Bonjour publication policy, HID/touch slots,
 EV/identification/PASCD/NMEA and existing HUD conversions. Platform SDK actions, hardware keys,
-Calendar/Formatter and storage remain Kotlin. The experimental native NCM USB/TUN FD fast path is attempted by default unless explicitly disabled; if it cannot start, the Java I/O adapter still uses the Rust NCM core. It is built from
+Calendar/Formatter and storage remain Kotlin. The native library forwards wired NCM packets between the USB and TUN descriptors. It is built from
 `../rust/carplay-media` (our code plus [ring 0.17.14](https://crates.io/crates/ring/0.17.14), whose ChaCha20
 and Poly1305 come from BoringSSL's assembly; [libopus](https://github.com/xiph/opus) 1.5 series, vendored through [libopus_sys 0.3.3](https://crates.io/crates/libopus_sys/0.3.3) and compiled statically with its NEON/SSE assembly; libopus_sys (MIT), jni-sys and libc).
 The C libopus and SpeexDSP are compiled into this same `.so` from vendored sources; no separate

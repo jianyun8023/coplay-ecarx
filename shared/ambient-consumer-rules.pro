@@ -148,7 +148,6 @@
 
 # USBMUX bridges return only bootstrap arrays/strings; protocol exception has a String-only ctor.
 -keep class run.jianyun.coplay.transport.NativeUsbMux { native <methods>; }
--keep class run.jianyun.coplay.transport.NativeNcm { native <methods>; }
 -keep class run.jianyun.coplay.transport.IphoneUsbException$Protocol {
     public <init>(java.lang.String);
 }

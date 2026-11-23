@@ -1,25 +1,19 @@
 package run.jianyun.coplay.transport
 
-import run.jianyun.coplay.storage.PreferenceFiles
-
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbConstants
-import android.hardware.usb.UsbRequest
-import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import run.jianyun.coplay.airplay.NativeMedia
 import run.jianyun.coplay.airplay.NativeStreamCallbacks
 import java.io.Closeable
 import java.io.IOException
-import java.nio.ByteBuffer
-import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * A blocking NCM data pipe that moves Ethernet frames as NTB16 blocks over bulk endpoints.
+ * Owns Android USB interface claims and the native NCM engine that forwards packets to the VPN.
  *
  * The caller opens the USB connection while the CarPlay configuration is already active; this
  * bridge claims only the NCM control/data interfaces and owns the connection thereafter. All
@@ -32,23 +26,17 @@ class NcmUsbBridge internal constructor(
     private val statusEndpoint: UsbEndpoint?,
     private val claimedInterfaces: List<UsbInterface>,
     descriptorHostMac: ByteArray?,
-    private val onDiagnostic: (String) -> Unit = {},
 ) : Closeable {
     init { NativeMedia.requireAvailable() }
     private val descriptorMac = descriptorHostMac?.copyOf()
     val hostMac: ByteArray? get() = descriptorMac?.copyOf()
     private val stateLock = Any()
-    private val readLock = Any()
-    private val writeLock = Any()
     private var closed = false
-    private var failure: IphoneUsbException? = null
-    private val transmit = NcmTransmitCore()
 
     /** [System.nanoTime] when the iPhone first took a frame on bulk OUT, or null while it still NAKs the pipe. */
     val linkOpenedAtNanos: Long?
         get() = synchronized(stateLock) {
             nativeEngine.takeIf { it != 0L }?.let { NativeMedia.ncmLinkOpened(it).takeIf { at -> at != 0L } }
-                ?: transmit.openedAt
         }
     // The native data path ([startNative]) while it runs; it then owns every bulk transfer.
     // Every native handle use, publication and retirement is serialized by stateLock.
@@ -56,19 +44,7 @@ class NcmUsbBridge internal constructor(
     private var nativeStarting = false
     // A full-speed link uses 64-byte packets; the short-packet pad follows the real packet size.
     private val usbPacketSize = inEndpoint.maxPacketSize.takeIf { it > 0 } ?: USB_PACKET_SIZE
-    private val readBuffer = ByteArray(READ_CHUNK_BYTES)
-    // Bulk IN uses one persistent async request: bulkTransfer() pins its byte[] in a JNI critical
-    // section for the whole wait, which blocks ART's GC thread flip and, with it, every other USB
-    // transfer (seen as ~0.8 s stalls of video and audio). A timed-out request stays queued, so no
-    // data is lost between calls. This is the only requestWait() user on this connection.
-    private val directReadBuffer = ByteBuffer.allocateDirect(READ_CHUNK_BYTES)
-    private var readRequest: UsbRequest? = null
-    private var readQueued = false
-    private val readQueuePolicy = UsbReadQueuePolicy.forCurrentPlatform()
-    private val readRequests = UsbRequestQueue(connection, "ncm-read-reaper")
-    private val traffic = NcmTrafficCounter()
     private val statusRunning = AtomicBoolean(statusEndpoint != null)
-    private val receiveCore = NcmReceiveCore(usbPacketSize)
     private val statusThread = statusEndpoint?.let { endpoint ->
         Thread({ drainStatus(endpoint) }, "ncm-status-in").apply {
             isDaemon = true
@@ -76,61 +52,18 @@ class NcmUsbBridge internal constructor(
         }
     }
 
-    /** Wraps one Ethernet frame in one NTB16 block and writes it to bulk OUT. */
-    fun send(frame: ByteArray, timeoutMillis: Int) = synchronized(writeLock) {
-        checkOpen()
-        require(timeoutMillis > 0) { "timeoutMillis must be positive" }
-        val sequence = synchronized(stateLock) {
-            checkOpenLocked()
-            transmit.nextSequence()
-        }
-        val block = Ntb16Codec.build(frame, sequence)
-        // bulkTransfer() pins `block` in a JNI critical section until it returns (see the read
-        // path above). While the phone still NAKs this pipe, every frame waited out the full
-        // timeout, and each USBMUX write of the iAP2 handshake finished only when one expired:
-        // ~2 s per step on Android 8.1–14 (#634, #335, #301). Until the phone takes its first
-        // frame, a frame that cannot go out at once is dropped, as it was after the full timeout.
-        val transferred = connection.bulkTransfer(
-            outEndpoint,
-            block,
-            block.size,
-            transmit.timeout(timeoutMillis),
-        )
-        // Before StartCarPlaySession the phone keeps the NCM data path NAKed. Android reports the
-        // resulting timeout as -1; it is not a detach and later packets must be allowed to retry.
-        val result = transmit.begin(transferred)
-        if (result[0] == 0L) {
-            if (result[1] != 0L) Log.i(IphoneCarPlayConfiguration.TAG, "ncm bulk-out not ready; retaining bridge for retry")
-            return@synchronized
-        }
-        if (result[0] == 2L) {
-            transmit.opened(System.nanoTime())
-            runCatching { onDiagnostic("NCM bulk-out ready after ${result[2]} dropped frames") }
-        }
-        val completion = transmit.finish(transferred, block.size)
-        if (completion < 0) {
-            throw IphoneUsbException.DeviceUnavailable("NCM write transferred $transferred of ${block.size} bytes")
-        }
-        traffic.sent()
-        if (completion != 0) Log.i(IphoneCarPlayConfiguration.TAG, "ncm bulk-out became ready")
-    }
-
-    /** Frames to and from the iPhone so far, for a report line; see [NcmTrafficCounter]. */
+    /** Native frame counters for connection diagnostics. */
     fun trafficSummary(airPlayPort: Int?): String = synchronized(stateLock) {
-        nativeEngine.takeIf { it != 0L }?.let { NativeMedia.ncmTraffic(it, airPlayPort ?: -1) } ?: traffic.summary(airPlayPort)
+        nativeEngine.takeIf { it != 0L }?.let { NativeMedia.ncmTraffic(it, airPlayPort ?: -1) } ?: "data path inactive"
     }
 
-    /** Whether the iPhone tried to connect to [port] at or after [sinceNanos]; see [NcmTrafficCounter]. */
+    /** Whether the iPhone tried to connect to [port] at or after [sinceNanos]. */
     fun connectionAttemptSince(port: Int, sinceNanos: Long): Boolean = synchronized(stateLock) {
         nativeEngine.takeIf { it != 0L }?.let { NativeMedia.ncmAttemptSince(it, port, sinceNanos) }
-            ?: traffic.connectionAttemptSince(port, sinceNanos)
+            ?: false
     }
 
-    /**
-     * Hands both directions of the data link to `libcarplay_media` (the default wired data path): bulk
-     * IN/OUT and [tun] then never pass through Java. Call before any [recv]: a queued Java read would take
-     * the engine's data. False when the engine cannot start; the caller then bridges in Kotlin.
-     */
+    /** Starts native USB/TUN forwarding. A failed start leaves the caller responsible for cleanup. */
     fun startNative(tun: ParcelFileDescriptor, hostMac: ByteArray, onDiagnosticLine: (String) -> Unit, onError: (Throwable) -> Unit): Boolean {
         NativeMedia.requireAvailable()
         val callbackIn = nativeCallbacks("inbound", onDiagnosticLine, onError)
@@ -142,7 +75,7 @@ class NcmUsbBridge internal constructor(
         var starting = false
         try {
             synchronized(stateLock) {
-                if (closed || readQueued || nativeStarting || nativeEngine != 0L) return false
+                if (closed || nativeStarting || nativeEngine != 0L) return false
                 nativeStarting = true
                 starting = true
                 // Duplicate while close cannot retire the connection and recycle its FD.
@@ -178,43 +111,16 @@ class NcmUsbBridge internal constructor(
 
     private fun closedState(): Boolean = synchronized(stateLock) { closed }
 
-    /**
-     * Returns the next complete Ethernet frame, or null when [timeoutMillis] elapses without one.
-     * USB reads may split or coalesce NTB blocks; this method reassembles whole blocks internally.
-     */
-    fun recv(timeoutMillis: Long): ByteArray? {
-        require(timeoutMillis > 0) { "timeoutMillis must be positive" }
-        synchronized(readLock) {
-            checkOpen()
-            pollFrame()?.let { return it }
-
-            val deadline = System.nanoTime() + timeoutMillis * NANOS_PER_MILLISECOND
-            while (true) {
-                drainFrames()
-                pollFrame()?.let { return it }
-                val remainingNanos = deadline - System.nanoTime()
-                if (remainingNanos <= 0) return null
-                val chunkLength =
-                    readChunk((remainingNanos + NANOS_PER_MILLISECOND - 1) / NANOS_PER_MILLISECOND)
-                        ?: continue
-                appendBuffered(readBuffer, chunkLength)
-            }
-        }
-    }
-
     override fun close() {
         statusRunning.set(false)
-        val (engine, requestToClose) = synchronized(stateLock) {
+        val engine = synchronized(stateLock) {
             if (closed) return
             closed = true
             val retired = nativeEngine
             nativeEngine = 0L
-            retired to readRequest
+            retired
         }
         if (engine != 0L) NativeMedia.ncmStop(engine)
-        receiveCore.close()
-        // Wakes a reader blocked in requestWait(); it then observes the closed state.
-        runCatching { requestToClose?.cancel() }
         statusThread?.let { thread ->
             thread.interrupt()
             try {
@@ -230,9 +136,7 @@ class NcmUsbBridge internal constructor(
                 // Best-effort release; the connection close below is authoritative.
             }
         }
-        readRequests.close()
         connection.close()
-        runCatching { requestToClose?.close() }
     }
 
     private fun drainStatus(endpoint: UsbEndpoint) {
@@ -267,119 +171,12 @@ class NcmUsbBridge internal constructor(
     private fun ByteArray.hex(limit: Int): String =
         take(limit).joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
-    private fun drainFrames() {
-        val detail = arrayOfNulls<String>(1)
-        var now: Long? = null
-        while (true) {
-            val action = receiveCore.step(now, detail)
-            now = null
-            when (action) {
-                0 -> return
-                1 -> now = System.nanoTime()
-                2 -> runCatching { onDiagnostic(requireNotNull(detail[0])) }
-                -1 -> throw failSession(requireNotNull(detail[0]))
-                else -> error("Unknown NCM receive action $action")
-            }
-        }
-    }
-
-    private fun appendBuffered(source: ByteArray, length: Int) = receiveCore.append(source, length)
-
-    private fun pollFrame(): ByteArray? = receiveCore.poll()?.also(traffic::received)
-
-    private fun readChunk(timeoutMillis: Long): Int? {
-        checkOpen()
-        var acceptedFallback: UsbReadQueueResult? = null
-        val request = try {
-            // Publish and queue atomically with close(), so detach cannot miss a new request.
-            synchronized(stateLock) {
-                checkOpenLocked()
-                check(!nativeStarting && nativeEngine == 0L) { "NCM native receiver owns bulk IN" }
-                val current = readRequest ?: UsbRequest().also {
-                    if (!it.initialize(connection, inEndpoint)) {
-                        it.close()
-                        throw failSession("Android could not initialize the NCM read request")
-                    }
-                    readRequest = it
-                }
-                if (!readQueued) {
-                    directReadBuffer.clear()
-                    val queued = readQueuePolicy.queue(directReadBuffer, ::checkOpenLocked) { readRequests.queue(current, it) }
-                    if (!queued.queued) throw failSession(
-                        "Android could not queue the NCM read request (api=${Build.VERSION.SDK_INT} " +
-                            "endpoint=${describeUsbEndpoint(inEndpoint)} firstBytes=${queued.firstBytes} " +
-                            "fallbackBytes=${queued.fallbackBytes ?: "not_attempted"})",
-                    )
-                    readQueued = true
-                    if (queued.fallbackBytes != null) acceptedFallback = queued
-                }
-                current
-            }
-        } catch (error: RuntimeException) {
-            throw failSession("NCM read failed", error)
-        }
-        // Emit outside stateLock; diagnostic callbacks must not affect queue or close behavior.
-        acceptedFallback?.let { queued ->
-            runCatching {
-                onDiagnostic(
-                    "NCM read queue compatibility fallback api=${Build.VERSION.SDK_INT} " +
-                        "endpoint=${describeUsbEndpoint(inEndpoint)} firstBytes=${queued.firstBytes} " +
-                        "fallbackBytes=${queued.fallbackBytes}",
-                )
-            }
-        }
-        try {
-            val completed = try {
-                readRequests.await(timeoutMillis.coerceAtLeast(1))
-            } catch (_: TimeoutException) {
-                // Nothing arrived yet; the request stays queued for the next call. USBMUX owns
-                // authoritative detach/failure detection for the same phone.
-                return null
-            } ?: throw failSession("Android returned no NCM read request")
-            if (completed !== request) throw failSession("Android completed an unexpected NCM request")
-            readQueued = false
-            val transferred = directReadBuffer.position()
-            if (transferred <= 0) return null
-            directReadBuffer.flip()
-            directReadBuffer.get(readBuffer, 0, transferred)
-            return transferred
-        } catch (error: IphoneUsbException) {
-            throw error
-        } catch (error: RuntimeException) {
-            throw failSession("NCM read failed", error)
-        }
-    }
-
-    private fun failSession(message: String, cause: Throwable? = null): IphoneUsbException.DeviceUnavailable {
-        val error = IphoneUsbException.DeviceUnavailable(message, cause)
-        synchronized(stateLock) {
-            if (failure == null) failure = error
-        }
-        return error
-    }
-
-    private fun checkOpen() {
-        synchronized(stateLock) { checkOpenLocked() }
-    }
-
-    private fun checkOpenLocked() {
-        failure?.let { throw it }
-        if (closed) throw IphoneUsbException.DeviceUnavailable("NCM bridge is closed")
-    }
-
     companion object {
-        /** The app's preferences file and the key of the native wired data path (enabled unless explicitly disabled). */
-        const val NATIVE_DATA_PATH_PREFS = PreferenceFiles.SETTINGS
-        const val NATIVE_DATA_PATH_KEY = "native_wired_data_path"
-
-        private const val READ_CHUNK_BYTES = 32 * 1024
         private const val USB_PACKET_SIZE = 512
         internal const val USB_SETUP_ATTEMPTS = 5
         private const val USB_SETUP_RETRY_MILLIS = 100L
         private const val STATUS_POLL_TIMEOUT_MILLIS = 20
         private const val STATUS_POLL_INTERVAL_MILLIS = 500L
-        internal const val NOT_READY_WRITE_TIMEOUT_MILLIS = 20
-        private const val NANOS_PER_MILLISECOND = 1_000_000L
 
         /**
          * Retries a USB setup call that a vendor kernel can lose to its own cdc_ncm driver, which may
@@ -401,7 +198,6 @@ class NcmUsbBridge internal constructor(
         fun open(
             connection: UsbDeviceConnection,
             function: NcmFunctionDiscovery.NcmFunction,
-            onDiagnostic: (String) -> Unit = {},
         ): NcmUsbBridge {
             val claimed = ArrayList<UsbInterface>(2)
             try {
@@ -464,7 +260,6 @@ class NcmUsbBridge internal constructor(
                     function.statusIn,
                     claimed,
                     descriptorHostMac,
-                    onDiagnostic,
                 )
             } catch (error: Throwable) {
                 for (usbInterface in claimed.asReversed()) {
