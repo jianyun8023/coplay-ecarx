@@ -77,8 +77,11 @@
 | 桌面启动批次 | 桌面首次 resume 后发 `com.ecarx.intent.action.EAS_LAUNCH_BAT_0ST`，之后批次陆续启动（含 `ecarx.xsf.inputservice`） | 接收广播后再打开 CarPlay | `EcarxLauncherStartup` | 实车 2026-11-06 / 11-07 |
 | 启动采样开机标识 | `Settings.Global.BOOT_COUNT`（只读）+ 进程 PID + controller owner + generation | 区分跨开机、进程重启及连接代次；读不到开机标识时仅保留原始事件 | `CarPlayStartupTimeline` | Robolectric；待实车 |
 | 音量 | `dumpsys car_service`：组 0 媒体、组 1 导航，每级 150 mB，-4800（0 级）到 +1050（39 级） | 读 `Settings.Global` | `CarNavigationVolume` | 实车 2026-11-07 |
-| 首屏车况（油量／续航／总里程） | `Car.create(context)`／`ICar.getSensorManager()` → `ISensor` 的 `1050112`（`SENSOR_TYPE_FUEL_LEVEL`，单位 mL ÷ 1000 → L）、`1050624`（`SENSOR_TYPE_ENDURANCE_MILEAGE`，km）、`1050368`（`SENSOR_TYPE_ODOMETER`，km）；`isSensorSupported` 为 `active` 后读取／订阅 `RATE_NORMAL(3)` | 纯反射后台线程只读，不引入 vendor JAR；NaN／负值／`Float.MIN_VALUE` 显示 `--` | `HomeVehicleTelemetry` | 2026-11-21 实车探针已确认 active；首屏卡片待实车复核 |
-| 首屏胎压（TPMS） | `TPMS.create(context)` → `isTirePressureCalibrationSupported(MODE_DTPMS=1)` 为 `active` 后读 `getTireState(1..4)`（`getPressure()` kPa、`getTireWarning()`、`hasPressureWarning()`）并订阅 `ITireStateMonitor` | 纯反射后台线程只读；仅作为首屏可选扩展项，未返回时显示 `-- kPa` | `HomeVehicleTelemetry` | 源码与原车 `VehicleOverviewView` 确认；待实车复核 |
+| 首屏车况（油量／续航／总里程） | `Car.create(context)`／`ICar.getSensorManager()` → `ISensor` 的 `1050112`（`SENSOR_TYPE_FUEL_LEVEL`，单位 mL ÷ 1000 → L）、`1050624`（`SENSOR_TYPE_ENDURANCE_MILEAGE`，km）、`1050368`（`SENSOR_TYPE_ODOMETER`，km）；`isSensorSupported` 为 `active` 后读取，使用默认速率订阅 | 纯反射后台线程只读，不引入 vendor JAR；NaN／负值／`Float.MIN_VALUE` 显示 `--` | `HomeVehicleTelemetry` | 2026-11-21 实车探针已确认 active；首屏卡片待实车复核 |
+| 首屏低油量提示 | `ISensor.SENSOR_TYPE_WARN_FUEL_RED`（3145984）在 active 时读取 `getSensorEvent`，仅 `ISensorEvent.WARNING_ON`（3145729）显示告警。原车通过 PaDiFuLvlLoWarn 提供状态 | 监听 onSensorEventChanged，不按升数或续航估算 | `HomeVehicleTelemetry` | 753 版 SensorImpl、SensorListener 源码确认，待实车核对 |
+| 距下次保养里程 | `IVirtualSensor.TYPE_MAINTENANCE_MILEAGE`（4206592）映射 PaDiDstToSrv，active 时读取 getSensorLatestValue。SensorPaUtil 对空数据或超出 0–32000 的数据也返回 0 | 总里程卡仅补充有效正数，不根据 0 判断保养到期 | `HomeVehicleTelemetry` | 753 版 SensorImpl、SensorPaUtil 源码确认，待实车核对 |
+| 12V 蓄电池电压 | 已核对 753 的 AdaptAPI 传感器实现与实车 CarService 采集，尚无经确认的低压电瓶电压属性。BliHvBattLevelIndicationIhu 是高压电池电量百分比 | 不以 Android BatteryService 的 voltage 作为车辆电压 | 首屏车况 | 2026-11-08 原车 dcy11_a1 电池服务 present=false、voltage=0，2026-11-23 一加 3 测试机该服务读数为 4000 mV |
+| 首屏胎压（TPMS） | `TPMS.create(context)` → `isTirePressureCalibrationSupported(MODE_DTPMS=1)` 为 `active` 后读 `getTireState(1..4)`（`getPressure()` kPa、`getTireWarning()`、`hasPressureWarning()`）并订阅 `ITireStateMonitor` | 纯反射后台线程只读；按原车轮位（左前 1、右前 3、左后 2、右后 4）显示各轮 kPa 和告警，缺失读数在对应轮位显示 `--` | `HomeVehicleTelemetry` | 源码与原车 `VehicleOverviewView` 确认；待实车复核 |
 
 ## 4. 固件与第三方行为（已确认的坑）
 

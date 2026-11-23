@@ -87,7 +87,8 @@ class HomeVehicleTelemetryTest {
         assertEquals("-- km", HomeVehicleTelemetry.formatTile(context, HomeVehicleMetric.RANGE, empty, true).value)
         assertEquals("-- km", HomeVehicleTelemetry.formatTile(context, HomeVehicleMetric.ODOMETER, empty, true).value)
         assertEquals("-- km/h", HomeVehicleTelemetry.formatTile(context, HomeVehicleMetric.SPEED_GEAR, empty, true).value)
-        assertEquals("-- kPa", HomeVehicleTelemetry.formatTile(context, HomeVehicleMetric.TIRE_PRESSURE, empty, true).value)
+        val emptyTires = HomeVehicleTelemetry.formatTile(context, HomeVehicleMetric.TIRE_PRESSURE, empty, true)
+        assertEquals(context.getString(R.string.home_vehicle_tires_unavailable), emptyTires.detail)
 
         val live = HomeVehicleTelemetry.Snapshot(
             fuelLiters = 39.4f,
@@ -101,16 +102,22 @@ class HomeVehicleTelemetryTest {
                 HomeVehicleTelemetry.DOOR_PASSENGER to true,
             ),
             tires = mapOf(
-                1 to HomeVehicleTelemetry.TireReading(1, 240f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
-                3 to HomeVehicleTelemetry.TireReading(3, 245f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
+                1 to HomeVehicleTelemetry.TireReading(240f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
+                3 to HomeVehicleTelemetry.TireReading(245f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
             ),
         )
         val fuel = HomeVehicleTelemetry.formatTile(context, HomeVehicleMetric.FUEL_LEVEL, live, true)
         assertEquals("39.4 L", fuel.value)
         assertEquals(HomeVehicleTelemetry.Tone.ACCENT, fuel.tone)
 
+        val zeroFuel = HomeVehicleTelemetry.formatTile(context, HomeVehicleMetric.FUEL_LEVEL, live.copy(fuelLiters = 0f), true)
+        assertEquals("0.0 L", zeroFuel.value)
+        assertEquals("", zeroFuel.detail)
+        val odometer = HomeVehicleTelemetry.formatTile(context, HomeVehicleMetric.ODOMETER,
+            live.copy(serviceDistanceKm = 5200f), true)
+        assertEquals(context.getString(R.string.home_vehicle_service_distance, "5,200"), odometer.detail)
         val lowFuel = HomeVehicleTelemetry.formatTile(
-            context, HomeVehicleMetric.FUEL_LEVEL, live.copy(fuelLiters = 5.2f), true,
+            context, HomeVehicleMetric.FUEL_LEVEL, live.copy(fuelLiters = null, lowFuelWarning = true), true,
         )
         assertEquals(HomeVehicleTelemetry.Tone.WARNING, lowFuel.tone)
 
@@ -124,26 +131,42 @@ class HomeVehicleTelemetryTest {
         assertEquals(HomeVehicleTelemetry.Tone.WARNING, doorsOpen.tone)
         assertTrue(doorsOpen.value.contains(context.getString(R.string.home_vehicle_door_passenger)))
 
-        val doorsClosed = HomeVehicleTelemetry.formatTile(
+        val partialDoors = HomeVehicleTelemetry.formatTile(
             context, HomeVehicleMetric.DOORS, live.copy(doorsOpen = mapOf(HomeVehicleTelemetry.DOOR_DRIVER to false)), true,
         )
+        assertEquals("--", partialDoors.value)
+        assertEquals(HomeVehicleTelemetry.Tone.NEUTRAL, partialDoors.tone)
+        assertEquals(context.getString(R.string.home_vehicle_doors_reported, 1, 5), partialDoors.detail)
+        val allClosed = listOf(HomeVehicleTelemetry.DOOR_DRIVER, HomeVehicleTelemetry.DOOR_DRIVER_REAR,
+            HomeVehicleTelemetry.DOOR_PASSENGER, HomeVehicleTelemetry.DOOR_PASSENGER_REAR,
+            HomeVehicleTelemetry.DOOR_TAILGATE).associateWith { false }
+        val doorsClosed = HomeVehicleTelemetry.formatTile(context, HomeVehicleMetric.DOORS,
+            live.copy(doorsOpen = allClosed), true)
         assertEquals(HomeVehicleTelemetry.Tone.SUCCESS, doorsClosed.tone)
         assertEquals(context.getString(R.string.home_vehicle_doors_all_closed), doorsClosed.value)
 
         val tiresOk = HomeVehicleTelemetry.formatTile(context, HomeVehicleMetric.TIRE_PRESSURE, live, true)
-        assertEquals("240–245 kPa", tiresOk.value)
-        assertEquals(HomeVehicleTelemetry.Tone.SUCCESS, tiresOk.tone)
+        assertTrue(tiresOk.value.contains("${context.getString(R.string.home_vehicle_wheel_fl)} 240 kPa"))
+        assertTrue(tiresOk.value.contains("${context.getString(R.string.home_vehicle_wheel_fr)} 245 kPa"))
+        assertTrue(tiresOk.value.contains("${context.getString(R.string.home_vehicle_wheel_rl)} ${context.getString(R.string.home_vehicle_signal_unavailable)}"))
+        assertEquals(HomeVehicleTelemetry.Tone.NEUTRAL, tiresOk.tone)
+        assertEquals(context.getString(R.string.home_vehicle_tires_reported, 2), tiresOk.detail)
+        val complete = (1..4).associateWith { HomeVehicleTelemetry.TireReading(240f, 0, false) }
+        val allTires = HomeVehicleTelemetry.formatTile(context, HomeVehicleMetric.TIRE_PRESSURE, live.copy(tires = complete), true)
+        assertEquals(HomeVehicleTelemetry.Tone.SUCCESS, allTires.tone)
+        assertEquals(context.getString(R.string.home_vehicle_tire_normal), allTires.detail)
 
         val tiresAlarm = HomeVehicleTelemetry.formatTile(
             context,
             HomeVehicleMetric.TIRE_PRESSURE,
             live.copy(
                 tires = mapOf(
-                    1 to HomeVehicleTelemetry.TireReading(1, 180f, HomeVehicleTelemetry.TIRE_WARN_HARD, true),
+                    1 to HomeVehicleTelemetry.TireReading(180f, HomeVehicleTelemetry.TIRE_WARN_HARD, true),
                 ),
             ),
             true,
         )
         assertEquals(HomeVehicleTelemetry.Tone.DANGER, tiresAlarm.tone)
+        assertTrue(tiresAlarm.detail.contains(context.getString(R.string.home_vehicle_wheel_fl)))
     }
 }

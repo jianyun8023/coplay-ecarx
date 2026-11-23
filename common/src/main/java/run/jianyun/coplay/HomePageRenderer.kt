@@ -49,16 +49,6 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
         onCarHome = {
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
         },
-        onSettingsCategory = { category ->
-            page = "settings"
-            settingsCategory = category
-            render()
-        },
-        onQuickSettings = {
-            page = "settings"
-            settingsCategory = SettingsCategory.VEHICLE
-            render()
-        },
         onReturnToCarPlay = { if (CarPlayBackgroundSession.hasSession()) openProjection() },
         onMediaCommand = { command -> CarPlayMediaSession.dispatchUiMediaCommand(command) },
         onCustomizeVehicle = { homeVehicle.openPicker() },

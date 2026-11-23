@@ -37,8 +37,6 @@ internal object CoPlayTokens {
         fun instrumentText(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF0B1425.toInt() else 0xFFF4F7FD.toInt()
         fun instrumentUnit(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF465572.toInt() else 0xFFCFD9E6.toInt()
         fun instrumentSuccess(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF008A52.toInt() else 0xFF28E587.toInt()
-        fun instrumentFuelFill(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF00A666.toInt() else 0xFF1BDD80.toInt()
-        fun instrumentTrack(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFFD1DBEE.toInt() else 0xFF23354C.toInt()
 
         fun dashboard(palette: CoPlayPalette): CoPlayPalette =
             if (palette.systemBarIconsAreDark) dayDashboard else nightDashboard
@@ -75,7 +73,8 @@ internal object CoPlayTokens {
         const val vehicleStatus = 44f
         const val vehicleLabel = 24f
         const val vehicleNote = 26f
-        const val quickAction = 26f
+        const val tireValue = 34f
+        const val tireValueMinimum = 16
         const val gearBadge = 27f
         const val heroTransport = 27f
     }
@@ -148,11 +147,8 @@ internal object CoPlayTokens {
         const val infoRow = 76
         const val statusDot = 18
         const val accentDot = 12
-        const val quickActionBand = 76
-        const val navRow = 408
-        const val quickActionItem = 64
-        const val quickActionDivider = 28
-        const val vehicleBand = 288
+        const val navRow = 456
+        const val vehicleBand = 304
         const val vehicleHeader = 88
         const val navHeroBox = 72
         const val artwork = 124
@@ -162,7 +158,8 @@ internal object CoPlayTokens {
         const val mediaPrimaryButton = 84
         const val laneStrip = 56
         const val progress = 14
-        const val vehicleProgress = 20
+        const val tireCarWidth = 52
+        const val tireDiagramHeight = 96
         const val vehicleShield = 88
         const val vehicleGear = 46
         const val divider = 1

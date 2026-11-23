@@ -47,16 +47,22 @@ class EcarxVehicleSignalProbe(
         val intType = Int::class.javaPrimitiveType!!
         var car: Any? = null
         var manager: Any? = null
+        fun availableValue(event: Any): Any? = if (event.javaClass.getMethod("getStatus").invoke(event) == 0) {
+            event.javaClass.getMethod("getValue").invoke(event)
+        } else null
         val listener = EcarxDimApi.proxy(listenerType, "EcarxVehicleSignalListener") { method, args ->
             when (method) {
                 "onChangeEvent" -> args?.firstOrNull()?.let { event ->
                     val id = runCatching { event.javaClass.getMethod("getPropertyId").invoke(event) as? Int }.getOrNull()
-                    val value = runCatching { event.javaClass.getMethod("getValue").invoke(event) }.getOrNull()
+                    val value = runCatching { availableValue(event) }.getOrNull()
                     diagnostic("Vehicle signal ${nameOf(id)} changed raw=${render(value)}")
                     if (id != null) onValue(id, value)
                 }
-                "onErrorEvent" -> diagnostic("Vehicle signal ${nameOf(args?.firstOrNull() as? Int)} error " +
-                    "area=${args?.getOrNull(1)}")
+                "onErrorEvent" -> {
+                    val id = args?.firstOrNull() as? Int
+                    diagnostic("Vehicle signal ${nameOf(id)} error area=${args?.getOrNull(1)}")
+                    if (id != null) onValue(id, null)
+                }
             }
             null
         }
@@ -72,7 +78,7 @@ class EcarxVehicleSignalProbe(
                 Float::class.javaPrimitiveType)
             for (signal in SIGNALS) {
                 val current = runCatching { read.invoke(properties, signal.type, signal.id, 0) }
-                    .map { value -> value?.let { runCatching { it.javaClass.getMethod("getValue").invoke(it) }.getOrNull() } }
+                    .mapCatching { event -> event?.let(::availableValue) }
                 diagnostic("Vehicle signal ${signal.name} current " +
                     current.fold({ "raw=${render(it)}" }, { "failed: ${describe(it)}" }))
                 current.getOrNull()?.let { onValue(signal.id, it) }
@@ -84,6 +90,7 @@ class EcarxVehicleSignalProbe(
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) = attach()
             override fun onServiceDisconnected(name: ComponentName?) {
                 manager = null
+                SIGNALS.forEach { onValue(it.id, null) }
                 diagnostic("Vehicle signal probe: car service disconnected")
             }
         }

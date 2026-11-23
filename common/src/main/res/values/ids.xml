@@ -103,6 +103,9 @@
     <item name="tileMetricIcon" type="id" />
     <item name="tileReading" type="id" />
     <item name="tileReadingSpacer" type="id" />
+    <item name="tileTireDiagram" type="id" />
+    <item name="tileTireCar" type="id" />
+    <item name="tileTireUnit" type="id" />
     <item name="tileUnit" type="id" />
     <item name="tileValue" type="id" />
     <item name="vehicleCardSurface" type="id" />
@@ -115,7 +118,7 @@
     <item name="vehicleTile1" type="id" />
     <item name="vehicleTile2" type="id" />
     <item name="vehicleTile3" type="id" />
-    <item name="homeQuickActions" type="id" />
+    <item name="vehiclePowerState" type="id" />
     <item name="homeDeviceSummary" type="id" />
     <item name="homeDeviceIdentityChip" type="id" />
 </resources>

@@ -19,7 +19,7 @@ The Home page is built with native Android Views composed in Kotlin. The current
 - `CoPlayTheme` resolves the shared palette and persists appearance changes. The existing host
   appearance lifecycle rebuilds the view tree, restores focus and binds the current snapshots.
 - `HomeCockpitScreen` owns the measured viewport, column proportions and row heights.
-  `HomeHeader`, `ConnectionCard`, `NavigationCard`, `MediaCard`, `QuickActionBar` and
+  `HomeHeader`, `ConnectionCard`, `NavigationCard`, `MediaCard` and
   `VehicleCard` own their contents. Pass callbacks when constructing the screen. The activity
   connects them to existing actions and state sources.
 - `HomeKit` supplies native layout and control primitives. `CoPlayArtwork` composes theme-specific materials and vehicle artwork. Preserve view IDs in `res/values/ids.xml` when changing composition.

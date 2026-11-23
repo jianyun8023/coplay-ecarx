@@ -39,15 +39,34 @@ internal class HomeVehicleTelemetry(
         val value: String,
         val detail: String,
         val tone: Tone = Tone.NEUTRAL,
-        val available: Boolean = true,
     )
 
+    internal enum class TirePosition(val sensorId: Int, val labelRes: Int) {
+        FRONT_LEFT(1, R.string.home_vehicle_wheel_fl),
+        FRONT_RIGHT(3, R.string.home_vehicle_wheel_fr),
+        REAR_LEFT(2, R.string.home_vehicle_wheel_rl),
+        REAR_RIGHT(4, R.string.home_vehicle_wheel_rr),
+    }
+
+    internal enum class TireAlert(val labelRes: Int, val tone: Tone) {
+        PRESSURE(R.string.home_vehicle_tire_alarm, Tone.DANGER),
+        CHECK(R.string.home_vehicle_tire_attention, Tone.WARNING),
+        SENSOR(R.string.home_vehicle_tire_fault, Tone.WARNING),
+    }
+
     internal data class TireReading(
-        val tireId: Int,
         val pressureKpa: Float?,
-        val warningLevel: Int,
-        val pressureWarning: Boolean,
-    )
+        val warningLevel: Int?,
+        val pressureWarning: Boolean?,
+    ) {
+        val kpa: Int? get() = pressureKpa?.roundToInt()
+        val alert: TireAlert? get() = when {
+            warningLevel == TIRE_WARN_HARD || pressureWarning == true -> TireAlert.PRESSURE
+            warningLevel == TIRE_WARN_FAULT -> TireAlert.SENSOR
+            warningLevel == TIRE_WARN_SOFT -> TireAlert.CHECK
+            else -> null
+        }
+    }
 
     internal data class Snapshot(
         val fuelLiters: Float? = null,
@@ -58,6 +77,8 @@ internal class HomeVehicleTelemetry(
         val usageMode: Int? = null,
         val doorsOpen: Map<Int, Boolean> = emptyMap(),
         val tires: Map<Int, TireReading> = emptyMap(),
+        val lowFuelWarning: Boolean = false,
+        val serviceDistanceKm: Float? = null,
     )
 
     internal class Worker(val handler: Handler, val quit: () -> Unit)
@@ -70,7 +91,6 @@ internal class HomeVehicleTelemetry(
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
     private var run: Run? = null
-    @Volatile private var latest = Snapshot()
 
     private class Run(worker: Worker) {
         val handler = worker.handler
@@ -88,8 +108,6 @@ internal class HomeVehicleTelemetry(
         var signalProbe: EcarxVehicleSignalProbe? = null
         var snapshot = Snapshot()
     }
-
-    fun current(): Snapshot = latest
 
     @Synchronized
     fun start() {
@@ -133,7 +151,6 @@ internal class HomeVehicleTelemetry(
         val next = transform(active.snapshot)
         if (next == active.snapshot) return
         active.snapshot = next
-        latest = next
         mainHandler.post {
             if (isCurrent(active)) onSnapshot(next)
         }
@@ -154,17 +171,17 @@ internal class HomeVehicleTelemetry(
             val listener = proxy(listenerType, "CoPlayHomeVehicleSensor") { method, args ->
                 val sensorType = args?.firstOrNull() as? Int
                 if (sensorType != null && sensorType in WATCHED_SENSORS &&
-                    (method == "onSensorValueChanged" || method == "onSensorSupportChanged")
+                    (method == "onSensorValueChanged" || method == "onSensorSupportChanged" || method == "onSensorEventChanged")
                 ) {
-                    post(active) { readAllSensors(active) }
+                    post(active) { if (active.carConnected) readSensors(active, sensorType) }
                 }
                 null
             }
             active.sensorListener = listener
             val sensorInterface = Class.forName(SENSOR)
-            val register = sensorInterface.getMethod("registerListener", listenerType, INT, INT)
+            val register = sensorInterface.getMethod("registerListener", listenerType, INT)
             for (sensorType in WATCHED_SENSORS) {
-                runCatching { register.invoke(sensorManager, listener, sensorType, RATE_NORMAL) }
+                runCatching { register.invoke(sensorManager, listener, sensorType) }
             }
             val connectType = Class.forName(CONNECT)
             if (connectType.isInstance(vehicle)) {
@@ -172,44 +189,52 @@ internal class HomeVehicleTelemetry(
                 val watcher = proxy(watcherType, "CoPlayHomeVehicleConn") { method, _ ->
                     post(active) {
                         active.carConnected = method == "onConnected"
-                        if (active.carConnected) readAllSensors(active)
+                        if (active.carConnected) readSensors(active)
+                        else publish(active) {
+                            it.copy(fuelLiters = null, rangeKm = null, odometerKm = null, speedKmh = null,
+                                lowFuelWarning = false, serviceDistanceKm = null)
+                        }
                     }
                     null
                 }
                 connectType.getMethod("registerConnectWatcher", watcherType).invoke(vehicle, watcher)
             } else {
                 active.carConnected = true
-                readAllSensors(active)
+                readSensors(active)
             }
         }.onFailure {
             Log.i(TAG, "AdaptAPI sensors unavailable: ${it.cause?.message ?: it.message}")
         }
     }
 
-    private fun readAllSensors(active: Run) {
+    private fun readSensors(active: Run, changedType: Int? = null) {
         val sensors = active.sensors ?: return
         val sensorInterface = runCatching { Class.forName(SENSOR) }.getOrNull() ?: return
         val isSupported = runCatching { sensorInterface.getMethod("isSensorSupported", INT) }.getOrNull() ?: return
         val latestValue = runCatching { sensorInterface.getMethod("getSensorLatestValue", INT) }.getOrNull() ?: return
-
-        fun readFloat(type: Int): Float? = runCatching {
-            if (isSupported.invoke(sensors, type)?.toString() != "active") null
-            else (latestValue.invoke(sensors, type) as? Number)?.toFloat()
-        }.getOrNull()
-
-        val fuelLiters = parseFuelLiters(readFloat(SENSOR_TYPE_FUEL_LEVEL))
-        val rangeKm = parseNonNegativeFloat(readFloat(SENSOR_TYPE_ENDURANCE_MILEAGE))
-        val odometerKm = parseNonNegativeFloat(readFloat(SENSOR_TYPE_ODOMETER))
-        val speedKmh = parseSpeedKmh(readFloat(SENSOR_TYPE_CAR_SPEED))
-
-        publish(active) { prev ->
-            prev.copy(
-                fuelLiters = fuelLiters,
-                rangeKm = rangeKm,
-                odometerKm = odometerKm,
-                speedKmh = speedKmh,
-            )
+        var next = active.snapshot
+        for (type in WATCHED_SENSORS) {
+            if (changedType != null && changedType != type) continue
+            val supported = runCatching { isSupported.invoke(sensors, type)?.toString() == "active" }.getOrDefault(false)
+            if (type == SENSOR_TYPE_WARN_FUEL_RED) {
+                val warning = supported && runCatching {
+                    sensorInterface.getMethod("getSensorEvent", INT).invoke(sensors, type) == WARNING_ON
+                }.getOrDefault(false)
+                next = next.copy(lowFuelWarning = warning)
+                continue
+            }
+            val raw = if (supported) runCatching { (latestValue.invoke(sensors, type) as? Number)?.toFloat() }.getOrNull() else null
+            next = when (type) {
+                SENSOR_TYPE_FUEL_LEVEL -> next.copy(fuelLiters = parseFuelLiters(raw))
+                SENSOR_TYPE_ENDURANCE_MILEAGE -> next.copy(rangeKm = parseNonNegativeFloat(raw))
+                SENSOR_TYPE_ODOMETER -> next.copy(odometerKm = parseNonNegativeFloat(raw))
+                SENSOR_TYPE_CAR_SPEED -> next.copy(speedKmh = parseSpeedKmh(raw))
+                // The vendor also returns zero when the underlying service-distance payload is missing.
+                TYPE_MAINTENANCE_MILEAGE -> next.copy(serviceDistanceKm = parseNonNegativeFloat(raw)?.takeIf { it > 0f && it <= 32_000f })
+                else -> next
+            }
         }
+        publish(active) { next }
     }
 
     private fun openTpms(active: Run) {
@@ -223,7 +248,7 @@ internal class HomeVehicleTelemetry(
             active.tpms = tpms
             val monitorType = Class.forName("$TPMS_CLASS\$ITireStateMonitor")
             val monitor = proxy(monitorType, "CoPlayHomeTpms") { method, _ ->
-                if (method == "onTireStateChanged") post(active) { readTpms(active) }
+                if (method == "onTireStateChanged") post(active) { if (active.tpmsConnected) readTpms(active) }
                 null
             }
             active.tpmsMonitor = monitor
@@ -235,6 +260,7 @@ internal class HomeVehicleTelemetry(
                     post(active) {
                         active.tpmsConnected = method == "onConnected"
                         if (active.tpmsConnected) readTpms(active)
+                        else publish(active) { it.copy(tires = emptyMap()) }
                     }
                     null
                 }
@@ -261,19 +287,20 @@ internal class HomeVehicleTelemetry(
         }
         val getTireState = runCatching { tpmsType.getMethod("getTireState", INT) }.getOrNull() ?: return
         val readings = linkedMapOf<Int, TireReading>()
-        for (tireId in TIRE_IDS) {
+        for (position in TirePosition.entries) {
+            val tireId = position.sensorId
             val state = runCatching { getTireState.invoke(tpms, tireId) }.getOrNull() ?: continue
             val stateClass = state.javaClass
             val pressure = parseNonNegativeFloat(
                 runCatching { (stateClass.getMethod("getPressure").invoke(state) as? Number)?.toFloat() }.getOrNull(),
             )
             val warnLevel = runCatching {
-                (stateClass.getMethod("getTireWarning").invoke(state) as? Number)?.toInt() ?: TIRE_WARN_NONE
-            }.getOrDefault(TIRE_WARN_NONE)
+                (stateClass.getMethod("getTireWarning").invoke(state) as? Number)?.toInt()
+            }.getOrNull()
             val pressureWarn = runCatching {
-                stateClass.getMethod("hasPressureWarning").invoke(state) == true
-            }.getOrDefault(false)
-            readings[tireId] = TireReading(tireId, pressure, warnLevel, pressureWarn)
+                stateClass.getMethod("hasPressureWarning").invoke(state) as? Boolean
+            }.getOrNull()
+            readings[tireId] = TireReading(pressure, warnLevel, pressureWarn)
         }
         publish(active) { it.copy(tires = readings) }
     }
@@ -350,14 +377,16 @@ internal class HomeVehicleTelemetry(
                     when (propertyId) {
                         EcarxVehicleSignalProbe.USAGE_MODE -> {
                             val mode = rawValue as? Int
-                            publish(active) { it.copy(usageMode = mode) }
+                            if (mode != active.snapshot.usageMode) {
+                                publish(active) { it.copy(usageMode = mode) }
+                                if (active.tpmsConnected) readTpms(active)
+                            }
                         }
                         in DOOR_IDS -> {
                             val open = MusicPause.doorOpen(rawValue as? ByteArray)
-                            if (open != null) {
-                                publish(active) { prev ->
-                                    prev.copy(doorsOpen = prev.doorsOpen + (propertyId to open))
-                                }
+                            publish(active) { prev ->
+                                prev.copy(doorsOpen = if (open == null) prev.doorsOpen - propertyId
+                                    else prev.doorsOpen + (propertyId to open))
                             }
                         }
                     }
@@ -439,7 +468,9 @@ internal class HomeVehicleTelemetry(
         internal const val SENSOR_TYPE_FUEL_LEVEL = 1050112
         internal const val SENSOR_TYPE_ODOMETER = 1050368
         internal const val SENSOR_TYPE_ENDURANCE_MILEAGE = 1050624
-        private const val RATE_NORMAL = 3
+        private const val SENSOR_TYPE_WARN_FUEL_RED = 3145984
+        private const val WARNING_ON = 3145729
+        private const val TYPE_MAINTENANCE_MILEAGE = 4206592
         private const val GEAR_PROPERTY = 289408000
 
         internal const val TPMS_MODE_DTPMS = 1
@@ -447,7 +478,6 @@ internal class HomeVehicleTelemetry(
         internal const val TIRE_WARN_SOFT = 1
         internal const val TIRE_WARN_HARD = 2
         internal const val TIRE_WARN_FAULT = 3
-        internal val TIRE_IDS = intArrayOf(1, 3, 2, 4)
 
         internal const val DOOR_DRIVER = EcarxVehicleSignalProbe.DOOR_DRIVER
         internal const val DOOR_DRIVER_REAR = 560993301
@@ -463,6 +493,8 @@ internal class HomeVehicleTelemetry(
             SENSOR_TYPE_ENDURANCE_MILEAGE,
             SENSOR_TYPE_ODOMETER,
             SENSOR_TYPE_CAR_SPEED,
+            SENSOR_TYPE_WARN_FUEL_RED,
+            TYPE_MAINTENANCE_MILEAGE,
         )
 
         /** AdaptAPI fuel level is reported in mL (e.g. 39400 -> 39.4 L). */
@@ -496,36 +528,23 @@ internal class HomeVehicleTelemetry(
         ): TileDisplay = when (metric) {
             HomeVehicleMetric.FUEL_LEVEL -> {
                 val liters = snapshot.fuelLiters
-                if (liters == null) {
-                    TileDisplay(metric, "-- L", context.getString(R.string.home_vehicle_signal_unavailable), available = false)
-                } else {
-                    val value = String.format(Locale.getDefault(), "%.1f L", liters)
-                    val lowFuel = liters <= 8.0f
-                    TileDisplay(
-                        metric = metric,
-                        value = value,
-                        detail = if (lowFuel) context.getString(R.string.home_vehicle_fuel_low)
-                        else context.getString(R.string.home_vehicle_fuel_normal),
-                        tone = if (lowFuel) Tone.WARNING else Tone.ACCENT,
-                    )
+                val detail = when {
+                    snapshot.lowFuelWarning -> context.getString(R.string.home_vehicle_fuel_low)
+                    liters == null -> context.getString(R.string.home_vehicle_signal_unavailable)
+                    else -> ""
                 }
+                TileDisplay(metric, liters?.let { String.format(Locale.getDefault(), "%.1f L", it) } ?: "-- L", detail,
+                    tone = when {
+                        snapshot.lowFuelWarning -> Tone.WARNING
+                        liters != null -> Tone.ACCENT
+                        else -> Tone.NEUTRAL
+                    })
             }
 
             HomeVehicleMetric.RANGE -> {
                 val km = snapshot.rangeKm
-                if (km == null) {
-                    TileDisplay(metric, "-- km", context.getString(R.string.home_vehicle_signal_unavailable), available = false)
-                } else {
-                    val rounded = km.roundToInt()
-                    val lowRange = rounded <= 80
-                    TileDisplay(
-                        metric = metric,
-                        value = context.getString(R.string.home_vehicle_km_value, rounded),
-                        detail = if (lowRange) context.getString(R.string.home_vehicle_range_low)
-                        else context.getString(R.string.home_vehicle_range_normal),
-                        tone = if (lowRange) Tone.WARNING else Tone.NEUTRAL,
-                    )
-                }
+                if (km == null) TileDisplay(metric, "-- km", context.getString(R.string.home_vehicle_signal_unavailable))
+                else TileDisplay(metric, context.getString(R.string.home_vehicle_km_value, km.roundToInt()), "")
             }
 
             HomeVehicleMetric.SPEED_GEAR -> {
@@ -535,8 +554,9 @@ internal class HomeVehicleTelemetry(
                 else context.getString(R.string.home_vehicle_kmh_value, speed.roundToInt())
                 val value = if (gear != null) "$speedText · ${gear.letter}" else speedText
                 val detail = when {
-                    gear != null -> context.getString(R.string.home_vehicle_gear_detail, gear.letter)
-                    speed != null -> context.getString(R.string.home_vehicle_speed_source_ecarx)
+                    speed != null && gear != null -> ""
+                    gear != null -> context.getString(R.string.home_vehicle_wait_speed)
+                    speed != null -> context.getString(R.string.home_vehicle_wait_gear)
                     else -> context.getString(R.string.home_vehicle_signal_unavailable)
                 }
                 TileDisplay(
@@ -544,59 +564,40 @@ internal class HomeVehicleTelemetry(
                     value = value,
                     detail = detail,
                     tone = Tone.NEUTRAL,
-                    available = speed != null || gear != null,
                 )
             }
 
             HomeVehicleMetric.DOORS -> {
                 val doors = snapshot.doorsOpen
-                val powerLabel = usageModeLabel(context, snapshot.usageMode)
-                if (doors.isEmpty()) {
-                    TileDisplay(
-                        metric = metric,
-                        value = powerLabel ?: "--",
-                        detail = if (powerLabel != null) context.getString(R.string.home_vehicle_power_only)
-                        else context.getString(R.string.home_vehicle_signal_unavailable),
-                        available = powerLabel != null,
+                val openDoors = doors.filterValues { it }.keys
+                when {
+                    openDoors.isNotEmpty() -> TileDisplay(
+                        metric,
+                        if (openDoors.size == 1) context.getString(R.string.home_vehicle_door_one_open, doorName(context, openDoors.first()))
+                        else context.getString(R.string.home_vehicle_door_many_open, openDoors.size),
+                        if (openDoors.size == 1) "" else openDoors.joinToString(" · ") { doorName(context, it) },
+                        tone = Tone.WARNING,
                     )
-                } else {
-                    val openDoors = doors.filterValues { it }.keys
-                    if (openDoors.isEmpty()) {
-                        TileDisplay(
-                            metric = metric,
-                            value = context.getString(R.string.home_vehicle_doors_all_closed),
-                            detail = powerLabel ?: context.getString(R.string.home_vehicle_doors_ready),
-                            tone = Tone.SUCCESS,
-                        )
-                    } else {
-                        val firstDoor = doorName(context, openDoors.first())
-                        val value = if (openDoors.size == 1) {
-                            context.getString(R.string.home_vehicle_door_one_open, firstDoor)
-                        } else {
-                            context.getString(R.string.home_vehicle_door_many_open, openDoors.size)
-                        }
-                        TileDisplay(
-                            metric = metric,
-                            value = value,
-                            detail = powerLabel ?: context.getString(R.string.home_vehicle_doors_check),
-                            tone = Tone.WARNING,
-                        )
-                    }
+                    doors.size == DOOR_IDS.size -> TileDisplay(
+                        metric, context.getString(R.string.home_vehicle_doors_all_closed), "", tone = Tone.SUCCESS,
+                    )
+                    else -> TileDisplay(
+                        metric, "--", if (doors.isEmpty()) context.getString(R.string.home_vehicle_signal_unavailable)
+                        else context.getString(R.string.home_vehicle_doors_reported, doors.size, DOOR_IDS.size),
+                    )
                 }
             }
 
             HomeVehicleMetric.ODOMETER -> {
                 val km = snapshot.odometerKm
-                if (km == null) {
-                    TileDisplay(metric, "-- km", context.getString(R.string.home_vehicle_signal_unavailable), available = false)
-                } else {
-                    val formatted = NumberFormat.getIntegerInstance(Locale.getDefault()).format(km.roundToInt())
-                    TileDisplay(
-                        metric = metric,
-                        value = "$formatted km",
-                        detail = context.getString(R.string.home_vehicle_odometer_detail),
-                    )
+                val numbers = NumberFormat.getIntegerInstance(Locale.getDefault())
+                val service = snapshot.serviceDistanceKm
+                val detail = when {
+                    service != null -> context.getString(R.string.home_vehicle_service_distance, numbers.format(service.roundToInt()))
+                    km == null -> context.getString(R.string.home_vehicle_signal_unavailable)
+                    else -> ""
                 }
+                TileDisplay(metric, km?.let { numbers.format(it.roundToInt()) + " km" } ?: "-- km", detail)
             }
 
             HomeVehicleMetric.TIRE_PRESSURE -> formatTireTile(context, metric, snapshot.tires)
@@ -608,9 +609,9 @@ internal class HomeVehicleTelemetry(
                 )
                 val detail = context.getString(
                     when (mode) {
-                        CarPlayNightMode.SYSTEM -> R.string.carplay_night_system
-                        CarPlayNightMode.AMBIENT -> R.string.carplay_night_ambient
-                        CarPlayNightMode.VEHICLE -> R.string.carplay_night_vehicle
+                        CarPlayNightMode.SYSTEM -> R.string.home_vehicle_night_system
+                        CarPlayNightMode.AMBIENT -> R.string.home_vehicle_night_ambient
+                        CarPlayNightMode.VEHICLE -> R.string.home_vehicle_night_vehicle
                         CarPlayNightMode.DAY -> R.string.carplay_night_day
                         CarPlayNightMode.NIGHT -> R.string.carplay_night_night
                         CarPlayNightMode.SCHEDULE -> R.string.carplay_night_schedule
@@ -654,33 +655,34 @@ internal class HomeVehicleTelemetry(
             metric: HomeVehicleMetric,
             tires: Map<Int, TireReading>,
         ): TileDisplay {
-            if (tires.isEmpty()) {
-                return TileDisplay(metric, "-- kPa", context.getString(R.string.home_vehicle_signal_unavailable), available = false)
+            val positions = TirePosition.entries
+            val description = positions.joinToString(", ") { position ->
+                val tire = tires[position.sensorId]
+                val pressure = tire?.kpa?.let { "$it kPa" } ?: context.getString(R.string.home_vehicle_signal_unavailable)
+                val alert = tire?.alert?.let { " " + context.getString(it.labelRes) }.orEmpty()
+                "${context.getString(position.labelRes)} $pressure$alert"
             }
-            val hardWarn = tires.values.any { it.warningLevel == TIRE_WARN_HARD || it.pressureWarning }
-            val softWarn = tires.values.any { it.warningLevel == TIRE_WARN_SOFT || it.warningLevel == TIRE_WARN_FAULT }
-            val validPressures = tires.values.mapNotNull { it.pressureKpa }
-            val value = when {
-                validPressures.isEmpty() -> "-- kPa"
-                validPressures.min().roundToInt() == validPressures.max().roundToInt() ->
-                    "${validPressures.first().roundToInt()} kPa"
-                else -> "${validPressures.min().roundToInt()}–${validPressures.max().roundToInt()} kPa"
+            val warnings = positions.mapNotNull { position ->
+                tires[position.sensorId]?.alert?.let { position to it }
             }
+            val warning = warnings.firstOrNull { it.second.tone == Tone.DANGER } ?: warnings.firstOrNull()
+            if (warning != null) {
+                val (wheel, alert) = warning
+                val detail = context.getString(wheel.labelRes) + " · " + context.getString(alert.labelRes)
+                return TileDisplay(metric, description, detail, alert.tone)
+            }
+            val reported = tires.values.count { it.kpa != null }
+            val normal = reported == positions.size &&
+                tires.values.all { it.warningLevel == TIRE_WARN_NONE && it.pressureWarning == false }
             val detail = when {
-                hardWarn -> context.getString(R.string.home_vehicle_tire_alarm)
-                softWarn -> context.getString(R.string.home_vehicle_tire_attention)
-                else -> context.getString(R.string.home_vehicle_tire_normal)
+                normal -> context.getString(R.string.home_vehicle_tire_normal)
+                reported == 0 -> context.getString(R.string.home_vehicle_tires_unavailable)
+                else -> context.getString(R.string.home_vehicle_tires_reported, reported)
             }
-            val tone = when {
-                hardWarn -> Tone.DANGER
-                softWarn -> Tone.WARNING
-                validPressures.isNotEmpty() -> Tone.SUCCESS
-                else -> Tone.NEUTRAL
-            }
-            return TileDisplay(metric, value, detail, tone, available = tires.isNotEmpty())
+            return TileDisplay(metric, description, detail, if (normal) Tone.SUCCESS else Tone.NEUTRAL)
         }
 
-        private fun usageModeLabel(context: Context, mode: Int?): String? = when (mode) {
+        internal fun usageModeLabel(context: Context, mode: Int?): String? = when (mode) {
             0 -> context.getString(R.string.home_vehicle_power_abandon)
             1 -> context.getString(R.string.home_vehicle_power_inactive)
             2 -> context.getString(R.string.home_vehicle_power_convenience)

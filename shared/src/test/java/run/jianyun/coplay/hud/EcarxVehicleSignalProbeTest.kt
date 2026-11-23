@@ -41,12 +41,13 @@ class EcarxVehicleSignalProbeTest {
 
         properties.listener!!.onChangeEvent(CarPropertyValue(557843202, 2))
         properties.listener!!.onChangeEvent(CarPropertyValue(560993300, byteArrayOf(8, 1, 0x20, 4)))
+        properties.listener!!.onChangeEvent(CarPropertyValue(557843202, 13, 1))
         properties.listener!!.onErrorEvent(560993302, 0)
         assertTrue(logs.toString(), "Vehicle signal usageMode changed raw=2" in logs)
         assertTrue(logs.toString(), "Vehicle signal doorDriver changed raw=08012004" in logs)
         assertTrue(logs.toString(), "Vehicle signal doorPassenger error area=0" in logs)
-        // Current values and changes reach the listener; unreadable ones and errors do not.
-        assertEquals(listOf(557843202 to 13, 560993300, 557843202 to 2, 560993300),
+        // Unavailable VHAL samples and callback errors invalidate the previous reading.
+        assertEquals(listOf(557843202 to 13, 560993300, 557843202 to 2, 560993300, 557843202 to null, 560993302 to null),
             values.map { (id, value) -> if (value is ByteArray) id else id to value })
 
         probe.stop()

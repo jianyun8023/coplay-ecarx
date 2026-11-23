@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nose up. Alpha layers keep the schematic legible under either dashboard tint. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="52dp" android:height="96dp"
+    android:viewportWidth="60" android:viewportHeight="112">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha=".92"
+        android:pathData="M5,22 Q3,22 3,25 L3,37 Q3,40 6,40 L10,39 L10,22 Z M55,22 Q57,22 57,25 L57,37 Q57,40 54,40 L50,39 L50,22 Z M6,77 Q3,77 3,80 L3,92 Q3,95 6,95 L10,94 L10,77 Z M54,77 Q57,77 57,80 L57,92 Q57,95 54,95 L50,94 L50,77 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha=".16"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="2.4" android:strokeLineJoin="round"
+        android:pathData="M30,3 C19,3 13,5 11,12 Q8,20 8,32 L8,89 Q8,101 14,105 Q19,109 30,109 Q41,109 46,105 Q52,101 52,89 L52,32 Q52,20 49,12 C47,5 41,3 30,3 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha=".78"
+        android:pathData="M12,31 Q30,20 48,31 L44,43 Q30,38 16,43 Z M16,75 Q30,81 44,75 L47,88 Q30,94 13,88 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha=".44"
+        android:pathData="M11,38 L15,47 L15,70 L11,80 Z M49,38 L45,47 L45,70 L49,80 Z M12,34 L5,38 L3,43 L10,40 Z M48,34 L55,38 L57,43 L50,40 Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeAlpha=".85"
+        android:strokeWidth="2.2" android:strokeLineCap="round"
+        android:pathData="M13,15 Q16,10 21,10 M39,10 Q44,10 47,15 M15,99 Q30,104 45,99" />
+</vector>

@@ -62,6 +62,7 @@ import run.jianyun.coplay.ui.home.NavigationCard
 import run.jianyun.coplay.ui.home.HomeVehicleController
 import run.jianyun.coplay.ui.home.HomeVehicleMetric
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
+import run.jianyun.coplay.ui.home.HomeVehicleTelemetry.TirePosition
 import run.jianyun.coplay.ui.overlay.QuickControlSheet
 import java.io.File
 import java.math.BigInteger
@@ -140,13 +141,18 @@ class CoPlayUiScreenshotsTest {
         fuelLiters = 39.4f,
         rangeKm = 400f,
         odometerKm = 63_883f,
+        serviceDistanceKm = 5200f,
         speedKmh = 62f,
         gear = VehicleGear.DRIVE,
         usageMode = 13,
-        doorsOpen = mapOf(HomeVehicleTelemetry.DOOR_DRIVER to false),
+        doorsOpen = listOf(HomeVehicleTelemetry.DOOR_DRIVER, HomeVehicleTelemetry.DOOR_DRIVER_REAR,
+            HomeVehicleTelemetry.DOOR_PASSENGER, HomeVehicleTelemetry.DOOR_PASSENGER_REAR,
+            HomeVehicleTelemetry.DOOR_TAILGATE).associateWith { false },
         tires = mapOf(
-            1 to HomeVehicleTelemetry.TireReading(1, 240f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
-            3 to HomeVehicleTelemetry.TireReading(3, 244f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
+            1 to HomeVehicleTelemetry.TireReading(240f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
+            3 to HomeVehicleTelemetry.TireReading(244f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
+            2 to HomeVehicleTelemetry.TireReading(238f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
+            4 to HomeVehicleTelemetry.TireReading(242f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
         ),
     )
 
@@ -519,6 +525,7 @@ class CoPlayUiScreenshotsTest {
         val height: Int,
         val fontScale: Float,
         val configuredHeight: Int = height,
+        val width: Int = 1920,
     ) {
         fun captureName(state: String) =
             "api${Build.VERSION.SDK_INT}-$locale-${appearance.key}-1920x$height-font$fontScale-$state.png"
@@ -671,16 +678,19 @@ class CoPlayUiScreenshotsTest {
                     assertIcon(root.findViewById(R.id.homeLinkIcon), R.drawable.ic_cp_wifi)
                     assertIcon(root.findViewById(R.id.musicStatusIcon), R.drawable.ic_dp_audio)
 
-                    val shortcuts = root.findViewById<LinearLayout>(R.id.homeQuickActions)
-                    val labels = views(shortcuts).filterIsInstance<TextView>().toList()
-                    assertEquals(4, labels.size)
-                    val ink = CoPlayTokens.Color.instrumentText(if (viewport.appearance == AppAppearance.LIGHT) CoPlayPalette.LIGHT else CoPlayPalette.DARK)
-                    for (label in labels) {
-                        assertFullyVisibleText(label)
-                        assertHitTarget(label.parent as View)
-                        assertEquals(ink, label.currentTextColor)
-                        assertEquals(activity.resources.spToPx(CoPlayTokens.Type.quickAction), label.textSize, 1f)
-                    }
+                    val navigation = root.findViewById<View>(R.id.homeNavigationCard)
+                    val guidanceRow = navigation.parent as View
+                    val rightColumn = guidanceRow.parent as LinearLayout
+                    assertEquals(2, rightColumn.childCount)
+                    val vehiclePanel = root.findViewById<View>(R.id.homeVehicleCard)
+                    assertTrue(rightColumn.getChildAt(1) === vehiclePanel)
+                    assertEquals(CoPlayTokens.dp(activity, CoPlayTokens.Space.sectionGap),
+                        vehiclePanel.top - guidanceRow.bottom)
+                    assertTrue(guidanceRow.height.toFloat() / (guidanceRow.height + vehiclePanel.height) in 0.59f..0.61f)
+                    val power = root.findViewById<TextView>(R.id.vehiclePowerState)
+                    assertEquals(activity.getString(R.string.home_vehicle_power_state,
+                        activity.getString(R.string.home_vehicle_power_driving)), power.text)
+                    assertFullyVisibleText(power)
 
                     val primary = root.findViewById<Button>(R.id.homePrimaryButton)
                     assertEquals(ConnectionPhase.Connected, activity.connectionMachine.phase)
@@ -787,22 +797,7 @@ class CoPlayUiScreenshotsTest {
                     assertEquals(View.VISIBLE, laneBand.visibility)
                     nav.bind(glance, sampleLanes())
 
-                    if (shortStage) {
-                        HomeVehicleMetric.saveSelected(activity, listOf(
-                            HomeVehicleMetric.LOCATION_SOURCE, HomeVehicleMetric.ODOMETER,
-                            HomeVehicleMetric.DAY_NIGHT, HomeVehicleMetric.TIRE_PRESSURE,
-                        ))
-                        vehicle.bindSnapshotForTest(sampleVehicleSnapshot())
-                        music.bind(media, glance)
-                        layout(root, 1920, viewport.height)
-                        capture(root, File(phase2Output, viewport.captureName("custom-metrics-artwork")))
-                        assertMetricIcons(vehicleCard, listOf(
-                            R.drawable.ic_home_location,
-                            R.drawable.ic_home_odometer,
-                            if (activity.appNight) R.drawable.ic_cp_moon else R.drawable.ic_cp_sun,
-                            R.drawable.ic_home_tire,
-                        ))
-                    } else {
+                    if (!shortStage) {
                         // A dock resize must reflow the existing page and keep both columns in view.
                         layout(root, 1920, 944)
                         assertVisibleAtFullSize(hero)
@@ -814,6 +809,7 @@ class CoPlayUiScreenshotsTest {
                         // Keep detail lines visible when the vehicle has no readings.
                         vehicle.bindSnapshotForTest(HomeVehicleTelemetry.Snapshot())
                         layout(root, 1920, viewport.height)
+                        assertEquals(View.GONE, power.visibility)
                         val doors = vehicleCard.findViewById<View>(R.id.vehicleTile3)
                         assertEquals(View.GONE, doors.findViewById<View>(R.id.tileDoorConfirmation).visibility)
                         for (detail in views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileDetail && it.isShown }) {
@@ -822,6 +818,22 @@ class CoPlayUiScreenshotsTest {
                         vehicle.bindSnapshotForTest(sampleVehicleSnapshot())
                         layout(root, 1920, viewport.height)
                     }
+                    HomeVehicleMetric.saveSelected(activity, listOf(
+                        HomeVehicleMetric.LOCATION_SOURCE, HomeVehicleMetric.ODOMETER,
+                        HomeVehicleMetric.DAY_NIGHT, HomeVehicleMetric.TIRE_PRESSURE,
+                    ))
+                    vehicle.bindSnapshotForTest(sampleVehicleSnapshot())
+                    music.bind(media, glance)
+                    layout(root, 1920, viewport.height)
+                    capture(root, File(phase2Output, viewport.captureName("custom-metrics-artwork")))
+                    assertMetricIcons(vehicleCard, listOf(
+                        R.drawable.ic_home_location,
+                        R.drawable.ic_home_odometer,
+                        if (activity.appNight) R.drawable.ic_cp_moon else R.drawable.ic_cp_sun,
+                        R.drawable.ic_home_tire,
+                    ))
+                    val tireTile = vehicleCard.findViewById<View>(R.id.vehicleTile3)
+                    capture(tireTile, File(phase2Output, viewport.captureName("four-tires")))
                     assertTrue(primary.isFocusable)
                     assertTrue(primary.requestFocusFromTouch())
                     assertTrue(primary.isFocused)
@@ -831,6 +843,57 @@ class CoPlayUiScreenshotsTest {
                 albumArt.recycle()
             }
             CarPlayBackgroundSession.clear()
+        }
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun compactHomeShowsBothVehicleRowsAfterScrolling() {
+        val viewport = HomeViewport("zh-rCN", AppAppearance.DARK, 850, 1f, width = 480)
+        withHomeViewport(viewport) { activity, root ->
+            activity.homeVehicle.bindSnapshotForTest(sampleVehicleSnapshot())
+            layout(root, viewport.width, viewport.height)
+            val stage = root.findViewById<LinearLayout>(R.id.homeStageContainer)
+            assertEquals(listOf(R.id.heroCard, R.id.homeNavigationCard, R.id.homeMusicCard, R.id.homeVehicleCard),
+                (0 until stage.childCount).map { stage.getChildAt(it).id })
+            val scroll = root.findViewById<android.widget.ScrollView>(R.id.homeStageScroll)
+            scroll.scrollTo(0, stage.height)
+            capture(root, File(phase2Output, "api28-zh-rCN-dark-480x850-vehicle.png"))
+            for (id in listOf(R.id.vehicleTile0, R.id.vehicleTile1, R.id.vehicleTile2, R.id.vehicleTile3)) {
+                val tile = root.findViewById<View>(id)
+                assertFullyVisibleText(tile.findViewById(R.id.tileLabel))
+                assertFullyVisibleText(tile.findViewById(R.id.tileValue))
+            }
+            assertFullyVisibleText(root.findViewById(R.id.vehicleCardTitle))
+            assertFullyVisibleText(root.findViewById(R.id.vehiclePowerState))
+
+            HomeVehicleMetric.saveSelected(activity, HomeVehicleMetric.DEFAULTS.dropLast(1) + HomeVehicleMetric.TIRE_PRESSURE)
+            val tires = mapOf(
+                1 to HomeVehicleTelemetry.TireReading(238f, 0, false),
+                2 to HomeVehicleTelemetry.TireReading(null, HomeVehicleTelemetry.TIRE_WARN_FAULT, false),
+                3 to HomeVehicleTelemetry.TireReading(190f, HomeVehicleTelemetry.TIRE_WARN_HARD, true),
+            )
+            activity.homeVehicle.bindSnapshotForTest(sampleVehicleSnapshot().copy(tires = tires))
+            layout(root, viewport.width, viewport.height)
+            scroll.scrollTo(0, stage.height)
+            val tile = root.findViewById<View>(R.id.vehicleTile3)
+            assertWheelDiagram(tile, listOf("238", "190!", "--", "--"))
+            assertTrue(tile.contentDescription.contains(activity.getString(R.string.home_vehicle_tire_fault)))
+            assertTrue(tile.findViewById<TextView>(R.id.tileDetail).text.contains(activity.getString(R.string.home_vehicle_wheel_fr)))
+            capture(tile, File(phase2Output, "api28-compact-tire-alerts.png"))
+
+            activity.homeVehicle.bindSnapshotForTest(HomeVehicleTelemetry.Snapshot())
+            layout(root, viewport.width, viewport.height)
+            scroll.scrollTo(0, stage.height)
+            assertWheelDiagram(tile, List(4) { "--" })
+            assertEquals(activity.getString(R.string.home_vehicle_tires_unavailable), tile.findViewById<TextView>(R.id.tileDetail).text)
+            capture(tile, File(phase2Output, "api28-compact-no-tire-data.png"))
+            HomeVehicleMetric.saveSelected(activity, HomeVehicleMetric.DEFAULTS)
+            activity.homeVehicle.bindSnapshotForTest(sampleVehicleSnapshot())
+            layout(root, viewport.width, viewport.height)
+            scroll.scrollTo(0, stage.height)
+            assertEquals(View.GONE, tile.findViewById<View>(R.id.tileTireDiagram).visibility)
+            assertFullyVisibleText(tile.findViewById(R.id.tileValue))
         }
     }
 
@@ -882,6 +945,11 @@ class CoPlayUiScreenshotsTest {
             val iconEdge = CoPlayTokens.dp(card.context, CoPlayTokens.Icon.control)
             assertEquals(iconEdge, icon.width)
             assertEquals(iconEdge, icon.height)
+            if (resource == R.drawable.ic_home_tire) {
+                assertWheelDiagram(tile, listOf("240", "244", "238", "242"))
+                assertTrue(!value.isShown)
+                continue
+            }
             assertFullyVisibleText(value)
             val unit = tile.findViewById<TextView>(R.id.tileUnit)
             if (unit.isShown) assertFullyVisibleText(unit)
@@ -896,6 +964,25 @@ class CoPlayUiScreenshotsTest {
             } else {
                 assertEquals(View.GONE, confirmation.visibility)
             }
+        }
+    }
+
+    private fun assertWheelDiagram(tile: View, expected: List<String>) {
+        val diagram = tile.findViewById<View>(R.id.tileTireDiagram)
+        val car = diagram.findViewById<ImageView>(R.id.tileTireCar)
+        assertVisibleAtFullSize(car)
+        assertFullyVisibleText(tile.findViewById(R.id.tileTireUnit))
+        assertFullyVisibleText(tile.findViewById(R.id.tileDetail))
+        val carBounds = Rect().also { car.getGlobalVisibleRect(it) }
+        for ((position, text) in TirePosition.entries.zip(expected)) {
+            val value = diagram.findViewWithTag<TextView>(position)
+            assertEquals(position.name, text, value.text.toString())
+            assertFullyVisibleText(value)
+            val box = Rect().also { value.getGlobalVisibleRect(it) }
+            val left = position == TirePosition.FRONT_LEFT || position == TirePosition.REAR_LEFT
+            val front = position == TirePosition.FRONT_LEFT || position == TirePosition.FRONT_RIGHT
+            assertTrue(if (left) box.right <= carBounds.left else box.left >= carBounds.right)
+            assertTrue(if (front) box.centerY() < carBounds.centerY() else box.centerY() > carBounds.centerY())
         }
     }
 
@@ -918,7 +1005,8 @@ class CoPlayUiScreenshotsTest {
     private fun withHomeViewport(viewport: HomeViewport, test: (CoPlayActivity, View) -> Unit) {
         val oldQualifiers = RuntimeEnvironment.getQualifiers()
         val oldFontScale = RuntimeEnvironment.getFontScale()
-        RuntimeEnvironment.setQualifiers("${viewport.locale}-w1920dp-h${viewport.configuredHeight}dp-land-mdpi")
+        RuntimeEnvironment.setQualifiers("${viewport.locale}-w${viewport.width}dp-h${viewport.configuredHeight}dp-" +
+            (if (viewport.width < viewport.configuredHeight) "port" else "land") + "-mdpi")
         RuntimeEnvironment.setFontScale(viewport.fontScale)
         AirPlayPersistence.saveAppAppearance(app, viewport.appearance)
         AppAppearanceRuntime.resetForTest()
@@ -949,8 +1037,8 @@ class CoPlayUiScreenshotsTest {
         assertTrue("No text layout for '${view.text}'", textLayout.lineCount > 0)
         assertTrue("Clipped text '${view.text}'", textLayout.height <= view.height - view.totalPaddingTop - view.totalPaddingBottom)
         if (!allowEllipsis) {
-            assertEquals(view.text.length, textLayout.getLineEnd(textLayout.lineCount - 1))
-            assertTrue((0 until textLayout.lineCount).all { textLayout.getEllipsisCount(it) == 0 })
+            assertEquals("Truncated text '${view.text}'", view.text.length, textLayout.getLineEnd(textLayout.lineCount - 1))
+            assertTrue("Ellipsized text '${view.text}'", (0 until textLayout.lineCount).all { textLayout.getEllipsisCount(it) == 0 })
         }
     }
 

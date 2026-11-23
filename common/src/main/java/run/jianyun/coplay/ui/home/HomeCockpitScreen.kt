@@ -9,12 +9,11 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import run.jianyun.coplay.CoPlayPalette
-import run.jianyun.coplay.SettingsCategory
 import run.jianyun.coplay.host.R
 
 /**
  * The Home cockpit, composed in Kotlin: OEM-safe header, then the hero connection card next to the
- * guidance/media row, the quick-action strip and the vehicle card.
+ * guidance/media row and the vehicle card.
  *
  * Page geometry is resolved against the measured app viewport, including the OEM dock.
  */
@@ -25,8 +24,6 @@ internal class HomeCockpitScreen(
     onTheme: () -> Unit,
     onSettings: () -> Unit,
     onCarHome: () -> Unit,
-    onSettingsCategory: (SettingsCategory) -> Unit,
-    onQuickSettings: () -> Unit,
     onReturnToCarPlay: () -> Unit,
     onMediaCommand: (Int) -> Unit,
     onCustomizeVehicle: () -> Unit,
@@ -86,7 +83,6 @@ internal class HomeCockpitScreen(
         homeVehicleCard = VehicleCard(context, dashboardPalette, compact, onCustomizeVehicle, onVehicleMetric).apply {
             id = R.id.homeVehicleCard
         }
-        val quickActions = QuickActionBar(context, dashboardPalette, onSettingsCategory, onQuickSettings)
 
         homeVehicleCard.useSingleRow(!compact)
         if (compact) {
@@ -102,13 +98,6 @@ internal class HomeCockpitScreen(
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     topMargin = HomeKit.dp(context, 12)
                 },
-            )
-            homeStageContainer.addView(
-                quickActions,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = HomeKit.dp(context, 12) },
             )
             homeStageContainer.addView(
                 homeVehicleCard,
@@ -138,14 +127,6 @@ internal class HomeCockpitScreen(
                         CoPlayTokens.Size.navRow.toFloat(),
                     ),
                 )
-                addView(
-                    quickActions,
-                    LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ).apply { topMargin = HomeKit.dp(context, CoPlayTokens.Space.sectionGap) },
-                )
-                // The viewport allocates the two content rows around the shortcut strip.
                 addView(
                     homeVehicleCard,
                     LinearLayout.LayoutParams(

@@ -38,6 +38,8 @@ internal class HomeVehicleController(
     fun stop() {
         telemetry?.stop()
         telemetry = null
+        snapshot = HomeVehicleTelemetry.Snapshot()
+        refresh()
     }
 
     /** Drop the card reference when the page is torn down/rebuilt; the next bindCard reattaches. */
