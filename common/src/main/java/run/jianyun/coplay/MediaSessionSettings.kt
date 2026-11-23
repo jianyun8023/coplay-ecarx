@@ -57,7 +57,7 @@ internal object MediaSessionSettings {
 
     /** Whether ANDROID mode also sends HY its dashboard broadcast; read per publish, so it applies at once. */
     fun hyArtworkBroadcast(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HY_ARTWORK, true)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HY_ARTWORK, false)
 
     fun setHyArtworkBroadcast(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_HY_ARTWORK, enabled).apply()

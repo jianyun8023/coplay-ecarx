@@ -557,6 +557,7 @@ class MediaOutputRoutingTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun bothModesPublishStandardSessionsButOnlyDirectModeOwnsEcarx() {
+        MediaSessionSettings.setHyArtworkBroadcast(app, true)
         MediaSessionSettings.setMode(app, MediaSessionMode.ANDROID)
         val android = attach("Android", 7)
         CarPlayMediaSession.onMediaAudioChanged(true)
@@ -673,7 +674,7 @@ class MediaOutputRoutingTest {
         attached.cover(99, png(Color.GREEN)); awaitArtwork()
         verify(session, never()).setMetadata(any())
         assertTrue(ecarx.isEmpty())
-        assertEquals("Second", hyUpdates().last().getStringExtra("getTrackName"))
+        assertTrue(hyUpdates().isEmpty())
     }
 
     @Test fun androidWaitsForQueuedCleanupAndRetainsTheNewestFrame() {
@@ -828,6 +829,7 @@ class MediaOutputRoutingTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun hyGetsTheNewSameSizeCoverWithoutChangingStandardMetadataOrControls() {
+        MediaSessionSettings.setHyArtworkBroadcast(app, true)
         MediaSessionSettings.setMode(app, MediaSessionMode.ANDROID)
         val attached = attach("First", 7)
         CarPlayMediaSession.onMediaAudioChanged(true)
@@ -899,6 +901,7 @@ class MediaOutputRoutingTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun hyCachedCoverWaitsForAnActiveSessionAndIgnoresProgressAndStaleArtwork() {
+        MediaSessionSettings.setHyArtworkBroadcast(app, true)
         MediaSessionSettings.setMode(app, MediaSessionMode.ANDROID)
         val attached = attach("Cached", 7)
         val updates = { shadowOf(app).broadcastIntents.filter { it.action == "com.hyphp.hywebview.HyMediaReceiver" } }
@@ -922,6 +925,7 @@ class MediaOutputRoutingTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun hyCoverBeforeMetadataAndRapidSwitchesUseOnlyTheCurrentSnapshot() {
+        MediaSessionSettings.setHyArtworkBroadcast(app, true)
         MediaSessionSettings.setMode(app, MediaSessionMode.ANDROID)
         val attached = attach("First", 7)
         CarPlayMediaSession.onMediaAudioChanged(true)

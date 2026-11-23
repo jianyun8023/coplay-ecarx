@@ -218,6 +218,16 @@ class SimplifiedSettingsUiTest {
         assertFalse(AirPlayPersistence.loadAutoStartOnBoot(activity))
     }
 
+    @Test fun androidMediaModeStartsWithHyCoversOffAndKeepsAnExplicitChoice() {
+        MediaSessionSettings.setMode(activity, MediaSessionMode.ANDROID)
+        fun coverSwitch() = views(settings(SettingsCategory.AUDIO)).filterIsInstance<android.widget.Switch>()
+            .single { it.contentDescription == activity.getString(R.string.settings_hy_artwork_broadcast) }
+        val switch = coverSwitch()
+        assertFalse(switch.isChecked)
+        switch.performClick()
+        assertTrue(coverSwitch().isChecked)
+    }
+
     @Test fun mediaModeLivesInAudioOnly() {
         val root = settings(SettingsCategory.AUDIO)
         assertTrue(hasTitle(root, R.string.settings_media_output_mode))

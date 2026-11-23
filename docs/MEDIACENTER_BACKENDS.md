@@ -10,19 +10,19 @@
 
 | 设置 | Android MediaSession | 亿咖通媒体源 | HY dashboard 补发 |
 | --- | --- | --- | --- |
-| DiPlay 直接接管 | 发布 | DiPlay 的 MediaCenterSessionEngine 注册、发布和清理 | 不发送 |
-| Android 标准（v145 前称「HY 代理」） | 发布 | HY 或其他桌面读取标准会话后代理；DiPlay 不注册、不申请播放归属 | 开启「给 HY 补发封面通知」（默认开）且当前匹配封面就绪后定向发送 |
+| CoPlay 直接接管 | 发布 | CoPlay 的 MediaCenterSessionEngine 注册、发布和清理 | 不发送 |
+| Android 标准（v145 前称「HY 代理」） | 发布 | HY 或其他桌面读取标准会话后代理；CoPlay 不注册、不申请播放归属 | 默认关闭；手动开启后定向发送歌曲信息，封面就绪时补发 |
 
-使用 `coplay_settings/ecarx` 偏好：原“亿咖通”（true / ECARX）对应“DiPlay 直接接管”；
+使用 `coplay_settings/ecarx` 偏好：原“亿咖通”（true / ECARX）对应“CoPlay 直接接管”；
 原“标准安卓”（false / ANDROID）对应“Android 标准”（v145 前称“HY 代理”）。没有新增模式枚举或改变旧值；
-v145 起在“Android 标准”模式下新增独立的「给 HY 补发封面通知」开关（默认开启，偏好键 `hy_artwork_broadcast`），
+v145 起在“Android 标准”模式下新增独立的「给 HY 补发封面通知」开关（CoPlay 默认关闭，偏好键 `hy_artwork_broadcast`），
 用于控制是否向 HY 发送 `dashboard` 封面广播。
 
-**默认值是“DiPlay 直接接管”（true）**：`d19750f6` 把 `MediaSessionSettings.mode()` 的缺省从
+**默认值是“CoPlay 直接接管”（true）**：`d19750f6` 把 `MediaSessionSettings.mode()` 的缺省从
 ANDROID 改成 ECARX，本文早先写的“ANDROID 也是默认值”已不成立。老用户的选择不受影响，
 只有从未设置过的机器会拿到新默认。
-没有 HY 时，“Android 标准”可关闭「给 HY 补发封面通知」，作为纯标准 Android 会话使用。修改下次连接生效，设置仍提示重新连接。
-已有 `EcarxOutputSettings.mediaEnabled` 继续约束 DiPlay 的直接输出。
+“Android 标准”默认通过标准媒体会话发布歌曲和封面。使用 HY 仪表且切歌后封面未更新时，可手动开启补发。封面开关无需重连，切换媒体集成模式在下次连接生效。
+已有 `EcarxOutputSettings.mediaEnabled` 继续约束 CoPlay 的直接输出。
 
 ## 会话、焦点与按键
 

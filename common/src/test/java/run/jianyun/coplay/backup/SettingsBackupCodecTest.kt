@@ -5,6 +5,7 @@ import run.jianyun.coplay.AirPlayPersistence
 import run.jianyun.coplay.DefaultConnectionMode
 import run.jianyun.coplay.CoPlayPreferences
 import run.jianyun.coplay.CarPlayDock
+import run.jianyun.coplay.MediaSessionSettings
 import run.jianyun.coplay.MusicPauseSettings
 import run.jianyun.coplay.MusicPauseTrigger
 import run.jianyun.coplay.CarPlayPicture
@@ -305,13 +306,13 @@ class SettingsBackupCodecTest {
 
     @Test
     fun hyArtworkBroadcastSwitchRoundTrips() {
-        prefs("coplay_settings").edit().putBoolean("hy_artwork_broadcast", false).commit()
-        val exported = SettingsBackupCodec.export(context, "0.2.30")
-        val settings = JSONObject(String(exported)).getJSONObject("settings")
-        assertFalse(settings.getJSONObject("coplay_settings").getBoolean("hy_artwork_broadcast"))
-        prefs("coplay_settings").edit().clear().commit()
-        SettingsBackupCodec.import(context, exported)
-        assertFalse(prefs("coplay_settings").getBoolean("hy_artwork_broadcast", true))
+        for (enabled in listOf(true, false)) {
+            MediaSessionSettings.setHyArtworkBroadcast(context, enabled)
+            val backup = SettingsBackupCodec.export(context, "1.0.0")
+            MediaSessionSettings.setHyArtworkBroadcast(context, !enabled)
+            SettingsBackupCodec.import(context, backup)
+            assertEquals(enabled, MediaSessionSettings.hyArtworkBroadcast(context))
+        }
     }
 
     @Test

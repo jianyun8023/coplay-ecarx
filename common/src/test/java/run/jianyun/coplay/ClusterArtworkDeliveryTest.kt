@@ -118,7 +118,9 @@ class ClusterArtworkDeliveryTest {
     }
 
     @Test fun hyDoesNotClearAnotherSourceBeforePhoneMetadataOrDuplicateDirectEcarx() {
+        MediaSessionSettings.setHyArtworkBroadcast(context, true)
         seed(CarPlayNowPlaying(artworkTransferId = 7))
+        set("outputMode", MediaSessionMode.ANDROID)
         set("session", MediaSession(context, "test").apply { isActive = true })
         set("nowPlaying", CarPlayNowPlaying())
         `when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())
@@ -132,13 +134,13 @@ class ClusterArtworkDeliveryTest {
         assertTrue(shadowOf(context).broadcastIntents.isEmpty())
     }
 
-    @Test fun hyArtworkSwitchOffLeavesOnlyTheStandardSessionAndOnResendsAtOnce() {
+    @Test fun androidSendsNothingToHyUntilArtworkBroadcastIsEnabled() {
         val song = CarPlayNowPlaying(title = "A", playing = true, artworkTransferId = 7)
         seed(song)
         set("session", MediaSession(context, "test").apply { isActive = true })
         set("outputMode", MediaSessionMode.ANDROID)
         `when`(controller.nowPlayingSnapshot()).thenReturn(song)
-        MediaSessionSettings.setHyArtworkBroadcast(context, false)
+        assertFalse(MediaSessionSettings.hyArtworkBroadcast(context))
         call("publishHyDisplayLocked")
         assertTrue(shadowOf(context).broadcastIntents.isEmpty())
         MediaSessionSettings.setHyArtworkBroadcast(context, true)
@@ -146,5 +148,11 @@ class ClusterArtworkDeliveryTest {
         val sent = shadowOf(context).broadcastIntents.single()
         assertEquals("com.hyphp.hywebview.HyMediaReceiver", sent.action)
         assertEquals("A", sent.getStringExtra("getTrackName"))
+        MediaSessionSettings.setHyArtworkBroadcast(context, false)
+        val next = song.copy(title = "B")
+        set("nowPlaying", next)
+        `when`(controller.nowPlayingSnapshot()).thenReturn(next)
+        call("publishHyDisplayLocked")
+        assertEquals(listOf(sent), shadowOf(context).broadcastIntents)
     }
 }
