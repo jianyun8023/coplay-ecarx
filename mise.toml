@@ -1,18 +1,34 @@
+min_version = "2026.10.8"
+
+[settings]
+# Keep subprocesses on the pinned tools even if the parent shell prepended system paths.
+activate_aggressive = true
+
 [tools]
-java = "zulu-21"
+java = "zulu-21.54.201.0"
 rust = { version = "1.97.1", components = "clippy,rustfmt", targets = "aarch64-linux-android" }
-node = "22"
+node = "22.23.5"
 android-sdk = "17.0"
 cmake = "4.4.0"
-python = "3.12"
+python = "3.12.16"
+uv = "0.10.11"
+ast-grep = "0.51.2"
+"github:detekt/detekt" = { version = "1.23.8", asset_pattern = "detekt-cli-*.zip", strip_components = 1, bin_path = "bin" }
 
 [env]
 COPLAY_NDK_VERSION = "28.2.13676358"
+COPLAY_ANDROID_PLATFORM = "android-37.0"
+COPLAY_BUILD_TOOLS_VERSION = "36.0.0"
+ANDROID_NDK_HOME = { value = "{{ env.ANDROID_HOME | default(value='') }}/ndk/{{ env.COPLAY_NDK_VERSION }}", tools = true }
+
+[tasks.setup]
+description = "Install the pinned tools and Android build packages"
+run = ["mise install", "mise run ndk"]
 
 [tasks.sdk]
 description = "Install the Android platform and packaging tools"
 raw = true
-run = """bash scripts/install_android_packages.sh platform-tools 'platforms;android-37.0' 'build-tools;36.0.0'"""
+run = 'bash scripts/install_android_packages.sh platform-tools "platforms;$COPLAY_ANDROID_PLATFORM" "build-tools;$COPLAY_BUILD_TOOLS_VERSION"'
 
 [tasks.ndk]
 description = "Install the Android SDK and NDK for a native build"
@@ -23,23 +39,108 @@ run = 'bash scripts/install_android_packages.sh "ndk;$COPLAY_NDK_VERSION"'
 [tasks.native]
 description = "Build and verify the ARM64 Android library"
 depends = ["ndk"]
-run = 'ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/$COPLAY_NDK_VERSION}" scripts/check_rust_android_native.sh'
+run = "bash scripts/check_rust_android_native.sh"
+
+[tasks."native:all"]
+description = "Build and verify ARM64, ARMv7 and x86_64 (opt-in)"
+depends = ["ndk"]
+run = [
+  "rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android",
+  "bash scripts/check_rust_android_native.sh arm64-v8a armeabi-v7a x86_64",
+]
+
+[tasks."native:prebuilt"]
+description = "Verify checked-in C JNI libraries"
+depends = ["ndk"]
+run = "bash scripts/check_prebuilt_jni_libs.sh"
+
+[tasks.gradle]
+description = "Run arbitrary Gradle Wrapper tasks in the project environment"
+depends = ["sdk"]
+run = "./gradlew"
 
 [tasks.build]
 description = "Build the CoPlay debug APK"
 depends = ["native"]
 run = "./gradlew :mobile:assembleDebug"
 
+[tasks."build:release"]
+description = "Lint and build the ARM64 release APK (uses local signing inputs)"
+depends = ["native"]
+run = "./gradlew :mobile:lintRelease :mobile:assembleRelease"
+
+[tasks."build:source"]
+description = "Test, lint and build the source debug APK"
+depends = ["native", "check:public"]
+run = "./gradlew :shared:testDebugUnitTest :mobile:testDebugUnitTest :mobile:lintDebug :mobile:assembleDebug"
+
+[tasks."build:check"]
+description = "Run Android lint, debug packaging and release R8 checks"
+depends = ["native"]
+run = "./gradlew :mobile:lintDebug :maphost:lintDebug :shared:lintDebug :mobile:assembleDebug :maphost:assembleDebug :mobile:minifyReleaseWithR8 :maphost:minifyReleaseWithR8"
+
 [tasks.test]
-description = "Run Rust and Android JVM unit tests"
-depends = ["sdk"]
+description = "Run Python tooling, Rust and Android JVM tests"
+# Keep Gradle and Cargo owners sequential; Gradle also builds the host Rust library.
 run = [
-  "cargo test --locked --lib --manifest-path native/Cargo.toml",
-  "./gradlew :shared:testDebugUnitTest :mobile:testDebugUnitTest",
+  "mise run test:python",
+  "mise run test:rust",
+  "mise run test:android",
 ]
 
+[tasks."test:python"]
+description = "Test Python build and diagnostics tooling"
+env.UV_PYTHON = "{{ tools.python.version }}"
+run = "uv run --no-project python -m unittest discover -s scripts -p 'test_*.py'"
+
+[tasks."test:rust"]
+description = "Run locked Rust core unit tests"
+run = "cargo test --locked --lib --manifest-path native/Cargo.toml"
+
+[tasks."test:android"]
+description = "Run shared and mobile JVM unit tests"
+depends = ["sdk"]
+run = "./gradlew :shared:testDebugUnitTest :mobile:testDebugUnitTest"
+
+[tasks."test:watchdog"]
+description = "Run selected Gradle tests with timeout diagnostics"
+depends = ["sdk"]
+run = "bash scripts/test-watchdog.sh"
+
+[tasks.coverage]
+description = "Generate shared and mobile Kover XML and HTML reports"
+depends = ["sdk"]
+run = "./gradlew :shared:koverXmlReportDebug :mobile:koverXmlReportDebug :shared:koverHtmlReportDebug :mobile:koverHtmlReportDebug"
+
+[tasks.lint]
+description = "Run architecture, Kotlin, Rust and Android static checks"
+run = ["mise run architecture", "mise run detekt", "mise run lint:rust", "mise run lint:android"]
+
+[tasks."lint:rust"]
+description = "Check Rust formatting and bug-level clippy rules"
+run = [
+  "cargo fmt --manifest-path native/Cargo.toml --check",
+  "cargo clippy --locked --all-targets --manifest-path native/Cargo.toml -- -D clippy::correctness -D clippy::suspicious",
+]
+
+[tasks."lint:android"]
+description = "Run Android debug lint for every module"
+depends = ["native"]
+run = "./gradlew :mobile:lintDebug :maphost:lintDebug :shared:lintDebug"
+
 [tasks.architecture]
+description = "Test and scan Rust/Kotlin ownership rules"
 run = "bash scripts/check_architecture.sh"
 
 [tasks.detekt]
+description = "Check Kotlin bug-level rules"
 run = "bash scripts/run_detekt.sh"
+
+[tasks."check:public"]
+description = "Reject credential containers in tracked source"
+env.UV_PYTHON = "{{ tools.python.version }}"
+run = "uv run --no-project python scripts/check_public_tree.py"
+
+[tasks.check]
+description = "Run the full local checks and Android packaging checks"
+run = ["mise run architecture", "mise run detekt", "mise run lint:rust", "mise run check:public", "mise run test", "mise run native:prebuilt", "mise run build:check"]

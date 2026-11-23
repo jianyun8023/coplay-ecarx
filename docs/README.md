@@ -24,7 +24,7 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 - [领克 01 / ECARX 753 平台笔记](ECARX_753_PLATFORM_NOTES.zh-CN.md) — 厂商接口、固件行为、权限、验证矩阵与证据索引，长期维护；新接口先登记再使用。
 - [分支模型](BRANCHING.md) — 默认分支 `coplay`、检查触发条件与发布标签。
 - [构建 CoPlay 领克 01 / ECARX 753 移植版](../BUILD.md) — 本移植版特有的平台签名、`.env` 与 MFi 身份；通用构建流程见下一条。
-- [Build CoPlay](BUILD.md) — 模块、工具链、Rust 原生构建、Android Studio、单测与 lint 的通用流程。
+- [Build CoPlay](BUILD.md) — mise 工具链与任务、Rust 原生构建、Android Studio、单测、lint 与 CI 的通用流程。
 - [753 车机权限与无 ADB 实施清单](ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md) — 平台权限与不依赖 ADB 的实施、验收基准。
 - [ECARX SDK 与麦克风 Policy 上下文](ECARX_SDK_CONTEXT.zh-CN.md) — 反射与动态代理访问厂商接口。
 - [Test checklist](TESTING.md) — 测试要点与主机单测。

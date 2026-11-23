@@ -9,6 +9,9 @@
 .android-sdk/
 build/
 local.properties
+mise.local.toml
+mise.local.lock
+__pycache__/
 
 # Native build output
 .cxx/

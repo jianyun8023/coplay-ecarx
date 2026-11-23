@@ -22,18 +22,20 @@ ECARX 接口通过运行时反射和动态代理调用。编译和单测**不需
 
 ## 1. 工具链与原生库前置
 
-仓库通过 [mise.toml](mise.toml) 管理 JDK 21 LTS、Rust 1.97.1、Node.js 22、Android 命令行工具 17.0、CMake 和 Python。Android Studio 的 Gradle JDK 选择同一个 JDK 21。主应用最低 API 28，正式环境是 Android 9，较高版本用于测试。
+仓库通过 [mise.toml](mise.toml) 固定 JDK 21 LTS、Rust、Node.js、Android 命令行工具、CMake、Python/uv、ast-grep 和 detekt 的具体版本；SDK 平台、Build-Tools 与 NDK 包版本也在该文件维护。Android Studio 的 Gradle JDK 选择 `mise exec -- printenv JAVA_HOME` 输出的路径。主应用最低 API 28，正式环境是 Android 9，较高版本用于测试。
 
 准备好主机 C/C++ 编译器后，在仓库根目录运行下列命令。已有 SDK 且包含 `cmdline-tools/17.0` 时，可先用 `mise link android-sdk@17.0 /已有的/Android/SDK` 复用。
 
 ```sh
 mise trust
-mise install
+mise run setup
 mise run build
 mise run test
 ```
 
-`mise run sdk` 准备 Platform-Tools、Android API 37 和 Build-Tools 36.0.0。`mise run ndk` 还会安装 NDK 28.2.13676358。首次安装按 sdkmanager 提示确认许可。`mise run build` 自动完成这些步骤，再构建并核验 ARM64 原生库，最后用 Gradle Wrapper 打包。`mise run architecture` 和 `mise run detekt` 运行静态检查。多 ABI 构建和原生库校验见[构建文档](docs/BUILD.md#prepare-rust-android-inputs)。
+`mise run sdk` 准备 Platform-Tools、Android API 37 和 Build-Tools 36.0.0。`mise run ndk` 还会安装 NDK 28.2.13676358。首次安装按 sdkmanager 提示确认许可。`mise run build` 自动完成这些步骤，再构建并核验 ARM64 原生库，最后用 Gradle Wrapper 打包。`mise run test` 顺序运行 Python 工具、Rust 和 Android JVM 测试；`mise run architecture`、`mise run detekt` 可独立运行。完整入口见[任务表](docs/BUILD.md#mise-tasks)，多 ABI 构建见[原生库准备](docs/BUILD.md#prepare-rust-android-inputs)。
+
+以下 Gradle 命令统一用 `mise run gradle` 执行，确保终端无需预先激活 mise 也能使用固定工具链。Gradle Wrapper 继续管理 Gradle 本身；Android Studio、主机 C/C++ 编译器仍由系统提供。`.env` 的签名与认证输入继续由 Gradle 读取，mise 不会向所有任务加载它。
 
 **国内网络**：`repo.maven.apache.org` / `dl.google.com` 可能不可达，需在 `settings.gradle.kts` 或 `init.gradle` 里配镜像，否则首次同步会长时间卡住。
 
@@ -143,7 +145,7 @@ runtime-assets/
 ```sh
 cp .env.example .env
 # 填好绝对路径后直接构建，不用再设环境变量
-./gradlew :mobile:assembleStandaloneRelease
+mise run gradle :mobile:assembleStandaloneRelease
 ```
 
 同名环境变量优先于 `.env`；两者都没有时构建保持无身份、未签名，与 CI 和公开 Release 一致。
@@ -161,19 +163,19 @@ export ANDROID_KEYSTORE_PATH=/absolute/path/to/platform.jks
 export ANDROID_KEYSTORE_PASSWORD=android
 export ANDROID_KEY_ALIAS=aosp-platform
 export ANDROID_KEY_PASSWORD=android
-./gradlew :mobile:assembleRelease
+mise run gradle :mobile:assembleRelease
 # → mobile/build/outputs/apk/release/CoPlay-v<versionCode>-arm64-v8a-release.apk（默认仅 ARM64；加 -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64 可按需打出多 ABI）
 
 # 普通源码 Debug
-./gradlew :mobile:assembleDebug
+mise run gradle :mobile:assembleDebug
 # → mobile/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk
 
 # 仅在本地独立车测时显式注入身份
-COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets ./gradlew :mobile:assembleStandaloneDebug
+COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets mise run gradle :mobile:assembleStandaloneDebug
 # → mobile/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk
 
 # 首装包：Release 包名 + 身份，之后由 GitHub 公开 Release 覆盖升级（签名变量同上）
-COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets ./gradlew :mobile:assembleStandaloneRelease
+COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets mise run gradle :mobile:assembleStandaloneRelease
 # → mobile/build/outputs/apk/release/CoPlay-v<versionCode>-arm64-v8a-release.apk（含身份，不要分享）
 ```
 
@@ -192,7 +194,7 @@ GitHub Release 附带 `CoPlay-v<versionCode>-mapping.txt`，并将它纳入 `SHA
 - 应用包名：release = `run.jianyun.coplay`；debug = `run.jianyun.coplay.dev`（**两个是不同应用，可共存**）。
 - 首次构建约 1.5–2.5 分钟（有缓存后更快）。
 - ⚠️ **不要在 Gradle 运行期间修改源码**——Kotlin 增量缓存会被锁死，
-  需 `./gradlew --stop` 并删除 `build/` 下的 `built_in_kotlinc` 才能恢复。
+  需 `mise run gradle --stop` 并删除 `build/` 下的 `built_in_kotlinc` 才能恢复。
 - ⚠️ **构建路径请用纯 ASCII**。包含中文的路径会让 `dexdump` / `apktool` **静默失败**
   （返回码 0 但没有输出），也会触发 AGP 的路径检查。
 
@@ -250,7 +252,7 @@ unzip -l "$APK" | grep -iE "\.jks|\.keystore|\.p12|\.pem"
 | 能装但 CarPlay 连不上 | 缺 MFi 身份，或身份文件不对 ⇒ 见第 3 节 |
 | `assembleStandaloneDebug` 报缺少认证文件 | `COPLAY_AUTH_ASSETS_DIR` 路径不对，或两个文件缺失/为空 |
 | 覆盖安装被拒（`INSTALL_FAILED_UPDATE_INCOMPATIBLE`） | 使用与现有应用一致的签名重新构建，保留已安装应用和数据 |
-| Gradle 报 Kotlin 编译错误但源码没问题 | 增量缓存损坏 ⇒ `./gradlew --stop` 后删 `build/` |
+| Gradle 报 Kotlin 编译错误但源码没问题 | 增量缓存损坏 ⇒ `mise run gradle --stop` 后删 `build/` |
 | `dexdump` / `apktool` 无输出 | 路径含中文 ⇒ 换纯 ASCII 路径 |
 | Gradle 同步卡在下载 | 国内网络 ⇒ 配 Maven 镜像 |
 | 装了 EasyPlay 又想装 CoPlay | **两者只能装一个**，先卸载另一个；强停会残留 USB 授权 |

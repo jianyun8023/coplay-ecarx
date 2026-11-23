@@ -8,6 +8,8 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
+env:
+  MISE_TASK_RUN_AUTO_INSTALL: 'false'
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -16,20 +18,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v3
         with:
-          install_args: java rust android-sdk cmake python
+          install_args: java rust android-sdk cmake python uv
       - name: Reject credential files in public source
-        run: python3 scripts/check_public_tree.py
+        run: mise run check:public
       - name: Cache Rust build (ARM64 Android target)
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: native -> target
           key: ${{ runner.os }}-carplay-media-release
-      - run: mise run ndk
       - name: Build and verify Rust Android shared libraries
-        run: |
-          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$COPLAY_NDK_VERSION" \
-          COPLAY_JNI_LIBS_DIR="$RUNNER_TEMP/rust-android-libs" \
-            scripts/check_rust_android_native.sh
+        env:
+          COPLAY_JNI_LIBS_DIR: ${{ runner.temp }}/rust-android-libs
+        run: mise run native
       - name: Select verified Rust Android inputs for Gradle
         run: echo "COPLAY_JNI_LIBS_DIR=$RUNNER_TEMP/rust-android-libs" >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
@@ -51,7 +51,7 @@ jobs:
           test -n "$ANDROID_KEY_ALIAS"
           test -n "$ANDROID_KEY_PASSWORD"
           unset COPLAY_AUTH_ASSETS_DIR
-          ./gradlew :mobile:lintRelease :mobile:assembleRelease --no-parallel --max-workers=1 --build-cache --stacktrace
+          mise run --skip-deps build:release --no-parallel --max-workers=1 --build-cache --stacktrace
       - name: Verify APKs and prepare licenses, source and R8 mapping
         env:
           # Through env, not ${{ }} in the script: the body is free text.
@@ -67,9 +67,9 @@ jobs:
             # The split APK name carries the versionCode; discover it per ABI and require it to match.
             apk=$(ls "mobile/build/outputs/apk/release/CoPlay-v"*"-${abi}-release.apk")
             apk_name=$(basename "$apk")
-            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --min-sdk-version 28 "$apk"
+            "$ANDROID_HOME/build-tools/$COPLAY_BUILD_TOOLS_VERSION/apksigner" verify --verbose --min-sdk-version 28 "$apk"
             # The in-app updater reads the tag as the versionCode, so a release tag must be v<versionCode>.
-            badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk")
+            badging=$("$ANDROID_HOME/build-tools/$COPLAY_BUILD_TOOLS_VERSION/aapt2" dump badging "$apk")
             this_code=$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$badging")
             package_name=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging")
             if [ "$package_name" != "run.jianyun.coplay" ]; then

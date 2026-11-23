@@ -8,7 +8,7 @@ Production targets Android 9 / API 28, ECARX 753 / Qualcomm 820A, with the vehic
 
 ## Checks
 
-Use mise for JDK 21 LTS, Rust, Node, Android SDK/NDK, CMake and Python. From the repository root, `mise run build` builds the ARM64 debug APK and `mise run test` runs the Rust and Android JVM suites. Match local validation to the actual change:
+Use mise for the pinned JDK 21 LTS, Rust, Node, Android SDK/NDK, CMake, Python/uv, ast-grep and detekt. From the repository root, `mise run setup` installs the tools and Android packages, `mise run build` builds the ARM64 debug APK, and `mise run test` runs the Python tooling, Rust and Android JVM suites. Use `mise run gradle <tasks/options>` for focused Gradle runs and `mise exec -- <command>` for other tools. See [the task reference](docs/BUILD.md#mise-tasks). Match local validation to the actual change:
 
 - Documentation, comments, credits and translation/string-only edits that do not change behavior, layout, resource keys/placeholders or build configuration need only `git diff --check` and a focused review of content, references, locale consistency and resource escaping. Do not launch full Gradle tests, lint, APK builds or native compilation for these changes; leave full validation to CI. Do not delay an explicitly requested commit or push while waiting for local full checks.
 - For code, behavior or build changes, run relevant local checks. Run the full suite locally only when concrete integration risk requires it, when investigating a CI failure, or when the user requests it.
@@ -17,14 +17,14 @@ Use mise for JDK 21 LTS, Rust, Node, Android SDK/NDK, CMake and Python. From the
 The full CI command from `.github/workflows/android.yml` is a reference, not a requirement for every delivery:
 
 ```sh
-./gradlew :shared:testDebugUnitTest :mobile:testDebugUnitTest \
+mise run gradle :shared:testDebugUnitTest :mobile:testDebugUnitTest \
   :mobile:lintDebug :maphost:lintDebug :shared:lintDebug \
   :mobile:assembleDebug :maphost:assembleDebug
 ```
 
-Set `ANDROID_HOME` or `local.properties` if Gradle cannot find the SDK.
+mise exports `ANDROID_HOME` and `ANDROID_NDK_HOME`. If using `local.properties`, keep `sdk.dir` pointed at the same SDK as `mise where android-sdk`.
 
-Run `bash scripts/check_architecture.sh` for Rust/Kotlin ownership changes. It runs the same rule fixtures and source scan as the required CI check. Each finding names the owner and the intended repair. See [enforced architecture rules](docs/ARCHITECTURE.zh-CN.md#可执行的架构规则).
+Run `mise run architecture` for Rust/Kotlin ownership changes. It runs the same rule fixtures and source scan as the required CI check. Each finding names the owner and the intended repair. See [enforced architecture rules](docs/ARCHITECTURE.zh-CN.md#可执行的架构规则).
 
 ## Task guides
 

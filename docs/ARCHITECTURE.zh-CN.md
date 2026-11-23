@@ -44,7 +44,7 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 
 ## 可执行的架构规则
 
-在仓库根目录运行 `bash scripts/check_architecture.sh`。CI 使用 Node.js 22 和 npm，首次运行会下载固定版本的 ast-grep。脚本先验证规则的正反样例和目录范围，再扫描三个 Android 模块和 `native/src`。命中规则会输出文件、行号、规则 ID 和修复方向，并以非零状态退出。PR 的 `kotlin_static` 任务运行同一脚本，其结果计入 `check`。
+在仓库根目录运行 `mise run architecture`。本地与 CI 使用 `mise.toml` 固定的 Node.js 和 ast-grep，工具安装和缓存由 mise 管理。脚本先验证规则的正反样例和目录范围，再扫描三个 Android 模块和 `native/src`。命中规则会输出文件、行号、规则 ID 和修复方向，并以非零状态退出。PR 的 `kotlin_static` 任务运行同一任务，其结果计入 `check`。
 
 | 规则 ID | 拦截的写法 | 修复位置 |
 | --- | --- | --- |

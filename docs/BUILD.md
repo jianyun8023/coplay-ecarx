@@ -18,14 +18,62 @@ The main app owns the Android UI and depends on `:shared` for the platform adapt
 If the installed app is **CoPlay map host**, you selected `:maphost` or its APK.
 Build `:mobile` and select its `arm64-v8a` APK for the production target.
 The default build ships only ARM64 (`arm64-v8a`); ARMv7 and x86_64 are opt-in with `-PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64`. Each main-app APK contains one ABI.
-A command such as `./gradlew assembleDebug` can build more than one application.
+A command such as `mise run gradle assembleDebug` can build more than one application.
 Use the module name in each build command to select the required application.
 
 ## Prepare the build environment
 
-From the repository root, run `mise trust` and `mise install`. The project declares JDK 21, Rust, Node, Android command-line tools 17.0, CMake and Python in [mise.toml](../mise.toml). `mise run build` installs the Android platform and NDK as needed and builds the ARM64 debug APK. `mise run test` prepares the Android platform and runs Rust and JVM tests. On first use, sdkmanager prompts for any required SDK licenses.
+Install mise 2026.10.8 or newer, then run `mise trust` and `mise run setup` from the repository root. The project pins JDK 21, Rust, Node, Android command-line tools, CMake, Python/uv, ast-grep and detekt in [mise.toml](../mise.toml). SDK platform, Build-Tools and NDK package versions live there too. `mise run setup` installs the tools and Android build packages; on first use, sdkmanager prompts for any required SDK licenses.
 
 To reuse an existing SDK that already contains `cmdline-tools/17.0`, run `mise link android-sdk@17.0 /absolute/path/to/android-sdk` before `mise install`. The plugin exports `ANDROID_HOME` for the selected SDK. Use `mise exec --` for individual commands if shell activation is disabled.
+
+The project also exports `ANDROID_NDK_HOME` and keeps mise's tool paths ahead of system paths,
+so child scripts use the same pinned versions. Put machine-specific overrides in the ignored
+`mise.local.toml`. Signing and authentication values in `.env` remain inputs to Gradle;
+mise does not load that file into unrelated tasks.
+
+### Mise tasks
+
+Run `mise tasks` to list tasks. These commands work without shell activation; additional arguments
+are passed to the task's command, for example `mise run gradle :shared:testDebugUnitTest --tests 'package.ClassName'`.
+
+| Command | Purpose |
+| --- | --- |
+| `mise run setup` | Install pinned tools, SDK and NDK |
+| `mise run sdk` / `mise run ndk` | Install missing Android packages only |
+| `mise run build` | Verify native inputs and build the ARM64 debug APK |
+| `mise run build:release` | Verify native inputs, lint and assemble the release APK using your signing inputs |
+| `mise run build:source` | Verify native inputs, check tracked source, run JVM tests, lint and build debug |
+| `mise run build:check` | Verify native inputs, lint all modules, build debug APKs and check Release R8 |
+| `mise run native` / `mise run native:prebuilt` | Build and verify Rust ARM64 / verify checked-in C JNI libraries |
+| `mise run native:all` | Install extra Rust targets and verify all three ABIs (opt-in) |
+| `mise run test` | Run Python tooling, Rust and JVM suites sequentially |
+| `mise run test:python` / `test:rust` / `test:android` | Run one suite |
+| `mise run test:watchdog <Gradle tasks/options>` | Run selected tests with timeout diagnostics |
+| `mise run architecture` / `detekt` / `lint:rust` / `lint:android` | Run one static check |
+| `mise run lint` | Run all static checks sequentially |
+| `mise run coverage` | Generate shared/mobile Kover XML and HTML reports |
+| `mise run check:public` | Check tracked source for credential containers |
+| `mise run check` | Run the full local checks and Android packaging checks |
+| `mise run gradle <tasks/options>` | Prepare the SDK and run the Gradle Wrapper |
+
+`gradle` does not build Android native inputs automatically: run `native` before custom packaging
+commands. `build`, `build:release`, `build:source`, `build:check` and `lint:android` include that dependency.
+Extra arguments to these tasks go to Gradle, not their dependencies. For a multi-ABI build, run
+`native:all` first, then `mise run gradle :mobile:assembleDebug -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64`.
+Gradle itself stays on the checked-in Wrapper; Android Studio and the host C/C++ compiler are system prerequisites.
+
+CI installs only each job's required tools with `jdx/mise-action` and calls these same tasks.
+`MISE_TASK_RUN_AUTO_INSTALL=false` prevents a task from installing unrelated tools in a split job.
+The Android packaging job uses `--skip-deps build:check` only after preparing the SDK and downloading
+verified native artifacts; Release similarly uses `--skip-deps build:release` after its native step.
+For local builds, use the commands in the table with their dependencies enabled.
+
+Tool upgrades are explicit edits to `mise.toml`, followed by `mise install` and the affected checks.
+Keep Rust/NDK version assertions in `scripts/check_rust_android_native.sh` and the Gradle SDK settings
+aligned when changing those build contracts. Version pins do not freeze Android's rolling `platform-tools` package.
+
+### Host prerequisites
 
 The production head unit runs Android 9 (API 28), the minimum supported by the main APK. The shared library retains API 24 for isolated adapter regression tests. Newer Android versions can be used to test the main app. Build prerequisites:
 
@@ -65,7 +113,7 @@ mise exec -- java -version
 ```
 
 The output must identify Java 21.
-On Windows, use `gradlew.bat` in place of `./gradlew` in the commands below.
+On Windows, use `mise exec -- gradlew.bat` in place of `mise run gradle` in the commands below.
 The native Android build scripts use Linux/macOS NDK host directories. For Windows Gradle builds,
 use the matching ARM64 (or requested ABI) libraries and receipts from Android checks, or build them on Linux/macOS,
 then select their directory with `COPLAY_JNI_LIBS_DIR` as described below.
@@ -75,16 +123,15 @@ then select their directory with `COPLAY_JNI_LIBS_DIR` as described below.
 Before building an APK or AAR, build and verify the current Rust sources for the default ARM64 ABI:
 
 ```sh
-rustup target add aarch64-linux-android
-export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-scripts/check_rust_android_native.sh
+mise run native
 ```
 
 The script retains `libcarplay_media.so` and a `provenance.json` receipt for each built ABI in
 `.native/rust-android/`. It checks ELF architecture and shared-library type, the Java JNI
-exports and `JNI_OnLoad`. To also build ARMv7/x86_64 (opt-in), add their rustup targets and pass
-them explicitly: `scripts/check_rust_android_native.sh armeabi-v7a x86_64`; with more than one
-ABI it also requires identical JNI export sets across them.
+exports and `JNI_OnLoad`. To also build ARMv7/x86_64 (opt-in), run `mise run native:all`.
+To build only selected ABIs, install the corresponding targets with `mise exec -- rustup target add`
+and pass ABIs explicitly, for example `mise run native armeabi-v7a x86_64`.
+With more than one ABI it also requires identical JNI export sets across them.
 Gradle verifies these receipts before staging its generated JNI directory. It copies the existing
 C prebuilts from `shared/src/main/jniLibs/`, but never packages the historical Rust libraries there.
 
@@ -96,12 +143,12 @@ are checked too. Cargo output and common OS/editor/Python cache files are exclud
 hidden inputs such as `.cargo/config.toml` remain included.
 
 Missing ABIs or receipts, outdated receipt formats, changed sources and mismatched library bytes
-stop packaging with a rebuild command. Run `scripts/check_rust_android_native.sh` again; calling
+stop packaging with a rebuild command. Run `mise run native` again; calling
 the crate's `build.sh` alone does not produce verified receipts. A default ARM64 build requires the ARM64 receipt. For a multi-ABI package, every requested ABI must have a matching receipt. Receipts
 detect accidental stale or mixed artifacts, not malicious forgery.
 
 To use another output directory, set `COPLAY_JNI_LIBS_DIR` to the same absolute path for both
-the native check script and Gradle. `./gradlew clean` removes generated staging but preserves
+the native check script and Gradle. `mise run gradle clean` removes generated staging but preserves
 `.native/` for revalidation. JVM-only tests build the host JNI library separately and do not
 require Android native artifacts.
 
@@ -110,7 +157,7 @@ require Android native artifacts.
 For a source build without runtime authentication assets:
 
 ```sh
-./gradlew :mobile:assembleDebug
+mise run build
 ```
 
 Check that this file exists:
@@ -145,18 +192,19 @@ Select the APK from the `mobile` output directory.
 Run the Rust core unit tests, then the Android/JVM tests, lint checks, and main debug build:
 
 ```sh
-cargo test --locked --lib --manifest-path native/Cargo.toml
-./gradlew :shared:testDebugUnitTest :mobile:testDebugUnitTest :mobile:lintDebug :mobile:assembleDebug
+mise run test
+mise run build:check
 ```
 
 Check that Gradle reports `BUILD SUCCESSFUL`.
 JVM test tasks build and load the host Rust JNI library with `cargo build --locked`; the separate
 `cargo test` command executes Rust's own unit tests. Prepare the current Android native inputs
-as described above before running tasks that package an APK/AAR. The provenance regression suite
-can also run without an Android SDK, NDK or Git checkout:
+as described above before running tasks that package an APK/AAR. To run the Python tooling suite
+without installing the Android toolchain (also works from a source archive):
 
 ```sh
-python3 -m unittest discover -s scripts -p 'test_rust_android_inputs.py'
+mise install python uv
+MISE_TASK_RUN_AUTO_INSTALL=false mise run test:python
 ```
 
 The Android checks, release, and source-only workflows build and verify the ARM64 ABI artifact
@@ -192,7 +240,7 @@ The build rejects unexpected credential containers in APK assets.
 2. Run the standalone debug task.
 
 ```sh
-COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets ./gradlew :mobile:assembleStandaloneDebug
+COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets mise run gradle :mobile:assembleStandaloneDebug
 ```
 
 The task stops if either required file is absent or empty.
@@ -223,7 +271,8 @@ Keep the keystore and passwords outside Git.
 Run the release checks and build:
 
 ```sh
-./gradlew :shared:testDebugUnitTest :mobile:testDebugUnitTest :mobile:lintRelease :mobile:assembleRelease
+mise run test:android
+mise run build:release
 ```
 
 The default output is a single ARM64 APK under `mobile/build/outputs/apk/release/`:
@@ -297,9 +346,9 @@ archive does not establish correspondence for extracted native binaries.
 | Symptom | Action |
 | --- | --- |
 | Installed app is CoPlay map host | Select `mobile` in Android Studio. Build and install the APK from the `mobile` output directory. |
-| Gradle cannot find the Android SDK | Set `ANDROID_HOME` or the `sdk.dir` value in `local.properties`. |
+| Gradle cannot find the Android SDK | Run through mise; align `sdk.dir` in `local.properties` with `mise where android-sdk`. |
 | A required SDK or NDK package is absent | Run `mise run ndk` from the repository root. |
-| Java or Gradle JDK version is incorrect | Set the terminal JDK and Android Studio Gradle JDK to Java 21. |
+| Java or Gradle JDK version is incorrect | Run through mise; select the `mise exec -- printenv JAVA_HOME` directory in Android Studio. |
 | Source APK cannot start standalone CarPlay | Supply runtime authentication assets. Use `:mobile:assembleStandaloneDebug`. |
 | Standalone task reports missing authentication files | Check the external directory path and both required files. |
 | Android rejects an app update | Use the same application ID and signing key as the installed app. |

@@ -6,6 +6,9 @@ on:
 permissions:
   contents: read
 
+env:
+  MISE_TASK_RUN_AUTO_INSTALL: 'false'
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,20 +17,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v3
         with:
-          install_args: java rust android-sdk cmake python
+          install_args: java rust android-sdk cmake python uv
       - name: Reject credential files in public source
-        run: python3 scripts/check_public_tree.py
+        run: mise run check:public
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: native -> target
           key: ${{ runner.os }}-carplay-media-source-apk
-      - run: mise run ndk
-      - name: Build and verify Rust runtime for every packaged ABI
-        run: |
-          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$COPLAY_NDK_VERSION" scripts/check_rust_android_native.sh
       - uses: gradle/actions/setup-gradle@v4
       - name: Test, lint and build without authentication assets
-        run: ./gradlew :shared:testDebugUnitTest :mobile:testDebugUnitTest :mobile:lintDebug :mobile:assembleDebug --stacktrace
+        run: mise run build:source --stacktrace
       - name: Prepare Debug APKs and matching source
         run: |
           mkdir -p source-apk
