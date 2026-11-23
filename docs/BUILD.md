@@ -96,8 +96,7 @@ hidden inputs such as `.cargo/config.toml` remain included.
 
 Missing ABIs or receipts, outdated receipt formats, changed sources and mismatched library bytes
 stop packaging with a rebuild command. Run `scripts/check_rust_android_native.sh` again; calling
-the crate's `build.sh` alone does not produce verified receipts. A single-ABI rebuild is enough
-only if the other two ABIs already have receipts matching the same current inputs. Receipts
+the crate's `build.sh` alone does not produce verified receipts. A default ARM64 build requires the ARM64 receipt. For a multi-ABI package, every requested ABI must have a matching receipt. Receipts
 detect accidental stale or mixed artifacts, not malicious forgery.
 
 To use another output directory, set `COPLAY_JNI_LIBS_DIR` to the same absolute path for both
@@ -166,7 +165,7 @@ directory through `COPLAY_JNI_LIBS_DIR`. The source-only workflow uses `.native/
 None of these workflows overwrites the checked-in Rust libraries or depends on byte-for-byte
 equality with them.
 Shared-only contracts that access internal core owners live in `shared/src/testCoreInternal/kotlin`
-and are included only in shared JVM/Android tests. Common/home reuse the general test references and
+and are included only in shared JVM/Android tests. Common tests reuse the general test references and
 real-host JNI shadows without compiling those internal contracts.
 For the complete CI procedure, see [the Android workflow](../.github/workflows/android.yml).
 That workflow checks and builds the `mobile` and `maphost` applications,

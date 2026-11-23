@@ -4,7 +4,7 @@ This fork targets only Android 9 (API 28), ECARX 753, Qualcomm 820A with its exi
 
 Current vehicle evidence and remaining acceptance work are tracked in the [acceptance matrix](RUST_CORE_REMAINING.zh-CN.md).
 
-This public preview is an independent receiver, not an Apple-certified CarPlay accessory. The experimental bundled accessory identity is extractable and its future acceptance is not guaranteed.
+CoPlay is an independent receiver. Public builds require the owner to configure the MFi identity separately. See the [build guide](../BUILD.md) for the source-build and private car-test variants.
 
 | Area | Current scope |
 | --- | --- |
@@ -14,29 +14,20 @@ This public preview is an independent receiver, not an Apple-certified CarPlay a
 | Wi-Fi | Auto uses eligible saved/aligned channels; beside a 5 GHz station, explicit 2.4 GHz precedes other 5 GHz/unpinned default fallbacks. Manual channels stay explicit; no band/performance guarantee. |
 | Video | Default H.264 / 30 fps; 60 fps and HEVC increase device-specific demands |
 
-## Geely / Lynk & Co steering-wheel keys
+## ECARX 753 steering-wheel keys
 
-On the Geely/Lynk & Co head unit (`geely_fx11`, model `CS11_A4`, DesaySV, Android 11) the steering wheel does not produce standard `KEYCODE_MEDIA_*` events, so the media session and the accessibility path never see it. DiPlay detects this head unit and subscribes to the wheel's vendor key codes on the car's own input service (`com.geely.inputservice`), then forwards play/pause and skip to the active CarPlay session, and the microphone key's long press to Siri. The subscription exists only while a CarPlay session is active, and on every other head unit nothing is bound and behaviour is unchanged.
-
-Two limits come from the car, not from DiPlay:
-
-- While CarPlay is connected on ECARX, DiPlay registers the voice-key broadcast at maximum priority in either Android or ECARX media mode. Only an unmarked short press (`ACTION_TYPE=0`) in an ordered broadcast is consumed. It requests Siri immediately by default; when the voice key is assigned to custom Siri, the broadcasts follow its single/double-press setting, interval and double-press delay even without Android key events. Long presses, unknown actions and calls keep the factory behavior. Registration follows the session through background use and is released on disconnect, cancelling pending Siri requests. Raw ECARX/Geely and duplicate Android voice callbacks cannot request Siri again while this route owns the key. The diagnostic report records registration, gesture decisions and whether Siri was requested. Disable HY's voice-key takeover during testing to avoid competing owners; factory wakeup before broadcast delivery remains a vehicle-test limitation.
-- This firmware opens the microphone only for the voice-communication audio source, so DiPlay uses it for Siri on this head unit. Voice-recognition input elsewhere is unchanged.
-
-When the car's own music app is playing as well, the wheel reaches both it and CarPlay: the head unit routes the key to its current audio source before any app sees it.
-
-Tested on the car named above; other Geely/Lynk firmware is untested.
+While CarPlay is connected, direct media mode can assign a short or long press of the factory voice key to Siri. In Android standard media mode with HYWebview, configure the same simulated key in both apps. Active calls keep the factory handling. Vehicle and firmware evidence is in the [platform notes](ECARX_753_PLATFORM_NOTES.zh-CN.md).
 
 ## Lynk 01/05 820A factory HiCar
 
-**Settings → Vehicle → Wheel keys → Disable factory HiCar** appears when `com.ecarx.hmi` is
+**Settings → Vehicle & controls → Wheel keys → Disable factory HiCar** appears when `com.ecarx.hmi` is
 installed, including when it is disabled. The control reads the package's actual state. Changing it
 requires the system permission `android.permission.CHANGE_COMPONENT_ENABLED_STATE`; builds without
 that permission show a read-only switch. Opening settings does not change HiCar.
 
 Turning the switch on disables factory HiCar to reduce long-press voice-key conflicts with Siri.
-It stays disabled after DiPlay closes. Turning the switch off restores HiCar; the head unit may
-need a restart before HiCar works again. DiPlay verifies the package state after each change.
+It stays disabled after CoPlay closes. Turning the switch off restores HiCar; the head unit may
+need a restart before HiCar works again. CoPlay verifies the package state after each change.
 This control does not change microphone routing. Host tests cover the settings and package-state
 handling; the permission grant and actual voice-key behavior still need an 820A vehicle check.
 
@@ -44,10 +35,9 @@ handling; the permission grant and actual voice-key behavior still need an 820A 
 
 The Android 9 path creates or reuses a persistent system profile with the public legacy group API, reads generated credentials and uses the firmware channel setter where available. It serializes pinning/cancellation, avoids foreign groups and removes only its owned active group; persistent profiles are not deleted. Unknown setter outcomes stop startup, and unreliable pinning/cleanup should use the manual car hotspot. See [legacy limits](ANDROID9_WIFI_DIRECT.md).
 
-AAC-LC buffered music is an independent, default-off experiment under **Settings → Advanced → Video and audio**. Source-level regression coverage does not establish vehicle audio quality or interruption recovery.
+AAC-LC buffered music is an independent, default-off experiment in the engineering lab under **System & about**. Source-level regression coverage does not establish vehicle audio quality or interruption recovery.
 
 ## Current settings and opt-in limits
-
 
 **Settings → Display** holds resolution, frame rate, icon and text size, CarPlay appearance, dock placement and system bars. Use **System & About → Diagnostics** to export a report.
 
@@ -59,18 +49,19 @@ USB requires a data-capable port and cable. Source-level framing and queue tests
 
 - If the iPhone leaves its current Wi-Fi network but does not join the car hotspot, check that Auto-Join is enabled for that hotspot. If selecting it manually starts CarPlay without a password prompt, record that distinction in the diagnostic report. AP broadcast information elements can affect automatic joining even when credentials and the subsequent CarPlay transport work.
 - Some units stutter, particularly under higher video load. A 2.4 GHz link alone does not prove the cause: interference, firmware and decoder stalls can all contribute. Try Default icons, 30 fps and a lower resolution, then attach a report.
-- Wi-Fi Direct can stutter every few seconds while the car's own Wi-Fi client searches for networks. The car has one radio, so each search takes it off the CarPlay channel and audio packets sent meanwhile are lost; a larger music buffer cannot replace them. The built-in car hotspot runs with the client off and is the recommended connection. On the Android 9 target, DiPlay uses CONNECTIVITY_INTERNAL to pause automatic joining during Wi-Fi Direct sessions. Its serial worker, leases, durable restore marker and retry/reopen recovery remain active. Missing permission leaves Wi-Fi unchanged. Other apps can still request scans; this native path requires vehicle validation.
+- Wi-Fi Direct can stutter every few seconds while the car's own Wi-Fi client searches for networks. The car has one radio, so each search takes it off the CarPlay channel and audio packets sent meanwhile are lost; a larger music buffer cannot replace them. The built-in car hotspot runs with the client off and is the recommended connection. On the Android 9 target, CoPlay uses `CONNECTIVITY_INTERNAL` to pause automatic joining during Wi-Fi Direct sessions. Its serial worker, leases, durable restore marker and retry/reopen recovery remain active. Missing permission leaves Wi-Fi unchanged. Other apps can still request scans; this native path requires vehicle validation.
 - Some iOS/head-unit combinations do not visibly apply icon and text size. Reconnection is implemented; that does not guarantee the iPhone chooses the requested layout.
 - A radio that supports joining a 5 GHz network may still reject a 5 GHz Wi-Fi Direct group. The capability flag is diagnostic, not proof of group-owner support.
 - Automatic startup depends on the car's firmware and startup permissions.
-- Wireless CarPlay cannot start on a head unit that keeps calls and music on the maker's own Bluetooth module, because Android's Bluetooth there accepts connections that reach no phone. A common sign: the iPhone is paired in the maker's own Bluetooth or Phone app, not in Android's Bluetooth settings. Since 0.2.18 DiPlay tests for this and stops with the cause instead of retrying ([#590](https://github.com/shihabal3amri/DiPlay/pull/590)). Confirmed on one Allwinner T8 with TopWay firmware; [#330](https://github.com/shihabal3amri/DiPlay/issues/330) and [#354](https://github.com/shihabal3amri/DiPlay/issues/354) show the same symptom. USB is the only route left to try on such a unit.
-- Wireless CarPlay also cannot start on a head unit whose Bluetooth service gives apps no socket manager: every RFCOMM connect fails inside Android within a few milliseconds, while the car's own calls and music keep working. Seen on a Changan CS35 Plus with an Allwinner T7 on Android 9 ([#709](https://github.com/shihabal3amri/DiPlay/issues/709)). DiPlay stops with that cause instead of retrying. Use USB on such a unit.
-- A head unit whose Android has no Bluetooth adapter at all is told so, when the driver chooses an iPhone and when a connection is tried, instead of being asked to turn Bluetooth on. Where the adapter exists but its switch will not stay on, as on the GAC unit in [#581](https://github.com/shihabal3amri/DiPlay/issues/581), the request to turn Bluetooth on adds that this means wireless CarPlay cannot work there once the driver has been to Bluetooth settings and come back with it still off.
 - USB requires a data port and correct host/device-role behavior.
 - Calls, Siri, background reconnection, long journeys and future iOS releases need broader testing.
 
-For a current report, reproduce the problem on the latest release, then open **Settings → Diagnostics → Save diagnostic report**. Android 10+ normally saves to **Downloads/DiPlay**; Android 9 uses a document picker. The confirmation identifies fallback storage and offers **View report** and **Share**. Attach the reviewed `.txt` to a matching [existing issue](https://github.com/jianyun8023/diplay-ecarx/issues), or [create an issue](https://github.com/jianyun8023/diplay-ecarx/issues/new/choose). Include car/head-unit, Android/firmware, iPhone/iOS, connection mode, steps and failure time. Nothing uploads automatically.
+After reproducing a problem, use **Settings → System & about → Diagnostics → Save diagnostic report**. The confirmation shows the saved path and sharing options. Include the head unit, firmware, iPhone, iOS version, connection mode and failure time. See [privacy and diagnostics](PRIVACY.md).
 
 Reports record requested frequencies, station association state, fallback failures and remembered-configuration events. Android 10+ can verify the actual group frequency; Android 9 reports its accepted channel request as unverified and system-default as channel 0. Wi-Fi credentials and protocol payloads are excluded. A successful hotspot is not itself a successful CarPlay session.
 
 Android references: [SupplicantState](https://developer.android.com/reference/android/net/wifi/SupplicantState), [explicit P2P operating frequency](https://developer.android.com/reference/android/net/wifi/p2p/WifiP2pConfig.Builder#setGroupOperatingFrequency(int)).
+
+## Historical DiPlay Bluetooth reports
+
+Upstream reports describe wireless connection failures on several other platforms. The TopWay Allwinner T8 used a separate factory Bluetooth module, the Changan Allwinner T7 exposed no Android socket manager, and the GAC unit could not keep its Bluetooth adapter enabled. [TopWay investigation](https://github.com/shihabal3amri/DiPlay/pull/590) · [Changan report](https://github.com/shihabal3amri/DiPlay/issues/709) · [GAC report](https://github.com/shihabal3amri/DiPlay/issues/581)

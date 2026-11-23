@@ -1,12 +1,12 @@
 # 文档索引
 
 CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里登记一行，并放进对应分组。
-仓库维护长期说明和按版本标注的脱敏验证摘要；原始日志、APK、私有车机资料与认证资产留在本地工作区。当前验收状态集中在验收矩阵，历史实验保留各自的版本与测量边界。变更记录以仓库根目录的 [CHANGELOG.md](../CHANGELOG.md) 为准。
+仓库维护长期说明和按版本标注的脱敏验证摘要；原始日志、APK、私有车机资料与认证资产留在本地工作区。当前验收状态集中在验收矩阵，历史实验保留各自的版本与测量边界。历史 DiPlay 发布记录见根目录的 [CHANGELOG.md](../CHANGELOG.md)。
 
 ## 使用说明（车主与安装者）
 
-- [车主使用说明](USER-GUIDE.zh-CN.md) — 连接、日常设置、排错与升级，含设置截图。
-- [功能与使用说明](FEATURES.zh-CN.md) — 各功能的行为、前提、各地图在仪表上的差异与待实车验证项。
+- [车主使用说明](USER-GUIDE.zh-CN.md) — 当前 CoPlay 的连接、日常设置、排错与升级。
+- [功能与使用说明](FEATURES.zh-CN.md) — 继承自 DiPlay 的 ECARX 功能、各地图在仪表上的差异及带版本的实车截图。
 - [Install and connect](INSTALL.md) — 英文安装与首次连接指南。
 - [Built-in car hotspot setup](CONNECTION_SETUP.md) — 车机热点连接方式。
 - [Existing Wi-Fi / Same LAN](EXISTING_WIFI.md) — 现有 Wi-Fi 同网段连接。
@@ -16,12 +16,13 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 
 ## 开发与构建
 
+- [车机首页设计](../DESIGN.md) — 当前浅色与深色实图、布局、文字层级、车型素材和截图验证入口。
 - [技术架构](ARCHITECTURE.zh-CN.md) — 当前模块、会话数据流、Rust 核心与 Kotlin 平台适配边界及代码归属。
 - [可执行的架构规则](ARCHITECTURE.zh-CN.md#可执行的架构规则) — 本地检查命令、CI 门禁和各条规则的适用范围。
 - [Rust 核心验收矩阵](RUST_CORE_REMAINING.zh-CN.md) — 当前已验证范围与剩余待验项；已关闭的 issue 不作为当前待办清单。
 - [协议样本与黄金向量](PROTOCOL_VECTORS.zh-CN.md) — 样本来源、独立预期、测试入口和外部证据缺口。
 - [领克 01 / ECARX 753 平台笔记](ECARX_753_PLATFORM_NOTES.zh-CN.md) — 厂商接口、固件行为、权限、验证矩阵与证据索引，长期维护；新接口先登记再使用。
-- [分支模型](BRANCHING.md) — 主干 `dev`、标签发版与分支收敛建议。
+- [分支模型](BRANCHING.md) — 默认分支 `coplay`、检查触发条件与发布标签。
 - [构建 CoPlay 领克 01 / ECARX 753 移植版](../BUILD.md) — 本移植版特有的平台签名、`.env` 与 MFi 身份；通用构建流程见下一条。
 - [Build CoPlay](BUILD.md) — 模块、工具链、Rust 原生构建、Android Studio、单测与 lint 的通用流程。
 - [753 车机权限与无 ADB 实施清单](ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md) — 平台权限与不依赖 ADB 的实施、验收基准。
@@ -57,7 +58,7 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 导航与仪表：
 
 - [753 导航接管路线决策（停包方案）](NAVIGATION_TAKEOVER_DECISION.zh-CN.md)
-- [ECARX 导航与仪表功能](FEATURES.zh-CN.md) — 当前提示、车道、地图和显隐行为。
+- [ECARX 导航与仪表功能](FEATURES.zh-CN.md) — 各地图的车道提示、仪表显隐和历史实车截图。
 
 ## 验证素材与基准
 
@@ -65,11 +66,12 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 - [预编译 libopus 实测（2026-11-10）](benchmarks/native-opus-2026-11-10.md) — 选用原生 Opus 编码的性能依据（后续统一为静态链接 libopus，见技术架构）。
 - [媒体流原生解密实测（2026-11-11）](benchmarks/native-chacha-2026-11-11.md) — 原生 ChaCha 解密的性能依据（现并入 `libcarplay_media.so`）。
 - [车速、挡位与恢复复核（2026-11-14）](benchmarks/vehicle-speed-2026-11-14.md) — Ultra 实车证据、HY DCYTools 同源挡位、固件单位与订阅行为、本地恢复回归及实车待测范围。
+- [753 投影与发动机转速核查](benchmarks/ecarx-753-projection-rpm-2026-11-21.md) — 原厂 HiCar 投屏、高德仪表显示与发动机转速候选数据源的实车核查。
 - [默认模式诊断手机实测（2026-11-15）](benchmarks/default-diagnostics-mi8-2026-11-15.md) — 两轮无线连接、日志导出和最终统计，不替代实车验收。
 
 ## 发布
 
-- [CHANGELOG.md](../CHANGELOG.md) — 本移植版的完整变更记录；公开发布包见 [GitHub Releases](https://github.com/jianyun8023/diplay-ecarx/releases)。
+- [CHANGELOG.md](../CHANGELOG.md) — 继承的 DiPlay 版本记录，对应发布包见 [历史 GitHub Releases](https://github.com/jianyun8023/diplay-ecarx/releases)。
 - 上游 DiPlay 的发布说明、验证与评审记录见[上游仓库](https://github.com/shihabal3amri/DiPlay)。
 
 ## 文档维护

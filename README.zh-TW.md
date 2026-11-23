@@ -6,9 +6,9 @@
 
 CoPlay 讓你在領克車機上使用 iPhone 的導航、音樂、Siri 和通話。適配**億咖通車機 753 版本**（領克高通 820A 平台），目前於 **2021 款領克 01** 驗證；同平台的 753 車機理論上通用。
 
-連接、日常設定和排錯，見 [車主使用說明（含設定圖）](docs/USER-GUIDE.zh-CN.md)。功能細節與驗證範圍見 [詳細說明](docs/FEATURES.zh-CN.md)（兩份皆為簡體中文）。
+連接、日常設定和排錯，見 [車主使用說明](docs/USER-GUIDE.zh-CN.md)。功能細節與驗證範圍見 [詳細說明](docs/FEATURES.zh-CN.md)（兩份皆為簡體中文）。
 
-兩份指南正文已對照 v153（及 `dev` 後續變動）核對，歷史截圖來源按各頁標註保留。目前發行版見 [最新 Release](https://github.com/jianyun8023/diplay-ecarx/releases/latest)，各版本已驗證場景與剩餘項目見[目前驗收矩陣](docs/RUST_CORE_REMAINING.zh-CN.md)。
+CoPlay 使用獨立套件名稱 `run.jianyun.coplay`，可以與舊 DiPlay 並存。舊版實車截圖依各頁標註的版本解讀。CoPlay 的實車驗收進度見[目前驗收矩陣](docs/RUST_CORE_REMAINING.zh-CN.md)，DiPlay 舊版安裝包見[歷史發行紀錄](https://github.com/jianyun8023/diplay-ecarx/releases)。
 
 | 功能 | 需要開啟的設定 |
 | --- | --- |
@@ -38,7 +38,7 @@ CoPlay 讓你在領克車機上使用 iPhone 的導航、音樂、Siri 和通話
 
 同套件名稱、同簽章且版本號不低於已安裝版本時覆蓋升級，保留設定；Actions 公開發佈包不內建 MFi 認證，全新安裝或清除資料後需另行設定。不要先解除安裝。
 
-開發參考：[文件索引](docs/README.md)、[建置說明](BUILD.md)與 [SDK 適配說明](docs/ECARX_SDK_CONTEXT.zh-CN.md)。ECARX 介面透過執行時反射及動態代理存取，編譯與單元測試不需要廠商 JAR。
+開發參考：[首頁設計與亮暗實圖](DESIGN.md)、[文件索引](docs/README.md)、[建置說明](BUILD.md)與 [SDK 適配說明](docs/ECARX_SDK_CONTEXT.zh-CN.md)。ECARX 介面透過執行時反射及動態代理存取，編譯與單元測試不需要廠商 JAR。
 
 基於 [DiPlay](https://github.com/shihabal3amri/DiPlay)、[DiPlay-ECARX](https://github.com/jiopia/DiPlay-ECARX) 和 [xcertplay](https://github.com/shilapi/xcertplay)，部分介面改編自 [DiAuto](https://github.com/shihabal3amri/DiAuto)。許可與第三方聲明見 [LICENSE](LICENSE) 及 [相關說明](docs/THIRD_PARTY_NOTICES.md)。
 
