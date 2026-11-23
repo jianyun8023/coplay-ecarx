@@ -260,10 +260,9 @@ internal class MediaCard @JvmOverloads constructor(
         )
 
         applyPalette()
-        bind(CarPlayMediaSession.uiSnapshot(), CarPlayGlance.snapshot())
     }
 
-    fun configure(
+    private fun configure(
         palette: CoPlayPalette,
         compact: Boolean = false,
         onReturnToCarPlay: () -> Unit,
@@ -287,7 +286,25 @@ internal class MediaCard @JvmOverloads constructor(
             ?: LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         stageParams.topMargin = HomeKit.dp(context, if (compact) 10 else 12)
         stage.layoutParams = stageParams
-        bind(CarPlayMediaSession.uiSnapshot(), CarPlayGlance.snapshot())
+    }
+
+    fun refreshProgress(media: CarPlayMediaSession.NowPlayingUiSnapshot) {
+        val hasTrack = elapsedView.visibility == View.VISIBLE
+        val connected = currentlyConnected
+        val durationMs = media.durationMillis?.takeIf { connected && it > 0L }
+        val elapsedMs = if (connected && hasTrack) media.currentElapsedMillis() else null
+        val showProgress = hasTrack && (durationMs != null || elapsedMs != null)
+        progressBar.visibility = if (showProgress) View.VISIBLE else View.GONE
+        if (durationMs != null && elapsedMs != null) {
+            val fraction = elapsedMs.toFloat() / durationMs.toFloat()
+            progressBar.setFraction(fraction)
+            elapsedView.text = formatTime(elapsedMs)
+            durationView.text = formatTime(durationMs)
+        } else {
+            progressBar.setFraction(0f)
+            elapsedView.text = if (elapsedMs != null) formatTime(elapsedMs) else IDLE_TIME
+            durationView.text = if (durationMs != null) formatTime(durationMs) else IDLE_TIME
+        }
     }
 
     private fun sizeArtwork(edge: Int) {
@@ -342,22 +359,9 @@ internal class MediaCard @JvmOverloads constructor(
             albumView.visibility = View.GONE
         }
 
-        val durationMs = media.durationMillis?.takeIf { connected && it > 0L }
-        val elapsedMs = if (connected && hasTrack) media.currentElapsedMillis() else null
-        val showProgress = hasTrack && (durationMs != null || elapsedMs != null)
-        progressBar.visibility = if (showProgress) View.VISIBLE else View.GONE
         elapsedView.visibility = if (hasTrack) View.VISIBLE else View.GONE
-        durationView.visibility = if (hasTrack) View.VISIBLE else View.GONE
-        if (durationMs != null && elapsedMs != null) {
-            val fraction = elapsedMs.toFloat() / durationMs.toFloat()
-            progressBar.setFraction(fraction)
-            elapsedView.text = formatTime(elapsedMs)
-            durationView.text = formatTime(durationMs)
-        } else {
-            progressBar.setFraction(0f)
-            elapsedView.text = if (elapsedMs != null) formatTime(elapsedMs) else IDLE_TIME
-            durationView.text = if (durationMs != null) formatTime(durationMs) else IDLE_TIME
-        }
+        durationView.visibility = elapsedView.visibility
+        refreshProgress(media)
 
         // Empty state: 暂无播放内容, plus the same recovery hint the old card used for "no session".
         hintView.text = when {

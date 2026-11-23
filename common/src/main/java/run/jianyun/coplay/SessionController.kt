@@ -363,12 +363,8 @@ import kotlinx.coroutines.withContext
 
     internal fun CoPlayActivity.refreshStatus() {
         val running = CarPlayBackgroundSession.hasSession()
-        // A USB session shares this card's status and Disconnect, but not its wireless title or Wi-Fi hint (#742).
-        val wired = HomeCardTransport.wired(running, AirPlayPersistence.loadWirelessEnabled(this))
-        homeState.homeCardTitle?.text = getString(if (wired) R.string.home_usb_carplay else R.string.home_wireless_carplay)
-        homeState.homeConnectionHint?.visibility = if (wired || CarPlayBackgroundSession.active) View.GONE else View.VISIBLE
+        renderHomeTransport()
         homeState.homeConnectedHint?.visibility = if (CarPlayBackgroundSession.active) View.VISIBLE else View.GONE
-        renderHomeLink(wired)
         val phoneLabel = CoPlayPreferences.phoneAddress(this)?.let { CoPlayPreferences.phoneName(this) }
         homeState.homeDeviceValue?.text = phoneLabel ?: getString(R.string.home_device_unselected)
         homeState.homeDeviceSummary?.text = phoneLabel ?: getString(R.string.home_device_unselected)
@@ -481,15 +477,7 @@ import kotlinx.coroutines.withContext
             sessionState.lastRunning = running
         }
         sessionState.connectButton?.isEnabled = setupError == null
-        val glance = AppServices.carPlaySession.glanceSnapshot()
-        // Change-detected: only rebind the cards when the glance/media/vehicle data actually moved.
-        val media = AppServices.carPlaySession.mediaSnapshot()
-        if (glance != homeState.lastHomeGlance || media != homeState.lastHomeMedia) {
-            homeState.lastHomeGlance = glance
-            homeState.lastHomeMedia = media
-            homeState.homeNavigationCard?.bind(glance)
-            homeState.homeMusicCard?.bind(media, glance)
-        }
+        homeState.refreshLiveCards(AppServices.carPlaySession)
         homeVehicle.refresh()
         refreshReconnectBar()
         refreshReadiness()

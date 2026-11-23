@@ -936,9 +936,11 @@
     <string name="home_glance_paused">已暂停</string>
     <string name="home_vehicle_title">车辆基本信息</string>
     <string name="home_vehicle_customize">自定义</string>
-    <string name="home_vehicle_picker_title">选择 4 项车辆信息</string>
+    <string name="home_vehicle_picker_title">选择并排序车辆信息</string>
     <string name="home_vehicle_picker_count">已选 %1$d / 4 项</string>
     <string name="home_vehicle_picker_reset">恢复默认</string>
+    <string name="home_vehicle_move_earlier">将%1$s前移</string>
+    <string name="home_vehicle_move_later">将%1$s后移</string>
     <string name="home_vehicle_metric_fuel">剩余油量</string>
     <string name="home_vehicle_metric_fuel_desc">读取原车油箱传感器剩余升数（L）</string>
     <string name="home_vehicle_metric_range">表显续航</string>
@@ -982,7 +984,6 @@
     <string name="home_vehicle_door_passenger">副驾门</string>
     <string name="home_vehicle_door_rear_right">右后门</string>
     <string name="home_vehicle_door_tailgate">尾门</string>
-    <string name="home_vehicle_door_generic">车门</string>
     <string name="home_vehicle_power_abandon">关闭</string>
     <string name="home_vehicle_power_inactive">待机</string>
     <string name="home_vehicle_power_convenience">ACC</string>

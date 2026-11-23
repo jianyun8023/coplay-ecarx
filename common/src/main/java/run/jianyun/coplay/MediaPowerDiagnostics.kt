@@ -77,12 +77,8 @@ internal object MediaPowerDiagnostics {
         note("Media power diagnostics started ${screenState(app)}")
         if (EcarxVehicleSignalProbe.supported(app)) {
             val pause = MusicPauseSettings.policy(app, ::note)
-            probe = EcarxVehicleSignalProbe(app, ::note) { id, value ->
-                when (id) {
-                    EcarxVehicleSignalProbe.USAGE_MODE -> (value as? Int)?.let(pause::onUsageMode)
-                    EcarxVehicleSignalProbe.DOOR_DRIVER ->
-                        MusicPause.doorOpen(value as? ByteArray)?.let(pause::onDriverDoor)
-                }
+            probe = EcarxVehicleSignalProbe(app, ::note, pause::onUsageMode) { door, open ->
+                if (door == EcarxVehicleSignalProbe.Door.DRIVER) pause.onDriverDoor(open)
             }.also { it.start() }
         } else {
             note("Vehicle signal probe not started: not an ECARX car service")

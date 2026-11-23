@@ -9,9 +9,8 @@ import android.os.Looper
 import java.lang.reflect.InvocationTargetException
 
 /**
- * Read-only diagnostic watch of the ECARX power and door signals, so a report shows what the car
- * did when the screen went dark: the usage mode (abandon, inactive, convenience, active, driving)
- * and each door. Nothing here changes behavior; values are logged as the car service reports them.
+ * Observes the ECARX usage mode and doors. Diagnostics keep the raw OEM value while consumers
+ * receive a typed reading, including null when a signal becomes unavailable.
  *
  * Property ids and value types come from the head unit's `GeelyVehicleProperty` and from the apps
  * that already read them on this car (HY reads the driver door, dudu reads all doors).
@@ -19,9 +18,17 @@ import java.lang.reflect.InvocationTargetException
 class EcarxVehicleSignalProbe(
     context: Context,
     private val diagnostic: (String) -> Unit,
-    /** Every value read or reported, by property id, on the car service handler (main). */
-    private val onValue: (Int, Any?) -> Unit = { _, _ -> },
+    private val onUsageMode: (Int?) -> Unit,
+    private val onDoor: (Door, Boolean?) -> Unit,
 ) {
+    enum class Door(internal val id: Int, internal val signalName: String) {
+        DRIVER(560993300, "doorDriver"),
+        DRIVER_REAR(560993301, "doorDriverRear"),
+        PASSENGER(560993302, "doorPassenger"),
+        PASSENGER_REAR(560993303, "doorPassengerRear"),
+        TAILGATE(560993304, "doorTailgate"),
+    }
+
     internal class Signal(val id: Int, val name: String, val type: Class<*>)
 
     private val appContext = context.applicationContext
@@ -42,6 +49,20 @@ class EcarxVehicleSignalProbe(
         release = null
     }
 
+    private fun report(id: Int, raw: Any?) {
+        if (id == USAGE_MODE) {
+            onUsageMode(raw as? Int)
+            return
+        }
+        val door = Door.entries.firstOrNull { it.id == id } ?: return
+        val open = when ((raw as? ByteArray)?.lastOrNull()?.toInt()) {
+            2 -> true
+            4 -> false
+            else -> null
+        }
+        onDoor(door, open)
+    }
+
     private fun connect(): Boolean {
         val listenerType = Class.forName(PROPERTY_LISTENER)
         val intType = Int::class.javaPrimitiveType!!
@@ -56,12 +77,12 @@ class EcarxVehicleSignalProbe(
                     val id = runCatching { event.javaClass.getMethod("getPropertyId").invoke(event) as? Int }.getOrNull()
                     val value = runCatching { availableValue(event) }.getOrNull()
                     diagnostic("Vehicle signal ${nameOf(id)} changed raw=${render(value)}")
-                    if (id != null) onValue(id, value)
+                    if (id != null) report(id, value)
                 }
                 "onErrorEvent" -> {
                     val id = args?.firstOrNull() as? Int
                     diagnostic("Vehicle signal ${nameOf(id)} error area=${args?.getOrNull(1)}")
-                    if (id != null) onValue(id, null)
+                    if (id != null) report(id, null)
                 }
             }
             null
@@ -81,7 +102,7 @@ class EcarxVehicleSignalProbe(
                     .mapCatching { event -> event?.let(::availableValue) }
                 diagnostic("Vehicle signal ${signal.name} current " +
                     current.fold({ "raw=${render(it)}" }, { "failed: ${describe(it)}" }))
-                current.getOrNull()?.let { onValue(signal.id, it) }
+                report(signal.id, current.getOrNull())
                 runCatching { register.invoke(properties, listener, signal.id, 0f) }
                     .onFailure { diagnostic("Vehicle signal ${signal.name} listen failed: ${describe(it)}") }
             }
@@ -90,7 +111,7 @@ class EcarxVehicleSignalProbe(
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) = attach()
             override fun onServiceDisconnected(name: ComponentName?) {
                 manager = null
-                SIGNALS.forEach { onValue(it.id, null) }
+                SIGNALS.forEach { report(it.id, null) }
                 diagnostic("Vehicle signal probe: car service disconnected")
             }
         }
@@ -122,18 +143,9 @@ class EcarxVehicleSignalProbe(
         private val INT = Int::class.javaObjectType
         private val BYTES = ByteArray::class.java
 
-        const val USAGE_MODE = 557843202
-        const val DOOR_DRIVER = 560993300
-
-        internal val SIGNALS = listOf(
-            // UsgModSts: 0 abandon, 1 inactive, 2 convenience, 11 active, 13 driving.
-            Signal(USAGE_MODE, "usageMode", INT),
-            Signal(DOOR_DRIVER, "doorDriver", BYTES),
-            Signal(560993301, "doorDriverRear", BYTES),
-            Signal(560993302, "doorPassenger", BYTES),
-            Signal(560993303, "doorPassengerRear", BYTES),
-            Signal(560993304, "doorTailgate", BYTES),
-        )
+        private const val USAGE_MODE = 557843202
+        internal val SIGNALS = listOf(Signal(USAGE_MODE, "usageMode", INT)) +
+            Door.entries.map { Signal(it.id, it.signalName, BYTES) }
 
         fun supported(context: Context): Boolean = EcarxTwilightSensor.supported(context)
 

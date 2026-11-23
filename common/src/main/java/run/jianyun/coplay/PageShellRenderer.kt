@@ -1,5 +1,7 @@
 package run.jianyun.coplay
 
+import run.jianyun.coplay.ui.home.HomeViewState
+
 import run.jianyun.coplay.storage.PreferenceFiles
 
 import run.jianyun.coplay.ConnectionDiagnostics.Event as ConnectionTraceEvent
@@ -180,13 +182,9 @@ import kotlinx.coroutines.withContext
             (settingsState.settingsSearchExpanded && settingsState.settingsSearchBox?.hasFocus() == true)
         settingsState.settingsSearchBox = null
         if (page != "settings") clearSettingsSearchState()
-        homeState.homeConnectionHint = null; homeState.homeConnectedHint = null; homeState.homeLastProblem = null; homeState.homeLastProblemContainer = null; homeState.homeBannersContainer = null
+        homeState = HomeViewState()
         sessionState.connectButton = null; sessionState.disconnectButton = null; sessionState.lastRunning = null; carButtonCard = null
-        homeState.homeStatusDot = null; homeState.homeStatusBadgeText = null
-        homeState.homeDeviceValue = null; homeState.homeLinkValue = null; homeState.homeLinkIcon = null
-        homeState.homeNavigationCard = null; homeState.homeMusicCard = null
-        homeState.lastHomeGlance = null; homeState.lastHomeMedia = null
-        homeVehicle.detach()
+        if (page != "home") homeVehicle.bindCard(null)
         settingsState.railStatusDot = null; settingsState.railStatusText = null; settingsState.railStatusSubText = null; settingsState.railStatusChevron = null; settingsState.railFooterCard = null
         settingsState.reconnectBar = null
         settingsState.readinessCard = null

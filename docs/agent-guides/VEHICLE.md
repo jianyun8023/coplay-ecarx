@@ -14,6 +14,11 @@ These rules are part of [AGENTS.md](../../AGENTS.md). Apply its global ownership
 
 ## Vehicle conversion and reporting
 
+- `EcarxVehicleSignalProbe` decodes VHAL door bytes and publishes the door position and nullable
+  open state. It publishes usage mode independently and retains raw values for diagnostics.
+  An unavailable reading clears that signal in both the Home card and the music-pause policy.
+  The first reading after recovery establishes the new baseline for edge-triggered actions.
+
 - Rust `vehicle::{vehicle_status, identification, vehicle_speed}` encode EV status, IdentificationInformation groups 20/21 and PASCD layout/checksum. Identification names use the existing platform string codec; PASCD numbers use the existing platform Formatter, including rounding, signed zero and non-finite spelling. Kotlin retains SDK queries, capability gates and subscriptions. PASCD production speed is fed by `EcarxVehicleSpeedSource` from ECARX `ISensor` 1048832 (m/s) and VHAL `GEAR_SELECTION`; real-car subscription paths have been observed; dynamic PASCD output and actual service-disconnect recovery remain unverified (see `docs/benchmarks/vehicle-speed-2026-11-14.md`).
 
 - Rust `session::report_subscription` owns location/EV reporting subscriptions and deadlines; `vehicle::location` owns NMEA conversion. Location commits its one-second attempt before provider/send; EV commits its thirty-second deadline after successful send. Kotlin retains Calendar/Formatter and provider/transport actions, including their original failure ordering.

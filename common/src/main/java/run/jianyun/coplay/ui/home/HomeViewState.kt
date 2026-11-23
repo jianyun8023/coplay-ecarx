@@ -7,6 +7,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import run.jianyun.coplay.CarPlayMediaSession
 import run.jianyun.coplay.glance.CarPlayGlance
+import run.jianyun.coplay.iap2.message.LaneGuidanceLane
+import run.jianyun.coplay.port.CarPlaySessionGateway
 
 /**
  * View references owned by the Home page. Extracted from CoPlayActivity (C2 refactor) so the Home
@@ -28,6 +30,24 @@ internal class HomeViewState {
     var homeLinkIcon: ImageView? = null
     var homeNavigationCard: NavigationCard? = null
     var homeMusicCard: MediaCard? = null
-    var lastHomeGlance: CarPlayGlance.Snapshot? = null
-    var lastHomeMedia: CarPlayMediaSession.NowPlayingUiSnapshot? = null
+    private var lastGlance: CarPlayGlance.Snapshot? = null
+    private var lastLanes: List<LaneGuidanceLane>? = null
+    private var lastMedia: CarPlayMediaSession.NowPlayingUiSnapshot? = null
+
+    fun refreshLiveCards(session: CarPlaySessionGateway) {
+        val navigation = homeNavigationCard ?: return
+        val music = homeMusicCard ?: return
+        val glance = session.glanceSnapshot()
+        val lanes = session.currentLanes()
+        val media = session.mediaSnapshot()
+        if (glance != lastGlance || lanes != lastLanes) navigation.bind(glance, lanes)
+        if (media != lastMedia || glance != lastGlance) {
+            music.bind(media, glance)
+        } else if (media.playing && media.elapsedUpdatedAtMs > 0L) {
+            music.refreshProgress(media)
+        }
+        lastGlance = glance
+        lastLanes = lanes
+        lastMedia = media
+    }
 }

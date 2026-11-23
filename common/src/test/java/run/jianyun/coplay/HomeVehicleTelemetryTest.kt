@@ -13,6 +13,7 @@ import run.jianyun.coplay.backup.SettingsBackupCodec
 import run.jianyun.coplay.host.R
 import run.jianyun.coplay.transport.VehicleGear
 import run.jianyun.coplay.ui.home.HomeVehicleMetric
+import run.jianyun.coplay.hud.EcarxVehicleSignalProbe.Door
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
 
 @RunWith(RobolectricTestRunner::class)
@@ -98,8 +99,8 @@ class HomeVehicleTelemetryTest {
             gear = VehicleGear.DRIVE,
             usageMode = 13,
             doorsOpen = mapOf(
-                HomeVehicleTelemetry.DOOR_DRIVER to false,
-                HomeVehicleTelemetry.DOOR_PASSENGER to true,
+                Door.DRIVER to false,
+                Door.PASSENGER to true,
             ),
             tires = mapOf(
                 1 to HomeVehicleTelemetry.TireReading(240f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
@@ -132,14 +133,12 @@ class HomeVehicleTelemetryTest {
         assertTrue(doorsOpen.value.contains(context.getString(R.string.home_vehicle_door_passenger)))
 
         val partialDoors = HomeVehicleTelemetry.formatTile(
-            context, HomeVehicleMetric.DOORS, live.copy(doorsOpen = mapOf(HomeVehicleTelemetry.DOOR_DRIVER to false)), true,
+            context, HomeVehicleMetric.DOORS, live.copy(doorsOpen = mapOf(Door.DRIVER to false)), true,
         )
         assertEquals("--", partialDoors.value)
         assertEquals(HomeVehicleTelemetry.Tone.NEUTRAL, partialDoors.tone)
         assertEquals(context.getString(R.string.home_vehicle_doors_reported, 1, 5), partialDoors.detail)
-        val allClosed = listOf(HomeVehicleTelemetry.DOOR_DRIVER, HomeVehicleTelemetry.DOOR_DRIVER_REAR,
-            HomeVehicleTelemetry.DOOR_PASSENGER, HomeVehicleTelemetry.DOOR_PASSENGER_REAR,
-            HomeVehicleTelemetry.DOOR_TAILGATE).associateWith { false }
+        val allClosed = Door.entries.associateWith { false }
         val doorsClosed = HomeVehicleTelemetry.formatTile(context, HomeVehicleMetric.DOORS,
             live.copy(doorsOpen = allClosed), true)
         assertEquals(HomeVehicleTelemetry.Tone.SUCCESS, doorsClosed.tone)

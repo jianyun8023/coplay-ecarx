@@ -1,6 +1,7 @@
 package run.jianyun.coplay
 
 import android.content.Intent
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Switch
@@ -12,6 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 
@@ -50,6 +52,27 @@ class SystemBarSettingsTest {
         navigationBarSwitch().performClick()
         assertFalse(AirPlayPersistence.loadHideTopBar(context))
         assertTrue(AirPlayPersistence.loadHideBottomBar(context))
+    }
+
+    @Test @Config(sdk = [28])
+    @Suppress("DEPRECATION")
+    fun vehiclePickerUsesTheSameStatusAndNavigationBarSettingsAsHome() {
+        controller = Robolectric.buildActivity(CoPlayActivity::class.java,
+            Intent(context, CoPlayActivity::class.java).putExtra("page", "home")).setup()
+        for (hideTop in listOf(true, false)) for (hideBottom in listOf(true, false)) {
+            AirPlayPersistence.saveHideTopBar(context, hideTop)
+            AirPlayPersistence.saveHideBottomBar(context, hideBottom)
+            activity.applyFullscreenMode()
+            activity.findViewById<View>(R.id.vehicleCustomizeChip).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val picker = activity.homeVehicle.pickerForTest()!!
+            val flags = picker.window!!.decorView.systemUiVisibility
+            assertEquals(hideTop, flags and View.SYSTEM_UI_FLAG_FULLSCREEN != 0)
+            assertEquals(hideBottom, flags and View.SYSTEM_UI_FLAG_HIDE_NAVIGATION != 0)
+            picker.dismiss()
+            val mask = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            assertEquals(flags and mask, activity.window.decorView.systemUiVisibility and mask)
+        }
     }
 
     private fun openSettings() {

@@ -87,6 +87,15 @@ Kotlin 规则覆盖当前模块的 `main`、`debug`、`release` 源集。跨函�
 | `media` | 渲染与采集：`AndroidMediaSink`、`VideoDecoder`、`AudioRenderer`、`MicrophoneUplink`、音频焦点与路由。 |
 | `hud`、`location`、`glance` | 仪表 / HUD 导航输出、车辆信号、定位上送。 |
 
+### Kotlin 宿主后续治理
+
+| 优先级 | 热区和触发条件 | 治理方向 |
+| --- | --- | --- |
+| 高 | 定位设置。活动会话中，`SessionController.kt` 的 `applyLocationReporting` 保存后直接调用 `connect`，其间会停止旧会话。`LocationReportingSettingsTest` 对启用和关闭都要求立即重连，设置指南却要求司机确认。 | 分别确定启用和关闭的生效时机，特别是司机关闭位置上报后，旧会话何时停止发送。让设置说明、重连入口和验收用例表达同一策略。 |
+| 中 | 仪表窗口交接。`CarPlayBackgroundSession.store/clear` 持有会话锁时调用 `EcarxClusterSession.close`，其中包含注销显示监听、解绑输出和主线程窗口清理。 | 先覆盖宿主接管、控制器替换和旧窗口释放的顺序，再缩小会话锁负责的范围。重点检查旧窗口释放时，新的输出监听仍有正确的所有者。 |
+| 中 | 挡位读取。`HomeVehicleTelemetry` 和 `EcarxVehicleSpeedSource` 各自注册 VHAL 属性 `289408000`、检查事件状态并映射 P/R/N/D。首页随页面订阅，PASCD 随投屏会话订阅，且换挡后要重读速度。 | 优先共用平台事件解码。首页和 PASCD 分别管理注册、释放和换挡后处理，用同一组样本验证未知挡位、服务断开及恢复。 |
+| 中 | 页面路由。`AppCoordinator` 已持有 `Screen`，宿主内的 `page: String` 写入仍经 `Screen.fromRoute` 转换，拼错的内部目的地会静默回到首页。 | 从正在修改的内部入口开始使用 `navigate(Screen)` 或 `openSettings(category)`。Intent 和状态恢复继续在各自的入口解析字符串。 |
+
 ## 3. 一次会话的组成
 
 1. **发现与引导**：蓝牙 RFCOMM 上跑 iAP2，交换 Wi-Fi 凭据（无线）或经 USB 走 iAP2 / NCM（有线）。

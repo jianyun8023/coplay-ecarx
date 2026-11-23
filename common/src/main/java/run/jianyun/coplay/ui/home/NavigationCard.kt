@@ -20,7 +20,7 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.GlanceText
-import run.jianyun.coplay.NavigationWidgetUpdater
+import run.jianyun.coplay.ui.components.maneuverIcon
 import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.host.R
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
@@ -384,11 +384,10 @@ internal class NavigationCard @JvmOverloads constructor(
 
         applyPaletteStyles()
         applyLayoutMetrics()
-        bind(CarPlayGlance.snapshot(), CarPlayGlance.currentLanes())
     }
 
     /** Re-themes the card for [palette] and re-applies the compact rhythm of the current screen. */
-    fun configure(
+    private fun configure(
         palette: CoPlayPalette,
         compact: Boolean = false,
         onReturnToCarPlay: () -> Unit,
@@ -398,18 +397,11 @@ internal class NavigationCard @JvmOverloads constructor(
         this.onReturnToCarPlay = onReturnToCarPlay
         applyPaletteStyles()
         applyLayoutMetrics()
-        bind(CarPlayGlance.snapshot(), CarPlayGlance.currentLanes())
-    }
-
-    fun bindLanes(lanes: List<LaneGuidanceLane>) {
-        val snapshot = CarPlayGlance.snapshot()
-        val guiding = snapshot.connected && snapshot.maneuverType != null
-        applyLanes(if (guiding) lanes else emptyList())
     }
 
     fun bind(
         snapshot: CarPlayGlance.Snapshot,
-        lanes: List<LaneGuidanceLane> = CarPlayGlance.currentLanes(),
+        lanes: List<LaneGuidanceLane> = emptyList(),
     ) {
         currentlyConnected = snapshot.connected
         isClickable = snapshot.connected
@@ -471,7 +463,7 @@ internal class NavigationCard @JvmOverloads constructor(
             }
             else -> {
                 arrowIcon.imageTintList = ColorStateList.valueOf(palette.accent)
-                arrowIcon.setImageResource(NavigationWidgetUpdater.arrow(maneuver, snapshot.drivingSide))
+                arrowIcon.setImageResource(maneuverIcon(maneuver, snapshot.drivingSide))
 
                 val distanceRaw = GlanceText.distance(context, snapshot.distanceMeters.toLong())
                 val (number, unit) = splitMetricNumberAndUnit(distanceRaw)

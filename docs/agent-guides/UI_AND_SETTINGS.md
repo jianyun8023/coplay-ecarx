@@ -25,6 +25,15 @@ The Home page is built with native Android Views composed in Kotlin. The current
 - `HomeKit` supplies native layout and control primitives. `CoPlayArtwork` composes theme-specific materials and vehicle artwork. Preserve view IDs in `res/values/ids.xml` when changing composition.
 - Business state stays in its existing owners (`CarPlayGlance`, `CarPlayMediaSession`,
   `HomeVehicleTelemetry`, `SessionController`). Components render state; they never fabricate it.
+- `HomeViewState` belongs to one rendered page. On a session notification or a UI tick it reads
+  guidance, lanes and media from the same `CarPlaySessionGateway` and binds the attached cards.
+  The tick also advances elapsed playback from the media timestamp between NowPlaying updates.
+- `HomeVehicleController` subscribes to the vehicle SDK while the host is started and the Home
+  card is attached. Replacing the card during a theme change reuses that subscription.
+  The picker edits an ordered draft of four metrics. Save commits that order for both Home layouts
+  and settings backup. Apply the host's system-bar preferences to the picker window when it opens.
+- The Home connection card displays the transport, hotspot mode and manual SSID of the published
+  controller. In standby it shows the saved wireless setup. USB takeover preserves that setup.
 - Verify with `CoPlayUiScreenshotsTest` (1920×944 and 1920×1080, both appearances). Add new strings to
   the default, Simplified Chinese and Traditional Chinese directories.
 

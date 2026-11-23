@@ -151,6 +151,10 @@ class CarPlayController(
     private val locationProvider: Iap2LocationProvider? = null,
     private val vehicleStatusProvider: run.jianyun.coplay.transport.VehicleStatusProvider? = null,
 ) : Closeable {
+    val transport: CarPlayTransport get() = config.transport
+    val wirelessHotspotMode: WirelessHotspotMode get() = config.wirelessHotspotMode
+    val manualHotspotSsid: String? get() = config.manualHotspotSsid
+
     private val lifecycle: ControllerLifecycleCore
     init {
         require(!config.locationReportingEnabled || locationProvider != null) {

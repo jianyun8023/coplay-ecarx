@@ -978,9 +978,11 @@
     <string name="home_glance_paused">Paused</string>
     <string name="home_vehicle_title">Vehicle basics</string>
     <string name="home_vehicle_customize">Customize</string>
-    <string name="home_vehicle_picker_title">Choose 4 vehicle items</string>
+    <string name="home_vehicle_picker_title">Choose and order vehicle items</string>
     <string name="home_vehicle_picker_count">Selected %1$d / 4</string>
     <string name="home_vehicle_picker_reset">Reset defaults</string>
+    <string name="home_vehicle_move_earlier">Move %1$s earlier</string>
+    <string name="home_vehicle_move_later">Move %1$s later</string>
     <string name="home_vehicle_metric_fuel">Remaining fuel</string>
     <string name="home_vehicle_metric_fuel_desc">Tank fuel level from vehicle sensor (L)</string>
     <string name="home_vehicle_metric_range">Range</string>
@@ -1024,7 +1026,6 @@
     <string name="home_vehicle_door_passenger">Passenger door</string>
     <string name="home_vehicle_door_rear_right">Rear-right door</string>
     <string name="home_vehicle_door_tailgate">Tailgate</string>
-    <string name="home_vehicle_door_generic">Door</string>
     <string name="home_vehicle_power_abandon">Off</string>
     <string name="home_vehicle_power_inactive">Standby</string>
     <string name="home_vehicle_power_convenience">ACC</string>

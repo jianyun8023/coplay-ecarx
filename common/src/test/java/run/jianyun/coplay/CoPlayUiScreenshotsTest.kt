@@ -36,6 +36,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -53,6 +54,7 @@ import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.network.CarHotspotSettings
 import run.jianyun.coplay.network.WirelessStartupFailure
 import run.jianyun.coplay.orchestration.CarPlayController
+import run.jianyun.coplay.orchestration.CarPlayTransport
 import run.jianyun.coplay.orchestration.CarPlayStatus
 import run.jianyun.coplay.orchestration.WirelessHotspotMode
 import run.jianyun.coplay.transport.VehicleGear
@@ -61,6 +63,7 @@ import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import run.jianyun.coplay.ui.home.NavigationCard
 import run.jianyun.coplay.ui.home.HomeVehicleController
 import run.jianyun.coplay.ui.home.HomeVehicleMetric
+import run.jianyun.coplay.hud.EcarxVehicleSignalProbe.Door
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry.TirePosition
 import run.jianyun.coplay.ui.overlay.QuickControlSheet
@@ -124,7 +127,11 @@ class CoPlayUiScreenshotsTest {
             windowHeight = 968,
         )
         CarPlayBackgroundSession.store(
-            controller = mock(CarPlayController::class.java),
+            controller = mock(CarPlayController::class.java).also {
+                `when`(it.transport).thenReturn(CarPlayTransport.WIRELESS)
+                `when`(it.wirelessHotspotMode).thenReturn(WirelessHotspotMode.MANUAL)
+                `when`(it.manualHotspotSsid).thenReturn(hotspotName)
+            },
             sink = mock(AndroidMediaSink::class.java),
             width = 1920,
             height = 968,
@@ -145,9 +152,7 @@ class CoPlayUiScreenshotsTest {
         speedKmh = 62f,
         gear = VehicleGear.DRIVE,
         usageMode = 13,
-        doorsOpen = listOf(HomeVehicleTelemetry.DOOR_DRIVER, HomeVehicleTelemetry.DOOR_DRIVER_REAR,
-            HomeVehicleTelemetry.DOOR_PASSENGER, HomeVehicleTelemetry.DOOR_PASSENGER_REAR,
-            HomeVehicleTelemetry.DOOR_TAILGATE).associateWith { false },
+        doorsOpen = Door.entries.associateWith { false },
         tires = mapOf(
             1 to HomeVehicleTelemetry.TireReading(240f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
             3 to HomeVehicleTelemetry.TireReading(244f, HomeVehicleTelemetry.TIRE_WARN_NONE, false),
@@ -450,17 +455,67 @@ class CoPlayUiScreenshotsTest {
             (tpmsLabel.parent.parent as View).performClick()
             assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
 
+            fun move(root: View, metric: HomeVehicleMetric, action: Int) = views(root).single {
+                it.contentDescription == activity.getString(action, activity.getString(metric.labelRes))
+            }
+            val tire = HomeVehicleMetric.TIRE_PRESSURE
+            assertFalse(move(dialogRoot, tire, R.string.home_vehicle_move_later).isEnabled)
+            repeat(3) { move(dialogRoot, tire, R.string.home_vehicle_move_earlier).performClick() }
+            assertFalse(move(dialogRoot, tire, R.string.home_vehicle_move_earlier).isEnabled)
+            move(dialogRoot, tire, R.string.home_vehicle_move_later).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            capture(dialogRoot, File(outputDir, "vehicle-card-order.png"))
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
-            assertEquals(
-                listOf(
-                    HomeVehicleMetric.FUEL_LEVEL,
-                    HomeVehicleMetric.RANGE,
-                    HomeVehicleMetric.SPEED_GEAR,
-                    HomeVehicleMetric.TIRE_PRESSURE,
-                ),
-                HomeVehicleMetric.loadSelected(app),
-            )
+            val ordered = listOf(HomeVehicleMetric.FUEL_LEVEL, tire, HomeVehicleMetric.RANGE, HomeVehicleMetric.SPEED_GEAR)
+            assertEquals(ordered, HomeVehicleMetric.loadSelected(app))
+            val secondSlot = activity.findViewById<View>(R.id.vehicleTile1)
+            assertEquals(activity.getString(tire.labelRes), secondSlot.findViewById<TextView>(R.id.tileLabel).text)
+
+            customize.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val reopened = activity.homeVehicle.pickerForTest()!!
+            val labels = HomeVehicleMetric.entries.map { activity.getString(it.labelRes) }
+            assertEquals(ordered.map { activity.getString(it.labelRes) }, views(reopened.window!!.decorView)
+                .filterIsInstance<TextView>().map { it.text.toString() }.filter { it in labels }.take(4).toList())
+            reopened.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+            reopened.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(ordered, HomeVehicleMetric.loadSelected(app))
+            customize.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val reset = activity.homeVehicle.pickerForTest()!!
+            reset.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+            reset.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(HomeVehicleMetric.DEFAULTS, HomeVehicleMetric.loadSelected(app))
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test @Config(sdk = [28], qualifiers = "zh-rTW-w420dp-h720dp-port-mdpi")
+    fun narrowVehiclePickerMovesCardsWithinOneColumn() {
+        AirPlayPersistence.saveAppAppearance(app, AppAppearance.LIGHT)
+        val controller = Robolectric.buildActivity(CoPlayActivity::class.java,
+            Intent(app, CoPlayActivity::class.java).putExtra("page", "home")).setup()
+        try {
+            val activity = controller.get()
+            activity.findViewById<View>(R.id.vehicleCustomizeChip).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val dialog = activity.homeVehicle.pickerForTest()!!
+            val root = dialog.window!!.decorView
+            val move = views(root).single { it.contentDescription == activity.getString(
+                R.string.home_vehicle_move_earlier, activity.getString(HomeVehicleMetric.RANGE.labelRes)) }
+            val choice = move.parent as View
+            assertEquals(1, (choice.parent as ViewGroup).childCount)
+            assertFitsInViewport(move, root.width, root.height)
+            move.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            capture(root, File(outputDir, "vehicle-card-order-compact.png"))
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(HomeVehicleMetric.RANGE, HomeVehicleMetric.loadSelected(app).first())
         } finally {
             controller.pause().stop().destroy()
         }

@@ -32,17 +32,17 @@ internal class MusicPause(
     private var usageMode: Int? = null
     private var driverDoorOpen: Boolean? = null
 
-    fun onUsageMode(value: Int) {
+    fun onUsageMode(value: Int?) {
         val previous = usageMode
         usageMode = value
-        if (previous != null && previous >= USAGE_ACTIVE && value < USAGE_ACTIVE) fire(MusicPauseTrigger.ENGINE_OFF)
+        if (previous != null && previous >= USAGE_ACTIVE && value != null && value < USAGE_ACTIVE) fire(MusicPauseTrigger.ENGINE_OFF)
     }
 
-    fun onDriverDoor(open: Boolean) {
+    fun onDriverDoor(open: Boolean?) {
         val wasOpen = driverDoorOpen
         driverDoorOpen = open
         // The first reading of a start is a state, not an opening.
-        if (open && wasOpen == false) fire(MusicPauseTrigger.DOOR)
+        if (open == true && wasOpen == false) fire(MusicPauseTrigger.DOOR)
     }
 
     private fun fire(trigger: MusicPauseTrigger) {
@@ -53,16 +53,9 @@ internal class MusicPause(
         log("Music pause trigger=$name sent=${pause()}")
     }
 
-    companion object {
-        /** `UsgModSts`: 0 abandon, 1 inactive (engine off), 2 convenience, 11 active, 13 driving. */
+    private companion object {
+        // UsgModSts reports active (11) or driving (13) while the engine runs.
         const val USAGE_ACTIVE = 11
-
-        /** `PA_CP_DoorDrvrSts` ends in 4 while closed (seen while driving) and 2 while open. */
-        fun doorOpen(raw: ByteArray?): Boolean? = when (raw?.lastOrNull()?.toInt()) {
-            2 -> true
-            4 -> false
-            else -> null
-        }
     }
 }
 

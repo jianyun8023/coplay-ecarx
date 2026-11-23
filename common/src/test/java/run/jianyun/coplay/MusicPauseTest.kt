@@ -1,7 +1,6 @@
 package run.jianyun.coplay
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MusicPauseTest {
@@ -64,10 +63,18 @@ class MusicPauseTest {
             "Music pause trigger=engine_off sent=true"), logs)
     }
 
-    @Test fun readsTheDriverDoorBytesTheCarReports() {
-        assertEquals(true, MusicPause.doorOpen(byteArrayOf(8, 1, 0x20, 2)))
-        assertEquals(false, MusicPause.doorOpen(byteArrayOf(8, 1, 0x20, 4)))
-        assertNull(MusicPause.doorOpen(byteArrayOf(8, 1, 0x20, 0)))
-        assertNull(MusicPause.doorOpen(null))
+    @Test fun recoveryEstablishesANewBaselineForEachSignal() {
+        policy.onDriverDoor(false)
+        policy.onUsageMode(13)
+        policy.onDriverDoor(null)
+        policy.onUsageMode(null)
+        policy.onDriverDoor(true)
+        policy.onUsageMode(1)
+        assertEquals(0, pauses)
+        policy.onDriverDoor(false)
+        policy.onDriverDoor(true)
+        policy.onUsageMode(11)
+        policy.onUsageMode(1)
+        assertEquals(2, pauses)
     }
 }

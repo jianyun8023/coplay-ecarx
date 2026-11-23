@@ -190,31 +190,16 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal val diagnosticsState = DiagnosticsViewState()
     internal val setupState = SetupState()
     internal val settingsState = SettingsViewState()
-    internal val homeState = HomeViewState()
+    internal var homeState = HomeViewState()
 
     internal val homeVehicle = HomeVehicleController(this, { palette }, { appNight }, { appDialogContext() }, { appDialogBuilder() })
-    private val homeGlanceListener: (CarPlayGlance.Snapshot) -> Unit = { snapshot ->
-        handler.post {
-            if (!isFinishing && !isDestroyed) {
-                homeState.homeNavigationCard?.bind(snapshot)
-                homeState.homeMusicCard?.bind(AppServices.carPlaySession.mediaSnapshot(), snapshot)
-            }
+    private val refreshHomeCards = Runnable {
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            homeState.refreshLiveCards(AppServices.carPlaySession)
         }
     }
-    private val homeLaneListener: (List<LaneGuidanceLane>) -> Unit = { lanes ->
-        handler.post {
-            if (!isFinishing && !isDestroyed) {
-                homeState.homeNavigationCard?.bindLanes(lanes)
-            }
-        }
-    }
-    private val homeMediaListener: (CarPlayMediaSession.NowPlayingUiSnapshot) -> Unit = { media ->
-        handler.post {
-            if (!isFinishing && !isDestroyed) {
-                homeState.homeMusicCard?.bind(media, AppServices.carPlaySession.glanceSnapshot())
-            }
-        }
-    }
+    // All three notifications invalidate the view. Read the current session on the UI thread.
+    private val homeContentChanged: (Any) -> Unit = { handler.post(refreshHomeCards) }
     private var initialLaunch = true
     // Kept across renders so a rebuilt rail starts at the spacing that last fitted.
     @Volatile internal var backupServer: SettingsBackupServer? = null
@@ -434,20 +419,19 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         CenterMapOverlay.onCoPlayScreenShown()
         LauncherBubble.attach(this)
         LauncherBubble.onAppScreenShown()
-        AppServices.carPlaySession.addGlanceListener(homeGlanceListener)
-        AppServices.carPlaySession.addLaneListener(homeLaneListener)
-        AppServices.carPlaySession.addMediaListener(homeMediaListener)
-        val currentGlance = AppServices.carPlaySession.glanceSnapshot()
-        homeState.homeNavigationCard?.bind(currentGlance, AppServices.carPlaySession.currentLanes())
-        homeState.homeMusicCard?.bind(AppServices.carPlaySession.mediaSnapshot(), currentGlance)
-        homeVehicle.start()
+        AppServices.carPlaySession.addGlanceListener(homeContentChanged)
+        AppServices.carPlaySession.addLaneListener(homeContentChanged)
+        AppServices.carPlaySession.addMediaListener(homeContentChanged)
+        homeState.refreshLiveCards(AppServices.carPlaySession)
+        homeVehicle.setHostStarted(true)
     }
 
     override fun onStop() {
-        AppServices.carPlaySession.removeGlanceListener(homeGlanceListener)
-        AppServices.carPlaySession.removeLaneListener(homeLaneListener)
-        AppServices.carPlaySession.removeMediaListener(homeMediaListener)
-        homeVehicle.stop()
+        AppServices.carPlaySession.removeGlanceListener(homeContentChanged)
+        AppServices.carPlaySession.removeLaneListener(homeContentChanged)
+        AppServices.carPlaySession.removeMediaListener(homeContentChanged)
+        handler.removeCallbacks(refreshHomeCards)
+        homeVehicle.setHostStarted(false)
         homeVehicle.dismissPicker()
         cancelUsbPermissionSetup()
         clusterSafeAreaDialog?.dismiss()
@@ -542,10 +526,10 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
 
     override fun onDestroy() {
         connectionMachine.cleanup()
-        AppServices.carPlaySession.removeGlanceListener(homeGlanceListener)
-        AppServices.carPlaySession.removeLaneListener(homeLaneListener)
-        AppServices.carPlaySession.removeMediaListener(homeMediaListener)
-        homeVehicle.stop()
+        AppServices.carPlaySession.removeGlanceListener(homeContentChanged)
+        AppServices.carPlaySession.removeLaneListener(homeContentChanged)
+        AppServices.carPlaySession.removeMediaListener(homeContentChanged)
+        homeVehicle.setHostStarted(false)
         homeVehicle.dismissPicker()
         invalidateCarHotspotConfig()
         settingsState.settingsSearchPopup?.dismiss()
@@ -583,9 +567,9 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         if (hasFocus && AppLocale.enforce(this)) render()
     }
 
-    fun applyFullscreenMode() {
+    fun applyFullscreenMode(target: Window = window) {
         val multiWindow = Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode
-        WindowInsetsControllerCompat(window, window.decorView).apply {
+        WindowInsetsControllerCompat(target, target.decorView).apply {
             isAppearanceLightStatusBars = palette.systemBarIconsAreDark
             isAppearanceLightNavigationBars = palette.systemBarIconsAreDark
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -600,7 +584,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
                 show(WindowInsetsCompat.Type.navigationBars())
             }
         }
-        ViewCompat.requestApplyInsets(window.decorView)
+        ViewCompat.requestApplyInsets(target.decorView)
     }
 
     internal val usesSettingsLayout: Boolean

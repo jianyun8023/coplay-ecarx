@@ -17,6 +17,7 @@ import android.view.View
 import android.widget.RemoteViews
 import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.host.R
+import run.jianyun.coplay.ui.components.maneuverIcon
 import run.jianyun.coplay.ui.home.splitMetricNumberAndUnit
 import java.util.Date
 
@@ -103,7 +104,7 @@ internal object NavigationWidgetUpdater {
             }
         } else distance
         views.setTextViewText(R.id.widget_distance, reading)
-        views.setImageViewResource(R.id.widget_arrow, turn?.let { arrow(it, glance.drivingSide) } ?: R.drawable.ic_dp_navigation)
+        views.setImageViewResource(R.id.widget_arrow, turn?.let { maneuverIcon(it, glance.drivingSide) } ?: R.drawable.ic_dp_navigation)
         val road = when {
             !glance.connected -> context.getString(R.string.widget_not_connected)
             turn == null -> context.getString(R.string.widget_no_route)
@@ -154,19 +155,5 @@ internal object NavigationWidgetUpdater {
             views.setViewVisibility(R.id.widget_song, if (song == null) View.GONE else View.VISIBLE)
         }
         return views
-    }
-
-    /** Apple's RouteGuidanceManeuverType, grouped as CoPlay's cluster outputs group it. */
-    fun arrow(type: Int, drivingSide: Int): Int = when (type) {
-        1, 20 -> R.drawable.ic_maneuver_left
-        2, 21 -> R.drawable.ic_maneuver_right
-        47 -> R.drawable.ic_maneuver_sharp_left
-        48 -> R.drawable.ic_maneuver_sharp_right
-        13, 22, 49, 52 -> R.drawable.ic_maneuver_slight_left
-        14, 23, 50, 53 -> R.drawable.ic_maneuver_slight_right
-        4, 18, 19, 26 -> if (drivingSide == 1) R.drawable.ic_maneuver_u_turn_right else R.drawable.ic_maneuver_u_turn_left
-        6, 7, in 28..46 -> R.drawable.ic_maneuver_roundabout
-        10, 12, 24, 25, 27 -> R.drawable.ic_maneuver_destination
-        else -> R.drawable.ic_maneuver_straight
     }
 }

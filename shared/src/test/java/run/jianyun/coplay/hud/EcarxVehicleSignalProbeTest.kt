@@ -2,6 +2,7 @@ package run.jianyun.coplay.hud
 
 import android.car.Car
 import android.car.hardware.CarPropertyValue
+import run.jianyun.coplay.hud.EcarxVehicleSignalProbe.Door
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,11 +19,12 @@ import org.robolectric.annotation.Config
 class EcarxVehicleSignalProbeTest {
     @After fun clearCar() = Car.reset()
 
-    private val values = mutableListOf<Pair<Int, Any?>>()
+    private val modes = mutableListOf<Int?>()
+    private val doors = mutableListOf<Pair<Door, Boolean?>>()
 
     private fun probe(logs: MutableList<String>) =
-        EcarxVehicleSignalProbe(RuntimeEnvironment.getApplication(), diagnostic = { logs += it }) { id, value ->
-            values += id to value
+        EcarxVehicleSignalProbe(RuntimeEnvironment.getApplication(), { logs += it }, { modes += it }) { door, open ->
+            doors += door to open
         }
 
     @Test fun logsCurrentValuesAndListensToEverySignal() {
@@ -47,12 +49,35 @@ class EcarxVehicleSignalProbeTest {
         assertTrue(logs.toString(), "Vehicle signal doorDriver changed raw=08012004" in logs)
         assertTrue(logs.toString(), "Vehicle signal doorPassenger error area=0" in logs)
         // Unavailable VHAL samples and callback errors invalidate the previous reading.
-        assertEquals(listOf(557843202 to 13, 560993300, 557843202 to 2, 560993300, 557843202 to null, 560993302 to null),
-            values.map { (id, value) -> if (value is ByteArray) id else id to value })
+        assertEquals(listOf(13, 2, null), modes)
+        assertEquals(listOf(Door.DRIVER to true, Door.DRIVER_REAR to null, Door.PASSENGER to null,
+            Door.PASSENGER_REAR to null, Door.TAILGATE to null, Door.DRIVER to false, Door.PASSENGER to null), doors)
+
+        // Unknown door bytes and service loss both invalidate readings.
+        properties.listener!!.onChangeEvent(CarPropertyValue(560993300, byteArrayOf(8, 1, 0x20, 0)))
+        assertEquals(Door.DRIVER to null, doors.last())
 
         probe.stop()
         assertNull(properties.listener)
         assertTrue(Car.last!!.disconnected)
+    }
+
+    @Test fun disconnectInvalidatesAllSignalsBeforeNewInitialValues() {
+        Car.available = true
+        val probe = probe(mutableListOf())
+        assertTrue(probe.start())
+        modes.clear()
+        doors.clear()
+        val car = Car.last!!
+        car.disconnectService()
+        assertEquals(listOf<Int?>(null), modes)
+        assertEquals(Door.entries.map { it to null }, doors)
+        car.properties.values[557843202] = 11
+        car.properties.values[560993304] = byteArrayOf(4)
+        car.connect()
+        assertEquals(11, modes.last())
+        assertEquals(Door.TAILGATE to false, doors.last())
+        probe.stop()
     }
 
     @Test fun reportsAMissingCarService() {

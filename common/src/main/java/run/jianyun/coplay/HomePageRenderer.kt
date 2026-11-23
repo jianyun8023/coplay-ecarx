@@ -12,6 +12,7 @@ import run.jianyun.coplay.host.R
 import run.jianyun.coplay.network.CarHotspotSettings
 import run.jianyun.coplay.network.CarHotspotStatus
 import run.jianyun.coplay.network.CarHotspotTethering
+import run.jianyun.coplay.orchestration.CarPlayTransport
 import run.jianyun.coplay.orchestration.WirelessHotspotMode
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
@@ -51,7 +52,7 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
         },
         onReturnToCarPlay = { if (CarPlayBackgroundSession.hasSession()) openProjection() },
         onMediaCommand = { command -> CarPlayMediaSession.dispatchUiMediaCommand(command) },
-        onCustomizeVehicle = { homeVehicle.openPicker() },
+        onCustomizeVehicle = { homeVehicle.openPicker(::applyFullscreenMode) },
         onVehicleMetric = { metric ->
             when (metric) {
                 HomeVehicleMetric.DAY_NIGHT -> toggleAppearance()
@@ -60,7 +61,7 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
                     settingsCategory = SettingsCategory.NAVIGATION
                     render()
                 }
-                else -> homeVehicle.openPicker()
+                else -> homeVehicle.openPicker(::applyFullscreenMode)
             }
         },
     )
@@ -104,16 +105,7 @@ private fun CoPlayActivity.bindHomeHeroCard(
     }
 
     homeState.homeCardTitle = hero.homeTransportChip
-    val connectionHint = when (AirPlayPersistence.loadWirelessHotspotMode(this)) {
-        WirelessHotspotMode.EXISTING_WIFI -> getString(R.string.existing_wifi_hint)
-        WirelessHotspotMode.MANUAL -> getString(R.string.hotspot_hint_manual)
-        WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> getString(R.string.hotspot_hint_local)
-        else -> getString(R.string.hotspot_hint_p2p)
-    }
-    homeState.homeConnectionHint = hero.homeConnectionHint.apply {
-        text = connectionHint
-        visibility = if (compact) View.GONE else View.VISIBLE
-    }
+    homeState.homeConnectionHint = hero.homeConnectionHint
     homeState.homeConnectedHint = hero.homeConnectedHint.apply {
         visibility = View.GONE
     }
@@ -279,10 +271,6 @@ private fun CoPlayActivity.bindHomeHeroCard(
     val phoneName = CoPlayPreferences.phoneAddress(this)?.let {
         CoPlayPreferences.phoneName(this)
     } ?: getString(R.string.home_device_unselected)
-    val initialWired = HomeCardTransport.wired(
-        CarPlayBackgroundSession.hasSession(),
-        AirPlayPersistence.loadWirelessEnabled(this),
-    )
     hero.homeDeviceValue.text = phoneName
     hero.homeDeviceSummary.text = phoneName
     homeState.homeDeviceValue = hero.homeDeviceValue
@@ -291,7 +279,6 @@ private fun CoPlayActivity.bindHomeHeroCard(
 
     homeState.homeLinkValue = hero.homeLinkValue
     homeState.homeLinkIcon = hero.homeLinkIcon
-    renderHomeLink(initialWired)
     hero.homeLinkCell.setOnClickListener {
         page = "settings"
         settingsCategory = SettingsCategory.CONNECTION
@@ -314,9 +301,35 @@ private fun CoPlayActivity.bindHomeHeroCard(
     }
 }
 
-internal fun CoPlayActivity.renderHomeLink(wired: Boolean) {
-    homeState.homeLinkValue?.text = homeVehicle.linkSummary(wired)
+internal fun CoPlayActivity.renderHomeTransport() {
+    val title = homeState.homeCardTitle ?: return
+    val session = CarPlayBackgroundSession.snapshot()?.controller
+    val wired = session?.transport == CarPlayTransport.WIRED
+    title.setText(if (wired) R.string.home_usb_carplay else R.string.home_wireless_carplay)
     homeState.homeLinkIcon?.setImageResource(if (wired) R.drawable.ic_cp_usb else R.drawable.ic_cp_wifi)
+    val hint = homeState.homeConnectionHint
+    hint?.visibility = if (wired || CarPlayBackgroundSession.active) View.GONE else View.VISIBLE
+    if (wired) {
+        homeState.homeLinkValue?.setText(R.string.home_link_usb)
+        return
+    }
+    val mode = session?.wirelessHotspotMode ?: AirPlayPersistence.loadWirelessHotspotMode(this)
+    hint?.setText(when (mode) {
+        WirelessHotspotMode.EXISTING_WIFI -> R.string.existing_wifi_hint
+        WirelessHotspotMode.MANUAL -> R.string.hotspot_hint_manual
+        WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> R.string.hotspot_hint_local
+        WirelessHotspotMode.WIFI_P2P -> R.string.hotspot_hint_p2p
+    })
+    homeState.homeLinkValue?.text = when (mode) {
+        WirelessHotspotMode.MANUAL -> {
+            val ssid = if (session == null) AirPlayPersistence.loadManualHotspotSsid(this) else session.manualHotspotSsid
+            val label = getString(R.string.home_link_hotspot)
+            ssid?.trim()?.takeIf { it.isNotEmpty() }?.let { "$label · $it" } ?: label
+        }
+        WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> getString(R.string.home_link_local_hotspot)
+        WirelessHotspotMode.EXISTING_WIFI -> getString(R.string.home_link_existing_wifi)
+        WirelessHotspotMode.WIFI_P2P -> getString(R.string.home_link_p2p)
+    }
 }
 
 internal fun CoPlayActivity.syncHomeBannersVisibility() {

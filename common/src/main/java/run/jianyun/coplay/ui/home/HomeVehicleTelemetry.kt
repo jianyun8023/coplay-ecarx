@@ -12,10 +12,10 @@ import android.os.Looper
 import android.util.Log
 import run.jianyun.coplay.CarPlayNightMode
 import run.jianyun.coplay.app.AppServices
-import run.jianyun.coplay.MusicPause
 import run.jianyun.coplay.host.R
 import run.jianyun.coplay.hud.EcarxCapabilities
 import run.jianyun.coplay.hud.EcarxVehicleSignalProbe
+import run.jianyun.coplay.hud.EcarxVehicleSignalProbe.Door
 import run.jianyun.coplay.hud.EcarxVehicleSpeedSource
 import run.jianyun.coplay.transport.VehicleGear
 import java.lang.reflect.Proxy
@@ -75,7 +75,7 @@ internal class HomeVehicleTelemetry(
         val speedKmh: Float? = null,
         val gear: VehicleGear? = null,
         val usageMode: Int? = null,
-        val doorsOpen: Map<Int, Boolean> = emptyMap(),
+        val doorsOpen: Map<Door, Boolean> = emptyMap(),
         val tires: Map<Int, TireReading> = emptyMap(),
         val lowFuelWarning: Boolean = false,
         val serviceDistanceKm: Float? = null,
@@ -372,23 +372,19 @@ internal class HomeVehicleTelemetry(
         val probe = EcarxVehicleSignalProbe(
             context = appContext,
             diagnostic = {},
-            onValue = { propertyId, rawValue ->
+            onUsageMode = { mode ->
                 post(active) {
-                    when (propertyId) {
-                        EcarxVehicleSignalProbe.USAGE_MODE -> {
-                            val mode = rawValue as? Int
-                            if (mode != active.snapshot.usageMode) {
-                                publish(active) { it.copy(usageMode = mode) }
-                                if (active.tpmsConnected) readTpms(active)
-                            }
-                        }
-                        in DOOR_IDS -> {
-                            val open = MusicPause.doorOpen(rawValue as? ByteArray)
-                            publish(active) { prev ->
-                                prev.copy(doorsOpen = if (open == null) prev.doorsOpen - propertyId
-                                    else prev.doorsOpen + (propertyId to open))
-                            }
-                        }
+                    if (mode != active.snapshot.usageMode) {
+                        publish(active) { it.copy(usageMode = mode) }
+                        if (active.tpmsConnected) readTpms(active)
+                    }
+                }
+            },
+            onDoor = { door, open ->
+                post(active) {
+                    publish(active) { prev ->
+                        prev.copy(doorsOpen = if (open == null) prev.doorsOpen - door
+                            else prev.doorsOpen + (door to open))
                     }
                 }
             },
@@ -478,15 +474,6 @@ internal class HomeVehicleTelemetry(
         internal const val TIRE_WARN_SOFT = 1
         internal const val TIRE_WARN_HARD = 2
         internal const val TIRE_WARN_FAULT = 3
-
-        internal const val DOOR_DRIVER = EcarxVehicleSignalProbe.DOOR_DRIVER
-        internal const val DOOR_DRIVER_REAR = 560993301
-        internal const val DOOR_PASSENGER = 560993302
-        internal const val DOOR_PASSENGER_REAR = 560993303
-        internal const val DOOR_TAILGATE = 560993304
-        private val DOOR_IDS = setOf(
-            DOOR_DRIVER, DOOR_DRIVER_REAR, DOOR_PASSENGER, DOOR_PASSENGER_REAR, DOOR_TAILGATE,
-        )
 
         private val WATCHED_SENSORS = intArrayOf(
             SENSOR_TYPE_FUEL_LEVEL,
@@ -578,12 +565,12 @@ internal class HomeVehicleTelemetry(
                         if (openDoors.size == 1) "" else openDoors.joinToString(" · ") { doorName(context, it) },
                         tone = Tone.WARNING,
                     )
-                    doors.size == DOOR_IDS.size -> TileDisplay(
+                    doors.size == Door.entries.size -> TileDisplay(
                         metric, context.getString(R.string.home_vehicle_doors_all_closed), "", tone = Tone.SUCCESS,
                     )
                     else -> TileDisplay(
                         metric, "--", if (doors.isEmpty()) context.getString(R.string.home_vehicle_signal_unavailable)
-                        else context.getString(R.string.home_vehicle_doors_reported, doors.size, DOOR_IDS.size),
+                        else context.getString(R.string.home_vehicle_doors_reported, doors.size, Door.entries.size),
                     )
                 }
             }
@@ -691,13 +678,12 @@ internal class HomeVehicleTelemetry(
             else -> null
         }
 
-        private fun doorName(context: Context, id: Int): String = when (id) {
-            DOOR_DRIVER -> context.getString(R.string.home_vehicle_door_driver)
-            DOOR_DRIVER_REAR -> context.getString(R.string.home_vehicle_door_rear_left)
-            DOOR_PASSENGER -> context.getString(R.string.home_vehicle_door_passenger)
-            DOOR_PASSENGER_REAR -> context.getString(R.string.home_vehicle_door_rear_right)
-            DOOR_TAILGATE -> context.getString(R.string.home_vehicle_door_tailgate)
-            else -> context.getString(R.string.home_vehicle_door_generic)
+        private fun doorName(context: Context, door: Door): String = when (door) {
+            Door.DRIVER -> context.getString(R.string.home_vehicle_door_driver)
+            Door.DRIVER_REAR -> context.getString(R.string.home_vehicle_door_rear_left)
+            Door.PASSENGER -> context.getString(R.string.home_vehicle_door_passenger)
+            Door.PASSENGER_REAR -> context.getString(R.string.home_vehicle_door_rear_right)
+            Door.TAILGATE -> context.getString(R.string.home_vehicle_door_tailgate)
         }
     }
 }

@@ -2,6 +2,7 @@ package run.jianyun.coplay
 
 import android.content.Intent
 import android.os.Looper
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -21,16 +22,23 @@ import org.bouncycastle.asn1.x9.X9ObjectIdentifiers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
+import run.jianyun.coplay.app.AppServices
+import run.jianyun.coplay.port.CarPlaySessionGateway
+import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.airplay.CarPlayMediaButton
 import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.host.R
@@ -38,7 +46,10 @@ import run.jianyun.coplay.iap2.message.Iap2Messages
 import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.network.CarHotspotSettings
 import run.jianyun.coplay.orchestration.CarPlayController
+import run.jianyun.coplay.orchestration.CarPlayTransport
+import run.jianyun.coplay.orchestration.WirelessHotspotMode
 import run.jianyun.coplay.ui.home.MediaCard
+import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
 import run.jianyun.coplay.ui.home.NavigationCard
 import java.math.BigInteger
 import java.security.KeyPairGenerator
@@ -100,7 +111,11 @@ class HomeConnectedStateTest {
             windowHeight = 968,
         )
         CarPlayBackgroundSession.store(
-            controller = mock(CarPlayController::class.java),
+            controller = mock(CarPlayController::class.java).also {
+                `when`(it.transport).thenReturn(if (wireless) CarPlayTransport.WIRELESS else CarPlayTransport.WIRED)
+                `when`(it.wirelessHotspotMode).thenReturn(WirelessHotspotMode.MANUAL)
+                `when`(it.manualHotspotSsid).thenReturn("AndroidAP_2645")
+            },
             sink = mock(AndroidMediaSink::class.java),
             width = 1920,
             height = 968,
@@ -238,6 +253,9 @@ class HomeConnectedStateTest {
             CarPlayBackgroundSession.clear()
             done()
         }
+        // The USB takeover deliberately preserves the driver's wireless preference.
+        AirPlayPersistence.saveWirelessEnabled(app, true)
+        CarPlayBackgroundSession.usbTakeover = true
         val controller = Robolectric.buildActivity(
             CoPlayActivity::class.java,
             Intent(app, CoPlayActivity::class.java).putExtra("page", "home"),
@@ -275,12 +293,15 @@ class HomeConnectedStateTest {
 
     @Test fun liveGlanceFramesPropagateToHomeNavigationAndMusicCards() {
         attachActiveSession(wireless = true)
+        AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.EXISTING_WIFI)
+        AirPlayPersistence.saveManualHotspotSsid(app, "next-hotspot")
         val controller = Robolectric.buildActivity(
             CoPlayActivity::class.java,
             Intent(app, CoPlayActivity::class.java).putExtra("page", "home"),
         ).setup()
         try {
             val activity = controller.get()
+            assertTrue(activity.homeState.homeLinkValue!!.text.endsWith("AndroidAP_2645"))
             CarPlayGlance.setConnected(true)
             CarPlayGlance.onFrame(Iap2Messages.buildRaw(0x5202) {
                 u16(1, 7)
@@ -316,6 +337,73 @@ class HomeConnectedStateTest {
             CarPlayGlance.onFrame(Iap2Messages.buildRaw(0x5204) { })
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(View.GONE, activity.window.decorView.findViewById<View>(R.id.navLaneStrip).visibility)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test fun cardsReadOnlyTheSessionGatewayAcrossTicksAndPageChanges() {
+        val original = AppServices.carPlaySession
+        val session = mock(CarPlaySessionGateway::class.java)
+        val glance = CarPlayGlance.Snapshot(connected = true, maneuverType = 2, road = "Gateway Road")
+        SystemClock.sleep(1_000)
+        val media = CarPlayMediaSession.NowPlayingUiSnapshot(connected = true, title = "Gateway Song",
+            playing = true, durationMillis = 60_000, elapsedMillis = 8_000, elapsedUpdatedAtMs = SystemClock.elapsedRealtime())
+        val lanes = listOf(LaneGuidanceLane(0, 2, listOf(90), 90))
+        `when`(session.glanceSnapshot()).thenReturn(glance)
+        `when`(session.mediaSnapshot()).thenReturn(media)
+        `when`(session.currentLanes()).thenReturn(lanes)
+        val controller = Robolectric.buildActivity(CoPlayActivity::class.java,
+            Intent(app, CoPlayActivity::class.java).putExtra("page", "home"))
+        AppServices.carPlaySession = session
+        try {
+            val activity = controller.setup().get()
+            val root = activity.window.decorView
+            assertEquals(View.VISIBLE, root.findViewById<View>(R.id.navLaneStrip).visibility)
+            val elapsed = root.findViewById<TextView>(R.id.musicElapsedView)
+            val before = elapsed.text.toString()
+            SystemClock.sleep(2_000)
+            activity.refreshStatus()
+            assertFalse(before == elapsed.text.toString())
+            `when`(session.currentLanes()).thenReturn(emptyList())
+            activity.refreshStatus()
+            assertEquals(View.GONE, root.findViewById<View>(R.id.navLaneStrip).visibility)
+
+            activity.page = "settings"
+            activity.render()
+            assertNull(activity.homeState.homeCardTitle)
+            assertNull(activity.homeState.homeStatusIcon)
+            assertNull(activity.homeState.homeDeviceSummary)
+            activity.page = "home"
+            activity.render()
+            assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "Gateway Road" })
+            assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "Gateway Song" })
+        } finally {
+            controller.pause().stop().destroy()
+            AppServices.carPlaySession = original
+        }
+    }
+
+    @Test fun vehicleReaderFollowsTheVisibleHomeCardAndSurvivesARedraw() {
+        val controller = Robolectric.buildActivity(CoPlayActivity::class.java,
+            Intent(app, CoPlayActivity::class.java).putExtra("page", "settings")).setup()
+        val activity = controller.get()
+        fun reader() = ReflectionHelpers.getField<HomeVehicleTelemetry?>(activity.homeVehicle, "telemetry")
+        try {
+            assertNull(reader())
+            activity.page = "home"
+            activity.render()
+            val first = reader()
+            assertNotNull(first)
+            activity.render()
+            assertSame(first, reader())
+            controller.pause().stop()
+            assertNull(reader())
+            controller.restart().start().resume()
+            assertNotNull(reader())
+            activity.page = "settings"
+            activity.render()
+            assertNull(reader())
         } finally {
             controller.pause().stop().destroy()
         }
