@@ -2,12 +2,14 @@ package run.jianyun.coplay.ui.overlay
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -16,18 +18,21 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.host.R
+import run.jianyun.coplay.ui.components.ActionButton
 import run.jianyun.coplay.ui.components.AutomotiveText
+import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens as Tokens
 import run.jianyun.coplay.ui.components.applyAutomotiveText
+import run.jianyun.coplay.ui.home.wrapHomeMaterialContext
+import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import kotlin.math.roundToInt
 
-/** Six CarPlay host actions, centered in the measured safe viewport rather than the full display. */
+/** Four shortcuts and a separate disconnect button in the host's safe viewport. */
 internal class QuickControlSheet(
     context: Context,
-    private val palette: CoPlayPalette,
+    palette: CoPlayPalette,
     toggleNight: () -> Unit,
-    picture: () -> Unit,
     settings: () -> Unit,
     openHome: () -> Unit,
     launcher: () -> Unit,
@@ -36,6 +41,7 @@ internal class QuickControlSheet(
     nightActive: Boolean = true,
     wirelessTransport: Boolean = true,
 ) : FrameLayout(context) {
+    private val colors = CoPlayTokens.Color.quickControls(palette)
     private val edge = dp(Tokens.PAGE_EDGE_DP)
     private val compactEdge = dp(Tokens.CONTROL_GAP_DP)
     private val panelPadding = dp(Tokens.AUTOMOTIVE_INSET_DP)
@@ -48,16 +54,12 @@ internal class QuickControlSheet(
         val title: Int,
         val invoke: () -> Unit,
         val status: Int? = null,
-        val returnsToHome: Boolean = false,
-        val danger: Boolean = false,
     )
 
     private val panel = LinearLayout(context).apply {
         id = R.id.quickSheetCard
         orientation = LinearLayout.VERTICAL
-        background = CoPlaySurfaceViews.surfaceDrawable(
-            context, palette.surface, radiusDp = Tokens.AUTOMOTIVE_OVERLAY_RADIUS_DP,
-        )
+        background = CoPlayArtwork.cardSurface(context, colors)
         setPadding(panelPadding, panelPadding, panelPadding, panelPadding)
         elevation = dp(Tokens.COMPACT_GAP_DP).toFloat()
         isClickable = true // A gap on the panel must never dismiss it or reach CarPlay.
@@ -66,7 +68,7 @@ internal class QuickControlSheet(
     }
 
     init {
-        setBackgroundColor(if (palette.systemBarIconsAreDark) 0x6E101824 else 0xB806080B.toInt())
+        setBackgroundColor(CoPlayTokens.Color.quickControlsScrim(colors))
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         setOnClickListener { dismiss() }
         isFocusable = false
@@ -77,29 +79,30 @@ internal class QuickControlSheet(
         }
         val heading = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text(R.string.quick_control_header_title, AutomotiveText.PAGE_TITLE, palette.primaryText).apply {
+            addView(text(R.string.quick_control_header_title, AutomotiveText.PAGE_TITLE, colors.primaryText).apply {
                 ViewCompat.setAccessibilityHeading(this, true)
             })
             addView(text(
                 if (wirelessTransport) R.string.wireless_carplay else R.string.home_usb_carplay,
-                AutomotiveText.STATUS, palette.automotiveSecondaryText,
+                AutomotiveText.STATUS, colors.automotiveSecondaryText,
             ))
         }
         header.addView(heading, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        header.addView(Button(context).apply {
+        val closeSize = dp(Tokens.HIT_TARGET_DP)
+        header.addView(ImageButton(context).apply {
             id = R.id.quickCloseButton
-            text = context.getText(R.string.close)
-            isAllCaps = false
-            applyAutomotiveText(AutomotiveText.ACTION)
-            setTextColor(palette.primaryText)
+            contentDescription = context.getText(R.string.close)
+            setImageResource(R.drawable.ic_cp_close)
+            imageTintList = ColorStateList.valueOf(colors.primaryText)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            val inset = (closeSize - dp(Tokens.INLINE_ICON_DP)) / 2
+            setPadding(inset, inset, inset, inset)
             stateListAnimator = null
-            minimumHeight = dp(Tokens.HIT_TARGET_DP)
-            minimumWidth = dp(Tokens.HIT_TARGET_DP)
-            setPaddingRelative(compactEdge, 0, compactEdge, 0)
-            background = CoPlaySurfaceViews.automotiveRipple(context, palette, palette.button)
-            foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, Tokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
+            background = RippleDrawable(ColorStateList.valueOf(colors.ripple), null,
+                CoPlaySurfaceViews.surfaceDrawable(context, colors.primaryText, radiusDp = CoPlayTokens.Radius.pill))
+            foreground = CoPlaySurfaceViews.focusRingDrawable(context, colors, CoPlayTokens.Radius.pill)
             setOnClickListener { dismiss() }
-        }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = compactEdge })
+        }, LinearLayout.LayoutParams(closeSize, closeSize).apply { marginStart = compactEdge })
         panel.addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
         val grid = QuickActionGrid(context)
@@ -107,18 +110,33 @@ internal class QuickControlSheet(
             Action(R.id.quickTile0, if (nightActive) R.drawable.ic_dp_night else R.drawable.ic_dp_day,
                 R.string.quick_control_night, toggleNight,
                 if (nightActive) R.string.quick_control_subtitle_night else R.string.quick_control_subtitle_day),
-            Action(R.id.quickTile1, R.drawable.ic_dp_display, R.string.quick_control_picture, picture),
             Action(R.id.quickTile2, R.drawable.ic_dp_controls, R.string.quick_control_settings, settings),
-            Action(R.id.quickTile3, R.drawable.ic_dp_home, R.string.quick_control_home, openHome, returnsToHome = true),
-            Action(R.id.quickTile4, R.drawable.ic_dp_car, R.string.quick_control_launcher, launcher, returnsToHome = true),
-            Action(R.id.quickTile5, R.drawable.ic_dp_disconnect, R.string.quick_control_disconnect, disconnect, danger = true),
+            Action(R.id.quickTile3, R.drawable.ic_dp_home, R.string.quick_control_home, openHome),
+            Action(R.id.quickTile4, R.drawable.ic_dp_car, R.string.quick_control_launcher, launcher),
         ).forEach { grid.addView(tile(it)) }
 
+        val actions = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(grid, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(ActionButton(wrapHomeMaterialContext(context, colors), colors, ActionButton.Kind.DANGER,
+                radiusDp = CoPlayTokens.Radius.tile).apply {
+                id = R.id.quickTile5
+                text = context.getText(R.string.quick_control_disconnect)
+                applyAutomotiveText(AutomotiveText.ACTION)
+                val side = dp(CoPlayTokens.Space.gap + CoPlayTokens.Material.side)
+                setPaddingRelative(side, dp(CoPlayTokens.Space.tilePaddingV + CoPlayTokens.Material.top),
+                    side, dp(CoPlayTokens.Space.tilePaddingV + CoPlayTokens.Material.bottom))
+                setOnClickListener { dismiss(disconnect) }
+            }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                gravity = Gravity.END
+                topMargin = dp(Tokens.AUTOMOTIVE_GAP_DP)
+            })
+        }
         panel.addView(ScrollView(context).apply {
             overScrollMode = OVER_SCROLL_IF_CONTENT_SCROLLS
             descendantFocusability = FOCUS_AFTER_DESCENDANTS
             isFocusable = false
-            addView(grid, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(actions, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(Tokens.AUTOMOTIVE_INSET_DP) })
         addView(panel, LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
 
@@ -174,28 +192,21 @@ internal class QuickControlSheet(
         minimumHeight = dp(Tokens.QUICK_TILE_MIN_HEIGHT_DP)
         setPaddingRelative(panelPadding, compactEdge, panelPadding, compactEdge)
         isFocusable = true
-        val tint = when {
-            action.danger -> palette.automotiveDanger
-            action.status != null -> palette.accent
-            else -> palette.primaryText
-        }
-        background = CoPlaySurfaceViews.automotiveRipple(
-            context, palette,
-            fill = when {
-                action.danger -> palette.automotiveDangerSurface
-                action.returnsToHome -> palette.surface
-                else -> palette.button
-            },
-            stroke = if (action.danger) palette.automotiveDanger else palette.automotiveOutline,
-            radiusDp = Tokens.AUTOMOTIVE_CARD_RADIUS_DP,
+        val tint = if (action.status != null) colors.accent else colors.primaryText
+        val radius = CoPlayTokens.Radius.tile
+        val face = CoPlaySurfaceViews.panelTileDrawable(context, colors, radius)
+        background = RippleDrawable(
+            ColorStateList.valueOf(colors.ripple),
+            CoPlayArtwork.material(context, colors, face, radius),
+            CoPlaySurfaceViews.surfaceDrawable(context, colors.primaryText, radiusDp = radius),
         )
-        foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, Tokens.AUTOMOTIVE_CARD_RADIUS_DP)
+        foreground = CoPlaySurfaceViews.focusRingDrawable(context, colors, radius)
         addView(ImageView(context).apply {
             setImageResource(action.icon)
             imageTintList = ColorStateList.valueOf(tint)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(dp(Tokens.ACTION_ICON_DP), dp(Tokens.ACTION_ICON_DP)))
-        addView(text(action.title, AutomotiveText.ACTION, if (action.danger) tint else palette.primaryText).apply {
+        addView(text(action.title, AutomotiveText.ACTION, colors.primaryText).apply {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(Tokens.COMPACT_GAP_DP) })
         action.status?.let { status ->
@@ -219,20 +230,15 @@ internal class QuickControlSheet(
     /** Stable child/focus order, same-height tiles per row, and no fixed text height. */
     private class QuickActionGrid(context: Context) : ViewGroup(context) {
         private val gap = Tokens.dp(context, Tokens.AUTOMOTIVE_GAP_DP)
-        private var columns = 3
+        private var columns = 2
 
         override fun generateDefaultLayoutParams() = LayoutParams(MATCH_PARENT, WRAP_CONTENT)
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val width = MeasureSpec.getSize(widthMeasureSpec)
             val scale = resources.configuration.fontScale.coerceAtLeast(1f)
-            val three = Tokens.dp(context, Tokens.QUICK_THREE_COLUMNS_DP)
             val two = Tokens.dp(context, Tokens.QUICK_TWO_COLUMNS_DP)
-            columns = when {
-                width >= (three * scale).roundToInt() -> 3
-                width >= (two * scale).roundToInt() -> 2
-                else -> 1
-            }
+            columns = if (width >= (two * scale).roundToInt()) 2 else 1
             var height = 0
             for (start in 0 until childCount step columns) {
                 val end = minOf(start + columns, childCount)

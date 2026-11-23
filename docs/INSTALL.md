@@ -23,7 +23,7 @@ Connect the iPhone to a USB **data** port with a data-capable cable and choose *
 
 The release build checks for updates through **System & about**. You can turn off automatic checks there or download an available update. **App appearance** selects Light, Dark or Auto for CoPlay. The CarPlay day/night setting is separate.
 
-Swipe down with three fingers in CarPlay to open the quick controls for day/night mode, picture adjustments, dashboard map visibility, Settings, the head-unit launcher, and disconnecting.
+Swipe down with three fingers in CarPlay for day/night mode, CoPlay settings, CoPlay Home, or the head-unit launcher. Both home shortcuts keep the session connected. To end the session, select **Disconnect and exit** below the four shortcuts.
 
 **Settings → Display** contains icon and text size, resolution, frame rate, CarPlay day/night appearance, picture adjustments, dock position and system bars.
 

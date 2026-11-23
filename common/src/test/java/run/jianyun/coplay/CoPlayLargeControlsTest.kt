@@ -3,6 +3,9 @@ package run.jianyun.coplay
 import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Rect
 import android.os.Looper
 import android.util.TypedValue
@@ -11,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -52,12 +56,13 @@ class CoPlayLargeControlsTest {
                     for (height in listOf(1080, 944)) {
                         layout(sheet, 1920, height)
                         val panel = sheet.getChildAt(0)
-                        assertEquals(1400, panel.width)
+                        assertEquals(1000, panel.width)
                         assertTrue(panel.bottom <= height)
                         val tiles = tileIds.map { sheet.findViewById<View>(it) }
-                        assertEquals(tiles[0].top, tiles[2].top)
-                        assertEquals(tiles[3].top, tiles[5].top)
-                        assertTrue(tiles[3].top - tiles[0].bottom >= 16)
+                        assertEquals(4, (tiles.first().parent as ViewGroup).childCount)
+                        assertEquals(tiles[0].top, tiles[1].top)
+                        assertEquals(tiles[2].top, tiles[3].top)
+                        assertTrue(tiles[2].top - tiles[0].bottom >= 16)
                         assertTrue(tiles[1].left - tiles[0].right >= 16)
                         for (tile in tiles) {
                             assertTrue(tile.width >= 64)
@@ -70,11 +75,50 @@ class CoPlayLargeControlsTest {
                         }
                         assertEquals(ctx.getString(if (night) R.string.quick_control_subtitle_night else R.string.quick_control_subtitle_day),
                             textViews(tiles[0]).last().text.toString())
-                        val close = sheet.findViewById<TextView>(R.id.quickCloseButton)
+                        val close = sheet.findViewById<ImageButton>(R.id.quickCloseButton)
                         assertTrue(close.width >= 64 && close.height >= 64)
-                        assertFits(close)
+                        assertTrue(close.drawable != null)
+                        assertEquals(ctx.getString(R.string.close), close.contentDescription)
+                        val disconnect = sheet.findViewById<Button>(R.id.quickTile5)
+                        assertTrue(relativeTo(sheet, disconnect).top - relativeTo(sheet, tiles.last()).bottom >= 16)
+                        assertTrue("Exit button ${disconnect.width}×${disconnect.height}, tile width ${tiles.last().width}",
+                            disconnect.width < tiles.last().width && disconnect.height >= 64)
+                        assertTrue(disconnect.paddingStart >= 24 && disconnect.paddingEnd >= 24)
+                        assertTrue(disconnect.paddingTop >= 12 && disconnect.paddingBottom >= 12)
+                        assertFits(disconnect)
                     }
                 }
+            }
+        }
+    }
+
+    @Test fun quickSheetShowsVideoThroughItsSurfacesAndKeepsTextReadable() {
+        val ctx = context(Locale.ENGLISH, 1f)
+        for (night in listOf(false, true)) {
+            val sheet = sheet(ctx, CoPlayPalette.of(night))
+            layout(sheet, 1920, 944)
+            val bitmap = Bitmap.createBitmap(sheet.width, sheet.height, Bitmap.Config.ARGB_8888)
+            try {
+                sheet.draw(Canvas(bitmap))
+                val subtitle = textViews(sheet).single { it.text == ctx.getText(R.string.wireless_carplay) }
+                val header = relativeTo(sheet, subtitle)
+                val tile = sheet.findViewById<View>(R.id.quickTile0)
+                val card = relativeTo(sheet, tile)
+                val panelPixel = bitmap.getPixel(header.right - 8, header.centerY())
+                val tilePixel = bitmap.getPixel(card.right - 32, card.centerY())
+                val scrimAlpha = Color.alpha(bitmap.getPixel(0, 0))
+                assertTrue(scrimAlpha in 1 until Color.alpha(panelPixel))
+                assertTrue(Color.alpha(panelPixel) in 1 until Color.alpha(tilePixel))
+                assertTrue(Color.alpha(tilePixel) < 255)
+
+                val video = if (night) Color.WHITE else Color.BLACK
+                val status = textViews(tile).last()
+                for ((label, pixel) in listOf(subtitle to panelPixel, status to tilePixel)) {
+                    val contrast = ColorUtils.calculateContrast(label.currentTextColor, ColorUtils.compositeColors(pixel, video))
+                    assertTrue("${label.text}: contrast $contrast (night=$night)", contrast >= 4.5)
+                }
+            } finally {
+                bitmap.recycle()
             }
         }
     }
@@ -94,8 +138,8 @@ class CoPlayLargeControlsTest {
         val closeBounds = relativeTo(sheet, close)
         val scroll = views(sheet).filterIsInstance<ScrollView>().single()
         val first = sheet.findViewById<View>(R.id.quickTile0)
-        assertEquals(first.top, sheet.findViewById<View>(R.id.quickTile1).top)
-        assertTrue(sheet.findViewById<View>(R.id.quickTile2).top > first.top)
+        assertEquals(first.top, sheet.findViewById<View>(R.id.quickTile2).top)
+        assertTrue(sheet.findViewById<View>(R.id.quickTile3).top > first.top)
         val last = sheet.findViewById<View>(R.id.quickTile5)
         assertTrue(last.bottom > scroll.height)
         scroll.scrollTo(0, last.bottom)
@@ -107,7 +151,7 @@ class CoPlayLargeControlsTest {
     @Test fun quickControlsDispatchOnlyTheirOwnActionOnceAndCloseOnlyDismisses() {
         val ctx = context(Locale.ENGLISH, 1f)
         withHost { host ->
-            for ((index, id) in tileIds.withIndex()) {
+            for (id in tileIds + R.id.quickTile5) {
                 val events = mutableListOf<String>()
                 val sheet = sheet(ctx, CoPlayPalette.DARK, onClose = { events += "close" }) { events += "$it" }
                 host.setContentView(sheet)
@@ -121,7 +165,7 @@ class CoPlayLargeControlsTest {
                 assertTrue(events.isEmpty())
                 touch(sheet, tile.exactCenterX(), tile.exactCenterY())
                 sheet.findViewById<View>(id).performClick()
-                assertEquals(listOf("close", "$index"), events)
+                assertEquals(listOf("close", "$id"), events)
             }
             val closeEvents = mutableListOf<String>()
             val overlay = sheet(ctx, CoPlayPalette.LIGHT, onClose = { closeEvents += "close" }) { closeEvents += "$it" }
@@ -226,8 +270,9 @@ class CoPlayLargeControlsTest {
         onClose: () -> Unit = {},
         onAction: (Int) -> Unit = {},
     ) = QuickControlSheet(context, palette,
-        toggleNight = { onAction(0) }, picture = { onAction(1) }, settings = { onAction(2) },
-        openHome = { onAction(3) }, launcher = { onAction(4) }, disconnect = { onAction(5) },
+        toggleNight = { onAction(R.id.quickTile0) }, settings = { onAction(R.id.quickTile2) },
+        openHome = { onAction(R.id.quickTile3) }, launcher = { onAction(R.id.quickTile4) },
+        disconnect = { onAction(R.id.quickTile5) },
         nightActive = !palette.systemBarIconsAreDark, close = onClose)
 
     private fun context(locale: Locale, scale: Float): Context {
@@ -282,5 +327,5 @@ class CoPlayLargeControlsTest {
         if (view is ViewGroup) for (index in 0 until view.childCount) yieldAll(views(view.getChildAt(index)))
     }
 
-    private val tileIds = listOf(R.id.quickTile0, R.id.quickTile1, R.id.quickTile2, R.id.quickTile3, R.id.quickTile4, R.id.quickTile5)
+    private val tileIds = listOf(R.id.quickTile0, R.id.quickTile2, R.id.quickTile3, R.id.quickTile4)
 }

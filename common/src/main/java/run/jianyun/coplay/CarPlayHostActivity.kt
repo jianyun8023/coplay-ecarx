@@ -1997,7 +1997,6 @@ open class CarPlayHostActivity : ComponentActivity() {
             AirPlayPersistence.saveCarPlayNightMode(this, if (darkMode) CarPlayNightMode.DAY else CarPlayNightMode.NIGHT)
             reloadNightSettings()
         },
-        picture = ::openPicturePanel,
         settings = { showCoPlayHome("settings", cancelIfNotConnected = false) },
         openHome = { showCoPlayHome("home", cancelIfNotConnected = false) },
         launcher = { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) },

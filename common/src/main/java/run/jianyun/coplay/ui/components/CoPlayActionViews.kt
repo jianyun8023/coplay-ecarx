@@ -109,6 +109,7 @@ internal class ActionButton @JvmOverloads constructor(
     context: Context,
     private var palette: CoPlayPalette,
     kind: Kind = Kind.PRIMARY,
+    private val radiusDp: Int = CoPlayTokens.Radius.control,
 ) : com.google.android.material.button.MaterialButton(context), CoPlayTheme.Aware {
 
     enum class Kind { PRIMARY, SECONDARY, DANGER }
@@ -157,7 +158,7 @@ internal class ActionButton @JvmOverloads constructor(
                 fill = CoPlaySurfaceViews.primaryGradientDrawable(
                     context,
                     palette,
-                    CoPlayTokens.dpf(context, CoPlayTokens.Radius.control.toFloat()),
+                    CoPlayTokens.dpf(context, radiusDp.toFloat()),
                 )
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, CoPlayTokens.Type.action)
             }
@@ -167,7 +168,7 @@ internal class ActionButton @JvmOverloads constructor(
                     context,
                     palette.button,
                     palette.border,
-                    CoPlayTokens.Radius.control,
+                    radiusDp,
                 )
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (resources.configuration.fontScale >= 1.25f) CoPlayTokens.Type.actionCompact else CoPlayTokens.Type.actionSecondary)
             }
@@ -177,18 +178,22 @@ internal class ActionButton @JvmOverloads constructor(
                     context,
                     palette.automotiveDangerSurface,
                     palette.automotiveDanger,
-                    CoPlayTokens.Radius.control,
+                    radiusDp,
                 )
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (resources.configuration.fontScale >= 1.25f) CoPlayTokens.Type.actionCompact else CoPlayTokens.Type.actionSecondary)
             }
         }
         setTextColor(textColor)
         iconTint = android.content.res.ColorStateList.valueOf(textColor)
-        background = android.graphics.drawable.RippleDrawable(
+        background = object : android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(palette.ripple),
-            CoPlayArtwork.material(context, palette, fill, CoPlayTokens.Radius.control, accentShadow = kind == Kind.PRIMARY),
-            CoPlaySurfaceViews.surfaceDrawable(context, Color.WHITE, null, CoPlayTokens.Radius.control),
-        )
-        setForeground(CoPlaySurfaceViews.focusRingDrawable(context, palette, CoPlayTokens.Radius.control))
+            CoPlayArtwork.material(context, palette, fill, radiusDp, accentShadow = kind == Kind.PRIMARY),
+            CoPlaySurfaceViews.surfaceDrawable(context, Color.WHITE, null, radiusDp),
+        ) {
+            // The reflection bitmap stretches to fit. A wrap-content button sizes to its label.
+            override fun getIntrinsicWidth() = -1
+            override fun getIntrinsicHeight() = -1
+        }
+        setForeground(CoPlaySurfaceViews.focusRingDrawable(context, palette, radiusDp))
     }
 }

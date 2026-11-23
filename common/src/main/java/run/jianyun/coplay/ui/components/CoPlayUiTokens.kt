@@ -43,11 +43,10 @@ internal object CoPlayUiTokens {
     const val HIT_TARGET_DP = 64
     const val INLINE_ICON_DP = 28
     const val ACTION_ICON_DP = 36
-    const val QUICK_MAX_WIDTH_DP = 1400
+    const val QUICK_MAX_WIDTH_DP = 1000
     const val QUICK_TILE_MIN_HEIGHT_DP = 144
     const val QUICK_WIDE_WINDOW_DP = 840
     const val QUICK_TALL_WINDOW_DP = 560
-    const val QUICK_THREE_COLUMNS_DP = 870
     const val QUICK_TWO_COLUMNS_DP = 480
 
     fun dp(context: Context, value: Int): Int =

@@ -10,6 +10,7 @@
 
 | 范围 | 已有证据 | 当前边界与下一步 |
 | --- | --- | --- |
+| 投屏快捷控制 | CoPlay 1.0.0 ARM64 release 已覆盖安装到一加 3T，设备 APK 和本地 SHA-256 均为 `917b16968f8d3331f7c3351aa57aa960494fd138029bccc6a8087882dd3aa48a`。45 项定向测试通过，含[半透明底色上的文字对比度、控件尺寸与点击](../common/src/test/java/run/jianyun/coplay/CoPlayLargeControlsTest.kt)及[深浅主题截图](../common/src/test/java/run/jianyun/coplay/CoPlayUiScreenshotsTest.kt)。台架在无线 CarPlay 导航画面上实测了三指下滑、点击 × 关闭和再次打开。 | 753 实车驾驶位可读性待验。 |
 | 设置页与车机媒体集成 | CoPlay 1.0.0 ARM64 release 已在一加 3T OP3-Car 覆盖安装，设备包与本地包 SHA-256 均为 `f1bd7cfa81be413679465b2a0eab422464445100ba63dfd834fdd215c4811fed`。已打开设置并核对配对手机控件。166 项定向 JVM 测试及移动端 lint 通过，覆盖深浅色布局、六项分类、返回与搜索、Android 标准模式下 HY 补发默认关闭、手动开启及备份恢复。 | HY 仪表实际显示、ECARX 实车昼夜可读性待验。 |
 | 首版设置 | CoPlay 1.0.0 ARM64 release（SHA-256 `4468a5a9c8ea2e51611ad7072818a41cb401067c8ad6356c816668b9f8da3d6c`）已在一加 3T OP3-Car 覆盖安装，设备包哈希一致。真机打开设置后，已核对四种应用启动行为以及默认折叠的 USB 接入选项。148 项定向 JVM 测试通过，覆盖备份往返、多项音视频更改共用一次重连提示、桌面地图开关和启动策略。 | 已连接 iPhone 时确认重连后的音视频效果、ECARX 桌面地图实车显示待验。 |
 | 首版设置清理 | CoPlay 1.0.0 ARM64 release 已在一加 3T OP3-Car 覆盖安装，设备与本地 APK 的 SHA-256 均为 `9a8ad20d337fd9b893b23cfb3d2f1566e083e31bbb55fcd1314f82992f42b584`。设置页成功打开并显示连接、显示和音频分类。194 项定向 JVM 测试及移动端 lint 通过，覆盖当前备份字段、分辨率回退、热点选择和仪表地图百分比。 | iPhone 会话内的画面和音频效果、ECARX 桌面与仪表地图实车输出待验。 |

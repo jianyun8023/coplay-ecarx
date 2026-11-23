@@ -2,6 +2,7 @@
 package run.jianyun.coplay.ui.tokens
 
 import android.content.Context
+import androidx.core.graphics.ColorUtils
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 
@@ -40,6 +41,24 @@ internal object CoPlayTokens {
 
         fun dashboard(palette: CoPlayPalette): CoPlayPalette =
             if (palette.systemBarIconsAreDark) dayDashboard else nightDashboard
+
+        fun quickControls(palette: CoPlayPalette): CoPlayPalette {
+            val base = dashboard(palette)
+            val sheetAlpha = if (base.systemBarIconsAreDark) 182 else 176
+            val tileAlpha = 122
+            // Tint only the material underneath the labels. The tile is composited over the sheet.
+            return base.copy(
+                surfaceTop = ColorUtils.setAlphaComponent(base.surfaceTop, sheetAlpha),
+                surface = ColorUtils.setAlphaComponent(base.surface, sheetAlpha),
+                panelTop = ColorUtils.setAlphaComponent(base.panelTop, tileAlpha),
+                panel = ColorUtils.setAlphaComponent(base.panel, tileAlpha),
+                secondaryText = ColorUtils.blendARGB(base.secondaryText, base.primaryText, 0.6f),
+                accent = if (base.systemBarIconsAreDark) ColorUtils.blendARGB(base.focusRing, base.primaryText, 0.3f) else base.accent,
+            )
+        }
+
+        fun quickControlsScrim(palette: CoPlayPalette): Int =
+            if (palette.systemBarIconsAreDark) 0x38101824 else 0x5406080B
     }
 
     /** Typography tokens (sp), calibrated against the concept preview at 1920×1080. */

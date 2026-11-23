@@ -349,13 +349,12 @@ class CoPlayUiScreenshotsTest {
                 settingsController.pause().stop().destroy()
             }
 
-            // 4. QuickControlSheet overlay (verifies 3x2 order with Return to CoPlay Home at Row 2 Col 1)
+            // 4. Quick controls, with CoPlay Home at the start of the second row.
             var homeClicked = false
             val sheet = QuickControlSheet(
                 context = app,
                 palette = CoPlayPalette.of(appearance == AppAppearance.DARK),
                 toggleNight = {},
-                picture = {},
                 settings = {},
                 openHome = { homeClicked = true },
                 launcher = {},
@@ -369,9 +368,9 @@ class CoPlayUiScreenshotsTest {
             layout(sheet, 1920, 944)
             capture(sheet, File(outputDir, "quick-control-${appearance.key}-1920x944.png"))
             val sheetTexts = views(sheet).filterIsInstance<TextView>().map { it.text.toString() }.toList()
-            assertTrue(app.getString(R.string.close) in sheetTexts)
+            assertFalse(app.getString(R.string.close) in sheetTexts)
             assertTrue(app.getString(R.string.quick_control_home) in sheetTexts)
-            assertFalse("仪表地图显隐" in sheetTexts)
+            assertFalse(app.getString(R.string.quick_control_picture) in sheetTexts)
             val row2Col1Tile = sheet.findViewById<View>(R.id.quickTile3)
             assertEquals(
                 app.getString(R.string.quick_control_home),
