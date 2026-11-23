@@ -19,6 +19,7 @@ object SettingsBackupCodec {
     const val VERSION = 1
 
     private val booleanKeys = setOf(
+        AirPlayPersistence.KEY_FACTORY_WIDGET_STYLE,
         "advanced_audio_channel_mapping", "audio_focus_auto_yield", "audio_focus_enabled",
         "auto_start_on_boot", "call_at_call_rate", "call_echo_cancellation", "call_voice_filter",
         "car_bluetooth_audio", "center_map_auto_hide", AirPlayPersistence.KEY_CENTER_MAP_OVERLAY,

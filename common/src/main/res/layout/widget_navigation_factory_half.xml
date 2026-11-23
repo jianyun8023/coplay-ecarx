@@ -1,0 +1,13 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:theme="@style/WidgetFactoryAppearance">
+    <ImageView
+        android:id="@+id/widget_factory_face"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_factory_fallback"
+        android:contentDescription="@null" />
+    <include layout="@layout/widget_navigation_half_content" />
+</FrameLayout>

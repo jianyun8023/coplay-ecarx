@@ -1,0 +1,57 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layout_margin="@dimen/widget_large_inset"
+    android:background="?attr/widgetCardFace"
+    android:orientation="vertical"
+    android:padding="@dimen/widget_half_padding">
+
+    <include layout="@layout/widget_navigation_header" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <ImageView
+            android:id="@+id/widget_arrow"
+            android:layout_width="@dimen/widget_large_maneuver"
+            android:layout_height="@dimen/widget_large_maneuver"
+            android:layout_marginEnd="@dimen/widget_large_gap"
+            android:tint="?attr/coplayAccent"
+            android:contentDescription="@null" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="2"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/widget_distance"
+                style="@style/WidgetLargeValue"
+                android:textSize="@dimen/widget_half_title"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widget_road"
+                style="@style/WidgetLargeValue"
+                android:text="@string/widget_not_connected" />
+        </LinearLayout>
+        <ImageView
+            android:id="@+id/widget_illustration"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="match_parent"
+            android:scaleType="fitCenter"
+            android:contentDescription="@null" />
+    </LinearLayout>
+    <TextView
+        android:id="@+id/widget_destination"
+        style="@style/WidgetLargeCaption"
+        android:visibility="gone" />
+    <TextView
+        android:id="@+id/widget_eta"
+        style="@style/WidgetLargeValue" />
+    <TextView
+        android:id="@+id/widget_footer_title"
+        style="@style/WidgetLargeCaption" />
+</LinearLayout>

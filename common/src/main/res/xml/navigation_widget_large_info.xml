@@ -5,6 +5,7 @@
     android:minHeight="240dp"
     android:initialLayout="@layout/widget_navigation_large"
     android:previewImage="@drawable/widget_navigation_large_preview"
-    android:resizeMode="none"
+    android:minResizeHeight="120dp"
+    android:resizeMode="vertical"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />

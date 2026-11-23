@@ -156,6 +156,16 @@
                 android:resource="@xml/navigation_widget_large_info" />
         </receiver>
 
+        <receiver
+            android:name="run.jianyun.coplay.LargeNavigationWidget1x1"
+            android:exported="false"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/navigation_widget_half_info" />
+        </receiver>
+
         <!-- The live dashboard map for launchers that embed it (docs/LAUNCHER_INTEGRATION.md). -->
         <service
             android:name="run.jianyun.coplay.MapEmbedService"

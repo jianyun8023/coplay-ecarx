@@ -1,13 +1,22 @@
 <resources>
-    <style name="WidgetCoPlayAppearance" parent="@style/Theme.CoPlay.Home.Light" />
+    <style name="WidgetCoPlayAppearance" parent="@style/Theme.CoPlay.Home.Light">
+        <item name="widgetCardFace">@drawable/widget_navigation_large_hero</item>
+        <item name="widgetBadgeFace">@drawable/widget_large_guiding_pill</item>
+        <item name="widgetBrandStyle">@style/WidgetLargeBrand</item>
+        <item name="widgetHeaderColor">?attr/coplayTextPrimary</item>
+    </style>
     <style name="WidgetLargeBrand">
         <item name="android:tint">?attr/coplayAccent</item>
     </style>
     <item type="drawable" name="widget_large_map">@drawable/art_home_map_light</item>
+    <!-- Same CoPlay route illustration, with neutral ink for the factory palette. -->
+    <item type="drawable" name="widget_factory_map">@drawable/widget_factory_map_light</item>
     <item type="drawable" name="widget_large_car">@drawable/art_home_car_light</item>
     <item type="drawable" name="widget_large_edge">@drawable/art_home_edge_light</item>
     <dimen name="widget_large_inset">4dp</dimen>
     <dimen name="widget_large_padding">10dp</dimen>
+    <dimen name="widget_half_padding">4dp</dimen>
+    <dimen name="widget_half_title">22sp</dimen>
     <dimen name="widget_large_gap">6dp</dimen>
     <dimen name="widget_large_title">28sp</dimen>
     <dimen name="widget_large_road">16sp</dimen>
@@ -32,5 +41,30 @@
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:textColor">?attr/coplayTextSecondary</item>
         <item name="android:textSize">@dimen/widget_large_caption</item>
+    </style>
+    <color name="widget_factory_surface">#F4F4F4</color>
+    <color name="widget_factory_ink">#000000</color>
+    <color name="widget_factory_header">#99000000</color>
+    <attr name="widgetCardFace" format="reference" />
+    <attr name="widgetBadgeFace" format="reference" />
+    <attr name="widgetBrandStyle" format="reference" />
+    <attr name="widgetHeaderColor" format="reference|color" />
+    <color name="widget_factory_secondary">#99000000</color>
+    <style name="WidgetFactoryBrand">
+        <item name="android:tint">@color/widget_factory_header</item>
+        <item name="android:tintMode">src_in</item>
+    </style>
+    <style name="WidgetFactoryAppearance" parent="@style/WidgetCoPlayAppearance">
+        <item name="widgetCardFace">@android:color/transparent</item>
+        <item name="widgetBadgeFace">@android:color/transparent</item>
+        <item name="widgetBrandStyle">@style/WidgetFactoryBrand</item>
+        <item name="widgetHeaderColor">@color/widget_factory_header</item>
+        <item name="coplayTextPrimary">@color/widget_factory_ink</item>
+        <item name="coplayTextSecondary">@color/widget_factory_secondary</item>
+        <item name="coplayAccent">@color/widget_factory_ink</item>
+        <item name="coplaySuccess">@color/widget_factory_secondary</item>
+        <item name="coplayOnAccent">@color/widget_factory_ink</item>
+        <item name="coplayInnerGlassBackground">@android:color/transparent</item>
+        <item name="coplayPrimaryCtaBackground">@android:color/transparent</item>
     </style>
 </resources>

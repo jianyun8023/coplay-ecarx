@@ -66,6 +66,7 @@ object AirPlayPersistence {
     private const val KEY_MODEL = "model"
     private const val KEY_OEM_LABEL = "oem_label"
     private const val KEY_APP_APPEARANCE = "app_appearance"
+    internal const val KEY_FACTORY_WIDGET_STYLE = "factory_widget_style"
     private const val KEY_CARPLAY_NIGHT_MODE = "carplay_night_mode"
     internal const val KEY_LAST_AUTO_NIGHT_MODE = "carplay_last_auto_night_mode"
     private const val KEY_AMBIENT_DELAY_SECONDS = "ambient_delay_seconds"
@@ -563,6 +564,12 @@ object AirPlayPersistence {
     fun saveAppAppearance(context: Context, appearance: AppAppearance) {
         preferences(context).edit()
             .putString(KEY_APP_APPEARANCE, appearance.key).apply()
+    }
+
+    fun factoryWidgetStyle(context: Context) = preferences(context).getBoolean(KEY_FACTORY_WIDGET_STYLE, false)
+
+    fun saveFactoryWidgetStyle(context: Context, enabled: Boolean) {
+        preferences(context).edit().putBoolean(KEY_FACTORY_WIDGET_STYLE, enabled).apply()
     }
 
     fun preferences(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

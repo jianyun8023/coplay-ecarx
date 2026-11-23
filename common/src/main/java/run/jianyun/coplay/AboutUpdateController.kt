@@ -190,6 +190,12 @@ import kotlinx.coroutines.withContext
                 rememberLaunchAppearance()
                 handler.post { checkForAppearanceChange() }
             }
+            segments(card, getString(R.string.widget_style),
+                listOf(getString(R.string.app_name), getString(R.string.widget_style_factory)),
+                if (AirPlayPersistence.factoryWidgetStyle(this)) 1 else 0) { index ->
+                AirPlayPersistence.saveFactoryWidgetStyle(this, index == 1)
+                NavigationWidgetUpdater.refresh(this)
+            }
         }
         renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.ABOUT))
         section(content, getString(R.string.backup_title), R.drawable.ic_dp_advanced) { card ->
@@ -281,7 +287,11 @@ import kotlinx.coroutines.withContext
             val created = SettingsBackupServer(
                 page = backupPageHtml(),
                 export = { SettingsBackupCodec.export(this, appVersionName()) },
-                import = { SettingsBackupCodec.import(this, it) },
+                import = { document ->
+                    SettingsBackupCodec.import(this, document).also {
+                        if (it.applied > 0) NavigationWidgetUpdater.refresh(this)
+                    }
+                },
                 report = { diagnosticReportText(applicationContext, setupReady = setupError == null, connectionPhase = connectionMachine.phase.reportLabel()).toByteArray(Charsets.UTF_8) },
                 codePage = assets.open("settings-code.html").use { it.readBytes() },
             )

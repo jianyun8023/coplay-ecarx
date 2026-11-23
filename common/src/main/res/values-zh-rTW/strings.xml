@@ -1037,4 +1037,6 @@
     <string name="settings_rail_status_preparing">準備中</string>
 
     <!-- Home quick actions (design kit 1.0.0). -->
+    <string name="widget_style">桌面卡片風格</string>
+    <string name="widget_style_factory">原車風格</string>
 </resources>

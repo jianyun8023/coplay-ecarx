@@ -2,6 +2,9 @@ package run.jianyun.coplay
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.os.Bundle
+import android.appwidget.AppWidgetManager
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -77,6 +80,9 @@ class LargeNavigationWidgetTest {
             val view = NavigationWidgetUpdater.views(app, route, LargeNavigationWidget::class.java)
                 .apply(app, FrameLayout(app))
             captureMediaSlot(view, "widget-picker-$locale")
+            val half = NavigationWidgetUpdater.views(app, route, LargeNavigationWidget1x1::class.java)
+                .apply(app, FrameLayout(app))
+            captureMediaSlot(half, "widget-picker-half-$locale", 415)
             assertEquals(GlanceText.distance(app, 350), view.findViewById<TextView>(R.id.widget_distance).text.toString())
             assertEquals(View.GONE, view.findViewById<View>(R.id.widget_trip_arrival).visibility)
         }
@@ -102,6 +108,13 @@ class LargeNavigationWidgetTest {
             turn.top >= 0 && turn.bottom <= hero.height)
         assertTrue(view.findViewById<View>(R.id.widget_road).bottom <= turn.height)
         assertEquals(app.getString(R.string.home_glance_paused), view.findViewById<TextView>(R.id.widget_playback_state).text)
+        val half = NavigationWidgetUpdater.views(app, route.copy(destination = "滨江公园"), LargeNavigationWidget1x1::class.java)
+            .apply(app, FrameLayout(app))
+        half.measure(View.MeasureSpec.makeMeasureSpec(180, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY))
+        half.layout(0, 0, 180, 120)
+        val reading = half.findViewById<View>(R.id.widget_distance).parent as View
+        assertTrue("Half-height reading must fit its stage", reading.top >= 0 && reading.bottom <= (reading.parent as View).height)
     }
 
     @Test fun wideCardStillShowsTheCombinedTripAndPlaybackLines() {
@@ -117,12 +130,49 @@ class LargeNavigationWidgetTest {
         assertEquals(View.GONE, view.findViewById<View>(R.id.widget_song).visibility)
     }
 
-    private fun captureMediaSlot(view: View, name: String) {
+    @Test fun factoryStyleKeepsCoPlayContentWhenEitherProviderIsResized() {
+        val app = RuntimeEnvironment.getApplication()
+        val route = CarPlayGlance.Snapshot(connected = true, maneuverType = 1, distanceMeters = 75,
+            road = "滨江大道", destination = "滨江公园", arrivalEpochSeconds = 1795447080,
+            remainingMeters = 22000, remainingSeconds = 1440, song = "耳朵 — JOSHUA", playing = true)
+        for (night in listOf(false, true)) {
+            RuntimeEnvironment.setQualifiers(if (night) "+night" else "+notnight")
+            for (height in listOf(415, 830)) {
+                val options = Bundle().apply {
+                    putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 610)
+                    putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, height)
+                }
+                for (provider in listOf(LargeNavigationWidget1x1::class.java, LargeNavigationWidget::class.java)) {
+                    for (factory in listOf(false, true)) {
+                        AirPlayPersistence.saveFactoryWidgetStyle(app, factory)
+                        val view = NavigationWidgetUpdater.views(app, route, provider, options).apply(app, FrameLayout(app))
+                        captureMediaSlot(view, "widget-${if (factory) "factory" else "coplay"}-$height-${if (night) "night" else "day"}", height)
+                        val distance = view.findViewById<TextView>(R.id.widget_distance)
+                        assertEquals("75 米", distance.text.toString())
+                        assertEquals(route.road, view.findViewById<TextView>(R.id.widget_road).text.toString())
+                        assertTrue(view.findViewById<android.widget.ImageView>(R.id.widget_illustration).drawable != null)
+                        assertTrue(view.findViewById<TextView>(R.id.widget_footer_title).text.contains(route.song!!))
+                        assertEquals(factory, view.findViewById<View>(R.id.widget_factory_face) != null)
+                        if (factory) assertEquals(if (night) Color.WHITE else Color.BLACK, distance.currentTextColor)
+                        if (height == 415) {
+                            val eta = view.findViewById<TextView>(R.id.widget_eta)
+                            assertTrue(eta.text.contains("22 公里") && eta.text.contains("24 分钟"))
+                        } else {
+                            assertEquals("22 公里", view.findViewById<TextView>(R.id.widget_trip_distance_value).text)
+                            assertEquals("前往 滨江公园", view.findViewById<TextView>(R.id.widget_destination).text)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun captureMediaSlot(view: View, name: String, height: Int = 830) {
         view.measure(
             View.MeasureSpec.makeMeasureSpec(610, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(830, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
         )
-        view.layout(0, 0, 610, 830)
+        view.layout(0, 0, 610, height)
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
         val output = File("build/reports/coplay-oem-ui/$name.png")
