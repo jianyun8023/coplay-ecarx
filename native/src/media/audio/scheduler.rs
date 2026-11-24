@@ -2,7 +2,7 @@
 //! it tracks the unsigned AudioTrack/AAudio head across wrap without flushing queued sound, and
 //! decides the music rebuffer. Kotlin still performs the writes and owns the platform output.
 
-fn duck_output_may_notify(
+pub(crate) fn duck_output_may_notify(
     ducked: bool,
     session_closing: bool,
     released_current: bool,
@@ -492,7 +492,7 @@ fn focus_step_policy(
 
 /// JNI token boundary: decode `FocusState`, run the typed policy, re-encode the token and return the
 /// platform wire row. An unknown event code leaves the token unchanged and plans nothing.
-fn focus_step(
+pub(crate) fn focus_step(
     state: &mut [i64; 6],
     event: i32,
     channel: i32,
@@ -509,13 +509,13 @@ fn focus_step(
 }
 
 /// The JNI token boundary for the media-focus probe.
-fn focus_holds_media(state: &[i64; 6]) -> bool {
+pub(crate) fn focus_holds_media(state: &[i64; 6]) -> bool {
     FocusState::decode(state).holds_media()
 }
 
 // 1 requests focus; release decisions return milliseconds. The tails cover buffered playout,
 // while 30/60 s bound missing unduck/silence events observed on head units.
-fn prompt_focus(state: &mut [i64; 3], event: i32, enabled: bool, held: bool) -> i32 {
+pub(crate) fn prompt_focus(state: &mut [i64; 3], event: i32, enabled: bool, held: bool) -> i32 {
     match event {
         0 if state[2] == 0 && enabled => {
             state[0] = 1;
@@ -557,6 +557,24 @@ fn prompt_focus(state: &mut [i64; 3], event: i32, enabled: bool, held: bool) -> 
         6 => 60_000,
         _ => 0,
     }
+}
+
+pub(crate) fn focus_diagnostics(state: &mut [i64; 10], event: i32, result: i32) -> Option<String> {
+    if event == 0 {
+        return Some(format!("requests={} granted={} rejected={} requestErrors={} requestOther={} abandonCalls={} abandonAccepted={} abandonRejected={} abandonErrors={} abandonOther={}",
+            state[0], state[1], state[2], state[3], state[4], state[5], state[6], state[7], state[8], state[9]));
+    }
+    let base = if event == 1 { 0 } else { 5 };
+    state[base] = state[base].saturating_add(1);
+    let slot = base
+        + match result {
+            1 => 1,
+            0 => 2,
+            i32::MIN => 3,
+            _ => 4,
+        };
+    state[slot] = state[slot].saturating_add(1);
+    None
 }
 
 #[cfg(test)]
@@ -655,6 +673,37 @@ mod tests {
         assert_eq!(start_bytes_for(8192, 4096, 2048), 2048);
         assert_eq!(start_bytes_for(4096, 6144, 2048), 4096);
         assert_eq!(start_bytes_for(1024, 2048, 2048), 2048);
+    }
+
+    #[test]
+    fn capacity_calibration_keeps_signed_int_wrapping() {
+        assert_eq!(start_bytes_for(i32::MAX, 1, i32::MIN), -2_147_483_647);
+        assert_eq!(
+            buffer_plan(false, 48000, 2, 536_870_912, 100),
+            [16384, 536_870_912]
+        );
+    }
+
+    #[test]
+    fn prebuffer_and_tail_keep_int_and_long_wrapping() {
+        let mut owner = AudioBufferProgress::new(4);
+        owner.configure(i32::MAX, 0, 2048);
+        assert!(owner.completed_write(i32::MAX, i64::MAX - 2));
+        assert!(!owner.tail_ready(i64::MIN + 2, 6));
+        assert!(owner.tail_ready(i64::MIN + 2, 5));
+        assert!(!owner.completed_write(1, i64::MIN + 2));
+        assert_eq!(owner.output_state(1), i32::MIN as i64);
+        assert!(!owner.waiting_for_tail(true));
+    }
+
+    #[test]
+    fn prompt_overlap_count_keeps_signed_int_wrapping() {
+        let mut state = [0, i32::MAX as i64, 0];
+        assert_eq!(prompt_focus(&mut state, 2, true, true), 1);
+        assert_eq!(state[1], 0);
+        state[1] = i32::MIN as i64;
+        assert_eq!(prompt_focus(&mut state, 3, true, true), 0);
+        assert_eq!(state[1], i32::MAX as i64);
     }
 
     #[test]
@@ -912,420 +961,4 @@ mod tests {
         );
         assert_eq!(token, before);
     }
-}
-
-// ---- JNI boundary: `run.jianyun.coplay.media.NativeAudioScheduler` ----
-
-use jni_sys::{jboolean, jclass, jint, jintArray, jlong, jlongArray, jstring, JNIEnv};
-
-#[no_mangle]
-pub extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_duckOutputMayNotify(
-    _: *mut JNIEnv,
-    _: jclass,
-    ducked: jboolean,
-    session_closing: jboolean,
-    released_current: jboolean,
-    owner_present: jboolean,
-) -> jboolean {
-    duck_output_may_notify(
-        ducked != 0,
-        session_closing != 0,
-        released_current != 0,
-        owner_present != 0,
-    ) as jboolean
-}
-
-fn focus_diagnostics(state: &mut [i64; 10], event: i32, result: i32) -> Option<String> {
-    if event == 0 {
-        return Some(format!("requests={} granted={} rejected={} requestErrors={} requestOther={} abandonCalls={} abandonAccepted={} abandonRejected={} abandonErrors={} abandonOther={}",
-            state[0], state[1], state[2], state[3], state[4], state[5], state[6], state[7], state[8], state[9]));
-    }
-    let base = if event == 1 { 0 } else { 5 };
-    state[base] = state[base].saturating_add(1);
-    let slot = base
-        + match result {
-            1 => 1,
-            0 => 2,
-            i32::MIN => 3,
-            _ => 4,
-        };
-    state[slot] = state[slot].saturating_add(1);
-    None
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_focusDiagnostics(
-    env: *mut JNIEnv,
-    _: jclass,
-    token: jlongArray,
-    event: jint,
-    result: jint,
-) -> jstring {
-    let f = &**env;
-    if token.is_null() || (f.GetArrayLength.unwrap())(env, token) != 10 || !(0..=2).contains(&event)
-    {
-        let class = (f.FindClass.unwrap())(env, c"java/lang/IllegalArgumentException".as_ptr());
-        (f.ThrowNew.unwrap())(env, class, c"Invalid focus diagnostic token/event".as_ptr());
-        (f.DeleteLocalRef.unwrap())(env, class);
-        return std::ptr::null_mut();
-    }
-    let mut state = [0; 10];
-    (f.GetLongArrayRegion.unwrap())(env, token, 0, 10, state.as_mut_ptr());
-    let line = focus_diagnostics(&mut state, event, result);
-    (f.SetLongArrayRegion.unwrap())(env, token, 0, 10, state.as_ptr());
-    line.map_or(std::ptr::null_mut(), |line| {
-        crate::platform::jvm::Env(env).string(&line)
-    })
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_promptFocus(
-    env: *mut JNIEnv,
-    _: jclass,
-    owner: jlongArray,
-    event: jint,
-    enabled: jboolean,
-    held: jboolean,
-) -> jint {
-    let f = &**env;
-    let mut state = [0; 3];
-    (f.GetLongArrayRegion.unwrap())(env, owner, 0, 3, state.as_mut_ptr());
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
-        return 0;
-    }
-    let result = prompt_focus(&mut state, event, enabled != 0, held != 0);
-    (f.SetLongArrayRegion.unwrap())(env, owner, 0, 3, state.as_ptr());
-    result
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_create(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    frame_bytes: jint,
-) -> jlong {
-    Box::into_raw(Box::new(AudioBufferProgress::new(frame_bytes))) as jlong
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_destroy(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-) {
-    if handle != 0 {
-        drop(Box::from_raw(handle as *mut AudioBufferProgress));
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_reset(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-) {
-    if handle != 0 {
-        (&mut *(handle as *mut AudioBufferProgress)).reset();
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_written(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    bytes: jint,
-) {
-    if handle != 0 {
-        (&mut *(handle as *mut AudioBufferProgress)).written(bytes);
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_queuedBytes(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    raw_head: jint,
-) -> jlong {
-    if handle == 0 {
-        0
-    } else {
-        (&mut *(handle as *mut AudioBufferProgress)).queued_bytes(raw_head)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_shouldRebuffer(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    is_media: jboolean,
-    playing: jboolean,
-    underrun_since_start: jboolean,
-    compressed_queue_empty: jboolean,
-    raw_head: jint,
-    floor_bytes: jlong,
-) -> jboolean {
-    if handle == 0 {
-        return 0;
-    }
-    (&mut *(handle as *mut AudioBufferProgress)).should_rebuffer(
-        is_media != 0,
-        playing != 0,
-        underrun_since_start != 0,
-        compressed_queue_empty != 0,
-        raw_head,
-        floor_bytes,
-    ) as jboolean
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_startBytesFor(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    planned_start_bytes: jint,
-    actual_capacity_bytes: jint,
-    write_chunk_bytes: jint,
-) -> jint {
-    start_bytes_for(
-        planned_start_bytes,
-        actual_capacity_bytes,
-        write_chunk_bytes,
-    )
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_configure(
-    _: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-    planned: jint,
-    capacity: jint,
-    chunk: jint,
-) {
-    if handle != 0 {
-        (&mut *(handle as *mut AudioBufferProgress)).configure(planned, capacity, chunk);
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_outputState(
-    _: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-    field: jint,
-) -> jlong {
-    if handle == 0 {
-        0
-    } else {
-        (&*(handle as *const AudioBufferProgress)).output_state(field)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_writeLimit(
-    _: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-    remaining: jint,
-    chunk: jint,
-) -> jint {
-    if handle == 0 {
-        0
-    } else {
-        (&*(handle as *const AudioBufferProgress)).write_limit(remaining, chunk)
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_completedWrite(
-    _: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-    bytes: jint,
-    now: jlong,
-) -> jboolean {
-    if handle == 0 {
-        0
-    } else {
-        (&mut *(handle as *mut AudioBufferProgress)).completed_write(bytes, now) as jboolean
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_playback(
-    _: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-    playing: jboolean,
-) {
-    if handle != 0 {
-        (&mut *(handle as *mut AudioBufferProgress)).playback(playing != 0);
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_retainAfterPause(
-    _: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-    head: jint,
-    now: jlong,
-) {
-    if handle != 0 {
-        (&mut *(handle as *mut AudioBufferProgress)).retain_after_pause(head, now);
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_needsRebuffer(
-    _: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-    media: jboolean,
-    underrun: jboolean,
-    empty: jboolean,
-    head: jint,
-) -> jboolean {
-    if handle == 0 {
-        0
-    } else {
-        (&mut *(handle as *mut AudioBufferProgress)).needs_rebuffer(
-            media != 0,
-            underrun != 0,
-            empty != 0,
-            head,
-        ) as jboolean
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_waitingForTail(
-    _: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-    empty: jboolean,
-) -> jboolean {
-    if handle == 0 {
-        0
-    } else {
-        (&*(handle as *const AudioBufferProgress)).waiting_for_tail(empty != 0) as jboolean
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_tailReady(
-    _: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-    now: jlong,
-    wait: jlong,
-) -> jboolean {
-    if handle == 0 {
-        0
-    } else {
-        (&*(handle as *const AudioBufferProgress)).tail_ready(now, wait) as jboolean
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_writeDisposition(
-    _: *mut JNIEnv,
-    _: jclass,
-    count: jint,
-    native: jboolean,
-) -> jint {
-    write_disposition(count, native != 0)
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_sanitizeDelay(
-    _: *mut JNIEnv,
-    _: jclass,
-    millis: jint,
-    mode: jint,
-) -> jint {
-    sanitize_delay(millis, mode)
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_bufferPlan(
-    env: *mut JNIEnv,
-    _: jclass,
-    media: jboolean,
-    rate: jint,
-    channels: jint,
-    minimum: jint,
-    millis: jint,
-) -> jintArray {
-    let f = &**env;
-    let result = (f.NewIntArray.unwrap())(env, 2);
-    if !result.is_null() {
-        (f.SetIntArrayRegion.unwrap())(
-            env,
-            result,
-            0,
-            2,
-            buffer_plan(media != 0, rate, channels, minimum, millis).as_ptr(),
-        );
-    }
-    result
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_navigationRoute(
-    _: *mut JNIEnv,
-    _: jclass,
-    follows: jboolean,
-    configured: jint,
-    ducking: jboolean,
-) -> jint {
-    navigation_route(follows != 0, configured, ducking != 0)
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_focusStep(
-    env: *mut JNIEnv,
-    _: jclass,
-    state: jlongArray,
-    event: jint,
-    channel: jint,
-    enabled: jboolean,
-    mute_transient: jboolean,
-) -> jintArray {
-    let f = &**env;
-    let mut token = [0; 6];
-    (f.GetLongArrayRegion.unwrap())(env, state, 0, 6, token.as_mut_ptr());
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
-        return std::ptr::null_mut();
-    }
-    let decision = focus_step(
-        &mut token,
-        event,
-        channel,
-        enabled != 0,
-        mute_transient != 0,
-    );
-    (f.SetLongArrayRegion.unwrap())(env, state, 0, 6, token.as_ptr());
-    let result = (f.NewIntArray.unwrap())(env, 7);
-    if !result.is_null() {
-        (f.SetIntArrayRegion.unwrap())(env, result, 0, 7, decision.as_ptr());
-    }
-    result
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_mediaFocusHeld(
-    env: *mut JNIEnv,
-    _: jclass,
-    state: jlongArray,
-) -> jboolean {
-    let f = &**env;
-    let mut token = [0; 6];
-    (f.GetLongArrayRegion.unwrap())(env, state, 0, 6, token.as_mut_ptr());
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
-        return 0;
-    }
-    focus_holds_media(&token) as jboolean
 }
