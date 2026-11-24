@@ -24,14 +24,24 @@ distribution merely because these files have a commercial option.
 Covered source paths (relative to mobile/src/main/kotlin/run/jianyun/coplay/):
 
 AppLocale.kt
+AppearanceState.kt
 CoPlayActivity.kt
 CoPlayBackPolicy.kt
 CoPlayControls.kt
 CoPlayDiagnosticReport.kt
 CoPlayUpdates.kt
 CoPlayViewBuilders.kt
+DiagnosticsViewState.kt
 EcarxVehicleModel.kt
+OverlayState.kt
+SessionViewState.kt
+SettingsCategoryPresentation.kt
+SettingsInformationArchitecture.kt
 SettingsTextAlignment.kt
+SettingsViewState.kt
+SetupState.kt
+UsbTakeoverPolicy.kt
+WindowKeyLearning.kt
 adapter/AirPlaySettingsRepository.kt
 adapter/CarPlaySessionAdapter.kt
 app/AppServices.kt
@@ -39,6 +49,7 @@ connection/ConnectionStateMachine.kt
 feature/CoPlayFormatters.kt
 feature/DiagnosticsReportFormatter.kt
 navigation/AppCoordinator.kt
+navigation/Screen.kt
 port/CarPlaySessionGateway.kt
 port/SettingsRepository.kt
 ui/components/CoPlayActionViews.kt
@@ -49,6 +60,7 @@ ui/home/HomeHeader.kt
 ui/home/HomeKit.kt
 ui/home/HomeVehicleController.kt
 ui/home/HomeVehicleMetricPickerDialog.kt
+ui/home/HomeViewState.kt
 ui/home/MediaCard.kt
 ui/home/NavigationCard.kt
 ui/home/TirePressureDiagram.kt
@@ -79,6 +91,14 @@ Source history and scope:
   The coordinating reviewer had read existing source; this process record is not
   a certification of clean-room independence or legal clearance. Existing local
   automotive control styling, measurement and choice rendering were retained.
+
+- A follow-up review added Screen, HomeViewState and UsbTakeoverPolicy for their
+  identified local implementations, retaining the lineage of compatible route
+  tokens and view declarations. Seven state containers and two settings mappings
+  were redeclared from consumer contracts by an agent that did not read their
+  previous implementations. Required names, defaults, resource associations and
+  observable behavior remain compatible. Differences in syntax or arrangement
+  are not the basis of the licensing claim. See CoPlay-source-provenance.md.
 
 Later additions to these files must have compatible rights. This notice is not
 a grant from any upstream author and does not certify the entire application.

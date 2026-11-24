@@ -41,6 +41,13 @@ record of the implementation process, not certified clean-room or legal clearanc
 Called controllers, state declarations, resources and receiver code retain their
 individual provenance and terms.
 
+A follow-up review retained the identified local routing, Home refresh and USB
+settings bridge implementations, and rebuilt seven state declarations and two
+settings mappings from consumer contracts. The explicit scope now lists 46 source
+files. Compatible identifiers and declarations retain their recorded lineage;
+see [the source provenance record](licenses/CoPlay-source-provenance.md). This
+count does not inventory all inherited application code or clear referenced assets.
+
 The current cockpit layout, cards and styling also contain substantial locally
 written CoPlay code. Do not describe the whole current UI as copied from DiAuto,
 or treat every new file as independent merely because it was added locally.

@@ -1,11 +1,19 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
 package run.jianyun.coplay
 
 internal enum class SettingsCategory {
-    OVERVIEW, CONNECTION, DISPLAY, AUDIO, NAVIGATION, VEHICLE, LANGUAGE, DIAGNOSTICS, ADVANCED, ABOUT,
+    OVERVIEW,
+    CONNECTION,
+    DISPLAY,
+    AUDIO,
+    NAVIGATION,
+    VEHICLE,
+    LANGUAGE,
+    DIAGNOSTICS,
+    ADVANCED,
+    ABOUT,
 }
 
-/** A settings card. Every entry needs one category in [SettingsInformationArchitecture]; see AGENTS.md. */
 internal enum class SettingsSection {
     CARPLAY_CONTROLS,
     WHEEL_KEYS,
@@ -29,12 +37,17 @@ internal enum class SettingsSection {
 }
 
 internal object SettingsInformationArchitecture {
-    val primaryCategories = listOf(SettingsCategory.CONNECTION, SettingsCategory.NAVIGATION, SettingsCategory.DISPLAY,
-        SettingsCategory.AUDIO, SettingsCategory.VEHICLE, SettingsCategory.ABOUT)
+    val primaryCategories = listOf(
+        SettingsCategory.CONNECTION,
+        SettingsCategory.NAVIGATION,
+        SettingsCategory.DISPLAY,
+        SettingsCategory.AUDIO,
+        SettingsCategory.VEHICLE,
+        SettingsCategory.ABOUT,
+    )
+
     val sectionsByCategory: Map<SettingsCategory, Set<SettingsSection>> = mapOf(
         SettingsCategory.OVERVIEW to emptySet(),
-        SettingsCategory.LANGUAGE to emptySet(),
-        SettingsCategory.ABOUT to setOf(SettingsSection.LANGUAGE, SettingsSection.MFI_IDENTITY, SettingsSection.DIAGNOSTICS),
         SettingsCategory.CONNECTION to setOf(
             SettingsSection.CONNECTION_SETUP,
             SettingsSection.AUTOMATIC_CONNECTION,
@@ -48,6 +61,7 @@ internal object SettingsInformationArchitecture {
             SettingsSection.WHEEL_KEYS,
             SettingsSection.CAR_BUTTON,
         ),
+        SettingsCategory.LANGUAGE to emptySet(),
         SettingsCategory.DIAGNOSTICS to emptySet(),
         SettingsCategory.ADVANCED to setOf(
             SettingsSection.LAUNCHER_BUBBLE,
@@ -55,6 +69,11 @@ internal object SettingsInformationArchitecture {
             SettingsSection.EXPERIMENTAL_DISPLAY,
             SettingsSection.ADVANCED_MEDIA,
             SettingsSection.NAVIGATION_WHEEL,
+        ),
+        SettingsCategory.ABOUT to setOf(
+            SettingsSection.LANGUAGE,
+            SettingsSection.MFI_IDENTITY,
+            SettingsSection.DIAGNOSTICS,
         ),
     )
 }

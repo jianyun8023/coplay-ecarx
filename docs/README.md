@@ -28,7 +28,7 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 - [753 车机权限与无 ADB 实施清单](ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md) — 平台权限与不依赖 ADB 的实施、验收基准。
 - [ECARX SDK 与麦克风 Policy 上下文](ECARX_SDK_CONTEXT.zh-CN.md) — 反射与动态代理访问厂商接口。
 - [Test checklist](TESTING.md) — 测试要点与主机单测。
-- [Credits and license notices](THIRD_PARTY_NOTICES.md)、[licenses/](licenses/) — 上游与第三方许可；[本地源码商业许可选项](licenses/CoPlay-Commercial.txt)仅覆盖明确列出的文件。
+- [Credits and license notices](THIRD_PARTY_NOTICES.md)、[licenses/](licenses/) — 上游与第三方许可；[本地源码商业许可选项](licenses/CoPlay-Commercial.txt)仅覆盖明确列出的文件，[来源记录](licenses/CoPlay-source-provenance.md)说明本地实现与兼容声明。
 - 代理与贡献者约定见根目录 [AGENTS.md](../AGENTS.md)，按归属域拆分任务指南：[会话与传输](agent-guides/SESSION_AND_TRANSPORT.md)、[媒体](agent-guides/MEDIA.md)、[协议](agent-guides/PROTOCOLS.md)、[车辆与仪表](agent-guides/VEHICLE.md)、[界面与设置](agent-guides/UI_AND_SETTINGS.md)。
 
 ## 功能与机制说明
