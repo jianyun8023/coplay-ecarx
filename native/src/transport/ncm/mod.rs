@@ -7,9 +7,6 @@ pub mod engine;
 #[cfg(any(test, target_os = "android", target_os = "linux"))]
 mod bulk_io;
 
-#[cfg(not(target_os = "android"))]
-mod host_test_jni;
-
 use std::collections::{HashMap, VecDeque};
 
 pub const NTH16_SIG: u32 = 0x484d434e;
@@ -70,7 +67,7 @@ pub fn ntb16_parse(block: &[u8]) -> Vec<&[u8]> {
     ntb16_parse_origin(block, false)
 }
 
-fn ntb16_parse_origin(block: &[u8], nonzero_origin: bool) -> Vec<&[u8]> {
+pub(crate) fn ntb16_parse_origin(block: &[u8], nonzero_origin: bool) -> Vec<&[u8]> {
     let end = block.len();
     if end < NTH_LENGTH || u32_le(block, 0) != NTH16_SIG {
         return Vec::new();
@@ -279,7 +276,7 @@ pub fn ipv6_payload(frame: &[u8]) -> Option<([u8; 6], &[u8])> {
     ipv6_payload_with_empty(frame, false)
 }
 
-fn ipv6_payload_with_empty(frame: &[u8], allow_empty: bool) -> Option<([u8; 6], &[u8])> {
+pub(crate) fn ipv6_payload_with_empty(frame: &[u8], allow_empty: bool) -> Option<([u8; 6], &[u8])> {
     if frame.len() < ETHERNET_HEADER
         || (!allow_empty && frame.len() == ETHERNET_HEADER)
         || u16_be(frame, 12) != ETHERTYPE_IPV6 as usize
@@ -375,12 +372,12 @@ fn icmpv6_checksum(ipv6: &mut [u8]) {
 /// `NcmTrafficCounter`: frames each way, and connection attempts by destination port; headers only.
 #[derive(Default)]
 pub struct Traffic {
-    from_iphone: u64,
-    ipv6: u64,
-    ipv4: u64,
-    to_iphone: u64,
-    syns_by_port: Vec<(u16, u32)>,
-    last_syn_ns: HashMap<u16, i64>,
+    pub(crate) from_iphone: u64,
+    pub(crate) ipv6: u64,
+    pub(crate) ipv4: u64,
+    pub(crate) to_iphone: u64,
+    pub(crate) syns_by_port: Vec<(u16, u32)>,
+    pub(crate) last_syn_ns: HashMap<u16, i64>,
 }
 
 const MAX_PORTS: usize = 8;
@@ -392,7 +389,7 @@ impl Traffic {
         }
     }
 
-    fn receive_header(&mut self, frame: &[u8]) -> Option<u16> {
+    pub(crate) fn receive_header(&mut self, frame: &[u8]) -> Option<u16> {
         self.from_iphone = self.from_iphone.wrapping_add(1);
         if frame.len() < 14 {
             return None;
@@ -436,7 +433,7 @@ impl Traffic {
         Some(port)
     }
 
-    fn record_time(&mut self, port: u16, now_ns: i64) {
+    pub(crate) fn record_time(&mut self, port: u16, now_ns: i64) {
         self.last_syn_ns.insert(port, now_ns);
     }
 

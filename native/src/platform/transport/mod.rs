@@ -1,4 +1,8 @@
 //! transport platform bridges. Policy and state remain in `crate::transport`.
 
 mod lockdown;
+#[cfg(any(target_os = "android", target_os = "linux"))]
+mod ncm;
+#[cfg(not(target_os = "android"))]
+mod ncm_host_test;
 mod usbmux;

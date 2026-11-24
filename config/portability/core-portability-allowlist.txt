@@ -47,8 +47,6 @@ native/src/session/report_subscription/jni.rs
 native/src/session/watchdog/jni.rs
 native/src/session/wireless_recovery.rs
 native/src/session/wireless_state.rs
-native/src/transport/ncm/engine.rs
-native/src/transport/ncm/host_test_jni.rs
 native/src/transport/ncm/mod.rs
 native/src/vehicle/cluster_arrow.rs
 native/src/vehicle/day_night.rs

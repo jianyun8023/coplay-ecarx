@@ -87,7 +87,8 @@ VERIFY_TMP="$(mktemp -d)"
 trap 'rm -rf "$VERIFY_TMP"' EXIT
 # Compare names against the declared contract, so independent JNI changes compose without a stale count.
 # The NCM codec fixtures export JNI entry points only for host JVM tests.
-find "$CRATE_DIR/src" ! -path "$CRATE_DIR/src/transport/ncm/host_test_jni.rs" -name '*.rs' -exec sed -n \
+find "$CRATE_DIR/src" ! -path "$CRATE_DIR/src/transport/ncm/host_test_jni.rs" \
+  ! -path "$CRATE_DIR/src/platform/transport/ncm_host_test.rs" -name '*.rs' -exec sed -n \
   's/^pub .*fn \(Java_[[:alnum:]_]*\)(.*/\1/p' {} + \
   | LC_ALL=C sort > "$VERIFY_TMP/expected-jni-symbols.txt"
 test -s "$VERIFY_TMP/expected-jni-symbols.txt"
