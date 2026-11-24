@@ -1,7 +1,6 @@
 //! A live audio receiver's queue destination and receive-clock diagnostics.
-use super::queue::{self, AudioPacket, QueueOwner};
-use crate::protocols::bplist::{self, Value};
-use jni_sys::{jboolean, jclass, jint, jlong, jlongArray, jobject, JNIEnv};
+use super::queue::{AudioPacket, QueueOwner};
+use crate::protocols::bplist::Value;
 use std::sync::{Arc, Mutex};
 
 pub struct AudioRoute {
@@ -63,6 +62,11 @@ pub(crate) fn math_round(value: f64) -> i64 {
     } else {
         value as i64
     }
+}
+
+pub(crate) struct FeedbackEntry {
+    pub(crate) value: Value,
+    pub(crate) anchored: bool,
 }
 
 pub enum Delivery {
@@ -152,14 +156,49 @@ impl AudioRoute {
         }
     }
 
-    fn set_queue(&self, target: Option<Arc<QueueOwner>>) {
+    /// Assemble the core reply before the platform restores the original connection/NTP objects.
+    pub(crate) fn feedback_entry(
+        &self,
+        stream_type: i32,
+        now: i64,
+        latency_ms: i32,
+    ) -> FeedbackEntry {
+        let mut fields = vec![
+            ("type".encode_utf16().collect(), Value::Int32(stream_type)),
+            (
+                "sampleRate".encode_utf16().collect(),
+                Value::Int32(self.clock_rate as i32),
+            ),
+        ];
+        let anchored = self.sample_time(now, latency_ms);
+        if let Some(sample_time) = anchored {
+            fields.extend([
+                ("streamConnectionID".encode_utf16().collect(), Value::Null),
+                ("timestamp".encode_utf16().collect(), Value::Null),
+                (
+                    "timestampRawNs".encode_utf16().collect(),
+                    Value::Int(now as u64),
+                ),
+                (
+                    "sampleTime".encode_utf16().collect(),
+                    Value::Int(sample_time as u64),
+                ),
+            ]);
+        }
+        FeedbackEntry {
+            value: Value::Dict(fields),
+            anchored: anchored.is_some(),
+        }
+    }
+
+    pub(crate) fn set_queue(&self, target: Option<Arc<QueueOwner>>) {
         let mut state = self.state.lock().unwrap();
         if !state.closed && self.direct {
             state.target = target;
         }
     }
 
-    fn close(&self) {
+    pub(crate) fn close(&self) {
         let mut state = self.state.lock().unwrap();
         state.closed = true;
         state.target = None;
@@ -168,13 +207,13 @@ impl AudioRoute {
     /// Permanently retires a replaced route. Unlike `set_queue(None)` (a recoverable detach whose
     /// packets still fall back to the Kotlin sink for a renderer recovery), a retired receiver drops
     /// every later packet, so an old session's still-open stream cannot deliver into a new output.
-    fn retire(&self) {
+    pub(crate) fn retire(&self) {
         let mut state = self.state.lock().unwrap();
         state.retired = true;
         state.target = None;
     }
 
-    fn feedback(&self, reported: u32, now: i64) -> Option<[i64; 7]> {
+    pub(crate) fn feedback(&self, reported: u32, now: i64) -> Option<[i64; 7]> {
         let mut state = self.state.lock().unwrap();
         if state.closed {
             return None;
@@ -219,156 +258,6 @@ impl AudioRoute {
     }
 }
 
-pub unsafe fn retain(handle: jlong) -> Option<Arc<AudioRoute>> {
-    if handle == 0 {
-        return None;
-    }
-    Arc::increment_strong_count(handle as *const AudioRoute);
-    Some(Arc::from_raw(handle as *const AudioRoute))
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioRouteCreate(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    rate: jint,
-    direct: jboolean,
-) -> jlong {
-    if rate <= 0 {
-        return 0;
-    }
-    Arc::into_raw(AudioRoute::new(rate as i64, direct != 0)) as jlong
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioRouteSetQueue(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    queue: jlong,
-) {
-    let target = queue::consume_reference(queue);
-    if handle != 0 {
-        (&*(handle as *const AudioRoute)).set_queue(target);
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioRouteRetire(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-) {
-    if handle != 0 {
-        (&*(handle as *const AudioRoute)).retire();
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioRouteFeedback(
-    env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    reported: jlong,
-    now: jlong,
-) -> jlongArray {
-    if handle == 0 {
-        return std::ptr::null_mut();
-    }
-    let Some(row) = (&*(handle as *const AudioRoute)).feedback(reported as u32, now) else {
-        return std::ptr::null_mut();
-    };
-    let out = ((**env).NewLongArray.unwrap())(env, row.len() as jint);
-    if out.is_null() || ((**env).ExceptionCheck.unwrap())(env) != 0 {
-        return std::ptr::null_mut();
-    }
-    ((**env).SetLongArrayRegion.unwrap())(env, out, 0, row.len() as jint, row.as_ptr());
-    if ((**env).ExceptionCheck.unwrap())(env) != 0 {
-        return std::ptr::null_mut();
-    }
-    out
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioRouteAnchor(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    first_sample: jint,
-    origin_ns: jlong,
-) {
-    if handle != 0 {
-        (&*(handle as *const AudioRoute)).anchor(first_sample, origin_ns);
-    }
-}
-
-/// The complete single-stream feedback entry: the route owner computes sampleTime and assembles
-/// the reply dict, with the platform-encoded connection and NTP objects put back unchanged.
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioRouteFeedbackEntry(
-    env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    stream_type: jint,
-    now: jlong,
-    latency_ms: jint,
-    connection: jobject,
-    timestamp: jobject,
-) -> jobject {
-    let null = std::ptr::null_mut();
-    if handle == 0 {
-        return null;
-    }
-    let route = &*(handle as *const AudioRoute);
-    let mut fields = vec![
-        ("type".encode_utf16().collect(), Value::Int32(stream_type)),
-        (
-            "sampleRate".encode_utf16().collect(),
-            Value::Int32(route.clock_rate as i32),
-        ),
-    ];
-    let anchored = route.sample_time(now, latency_ms);
-    if let Some(sample_time) = anchored {
-        fields.extend([
-            ("streamConnectionID".encode_utf16().collect(), Value::Null),
-            ("timestamp".encode_utf16().collect(), Value::Null),
-            (
-                "timestampRawNs".encode_utf16().collect(),
-                Value::Int(now as u64),
-            ),
-            (
-                "sampleTime".encode_utf16().collect(),
-                Value::Int(sample_time as u64),
-            ),
-        ]);
-    }
-    let Some(map) = bplist::jni::write_value(env, &Value::Dict(fields)) else {
-        return null;
-    };
-    if anchored.is_some() {
-        bplist::jni::replace_map_value(env, map, "streamConnectionID", connection);
-        if ((**env).ExceptionCheck.unwrap())(env) != 0 {
-            return null;
-        }
-        bplist::jni::replace_map_value(env, map, "timestamp", timestamp);
-        if ((**env).ExceptionCheck.unwrap())(env) != 0 {
-            return null;
-        }
-    }
-    map
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioRouteDestroy(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-) {
-    if handle != 0 {
-        Arc::from_raw(handle as *const AudioRoute).close();
-    }
-}
-
 /// Negotiated audioFormat bits. Opus wins over AAC; PCM formats require an exact table key.
 pub(crate) fn format_bits(bits: u64) -> [i32; 4] {
     if bits & 0x7000_0000 != 0 {
@@ -405,24 +294,6 @@ pub(crate) fn format_bits(bits: u64) -> [i32; 4] {
         _ => (44_100, 2),
     };
     [2, rate, channels, rate]
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioFormatBits(
-    env: *mut JNIEnv,
-    _class: jclass,
-    bits: jlong,
-) -> jni_sys::jintArray {
-    let row = format_bits(bits as u64);
-    let out = ((**env).NewIntArray.unwrap())(env, 4);
-    if out.is_null() || ((**env).ExceptionCheck.unwrap())(env) != 0 {
-        return std::ptr::null_mut();
-    }
-    ((**env).SetIntArrayRegion.unwrap())(env, out, 0, 4, row.as_ptr());
-    if ((**env).ExceptionCheck.unwrap())(env) != 0 {
-        return std::ptr::null_mut();
-    }
-    out
 }
 
 #[cfg(test)]
@@ -653,5 +524,47 @@ mod tests {
         assert_eq!(format_bits(0xc), [2, 44_100, 2, 44_100]);
         assert_eq!(format_bits((1u64 << 63) | 4), [2, 44_100, 2, 44_100]);
         assert_eq!(format_bits(u64::MAX), [1, 48_000, 1, 48_000]);
+    }
+
+    #[test]
+    fn feedback_entry_keeps_anchor_fields_and_platform_object_placeholders() {
+        let route = AudioRoute::new(16_000, true);
+        let unanchored = route.feedback_entry(102, 1_000_000_000, 0);
+        assert!(!unanchored.anchored);
+        let Value::Dict(fields) = unanchored.value else {
+            panic!("expected dict")
+        };
+        assert_eq!(
+            fields,
+            vec![
+                ("type".encode_utf16().collect::<Vec<_>>(), Value::Int32(102)),
+                ("sampleRate".encode_utf16().collect(), Value::Int32(16_000)),
+            ]
+        );
+        route.anchor(100, 0);
+        let anchored = route.feedback_entry(102, 1_000_000_000, 100);
+        assert!(anchored.anchored);
+        let Value::Dict(fields) = anchored.value else {
+            panic!("expected dict")
+        };
+        let names: Vec<_> = fields
+            .iter()
+            .map(|(name, _)| String::from_utf16(name).unwrap())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "type",
+                "sampleRate",
+                "streamConnectionID",
+                "timestamp",
+                "timestampRawNs",
+                "sampleTime"
+            ]
+        );
+        assert_eq!(fields[2].1, Value::Null);
+        assert_eq!(fields[3].1, Value::Null);
+        assert_eq!(fields[4].1, Value::Int(1_000_000_000));
+        assert_eq!(fields[5].1, Value::Int(14_500));
     }
 }

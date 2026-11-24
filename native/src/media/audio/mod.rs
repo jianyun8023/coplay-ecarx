@@ -10,11 +10,9 @@ mod echo;
 pub(crate) mod packetizer;
 pub mod pcm;
 pub mod queue;
+pub(crate) mod receiver;
 pub mod renderer;
 pub mod route;
 pub(crate) mod routing;
 pub mod scheduler;
 pub mod uplink;
-
-#[cfg(any(target_os = "android", target_os = "linux"))]
-pub mod receiver;

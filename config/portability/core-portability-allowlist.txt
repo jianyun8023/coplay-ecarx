@@ -5,12 +5,8 @@ native/src/media/audio/capture.rs
 native/src/media/audio/capture/jni.rs
 native/src/media/audio/clock_trim.rs
 native/src/media/audio/echo.rs
-native/src/media/audio/mod.rs
 native/src/media/audio/packetizer.rs
-native/src/media/audio/queue.rs
-native/src/media/audio/receiver.rs
 native/src/media/audio/renderer/jni.rs
-native/src/media/audio/route.rs
 native/src/media/audio/scheduler.rs
 native/src/media/audio/uplink.rs
 native/src/media/packet.rs

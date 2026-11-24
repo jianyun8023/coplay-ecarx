@@ -1,6 +1,5 @@
 //! Compressed audio ownership, sustained RTP backlog recovery and arrival-weighted clock input.
-use crate::{media::packet, platform::jvm::Env};
-use jni_sys::{jboolean, jclass, jint, jlong, jlongArray, JNIEnv};
+use crate::media::packet;
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
@@ -151,6 +150,15 @@ struct QueueState {
     events: VecDeque<[i64; 3]>,
 }
 
+/// A snapshot published while the queue lock remains held.
+pub(crate) struct QueueStats {
+    pub(crate) received: i32,
+    pub(crate) dropped: i32,
+    pub(crate) dropped_total: i32,
+    pub(crate) last_arrival: i64,
+    pub(crate) max_gap_ms: i64,
+}
+
 impl QueueOwner {
     pub fn new(clock_rate: i64, media: bool) -> std::sync::Arc<Self> {
         std::sync::Arc::new(Self {
@@ -217,7 +225,7 @@ impl QueueOwner {
         self.state.lock().unwrap().events.pop_front()
     }
 
-    fn poll(&self, timeout_ms: i64) -> Option<AudioPacket> {
+    pub(crate) fn poll(&self, timeout_ms: i64) -> Option<AudioPacket> {
         let state = self.state.lock().unwrap();
         let mut state = if timeout_ms > 0 && !state.closed && state.queue.packets.is_empty() {
             self.ready
@@ -238,6 +246,44 @@ impl QueueOwner {
         packet
     }
 
+    /// Reset only after a successful publication, without releasing the lock between the two.
+    pub(crate) fn report_stats(&self, report: impl FnOnce(QueueStats) -> bool) {
+        let mut state = self.state.lock().unwrap();
+        let snapshot = QueueStats {
+            received: state.received,
+            dropped: state.dropped,
+            dropped_total: state.dropped_total,
+            last_arrival: state.last_arrival,
+            max_gap_ms: state.max_gap_ms,
+        };
+        if report(snapshot) {
+            state.received = 0;
+            state.dropped = 0;
+            state.max_gap_ms = 0;
+        }
+    }
+
+    pub(crate) fn size(&self) -> usize {
+        self.state.lock().unwrap().queue.packets.len()
+    }
+
+    /// Publish the drop count and read the backlog under the same queue lock.
+    pub(crate) fn pending_frames(&self, report_dropped: impl FnOnce(i32) -> bool) -> i64 {
+        let state = self.state.lock().unwrap();
+        if !report_dropped(state.dropped_total) {
+            return 0;
+        }
+        state.queue.pending_frames()
+    }
+
+    pub(crate) fn arrived_frame_ns(&self, since_ns: i64, now_ns: i64, sample_rate: i64) -> f64 {
+        self.state
+            .lock()
+            .unwrap()
+            .queue
+            .arrived_frame_ns(since_ns, now_ns, sample_rate)
+    }
+
     pub fn close(&self) -> [i64; 5] {
         let mut state = self.state.lock().unwrap();
         state.closed = true;
@@ -252,209 +298,6 @@ impl QueueOwner {
         drop(state);
         self.ready.notify_all();
         snapshot
-    }
-}
-
-/// The caller must own a queue reference for the duration of the borrow.
-pub unsafe fn owner<'a>(handle: jlong) -> Option<&'a QueueOwner> {
-    (handle != 0).then(|| &*(handle as *const QueueOwner))
-}
-
-/// A retained reference transferred by Kotlin's lifetime monitor (also consumed by a route).
-pub unsafe fn consume_reference(handle: jlong) -> Option<std::sync::Arc<QueueOwner>> {
-    (handle != 0).then(|| std::sync::Arc::from_raw(handle as *const QueueOwner))
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQueueCreate(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    clock_rate: jint,
-    media: jboolean,
-) -> jlong {
-    if clock_rate <= 0 {
-        return 0;
-    }
-    std::sync::Arc::into_raw(QueueOwner::new(clock_rate as i64, media != 0)) as jlong
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQueueRetain(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-) -> jlong {
-    if handle != 0 {
-        std::sync::Arc::increment_strong_count(handle as *const QueueOwner);
-    }
-    handle
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQueueRelease(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-) {
-    drop(consume_reference(handle));
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQueuePush(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    packet: jlong,
-    sample: jint,
-    arrived_ns: jlong,
-) -> jint {
-    if packet == 0 {
-        return 0;
-    }
-    let packet = AudioPacket {
-        handle: packet,
-        sample: sample as u32,
-        arrived_ns,
-    };
-    let Some(owner) = owner(handle) else { return 0 };
-    let (accepted, removed) = owner.push(packet);
-    ((removed as i32) << 1) | accepted as i32
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQueuePoll(
-    env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    out: jlongArray,
-    timeout_ms: jlong,
-) -> jlong {
-    let len = Env(env).array_len(out);
-    if len < 2 {
-        return 0;
-    }
-    let Some(owner) = owner(handle) else { return 0 };
-    let Some(packet) = owner.poll(timeout_ms) else {
-        return 0;
-    };
-    let values = [
-        packet.sample as i64,
-        packet.arrived_ns,
-        packet.size() as i64,
-    ];
-    ((**env).SetLongArrayRegion.unwrap())(env, out, 0, len.min(3) as i32, values.as_ptr());
-    if ((**env).ExceptionCheck.unwrap())(env) != 0 {
-        return 0;
-    }
-    packet.into_handle()
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQueueEvent(
-    env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    out: jlongArray,
-) -> jboolean {
-    if Env(env).array_len(out) < 3 {
-        return 0;
-    }
-    let Some(event) = owner(handle).and_then(QueueOwner::event) else {
-        return 0;
-    };
-    ((**env).SetLongArrayRegion.unwrap())(env, out, 0, 3, event.as_ptr());
-    (((**env).ExceptionCheck.unwrap())(env) == 0) as jboolean
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQueueStats(
-    env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    out: jlongArray,
-    reset: jboolean,
-) {
-    if Env(env).array_len(out) < 5 {
-        return;
-    }
-    let Some(owner) = owner(handle) else { return };
-    let mut state = owner.state.lock().unwrap();
-    let values = [
-        state.received as i64,
-        state.dropped as i64,
-        state.dropped_total as i64,
-        state.last_arrival,
-        state.max_gap_ms,
-    ];
-    ((**env).SetLongArrayRegion.unwrap())(env, out, 0, 5, values.as_ptr());
-    if ((**env).ExceptionCheck.unwrap())(env) == 0 && reset != 0 {
-        state.received = 0;
-        state.dropped = 0;
-        state.max_gap_ms = 0;
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQueueSize(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-) -> jint {
-    owner(handle).map_or(0, |o| o.state.lock().unwrap().queue.packets.len() as jint)
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQueuePending(
-    env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    dropped: jlongArray,
-) -> jlong {
-    let Some(owner) = owner(handle) else { return 0 };
-    let state = owner.state.lock().unwrap();
-    if !dropped.is_null() && Env(env).array_len(dropped) >= 1 {
-        let value = state.dropped_total as i64;
-        ((**env).SetLongArrayRegion.unwrap())(env, dropped, 0, 1, &value);
-        if ((**env).ExceptionCheck.unwrap())(env) != 0 {
-            return 0;
-        }
-    }
-    state.queue.pending_frames()
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQueueArrivals(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    since_ns: jlong,
-    now_ns: jlong,
-    sample_rate: jint,
-) -> f64 {
-    if sample_rate <= 0 {
-        return 0.0;
-    }
-    owner(handle).map_or(0.0, |o| {
-        o.state
-            .lock()
-            .unwrap()
-            .queue
-            .arrived_frame_ns(since_ns, now_ns, sample_rate as i64)
-    })
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQueueDestroy(
-    env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    stats: jlongArray,
-) {
-    if let Some(owner) = consume_reference(handle) {
-        let row = owner.close();
-        if !stats.is_null() && Env(env).array_len(stats) >= 5 {
-            ((**env).SetLongArrayRegion.unwrap())(env, stats, 0, 5, row.as_ptr());
-        }
     }
 }
 
@@ -473,6 +316,39 @@ mod tests {
             sample,
             arrived_ns,
         }
+    }
+
+    #[test]
+    fn publication_failure_preserves_stats_and_keeps_the_queue_locked() {
+        let pool = packet::Pool::new();
+        let owner = QueueOwner::new(48_000, true);
+        owner.push(frame(&pool, 0, 10_000_000));
+        owner.push(frame(&pool, 1024, 30_000_000));
+        owner.report_stats(|stats| {
+            assert!(owner.state.try_lock().is_err());
+            assert_eq!((stats.received, stats.max_gap_ms), (2, 20));
+            false
+        });
+        assert_eq!(
+            owner.pending_frames(|_| {
+                assert!(owner.state.try_lock().is_err());
+                false
+            }),
+            0
+        );
+        assert_eq!(owner.pending_frames(|_| true), 1024);
+        owner.report_stats(|stats| {
+            assert_eq!((stats.received, stats.max_gap_ms), (2, 20));
+            true
+        });
+        owner.report_stats(|stats| {
+            assert_eq!((stats.received, stats.dropped, stats.max_gap_ms), (0, 0, 0));
+            assert_eq!((stats.dropped_total, stats.last_arrival), (0, 30_000_000));
+            false
+        });
+        assert_eq!(owner.size(), 2);
+        owner.close();
+        assert_eq!(pool.outstanding(), 0);
     }
 
     #[test]
