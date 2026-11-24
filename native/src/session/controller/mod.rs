@@ -465,22 +465,29 @@ impl ControllerState {
 
     fn event(&mut self, event: EventCode, value: i64, present: bool) -> i64 {
         match event {
+            // Startup progress requires an open controller. WiredControl also keeps its
+            // current-run/DataPaths-or-WiredControl gate below; other starts allow any phase.
+            // BeginClose/BeginVpnUnbind are teardown, not startup. Invalidations and
+            // cleanup reports must still run after BeginClose, with their existing semantics.
+            EventCode::BeginMfi
+            | EventCode::BeginIphone
+            | EventCode::BeginWireless
+            | EventCode::BeginReenumeration
+            | EventCode::BeginDataPaths
+            | EventCode::BeginWiredControl
+            | EventCode::BeginVpnBind
+                if self.closed =>
+            {
+                0
+            }
             EventCode::BeginMfi => {
-                if self.closed {
-                    0
-                } else {
-                    self.phase = Phase::Mfi;
-                    1
-                }
+                self.phase = Phase::Mfi;
+                1
             }
             EventCode::BeginIphone => {
-                if self.closed {
-                    0
-                } else {
-                    Self::bump(&mut self.diagnostic_run);
-                    self.phase = Phase::Iphone;
-                    1
-                }
+                Self::bump(&mut self.diagnostic_run);
+                self.phase = Phase::Iphone;
+                1
             }
             EventCode::BeginWireless => {
                 Self::bump(&mut self.diagnostic_run);
@@ -501,12 +508,8 @@ impl ControllerState {
                 Self::bump(&mut self.reenumeration_attempts)
             }
             EventCode::BeginDataPaths => {
-                if self.closed {
-                    0
-                } else {
-                    self.phase = Phase::DataPaths;
-                    1
-                }
+                self.phase = Phase::DataPaths;
+                1
             }
             EventCode::BeginWiredControl => {
                 if self.wired_current(value) {
@@ -1110,6 +1113,204 @@ mod tests {
     }
 
     #[test]
+    fn closed_controller_rejects_repeated_startup_events_in_every_phase() {
+        for wireless in [false, true] {
+            for phase in 0..=6 {
+                let mut state = ControllerState::new(wireless, true);
+                state.phase = Phase::from_code(phase).unwrap();
+                state.diagnostic_run = i32::MAX;
+                state.wireless_generation = i32::MAX;
+                state.availability_generation = i32::MAX;
+                state.permission_generation = i32::MAX;
+                state.reenumeration_attempts = i32::MAX;
+                state.permission = true;
+                state.radio_return = true;
+                state.wired_active = true;
+                state.wired_start_sent = true;
+                state.wired_start_sent_at_nanos = i64::MAX;
+                state.reenumeration_waiting = true;
+                state.reenumeration_started_at = i64::MAX;
+                state.grant_attempts.push(vec![1]);
+                state.pending_grants.push(vec![1]);
+                assert_eq!(state.event(EventCode::BeginClose, 0, false), 1);
+                let closed = state.encode();
+
+                for event in [
+                    EventCode::BeginMfi,
+                    EventCode::BeginIphone,
+                    EventCode::BeginWireless,
+                    EventCode::BeginReenumeration,
+                    EventCode::BeginDataPaths,
+                    EventCode::BeginWiredControl,
+                    EventCode::BeginVpnBind,
+                ] {
+                    for _ in 0..2 {
+                        assert_eq!(state.event(event, i64::from(i32::MAX), true), 0);
+                        assert_eq!(state.encode(), closed, "{event:?} after close in {phase}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn open_startup_events_preserve_phase_transitions_and_wrapping_counters() {
+        let max = i64::from(i32::MAX);
+        let min = i64::from(i32::MIN);
+        for phase in 0..=6 {
+            for (event, next_phase, result, counters) in [
+                (EventCode::BeginMfi, Phase::Mfi, 1, [max; 5]),
+                (
+                    EventCode::BeginIphone,
+                    Phase::Iphone,
+                    1,
+                    [min, max, max, max, max],
+                ),
+                (
+                    EventCode::BeginWireless,
+                    Phase::Wireless,
+                    min,
+                    [min, min, min, max, max],
+                ),
+                (
+                    EventCode::BeginReenumeration,
+                    Phase::Reenumeration,
+                    min,
+                    [max, max, max, max, min],
+                ),
+                (EventCode::BeginDataPaths, Phase::DataPaths, 1, [max; 5]),
+            ] {
+                let mut state = ControllerState::new(false, false);
+                state.phase = Phase::from_code(phase).unwrap();
+                state.diagnostic_run = i32::MAX;
+                state.wireless_generation = i32::MAX;
+                state.availability_generation = i32::MAX;
+                state.permission_generation = i32::MAX;
+                state.reenumeration_attempts = i32::MAX;
+                let mut expected = state.encode();
+                expected[2] = next_phase.code();
+                expected[3..8].copy_from_slice(&counters);
+                assert_eq!(state.event(event, 0, false), result);
+                assert_eq!(state.encode(), expected, "{event:?} from phase {phase}");
+            }
+        }
+    }
+
+    #[test]
+    fn open_wired_control_and_vpn_bind_keep_their_existing_gates() {
+        for phase in 0..=6 {
+            let mut state = ControllerState::new(false, false);
+            state.phase = Phase::from_code(phase).unwrap();
+            state.diagnostic_run = 7;
+            let before = state.encode();
+            assert_eq!(state.event(EventCode::BeginWiredControl, 6, false), 0);
+            assert_eq!(state.encode(), before, "stale run in phase {phase}");
+
+            let accepted = matches!(state.phase, Phase::DataPaths | Phase::WiredControl);
+            for _ in 0..2 {
+                assert_eq!(
+                    state.event(EventCode::BeginWiredControl, 7, false),
+                    accepted as i64
+                );
+                if accepted {
+                    assert_eq!(state.phase, Phase::WiredControl);
+                } else {
+                    assert_eq!(state.encode(), before);
+                }
+            }
+
+            assert_eq!(state.event(EventCode::BeginVpnBind, 0, false), 1);
+            assert!(state.vpn_bound);
+            let bound = state.encode();
+            assert_eq!(state.event(EventCode::BeginVpnBind, 0, false), 0);
+            assert_eq!(state.encode(), bound);
+        }
+    }
+
+    #[test]
+    fn closed_controller_still_invalidates_each_generation_with_wrapping() {
+        let mut state = ControllerState::new(true, false);
+        state.event(EventCode::BeginWireless, 0, false);
+        state.wireless_generation = i32::MAX;
+        state.availability_generation = i32::MAX;
+        state.permission_generation = i32::MAX;
+        state.event(EventCode::BeginClose, 0, false);
+        let mut expected = state.encode();
+        // Invalidations intentionally advance on every call, including repeated teardown.
+        for (event, field) in [
+            (EventCode::InvalidateWireless, 4),
+            (EventCode::InvalidateAvailability, 5),
+            (EventCode::InvalidatePermission, 6),
+        ] {
+            for generation in [i32::MIN, i32::MIN + 1] {
+                expected[field] = i64::from(generation);
+                assert_eq!(state.event(event, 0, false), i64::from(generation));
+                assert_eq!(state.encode(), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn closed_controller_still_accepts_idempotent_cleanup_and_completion() {
+        for (vpn_cleanup, first_result) in [
+            (EventCode::BeginVpnUnbind, 1),
+            (EventCode::VpnBindFailed, 0),
+        ] {
+            let mut state = ControllerState::new(false, false);
+            state.event(EventCode::BeginIphone, 0, false);
+            state.event(EventCode::BeginReenumeration, 0, false);
+            state.event(EventCode::IphoneNotListed, i64::MAX, false);
+            state.event(EventCode::ClaimPermission, 0, false);
+            state.event(EventCode::AwaitRadioReturn, 0, false);
+            state.event(EventCode::SessionActive, 0, true);
+            state.event(EventCode::StartSent, i64::MAX, true);
+            state.event(EventCode::BeginVpnBind, 0, false);
+            state.key(KeyEventCode::ClaimPlatformGrant, vec![1]);
+            state.key(KeyEventCode::PlatformGrantStarted, vec![1]);
+            state.key(KeyEventCode::PlatformGrantStarted, vec![2]);
+            assert_eq!(state.event(EventCode::BeginClose, 0, false), 1);
+            let closed = state.encode();
+            assert_eq!(state.event(EventCode::BeginClose, 0, false), 0);
+            assert_eq!(state.encode(), closed);
+
+            for (event, result) in [
+                (vpn_cleanup, first_result),
+                (EventCode::ResetPermissionClaim, 0),
+                (EventCode::ConsumeRadioReturn, 1),
+                (EventCode::SessionActive, 0),
+                (EventCode::StartSent, 0),
+            ] {
+                assert_eq!(state.event(event, 0, false), result);
+                let cleaned = state.encode();
+                assert_eq!(state.event(event, 0, false), 0);
+                assert_eq!(state.encode(), cleaned, "repeat {event:?}");
+            }
+            assert!(!state.vpn_bound);
+            assert!(!state.permission);
+            assert!(!state.radio_return);
+            assert!(!state.wired_active);
+            assert!(!state.wired_start_sent);
+            assert_eq!(state.wired_start_sent_at_nanos, 0);
+
+            for _ in 0..2 {
+                assert!(state.key(KeyEventCode::PlatformGrantFinished, vec![1]));
+                assert_eq!(state.pending_grants, vec![vec![2]]);
+                assert_eq!(state.grant_attempts, vec![vec![1]]);
+            }
+            assert_eq!(state.event(EventCode::ResetIphoneDiscovery, 0, false), 0);
+            assert!(state.grant_attempts.is_empty());
+            assert!(state.pending_grants.is_empty());
+            assert_eq!(state.reenumeration_attempts, 0);
+            assert!(!state.reenumeration_waiting);
+            let cleaned = state.encode();
+            assert_eq!(state.event(EventCode::ResetIphoneDiscovery, 0, false), 0);
+            assert_eq!(state.encode(), cleaned);
+            assert!(state.closed);
+            assert_eq!(state.phase, Phase::Reenumeration);
+        }
+    }
+
+    #[test]
     fn vpn_and_proof_enum_codes_map_both_ways() {
         for code in 0..=4 {
             let event = VpnEvent::from_code(code).expect("known vpn code");
@@ -1173,5 +1374,14 @@ mod tests {
         assert_eq!(vpn.event(VpnEvent::Release, 0, true), 2);
         assert_eq!(vpn.encode(), [0, 2]);
         assert_eq!(Vpn::decode(&vpn.encode()).unwrap().encode(), vpn.encode());
+
+        // Actual release remains valid after the controller owner is no longer current.
+        // Each completion invalidates the attachment generation, even if already released.
+        vpn.generation = i32::MAX - 1;
+        assert_eq!(vpn.event(VpnEvent::BeginAttach, 0, true), i32::MAX);
+        for generation in [i32::MIN, i32::MIN + 1] {
+            assert_eq!(vpn.event(VpnEvent::Release, 0, false), generation);
+            assert_eq!(vpn.encode(), [0, i64::from(generation)]);
+        }
     }
 }
