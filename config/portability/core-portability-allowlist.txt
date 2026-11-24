@@ -11,11 +11,8 @@ native/src/media/audio/queue.rs
 native/src/media/audio/receiver.rs
 native/src/media/audio/renderer/jni.rs
 native/src/media/audio/route.rs
-native/src/media/audio/routing.rs
 native/src/media/audio/scheduler.rs
 native/src/media/audio/uplink.rs
-native/src/media/health.rs
-native/src/media/output_lease.rs
 native/src/media/packet.rs
 native/src/media/video/codec.rs
 native/src/media/video/flow/jni.rs

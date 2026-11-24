@@ -12,7 +12,7 @@ pub mod pcm;
 pub mod queue;
 pub mod renderer;
 pub mod route;
-mod routing;
+pub(crate) mod routing;
 pub mod scheduler;
 pub mod uplink;
 

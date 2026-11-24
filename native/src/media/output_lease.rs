@@ -5,7 +5,6 @@
 //! its lease; only the last release of an output identity may stop that output. This owns the stream
 //! identity and output-sharing relation that used to be re-derived by scanning Kotlin session maps
 //! at every cleanup site. The epoch scopes one engine's leases so a replaced engine starts empty.
-use jni_sys::{jboolean, jclass, jint, jlong, jstring, JNIEnv};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
@@ -17,7 +16,7 @@ pub enum OutputKind {
 }
 
 impl OutputKind {
-    fn from_code(code: i32) -> Option<Self> {
+    pub(crate) fn from_code(code: i32) -> Option<Self> {
         match code {
             0 => Some(Self::Audio),
             1 => Some(Self::Microphone),
@@ -93,63 +92,6 @@ pub fn release(
         registry.outputs.remove(&key);
     }
     empty
-}
-
-unsafe fn read_utf16(env: *mut JNIEnv, string: jstring) -> Option<String> {
-    if string.is_null() {
-        return Some(String::new());
-    }
-    let f = &**env;
-    let length = (f.GetStringLength.unwrap())(env, string);
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
-        return None;
-    }
-    let mut units = vec![0u16; length.max(0) as usize];
-    if length > 0 {
-        (f.GetStringRegion.unwrap())(env, string, 0, length, units.as_mut_ptr());
-        if (f.ExceptionCheck.unwrap())(env) != 0 {
-            return None;
-        }
-    }
-    Some(String::from_utf16_lossy(&units))
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outputLeaseAcquire(
-    env: *mut JNIEnv,
-    _class: jclass,
-    epoch: jlong,
-    holder: jlong,
-    kind: jint,
-    stream_type: jint,
-    audio_type: jstring,
-) {
-    let Some(kind) = OutputKind::from_code(kind) else {
-        return;
-    };
-    let Some(audio_type) = read_utf16(env, audio_type) else {
-        return;
-    };
-    acquire(epoch, holder, kind, stream_type, audio_type);
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outputLeaseRelease(
-    env: *mut JNIEnv,
-    _class: jclass,
-    epoch: jlong,
-    holder: jlong,
-    kind: jint,
-    stream_type: jint,
-    audio_type: jstring,
-) -> jboolean {
-    let Some(kind) = OutputKind::from_code(kind) else {
-        return 0;
-    };
-    let Some(audio_type) = read_utf16(env, audio_type) else {
-        return 0;
-    };
-    release(epoch, holder, kind, stream_type, audio_type) as jboolean
 }
 
 #[cfg(test)]
