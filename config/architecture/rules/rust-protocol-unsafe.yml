@@ -5,8 +5,8 @@ files: [native/src/protocols/**/*.rs]
 ignores:
   - '**/jni.rs'
   - '**/jni/**'
-  # These two existing owners also implement their JNI bindings in the same file.
-  - 'native/src/protocols/{iap2_body,iap2_csm}.rs'
+  # This existing owner also implements its JNI bindings in the same file.
+  - 'native/src/protocols/iap2_body.rs'
 rule:
   any:
     - kind: unsafe_block

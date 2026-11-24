@@ -35,6 +35,8 @@ test('architecture rules apply at their production source paths', t => {
     [`${core}/protocols/rtsp/mod.rs`, pointer, 'dp-rust-protocol-unsafe'],
     [`${core}/protocols/rtsp/jni.rs`, pointer],
     [`${core}/protocols/iap2_body.rs`, pointer],
+    [`${core}/protocols/iap2_csm.rs`, pointer, 'dp-rust-protocol-unsafe'],
+    [`${core}/platform/protocols/iap2_csm.rs`, pointer],
     [`${core}/protocols/iap2_wire.rs`, pointer, 'dp-rust-protocol-unsafe'],
     [`${core}/platform/protocols/iap2_wire.rs`, pointer],
     [`${core}/protocols/mqtt/jni.rs`, 'extern "system" fn Java_example() { panic!(); }', 'dp-jni-panic'],

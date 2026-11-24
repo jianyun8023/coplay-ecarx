@@ -5,6 +5,7 @@ mod auth_setup;
 mod control_cipher;
 mod crypto;
 mod data_stream;
+mod iap2_csm;
 mod iap2_file_transfer;
 mod iap2_link;
 mod iap2_wire;
