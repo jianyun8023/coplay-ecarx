@@ -2,9 +2,9 @@
 
 //! Convert between wire values and the existing JVM DTOs on the calling thread.
 
-use super::{parse, response, Input, Request};
 use crate::platform::jvm::Env;
 use crate::protocols::control_cipher::{ControlCipher, Error as CipherError};
+use crate::protocols::rtsp::{parse, response, Input, Request};
 use jni_sys::{
     jbyteArray, jclass, jint, jlong, jmethodID, jobject, jobjectArray, jstring, jvalue, JNIEnv,
 };

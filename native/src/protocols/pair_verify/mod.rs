@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
-mod jni;
-
 use super::crypto::{
     controller_public_key, ed25519_sign, ed25519_verify, hkdf32, random32, x25519_pair,
     x25519_shared, StreamKey,

@@ -1,13 +1,12 @@
 //! CarPlay timing packets and the complete NtpClock sample/offset owner.
 //! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b timing.rs/timing_sync.rs;
 //! ported from our Kotlin contract: signed NTP values, Long wrapping and Java rounding stay intact.
-mod jni;
 
-const WORDS: usize = 17;
-const PACKET_BYTES: usize = 32;
+pub(crate) const WORDS: usize = 17;
+pub(crate) const PACKET_BYTES: usize = 32;
 const TWO32: f64 = 4_294_967_296.0;
 
-struct TimingClock {
+pub(crate) struct TimingClock {
     offset_ns: i64,
     delays: [f64; 8],
     delay_index: usize,
@@ -19,7 +18,7 @@ struct TimingClock {
 }
 
 impl TimingClock {
-    fn new(mono: i64, wall_millis: i64) -> Self {
+    pub(crate) fn new(mono: i64, wall_millis: i64) -> Self {
         let seconds = wall_millis as f64 / 1000.0 + 2_208_988_800.0;
         let whole = seconds.floor() as i64;
         let fraction = ((seconds - whole as f64) * TWO32).floor() as i64;
@@ -37,11 +36,11 @@ impl TimingClock {
         }
     }
 
-    fn synced_ntp(&self, mono: i64) -> i128 {
+    pub(crate) fn synced_ntp(&self, mono: i64) -> i128 {
         ntp_from_nanos(mono.wrapping_add(self.offset_ns))
     }
 
-    fn request(&mut self, mono: i64) -> [u8; PACKET_BYTES] {
+    pub(crate) fn request(&mut self, mono: i64) -> [u8; PACKET_BYTES] {
         let mut packet = header(210);
         let t1 = self.synced_ntp(mono);
         self.pending = Some(t1);
@@ -49,7 +48,7 @@ impl TimingClock {
         packet
     }
 
-    fn reply(
+    pub(crate) fn reply(
         &self,
         request: &[u8; PACKET_BYTES],
         receive_ns: i64,
@@ -62,7 +61,7 @@ impl TimingClock {
         packet
     }
 
-    fn sample(&mut self, response: &[u8; PACKET_BYTES], mono: i64) {
+    pub(crate) fn sample(&mut self, response: &[u8; PACKET_BYTES], mono: i64) {
         let t4 = self.synced_ntp(mono);
         let read = |at| u64::from_be_bytes(response[at..at + 8].try_into().unwrap()) as i128;
         let (t1, t2, t3) = (read(8), read(16), read(24));
@@ -103,7 +102,7 @@ impl TimingClock {
         }
     }
 
-    fn token(&self) -> [i64; WORDS] {
+    pub(crate) fn token(&self) -> [i64; WORDS] {
         let mut words = [0; WORDS];
         words[0] = self.offset_ns;
         for (word, delay) in words[1..9].iter_mut().zip(self.delays) {
@@ -122,7 +121,7 @@ impl TimingClock {
         words
     }
 
-    fn from_token(words: [i64; WORDS]) -> Option<Self> {
+    pub(crate) fn from_token(words: [i64; WORDS]) -> Option<Self> {
         if !(0..8).contains(&words[9])
             || !(1..=2).contains(&words[10])
             || !(0..=1).contains(&words[15])
@@ -148,7 +147,7 @@ impl TimingClock {
     }
 }
 
-fn action(message: &[u8], from_peer: bool) -> i32 {
+pub(crate) fn action(message: &[u8], from_peer: bool) -> i32 {
     if message.len() < PACKET_BYTES {
         return 0;
     }

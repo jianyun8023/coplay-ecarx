@@ -6,3 +6,7 @@ mod control_cipher;
 mod crypto;
 mod data_stream;
 mod mqtt;
+mod pair_setup;
+mod pair_verify;
+mod rtsp;
+mod timing;

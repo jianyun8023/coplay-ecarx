@@ -2,7 +2,6 @@
 
 //! RTSP text framing for the AirPlay control channel.
 
-mod jni;
 #[cfg(test)]
 mod tests;
 
@@ -139,7 +138,7 @@ pub fn response(
 
 #[derive(Default)]
 pub struct Input {
-    encrypted: Vec<u8>,
+    pub(crate) encrypted: Vec<u8>,
     plaintext: Vec<u8>,
 }
 
@@ -160,7 +159,7 @@ impl Input {
         Ok(())
     }
 
-    fn deliver<T>(
+    pub(crate) fn deliver<T>(
         &mut self,
         materialize: impl FnOnce(&[Request<'_>]) -> Option<T>,
     ) -> Result<Option<T>, String> {

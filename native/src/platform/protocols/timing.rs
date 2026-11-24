@@ -1,5 +1,5 @@
 //! NtpClock serializes this single opaque value under its existing clock monitor.
-use super::{action, TimingClock, PACKET_BYTES, WORDS};
+use crate::protocols::timing::{action, TimingClock, PACKET_BYTES, WORDS};
 use jni_sys::{jboolean, jbyteArray, jclass, jint, jlong, jlongArray, JNIEnv};
 use std::ptr::null_mut;
 

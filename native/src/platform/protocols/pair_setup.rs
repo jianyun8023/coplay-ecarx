@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
-use super::{error, Enrollment, PairSetup, Step};
+use crate::protocols::pair_setup::{error, Enrollment, PairSetup, Step};
 use jni_sys::{jboolean, jbyteArray, jclass, jlong, jobject, jvalue, JNIEnv, JNI_FALSE};
 use std::ptr::null_mut;
 use std::sync::{Arc, Mutex};

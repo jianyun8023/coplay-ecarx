@@ -1,41 +1,40 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
-mod jni;
 mod srp;
 
 use super::crypto::{controller_public_key, ed25519_sign, ed25519_verify, hkdf32, StreamKey};
 use super::tlv8::{decode, encode};
 use srp::Challenge;
 
-struct PairSetup {
+pub(crate) struct PairSetup {
     private_seed: Vec<u8>,
     public_key: Vec<u8>,
     accessory_id: Vec<u8>,
     challenge: Option<Challenge>,
     session: Option<[u8; 64]>,
-    complete: bool,
+    pub(crate) complete: bool,
 }
 
 // M5 suspends while the platform persists the pairing. The keys travel with the
 // request because the callback may negotiate a different session before returning.
-struct Enrollment {
-    controller_id: Vec<u8>,
-    controller_key: Vec<u8>,
+pub(crate) struct Enrollment {
+    pub(crate) controller_id: Vec<u8>,
+    pub(crate) controller_key: Vec<u8>,
     session: [u8; 64],
     cipher: StreamKey,
 }
 
-enum Step {
+pub(crate) enum Step {
     Reply(Vec<u8>),
     Save(Enrollment),
 }
 
-fn error(state: u8) -> Vec<u8> {
+pub(crate) fn error(state: u8) -> Vec<u8> {
     encode(&[(6, &[state]), (7, &[2])])
 }
 
 impl PairSetup {
-    fn new(private_seed: Vec<u8>, public_key: Vec<u8>, accessory_id: Vec<u8>) -> Self {
+    pub(crate) fn new(private_seed: Vec<u8>, public_key: Vec<u8>, accessory_id: Vec<u8>) -> Self {
         Self {
             private_seed,
             public_key,
@@ -46,7 +45,7 @@ impl PairSetup {
         }
     }
 
-    fn handle(&mut self, body: &[u8]) -> Step {
+    pub(crate) fn handle(&mut self, body: &[u8]) -> Step {
         self.respond(body, Challenge::generate)
     }
 
@@ -127,7 +126,7 @@ impl PairSetup {
         })
     }
 
-    fn saved(&mut self, enrollment: Enrollment) -> Vec<u8> {
+    pub(crate) fn saved(&mut self, enrollment: Enrollment) -> Vec<u8> {
         let Some(seed) = self.private_seed.first_chunk::<32>() else {
             return error(5);
         };

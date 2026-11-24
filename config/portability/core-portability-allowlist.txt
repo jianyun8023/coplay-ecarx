@@ -32,10 +32,6 @@ native/src/protocols/iap2_file_transfer/jni.rs
 native/src/protocols/iap2_link/jni.rs
 native/src/protocols/iap2_wire.rs
 native/src/protocols/iap_stream_queue/jni.rs
-native/src/protocols/pair_setup/jni.rs
-native/src/protocols/pair_verify/jni.rs
-native/src/protocols/rtsp/jni.rs
-native/src/protocols/timing/jni.rs
 native/src/session/bt_profile_guard.rs
 native/src/session/connection_recovery.rs
 native/src/session/control_deadline.rs
