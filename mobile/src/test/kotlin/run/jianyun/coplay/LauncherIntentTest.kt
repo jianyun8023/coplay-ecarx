@@ -195,6 +195,40 @@ class LauncherIntentTest {
         assertEquals(0, stops)
     }
 
+    @Test fun recreatedConnectionPageReturnsToTheSettingsCategoryThatOpenedIt() {
+        controller = Robolectric.buildActivity(CoPlayActivity::class.java,
+            Intent().putExtra("page", "connection")).create()
+        val original = controller!!.get()
+        original.settingsCategory = SettingsCategory.ABOUT
+        original.setupState.connectionSettingsReturnCategory = SettingsCategory.ABOUT
+        val saved = Bundle()
+        controller!!.saveInstanceState(saved).destroy()
+
+        // A restored navigation stack takes precedence over a new launcher route.
+        controller = Robolectric.buildActivity(CoPlayActivity::class.java,
+            launcher().putExtra("page", "home")).create(saved)
+        val restored = controller!!.get()
+        assertEquals("connection", restored.page)
+        assertEquals(SettingsCategory.ABOUT, restored.settingsCategory)
+        restored.navigateBack()
+        assertEquals("settings", restored.page)
+        assertEquals(SettingsCategory.ABOUT, restored.settingsCategory)
+        assertNull(restored.setupState.connectionSettingsReturnCategory)
+    }
+
+    @Test fun recreationDoesNotRestoreAConnectionSpinnerWithoutItsRequest() {
+        controller = Robolectric.buildActivity(CoPlayActivity::class.java,
+            Intent().putExtra("page", "home")).create()
+        controller!!.get().page = "carplay-starting"
+        val saved = Bundle()
+        controller!!.saveInstanceState(saved).destroy()
+
+        controller = Robolectric.buildActivity(CoPlayActivity::class.java, launcher()).create(saved)
+        assertEquals("home", controller!!.get().page)
+        assertFalse(controller!!.get().isFinishing)
+        assertNull(shadowOf(controller!!.get()).nextStartedActivity)
+    }
+
     @Test fun bootStartReturnsToTheBackgroundSessionWithoutStoppingIt() {
         controller = Robolectric.buildActivity(CoPlayActivity::class.java, bootLaunch()).create()
         val activity = controller!!.get()

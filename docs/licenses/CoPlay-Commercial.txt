@@ -1,0 +1,84 @@
+CoPlay original source — commercial licensing option
+SPDX identifier: LicenseRef-CoPlay-Commercial
+
+This option applies only to the original CoPlay code in the files listed below
+whose SPDX header offers "AGPL-3.0-only OR LicenseRef-CoPlay-Commercial".
+Copyright and all rights in that original code are reserved by its rights holders.
+
+The rights holders may use, modify and distribute their own code in proprietary
+products. Other parties may use this commercial option only under a separate
+written agreement with the applicable rights holders. This notice does not itself
+grant third parties a commercial license or promise that one will be granted.
+
+The existing AGPL-3.0-only option remains available. Previously granted open-source
+rights are not withdrawn. The commercial option is an alternative for the listed
+original code, not an additional restriction on its AGPL option.
+
+This option does not cover upstream DiPlay, xcertplay, DiAuto or LIVI code; code
+extracted or translated from those works; unlisted CoPlay files; third-party
+dependencies; or images, fonts and other resources referenced by these files.
+Calling another component does not relicense that component. The current combined
+application still contains GPL/AGPL components and is not cleared for proprietary
+distribution merely because these files have a commercial option.
+
+Covered source paths (relative to mobile/src/main/kotlin/run/jianyun/coplay/):
+
+AppLocale.kt
+CoPlayActivity.kt
+CoPlayBackPolicy.kt
+CoPlayControls.kt
+CoPlayDiagnosticReport.kt
+CoPlayUpdates.kt
+CoPlayViewBuilders.kt
+EcarxVehicleModel.kt
+SettingsTextAlignment.kt
+adapter/AirPlaySettingsRepository.kt
+adapter/CarPlaySessionAdapter.kt
+app/AppServices.kt
+connection/ConnectionStateMachine.kt
+feature/CoPlayFormatters.kt
+feature/DiagnosticsReportFormatter.kt
+navigation/AppCoordinator.kt
+port/CarPlaySessionGateway.kt
+port/SettingsRepository.kt
+ui/components/CoPlayActionViews.kt
+ui/components/CoPlayArtwork.kt
+ui/home/ConnectionCard.kt
+ui/home/HomeCockpitScreen.kt
+ui/home/HomeHeader.kt
+ui/home/HomeKit.kt
+ui/home/HomeVehicleController.kt
+ui/home/HomeVehicleMetricPickerDialog.kt
+ui/home/MediaCard.kt
+ui/home/NavigationCard.kt
+ui/home/TirePressureDiagram.kt
+ui/home/VehicleCard.kt
+ui/overlay/OverlaySliderRow.kt
+ui/theme/CoPlayTheme.kt
+ui/tokens/CoPlayTokens.kt
+update/UpdateInstallerLaunch.kt
+
+Source history and scope:
+- The initial cockpit components and design tokens were introduced primarily in
+  2ba662dae21304287aa091e7bf47ffd481644e1a.
+- TirePressureDiagram was introduced in 0febf0a525864cf1619896f8464c45c257c1c62e.
+- EcarxVehicleModel was introduced in d6ed146b (see Git history).
+- HomeKit, the metric picker and the media/navigation/vehicle cards also reuse
+  local HomeLiveCards code introduced in e9038a19c99128f43163009f087b6336a11845cd.
+- On 2026-11-24 the maintainer confirmed that the local newly written UI code
+  was independently written by them or a team whose rights they can represent.
+  This option relies on that confirmation and the reviewed source history;
+  Git authorship and automated similarity checks alone do not establish rights.
+
+- On 2026-11-24 the scope was extended to eight source-reviewed local adapters,
+  ports, services, navigation/connection owners and the home vehicle controller.
+- The same batch replaced the Activity host, base view construction, legacy
+  control drawing/alignment, locale handling, update coordination/installer,
+  diagnostic text/preview, back policy, formatters and overlay slider. Implementing
+  agents used compatibility contracts and did not read the replaced implementations.
+  The coordinating reviewer had read existing source; this process record is not
+  a certification of clean-room independence or legal clearance. Existing local
+  automotive control styling, measurement and choice rendering were retained.
+
+Later additions to these files must have compatible rights. This notice is not
+a grant from any upstream author and does not certify the entire application.

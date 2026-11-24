@@ -20,6 +20,7 @@ def licenseAssets = tasks.register('prepareLicenseAssets', LicenseAssetsTask) {
         from(rootProject.file('NOTICE.md'))
         from(rootProject.file('docs/THIRD_PARTY_NOTICES.md'))
         from(rootProject.file('docs/licenses/DiAuto-AGPL-3.0.txt')) { rename { 'AGPL-3.0.txt' } }
+        from(rootProject.file('docs/licenses/CoPlay-Commercial.txt'))
         from(rootProject.file('docs/licenses/dependencies'))
         from(rootProject.file('docs/licenses/SOURCE.txt'))
         from('src/main/jni/speexdsp/COPYING') { rename { 'SpeexDSP-COPYING.txt' } }

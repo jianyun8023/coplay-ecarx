@@ -1,135 +1,99 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
 package run.jianyun.coplay
-
-import run.jianyun.coplay.storage.PreferenceFiles
 
 import android.app.Activity
 import android.app.LocaleManager
-import android.os.Build
-import android.os.LocaleList
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.os.Build
+import android.os.LocaleList
+import run.jianyun.coplay.storage.PreferenceFiles
 import java.util.Locale
 
-/** Platform app locales on Android 13+, with a persisted context override on older Android. */
 object AppLocale {
     const val SYSTEM = "system"
     const val ENGLISH = "en"
     const val SIMPLIFIED_CHINESE = "zh"
     const val TRADITIONAL_CHINESE = "zh-TW"
-
     val ALL = listOf(SYSTEM, ENGLISH, SIMPLIFIED_CHINESE, TRADITIONAL_CHINESE)
 
-    private const val PREFS = PreferenceFiles.SETTINGS
-    private const val KEY_LANGUAGE = "app_language"
-
-    private const val KEY_MIGRATED = "app_language_platform_migrated"
+    private const val LANGUAGE = "app_language"
+    private const val PLATFORM_MIGRATED = "app_language_platform_migrated"
 
     fun preference(context: Context): String {
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val locales = context.getSystemService(LocaleManager::class.java).applicationLocales
-            if (locales.isEmpty) return SYSTEM
-            val selected = locales[0]
-            if (selected.language != "zh") return if (selected.language == ENGLISH) ENGLISH else SYSTEM
-            // An explicit BCP 47 script is more specific than the region's usual script.
-            return when (selected.script) {
-                "Hant" -> TRADITIONAL_CHINESE
-                "Hans" -> SIMPLIFIED_CHINESE
-                else -> if (selected.country in setOf("TW", "HK", "MO")) {
-                    TRADITIONAL_CHINESE
-                } else {
-                    SIMPLIFIED_CHINESE
-                }
-            }
+            return platformLanguage(locales[0])
         }
-        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_LANGUAGE, SYSTEM)?.takeIf { it in ALL } ?: SYSTEM
+        return storedLanguage(settings(context))
     }
 
     fun save(context: Context, language: String) {
-        require(language in ALL)
-        if (Build.VERSION.SDK_INT >= 33) {
-            context.getSystemService(LocaleManager::class.java).applicationLocales =
-                locale(language)?.let { LocaleList(it) } ?: LocaleList.getEmptyLocaleList()
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putBoolean(KEY_MIGRATED, true).remove(KEY_LANGUAGE).apply()
-        } else {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putString(KEY_LANGUAGE, language).apply()
+        require(language in ALL) { "Unsupported app language: $language" }
+        val settings = settings(context)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            settings.edit().putString(LANGUAGE, language).apply()
+            return
         }
+
+        val manager = context.getSystemService(LocaleManager::class.java)
+        manager.applicationLocales = localeFor(language)?.let { LocaleList(it) }
+            ?: LocaleList.getEmptyLocaleList()
+        finishMigration(settings)
     }
 
-    /** On Android 13+, the OS is the single source of truth for the app language. */
     fun wrap(context: Context): Context {
-        if (Build.VERSION.SDK_INT >= 33) {
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            if (!prefs.getBoolean(KEY_MIGRATED, false)) {
-                val manager = context.getSystemService(LocaleManager::class.java)
-                val previous = locale(prefs.getString(KEY_LANGUAGE, SYSTEM) ?: SYSTEM)
-                // Never overwrite a language already chosen through Android Settings.
-                if (manager.applicationLocales.isEmpty && previous != null) {
-                    manager.applicationLocales = LocaleList(previous)
-                }
-                prefs.edit().putBoolean(KEY_MIGRATED, true).remove(KEY_LANGUAGE).apply()
-            }
-            // A language removed from the app may remain in Android's persisted app locales.
-            // Return to the system default rather than showing a stale, unsupported selection.
-            val manager = context.getSystemService(LocaleManager::class.java)
-            if (!manager.applicationLocales.isEmpty &&
-                manager.applicationLocales[0].language !in setOf("en", "zh")) {
-                manager.applicationLocales = LocaleList.getEmptyLocaleList()
-            }
-            return context
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val locale = localeFor(preference(context)) ?: return context
+            return context.createConfigurationContext(configurationFor(context.resources, locale))
         }
-        val locale = locale(preference(context)) ?: return context
-        val configuration = Configuration(context.resources.configuration).apply {
-            setLocale(locale)
-            setLayoutDirection(locale)
+
+        val manager = context.getSystemService(LocaleManager::class.java)
+        val platformLocales = manager.applicationLocales
+        val settings = settings(context)
+        if (!settings.getBoolean(PLATFORM_MIGRATED, false)) {
+            if (platformLocales.isEmpty) {
+                localeFor(storedLanguage(settings))?.let { manager.applicationLocales = LocaleList(it) }
+            }
+            finishMigration(settings)
         }
-        return context.createConfigurationContext(configuration)
+        if (!platformLocales.isEmpty && platformLanguage(platformLocales[0]) == SYSTEM) {
+            manager.applicationLocales = LocaleList.getEmptyLocaleList()
+        }
+        return context
     }
 
-    /**
-     * Before Android 13, some head units run apps in a compatibility mode that puts the system language
-     * back into the activity's resources after [wrap]. Writes the chosen language again; returns true
-     * if it had to. System default writes the system language back, because the process keeps the
-     * resources that an earlier choice changed.
-     */
     @Suppress("DEPRECATION")
     fun enforce(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT >= 33) return false
-        val locale = locale(preference(context)) ?: Resources.getSystem().configuration.locales[0]
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return false
         val resources = context.resources
-        if (resources.configuration.locales[0] == locale) return false
-        val configuration = Configuration(resources.configuration).apply {
-            setLocale(locale)
-            setLayoutDirection(locale)
-        }
-        resources.updateConfiguration(configuration, resources.displayMetrics)
+        val locale = localeFor(preference(context)) ?: Resources.getSystem().configuration.locales[0]
+        if (locale == null || resources.configuration.locales[0] == locale) return false
+        resources.updateConfiguration(configurationFor(resources, locale), resources.displayMetrics)
         return true
     }
 
     fun showPicker(activity: Activity) {
-        var selected = ALL.indexOf(preference(activity)).coerceAtLeast(0)
+        val activeLanguage = preference(activity)
+        var pendingLanguage = activeLanguage
+        val names = ALL.map { displayName(activity, it) }.toTypedArray()
         activity.appDialogBuilder()
             .setTitle(R.string.language_app_language)
-            .setSingleChoiceItems(ALL.map { displayName(activity, it) }.toTypedArray(), selected) { _, index ->
-                selected = index
+            .setSingleChoiceItems(names, ALL.indexOf(activeLanguage)) { _, index ->
+                pendingLanguage = ALL[index]
             }
             .setPositiveButton(R.string.language_apply) { _, _ ->
-                val next = ALL[selected]
-                if (next != preference(activity)) {
-                    save(activity, next)
-                    // LocaleManager recreates activities itself on Android 13+.
-                    if (Build.VERSION.SDK_INT < 33) activity.recreate()
+                if (pendingLanguage != preference(activity)) {
+                    save(activity, pendingLanguage)
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) activity.recreate()
                 }
             }
             .setNegativeButton(R.string.common_cancel, null)
             .show()
     }
 
-    /** Names stay in their native form for every language; only "system default" is localized. */
     fun displayName(context: Context, language: String): String = when (language) {
         SYSTEM -> context.getString(R.string.language_system_default)
         ENGLISH -> "English"
@@ -138,10 +102,41 @@ object AppLocale {
         else -> language
     }
 
-    private fun locale(language: String): Locale? = when (language) {
+    private fun settings(context: Context) =
+        context.getSharedPreferences(PreferenceFiles.SETTINGS, Context.MODE_PRIVATE)
+
+    private fun storedLanguage(settings: SharedPreferences): String {
+        val language = settings.getString(LANGUAGE, SYSTEM)
+        return if (language != null && language in ALL) language else SYSTEM
+    }
+
+    private fun finishMigration(settings: SharedPreferences) {
+        settings.edit().putBoolean(PLATFORM_MIGRATED, true).remove(LANGUAGE).apply()
+    }
+
+    private fun localeFor(language: String): Locale? = when (language) {
         ENGLISH -> Locale.ENGLISH
         SIMPLIFIED_CHINESE -> Locale.SIMPLIFIED_CHINESE
         TRADITIONAL_CHINESE -> Locale.TRADITIONAL_CHINESE
         else -> null
     }
+
+    private fun platformLanguage(locale: Locale?): String = when (locale?.language) {
+        "en" -> ENGLISH
+        "zh" -> when (locale.script) {
+            "Hant" -> TRADITIONAL_CHINESE
+            "Hans" -> SIMPLIFIED_CHINESE
+            else -> when (locale.country) {
+                "TW", "HK", "MO" -> TRADITIONAL_CHINESE
+                else -> SIMPLIFIED_CHINESE
+            }
+        }
+        else -> SYSTEM
+    }
+
+    private fun configurationFor(resources: Resources, locale: Locale) =
+        Configuration(resources.configuration).apply {
+            setLocale(locale)
+            setLayoutDirection(locale)
+        }
 }

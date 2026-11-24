@@ -29,6 +29,9 @@ commit alone does not identify the source of such a build. Runtime authenticatio
 and Android signing keys are external inputs and are not part of the public source.
 
 Receiver code retains GPL-3.0. DiAuto-derived UI retains AGPL-3.0-only.
+Selected original CoPlay source files also offer LicenseRef-CoPlay-Commercial as
+specified in CoPlay-Commercial.txt. This does not clear the combined application
+for proprietary distribution or change its current source-delivery obligations.
 GPL-3.0.txt, AGPL-3.0.txt, NOTICE.md and THIRD_PARTY_NOTICES.md describe the
 applicable terms and attribution. Component-specific licenses remain applicable;
 the project licenses do not grant trademark or third-party image rights.

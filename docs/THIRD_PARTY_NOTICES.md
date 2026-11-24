@@ -16,7 +16,40 @@ The bplist, control-cipher, HID and pair-verify primitive tests reuse LIVI's pro
 
 ## Home and settings UI
 
-`mobile/src/main/kotlin/run/jianyun/coplay/CoPlayActivity.kt` adapts the palette, visual arrangement and interface copy of the [DiAuto project](https://github.com/shihabal3amri/DiAuto). DiAuto's source is licensed under AGPL version 3. The UI file is marked AGPL-3.0-only; its license text is included in `docs/licenses/DiAuto-AGPL-3.0.txt`.
+The current UI contains both locally written code and retained
+[DiAuto](https://github.com/shihabal3amri/DiAuto) / DiPlay code. The latter keeps
+AGPL-3.0-only terms; the full license is in `docs/licenses/DiAuto-AGPL-3.0.txt`.
+Review implementation history within each file rather than treating an entire
+file as unchanged upstream code:
+
+- `CoPlayActivity.kt` was substantially decomposed on November 22, 2026 and
+  integrated the new cockpit and settings on November 23. On November 24 its
+  host implementation and the base view builders were replaced from behavior
+  contracts, retaining existing platform-controller interfaces.
+- `CoPlayControls.kt` retains local automotive styling, measurement and choice
+  rendering. The previously retained platform drawing, search input and glyph
+  alignment were replaced; shared alignment now lives in `SettingsTextAlignment.kt`.
+- `CoPlayUpdates.kt` and `update/UpdateInstallerLaunch.kt` replace update
+  coordination and installer launch while preserving ABI selection, mirror
+  fallback, checksums, APK identity checks and public-copy validation.
+- Locale handling, diagnostic report/preview, back policy, formatting and overlay
+  slider implementations were also replaced in the same batch.
+
+Implementing agents used compatibility contracts without reading the replaced
+implementations. The coordinating reviewer had read existing source. This is a
+record of the implementation process, not certified clean-room or legal clearance.
+Called controllers, state declarations, resources and receiver code retain their
+individual provenance and terms.
+
+The current cockpit layout, cards and styling also contain substantial locally
+written CoPlay code. Do not describe the whole current UI as copied from DiAuto,
+or treat every new file as independent merely because it was added locally.
+The original source files explicitly listed in
+[CoPlay-Commercial.txt](licenses/CoPlay-Commercial.txt) offer
+`AGPL-3.0-only OR LicenseRef-CoPlay-Commercial`, based on the maintainer's rights
+confirmation, source-history review and the recorded replacement process. The commercial option covers only those
+files, not their dependencies or referenced assets. Existing open-source grants
+remain available. The combined application still contains upstream GPL/AGPL code.
 
 ## CoPlay icon
 
@@ -43,6 +76,8 @@ Their provenance and rights should be evaluated as such, separately from firmwar
 
 - AndroidX — Android Open Source Project; Apache License 2.0.
 - Kotlin standard library — JetBrains; Apache License 2.0.
+- Material Components, Media3 and WorkManager — Google / Android Open Source Project; Apache License 2.0.
+- Guava (including failureaccess and the empty listenablefuture conflict-avoidance artifact), Error Prone annotations, JetBrains annotations and JSpecify — Apache License 2.0.
 - JmDNS 3.6.3 — JmDNS contributors; Apache License 2.0.
 - SLF4J — QOS.ch; MIT license.
 - ZXing Core 3.5.3 — ZXing authors; Apache License 2.0. See [the upstream project](https://github.com/zxing/zxing).
@@ -50,6 +85,13 @@ Their provenance and rights should be evaluated as such, separately from firmwar
 Bouncy Castle 1.79 (The Legion of the Bouncy Castle Inc.; MIT-style license) is retained only for independent tests, not the production runtime.
 
 Gradle dependency declarations and version catalog accompany the source. License files available in the resolved artifacts are included under `docs/licenses/dependencies/`.
+
+The resolved Android component versions and verbatim embedded notices are recorded
+in [JVM-runtime-NOTICES.txt](licenses/dependencies/JVM-runtime-NOTICES.txt).
+This is a dependency-resolution snapshot, including metadata-only modules, not a
+claim that every component survives R8 into a particular APK. Bouncy Castle,
+Concentus and LIVI test fixtures must be assessed in their actual source sets;
+test references are not automatically production runtime dependencies.
 
 ## Native call echo cancellation
 
@@ -128,7 +170,7 @@ Source distributions include the GPL text at `LICENSE`, the AGPL text at `docs/l
 this file, `NOTICE.md`, and the component license files linked above. Keep those texts and applicable
 copyright notices with redistributions.
 
-The shared library's asset task copies the GPL/AGPL texts, these notices, `NOTICE.md`, native
+The shared library's asset task copies the GPL/AGPL texts, the scoped CoPlay commercial option, these notices, `NOTICE.md`, native
 provenance, Apache/Bouncy Castle/SLF4J/KISS FFT licenses, SpeexDSP/Opus COPYING, Concentus LICENSE and
 source availability information into every consuming APK's `assets/licenses/`. The main app's
 **About → Licenses and source** entry reads these files offline, including selectable text and
