@@ -1,4 +1,4 @@
-use super::{Error, Event, Mode, Owner};
+use crate::protocols::data_stream::{Error, Event, Mode, Owner};
 use jni_sys::{jbyteArray, jclass, jint, jlong, jobjectArray, JNIEnv};
 use std::{
     ffi::{CStr, CString},
@@ -147,7 +147,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeDataStream_e
     handle: jlong,
     id: jlong,
 ) {
-    owner(handle).connections.remove(&(id as u64));
+    owner(handle).end(id as u64);
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeDataStream_destroy(

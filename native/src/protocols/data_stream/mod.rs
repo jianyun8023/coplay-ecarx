@@ -1,23 +1,22 @@
 //! Type-130 iAP tunnel / video-settings protocol owners. Actual sockets stay on Android.
 //! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b livi-cp/iap_tunnel.rs
 //! (c33d0c4d3993820014c5e25bf7c5dcaaa05bc915). No source/runtime or transcript is copied.
-mod jni;
 use super::crypto::{counter_nonce, StreamKey};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Mode {
+pub(crate) enum Mode {
     Iap,
     Settings,
 }
 #[derive(Debug)]
-enum Error {
+pub(crate) enum Error {
     Key,
     Tag,
     Package(i32),
 }
 #[derive(Debug)]
-enum Event {
+pub(crate) enum Event {
     Iap(Vec<u8>),
     Reply(Vec<u8>),
 }
@@ -30,7 +29,7 @@ struct Connection {
     plain_at: usize,
     decrypt: bool,
 }
-struct Owner {
+pub(crate) struct Owner {
     mode: Mode,
     read_counter: u64,
     write_counter: u64,
@@ -38,7 +37,7 @@ struct Owner {
     connections: HashMap<u64, Connection>,
 }
 impl Owner {
-    fn new(mode: Mode) -> Self {
+    pub(crate) fn new(mode: Mode) -> Self {
         Self {
             mode,
             read_counter: 0,
@@ -47,7 +46,7 @@ impl Owner {
             connections: HashMap::new(),
         }
     }
-    fn begin(&mut self) -> u64 {
+    pub(crate) fn begin(&mut self) -> u64 {
         // The receive-only tunnel resets its shared counter on each accepted connection;
         // settings counters belong to the channel and are never reset by accepting a socket.
         if self.mode == Mode::Iap {
@@ -58,13 +57,21 @@ impl Owner {
         self.connections.insert(id, Connection::default());
         id
     }
-    fn append(&mut self, id: u64, bytes: &[u8]) {
+    pub(crate) fn end(&mut self, id: u64) {
+        self.connections.remove(&id);
+    }
+    pub(crate) fn append(&mut self, id: u64, bytes: &[u8]) {
         if let Some(c) = self.connections.get_mut(&id) {
             c.ciphertext.extend_from_slice(bytes);
             c.decrypt = true;
         }
     }
-    fn next(&mut self, id: u64, read_key: &[u8], write_key: &[u8]) -> Result<Option<Event>, Error> {
+    pub(crate) fn next(
+        &mut self,
+        id: u64,
+        read_key: &[u8],
+        write_key: &[u8],
+    ) -> Result<Option<Event>, Error> {
         let Some(c) = self.connections.get_mut(&id) else {
             return Ok(None);
         };
