@@ -1,3 +1,6 @@
+//! Hotspot address JNI arrays and entry points over the core's address policy.
+
+use crate::session::network_address;
 use jni_sys::{jboolean, jclass, jint, jintArray, jlong, jlongArray, JNIEnv};
 use std::ptr::null_mut;
 unsafe fn facts(env: *mut JNIEnv, array: jintArray) -> Option<Vec<i32>> {
@@ -15,7 +18,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddre
     operation: jint,
     strict: jboolean,
 ) -> jint {
-    facts(env, input).map_or(-1, |facts| super::select(&facts, operation, strict != 0))
+    facts(env, input).map_or(-1, |facts| {
+        network_address::select(&facts, operation, strict != 0)
+    })
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddress_readiness(
@@ -24,7 +29,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddre
     prefer_ipv6: jboolean,
     input: jintArray,
 ) -> jint {
-    facts(env, input).map_or(0, |facts| super::readiness(prefer_ipv6 != 0, &facts))
+    facts(env, input).map_or(0, |facts| {
+        network_address::readiness(prefer_ipv6 != 0, &facts)
+    })
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddress_filter(
@@ -38,7 +45,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddre
     let indices: Vec<i32> = facts
         .iter()
         .enumerate()
-        .filter(|(_, value)| super::permitted(**value, false))
+        .filter(|(_, value)| network_address::permitted(**value, false))
         .map(|(index, _)| index as i32)
         .collect();
     let f = &**env;
@@ -55,7 +62,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddre
     phone: jboolean,
     reachable: jboolean,
 ) -> jint {
-    super::flip_gate(phone != 0, reachable != 0)
+    network_address::flip_gate(phone != 0, reachable != 0)
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddress_deadline(
@@ -98,5 +105,5 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddre
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         return 0;
     }
-    super::time(words, elapsed != 0, now)
+    network_address::time(words, elapsed != 0, now)
 }

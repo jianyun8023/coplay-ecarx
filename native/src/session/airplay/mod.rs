@@ -1,7 +1,6 @@
 //! One AirPlay session's negotiation, stream ownership and close transitions.
 //! Platform callbacks run between transitions, never while a Rust state borrow is alive.
 mod cluster_content;
-mod jni;
 
 /// Whether an incoming event-channel request is a control command the session must answer.
 pub fn event_command(path: &str) -> bool {
@@ -20,7 +19,7 @@ mod event_command_tests {
     }
 }
 
-const WORDS: usize = 54;
+pub(crate) const WORDS: usize = 54;
 /// The first remote-control data stream id a session hands out.
 const FIRST_REMOTE_CONTROL_STREAM_ID: i64 = 3;
 const CLOSED: u32 = 1;
@@ -32,7 +31,7 @@ const MAIN_LIVE: u32 = 32;
 const NAVIGATION_EXIT: u32 = 64;
 const CIPHER_ENABLED: u32 = 128;
 
-struct Session {
+pub(crate) struct Session {
     flags: u32,
     capabilities: u32,
     cluster_setups: i32,
@@ -49,7 +48,7 @@ struct Session {
 }
 
 impl Session {
-    fn new(capabilities: u32) -> Self {
+    pub(crate) fn new(capabilities: u32) -> Self {
         Self {
             flags: 0,
             capabilities,
@@ -67,7 +66,7 @@ impl Session {
         }
     }
 
-    fn token(&self) -> [i64; WORDS] {
+    pub(crate) fn token(&self) -> [i64; WORDS] {
         let mut words = [0; WORDS];
         words[..7].copy_from_slice(&[
             self.flags as i64,
@@ -95,7 +94,7 @@ impl Session {
         words
     }
 
-    fn from_token(words: [i64; WORDS]) -> Option<Self> {
+    pub(crate) fn from_token(words: [i64; WORDS]) -> Option<Self> {
         if !(0..256).contains(&words[0])
             || !(0..32).contains(&words[1])
             || !(0..=7).contains(&words[6])
@@ -147,7 +146,11 @@ impl Session {
         })
     }
 
-    fn query(&self, field: i32) -> i64 {
+    pub(crate) fn streams(&self) -> &[i32] {
+        &self.streams
+    }
+
+    pub(crate) fn query(&self, field: i32) -> i64 {
         match field {
             0 => (self.flags & CLOSED != 0) as i64,
             1 => (self.flags & RENDERED != 0 && self.flags & CLOSED == 0) as i64,
@@ -164,7 +167,7 @@ impl Session {
         }
     }
 
-    fn event(&mut self, event: i32, value: i32) -> bool {
+    pub(crate) fn event(&mut self, event: i32, value: i32) -> bool {
         match event {
             1 | 2 | 3 => {
                 let bit = match event {
@@ -239,7 +242,7 @@ impl Session {
         }
     }
 
-    fn night_response(&mut self, seq: i32) -> i32 {
+    pub(crate) fn night_response(&mut self, seq: i32) -> i32 {
         match self
             .night_requests
             .iter()
@@ -252,7 +255,7 @@ impl Session {
 
     /// Hands out this session's next remote-control data stream id and advances the counter:
     /// the iPhone tears a stream down by the streamID the SETUP reply carried.
-    fn remote_control_stream(&mut self) -> i64 {
+    pub(crate) fn remote_control_stream(&mut self) -> i64 {
         let id = self.next_remote_control_stream_id;
         self.next_remote_control_stream_id = self.next_remote_control_stream_id.wrapping_add(1);
         id
@@ -260,7 +263,7 @@ impl Session {
 
     /// Begin: -1 closed / 0 coalesced / 1 claim. Release: -1 absent / 0 closed / 1 write.
     /// Entity: bit 1 changed, bit 2 grants accessory navigation. No platform calls here.
-    fn navigation(&mut self, event: i32, value: i64, present: bool) -> i32 {
+    pub(crate) fn navigation(&mut self, event: i32, value: i64, present: bool) -> i32 {
         match event {
             1 => {
                 if self.flags & CLOSED != 0 {
@@ -300,7 +303,7 @@ impl Session {
     }
 
     /// 1 installs a main-screen lease; 2 starts a fresh cluster content generation.
-    fn accepted(&mut self, stream: i32) -> i32 {
+    pub(crate) fn accepted(&mut self, stream: i32) -> i32 {
         if kind(stream) == 0 {
             return 0;
         }
@@ -324,7 +327,7 @@ impl Session {
 
     /// After a control response is written, return 1 exactly once when control keys are available and
     /// the session is open, so the platform installs the control cipher for the next message; else 0.
-    fn after_response(&mut self, keys_available: bool) -> i32 {
+    pub(crate) fn after_response(&mut self, keys_available: bool) -> i32 {
         if self.flags & CLOSED != 0 || !keys_available || self.flags & CIPHER_ENABLED != 0 {
             return 0;
         }
@@ -332,14 +335,14 @@ impl Session {
         1
     }
 
-    fn stream_action(&self, stream: i32) -> i32 {
+    pub(crate) fn stream_action(&self, stream: i32) -> i32 {
         match kind(stream) {
             3 if self.capabilities & 16 == 0 => 5,
             other => other,
         }
     }
 
-    fn prepare_teardown(&mut self, types: Option<&[i32]>) -> i32 {
+    pub(crate) fn prepare_teardown(&mut self, types: Option<&[i32]>) -> i32 {
         let mut actions = 0;
         if types.is_none_or(|types| types.contains(&110)) {
             self.flags &= !MAIN_LIVE;
@@ -352,7 +355,7 @@ impl Session {
         actions
     }
 
-    fn finish_teardown(&mut self, all: bool) -> bool {
+    pub(crate) fn finish_teardown(&mut self, all: bool) -> bool {
         if all {
             self.streams.clear();
         }
@@ -364,7 +367,7 @@ impl Session {
         }
     }
 
-    fn timing_action(&self, port: i32, has_peer: bool) -> i32 {
+    pub(crate) fn timing_action(&self, port: i32, has_peer: bool) -> i32 {
         (if self.timing_port == 0 { 1 } else { 0 })
             | (if port > 0 && has_peer && self.flags & TIMING_PEER == 0 {
                 2
@@ -373,7 +376,7 @@ impl Session {
             })
     }
 
-    fn route(&self, method: &str, path: &str, body_bytes: i32) -> i32 {
+    pub(crate) fn route(&self, method: &str, path: &str, body_bytes: i32) -> i32 {
         match method {
             "SETUP" => return 1,
             "SET_PARAMETER" => {
@@ -420,7 +423,7 @@ fn kind(stream: i32) -> i32 {
     }
 }
 
-fn features(capabilities: u32, proposed: &[String]) -> Vec<&'static str> {
+pub(crate) fn features(capabilities: u32, proposed: &[String]) -> Vec<&'static str> {
     let mut result = Vec::new();
     if capabilities & 1 != 0 {
         result.push("hevc");
@@ -441,7 +444,7 @@ fn features(capabilities: u32, proposed: &[String]) -> Vec<&'static str> {
     result
 }
 
-fn teardown_types(types: &[i32], ids: &[i64], present: &[u8]) -> Option<Vec<i32>> {
+pub(crate) fn teardown_types(types: &[i32], ids: &[i64], present: &[u8]) -> Option<Vec<i32>> {
     if types.is_empty() {
         return None;
     }

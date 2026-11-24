@@ -1,4 +1,7 @@
-use super::{features, teardown_types, Session, WORDS};
+//! AirPlay negotiation's Java arrays, strings, exceptions and exported entry points.
+//! Session state and transitions remain in `crate::session::airplay`.
+
+use crate::session::airplay::{event_command, features, teardown_types, Session, WORDS};
 use jni_sys::{
     jboolean, jbooleanArray, jclass, jint, jintArray, jlong, jlongArray, jobjectArray, jstring,
     JNIEnv,
@@ -161,7 +164,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayNegot
     let Some(state) = read(env, token) else {
         return null_mut();
     };
-    int_array(env, &state.streams)
+    int_array(env, state.streams())
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayNegotiation_route(
@@ -190,7 +193,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayNegot
     path: jstring,
 ) -> jboolean {
     match string(env, path) {
-        Some(path) => super::event_command(&path) as jboolean,
+        Some(path) => event_command(&path) as jboolean,
         None => 0,
     }
 }
