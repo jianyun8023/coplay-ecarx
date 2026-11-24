@@ -1,97 +1,247 @@
-<!DOCTYPE html>
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial -->
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CoPlay</title>
-<style>
-:root { color-scheme: dark; }
-body { margin:0; padding:24px 20px 40px; background:#101418; color:#e8eaed;
-  font:16px/1.5 -apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif; }
-main { max-width:520px; margin:0 auto; }
-h1 { font-size:22px; margin:0 0 4px; }
-.card { background:#1b2129; border:1px solid #2a323d; border-radius:16px; padding:18px; margin-top:20px; }
-.card p { color:#9aa0a6; font-size:14px; margin:0 0 14px; }
-input { display:block; width:100%; box-sizing:border-box; margin-bottom:14px; padding:12px 14px; border-radius:12px;
-  border:1px solid #2a323d; background:#101418; color:#e8eaed; font-size:28px; letter-spacing:6px; text-align:center; }
-button { display:block; width:100%; box-sizing:border-box; text-align:center; padding:13px 16px;
-  border-radius:999px; border:0; font-size:16px; font-weight:600; cursor:pointer; background:#a8c7fa; color:#0b2540; }
-button:disabled, input:disabled { opacity:.5; }
-#result { margin-top:12px; font-size:14px; color:#f28b82; min-height:20px; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>CoPlay · Enter the code</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: #f2f2f3;
+      --surface: #fff;
+      --text: #1c1c1e;
+      --muted: #5b5b61;
+      --border: #d4d4da;
+      --input-border: #74747c;
+      --accent: #006f66;
+      --on-accent: #fff;
+      --error: #a32735;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #111112;
+        --surface: #1d1d1f;
+        --text: #fff;
+        --muted: #b8b8be;
+        --border: #47474e;
+        --accent: #0fd3c2;
+        --on-accent: #091312;
+        --error: #ff8585;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--text);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    main {
+      max-width: 30rem;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 2.5rem;
+    }
+    .masthead {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: .75rem;
+    }
+    .brand { color: var(--accent); font-weight: 750; }
+    h1 { margin: 0; font-size: 2rem; line-height: 1.2; }
+    p { margin: .5rem 0 0; color: var(--muted); }
+    form {
+      display: grid;
+      gap: .75rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      margin-top: 1.25rem;
+      padding: 1rem;
+    }
+    label { font-weight: 650; }
+    input, select, button {
+      min-height: 2.75rem;
+      border: 1px solid var(--border);
+      border-radius: .625rem;
+      color: var(--text);
+      background: var(--surface);
+      font: inherit;
+    }
+    input {
+      width: 100%;
+      border-color: var(--input-border);
+      padding: .5rem .75rem;
+      font-size: 1.375rem;
+      letter-spacing: .12em;
+      font-variant-numeric: tabular-nums;
+    }
+    select { padding: 0 .5rem; }
+    button {
+      padding: .5rem .875rem;
+      border-color: var(--accent);
+      background: var(--accent);
+      color: var(--on-accent);
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button:disabled {
+      background: var(--background);
+      border-color: var(--border);
+      color: var(--muted);
+      cursor: default;
+    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    #code-status:empty { margin: 0; }
+    #code-status[data-error="true"] { color: var(--error); }
+  </style>
 </head>
 <body>
-<main>
-  <h1>CoPlay</h1>
-  <form class="card" id="form">
-    <p id="prompt"></p>
-    <input id="code" inputmode="numeric" autocomplete="off" maxlength="7" autofocus>
-    <button id="open"></button>
-    <div id="result"></div>
-  </form>
-</main>
-<script>
-var L = {
-  en: {prompt:"Enter the code shown on the head unit.",open:"Open",wrong:"Wrong code. Tries left: %1.",
-    locked:"Too many wrong codes. On the head unit, leave the page and open it again to get a new code.",
-    fail:"Could not reach the head unit. Check the connection and try again."},
-  zh: {prompt:"请输入车机上显示的验证码。",open:"打开",wrong:"验证码错误。剩余次数：%1。",
-    locked:"错误次数过多。请在车机上离开此页面后重新打开，以取得新的验证码。",
-    fail:"无法连接车机，请检查连接后重试。"},
-  "zh-TW": {prompt:"請輸入車機上顯示的驗證碼。",open:"開啟",wrong:"驗證碼錯誤。剩餘次數：%1。",
-    locked:"錯誤次數過多。請在車機上離開此頁面後重新開啟，以取得新的驗證碼。",
-    fail:"無法連線至車機，請檢查連線後重試。"},
-  es: {prompt:"Introduce el código que muestra la unidad principal.",open:"Abrir",wrong:"Código incorrecto. Intentos restantes: %1.",
-    locked:"Demasiados códigos incorrectos. En la unidad principal, sal de la página y ábrela de nuevo para obtener un código nuevo.",
-    fail:"No se pudo conectar con la unidad. Comprueba la conexión e inténtalo de nuevo."},
-  ru: {prompt:"Введите код, показанный на головном устройстве.",open:"Открыть",wrong:"Неверный код. Осталось попыток: %1.",
-    locked:"Слишком много неверных кодов. На головном устройстве закройте страницу и откройте её снова, чтобы получить новый код.",
-    fail:"Не удалось связаться с устройством. Проверьте соединение и повторите попытку."},
-  uk: {prompt:"Введіть код, показаний на головному пристрої.",open:"Відкрити",wrong:"Неправильний код. Залишилося спроб: %1.",
-    locked:"Забагато неправильних кодів. На головному пристрої закрийте сторінку й відкрийте її знову, щоб отримати новий код.",
-    fail:"Не вдалося зв'язатися з пристроєм. Перевірте з'єднання та спробуйте ще раз."},
-  ar: {prompt:"أدخل الرمز المعروض على وحدة القيادة.",open:"فتح",wrong:"رمز غير صحيح. المحاولات المتبقية: %1.",
-    locked:"أُدخلت رموز غير صحيحة كثيرة. في وحدة القيادة، غادر الصفحة وافتحها مجددًا للحصول على رمز جديد.",
-    fail:"تعذّر الوصول إلى وحدة القيادة. تحقق من الاتصال وأعد المحاولة."},
-  ja: {prompt:"車載端末に表示されているコードを入力してください。",open:"開く",wrong:"コードが違います。残り %1 回です。",
-    locked:"間違ったコードが多すぎます。車載端末でこのページを閉じてもう一度開くと、新しいコードが表示されます。",
-    fail:"車載端末に接続できませんでした。接続を確認してもう一度お試しください。"},
-  it: {prompt:"Inserisci il codice mostrato sulla head unit.",open:"Apri",wrong:"Codice errato. Tentativi rimasti: %1.",
-    locked:"Troppi codici errati. Sulla head unit esci dalla pagina e riaprila per ottenere un nuovo codice.",
-    fail:"Impossibile raggiungere la head unit. Controlla la connessione e riprova."}
-};
-var lang = (navigator.language || "en").toLowerCase();
-var key = lang in L ? lang
-  : lang.indexOf("zh") === 0 ? (lang.indexOf("tw") > 0 || lang.indexOf("hk") > 0 || lang.indexOf("hant") > 0 ? "zh-TW" : "zh")
-  : lang.indexOf("es") === 0 ? "es"
-  : lang.indexOf("ru") === 0 ? "ru"
-  : lang.indexOf("uk") === 0 ? "uk"
-  : lang.indexOf("ar") === 0 ? "ar"
-  : lang.indexOf("ja") === 0 ? "ja"
-  : lang.indexOf("it") === 0 ? "it" : "en";
-var t = L[key];
-var $ = function(id) { return document.getElementById(id); };
-document.documentElement.lang = key;
-document.documentElement.dir = key === "ar" ? "rtl" : "ltr";
-$("prompt").textContent = t.prompt;
-$("open").textContent = t.open;
-function closed() { $("result").textContent = t.locked; $("code").disabled = true; $("open").disabled = true; }
-$("form").addEventListener("submit", function(event) {
-  event.preventDefault();
-  // A code that is not six digits yet is not sent, so it does not cost a try.
-  if ($("code").value.replace(/\D/g, "").length !== 6) { $("code").focus(); return; }
-  $("open").disabled = true;
-  $("result").textContent = "";
-  fetch("code", {method: "POST", headers: {"Content-Type": "text/plain"}, body: $("code").value})
-    .then(function(r) { return r.json(); })
-    .then(function(j) {
-      if (j.path) { location.replace(j.path); return; }
-      if (j.locked) { closed(); return; }
-      $("result").textContent = t.wrong.replace("%1", j.left);
-      $("code").value = ""; $("code").focus(); $("open").disabled = false;
-    })
-    .catch(function() { $("result").textContent = t.fail; $("open").disabled = false; });
-});
-</script>
+  <main>
+    <header>
+      <div class="masthead">
+        <span class="brand">CoPlay</span>
+        <select id="language" aria-label="Language">
+          <option value="en" lang="en">English</option>
+          <option value="zh-CN" lang="zh-Hans">简体中文</option>
+          <option value="zh-TW" lang="zh-Hant">繁體中文</option>
+        </select>
+      </div>
+      <h1 data-text="title">Enter the code</h1>
+      <p id="code-help" data-text="instructions">Use the six digits shown on the head unit.</p>
+    </header>
+    <form id="code-form">
+      <label for="code" data-text="code">CoPlay code</label>
+      <input id="code" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off"
+             spellcheck="false" aria-describedby="code-help code-status">
+      <button id="continue" type="submit" data-text="continue">Continue</button>
+    </form>
+    <p id="code-status" role="status"></p>
+  </main>
+
+  <script>
+    const messages = {
+      en: {
+        title: "Enter the code", instructions: "Use the six digits shown on the head unit.",
+        language: "Language", code: "CoPlay code", continue: "Continue",
+        incomplete: "Enter the full six-digit code.",
+        checking: "Checking the code…",
+        wrong: "Incorrect code. Attempts left: {0}.",
+        locked: "Too many incorrect attempts. Scan the QR code or reopen the page on the head unit to get a new code.",
+        failed: "Could not check the code. Keep the page open on the head unit and try again.",
+      },
+      "zh-CN": {
+        title: "输入验证码", instructions: "请使用车机屏幕上显示的六位数字。",
+        language: "语言", code: "CoPlay 验证码", continue: "继续",
+        incomplete: "请输入完整的六位验证码。",
+        checking: "正在验证…",
+        wrong: "验证码有误，还可尝试 {0} 次。",
+        locked: "输错次数过多。请扫描二维码，或在车机上重新打开页面以获取新验证码。",
+        failed: "无法验证。请保持车机页面开启，然后重试。",
+      },
+      "zh-TW": {
+        title: "輸入驗證碼", instructions: "請使用車機畫面上顯示的六位數字。",
+        language: "語言", code: "CoPlay 驗證碼", continue: "繼續",
+        incomplete: "請輸入完整的六位驗證碼。",
+        checking: "正在驗證…",
+        wrong: "驗證碼有誤，還可嘗試 {0} 次。",
+        locked: "輸入錯誤次數過多。請掃描 QR 碼，或在車機上重新開啟頁面以取得新驗證碼。",
+        failed: "無法驗證。請保持車機頁面開啟，然後重試。",
+      },
+    };
+
+    const pageUrl = new URL(location.href);
+    const language = document.querySelector("#language");
+    const form = document.querySelector("#code-form");
+    const input = document.querySelector("#code");
+    const submit = document.querySelector("#continue");
+    const status = document.querySelector("#code-status");
+    const requestedLanguage = pageUrl.searchParams.get("lang");
+    const browserLanguage = navigator.language || "en";
+    language.value = Array.from(language.options).some(option => option.value === requestedLanguage)
+      ? requestedLanguage : /^zh-(hant|tw|hk|mo)\b/i.test(browserLanguage) ? "zh-TW"
+      : /^zh\b/i.test(browserLanguage) ? "zh-CN" : "en";
+    let copy;
+    let currentStatus = ["", ""];
+    let locked = false;
+
+    function showStatus(key, attempts = "") {
+      currentStatus = [key, attempts];
+      status.textContent = key ? copy[key].replace("{0}", attempts) : "";
+      status.dataset.error = Boolean(key && key !== "checking");
+    }
+
+    function renderLanguage() {
+      copy = messages[language.value];
+      document.documentElement.lang = language.value;
+      document.title = "CoPlay · " + copy.title;
+      language.setAttribute("aria-label", copy.language);
+      for (const element of document.querySelectorAll("[data-text]")) {
+        element.textContent = copy[element.dataset.text];
+      }
+      showStatus(...currentStatus);
+    }
+
+    renderLanguage();
+    language.addEventListener("change", () => {
+      const url = new URL(location.href);
+      url.searchParams.set("lang", language.value);
+      history.replaceState(null, "", url);
+      renderLanguage();
+    });
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      const digits = input.value.replace(/[^0-9]/g, "");
+      if (digits.length !== 6) {
+        showStatus("incomplete");
+        input.focus();
+        return;
+      }
+
+      input.disabled = true;
+      submit.disabled = true;
+      showStatus("checking");
+      try {
+        const response = await fetch("/code", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+          body: digits,
+        });
+        if (response.status !== 200 && response.status !== 403) throw new Error("Code request failed");
+        const outcome = await response.json();
+
+        if (response.status === 200 && typeof outcome.path === "string" &&
+            /^\/b\/[0-9a-f]{16}\/(?:#.*)?$/.test(outcome.path)) {
+          const destination = new URL(outcome.path, location.href);
+          const localeOverride = new URL(location.href).searchParams.get("lang");
+          if (localeOverride === language.value) destination.searchParams.set("lang", localeOverride);
+          location.assign(destination);
+        } else if (response.status === 403 && outcome.locked === true) {
+          locked = true;
+          input.value = "";
+          showStatus("locked");
+        } else if (response.status === 403 && Number.isInteger(outcome.left) && outcome.left > 0) {
+          showStatus("wrong", outcome.left);
+        } else {
+          showStatus("failed");
+        }
+      } catch {
+        showStatus("failed");
+      } finally {
+        input.disabled = locked;
+        submit.disabled = locked;
+        if (currentStatus[0] === "wrong") {
+          input.focus();
+          input.select();
+        }
+      }
+    });
+  </script>
 </body>
 </html>

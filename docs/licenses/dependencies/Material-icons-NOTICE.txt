@@ -1,0 +1,46 @@
+Google Material Symbols Rounded
+SPDX-License-Identifier: Apache-2.0
+
+Source: https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/web
+Upstream license: https://github.com/google/material-design-icons/blob/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/LICENSE
+Upstream license statement: https://github.com/google/material-design-icons/blob/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/README.md#license
+A copy of the Apache License 2.0 is distributed with this notice.
+
+The resources below are Google Material Symbols Rounded 24px SVGs converted
+to 24dp Android VectorDrawables. Path geometry is retained and drawn white.
+The back and chevron resources mirror for RTL. The ic_maneuver_* identifiers
+are aliases for the corresponding ic_turn_card_* resources.
+
+Android drawable                 Google symbol
+ic_dp_about                      info
+ic_dp_advanced                   settings
+ic_dp_audio                      volume_up
+ic_dp_automation                 bolt
+ic_dp_back                       arrow_back
+ic_dp_bubble                     bubble_chart
+ic_dp_car                        directions_car
+ic_dp_chevron                    chevron_right
+ic_dp_connection                 wifi
+ic_dp_controls                   tune
+ic_dp_day                        light_mode
+ic_dp_diagnostics                description
+ic_dp_display                    desktop_windows
+ic_dp_home                       home
+ic_dp_language                   language
+ic_dp_navigation                 navigation
+ic_dp_night                      dark_mode
+ic_dp_overview                   grid_view
+ic_dp_permissions                verified_user
+ic_dp_search                     search
+ic_turn_card_roundabout_left     roundabout_left
+ic_turn_card_roundabout_right    roundabout_right
+ic_turn_card_sports_score        sports_score
+ic_turn_card_straight            straight
+ic_turn_card_turn_left           turn_left
+ic_turn_card_turn_right          turn_right
+ic_turn_card_turn_sharp_left     turn_sharp_left
+ic_turn_card_turn_sharp_right    turn_sharp_right
+ic_turn_card_turn_slight_left    turn_slight_left
+ic_turn_card_turn_slight_right   turn_slight_right
+ic_turn_card_u_turn_left         u_turn_left
+ic_turn_card_u_turn_right        u_turn_right

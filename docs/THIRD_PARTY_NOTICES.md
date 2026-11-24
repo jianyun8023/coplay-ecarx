@@ -43,8 +43,11 @@ individual provenance and terms.
 
 A follow-up review retained the identified local routing, Home refresh and USB
 settings bridge implementations, and rebuilt seven state declarations and two
-settings mappings from consumer contracts. The explicit scope now lists 46 source
-files. Compatible identifiers and declarations retain their recorded lineage;
+settings mappings from consumer contracts. A further batch replaced four settings,
+setup and page controllers, both phone HTML pages, and the two C auxiliary libraries
+and their NDK declarations. The explicit scope now lists 58 paths: 50 Kotlin files,
+two HTML pages, two C files, two NDK build files and two local brand vectors.
+Compatible identifiers and declarations retain their recorded lineage;
 see [the source provenance record](licenses/CoPlay-source-provenance.md). This
 count does not inventory all inherited application code or clear referenced assets.
 
@@ -53,16 +56,29 @@ written CoPlay code. Do not describe the whole current UI as copied from DiAuto,
 or treat every new file as independent merely because it was added locally.
 The original source files explicitly listed in
 [CoPlay-Commercial.txt](licenses/CoPlay-Commercial.txt) offer
-`AGPL-3.0-only OR LicenseRef-CoPlay-Commercial`, based on the maintainer's rights
+`AGPL-3.0-only OR LicenseRef-CoPlay-Commercial` (the two brand vectors retain
+`GPL-3.0-only` as their open-source alternative), based on the maintainer's rights
 confirmation, source-history review and the recorded replacement process. The commercial option covers only those
-files, not their dependencies or referenced assets. Existing open-source grants
+files, not their dependencies or unlisted referenced assets. Existing open-source grants
 remain available. The combined application still contains upstream GPL/AGPL code.
 
 ## CoPlay icon
 
 CoPlay uses original vector artwork in `mobile/src/main/res/drawable/ic_coplay.xml` and its
 adaptive launcher resources. The historical DiPlay artwork was distributed as `ic_carplay.png`.
+The unchanged local `ic_coplay.xml` geometry and its new monochrome notification
+derivative are explicitly included in the commercial option. This does not cover
+unlisted launcher files or third-party marks.
 CarPlay is an Apple Inc. mark.
+
+The settings and navigation glyphs use Google Material Symbols/Icons under
+Apache-2.0 at revision `10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7`; their source paths,
+conversion and retained attribution are in
+[Material-icons-NOTICE.txt](licenses/dependencies/Material-icons-NOTICE.txt).
+The maintainer confirmed the current local cockpit/vehicle artwork was generated
+with ChatGPT. That statement does not cover historical upstream artwork or grant
+third-party trademark rights. Unused legacy placeholder/store images and the
+unreferenced navigation test PCM have been removed.
 
 ## ECARX and Geely runtime interfaces
 
@@ -190,5 +206,11 @@ in published Releases and the manual signed-build artifact. The separate Android
 workflow also includes the Debug APK with its embedded notices, the source archive, revision and
 checksums. Local distributors must include their actual modified sources; a link to the default branch does not identify an uncommitted local build.
 
-The archive includes the retained native sources and build scripts, but the source correspondence
-of extracted native binaries remains unverified; see [the native provenance record](../shared/src/main/jniLibs/NOTICE.md).
+The archive includes the current native sources and build scripts. On November 24, 2026,
+both C helper implementations (`local_hotspot_radio` and `coplay_i2c`) and their NDK build
+declarations were replaced from caller contracts and public platform interfaces. Six binaries
+were built with NDK `28.2.13676358`; two independent builds produced matching bytes for all
+three ABIs. The source/build files are explicitly listed in the scoped commercial option.
+The former upstream implementations and their November 21 builds remain in Git history.
+This does not relicense the Kotlin callers, Rust receiver or combined APK. See
+[the native provenance record](../shared/src/main/jniLibs/NOTICE.md).

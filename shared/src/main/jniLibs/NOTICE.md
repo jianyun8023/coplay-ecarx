@@ -8,9 +8,9 @@ from Gradle packaging. Rust artifacts must be built and verified from the curren
 ## Why the C libraries are checked in
 
 `shared/src/main/jni/` holds the real sources (`local_hotspot_radio.c`,
-`linux_i2c_jni.c`) and `Android.mk` / `Application.mk`; upstream builds them with
-`ndkBuild`. Ordinary Gradle APK builds do not run `ndk-build`, so the compiled libraries are kept
-under `jniLibs/` as prebuilt binaries. They were rebuilt from these sources on 2026-11-21 with NDK
+`linux_i2c_jni.c`) and `Android.mk` / `Application.mk`; build them with
+`ndk-build`. Ordinary Gradle APK builds do not run `ndk-build`, so the compiled libraries are kept
+under `jniLibs/` as prebuilt binaries. They were rebuilt from the replacement sources on 2026-11-24 with NDK
 `28.2.13676358` with the API 24 baseline from an ASCII-only checkout path. Rebuild with:
 
 ```sh
@@ -27,27 +27,35 @@ path ASCII-only. Alternatively the `externalNativeBuild` block can be put back i
 
 ## Integrity
 
-Rebuilt from the retained sources on 2026-11-21 with NDK `28.2.13676358` (all three ABI directories are retained in `jniLibs/`; APK builds and GitHub Releases ship ARM64 `arm64-v8a` by default, while `armeabi-v7a` and `x86_64` are opt-in via `-PcoplayAbis=...`):
+Rebuilt from the replacement sources on 2026-11-24 with NDK `28.2.13676358` (all three ABI directories are retained in `jniLibs/`; APK builds and GitHub Releases ship ARM64 `arm64-v8a` by default, while `armeabi-v7a` and `x86_64` are opt-in via `-PcoplayAbis=...`):
 
 | ABI | File | Bytes | SHA-256 |
 |---|---|---:|---|
-| arm64-v8a | liblocal_hotspot_radio.so | 4,896 | `b799491d545116bdab3e92259722872eab0c732336ca802d334ca7e600f6dbde` |
-| arm64-v8a | libcoplay_i2c.so | 6,728 | `3fca9ccdf8bd23fc2c42e7170776756323724264d6869eb40b750f12208ec169` |
-| armeabi-v7a | liblocal_hotspot_radio.so | 3,532 | `2bc20027c4dee31e83a5d7c296859cfb7478e8920523cca5940dbb0ccb20b505` |
-| armeabi-v7a | libcoplay_i2c.so | 4,660 | `38681cf6fe0ef929c2553990812b174a5557001c031ed02eb656d0d4dc752ca0` |
-| x86_64 | liblocal_hotspot_radio.so | 4,864 | `5393c4a62de3feffd9fdd4c8f351c81b1d84e3dc3bcb35e8899b5c1d4d4f59c2` |
-| x86_64 | libcoplay_i2c.so | 6,616 | `5de1174f8a49d623ebd40bf62eed4775ea989a86b2622bc3b5d28af602e48cba` |
+| arm64-v8a | liblocal_hotspot_radio.so | 4,896 | `e8872d987f521681c0935fa8edcb350cc8b2b41a4cfc61c4cc39634159525cf0` |
+| arm64-v8a | libcoplay_i2c.so | 6,552 | `ecb530569aad19a80741c7cd5452f54ef29b66a3c3a95f33dbc1a5b6d4b3f0b2` |
+| armeabi-v7a | liblocal_hotspot_radio.so | 3,468 | `b96981f2c853b9ea3eedb246ec574c07cb49b73e674a99e33221ae1fc365beb0` |
+| armeabi-v7a | libcoplay_i2c.so | 4,500 | `a1dbff7a42ab2f9b33ca19ad7b1eff11bfaf938575acb0b15055959c4ac83c24` |
+| x86_64 | liblocal_hotspot_radio.so | 4,848 | `e35aa370b9208f7833c48d49c904832a5ff3c6bc994d55896fd9f20a9bfa1c4f` |
+| x86_64 | libcoplay_i2c.so | 6,392 | `c13c5d9de0156205e67540ec148e5351a803796d8b5beaa154272b776bdd93f2` |
 
 `libandroidx.graphics.path.so` is **not** copied: it ships inside the
 `androidx.graphics:graphics-path` AAR and is packaged by Gradle.
 
 ## Source and distribution boundary
 
-The table covers the six native binaries rebuilt from the retained C sources. Their bytes and hashes
-above match the repository's current files. GPL compliance does not require byte-for-byte
-reproducible builds; these binaries are built from the in-repo sources listed above with the pinned
-NDK, so they are the corresponding source-built artifacts (they are no longer byte-identical to the
-old `CoPlay-0.2.15.apk` copies).
+The table covers six binaries built from the current C sources. On 2026-11-24 both C implementations
+and their NDK build declarations were replaced from Kotlin caller contracts and public JNI/Linux
+interfaces. The implementing agent did not read the previous implementations; the coordinating
+reviewer had read them and supplied compatibility requirements, including I2C EINTR retries.
+This is a source-process record, not legal certification. The new source/build files offer
+`AGPL-3.0-only OR LicenseRef-CoPlay-Commercial` within the explicit commercial source list.
+The former upstream implementations and their 2026-11-21 builds remain part of Git history.
+
+Two separate builds of each current ABI produced identical bytes. ELF architecture, API 24 notes,
+SONAMEs and JNI exports were checked; the Kotlin callers were exercised through a host JNI build
+with simulated system calls. Actual vehicle drivers and hardware were not retested in this batch.
+The byte hashes above identify the installed builds, not a proprietary license for their Kotlin
+callers, the Rust receiver or the combined application.
 
 `Android.mk` declares only `coplay_i2c` and `local_hotspot_radio`.
 

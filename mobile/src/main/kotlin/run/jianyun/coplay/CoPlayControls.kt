@@ -142,23 +142,22 @@ internal class SettingButton(
     override fun onDraw(canvas: Canvas) {
         val title = titleLayout
         val value = valueLayout
-        if (title != null && value != null) drawChoice(canvas, title, value)
-        else drawPlatformContent(canvas)
+        if (title != null && value != null) {
+            drawChoice(canvas, title, value)
+        } else {
+            val shift = when {
+                !alignVisibleGlyphs -> contentOffsetY
+                lineCount != 1 -> 0f
+                else -> (height + compoundPaddingTop - compoundPaddingBottom) * 0.5f - textAlignmentCentreY()
+            }
+            drawAlignedContent(canvas, shift, compensateIcons = alignVisibleGlyphs) { super.onDraw(canvas) }
+        }
     }
 
     private val textInk = android.graphics.Rect()
 
     fun textAlignmentCentreY(): Float =
         baseline + textMidpointFromBaseline(text, textInk)
-
-    private fun drawPlatformContent(canvas: android.graphics.Canvas) {
-        val shift = when {
-            !alignVisibleGlyphs -> contentOffsetY
-            lineCount != 1 -> 0f
-            else -> (height + compoundPaddingTop - compoundPaddingBottom) * 0.5f - textAlignmentCentreY()
-        }
-        drawAlignedContent(canvas, shift, compensateIcons = alignVisibleGlyphs) { super.onDraw(canvas) }
-    }
 
     override fun setText(value: CharSequence?, type: android.widget.TextView.BufferType?) {
         val divider = if (action || automotiveStyled) -1 else value?.indexOf(" · ") ?: -1

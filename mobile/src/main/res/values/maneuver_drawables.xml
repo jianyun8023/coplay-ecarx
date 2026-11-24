@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Material Symbols targets and their Apache-2.0 notices are in res/drawable. -->
+<resources>
+    <item type="drawable" name="ic_maneuver_destination">@drawable/ic_turn_card_sports_score</item>
+    <item type="drawable" name="ic_maneuver_left">@drawable/ic_turn_card_turn_left</item>
+    <item type="drawable" name="ic_maneuver_right">@drawable/ic_turn_card_turn_right</item>
+    <item type="drawable" name="ic_maneuver_roundabout">@drawable/ic_turn_card_roundabout_right</item>
+    <item type="drawable" name="ic_maneuver_sharp_left">@drawable/ic_turn_card_turn_sharp_left</item>
+    <item type="drawable" name="ic_maneuver_sharp_right">@drawable/ic_turn_card_turn_sharp_right</item>
+    <item type="drawable" name="ic_maneuver_slight_left">@drawable/ic_turn_card_turn_slight_left</item>
+    <item type="drawable" name="ic_maneuver_slight_right">@drawable/ic_turn_card_turn_slight_right</item>
+    <item type="drawable" name="ic_maneuver_straight">@drawable/ic_turn_card_straight</item>
+    <item type="drawable" name="ic_maneuver_u_turn_left">@drawable/ic_turn_card_u_turn_left</item>
+    <item type="drawable" name="ic_maneuver_u_turn_right">@drawable/ic_turn_card_u_turn_right</item>
+</resources>

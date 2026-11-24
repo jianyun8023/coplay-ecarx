@@ -442,17 +442,6 @@
     </issue>
 
     <issue
-        id="VectorRaster"
-        message="Limit vector icons sizes to 200×200 to keep icon drawing fast; see https://developer.android.com/studio/write/vector-asset-studio#when for more"
-        errorLine1="&lt;vector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot; android:width=&quot;384dp&quot; android:height=&quot;384dp&quot; android:viewportWidth=&quot;24&quot; android:viewportHeight=&quot;24&quot;>"
-        errorLine2="                                                                                  ~~~~~">
-        <location
-            file="src/main/res/drawable/art_now_playing_placeholder.xml"
-            line="1"
-            column="83"/>
-    </issue>
-
-    <issue
         id="AndroidGradlePluginVersion"
         message="A newer version of com.android.application than 9.3.0 is available: 9.5.1. (There is also a newer version of 9.3.𝑥 available, if upgrading to 9.5.1 is difficult: 9.3.3)"
         errorLine1="agp = &quot;9.3.0&quot;"

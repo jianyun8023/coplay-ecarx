@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
 package run.jianyun.coplay
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Rect
@@ -51,6 +52,8 @@ internal inline fun TextView.drawAlignedContent(
     canvas.restoreToCount(checkpoint)
 }
 
+// The header sets its own typeface and aligns it to the platform TextView baseline.
+@SuppressLint("AppCompatCustomView")
 internal class HeaderTitleView(context: Context) : TextView(context) {
     private val ink = Rect()
 
@@ -66,6 +69,8 @@ internal class HeaderTitleView(context: Context) : TextView(context) {
     }
 }
 
+// The locally styled search field draws the platform hint, selection and caret together.
+@SuppressLint("AppCompatCustomView")
 internal class SettingsSearchEditText(context: Context) : EditText(context) {
     private val ink = Rect()
     private var singleLineHint: StaticLayout? = null

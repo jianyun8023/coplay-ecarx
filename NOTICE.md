@@ -16,9 +16,8 @@
 | **本仓库** | 面向领克 01 / 亿咖通 ECARX 753 车机的移植版 | 按组件保留 GPL-3.0、AGPL-3.0 及第三方许可 |
 
 接收端及按 GPL 发布的修改适用根目录 [`LICENSE`](LICENSE)；DiAuto 派生界面保留 AGPL-3.0 约束，见第四节。
-当前驾驶舱已有大量本地新写实现。经维护者确认权属并核对来源，明确清单内的 46 个源码文件提供
-`AGPL-3.0-only OR LicenseRef-CoPlay-Commercial` 选项，范围及条件见
-[`CoPlay-Commercial.txt`](docs/licenses/CoPlay-Commercial.txt)，逐项依据见[来源记录](docs/licenses/CoPlay-source-provenance.md)。该选项不覆盖上游实现、被调用组件或图片资源，也不表示整个 APK 已可闭源分发。
+当前驾驶舱已有大量本地新写实现。经维护者确认权属并核对来源，明确清单内的 58 个路径提供商业选项：50 个 Kotlin、2 个 HTML、2 个 C、2 个 NDK 构建文件和 2 个本地品牌矢量。它们保留各自 AGPL-3.0-only 或 GPL-3.0-only 开源选项，并提供 `LicenseRef-CoPlay-Commercial`，范围及条件见
+[`CoPlay-Commercial.txt`](docs/licenses/CoPlay-Commercial.txt)，逐项依据见[来源记录](docs/licenses/CoPlay-source-provenance.md)。该选项不覆盖上游实现、被调用组件或未列出的素材，也不表示整个 APK 已可闭源分发。Google Material 图标单独保留 Apache-2.0。
 [GPLv3 第 13 条](https://www.gnu.org/licenses/gpl.en.html#section13)允许与 AGPLv3 作品组合，GPL 部分仍保留 GPL 条款，AGPL 的网络交互源码要求适用于组合；不能把 AGPL 部分统一改标为 GPL。
 
 第三方资产、商标和从固件恢复的声明不因进入本仓库而自动获得 GPL 授权。来源与待核对范围见第三方声明；未使用的 GKUI Policy 恢复声明模块已移除。

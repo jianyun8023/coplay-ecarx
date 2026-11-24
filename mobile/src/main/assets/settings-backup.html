@@ -1,161 +1,298 @@
-<!DOCTYPE html>
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial -->
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CoPlay settings</title>
-<style>
-:root { color-scheme: dark; }
-body { margin:0; padding:24px 20px 40px; background:#101418; color:#e8eaed;
-  font:16px/1.5 -apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif; }
-main { max-width:520px; margin:0 auto; }
-h1 { font-size:22px; margin:0 0 4px; }
-p.sub { color:#9aa0a6; margin:0 0 24px; }
-.card { background:#1b2129; border:1px solid #2a323d; border-radius:16px; padding:18px; margin-bottom:16px; }
-.card h2 { font-size:16px; margin:0 0 6px; }
-.card p { color:#9aa0a6; font-size:14px; margin:0 0 14px; }
-a.btn,button { display:block; width:100%; box-sizing:border-box; text-align:center; padding:13px 16px;
-  border-radius:999px; border:0; font-size:16px; font-weight:600; cursor:pointer; text-decoration:none;
-  background:#a8c7fa; color:#0b2540; }
-button:disabled { opacity:.5; }
-#result { margin-top:12px; font-size:14px; color:#9aa0a6; min-height:20px; white-space:pre-line; }
-#result.err { color:#f28b82; }
-input[type=file] { display:none; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>CoPlay · Settings backup</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: #f2f2f3;
+      --surface: #fff;
+      --text: #1c1c1e;
+      --muted: #5b5b61;
+      --border: #d4d4da;
+      --accent: #006f66;
+      --on-accent: #fff;
+      --error: #a32735;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #111112;
+        --surface: #1d1d1f;
+        --text: #fff;
+        --muted: #b8b8be;
+        --border: #47474e;
+        --accent: #0fd3c2;
+        --on-accent: #091312;
+        --error: #ff8585;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--text);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    main {
+      max-width: 36rem;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 2.5rem;
+    }
+    header { margin: 0 0 1.25rem; }
+    .masthead {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: .75rem;
+    }
+    .brand { color: var(--accent); font-weight: 750; }
+    h1, h2 { margin: 0; line-height: 1.2; }
+    h1 { font-size: 2rem; }
+    h2 { font-size: 1.125rem; }
+    p { margin: .5rem 0 0; color: var(--muted); }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      margin-top: .75rem;
+      padding: 1rem;
+    }
+    #report { scroll-margin-top: 1rem; }
+    #report:target { border-color: var(--accent); }
+    .action, select {
+      min-height: 2.75rem;
+      border: 1px solid var(--accent);
+      border-radius: .625rem;
+      color: var(--accent);
+      background: var(--surface);
+      font: inherit;
+    }
+    .action {
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+      margin-top: .75rem;
+      padding: .5rem .875rem;
+      text-align: center;
+      font-weight: 650;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .action.primary { background: var(--accent); color: var(--on-accent); }
+    .action:disabled {
+      background: var(--background);
+      border-color: var(--border);
+      color: var(--muted);
+      cursor: default;
+    }
+    select { padding: 0 .5rem; border-color: var(--border); color: var(--text); }
+    .file-picker {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .25rem .75rem;
+      margin-top: .75rem;
+      padding: .5rem .875rem;
+      min-height: 2.75rem;
+      border: 1px solid var(--accent);
+      border-radius: .625rem;
+      color: var(--accent);
+      font-weight: 650;
+    }
+    .file-picker input {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .file-picker input:disabled { cursor: default; }
+    #file-name {
+      max-width: 100%;
+      color: var(--muted);
+      font-size: .875rem;
+      font-weight: 400;
+      overflow-wrap: break-word;
+      overflow-wrap: anywhere;
+    }
+    :focus-visible, .file-picker:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+    #restore-status:empty { margin: 0; }
+    #restore-status[data-error="true"] { color: var(--error); }
+  </style>
 </head>
 <body>
-<main>
-  <h1 id="title"></h1>
-  <p class="sub" id="sub"></p>
-  <div class="card">
-    <h2 id="exportTitle"></h2>
-    <p id="exportText"></p>
-    <a class="btn" id="exportBtn" href="export" download></a>
-  </div>
-  <div class="card">
-    <h2 id="importTitle"></h2>
-    <p id="importText"></p>
-    <button id="importBtn"></button>
-    <input type="file" id="file" accept="application/json,.json">
-    <div id="result"></div>
-  </div>
-  <div class="card" id="report">
-    <h2 id="reportTitle"></h2>
-    <p id="reportText"></p>
-    <a class="btn" id="reportBtn" href="report" download></a>
-  </div>
-</main>
-<script>
-var L = {
-  en: {title:"CoPlay settings",sub:"Back up or restore CoPlay settings on this phone.",
-    exportTitle:"Export",exportText:"Save the current settings of this head unit as a file.",export:"Export settings",
-    importTitle:"Import",importText:"Load a settings file exported from a CoPlay head unit. Settings missing from the file keep their current value.",
-    picking:"Reading file…",invalid:"This file is not a CoPlay settings backup.",
-    open:"Choose file and import",
-    done:"Imported %1 settings, skipped %2.",fail:"Import failed. Check the connection and try again.",
-    reportTitle:"Diagnostic report",reportText:"Save this head unit's diagnostic report as a text file. Protocol payloads and credentials are excluded.",report:"Download report"},
-  zh: {title:"CoPlay 设置",sub:"在手机上备份或恢复 CoPlay 设置。",
-    exportTitle:"导出",exportText:"将这台车机的当前设置保存为文件。",export:"导出设置",
-    importTitle:"导入",importText:"载入从 CoPlay 车机导出的设置文件。文件中缺失的配置项保持当前值。",
-    picking:"正在读取文件…",invalid:"这不是 CoPlay 设置备份文件。",
-    open:"选择文件并导入",
-    done:"已导入 %1 项设置，跳过 %2 项。",fail:"导入失败，请检查连接后重试。",
-    reportTitle:"诊断报告",reportText:"将这台车机的诊断报告保存为文本文件。不包含协议数据和凭据。",report:"下载报告"},
-  "zh-TW": {title:"CoPlay 設定",sub:"在手機上備份或還原 CoPlay 設定。",
-    exportTitle:"匯出",exportText:"將這台車機的目前設定儲存為檔案。",export:"匯出設定",
-    importTitle:"匯入",importText:"載入從 CoPlay 車機匯出的設定檔。檔案中缺少的設定項目保持目前值。",
-    picking:"正在讀取檔案…",invalid:"這不是 CoPlay 設定備份檔。",
-    open:"選擇檔案並匯入",
-    done:"已匯入 %1 項設定，略過 %2 項。",fail:"匯入失敗，請檢查連線後重試。",
-    reportTitle:"診斷報告",reportText:"將這台車機的診斷報告儲存為文字檔。不包含通訊協定資料和認證資訊。",report:"下載報告"},
-  es: {title:"Ajustes de CoPlay",sub:"Copia o restaura los ajustes de CoPlay en este teléfono.",
-    exportTitle:"Exportar",exportText:"Guarda los ajustes actuales de esta unidad en un archivo.",export:"Exportar ajustes",
-    importTitle:"Importar",importText:"Carga un archivo de ajustes exportado de una unidad CoPlay. Los ajustes ausentes conservan su valor.",
-    picking:"Leyendo archivo…",invalid:"Este archivo no es una copia de seguridad de CoPlay.",
-    open:"Elegir archivo e importar",
-    done:"Importados %1 ajustes, omitidos %2.",fail:"No se pudo importar. Comprueba la conexión.",
-    reportTitle:"Informe de diagnóstico",reportText:"Guarda el informe de diagnóstico de esta unidad como archivo de texto. Las cargas del protocolo y las credenciales quedan excluidas.",report:"Descargar informe"},
-  ru: {title:"Настройки CoPlay",sub:"Резервная копия или восстановление настроек CoPlay на этом телефоне.",
-    exportTitle:"Экспорт",exportText:"Сохранить текущие настройки этого устройства в файл.",export:"Экспорт настроек",
-    importTitle:"Импорт",importText:"Загрузите файл настроек, экспортированный с устройства CoPlay. Отсутствующие настройки сохранят текущие значения.",
-    picking:"Чтение файла…",invalid:"Этот файл не является резервной копией настроек CoPlay.",
-    open:"Выбрать файл и импортировать",
-    done:"Импортировано настроек: %1, пропущено: %2.",fail:"Не удалось импортировать. Проверьте подключение.",
-    reportTitle:"Диагностический отчёт",reportText:"Сохранить диагностический отчёт этого устройства в текстовый файл. Данные протокола и учётные данные исключены.",report:"Скачать отчёт"},
-  uk: {title:"Налаштування CoPlay",sub:"Резервна копія або відновлення налаштувань CoPlay на цьому телефоні.",
-    exportTitle:"Експорт",exportText:"Зберегти поточні налаштування цього пристрою у файл.",export:"Експорт налаштувань",
-    importTitle:"Імпорт",importText:"Завантажте файл налаштувань, експортований з пристрою CoPlay. Відсутні налаштування збережуть поточні значення.",
-    picking:"Читання файлу…",invalid:"Цей файл не є резервною копією налаштувань CoPlay.",
-    open:"Вибрати файл та імпортувати",
-    done:"Імпортовано налаштувань: %1, пропущено: %2.",fail:"Не вдалося імпортувати. Перевірте з'єднання.",
-    reportTitle:"Діагностичний звіт",reportText:"Зберегти діагностичний звіт цього пристрою у текстовий файл. Протокольні дані та облікові дані не включаються.",report:"Завантажити звіт"},
-  ar: {title:"إعدادات CoPlay",sub:"نسخ احتياطي أو استعادة إعدادات CoPlay على هذا الهاتف.",
-    exportTitle:"تصدير",exportText:"حفظ الإعدادات الحالية لهذه الوحدة في ملف.",export:"تصدير الإعدادات",
-    importTitle:"استيراد",importText:"حمّل ملف إعدادات تم تصديره من وحدة CoPlay. الإعدادات غير الموجودة تحتفظ بقيمتها.",
-    picking:"جارٍ قراءة الملف…",invalid:"هذا الملف ليس نسخة احتياطية لإعدادات CoPlay.",
-    open:"اختيار ملف واستيراده",
-    done:"تم استيراد %1 من الإعدادات، وتجاهل %2.",fail:"فشل الاستيراد. تحقق من الاتصال وأعد المحاولة.",
-    reportTitle:"تقرير التشخيص",reportText:"حفظ تقرير تشخيص هذه الوحدة في ملف نصي. تُستبعد حمولات البروتوكول وبيانات الاعتماد.",report:"تنزيل التقرير"},
-  ja: {title:"CoPlay の設定",sub:"このスマートフォンで CoPlay の設定をバックアップまたは復元します。",
-    exportTitle:"エクスポート",exportText:"この車載端末の現在の設定をファイルに保存します。",export:"設定をエクスポート",
-    importTitle:"インポート",importText:"CoPlay の車載端末からエクスポートした設定ファイルを読み込みます。ファイルにない設定は現在の値のままです。",
-    picking:"ファイルを読み込んでいます…",invalid:"このファイルは CoPlay の設定バックアップではありません。",
-    open:"ファイルを選んでインポート",
-    done:"%1 件の設定をインポートし、%2 件をスキップしました。",fail:"インポートできませんでした。接続を確認してもう一度お試しください。",
-    reportTitle:"診断レポート",reportText:"この車載端末の診断レポートをテキストファイルとして保存します。プロトコルのデータと認証情報は含まれません。",report:"レポートをダウンロード"},
-  it: {title:"Impostazioni CoPlay",sub:"Esegui il backup o ripristina le impostazioni di CoPlay su questo telefono.",
-    exportTitle:"Esporta",exportText:"Salva in un file le impostazioni attuali di questa head unit.",export:"Esporta impostazioni",
-    importTitle:"Importa",importText:"Carica un file di impostazioni esportato da una head unit CoPlay. Le impostazioni assenti dal file mantengono il valore attuale.",
-    picking:"Lettura del file…",invalid:"Questo file non è un backup delle impostazioni di CoPlay.",
-    open:"Scegli il file e importa",
-    done:"Importate %1 impostazioni, saltate %2.",fail:"Importazione non riuscita. Controlla la connessione e riprova.",
-    reportTitle:"Report diagnostico",reportText:"Salva il report diagnostico di questa head unit come file di testo. I dati del protocollo e le credenziali sono esclusi.",report:"Scarica report"}
-};
-var lang = (navigator.language || "en").toLowerCase();
-var key = lang in L ? lang
-  : lang.indexOf("zh") === 0 ? (lang.indexOf("tw") > 0 || lang.indexOf("hk") > 0 || lang.indexOf("hant") > 0 ? "zh-TW" : "zh")
-  : lang.indexOf("es") === 0 ? "es"
-  : lang.indexOf("ru") === 0 ? "ru"
-  : lang.indexOf("uk") === 0 ? "uk"
-  : lang.indexOf("ar") === 0 ? "ar"
-  : lang.indexOf("ja") === 0 ? "ja"
-  : lang.indexOf("it") === 0 ? "it" : "en";
-var t = L[key];
-var $ = function(id) { return document.getElementById(id); };
-document.title = t.title;
-document.documentElement.lang = key;
-$("title").textContent = t.title;
-$("sub").textContent = t.sub;
-$("exportTitle").textContent = t.exportTitle;
-$("exportText").textContent = t.exportText;
-$("exportBtn").textContent = t.export;
-$("importTitle").textContent = t.importTitle;
-$("importText").textContent = t.importText;
-$("importBtn").textContent = t.open;
-$("reportTitle").textContent = t.reportTitle;
-$("reportText").textContent = t.reportText;
-$("reportBtn").textContent = t.report;
-document.documentElement.dir = key === "ar" ? "rtl" : "ltr";
-$("importBtn").addEventListener("click", function() { $("file").click(); });
-$("file").addEventListener("change", function() {
-  var file = this.files[0];
-  if (!file) return;
-  $("result").className = "";
-  $("result").textContent = t.picking;
-  $("importBtn").disabled = true;
-  var reader = new FileReader();
-  reader.onload = function() {
-    fetch("import", {method: "POST", headers: {"Content-Type": "application/json"}, body: reader.result})
-      .then(function(r) { if (!r.ok) throw 0; return r.json(); })
-      .then(function(j) {
-        if (j.invalid) { $("result").className = "err"; $("result").textContent = t.invalid; }
-        else $("result").textContent = t.done.replace("%1", j.applied).replace("%2", j.skipped);
-      })
-      .catch(function() { $("result").className = "err"; $("result").textContent = t.fail; })
-      .finally(function() { $("importBtn").disabled = false; $("file").value = ""; });
-  };
-  reader.readAsText(file);
-});
-</script>
+  <main>
+    <header>
+      <div class="masthead">
+        <span class="brand">CoPlay</span>
+        <select id="language" aria-label="Language">
+          <option value="en" lang="en">English</option>
+          <option value="zh-CN" lang="zh-Hans">简体中文</option>
+          <option value="zh-TW" lang="zh-Hant">繁體中文</option>
+        </select>
+      </div>
+      <h1 data-text="title">Settings backup</h1>
+      <p data-text="keepOpen">Keep this screen open on the head unit until the transfer finishes.</p>
+    </header>
+
+    <section class="panel" aria-labelledby="save-title">
+      <h2 id="save-title" data-text="saveTitle">Save a backup</h2>
+      <a class="action primary" href="export" data-text="save">Download settings</a>
+    </section>
+
+    <section class="panel" aria-labelledby="restore-title">
+      <h2 id="restore-title" data-text="restoreTitle">Restore settings</h2>
+      <p id="restore-help" data-text="restoreHelp">Choose a CoPlay backup file. Restored settings replace their current values on the head unit.</p>
+      <form id="restore-form">
+        <div class="file-picker">
+          <input id="backup-file" type="file" aria-label="Choose backup file" aria-describedby="restore-help">
+          <span data-text="choose" aria-hidden="true">Choose backup file</span>
+          <span id="file-name" aria-hidden="true"></span>
+        </div>
+        <button id="restore-button" class="action" type="submit" data-text="restore" disabled>Restore from file</button>
+      </form>
+      <p id="restore-status" role="status"></p>
+    </section>
+
+    <section class="panel" id="report" aria-labelledby="report-title">
+      <h2 id="report-title" data-text="reportTitle">Diagnostics</h2>
+      <a class="action" href="report" data-text="report">Download report</a>
+    </section>
+  </main>
+
+  <script>
+    const messages = {
+      en: {
+        title: "Settings backup", language: "Language",
+        keepOpen: "Keep this screen open on the head unit until the transfer finishes.",
+        saveTitle: "Save a backup", save: "Download settings",
+        restoreTitle: "Restore settings", choose: "Choose backup file", restore: "Restore from file",
+        restoreHelp: "Choose a CoPlay backup file. Restored settings replace their current values on the head unit.",
+        reportTitle: "Diagnostics", report: "Download report",
+        restoring: "Restoring settings…",
+        invalid: "This file is not a CoPlay settings backup.",
+        summary: "Restored {0} settings. Skipped {1}.",
+        failed: "Could not restore settings. Check that the backup screen is still open on the head unit and try again.",
+      },
+      "zh-CN": {
+        title: "设置备份", language: "语言",
+        keepOpen: "传输完成前，请在车机上保持此页面开启。",
+        saveTitle: "保存备份", save: "下载设置",
+        restoreTitle: "恢复设置", choose: "选择备份文件", restore: "从文件恢复",
+        restoreHelp: "选择 CoPlay 备份文件。恢复的设置会覆盖车机上的当前值。",
+        reportTitle: "诊断", report: "下载报告",
+        restoring: "正在恢复设置…",
+        invalid: "这不是 CoPlay 设置备份文件。",
+        summary: "已恢复 {0} 项设置，跳过 {1} 项。",
+        failed: "无法恢复设置。请确认车机上的备份页面仍然开启，再重试。",
+      },
+      "zh-TW": {
+        title: "設定備份", language: "語言",
+        keepOpen: "傳輸完成前，請在車機上保持此頁面開啟。",
+        saveTitle: "儲存備份", save: "下載設定",
+        restoreTitle: "還原設定", choose: "選擇備份檔案", restore: "從檔案還原",
+        restoreHelp: "選擇 CoPlay 備份檔案。還原的設定會覆蓋車機上的目前值。",
+        reportTitle: "診斷", report: "下載報告",
+        restoring: "正在還原設定…",
+        invalid: "這不是 CoPlay 設定備份檔。",
+        summary: "已還原 {0} 項設定，略過 {1} 項。",
+        failed: "無法還原設定。請確認車機上的備份頁面仍然開啟，再重試。",
+      },
+    };
+
+    const pageUrl = new URL(location.href);
+    const language = document.querySelector("#language");
+    const file = document.querySelector("#backup-file");
+    const fileName = document.querySelector("#file-name");
+    const form = document.querySelector("#restore-form");
+    const submit = document.querySelector("#restore-button");
+    const status = document.querySelector("#restore-status");
+    const requestedLanguage = pageUrl.searchParams.get("lang");
+    const browserLanguage = navigator.language || "en";
+    language.value = Array.from(language.options).some(option => option.value === requestedLanguage)
+      ? requestedLanguage : /^zh-(hant|tw|hk|mo)\b/i.test(browserLanguage) ? "zh-TW"
+      : /^zh\b/i.test(browserLanguage) ? "zh-CN" : "en";
+    let copy;
+    let currentStatus = ["", []];
+
+    function showStatus(key, values = []) {
+      currentStatus = [key, values];
+      status.textContent = key ? copy[key].replace(/\{(\d+)\}/g, (_, index) => values[index]) : "";
+      status.dataset.error = key === "failed" || key === "invalid";
+    }
+
+    function renderLanguage() {
+      copy = messages[language.value];
+      document.documentElement.lang = language.value;
+      document.title = "CoPlay · " + copy.title;
+      language.setAttribute("aria-label", copy.language);
+      file.setAttribute("aria-label", copy.choose);
+      for (const element of document.querySelectorAll("[data-text]")) {
+        element.textContent = copy[element.dataset.text];
+      }
+      showStatus(...currentStatus);
+    }
+
+    renderLanguage();
+    language.addEventListener("change", () => {
+      const url = new URL(location.href);
+      url.searchParams.set("lang", language.value);
+      history.replaceState(null, "", url);
+      renderLanguage();
+    });
+
+    file.addEventListener("change", () => {
+      const selected = file.files[0];
+      fileName.textContent = selected ? selected.name : "";
+      submit.disabled = file.files.length === 0;
+      showStatus("");
+    });
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const documentFile = file.files[0];
+      if (submit.disabled || !documentFile) return;
+
+      submit.disabled = true;
+      file.disabled = true;
+      showStatus("restoring");
+      try {
+        const response = await fetch("import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: documentFile,
+        });
+        if (!response.ok) throw new Error("Restore request failed");
+        const outcome = await response.json();
+        if (outcome.invalid === true) {
+          showStatus("invalid");
+        } else if (
+          outcome.invalid === false &&
+          Number.isInteger(outcome.applied) && Number.isInteger(outcome.skipped)
+        ) {
+          file.value = "";
+          fileName.textContent = "";
+          showStatus("summary", [outcome.applied, outcome.skipped]);
+        } else {
+          showStatus("failed");
+        }
+      } catch {
+        showStatus("failed");
+      } finally {
+        file.disabled = false;
+        submit.disabled = file.files.length === 0;
+      }
+    });
+  </script>
 </body>
 </html>

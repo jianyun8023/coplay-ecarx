@@ -1,3 +1,20 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M3,4L21,4L21,18L14,18L14,20L10,20L10,18L3,18ZM5,6L5,16L19,16L19,6ZM10,8L16,11L10,14Z" android:fillType="evenOdd" />
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
+  Source: CoPlay launcher artwork in ic_coplay.xml.
+  Changes: Isolated and centered the brand glyph in a 24dp notification icon with white fill.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <group android:translateX="-18" android:translateY="-18">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M49,28 C35,28 26,39 26,54 C26,69 35,80 49,80 C54,80 59,79 63,76 L58,66 C55,68 52,69 49,69 C42,69 38,63 38,54 C38,45 42,39 49,39 C52,39 55,40 58,42 L63,32 C59,29 54,28 49,28 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M61,43 L82,54 L61,65 Z" />
+    </group>
 </vector>

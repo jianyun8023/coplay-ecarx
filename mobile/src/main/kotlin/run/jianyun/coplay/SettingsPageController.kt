@@ -1,780 +1,584 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
 package run.jianyun.coplay
 
-import run.jianyun.coplay.storage.PreferenceFiles
-
-import run.jianyun.coplay.ConnectionDiagnostics.Event as ConnectionTraceEvent
-import run.jianyun.coplay.ConnectionDiagnostics.Source as ConnectionTraceSource
-
-import android.Manifest
 import android.app.AlertDialog
-import android.app.Dialog
-import android.app.TimePickerDialog
-import android.view.Window
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothManager
-import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
-import android.content.res.Configuration
-import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
-import android.media.AudioFormat
-import android.media.AudioTrack
-import android.media.MediaFormat
-import android.net.Uri
-import android.os.Build
-import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
-import android.provider.Settings
-import android.text.util.Linkify
-import android.util.Log
+import android.graphics.Rect
+import android.text.InputType
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.*
-import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.graphics.ColorUtils
-import androidx.core.widget.doAfterTextChanged
-import androidx.core.view.doOnLayout
-import androidx.core.view.WindowCompat
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.children
+import androidx.core.view.doOnLayout
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
-import run.jianyun.coplay.airplay.AirPlayDisplaySettings
-import run.jianyun.coplay.airplay.CarPlayClusterDisplay
-import run.jianyun.coplay.airplay.CarPlayDisplayScale
-import run.jianyun.coplay.airplay.SafeAreaRect
-import run.jianyun.coplay.backup.SettingsBackupCodec
-import run.jianyun.coplay.backup.SettingsBackupEndpoint
-import run.jianyun.coplay.backup.SettingsBackupServer
-import run.jianyun.coplay.backup.SettingsQrCode
-import run.jianyun.coplay.compat.closeCompat
-import run.jianyun.coplay.bluetooth.CarBluetoothProfileGuard
-import run.jianyun.coplay.hud.EcarxHicarControl
-import run.jianyun.coplay.hud.EcarxOutputSettings
-import run.jianyun.coplay.hud.NavigationOutputs
-import run.jianyun.coplay.telecom.PhoneAudioRoute
-import run.jianyun.coplay.telecom.PhoneAudioRouteSettings
-import run.jianyun.coplay.network.CarHotspotConfigRead
-import run.jianyun.coplay.network.CarHotspotConfigWrite
-import run.jianyun.coplay.network.CarHotspotSavedCredentials
-import run.jianyun.coplay.network.CarHotspotSettings
-import run.jianyun.coplay.network.CarHotspotStatus
-import run.jianyun.coplay.network.CarHotspotTethering
-import run.jianyun.coplay.network.CarWifiClientGuard
-import run.jianyun.coplay.network.HotspotCredentials
-import run.jianyun.coplay.network.WifiP2pChannels
-import run.jianyun.coplay.orchestration.ManualHotspotSecurity
-import run.jianyun.coplay.orchestration.CarPlayStartupTimeline
-import run.jianyun.coplay.orchestration.ManualHotspotValidation
-import run.jianyun.coplay.orchestration.MfiTarget
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
-import run.jianyun.coplay.settings.SettingsTheme
-import run.jianyun.coplay.settings.SettingsWidgets
-import run.jianyun.coplay.setup.SetupGuide
-import run.jianyun.coplay.update.BackgroundUpdateScheduler
-import run.jianyun.coplay.update.UpdateAvailability
-import run.jianyun.coplay.update.UpdateMirror
-import run.jianyun.coplay.update.UpdateRelease
-import run.jianyun.coplay.glance.CarPlayGlance
-import run.jianyun.coplay.feature.DiagnosticsReportFormatter
-import run.jianyun.coplay.feature.CoPlayFormatters
-import run.jianyun.coplay.app.AppServices
-import run.jianyun.coplay.ui.home.HomeVehicleController
-import run.jianyun.coplay.ui.overlay.OverlaySliderRow
-import run.jianyun.coplay.iap2.message.LaneGuidanceLane
-import run.jianyun.coplay.ui.components.CockpitAmbientGlowView
-import run.jianyun.coplay.ui.components.CockpitHeroMedallionView
-import run.jianyun.coplay.ui.components.CoPlayArtwork
-import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
-import run.jianyun.coplay.ui.home.MediaCard
-import run.jianyun.coplay.ui.home.NavigationCard
-import run.jianyun.coplay.ui.home.VehicleCard
-import run.jianyun.coplay.ui.home.HomeVehicleMetric
-import run.jianyun.coplay.ui.home.HomeVehicleMetricPickerDialog
-import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
-import run.jianyun.coplay.ui.home.wrapHomeMaterialContext
-import run.jianyun.coplay.ui.settings.MaxWidthSettingsContainer
-import run.jianyun.coplay.ui.settings.SettingsShell
-import run.jianyun.coplay.ui.components.AutomotiveText
-import run.jianyun.coplay.ui.components.applyAutomotiveText
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.ui.components.AutomotiveText
+import run.jianyun.coplay.ui.components.CoPlayArtwork
+import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
+import run.jianyun.coplay.ui.components.CoPlayUiTokens as Ui
+import run.jianyun.coplay.ui.components.applyAutomotiveText
+import run.jianyun.coplay.ui.home.HomeKit
+import run.jianyun.coplay.ui.settings.SettingsShell
+import run.jianyun.coplay.ui.tokens.CoPlayTokens
 
-    internal fun CoPlayActivity.expandedSettingsShell(header: View, categoryScroll: ScrollView) = SettingsShell(
-        context = this,
-        palette = palette,
-        header = header,
-        reconnect = reconnectBar(),
-        destinations = settingsRail(),
-        pane = categoryScroll,
-        railHeightChanged = ::fitSettingsRail,
-        railFooter = settingsRailFooter(),
-    ).also { settingsState.settingsRailScroll = it.rail }
+internal data class SettingsSearchResult(val title: String, val category: SettingsCategory)
 
-    internal fun CoPlayActivity.settingsRailFooter(): View = column().apply {
-        setPadding(dp(12), dp(10), dp(12), dp(12))
-        val pill = row().apply {
+internal fun CoPlayActivity.expandedSettingsShell(header: View, categoryScroll: ScrollView): SettingsShell {
+    val shell = SettingsShell(this, palette, header, reconnectBar(), settingsRail(), categoryScroll,
+        ::fitSettingsRail, settingsRailFooter())
+    settingsState.settingsRailScroll = shell.rail
+    return shell
+}
+
+internal fun CoPlayActivity.settingsRailFooter(): View {
+    val footer = row()
+    val inset = dp(Ui.AUTOMOTIVE_INSET_DP)
+    footer.setPaddingRelative(inset, dp(Ui.COMPACT_GAP_DP), inset, dp(Ui.COMPACT_GAP_DP))
+    footer.minimumHeight = dp(Ui.HIT_TARGET_DP)
+    footer.gravity = Gravity.CENTER_VERTICAL
+    val diameter = dp(CoPlayTokens.Size.statusDot)
+    val dot = HomeKit.statusDot(this, MUTED)
+    footer.addView(dot, LinearLayout.LayoutParams(diameter, diameter))
+    val title = settingsLabel("", AutomotiveText.STATUS)
+    val detail = settingsLabel("", AutomotiveText.DETAIL, MUTED)
+    footer.addView(column().apply {
+        addView(title)
+        addView(detail)
+    }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(Ui.COMPACT_GAP_DP) })
+    val chevron = HomeKit.chevron(this, palette)
+    footer.addView(chevron)
+    footer.foreground = focusRing(Ui.AUTOMOTIVE_CONTROL_RADIUS_DP)
+    footer.setOnClickListener { openProjection() }
+    settingsState.railFooterCard = footer
+    settingsState.railStatusText = title
+    settingsState.railStatusSubText = detail
+    settingsState.railStatusChevron = chevron
+    settingsState.railStatusDot = dot
+    return footer
+}
+
+internal fun CoPlayActivity.settingsRail(): LinearLayout = column().apply {
+    val spacing = settingsState.settingsRailSpacing
+    SettingsInformationArchitecture.primaryCategories.forEachIndexed { position, category ->
+        addView(settingsRailDestination(category), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+            if (position != 0) topMargin = dp(spacing.gapDp)
+        })
+    }
+}
+
+internal fun CoPlayActivity.settingsRailDestinations(): ViewGroup? {
+    val wrapper = settingsState.settingsRailScroll?.getChildAt(0) as? ViewGroup
+    return wrapper?.getChildAt(0) as? ViewGroup
+}
+
+internal fun CoPlayActivity.fitSettingsRail(heightPx: Int) {
+    val destinations = settingsRailDestinations() ?: return
+    val available = heightPx / resources.displayMetrics.density
+    val spacing = SettingsLayoutPolicy.railSpacing(available, destinations.childCount)
+    settingsState.settingsRailSpacing = spacing
+    destinations.children.forEachIndexed { index, item ->
+        item.minimumHeight = dp(spacing.itemDp)
+        val lp = item.layoutParams as LinearLayout.LayoutParams
+        val gap = if (index > 0) dp(spacing.gapDp) else 0
+        if (lp.topMargin != gap) {
+            lp.topMargin = gap
+            item.layoutParams = lp
+        }
+    }
+}
+
+internal fun CoPlayActivity.settingsRailDestination(category: SettingsCategory): View {
+    val name = settingsCategoryTitle(category)
+    val selected = category == settingsCategory
+    val color = if (selected) ACCENT else TEXT
+    return row().apply {
+        isSelected = selected
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(settingsState.settingsRailSpacing.itemDp)
+        isFocusable = true
+        contentDescription = getString(R.string.settings_open_category, name)
+        background = CoPlaySurfaceViews.automotiveRipple(context, palette,
+            if (selected) RAIL_SELECTED else Color.TRANSPARENT, if (selected) RAIL_SELECTED_BORDER else null)
+        foreground = focusRing(Ui.AUTOMOTIVE_CONTROL_RADIUS_DP)
+        val marker = View(context).apply {
+            background = CoPlaySurfaceViews.surfaceDrawable(context, color, null, CoPlayTokens.Radius.pill)
+            visibility = if (selected) View.VISIBLE else View.INVISIBLE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        addView(marker, LinearLayout.LayoutParams(dp(CoPlayTokens.Border.focusWidth), dp(Ui.ACTION_ICON_DP)).apply {
+            marginStart = dp(Ui.COMPACT_GAP_DP)
+            marginEnd = dp(Ui.CONTROL_GAP_DP)
+        })
+        addView(HomeKit.icon(context, settingsCategoryIcon(category), Ui.INLINE_ICON_DP, color))
+        addView(settingsLabel(name, AutomotiveText.CATEGORY, color), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+            marginStart = dp(Ui.CONTROL_GAP_DP)
+            marginEnd = dp(Ui.COMPACT_GAP_DP)
+        })
+        setOnClickListener { openSettingsCategory(category) }
+    }
+}
+
+internal fun CoPlayActivity.settingsCategoryIcon(category: SettingsCategory): Int =
+    SettingsCategoryPresentation.iconRes(category)
+
+internal fun CoPlayActivity.settingsCategoryTitle(category: SettingsCategory): String =
+    getString(SettingsCategoryPresentation.titleRes(category))
+
+internal fun CoPlayActivity.settingsCategoryContent(content: LinearLayout) =
+    renderSettingsCategory(settingsCategory, content)
+
+private fun CoPlayActivity.renderSettingsCategory(category: SettingsCategory, content: LinearLayout) {
+    when (category) {
+        SettingsCategory.OVERVIEW, SettingsCategory.CONNECTION -> connectionSettings(content)
+        SettingsCategory.DISPLAY -> displaySettings(content)
+        SettingsCategory.NAVIGATION -> navigationSettings(content)
+        SettingsCategory.AUDIO -> audioSettings(content)
+        SettingsCategory.VEHICLE -> vehicleSettings(content)
+        SettingsCategory.DIAGNOSTICS -> diagnosticsSettings(content)
+        SettingsCategory.ABOUT -> about(content)
+        SettingsCategory.ADVANCED -> advancedSettings(content)
+        SettingsCategory.LANGUAGE -> categorySections(category, content)
+    }
+}
+
+private fun CoPlayActivity.categorySections(category: SettingsCategory, content: LinearLayout) {
+    settingsPageTitle(content, settingsCategoryTitle(category))
+    renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(category))
+}
+
+internal fun CoPlayActivity.openSettingsCategory(category: SettingsCategory) {
+    clearSettingsSearchState()
+    coordinator.openSettings(category)
+    render()
+}
+
+internal fun CoPlayActivity.settingsPageTitle(content: LinearLayout, title: String) {
+    val heading = settingsLabel(title, AutomotiveText.PAGE_TITLE)
+    ViewCompat.setAccessibilityHeading(heading, true)
+    content.addView(heading, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+        bottomMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP)
+    })
+}
+
+internal fun CoPlayActivity.displaySettings(content: LinearLayout) = categorySections(SettingsCategory.DISPLAY, content)
+internal fun CoPlayActivity.audioSettings(content: LinearLayout) = categorySections(SettingsCategory.AUDIO, content)
+internal fun CoPlayActivity.vehicleSettings(content: LinearLayout) = categorySections(SettingsCategory.VEHICLE, content)
+internal fun CoPlayActivity.navigationSettings(content: LinearLayout) = categorySections(SettingsCategory.NAVIGATION, content)
+internal fun CoPlayActivity.diagnosticsSettings(content: LinearLayout) = categorySections(SettingsCategory.DIAGNOSTICS, content)
+
+internal fun CoPlayActivity.nightModeChoices() = carPlayNightModeChoices(AirPlayPersistence.isEcarxHeadUnit(this))
+
+internal fun CoPlayActivity.nightModeLabels(modes: List<CarPlayNightMode>): List<String> = modes.map {
+    getString(when (it) {
+        CarPlayNightMode.SYSTEM -> R.string.carplay_night_system
+        CarPlayNightMode.VEHICLE -> R.string.carplay_night_vehicle
+        CarPlayNightMode.AMBIENT -> R.string.carplay_night_ambient
+        CarPlayNightMode.SCHEDULE -> R.string.carplay_night_schedule
+        CarPlayNightMode.DAY -> R.string.carplay_night_day
+        CarPlayNightMode.NIGHT -> R.string.carplay_night_night
+    })
+}
+
+internal fun CoPlayActivity.currentReadiness(): SettingsReadiness = SettingsReadiness.of(
+    setupError = setupError != null,
+    active = CarPlayBackgroundSession.active,
+    running = CarPlayBackgroundSession.hasSession(),
+    wireless = AirPlayPersistence.loadWirelessEnabled(this),
+    phoneChosen = CoPlayPreferences.phoneAddress(this) != null,
+    hotspotSetupNeeded = AirPlayPersistence.loadWirelessHotspotMode(this) == WirelessHotspotMode.MANUAL && carHotspotDetailsMissing(),
+)
+
+internal fun CoPlayActivity.connectionSettings(content: LinearLayout) {
+    settingsPageTitle(content, settingsCategoryTitle(SettingsCategory.CONNECTION))
+    val panel = card()
+    content.addView(panel, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+        bottomMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP)
+    })
+    settingsState.readinessCard = panel
+    settingsState.renderedReadiness = null
+    refreshReadiness()
+    renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.CONNECTION))
+}
+
+internal fun CoPlayActivity.refreshReadiness() {
+    val panel = settingsState.readinessCard ?: return
+    val state = currentReadiness()
+    if (settingsState.renderedReadiness == state) return
+    settingsState.renderedReadiness = state
+    val heading = when (state) {
+        SettingsReadiness.SETUP_ERROR, SettingsReadiness.HOTSPOT_SETUP -> R.string.setup_needs_attention
+        SettingsReadiness.CONNECTED -> R.string.carplay_connected
+        SettingsReadiness.CONNECTING -> R.string.connecting_to_your_iphone
+        SettingsReadiness.CHOOSE_IPHONE -> R.string.settings_choose_iphone_title
+        SettingsReadiness.READY_USB, SettingsReadiness.READY_WIRELESS -> R.string.ready
+    }
+    val description = when (state) {
+        SettingsReadiness.SETUP_ERROR -> setupError.orEmpty()
+        SettingsReadiness.CHOOSE_IPHONE -> getString(R.string.settings_choose_iphone_description)
+        SettingsReadiness.HOTSPOT_SETUP -> getString(R.string.save_the_name_and_password_from_the_car_s_hotspot_settings)
+        SettingsReadiness.CONNECTED -> getString(R.string.settings_ready_connected)
+        SettingsReadiness.CONNECTING -> getString(R.string.settings_connecting_description)
+        SettingsReadiness.READY_WIRELESS -> getString(R.string.settings_ready_wireless, CoPlayPreferences.phoneName(this))
+        SettingsReadiness.READY_USB -> getString(R.string.settings_ready_usb)
+    }
+    val line = row().apply { gravity = Gravity.CENTER_VERTICAL }
+    val copy = column().apply {
+        addView(settingsLabel(getString(heading), AutomotiveText.STATUS, if (state.needsAction) WARNING else READY))
+        addView(settingsLabel(description, AutomotiveText.BODY, palette.automotiveSecondaryText),
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(Ui.COMPACT_GAP_DP) })
+    }
+    line.addView(copy, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+    val action = when (state) {
+        SettingsReadiness.SETUP_ERROR -> actionButton(getString(R.string.settings_mfi_identity_import), true) {
+            pendingMfiIdentityFile = null
+            chooseMfiIdentityFiles()
+        }
+        SettingsReadiness.CHOOSE_IPHONE -> actionButton(getString(R.string.settings_choose_iphone_action), true, ::choosePhone)
+        else -> null
+    }
+    action?.let {
+        it.applyAutomotiveStyle(palette, header = true)
+        line.addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(Ui.CONTROL_GAP_DP) })
+    }
+    panel.removeAllViews()
+    panel.addView(line)
+    if (state != SettingsReadiness.CHOOSE_IPHONE) {
+        val picker = button(chooseIphoneTitle(), false, ::choosePhone)
+        picker.applyAutomotiveStyle(palette)
+        panel.addView(picker, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(Ui.CONTROL_GAP_DP) })
+    }
+}
+
+internal fun CoPlayActivity.showPermissionCheck() {
+    val rows = column()
+    val inset = dp(Ui.AUTOMOTIVE_INSET_DP)
+    rows.setPaddingRelative(inset, dp(Ui.CONTROL_GAP_DP), inset, dp(Ui.CONTROL_GAP_DP))
+    fun entry(name: String, status: Int, good: Boolean) {
+        rows.addView(row().apply {
+            minimumHeight = dp(Ui.ROW_MIN_HEIGHT_DP)
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(CoPlayUiTokens.HIT_TARGET_DP)
-            setPadding(dp(14), dp(10), dp(12), dp(10))
-            foreground = focusRing(12)
-            val dot = View(this@settingsRailFooter).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(MUTED)
-                }
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }.also { settingsState.railStatusDot = it }
-            val textCol = column().apply {
-                val primary = settingsLabel(getString(R.string.settings_rail_status_standby), AutomotiveText.STATUS, palette.automotiveSecondaryText).also { settingsState.railStatusText = it }
-                val sub = settingsLabel("", AutomotiveText.DETAIL, palette.automotiveSecondaryText).apply {
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    visibility = View.GONE
-                }.also { settingsState.railStatusSubText = it }
-                addView(primary)
-                addView(sub)
-            }
-            val chevron = ImageView(this@settingsRailFooter).apply {
-                setImageResource(R.drawable.ic_dp_chevron)
-                imageTintList = ColorStateList.valueOf(READY)
-                visibility = View.GONE
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }.also { settingsState.railStatusChevron = it }
-            addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(10) })
-            addView(textCol, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(chevron, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginStart = dp(6) })
-            setOnClickListener {
-                if (CarPlayBackgroundSession.hasSession()) openProjection()
-            }
-        }.also { settingsState.railFooterCard = it }
-        addView(pill, LinearLayout.LayoutParams(-1, -2))
-    }
-
-    internal fun CoPlayActivity.settingsRail(): LinearLayout = column().apply {
-        if (!isExpandedSettingsLayout) {
-            background = CoPlayArtwork.cardSurface(this@settingsRail, palette)
-            setPaddingRelative(dp(CoPlayUiTokens.CONTROL_GAP_DP), dp(CoPlayUiTokens.CONTROL_GAP_DP),
-                dp(CoPlayUiTokens.CONTROL_GAP_DP), dp(CoPlayUiTokens.CONTROL_GAP_DP))
-        }
-        val categories = SettingsInformationArchitecture.primaryCategories
-        categories.forEachIndexed { index, category ->
-            addView(settingsRailDestination(category).apply {
-                minimumHeight = dp(settingsState.settingsRailSpacing.itemDp)
-            }, LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = if (index == categories.lastIndex) 0 else dp(settingsState.settingsRailSpacing.gapDp)
-            })
-        }
-    }
-
-    internal fun CoPlayActivity.settingsRailDestinations(): ViewGroup? =
-        ((settingsState.settingsRailScroll?.getChildAt(0) as? ViewGroup)?.getChildAt(0)) as? ViewGroup
-
-    /** Use the measured viewport; preserve the hit targets and scroll if the labels need more room. */
-    internal fun CoPlayActivity.fitSettingsRail(heightPx: Int) {
-        val destinations = settingsRailDestinations() ?: return
-        val spacing = SettingsLayoutPolicy.railSpacing(heightPx / resources.displayMetrics.density, destinations.childCount)
-        if (spacing == settingsState.settingsRailSpacing) return
-        settingsState.settingsRailSpacing = spacing
-        for (index in 0 until destinations.childCount) {
-            val destination = destinations.getChildAt(index)
-            destination.minimumHeight = dp(spacing.itemDp)
-            destination.layoutParams = (destination.layoutParams as LinearLayout.LayoutParams).apply {
-                bottomMargin = if (index == destinations.childCount - 1) 0 else dp(spacing.gapDp)
-            }
-        }
-    }
-
-    internal fun CoPlayActivity.settingsRailDestination(category: SettingsCategory): View {
-        val selected = settingsCategory == category || category == SettingsCategory.ABOUT &&
-            settingsCategory in setOf(SettingsCategory.ADVANCED, SettingsCategory.DIAGNOSTICS, SettingsCategory.LANGUAGE)
-        val title = settingsCategoryTitle(category)
-        return row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            isFocusable = true
-            isSelected = selected
-            foreground = focusRing(CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
-            contentDescription = getString(R.string.settings_open_category, title)
-            background = CoPlaySurfaceViews.automotiveRipple(this@settingsRailDestination, palette,
-                fill = if (selected) palette.accentSoft else Color.TRANSPARENT,
-                stroke = if (selected) palette.railSelectedOutline else null)
-            val gap = dp(CoPlayUiTokens.CONTROL_GAP_DP)
-            val verticalPadding = dp(CoPlayUiTokens.COMPACT_GAP_DP)
-            setPaddingRelative(verticalPadding, verticalPadding, gap, verticalPadding)
-            addView(View(this@settingsRailDestination).apply {
-                background = GradientDrawable().apply {
-                    setColor(if (selected) ACCENT else Color.TRANSPARENT)
-                    cornerRadius = dp(2).toFloat()
-                }
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(4), dp(34)).apply { marginEnd = gap })
-            val iconSize = dp(CoPlayUiTokens.INLINE_ICON_DP)
-            addView(ImageView(this@settingsRailDestination).apply {
-                setImageResource(settingsCategoryIcon(category))
-                imageTintList = ColorStateList.valueOf(if (selected) ACCENT else TEXT)
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = gap })
-            addView(settingsLabel(title, AutomotiveText.CATEGORY, if (selected) ACCENT else TEXT).apply {
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            setOnClickListener { openSettingsCategory(category) }
-        }
-    }
-
-    internal fun CoPlayActivity.settingsCategoryIcon(category: SettingsCategory): Int =
-        SettingsCategoryPresentation.iconRes(category)
-
-    internal fun CoPlayActivity.settingsCategoryTitle(category: SettingsCategory): String =
-        getString(SettingsCategoryPresentation.titleRes(category))
-
-    internal fun CoPlayActivity.settingsCategoryContent(content: LinearLayout) {
-        when (settingsCategory) {
-            SettingsCategory.OVERVIEW -> connectionSettings(content)
-            SettingsCategory.CONNECTION -> connectionSettings(content)
-            SettingsCategory.DISPLAY -> displaySettings(content)
-            SettingsCategory.AUDIO -> audioSettings(content)
-            SettingsCategory.NAVIGATION -> navigationSettings(content)
-            SettingsCategory.VEHICLE -> vehicleSettings(content)
-            SettingsCategory.DIAGNOSTICS -> diagnosticsSettings(content)
-            SettingsCategory.ADVANCED -> advancedSettings(content)
-            SettingsCategory.LANGUAGE -> {
-                settingsPageTitle(content, getString(R.string.language_section_title))
-                renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.LANGUAGE))
-            }
-            SettingsCategory.ABOUT -> about(content)
-        }
-    }
-
-    internal fun CoPlayActivity.currentReadiness() = SettingsReadiness.of(
-        setupError = setupError != null,
-        active = CarPlayBackgroundSession.active,
-        running = CarPlayBackgroundSession.hasSession(),
-        wireless = AirPlayPersistence.loadWirelessEnabled(this),
-        phoneChosen = CoPlayPreferences.phoneAddress(this) != null,
-        hotspotSetupNeeded = AirPlayPersistence.loadWirelessHotspotMode(this) == WirelessHotspotMode.MANUAL &&
-            carHotspotDetailsMissing(),
-    )
-
-    internal fun CoPlayActivity.refreshReadiness() {
-        val card = settingsState.readinessCard ?: return
-        val state = currentReadiness()
-        if (state == settingsState.renderedReadiness) return
-        settingsState.renderedReadiness = state
-        card.removeAllViews()
-        val title = getString(when (state) {
-            SettingsReadiness.SETUP_ERROR, SettingsReadiness.HOTSPOT_SETUP -> R.string.setup_needs_attention
-            SettingsReadiness.CONNECTED -> R.string.carplay_connected
-            SettingsReadiness.CONNECTING -> R.string.connecting_to_your_iphone
-            SettingsReadiness.CHOOSE_IPHONE -> R.string.settings_choose_iphone_title
-            SettingsReadiness.READY_WIRELESS, SettingsReadiness.READY_USB -> R.string.ready
-        })
-        val detail = when (state) {
-            SettingsReadiness.SETUP_ERROR -> setupError.orEmpty()
-            SettingsReadiness.HOTSPOT_SETUP -> getString(R.string.save_the_name_and_password_from_the_car_s_hotspot_settings)
-            SettingsReadiness.CONNECTED -> getString(R.string.settings_ready_connected)
-            SettingsReadiness.CONNECTING -> getString(R.string.settings_connecting_description)
-            SettingsReadiness.CHOOSE_IPHONE -> getString(R.string.settings_choose_iphone_description)
-            SettingsReadiness.READY_WIRELESS -> getString(R.string.settings_ready_wireless, CoPlayPreferences.phoneName(this))
-            SettingsReadiness.READY_USB -> getString(R.string.settings_ready_usb)
-        }
-        val tint = when {
-            state.needsAction -> WARNING
-            state == SettingsReadiness.CONNECTED -> READY
-            else -> TEXT
-        }
-        val bannerRow = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        val textCol = column()
-        textCol.addView(settingsLabel(title, AutomotiveText.STATUS, tint))
-        textCol.addView(settingsLabel(detail, AutomotiveText.BODY, palette.automotiveSecondaryText).apply {
-            setPadding(0, dp(CoPlayUiTokens.COMPACT_GAP_DP), 0, 0)
-        })
-        bannerRow.addView(textCol, LinearLayout.LayoutParams(0, -2, 1f))
-        val action = when (state) {
-            SettingsReadiness.CHOOSE_IPHONE -> button(getString(R.string.settings_choose_iphone_action), true) {
-                choosePhone()
-            }
-            SettingsReadiness.SETUP_ERROR -> button(getString(R.string.settings_mfi_identity_import), true) {
-                pendingMfiIdentityFile = null
-                chooseMfiIdentityFiles()
-            }
-            else -> null
-        }
-        action?.let { btn ->
-            btn.applyAutomotiveStyle(palette, header = true)
-            bannerRow.addView(
-                btn,
-                LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(CoPlayUiTokens.AUTOMOTIVE_GAP_DP) },
-            )
-        }
-        card.addView(bannerRow)
-        if (state != SettingsReadiness.CHOOSE_IPHONE) {
-            val phone = button(chooseIphoneTitle(), false) { choosePhone() }.apply {
-                applyAutomotiveStyle(palette)
-            }
-            card.addView(phone, LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP)
-            })
-        }
-    }
-
-    internal fun CoPlayActivity.openSettingsCategory(category: SettingsCategory) {
-        setSearchKeyboard(settingsState.settingsSearchBox, false)
-        clearSettingsSearchState()
-        settingsCategory = category
-        render()
-    }
-
-    internal fun CoPlayActivity.settingsPageTitle(content: LinearLayout, title: String) {
-        content.addView(settingsLabel(title, AutomotiveText.PAGE_TITLE).apply {
-            ViewCompat.setAccessibilityHeading(this, true)
-        })
-        content.addView(space(CoPlayUiTokens.AUTOMOTIVE_INSET_DP))
-    }
-
-    internal fun CoPlayActivity.connectionSettings(content: LinearLayout) {
-        settingsPageTitle(content, getString(R.string.connection))
-        val readiness = card()
-        settingsState.readinessCard = readiness
-        settingsState.renderedReadiness = null
-        refreshReadiness()
-        content.addView(readiness, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP) })
-        renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.CONNECTION))
-    }
-
-    internal fun CoPlayActivity.displaySettings(content: LinearLayout) {
-        settingsPageTitle(content, getString(R.string.settings_display))
-        renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.DISPLAY))
-    }
-
-    internal fun CoPlayActivity.nightModeChoices() = carPlayNightModeChoices(AirPlayPersistence.isEcarxHeadUnit(this))
-
-    internal fun CoPlayActivity.nightModeLabels(modes: List<CarPlayNightMode>) = modes.map { mode ->
-        getString(when (mode) {
-            CarPlayNightMode.SYSTEM -> R.string.carplay_night_system
-            CarPlayNightMode.AMBIENT -> R.string.carplay_night_ambient
-            CarPlayNightMode.VEHICLE -> R.string.carplay_night_vehicle
-            CarPlayNightMode.DAY -> R.string.carplay_night_day
-            CarPlayNightMode.NIGHT -> R.string.carplay_night_night
-            CarPlayNightMode.SCHEDULE -> R.string.carplay_night_schedule
+            addView(settingsLabel(name, AutomotiveText.DETAIL), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(settingsLabel(getString(status), AutomotiveText.DETAIL, if (good) READY else MUTED))
         })
     }
-
-    internal fun CoPlayActivity.audioSettings(content: LinearLayout) {
-        settingsPageTitle(content, getString(R.string.audio))
-        renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.AUDIO))
-    }
-
-    internal fun CoPlayActivity.navigationSettings(content: LinearLayout) {
-        settingsPageTitle(content, getString(R.string.settings_navigation_cluster))
-        renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.NAVIGATION))
-    }
-
-    internal fun CoPlayActivity.vehicleSettings(content: LinearLayout) {
-        settingsPageTitle(content, getString(R.string.settings_vehicle_controls))
-        renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.VEHICLE))
-    }
-
-    internal fun CoPlayActivity.diagnosticsSettings(content: LinearLayout) {
-        settingsPageTitle(content, getString(R.string.diagnostics))
-        renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.DIAGNOSTICS))
-    }
-
-    internal fun CoPlayActivity.showPermissionCheck() {
-        val body = column().apply { setPadding(dp(CoPlayActivity.GROUP_GAP_DP), dp(CoPlayActivity.CONTROL_GAP_DP), dp(CoPlayActivity.GROUP_GAP_DP), dp(CoPlayActivity.CONTROL_GAP_DP)) }
-        fun refresh() {
-            body.removeAllViews()
-            fun row(title: String, value: String, color: Int) {
-                body.addView(LinearLayout(this).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(CoPlayActivity.NOTE_LINE_GAP_DP), 0, dp(CoPlayActivity.NOTE_LINE_GAP_DP))
-                    addView(label(title, 16, TEXT), LinearLayout.LayoutParams(0, -2, 1f))
-                    addView(label(value, 16, color), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(CoPlayActivity.SETTINGS_CONTROL_INSET_DP) })
-                })
+    fun access(name: Int, granted: Boolean) = entry(getString(name),
+        if (granted) R.string.settings_permission_granted else R.string.settings_permission_denied, granted)
+    fun refresh() {
+        val snapshot = PermissionDiagnosticSnapshot.read(this)
+        rows.removeAllViews()
+        rows.addView(settingsLabel(getString(R.string.settings_permission_uid, snapshot.uid), AutomotiveText.STATUS))
+        val signed = snapshot.signature == PackageManager.SIGNATURE_MATCH
+        entry(getString(R.string.settings_permission_signature),
+            if (signed) R.string.settings_permission_signature_match else R.string.settings_permission_signature_mismatch, signed)
+        rows.addView(settingsLabel(getString(R.string.settings_permission_access), AutomotiveText.SECTION_TITLE))
+        for ((key, granted) in snapshot.access) {
+            val name = when (key) {
+                UsbPermissionSetup.Permission.USAGE -> R.string.settings_permission_usage
+                UsbPermissionSetup.Permission.OVERLAY -> R.string.settings_permission_overlay
+                UsbPermissionSetup.Permission.ACCESSIBILITY -> R.string.settings_permission_usb_service
             }
-            fun access(title: Int, granted: Boolean) = row(getString(title),
-                getString(if (granted) R.string.settings_permission_granted else R.string.settings_permission_denied),
-                if (granted) READY else WARNING)
-            val snapshot = PermissionDiagnosticSnapshot.read(this)
-            body.addView(label(getString(R.string.settings_permission_uid, snapshot.uid), 14, MUTED))
-            val signature = when (snapshot.signature) {
-                PackageManager.SIGNATURE_MATCH -> R.string.settings_permission_signature_match
-                PackageManager.SIGNATURE_UNKNOWN_PACKAGE -> R.string.settings_permission_unknown
-                else -> R.string.settings_permission_signature_mismatch
-            }
-            row(getString(R.string.settings_permission_signature), getString(signature),
-                if (snapshot.signature == PackageManager.SIGNATURE_MATCH) READY else WARNING)
-            body.addView(label(getString(R.string.settings_permission_access), 18, TEXT).apply { setPadding(0, dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP), 0, dp(CoPlayActivity.NOTE_ATTACH_GAP_DP)) })
-            snapshot.access.forEach { (permission, granted) ->
-                access(when (permission) {
-                    UsbPermissionSetup.Permission.ACCESSIBILITY -> R.string.settings_permission_usb_service
-                    UsbPermissionSetup.Permission.USAGE -> R.string.settings_permission_usage
-                    UsbPermissionSetup.Permission.OVERLAY -> R.string.settings_permission_overlay
-                }, granted)
-            }
-            access(R.string.settings_permission_wheel_service, snapshot.wheelAllowed)
-            row(getString(R.string.settings_permission_wheel_connection),
-                getString(if (snapshot.wheelConnected) R.string.settings_permission_connected else R.string.settings_permission_disconnected),
-                if (snapshot.wheelConnected) READY else MUTED)
-            body.addView(label(getString(R.string.settings_permission_manifest), 18, TEXT).apply { setPadding(0, dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP), 0, dp(CoPlayActivity.NOTE_ATTACH_GAP_DP)) })
-            snapshot.permissions.forEach { permission ->
-                val status = when (permission.state) {
-                    PermissionDiagnosticSnapshot.State.GRANTED -> R.string.settings_permission_granted
-                    PermissionDiagnosticSnapshot.State.DENIED -> R.string.settings_permission_denied
-                    PermissionDiagnosticSnapshot.State.UNAVAILABLE -> R.string.settings_permission_unavailable
-                    PermissionDiagnosticSnapshot.State.UNKNOWN -> R.string.settings_permission_unknown
-                }
-                val color = when (permission.state) {
-                    PermissionDiagnosticSnapshot.State.GRANTED -> READY
-                    PermissionDiagnosticSnapshot.State.DENIED, PermissionDiagnosticSnapshot.State.UNKNOWN -> WARNING
-                    PermissionDiagnosticSnapshot.State.UNAVAILABLE -> MUTED
-                }
-                row(permission.name.removePrefix("android.permission."), getString(status), color)
-            }
+            access(name, granted)
         }
-        refresh()
-        val dialog = appDialogBuilder().setTitle(R.string.settings_permission_check)
-            .setView(ScrollView(appDialogContext()).apply { addView(body) })
-            .setNeutralButton(R.string.settings_permission_refresh, null)
-            .setPositiveButton(R.string.close, null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener { refresh() }
+        access(R.string.settings_permission_wheel_service, snapshot.wheelAllowed)
+        entry(getString(R.string.settings_permission_wheel_connection),
+            if (snapshot.wheelConnected) R.string.settings_permission_connected else R.string.settings_permission_disconnected,
+            snapshot.wheelConnected)
+        rows.addView(settingsLabel(getString(R.string.settings_permission_manifest), AutomotiveText.SECTION_TITLE))
+        for ((name, state) in snapshot.permissions) {
+            entry(name.removePrefix("android.permission."), when (state) {
+                PermissionDiagnosticSnapshot.State.GRANTED -> R.string.settings_permission_granted
+                PermissionDiagnosticSnapshot.State.DENIED -> R.string.settings_permission_denied
+                PermissionDiagnosticSnapshot.State.UNKNOWN -> R.string.settings_permission_unknown
+                PermissionDiagnosticSnapshot.State.UNAVAILABLE -> R.string.settings_permission_unavailable
+            }, state == PermissionDiagnosticSnapshot.State.GRANTED)
         }
-        dialog.show()
     }
+    refresh()
+    val dialog = appDialogBuilder().setTitle(R.string.settings_permission_check)
+        .setView(ScrollView(appDialogContext()).apply { addView(rows) })
+        .setNeutralButton(R.string.settings_permission_refresh, null)
+        .setPositiveButton(R.string.close, null).show()
+    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { refresh() }
+}
 
-    internal data class SettingsSearchResult(val title: String, val category: SettingsCategory)
+internal fun CoPlayActivity.startSettingsSearchIndex() {
+    val state = settingsState
+    if (state.settingsSearchIndex != null || state.settingsSearchJob?.isActive == true) return
+    state.settingsSearchJob = lifecycleScope.launch {
+        state.settingsSearchIndex = buildSettingsSearchIndex()
+        showSettingsSearchResults()
+    }
+}
 
-    // Views stay on main; yield between categories and await their background capability queries.
-    internal suspend fun CoPlayActivity.buildSettingsSearchIndex(): List<SettingsSearchResult> {
-        // Category names first, so a card that only links to a category cannot claim its name.
-        val categories = SettingsInformationArchitecture.primaryCategories
-        val index = categories.associateByTo(linkedMapOf(), ::settingsCategoryTitle)
-        for (category in categories) {
-            val selected = settingsCategory
-            val liveReadiness = settingsState.readinessCard
-            val liveRenderedReadiness = settingsState.renderedReadiness
-            val liveExport = diagnosticsState.exportButton
-            val liveCarButton = carButtonCard
-            val titles = mutableListOf(settingsCategoryTitle(category))
-            val jobs = mutableListOf<Job>()
+internal suspend fun CoPlayActivity.buildSettingsSearchIndex(): List<SettingsSearchResult> {
+    val categories = SettingsInformationArchitecture.primaryCategories
+    val index = linkedMapOf<String, SettingsCategory>()
+    for (category in categories) index[settingsCategoryTitle(category)] = category
+    for (category in categories) {
+        // Each detached page gets one main-loop turn. Restore every live binding before yielding.
+        delay(1)
+        val labels = mutableListOf<String>()
+        val queries = mutableListOf<Job>()
+        try {
+            val previousSink = searchIndexSink
+            val previousJobs = settingsState.searchIndexJobs
+            val readiness = settingsState.readinessCard
+            val shown = settingsState.renderedReadiness
+            val export = diagnosticsState.exportButton
+            val car = carButtonCard
+            val liveHotspot = manualHotspotControls
             try {
-                settingsCategory = category
-                searchIndexSink = titles
-                settingsState.searchIndexJobs = jobs
-                settingsCategoryContent(column())
+                manualHotspotControls = null
+                searchIndexSink = labels
+                settingsState.searchIndexJobs = queries
+                renderSettingsCategory(category, column())
             } finally {
-                searchIndexSink = null
-                settingsState.searchIndexJobs = null
-                settingsCategory = selected
-                settingsState.readinessCard = liveReadiness
-                settingsState.renderedReadiness = liveRenderedReadiness
-                diagnosticsState.exportButton = liveExport
-                carButtonCard = liveCarButton
+                searchIndexSink = previousSink
+                settingsState.searchIndexJobs = previousJobs
+                settingsState.readinessCard = readiness
+                settingsState.renderedReadiness = shown
+                diagnosticsState.exportButton = export
+                carButtonCard = car
+                manualHotspotControls?.close()
+                manualHotspotControls = liveHotspot
             }
-            jobs.joinAll()
-            titles.forEach { index.putIfAbsent(it, category) }
-            delay(16)
-        }
-        return index.map { SettingsSearchResult(it.key, it.value) }
-    }
-
-    internal fun CoPlayActivity.startSettingsSearchIndex() {
-        if (settingsState.settingsSearchIndex != null || settingsState.settingsSearchJob?.isActive == true) return
-        settingsState.settingsSearchJob = lifecycleScope.launch {
-            settingsState.settingsSearchIndex = buildSettingsSearchIndex()
-            showSettingsSearchResults()
+            queries.joinAll()
+            for (label in labels) if (label.isNotBlank()) index.putIfAbsent(label, category)
+        } finally {
+            queries.forEach { it.cancel() }
         }
     }
+    return index.map { (title, category) -> SettingsSearchResult(title, category) }
+}
 
-    internal fun <T> CoPlayActivity.settingsQuery(parent: LinearLayout, read: () -> T, build: (LinearLayout, T) -> Unit) {
-        val target = column()
-        parent.addView(target)
-        val titles = searchIndexSink
-        val job = lifecycleScope.launch {
-            val value = withContext(Dispatchers.IO) { runCatching(read) }.getOrElse {
-                Log.w("CoPlay", "Settings query failed", it)
-                return@launch
-            }
-            val previous = searchIndexSink
-            try {
-                searchIndexSink = titles
-                build(target, value)
-                // The card was normalized before this group existed; give its rows the same gaps.
-                normalizeSpacing(target, isCard = false)
-            } finally {
-                searchIndexSink = previous
-            }
-        }
-        (settingsState.searchIndexJobs ?: settingsState.settingsQueryJobs).add(job)
-    }
-
-    internal fun CoPlayActivity.searchSettings(index: List<SettingsSearchResult>, query: String): List<SettingsSearchResult> {
-        val words = query.trim().lowercase(Locale.getDefault()).split(Regex("\\s+")).filter(String::isNotEmpty)
-        if (words.isEmpty()) return emptyList()
-        return index.filter { result ->
-            val haystack = "${result.title} ${settingsCategoryTitle(result.category)}".lowercase(Locale.getDefault())
-            words.all(haystack::contains)
+internal fun <T> CoPlayActivity.settingsQuery(parent: LinearLayout, read: () -> T, build: (LinearLayout, T) -> Unit) {
+    val slot = column()
+    parent.addView(slot)
+    val sink = searchIndexSink
+    val jobs = settingsState.searchIndexJobs ?: settingsState.settingsQueryJobs
+    val task = lifecycleScope.launch {
+        val value = withContext(Dispatchers.IO) { read() }
+        val previous = searchIndexSink
+        try {
+            searchIndexSink = sink
+            build(slot, value)
+            normalizeSpacing(slot, false)
+        } finally {
+            searchIndexSink = previous
         }
     }
+    jobs.add(task)
+}
 
-    internal fun CoPlayActivity.openSearchResult(result: SettingsSearchResult) {
-        setSearchKeyboard(settingsState.settingsSearchBox, false)
-        clearSettingsSearchState()
-        if (result.category == SettingsCategory.AUDIO) audioTuningExpanded = true
-        if (result.category == SettingsCategory.CONNECTION && listOf(
-                R.string.settings_usb_auto_takeover, R.string.usb_auto_confirm_title, R.string.btn_auto_apply_permissions,
-            ).any { result.title == getString(it) }) usbOptionsExpanded = true
-        openSettingsCategory(result.category)
-        val scroll = settingsState.rootScroll ?: return
-        lifecycleScope.launch {
-            settingsState.settingsQueryJobs.toList().joinAll()
-            if (settingsState.rootScroll !== scroll) return@launch
-            val match = descendants(scroll).filterIsInstance<TextView>().firstOrNull {
-                it.text.toString() == result.title || it.text.startsWith(result.title + VALUE_SEPARATOR)
-            } ?: return@launch
-            val target = generateSequence<View>(match) { it.parent as? View }.firstOrNull { it.isClickable } ?: match
-            scroll.doOnLayout {
-                var top = 0
-                var view: View? = target
-                while (view != null && view !== scroll) { top += view.top; view = view.parent as? View }
-                scroll.smoothScrollTo(0, (top - dp(24)).coerceAtLeast(0))
-                target.requestFocus()
-                target.isPressed = true
-                handler.postDelayed({ target.isPressed = false }, CoPlayActivity.SEARCH_HIGHLIGHT_MILLIS)
-            }
+internal fun CoPlayActivity.searchSettings(index: List<SettingsSearchResult>, query: String): List<SettingsSearchResult> {
+    if (query.isBlank()) return emptyList()
+    val locale = resources.configuration.locales[0]
+    val terms = query.trim().lowercase(locale).split(Regex("\\s+"))
+    return index.filter { result ->
+        val text = (result.title + " " + settingsCategoryTitle(result.category)).lowercase(locale)
+        terms.all(text::contains)
+    }
+}
+
+internal fun CoPlayActivity.descendants(view: View): Sequence<View> = sequence {
+    yield(view)
+    if (view is ViewGroup) for (child in view.children) yieldAll(descendants(child))
+}
+
+internal fun CoPlayActivity.openSearchResult(result: SettingsSearchResult) {
+    val state = settingsState
+    setSearchKeyboard(state.settingsSearchBox, false)
+    if (result.category == SettingsCategory.AUDIO) audioTuningExpanded = true
+    if (result.category == SettingsCategory.CONNECTION && listOf(R.string.settings_usb_auto_takeover,
+            R.string.usb_auto_confirm_title, R.string.btn_auto_apply_permissions).any { getString(it) == result.title }) {
+        usbOptionsExpanded = true
+    }
+    openSettingsCategory(result.category)
+    val scroll = state.rootScroll ?: return
+    val pending = state.settingsQueryJobs.toList()
+    lifecycleScope.launch {
+        pending.joinAll()
+        if (scroll !== state.rootScroll) return@launch
+        val matches = descendants(scroll).filter { view ->
+            val label = (view as? TextView)?.text?.toString()
+            view.contentDescription == result.title || label == result.title || label?.startsWith(result.title + VALUE_SEPARATOR) == true
+        }
+        val target = matches.firstOrNull { it.isClickable }
+            ?: matches.firstOrNull() ?: return@launch
+        for (ancestor in generateSequence(target) { it.parent as? View }) {
+            if (ancestor.visibility == View.GONE) (ancestor.tag as? SettingButton)?.performClick()
+        }
+        val button = generateSequence(target) { it.parent as? View }.takeWhile { it !== scroll }
+            .firstOrNull { it.isClickable } ?: target
+        scroll.doOnLayout {
+            if (scroll !== state.rootScroll) return@doOnLayout
+            val bounds = Rect()
+            button.getDrawingRect(bounds)
+            scroll.offsetDescendantRectToMyCoords(button, bounds)
+            scroll.smoothScrollTo(0, (bounds.top - dp(Ui.CONTROL_GAP_DP)).coerceAtLeast(0))
+            button.requestFocus()
+            button.isPressed = true
+            button.postDelayed({ button.isPressed = false }, CoPlayActivity.SEARCH_HIGHLIGHT_MILLIS)
         }
     }
+}
 
-    internal fun CoPlayActivity.descendants(view: View): Sequence<View> = sequence {
-        yield(view)
-        if (view is ViewGroup) for (i in 0 until view.childCount) yieldAll(descendants(view.getChildAt(i)))
-    }
-
-    /**
-     * The settings header search box; matches drop down under it as the driver types.
-     * Indexing leaves this editor and its keyboard input connection in place.
-     */
-    internal fun CoPlayActivity.settingsSearchField(compact: Boolean): EditText = SettingsSearchEditText(this).apply {
-        settingsState.settingsSearchBox = this
+internal fun CoPlayActivity.settingsSearchField(compact: Boolean): EditText {
+    val box = SettingsSearchEditText(this)
+    box.apply {
+        inputType = InputType.TYPE_CLASS_TEXT
         setSingleLine()
+        imeOptions = EditorInfo.IME_ACTION_SEARCH
         hint = getString(R.string.settings_search_hint)
         contentDescription = getString(R.string.settings_search)
-        applyAutomotiveText(AutomotiveText.BODY)
         setTextColor(TEXT)
         setHintTextColor(palette.automotiveSecondaryText)
-        // The editor scrolls long text sideways and its drawing canvas scrolls with it, but Android
-        // draws the background unscrolled. The icon and focus ring live there, so they stay put
-        // without compensating for scroll or for the text's vertical centring.
-        val iconSize = headerIconSize(compact)
-        val icon = getDrawable(R.drawable.ic_dp_search)?.mutate()?.apply { setTint(MUTED) }
-        background = android.graphics.drawable.LayerDrawable(
-            listOfNotNull(buttonShape(BUTTON, BORDER), icon, buttonFocusRing()).toTypedArray(),
-        ).apply {
-            if (icon != null) {
-                setLayerGravity(1, Gravity.START or Gravity.CENTER_VERTICAL)
-                setLayerSize(1, iconSize, iconSize)
-                setLayerInsetRelative(1, dp(16), 0, 0, 0)
-            }
+        applyAutomotiveText(if (compact) AutomotiveText.DETAIL else AutomotiveText.CURRENT_VALUE)
+        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        background = CoPlaySurfaceViews.surfaceDrawable(context, palette.panel, palette.border, CoPlayTokens.Radius.pill)
+        val inset = dp(if (compact) Ui.CONTROL_GAP_DP else Ui.AUTOMOTIVE_INSET_DP)
+        setPaddingRelative(inset, 0, inset, 0)
+        val iconSize = dp(Ui.INLINE_ICON_DP)
+        val icon = getDrawable(R.drawable.ic_dp_search)?.mutate()?.apply {
+            setBounds(0, 0, iconSize, iconSize)
+            setTint(palette.automotiveSecondaryText)
         }
-        gravity = Gravity.CENTER_VERTICAL or Gravity.START
-        includeFontPadding = false
-        setPaddingRelative(dp(16) + if (icon != null) iconSize + dp(10) else 0, 0, dp(16), 0)
-        inputType = android.text.InputType.TYPE_CLASS_TEXT
-        // Landscape head units would otherwise cover the results with a full-screen editor.
-        imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI or
-            android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
-        // Touch focus waits for a tap, so opening settings never focuses the box or raises the keyboard.
-        isFocusableInTouchMode = settingsState.settingsSearchRestoreFocus
+        setCompoundDrawablesRelative(icon, null, null, null)
+        compoundDrawablePadding = dp(Ui.COMPACT_GAP_DP)
         setText(settingsState.settingsSearchQuery)
-        setSelection(text.length)
-        setOnClickListener {
-            if (!isFocusableInTouchMode) {
-                isFocusableInTouchMode = true
-                requestFocus()
-                setSearchKeyboard(this, true)
-            }
-            showSettingsSearchResults()
-        }
-        setOnFocusChangeListener { _, focused -> if (focused) showSettingsSearchResults() }
-        setOnEditorActionListener { _, actionId, event ->
-            val search = actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
-                event?.keyCode == KeyEvent.KEYCODE_ENTER
-            if (!search) return@setOnEditorActionListener false
-            if (event == null || event.action == KeyEvent.ACTION_DOWN) settingsSearchResults().firstOrNull()?.let(::openSearchResult)
-            true
-        }
+        setSelection(length())
         doAfterTextChanged { onSettingsSearchChanged(this) }
-        // The keyboard resizes the window, not this field, so follow window layouts. A listener added
-        // here would join the window's observer and outlive every rebuilt field; register it only
-        // while this field is attached.
-        val followWindow = android.view.ViewTreeObserver.OnGlobalLayoutListener {
-            if (settingsState.settingsSearchBox === this && settingsState.settingsSearchPopup?.isShowing == true) {
-                positionSettingsSearchResults(this, settingsState.settingsSearchPopup!!)
-            }
+        setOnEditorActionListener { _, action, _ ->
+            if (action == EditorInfo.IME_ACTION_SEARCH) {
+                setSearchKeyboard(this, false)
+                showSettingsSearchResults()
+                true
+            } else false
         }
-        addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(view: View) = view.viewTreeObserver.addOnGlobalLayoutListener(followWindow)
-            override fun onViewDetachedFromWindow(view: View) = view.viewTreeObserver.removeOnGlobalLayoutListener(followWindow)
-        })
+    }
+    settingsState.settingsSearchBox = box
+    box.doOnLayout {
+        if (settingsState.settingsSearchBox !== box) return@doOnLayout
         if (settingsState.settingsSearchRestoreFocus) {
             settingsState.settingsSearchRestoreFocus = false
-            post {
-                if (settingsState.settingsSearchBox !== this) return@post
-                requestFocus()
-                setSearchKeyboard(this, true)
-                showSettingsSearchResults()
-            }
+            box.requestFocus()
+            setSearchKeyboard(box, true)
         }
+        showSettingsSearchResults()
     }
+    return box
+}
 
-    internal fun CoPlayActivity.onSettingsSearchChanged(box: EditText) {
-        if (box !== settingsState.settingsSearchBox) return
-        settingsState.settingsSearchQuery = box.text.toString()
-        if (settingsState.settingsSearchQuery.isEmpty()) {
-            // Keep this search's index when the query is cleared. Closing search invalidates it.
-            settingsState.settingsSearchPopup?.dismiss()
-            return
-        }
-        if (settingsState.settingsSearchIndex != null) {
-            showSettingsSearchResults()
-            return
-        }
-        startSettingsSearchIndex()
+internal fun CoPlayActivity.onSettingsSearchChanged(box: EditText) {
+    if (box !== settingsState.settingsSearchBox) return
+    settingsState.settingsSearchQuery = box.text.toString()
+    if (settingsState.settingsSearchQuery.isNotBlank()) startSettingsSearchIndex()
+    showSettingsSearchResults()
+}
+
+internal fun CoPlayActivity.settingsSearchResults(): List<SettingsSearchResult> =
+    searchSettings(settingsState.settingsSearchIndex.orEmpty(), settingsState.settingsSearchQuery)
+
+internal fun CoPlayActivity.showSettingsSearchResults() {
+    val state = settingsState
+    val anchor = state.settingsSearchBox ?: return
+    state.settingsSearchPopup?.dismiss()
+    state.settingsSearchPopup = null
+    if (!state.settingsSearchExpanded || state.settingsSearchQuery.isBlank() ||
+        state.settingsSearchIndex == null || !anchor.isAttachedToWindow || anchor.width == 0) return
+    val list = column()
+    val results = settingsSearchResults()
+    if (results.isEmpty()) {
+        val empty = settingsLabel(getString(R.string.settings_search_empty), AutomotiveText.BODY, MUTED)
+        val inset = dp(Ui.AUTOMOTIVE_INSET_DP)
+        empty.setPadding(inset, inset, inset, inset)
+        list.addView(empty)
+    } else for (result in results) list.addView(settingsSearchRow(result))
+    val scroller = ScrollView(this).apply { addView(list) }
+    val popup = PopupWindow(scroller, anchor.width, WRAP_CONTENT, false).apply {
+        setBackgroundDrawable(CoPlayArtwork.cardSurface(this@showSettingsSearchResults, palette))
+        isOutsideTouchable = false
+        inputMethodMode = PopupWindow.INPUT_METHOD_NEEDED
+        elevation = dp(Ui.COMPACT_GAP_DP).toFloat()
     }
+    state.settingsSearchPopup = popup
+    positionSettingsSearchResults(anchor, popup)
+}
 
-    internal fun CoPlayActivity.settingsSearchResults(): List<SettingsSearchResult> =
-        settingsState.settingsSearchIndex?.let { searchSettings(it, settingsState.settingsSearchQuery) }.orEmpty()
-
-    internal fun CoPlayActivity.showSettingsSearchResults() {
-        val box = settingsState.settingsSearchBox ?: return
-        if (settingsState.settingsSearchIndex == null || settingsState.settingsSearchQuery.isBlank() || !box.isAttachedToWindow) {
-            settingsState.settingsSearchPopup?.dismiss()
-            return
-        }
-        val results = settingsSearchResults()
-        val list = column().apply { setPadding(dp(8), dp(8), dp(8), dp(8)) }
-        if (results.isEmpty()) {
-            list.addView(label(getString(R.string.settings_search_empty), 15, MUTED).apply {
-                setPadding(dp(12), dp(12), dp(12), dp(12))
-            })
-        }
-        results.forEach { list.addView(settingsSearchRow(it)) }
-        val existing = settingsState.settingsSearchPopup?.takeIf { it.isShowing }
-        val scroll = (existing?.contentView as? ScrollView) ?: ScrollView(this)
-        scroll.removeAllViews()
-        scroll.addView(list)
-        if (existing != null) {
-            positionSettingsSearchResults(box, existing)
-            return
-        }
-        settingsState.settingsSearchPopup = PopupWindow(scroll, box.width, 0, false).apply {
-            setBackgroundDrawable(rounded(SURFACE, BORDER))
-            elevation = dp(8).toFloat()
-            // Tapping elsewhere closes the list and keeps the query; tapping the box reopens it.
-            isOutsideTouchable = true
-            inputMethodMode = PopupWindow.INPUT_METHOD_NEEDED
-            // The list is placed in screen coordinates. Android 10 made this call public; before it the
-            // same switch is setLayoutInScreenEnabled, and calling the new name stops the app.
-            if (Build.VERSION.SDK_INT >= 29) setIsLaidOutInScreen(true)
-            else runCatching {
-                PopupWindow::class.java.getMethod("setLayoutInScreenEnabled", Boolean::class.javaPrimitiveType)
-                    .invoke(this, true)
-            }
-            positionSettingsSearchResults(box, this)
-        }
+internal fun CoPlayActivity.positionSettingsSearchResults(box: EditText, popup: PopupWindow) {
+    val gap = dp(CoPlayActivity.SETTINGS_SEARCH_RESULTS_GAP_DP)
+    val cap = dp(if (isCompactLayout) CoPlayActivity.SETTINGS_SEARCH_RESULTS_SHORT_HEIGHT_DP
+        else CoPlayActivity.SETTINGS_SEARCH_RESULTS_HEIGHT_DP)
+    val maxHeight = minOf(cap, popup.getMaxAvailableHeight(box, gap))
+    if (maxHeight <= 0 || box.width <= 0) return
+    popup.contentView.measure(View.MeasureSpec.makeMeasureSpec(box.width, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST))
+    val height = popup.contentView.measuredHeight
+    if (popup.isShowing) popup.update(box, 0, gap, box.width, height)
+    else {
+        popup.width = box.width
+        popup.height = height
+        popup.showAsDropDown(box, 0, gap)
     }
+}
 
-    internal fun CoPlayActivity.positionSettingsSearchResults(box: EditText, popup: PopupWindow) {
-        val visible = android.graphics.Rect()
-        box.getWindowVisibleDisplayFrame(visible)
-        val location = IntArray(2)
-        box.getLocationOnScreen(location)
-        val top = location[1] + box.height + dp(CoPlayActivity.SETTINGS_SEARCH_RESULTS_GAP_DP)
-        val width = minOf(box.width, visible.width())
-        val maxHeight = minOf(
-            visible.bottom - top,
-            dp(if (resources.configuration.screenHeightDp < 600)
-                CoPlayActivity.SETTINGS_SEARCH_RESULTS_SHORT_HEIGHT_DP else CoPlayActivity.SETTINGS_SEARCH_RESULTS_HEIGHT_DP),
-        )
-        // Never let Android flip the list above its anchor and cover the field.
-        if (width <= 0 || maxHeight <= 0) {
-            popup.dismiss()
-            return
-        }
-        val left = location[0].coerceIn(visible.left, visible.right - width)
-        val content = popup.contentView
-        content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST))
-        val height = content.measuredHeight.coerceIn(1, maxHeight)
-        if (popup.isShowing) {
-            popup.update(left, top, width, height)
-        } else {
-            popup.width = width
-            popup.height = height
-            popup.showAtLocation(box.rootView, Gravity.TOP or Gravity.LEFT, left, top)
-        }
-    }
+internal fun CoPlayActivity.settingsSearchRow(result: SettingsSearchResult): View = column().apply {
+    val horizontal = dp(Ui.AUTOMOTIVE_INSET_DP)
+    val vertical = dp(Ui.COMPACT_GAP_DP)
+    setPaddingRelative(horizontal, vertical, horizontal, vertical)
+    minimumHeight = dp(Ui.HIT_TARGET_DP)
+    gravity = Gravity.CENTER_VERTICAL
+    background = CoPlaySurfaceViews.automotiveRipple(context, palette, Color.TRANSPARENT, null)
+    foreground = focusRing(Ui.AUTOMOTIVE_CONTROL_RADIUS_DP)
+    addView(settingsLabel(result.title, AutomotiveText.ROW_TITLE))
+    val category = settingsCategoryTitle(result.category)
+    if (category != result.title) addView(settingsLabel(category, AutomotiveText.DETAIL, MUTED))
+    isFocusable = true
+    setOnClickListener { openSearchResult(result) }
+}
 
-    internal fun CoPlayActivity.settingsSearchRow(result: SettingsSearchResult): View = column().apply {
-        val category = settingsCategoryTitle(result.category)
-        isClickable = true
-        isFocusable = true
-        contentDescription = "${result.title}, $category"
-        foreground = android.graphics.drawable.LayerDrawable(arrayOf(
-            android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), null, null), focusRing(12)))
-        minimumHeight = dp(CoPlayUiTokens.SETTINGS_ROW_MIN_HEIGHT_DP)
-        gravity = Gravity.CENTER_VERTICAL
-        setPaddingRelative(dp(CoPlayUiTokens.CONTROL_GAP_DP), dp(CoPlayUiTokens.COMPACT_GAP_DP),
-            dp(CoPlayUiTokens.CONTROL_GAP_DP), dp(CoPlayUiTokens.COMPACT_GAP_DP))
-        addView(settingsLabel(result.title, AutomotiveText.ROW_TITLE))
-        addView(settingsLabel(category, AutomotiveText.BODY, palette.automotiveSecondaryText))
-        setOnClickListener { openSearchResult(result) }
-    }
+internal fun CoPlayActivity.closeSettingsSearch() {
+    setSearchKeyboard(settingsState.settingsSearchBox, false)
+    clearSettingsSearchState()
+    render()
+    window.decorView.findViewWithTag<View>(CoPlayActivity.SETTINGS_SEARCH_BUTTON_TAG)?.requestFocus()
+}
 
-    internal fun CoPlayActivity.closeSettingsSearch() {
-        val box = settingsState.settingsSearchBox
-        setSearchKeyboard(box, false)
-        clearSettingsSearchState()
-        box?.clearFocus()
-        render()
-        descendants(window.decorView).firstOrNull { it.tag == CoPlayActivity.SETTINGS_SEARCH_BUTTON_TAG }?.requestFocus()
+internal fun CoPlayActivity.clearSettingsSearchState() {
+    settingsState.apply {
+        settingsSearchJob?.cancel()
+        settingsSearchJob = null
+        settingsSearchIndex = null
+        settingsSearchExpanded = false
+        settingsSearchRestoreFocus = false
+        settingsSearchQuery = ""
+        settingsSearchPopup?.dismiss()
+        settingsSearchPopup = null
+        settingsSearchBox = null
     }
+}
 
-    internal fun CoPlayActivity.clearSettingsSearchState() {
-        settingsState.settingsSearchJob?.cancel()
-        settingsState.settingsSearchJob = null
-        settingsState.settingsSearchQuery = ""
-        settingsState.settingsSearchExpanded = false
-        settingsState.settingsSearchIndex = null
-        settingsState.settingsSearchRestoreFocus = false
-        settingsState.settingsSearchPopup?.dismiss()
-    }
-
-    internal fun CoPlayActivity.setSearchKeyboard(view: View?, show: Boolean) {
-        view ?: return
-        val keyboard = getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-        if (show) keyboard.showSoftInput(view, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
-        else keyboard.hideSoftInputFromWindow(view.windowToken, 0)
-    }
+internal fun CoPlayActivity.setSearchKeyboard(view: View?, show: Boolean) {
+    if (view == null) return
+    val keyboard = getSystemService(InputMethodManager::class.java)
+    if (show) keyboard?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+    else keyboard?.hideSoftInputFromWindow(view.windowToken, 0)
+}
