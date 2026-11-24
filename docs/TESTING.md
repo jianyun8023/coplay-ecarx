@@ -147,10 +147,18 @@ adb shell dumpsys window displays | grep -A1 "mDisplayId=0"   # cur=1920x1080
 ```
 
 Restore it with `adb shell settings put system accelerometer_rotation 0` and
-`adb shell settings put system user_rotation 0`, then confirm `cur=1920x1080` before testing again.
-`CarPlayHostActivity` declares `fullSensor`, so the CarPlay window follows the panel sensor rather than the
-auto-rotate lock; mounted in its landscape bracket it stays 1920×1080, so never reposition the device to force
-a rotation. Display-size changes that do not rotate the device stay in scope: changing the custom resolution,
+`adb shell settings put system user_rotation 0`, then confirm `cur=1920x1080` before testing again. Auto-rotate is
+the only switch that matters: with `accelerometer_rotation=1` this ROM renders 1080×1920 within seconds even
+though the mount never moves, and `0` plus `user_rotation=0` returns it to 1920×1080. `CarPlayHostActivity`
+declares `fullSensor`, but the ROM clears window orientation requests, so the lock still governs the display;
+never reposition the device to force a rotation.
+
+Never start an app with a bare `monkey -p <pkg> -c android.intent.category.LAUNCHER 1`. Monkey's random event
+stream contains rotation events — verbose output prints `Sending rotation degree=…, persist=false` — and that
+event re-enables auto-rotate, which flips the bench to portrait. Use `am start -W -n <component>` or the
+launcher card for launch checks, and re-read `accelerometer_rotation` after any monkey run.
+
+Display-size changes that do not rotate the device stay in scope: changing the custom resolution,
 and opening and closing the camera window on the target head unit, must keep the existing CarPlay session and
 settle the next `Starting CarPlay controller at` and `Display request` on the landscape dimensions.
 
