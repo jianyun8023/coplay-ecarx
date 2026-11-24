@@ -52,10 +52,7 @@ native/src/transport/ncm/host_test_jni.rs
 native/src/transport/ncm/mod.rs
 native/src/vehicle/cluster_arrow.rs
 native/src/vehicle/day_night.rs
-native/src/vehicle/hid.rs
 native/src/vehicle/identification.rs
 native/src/vehicle/lane_icon.rs
-native/src/vehicle/touch_slots.rs
 native/src/vehicle/vehicle_speed.rs
 native/src/vehicle/vehicle_status.rs
-native/src/vehicle/wheel_keys/jni.rs

@@ -1,4 +1,6 @@
-use super::{press_decision, siri_step, MIN_DOUBLE_PRESS_GAP_MILLIS, REPEAT_GAP_MILLIS};
+use crate::vehicle::wheel_keys::{
+    press_decision, siri_step, MIN_DOUBLE_PRESS_GAP_MILLIS, REPEAT_GAP_MILLIS,
+};
 use jni_sys::{jboolean, jclass, jint, jlong, jlongArray, JNIEnv};
 use std::ptr::null_mut;
 

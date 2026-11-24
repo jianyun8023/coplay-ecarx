@@ -1,10 +1,9 @@
 //! Per-press disposition and independent Siri time-window rules.
-mod jni;
 
-const REPEAT_GAP_MILLIS: i64 = 400;
-const MIN_DOUBLE_PRESS_GAP_MILLIS: i64 = 180;
+pub(crate) const REPEAT_GAP_MILLIS: i64 = 400;
+pub(crate) const MIN_DOUBLE_PRESS_GAP_MILLIS: i64 = 180;
 
-fn press_decision(token: i64, present: bool, down: bool, first: bool) -> i32 {
+pub(crate) fn press_decision(token: i64, present: bool, down: bool, first: bool) -> i32 {
     if !down || present {
         if present && token == 1 {
             1
@@ -19,7 +18,7 @@ fn press_decision(token: i64, present: bool, down: bool, first: bool) -> i32 {
 }
 
 // Token words are presence, full-width last timestamp, and last result.
-fn siri_step(mut token: [i64; 3], event: i32, now: i64, maximum_gap: i64) -> Option<[i64; 3]> {
+pub(crate) fn siri_step(mut token: [i64; 3], event: i32, now: i64, maximum_gap: i64) -> Option<[i64; 3]> {
     let last = (token[0] != 0).then_some(token[1]);
     match event {
         0 => {
