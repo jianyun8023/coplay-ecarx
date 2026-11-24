@@ -1,5 +1,13 @@
-use super::xml::{self, Fault, Lexer, Token};
-use super::{dict, remaining, string, text, timeout, Text, Value};
+//! Lockdown's Java arrays, callbacks and exception boundary. Protocol values and flow decisions
+//! come from `crate::transport::lockdown`; Java layouts and local references stay here.
+
+use crate::transport::lockdown::{
+    self,
+    flow::{self, Effect, Pair, PairSnapshot, ServiceEffect, ServiceInput, ServiceStage},
+    remaining, text, timeout,
+    xml::{self, Fault, Lexer, Token},
+    ChannelOperation, ChannelSnapshot, Text, Value,
+};
 use jni_sys::{
     jarray, jboolean, jbyteArray, jclass, jint, jlong, jlongArray, jobject, jobjectArray, jstring,
     jvalue, JNIEnv,
@@ -12,7 +20,7 @@ impl Env {
         if ((**self.0).ExceptionCheck.unwrap())(self.0) == 0 {
             Ok(())
         } else {
-            Err(Fault::Pending)
+            Err(Fault::Source)
         }
     }
     unsafe fn frame<T>(&self, f: impl FnOnce() -> R<T>) -> R<T> {
@@ -64,7 +72,7 @@ impl Env {
             c"java/lang/IllegalArgumentException",
             c"Lockdown pairing state must carry exactly 5 words",
         )?;
-        Err(Fault::Pending)
+        Err(Fault::Source)
     }
     unsafe fn put_longs(&self, a: jlongArray, v: &[i64]) -> R<()> {
         ((**self.0).SetLongArrayRegion.unwrap())(self.0, a, 0, v.len() as i32, v.as_ptr());
@@ -151,11 +159,11 @@ impl Env {
         self.ok()?;
         ((**self.0).ThrowNew.unwrap())(self.0, c, msg.as_ptr());
         ((**self.0).DeleteLocalRef.unwrap())(self.0, c);
-        Err(Fault::Pending)
+        Err(Fault::Source)
     }
     unsafe fn contract<T>(&self, msg: &CStr) -> R<T> {
         self.throw(c"java/lang/IllegalArgumentException", msg)?;
-        Err(Fault::Pending)
+        Err(Fault::Source)
     }
     unsafe fn require_type(&self, value: jobject, class: &CStr) -> R<()> {
         self.ok()?;
@@ -259,8 +267,8 @@ impl Env {
         })
     }
     unsafe fn codec(&self, result: R<jobject>) -> R<jobjectArray> {
-        if matches!(result, Err(Fault::Pending)) {
-            return Err(Fault::Pending);
+        if matches!(result, Err(Fault::Source)) {
+            return Err(Fault::Source);
         }
         let a = self.array(2)?;
         match result {
@@ -490,23 +498,23 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_c
         let [maximum, old] = words.as_slice() else {
             return e.contract(c"Lockdown JNI contract: channel state must carry exactly 2 words");
         };
-        let (maximum, old) = (*maximum, *old);
-        match operation {
-            0 => Ok(if old == 0 { maximum } else { 0 }),
-            1 => {
-                if old == 0 {
-                    e.put_longs(state, &[maximum, 1])?;
-                }
-                Ok((old == 0) as i64)
-            }
-            2 => {
-                if old == 0 {
-                    e.put_longs(state, &[maximum, 2])?;
-                }
-                Ok(old)
-            }
-            _ => e.contract(c"Lockdown JNI contract: channel operation must be 0, 1 or 2"),
+        let operation = match operation {
+            0 => ChannelOperation::Maximum,
+            1 => ChannelOperation::Close,
+            2 => ChannelOperation::Detach,
+            _ => return e.contract(c"Lockdown JNI contract: channel operation must be 0, 1 or 2"),
+        };
+        let update = lockdown::channel_step(
+            ChannelSnapshot {
+                maximum: *maximum,
+                terminal: *old,
+            },
+            operation,
+        );
+        if let Some(next) = update.next {
+            e.put_longs(state, &[next.maximum, next.terminal])?;
         }
+        Ok(update.result)
     })();
     result.unwrap_or(0)
 }
@@ -533,16 +541,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_f
 ) -> jobjectArray {
     export(env, |e| {
         let bytes = e.bytes(bytes)?;
-        let result = if bytes.is_empty() || bytes.len() > max as usize {
-            Err(Fault::Protocol(text(&format!(
-                "Lockdown plist message length {} is outside 1..{max}",
-                bytes.len()
-            ))))
-        } else {
-            let mut frame = (bytes.len() as u32).to_be_bytes().to_vec();
-            frame.extend(bytes);
-            e.byte_array(&frame)
-        };
+        let result = lockdown::frame(bytes, max)
+            .map_err(Fault::Protocol)
+            .and_then(|frame| e.byte_array(&frame));
         e.codec(result)
     })
 }
@@ -658,16 +659,20 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_p
     now: jlong,
 ) -> jobjectArray {
     export(env, |e| {
-        use super::flow::{Effect, Pair};
         let words = e.item(state, 0)?;
         let state_words = e.pair_words(words)?;
-        let mut p = Pair {
-            words: state_words,
-            config: [
-                e.text(e.item(state, 1)?)?,
-                e.text(e.item(state, 2)?)?,
-                e.text(e.item(state, 3)?)?,
-            ],
+        let label = e.text(e.item(state, 1)?)?;
+        // Preserve the host-id read even though pairing requests only use label and BUID.
+        let _host_id = e.text(e.item(state, 2)?)?;
+        let system_buid = e.text(e.item(state, 3)?)?;
+        let mut snapshot = PairSnapshot {
+            stage: state_words[0],
+            deadline: state_words[1],
+            attempt: state_words[2],
+            retry_millis: state_words[3],
+            last_sleep_millis: state_words[4],
+            label,
+            system_buid,
             key: None,
             wifi: None,
             record: e.optional_value(state, 6)?,
@@ -675,47 +680,55 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_p
         };
         let key = e.item(state, 4)?;
         if !key.is_null() {
-            p.key = Some(e.bytes(key)?)
+            snapshot.key = Some(e.bytes(key)?)
         }
         let wifi = e.item(state, 5)?;
         if !wifi.is_null() {
-            p.wifi = Some(e.text(wifi)?)
+            snapshot.wifi = Some(e.text(wifi)?)
         }
         if event == 3 {
-            p.response = Some(e.value(value)?)
+            snapshot.response = Some(e.value(value)?)
         }
         if event == 4 {
-            p.record = Some(e.frame(|| {
-                Ok(dict(vec![
-                    (
-                        "DeviceCertificate",
-                        Value::Data(e.bytes(e.item(value, 0)?)?),
-                    ),
-                    ("HostCertificate", Value::Data(e.bytes(e.item(value, 1)?)?)),
-                    ("HostID", Value::Text(e.text(e.item(value, 2)?)?)),
-                    ("RootCertificate", Value::Data(e.bytes(e.item(value, 3)?)?)),
-                    ("SystemBUID", Value::Text(e.text(e.item(value, 4)?)?)),
-                ]))
+            snapshot.record = Some(e.frame(|| {
+                Ok(flow::pair_record(
+                    e.bytes(e.item(value, 0)?)?,
+                    e.bytes(e.item(value, 1)?)?,
+                    e.text(e.item(value, 2)?)?,
+                    e.bytes(e.item(value, 3)?)?,
+                    e.text(e.item(value, 4)?)?,
+                ))
             })?)
         }
-        let effect = p.step(event, cancelled != 0, now);
-        e.put_longs(words, &p.words)?;
+        let mut pair = Pair::from_snapshot(snapshot);
+        let effect = pair.step(event, cancelled != 0, now);
+        let snapshot = pair.into_snapshot();
+        e.put_longs(
+            words,
+            &[
+                snapshot.stage,
+                snapshot.deadline,
+                snapshot.attempt,
+                snapshot.retry_millis,
+                snapshot.last_sleep_millis,
+            ],
+        )?;
         e.frame(|| {
-            let key = match &p.key {
+            let key = match &snapshot.key {
                 Some(k) => e.byte_array(k)?,
                 None => null_mut(),
             };
             e.set(state, 4, key)
         })?;
         e.frame(|| {
-            let wifi = match &p.wifi {
+            let wifi = match &snapshot.wifi {
                 Some(t) => e.string(t)?,
                 None => null_mut(),
             };
             e.set(state, 5, wifi)
         })?;
-        e.save_value(state, 6, p.record.as_ref())?;
-        e.save_value(state, 7, p.response.as_ref())?;
+        e.save_value(state, 6, snapshot.record.as_ref())?;
+        e.save_value(state, 7, snapshot.response.as_ref())?;
         match effect {
             Effect::Check => e.action(1, None, &[], None, None),
             Effect::Connect(t) => e.action(2, None, &[t], None, None),
@@ -756,15 +769,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_s
     state: jobjectArray,
     response: jobjectArray,
 ) -> jobjectArray {
-    #[derive(Clone, Copy)]
-    enum Stage {
-        ConnectLockdown,
-        StartSession,
-        SessionResponse,
-        StartService,
-        ServiceResponse,
-        Done,
-    }
     export(env, |e| {
         if e.object_array_len(state)? != 5 {
             return e.contract(c"Lockdown JNI contract: service state must carry exactly 5 fields");
@@ -772,12 +776,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_s
         let a = e.item(state, 0)?;
         let words = e.longs(a)?;
         let stage = match words.as_slice() {
-            [0] => Stage::ConnectLockdown,
-            [1] => Stage::StartSession,
-            [2] => Stage::SessionResponse,
-            [3] => Stage::StartService,
-            [4] => Stage::ServiceResponse,
-            [5] => Stage::Done,
+            [0] => ServiceStage::ConnectLockdown,
+            [1] => ServiceStage::StartSession,
+            [2] => ServiceStage::SessionResponse,
+            [3] => ServiceStage::StartService,
+            [4] => ServiceStage::ServiceResponse,
+            [5] => ServiceStage::Done,
             [_] => {
                 return e.contract(
                     c"Lockdown JNI contract: service stage must be 0..5; cannot step after Done",
@@ -788,41 +792,42 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_s
                     .contract(c"Lockdown JNI contract: service state must carry exactly 1 word")
             }
         };
-        let effect = match stage {
-            Stage::ConnectLockdown => e.action(2, None, &[62078, 5000], None, None),
-            Stage::StartSession => e.request_action(
-                &dict(vec![
-                    ("Label", Value::Text(e.text(e.item(state, 1)?)?)),
-                    ("Request", string("StartSession")),
-                    ("HostID", Value::Text(e.text(e.item(state, 2)?)?)),
-                    ("SystemBUID", Value::Text(e.text(e.item(state, 3)?)?)),
-                ]),
-                5000,
-                false,
-            ),
-            Stage::SessionResponse => {
-                match super::flow::service_response(&e.value(response)?, true) {
-                    Ok(_) => e.action(4, None, &[5000], None, None),
-                    Err((reason, t)) => e.action(11, Some(&t), &[reason], None, None),
-                }
+        let input = match stage {
+            ServiceStage::ConnectLockdown => ServiceInput::ConnectLockdown,
+            ServiceStage::StartSession => ServiceInput::StartSession {
+                label: e.text(e.item(state, 1)?)?,
+                host_id: e.text(e.item(state, 2)?)?,
+                system_buid: e.text(e.item(state, 3)?)?,
+            },
+            ServiceStage::SessionResponse => ServiceInput::SessionResponse(e.value(response)?),
+            ServiceStage::StartService => ServiceInput::StartService(e.text(e.item(state, 4)?)?),
+            ServiceStage::ServiceResponse => ServiceInput::ServiceResponse(e.value(response)?),
+            ServiceStage::Done => ServiceInput::Done,
+            ServiceStage::Finished => unreachable!(),
+        };
+        let (next, action) = flow::service_step(input);
+        let effect = match action {
+            ServiceEffect::Connect { port, timeout } => {
+                e.action(2, None, &[port, timeout], None, None)
             }
-            Stage::StartService => e.request_action(
-                &dict(vec![
-                    ("Request", string("StartService")),
-                    ("Service", Value::Text(e.text(e.item(state, 4)?)?)),
-                ]),
-                5000,
-                false,
-            ),
-            Stage::ServiceResponse => {
-                match super::flow::service_response(&e.value(response)?, false) {
-                    Ok((port, ssl)) => e.action(5, None, &[port, 5000, ssl as i64], None, None),
-                    Err((reason, t)) => e.action(11, Some(&t), &[reason], None, None),
-                }
+            ServiceEffect::Request(value, timeout) => e.request_action(&value, timeout, false),
+            ServiceEffect::EnableTls(timeout) => e.action(4, None, &[timeout], None, None),
+            ServiceEffect::OpenService { port, timeout, tls } => {
+                e.action(5, None, &[port, timeout, tls as i64], None, None)
             }
-            Stage::Done => e.action(10, None, &[], None, None),
+            ServiceEffect::Done => e.action(10, None, &[], None, None),
+            ServiceEffect::Error(reason, text) => e.action(11, Some(&text), &[reason], None, None),
         }?;
-        e.put_longs(a, &[stage as i64 + 1])?;
+        let next = match next {
+            ServiceStage::ConnectLockdown => 0,
+            ServiceStage::StartSession => 1,
+            ServiceStage::SessionResponse => 2,
+            ServiceStage::StartService => 3,
+            ServiceStage::ServiceResponse => 4,
+            ServiceStage::Done => 5,
+            ServiceStage::Finished => 6,
+        };
+        e.put_longs(a, &[next])?;
         Ok(effect)
     })
 }
@@ -924,15 +929,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_r
             let header = fully(e, io, 4, deadline, human != 0)?;
             // `fully` always returns exactly four bytes; keep the conversion panic-free anyway,
             // so a short read turns into the invalid-length error instead of a host abort.
-            let n = u32::from_be_bytes(*header.first_chunk::<4>().unwrap_or(&[0; 4])) as usize;
-            if n == 0 || n > max as usize {
-                return Err((
-                    3,
-                    text(&format!(
-                        "Invalid Lockdown plist message length {n} (maximum {max})"
-                    )),
-                ));
-            }
+            let n = lockdown::frame_length(*header.first_chunk::<4>().unwrap_or(&[0; 4]), max)
+                .map_err(|message| (3, message))?;
             fully(e, io, n, deadline, human != 0)
         })();
         e.ok()?;
@@ -942,7 +940,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_r
                 e.set(a, 0, e.int_array(&[0])?)?;
                 e.set(a, 1, e.byte_array(&b)?)?;
             }
-            Err((0, _)) => return Err(Fault::Pending),
+            Err((0, _)) => return Err(Fault::Source),
             Err((kind, t)) => {
                 e.set(a, 0, e.int_array(&[kind])?)?;
                 e.set(a, 2, e.string(&t)?)?;

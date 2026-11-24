@@ -1,20 +1,21 @@
 use super::{base64, text, unbase64, Text, Value};
 use std::collections::HashSet;
-pub(super) enum Fault {
-    Pending,
+pub(crate) enum Fault {
+    // The caller retains the original source error while the codec unwinds.
+    Source,
     Protocol(Text),
 }
 type Result<T> = std::result::Result<T, Fault>;
 fn fail<T>(s: &str) -> Result<T> {
     Err(Fault::Protocol(text(s)))
 }
-pub(super) struct Token {
-    pub event: i32,
-    pub name: Text,
-    pub value: Option<Text>,
-    pub blank: bool,
+pub(crate) struct Token {
+    pub(crate) event: i32,
+    pub(crate) name: Text,
+    pub(crate) value: Option<Text>,
+    pub(crate) blank: bool,
 }
-pub(super) trait Lexer {
+pub(crate) trait Lexer {
     fn next(&mut self, tag: bool) -> Result<Token>;
     fn integer(&mut self, text: &[u16]) -> Result<Option<i64>>;
     fn data(&mut self, text: &[u16]) -> Result<Text>;
@@ -128,7 +129,7 @@ fn value(lexer: &mut impl Lexer, start: Token, depth: usize) -> Result<Value> {
         }
     }
 }
-pub(super) fn parse(lexer: &mut impl Lexer) -> Result<Value> {
+pub(crate) fn parse(lexer: &mut impl Lexer) -> Result<Value> {
     let first = lexer.next(true)?;
     if first.event != 2 || first.name != text("plist") {
         return fail("Lockdown plist root must be <plist>");
@@ -156,7 +157,7 @@ pub(super) fn parse(lexer: &mut impl Lexer) -> Result<Value> {
     }
     Ok(result)
 }
-pub(super) fn encode(value: &Value) -> Result<Text> {
+pub(crate) fn encode(value: &Value) -> Result<Text> {
     let mut out=text("<?xml version=\"1.0\" encoding=\"UTF-8\"?><!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\"><plist version=\"1.0\">");
     append(&mut out, value, 0)?;
     out.extend(text("</plist>"));

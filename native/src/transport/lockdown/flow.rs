@@ -1,5 +1,5 @@
 use super::{dict, error_code, remaining, string, text, Text, Value};
-pub(super) enum Effect {
+pub(crate) enum Effect {
     Check,
     Connect(i64),
     Request(Value, i64, bool),
@@ -12,18 +12,32 @@ pub(super) enum Effect {
     Done(Option<Vec<u8>>),
     Error(i64, Text),
 }
-pub(super) struct Pair {
-    // stage, absolute deadline, attempt, retry milliseconds, last requested sleep.
-    pub words: [i64; 5],
-    pub config: [Text; 3],
-    pub key: Option<Vec<u8>>,
-    pub wifi: Option<Text>,
-    pub record: Option<Value>,
-    pub response: Option<Value>,
+/// Owned facts persisted by the caller between steps; no Java word layout crosses this boundary.
+pub(crate) struct PairSnapshot {
+    pub(crate) stage: i64,
+    pub(crate) deadline: i64,
+    pub(crate) attempt: i64,
+    pub(crate) retry_millis: i64,
+    pub(crate) last_sleep_millis: i64,
+    pub(crate) label: Text,
+    pub(crate) system_buid: Text,
+    pub(crate) key: Option<Vec<u8>>,
+    pub(crate) wifi: Option<Text>,
+    pub(crate) record: Option<Value>,
+    pub(crate) response: Option<Value>,
+}
+pub(crate) struct Pair {
+    state: PairSnapshot,
 }
 impl Pair {
+    pub(crate) fn from_snapshot(state: PairSnapshot) -> Self {
+        Self { state }
+    }
+    pub(crate) fn into_snapshot(self) -> PairSnapshot {
+        self.state
+    }
     fn budget(&self, now: i64, human: bool) -> Result<i64, Effect> {
-        remaining(self.words[1], now)
+        remaining(self.state.deadline, now)
             .map(|n| if human { n } else { n.min(5000) })
             .ok_or(Effect::Error(1, Vec::new()))
     }
@@ -43,7 +57,7 @@ impl Pair {
         Effect::Error(5, text(message))
     }
     fn error(&self) -> Result<Option<Text>, Effect> {
-        error_code(self.response.as_ref().unwrap())
+        error_code(self.state.response.as_ref().unwrap())
             .map_err(|_| Self::invalid("Error was not text or integer"))
     }
     fn request(&self, which: i64, now: i64) -> Effect {
@@ -52,13 +66,13 @@ impl Pair {
             Ok(n) => n,
             Err(e) => return e,
         };
-        let label = Value::Text(self.config[0].clone());
+        let label = Value::Text(self.state.label.clone());
         let value = match which {
             3 => dict(vec![
                 ("Label", label),
                 ("Request", string("SetValue")),
                 ("Key", string("UntrustedHostBUID")),
-                ("Value", Value::Text(self.config[2].clone())),
+                ("Value", Value::Text(self.state.system_buid.clone())),
             ]),
             6 | 9 => dict(vec![
                 ("Label", label),
@@ -74,7 +88,7 @@ impl Pair {
             ]),
             15 => dict(vec![
                 ("Label", label),
-                ("PairRecord", self.record.as_ref().unwrap().clone()),
+                ("PairRecord", self.state.record.as_ref().unwrap().clone()),
                 ("Request", string("Pair")),
                 ("ProtocolVersion", string("2")),
                 (
@@ -86,7 +100,7 @@ impl Pair {
         };
         Effect::Request(value, budget, human)
     }
-    pub fn step(&mut self, event: i32, cancelled: bool, now: i64) -> Effect {
+    pub(crate) fn step(&mut self, event: i32, cancelled: bool, now: i64) -> Effect {
         // Events: cancellation result=1, effect completed=2, response=3, generated record=4,
         // interrupted sleep=5, local human-response deadline=6. Transport failures never enter 6.
         // Stages alternate the requested effect with its before/after cancellation checks:
@@ -103,7 +117,7 @@ impl Pair {
                 return Ok(Effect::Check);
             }
             if event == 3 {
-                self.words[0] = match self.words[0] {
+                self.state.stage = match self.state.stage {
                     3 => 4,
                     6 => 7,
                     9 => 10,
@@ -113,17 +127,17 @@ impl Pair {
                 return Ok(Effect::Check);
             }
             if event == 4 {
-                self.words[0] = 12;
+                self.state.stage = 12;
                 return Ok(Effect::LogPrepared);
             }
             if event == 1 {
                 if cancelled {
                     return Ok(Effect::Error(0, Vec::new()));
                 }
-                let stage = self.words[0];
+                let stage = self.state.stage;
                 return Ok(match stage {
                     0 => {
-                        self.words[0] = 1;
+                        self.state.stage = 1;
                         Effect::Connect(self.budget(now, false)?)
                     }
                     2 | 5 | 8 => {
@@ -132,14 +146,14 @@ impl Pair {
                             5 => 6,
                             _ => 9,
                         };
-                        self.words[0] = next;
+                        self.state.stage = next;
                         self.request(next, now)
                     }
                     4 => {
                         if let Some(code) = self.error()? {
                             return Ok(Self::remote(code));
                         }
-                        self.words[0] = 20;
+                        self.state.stage = 20;
                         Effect::LogSet
                     }
                     7 | 10 => {
@@ -147,83 +161,88 @@ impl Pair {
                             return Ok(Self::remote(code));
                         }
                         let value = self
+                            .state
                             .response
                             .as_ref()
                             .unwrap()
                             .get("Value")
                             .ok_or_else(|| Self::invalid("GetValue response omitted Value"))?;
                         if stage == 7 {
-                            self.key = Some(match value {
+                            self.state.key = Some(match value {
                                 Value::Data(b) => b.clone(),
                                 _ => return Ok(Self::invalid("DevicePublicKey was not data")),
                             });
-                            self.words[0] = 8;
+                            self.state.stage = 8;
                             Effect::Check
                         } else {
-                            self.wifi = Some(match value {
+                            self.state.wifi = Some(match value {
                                 Value::Text(t) => t.clone(),
                                 _ => return Ok(Self::invalid("WiFiAddress was not text")),
                             });
-                            self.words[0] = 11;
+                            self.state.stage = 11;
                             Effect::Generate(
-                                self.key.as_ref().unwrap().clone(),
-                                self.wifi.as_ref().unwrap().clone(),
+                                self.state.key.as_ref().unwrap().clone(),
+                                self.state.wifi.as_ref().unwrap().clone(),
                             )
                         }
                     }
                     13 => {
-                        self.words[2] += 1;
-                        self.words[0] = 14;
-                        Effect::LogAttempt(self.words[2])
+                        self.state.attempt += 1;
+                        self.state.stage = 14;
+                        Effect::LogAttempt(self.state.attempt)
                     }
                     16 => match self.error()? {
-                        None => {
-                            Effect::Done(match self.response.as_ref().unwrap().get("EscrowBag") {
+                        None => Effect::Done(
+                            match self.state.response.as_ref().unwrap().get("EscrowBag") {
                                 None => None,
                                 Some(Value::Data(b)) => Some(b.clone()),
                                 _ => return Ok(Self::invalid("EscrowBag was not data")),
-                            })
-                        }
+                            },
+                        ),
                         Some(code) if code == text("PairingDialogResponsePending") => {
-                            self.words[0] = 17;
+                            self.state.stage = 17;
                             Effect::Trust
                         }
                         Some(code) => Self::remote(code),
                     },
                     18 => {
-                        self.words[4] = self.words[3].min(100).min(self.budget(now, true)?);
-                        self.words[0] = 19;
-                        Effect::Sleep(self.words[4])
+                        self.state.last_sleep_millis = self
+                            .state
+                            .retry_millis
+                            .min(100)
+                            .min(self.budget(now, true)?);
+                        self.state.stage = 19;
+                        Effect::Sleep(self.state.last_sleep_millis)
                     }
                     _ => unreachable!("private Pair cancellation stage"),
                 });
             }
             // The platform has completed the requested I/O, log, callback or sleep effect.
-            Ok(match self.words[0] {
+            Ok(match self.state.stage {
                 1 => {
-                    self.words[0] = 2;
+                    self.state.stage = 2;
                     Effect::Check
                 }
                 20 => {
-                    self.words[0] = 5;
+                    self.state.stage = 5;
                     Effect::Check
                 }
                 12 => {
-                    self.words[0] = 13;
+                    self.state.stage = 13;
                     Effect::Check
                 }
                 14 => {
-                    self.words[0] = 15;
+                    self.state.stage = 15;
                     self.request(15, now)
                 }
                 17 => {
-                    self.words[3] = 1000;
-                    self.words[0] = 18;
+                    self.state.retry_millis = 1000;
+                    self.state.stage = 18;
                     Effect::Check
                 }
                 19 => {
-                    self.words[3] -= self.words[4];
-                    self.words[0] = if self.words[3] > 0 { 18 } else { 13 };
+                    self.state.retry_millis -= self.state.last_sleep_millis;
+                    self.state.stage = if self.state.retry_millis > 0 { 18 } else { 13 };
                     Effect::Check
                 }
                 _ => unreachable!("private Pair effect stage"),
@@ -233,10 +252,111 @@ impl Pair {
     }
 }
 
-pub(super) fn service_response(
-    response: &Value,
-    session: bool,
-) -> Result<(i64, bool), (i64, Text)> {
+pub(crate) fn pair_record(
+    device_certificate: Vec<u8>,
+    host_certificate: Vec<u8>,
+    host_id: Text,
+    root_certificate: Vec<u8>,
+    system_buid: Text,
+) -> Value {
+    dict(vec![
+        ("DeviceCertificate", Value::Data(device_certificate)),
+        ("HostCertificate", Value::Data(host_certificate)),
+        ("HostID", Value::Text(host_id)),
+        ("RootCertificate", Value::Data(root_certificate)),
+        ("SystemBUID", Value::Text(system_buid)),
+    ])
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum ServiceStage {
+    ConnectLockdown,
+    StartSession,
+    SessionResponse,
+    StartService,
+    ServiceResponse,
+    Done,
+    Finished,
+}
+pub(crate) enum ServiceInput {
+    ConnectLockdown,
+    StartSession {
+        label: Text,
+        host_id: Text,
+        system_buid: Text,
+    },
+    SessionResponse(Value),
+    StartService(Text),
+    ServiceResponse(Value),
+    Done,
+}
+pub(crate) enum ServiceEffect {
+    Connect { port: i64, timeout: i64 },
+    Request(Value, i64),
+    EnableTls(i64),
+    OpenService { port: i64, timeout: i64, tls: bool },
+    Done,
+    Error(i64, Text),
+}
+
+pub(crate) fn service_step(input: ServiceInput) -> (ServiceStage, ServiceEffect) {
+    match input {
+        ServiceInput::ConnectLockdown => (
+            ServiceStage::StartSession,
+            ServiceEffect::Connect {
+                port: 62078,
+                timeout: 5000,
+            },
+        ),
+        ServiceInput::StartSession {
+            label,
+            host_id,
+            system_buid,
+        } => (
+            ServiceStage::SessionResponse,
+            ServiceEffect::Request(
+                dict(vec![
+                    ("Label", Value::Text(label)),
+                    ("Request", string("StartSession")),
+                    ("HostID", Value::Text(host_id)),
+                    ("SystemBUID", Value::Text(system_buid)),
+                ]),
+                5000,
+            ),
+        ),
+        ServiceInput::SessionResponse(response) => (
+            ServiceStage::StartService,
+            match service_response(&response, true) {
+                Ok(_) => ServiceEffect::EnableTls(5000),
+                Err((reason, text)) => ServiceEffect::Error(reason, text),
+            },
+        ),
+        ServiceInput::StartService(service) => (
+            ServiceStage::ServiceResponse,
+            ServiceEffect::Request(
+                dict(vec![
+                    ("Request", string("StartService")),
+                    ("Service", Value::Text(service)),
+                ]),
+                5000,
+            ),
+        ),
+        ServiceInput::ServiceResponse(response) => (
+            ServiceStage::Done,
+            match service_response(&response, false) {
+                Ok((port, tls)) => ServiceEffect::OpenService {
+                    port,
+                    timeout: 5000,
+                    tls,
+                },
+                Err((reason, text)) => ServiceEffect::Error(reason, text),
+            },
+        ),
+        ServiceInput::Done => (ServiceStage::Finished, ServiceEffect::Done),
+    }
+}
+
+fn service_response(response: &Value, session: bool) -> Result<(i64, bool), (i64, Text)> {
     let request = if session {
         "StartSession"
     } else {

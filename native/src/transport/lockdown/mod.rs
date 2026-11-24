@@ -1,16 +1,15 @@
 //! Lockdown protocol owner. TLS, certificate material and actual stream effects stay on Android.
 //! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b iap2-wired/carkit.rs:
 //! that implementation delegates XML/session/pairing to idevice and Tokio; none is copied here.
-mod flow;
-mod jni;
-mod xml;
+pub(crate) mod flow;
+pub(crate) mod xml;
 
-type Text = Vec<u16>;
-fn text(s: &str) -> Text {
+pub(crate) type Text = Vec<u16>;
+pub(crate) fn text(s: &str) -> Text {
     s.encode_utf16().collect()
 }
 #[derive(Clone)]
-enum Value {
+pub(crate) enum Value {
     Dict(Vec<(Text, Value)>),
     Text(Text),
     Int(i64),
@@ -32,16 +31,66 @@ fn dict(items: Vec<(&str, Value)>) -> Value {
 fn string(s: &str) -> Value {
     Value::Text(text(s))
 }
-fn remaining(deadline: i64, now: i64) -> Option<i64> {
+pub(crate) fn remaining(deadline: i64, now: i64) -> Option<i64> {
     let n = deadline.wrapping_sub(now);
     (n > 0).then(|| (n + 999_999) / 1_000_000)
 }
-fn timeout(value: i64) -> Result<(), &'static str> {
+pub(crate) fn timeout(value: i64) -> Result<(), &'static str> {
     if (1..=300_000).contains(&value) {
         Ok(())
     } else {
         Err("timeoutMillis must be between 1 and 300000")
     }
+}
+pub(crate) struct ChannelSnapshot {
+    pub(crate) maximum: i64,
+    pub(crate) terminal: i64,
+}
+pub(crate) enum ChannelOperation {
+    Maximum,
+    Close,
+    Detach,
+}
+pub(crate) struct ChannelUpdate {
+    pub(crate) result: i64,
+    pub(crate) next: Option<ChannelSnapshot>,
+}
+pub(crate) fn channel_step(state: ChannelSnapshot, operation: ChannelOperation) -> ChannelUpdate {
+    let open = state.terminal == 0;
+    let (result, terminal) = match operation {
+        ChannelOperation::Maximum => (if open { state.maximum } else { 0 }, None),
+        ChannelOperation::Close => (i64::from(open), Some(1)),
+        ChannelOperation::Detach => (state.terminal, Some(2)),
+    };
+    ChannelUpdate {
+        result,
+        next: terminal.filter(|_| open).map(|terminal| ChannelSnapshot {
+            maximum: state.maximum,
+            terminal,
+        }),
+    }
+}
+
+pub(crate) fn frame(bytes: Vec<u8>, maximum: i32) -> Result<Vec<u8>, Text> {
+    if bytes.is_empty() || bytes.len() > maximum as usize {
+        return Err(text(&format!(
+            "Lockdown plist message length {} is outside 1..{maximum}",
+            bytes.len()
+        )));
+    }
+    let mut frame = (bytes.len() as u32).to_be_bytes().to_vec();
+    frame.extend(bytes);
+    Ok(frame)
+}
+
+pub(crate) fn frame_length(header: [u8; 4], maximum: i32) -> Result<usize, Text> {
+    let length = u32::from_be_bytes(header) as usize;
+    if length == 0 || length > maximum as usize {
+        return Err(text(&format!(
+            "Invalid Lockdown plist message length {length} (maximum {maximum})"
+        )));
+    }
+    Ok(length)
 }
 fn error_code(value: &Value) -> Result<Option<Text>, ()> {
     Ok(match value.get("Error") {
