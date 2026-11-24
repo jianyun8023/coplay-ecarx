@@ -786,13 +786,13 @@ class CarPlayController(
             {
                 try {
                     for (action in lifecycle.teardownPlan()) when (action) {
-                        1 -> closeBestEffort("wireless stack") { wirelessRun?.closeWirelessStack(service) }
-                        2 -> { closeBestEffort("Wi-Fi scan pause") { wifiScanPause?.close() }; wifiScanPause = null }
-                        3 -> closeBestEffort("CSM") { wired.csm?.close() }
-                        4 -> closeBestEffort("USBMUX") { wired.mux?.close() }
-                        5 -> closeBestEffort("VPN/NCM") { wired.vpn?.let { service?.detachWired(it) } }
-                        6 -> { closeBestEffort("MFi") { mfiSession?.close() }; mfiSession = null }
-                        7 -> closeBestEffort("location provider") { locationProvider?.close() }
+                        ControllerTeardownAction.CLOSE_WIRELESS_STACK -> closeBestEffort("wireless stack") { wirelessRun?.closeWirelessStack(service) }
+                        ControllerTeardownAction.CLOSE_WIFI_SCAN_PAUSE -> { closeBestEffort("Wi-Fi scan pause") { wifiScanPause?.close() }; wifiScanPause = null }
+                        ControllerTeardownAction.CLOSE_CSM -> closeBestEffort("CSM") { wired.csm?.close() }
+                        ControllerTeardownAction.CLOSE_MUX -> closeBestEffort("USBMUX") { wired.mux?.close() }
+                        ControllerTeardownAction.DETACH_VPN -> closeBestEffort("VPN/NCM") { wired.vpn?.let { service?.detachWired(it) } }
+                        ControllerTeardownAction.CLOSE_MFI -> { closeBestEffort("MFi") { mfiSession?.close() }; mfiSession = null }
+                        ControllerTeardownAction.CLOSE_LOCATION -> closeBestEffort("location provider") { locationProvider?.close() }
                     }
                 } finally {
                     executor.shutdownNow()
@@ -1995,39 +1995,32 @@ class CarPlayController(
             // Stop control and USBMUX before releasing NCM back to the kernel driver. The core owns
             // the release order and the NCM-close vs VPN-detach branch; the statements below are verbatim.
             val failed = takeOwnedWiredResources(WiredResources(ownedCsm, ownedMux, ownedVpn))
-            var plan = NativeWiredStack.teardownPlan(
-                NativeWiredStack.TEARDOWN_CATCH, if (ncmOwnedLocally) 2 else 0,
-            )
-            while (plan != 0L) {
-                when (((plan and 0xF) - 1).toInt()) {
-                    NativeWiredStack.TD_CLOSE_CSM -> closeBestEffort("CSM") { failed.csm?.close() }
-                    NativeWiredStack.TD_CLOSE_MUX -> closeBestEffort("USBMUX") { failed.mux?.close() }
-                    NativeWiredStack.TD_CLOSE_NCM_CATCH -> {
+            for (action in NativeWiredStack.catchPlan(ncmOwnedLocally)) {
+                when (action) {
+                    WiredCatchAction.CLOSE_CSM -> closeBestEffort("CSM") { failed.csm?.close() }
+                    WiredCatchAction.CLOSE_MUX -> closeBestEffort("USBMUX") { failed.mux?.close() }
+                    WiredCatchAction.CLOSE_NCM -> {
                         closeBestEffort("NCM") { ncm.close() }
                         ncmOwnedLocally = false
                     }
-                    NativeWiredStack.TD_DETACH_VPN ->
+                    WiredCatchAction.DETACH_VPN ->
                         closeBestEffort("VPN/NCM") { failed.vpn?.let { vpnService?.detachWired(it) } }
                 }
-                plan = plan ushr 4
             }
             failWired(error, run)
         } finally {
-            var plan = NativeWiredStack.teardownPlan(
-                NativeWiredStack.TEARDOWN_FINALLY,
-                (if (!isWiredRunCurrent(run)) 1 else 0) or
-                    (if (ncmOwnedLocally) 2 else 0) or
-                    (if (usbOwnedLocally) 4 else 0),
-            )
-            while (plan != 0L) {
-                when (((plan and 0xF) - 1).toInt()) {
-                    NativeWiredStack.TD_TERMINATE_WATCHDOG -> ownedStartWatchdog?.terminate()
-                    NativeWiredStack.TD_CLOSE_OWNED_IF_STALE ->
+            for (action in NativeWiredStack.finallyPlan(
+                stale = !isWiredRunCurrent(run),
+                ncmOwnedLocally = ncmOwnedLocally,
+                usbOwnedLocally = usbOwnedLocally,
+            )) {
+                when (action) {
+                    WiredFinallyAction.TERMINATE_WATCHDOG -> ownedStartWatchdog?.terminate()
+                    WiredFinallyAction.CLOSE_OWNED_IF_STALE ->
                         closeWiredResources(takeOwnedWiredResources(WiredResources(ownedCsm, ownedMux, ownedVpn)))
-                    NativeWiredStack.TD_CLOSE_USB_SESSION -> closeBestEffort("USBMUX") { usbSession.close() }
-                    NativeWiredStack.TD_CLOSE_NCM_FINALLY -> ncm.close()
+                    WiredFinallyAction.CLOSE_USB_SESSION -> closeBestEffort("USBMUX") { usbSession.close() }
+                    WiredFinallyAction.CLOSE_NCM -> ncm.close()
                 }
-                plan = plan ushr 4
             }
         }
     }
@@ -3642,19 +3635,19 @@ class CarPlayController(
                 try {
                     val owner = firstTcpWatchdog?.listener
                     for (action in ControllerLifecycleCore.wirelessClosePlan(wirelessRun === this)) when (action) {
-                        1 -> { firstTcpWatchdog?.terminate(); bootstrapWatchdog?.terminate() }
-                        2 -> {
+                        WirelessCloseAction.TERMINATE_WATCHDOGS -> { firstTcpWatchdog?.terminate(); bootstrapWatchdog?.terminate() }
+                        WirelessCloseAction.CLOSE_DIAGNOSTICS -> {
                             val diagnostics = wirelessDiagnostics
                             wirelessDiagnostics = null
                             if (diagnostics != null) closeBestEffort("wireless diagnostics") { diagnostics.close() }
                         }
-                        3 -> wirelessConnectionProof.clear()
-                        4 -> closeBestEffort("iAP tunnel handler") { media.setIapTunnelHandler(null) }
-                        5 -> {
+                        WirelessCloseAction.CLEAR_CONNECTION_PROOF -> wirelessConnectionProof.clear()
+                        WirelessCloseAction.CLEAR_IAP_TUNNEL_HANDLER -> closeBestEffort("iAP tunnel handler") { media.setIapTunnelHandler(null) }
+                        WirelessCloseAction.DETACH_AIRPLAY_SERVICE -> {
                             if (owner != null) closeBestEffort("AirPlay service") { (attachedService ?: service)?.detachWireless(owner) }
                             attachedService = null
                         }
-                        6 -> {
+                        WirelessCloseAction.CLOSE_TUNNELS -> {
                             val tunnel = wirelessTunnelChannel
                             wirelessTunnelChannel = null
                             if (tunnel != null) closeBestEffort("tunneled iAP2 link") { tunnel.close() }
@@ -3666,14 +3659,14 @@ class CarPlayController(
                                 closeBestEffort("queued tunneled iAP2 link") { queuedTunnel.close() }
                             }
                         }
-                        7 -> closeBluetoothBootstrapTransport()
-                        8 -> {
+                        WirelessCloseAction.CLOSE_BLUETOOTH -> closeBluetoothBootstrapTransport()
+                        WirelessCloseAction.CLOSE_HOTSPOT -> {
                             val activeHotspot = hotspot
                             hotspot = null
                             if (activeHotspot != null) closeBestEffort("wireless hotspot") { activeHotspot.close() }
                         }
-                        9 -> { bonjourToClose = bonjour; bonjour = null }
-                        10 -> {
+                        WirelessCloseAction.TAKE_BONJOUR -> { bonjourToClose = bonjour; bonjour = null }
+                        WirelessCloseAction.CLEAR_ENDPOINT -> {
                             wirelessRuntimeIdentification = null
                             wirelessAirPlayEndpoint = null
                             wirelessPublishedAddress = null

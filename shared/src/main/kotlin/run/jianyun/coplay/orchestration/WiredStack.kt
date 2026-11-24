@@ -2,6 +2,12 @@ package run.jianyun.coplay.orchestration
 
 import run.jianyun.coplay.airplay.NativeMedia
 
+internal class WiredStackContractException(message: String) :
+    IllegalStateException("Wired stack JNI contract violation: $message")
+
+internal enum class WiredCatchAction { CLOSE_CSM, CLOSE_MUX, CLOSE_NCM, DETACH_VPN }
+internal enum class WiredFinallyAction { TERMINATE_WATCHDOG, CLOSE_OWNED_IF_STALE, CLOSE_USB_SESSION, CLOSE_NCM }
+
 /** Wired bring-up policy owned by the Rust core; the host only executes the returned action. */
 internal object NativeWiredStack {
     init { NativeMedia.requireAvailable() }
@@ -30,18 +36,43 @@ internal object NativeWiredStack {
     /** Next bring-up action from (current action, approved gate fact); the core owns the order. */
     @JvmStatic external fun advance(action: Int, approved: Int): Int
 
-    /** Wired teardown plan phases/actions, shared with session::wired_stack::teardown_plan. */
-    const val TEARDOWN_CATCH = 0
-    const val TEARDOWN_FINALLY = 1
-    const val TD_CLOSE_CSM = 0
-    const val TD_CLOSE_MUX = 1
-    const val TD_CLOSE_NCM_CATCH = 2
-    const val TD_DETACH_VPN = 3
-    const val TD_TERMINATE_WATCHDOG = 4
-    const val TD_CLOSE_OWNED_IF_STALE = 5
-    const val TD_CLOSE_USB_SESSION = 6
-    const val TD_CLOSE_NCM_FINALLY = 7
+    fun catchPlan(ncmOwnedLocally: Boolean): List<WiredCatchAction> =
+        decodeCatchPlan(teardownPlan(0, if (ncmOwnedLocally) 2 else 0))
+
+    fun finallyPlan(stale: Boolean, ncmOwnedLocally: Boolean, usbOwnedLocally: Boolean): List<WiredFinallyAction> =
+        decodeFinallyPlan(teardownPlan(1,
+            (if (stale) 1 else 0) or (if (ncmOwnedLocally) 2 else 0) or (if (usbOwnedLocally) 4 else 0)))
+
+    internal fun decodeCatchPlan(raw: Long): List<WiredCatchAction> = decodeTeardownPlan(raw) { id ->
+        when (id) {
+            0 -> WiredCatchAction.CLOSE_CSM
+            1 -> WiredCatchAction.CLOSE_MUX
+            2 -> WiredCatchAction.CLOSE_NCM
+            3 -> WiredCatchAction.DETACH_VPN
+            else -> throw WiredStackContractException("unknown or non-catch teardown action $id")
+        }
+    }
+
+    internal fun decodeFinallyPlan(raw: Long): List<WiredFinallyAction> = decodeTeardownPlan(raw) { id ->
+        when (id) {
+            4 -> WiredFinallyAction.TERMINATE_WATCHDOG
+            5 -> WiredFinallyAction.CLOSE_OWNED_IF_STALE
+            6 -> WiredFinallyAction.CLOSE_USB_SESSION
+            7 -> WiredFinallyAction.CLOSE_NCM
+            else -> throw WiredStackContractException("unknown or non-finally teardown action $id")
+        }
+    }
+
+    private inline fun <T> decodeTeardownPlan(raw: Long, action: (Int) -> T): List<T> = buildList {
+        var packed = raw
+        while (packed != 0L) {
+            val nibble = (packed and 0xF).toInt()
+            if (nibble == 0) throw WiredStackContractException("teardown actions after end marker")
+            add(action(nibble - 1))
+            packed = packed ushr 4
+        }
+    }
 
     /** Packed ordered teardown plan (nibbles, action+1, 0 = end); the core owns the release order. */
-    @JvmStatic external fun teardownPlan(phase: Int, facts: Int): Long
+    @JvmStatic private external fun teardownPlan(phase: Int, facts: Int): Long
 }

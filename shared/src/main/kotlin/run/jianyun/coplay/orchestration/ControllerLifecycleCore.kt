@@ -2,6 +2,18 @@ package run.jianyun.coplay.orchestration
 
 import run.jianyun.coplay.airplay.NativeMedia
 
+internal class ControllerLifecycleContractException(message: String) :
+    IllegalStateException("Controller lifecycle JNI contract violation: $message")
+
+internal enum class ControllerTeardownAction {
+    CLOSE_WIRELESS_STACK, CLOSE_WIFI_SCAN_PAUSE, CLOSE_CSM, CLOSE_MUX, DETACH_VPN, CLOSE_MFI, CLOSE_LOCATION,
+}
+
+internal enum class WirelessCloseAction {
+    TERMINATE_WATCHDOGS, CLOSE_DIAGNOSTICS, CLEAR_CONNECTION_PROOF, CLEAR_IAP_TUNNEL_HANDLER,
+    DETACH_AIRPLAY_SERVICE, CLOSE_TUNNELS, CLOSE_BLUETOOTH, CLOSE_HOTSPOT, TAKE_BONJOUR, CLEAR_ENDPOINT,
+}
+
 /** One opaque value, including lossless UTF-16 USB keys; no Android object or callback lives here. */
 internal class ControllerLifecycleCore(wireless: Boolean, location: Boolean) {
     private val owner = run {
@@ -69,11 +81,45 @@ internal class ControllerLifecycleCore(wireless: Boolean, location: Boolean) {
     @Synchronized fun claimPlatformGrant(key: String): Boolean = NativeCarPlayController.key(owner, 1, key)
     @Synchronized fun platformGrantStarted(key: String) { NativeCarPlayController.key(owner, 2, key) }
     @Synchronized fun platformGrantFinished(key: String) { NativeCarPlayController.key(owner, 3, key) }
-    @Synchronized fun teardownPlan(): IntArray = NativeCarPlayController.teardownPlan(owner)
+    @Synchronized fun teardownPlan(): List<ControllerTeardownAction> =
+        decodeTeardownPlan(NativeCarPlayController.teardownPlan(owner))
 
     companion object {
         fun requireNative() { NativeMedia.requireAvailable() }
-        fun wirelessClosePlan(current: Boolean): IntArray { requireNative(); return NativeCarPlayController.wirelessClosePlan(current) }
+        fun wirelessClosePlan(current: Boolean): List<WirelessCloseAction> {
+            requireNative()
+            return decodeWirelessClosePlan(NativeCarPlayController.wirelessClosePlan(current))
+        }
+
+        // Decode the complete plan before the executor starts any platform cleanup.
+        internal fun decodeTeardownPlan(raw: IntArray): List<ControllerTeardownAction> = raw.map { id ->
+            when (id) {
+                1 -> ControllerTeardownAction.CLOSE_WIRELESS_STACK
+                2 -> ControllerTeardownAction.CLOSE_WIFI_SCAN_PAUSE
+                3 -> ControllerTeardownAction.CLOSE_CSM
+                4 -> ControllerTeardownAction.CLOSE_MUX
+                5 -> ControllerTeardownAction.DETACH_VPN
+                6 -> ControllerTeardownAction.CLOSE_MFI
+                7 -> ControllerTeardownAction.CLOSE_LOCATION
+                else -> throw ControllerLifecycleContractException("unknown teardown action $id")
+            }
+        }
+
+        internal fun decodeWirelessClosePlan(raw: IntArray): List<WirelessCloseAction> = raw.map { id ->
+            when (id) {
+                1 -> WirelessCloseAction.TERMINATE_WATCHDOGS
+                2 -> WirelessCloseAction.CLOSE_DIAGNOSTICS
+                3 -> WirelessCloseAction.CLEAR_CONNECTION_PROOF
+                4 -> WirelessCloseAction.CLEAR_IAP_TUNNEL_HANDLER
+                5 -> WirelessCloseAction.DETACH_AIRPLAY_SERVICE
+                6 -> WirelessCloseAction.CLOSE_TUNNELS
+                7 -> WirelessCloseAction.CLOSE_BLUETOOTH
+                8 -> WirelessCloseAction.CLOSE_HOTSPOT
+                9 -> WirelessCloseAction.TAKE_BONJOUR
+                10 -> WirelessCloseAction.CLEAR_ENDPOINT
+                else -> throw ControllerLifecycleContractException("unknown wireless close action $id")
+            }
+        }
         fun handoff(requested: Boolean, tunnel: Boolean, session: Boolean): Boolean {
             requireNative(); return NativeCarPlayController.handoff(requested, tunnel, session)
         }

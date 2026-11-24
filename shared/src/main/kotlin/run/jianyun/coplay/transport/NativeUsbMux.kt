@@ -2,6 +2,19 @@ package run.jianyun.coplay.transport
 
 import run.jianyun.coplay.airplay.NativeMedia
 
+internal class UsbMuxContractException(message: String) :
+    IllegalStateException("USBMUX JNI contract violation: $message")
+
+/** One receive result, with the JNI payload retained by reference rather than copied. */
+internal class UsbMuxTcpPacket(
+    val destination: Int,
+    val flags: Int,
+    val sequence: Int,
+    val acknowledgement: Int,
+    val window: Int,
+    val payload: ByteArray,
+)
+
 /** Native protocol values only. Bootstrap-array results also cross host-test classloaders safely. */
 internal object NativeUsbMux {
     init { NativeMedia.requireAvailable() }
@@ -19,8 +32,20 @@ internal object NativeUsbMux {
     @JvmStatic external fun muxReceived(handle: Long, sequence: Int)
     @JvmStatic external fun sourcePort(handle: Long, active: IntArray): Int
     @JvmStatic external fun hostDestroy(handle: Long)
-    /** [intArray(destination, flags, sequence, ack, window), payload]. */
-    @JvmStatic external fun parseTcp(protocol: Int, frame: ByteArray): Array<Any?>?
+    fun parseTcpPacket(protocol: Int, frame: ByteArray): UsbMuxTcpPacket? =
+        parseTcp(protocol, frame)?.let(::decodeTcpPacket)
+
+    internal fun decodeTcpPacket(raw: Array<Any?>): UsbMuxTcpPacket {
+        val fields = raw.getOrNull(0) as? IntArray
+            ?: throw UsbMuxContractException("TCP packet is missing its integer fields")
+        if (fields.size != 5) throw UsbMuxContractException("TCP packet has ${fields.size} fields, expected 5")
+        val payload = raw.getOrNull(1) as? ByteArray
+            ?: throw UsbMuxContractException("TCP packet is missing its payload")
+        return UsbMuxTcpPacket(fields[0], fields[1], fields[2], fields[3], fields[4], payload)
+    }
+
+    /** [intArray(destination, flags, sequence, ack, window), payload, unused diagnostic]. */
+    @JvmStatic private external fun parseTcp(protocol: Int, frame: ByteArray): Array<Any?>?
     @JvmStatic external fun encodeTcp(source: Int, destination: Int, sequence: Int, ack: Int, flags: Int, payload: ByteArray): ByteArray
     @JvmStatic external fun tcpCreate(source: Int, destination: Int): Long
     @JvmStatic external fun tcpStatus(handle: Long, retired: ByteArray): Int

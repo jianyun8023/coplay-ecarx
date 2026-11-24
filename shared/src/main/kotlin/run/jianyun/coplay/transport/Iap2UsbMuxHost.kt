@@ -200,16 +200,12 @@ class Iap2UsbMuxHost private constructor(
     }
 
     private fun dispatchTcp(frame: UsbMuxFrame) {
-        val decoded = NativeUsbMux.parseTcp(frame.protocol, frame.payload) ?: return
-        val fields = decoded[0] as IntArray
-        val payload = decoded[1] as ByteArray
-        val destination = fields[0]
-        val flags = fields[1]
-        if (payload.isEmpty() && (flags and TCP_SYN_FIN_RST != 0 || loggedControlFrames.incrementAndGet() <= LOGGED_RX_FRAMES)) {
-            Log.i("coplay-usb", "usbmux TCP control destination=$destination flags=$flags ack=${fields[3]} window=${fields[4]}")
+        val packet = NativeUsbMux.parseTcpPacket(frame.protocol, frame.payload) ?: return
+        if (packet.payload.isEmpty() && (packet.flags and TCP_SYN_FIN_RST != 0 || loggedControlFrames.incrementAndGet() <= LOGGED_RX_FRAMES)) {
+            Log.i("coplay-usb", "usbmux TCP control destination=${packet.destination} flags=${packet.flags} ack=${packet.acknowledgement} window=${packet.window}")
         }
-        val connection = synchronized(stateLock) { connections[destination] } ?: return
-        connection.onPacket(flags, fields[2], payload)
+        val connection = synchronized(stateLock) { connections[packet.destination] } ?: return
+        connection.onPacket(packet.flags, packet.sequence, packet.payload)
     }
 
     private fun fail(error: IphoneUsbException) {
