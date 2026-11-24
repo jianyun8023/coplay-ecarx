@@ -1,6 +1,6 @@
 //! One AirPlay session's negotiation, stream ownership and close transitions.
 //! Platform callbacks run between transitions, never while a Rust state borrow is alive.
-mod cluster_content;
+pub(crate) mod cluster_content;
 
 /// Whether an incoming event-channel request is a control command the session must answer.
 pub fn event_command(path: &str) -> bool {

@@ -1,39 +1,38 @@
 //! Requested and delivered cluster content, independent of platform route identities and I/O.
-mod jni;
 
-type Url = Vec<u16>;
+pub(crate) type Url = Vec<u16>;
 
 #[derive(Clone, Debug, PartialEq)]
-struct Content {
-    stream: i32,
+pub(crate) struct Content {
+    pub(crate) stream: i32,
     requested: Option<Url>,
-    displayed: Option<Url>,
+    pub(crate) displayed: Option<Url>,
     shown: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-struct State {
+pub(crate) struct State {
     retained: Option<Url>,
-    content: Option<Content>,
+    pub(crate) content: Option<Content>,
 }
 
-struct Change {
-    state: State,
-    accepted: bool,
-    send_url: Option<Url>,
-    need_key_frame: bool,
-    rotate_route_token: bool,
+pub(crate) struct Change {
+    pub(crate) state: State,
+    pub(crate) accepted: bool,
+    pub(crate) send_url: Option<Url>,
+    pub(crate) need_key_frame: bool,
+    pub(crate) rotate_route_token: bool,
 }
 
 impl State {
-    fn new(initial: Option<Url>) -> Self {
+    pub(crate) fn new(initial: Option<Url>) -> Self {
         Self {
             retained: initial,
             content: None,
         }
     }
 
-    fn token(&self) -> Vec<i64> {
+    pub(crate) fn token(&self) -> Vec<i64> {
         let mut words = vec![
             1,
             self.content.is_some() as i64,
@@ -53,7 +52,7 @@ impl State {
         words
     }
 
-    fn from_token(words: &[i64]) -> Option<Self> {
+    pub(crate) fn from_token(words: &[i64]) -> Option<Self> {
         let [1, present @ 0..=1, stream, shown @ 0..=1, rest @ ..] = words else {
             return None;
         };
@@ -103,7 +102,7 @@ impl State {
         Some(Self { retained, content })
     }
 
-    fn change(
+    pub(crate) fn change(
         mut self,
         event: i32,
         stream: i32,

@@ -1,4 +1,6 @@
-use super::State;
+//! Cluster content JNI tokens and entry points over the core's content state.
+
+use crate::session::airplay::cluster_content::State;
 use jni_sys::{jboolean, jclass, jint, jlongArray, jobject, jobjectArray, jstring, jvalue, JNIEnv};
 use std::ptr::null_mut;
 

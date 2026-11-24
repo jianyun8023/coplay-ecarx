@@ -37,14 +37,11 @@ native/src/protocols/pair_setup/jni.rs
 native/src/protocols/pair_verify/jni.rs
 native/src/protocols/rtsp/jni.rs
 native/src/protocols/timing/jni.rs
-native/src/session/airplay/cluster_content/jni.rs
 native/src/session/bt_profile_guard.rs
 native/src/session/connection_recovery.rs
 native/src/session/control_deadline.rs
 native/src/session/controller/jni.rs
-native/src/session/hotspot_recovery/jni.rs
 native/src/session/iap2_handshake/jni.rs
-native/src/session/p2p_startup.rs
 native/src/session/playback/jni.rs
 native/src/session/report_subscription/jni.rs
 native/src/session/watchdog/jni.rs

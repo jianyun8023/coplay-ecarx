@@ -1,16 +1,15 @@
 //! Wi-Fi Direct channel planning and bounded retries; Kotlin executes SDK calls and guards.
-use jni_sys::{jboolean, jclass, jint, jintArray, jlong, JNIEnv};
 
 const FIVE_CHANNELS: [i32; 9] = [36, 40, 44, 48, 149, 153, 157, 161, 165];
 const FIVE_FREQUENCIES: [i32; 9] = [5180, 5200, 5220, 5240, 5745, 5765, 5785, 5805, 5825];
 type Request = (i32, i32);
 
-fn valid_channel(channel: i32) -> bool {
+pub(crate) fn valid_channel(channel: i32) -> bool {
     matches!(channel, 0 | -5 | -2)
         || (1..=11).contains(&channel)
         || FIVE_CHANNELS.contains(&channel)
 }
-fn frequency(channel: i32) -> i32 {
+pub(crate) fn frequency(channel: i32) -> i32 {
     if channel <= 0 {
         0
     } else if channel <= 11 {
@@ -19,7 +18,7 @@ fn frequency(channel: i32) -> i32 {
         5000 + channel * 5
     }
 }
-fn remembered(value: i32) -> Option<Request> {
+pub(crate) fn remembered(value: i32) -> Option<Request> {
     if (2412..=2462).contains(&value) && (value - 2412) % 5 == 0 {
         Some((3, value))
     } else if FIVE_FREQUENCIES.contains(&value) {
@@ -34,7 +33,7 @@ fn push_channel(plan: &mut Vec<Request>, request: Request) {
     }
 }
 
-fn plan(
+pub(crate) fn plan(
     station: i32,
     preferred_mode: i32,
     preferred_frequency: i32,
@@ -117,7 +116,7 @@ fn plan(
     result
 }
 
-fn current(owner: &[i32]) -> Option<Request> {
+pub(crate) fn current(owner: &[i32]) -> Option<Request> {
     if owner[0] == -1 {
         return Some((4, 0));
     }
@@ -126,7 +125,7 @@ fn current(owner: &[i32]) -> Option<Request> {
 }
 
 // 0 preserves the platform failure, 1 adds the selected-channel context, 2 executes the guard/retry.
-fn rejected(owner: &mut [i32], busy: bool, terminal: bool) -> i32 {
+pub(crate) fn rejected(owner: &mut [i32], busy: bool, terminal: bool) -> i32 {
     if terminal {
         return 0;
     }
@@ -141,7 +140,7 @@ fn rejected(owner: &mut [i32], busy: bool, terminal: bool) -> i32 {
     }
     owner[2]
 }
-fn compatibility(owner: &mut [i32]) -> i32 {
+pub(crate) fn compatibility(owner: &mut [i32]) -> i32 {
     if owner[2] != 0 {
         return 1;
     }
@@ -152,157 +151,34 @@ fn compatibility(owner: &mut [i32]) -> i32 {
     2
 }
 
-unsafe fn array(env: *mut JNIEnv, values: &[i32]) -> jintArray {
-    let f = &**env;
-    let result = (f.NewIntArray.unwrap())(env, values.len() as jint);
-    if !result.is_null() {
-        (f.SetIntArrayRegion.unwrap())(env, result, 0, values.len() as jint, values.as_ptr());
-    }
-    result
-}
-unsafe fn read(env: *mut JNIEnv, owner: jintArray) -> Option<Vec<i32>> {
-    let f = &**env;
-    let length = (f.GetArrayLength.unwrap())(env, owner);
-    let mut values = vec![0; length as usize];
-    (f.GetIntArrayRegion.unwrap())(env, owner, 0, length, values.as_mut_ptr());
-    if (f.ExceptionCheck.unwrap())(env) != 0 || values.len() < 5 {
-        None
-    } else {
-        Some(values)
-    }
+pub(crate) fn hotspot_conflict(sdk: i32, hotspot: bool, busy: bool, reply: i64) -> bool {
+    sdk >= 33 && hotspot && busy && reply >= 1000
 }
 
-#[no_mangle]
-pub extern "system" fn Java_run_jianyun_coplay_network_NativeP2pStartup_validChannel(
-    _: *mut JNIEnv,
-    _: jclass,
-    channel: jint,
-) -> jboolean {
-    valid_channel(channel) as jboolean
-}
-#[no_mangle]
-pub extern "system" fn Java_run_jianyun_coplay_network_NativeP2pStartup_frequency(
-    _: *mut JNIEnv,
-    _: jclass,
-    channel: jint,
-) -> jint {
-    frequency(channel)
-}
-#[no_mangle]
-pub extern "system" fn Java_run_jianyun_coplay_network_NativeP2pStartup_remembered(
-    _: *mut JNIEnv,
-    _: jclass,
-    value: jint,
-) -> jint {
-    remembered(value).map(|(mode, _)| mode).unwrap_or(-1)
-}
-#[no_mangle]
-pub extern "system" fn Java_run_jianyun_coplay_network_NativeP2pStartup_hotspotConflict(
-    _: *mut JNIEnv,
-    _: jclass,
-    sdk: jint,
-    hotspot: jboolean,
-    busy: jboolean,
-    reply: jlong,
-) -> jboolean {
-    (sdk >= 33 && hotspot != 0 && busy != 0 && reply >= 1000) as jboolean
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeP2pStartup_plan(
-    env: *mut JNIEnv,
-    _: jclass,
-    station: jint,
-    preferred_mode: jint,
-    preferred_frequency: jint,
-    has_preferred_frequency: jboolean,
-    channel: jint,
-    band: jboolean,
-    five: jboolean,
-) -> jintArray {
-    let values: Vec<_> = plan(
-        station,
-        preferred_mode,
-        preferred_frequency,
-        has_preferred_frequency != 0,
-        channel,
-        band != 0,
-        five != 0,
-    )
-    .into_iter()
-    .flat_map(|(mode, frequency)| [mode, frequency])
-    .collect();
-    array(env, &values)
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeP2pStartup_start(
-    env: *mut JNIEnv,
-    _: jclass,
-    station: jint,
-    preferred_mode: jint,
-    preferred_frequency: jint,
-    has_preferred_frequency: jboolean,
-    channel: jint,
-    band: jboolean,
-    five: jboolean,
-) -> jintArray {
+pub(crate) fn start(
+    station: i32,
+    preferred_mode: i32,
+    preferred_frequency: i32,
+    has_preferred_frequency: bool,
+    channel: i32,
+    band: bool,
+    five: bool,
+) -> Vec<i32> {
     let mut values = vec![0, 0, (channel != 0) as i32];
     values.extend(
         plan(
             station,
             preferred_mode,
             preferred_frequency,
-            has_preferred_frequency != 0,
+            has_preferred_frequency,
             channel,
-            band != 0,
-            five != 0,
+            band,
+            five,
         )
         .into_iter()
         .flat_map(|(mode, frequency)| [mode, frequency]),
     );
-    array(env, &values)
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeP2pStartup_current(
-    env: *mut JNIEnv,
-    _: jclass,
-    owner: jintArray,
-) -> jintArray {
-    let Some(values) = read(env, owner) else {
-        return std::ptr::null_mut();
-    };
-    let Some((mode, frequency)) = current(&values) else {
-        return std::ptr::null_mut();
-    };
-    array(env, &[mode, frequency])
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeP2pStartup_compatibility(
-    env: *mut JNIEnv,
-    _: jclass,
-    owner: jintArray,
-) -> jint {
-    let Some(mut values) = read(env, owner) else {
-        return 0;
-    };
-    let result = compatibility(&mut values);
-    ((**env).SetIntArrayRegion.unwrap())(env, owner, 0, 2, values.as_ptr());
-    result
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeP2pStartup_rejected(
-    env: *mut JNIEnv,
-    _: jclass,
-    owner: jintArray,
-    busy: jboolean,
-    terminal: jboolean,
-) -> jint {
-    let Some(mut values) = read(env, owner) else {
-        return 0;
-    };
-    let result = rejected(&mut values, busy != 0, terminal != 0);
-    ((**env).SetIntArrayRegion.unwrap())(env, owner, 0, 2, values.as_ptr());
-    result
+    values
 }
 
 #[cfg(test)]

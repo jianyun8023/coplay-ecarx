@@ -1,11 +1,36 @@
 //! Hotspot stable-sample confirmation, radio-return budget and process outage memory.
-mod jni;
 
-struct Readiness {
+pub(crate) struct Readiness {
     words: [i64; 4],
 }
 impl Readiness {
-    fn sample(&mut self, selected: bool, had_previous: bool, same: bool, confirmed: bool) -> bool {
+    pub(crate) fn new(now: i64, timeout: i64) -> Self {
+        Self {
+            words: [now.wrapping_add(timeout), 0, -1, 0],
+        }
+    }
+
+    pub(crate) fn from_token(words: [i64; 4]) -> Option<Self> {
+        if words[1] != words[1] as i32 as i64
+            || !(-1..=1).contains(&words[2])
+            || !(0..=1).contains(&words[3])
+        {
+            return None;
+        }
+        Some(Self { words })
+    }
+
+    pub(crate) fn token(&self) -> &[i64; 4] {
+        &self.words
+    }
+
+    pub(crate) fn sample(
+        &mut self,
+        selected: bool,
+        had_previous: bool,
+        same: bool,
+        confirmed: bool,
+    ) -> bool {
         if had_previous && !same {
             self.words[3] = 1;
         }
@@ -24,7 +49,7 @@ impl Readiness {
         };
         selected && self.words[1] >= required
     }
-    fn time(&self, expired: bool, now: i64) -> i64 {
+    pub(crate) fn time(&self, expired: bool, now: i64) -> i64 {
         if expired {
             (now >= self.words[0]) as i64
         } else {
@@ -32,10 +57,10 @@ impl Readiness {
         }
     }
 }
-fn return_wait(start: i64, timeout: i64, now: i64) -> i64 {
+pub(crate) fn return_wait(start: i64, timeout: i64, now: i64) -> i64 {
     timeout.wrapping_sub(now.wrapping_sub(start)).clamp(0, 500)
 }
-fn outage_event(marked: &mut i64, operation: i32, now: i64, budget: i64) -> bool {
+pub(crate) fn outage_event(marked: &mut i64, operation: i32, now: i64, budget: i64) -> bool {
     match operation {
         0 => {
             *marked = now.max(1);

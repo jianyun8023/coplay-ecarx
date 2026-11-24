@@ -8,7 +8,7 @@ pub mod controller;
 pub mod hotspot_recovery;
 pub mod iap2_handshake;
 pub mod network_address;
-mod p2p_startup;
+pub(crate) mod p2p_startup;
 pub mod playback;
 pub mod watchdog;
 pub mod wired_stack;

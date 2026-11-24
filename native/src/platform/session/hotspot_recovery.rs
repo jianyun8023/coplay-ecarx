@@ -1,4 +1,6 @@
-use super::{outage_event, return_wait, Readiness};
+//! Hotspot recovery JNI tokens and entry points over core readiness and outage policy.
+
+use crate::session::hotspot_recovery::{outage_event, return_wait, Readiness};
 use jni_sys::{jboolean, jclass, jint, jlong, jlongArray, JNIEnv};
 unsafe fn invalid(env: *mut JNIEnv) {
     let f = &**env;
@@ -30,14 +32,11 @@ unsafe fn array(env: *mut JNIEnv, values: &[i64]) -> jlongArray {
 }
 unsafe fn readiness(env: *mut JNIEnv, token: jlongArray) -> Option<Readiness> {
     let words = read(env, token)?;
-    if words[1] != words[1] as i32 as i64
-        || !(-1..=1).contains(&words[2])
-        || !(0..=1).contains(&words[3])
-    {
+    let state = Readiness::from_token(words);
+    if state.is_none() {
         invalid(env);
-        return None;
     }
-    Some(Readiness { words })
+    state
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotRecovery_readinessCreate(
@@ -46,7 +45,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotRecov
     now: jlong,
     timeout: jlong,
 ) -> jlongArray {
-    array(env, &[now.wrapping_add(timeout), 0, -1, 0])
+    array(env, Readiness::new(now, timeout).token())
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotRecovery_readinessSample(
@@ -62,7 +61,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotRecov
         return 0;
     };
     let result = state.sample(selected != 0, had_previous != 0, same != 0, confirmed != 0);
-    ((**env).SetLongArrayRegion.unwrap())(env, token, 0, 4, state.words.as_ptr());
+    ((**env).SetLongArrayRegion.unwrap())(env, token, 0, 4, state.token().as_ptr());
     result as jboolean
 }
 #[no_mangle]
