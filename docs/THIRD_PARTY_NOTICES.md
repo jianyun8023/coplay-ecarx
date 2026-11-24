@@ -87,8 +87,8 @@ setup and page controllers, both phone HTML pages, and the two C auxiliary libra
 and their NDK declarations. A subsequent batch replaced CarPlayHostActivity and
 eleven dashboard controllers/renderers/dialog builders from reviewed behavior
 contracts, preserving local UI components and existing platform/session owners.
-Together with the protocol replacements, the explicit scope now lists 85 paths:
-69 Kotlin files, six Rust files, two HTML pages, three C files, one C header,
+Together with the protocol replacements, the explicit scope now lists 101 paths:
+77 Kotlin files, fourteen Rust files, two HTML pages, three C files, one C header,
 two NDK build files and two local brand vectors.
 Compatible identifiers and declarations retain their recorded lineage;
 see [the source provenance record](licenses/CoPlay-source-provenance.md). This
@@ -100,7 +100,8 @@ or treat every new file as independent merely because it was added locally.
 The original source files explicitly listed in
 [CoPlay-Commercial.txt](licenses/CoPlay-Commercial.txt) offer
 `AGPL-3.0-only OR LicenseRef-CoPlay-Commercial` (CarPlayHostActivity, AppDialogs,
-the thirteen bplist/RTSP/ControlCipher source files and the two brand vectors retain `GPL-3.0-only`
+the thirteen bplist/RTSP/ControlCipher source files, the sixteen crypto/pairing
+source files and the two brand vectors retain `GPL-3.0-only`
 as their open-source alternative), based on the maintainer's rights
 confirmation, source-history review and the recorded replacement process. The commercial option covers only those
 files, not their dependencies or unlisted referenced assets. Existing open-source grants
