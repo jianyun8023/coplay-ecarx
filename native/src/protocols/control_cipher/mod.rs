@@ -2,7 +2,6 @@
 
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, CHACHA20_POLY1305, NONCE_LEN};
 
-mod jni;
 #[cfg(test)]
 mod tests;
 
@@ -17,20 +16,37 @@ pub enum Error {
 
 pub struct Decrypted {
     pub data: Vec<u8>,
+    /// Complete authenticated frames only; an incomplete suffix remains with the caller.
     pub consumed: usize,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Encrypted {
+    pub wire: Vec<u8>,
 }
 
 pub struct ControlCipher {
     read_key: Option<LessSafeKey>,
-    read_counter: u64,
+    read_counter: FrameCounter,
     write_key: Option<LessSafeKey>,
-    write_counter: u64,
+    write_counter: FrameCounter,
 }
 
-fn frame_nonce(counter: u64) -> Nonce {
-    let mut bytes = [0; NONCE_LEN];
-    bytes[4..].copy_from_slice(&counter.to_le_bytes());
-    Nonce::assume_unique_for_key(bytes)
+/// Each direction commits immediately after each successful AEAD operation, including before
+/// a later frame fails or the platform fails to materialize the operation's result.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct FrameCounter(u64);
+
+impl FrameCounter {
+    fn nonce(&self) -> Nonce {
+        let mut bytes = [0; NONCE_LEN];
+        bytes[4..].copy_from_slice(&self.0.to_le_bytes());
+        Nonce::assume_unique_for_key(bytes)
+    }
+
+    fn commit_frame(&mut self) {
+        self.0 = self.0.wrapping_add(1);
+    }
 }
 
 impl ControlCipher {
@@ -42,13 +58,13 @@ impl ControlCipher {
         };
         Self {
             read_key: bind(read),
-            read_counter: 0,
+            read_counter: FrameCounter::default(),
             write_key: bind(write),
-            write_counter: 0,
+            write_counter: FrameCounter::default(),
         }
     }
 
-    pub fn encrypt(&mut self, plain: &[u8]) -> Result<Vec<u8>, Error> {
+    pub fn encrypt(&mut self, plain: &[u8]) -> Result<Encrypted, Error> {
         let key = self.write_key.as_ref().ok_or(Error::InvalidKey)?;
         let frames = plain.chunks(MAX_PAYLOAD).len().max(1);
         let overhead = 2 + CHACHA20_POLY1305.tag_len();
@@ -64,15 +80,15 @@ impl ControlCipher {
             wire.extend_from_slice(payload);
             let tag = key
                 .seal_in_place_separate_tag(
-                    frame_nonce(self.write_counter),
+                    self.write_counter.nonce(),
                     Aad::from(header),
                     &mut wire[start..],
                 )
                 .map_err(|_| Error::SealFailed)?;
             wire.extend_from_slice(tag.as_ref());
-            self.write_counter = self.write_counter.wrapping_add(1);
+            self.write_counter.commit_frame();
             if rest.is_empty() {
-                return Ok(wire);
+                return Ok(Encrypted { wire });
             }
             remaining = rest;
         }
@@ -92,14 +108,14 @@ impl ControlCipher {
             let start = result.data.len();
             result.data.extend_from_slice(sealed);
             key.open_in_place(
-                frame_nonce(self.read_counter),
+                self.read_counter.nonce(),
                 Aad::from(header),
                 &mut result.data[start..],
             )
             .map_err(|_| Error::AuthFailed)?;
             result.data.truncate(start + payload_len);
             result.consumed += header.len() + sealed.len();
-            self.read_counter = self.read_counter.wrapping_add(1);
+            self.read_counter.commit_frame();
         }
         Ok(result)
     }

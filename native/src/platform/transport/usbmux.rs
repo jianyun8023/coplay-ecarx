@@ -1,9 +1,11 @@
 //! Java owns USB effects and monitors. No native borrow spans an application callback or USB I/O.
-use super::{
+//! Integer/array ABI and the opaque Java terminal queue are encoded only at this boundary.
+use crate::transport::usbmux::{
+    control,
     framer::{Framer, Read},
     parse_tcp, segment,
-    tcp::{Tcp, FROZEN_HEADER, NOTIFY, REMOVE, RESET},
-    u16_at, u32_at, Host,
+    tcp::{CloseAction, RetiredTcp, Tcp, TcpEvent, TcpFailure, TcpStatus},
+    HandshakeAction, Host, TcpControl,
 };
 use jni_sys::{
     jarray, jboolean, jbyteArray, jclass, jint, jintArray, jlong, jobject, jobjectArray, JNIEnv,
@@ -12,6 +14,64 @@ use std::{
     ffi::{CStr, CString},
     ptr::null_mut,
 };
+
+const FROZEN_HEADER: usize = 24;
+
+fn u16_at(bytes: &[u8], at: usize) -> u16 {
+    u16::from_be_bytes(bytes[at..at + 2].try_into().unwrap())
+}
+fn u32_at(bytes: &[u8], at: usize) -> u32 {
+    u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap())
+}
+fn decode_control(command: jint) -> TcpControl {
+    match command {
+        1 => TcpControl::Connect,
+        2 => TcpControl::Finish,
+        3 => TcpControl::Reset,
+        _ => TcpControl::Acknowledge,
+    }
+}
+fn encode_event(event: TcpEvent) -> jint {
+    // Low nibble: ACK/connect/data/FIN/reset; upper bits: notify (16), remove (32).
+    match event {
+        TcpEvent::None => 0,
+        TcpEvent::AcknowledgeConnect => 1,
+        TcpEvent::AcknowledgeData => 2 | 16,
+        TcpEvent::AcknowledgeFin => 3,
+        TcpEvent::Reset => 4 | 16 | 32,
+        TcpEvent::Connected => 16,
+        TcpEvent::Closed => 16 | 32,
+    }
+}
+fn encode_failure(failure: TcpFailure) -> u8 {
+    match failure {
+        TcpFailure::None => 0,
+        TcpFailure::Reset => 1,
+        TcpFailure::HostClosed => 2,
+    }
+}
+fn encode_status(status: TcpStatus) -> jint {
+    i32::from(status.connected)
+        | (i32::from(status.closed) << 1)
+        | (i32::from(status.has_received) << 2)
+        | ((encode_failure(status.failure) as i32) << 8)
+}
+fn encode_retired(tcp: RetiredTcp) -> Vec<u8> {
+    let mut bytes =
+        Vec::with_capacity(FROZEN_HEADER + tcp.received.iter().map(|p| p.len() + 4).sum::<usize>());
+    bytes.extend_from_slice(&tcp.source.to_be_bytes());
+    bytes.extend_from_slice(&tcp.destination.to_be_bytes());
+    bytes.extend_from_slice(&tcp.sequence.to_be_bytes());
+    bytes.extend_from_slice(&tcp.acknowledgement.to_be_bytes());
+    bytes.extend_from_slice(&[u8::from(tcp.connected), encode_failure(tcp.failure), 0, 0]);
+    bytes.extend_from_slice(&(FROZEN_HEADER as u32).to_be_bytes());
+    bytes.extend_from_slice(&0u32.to_be_bytes());
+    for packet in &tcp.received {
+        bytes.extend_from_slice(&(packet.len() as u32).to_be_bytes());
+        bytes.extend_from_slice(packet);
+    }
+    bytes
+}
 
 unsafe fn throw(env: *mut JNIEnv, class: &CStr, message: &str) {
     let f = &**env;
@@ -158,7 +218,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_fra
     _class: jclass,
     handle: jlong,
 ) -> jint {
-    (&*(handle as *const Framer)).bytes.len() as jint
+    (&*(handle as *const Framer)).buffered() as jint
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_framerRead(
@@ -218,7 +278,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_han
     len: jint,
     word: jint,
 ) -> jint {
-    (&mut *(handle as *mut Host)).handshake(protocol, len, word)
+    match (&mut *(handle as *mut Host)).handshake(protocol, len, word) {
+        HandshakeAction::Accept => 0,
+        HandshakeAction::DiscardStaleTcp => 1,
+        HandshakeAction::Reject => 2,
+    }
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_muxFrame(
@@ -243,8 +307,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_mux
     _class: jclass,
     handle: jlong,
 ) {
-    let host = &mut *(handle as *mut Host);
-    host.sequence = host.sequence.wrapping_add(1);
+    (&mut *(handle as *mut Host)).sent();
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_muxReceived(
@@ -253,7 +316,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_mux
     handle: jlong,
     sequence: jint,
 ) {
-    (&mut *(handle as *mut Host)).acknowledgement = sequence as u16;
+    (&mut *(handle as *mut Host)).received(sequence as u16);
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_sourcePort(
@@ -323,7 +386,18 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_par
         return null_mut();
     };
     match parse_tcp(&frame) {
-        Ok((meta, payload)) => result(env, &meta, Some(payload), None),
+        Ok(packet) => result(
+            env,
+            &[
+                packet.destination as i32,
+                packet.flags as i32,
+                packet.sequence as i32,
+                packet.acknowledgement as i32,
+                packet.window as i32,
+            ],
+            Some(packet.payload),
+            None,
+        ),
         Err(message) => {
             throw(
                 env,
@@ -351,7 +425,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
     retired: jbyteArray,
 ) -> jint {
     if handle != 0 {
-        return (&*(handle as *const Tcp)).status();
+        return encode_status((&*(handle as *const Tcp)).status());
     }
     let Some(header) = frozen(env, retired) else {
         return 0;
@@ -388,16 +462,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
     if !region(env, array, offset as usize, &mut payload) {
         return null_mut();
     }
-    let tcp = &*(handle as *const Tcp);
+    let packet = (&*(handle as *const Tcp)).prepare(&payload);
     let meta = [
         count as i32,
-        tcp.source as i32,
-        tcp.destination as i32,
-        tcp.sequence as i32,
-        tcp.ack as i32,
+        packet.source as i32,
+        packet.destination as i32,
+        packet.sequence as i32,
+        packet.acknowledgement as i32,
     ];
-    let frame = tcp.data(&payload);
-    result(env, &meta, Some(&frame), None)
+    result(env, &meta, Some(&packet.segment), None)
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcpSent(
@@ -406,8 +479,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
     handle: jlong,
     count: jint,
 ) {
-    let tcp = &mut *(handle as *mut Tcp);
-    tcp.sequence = tcp.sequence.wrapping_add(count as u32);
+    (&mut *(handle as *mut Tcp)).sent(count as u32);
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcpControl(
@@ -417,13 +489,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
     retired: jbyteArray,
     command: jint,
 ) -> jbyteArray {
+    let command = decode_control(command);
     let frame = if handle != 0 {
         (&*(handle as *const Tcp)).control(command)
     } else {
         let Some(header) = frozen(env, retired) else {
             return null_mut();
         };
-        super::control(
+        control(
             u16_at(&header, 0),
             u16_at(&header, 2),
             u32_at(&header, 4),
@@ -453,12 +526,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
         if (f.ExceptionCheck.unwrap())(env) != 0 {
             return 0;
         }
-        return RESET | NOTIFY | REMOVE;
+        return encode_event(TcpEvent::Reset);
     }
     let Some(payload) = read(env, payload) else {
         return 0;
     };
-    (&mut *(handle as *mut Tcp)).receive(flags as u8, sequence as u32, payload)
+    encode_event((&mut *(handle as *mut Tcp)).receive(flags as u8, sequence as u32, payload))
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcpAckSent(
@@ -469,7 +542,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
     if handle == 0 {
         0
     } else {
-        (&mut *(handle as *mut Tcp)).ack_sent()
+        encode_event((&mut *(handle as *mut Tcp)).ack_sent())
     }
 }
 #[no_mangle]
@@ -535,7 +608,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
     handle: jlong,
     abort: jboolean,
 ) -> jint {
-    (&mut *(handle as *mut Tcp)).close_plan(abort != 0)
+    match (&mut *(handle as *mut Tcp)).close_plan(abort != 0) {
+        CloseAction::Finalize => 0,
+        CloseAction::Finish => 2,
+        CloseAction::Reset => 3,
+    }
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcpHostClose(
@@ -553,7 +630,150 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
     handle: jlong,
 ) -> jbyteArray {
     let tcp = Box::from_raw(handle as *mut Tcp);
-    let value = tcp.freeze();
-    drop(tcp);
+    let value = encode_retired(tcp.retire());
     bytes(env, &value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn control_codes_keep_the_unknown_command_ack_default() {
+        for (code, expected) in [
+            (1, TcpControl::Connect),
+            (2, TcpControl::Finish),
+            (3, TcpControl::Reset),
+            (0, TcpControl::Acknowledge),
+            (4, TcpControl::Acknowledge),
+            (-1, TcpControl::Acknowledge),
+            (i32::MIN, TcpControl::Acknowledge),
+            (i32::MAX, TcpControl::Acknowledge),
+        ] {
+            assert_eq!(decode_control(code), expected);
+        }
+    }
+
+    #[test]
+    fn event_and_status_bits_match_the_kotlin_contract() {
+        for (event, expected) in [
+            (TcpEvent::None, 0),
+            (TcpEvent::AcknowledgeConnect, 1),
+            (TcpEvent::AcknowledgeData, 18),
+            (TcpEvent::AcknowledgeFin, 3),
+            (TcpEvent::Reset, 52),
+            (TcpEvent::Connected, 16),
+            (TcpEvent::Closed, 48),
+        ] {
+            assert_eq!(encode_event(event), expected);
+        }
+        for connected in [false, true] {
+            for closed in [false, true] {
+                for has_received in [false, true] {
+                    for (failure, failure_bits) in [
+                        (TcpFailure::None, 0),
+                        (TcpFailure::Reset, 256),
+                        (TcpFailure::HostClosed, 512),
+                    ] {
+                        assert_eq!(
+                            encode_status(TcpStatus {
+                                connected,
+                                closed,
+                                has_received,
+                                failure,
+                            }),
+                            i32::from(connected)
+                                + i32::from(closed) * 2
+                                + i32::from(has_received) * 4
+                                + failure_bits
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn terminal_queue_retains_header_cursor_and_packet_bytes() {
+        let mut tcp = Tcp::new(1, 62078);
+        tcp.receive(0x12, 0xfedcba97, vec![]);
+        tcp.ack_sent();
+        tcp.sent(0x89abcdee);
+        tcp.receive(0x10, 0, vec![0x80, 0xff]);
+        tcp.ack_sent();
+        tcp.receive(0x10, 0, vec![42]);
+        tcp.ack_sent();
+        tcp.host_close(true);
+        assert_eq!(
+            encode_retired(tcp.retire()),
+            [
+                0, 1, 0xf2, 0x7e, 0x89, 0xab, 0xcd, 0xef, 0xfe, 0xdc, 0xba, 0x9b, 1, 2, 0, 0, 0, 0,
+                0, 24, 0, 0, 0, 0, 0, 0, 0, 2, 0x80, 0xff, 0, 0, 0, 1, 42,
+            ]
+        );
+    }
+
+    #[test]
+    fn handshake_and_close_plan_jni_entrypoints_keep_integer_results() {
+        unsafe {
+            let host =
+                Java_run_jianyun_coplay_transport_NativeUsbMux_hostCreate(null_mut(), null_mut());
+            for (protocol, length, word, expected) in [(0, 20, 2, 0), (6, 0, 0, 1), (9, 20, 2, 2)] {
+                assert_eq!(
+                    Java_run_jianyun_coplay_transport_NativeUsbMux_handshake(
+                        null_mut(),
+                        null_mut(),
+                        host,
+                        protocol,
+                        length,
+                        word,
+                    ),
+                    expected
+                );
+            }
+            Java_run_jianyun_coplay_transport_NativeUsbMux_hostDestroy(
+                null_mut(),
+                null_mut(),
+                host,
+            );
+            for (connected, abort, expected) in
+                [(false, 0, 0), (true, 0, 2), (false, 2, 3), (true, 255, 3)]
+            {
+                let mut tcp = Tcp::new(1, 2);
+                if connected {
+                    tcp.receive(0x12, 0, vec![]);
+                    tcp.ack_sent();
+                }
+                let handle = Box::into_raw(Box::new(tcp)) as jlong;
+                assert_eq!(
+                    Java_run_jianyun_coplay_transport_NativeUsbMux_tcpClosePlan(
+                        null_mut(),
+                        null_mut(),
+                        handle,
+                        abort,
+                    ),
+                    expected
+                );
+                assert_eq!(
+                    Java_run_jianyun_coplay_transport_NativeUsbMux_tcpStatus(
+                        null_mut(),
+                        null_mut(),
+                        handle,
+                        null_mut(),
+                    ),
+                    if connected { 3 } else { 2 }
+                );
+                assert_eq!(
+                    Java_run_jianyun_coplay_transport_NativeUsbMux_tcpClosePlan(
+                        null_mut(),
+                        null_mut(),
+                        handle,
+                        abort,
+                    ),
+                    0
+                );
+                drop(Box::from_raw(handle as *mut Tcp));
+            }
+        }
+    }
 }

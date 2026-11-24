@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
-use super::{ControlCipher, Error};
+//! ControlCipher handles, Java arrays, DTO construction and exception mapping.
+
+use crate::protocols::control_cipher::{ControlCipher, Error};
 use jni_sys::{jbyteArray, jclass, jint, jlong, jobject, jvalue, JNIEnv, JNINativeInterface_};
 use std::{ffi::CStr, ptr::null_mut};
 
@@ -120,7 +122,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeControlCiphe
         // The Kotlin cipher monitor guards every access to this live owner.
         let cipher = unsafe { &mut *(handle as *mut ControlCipher) };
         let wire = jni.cipher_result(cipher.encrypt(&plain))?;
-        jni.write_bytes(&wire)
+        jni.write_bytes(&wire.wire)
     };
     result().unwrap_or(null_mut())
 }
@@ -177,5 +179,97 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeControlCiphe
     if handle != 0 {
         // The Kotlin close method can give up this Box only once, excluding all borrows.
         unsafe { drop(Box::from_raw(handle as *mut ControlCipher)) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    unsafe extern "system" fn pending(env: *mut JNIEnv) -> jni_sys::jboolean {
+        let pending = &*(*(*env)).reserved0.cast::<Cell<jobject>>();
+        u8::from(!pending.get().is_null())
+    }
+
+    unsafe extern "system" fn length(_: *mut JNIEnv, array: jni_sys::jarray) -> jint {
+        (&*array.cast::<Vec<u8>>()).len() as jint
+    }
+
+    unsafe extern "system" fn read(
+        _: *mut JNIEnv,
+        array: jbyteArray,
+        start: jint,
+        length: jint,
+        out: *mut i8,
+    ) {
+        let bytes = &*array.cast::<Vec<u8>>();
+        std::ptr::copy_nonoverlapping(
+            bytes.as_ptr().add(start as usize),
+            out.cast(),
+            length as usize,
+        );
+    }
+
+    unsafe extern "system" fn allocation_failure(env: *mut JNIEnv, _: jint) -> jbyteArray {
+        let pending = &*(*(*env)).reserved0.cast::<Cell<jobject>>();
+        // A stable stand-in for the original VM Throwable; no throw/clear/lookup hooks exist.
+        pending.set(std::ptr::dangling_mut::<jni_sys::_jobject>());
+        null_mut()
+    }
+
+    unsafe extern "system" fn class_failure(
+        env: *mut JNIEnv,
+        _: *const std::ffi::c_char,
+    ) -> jclass {
+        allocation_failure(env, 0)
+    }
+
+    #[test]
+    fn jni_materialization_failure_keeps_committed_counters_and_pending_exception() {
+        let exception: Cell<jobject> = Cell::new(null_mut());
+        let mut functions: JNINativeInterface_ = unsafe { std::mem::zeroed() };
+        functions.reserved0 = std::ptr::from_ref(&exception).cast_mut().cast();
+        functions.ExceptionCheck = Some(pending);
+        functions.GetArrayLength = Some(length);
+        functions.GetByteArrayRegion = Some(read);
+        functions.NewByteArray = Some(allocation_failure);
+        functions.FindClass = Some(class_failure);
+        let mut env = &functions as JNIEnv;
+        let mut sender = ControlCipher::new(&[7; 32], &[7; 32]);
+        let mut receiver = ControlCipher::new(&[7; 32], &[7; 32]);
+        let mut first = b"first".to_vec();
+        let mut wire = sender.encrypt(&first).unwrap().wire;
+        unsafe {
+            assert!(Java_run_jianyun_coplay_airplay_NativeControlCipher_decrypt(
+                &mut env,
+                null_mut(),
+                std::ptr::from_mut(&mut receiver) as jlong,
+                std::ptr::from_mut(&mut wire).cast(),
+            )
+            .is_null());
+        }
+        let original = exception.get();
+        assert!(!original.is_null());
+        assert!(Jni(&mut env)
+            .cipher_result::<()>(Err(Error::AuthFailed))
+            .is_none());
+        assert_eq!(exception.get(), original);
+        let second = sender.encrypt(b"second").unwrap().wire;
+        assert_eq!(receiver.decrypt(&second).unwrap().data, b"second");
+
+        exception.set(null_mut());
+        let mut writer = ControlCipher::new(&[7; 32], &[7; 32]);
+        unsafe {
+            assert!(Java_run_jianyun_coplay_airplay_NativeControlCipher_encrypt(
+                &mut env,
+                null_mut(),
+                std::ptr::from_mut(&mut writer) as jlong,
+                std::ptr::from_mut(&mut first).cast(),
+            )
+            .is_null());
+        }
+        assert_eq!(exception.get(), original);
+        assert_eq!(writer.encrypt(b"second").unwrap().wire, second);
     }
 }

@@ -7,37 +7,64 @@ use curve25519_dalek::{
 };
 use ring::{
     aead::{Aad, LessSafeKey, Nonce, UnboundKey, CHACHA20_POLY1305},
+    digest::{Context, SHA512},
     hkdf,
     rand::{SecureRandom, SystemRandom},
-    signature::{self, Ed25519KeyPair},
+    signature::{self, Ed25519KeyPair, KeyPair as _},
 };
 
-mod jni;
 #[cfg(test)]
 mod tests;
 
 pub const TAG_LEN: usize = 16;
 
-pub(super) fn random32() -> Option<[u8; 32]> {
+pub fn random32() -> Option<[u8; 32]> {
     let mut seed = [0; 32];
     SystemRandom::new().fill(&mut seed).ok()?;
     Some(seed)
 }
 
-pub(super) fn x25519_pair(seed: [u8; 32]) -> ([u8; 32], [u8; 32]) {
-    (
-        clamp_integer(seed),
-        MontgomeryPoint::mul_base_clamped(seed).to_bytes(),
-    )
+/// Key material is named independently of the platform's private/public array order.
+pub struct KeyPair {
+    pub private: [u8; 32],
+    pub public: [u8; 32],
 }
 
-pub(super) fn x25519_shared(private: [u8; 32], peer: [u8; 32]) -> Option<[u8; 32]> {
+impl KeyPair {
+    pub fn x25519(seed: [u8; 32]) -> Self {
+        Self {
+            private: clamp_integer(seed),
+            public: MontgomeryPoint::mul_base_clamped(seed).to_bytes(),
+        }
+    }
+
+    pub fn ed25519(seed: [u8; 32]) -> Option<Self> {
+        let key = Ed25519KeyPair::from_seed_unchecked(&seed).ok()?;
+        Some(Self {
+            private: seed,
+            public: key
+                .public_key()
+                .as_ref()
+                .try_into()
+                .expect("Ed25519 public key is 32 bytes"),
+        })
+    }
+}
+
+// The not-yet-migrated pair_verify owner retains its protocol-internal tuple contract.
+// Platform callers use KeyPair; this adapter is not part of the public core API.
+pub(super) fn x25519_pair(seed: [u8; 32]) -> ([u8; 32], [u8; 32]) {
+    let pair = KeyPair::x25519(seed);
+    (pair.private, pair.public)
+}
+
+pub fn x25519_shared(private: [u8; 32], peer: [u8; 32]) -> Option<[u8; 32]> {
     let agreed = MontgomeryPoint(peer).mul_clamped(private);
     (agreed != MontgomeryPoint([0; 32])).then_some(agreed.to_bytes())
 }
 
 /// Pairing transcripts keep the entire wire field. The signing API consumes only its prefix.
-pub(super) fn controller_public_key(raw: &[u8]) -> Option<&[u8; 32]> {
+pub fn controller_public_key(raw: &[u8]) -> Option<&[u8; 32]> {
     let encoded = raw.first_chunk::<32>()?;
     let mut y = *encoded;
     y[31] &= 0x7f;
@@ -57,7 +84,7 @@ pub(super) fn controller_public_key(raw: &[u8]) -> Option<&[u8; 32]> {
     Some(encoded)
 }
 
-pub(super) fn ed25519_sign(seed: &[u8; 32], message: &[u8]) -> [u8; 64] {
+pub fn ed25519_sign(seed: &[u8; 32], message: &[u8]) -> [u8; 64] {
     let key = Ed25519KeyPair::from_seed_unchecked(seed).expect("Ed25519 seed is 32 bytes");
     key.sign(message)
         .as_ref()
@@ -65,10 +92,31 @@ pub(super) fn ed25519_sign(seed: &[u8; 32], message: &[u8]) -> [u8; 64] {
         .expect("Ed25519 signatures are 64 bytes")
 }
 
-pub(super) fn ed25519_verify(public_key: &[u8; 32], message: &[u8], signed: &[u8]) -> bool {
+pub fn ed25519_verify(public_key: &[u8; 32], message: &[u8], signed: &[u8]) -> bool {
     signature::UnparsedPublicKey::new(&signature::ED25519, public_key)
         .verify(message, signed)
         .is_ok()
+}
+
+/// Incremental hashing keeps platform array traversal and local-reference lifetime outside core.
+pub struct Sha512(Context);
+
+impl Sha512 {
+    pub fn new() -> Self {
+        Self(Context::new(&SHA512))
+    }
+
+    pub fn update(&mut self, part: &[u8]) {
+        self.0.update(part);
+    }
+
+    pub fn finish(self) -> [u8; 64] {
+        self.0
+            .finish()
+            .as_ref()
+            .try_into()
+            .expect("SHA512 digest is 64 bytes")
+    }
 }
 
 struct OutputLen(usize);
@@ -79,7 +127,7 @@ impl hkdf::KeyType for OutputLen {
     }
 }
 
-fn derive(input: &[u8], salt: &[u8], info: &[u8], output: &mut [u8]) {
+pub fn derive(input: &[u8], salt: &[u8], info: &[u8], output: &mut [u8]) {
     let secret = hkdf::Salt::new(hkdf::HKDF_SHA512, salt).extract(input);
     secret
         .expand(&[info], OutputLen(output.len()))
@@ -114,7 +162,7 @@ impl StreamKey {
         self.seal_owned(nonce, aad, wire)
     }
 
-    fn seal_owned(&self, nonce: [u8; 12], aad: &[u8], mut wire: Vec<u8>) -> Option<Vec<u8>> {
+    pub fn seal_owned(&self, nonce: [u8; 12], aad: &[u8], mut wire: Vec<u8>) -> Option<Vec<u8>> {
         self.0
             .seal_in_place_append_tag(
                 Nonce::assume_unique_for_key(nonce),
@@ -134,13 +182,14 @@ impl StreamKey {
     }
 }
 
-enum SignatureError {
+#[derive(Debug, PartialEq, Eq)]
+pub enum SignatureError {
     Syntax,
     Integer,
     RawSize,
 }
 
-fn ecdsa_raw_to_der(raw: &[u8]) -> Result<Vec<u8>, SignatureError> {
+pub fn ecdsa_raw_to_der(raw: &[u8]) -> Result<Vec<u8>, SignatureError> {
     let raw: &[u8; 64] = raw.try_into().map_err(|_| SignatureError::RawSize)?;
     let mut der = Vec::with_capacity(72);
     der.extend_from_slice(&[0x30, 0]);
@@ -197,7 +246,7 @@ fn integer<'a>(sequence: &mut &'a [u8]) -> Result<&'a [u8], SignatureError> {
     }
 }
 
-fn ecdsa_der_to_raw(der: &[u8]) -> Result<[u8; 64], SignatureError> {
+pub fn ecdsa_der_to_raw(der: &[u8]) -> Result<[u8; 64], SignatureError> {
     let mut sequence = der.strip_prefix(&[0x30]).ok_or(SignatureError::Syntax)?;
     match length(&mut sequence)? {
         None => {

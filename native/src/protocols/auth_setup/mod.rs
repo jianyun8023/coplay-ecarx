@@ -1,17 +1,44 @@
-//! Complete accessory MFiSAP /auth-setup protocol; only certificate/signature SDK effects cross JNI.
+//! Complete accessory MFiSAP /auth-setup protocol; certificate/signature effects are platform-owned.
 //! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b livi-cp/auth_setup.rs.
 //! This ports our existing MFI/BAA behavior, not its Tokio signer runtime or implementation.
-mod jni;
-use super::crypto::{random32, x25519_pair, x25519_shared};
+use super::crypto::{random32, x25519_shared, KeyPair};
 use aes::cipher::{KeyIvInit, StreamCipher};
 use ring::digest::{self, SHA1_FOR_LEGACY_USE_ONLY, SHA256};
 
 #[derive(Debug)]
-enum Error {
+pub enum Error {
     Random,
     Agreement,
 }
-struct Sap {
+pub enum Start {
+    Ignored,
+    Ready(Sap),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Challenge {
+    MfiSha1,
+    MfiSha256,
+    BaaTranscript,
+}
+
+pub enum Certificates<'a> {
+    Mfi {
+        certificate: &'a [u8],
+    },
+    Baa {
+        leaf: &'a [u8],
+        intermediate: &'a [u8],
+    },
+}
+
+pub struct Response {
+    pub wire: Vec<u8>,
+}
+
+pub struct EncryptedSignature(Vec<u8>);
+
+pub struct Sap {
     public: [u8; 32],
     peer: [u8; 32],
     key: [u8; 16],
@@ -29,19 +56,19 @@ fn aes_ctr(key: &[u8; 16], iv: &[u8; 16], mut value: Vec<u8>) -> Vec<u8> {
     value
 }
 impl Sap {
-    fn start(body: &[u8]) -> Result<Option<Self>, Error> {
+    pub fn start(body: &[u8]) -> Result<Start, Error> {
         if body.len() != 33 || body[0] != 1 {
-            return Ok(None);
+            return Ok(Start::Ignored);
         }
         Self::new(
             body[1..].try_into().unwrap(),
             random32().ok_or(Error::Random)?,
         )
-        .map(Some)
+        .map(Start::Ready)
     }
     fn new(peer: [u8; 32], seed: [u8; 32]) -> Result<Self, Error> {
-        let (private, public) = x25519_pair(seed);
-        let shared = x25519_shared(private, peer).ok_or(Error::Agreement)?;
+        let pair = KeyPair::x25519(seed);
+        let shared = x25519_shared(pair.private, peer).ok_or(Error::Agreement)?;
         // Match the existing NativeCrypto agreement failure, rather than LIVI's invalid-peer null.
         let key = hash(&SHA1_FOR_LEGACY_USE_ONLY, &[b"AES-KEY", &shared])[..16]
             .try_into()
@@ -50,36 +77,30 @@ impl Sap {
             .try_into()
             .unwrap();
         Ok(Self {
-            public,
+            public: pair.public,
             peer,
             key,
             iv,
         })
     }
-    fn challenge(&self, major: i32) -> Vec<u8> {
-        hash(
-            if major == 2 {
-                &SHA1_FOR_LEGACY_USE_ONLY
-            } else {
-                &SHA256
-            },
-            &[&self.public, &self.peer],
-        )
+    pub fn challenge(&self, challenge: Challenge) -> Vec<u8> {
+        match challenge {
+            Challenge::MfiSha1 => hash(&SHA1_FOR_LEGACY_USE_ONLY, &[&self.public, &self.peer]),
+            Challenge::MfiSha256 => hash(&SHA256, &[&self.public, &self.peer]),
+            Challenge::BaaTranscript => [self.public.as_slice(), self.peer.as_slice()].concat(),
+        }
     }
-    fn transcript(&self) -> Vec<u8> {
-        [self.public.as_slice(), self.peer.as_slice()].concat()
-    }
-    fn encrypt(&self, signature: Vec<u8>) -> Vec<u8> {
-        aes_ctr(&self.key, &self.iv, signature)
-    }
-    fn response(
+    pub fn response(
         &self,
-        certificate: &[u8],
-        signature: &[u8],
-        intermediate: Option<&[u8]>,
-    ) -> Vec<u8> {
+        certificates: Certificates<'_>,
+        signature: EncryptedSignature,
+    ) -> Response {
+        let (certificate, intermediate) = match certificates {
+            Certificates::Mfi { certificate } => (certificate, None),
+            Certificates::Baa { leaf, intermediate } => (leaf, Some(intermediate)),
+        };
         let mut out = self.public.to_vec();
-        for value in [certificate, signature] {
+        for value in [certificate, signature.0.as_slice()] {
             out.extend_from_slice(&(value.len() as u32).to_be_bytes());
             out.extend_from_slice(value);
         }
@@ -88,7 +109,11 @@ impl Sap {
             out.extend_from_slice(&(value.len() as u32).to_be_bytes());
             out.extend(value);
         }
-        out
+        Response { wire: out }
+    }
+
+    pub fn encrypt(&self, signature: Vec<u8>) -> EncryptedSignature {
+        EncryptedSignature(aes_ctr(&self.key, &self.iv, signature))
     }
 }
 fn baic(intermediate: &[u8]) -> Vec<u8> {
@@ -147,8 +172,55 @@ mod tests {
     }
     #[test]
     fn malformed_requests_skip_randomness_and_invalid_peer_keeps_agreement_failure() {
-        assert!(Sap::start(&[]).unwrap().is_none());
-        assert!(Sap::start(&[0; 33]).unwrap().is_none());
+        assert!(matches!(Sap::start(&[]), Ok(Start::Ignored)));
+        assert!(matches!(Sap::start(&[0; 33]), Ok(Start::Ignored)));
         assert!(matches!(Sap::new([0; 32], [1; 32]), Err(Error::Agreement)));
+    }
+
+    #[test]
+    fn named_challenges_and_certificates_keep_transcripts_and_response_layout() {
+        let sap = Sap::new(KeyPair::x25519([2; 32]).public, [1; 32]).unwrap();
+        let transcript = [sap.public.as_slice(), sap.peer.as_slice()].concat();
+        assert_eq!(sap.challenge(Challenge::BaaTranscript), transcript);
+        for (challenge, algorithm) in [
+            (Challenge::MfiSha1, &SHA1_FOR_LEGACY_USE_ONLY),
+            (Challenge::MfiSha256, &SHA256),
+        ] {
+            assert_eq!(
+                sap.challenge(challenge),
+                digest::digest(algorithm, &transcript).as_ref()
+            );
+        }
+        let signed = b"signature".to_vec();
+        let encrypted = aes_ctr(&sap.key, &sap.iv, signed.clone());
+        let mut expected = sap.public.to_vec();
+        for bytes in [b"leaf".as_slice(), encrypted.as_slice()] {
+            expected.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
+            expected.extend_from_slice(bytes);
+        }
+        assert_eq!(
+            sap.response(
+                Certificates::Mfi {
+                    certificate: b"leaf"
+                },
+                sap.encrypt(signed.clone())
+            )
+            .wire,
+            expected
+        );
+        let intermediate = baic(b"issuer");
+        expected.extend_from_slice(&(intermediate.len() as u32).to_be_bytes());
+        expected.extend_from_slice(&intermediate);
+        assert_eq!(
+            sap.response(
+                Certificates::Baa {
+                    leaf: b"leaf",
+                    intermediate: b"issuer"
+                },
+                sap.encrypt(signed)
+            )
+            .wire,
+            expected
+        );
     }
 }

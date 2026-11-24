@@ -2,16 +2,12 @@
 
 //! Java byte arrays, exceptions and exported entry points for the primitive API.
 
-use super::{
+use crate::protocols::crypto::{
     controller_public_key, derive, ecdsa_der_to_raw, ecdsa_raw_to_der, ed25519_sign,
-    ed25519_verify, random32, x25519_pair, x25519_shared, SignatureError, StreamKey, TAG_LEN,
+    ed25519_verify, random32, x25519_shared, KeyPair, Sha512, SignatureError, StreamKey, TAG_LEN,
 };
 use jni_sys::{
     jarray, jboolean, jbyteArray, jclass, jint, jobjectArray, JNIEnv, JNINativeInterface_,
-};
-use ring::{
-    digest::{Context, SHA512},
-    signature::{Ed25519KeyPair, KeyPair},
 };
 use std::{ffi::CStr, ptr};
 
@@ -120,17 +116,14 @@ impl Java {
             .unwrap_or(ptr::null_mut())
     }
 
-    fn pair<P: AsRef<[u8]>>(
-        &self,
-        generate: impl FnOnce([u8; 32]) -> Option<([u8; 32], P)>,
-    ) -> Option<jobjectArray> {
+    fn pair(&self, generate: impl FnOnce([u8; 32]) -> Option<KeyPair>) -> Option<jobjectArray> {
         let seed = random32().or_else(|| {
             self.fail(
                 c"java/lang/IllegalStateException",
                 c"OS random source failed",
             )
         })?;
-        let (private, public) = generate(seed)?;
+        let pair = generate(seed)?;
         let class = unsafe { (self.calls().FindClass.unwrap())(self.0, c"[B".as_ptr()) };
         if class.is_null() {
             return None;
@@ -140,7 +133,7 @@ impl Java {
         if array.is_null() {
             return None;
         }
-        for (index, bytes) in [private.as_slice(), public.as_ref()]
+        for (index, bytes) in [pair.private.as_slice(), pair.public.as_slice()]
             .into_iter()
             .enumerate()
         {
@@ -181,7 +174,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeCrypto_x2551
     _: jclass,
 ) -> jobjectArray {
     Java(env)
-        .pair(|seed| Some(x25519_pair(seed)))
+        .pair(|seed| Some(KeyPair::x25519(seed)))
         .unwrap_or(ptr::null_mut())
 }
 
@@ -192,15 +185,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeCrypto_ed255
 ) -> jobjectArray {
     let java = Java(env);
     java.pair(|seed| {
-        let key = Ed25519KeyPair::from_seed_unchecked(&seed)
-            .ok()
-            .or_else(|| {
-                java.fail(
-                    c"java/lang/IllegalStateException",
-                    c"Ed25519 key generation failed",
-                )
-            })?;
-        Some((seed, *key.public_key()))
+        KeyPair::ed25519(seed).or_else(|| {
+            java.fail(
+                c"java/lang/IllegalStateException",
+                c"Ed25519 key generation failed",
+            )
+        })
     })
     .unwrap_or(ptr::null_mut())
 }
@@ -267,7 +257,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeCrypto_sha51
 ) -> jbyteArray {
     let java = Java(env);
     java.returning(|| {
-        let mut hash = Context::new(&SHA512);
+        let mut hash = Sha512::new();
         for index in 0..java.input_size(parts)? {
             let part = unsafe { (java.calls().GetObjectArrayElement.unwrap())(env, parts, index) };
             if java.pending() {
@@ -424,4 +414,25 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeCrypto_ecdsa
 ) -> jbyteArray {
     let java = Java(env);
     java.returning(|| java.signature(ecdsa_raw_to_der(&java.bytes(raw)?)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pending_exception_bypasses_lookup_and_replacement() {
+        unsafe extern "system" fn pending(_: *mut JNIEnv) -> jboolean {
+            1
+        }
+        // No lookup, clear or throw functions: invoking any of them fails this test.
+        let mut functions: JNINativeInterface_ = unsafe { std::mem::zeroed() };
+        functions.ExceptionCheck = Some(pending);
+        let mut env = &functions as JNIEnv;
+        let java = Java(&mut env);
+        assert!(java
+            .fail::<()>(c"java/lang/IllegalStateException", c"unused")
+            .is_none());
+        assert!(java.signature::<()>(Err(SignatureError::Syntax)).is_none());
+    }
 }

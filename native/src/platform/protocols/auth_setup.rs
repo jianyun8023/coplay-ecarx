@@ -1,4 +1,6 @@
-use super::{Error, Sap};
+//! MFi/BAA callback ordering, local references and pending exceptions stay at this boundary.
+
+use crate::protocols::auth_setup::{Certificates, Challenge, Error, Sap, Start};
 use jni_sys::{jbyteArray, jclass, jint, jobject, jobjectArray, jvalue, JNIEnv};
 use std::{ffi::CStr, ptr::null_mut};
 struct Env(*mut JNIEnv);
@@ -7,6 +9,10 @@ impl Env {
         (((**self.0).ExceptionCheck.unwrap())(self.0) == 0).then_some(())
     }
     unsafe fn throw(&self, class: &CStr, message: &CStr) {
+        // A callback's pending Throwable must never be looked up, cleared or replaced.
+        if self.ok().is_none() {
+            return;
+        }
         let c = ((**self.0).FindClass.unwrap())(self.0, class.as_ptr());
         if self.ok().is_some() {
             ((**self.0).ThrowNew.unwrap())(self.0, c, message.as_ptr());
@@ -97,8 +103,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMfiSap_handl
     let result = (|| {
         let body = e.read(body)?;
         let sap = match Sap::start(&body) {
-            Ok(Some(sap)) => sap,
-            Ok(None) => return None,
+            Ok(Start::Ready(sap)) => sap,
+            Ok(Start::Ignored) => return None,
             Err(Error::Random) => {
                 e.throw(
                     c"java/lang/IllegalStateException",
@@ -119,23 +125,57 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMfiSap_handl
                 // Retain the actual SDK array until after both later SDK callbacks. They may
                 // mutate their returned certificate, which the former Kotlin path also observed.
                 let certificate = e.call(sdk, c"certificate", c"()[B", &[])?;
-                let major = e.number(sdk, c"major")?;
-                let signature = e.sign(sdk, &sap.challenge(major))?;
+                let challenge = match e.number(sdk, c"major")? {
+                    2 => Challenge::MfiSha1,
+                    _ => Challenge::MfiSha256,
+                };
+                let signature = e.sign(sdk, &sap.challenge(challenge))?;
                 let encrypted = sap.encrypt(signature);
-                sap.response(&e.read(certificate)?, &encrypted, None)
+                sap.response(
+                    Certificates::Mfi {
+                        certificate: &e.read(certificate)?,
+                    },
+                    encrypted,
+                )
             }
             1 => {
                 let certificates = e.call(sdk, c"baa", c"()[[B", &[])?;
-                let signature = e.sign(sdk, &sap.transcript())?;
+                let signature = e.sign(sdk, &sap.challenge(Challenge::BaaTranscript))?;
                 let encrypted = sap.encrypt(signature);
                 let leaf = e.item(certificates, 0)?;
                 let intermediate = e.item(certificates, 1)?;
-                sap.response(&e.read(leaf)?, &encrypted, Some(&e.read(intermediate)?))
+                sap.response(
+                    Certificates::Baa {
+                        leaf: &e.read(leaf)?,
+                        intermediate: &e.read(intermediate)?,
+                    },
+                    encrypted,
+                )
             }
             _ => unreachable!("typed MfiCertificateType SDK adapter"),
         };
-        e.bytes(&result)
+        e.bytes(&result.wire)
     })()
     .unwrap_or(null_mut());
     ((**env).PopLocalFrame.unwrap())(env, result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pending_sdk_exception_bypasses_lookup_and_replacement() {
+        unsafe extern "system" fn pending(_: *mut JNIEnv) -> jni_sys::jboolean {
+            1
+        }
+        let mut functions: jni_sys::JNINativeInterface_ = unsafe { std::mem::zeroed() };
+        functions.ExceptionCheck = Some(pending);
+        let mut env = &functions as JNIEnv;
+        unsafe {
+            let env = Env(&mut env);
+            env.throw(c"java/lang/IllegalStateException", c"unused");
+            assert!(env.read(null_mut()).is_none());
+        }
+    }
 }

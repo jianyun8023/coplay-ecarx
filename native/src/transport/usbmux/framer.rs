@@ -2,21 +2,21 @@ use super::{u16_at, u32_at, TCP_HEADER};
 const HEADER: usize = 16;
 const MAX_FRAME: usize = 65536;
 
-pub(super) struct Frame {
+pub struct Frame {
     pub protocol: i32,
     pub length: i32,
     pub word: i32,
     pub sequence: u16,
     pub payload: Vec<u8>,
 }
-pub(super) enum Read {
+pub enum Read {
     More,
     Frame(Frame),
     Report(String),
     Rejected(i32, String),
 }
-pub(super) struct Framer {
-    pub bytes: Vec<u8>,
+pub struct Framer {
+    bytes: Vec<u8>,
     previous: Option<(i32, i32)>,
     reports: i32,
     last_read: usize,
@@ -33,6 +33,9 @@ impl Framer {
     pub fn append(&mut self, transfer: &[u8]) {
         self.last_read = transfer.len();
         self.bytes.extend_from_slice(transfer);
+    }
+    pub fn buffered(&self) -> usize {
+        self.bytes.len()
     }
     pub fn take(&mut self) -> Read {
         let bytes = &self.bytes;

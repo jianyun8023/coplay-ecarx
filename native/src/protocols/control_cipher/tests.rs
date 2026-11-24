@@ -13,7 +13,8 @@ fn reference_vectors_match_across_subsequent_calls() {
     let mut owner = ControlCipher::new(&[1; 32], &[2; 32]);
     let first = owner
         .encrypt(&[vec![0x41; 16384], b"tail".to_vec()].concat())
-        .unwrap();
+        .unwrap()
+        .wire;
     assert_eq!(first.len(), 16424);
     let sha = ring::digest::digest(&ring::digest::SHA256, &first)
         .as_ref()
@@ -24,7 +25,7 @@ fn reference_vectors_match_across_subsequent_calls() {
         sha,
         "d9a80f2f38ddd9c2af5f3ac536cd481e4dcfa9dd38c87b6d400289ccfc8cabd2"
     );
-    let second = owner.encrypt(b"second").unwrap();
+    let second = owner.encrypt(b"second").unwrap().wire;
     assert_eq!(
         second
             .iter()
@@ -40,7 +41,7 @@ fn empty_and_chunked_frames_keep_independent_directions() {
     let mut theirs = ControlCipher::new(&[2; 32], &[1; 32]);
     for length in [0, 1, 16384, 16385, 32768, 32769] {
         let plain = vec![7; length];
-        let wire = ours.encrypt(&plain).unwrap();
+        let wire = ours.encrypt(&plain).unwrap().wire;
         assert_eq!(
             wire.len(),
             length + length.max(1).div_ceil(MAX_PAYLOAD) * 18
@@ -49,7 +50,7 @@ fn empty_and_chunked_frames_keep_independent_directions() {
         assert_eq!(result.data, plain);
         assert_eq!(result.consumed, wire.len());
         assert_eq!(
-            ours.decrypt(&theirs.encrypt(b"reply").unwrap())
+            ours.decrypt(&theirs.encrypt(b"reply").unwrap().wire)
                 .unwrap()
                 .data,
             b"reply"
@@ -60,8 +61,8 @@ fn empty_and_chunked_frames_keep_independent_directions() {
 #[test]
 fn every_incomplete_boundary_preserves_counter_and_successful_prefix() {
     let mut encoder = ControlCipher::new(&[1; 32], &[1; 32]);
-    let first = encoder.encrypt(b"first").unwrap();
-    let second = encoder.encrypt(b"second").unwrap();
+    let first = encoder.encrypt(b"first").unwrap().wire;
+    let second = encoder.encrypt(b"second").unwrap().wire;
     for split in 0..second.len() {
         let mut decoder = ControlCipher::new(&[1; 32], &[1; 32]);
         let result = decoder
@@ -92,8 +93,8 @@ fn decode_accepts_the_full_unsigned_16bit_length() {
 #[test]
 fn a_failure_keeps_the_counter_progress_of_preceding_successful_frames() {
     let mut encoder = ControlCipher::new(&[3; 32], &[3; 32]);
-    let first = encoder.encrypt(b"first").unwrap();
-    let second = encoder.encrypt(b"second").unwrap();
+    let first = encoder.encrypt(b"first").unwrap().wire;
+    let second = encoder.encrypt(b"second").unwrap().wire;
     let mut bad = second.clone();
     *bad.last_mut().unwrap() ^= 1;
     let mut decoder = ControlCipher::new(&[3; 32], &[3; 32]);
@@ -101,20 +102,20 @@ fn a_failure_keeps_the_counter_progress_of_preceding_successful_frames() {
         decoder.decrypt(&[first, bad].concat()),
         Err(Error::AuthFailed)
     ));
-    assert_eq!(decoder.read_counter, 1);
+    assert_eq!(decoder.read_counter, FrameCounter(1));
     assert_eq!(decoder.decrypt(&second).unwrap().data, b"second");
 }
 
 #[test]
 fn counters_wrap_with_the_same_little_endian_nonce_as_kotlin_long() {
     let mut ours = ControlCipher::new(&[5; 32], &[5; 32]);
-    ours.read_counter = u64::MAX;
-    ours.write_counter = u64::MAX;
-    let first = ours.encrypt(b"last").unwrap();
-    assert_eq!(ours.write_counter, 0);
+    ours.read_counter = FrameCounter(u64::MAX);
+    ours.write_counter = FrameCounter(u64::MAX);
+    let first = ours.encrypt(b"last").unwrap().wire;
+    assert_eq!(ours.write_counter, FrameCounter(0));
     assert_eq!(ours.decrypt(&first).unwrap().data, b"last");
-    assert_eq!(ours.read_counter, 0);
-    let second = ours.encrypt(b"first").unwrap();
+    assert_eq!(ours.read_counter, FrameCounter(0));
+    let second = ours.encrypt(b"first").unwrap().wire;
     assert_eq!(ours.decrypt(&second).unwrap().data, b"first");
 }
 
