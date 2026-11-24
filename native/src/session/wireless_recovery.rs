@@ -1,9 +1,8 @@
 //! One wireless bootstrap run's retry budgets and its attempts. Tokens are values, not handles.
 //! Android supplies cause-chain type facts and executes validation, sockets, logging and sleeps.
-use jni_sys::{jclass, jint, jlong, JNIEnv};
 
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
-struct Budget {
+pub(crate) struct Budget {
     flags: u8,
     number: u8,
     action: u8,
@@ -11,7 +10,7 @@ struct Budget {
 }
 
 impl Budget {
-    fn decode(token: i64) -> Option<Self> {
+    pub(crate) fn decode(token: i64) -> Option<Self> {
         if token < 0 || token & !0x3ff737 != 0 || ((token >> 8) & 7) > 4 || token >> 12 > 800 {
             return None;
         }
@@ -22,13 +21,13 @@ impl Budget {
             remaining: (token >> 12) as u16,
         })
     }
-    fn encode(self) -> i64 {
+    pub(crate) fn encode(self) -> i64 {
         self.flags as i64
             | ((self.action as i64) << 4)
             | ((self.number as i64) << 8)
             | ((self.remaining as i64) << 12)
     }
-    fn advance(&mut self, stage: i32) -> bool {
+    pub(crate) fn advance(&mut self, stage: i32) -> bool {
         if stage == -2 {
             self.remaining = self.remaining.saturating_sub(100);
             return true;
@@ -58,7 +57,7 @@ impl Budget {
         };
         true
     }
-    fn query(self, field: i32) -> i32 {
+    pub(crate) fn query(self, field: i32) -> i32 {
         match field {
             0 => self.number as i32,
             1 => self.action as i32,
@@ -75,14 +74,14 @@ impl Budget {
 }
 
 #[derive(Clone, Copy)]
-struct Attempt {
-    valid: bool,
-    stage: u8,
-    timed_out: bool,
-    timeout_link: bool,
+pub(crate) struct Attempt {
+    pub(crate) valid: bool,
+    pub(crate) stage: u8,
+    pub(crate) timed_out: bool,
+    pub(crate) timeout_link: bool,
 }
 impl Attempt {
-    fn decode(token: i64) -> Option<Self> {
+    pub(crate) fn decode(token: i64) -> Option<Self> {
         if !(0..=31).contains(&token) {
             return None;
         }
@@ -93,13 +92,13 @@ impl Attempt {
             timeout_link: token & 16 != 0,
         })
     }
-    fn encode(self) -> i64 {
+    pub(crate) fn encode(self) -> i64 {
         self.valid as i64
             | ((self.stage as i64) << 1)
             | ((self.timed_out as i64) << 3)
             | ((self.timeout_link as i64) << 4)
     }
-    fn update(&mut self, event: i32, phase: i32) -> bool {
+    pub(crate) fn update(&mut self, event: i32, phase: i32) -> bool {
         match event {
             0 => self.valid = false,
             // Iap2BootstrapPhase.RFCOMM_CONNECTED is the only Bluetooth-link stall.
@@ -114,14 +113,14 @@ impl Attempt {
         }
         true
     }
-    fn query(self, field: i32) -> i32 {
+    pub(crate) fn query(self, field: i32) -> i32 {
         match field {
             0 => self.valid as i32,
             1 => self.stage as i32,
             _ => -1,
         }
     }
-    fn failure(self, facts: i32) -> i32 {
+    pub(crate) fn failure(self, facts: i32) -> i32 {
         if facts & (TOP_ERROR | TOP_BOOTSTRAP) != 0 {
             return 0;
         }
@@ -171,7 +170,7 @@ const CHOSEN_UNPAIRED: i32 = 1 << 20;
 const NOT_CHOSEN: i32 = 1 << 21;
 const UNAVAILABLE: i32 = 1 << 22;
 
-fn classify(facts: i32) -> i32 {
+pub(crate) fn classify(facts: i32) -> i32 {
     if facts
         & (SECURITY
             | MFI_REJECTED
@@ -212,101 +211,6 @@ fn classify(facts: i32) -> i32 {
     } else {
         0
     }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_budgetCreate(
-    _env: *mut JNIEnv,
-    _class: jclass,
-) -> jlong {
-    Budget::default().encode()
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_budgetAdvance(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    stage: jint,
-) -> jlong {
-    let Some(mut budget) = Budget::decode(token) else {
-        return -1;
-    };
-    if budget.advance(stage) {
-        budget.encode()
-    } else {
-        -1
-    }
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_budgetQuery(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    field: jint,
-) -> jint {
-    Budget::decode(token)
-        .map(|budget| budget.query(field))
-        .unwrap_or(-1)
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_attemptCreate(
-    _env: *mut JNIEnv,
-    _class: jclass,
-) -> jlong {
-    Attempt {
-        valid: true,
-        stage: 0,
-        timed_out: false,
-        timeout_link: false,
-    }
-    .encode()
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_attemptUpdate(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    event: jint,
-    phase: jint,
-) -> jlong {
-    let Some(mut attempt) = Attempt::decode(token) else {
-        return -1;
-    };
-    if attempt.update(event, phase) {
-        attempt.encode()
-    } else {
-        -1
-    }
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_attemptQuery(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    field: jint,
-) -> jint {
-    Attempt::decode(token)
-        .map(|attempt| attempt.query(field))
-        .unwrap_or(-1)
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_classify(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    facts: jint,
-) -> jint {
-    classify(facts)
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_attemptFailure(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    facts: jint,
-) -> jint {
-    Attempt::decode(token)
-        .map(|attempt| attempt.failure(facts))
-        .unwrap_or(-1)
 }
 
 #[cfg(test)]
@@ -455,81 +359,6 @@ mod tests {
                 assert_eq!(timeout.failure(facts), 0, "facts={facts}");
             }
             assert_eq!(plain.failure(MFI_RETRY), plain.failure(TOP_IO));
-        }
-    }
-
-    #[test]
-    fn primitive_jni_tokens_reject_invalid_values_without_retaining_native_allocations() {
-        unsafe {
-            let env = std::ptr::null_mut();
-            let class = std::ptr::null_mut();
-            assert_eq!(
-                Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_budgetCreate(
-                    env, class
-                ),
-                0
-            );
-            assert_eq!(
-                Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_attemptCreate(
-                    env, class
-                ),
-                1
-            );
-            for token in 0..32 {
-                assert_eq!(Attempt::decode(token).unwrap().encode(), token);
-                for event in 0..6 {
-                    assert!((0..32).contains(
-                        &Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_attemptUpdate(
-                            env, class, token, event, 0
-                        )
-                    ));
-                }
-            }
-            for number in 0..5 {
-                for flags in 0..8 {
-                    for action in 0..4 {
-                        let token = number << 8 | action << 4 | flags;
-                        assert_eq!(Budget::decode(token).unwrap().encode(), token);
-                        for field in 0..4 {
-                            assert!(Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_budgetQuery(env, class, token, field) >= 0);
-                        }
-                    }
-                }
-            }
-            for token in [-1, 32, i64::MAX] {
-                assert_eq!(
-                    Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_attemptUpdate(
-                        env, class, token, 0, 0
-                    ),
-                    -1
-                );
-                assert_eq!(
-                    Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_attemptFailure(
-                        env, class, token, 0
-                    ),
-                    -1
-                );
-            }
-            for token in [-1, 8, 64, 2048, i64::MAX] {
-                assert_eq!(
-                    Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_budgetAdvance(
-                        env, class, token, 0
-                    ),
-                    -1
-                );
-            }
-            assert_eq!(
-                Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_budgetQuery(
-                    env, class, 0, 5
-                ),
-                -1
-            );
-            assert_eq!(
-                Java_run_jianyun_coplay_orchestration_NativeWirelessRecovery_attemptQuery(
-                    env, class, 1, 2
-                ),
-                -1
-            );
         }
     }
 }

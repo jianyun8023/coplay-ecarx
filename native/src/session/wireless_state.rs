@@ -1,11 +1,9 @@
 //! One wireless run's lifecycle and transport handoff. The token is a value, not a pointer:
 //! closed runs still accept their first late failure without retaining native heap state.
 
-use jni_sys::{jclass, jint, jlong, JNIEnv};
-
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 #[repr(u8)]
-enum Lifecycle {
+pub(crate) enum Lifecycle {
     #[default]
     Running,
     Retired,
@@ -15,7 +13,7 @@ enum Lifecycle {
 
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 #[repr(u8)]
-enum Handoff {
+pub(crate) enum Handoff {
     #[default]
     Bootstrap,
     Pending,
@@ -24,15 +22,15 @@ enum Handoff {
 }
 
 #[derive(Default)]
-struct RunState {
-    lifecycle: Lifecycle,
-    handoff: Handoff,
-    tunnel_ready: bool,
-    failed_once: bool,
-    signals: u16,
+pub(crate) struct RunState {
+    pub(crate) lifecycle: Lifecycle,
+    pub(crate) handoff: Handoff,
+    pub(crate) tunnel_ready: bool,
+    pub(crate) failed_once: bool,
+    pub(crate) signals: u16,
 }
 
-enum Event {
+pub(crate) enum Event {
     Request,
     TunnelReady,
     Promote,
@@ -49,7 +47,7 @@ enum Event {
 }
 
 impl RunState {
-    fn transition(&mut self, event: Event) -> bool {
+    pub(crate) fn transition(&mut self, event: Event) -> bool {
         let running = self.lifecycle == Lifecycle::Running;
         match event {
             Event::Request if running && self.handoff == Handoff::Bootstrap => {
@@ -97,7 +95,7 @@ impl RunState {
         true
     }
 
-    fn encode(&self, accepted: bool) -> i64 {
+    pub(crate) fn encode(&self, accepted: bool) -> i64 {
         self.lifecycle as i64
             | ((self.handoff as i64) << 2)
             | ((self.tunnel_ready as i64) << 4)
@@ -106,7 +104,7 @@ impl RunState {
             | ((accepted as i64) << 8)
     }
 
-    fn decode(token: i64) -> Option<Self> {
+    pub(crate) fn decode(token: i64) -> Option<Self> {
         if token < 0 || token & !0xfff != 0 {
             return None;
         }
@@ -128,14 +126,6 @@ impl RunState {
             signals: (token & 0xec0) as u16,
         })
     }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_wirelessRunCreate(
-    _env: *mut JNIEnv,
-    _class: jclass,
-) -> jlong {
-    RunState::default().encode(false)
 }
 
 /// Cross-owner platform facts are typed by Controller's JVM adapter; lifecycle stays in this token.
@@ -168,67 +158,6 @@ pub(crate) fn decision(token: i64, operation: i32, facts: i32) -> i32 {
         5 => (state.signals & 0x40 != 0 || active || requested || facts & 3 != 0) as i32,
         _ => -1,
     }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_wirelessRunQuery(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    field: jint,
-) -> jint {
-    let Some(state) = RunState::decode(token) else {
-        return -1;
-    };
-    match field {
-        0 => state.lifecycle as i32,
-        1 => state.handoff as i32,
-        2 => state.tunnel_ready as i32,
-        3 => state.failed_once as i32,
-        4 => (state.lifecycle == Lifecycle::Running) as i32,
-        5 => (state.handoff != Handoff::Bootstrap) as i32,
-        6 => matches!(
-            state.handoff,
-            Handoff::BluetoothFallback | Handoff::TunnelActive
-        ) as i32,
-        7 => (token & 0x100 != 0) as i32,
-        8 => (state.signals & 0x40 != 0) as i32,
-        9 => (state.signals & 0x80 != 0) as i32,
-        10 => (state.signals & 0x200 != 0) as i32,
-        11 => (state.signals & 0x400 != 0) as i32,
-        12 => (state.signals & 0x800 != 0) as i32,
-        _ => -1,
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_wirelessRunTransition(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    event: jint,
-) -> jlong {
-    let Some(mut state) = RunState::decode(token) else {
-        return -1;
-    };
-    let event = match event {
-        1 => Event::Request,
-        2 => Event::TunnelReady,
-        3 => Event::Promote,
-        4 => Event::Fallback,
-        5 => Event::Fail,
-        6 => Event::Retire,
-        7 => Event::BeginClose,
-        8 => Event::FinishClose,
-        9 => Event::BootstrapDispatched,
-        10 => Event::TunnelStart,
-        11 => Event::StableFrame,
-        12 => Event::Reachable,
-        13 => Event::FirstTcpSample,
-        _ => return -1,
-    };
-    let accepted = state.transition(event);
-    state.encode(accepted)
 }
 
 #[cfg(test)]
@@ -311,62 +240,5 @@ mod tests {
         assert_eq!(restored.lifecycle, Lifecycle::Closed);
         assert!(!restored.transition(Event::BeginClose));
         assert!(!restored.transition(Event::FinishClose));
-    }
-
-    #[test]
-    fn the_primitive_jni_contract_rejects_invalid_tokens_and_preserves_every_snapshot() {
-        unsafe {
-            let env = std::ptr::null_mut();
-            let class = std::ptr::null_mut();
-            assert_eq!(
-                Java_run_jianyun_coplay_airplay_NativeMedia_wirelessRunCreate(env, class),
-                0
-            );
-            for bits in 0..64 {
-                for accepted in [0, 0x100] {
-                    let token = bits | accepted;
-                    assert_eq!(
-                        RunState::decode(token).unwrap().encode(accepted != 0),
-                        token
-                    );
-                    for field in 0..8 {
-                        assert!(
-                            Java_run_jianyun_coplay_airplay_NativeMedia_wirelessRunQuery(
-                                env, class, token, field
-                            ) >= 0
-                        );
-                    }
-                    for event in 1..9 {
-                        assert!(
-                            Java_run_jianyun_coplay_airplay_NativeMedia_wirelessRunTransition(
-                                env, class, token, event
-                            ) >= 0
-                        );
-                    }
-                }
-            }
-            for token in [-1, 0x1000, 0x2000, i64::MAX] {
-                assert_eq!(
-                    Java_run_jianyun_coplay_airplay_NativeMedia_wirelessRunQuery(
-                        env, class, token, 0
-                    ),
-                    -1
-                );
-                assert_eq!(
-                    Java_run_jianyun_coplay_airplay_NativeMedia_wirelessRunTransition(
-                        env, class, token, 1
-                    ),
-                    -1
-                );
-            }
-            assert_eq!(
-                Java_run_jianyun_coplay_airplay_NativeMedia_wirelessRunQuery(env, class, 0, 13),
-                -1
-            );
-            assert_eq!(
-                Java_run_jianyun_coplay_airplay_NativeMedia_wirelessRunTransition(env, class, 0, 0),
-                -1
-            );
-        }
     }
 }

@@ -2,7 +2,7 @@
 
 pub mod airplay;
 pub mod bt_profile_guard;
-mod connection_recovery;
+pub(crate) mod connection_recovery;
 pub mod control_deadline;
 pub mod controller;
 pub mod hotspot_recovery;

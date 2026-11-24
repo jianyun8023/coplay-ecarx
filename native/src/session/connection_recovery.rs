@@ -1,9 +1,8 @@
 //! Whole-stack recovery decisions and host-lifetime retry state.
-use jni_sys::{jboolean, jclass, jint, jlong, JNIEnv};
-const STABLE_SESSION_MILLIS: i64 = 60_000;
+pub(crate) const STABLE_SESSION_MILLIS: i64 = 60_000;
 
 // ConnectionRecovery ordinals; preserve the host's existing precedence, including Wi-Fi reset.
-fn action(facts: i32, startup: i32) -> i32 {
+pub(crate) fn action(facts: i32, startup: i32) -> i32 {
     if facts & 1 != 0 {
         return 5;
     } // USB trust outcomes
@@ -30,20 +29,9 @@ fn retry_delay(attempts: i32, tunnel: bool) -> i64 {
         .min(30_000)
 }
 
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_action(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    facts: jint,
-    startup: jint,
-) -> jint {
-    // Menu deferral retains terminal failures even when the immediate action is a Wi-Fi reset.
-    action(facts, startup) | if facts & (1 | 4 | 8) != 0 { 8 } else { 0 }
-}
-
 // Bits 0..32 hold the wrapping JVM Int, bits 32..35 the startup count;
 // bits 35..37 describe the most recent schedule result.
-fn retry_transition(token: i64, event: i32) -> i64 {
+pub(crate) fn retry_transition(token: i64, event: i32) -> i64 {
     let bits = token as u64;
     let attempts = bits as u32 as i32;
     let startup = ((bits >> 32) & 7) as i32;
@@ -59,7 +47,7 @@ fn retry_transition(token: i64, event: i32) -> i64 {
     ((attempts as u32 as u64) | ((startup as u64) << 32) | (result << 35)) as i64
 }
 
-fn retry_query(token: i64, field: i32) -> i64 {
+pub(crate) fn retry_query(token: i64, field: i32) -> i64 {
     let bits = token as u64;
     let attempts = bits as u32 as i32;
     let startup = ((bits >> 32) & 7) as i32;
@@ -79,38 +67,8 @@ fn retry_query(token: i64, field: i32) -> i64 {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_retryTransition(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    event: jint,
-) -> jlong {
-    retry_transition(token, event)
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_retryQuery(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    field: jint,
-) -> jlong {
-    retry_query(token, field)
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_stable(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    first: jlong,
-    now: jlong,
-) -> jboolean {
-    (now.wrapping_sub(first) >= STABLE_SESSION_MILLIS) as jboolean
-}
-
 // The low 32 bits are the wrapping JVM count; bit 32 marks a later loss.
-fn control_transition(token: i64, event: i32) -> i64 {
+pub(crate) fn control_transition(token: i64, event: i32) -> i64 {
     match event {
         0 => (token as u32).wrapping_add(1) as i64,
         1 => token | (1i64 << 32),
@@ -118,35 +76,15 @@ fn control_transition(token: i64, event: i32) -> i64 {
     }
 }
 
-fn control_recovered(token: i64, snapshot: i64) -> bool {
+pub(crate) fn control_recovered(token: i64, snapshot: i64) -> bool {
     token as u32 != snapshot as u32 && token & (1i64 << 32) == 0
 }
 
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_controlTransition(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    event: jint,
-) -> jlong {
-    control_transition(token, event)
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_controlRecovered(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    snapshot: jlong,
-) -> jboolean {
-    control_recovered(token, snapshot) as jboolean
-}
-
-fn menu_failure(existing_manual: bool, incoming_manual: bool) -> i32 {
+pub(crate) fn menu_failure(existing_manual: bool, incoming_manual: bool) -> i32 {
     i32::from(!existing_manual) | (i32::from(incoming_manual) << 1)
 }
 
-fn menu_exit(facts: i32) -> i32 {
+pub(crate) fn menu_exit(facts: i32) -> i32 {
     let has_failure = facts & 1 != 0;
     let startup_or_manual = facts & (2 | 4) != 0;
     let wifi_reset = facts & 8 != 0;
@@ -165,27 +103,8 @@ fn menu_exit(facts: i32) -> i32 {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_menuFailure(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    existing_manual: jboolean,
-    incoming_manual: jboolean,
-) -> jint {
-    menu_failure(existing_manual != 0, incoming_manual != 0)
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_menuExit(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    facts: jint,
-) -> jint {
-    menu_exit(facts)
-}
-
 // 0 = visible/no retained attempt, 1 = retained, 2 = just consumed by failure.
-fn background_transition(token: i64, event: i32) -> i64 {
+pub(crate) fn background_transition(token: i64, event: i32) -> i64 {
     match event {
         0 => 1,
         1 => 0,
@@ -200,28 +119,9 @@ fn background_transition(token: i64, event: i32) -> i64 {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_backgroundTransition(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    event: jint,
-) -> jlong {
-    background_transition(token, event)
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_backgroundConsumed(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-) -> jboolean {
-    (token == 2) as jboolean
-}
-
 // Startup generation is XOR encoded so the all-zero initial token represents -1.
 // Bit 32 is the global stop, bit 33 the most recent startup-duplicate result.
-fn failure_transition(token: i64, event: i32, generation: i32) -> i64 {
+pub(crate) fn failure_transition(token: i64, event: i32, generation: i32) -> i64 {
     let bits = token as u64;
     let stopped = bits & (1 << 32);
     let encoded = bits as u32;
@@ -236,7 +136,7 @@ fn failure_transition(token: i64, event: i32, generation: i32) -> i64 {
     }
 }
 
-fn failure_query(token: i64, field: i32) -> bool {
+pub(crate) fn failure_query(token: i64, field: i32) -> bool {
     match field {
         0 => token & (1 << 32) != 0,
         1 => token & (1 << 33) != 0,
@@ -245,7 +145,7 @@ fn failure_query(token: i64, field: i32) -> bool {
 }
 
 // USB's presence bit is separate, so every Int value including -1 is a valid generation.
-fn usb_stop_transition(token: i64, event: i32, generation: i32) -> i64 {
+pub(crate) fn usb_stop_transition(token: i64, event: i32, generation: i32) -> i64 {
     match event {
         0 => (u64::from(generation as u32) | (1 << 32)) as i64,
         1 => 0,
@@ -253,57 +153,15 @@ fn usb_stop_transition(token: i64, event: i32, generation: i32) -> i64 {
     }
 }
 
-fn usb_stop_matches(token: i64, generation: i32) -> bool {
+pub(crate) fn usb_stop_matches(token: i64, generation: i32) -> bool {
     token & (1 << 32) != 0 && token as u32 == generation as u32
 }
 
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_failureTransition(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    event: jint,
-    generation: jint,
-) -> jlong {
-    failure_transition(token, event, generation)
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_failureQuery(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    field: jint,
-) -> jboolean {
-    failure_query(token, field) as jboolean
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_usbStopTransition(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    event: jint,
-    generation: jint,
-) -> jlong {
-    usb_stop_transition(token, event, generation)
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_usbStopMatches(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    generation: jint,
-) -> jboolean {
-    usb_stop_matches(token, generation) as jboolean
-}
-
-fn usb_takeover(facts: i32) -> bool {
+pub(crate) fn usb_takeover(facts: i32) -> bool {
     facts & (4 | 8) != 0 || facts & 1 == 0 || facts & 2 == 0
 }
 
-fn usb_transition(token: i64, event: i32) -> i64 {
+pub(crate) fn usb_transition(token: i64, event: i32) -> i64 {
     match event {
         0 => 1,
         1..=3 => 0,
@@ -311,7 +169,7 @@ fn usb_transition(token: i64, event: i32) -> i64 {
     }
 }
 
-fn usb_query(token: i64, field: i32, takeover: bool) -> i64 {
+pub(crate) fn usb_query(token: i64, field: i32, takeover: bool) -> i64 {
     match field {
         0 => (token == 1) as i64,
         1 if !takeover => -1,
@@ -321,7 +179,7 @@ fn usb_query(token: i64, field: i32, takeover: bool) -> i64 {
     }
 }
 
-fn usb_fallback_action(menu: bool, saved_wireless: bool, has_controller: bool) -> i32 {
+pub(crate) fn usb_fallback_action(menu: bool, saved_wireless: bool, has_controller: bool) -> i32 {
     if menu {
         0
     } else if !saved_wireless {
@@ -331,47 +189,6 @@ fn usb_fallback_action(menu: bool, saved_wireless: bool, has_controller: bool) -
     } else {
         2
     }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_usbTakeover(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    facts: jint,
-) -> jboolean {
-    usb_takeover(facts) as jboolean
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_usbTransition(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    event: jint,
-) -> jlong {
-    usb_transition(token, event)
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_usbQuery(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    token: jlong,
-    field: jint,
-    takeover: jboolean,
-) -> jlong {
-    usb_query(token, field, takeover != 0)
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnectionRecovery_usbFallbackAction(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    menu: jboolean,
-    saved_wireless: jboolean,
-    has_controller: jboolean,
-) -> jint {
-    usb_fallback_action(menu != 0, saved_wireless != 0, has_controller != 0)
 }
 
 #[cfg(test)]
