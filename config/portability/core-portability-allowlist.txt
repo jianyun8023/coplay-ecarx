@@ -32,7 +32,6 @@ native/src/protocols/iap2_file_transfer/jni.rs
 native/src/protocols/iap2_link/jni.rs
 native/src/protocols/iap2_wire.rs
 native/src/protocols/iap_stream_queue/jni.rs
-native/src/protocols/mqtt/jni.rs
 native/src/protocols/pair_setup/jni.rs
 native/src/protocols/pair_verify/jni.rs
 native/src/protocols/rtsp/jni.rs

@@ -1,17 +1,17 @@
 //! Projection publication decisions; successful PUBACK is the only applied-state commit.
-pub(super) struct Projection(pub [i64; 5]);
-pub(super) const NAVIGATION: &str = "carPlayNavigation";
+pub(crate) struct Projection(pub(crate) [i64; 5]);
+pub(crate) const NAVIGATION: &str = "carPlayNavigation";
 pub(super) const NONE: &str = "noProjection";
 
 impl Projection {
     // wanted, published (-1 before success), touched, queued, packet id
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self([0, -1, 0, 0, 0])
     }
     fn dirty(&self) -> bool {
         (self.0[0] != 0 || self.0[2] != 0) && self.0[0] != self.0[1]
     }
-    pub fn update(&mut self, wanted: bool) -> i32 {
+    pub(crate) fn update(&mut self, wanted: bool) -> i32 {
         self.0[0] = wanted as i64;
         if !self.dirty() {
             return 0;
@@ -22,7 +22,7 @@ impl Projection {
         self.0[3] = 1;
         2
     }
-    pub fn plan(&mut self) -> Option<&'static str> {
+    pub(crate) fn plan(&mut self) -> Option<&'static str> {
         if self.0[3] == 0 {
             return None;
         }
@@ -30,22 +30,22 @@ impl Projection {
         self.dirty()
             .then_some(if self.0[0] != 0 { NAVIGATION } else { NONE })
     }
-    pub fn commit(&mut self, navigation: bool) {
+    pub(crate) fn commit(&mut self, navigation: bool) {
         self.0[1] = navigation as i64;
         self.0[2] = 1;
     }
-    pub fn packet_id(&mut self) -> i32 {
+    pub(crate) fn packet_id(&mut self) -> i32 {
         self.0[4] = self.0[4] % 65535 + 1;
         self.0[4] as i32
     }
-    pub fn wanted(&self) -> &'static str {
+    pub(crate) fn wanted(&self) -> &'static str {
         if self.0[0] != 0 {
             "navi"
         } else {
             "-"
         }
     }
-    pub fn description(&self) -> String {
+    pub(crate) fn description(&self) -> String {
         format!(
             " projection={} wanted={}",
             match self.0[1] {
@@ -58,7 +58,7 @@ impl Projection {
     }
 }
 
-pub(super) fn ongoing(on: bool, destination: &[u16]) -> Vec<u16> {
+pub(crate) fn ongoing(on: bool, destination: &[u16]) -> Vec<u16> {
     let mut out: Vec<u16> = format!(
         "{{\"naviEvent\":\"{}\",\"naviIcon\":\"hubsNavi\",\"destination\":\"",
         if on { "ongoingNavi" } else { "idle" }

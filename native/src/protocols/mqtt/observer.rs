@@ -1,4 +1,4 @@
-pub(super) const TOPICS: [&str; 12] = [
+pub(crate) const TOPICS: [&str; 12] = [
     "dim/actions/navigation/map",
     "dim/actions/navigation/fullscreenmap",
     "dim/actions/navigation/ongoing",
@@ -12,10 +12,10 @@ pub(super) const TOPICS: [&str; 12] = [
     "ihu/events/navigation/distance",
     "ihu/events/navigation/ETA",
 ];
-pub(super) const SLOTS: usize = 1 + TOPICS.len() * 5;
-pub(super) const RETRY_MS: i64 = 5000;
+pub(crate) const SLOTS: usize = 1 + TOPICS.len() * 5;
+pub(crate) const RETRY_MS: i64 = 5000;
 
-pub(super) fn subscribe() -> Vec<u8> {
+pub(crate) fn subscribe() -> Vec<u8> {
     let mut body = vec![0, 1];
     for topic in TOPICS {
         super::string(&mut body, topic.as_bytes());
@@ -23,7 +23,7 @@ pub(super) fn subscribe() -> Vec<u8> {
     }
     super::frame(0x82, &body)
 }
-pub(super) fn suback(body: &[u8]) -> Result<(usize, String), &'static str> {
+pub(crate) fn suback(body: &[u8]) -> Result<(usize, String), &'static str> {
     if body.len() != TOPICS.len() + 2 || body[..2] != [0, 1] {
         return Err("suback");
     }
@@ -41,7 +41,7 @@ pub(super) fn suback(body: &[u8]) -> Result<(usize, String), &'static str> {
         },
     ))
 }
-pub(super) fn publication(
+pub(crate) fn publication(
     header: i32,
     body: &[u8],
 ) -> Result<Option<(usize, &[u8])>, &'static str> {
@@ -58,7 +58,7 @@ pub(super) fn publication(
         .position(|topic| topic.as_bytes() == &body[2..end])
         .map(|i| (i, &body[end..])))
 }
-pub(super) fn key(topic: &str, summary: &str) -> String {
+pub(crate) fn key(topic: &str, summary: &str) -> String {
     if topic != TOPICS[4] {
         return summary.into();
     }
@@ -66,10 +66,10 @@ pub(super) fn key(topic: &str, summary: &str) -> String {
         .replace("naviEvent=firstFrameReady", "naviEvent=active")
         .replace("naviEvent=ongoingNavi", "naviEvent=active")
 }
-pub(super) fn blank(value: &[u16]) -> bool {
+pub(crate) fn blank(value: &[u16]) -> bool {
     value.iter().all(|&c| matches!(c, 9..=13 | 28..=32 | 0xa0 | 0x1680 | 0x2000..=0x200a | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000))
 }
-pub(super) fn summary(
+pub(crate) fn summary(
     topic: usize,
     mut value: impl FnMut(&str) -> Option<Vec<u16>>,
     periodicity: i32,
@@ -139,7 +139,7 @@ pub(super) fn summary(
         _ => unreachable!(),
     }
 }
-pub(super) fn distance(value: &[u16]) -> String {
+pub(crate) fn distance(value: &[u16]) -> String {
     let s = String::from_utf16_lossy(value);
     let digits = s.bytes().take_while(u8::is_ascii_digit).count();
     if !(1..=9).contains(&digits) {
@@ -160,7 +160,7 @@ pub(super) fn distance(value: &[u16]) -> String {
         "unknown".into()
     }
 }
-pub(super) fn observe(
+pub(crate) fn observe(
     state: &mut [i64; SLOTS],
     topic: usize,
     previous: Option<&str>,

@@ -1,11 +1,10 @@
 //! The existing DIM MQTT wire contract. Socket ownership and cancellation stay with the host.
-mod jni;
-mod observer;
-mod projection;
+pub(crate) mod observer;
+pub(crate) mod projection;
 
-const HEALTH_SLOTS: usize = 12;
+pub(crate) const HEALTH_SLOTS: usize = 12;
 
-fn health_event(state: &mut [i64; HEALTH_SLOTS], event: i32) {
+pub(crate) fn health_event(state: &mut [i64; HEALTH_SLOTS], event: i32) {
     let slot = match event {
         1..=7 => (event - 1) as usize,
         8 => 10,
@@ -15,13 +14,13 @@ fn health_event(state: &mut [i64; HEALTH_SLOTS], event: i32) {
     state[slot] = state[slot].saturating_add(1);
 }
 
-fn health_subscription(state: &mut [i64; HEALTH_SLOTS], accepted: usize) {
+pub(crate) fn health_subscription(state: &mut [i64; HEALTH_SLOTS], accepted: usize) {
     state[7] = state[7].saturating_add(1);
     state[8] = state[8].saturating_add(accepted as i64);
     state[9] = state[9].saturating_add((observer::TOPICS.len() - accepted) as i64);
 }
 
-fn health_report(s: &[i64; HEALTH_SLOTS]) -> String {
+pub(crate) fn health_report(s: &[i64; HEALTH_SLOTS]) -> String {
     format!("connectAttempts={} connections={} reconnects={} connectFailures={} publishAttempts={} pubacks={} publishFailures={} pubackTimeouts={} subacks={} subscriptionsAccepted={} subscriptionsRejected={} unexpectedDisconnects={} socketTimeouts={}",
         s[0], s[1], s[1].saturating_sub(1).max(0), s[2], s[3], s[4], s[5], s[6], s[7], s[8], s[9], s[10], s[11])
 }
@@ -41,18 +40,18 @@ pub(crate) fn frame(kind: u8, body: &[u8]) -> Vec<u8> {
     out
 }
 
-fn string(out: &mut Vec<u8>, bytes: &[u8]) {
+pub(crate) fn string(out: &mut Vec<u8>, bytes: &[u8]) {
     out.extend_from_slice(&(bytes.len() as u16).to_be_bytes());
     out.extend_from_slice(bytes);
 }
 
-fn connect(client: &[u8]) -> Vec<u8> {
+pub(crate) fn connect(client: &[u8]) -> Vec<u8> {
     let mut body = b"\0\x04MQTT\x04\x02\0\0".to_vec();
     string(&mut body, client);
     frame(0x10, &body)
 }
 
-fn publish(id: i32, topic: &[u8], payload: &[u8]) -> Vec<u8> {
+pub(crate) fn publish(id: i32, topic: &[u8], payload: &[u8]) -> Vec<u8> {
     let mut body = Vec::new();
     string(&mut body, topic);
     body.extend_from_slice(&(id as u16).to_be_bytes());
@@ -76,7 +75,7 @@ pub(crate) fn escape(value: &[u16]) -> Vec<u16> {
 }
 
 // Preserve the old reader's three-byte remaining-length limit and caller-provided body limit.
-fn length_digit(
+pub(crate) fn length_digit(
     length: &mut usize,
     multiplier: &mut usize,
     digit: u8,
