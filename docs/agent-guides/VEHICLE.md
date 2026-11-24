@@ -4,6 +4,8 @@ Read for HUD/DIM, route guidance/lanes, location/EV/speed reports, identificatio
 
 These rules are part of [AGENTS.md](../../AGENTS.md). Apply its global ownership and validation rules as well. Paths in code spans are relative to the repository root.
 
+For core/platform changes, follow the [Rust core portability invariants](../ARCHITECTURE.zh-CN.md#rust-核心可移植性不变量) and run `bash scripts/check_core_portability.sh` from the repository root.
+
 ## HUD and route guidance
 
 - Rust `vehicle::hud` owns DIM presentation intent, retry phases, lane cache/selection, applied publication snapshots, refresh and cleanup plans. Kotlin retains DIM objects/callbacks, successful-call commits and persistent settings. Persist release responsibility before opening; clear it only after an accepted hide. Preserve SDK call order and partial-publication cleanup. The process singleton owns its native state; temporary owners serialize use with close. Lane prefetch remains bounded to 32 entries while protecting the selected index.

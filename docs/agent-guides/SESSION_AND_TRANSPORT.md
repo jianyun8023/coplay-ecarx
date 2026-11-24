@@ -4,6 +4,8 @@ Read for connection lifecycle, recovery, Bluetooth/hotspot, USB/VPN, wired hands
 
 These rules are part of [AGENTS.md](../../AGENTS.md). Apply its global ownership and validation rules as well. Paths in code spans are relative to the repository root.
 
+For core/platform changes, follow the [Rust core portability invariants](../ARCHITECTURE.zh-CN.md#rust-核心可移植性不变量) and run `bash scripts/check_core_portability.sh` from the repository root.
+
 ## Controller and wireless resources
 
 - `CarPlayController` executes shared-service and wired teardown actions; its private `WirelessRun` retains one wireless generation's platform resources, callbacks and cleanup. Rust `session::{controller, wireless_state, wireless_recovery, watchdog}` own generations, lifecycle/handoff, retry budgets, deadlines and teardown decisions. Wi-Fi scan suppression stays with the controller across runs. `WirelessBluetoothConnection` selects and validates Bluetooth SDK targets and connects RFCOMM using the caller's cancellation predicate. `CarPlayStatus` holds the status contract. Its debug-log line for each status lives next to it (`debugLogMessage`), and `OrchestrationText` holds the text helpers shared across the package.
