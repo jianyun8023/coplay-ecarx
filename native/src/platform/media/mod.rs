@@ -23,3 +23,5 @@ mod scheduler;
 mod selection;
 mod selection_configuration;
 mod uplink;
+#[cfg(target_os = "android")]
+mod vpipe;

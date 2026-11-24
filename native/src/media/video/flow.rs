@@ -106,6 +106,12 @@ pub struct ConfigurationMemory {
     value: Option<(u8, Vec<u8>)>,
     duplicate_logged: bool,
 }
+
+pub(crate) struct Configuration<'a> {
+    pub(crate) codec: u8,
+    pub(crate) data: &'a [u8],
+}
+
 impl ConfigurationMemory {
     pub fn remember(&mut self, codec: u8, data: Vec<u8>, has_codec: bool) -> i32 {
         if has_codec
@@ -124,6 +130,13 @@ impl ConfigurationMemory {
         self.duplicate_logged = false;
         0
     }
+    pub(crate) fn current(&self) -> Option<Configuration<'_>> {
+        self.value.as_ref().map(|(codec, data)| Configuration {
+            codec: *codec,
+            data,
+        })
+    }
+
     pub fn encoded(&self) -> Option<Vec<u8>> {
         self.value.as_ref().map(|(codec, data)| {
             let mut encoded = Vec::with_capacity(data.len() + 1);

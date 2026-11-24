@@ -1,7 +1,7 @@
 //! Execution results, not planned output, determine render success. This small adapter boundary is
 //! host-testable without linking Android's codec libraries.
 
-pub(super) enum Action {
+pub(crate) enum Action {
     Feed {
         index: usize,
         handle: i64,
@@ -17,7 +17,7 @@ pub(super) enum Action {
     },
 }
 
-pub(super) trait CodecIo {
+pub(crate) trait CodecIo {
     /// True means the buffer was returned empty because the packet exceeded its capacity.
     fn feed(
         &mut self,
@@ -32,13 +32,13 @@ pub(super) trait CodecIo {
 }
 
 #[derive(Default)]
-pub(super) struct Outcome {
-    pub rendered: Vec<i32>,
-    pub oversized: bool,
-    pub failure: Option<String>,
+pub(crate) struct Outcome {
+    pub(crate) rendered: Vec<i32>,
+    pub(crate) oversized: bool,
+    pub(crate) failure: Option<String>,
 }
 
-pub(super) fn execute(codec: &mut impl CodecIo, actions: Vec<Action>) -> Outcome {
+pub(crate) fn execute(codec: &mut impl CodecIo, actions: Vec<Action>) -> Outcome {
     let mut outcome = Outcome::default();
     for action in actions {
         // Once an operation fails, buffer ownership/state is uncertain. Leave remaining codec

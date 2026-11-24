@@ -1,160 +1,216 @@
-//! One CarPlay screen stream (Kotlin's `ScreenStream`): a 128-byte header, then a body that is a
-//! clear VideoConfig or a sealed VideoFrame. Frames are opened and turned into Annex B in their
-//! pooled buffer, then sent directly to native decoder queues (or to Kotlin's packet fallback).
+//! Screen framing, authenticated frame counters and Annex B delivery. The platform performs
+//! socket reads and consumes events synchronously, preserving configuration/frame ordering.
 
-use crate::media::packet::Pool;
-use crate::media::stats::{clock, ReceiveStats, SystemClock, SESSION_REPORT_INTERVAL_NS};
+use crate::media::packet::Packet;
+use crate::media::stats::{Clock, ReceiveStats};
 use crate::media::video::annexb;
-use crate::platform::jvm::Env;
-use crate::platform::stream::{self, recv_exact, Callbacks, Control};
 use crate::protocols::crypto::{counter_nonce, StreamKey, TAG_LEN};
-use jni_sys::{jbyteArray, jclass, jint, jlong, jobject, JNIEnv};
 
-const HEADER_LEN: usize = 128;
+pub(crate) const HEADER_LEN: usize = 128;
 const OPCODE_OFFSET: usize = 4;
 const OP_VIDEO_FRAME: u8 = 0;
 const OP_VIDEO_CONFIG: u8 = 1;
 const MAX_BODY: usize = 8 * 1024 * 1024;
 
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_startVideo(
-    env: *mut JNIEnv,
-    _class: jclass,
-    fd: jint,
-    key: jbyteArray,
-    callbacks: jobject,
-    route: jlong,
-) -> jlong {
-    let e = Env(env);
-    let mut key_bytes = [0u8; 32];
-    if fd < 0 || e.array_len(key) != 32 || !e.read_array(key, 0, &mut key_bytes) {
-        return 0;
-    }
-    let Some(stream_key) = StreamKey::new(&key_bytes) else {
-        return 0;
-    };
-    let Some(callbacks) = Callbacks::new(e, callbacks) else {
-        return 0;
-    };
-    let control = Control::new(fd);
-    #[cfg(target_os = "android")]
-    let route = crate::media::video::vpipe::retain_route(route);
-    #[cfg(not(target_os = "android"))]
-    let _ = route;
-    stream::spawn(
-        e,
-        "airplay-screen",
-        control,
-        callbacks,
-        move |env, control, callbacks| {
-            receive(
-                env,
-                control,
-                callbacks,
-                stream_key,
-                #[cfg(target_os = "android")]
-                route,
-            )
-        },
-    )
+pub(crate) fn body_size(header: &[u8; HEADER_LEN]) -> Option<usize> {
+    let size = u32::from_le_bytes(header[0..4].try_into().unwrap()) as usize;
+    (size <= MAX_BODY).then_some(size)
 }
 
-fn receive(
-    env: Env,
-    control: &Control,
-    callbacks: &Callbacks,
+pub(crate) enum Event<'a> {
+    Receiving,
+    Log {
+        level: i32,
+        message: &'a str,
+    },
+    Frame {
+        handle: i64,
+        size: usize,
+        flags: i32,
+        sender: i64,
+    },
+    Configuration(&'a [u8]),
+}
+
+pub(crate) enum ReceiveError {
+    Authentication,
+}
+
+pub(crate) struct Receiver {
     key: StreamKey,
-    #[cfg(target_os = "android")] route: Option<std::sync::Arc<crate::media::video::vpipe::Route>>,
-) {
-    let Some(fd) = control.socket() else { return };
-    let pool = Pool::new();
-    let mut stats = ReceiveStats::new("video".into(), SESSION_REPORT_INTERVAL_NS, SystemClock);
-    let extra = |pool: &Pool| format!(" impl=rust pooled={}", pool.outstanding());
-    let mut header = [0u8; HEADER_LEN];
-    let mut counter: u64 = 0;
-    let mut first_frame = true;
-    let failure: Option<String> = loop {
-        if control.closed() {
-            break None;
+    counter: u64,
+    first_frame: bool,
+}
+
+impl Receiver {
+    pub(crate) fn new(key: StreamKey) -> Self {
+        Self {
+            key,
+            counter: 0,
+            first_frame: true,
         }
-        stats.reading();
-        match recv_exact(fd, header.as_mut_ptr(), HEADER_LEN) {
-            Ok(true) => {}
-            Ok(false) => break None,
-            Err(error) => break Some(format!("IOException: {error}")),
-        }
-        let body_size = u32::from_le_bytes(header[0..4].try_into().unwrap()) as usize;
-        if body_size > MAX_BODY {
-            break None;
-        }
-        let mut packet = pool.take(body_size.max(1));
-        match recv_exact(fd, packet.spare(), body_size) {
-            Ok(true) => unsafe { packet.set_len(body_size) },
-            Ok(false) => {
-                packet.recycle();
-                break None;
-            }
-            Err(error) => {
-                packet.recycle();
-                break Some(format!("IOException: {error}"));
-            }
-        }
-        let arrival = clock(libc::CLOCK_MONOTONIC);
+    }
+
+    pub(crate) fn process<C: Clock>(
+        &mut self,
+        header: &[u8; HEADER_LEN],
+        mut packet: Box<Packet>,
+        stats: &mut ReceiveStats<C>,
+        mut emit: impl FnMut(Event<'_>),
+    ) -> Result<(), ReceiveError> {
+        let body_size = packet.len();
         stats.received(HEADER_LEN + body_size, None, None);
         match header[OPCODE_OFFSET] {
             OP_VIDEO_FRAME if body_size >= TAG_LEN => {
                 let started = stats.now();
-                let opened = key.open(counter_nonce(counter), &header, packet.bytes_mut());
+                let opened = self
+                    .key
+                    .open(counter_nonce(self.counter), header, packet.bytes_mut());
                 stats.decrypted(stats.now() - started, body_size);
                 let Some(plain) = opened else {
                     packet.recycle();
-                    break Some("AEADBadTagException: video frame did not open".into());
+                    return Err(ReceiveError::Authentication);
                 };
-                counter += 1;
+                self.counter += 1;
                 packet.truncate(plain);
                 let mut flags = 0;
                 if annexb::to_annex_b_in_place(packet.bytes_mut()) {
                     flags = annexb::FLAG_ANNEX_B | annexb::random_access_flags(packet.bytes());
                 }
-                if first_frame {
-                    first_frame = false;
-                    callbacks.receiving(env);
+                if self.first_frame {
+                    self.first_frame = false;
+                    emit(Event::Receiving);
                     let head: String = packet
                         .bytes()
                         .iter()
                         .take(16)
                         .map(|b| format!("{b:02x}"))
                         .collect();
-                    callbacks.log(env, 0, &format!(
-                        "video first decrypted frame sealed={body_size} plain={plain} head={head} chacha=ring impl=rust"));
+                    emit(Event::Log { level: 0, message: &format!(
+                        "video first decrypted frame sealed={body_size} plain={plain} head={head} chacha=ring impl=rust") });
                 }
                 let size = packet.len();
                 let handle = packet.into_handle();
-                let sender = annexb::sender_nanos(&header);
-                #[cfg(target_os = "android")]
-                let delivered = route.as_ref().is_some_and(|route| unsafe {
-                    route.deliver(handle, size, flags, sender, arrival)
+                let sender = annexb::sender_nanos(header);
+                emit(Event::Frame {
+                    handle,
+                    size,
+                    flags,
+                    sender,
                 });
-                #[cfg(not(target_os = "android"))]
-                let delivered = false;
-                if !delivered {
-                    callbacks.packet(env, handle, size, flags, sender, arrival);
-                }
             }
             OP_VIDEO_CONFIG => {
-                callbacks.config(env, packet.bytes());
+                emit(Event::Configuration(packet.bytes()));
                 packet.recycle();
             }
             _ => packet.recycle(),
         }
-        if let Some(line) = stats.processed(&|| extra(&pool)) {
-            callbacks.report(env, &line);
-        }
-    };
-    if let Some(line) = stats.flush(true, &|| extra(&pool)) {
-        callbacks.report(env, &line);
+        Ok(())
     }
-    if !control.closed() {
-        callbacks.ended(env, failure.as_deref());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::media::packet::{self, Pool};
+    use crate::media::stats::SESSION_REPORT_INTERVAL_NS;
+    use std::cell::Cell;
+
+    struct TestClock(Cell<i64>);
+
+    impl Clock for TestClock {
+        fn now_ns(&self) -> i64 {
+            let now = self.0.get();
+            self.0.set(now + 1);
+            now
+        }
+
+        fn thread_cpu_ns(&self) -> i64 {
+            -1
+        }
+    }
+
+    #[test]
+    fn configurations_do_not_advance_nonce_and_callbacks_precede_packet_recycling() {
+        let key = StreamKey::new(&[7; 32]).unwrap();
+        let mut receiver = Receiver::new(StreamKey::new(&[7; 32]).unwrap());
+        let pool = Pool::new();
+        let mut stats = ReceiveStats::new(
+            "video".into(),
+            SESSION_REPORT_INTERVAL_NS,
+            TestClock(Cell::new(100)),
+        );
+        let mut events = Vec::new();
+        for (opcode, counter) in [(1, 0), (0, 0), (1, 1), (0, 1), (0, 2)] {
+            let mut header = [0; HEADER_LEN];
+            header[OPCODE_OFFSET] = opcode;
+            let plain = if opcode == 1 {
+                vec![1, 2]
+            } else {
+                vec![0, 0, 0, 2, 0x65, 1]
+            };
+            let size = plain.len() + if opcode == 0 { TAG_LEN } else { 0 };
+            header[..4].copy_from_slice(&(size as u32).to_le_bytes());
+            let mut wire = if opcode == 1 {
+                plain
+            } else {
+                key.seal(counter_nonce(counter), &header, &plain).unwrap()
+            };
+            if counter == 2 {
+                wire[0] ^= 1;
+            }
+            let mut packet = pool.take(size);
+            unsafe {
+                std::ptr::copy_nonoverlapping(wire.as_ptr(), packet.spare(), size);
+                packet.set_len(size);
+            }
+            let result = receiver.process(&header, packet, &mut stats, |event| match event {
+                Event::Receiving => events.push("receiving"),
+                Event::Log { level, message } => {
+                    assert_eq!(level, 0);
+                    assert!(message.contains("head=000000016501"));
+                    events.push("log");
+                }
+                Event::Configuration(bytes) => {
+                    assert_eq!(bytes, [1, 2]);
+                    assert_eq!(pool.outstanding(), 1);
+                    events.push("configuration");
+                }
+                Event::Frame {
+                    handle,
+                    size,
+                    flags,
+                    ..
+                } => {
+                    assert_eq!(size, 6);
+                    assert_eq!(
+                        flags,
+                        annexb::FLAG_ANNEX_B | annexb::FLAG_RANDOM_ACCESS_H264
+                    );
+                    unsafe {
+                        assert_eq!(packet::bytes(handle), [0, 0, 0, 1, 0x65, 1]);
+                        packet::release(handle);
+                    }
+                    events.push("frame");
+                }
+            });
+            if counter == 2 {
+                assert!(matches!(result, Err(ReceiveError::Authentication)));
+            } else {
+                assert!(result.is_ok());
+            }
+            assert_eq!(pool.outstanding(), 0);
+        }
+        assert_eq!(
+            events,
+            [
+                "configuration",
+                "receiving",
+                "log",
+                "frame",
+                "configuration",
+                "frame"
+            ]
+        );
     }
 }

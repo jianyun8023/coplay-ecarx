@@ -10,8 +10,11 @@ use crate::media::audio::{
 };
 use crate::media::packet::{Packet, Pool};
 use crate::media::stats::{clock, ReceiveStats, SystemClock, SESSION_REPORT_INTERVAL_NS};
+use crate::media::video::receiver::{
+    self as video, Event as VideoEvent, ReceiveError, Receiver as VideoReceiver, HEADER_LEN,
+};
 use crate::platform::jvm::Env;
-use crate::platform::stream::{self, Callbacks, Control};
+use crate::platform::stream::{self, recv_exact, Callbacks, Control};
 use crate::protocols::crypto::StreamKey;
 use jni_sys::{jbyteArray, jclass, jint, jlong, jobject, JNIEnv};
 use std::sync::Arc;
@@ -238,6 +241,132 @@ fn receive(
         }
     };
     batch.recycle();
+    if let Some(line) = stats.flush(true, &|| extra(&pool)) {
+        callbacks.report(env, &line);
+    }
+    if !control.closed() {
+        callbacks.ended(env, failure.as_deref());
+    }
+}
+
+// Screen receiver: the core owns framing/decryption; this adapter owns FD and callback lifetimes.
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_startVideo(
+    env: *mut JNIEnv,
+    _class: jclass,
+    fd: jint,
+    key: jbyteArray,
+    callbacks: jobject,
+    route: jlong,
+) -> jlong {
+    let e = Env(env);
+    let mut key_bytes = [0u8; 32];
+    if fd < 0 || e.array_len(key) != 32 || !e.read_array(key, 0, &mut key_bytes) {
+        return 0;
+    }
+    let Some(stream_key) = StreamKey::new(&key_bytes) else {
+        return 0;
+    };
+    let Some(callbacks) = Callbacks::new(e, callbacks) else {
+        return 0;
+    };
+    let control = Control::new(fd);
+    #[cfg(target_os = "android")]
+    let route = super::vpipe::retain_route(route);
+    #[cfg(not(target_os = "android"))]
+    let _ = route;
+    stream::spawn(
+        e,
+        "airplay-screen",
+        control,
+        callbacks,
+        move |env, control, callbacks| {
+            receive_video(
+                env,
+                control,
+                callbacks,
+                stream_key,
+                #[cfg(target_os = "android")]
+                route,
+            )
+        },
+    )
+}
+
+fn receive_video(
+    env: Env,
+    control: &Control,
+    callbacks: &Callbacks,
+    key: StreamKey,
+    #[cfg(target_os = "android")] route: Option<
+        std::sync::Arc<crate::media::video::vpipe::Route<super::vpipe::Pipe>>,
+    >,
+) {
+    let Some(fd) = control.socket() else { return };
+    let pool = Pool::new();
+    let mut stats = ReceiveStats::new("video".into(), SESSION_REPORT_INTERVAL_NS, SystemClock);
+    let extra = |pool: &Pool| format!(" impl=rust pooled={}", pool.outstanding());
+    let mut header = [0u8; HEADER_LEN];
+    let mut receiver = VideoReceiver::new(key);
+    let failure: Option<String> = loop {
+        if control.closed() {
+            break None;
+        }
+        stats.reading();
+        match recv_exact(fd, header.as_mut_ptr(), HEADER_LEN) {
+            Ok(true) => {}
+            Ok(false) => break None,
+            Err(error) => break Some(format!("IOException: {error}")),
+        }
+        let Some(body_size) = video::body_size(&header) else {
+            break None;
+        };
+        let mut packet = pool.take(body_size.max(1));
+        match recv_exact(fd, packet.spare(), body_size) {
+            Ok(true) => unsafe { packet.set_len(body_size) },
+            Ok(false) => {
+                packet.recycle();
+                break None;
+            }
+            Err(error) => {
+                packet.recycle();
+                break Some(format!("IOException: {error}"));
+            }
+        }
+        let arrival = clock(libc::CLOCK_MONOTONIC);
+        if let Err(error) = receiver.process(&header, packet, &mut stats, |event| match event {
+            VideoEvent::Receiving => callbacks.receiving(env),
+            VideoEvent::Log { level, message } => callbacks.log(env, level, message),
+            VideoEvent::Frame {
+                handle,
+                size,
+                flags,
+                sender,
+            } => {
+                #[cfg(target_os = "android")]
+                let delivered = route.as_ref().is_some_and(|route| unsafe {
+                    route.deliver(handle, |target, handle| {
+                        super::vpipe::submit(target, handle, size, flags, sender, arrival);
+                    })
+                });
+                #[cfg(not(target_os = "android"))]
+                let delivered = false;
+                if !delivered {
+                    callbacks.packet(env, handle, size, flags, sender, arrival);
+                }
+            }
+            VideoEvent::Configuration(bytes) => callbacks.config(env, bytes),
+        }) {
+            break Some(match error {
+                ReceiveError::Authentication => {
+                    "AEADBadTagException: video frame did not open".into()
+                }
+            });
+        }
+        if let Some(line) = stats.processed(&|| extra(&pool)) {
+            callbacks.report(env, &line);
+        }
+    };
     if let Some(line) = stats.flush(true, &|| extra(&pool)) {
         callbacks.report(env, &line);
     }
