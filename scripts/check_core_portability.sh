@@ -27,17 +27,19 @@ cfg_files() {
   grep -rlE 'cfg\([^)]*target_os' native/src --include='*.rs' | grep -v '^native/src/platform/' || true
 }
 
-current="$(mktemp)"
-trap 'rm -f "$current"' EXIT
+verify_tmp="$(mktemp -d)"
+trap 'rm -rf "$verify_tmp"' EXIT
+current="$verify_tmp/current.txt"
+allowlist_sorted="$verify_tmp/allowlist.txt"
 { jni_files; cfg_files; } | sort -u > "$current"
 
-sort -u -o "$ALLOWLIST" "$ALLOWLIST"
+sort -u "$ALLOWLIST" > "$allowlist_sorted"
 
-added="$(comm -13 "$ALLOWLIST" "$current")"
-resolved="$(comm -23 "$ALLOWLIST" "$current")"
+added="$(comm -13 "$allowlist_sorted" "$current")"
+resolved="$(comm -23 "$allowlist_sorted" "$current")"
 jni_count="$(jni_files | wc -l | tr -d ' ')"
 cfg_count="$(cfg_files | wc -l | tr -d ' ')"
-allow_count="$(wc -l < "$ALLOWLIST" | tr -d ' ')"
+allow_count="$(wc -l < "$allowlist_sorted" | tr -d ' ')"
 
 echo "portability: core debt files=$allow_count (jni outside platform=$jni_count, cfg outside platform=$cfg_count)"
 

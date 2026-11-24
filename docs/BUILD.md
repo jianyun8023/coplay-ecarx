@@ -51,6 +51,7 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run test:python` / `test:rust` / `test:android` | Run one suite |
 | `mise run test:watchdog <Gradle tasks/options>` | Run selected tests with timeout diagnostics |
 | `mise run architecture` / `detekt` / `lint:rust` / `lint:android` | Run one static check |
+| `mise run portability` | Reject new Rust core portability debt and stale allowlist entries |
 | `mise run lint` | Run all static checks sequentially |
 | `mise run coverage` | Generate shared/mobile Kover XML and HTML reports |
 | `mise run check:public` | Check tracked source for credential containers |
@@ -152,6 +153,11 @@ exports and `JNI_OnLoad`. To also build ARMv7/x86_64 (opt-in), run `mise run nat
 To build only selected ABIs, install the corresponding targets with `mise exec -- rustup target add`
 and pass ABIs explicitly, for example `mise run native armeabi-v7a x86_64`.
 With more than one ABI it also requires identical JNI export sets across them.
+For ARM64, it also diffs the sorted `Java_*` and `JNI_OnLoad` export names against
+[`config/portability/android-jni-baseline.txt`](../config/portability/android-jni-baseline.txt).
+This baseline comes from the built Android library (598 Java exports plus `JNI_OnLoad`),
+so the 13 host-only NCM test exports are excluded. Added or removed symbols fail the check;
+intentional ABI changes require review before updating the baseline.
 Gradle verifies these receipts before staging its generated JNI directory. It copies the existing
 C prebuilts from `shared/src/main/jniLibs/`, but never packages the historical Rust libraries there.
 

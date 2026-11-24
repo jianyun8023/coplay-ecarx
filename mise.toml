@@ -111,8 +111,8 @@ depends = ["sdk"]
 run = "./gradlew :shared:koverXmlReportDebug :mobile:koverXmlReportDebug :shared:koverHtmlReportDebug :mobile:koverHtmlReportDebug"
 
 [tasks.lint]
-description = "Run architecture, Kotlin, Rust and Android static checks"
-run = ["mise run architecture", "mise run detekt", "mise run lint:rust", "mise run lint:android"]
+description = "Run architecture, portability, Kotlin, Rust and Android static checks"
+run = ["mise run architecture", "mise run portability", "mise run detekt", "mise run lint:rust", "mise run lint:android"]
 
 [tasks."lint:rust"]
 description = "Check Rust formatting and bug-level clippy rules"
@@ -129,6 +129,10 @@ run = "./gradlew :mobile:lintDebug :maphost:lintDebug :shared:lintDebug"
 [tasks.architecture]
 description = "Test and scan Rust/Kotlin ownership rules"
 run = "bash scripts/check_architecture.sh"
+
+[tasks.portability]
+description = "Check the Rust core portability debt ratchet"
+run = "bash scripts/check_core_portability.sh"
 
 [tasks.detekt]
 description = "Check Kotlin bug-level rules"

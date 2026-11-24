@@ -78,6 +78,8 @@ jobs:
           install_args: java node ast-grep github:detekt/detekt
       - name: Rust and Kotlin architecture rules
         run: mise run architecture
+      - name: Rust core portability ratchet
+        run: mise run portability
       - name: detekt (bug-level Kotlin rules)
         run: mise run detekt
       - name: Upload detekt report

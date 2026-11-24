@@ -92,7 +92,7 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 
 在仓库根目录运行 `bash scripts/check_core_portability.sh`，使用 `config/portability/core-portability-allowlist.txt` 记录既有债务；规则是**只能缩小，新违规与陈旧条目都会失败**。新命中文件须修复，已解决的文件须从 allowlist 删除，不能扩大或保留已清零的豁免。当前脚本按文件比较 JNI／cfg 文本命中，不能发现同一已列文件内增加的所有债务，也不能独立证明无 JNI 编译、具名 API 和换 OS 时核心 diff 为空，仍需按上述条件审查及验证。
 
-此棘轮**尚未接入 mise/CI**，由下一个单元 G2 接入；现有 `mise run architecture` 不包含此检查。G1 只修订规则，保留 allowlist 的 77 条，不将当前债务描述为已完成迁移。
+棘轮已接入：`mise run portability`（`mise run lint` 会调用）与 CI 的 `kotlin_static` 任务都会执行它；`mise run native` 另有 ARM64 JNI ABI 基线校验，把产物中的 598 个 `Java_*` 与 `JNI_OnLoad` 符号名与 [`config/portability/android-jni-baseline.txt`](../config/portability/android-jni-baseline.txt) 逐行比对，增删都失败，因此拆分过程不能悄悄丢掉导出。基线保护的是符号名字集合，不校验参数签名与运行行为，入口契约仍需按本节的验收条件单独复核。
 
 ### LIVI 参考与复用
 
