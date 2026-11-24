@@ -102,7 +102,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeVideoPolicy_de
     let Some(flags) = read_ints(env, flags) else {
         return -1;
     };
-    default_decoder(&flags, software != 0, hardware_failed != 0)
+    default_decoder(
+        &super::selection::decoder_capabilities(&flags),
+        software != 0,
+        hardware_failed != 0,
+    )
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeVideoPolicy_softwareOutcome(

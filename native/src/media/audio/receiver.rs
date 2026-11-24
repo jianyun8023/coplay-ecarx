@@ -220,10 +220,7 @@ mod tests {
                 TestClock(Cell::new(100)),
             );
             let mut packet = pool.take(wire.len());
-            unsafe {
-                std::ptr::copy_nonoverlapping(wire.as_ptr(), packet.spare(), wire.len());
-                packet.set_len(wire.len());
-            }
+            packet.initialize(wire.len()).copy_from_slice(&wire);
             let mut events = Vec::new();
             receiver.process(packet, &mut stats, |event| match event {
                 Event::Log { level, .. } => {
@@ -285,10 +282,7 @@ mod tests {
         );
         for (length, expected_status, logs) in [(4, 1, 1), (36, 2, 1), (36, 2, 0)] {
             let mut packet = pool.take(length);
-            unsafe {
-                std::ptr::write_bytes(packet.spare(), 0, length);
-                packet.set_len(length);
-            }
+            packet.initialize(length);
             let mut logged = 0;
             let mut captured = 0;
             receiver.process(packet, &mut stats, |event| match event {

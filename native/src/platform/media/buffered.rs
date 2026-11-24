@@ -361,12 +361,13 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
                 let mut prefix = [0u8; 2];
                 if !stream::recv_exact(fd, prefix.as_mut_ptr(), 2).map_err(|e| e.to_string())? { return Ok(()); }
                 let length = frame_length(prefix)?;
-                let mut packet = pool.take(length.payload);
-                match stream::recv_exact(fd, packet.spare(), length.payload) {
-                    Ok(true) => unsafe { packet.set_len(length.payload); },
-                    Ok(false) => { packet.recycle(); return Ok(()); }
-                    Err(e) => { packet.recycle(); return Err(e.to_string()); }
-                }
+                let mut writer = pool.writer(length.payload);
+                let mut packet = match stream::recv_exact(fd, writer.as_mut_ptr(), length.payload) {
+                    // A successful exact read initialized the entire payload before returning.
+                    Ok(true) => unsafe { writer.finish(length.payload) },
+                    Ok(false) => { writer.recycle(); return Ok(()); }
+                    Err(e) => { writer.recycle(); return Err(e.to_string()); }
+                };
                 let Some(opened) = open_packet(&key, &mut packet) else {
                     packet.recycle();
                     failures += 1;
@@ -432,16 +433,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
         return 0;
     }
     let length = length as usize;
-    let mut packet = shared_pool().take(length.max(1));
-    if !e.read_array(
-        bytes,
-        0,
-        std::slice::from_raw_parts_mut(packet.spare(), length),
-    ) {
-        packet.recycle();
+    let mut writer = shared_pool().writer(length);
+    let f = &**env;
+    (f.GetByteArrayRegion.unwrap())(env, bytes, 0, length as jint, writer.as_mut_ptr().cast());
+    if e.clear_exception() {
+        writer.recycle();
         return 0;
     }
-    packet.set_len(length);
+    // GetByteArrayRegion initialized the requested prefix without a pending exception.
+    let packet = writer.finish(length);
     packet.into_handle().0 as jlong
 }
 

@@ -160,10 +160,7 @@ mod tests {
                 wire[0] ^= 1;
             }
             let mut packet = pool.take(size);
-            unsafe {
-                std::ptr::copy_nonoverlapping(wire.as_ptr(), packet.spare(), size);
-                packet.set_len(size);
-            }
+            packet.initialize(size).copy_from_slice(&wire);
             let result = receiver.process(&header, packet, &mut stats, |event| match event {
                 Event::Receiving => events.push("receiving"),
                 Event::Log { level, message } => {

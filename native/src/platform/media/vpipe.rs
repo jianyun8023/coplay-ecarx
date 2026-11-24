@@ -912,16 +912,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeTa
         stats.held_samples,
         stats.held_max_ns,
     ];
-    values.extend([
-        input.received,
-        input.bytes,
-        input.active_max_gap,
-        input.idle_gaps,
-        input.idle_max_gap,
-        input.touch_samples,
-        input.touch_total_ns,
-        input.touch_max_ns,
-    ]);
+    values.extend(super::receiver::input_stats_values(input));
     values.extend([stats.codec_errors, stats.queue_drops]);
     ((**env).SetLongArrayRegion.unwrap())(env, out, 0, values.len() as i32, values.as_ptr());
     let count = stats

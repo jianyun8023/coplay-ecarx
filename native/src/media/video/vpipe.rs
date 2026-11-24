@@ -3,7 +3,7 @@
 
 use super::codec_actions::{Action, Outcome};
 use crate::media::packet::{self, PacketHandle};
-use crate::media::stats::VideoInputStats;
+use crate::media::stats::{VideoInputSnapshot, VideoInputStats};
 use crate::media::video::annexb::{FLAG_ANNEX_B, FLAG_RANDOM_ACCESS_H264, FLAG_RANDOM_ACCESS_H265};
 use crate::media::video::flow::{
     frame_overflow, keeps_unused_decoder, keyframe_due, keyframe_request, take_stalled_touch,
@@ -132,17 +132,6 @@ impl Counters {
             decode_samples: self.live_decode_samples.load(Ordering::Relaxed),
         }
     }
-}
-
-pub(crate) struct InputStats {
-    pub(crate) received: i64,
-    pub(crate) bytes: i64,
-    pub(crate) active_max_gap: i64,
-    pub(crate) idle_gaps: i64,
-    pub(crate) idle_max_gap: i64,
-    pub(crate) touch_samples: i64,
-    pub(crate) touch_total_ns: i64,
-    pub(crate) touch_max_ns: i64,
 }
 
 pub(crate) struct Output {
@@ -687,23 +676,9 @@ impl State {
         false
     }
 
-    pub(crate) fn take_stats(&mut self) -> (Stats, InputStats) {
+    pub(crate) fn take_stats(&mut self) -> (Stats, VideoInputSnapshot) {
         let stats = std::mem::take(&mut self.stats);
-        let [received, bytes, active_max_gap, idle_gaps, idle_max_gap, touch_samples, touch_total_ns, touch_max_ns] =
-            self.input_stats.take();
-        (
-            stats,
-            InputStats {
-                received,
-                bytes,
-                active_max_gap,
-                idle_gaps,
-                idle_max_gap,
-                touch_samples,
-                touch_total_ns,
-                touch_max_ns,
-            },
-        )
+        (stats, self.input_stats.take())
     }
 
     pub(crate) fn destroy(&mut self) {
@@ -786,10 +761,7 @@ mod tests {
     fn frame(pool: &Arc<Pool>) -> PacketHandle {
         let bytes = [0, 0, 0, 1, 0x65, 1];
         let mut packet = pool.take(bytes.len());
-        unsafe {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), packet.spare(), bytes.len());
-            packet.set_len(bytes.len());
-        }
+        packet.initialize(bytes.len()).copy_from_slice(&bytes);
         packet.into_handle()
     }
 

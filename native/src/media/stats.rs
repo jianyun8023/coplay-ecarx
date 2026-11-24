@@ -241,11 +241,29 @@ mod tests {
         stats.received(200, 1_030_000_000, Some(10_000_000));
         assert_eq!(
             stats.take(),
-            [2, 300, 30_000_000, 0, 0, 2, 30_000_000, 20_000_000]
+            VideoInputSnapshot {
+                received: 2,
+                bytes: 300,
+                active_max_gap: 30_000_000,
+                idle_gaps: 0,
+                idle_max_gap: 0,
+                touch_samples: 2,
+                touch_total_ns: 30_000_000,
+                touch_max_ns: 20_000_000,
+            }
         );
         stats.received(50, 3_530_000_000, None);
-        assert_eq!(stats.take(), [1, 50, 0, 1, 2_500_000_000, 0, 0, 0]);
-        assert_eq!(stats.take(), [0; 8]);
+        assert_eq!(
+            stats.take(),
+            VideoInputSnapshot {
+                received: 1,
+                bytes: 50,
+                idle_gaps: 1,
+                idle_max_gap: 2_500_000_000,
+                ..VideoInputSnapshot::default()
+            }
+        );
+        assert_eq!(stats.take(), VideoInputSnapshot::default());
     }
     use std::cell::Cell;
     use std::rc::Rc;
@@ -308,8 +326,20 @@ mod tests {
 #[derive(Default)]
 pub struct VideoInputStats {
     last_arrival_ns: i64,
-    /// received, bytes, active max gap, idle gaps/max, touch samples/sum/max.
-    values: [i64; 8],
+    snapshot: VideoInputSnapshot,
+}
+
+/// One reporting window; gap and touch durations are nanoseconds.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct VideoInputSnapshot {
+    pub(crate) received: i64,
+    pub(crate) bytes: i64,
+    pub(crate) active_max_gap: i64,
+    pub(crate) idle_gaps: i64,
+    pub(crate) idle_max_gap: i64,
+    pub(crate) touch_samples: i64,
+    pub(crate) touch_total_ns: i64,
+    pub(crate) touch_max_ns: i64,
 }
 
 impl VideoInputStats {
@@ -317,23 +347,23 @@ impl VideoInputStats {
         if self.last_arrival_ns != 0 {
             let gap = now - self.last_arrival_ns;
             if gap >= 2_000_000_000 {
-                self.values[3] += 1;
-                self.values[4] = self.values[4].max(gap);
+                self.snapshot.idle_gaps += 1;
+                self.snapshot.idle_max_gap = self.snapshot.idle_max_gap.max(gap);
             } else {
-                self.values[2] = self.values[2].max(gap);
+                self.snapshot.active_max_gap = self.snapshot.active_max_gap.max(gap);
             }
         }
         self.last_arrival_ns = now;
-        self.values[0] += 1;
-        self.values[1] += size as i64;
+        self.snapshot.received += 1;
+        self.snapshot.bytes += size as i64;
         if let Some(latency) = touch_latency.filter(|latency| *latency >= 0) {
-            self.values[5] += 1;
-            self.values[6] += latency;
-            self.values[7] = self.values[7].max(latency);
+            self.snapshot.touch_samples += 1;
+            self.snapshot.touch_total_ns += latency;
+            self.snapshot.touch_max_ns = self.snapshot.touch_max_ns.max(latency);
         }
     }
 
-    pub fn take(&mut self) -> [i64; 8] {
-        std::mem::take(&mut self.values)
+    pub(crate) fn take(&mut self) -> VideoInputSnapshot {
+        std::mem::take(&mut self.snapshot)
     }
 }

@@ -24,6 +24,41 @@ pub struct Packet {
     pool: Arc<Pool>,
 }
 
+/// Exclusive, bounded initialization of a pooled packet. No packet bytes or handle are
+/// available until the writer commits an initialized prefix.
+pub(crate) struct PacketWriter {
+    packet: Box<Packet>,
+    capacity: usize,
+}
+
+impl PacketWriter {
+    /// Writable storage for at most `capacity()` bytes, valid until finish/recycle/drop.
+    /// Raw writes must stay in that range and must finish before consuming the writer.
+    pub(crate) fn as_mut_ptr(&mut self) -> *mut u8 {
+        self.packet.data.as_mut_ptr()
+    }
+
+    pub(crate) fn capacity(&self) -> usize {
+        self.capacity
+    }
+
+    /// Publishes only the initialized prefix and consumes the exclusive write port.
+    ///
+    /// # Safety
+    /// The first `len` bytes must be initialized. All writes through pointers obtained
+    /// from this writer must have completed; those pointers must never be used again.
+    pub(crate) unsafe fn finish(mut self, len: usize) -> Box<Packet> {
+        assert!(len <= self.capacity, "packet write exceeds its capacity");
+        self.packet.data.set_len(len);
+        self.packet.len = len;
+        self.packet
+    }
+
+    pub(crate) fn recycle(self) {
+        self.packet.recycle();
+    }
+}
+
 /// A packet address, with the existing explicit retain/release ownership contract.
 /// Copying this value does not retain the packet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,6 +101,14 @@ impl Pool {
         self.outstanding.load(Ordering::Relaxed)
     }
 
+    /// Starts a zero-copy write with an exact bound, even when the pool reuses a larger buffer.
+    pub(crate) fn writer(self: &Arc<Self>, capacity: usize) -> PacketWriter {
+        PacketWriter {
+            packet: self.take(capacity.max(1)),
+            capacity,
+        }
+    }
+
     fn put(&self, packet: Box<Packet>) {
         self.outstanding.fetch_sub(1, Ordering::Relaxed);
         if packet.data.capacity() > MAX_KEPT_CAPACITY {
@@ -79,27 +122,13 @@ impl Pool {
 }
 
 impl Packet {
-    /// Room for `capacity` bytes; the received bytes are written through [spare] and then [set_len].
-    pub fn reserve(&mut self, capacity: usize) {
-        if self.data.capacity() < capacity {
-            self.data = Vec::with_capacity(capacity);
-        }
-    }
-
-    pub fn spare(&mut self) -> *mut u8 {
-        self.data.as_mut_ptr()
-    }
-
-    pub fn capacity(&self) -> usize {
-        self.data.capacity()
-    }
-
-    /// # Safety
-    /// The first `len` bytes must have been written.
-    pub unsafe fn set_len(&mut self, len: usize) {
-        debug_assert!(len <= self.data.capacity());
-        self.data.set_len(len);
+    /// Constructs test payloads with initialized bytes and safe, bounded slice writes.
+    #[cfg(test)]
+    pub(crate) fn initialize(&mut self, len: usize) -> &mut [u8] {
+        self.data.clear();
+        self.data.resize(len, 0);
         self.len = len;
+        &mut self.data
     }
 
     pub fn bytes(&self) -> &[u8] {
@@ -169,12 +198,13 @@ mod tests {
     #[test]
     fn the_last_release_returns_the_buffer_for_reuse() {
         let pool = Pool::new();
-        let mut first = pool.take(64);
-        let address = first.spare();
-        unsafe {
-            std::ptr::copy_nonoverlapping([1, 2, 3].as_ptr(), first.spare(), 3);
-            first.set_len(3);
-        }
+        let mut first = pool.writer(64);
+        let address = first.as_mut_ptr();
+        let first = unsafe {
+            std::ptr::copy_nonoverlapping([1, 2, 3].as_ptr(), first.as_mut_ptr(), 3);
+            first.finish(3)
+        };
+        assert_eq!(first.bytes(), [1, 2, 3]);
         let handle = first.into_handle();
         unsafe {
             retain(handle);
@@ -183,8 +213,10 @@ mod tests {
             release(handle);
         }
         assert_eq!(pool.outstanding(), 0);
-        let mut again = pool.take(16);
-        assert_eq!(again.spare(), address);
+        let mut again = pool.writer(16);
+        assert_eq!(again.as_mut_ptr(), address);
+        assert_eq!(again.capacity(), 16);
+        let again = unsafe { again.finish(0) };
         assert_eq!(again.len(), 0);
         unsafe { release(again.into_handle()) };
         assert_eq!(pool.outstanding(), 0);
@@ -195,6 +227,36 @@ mod tests {
         let pool = Pool::new();
         pool.take(MAX_KEPT_CAPACITY + 1).recycle();
         assert!(pool.free.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn abandoned_writes_recycle_and_safe_initialization_clears_reused_bytes() {
+        let pool = Pool::new();
+        let mut writer = pool.writer(8);
+        unsafe { std::ptr::write_bytes(writer.as_mut_ptr(), 7, 8) };
+        writer.recycle();
+        assert_eq!(pool.outstanding(), 0);
+        let mut packet = pool.take(8);
+        assert!(packet.bytes().is_empty());
+        assert_eq!(packet.initialize(4), [0; 4]);
+        packet.bytes_mut().fill(9);
+        packet.recycle();
+        let mut packet = pool.take(8);
+        assert_eq!(packet.initialize(16), [0; 16]);
+        packet.recycle();
+        assert_eq!(pool.outstanding(), 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "packet write exceeds its capacity")]
+    fn writer_cannot_publish_beyond_its_bound_even_when_reused_storage_is_initialized() {
+        let pool = Pool::new();
+        let mut packet = pool.take(32);
+        packet.initialize(32);
+        packet.recycle();
+        let writer = pool.writer(4);
+        // All 32 bytes remain initialized, but this writer only permits publishing four.
+        unsafe { writer.finish(5) };
     }
 
     #[test]
@@ -211,10 +273,7 @@ mod tests {
     fn handles_preserve_truncated_bytes_and_length_without_growing() {
         let pool = Pool::new();
         let mut packet = pool.take(8);
-        unsafe {
-            std::ptr::copy_nonoverlapping([1, 2, 3, 4].as_ptr(), packet.spare(), 4);
-            packet.set_len(4);
-        }
+        packet.initialize(4).copy_from_slice(&[1, 2, 3, 4]);
         packet.truncate(2);
         packet.truncate(8);
         assert_eq!(packet.len(), 2);
@@ -245,10 +304,7 @@ mod tests {
     fn retained_handles_can_be_read_and_released_on_other_threads() {
         let pool = Pool::new();
         let mut packet = pool.take(4);
-        unsafe {
-            std::ptr::copy_nonoverlapping([1, 2, 3, 4].as_ptr(), packet.spare(), 4);
-            packet.set_len(4);
-        }
+        packet.initialize(4).copy_from_slice(&[1, 2, 3, 4]);
         let handle = packet.into_handle();
         let workers: Vec<_> = (0..8)
             .map(|_| {

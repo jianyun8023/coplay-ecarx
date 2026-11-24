@@ -12,6 +12,8 @@ For core/platform changes, follow the [Rust core portability invariants](../ARCH
 
 - `media::stats` owns the `Clock` contract, receive counters and report formatting. `platform::media::stats` owns `SystemClock` and OS clock reads used by media and NCM adapters. Preserve MONOTONIC / THREAD_CPUTIME / BOOTTIME selection, clock-read points and the -1 failure result.
 
+- `media::packet::PacketWriter` is the crate-only zero-copy initialization port: it owns the packet, bounds writes to the requested capacity and consumes itself when an initialized prefix is committed. Receivers recycle incomplete writes; they cannot publish a handle before committing. `Packet` exposes neither a raw write pointer nor an unsafe length setter. Video input counters drain as `VideoInputSnapshot`; `platform::media::receiver` encodes its eight fields for the existing `pipeTakeStats` slots 4–11, and `platform::media::vpipe` assembles the full JNI row. Audio `BufferPlan` and video `DecoderCapabilities` / `ProbePlan` carry named values; only the corresponding platform selection/scheduler adapters interpret capability bits or encode these JNI arrays.
+
 ## Buffered audio, scheduling and focus
 
 - `media::audio::aaudio` owns PCM gain, resampling, pending-write accounting and the input-frame playback head. `platform::media::aaudio` owns JNI, dynamic AAudio symbols and builder/stream resources, and executes hardware calls through the core's synchronous write callback. Preserve partial-write retention, clear software state only after a successful hardware flush, and close the stream before dropping its core state.

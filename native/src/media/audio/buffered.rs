@@ -195,10 +195,7 @@ mod framing_tests {
                     wire[RTP_HEADER_LEN] ^= 1;
                 }
                 let mut packet = pool.take(wire.len());
-                unsafe {
-                    std::ptr::copy_nonoverlapping(wire.as_ptr(), packet.spare(), wire.len());
-                    packet.set_len(wire.len());
-                }
+                packet.initialize(wire.len()).copy_from_slice(&wire);
                 let result = open_packet(&key, &mut packet);
                 if corrupt {
                     assert!(result.is_none());

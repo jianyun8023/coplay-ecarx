@@ -8,8 +8,8 @@ use crate::media::audio::{
     receiver::{Event, Receiver},
     route::AudioRoute,
 };
-use crate::media::packet::{Packet, Pool};
-use crate::media::stats::{ReceiveStats, SESSION_REPORT_INTERVAL_NS};
+use crate::media::packet::{PacketWriter, Pool};
+use crate::media::stats::{ReceiveStats, VideoInputSnapshot, SESSION_REPORT_INTERVAL_NS};
 use crate::media::video::receiver::{
     self as video, Event as VideoEvent, ReceiveError, Receiver as VideoReceiver, HEADER_LEN,
 };
@@ -25,6 +25,20 @@ const BATCH: usize = 8;
 /// android.os.Process.THREAD_PRIORITY_AUDIO: default-priority audio threads wait behind the head
 /// unit's 360° camera (#737).
 const THREAD_PRIORITY_AUDIO: jint = -16;
+
+/// The eight input counters occupy slots 4..12 of NativeMedia.pipeTakeStats's JNI output.
+pub(super) fn input_stats_values(input: VideoInputSnapshot) -> [i64; 8] {
+    [
+        input.received,
+        input.bytes,
+        input.active_max_gap,
+        input.idle_gaps,
+        input.idle_max_gap,
+        input.touch_samples,
+        input.touch_total_ns,
+        input.touch_max_ns,
+    ]
+}
 
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_startAudio(
@@ -73,7 +87,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_startA
 }
 
 struct Batch {
-    packets: Vec<Option<Box<Packet>>>,
+    packets: Vec<Option<PacketWriter>>,
     iovecs: Vec<libc::iovec>,
     headers: Vec<libc::mmsghdr>,
 }
@@ -96,11 +110,10 @@ impl Batch {
     /// Refills every slot whose packet was handed on, and points the message headers at them.
     fn arm(&mut self, pool: &std::sync::Arc<Pool>) {
         for i in 0..BATCH {
-            let packet = self.packets[i].get_or_insert_with(|| pool.take(DATAGRAM_BYTES));
-            packet.reserve(DATAGRAM_BYTES);
+            let packet = self.packets[i].get_or_insert_with(|| pool.writer(DATAGRAM_BYTES));
             self.iovecs[i] = libc::iovec {
-                iov_base: packet.spare() as *mut _,
-                iov_len: packet.capacity().min(DATAGRAM_BYTES),
+                iov_base: packet.as_mut_ptr() as *mut _,
+                iov_len: packet.capacity(),
             };
             let header = &mut self.headers[i];
             *header = unsafe { std::mem::zeroed() };
@@ -212,8 +225,8 @@ fn receive(
                 stats.reading();
             }
             let length = batch.headers[i].msg_len as usize;
-            let mut packet = batch.packets[i].take().unwrap();
-            unsafe { packet.set_len(length) };
+            // recvmmsg initialized this prefix and has returned before the writer is consumed.
+            let packet = unsafe { batch.packets[i].take().unwrap().finish(length) };
             receiver.process(packet, &mut stats, |event| match event {
                 Event::Log { level, message } => callbacks.log(env, level, message),
                 Event::Wire {
@@ -329,18 +342,19 @@ fn receive_video(
         let Some(body_size) = video::body_size(&header) else {
             break None;
         };
-        let mut packet = pool.take(body_size.max(1));
-        match recv_exact(fd, packet.spare(), body_size) {
-            Ok(true) => unsafe { packet.set_len(body_size) },
+        let mut writer = pool.writer(body_size);
+        let packet = match recv_exact(fd, writer.as_mut_ptr(), body_size) {
+            // recv_exact returned only after initializing the entire requested body.
+            Ok(true) => unsafe { writer.finish(body_size) },
             Ok(false) => {
-                packet.recycle();
+                writer.recycle();
                 break None;
             }
             Err(error) => {
-                packet.recycle();
+                writer.recycle();
                 break Some(format!("IOException: {error}"));
             }
-        }
+        };
         let arrival = clock(libc::CLOCK_MONOTONIC);
         if let Err(error) = receiver.process(&header, packet, &mut stats, |event| match event {
             VideoEvent::Receiving => callbacks.receiving(env),

@@ -81,7 +81,7 @@ pub(crate) fn configure_event(v: &mut [i64], event: i32, a: i32, flags: i32) -> 
             0
         }
         9 => {
-            v[12] = super::probe(0, v[12], true)[1];
+            v[12] = super::probe(0, v[12], true).interval_ms;
             0
         }
         12 => (v[1] > 0 && flags & 1 != 0 && v[25] == 0) as i32, // codec failure before first rendered frame
@@ -129,16 +129,20 @@ pub(crate) fn prefers_software(sdk: i32, hevc: bool, requested: bool) -> bool {
     sdk >= 29 && hevc && requested
 }
 
-pub(crate) fn default_decoder(flags: &[i32], software: bool, hardware_failed: bool) -> i32 {
+pub(crate) fn default_decoder(
+    decoders: &[super::DecoderCapabilities],
+    software: bool,
+    hardware_failed: bool,
+) -> i32 {
     if software {
-        if let Some(index) = flags.iter().position(|f| f & 1 != 0) {
+        if let Some(index) = decoders.iter().position(|decoder| decoder.software) {
             return index as i32;
         }
     }
     if hardware_failed {
         -1
     } else {
-        super::select_decoder(flags, false)
+        super::select_decoder(decoders, false)
     }
 }
 

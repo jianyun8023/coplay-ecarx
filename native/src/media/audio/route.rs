@@ -303,10 +303,7 @@ mod tests {
 
     fn packet(pool: &Arc<Pool>, sample: u32) -> AudioPacket {
         let mut packet = pool.take(12);
-        unsafe {
-            std::ptr::write_bytes(packet.spare(), 0, 12);
-            packet.set_len(12);
-        }
+        packet.initialize(12);
         AudioPacket {
             handle: packet.into_handle(),
             sample,

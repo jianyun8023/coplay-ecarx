@@ -34,10 +34,7 @@ mod tests {
 
     fn frame(pool: &Arc<Pool>, sample: u32, bytes: usize) -> AudioPacket {
         let mut packet = pool.take(bytes);
-        unsafe {
-            std::ptr::write_bytes(packet.spare(), 0, bytes);
-            packet.set_len(bytes);
-        }
+        packet.initialize(bytes);
         AudioPacket {
             handle: packet.into_handle(),
             sample,

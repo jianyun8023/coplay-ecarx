@@ -171,17 +171,35 @@ pub fn sanitize_delay(millis: i32, mode: i32) -> i32 {
     }
 }
 
-pub fn buffer_plan(media: bool, rate: i32, channels: i32, minimum: i32, millis: i32) -> [i32; 2] {
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct BufferPlan {
+    pub(crate) capacity_bytes: i32,
+    pub(crate) start_bytes: i32,
+}
+
+pub(crate) fn buffer_plan(
+    media: bool,
+    rate: i32,
+    channels: i32,
+    minimum: i32,
+    millis: i32,
+) -> BufferPlan {
     let low_capacity = minimum.wrapping_mul(4).max(16384);
     let low_start = minimum.max(4096);
     if !media {
-        return [low_capacity, low_start];
+        return BufferPlan {
+            capacity_bytes: low_capacity,
+            start_bytes: low_start,
+        };
     }
     let bytes_per_second = rate as i64 * channels.clamp(1, 2) as i64 * 2;
     let millis = sanitize_delay(millis, 0) as i64;
     let start = (bytes_per_second * millis / 1000) as i32;
     let capacity = (bytes_per_second * (millis + 200) / 1000) as i32;
-    [capacity.max(low_capacity), start.max(low_start)]
+    BufferPlan {
+        capacity_bytes: capacity.max(low_capacity),
+        start_bytes: start.max(low_start),
+    }
 }
 
 pub fn write_disposition(count: i32, native: bool) -> i32 {
@@ -680,7 +698,10 @@ mod tests {
         assert_eq!(start_bytes_for(i32::MAX, 1, i32::MIN), -2_147_483_647);
         assert_eq!(
             buffer_plan(false, 48000, 2, 536_870_912, 100),
-            [16384, 536_870_912]
+            BufferPlan {
+                capacity_bytes: 16384,
+                start_bytes: 536_870_912,
+            }
         );
     }
 
@@ -730,8 +751,20 @@ mod tests {
 
     #[test]
     fn buffer_calibration_and_write_actions_keep_existing_platform_choices() {
-        assert_eq!(buffer_plan(true, 48000, 2, 1024, 100), [57600, 19200]);
-        assert_eq!(buffer_plan(false, 48000, 2, 1024, 100), [16384, 4096]);
+        assert_eq!(
+            buffer_plan(true, 48000, 2, 1024, 100),
+            BufferPlan {
+                capacity_bytes: 57600,
+                start_bytes: 19200,
+            }
+        );
+        assert_eq!(
+            buffer_plan(false, 48000, 2, 1024, 100),
+            BufferPlan {
+                capacity_bytes: 16384,
+                start_bytes: 4096,
+            }
+        );
         assert_eq!(sanitize_delay(100, 1), 300);
         assert_eq!(sanitize_delay(100, 2), 100);
         assert_eq!(write_disposition(0, true), 2);

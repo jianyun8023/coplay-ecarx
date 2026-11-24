@@ -331,13 +331,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler
     let f = &**env;
     let result = (f.NewIntArray.unwrap())(env, 2);
     if !result.is_null() {
-        (f.SetIntArrayRegion.unwrap())(
-            env,
-            result,
-            0,
-            2,
-            buffer_plan(media != 0, rate, channels, minimum, millis).as_ptr(),
-        );
+        let plan = buffer_plan(media != 0, rate, channels, minimum, millis);
+        let values = [plan.capacity_bytes, plan.start_bytes];
+        (f.SetIntArrayRegion.unwrap())(env, result, 0, 2, values.as_ptr());
     }
     result
 }
@@ -397,4 +393,49 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler
         return 0;
     }
     focus_holds_media(&token) as jboolean
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn jni_buffer_plan_keeps_capacity_then_start_and_signed_wrapping() {
+        unsafe extern "system" fn new_array(_: *mut JNIEnv, length: jint) -> jintArray {
+            Box::into_raw(Box::new(vec![0i32; length as usize])).cast()
+        }
+        unsafe extern "system" fn write_array(
+            _: *mut JNIEnv,
+            array: jintArray,
+            offset: jint,
+            length: jint,
+            input: *const jint,
+        ) {
+            let values = &mut *array.cast::<Vec<i32>>();
+            values[offset as usize..(offset + length) as usize]
+                .copy_from_slice(std::slice::from_raw_parts(input, length as usize));
+        }
+        unsafe {
+            let mut functions: jni_sys::JNINativeInterface_ = std::mem::zeroed();
+            functions.NewIntArray = Some(new_array);
+            functions.SetIntArrayRegion = Some(write_array);
+            let mut env = &functions as JNIEnv;
+            for (media, minimum, expected) in [
+                (1, 1024, [57600, 19200]),
+                (0, 1024, [16384, 4096]),
+                (0, 536_870_912, [16384, 536_870_912]),
+            ] {
+                let result = Java_run_jianyun_coplay_media_NativeAudioScheduler_bufferPlan(
+                    &mut env,
+                    std::ptr::null_mut(),
+                    media,
+                    48000,
+                    2,
+                    minimum,
+                    100,
+                );
+                assert_eq!(*Box::from_raw(result.cast::<Vec<i32>>()), expected);
+            }
+        }
+    }
 }
