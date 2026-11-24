@@ -1,7 +1,7 @@
-use super::{
-    configuration, expected_control_close, handoff_in_progress, timing_policy, wireless_close_plan,
-    ControllerState, DecisionCode, EventCode, KeyEventCode, Proof, ProofEvent, Vpn, VpnEvent,
-    HEADER,
+use crate::session::controller::{
+    configuration, dashboard, expected_control_close, handoff_in_progress, timing_policy,
+    wireless_close_plan, ControllerState, DecisionCode, EventCode, KeyEventCode, Proof, ProofEvent, Vpn,
+    VpnEvent, HEADER,
 };
 use jni_sys::{
     jboolean, jclass, jint, jintArray, jlong, jlongArray, jobjectArray, jstring, JNIEnv,
@@ -378,7 +378,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
 unsafe fn dashboard_read(
     env: *mut JNIEnv,
     token: jlongArray,
-) -> Option<super::dashboard::Dashboard> {
+) -> Option<dashboard::Dashboard> {
     let f = &**env;
     if token.is_null() {
         invalid(env);
@@ -390,7 +390,7 @@ unsafe fn dashboard_read(
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         return None;
     }
-    let state = super::dashboard::Dashboard::decode(&words);
+    let state = dashboard::Dashboard::decode(&words);
     if state.is_none() {
         invalid(env);
     }
@@ -416,7 +416,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeContro
 ) -> jlongArray {
     long_array(
         env,
-        &super::dashboard::Dashboard::new(dashboard_url(env, url)).encode(),
+        &dashboard::Dashboard::new(dashboard_url(env, url)).encode(),
     )
 }
 
@@ -434,7 +434,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeContro
     let Some(mut state) = dashboard_read(env, token) else {
         return null_mut();
     };
-    if let Some(operation) = super::dashboard::DashboardTransition::from_code(operation as i64) {
+    if let Some(operation) = dashboard::DashboardTransition::from_code(operation as i64) {
         state.transition(
             operation,
             dashboard_url(env, url),
@@ -458,7 +458,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeContro
     let Some(state) = dashboard_read(env, token) else {
         return 0;
     };
-    match super::dashboard::DashboardQuery::from_code(operation as i64) {
+    match dashboard::DashboardQuery::from_code(operation as i64) {
         Some(operation) => state.query(operation, first != 0, second != 0),
         None => 0,
     }
@@ -511,7 +511,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeContro
     shown: jboolean,
     closed: jboolean,
 ) -> jboolean {
-    super::dashboard::permits(
+    dashboard::permits(
         dashboard_url(env, url).as_deref(),
         physical != 0,
         stream,

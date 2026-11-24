@@ -2,7 +2,7 @@
 
 /// Operation codes crossing the JNI boundary (`NativeControllerDashboard_transition`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum DashboardTransition {
+pub(crate) enum DashboardTransition {
     /// Commit an accepted selection after a send attempt.
     CommitSelection,
     /// Commit a restore attempt for a stream.
@@ -38,7 +38,7 @@ impl DashboardTransition {
         }
     }
 
-    pub(super) fn from_code(code: i64) -> Option<Self> {
+    pub(crate) fn from_code(code: i64) -> Option<Self> {
         Self::ALL
             .into_iter()
             .find(|&operation| operation.code() == code)
@@ -47,7 +47,7 @@ impl DashboardTransition {
 
 /// Operation codes crossing the JNI boundary (`NativeControllerDashboard_query`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum DashboardQuery {
+pub(crate) enum DashboardQuery {
     /// Whether the accepted selection should be sent for the current snapshot.
     Selection,
     /// Whether a visibility event needs a send.
@@ -71,14 +71,14 @@ impl DashboardQuery {
         }
     }
 
-    pub(super) fn from_code(code: i64) -> Option<Self> {
+    pub(crate) fn from_code(code: i64) -> Option<Self> {
         Self::ALL
             .into_iter()
             .find(|&operation| operation.code() == code)
     }
 }
 
-pub(super) struct Dashboard {
+pub(crate) struct Dashboard {
     accepted_url: Option<Vec<u16>>,
     shown: bool,
     physical: bool,
@@ -86,7 +86,7 @@ pub(super) struct Dashboard {
 }
 
 impl Dashboard {
-    pub(super) fn new(accepted_url: Option<Vec<u16>>) -> Self {
+    pub(crate) fn new(accepted_url: Option<Vec<u16>>) -> Self {
         Self {
             accepted_url,
             shown: true,
@@ -95,7 +95,7 @@ impl Dashboard {
         }
     }
 
-    pub(super) fn encode(&self) -> Vec<i64> {
+    pub(crate) fn encode(&self) -> Vec<i64> {
         let mut words = vec![
             self.epoch as i64,
             self.shown as i64,
@@ -108,7 +108,7 @@ impl Dashboard {
         words
     }
 
-    pub(super) fn decode(words: &[i64]) -> Option<Self> {
+    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         if words.len() < 4
             || words[0] != words[0] as i32 as i64
             || !words[1..4].iter().all(|v| (0..=1).contains(v))
@@ -125,11 +125,11 @@ impl Dashboard {
         })
     }
 
-    pub(super) fn accepted_url(&self) -> Option<&[u16]> {
+    pub(crate) fn accepted_url(&self) -> Option<&[u16]> {
         self.accepted_url.as_deref()
     }
 
-    pub(super) fn transition(
+    pub(crate) fn transition(
         &mut self,
         operation: DashboardTransition,
         url: Option<Vec<u16>>,
@@ -162,7 +162,7 @@ impl Dashboard {
         }
     }
 
-    pub(super) fn query(&self, operation: DashboardQuery, first: bool, second: bool) -> i64 {
+    pub(crate) fn query(&self, operation: DashboardQuery, first: bool, second: bool) -> i64 {
         match operation {
             DashboardQuery::Selection => (self.shown || !first) as i64,
             DashboardQuery::Visibility => (!(first == self.shown && (!first || second))) as i64,
@@ -170,7 +170,7 @@ impl Dashboard {
         }
     }
 
-    pub(super) fn route(
+    pub(crate) fn route(
         &self,
         same_stream: bool,
         stream: i32,
@@ -191,7 +191,7 @@ impl Dashboard {
     }
 }
 
-pub(super) fn permits(
+pub(crate) fn permits(
     url: Option<&[u16]>,
     physical: bool,
     stream: i32,

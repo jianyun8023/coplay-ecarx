@@ -1,4 +1,4 @@
-use super::{Subscription, WORDS};
+use crate::session::report_subscription::{Subscription, WORDS};
 use jni_sys::{jboolean, jclass, jlong, jlongArray, JNIEnv};
 use std::ptr::null_mut;
 

@@ -139,7 +139,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_wirele
 }
 
 /// Cross-owner platform facts are typed by Controller's JVM adapter; lifecycle stays in this token.
-pub(super) fn decision(token: i64, operation: i32, facts: i32) -> i32 {
+pub(crate) fn decision(token: i64, operation: i32, facts: i32) -> i32 {
     let Some(state) = RunState::decode(token) else {
         return -1;
     };

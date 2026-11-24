@@ -1,10 +1,9 @@
 //! Controller generations, permission/re-enumeration budgets, transport adoption and teardown plans.
 //! The JVM retains SDK objects; this value contains the only active lifecycle/decision state.
-mod dashboard;
-mod jni;
+pub(crate) mod dashboard;
 
 /// Number of leading words in the opaque token that carry scalar state.
-const HEADER: usize = 14;
+pub(crate) const HEADER: usize = 14;
 const CLOSED: i64 = 1;
 const PERMISSION: i64 = 2;
 const VPN_BOUND: i64 = 4;
@@ -63,7 +62,7 @@ impl Phase {
 
 /// Event codes crossing the JNI boundary (`NativeCarPlayController_event`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum EventCode {
+pub(crate) enum EventCode {
     BeginMfi,
     BeginIphone,
     BeginWireless,
@@ -144,14 +143,14 @@ impl EventCode {
         }
     }
 
-    fn from_code(code: i64) -> Option<Self> {
+    pub(crate) fn from_code(code: i64) -> Option<Self> {
         Self::ALL.into_iter().find(|&event| event.code() == code)
     }
 }
 
 /// Decision codes crossing the JNI boundary (`NativeCarPlayController_decide`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum DecisionCode {
+pub(crate) enum DecisionCode {
     WiredCurrent,
     CanStartWireless,
     CanRestartWireless,
@@ -193,7 +192,7 @@ impl DecisionCode {
         }
     }
 
-    fn from_code(code: i64) -> Option<Self> {
+    pub(crate) fn from_code(code: i64) -> Option<Self> {
         Self::ALL
             .into_iter()
             .find(|&decision| decision.code() == code)
@@ -202,7 +201,7 @@ impl DecisionCode {
 
 /// Key-event codes crossing the JNI boundary (`NativeCarPlayController_key`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum KeyEventCode {
+pub(crate) enum KeyEventCode {
     GrantPending,
     ClaimPlatformGrant,
     PlatformGrantStarted,
@@ -226,7 +225,7 @@ impl KeyEventCode {
         }
     }
 
-    fn from_code(code: i64) -> Option<Self> {
+    pub(crate) fn from_code(code: i64) -> Option<Self> {
         Self::ALL.into_iter().find(|&event| event.code() == code)
     }
 }
@@ -236,7 +235,7 @@ impl KeyEventCode {
 /// Field order mirrors the wire layout: booleans map to single bits, generation
 /// counters are `i32` values that wrap (matching the old `bump` behaviour), and
 /// the two trailing `usize` counts are derived from the grant vectors on encode.
-struct ControllerState {
+pub(crate) struct ControllerState {
     /// `header[0]` bit 0: wireless handshake instead of wired.
     wireless: bool,
     /// `header[0]` bit 1: vehicle location reporting is available.
@@ -280,7 +279,7 @@ struct ControllerState {
 }
 
 impl ControllerState {
-    fn new(wireless: bool, location: bool) -> Self {
+    pub(crate) fn new(wireless: bool, location: bool) -> Self {
         Self {
             wireless,
             location,
@@ -346,7 +345,7 @@ impl ControllerState {
         })
     }
 
-    fn decode(words: &[i64]) -> Option<Self> {
+    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         let header: [i64; HEADER] = words.get(..HEADER)?.try_into().ok()?;
         if !Self::valid_header(&header) {
             return None;
@@ -383,7 +382,7 @@ impl ControllerState {
     }
 
     /// Fast path for read-only gates: validates and decodes only the scalar header.
-    fn decode_header(words: &[i64]) -> Option<Self> {
+    pub(crate) fn decode_header(words: &[i64]) -> Option<Self> {
         let header: [i64; HEADER] = words.get(..HEADER)?.try_into().ok()?;
         if !Self::valid_header(&header) {
             return None;
@@ -391,7 +390,7 @@ impl ControllerState {
         Self::from_header(&header, Vec::new(), Vec::new())
     }
 
-    fn encode(&self) -> Vec<i64> {
+    pub(crate) fn encode(&self) -> Vec<i64> {
         let mut header = [0; HEADER];
         header[0] = self.wireless as i64 | ((self.location as i64) << 1);
         let mut flags = 0;
@@ -446,7 +445,7 @@ impl ControllerState {
             && matches!(self.phase, Phase::DataPaths | Phase::WiredControl)
     }
 
-    fn query(&self, field: i32) -> i64 {
+    pub(crate) fn query(&self, field: i32) -> i64 {
         match field {
             0 => self.closed as i64,
             1 => self.phase.code(),
@@ -463,7 +462,7 @@ impl ControllerState {
         }
     }
 
-    fn event(&mut self, event: EventCode, value: i64, present: bool) -> i64 {
+    pub(crate) fn event(&mut self, event: EventCode, value: i64, present: bool) -> i64 {
         match event {
             // Startup progress requires an open controller. WiredControl also keeps its
             // current-run/DataPaths-or-WiredControl gate below; other starts allow any phase.
@@ -591,7 +590,7 @@ impl ControllerState {
         }
     }
 
-    fn decide(&self, decision: DecisionCode, value: i64, other: i64, facts: i64) -> i64 {
+    pub(crate) fn decide(&self, decision: DecisionCode, value: i64, other: i64, facts: i64) -> i64 {
         match decision {
             DecisionCode::WiredCurrent => self.wired_current(value) as i64,
             DecisionCode::CanStartWireless => {
@@ -645,7 +644,7 @@ impl ControllerState {
         }
     }
 
-    fn key(&mut self, event: KeyEventCode, key: Vec<u16>) -> bool {
+    pub(crate) fn key(&mut self, event: KeyEventCode, key: Vec<u16>) -> bool {
         match event {
             KeyEventCode::GrantPending => self.pending_grants.contains(&key),
             KeyEventCode::ClaimPlatformGrant => {
@@ -671,7 +670,7 @@ impl ControllerState {
         }
     }
 
-    fn teardown_plan(&self) -> Vec<i32> {
+    pub(crate) fn teardown_plan(&self) -> Vec<i32> {
         if self.wireless {
             vec![1, 2, 4, 6, 7]
         } else {
@@ -680,7 +679,7 @@ impl ControllerState {
     }
 }
 
-fn wireless_close_plan(current: bool) -> Vec<i32> {
+pub(crate) fn wireless_close_plan(current: bool) -> Vec<i32> {
     let mut actions = vec![1, 2, 3];
     if current {
         actions.push(4);
@@ -689,13 +688,13 @@ fn wireless_close_plan(current: bool) -> Vec<i32> {
     actions
 }
 
-fn handoff_in_progress(requested: bool, tunnel: bool, session: bool) -> bool {
+pub(crate) fn handoff_in_progress(requested: bool, tunnel: bool, session: bool) -> bool {
     requested || tunnel || session
 }
-fn expected_control_close(stage: i32, facts: i32) -> bool {
+pub(crate) fn expected_control_close(stage: i32, facts: i32) -> bool {
     stage == 3 && facts & 7 == 7 && facts & 56 == 0
 }
-fn configuration(found: bool, mode: bool, started: bool, tried: i32, maximum: i32) -> i32 {
+pub(crate) fn configuration(found: bool, mode: bool, started: bool, tried: i32, maximum: i32) -> i32 {
     if found && mode && started && tried == 0 {
         2
     } else if found && mode {
@@ -709,7 +708,7 @@ fn configuration(found: bool, mode: bool, started: bool, tried: i32, maximum: i3
     }
 }
 
-fn timing_policy(field: i32) -> i64 {
+pub(crate) fn timing_policy(field: i32) -> i64 {
     match field {
         0 => 120_000,
         1 => 500,
@@ -733,7 +732,7 @@ fn timing_policy(field: i32) -> i64 {
 
 /// Event codes crossing the JNI boundary (`NativeCarPlayController_vpnEvent`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum VpnEvent {
+pub(crate) enum VpnEvent {
     /// Report whether an attach is already resolved (`0`, `1` or `2`).
     PrepareAttach,
     /// Commit a successful attach and advance the generation.
@@ -765,19 +764,19 @@ impl VpnEvent {
         }
     }
 
-    fn from_code(code: i64) -> Option<Self> {
+    pub(crate) fn from_code(code: i64) -> Option<Self> {
         Self::ALL.into_iter().find(|&event| event.code() == code)
     }
 }
 
 /// The service's attachment generation is independent of the controller run generation.
-struct Vpn {
-    active: bool,
-    generation: i32,
+pub(crate) struct Vpn {
+    pub(crate) active: bool,
+    pub(crate) generation: i32,
 }
 
 impl Vpn {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             active: false,
             generation: 0,
@@ -785,7 +784,7 @@ impl Vpn {
     }
 
     /// Wire token `[active, generation]`.
-    fn decode(words: &[i64]) -> Option<Self> {
+    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         let [active, generation] = words.get(..2)?.try_into().ok()?;
         if !(0..=1).contains(&active) || generation != generation as i32 as i64 {
             return None;
@@ -796,11 +795,11 @@ impl Vpn {
         })
     }
 
-    fn encode(&self) -> [i64; 2] {
+    pub(crate) fn encode(&self) -> [i64; 2] {
         [self.active as i64, i64::from(self.generation)]
     }
 
-    fn event(&mut self, event: VpnEvent, generation: i32, current: bool) -> i32 {
+    pub(crate) fn event(&mut self, event: VpnEvent, generation: i32, current: bool) -> i32 {
         match event {
             VpnEvent::PrepareAttach => {
                 if !current {
@@ -829,7 +828,7 @@ impl Vpn {
 
 /// Event codes crossing the JNI boundary (`NativeCarPlayController_proofEvent`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ProofEvent {
+pub(crate) enum ProofEvent {
     /// Open a handshake epoch and reset the confirmation factors.
     Begin,
     /// Bind a session; clears stale confirmation factors but keeps the epoch open.
@@ -873,7 +872,7 @@ impl ProofEvent {
         }
     }
 
-    fn from_code(code: i64) -> Option<Self> {
+    pub(crate) fn from_code(code: i64) -> Option<Self> {
         Self::ALL.into_iter().find(|&event| event.code() == code)
     }
 }
@@ -883,7 +882,7 @@ impl ProofEvent {
 /// The wire token `[generation, flags]` packs four bits; they are named fields
 /// here: `opened` (bit 3), `active_session` (bit 0), `authenticated` (bit 1) and
 /// `rendered` (bit 2). Confirmation requires both factors plus an open epoch.
-struct Proof {
+pub(crate) struct Proof {
     generation: i32,
     /// Handshake epoch opened by `Begin`; cleared when confirmation succeeds.
     opened: bool,
@@ -896,7 +895,7 @@ struct Proof {
 }
 
 impl Proof {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             generation: -1,
             opened: false,
@@ -907,7 +906,7 @@ impl Proof {
     }
 
     /// Wire token `[generation, flags]` with `flags` in `0..16`.
-    fn decode(words: &[i64]) -> Option<Self> {
+    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         let [generation, flags] = words.get(..2)?.try_into().ok()?;
         if generation != generation as i32 as i64 || !(0..16).contains(&flags) {
             return None;
@@ -921,7 +920,7 @@ impl Proof {
         })
     }
 
-    fn encode(&self) -> [i64; 2] {
+    pub(crate) fn encode(&self) -> [i64; 2] {
         let mut flags = 0;
         if self.opened {
             flags |= 8;
@@ -938,7 +937,7 @@ impl Proof {
         [i64::from(self.generation), flags]
     }
 
-    fn event(&mut self, event: ProofEvent, generation: i32, same_session: bool) -> bool {
+    pub(crate) fn event(&mut self, event: ProofEvent, generation: i32, same_session: bool) -> bool {
         match event {
             ProofEvent::Begin => {
                 self.generation = generation;

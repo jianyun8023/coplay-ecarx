@@ -1,16 +1,15 @@
 //! Per-link LocationInformation/VehicleStatus subscription state. Android owns provider and I/O.
-mod jni;
 
-const WORDS: usize = 4;
+pub(crate) const WORDS: usize = 4;
 #[derive(Clone, Copy, Debug)]
-struct Subscription {
+pub(crate) struct Subscription {
     vehicle: bool,
-    active: bool,
-    last: i64,
+    pub(crate) active: bool,
+    pub(crate) last: i64,
     logged: bool,
 }
 impl Subscription {
-    fn new(vehicle: bool) -> Self {
+    pub(crate) fn new(vehicle: bool) -> Self {
         Self {
             vehicle,
             active: false,
@@ -18,7 +17,7 @@ impl Subscription {
             logged: false,
         }
     }
-    fn from_words(words: [i64; WORDS]) -> Option<Self> {
+    pub(crate) fn from_words(words: [i64; WORDS]) -> Option<Self> {
         if !(0..=1).contains(&words[0])
             || !(0..=1).contains(&words[1])
             || !(0..=1).contains(&words[3])
@@ -32,7 +31,7 @@ impl Subscription {
             logged: words[3] != 0,
         })
     }
-    fn words(self) -> [i64; WORDS] {
+    pub(crate) fn words(self) -> [i64; WORDS] {
         [
             self.vehicle as i64,
             self.active as i64,
@@ -40,18 +39,18 @@ impl Subscription {
             self.logged as i64,
         ]
     }
-    fn start(&mut self, active: bool) {
+    pub(crate) fn start(&mut self, active: bool) {
         self.active = active;
         if !self.vehicle {
             self.logged = false;
         }
     }
-    fn stop(&mut self) {
+    pub(crate) fn stop(&mut self) {
         self.start(false);
     }
     // Active was sampled by the caller before its reentrant clock callback. Read the current last
     // timestamp here, just as the original Kotlin subtraction did after that callback returned.
-    fn due(self, now: i64) -> bool {
+    pub(crate) fn due(self, now: i64) -> bool {
         let elapsed = now.wrapping_sub(self.last);
         if self.vehicle {
             elapsed >= 30_000_000_000
@@ -59,7 +58,7 @@ impl Subscription {
             elapsed / 1_000_000 >= 1_000
         }
     }
-    fn timeout(self, remaining: i64, now: i64) -> i64 {
+    pub(crate) fn timeout(self, remaining: i64, now: i64) -> i64 {
         let interval = if self.vehicle {
             30_000
         } else {
@@ -69,7 +68,7 @@ impl Subscription {
         };
         remaining.min(interval)
     }
-    fn first_sent(&mut self) -> bool {
+    pub(crate) fn first_sent(&mut self) -> bool {
         let first = !self.logged;
         self.logged = true;
         first
