@@ -13,6 +13,13 @@ const UNCHANGED: i64 = 0;
 const CLEAR: i64 = 1;
 const RETIREMENT_ONLY: i64 = 2;
 
+pub(crate) struct EngineStep {
+    pub(crate) state: Engine,
+    pub(crate) action: bool,
+    pub(crate) barrier: i64,
+    pub(crate) old_eligibility: i64,
+}
+
 impl Engine {
     pub(crate) fn decode(token: i64) -> Option<Self> {
         match token {
@@ -33,7 +40,12 @@ impl Engine {
     }
 
     // Results: next opaque state, accepted/close-candidate action, barrier disposition, optional old eligibility.
-    pub(crate) fn step(mut self, operation: i32, eligibility: i64, facts: i32) -> Option<[i64; 4]> {
+    pub(crate) fn step(
+        mut self,
+        operation: i32,
+        eligibility: i64,
+        facts: i32,
+    ) -> Option<EngineStep> {
         let mask = match operation {
             0 | 2 | 4 => 7,
             1 | 3 => 31,
@@ -111,81 +123,97 @@ impl Engine {
             }
             _ => unreachable!(),
         }
-        Some([self.encode(), action as i64, barrier, old_eligibility])
+        Some(EngineStep {
+            state: self,
+            action,
+            barrier,
+            old_eligibility,
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn step(state: Engine, operation: i32, eligibility: i64, facts: i32) -> Option<[i64; 4]> {
+        state.step(operation, eligibility, facts).map(|step| {
+            [
+                step.state.encode(),
+                step.action as i64,
+                step.barrier,
+                step.old_eligibility,
+            ]
+        })
+    }
     #[test]
     fn cleanup_after_throw_waits_for_next_preflight_even_if_that_request_is_closed() {
-        let installing = Engine::Idle.step(1, ELIGIBLE, 8).unwrap();
+        let installing = step(Engine::Idle, 1, ELIGIBLE, 8).unwrap();
         assert_eq!(installing, [1, 1, UNCHANGED, RETIRED]);
-        let failed = Engine::Installing.step(3, ELIGIBLE, 2 | 4 | 8).unwrap();
+        let failed = step(Engine::Installing, 3, ELIGIBLE, 2 | 4 | 8).unwrap();
         assert_eq!(failed, [3, 0, RETIREMENT_ONLY, -1]);
         assert_eq!(
-            Engine::Retiring.step(0, RETIRED, 1 | 2 | 4),
+            step(Engine::Retiring, 0, RETIRED, 1 | 2 | 4),
             Some([0, 0, CLEAR, -1])
         );
     }
     #[test]
     fn cancellation_keeps_installing_barrier_and_does_not_revoke_other_sessions_retirement() {
         assert_eq!(
-            Engine::Installing.step(2, ELIGIBLE, 1 | 2),
+            step(Engine::Installing, 2, ELIGIBLE, 1 | 2),
             Some([2, 1, UNCHANGED, -1])
         );
         assert_eq!(
-            Engine::Cancelled.step(0, ELIGIBLE, 2 | 4),
+            step(Engine::Cancelled, 0, ELIGIBLE, 2 | 4),
             Some([2, 0, UNCHANGED, -1])
         );
         assert_eq!(
-            Engine::Cancelled.step(3, ELIGIBLE, 1 | 2 | 4 | 8),
+            step(Engine::Cancelled, 3, ELIGIBLE, 1 | 2 | 4 | 8),
             Some([0, 0, CLEAR, -1])
         );
         assert_eq!(
-            Engine::Idle.step(0, RETIRED, 0),
+            step(Engine::Idle, 0, RETIRED, 0),
             Some([0, 0, UNCHANGED, -1])
         );
         assert_eq!(
-            Engine::Idle.step(0, ELIGIBLE, 0),
+            step(Engine::Idle, 0, ELIGIBLE, 0),
             Some([0, 1, UNCHANGED, -1])
         );
     }
     #[test]
     fn absent_retiring_resource_only_counts_as_completed_in_setup() {
         assert_eq!(
-            Engine::Installing.step(3, ELIGIBLE, 1 | 8),
+            step(Engine::Installing, 3, ELIGIBLE, 1 | 8),
             Some([0, 1, CLEAR, -1])
         );
         assert_eq!(
-            Engine::Retiring.step(0, ELIGIBLE, 4),
+            step(Engine::Retiring, 0, ELIGIBLE, 4),
             Some([3, 0, UNCHANGED, -1])
         );
         assert_eq!(
-            Engine::Retiring.step(4, ELIGIBLE, 1 | 4),
+            step(Engine::Retiring, 4, ELIGIBLE, 1 | 4),
             Some([3, 0, UNCHANGED, -1])
         );
         assert_eq!(
-            Engine::Retiring.step(4, ELIGIBLE, 1 | 2 | 4),
+            step(Engine::Retiring, 4, ELIGIBLE, 1 | 2 | 4),
             Some([0, 0, CLEAR, -1])
         );
     }
     #[test]
     fn stale_finish_does_not_release_the_current_barrier_and_invalid_tokens_are_rejected() {
         assert_eq!(
-            Engine::Installing.step(3, ELIGIBLE, 1 | 2 | 4),
+            step(Engine::Installing, 3, ELIGIBLE, 1 | 2 | 4),
             Some([1, 0, UNCHANGED, -1])
         );
         assert_eq!(
-            Engine::Retiring.step(4, ELIGIBLE, 2 | 4),
+            step(Engine::Retiring, 4, ELIGIBLE, 2 | 4),
             Some([3, 0, UNCHANGED, -1])
         );
         for token in [i64::MIN, -1, 4, i64::MAX] {
             assert_eq!(Engine::decode(token), None);
         }
-        assert_eq!(Engine::Idle.step(0, 2, 0), None);
-        assert_eq!(Engine::Idle.step(9, ELIGIBLE, 0), None);
-        assert_eq!(Engine::Idle.step(0, ELIGIBLE, 8), None);
+        assert_eq!(step(Engine::Idle, 0, 2, 0), None);
+        assert_eq!(step(Engine::Idle, 9, ELIGIBLE, 0), None);
+        assert_eq!(step(Engine::Idle, 0, ELIGIBLE, 8), None);
     }
 }

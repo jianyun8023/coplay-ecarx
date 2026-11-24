@@ -3,26 +3,26 @@
 
 use crate::media::audio::queue::AudioPacket;
 use std::collections::VecDeque;
-pub(super) mod engine;
+pub(crate) mod engine;
 
-pub const BUFFER_BYTES: usize = 8 * 1024 * 1024;
-pub const SAMPLES_PER_FRAME: i64 = 1024;
-pub const START_LATENCY_MS: i64 = 400;
+pub(crate) const BUFFER_BYTES: usize = 8 * 1024 * 1024;
+pub(crate) const SAMPLES_PER_FRAME: i64 = 1024;
+pub(crate) const START_LATENCY_MS: i64 = 400;
 
-pub struct BufferedAudio {
-    pub sample_rate: i64,
-    pub queue: VecDeque<AudioPacket>,
+pub(crate) struct BufferedAudio {
+    sample_rate: i64,
+    queue: VecDeque<AudioPacket>,
     fed: VecDeque<AudioPacket>,
-    pub bytes: usize,
-    pub closed: bool,
-    pub rate: i32,
+    bytes: usize,
+    closed: bool,
+    rate: i32,
     flush_until: Option<u32>,
-    pub anchor_rtp: Option<u32>,
-    pub anchor_ntp: Option<i128>,
+    anchor_rtp: Option<u32>,
+    anchor_ntp: Option<i128>,
     feed_start: Option<u32>,
     feed_start_ns: i64,
     fed_samples: i64,
-    pub generation: i64,
+    generation: i64,
 }
 
 #[cfg(test)]
@@ -151,12 +151,53 @@ mod tests {
     }
 }
 
-pub fn before(a: u32, b: u32) -> bool {
+pub(crate) fn before(a: u32, b: u32) -> bool {
     a.wrapping_sub(b) >= 0x8000_0000
 }
 
+pub(crate) struct ControlSnapshot {
+    pub(crate) position: Option<u32>,
+    pub(crate) ntp: i128,
+    pub(crate) rate: i32,
+    pub(crate) stop: bool,
+}
+
 impl BufferedAudio {
-    pub fn new(sample_rate: i64) -> Self {
+    pub(crate) fn control(
+        &mut self,
+        op: i32,
+        timestamp: Option<u32>,
+        rate: i32,
+        ntp: i128,
+        now_ns: i64,
+    ) -> ControlSnapshot {
+        let stop = match op {
+            1 => self.set_rate(timestamp, rate, ntp, now_ns),
+            2 => self.flush(timestamp),
+            _ => false,
+        };
+        let position = if op == 3 {
+            self.position(now_ns)
+        } else {
+            self.anchor_rtp
+        };
+        ControlSnapshot {
+            position,
+            ntp: self.anchor_ntp.unwrap_or(0),
+            rate: self.rate,
+            stop,
+        }
+    }
+
+    pub(crate) fn is_closed(&self) -> bool {
+        self.closed
+    }
+
+    pub(crate) fn queued_seconds(&self) -> i64 {
+        self.queue.len() as i64 * 1024 / self.sample_rate
+    }
+
+    pub(crate) fn new(sample_rate: i64) -> Self {
         Self {
             sample_rate,
             queue: Default::default(),
@@ -174,18 +215,18 @@ impl BufferedAudio {
         }
     }
 
-    pub fn accepts(&self, sample: u32) -> bool {
+    pub(crate) fn accepts(&self, sample: u32) -> bool {
         !self.closed && !self.flush_until.is_some_and(|until| before(sample, until))
     }
 
-    pub fn full(&self, bytes: usize) -> bool {
+    pub(crate) fn full(&self, bytes: usize) -> bool {
         self.bytes + bytes > BUFFER_BYTES
             || self.queue.len() + self.fed.len()
                 >= (self.sample_rate * 120 / SAMPLES_PER_FRAME) as usize
     }
 
     /// Delay after an accepted frame; the first fifteen seconds still fill at TCP speed.
-    pub fn push(&mut self, packet: AudioPacket) -> i64 {
+    pub(crate) fn push(&mut self, packet: AudioPacket) -> i64 {
         self.bytes += packet.size();
         self.queue.push_back(packet);
         if self.queue.len() + self.fed.len() >= (self.sample_rate * 15 / SAMPLES_PER_FRAME) as usize
@@ -196,7 +237,7 @@ impl BufferedAudio {
         }
     }
 
-    pub fn position(&self, now_ns: i64) -> Option<u32> {
+    pub(crate) fn position(&self, now_ns: i64) -> Option<u32> {
         if let Some(start) = self.feed_start.filter(|_| self.rate > 0) {
             let played_ms = ((now_ns - self.feed_start_ns) / 1_000_000 - START_LATENCY_MS).max(0);
             Some(start.wrapping_add((played_ms * self.sample_rate / 1000) as u32))
@@ -205,7 +246,7 @@ impl BufferedAudio {
         }
     }
 
-    pub fn next(&mut self, now_ns: i64) -> Option<(i64, u32, bool, i64)> {
+    pub(crate) fn next(&mut self, now_ns: i64) -> Option<(i64, u32, bool, i64)> {
         if let Some(position) = self.position(now_ns) {
             while self.fed.front().is_some_and(|packet| {
                 let end = packet.sample.wrapping_add(SAMPLES_PER_FRAME as u32);
@@ -235,7 +276,7 @@ impl BufferedAudio {
     }
 
     /// The platform may reenter SETRATE/FLUSH/close from its start callback.
-    pub fn commit(&mut self, generation: i64) -> bool {
+    pub(crate) fn commit(&mut self, generation: i64) -> bool {
         if self.closed || self.rate == 0 || self.generation != generation {
             return false;
         }
@@ -266,7 +307,7 @@ impl BufferedAudio {
         self.feed_start.take().is_some()
     }
 
-    pub fn set_rate(&mut self, rtp: Option<u32>, rate: i32, ntp: i128, now_ns: i64) -> bool {
+    pub(crate) fn set_rate(&mut self, rtp: Option<u32>, rate: i32, ntp: i128, now_ns: i64) -> bool {
         if self.closed {
             return false;
         }
@@ -297,7 +338,7 @@ impl BufferedAudio {
         stop
     }
 
-    pub fn flush(&mut self, until: Option<u32>) -> bool {
+    pub(crate) fn flush(&mut self, until: Option<u32>) -> bool {
         if self.closed {
             return false;
         }
@@ -308,7 +349,7 @@ impl BufferedAudio {
         self.restart()
     }
 
-    pub fn close(&mut self) -> bool {
+    pub(crate) fn close(&mut self) -> bool {
         self.closed = true;
         self.queue.clear();
         self.fed.clear();
