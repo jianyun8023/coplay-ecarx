@@ -3,6 +3,7 @@
 //! a duplicate of the claimed `UsbDeviceConnection` fd. Kotlin keeps the interface claim, the status
 //! endpoint, the VPN and the lifecycle.
 
+use super::bulk_io::{read_bulk, write_ntb, WriteOutcome};
 use super::{
     ethernet_frame, fix_neighbor_advertisement, ipv6_payload, multicast_mac, ntb16_build, Drained,
     Reassembler, Traffic,
@@ -28,6 +29,12 @@ struct BulkTransfer {
 const USBDEVFS_BULK: c_ulong =
     (3 << 30) | ((std::mem::size_of::<BulkTransfer>() as c_ulong) << 16) | (0x55 << 8) | 2;
 
+/// The wrapper makes exactly one synchronous USBDEVFS_BULK ioctl: nonnegative returns are byte
+/// counts; negative returns expose only errno, with no actual_length/commit information.
+/// EINTR before submission vs after full/partial submission is 待平台确认 for the ECARX kernel;
+/// neither this wrapper nor the current device evidence proves that retrying an OUT is safe.
+/// The same missing progress information applies to timeout/WouldBlock errors. Do not infer a
+/// zero-byte transfer from Err, or replay an NTB on the strength of ErrorKind alone.
 fn bulk(
     fd: i32,
     endpoint: u32,
@@ -51,9 +58,6 @@ fn bulk(
 
 const READ_CHUNK_BYTES: usize = 32 * 1024;
 const READ_TIMEOUT_MS: u32 = 1_000;
-const WRITE_TIMEOUT_MS: u32 = 2_000;
-/// Before the phone takes its first frame it NAKs bulk OUT; a frame that cannot go at once is dropped.
-const NOT_READY_WRITE_TIMEOUT_MS: u32 = 20;
 const TUN_READ_BYTES: usize = 4_096;
 const NTB_PAD_BOUNDARY: usize = 512;
 
@@ -214,20 +218,21 @@ fn receive(
         if control.closed() {
             break None;
         }
-        let count = match bulk(
-            fd,
-            endpoint,
-            buffer.as_mut_ptr(),
-            buffer.len(),
-            READ_TIMEOUT_MS,
+        let count = match read_bulk(
+            &mut buffer,
+            || control.closed(),
+            |buffer| {
+                bulk(
+                    fd,
+                    endpoint,
+                    buffer.as_mut_ptr(),
+                    buffer.len(),
+                    READ_TIMEOUT_MS,
+                )
+            },
         ) {
-            Ok(count) => count,
-            Err(error)
-                if error.raw_os_error() == Some(libc::ETIMEDOUT)
-                    || error.kind() == std::io::ErrorKind::Interrupted =>
-            {
-                continue
-            }
+            Ok(Some(count)) => count,
+            Ok(None) => break None,
             Err(error) => break Some(format!("NCM bulk-in failed: {error}")),
         };
         let now = clock(libc::CLOCK_MONOTONIC);
@@ -252,6 +257,9 @@ fn receive(
                     0,
                     &format!("ncm first inbound ipv6 bytes={} impl=rust", ipv6.len()),
                 );
+            }
+            if control.closed() {
+                break;
             }
             if unsafe { libc::write(tun, ipv6.as_ptr() as *const c_void, ipv6.len()) } < 0
                 && !control.closed()
@@ -284,6 +292,10 @@ fn send(
     let mut sequence: u16 = 0;
     let (mut not_ready, mut waiting_logged, mut first) = (0u32, false, true);
     let failure: Option<String> = loop {
+        // Also reached after poll/read EINTR: close must not depend on a successful poll.
+        if control.closed() {
+            break None;
+        }
         let mut fds = [
             libc::pollfd {
                 fd: tun,
@@ -308,13 +320,13 @@ fn send(
         let length = unsafe { libc::read(tun, buffer.as_mut_ptr() as *mut c_void, buffer.len()) };
         if length < 0 {
             let error = std::io::Error::last_os_error();
-            if matches!(
-                error.kind(),
-                std::io::ErrorKind::Interrupted | std::io::ErrorKind::WouldBlock
-            ) {
-                continue;
+            match error.kind() {
+                // No NTB has been built/submitted; retry the TUN read via poll, not bulk OUT.
+                std::io::ErrorKind::Interrupted => continue,
+                // Readiness may have changed since poll; wait again without consuming a sequence.
+                std::io::ErrorKind::WouldBlock => continue,
+                _ => break Some(format!("NCM IPv6 tunnel read failed: {error}")),
             }
-            break Some(format!("NCM IPv6 tunnel read failed: {error}"));
         }
         if length == 0 {
             std::thread::sleep(std::time::Duration::from_millis(1));
@@ -344,26 +356,23 @@ fn send(
         ) else {
             continue;
         };
-        sequence = sequence.wrapping_add(1);
         let opened = shared.link_opened_ns.load(Ordering::Relaxed) != 0;
-        let timeout = if opened {
-            WRITE_TIMEOUT_MS
-        } else {
-            NOT_READY_WRITE_TIMEOUT_MS
-        };
-        match bulk(fd, endpoint, block.as_mut_ptr(), block.len(), timeout) {
-            Ok(sent) if sent == block.len() => {}
-            Ok(0) | Err(_) if !opened => {
-                not_ready += 1;
+        match write_ntb(
+            &mut block,
+            &mut sequence,
+            opened,
+            || control.closed(),
+            |block, timeout| bulk(fd, endpoint, block.as_mut_ptr(), block.len(), timeout),
+        ) {
+            Ok(WriteOutcome::Sent) => {}
+            Ok(WriteOutcome::Dropped) => {
+                if !opened {
+                    not_ready += 1;
+                }
                 continue;
             }
-            Ok(sent) => {
-                break Some(format!(
-                    "NCM write transferred {sent} of {} bytes",
-                    block.len()
-                ))
-            }
-            Err(error) => break Some(format!("NCM bulk-out failed: {error}")),
+            Ok(WriteOutcome::Closed) => break None,
+            Err(error) => break Some(error),
         }
         if !opened {
             shared
@@ -427,7 +436,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_ncmLin
     engine(handle).shared.link_opened_ns.load(Ordering::Relaxed)
 }
 
-/// Stops both threads (each ends within its read timeout) and frees the handle.
+/// Requests both threads to stop and frees the handle; an in-flight bulk call keeps its timeout.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_ncmStop(
     _env: *mut JNIEnv,
@@ -438,7 +447,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_ncmSto
         return;
     }
     let engine = Box::from_raw(handle as *mut Engine);
-    // Each thread closes its own fds as it ends: the reader within its bulk timeout, the writer at once.
+    // Each thread closes its own fds as it ends. Poll wakes immediately; an in-flight synchronous
+    // USB ioctl may outlive this call: Control::stop requests socket shutdown, not USB cancellation.
     engine.inbound.stop();
     engine.outbound.stop();
 }

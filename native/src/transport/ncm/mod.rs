@@ -3,6 +3,10 @@
 #[cfg(any(target_os = "android", target_os = "linux"))]
 pub mod engine;
 
+// Keep the bulk decision paths testable on hosts without usbdevfs/eventfd.
+#[cfg(any(test, target_os = "android", target_os = "linux"))]
+mod bulk_io;
+
 #[cfg(not(target_os = "android"))]
 mod host_test_jni;
 
