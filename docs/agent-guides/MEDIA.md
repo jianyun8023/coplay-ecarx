@@ -10,6 +10,8 @@ For core/platform changes, follow the [Rust core portability invariants](../ARCH
 
 - `AndroidMediaSink` owns stream routing and renderer lifetimes. It updates native receiver destinations under the video ownership lock and disconnects old routes before retiring a stream. Rust receiver routes retain decoder references; video packets and mirror references stay in Rust until fed or dropped. `VideoDecoder`, `AudioRenderer` and `AudioFocusCoordinator` own decoding, playback and focus respectively. Keep codec worker ownership and release ordering with those implementations.
 
+- `media::stats` owns the `Clock` contract, receive counters and report formatting. `platform::media::stats` owns `SystemClock` and OS clock reads used by media and NCM adapters. Preserve MONOTONIC / THREAD_CPUTIME / BOOTTIME selection, clock-read points and the -1 failure result.
+
 ## Buffered audio, scheduling and focus
 
 - `media::audio::aaudio` owns PCM gain, resampling, pending-write accounting and the input-frame playback head. `platform::media::aaudio` owns JNI, dynamic AAudio symbols and builder/stream resources, and executes hardware calls through the core's synchronous write callback. Preserve partial-write retention, clear software state only after a successful hardware flush, and close the stream before dropping its core state.

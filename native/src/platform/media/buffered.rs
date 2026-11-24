@@ -354,7 +354,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
             let pool = shared_pool().clone();
             let (mut received_bytes, mut failures) = (0u64, 0u64);
             let mut window_start =
-                crate::media::stats::Clock::now_ns(&crate::media::stats::SystemClock);
+                crate::media::stats::Clock::now_ns(&crate::platform::media::stats::SystemClock);
             let error = (|| -> Result<(), String> {
             loop {
                 if control.closed() { return Ok(()); }
@@ -384,7 +384,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
                 if !state.accepts(timestamp) { continue; }
                 let delay_ms = state.push(frame);
                 owner.changed.notify_all();
-                let now = crate::media::stats::Clock::now_ns(&crate::media::stats::SystemClock);
+                let now = crate::media::stats::Clock::now_ns(&crate::platform::media::stats::SystemClock);
                 if now - window_start >= 10_000_000_000 {
                     let queued_seconds = state.queued_seconds();
                     drop(state);

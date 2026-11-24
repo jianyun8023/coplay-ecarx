@@ -9,11 +9,12 @@ use crate::media::audio::{
     route::AudioRoute,
 };
 use crate::media::packet::{Packet, Pool};
-use crate::media::stats::{clock, ReceiveStats, SystemClock, SESSION_REPORT_INTERVAL_NS};
+use crate::media::stats::{ReceiveStats, SESSION_REPORT_INTERVAL_NS};
 use crate::media::video::receiver::{
     self as video, Event as VideoEvent, ReceiveError, Receiver as VideoReceiver, HEADER_LEN,
 };
 use crate::platform::jvm::Env;
+use crate::platform::media::stats::{clock, SystemClock};
 use crate::platform::stream::{self, recv_exact, Callbacks, Control};
 use crate::protocols::crypto::StreamKey;
 use jni_sys::{jbyteArray, jclass, jint, jlong, jobject, JNIEnv};

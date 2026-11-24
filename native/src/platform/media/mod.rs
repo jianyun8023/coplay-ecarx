@@ -22,6 +22,7 @@ mod routing;
 mod scheduler;
 mod selection;
 mod selection_configuration;
+pub(crate) mod stats;
 mod uplink;
 #[cfg(target_os = "android")]
 mod vpipe;

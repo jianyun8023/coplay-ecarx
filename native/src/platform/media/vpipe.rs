@@ -12,11 +12,11 @@
 //! events, which a per-pipe thread delivers, so MediaCodec's own callback thread never calls Java.
 
 use crate::media::packet;
-use crate::media::stats::clock;
 use crate::media::video::codec_actions::{execute, CodecIo};
 use crate::media::video::flow::touch_latency;
 use crate::media::video::vpipe::{Counters, Event, EventKind, Output, Plan, Route, State};
 use crate::platform::jvm::{Attached, Env};
+use crate::platform::media::stats::clock;
 use crate::platform::ndk::*;
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jmethodID, jobject,

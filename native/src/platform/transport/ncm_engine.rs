@@ -3,8 +3,8 @@
 //! a duplicate of the claimed `UsbDeviceConnection` fd. Kotlin keeps the interface claim, the status
 //! endpoint, the VPN and the lifecycle.
 
-use crate::media::stats::clock;
 use crate::platform::jvm::Env;
+use crate::platform::media::stats::clock;
 use crate::platform::stream::{self, Callbacks, Control};
 use crate::transport::ncm::bulk_io::{read_bulk, write_ntb, WriteOutcome};
 use crate::transport::ncm::{
