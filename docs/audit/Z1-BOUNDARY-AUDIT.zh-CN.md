@@ -577,3 +577,145 @@ privateFiles=77 pubFns=241 pubStructs=49
 ~~~
 
 本报告没有实施任何修复。后续动作均为建议，不是本次已完成或已通过的验证。
+
+## 10. 修复后复审（2026-11-25）
+
+**判定：Z1 PASS，限本轮 V1–V6 修复、既有静态通过项和指定四项门禁。** 原反例已清除；修复差量中未发现新增边界违规、crate 外公开面或复制的核心状态。此判定更新前文的历史结论，但不代表第 8/9 节的独立核心编译、跨 OS 零核心 diff、全部 public API 或设备组合验收已经完成。下列未决项不以文本扫描通过销项。
+
+### 10.1 基准、范围与命令约定
+
+- 复审分支 `coplay`，HEAD `ae8b175dbc74515d0e25f3d40434ae10aec10cd6`；与原审计源码 `6650659308754b6cf6fbcb29199e11517b1c6471` 比较。四个修复提交为 `55296ee4`（NCM）、`0cb265d4`（queue）、`b8418ea8`（media 契约）、`ae8b175d`（随机数注入）。未把提交说明当作验证结果。
+- 已读取本报告第 5、7、8、9 节、架构不变量、Media / Protocols / Session and transport 指南及验收矩阵。扫描包含核心测试与注释，范围仍为 `native/src/**/*.rs` 排除 `native/src/platform/**`。
+- 当前共 197 个 Rust 文件：核心 113、platform 84。新增平台文件为 `platform/protocols/secure_random.rs`。未联网、未执行 Git 写命令、未修改源码/配置/依赖，也未操作设备。本轮唯一主动文档写入是追加本节；指定构建/测试正常使用本地缓存及生成产物。
+- 初始工作区仅 ` M docs/TESTING.md`，numstat `3 1`；复审写报告前仍相同。其 SHA-256 为 `56d98fb8a238c6d2e9c678341f6fa8b4c8c849f2f879f28be4c9c0c4c1e98f8a`，本轮未改动。
+- 下文 `core_rg` 与前文定义相同。负向搜索的 `exit=1, stdout="", stderr=""` 表示零命中，不是执行错误。行号均指本轮 HEAD；路径简写 `core/`、`platform/` 分别指 `native/src/`、`native/src/platform/`。
+
+~~~bash
+git branch --show-current
+git rev-parse HEAD
+git status --porcelain=v1
+git log -8 --oneline
+git diff --numstat
+shasum -a 256 docs/TESTING.md
+git diff --unified=4 66506593..HEAD -- native/src
+# 按下表行号读取当前实现，并对照上述 diff；没有 checkout 旧版本。
+nl -ba native/src/transport/ncm/bulk_io.rs
+nl -ba native/src/platform/transport/ncm_engine.rs
+nl -ba native/src/media/audio/queue.rs
+nl -ba native/src/platform/media/queue.rs
+nl -ba native/src/media/packet.rs
+nl -ba native/src/protocols/crypto/mod.rs
+nl -ba native/src/protocols/pair_setup/srp.rs
+nl -ba native/src/platform/protocols/secure_random.rs
+~~~
+
+### 10.2 A：V1–V6 逐项复验
+
+负向搜索实际执行如下，四条均为 `exit=1, stdout="", stderr=""`：
+
+~~~bash
+rg -n 'libc|errno|raw_os_error|ErrorKind|io::Result|std::io' native/src/transport/ncm/bulk_io.rs
+rg -n 'Condvar|wait_timeout|Duration|thread::|\.wait\(' native/src/media/audio/queue.rs
+core_rg -nU 'SystemRandom|getrandom|\brand\s*::|ring\s*::\s*rand|crate\s*::\s*platform'
+rg -nU 'pub\s+(?:unsafe\s+)?fn\s+(?:spare|set_len)\b' native/src/media/packet.rs
+~~~
+
+| 项 | 当前行号证据与独立复核 | 结果 |
+| --- | --- | --- |
+| V1 | `core/transport/ncm/bulk_io.rs:17` 定义 crate-only `BulkOutcome`；`:26–42`、`:60–95` 仅消费具名完成事实。`platform/transport/ncm_engine.rs:37–64` 执行 ioctl，并在 `bulk_outcome` 一次性把 `io::Result` / Interrupted / 原始 ETIMEDOUT 归一化；`:203–215`、`:342–347` 注入核心。与基准 diff 对照，IN interruption/timeout 重试、OUT 不重放、启动阶段 drop、sequence 单次 wrapping 增量和 close 前后检查保留，错误消息只用于诊断。 | **已修复**；核心无 libc、errno 分类或 io::Result 完成接口。平台专属测试的运行覆盖限制见 10.5。 |
+| V2 | `core/media/audio/queue.rs:134–160` 只有一个 `Mutex<QueueState>`，关闭、容器、统计仍在该状态内；`:164–175` 是非阻塞 predicate/dequeue。`platform/media/queue.rs:10–46` 持同一核心 Arc 与 Condvar，以核心提供的同一 guard 执行 `wait_timeout_while` 再 dequeue；没有平台 closed/packets 副本。核心 `:257–259`、`:311–324` 在解锁后发具名通知，平台 `:23–25` 分别 notify_one/notify_all。 | **已修复**；等待协调留平台，原锁与状态关系保留。 |
+| V3 | `core/protocols/crypto/mod.rs:20–26` 定义 crate-only `SecureRandom` 窄能力并消费注入值；`core/protocols/pair_setup/srp.rs:80–86` 先 salt 后 private，失败短路，随后复用 `from_secret`。OS 来源仅在 `platform/protocols/secure_random.rs:5–8` 的 ring SystemRandom。平台 crypto `:120`、auth_setup `:105`、pair_setup `:125`、pair_verify `:65` 注入。核心 pair_verify `:40–48`、pair_setup `:49–50` 保留延迟调用；auth_setup `:59–68` 仍先检查请求。 | **已修复**；未换成非安全随机源，核心不直接取 OS 熵，不反向引用 platform。握手/失败时机测试已执行。 |
+| V4 | `core/media/packet.rs:29–59` 的 `PacketWriter` 及方法均为 pub(crate)，字段私有；`finish` 消费 writer，检查请求容量，明确已初始化前缀与指针失效的 unsafe 契约；`:105–109` 保留精确写入上限，`:155–156` 只有完成后的 Packet 可转 handle。生产零拷贝调用在 `platform/media/receiver.rs:89–128,224–228,344–358` 与 `platform/media/buffered.rs:364–371,436–446`；失败路径显式 recycle。 | **已修复**；Packet 不再公开 spare/set_len。内部 Vec::set_len 仍在受限 finish 内，并非把裸指针写口改名为另一个 public API。 |
+| V5 | `core/media/audio/queue.rs:37–44` 的 `packets` 无 pub 修饰；push/recover 仍归 AudioQueue。QueueState 虽改为 pub(crate)，`:149–160` 的所有字段仍私有，平台只能通过 guard 上的具名操作访问。 | **已修复**；外部不能直接改 packets 绕过队列策略。 |
+| V6 | queue `:144–147,180–185,264–265,311–324` 为 QueueEvent / QueueStats；stats `:327–367` 为 VideoInputSnapshot；scheduler `:175–202` 为 BufferPlan；selection `:5–32` 为 DecoderCapabilities / ProbePlan。select_decoder 输入已具名，返回仍为索引/-1 标量；不再解释能力位。 | **列出的四组契约已修复**；JNI 编码核对如下，不外推为所有业务 API 都已穷举。 |
+
+JNI 编码对照使用 `git diff --unified=4 66506593..HEAD --` 配合下表文件的 `nl -ba`，同时核查旧下标/位值对应的新字段，而非只比较数组长度：
+
+| 接口 | 修复前后保持的顺序/值 | 当前编码证据 |
+| --- | --- | --- |
+| queue event | Recovered `[1, removed, size]`；Full `[2, count, warned ? 1 : 0]`。恢复/满队列的限报与重置逻辑未改。 | `platform/media/queue.rs:50–54,169–177`；receiver `:253` 复用同一编码供回调。 |
+| queue stats / close | `[received, dropped, dropped_total, last_arrival, max_gap_ms]`，前三项仍由 i32 扩为 i64；成功发布且 reset 才重置统计。 | queue `:57–64,188–196,253–256`；核心 `core/media/audio/queue.rs:273–287`。 |
+| VideoInputStats / pipeTakeStats | 输入八项 `[received, bytes, active_max_gap, idle_gaps, idle_max_gap, touch_samples, touch_total_ns, touch_max_ns]`，仍占整行下标 4–11；前四项与尾部 codec_errors/queue_drops 保持。take 清空窗口但保留 last_arrival。 | `platform/media/receiver.rs:29–40`、vpipe `:905–917`；核心 stats `:346–367`、vpipe `:679–681`。 |
+| scheduler buffer_plan | `[capacity_bytes, start_bytes]`；minimum wrapping、延迟校准和声道 clamp 保持。 | `platform/media/scheduler.rs:322–336`；核心 scheduler `:187–202`。 |
+| selection select / default / probe | bit 1 → software、bit 2 → alias，未知位忽略；select 保持顺序、排除 alias，default 的 software-alias 例外保留；probe `[deadline_ns, interval_ms]`，倍增/上限/wrapping 不变。 | `platform/media/selection.rs:9–16,45–53,65–69`；selection_configuration `:102–110`；核心 selection `:16–32`、configuration `:131–149`。 |
+
+对原树与当前树的 Java_* / JNI_OnLoad Rust 声明进行只读提取，正规化空白后逐名比较参数及返回签名，输出 `declaredSignaturesBefore=612, declaredSignaturesAfter=612, changed=[]`。此数包含 host-only 声明，**不是** Android 导出数；发布库的 598 + JNI_OnLoad 另由 native 门禁验证。
+
+### 10.3 B：既有通过项复验
+
+~~~bash
+wc -c -l config/portability/core-portability-allowlist.txt
+core_rg -nU '\bjni_sys\b|\bJNIEnv\b|\bj(?:byteArray|object|long|class|intArray|value|boolean|byte|char|short|int|float|double|string|objectArray|longArray|booleanArray|floatArray|doubleArray|throwable|methodID|fieldID|weak|size|array)\b|JavaVM|GlobalRef|LocalRef'
+core_rg -nU 'NewGlobalRef|DeleteGlobalRef|NewLocalRef|DeleteLocalRef|JNI_|Java_|ANativeWindow|AMediaCodec|AAudioStream|jlong|jobject'
+core_rg -nU 'target_os'
+core_rg -nU '#\s*\[\s*cfg(?:_attr)?\s*\([\s\S]*?target_os[\s\S]*?\)\s*\]'
+core_rg -nU '(?:crate|super|self)\s*::\s*platform|use\s+(?:crate|super|self)\s*::\s*\{[^}]*\bplatform\b'
+core_rg -nU 'extern\s+crate|pub\s+use|#\s*\[\s*path'
+core_rg -nU '\b(?:jobject|jlong|handle|ptr|pointer|global_ref|local_ref)\s*(?:\.[A-Za-z_0-9]+\s*)?as\s+(?:usize|u64|i64)'
+core_rg -nU '\*mut|\*const|from_raw|into_raw|transmute'
+core_rg -nU '\b(handle|global_ref|local_ref|jvm|java_vm|surface|window)\s*:'
+~~~
+
+实际输出摘要：
+
+~~~text
+allowlist: 0 bytes / 0 lines
+JNI-expanded: exit=1, lines=0, files=0, stderr=""
+JNI-NDK-tokens: exit=0, lines=1, files=1（仅 lib.rs:4 的 Java_* 注释）
+target-os: exit=1, lines=0, files=0, stderr=""
+target-os-multiline: exit=1, lines=0, files=0, stderr=""
+core-to-platform: exit=1, lines=0, files=0, stderr=""
+alias-reexport: exit=1, lines=0, files=0, stderr=""
+resource-cast: exit=1, lines=0, files=0, stderr=""
+pointer-sources: exit=0, lines=39, files=7, stderr=""
+resource-fields: exit=0, lines=23, files=9, stderr=""
+~~~
+
+另外广搜 `libc|std::(io/os/net/fs/time)|nix|ioctl|clock_gettime|SystemClock|Instant::now|SystemTime::now|Condvar|wait_timeout|thread::|SystemRandom|getrandom|ring::rand|raw_os_error|ErrorKind|TcpStream|UdpSocket|RawFd|OwnedFd` 的实际正则版本，仅命中 `core/media/packet.rs:312` 的测试 thread::spawn（测试模块始于 `:194`），未发现新的生产 OS 行为。检索全部 platform 字样并读上下文，代码中的模块装配仍只有 `lib.rs:8`，不是核心业务调用平台。
+
+指针/字段命中继续追踪来源：PacketHandle 来源为 Rust Box（packet `:65,155–177`），新增写指针来源为 PacketWriter 的 Vec（`:37–38`）；Java echo identity/global ref 在 `platform/media/capture.rs:16–20,71–73`，核心 capture `:59–67` 仍只保留 DSP/样本/echo 共享引用；NDK codec/window 在 `platform/media/vpipe.rs:29–36`。Speex（核心 capture `:27–39`）、Opus、AAudio PCM 视图未改来源；artwork 图片仍由 `NowPlayingArtworkQueue.kt:30,100,113–137` 的 Map 管理。codec_actions 的整数转 PacketHandle 命中在测试假 codec 中。**静态扫描与这些实际来源追踪未发现 Java/NDK 资源整数伪装；不声称完成全仓库形式化数据流证明。**
+
+### 10.4 C：实际回归、门禁与差量检查
+
+为满足不联网，mise/Cargo 命令均设置 `MISE_OFFLINE=true CARGO_NET_OFFLINE=true`。执行 native 前已检查 platform-tools、platforms/android-37.0、build-tools/36.0.0、ndk/28.2.13676358 的本地 package.xml 均存在；`scripts/install_android_packages.sh:5–15` 因此直接返回，不调用 sdkmanager。未安装或更新工具/依赖。
+
+~~~bash
+bash scripts/check_core_portability.sh
+MISE_OFFLINE=true CARGO_NET_OFFLINE=true mise exec -- cargo test --lib --manifest-path native/Cargo.toml
+MISE_OFFLINE=true CARGO_NET_OFFLINE=true mise run architecture
+MISE_OFFLINE=true CARGO_NET_OFFLINE=true mise run native
+~~~
+
+| 命令 | 退出码与实际输出摘要 |
+| --- | --- |
+| portability | **0**；`portability: core debt files=0 (jni outside platform=0, cfg outside platform=0)`；`portability ratchet ok`。 |
+| cargo test --lib | **0**；`404 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.97s`。有 16 条 dead_code 类编译警告及 Speex VAD 提示，未将其描述为零警告。 |
+| architecture | **0**；ast-grep `10 passed; 0 failed`，路径测试 `tests 1 / pass 1 / fail 0`，随后全指定源目录 scan 无违规输出。 |
+| native | **0**；`arm64-v8a JNI ABI baseline matched: config/portability/android-jni-baseline.txt`；`arm64-v8a: 598 Java JNI exports + JNI_OnLoad; ELF ELF64 / AArch64`；`Rust Android native build passed: arm64-v8a valid and JNI contract checked.` |
+
+本轮 ARM64 产物 SHA-256：`59bf4fb15fa485752604b560666435d4a4ec301e832f7c99706ebb8c48343c83`，路径 `.native/rust-android/arm64-v8a/libcarplay_media.so`。Cargo 使用现有增量缓存；没有宣称 clean rebuild。
+
+404 项中已实际运行的相关测试包括：
+
+- queue：`close_wakes_all_waiters_and_retains_the_core_until_the_workers_return`、`retained_route_push_wakes_the_platform_waiter_and_close_rejects_late_packets`、`jni_events_poll_stats_and_close_preserve_the_java_array_layouts`，均 `ok`。
+- scheduler/selection JNI：`jni_buffer_plan_keeps_capacity_then_start_and_signed_wrapping`、`jni_codec_flags_keep_order_aliases_unknown_bits_and_the_default_exception`、`jni_probe_keeps_deadline_then_interval_and_wrapping_arithmetic`，均 `ok`。
+- 随机数：auth_setup malformed/随机失败优先级、pair_verify M1 取随机时机与已验证状态保留、pair_setup M1-only/salt/private 失败保留会话，均 `ok`；完整 SRP transcript 同样通过。
+- 核心 NCM 九项策略测试全部 `ok`，覆盖关闭、IN 重试、OUT 中断不重放、阶段 drop、零/短/完整完成。
+
+差量可见性检查以 `git diff --unified=0 66506593..HEAD -- native/src` 为输入，按文件排除 platform 后检索新增裸 `pub ` 行，结果 **0**。新增核心声明为 QueueNotification、QueueEvent、QueueState、BufferPlan、PacketWriter、VideoInputSnapshot、DecoderCapabilities、ProbePlan、SecureRandom、BulkOutcome，均 **pub(crate)**；原有 QueueStats 继续 pub(crate)。没有新增核心模块 public 重导出，也没有把私有字段整批开放。
+
+状态核对不止于关键词：平台 QueueHandle 只有 core Arc 与 Condvar；核心 QueueState 仍唯一保存 closed/队列/计数；VideoInputStats 用命名 snapshot 替换原 values，且删去 vpipe 旧 InputStats 转换结构（核心 vpipe `:679–681` 直接移交同一快照）；BufferPlan/ProbePlan 是临时结果，DecoderCapabilities 是边界转换值，SecureRandom 不复制握手状态，BulkOutcome 不复制 sequence/opened。未发现本轮复制核心业务状态。
+
+### 10.5 D：保留风险、未决与后续 owner
+
+**本轮没有仍需修复的 V1–V6 反例或已确认新增违规，因此不提出源码修复项。** 以下是未完成的验收/未来契约工作，不等同于本轮修复失败，也不能因四项门禁通过而删除：
+
+| 事项 | 本轮能够证明什么 / 尚未证明什么 | 建议 owner 与最小后续动作 |
+| --- | --- | --- |
+| R1：门禁覆盖 | portability 仍只检查既有窄模式；本轮补做更广扫描与语义复核，但脚本本身没有获得这些能力。 | architecture/portability owner：后续按真实反例补规则和 fixtures，保持 allowlist 空。 |
+| R2：未来公开面 | 本轮新类型均 crate-only；核心含 pub(crate) 的文件已从 77 增为 **81**。未穷举所有既有 public API；已有内部数组/裸指针仍不因本轮通过而自动适合跨 crate。 | 各领域 owner：按真实调用形成窄公开契约；不能为了 C1 编译统一改成 pub。 |
+| R3/R4/R5、U1/U3：C1 装配和目标支持 | `git diff --name-only 66506593..HEAD -- native/Cargo.toml native/Cargo.lock native/build.rs native/src/lib.rs mise.toml scripts config` 输出为空。离线 locked metadata 仍为单包 carplay-media、features={}、cdylib+rlib、jni-sys optional=false/target=null；build.rs `:2–26` 仍使用 Speex 相对路径。 | native/build 与领域 owner：独立无 JNI 核心编译、DSP 链接归属、路径规则迁移、跨 OS 核心零 diff、≤12 文件且独立可编译的激活方案仍待验证。第 9 节文件预算是旧基准估算，本轮未重新证明它。 |
+| **新增明确记录的覆盖缺口 U4**：目标 cfg 隐藏测试 | 本机为 macOS。`platform/transport/mod.rs:6–7` 排除了 ncm_engine，因此其 `:421` 的 OS 完成分类、`:462` 的归一化到策略组合测试及末尾 ioctl 包装测试未在这 404 项中执行。`platform/media/mod.rs:17–18,27–28` 同样使 receiver/vpipe 的实际收包和 video JNI 编码路径不在宿主运行范围。ARM64 release 成功提供生产编译/链接证据，不运行这些测试。 | transport/media platform owner：在 Linux/Android 执行相应定向测试，并在目标环境验证 NCM/收包/video stats；当前是源码比较已通过、目标运行未验证，不据此宣称出现回归。 |
+| U2：ABI 与设备 | 导出名字及本轮 Rust 声明签名一致，queue/scheduler/selection 的模拟 JNI 测试通过；不等于真实 JVM/NDK 异常、内核完成进度、时序和全部车机组合行为已通过。 | Android host、transport/media/protocol owner：按验收矩阵补目标 ECARX/API 28 组合证据。ARMv7/x86_64、实车长时、真实 OS 熵失败/内核取消本轮均未运行。 |
+
+复审结论的依据是源码与调用链、基准差量、已运行测试和 ARM64 ABI 检查的组合；其适用范围仅为上述 Z1 修复复验，不是 C1 拆 crate 或全产品验收完成声明。
