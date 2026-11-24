@@ -6,5 +6,6 @@ mod controller;
 mod hotspot_recovery;
 mod network_address;
 mod p2p_startup;
+mod playback;
 mod report_subscription;
 mod wired_stack;

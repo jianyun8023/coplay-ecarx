@@ -1,4 +1,4 @@
-use super::{GlanceSong, Navigation, NowPlaying};
+use crate::session::playback::{GlanceSong, Navigation, NowPlaying};
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jlong, jlongArray, jobject, jobjectArray, jvalue, JNIEnv,
 };
@@ -20,7 +20,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativePlaybackCore_a
     token: jlong,
     event: jint,
 ) -> jlong {
-    super::auto_play_transition(token, event)
+    crate::session::playback::auto_play_transition(token, event)
 }
 
 #[no_mangle]
@@ -30,7 +30,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativePlaybackCore_a
     token: jlong,
     field: jint,
 ) -> jlong {
-    super::auto_play_query(token, field)
+    crate::session::playback::auto_play_query(token, field)
 }
 
 unsafe fn invalid(env: *mut JNIEnv) {
@@ -450,7 +450,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativePlaybackCore_n
     result
 }
 
-use super::artwork_recovery::{Metadata, Recovery};
+use crate::session::playback::artwork_recovery::{Metadata, Recovery};
 unsafe fn metadata(env: *mut JNIEnv, value: jlongArray) -> Option<Metadata> {
     let f = &**env;
     if value.is_null() {
@@ -577,7 +577,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_PlaybackMetadataCore
     result
 }
 
-use super::publication::{valid_artwork, Publication};
+use crate::session::playback::publication::{valid_artwork, Publication};
 unsafe fn raw_array(env: *mut JNIEnv, value: jlongArray) -> Option<Vec<i64>> {
     let f = &**env;
     if value.is_null() {
@@ -652,7 +652,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_PlaybackMetadataCore
     save(env, owner, &state.encode());
 }
 
-use super::artwork_queue::{content_hash, ArtworkQueue};
+use crate::session::playback::artwork_queue::{content_hash, ArtworkQueue};
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_media_PlaybackMetadataCore_nativeArtworkCreate(
     env: *mut JNIEnv,

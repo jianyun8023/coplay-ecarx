@@ -1,6 +1,6 @@
 //! Track identity and the one-attempt initial artwork recovery budget.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct Metadata {
+pub(crate) struct Metadata {
     pub numbers: [Option<i64>; 3],
     pub playing: bool,
     pub text: [Option<Vec<u16>>; 4],
@@ -64,7 +64,7 @@ impl Metadata {
 }
 
 #[derive(Default)]
-pub(super) struct Recovery {
+pub(crate) struct Recovery {
     observed: Option<Metadata>,
     bound: bool,
     color: bool,

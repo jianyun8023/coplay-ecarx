@@ -1,7 +1,7 @@
 //! Bounded artwork requests and content-addressed decoded-image retention.
 use ring::digest::{digest, SHA256};
 
-pub(super) fn content_hash(bytes: &[u8]) -> [i64; 4] {
+pub(crate) fn content_hash(bytes: &[u8]) -> [i64; 4] {
     let digest = digest(&SHA256, bytes);
     let mut hash = [0; 4];
     for (i, part) in digest.as_ref().chunks_exact(8).enumerate() {
@@ -24,7 +24,7 @@ struct Ready {
     version: i64,
     image: i64,
 }
-pub(super) struct ArtworkQueue {
+pub(crate) struct ArtworkQueue {
     session: i64,
     active: bool,
     version: i64,

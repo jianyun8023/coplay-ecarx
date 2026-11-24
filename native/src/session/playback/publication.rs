@@ -2,7 +2,7 @@
 use super::artwork_recovery::Metadata;
 
 #[derive(Default)]
-pub(super) struct Publication {
+pub(crate) struct Publication {
     previous: Option<Metadata>,
     artwork: Vec<i64>,
 }
@@ -54,7 +54,7 @@ impl Publication {
         self.artwork = artwork;
     }
 }
-pub(super) fn valid_artwork(words: &[i64]) -> bool {
+pub(crate) fn valid_artwork(words: &[i64]) -> bool {
     match words.first() {
         Some(-1) => words.len() == 1,
         Some(&len) if len >= 0 => {

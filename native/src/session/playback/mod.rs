@@ -1,8 +1,7 @@
 //! Incremental NowPlaying metadata and renderer activity/route deadlines. JVM owns clocks and text decoding.
-mod artwork_queue;
-mod artwork_recovery;
-mod jni;
-mod publication;
+pub(crate) mod artwork_queue;
+pub(crate) mod artwork_recovery;
+pub(crate) mod publication;
 use crate::protocols::iap2_body::parse_parameter_list;
 
 const AUTO_PLAY_MAX_CHECKS: i32 = 5;
@@ -10,7 +9,7 @@ const AUTO_PLAY_INITIAL_MILLIS: i64 = 3_000;
 const AUTO_PLAY_RETRY_MILLIS: i64 = 2_000;
 
 // The low 32 bits preserve Kotlin's wrapping Int count; bits 32..34 hold the last action.
-fn auto_play_transition(token: i64, event: i32) -> i64 {
+pub(crate) fn auto_play_transition(token: i64, event: i32) -> i64 {
     let checks = token as u32 as i32;
     let (checks, action) = match event {
         0 => (0, 0),
@@ -24,7 +23,7 @@ fn auto_play_transition(token: i64, event: i32) -> i64 {
     (u64::from(checks as u32) | ((action as u64) << 32)) as i64
 }
 
-fn auto_play_query(token: i64, field: i32) -> i64 {
+pub(crate) fn auto_play_query(token: i64, field: i32) -> i64 {
     match field {
         0 => token as u32 as i32 as i64,
         1 => ((token as u64 >> 32) & 3) as i64,
@@ -62,14 +61,14 @@ mod auto_play_tests {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-struct NowPlaying {
-    text: [Option<Vec<u16>>; 4],
+pub(crate) struct NowPlaying {
+    pub(crate) text: [Option<Vec<u16>>; 4],
     // Artwork ID, duration ms, elapsed ms; -1 means absent on the wire.
-    numbers: [Option<i64>; 3],
-    playing: bool,
+    pub(crate) numbers: [Option<i64>; 3],
+    pub(crate) playing: bool,
 }
 impl NowPlaying {
-    fn encode(&self) -> Vec<i64> {
+    pub(crate) fn encode(&self) -> Vec<i64> {
         let mut out: Vec<i64> = self.numbers.iter().map(|v| v.unwrap_or(-1)).collect();
         out.push(self.playing as i64);
         for value in &self.text {
@@ -80,7 +79,7 @@ impl NowPlaying {
         }
         out
     }
-    fn decode(words: &[i64]) -> Option<Self> {
+    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         if words.len() < 8
             || !(-1..=255).contains(&words[0])
             || words[1..3]
@@ -119,7 +118,7 @@ impl NowPlaying {
         }
         (cursor == words.len()).then_some(state)
     }
-    fn accept(
+    pub(crate) fn accept(
         &mut self,
         id: i32,
         payload: &[u8],
@@ -171,7 +170,7 @@ impl NowPlaying {
         }
         *self != previous
     }
-    fn clear(&mut self, all: bool) -> bool {
+    pub(crate) fn clear(&mut self, all: bool) -> bool {
         let previous = self.clone();
         if all {
             *self = Self::default();
@@ -187,13 +186,13 @@ impl NowPlaying {
 /// (playing for status 1/3/4, an explicitly blank title also forgets the artist) and its own
 /// state so the two consumers never share a lifecycle.
 #[derive(Clone, Debug, Default, PartialEq)]
-struct GlanceSong {
-    title: Option<Vec<u16>>,
-    artist: Option<Vec<u16>>,
-    playing: bool,
+pub(crate) struct GlanceSong {
+    pub(crate) title: Option<Vec<u16>>,
+    pub(crate) artist: Option<Vec<u16>>,
+    pub(crate) playing: bool,
 }
 impl GlanceSong {
-    fn encode(&self) -> Vec<i64> {
+    pub(crate) fn encode(&self) -> Vec<i64> {
         let mut out = Vec::new();
         for value in [&self.title, &self.artist] {
             match value {
@@ -207,7 +206,7 @@ impl GlanceSong {
         out.push(self.playing as i64);
         out
     }
-    fn decode(words: &[i64]) -> Option<Self> {
+    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         let mut cursor = 0;
         let mut parts = [None, None];
         for part in &mut parts {
@@ -239,7 +238,7 @@ impl GlanceSong {
             playing: playing != 0,
         })
     }
-    fn accept(
+    pub(crate) fn accept(
         &mut self,
         id: i32,
         payload: &[u8],
@@ -287,7 +286,7 @@ impl GlanceSong {
         }
         *self != previous
     }
-    fn clear(&mut self) -> bool {
+    pub(crate) fn clear(&mut self) -> bool {
         let previous = self.clone();
         *self = Self::default();
         *self != previous
@@ -303,19 +302,19 @@ fn is_blank(units: &[u16]) -> bool {
     })
 }
 
-struct Entry {
+pub(crate) struct Entry {
     id: i64,
     stream: Option<i32>,
     until: i64,
     priority: bool,
     played: bool,
 }
-struct Navigation {
-    next: i64,
-    entries: Vec<Entry>,
+pub(crate) struct Navigation {
+    pub(crate) next: i64,
+    pub(crate) entries: Vec<Entry>,
 }
 impl Navigation {
-    fn encode(&self) -> Vec<i64> {
+    pub(crate) fn encode(&self) -> Vec<i64> {
         let mut words = vec![self.next];
         for entry in &self.entries {
             words.extend([
@@ -328,7 +327,7 @@ impl Navigation {
         }
         words
     }
-    fn decode(words: &[i64]) -> Option<Self> {
+    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         if words.is_empty() || (words.len() - 1) % 5 != 0 {
             return None;
         }
@@ -353,7 +352,7 @@ impl Navigation {
             entries,
         })
     }
-    fn open(&mut self) -> i64 {
+    pub(crate) fn open(&mut self) -> i64 {
         let id = self.next;
         self.next = self.next.wrapping_add(1);
         self.entries.push(Entry {
@@ -365,10 +364,10 @@ impl Navigation {
         });
         id
     }
-    fn contains(&self, id: i64) -> bool {
+    pub(crate) fn contains(&self, id: i64) -> bool {
         self.entries.iter().any(|entry| entry.id == id)
     }
-    fn played(
+    pub(crate) fn played(
         &mut self,
         id: i64,
         stream: Option<i32>,
@@ -384,10 +383,10 @@ impl Navigation {
             entry.played = true;
         }
     }
-    fn close(&mut self, id: i64) {
+    pub(crate) fn close(&mut self, id: i64) {
         self.entries.retain(|entry| entry.id != id);
     }
-    fn snapshot(&mut self, now: i64) -> [i64; 4] {
+    pub(crate) fn snapshot(&mut self, now: i64) -> [i64; 4] {
         // Expiry releases activity, but a live renderer may play again with the same token.
         for entry in &mut self.entries {
             if entry.played && entry.until <= now {
