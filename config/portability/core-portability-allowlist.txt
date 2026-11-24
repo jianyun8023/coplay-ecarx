@@ -1,9 +1,7 @@
-native/src/media/audio/aac/jni.rs
 native/src/media/audio/capture.rs
 native/src/media/audio/capture/jni.rs
 native/src/media/audio/echo.rs
 native/src/media/audio/packetizer.rs
-native/src/media/audio/renderer/jni.rs
 native/src/media/audio/uplink.rs
 native/src/media/packet.rs
 native/src/media/video/codec.rs

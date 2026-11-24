@@ -1,3 +1,4 @@
+use crate::media::audio::aac;
 use jni_sys::{jbyteArray, jclass, jint, JNIEnv};
 use std::ptr::null_mut;
 struct Env(*mut JNIEnv);
@@ -40,7 +41,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAac_frequencyI
     _: jclass,
     rate: jint,
 ) -> jint {
-    super::frequency_index(rate) as i32
+    aac::frequency_index(rate) as i32
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAac_writeAdtsHeader(
@@ -53,7 +54,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAac_writeAdtsH
 ) -> jint {
     let e = Env(env);
     let Some(n) = e.length(target) else { return -1 };
-    let bytes = super::header(access_unit_bytes, rate, channels);
+    let bytes = aac::header(access_unit_bytes, rate, channels);
     ((**env).SetByteArrayRegion.unwrap())(
         env,
         target,
@@ -80,7 +81,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAac_audioSpeci
     channels: jint,
 ) -> jbyteArray {
     array(env, |e| {
-        e.bytes(&super::audio_specific_config(rate, channels))
+        e.bytes(&aac::audio_specific_config(rate, channels))
     })
 }
 #[no_mangle]
@@ -100,7 +101,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAac_accessUnit
             first.as_mut_ptr() as *mut i8,
         );
         e.ok()?;
-        let Some(range) = super::access_unit_range(first, n) else {
+        let Some(range) = aac::access_unit_range(first, n) else {
             return e.bytes(&[]);
         };
         let mut out = vec![0u8; range.len()];

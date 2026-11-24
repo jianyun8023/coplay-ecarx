@@ -1,5 +1,7 @@
 //! Synchronous MediaCodec and PCM boundary; no mutable renderer borrow survives a host callback.
-use super::*;
+use crate::media::audio::renderer::{
+    DecodePlan, InputAction, InputPump, Renderer, INPUT_TIMEOUT_US,
+};
 use crate::media::packet;
 use jni_sys::*;
 use std::ffi::CStr;
@@ -37,7 +39,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDes
     }
 }
 /// Runs the renderer's PCM steps in place on the first `length` bytes of `buffer`, in Kotlin's order:
-/// call high-pass, sound detection, attenuation, fade-in. Returns 1 when [DETECT_AUDIBLE] found sound,
+/// call high-pass, sound detection, attenuation, fade-in. Returns 1 when `DETECT_AUDIBLE` found sound,
 /// 0 when not, -1 on bad arguments.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmProcess(
@@ -61,17 +63,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmPro
         return -1;
     }
     let data = &mut buffer[..length as usize];
-    if let Some(filter) = state.filter.as_mut() {
-        filter.process(data);
-    }
-    let audible = flags & DETECT_AUDIBLE != 0 && pcm::is_audible(data, peak);
-    if flags & ATTENUATE != 0 {
-        pcm::attenuate(data, attenuation_db);
-    }
-    if flags & FADE_IN != 0 {
-        pcm::fade_in(data, state.sample_rate);
-    }
-    audible as jint
+    state.process(data, flags, attenuation_db, peak) as jint
 }
 
 struct SdkEnv(*mut JNIEnv);
@@ -225,34 +217,33 @@ unsafe fn feed_decoder(
         e.ok()?;
         let start = (f.CallStaticLongMethodA.unwrap())(env, system, nano_time, std::ptr::null());
         e.ok()?;
-        let mut state = [0, -1, start, 100_000_000];
+        let mut pump = InputPump::new(start);
         let codec_arg = [jvalue { l: codec }];
-        let dequeue_arg = [jvalue { j: 10_000 }];
+        let dequeue_arg = [jvalue {
+            j: INPUT_TIMEOUT_US,
+        }];
         loop {
-            let (event, value) = match state[0] {
-                0 => (
-                    1,
-                    (f.CallBooleanMethodA.unwrap())(env, host, running, std::ptr::null()) as i64,
-                ),
-                1 => {
-                    (f.CallVoidMethodA.unwrap())(env, host, drain, codec_arg.as_ptr());
-                    (2, 0)
+            let value = match pump.action() {
+                InputAction::CheckRunning => {
+                    (f.CallBooleanMethodA.unwrap())(env, host, running, std::ptr::null()) as i64
                 }
-                2 => (
-                    3,
-                    (f.CallIntMethodA.unwrap())(env, codec, dequeue, dequeue_arg.as_ptr()) as i64,
-                ),
-                3 => (
-                    4,
-                    (f.CallStaticLongMethodA.unwrap())(env, system, nano_time, std::ptr::null()),
-                ),
-                _ => break,
+                InputAction::Drain => {
+                    (f.CallVoidMethodA.unwrap())(env, host, drain, codec_arg.as_ptr());
+                    0
+                }
+                InputAction::Dequeue => {
+                    (f.CallIntMethodA.unwrap())(env, codec, dequeue, dequeue_arg.as_ptr()) as i64
+                }
+                InputAction::ReadClock => {
+                    (f.CallStaticLongMethodA.unwrap())(env, system, nano_time, std::ptr::null())
+                }
+                InputAction::Done => break,
             };
             e.ok()?;
-            crate::media::video::flow::input_step(&mut state, event, value);
+            pump.advance(value);
         }
         let total = length.checked_add(if adts { 7 } else { 0 })?;
-        let index = state[1] as i32;
+        let index = pump.input_index();
         if index < 0 {
             (f.CallVoidMethodA.unwrap())(
                 env,
@@ -431,7 +422,7 @@ unsafe fn emit_pcm(
     write: jmethodID,
     length: i32,
 ) -> Option<()> {
-    let address = renderer(handle).pcm.as_mut_ptr();
+    let address = renderer(handle).pcm().as_mut_ptr();
     let f = &**env;
     let buffer = (f.NewDirectByteBuffer.unwrap())(env, address.cast(), length as i64);
     if buffer.is_null() {
@@ -463,15 +454,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmFee
         return;
     }
     let feed = || -> Option<()> {
-        let (backend, rate, channels) = {
-            let s = renderer(handle);
-            (s.backend, s.sample_rate, s.wire_channels)
-        };
+        let plan = renderer(handle).feed_plan(size, sample);
         let class = (f.GetObjectClass.unwrap())(env, host);
         e.ok()?;
         let result = e.method(class, c"pcmInputResult", c"(III)V")?;
         let write = e.method(class, c"writePcm", c"(Ljava/nio/ByteBuffer;I)V")?;
-        let length = size.saturating_sub(12).max(0);
+        let length = plan.length;
         let event = |event, value| -> Option<()> {
             (f.CallVoidMethodA.unwrap())(
                 env,
@@ -486,43 +474,42 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmFee
             );
             e.ok()
         };
-        if matches!(backend, Backend::Opus | Backend::SdkOpus) && length < 4 {
+        if matches!(plan.decoder, DecodePlan::IncompleteOpus) {
             return event(3, 0);
         }
-        if backend == Backend::Aac {
-            if length == 0 {
+        if matches!(
+            plan.decoder,
+            DecodePlan::EmptyAac | DecodePlan::Sdk { adts: true, .. }
+        ) {
+            if matches!(plan.decoder, DecodePlan::EmptyAac) {
                 return Some(());
             }
             event(0, 0)?;
         }
-        if matches!(backend, Backend::Aac | Backend::SdkOpus) {
+        if let DecodePlan::Sdk {
+            adts,
+            rate,
+            channels,
+            timestamp,
+        } = plan.decoder
+        {
             if codec.is_null() {
                 return event(1, 0);
             }
             event(2, 0)?;
-            let timestamp = (sample as u32 as i64) * 1_000_000 / rate as i64;
             feed_decoder(
-                env,
-                backend == Backend::Aac,
-                packet,
-                12,
-                length,
-                rate,
-                channels,
-                timestamp,
-                codec,
-                host,
+                env, adts, packet, 12, length, rate, channels, timestamp, codec, host,
             );
             return e.ok();
         }
-        if backend == Backend::Opus {
+        if matches!(plan.decoder, DecodePlan::Native { opus: true }) {
             event(2, 0)?;
         }
         let Some(payload) = packet::bytes(packet).get(12..12 + length as usize) else {
             return Some(());
         };
         let bytes = renderer(handle).decode(payload);
-        if backend == Backend::Opus {
+        if matches!(plan.decoder, DecodePlan::Native { opus: true }) {
             event(4, bytes)?;
         }
         if bytes > 0 {
@@ -647,11 +634,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDra
                         .as_ptr(),
                     );
                     e.ok()?;
-                    let address = {
-                        let state = renderer(handle);
-                        state.pcm.resize(size as usize, 0);
-                        state.pcm.as_mut_ptr()
-                    };
+                    let address = renderer(handle).output_buffer(size as usize).as_mut_ptr();
                     if let Some((source, _)) = crate::platform::jvm::Env(env).direct_buffer(buffer)
                     {
                         std::ptr::copy_nonoverlapping(

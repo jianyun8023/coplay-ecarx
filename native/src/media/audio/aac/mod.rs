@@ -2,10 +2,9 @@
 //! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b
 //! livi-audio/src/stream.rs: same ASC field layout; preserve our extra 12/11.025/8/7.35kHz
 //! indices and truncated-AU prefix behavior. No GStreamer/runtime/implementation imported.
-mod jni;
 const HEADER_BYTES: i32 = 7;
 
-fn frequency_index(rate: i32) -> u8 {
+pub(crate) fn frequency_index(rate: i32) -> u8 {
     match rate {
         96000 => 0,
         88200 => 1,
@@ -23,7 +22,7 @@ fn frequency_index(rate: i32) -> u8 {
         _ => 3,
     }
 }
-pub(super) fn header(access_unit_bytes: i32, rate: i32, channels: i32) -> [u8; 7] {
+pub(crate) fn header(access_unit_bytes: i32, rate: i32, channels: i32) -> [u8; 7] {
     let frequency = frequency_index(rate) as u32;
     let channels = channels.clamp(1, 7) as u32;
     // The public Kotlin API accepted every Int, including wrapping lengths and values outside
@@ -39,12 +38,12 @@ pub(super) fn header(access_unit_bytes: i32, rate: i32, channels: i32) -> [u8; 7
         0xfc,
     ]
 }
-pub(super) fn audio_specific_config(rate: i32, channels: i32) -> [u8; 2] {
+pub(crate) fn audio_specific_config(rate: i32, channels: i32) -> [u8; 2] {
     let value =
         (2u16 << 11) | ((frequency_index(rate) as u16) << 7) | ((channels.clamp(1, 7) as u16) << 3);
     value.to_be_bytes()
 }
-fn access_unit_range(first: [u8; 4], total: usize) -> Option<std::ops::Range<usize>> {
+pub(crate) fn access_unit_range(first: [u8; 4], total: usize) -> Option<std::ops::Range<usize>> {
     if total < 4 {
         return None;
     }
