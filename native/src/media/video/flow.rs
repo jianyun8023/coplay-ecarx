@@ -1,6 +1,5 @@
 //! Decode-chain policy shared with the Android SDK adapter. The media queue, its backlog and
 //! reference chains live in the native vpipe; Kotlin only carries control jobs in a mailbox.
-mod jni;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 static PENDING_TOUCH_NS: AtomicI64 = AtomicI64::new(0);
@@ -136,7 +135,7 @@ impl ConfigurationMemory {
 }
 
 // The SDK adapter executes one running/drain/dequeue/clock action at a time; no I/O lives here.
-pub(in crate::media) fn input_step(v: &mut [i64; 4], event: i32, value: i64) -> i32 {
+pub(crate) fn input_step(v: &mut [i64; 4], event: i32, value: i64) -> i32 {
     match event {
         0 => {}
         1 => v[0] = if value != 0 { 1 } else { 4 },

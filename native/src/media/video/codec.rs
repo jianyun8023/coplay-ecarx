@@ -1,9 +1,6 @@
-//! Screen configuration layout and the SDK byte-array adapters for receiver wire conversions.
-use super::annexb;
-use jni_sys::{jboolean, jbyteArray, jclass, jint, jintArray, jlong, jobjectArray, JNIEnv};
-use std::ptr::null_mut;
+//! Screen configuration layout and codec parameter-set parsing.
 
-fn config(payload: &[u8]) -> [i32; 2] {
+pub(crate) fn config(payload: &[u8]) -> [i32; 2] {
     if payload.len() >= 8 {
         for index in 4..=payload.len() - 4 {
             let codec = match &payload[index..index + 4] {
@@ -37,7 +34,7 @@ fn parameter_sets(source: &[u8], mut cursor: usize, count: usize) -> Vec<Vec<u8>
     }
     sets
 }
-fn avc_parameter_sets(source: &[u8]) -> [Vec<u8>; 2] {
+pub(crate) fn avc_parameter_sets(source: &[u8]) -> [Vec<u8>; 2] {
     if source.len() < 7 {
         return [Vec::new(), Vec::new()];
     }
@@ -53,7 +50,7 @@ fn avc_parameter_sets(source: &[u8]) -> [Vec<u8>; 2] {
         pps.into_iter().next().unwrap_or_default(),
     ]
 }
-fn hevc_csd(source: &[u8]) -> Vec<u8> {
+pub(crate) fn hevc_csd(source: &[u8]) -> Vec<u8> {
     if source.len() < 23 || source[0] != 1 {
         return Vec::new();
     }
@@ -80,163 +77,6 @@ fn hevc_csd(source: &[u8]) -> Vec<u8> {
         }
     }
     out
-}
-
-unsafe fn read(env: *mut JNIEnv, array: jbyteArray) -> Option<Vec<u8>> {
-    let f = &**env;
-    let count = (f.GetArrayLength.unwrap())(env, array);
-    let mut bytes = vec![0; count as usize];
-    if count != 0 {
-        (f.GetByteArrayRegion.unwrap())(env, array, 0, count, bytes.as_mut_ptr().cast());
-    }
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
-        None
-    } else {
-        Some(bytes)
-    }
-}
-unsafe fn bytes(env: *mut JNIEnv, values: &[u8]) -> jbyteArray {
-    let out = ((**env).NewByteArray.unwrap())(env, values.len() as i32);
-    if !out.is_null() {
-        ((**env).SetByteArrayRegion.unwrap())(
-            env,
-            out,
-            0,
-            values.len() as i32,
-            values.as_ptr().cast(),
-        );
-    }
-    out
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeScreenCodec_avcParameterSets(
-    env: *mut JNIEnv,
-    _: jclass,
-    input: jbyteArray,
-) -> jobjectArray {
-    let Some(input) = read(env, input) else {
-        return null_mut();
-    };
-    let f = &**env;
-    if (f.PushLocalFrame.unwrap())(env, 8) < 0 {
-        return null_mut();
-    }
-    let result = (|| {
-        let c = (f.FindClass.unwrap())(env, c"[B".as_ptr());
-        if (f.ExceptionCheck.unwrap())(env) != 0 {
-            return None;
-        }
-        let out = (f.NewObjectArray.unwrap())(env, 2, c, null_mut());
-        if out.is_null() {
-            return None;
-        }
-        for (i, value) in avc_parameter_sets(&input).iter().enumerate() {
-            let value = bytes(env, value);
-            if (f.ExceptionCheck.unwrap())(env) != 0 {
-                return None;
-            }
-            (f.SetObjectArrayElement.unwrap())(env, out, i as i32, value);
-            (f.DeleteLocalRef.unwrap())(env, value);
-            if (f.ExceptionCheck.unwrap())(env) != 0 {
-                return None;
-            }
-        }
-        Some(out)
-    })()
-    .unwrap_or(null_mut());
-    (f.PopLocalFrame.unwrap())(env, result)
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeScreenCodec_hevcCsd(
-    env: *mut JNIEnv,
-    _: jclass,
-    input: jbyteArray,
-) -> jbyteArray {
-    let Some(input) = read(env, input) else {
-        return null_mut();
-    };
-    bytes(env, &hevc_csd(&input))
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeScreenCodec_annexBCopy(
-    env: *mut JNIEnv,
-    _: jclass,
-    input: jbyteArray,
-) -> jbyteArray {
-    let Some(mut value) = read(env, input) else {
-        return null_mut();
-    };
-    if annexb::starts_with_start_code(&value) {
-        return input;
-    }
-    if !annexb::to_annex_b_in_place(&mut value) {
-        value.clear();
-    }
-    bytes(env, &value)
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeScreenCodec_randomAccess(
-    env: *mut JNIEnv,
-    _: jclass,
-    input: jbyteArray,
-    hevc: jboolean,
-) -> jboolean {
-    let Some(input) = read(env, input) else {
-        return 0;
-    };
-    let flag = if hevc != 0 {
-        annexb::FLAG_RANDOM_ACCESS_H265
-    } else {
-        annexb::FLAG_RANDOM_ACCESS_H264
-    };
-    (annexb::random_access_flags(&input) & flag != 0) as jboolean
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeScreenCodec_senderNanos(
-    env: *mut JNIEnv,
-    _: jclass,
-    header: jbyteArray,
-) -> jlong {
-    read(env, header).map_or(0, |bytes| annexb::sender_nanos(&bytes))
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeScreenCodec_annexB(
-    env: *mut JNIEnv,
-    _: jclass,
-    payload: jbyteArray,
-) {
-    let Some(mut bytes) = read(env, payload) else {
-        return;
-    };
-    if annexb::to_annex_b_in_place(&mut bytes) {
-        ((**env).SetByteArrayRegion.unwrap())(
-            env,
-            payload,
-            0,
-            bytes.len() as jint,
-            bytes.as_ptr().cast(),
-        );
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeScreenCodec_config(
-    env: *mut JNIEnv,
-    _: jclass,
-    payload: jbyteArray,
-) -> jintArray {
-    let Some(bytes) = read(env, payload) else {
-        return null_mut();
-    };
-    let f = &**env;
-    let result = (f.NewIntArray.unwrap())(env, 2);
-    if !result.is_null() {
-        (f.SetIntArrayRegion.unwrap())(env, result, 0, 2, config(&bytes).as_ptr());
-    }
-    result
 }
 
 #[cfg(test)]

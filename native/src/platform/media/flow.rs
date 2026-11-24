@@ -1,3 +1,4 @@
+use crate::media::video::flow;
 use jni_sys::{jclass, jint, jlong, jlongArray, JNIEnv};
 use std::ptr::null_mut;
 
@@ -26,7 +27,7 @@ pub extern "system" fn Java_run_jianyun_coplay_media_NativeVideoFlow_touchSent(
     _: jclass,
     sent: jlong,
 ) {
-    super::touch_sent(sent);
+    flow::touch_sent(sent);
 }
 #[no_mangle]
 pub extern "system" fn Java_run_jianyun_coplay_media_NativeVideoFlow_touchFrame(
@@ -34,7 +35,7 @@ pub extern "system" fn Java_run_jianyun_coplay_media_NativeVideoFlow_touchFrame(
     _: jclass,
     now: jlong,
 ) -> jlong {
-    super::touch_latency(now).unwrap_or(-1)
+    flow::touch_latency(now).unwrap_or(-1)
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeVideoFlow_inputCreate(
@@ -62,7 +63,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeVideoFlow_inpu
     if ok(env).is_none() {
         return 4;
     }
-    let action = super::input_step(&mut v, event, value);
+    let action = flow::input_step(&mut v, event, value);
     ((**env).SetLongArrayRegion.unwrap())(env, state, 0, 4, v.as_ptr());
     action
 }

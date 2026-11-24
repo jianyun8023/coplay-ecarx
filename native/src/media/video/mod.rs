@@ -1,7 +1,7 @@
 //! Screen framing, Annex B, decode/reference ownership and frame pacing.
 
 pub mod annexb;
-mod codec;
+pub(crate) mod codec;
 #[cfg(any(target_os = "android", test))]
 mod codec_actions;
 pub mod flow;

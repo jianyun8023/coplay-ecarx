@@ -1,8 +1,5 @@
 native/src/media/packet.rs
-native/src/media/video/codec.rs
-native/src/media/video/flow/jni.rs
 native/src/media/video/mod.rs
-native/src/media/video/pacing/jni.rs
 native/src/media/video/receiver.rs
 native/src/media/video/selection.rs
 native/src/media/video/selection/configuration.rs
