@@ -73,6 +73,26 @@ Tool upgrades are explicit edits to `mise.toml`, followed by `mise install` and 
 Keep Rust/NDK version assertions in `scripts/check_rust_android_native.sh` and the Gradle SDK settings
 aligned when changing those build contracts. Version pins do not freeze Android's rolling `platform-tools` package.
 
+### Mise paths outside the workspace
+
+mise keeps the toolchain and its state outside the checkout, so an agent or build sandbox that
+allows only the workspace cannot run `mise`, Gradle or the JVM suites. Allow these paths:
+
+| Path | Why |
+| --- | --- |
+| `~/.local/share/mise` | Android SDK/NDK, JDK, Node, Rust, Python and uv installs |
+| `~/.local/state/mise` | `trusted-configs` links; a new git worktree cannot be trusted without it |
+| `~/Library/Caches/mise` on macOS, `~/.cache/mise` on Linux | download and build cache |
+| `~/.cache/uv`, `~/Library/Caches/uv` | uv cache used by `test:python` |
+| `~/.kotlin` | Kotlin compile-daemon state |
+| `~/.gradle`, `~/.m2`, `~/.cargo`, `~/.rustup`, `~/.android` | Gradle, Maven, cargo, rustup and adb state |
+
+A nested agent sandbox needs the same roots; Codex, for example, takes them in
+`[sandbox_workspace_write] writable_roots` and also needs `network_access = true`, because the
+Gradle wrapper's cross-process file lock uses a local socket. `mise trust` writes outside the
+workspace too, so a fresh worktree fails with `error parsing config file: <path>/mise.toml`
+until `~/.local/state/mise` is writable.
+
 ### Host prerequisites
 
 The production head unit runs Android 9 (API 28), the minimum supported by the main APK. The shared library retains API 24 for isolated adapter regression tests. Newer Android versions can be used to test the main app. Build prerequisites:
