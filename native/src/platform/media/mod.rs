@@ -4,9 +4,11 @@ mod aac;
 mod aaudio;
 mod buffered;
 mod clock_trim;
+mod echo;
 mod health;
 mod output_lease;
 pub(crate) mod packet;
+mod packetizer;
 mod queue;
 #[cfg(any(target_os = "android", target_os = "linux"))]
 mod receiver;

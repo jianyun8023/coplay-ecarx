@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 const NOT_PLAYING: i64 = i64::MIN;
 
-pub(super) struct EchoReference {
+pub(crate) struct EchoReference {
     pub(super) rate: i64,
     ring: Vec<i16>,
     written: i64,
@@ -17,7 +17,7 @@ pub(super) struct EchoReference {
 }
 
 impl EchoReference {
-    pub(super) fn new(rate: i32, capacity: usize) -> Self {
+    pub(crate) fn new(rate: i32, capacity: usize) -> Self {
         Self {
             rate: rate as i64,
             ring: vec![0; capacity],
@@ -32,7 +32,7 @@ impl EchoReference {
         }
     }
 
-    pub(super) fn append(&mut self, pcm: &[u8], channels: usize, pending: Option<i64>, now: i64) {
+    pub(crate) fn append(&mut self, pcm: &[u8], channels: usize, pending: Option<i64>, now: i64) {
         for frame in pcm.chunks_exact(2 * channels) {
             let sum = frame.chunks_exact(2).fold(0i32, |sum, pair| {
                 sum.wrapping_add(i16::from_le_bytes([pair[0], pair[1]]) as i32)
@@ -50,13 +50,13 @@ impl EchoReference {
         }
     }
 
-    fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         self.written = 0;
         self.anchor_sample = NOT_PLAYING;
         self.cursor = NOT_PLAYING;
     }
 
-    pub(super) fn read(&mut self, out: &mut [i16], end: i64) -> bool {
+    pub(crate) fn read(&mut self, out: &mut [i16], end: i64) -> bool {
         if self.anchor_sample == NOT_PLAYING {
             self.cursor = NOT_PLAYING;
             out.fill(0);
@@ -119,7 +119,7 @@ impl EchoReference {
 }
 
 // Opaque GC values keep this per-capture clock independent of native resource lifetimes.
-pub(super) fn capture_read(
+pub(crate) fn capture_read(
     state: &mut [i64; 3],
     rate: i32,
     samples: i32,
@@ -138,211 +138,13 @@ pub(super) fn capture_read(
     };
 }
 
-pub(super) fn capture_end(state: &[i64; 3], rate: i32, samples: i32) -> i64 {
+pub(crate) fn capture_end(state: &[i64; 3], rate: i32, samples: i32) -> i64 {
     state[2].wrapping_sub(
         (state[1] as i32).wrapping_sub(samples).max(0) as i64 * 1_000_000_000 / rate as i64,
     )
 }
 
-pub(super) type SharedReference = Arc<Mutex<EchoReference>>;
-use crate::platform::jvm::Env;
-use jni_sys::{
-    jboolean, jbyteArray, jclass, jint, jlong, jlongArray, jobject, jshortArray, JNIEnv, JNI_ABORT,
-};
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_create(
-    _: *mut JNIEnv,
-    _: jclass,
-    rate: jint,
-    millis: jint,
-) -> jlong {
-    let capacity = rate as i64 * millis as i64 / 1000;
-    if rate <= 0 || millis <= 0 || capacity <= 0 || capacity > i32::MAX as i64 {
-        return 0;
-    }
-    Box::into_raw(Box::new(Arc::new(Mutex::new(EchoReference::new(
-        rate,
-        capacity as usize,
-    ))))) as jlong
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_retain(
-    _: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-) -> jlong {
-    Box::into_raw(Box::new((&*(handle as *const SharedReference)).clone())) as jlong
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_destroy(
-    _: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-) {
-    if handle != 0 {
-        drop(Box::from_raw(handle as *mut SharedReference));
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_append(
-    env: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-    pcm: jbyteArray,
-    offset: jint,
-    length: jint,
-    channels: jint,
-    playing: jboolean,
-    pending: jlong,
-    now: jlong,
-) {
-    let f = &**env;
-    let size = (f.GetArrayLength.unwrap())(env, pcm);
-    if handle == 0
-        || offset < 0
-        || length < 0
-        || offset > size
-        || length > size - offset
-        || channels <= 0
-    {
-        return;
-    }
-    let bytes = (f.GetByteArrayElements.unwrap())(env, pcm, std::ptr::null_mut());
-    if bytes.is_null() {
-        return;
-    }
-    (&*(handle as *const SharedReference))
-        .lock()
-        .unwrap()
-        .append(
-            std::slice::from_raw_parts(bytes.add(offset as usize).cast(), length as usize),
-            channels as usize,
-            if playing != 0 { Some(pending) } else { None },
-            now,
-        );
-    (f.ReleaseByteArrayElements.unwrap())(env, pcm, bytes, JNI_ABORT);
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_appendBuffer(
-    env: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-    pcm: jobject,
-    offset: jint,
-    length: jint,
-    channels: jint,
-    playing: jboolean,
-    pending: jlong,
-    now: jlong,
-) {
-    let Some((bytes, size)) = Env(env).direct_buffer(pcm) else {
-        return;
-    };
-    if handle == 0
-        || offset < 0
-        || length < 0
-        || offset as usize > size
-        || length as usize > size - offset as usize
-        || channels <= 0
-    {
-        return;
-    }
-    (&*(handle as *const SharedReference))
-        .lock()
-        .unwrap()
-        .append(
-            std::slice::from_raw_parts(bytes.add(offset as usize), length as usize),
-            channels as usize,
-            if playing != 0 { Some(pending) } else { None },
-            now,
-        );
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_reset(
-    _: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-) {
-    (&*(handle as *const SharedReference))
-        .lock()
-        .unwrap()
-        .reset();
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_read(
-    env: *mut JNIEnv,
-    _: jclass,
-    handle: jlong,
-    out: jshortArray,
-    end: jlong,
-) -> jboolean {
-    let f = &**env;
-    let size = (f.GetArrayLength.unwrap())(env, out) as usize;
-    let values = (f.GetShortArrayElements.unwrap())(env, out, std::ptr::null_mut());
-    if values.is_null() {
-        return 0;
-    }
-    let heard = (&*(handle as *const SharedReference))
-        .lock()
-        .unwrap()
-        .read(std::slice::from_raw_parts_mut(values, size), end);
-    (f.ReleaseShortArrayElements.unwrap())(env, out, values, 0);
-    heard as jboolean
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_captureRead(
-    env: *mut JNIEnv,
-    _: jclass,
-    owner: jlongArray,
-    rate: jint,
-    samples: jint,
-    now: jlong,
-    stamped: jboolean,
-    timestamp: jlong,
-    position: jlong,
-) {
-    let f = &**env;
-    let mut state = [0; 3];
-    (f.GetLongArrayRegion.unwrap())(env, owner, 0, 3, state.as_mut_ptr());
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
-        return;
-    }
-    capture_read(
-        &mut state,
-        rate,
-        samples,
-        now,
-        stamped != 0,
-        timestamp,
-        position,
-    );
-    (f.SetLongArrayRegion.unwrap())(env, owner, 0, 3, state.as_ptr());
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_captureEnd(
-    env: *mut JNIEnv,
-    _: jclass,
-    owner: jlongArray,
-    rate: jint,
-    samples: jint,
-) -> jlong {
-    let f = &**env;
-    let mut state = [0; 3];
-    (f.GetLongArrayRegion.unwrap())(env, owner, 0, 3, state.as_mut_ptr());
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
-        return 0;
-    }
-    capture_end(&state, rate, samples)
-}
+pub(crate) type SharedReference = Arc<Mutex<EchoReference>>;
 
 #[cfg(test)]
 mod tests {
