@@ -1,9 +1,12 @@
-//! Control/event framing and both AEAD counters. The Kotlin owner serializes use and destruction.
+// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
+
+use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, CHACHA20_POLY1305, NONCE_LEN};
+
 mod jni;
+#[cfg(test)]
+mod tests;
 
-use crate::protocols::crypto::{counter_nonce, StreamKey, TAG_LEN};
-
-const MAX_PAYLOAD: usize = 0x4000;
+const MAX_PAYLOAD: usize = 16 * 1024;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
@@ -18,199 +21,86 @@ pub struct Decrypted {
 }
 
 pub struct ControlCipher {
-    // Validate once, but preserve the old lazy error: an incomplete frame never uses its key.
-    read_key: Option<StreamKey>,
-    write_key: Option<StreamKey>,
+    read_key: Option<LessSafeKey>,
     read_counter: u64,
+    write_key: Option<LessSafeKey>,
     write_counter: u64,
+}
+
+fn frame_nonce(counter: u64) -> Nonce {
+    let mut bytes = [0; NONCE_LEN];
+    bytes[4..].copy_from_slice(&counter.to_le_bytes());
+    Nonce::assume_unique_for_key(bytes)
 }
 
 impl ControlCipher {
     pub fn new(read: &[u8], write: &[u8]) -> Self {
+        let bind = |bytes: &[u8]| {
+            UnboundKey::new(&CHACHA20_POLY1305, bytes)
+                .ok()
+                .map(LessSafeKey::new)
+        };
         Self {
-            read_key: StreamKey::new(read),
-            write_key: StreamKey::new(write),
+            read_key: bind(read),
             read_counter: 0,
+            write_key: bind(write),
             write_counter: 0,
         }
     }
 
-    pub fn decrypt(&mut self, buffer: &[u8]) -> Result<Decrypted, Error> {
-        let mut data = Vec::new();
-        let mut offset = 0;
-        while buffer.len() - offset >= 2 {
-            let length = u16::from_le_bytes([buffer[offset], buffer[offset + 1]]) as usize;
-            let frame_end = offset + 2 + length + TAG_LEN;
-            if buffer.len() < frame_end {
-                break;
-            }
-            let key = self.read_key.as_ref().ok_or(Error::InvalidKey)?;
-            let mut sealed = buffer[offset + 2..frame_end].to_vec();
-            let plain = key
-                .open(
-                    counter_nonce(self.read_counter),
-                    &buffer[offset..offset + 2],
-                    &mut sealed,
-                )
-                .ok_or(Error::AuthFailed)?;
-            data.extend_from_slice(&sealed[..plain]);
-            self.read_counter = self.read_counter.wrapping_add(1);
-            offset = frame_end;
-        }
-        Ok(Decrypted {
-            data,
-            consumed: offset,
-        })
-    }
-
     pub fn encrypt(&mut self, plain: &[u8]) -> Result<Vec<u8>, Error> {
         let key = self.write_key.as_ref().ok_or(Error::InvalidKey)?;
-        let mut data = Vec::new();
-        let mut offset = 0;
+        let frames = plain.chunks(MAX_PAYLOAD).len().max(1);
+        let overhead = 2 + CHACHA20_POLY1305.tag_len();
+        let mut wire = Vec::with_capacity(plain.len() + frames * overhead);
+        let mut remaining = plain;
+
+        // Even an empty write carries a length and an authentication tag.
         loop {
-            let end = (offset + MAX_PAYLOAD).min(plain.len());
-            let header = ((end - offset) as u16).to_le_bytes();
-            let sealed = key
-                .seal(
-                    counter_nonce(self.write_counter),
-                    &header,
-                    &plain[offset..end],
+            let (payload, rest) = remaining.split_at(remaining.len().min(MAX_PAYLOAD));
+            let header = (payload.len() as u16).to_le_bytes();
+            wire.extend_from_slice(&header);
+            let start = wire.len();
+            wire.extend_from_slice(payload);
+            let tag = key
+                .seal_in_place_separate_tag(
+                    frame_nonce(self.write_counter),
+                    Aad::from(header),
+                    &mut wire[start..],
                 )
-                .ok_or(Error::SealFailed)?;
-            data.extend_from_slice(&header);
-            data.extend_from_slice(&sealed);
+                .map_err(|_| Error::SealFailed)?;
+            wire.extend_from_slice(tag.as_ref());
             self.write_counter = self.write_counter.wrapping_add(1);
-            offset = end;
-            if offset == plain.len() {
-                break;
+            if rest.is_empty() {
+                return Ok(wire);
             }
-        }
-        Ok(data)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reference_vectors_match_across_subsequent_calls() {
-        // LIVI ts_vectors.json at 6ac88bab7351a39b0cffac20c5dcf92ca848319b; wire fixture only.
-        let mut owner = ControlCipher::new(&[1; 32], &[2; 32]);
-        let first = owner
-            .encrypt(&[vec![0x41; 16384], b"tail".to_vec()].concat())
-            .unwrap();
-        assert_eq!(first.len(), 16424);
-        let sha = ring::digest::digest(&ring::digest::SHA256, &first)
-            .as_ref()
-            .iter()
-            .map(|v| format!("{v:02x}"))
-            .collect::<String>();
-        assert_eq!(
-            sha,
-            "d9a80f2f38ddd9c2af5f3ac536cd481e4dcfa9dd38c87b6d400289ccfc8cabd2"
-        );
-        let second = owner.encrypt(b"second").unwrap();
-        assert_eq!(
-            second
-                .iter()
-                .map(|v| format!("{v:02x}"))
-                .collect::<String>(),
-            "0600f46717c443a865be9990d158e4679a8fd58f23a1a863"
-        );
-    }
-
-    #[test]
-    fn empty_and_chunked_frames_keep_independent_directions() {
-        let mut ours = ControlCipher::new(&[1; 32], &[2; 32]);
-        let mut theirs = ControlCipher::new(&[2; 32], &[1; 32]);
-        for length in [0, 1, 16384, 16385, 32768, 32769] {
-            let plain = vec![7; length];
-            let wire = ours.encrypt(&plain).unwrap();
-            assert_eq!(
-                wire.len(),
-                length + length.max(1).div_ceil(MAX_PAYLOAD) * 18
-            );
-            let result = theirs.decrypt(&wire).unwrap();
-            assert_eq!(result.data, plain);
-            assert_eq!(result.consumed, wire.len());
-            assert_eq!(
-                ours.decrypt(&theirs.encrypt(b"reply").unwrap())
-                    .unwrap()
-                    .data,
-                b"reply"
-            );
+            remaining = rest;
         }
     }
 
-    #[test]
-    fn every_incomplete_boundary_preserves_counter_and_successful_prefix() {
-        let mut encoder = ControlCipher::new(&[1; 32], &[1; 32]);
-        let first = encoder.encrypt(b"first").unwrap();
-        let second = encoder.encrypt(b"second").unwrap();
-        for split in 0..second.len() {
-            let mut decoder = ControlCipher::new(&[1; 32], &[1; 32]);
-            let result = decoder
-                .decrypt(&first[..split.min(first.len() - 1)])
-                .unwrap();
-            assert_eq!(result.consumed, 0);
-            let result = decoder
-                .decrypt(&[first.clone(), second[..split].to_vec()].concat())
-                .unwrap();
-            assert_eq!(result.data, b"first");
-            assert_eq!(result.consumed, first.len());
-            assert_eq!(decoder.decrypt(&second).unwrap().data, b"second");
+    pub fn decrypt(&mut self, buffer: &[u8]) -> Result<Decrypted, Error> {
+        let mut result = Decrypted {
+            data: Vec::new(),
+            consumed: 0,
+        };
+        while let Some((header, body)) = buffer[result.consumed..].split_first_chunk::<2>() {
+            let payload_len = usize::from(u16::from_le_bytes(*header));
+            let Some(sealed) = body.get(..payload_len + CHACHA20_POLY1305.tag_len()) else {
+                break;
+            };
+            let key = self.read_key.as_ref().ok_or(Error::InvalidKey)?;
+            let start = result.data.len();
+            result.data.extend_from_slice(sealed);
+            key.open_in_place(
+                frame_nonce(self.read_counter),
+                Aad::from(header),
+                &mut result.data[start..],
+            )
+            .map_err(|_| Error::AuthFailed)?;
+            result.data.truncate(start + payload_len);
+            result.consumed += header.len() + sealed.len();
+            self.read_counter = self.read_counter.wrapping_add(1);
         }
-    }
-
-    #[test]
-    fn decode_accepts_the_full_unsigned_16bit_length() {
-        let header = u16::MAX.to_le_bytes();
-        let sealed = StreamKey::new(&[7; 32])
-            .unwrap()
-            .seal(counter_nonce(0), &header, &vec![9; 65535])
-            .unwrap();
-        let wire = [header.to_vec(), sealed].concat();
-        let mut decoder = ControlCipher::new(&[7; 32], &[0; 32]);
-        assert_eq!(decoder.decrypt(&wire).unwrap().data, vec![9; 65535]);
-    }
-
-    #[test]
-    fn a_failure_keeps_the_counter_progress_of_preceding_successful_frames() {
-        let mut encoder = ControlCipher::new(&[3; 32], &[3; 32]);
-        let first = encoder.encrypt(b"first").unwrap();
-        let second = encoder.encrypt(b"second").unwrap();
-        let mut bad = second.clone();
-        *bad.last_mut().unwrap() ^= 1;
-        let mut decoder = ControlCipher::new(&[3; 32], &[3; 32]);
-        assert!(matches!(
-            decoder.decrypt(&[first, bad].concat()),
-            Err(Error::AuthFailed)
-        ));
-        assert_eq!(decoder.read_counter, 1);
-        assert_eq!(decoder.decrypt(&second).unwrap().data, b"second");
-    }
-
-    #[test]
-    fn counters_wrap_with_the_same_little_endian_nonce_as_kotlin_long() {
-        let mut ours = ControlCipher::new(&[5; 32], &[5; 32]);
-        ours.read_counter = u64::MAX;
-        ours.write_counter = u64::MAX;
-        let first = ours.encrypt(b"last").unwrap();
-        assert_eq!(ours.write_counter, 0);
-        assert_eq!(ours.decrypt(&first).unwrap().data, b"last");
-        assert_eq!(ours.read_counter, 0);
-        let second = ours.encrypt(b"first").unwrap();
-        assert_eq!(ours.decrypt(&second).unwrap().data, b"first");
-    }
-
-    #[test]
-    fn bad_key_errors_remain_lazy_and_direction_specific() {
-        let mut owner = ControlCipher::new(&[1; 31], &[2; 32]);
-        assert_eq!(owner.decrypt(&[0, 0]).unwrap().consumed, 0);
-        assert!(matches!(owner.decrypt(&[0; 18]), Err(Error::InvalidKey)));
-        assert!(owner.encrypt(b"valid write").is_ok());
-        let mut owner = ControlCipher::new(&[1; 32], &[]);
-        assert_eq!(owner.encrypt(&[]), Err(Error::InvalidKey));
+        Ok(result)
     }
 }

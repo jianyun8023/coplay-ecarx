@@ -19,6 +19,32 @@ class ControlCipherTest {
     private fun owner(read: ByteArray = key, write: ByteArray = key) = ControlCipher(read, write).also { owners.add(it) }
     @After fun closeOwners() { owners.forEach { it.close() } }
 
+    @Test fun changingTheCallersKeyArraysDoesNotChangeEitherDirection() {
+        val read = ByteArray(32) { it.toByte() }
+        val write = ByteArray(32) { (it + 32).toByte() }
+        val peer = owner(write.copyOf(), read.copyOf())
+        val cipher = owner(read, write)
+        read.fill(0)
+        write.fill(0)
+
+        val request = byteArrayOf(1, 2)
+        val reply = byteArrayOf(3, 4)
+        assertArrayEquals(request, cipher.decrypt(peer.encrypt(request)).data)
+        assertArrayEquals(reply, peer.decrypt(cipher.encrypt(reply)).data)
+    }
+
+    @Test fun rtspAndDirectDecryptionAdvanceTheSameReadCounter() {
+        val sender = owner()
+        val receiver = owner()
+        val request = "OPTIONS * RTSP/1.0\r\n\r\n".toByteArray()
+        assertArrayEquals(byteArrayOf(1), receiver.decrypt(sender.encrypt(byteArrayOf(1))).data)
+        RtspInput().use { input ->
+            val wire = sender.encrypt(request)
+            assertEquals("OPTIONS", input.read(wire, wire.size, receiver).single().method)
+        }
+        assertArrayEquals(byteArrayOf(2), receiver.decrypt(sender.encrypt(byteArrayOf(2))).data)
+    }
+
     @Test fun emptySingleAndMultipleFramesRoundTrip() {
         for (size in listOf(0, 1, 0x4000, 0x4001, 0x8001)) {
             val plain = ByteArray(size) { it.toByte() }

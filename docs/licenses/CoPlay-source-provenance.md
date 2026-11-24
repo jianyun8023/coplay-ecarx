@@ -91,10 +91,20 @@ bplist 新编码器在同一输出缓冲中回填对象引用，JNI 用明确的
 
 九个新实现提供 `GPL-3.0-only OR LicenseRef-CoPlay-Commercial`。两个 Rust owner 原有的 12 条 bplist 与 4 条 RTSP 测试移至各自 `tests.rs`，保留测试正文及原 GPL 来源；其中 LIVI 黄金向量继续保留固定版本及署名。旧 Kotlin 参考算法和其他测试亦不纳入商业清单。测试用于检验兼容，不是生产实现来源，也不因独立替换而获得商业重许可。
 
-此次清单不包含 `ControlCipher`、其他协议/会话/媒体 owner、平台公共实现、第三方依赖或整个 Rust 接收器。所有旧版本的归属和已授予权利继续保留。
+该批 bplist/RTSP 替换不包含 `ControlCipher`；其后续处理见下一节。其他协议/会话/媒体 owner、平台公共实现、第三方依赖或整个 Rust 接收器不在该批范围。所有旧版本的归属和已授予权利继续保留。
+
+## ControlCipher
+
+以 `66b338c4c774d852c188e1ae3bd6a9af4aec3658` 为基线，独立替换 `native/src/protocols/control_cipher/{mod,jni}.rs` 以及共享 Kotlin 的 `ControlCipher.kt`、`NativeControlCipher.kt`。旧 Rust owner 由 `c5c3952e` 承接 Kotlin 实现，换语言或现有依赖的宽松许可不能替代其来源处理。
+
+审查者读取旧目标、调用方及测试后提供帧格式、API、异常、计数推进和关闭同步契约。两个实现代理未读取旧目标正文、历史、差异或旧 Kotlin 参考算法。核心实现者读过非目标 `protocols::crypto` 的包装 API 与正文；新核心根据契约与 ring 公共 API 独立编写，直接依赖已经声明的 ring，不调用或复制该包装。JNI 直接使用 jni-sys；Kotlin 保留核心可用性检查与既有 RTSP 入口。必要的接口声明、协议字节、nonce 布局和状态行为不被主张为新表达。此流程不是经认证的净室审查，组合接收器不因此获得闭源许可。
+
+Rust owner 独占两方向预绑定密钥与计数，在本次调用的输出缓冲中就地完成 AEAD；只在单帧成功后推进该方向计数。接收不完整帧保持零消费，错误不返回本次部分明文，但此前已成功帧的计数保留。Kotlin 的同一对象 monitor 保护读、写、RTSP 借用和幂等关闭；不增加注册中心、全局锁、策略框架或另一套会话状态。
+
+四个新文件提供 `GPL-3.0-only OR LicenseRef-CoPlay-Commercial`。原有七项 Rust 测试移到 `control_cipher/tests.rs`，仅显式补入测试 fixture 所需依赖，保留原断言、GPL 与 LIVI 向量署名；原 Kotlin 参考及其测试也不在商业清单。`protocols::crypto`、配对、会话及平台其他 owner、ring/jni-sys 自身均保留各自来源和许可，先前版本的授权不撤销。
 
 ## 范围边界
 
-完整清单现为 81 个路径：67 个 Kotlin 文件、4 个 Rust 文件、2 个 HTML 页面、3 个 C 文件、1 个 C 头文件、2 个 NDK 构建文件及 2 个本地品牌矢量。该数量只覆盖已逐项处理的清单，不能用于推导整个 UI 或 APK 已脱离上游许可。其他未列入清单的 Kotlin/JNI 调用方、会话 owner、Rust 接收核心和协议移植、厂商声明及其他素材仍需按各自来源处理。不能通过查找不到 AGPL 文件头来认定这些问题消失。
+完整清单现为 85 个路径：69 个 Kotlin 文件、6 个 Rust 文件、2 个 HTML 页面、3 个 C 文件、1 个 C 头文件、2 个 NDK 构建文件及 2 个本地品牌矢量。该数量只覆盖已逐项处理的清单，不能用于推导整个 UI 或 APK 已脱离上游许可。其他未列入清单的 Kotlin/JNI 调用方、会话 owner、Rust 接收核心和协议移植、厂商声明及其他素材仍需按各自来源处理。不能通过查找不到 AGPL 文件头来认定这些问题消失。
 
 保留 GPL/AGPL 全文、原项目归属和现有源码交付说明；先前授予的开源使用权不被撤销。商业选项不向第三方自动授予许可，亦不向任何上游贡献者主张权利。

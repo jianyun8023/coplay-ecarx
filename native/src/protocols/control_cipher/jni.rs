@@ -1,172 +1,181 @@
-//! Synchronous boundary: ControlCipher holds its monitor across every handle use and destruction.
+// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
+
 use super::{ControlCipher, Error};
-use crate::platform::jvm::Env;
-use jni_sys::{jbyteArray, jclass, jint, jlong, jobject, jvalue, JNIEnv};
+use jni_sys::{jbyteArray, jclass, jint, jlong, jobject, jvalue, JNIEnv, JNINativeInterface_};
 use std::{ffi::CStr, ptr::null_mut};
 
-unsafe fn throw(env: *mut JNIEnv, class: &CStr, message: &CStr) {
-    let f = &**env;
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
-        return;
-    }
-    let class = (f.FindClass.unwrap())(env, class.as_ptr());
-    if !class.is_null() {
-        (f.ThrowNew.unwrap())(env, class, message.as_ptr());
-    }
-}
+struct Jni(*mut JNIEnv);
 
-unsafe fn error(env: *mut JNIEnv, error: Error) {
-    match error {
-        Error::AuthFailed => throw(
-            env,
-            c"javax/crypto/AEADBadTagException",
-            c"ChaCha20-Poly1305 tag mismatch",
-        ),
-        Error::InvalidKey => throw(
-            env,
-            c"java/lang/IllegalArgumentException",
-            c"ChaCha20Poly1305 key must be 256 bits",
-        ),
-        Error::SealFailed => throw(
-            env,
-            c"java/lang/IllegalStateException",
-            c"ChaCha20-Poly1305 encryption failed",
-        ),
+impl Jni {
+    // Only entered with the environment supplied by the JVM on this calling thread.
+    fn functions(&self) -> &JNINativeInterface_ {
+        unsafe { &**self.0 }
     }
-}
 
-unsafe fn input(env: *mut JNIEnv, array: jbyteArray) -> Option<Vec<u8>> {
-    let f = &**env;
-    let mut bytes = vec![0; Env(env).array_len(array)];
-    (f.GetByteArrayRegion.unwrap())(
-        env,
-        array,
-        0,
-        bytes.len() as jint,
-        bytes.as_mut_ptr() as *mut i8,
-    );
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
-        None
-    } else {
-        Some(bytes)
+    fn exception_pending(&self) -> bool {
+        unsafe { (self.functions().ExceptionCheck.unwrap())(self.0) != 0 }
     }
-}
 
-unsafe fn bytes(env: *mut JNIEnv, bytes: &[u8]) -> Option<jbyteArray> {
-    let f = &**env;
-    let array = (f.NewByteArray.unwrap())(env, bytes.len() as jint);
-    if array.is_null() {
-        return None;
+    fn throw(&self, class_name: &CStr, message: &CStr) {
+        if self.exception_pending() {
+            return;
+        }
+
+        let jni = self.functions();
+        unsafe {
+            let class = (jni.FindClass.unwrap())(self.0, class_name.as_ptr());
+            if !class.is_null() {
+                (jni.ThrowNew.unwrap())(self.0, class, message.as_ptr());
+            }
+        }
     }
-    (f.SetByteArrayRegion.unwrap())(
-        env,
-        array,
-        0,
-        bytes.len() as jint,
-        bytes.as_ptr() as *const i8,
-    );
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
-        None
-    } else {
-        Some(array)
+
+    fn cipher_result<T>(&self, result: Result<T, Error>) -> Option<T> {
+        result
+            .map_err(|error| {
+                let (class, message) = match error {
+                    Error::InvalidKey => (
+                        c"java/lang/IllegalArgumentException",
+                        c"ChaCha20Poly1305 key must be 256 bits",
+                    ),
+                    Error::AuthFailed => (
+                        c"javax/crypto/AEADBadTagException",
+                        c"ChaCha20-Poly1305 tag mismatch",
+                    ),
+                    Error::SealFailed => (
+                        c"java/lang/IllegalStateException",
+                        c"ChaCha20-Poly1305 encryption failed",
+                    ),
+                };
+                self.throw(class, message);
+            })
+            .ok()
+    }
+
+    unsafe fn read_bytes(&self, array: jbyteArray) -> Option<Vec<u8>> {
+        if array.is_null() {
+            self.throw(
+                c"java/lang/IllegalArgumentException",
+                c"ControlCipher byte array is null",
+            );
+            return None;
+        }
+
+        let jni = self.functions();
+        let size = unsafe { (jni.GetArrayLength.unwrap())(self.0, array) };
+        let mut bytes = vec![0; size as usize];
+        unsafe {
+            (jni.GetByteArrayRegion.unwrap())(self.0, array, 0, size, bytes.as_mut_ptr().cast());
+        }
+        (!self.exception_pending()).then_some(bytes)
+    }
+
+    fn write_bytes(&self, bytes: &[u8]) -> Option<jbyteArray> {
+        let Ok(size) = jint::try_from(bytes.len()) else {
+            self.throw(
+                c"java/lang/OutOfMemoryError",
+                c"ControlCipher output is too large for a byte array",
+            );
+            return None;
+        };
+        let jni = self.functions();
+        let array = unsafe { (jni.NewByteArray.unwrap())(self.0, size) };
+        if array.is_null() {
+            return None;
+        }
+        unsafe {
+            (jni.SetByteArrayRegion.unwrap())(self.0, array, 0, size, bytes.as_ptr().cast());
+        }
+        (!self.exception_pending()).then_some(array)
     }
 }
 
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeControlCipher_create(
     env: *mut JNIEnv,
-    _class: jclass,
-    read: jbyteArray,
-    write: jbyteArray,
+    _: jclass,
+    read_key: jbyteArray,
+    write_key: jbyteArray,
 ) -> jlong {
-    let result = (|| -> Option<jlong> {
-        let read = input(env, read)?;
-        let write = input(env, write)?;
-        Some(Box::into_raw(Box::new(ControlCipher::new(&read, &write))) as jlong)
-    })();
-    result.unwrap_or(0)
+    let jni = Jni(env);
+    let Some(read) = (unsafe { jni.read_bytes(read_key) }) else {
+        return 0;
+    };
+    let Some(write) = (unsafe { jni.read_bytes(write_key) }) else {
+        return 0;
+    };
+    Box::into_raw(Box::new(ControlCipher::new(&read, &write))) as jlong
 }
 
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeControlCipher_encrypt(
     env: *mut JNIEnv,
-    _class: jclass,
+    _: jclass,
     handle: jlong,
-    plain: jbyteArray,
+    plaintext: jbyteArray,
 ) -> jbyteArray {
-    let Some(plain) = input(env, plain) else {
-        return null_mut();
+    let jni = Jni(env);
+    let result = || {
+        let plain = unsafe { jni.read_bytes(plaintext) }?;
+        // The Kotlin cipher monitor guards every access to this live owner.
+        let cipher = unsafe { &mut *(handle as *mut ControlCipher) };
+        let wire = jni.cipher_result(cipher.encrypt(&plain))?;
+        jni.write_bytes(&wire)
     };
-    match (&mut *(handle as *mut ControlCipher)).encrypt(&plain) {
-        Ok(sealed) => bytes(env, &sealed).unwrap_or(null_mut()),
-        Err(failure) => {
-            error(env, failure);
-            null_mut()
-        }
-    }
+    result().unwrap_or(null_mut())
 }
 
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeControlCipher_decrypt(
     env: *mut JNIEnv,
-    _class: jclass,
+    _: jclass,
     handle: jlong,
     buffer: jbyteArray,
 ) -> jobject {
-    let Some(input) = input(env, buffer) else {
-        return null_mut();
-    };
-    let decrypted = match (&mut *(handle as *mut ControlCipher)).decrypt(&input) {
-        Ok(decrypted) => decrypted,
-        Err(failure) => {
-            error(env, failure);
-            return null_mut();
-        }
-    };
-    let f = &**env;
-    if (f.PushLocalFrame.unwrap())(env, 8) < 0 {
-        return null_mut();
-    }
-    let result = (|| -> Option<jobject> {
-        let class = (f.FindClass.unwrap())(
-            env,
-            c"run/jianyun/coplay/airplay/ControlCipher$Decrypted".as_ptr(),
-        );
+    let jni = Jni(env);
+    let result = || {
+        let wire = unsafe { jni.read_bytes(buffer) }?;
+        let cipher = unsafe { &mut *(handle as *mut ControlCipher) };
+        let decrypted = jni.cipher_result(cipher.decrypt(&wire))?;
+
+        // The JVM releases the DTO class and array locals on return from this native call.
+        let calls = jni.functions();
+        let class = unsafe {
+            (calls.FindClass.unwrap())(
+                env,
+                c"run/jianyun/coplay/airplay/ControlCipher$Decrypted".as_ptr(),
+            )
+        };
         if class.is_null() {
             return None;
         }
-        let init = (f.GetMethodID.unwrap())(env, class, c"<init>".as_ptr(), c"([B[B)V".as_ptr());
+        let init = unsafe {
+            (calls.GetMethodID.unwrap())(env, class, c"<init>".as_ptr(), c"([B[B)V".as_ptr())
+        };
         if init.is_null() {
             return None;
         }
+        let data = jni.write_bytes(&decrypted.data)?;
         let rest = if decrypted.consumed == 0 {
             buffer
         } else {
-            bytes(env, &input[decrypted.consumed..])?
+            jni.write_bytes(&wire[decrypted.consumed..])?
         };
-        let args = [
-            jvalue {
-                l: bytes(env, &decrypted.data)?,
-            },
-            jvalue { l: rest },
-        ];
-        let object = (f.NewObjectA.unwrap())(env, class, init, args.as_ptr());
-        if (f.ExceptionCheck.unwrap())(env) != 0 {
-            None
-        } else {
-            (!object.is_null()).then_some(object)
-        }
-    })();
-    (f.PopLocalFrame.unwrap())(env, result.unwrap_or(null_mut()))
+        let fields = [jvalue { l: data }, jvalue { l: rest }];
+        let object = unsafe { (calls.NewObjectA.unwrap())(env, class, init, fields.as_ptr()) };
+        (!jni.exception_pending()).then_some(object)
+    };
+    result().unwrap_or(null_mut())
 }
 
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeControlCipher_destroy(
-    _env: *mut JNIEnv,
-    _class: jclass,
+    _: *mut JNIEnv,
+    _: jclass,
     handle: jlong,
 ) {
     if handle != 0 {
-        drop(Box::from_raw(handle as *mut ControlCipher));
+        // The Kotlin close method can give up this Box only once, excluding all borrows.
+        unsafe { drop(Box::from_raw(handle as *mut ControlCipher)) };
     }
 }

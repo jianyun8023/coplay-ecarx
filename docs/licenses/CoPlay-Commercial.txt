@@ -93,10 +93,14 @@ mobile/src/main/assets/settings-backup.html
 mobile/src/main/assets/settings-code.html
 native/src/protocols/bplist/mod.rs
 native/src/protocols/bplist/jni.rs
+native/src/protocols/control_cipher/mod.rs
+native/src/protocols/control_cipher/jni.rs
 native/src/protocols/rtsp/mod.rs
 native/src/protocols/rtsp/jni.rs
 shared/src/main/kotlin/run/jianyun/coplay/airplay/BplistCodec.kt
+shared/src/main/kotlin/run/jianyun/coplay/airplay/ControlCipher.kt
 shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeBplist.kt
+shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeControlCipher.kt
 shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeRtsp.kt
 shared/src/main/kotlin/run/jianyun/coplay/airplay/RtspInput.kt
 shared/src/main/kotlin/run/jianyun/coplay/airplay/RtspMessage.kt
@@ -185,6 +189,17 @@ Source history and scope:
   previous implementations. Required names, defaults, resource associations and
   observable behavior remain compatible. Differences in syntax or arrangement
   are not the basis of the licensing claim. See CoPlay-source-provenance.md.
+
+- A later batch independently replaced the two ControlCipher Rust files and
+  two Kotlin facades listed above from reviewed functional contracts and public
+  APIs. Implementers did not read the replaced target bodies or history. The
+  core implementer inspected the existing crypto wrapper API and body; the new
+  owner instead uses ring directly and does not copy or relicense that wrapper.
+  Reviewers had read the old targets and checked compatibility. Original Rust
+  tests and LIVI vectors remain GPL test material, outside this option. Necessary
+  frame bytes, signatures, counters and lifecycle behavior are not claimed as
+  new expression. Other crypto, pairing, session and platform implementations
+  retain their own terms; this is not certified clean-room or whole-app clearance.
 
 Later additions to these files must have compatible rights. This notice is not
 a grant from any upstream author and does not certify the entire application.

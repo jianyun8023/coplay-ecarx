@@ -1,6 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
+
 package run.jianyun.coplay.airplay
 
-/** ControlCipher serializes access and destroys its sole native owner on close. */
 internal object NativeControlCipher {
     @JvmStatic external fun create(readKey: ByteArray, writeKey: ByteArray): Long
     @JvmStatic external fun encrypt(handle: Long, plaintext: ByteArray): ByteArray

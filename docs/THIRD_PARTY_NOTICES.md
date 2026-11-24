@@ -12,7 +12,7 @@ Upstream credits [LIVI](https://github.com/f-io/LIVI) and [Showcase](https://git
 
 Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
-The bplist, control-cipher, HID and pair-verify primitive tests reuse LIVI's protocol golden-vector data at revision `6ac88bab7351a39b0cffac20c5dcf92ca848319b`; the RTSP standard response cases were compared with the same revision. The control-cipher, HID and pair-verify implementations retain their Kotlin-port provenance; bplist and RTSP replacements are recorded below. Pair-verify reuses HKDF, Ed25519, labelled ChaCha and TLV8 vectors, not a complete handshake transcript. LIVI is GPL-3.0-or-later, with the attribution requirement in its [NOTICE](https://github.com/f-io/LIVI/blob/6ac88bab7351a39b0cffac20c5dcf92ca848319b/NOTICE). This notice is also packaged in the app's open-source notices.
+The bplist, control-cipher, HID and pair-verify primitive tests reuse LIVI's protocol golden-vector data at revision `6ac88bab7351a39b0cffac20c5dcf92ca848319b`; the RTSP standard response cases were compared with the same revision. The HID and pair-verify implementations retain their Kotlin-port provenance; bplist, RTSP and ControlCipher replacements are recorded below. Pair-verify reuses HKDF, Ed25519, labelled ChaCha and TLV8 vectors, not a complete handshake transcript. LIVI is GPL-3.0-or-later, with the attribution requirement in its [NOTICE](https://github.com/f-io/LIVI/blob/6ac88bab7351a39b0cffac20c5dcf92ca848319b/NOTICE). This notice is also packaged in the app's open-source notices.
 
 The bplist and RTSP Rust codec/JNI implementations and their five Kotlin
 facade/reader files were independently replaced from reviewed functional
@@ -23,7 +23,20 @@ replaced target bodies or history; reviewers did and checked compatibility.
 This process record is not certified clean-room or whole-application clearance.
 The retained `native/src/protocols/{bplist,rtsp}/tests.rs`, Kotlin test references
 and LIVI vectors remain outside the commercial scope, with their original terms
-and attribution. ControlCipher and other called owners retain their own provenance.
+and attribution. Called owners retain their own provenance.
+
+The later ControlCipher replacement covers exactly
+`native/src/protocols/control_cipher/{mod,jni}.rs` and
+`shared/src/main/kotlin/run/jianyun/coplay/airplay/{ControlCipher,NativeControlCipher}.kt`.
+Its implementers used reviewed behavior contracts and public APIs without reading
+the replaced target bodies or history. The core implementer also inspected the
+existing crypto wrapper API and body; the new owner uses ring directly and does
+not call or relicense that wrapper. The JNI boundary uses jni-sys directly.
+These four paths offer the same scoped GPL/commercial alternative. The original
+seven Rust tests remain in `control_cipher/tests.rs`, with their original GPL
+terms and LIVI attribution; Kotlin reference algorithms remain test-only and
+outside this option. Other crypto, pairing, session and platform owners are not
+included. See the [source provenance record](licenses/CoPlay-source-provenance.md#controlcipher).
 
 ## Home and settings UI
 
@@ -59,8 +72,8 @@ setup and page controllers, both phone HTML pages, and the two C auxiliary libra
 and their NDK declarations. A subsequent batch replaced CarPlayHostActivity and
 eleven dashboard controllers/renderers/dialog builders from reviewed behavior
 contracts, preserving local UI components and existing platform/session owners.
-Together with the protocol replacements, the explicit scope now lists 81 paths:
-67 Kotlin files, four Rust files, two HTML pages, three C files, one C header,
+Together with the protocol replacements, the explicit scope now lists 85 paths:
+69 Kotlin files, six Rust files, two HTML pages, three C files, one C header,
 two NDK build files and two local brand vectors.
 Compatible identifiers and declarations retain their recorded lineage;
 see [the source provenance record](licenses/CoPlay-source-provenance.md). This
@@ -72,7 +85,7 @@ or treat every new file as independent merely because it was added locally.
 The original source files explicitly listed in
 [CoPlay-Commercial.txt](licenses/CoPlay-Commercial.txt) offer
 `AGPL-3.0-only OR LicenseRef-CoPlay-Commercial` (CarPlayHostActivity, AppDialogs,
-the nine bplist/RTSP source files and the two brand vectors retain `GPL-3.0-only`
+the thirteen bplist/RTSP/ControlCipher source files and the two brand vectors retain `GPL-3.0-only`
 as their open-source alternative), based on the maintainer's rights
 confirmation, source-history review and the recorded replacement process. The commercial option covers only those
 files, not their dependencies or unlisted referenced assets. Existing open-source grants
@@ -162,7 +175,7 @@ Concentus uses the Opus BSD-style license. The full copyright notices, redistrib
 
 ## Media data plane (ring)
 
-The CarPlay screen and audio streams are received and opened in `libcarplay_media.so`, with ChaCha20-Poly1305 from [ring 0.17.14](https://github.com/briansmith/ring)
+The CarPlay control, event, screen and audio streams use ChaCha20-Poly1305 in `libcarplay_media.so` from [ring 0.17.14](https://github.com/briansmith/ring)
 by Brian Smith, which carries ChaCha20 and Poly1305 assembly from Google's [BoringSSL](https://boringssl.googlesource.com/boringssl)
 and, through it, OpenSSL. They are compiled with this repository's `carplay-media` crate into `libcarplay_media.so`, built and verified from current source via `scripts/check_rust_android_native.sh` (ARM64 default; ARMv7 and x86_64 are opt-in local targets). The crate also links jni-sys, libc, cfg-if
 and getrandom, each dual-licensed MIT or Apache-2.0.

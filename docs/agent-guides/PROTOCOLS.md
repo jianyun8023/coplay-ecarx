@@ -25,6 +25,17 @@ existing cipher's counter rules. Stateless parsing still returns the exact
 unfinished suffix, and the Unicode `header` formatter remains available to
 AirPlay control commands. Keep these responsibilities in the current owners.
 
+ControlCipher directly uses ring for control/event AEAD; its two pre-bound keys
+and wrapping counters stay in that owner. Reuse each operation's output buffer
+for per-frame crypto rather than adding per-frame buffers or another crypto
+wrapper. Read-key rejection occurs only once a complete frame exists; successful
+frames commit their counters even if a later frame or JNI result construction
+fails. Do not return partial plaintext on authentication failure. The caller owns
+the unfinished suffix; JNI returns the original input array when nothing was
+consumed. Keep encrypt, decrypt, RTSP borrowing and close under the same Kotlin
+monitor, with zero handle representing closed. Do not add a second closed flag
+or move session/socket lifetime into the cipher.
+
 ## Pairing and authentication
 
 - Rust `protocols::pair_verify` owns the complete M1/M2/M3/M4 handshake, ephemeral/shared/encryption keys, verification result and control keys. `PairVerify` serializes all handle use and close; `AirPlaySession` closes it after transport teardown. Kotlin supplies the live PairingStore lookup and platform UTF-8 conversion. Keep the lookup callback, PairingStore class name and ControlKeys constructor R8 rules. Preserve partial M1 commits, prior verified keys across new/failed handshakes, raw transcripts with first-32-byte crypto keys, and BC 1.79's canonical/low-order Ed25519 rejection boundary. Rust `protocols::pair_setup` owns the full SRP/M1–M6 exchange and proof/signature state. Kotlin retains platform PairingStore callbacks, identity storage and JCA hardware-key actions; Rust owns crypto primitives and MFi DER/raw conversion. Preserve save-before-sign ordering and close/reentry behavior. `num-bigint` modular exponentiation remains variable-time, matching the former BigInteger boundary; do not describe it as constant-time. BC is an independent test oracle, not a production provider.

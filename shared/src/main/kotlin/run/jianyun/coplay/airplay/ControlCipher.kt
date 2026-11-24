@@ -1,39 +1,38 @@
+// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
+
 package run.jianyun.coplay.airplay
 
-/**
- * ChaCha20-Poly1305 framing for the CarPlay control channel.
- *
- * Each frame is [2-byte little-endian ciphertext length][ciphertext][16-byte tag]; the length
- * header is the AEAD associated data and each direction uses an 8-byte little-endian nonce
- * counter plus its own key.
- */
-class ControlCipher(readKey: ByteArray, writeKey: ByteArray) : java.io.Closeable {
+import java.io.Closeable
+
+class ControlCipher(readKey: ByteArray, writeKey: ByteArray) : Closeable {
     data class Decrypted(val data: ByteArray, val rest: ByteArray)
 
-    init { NativeMedia.requireAvailable() }
+    init {
+        NativeMedia.requireAvailable()
+    }
 
     private var handle = NativeControlCipher.create(readKey, writeKey).also { check(it != 0L) }
-    private var closed = false
 
-    @Synchronized fun decrypt(buffer: ByteArray): Decrypted {
-        check(!closed) { "ControlCipher is closed" }
-        return NativeControlCipher.decrypt(handle, buffer)
-    }
+    @Synchronized
+    fun encrypt(plaintext: ByteArray): ByteArray = NativeControlCipher.encrypt(openHandle(), plaintext)
 
-    @Synchronized internal fun readRtsp(input: Long, buffer: ByteArray, count: Int): RtspMessage.Parsed {
-        check(!closed) { "ControlCipher is closed" }
-        return NativeRtsp.inputFeed(input, buffer, count, handle)
-    }
+    @Synchronized
+    fun decrypt(buffer: ByteArray): Decrypted = NativeControlCipher.decrypt(openHandle(), buffer)
 
-    @Synchronized fun encrypt(plaintext: ByteArray): ByteArray {
-        check(!closed) { "ControlCipher is closed" }
-        return NativeControlCipher.encrypt(handle, plaintext)
-    }
+    @Synchronized
+    internal fun readRtsp(input: Long, buffer: ByteArray, count: Int): RtspMessage.Parsed =
+        NativeRtsp.inputFeed(input, buffer, count, openHandle())
 
-    @Synchronized override fun close() {
-        if (closed) return
+    @Synchronized
+    override fun close() {
+        if (handle == 0L) return
         NativeControlCipher.destroy(handle)
         handle = 0L
-        closed = true
+    }
+
+    // Callers hold this instance's monitor until their native operation returns.
+    private fun openHandle(): Long {
+        check(handle != 0L) { "ControlCipher is closed" }
+        return handle
     }
 }

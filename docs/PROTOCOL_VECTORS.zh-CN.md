@@ -22,6 +22,8 @@
 
 bplist/RTSP 独立替换后，既有 Rust 测试分别保留在 `native/src/protocols/bplist/tests.rs` 和 `native/src/protocols/rtsp/tests.rs`，通过 `#[cfg(test)]` 引入。原测试与 LIVI 向量不在生产源码的商业选项中，保持原许可及署名；实现来源与限定范围见[来源记录](licenses/CoPlay-source-provenance.md#bplist-与-rtsp)。
 
+ControlCipher 独立替换同样将原七项 Rust 测试保留在 `native/src/protocols/control_cipher/tests.rs`，只用于测试构建。LIVI 黄金字节与原断言不纳入新生产实现的商业选项，原 Kotlin 参考仍为 GPL 测试材料；过程见[ControlCipher 来源记录](licenses/CoPlay-source-provenance.md#controlcipher)。
+
 ## 2. 当前向量登记
 
 | 协议 | 向量 | 预期 | Kotlin 测试 | Rust 测试 | 设备 parity |
