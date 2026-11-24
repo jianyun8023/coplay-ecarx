@@ -1,8 +1,8 @@
 //! NCM engine JNI entry points. Engine policy and state remain in `crate::transport::ncm`.
 
+use super::ncm_engine::{self as engine, duplicate_inputs};
 use crate::platform::jvm::Env;
 use crate::platform::stream::Callbacks;
-use crate::transport::ncm::engine::{self, duplicate_inputs};
 use jni_sys::{jbyteArray, jclass, jint, jlong, jobject, jstring, JNIEnv};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 

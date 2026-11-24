@@ -1,11 +1,7 @@
 //! Wired CarPlay NTB16 framing, Ethernet/IPv6 routing, reassembly and traffic counters.
 
-#[cfg(any(target_os = "android", target_os = "linux"))]
-pub mod engine;
-
 // Keep the bulk decision paths testable on hosts without usbdevfs/eventfd.
-#[cfg(any(test, target_os = "android", target_os = "linux"))]
-mod bulk_io;
+pub(crate) mod bulk_io;
 
 use std::collections::{HashMap, VecDeque};
 

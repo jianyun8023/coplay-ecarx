@@ -1,5 +1,10 @@
 //! Local bulk completion policy. Closures inject the existing syscall/close boundaries in tests;
 //! they do not model a new transport or cancellation mechanism.
+//!
+//! The callers live in the platform NCM data plane (`platform::transport::ncm_engine`), which is
+//! compiled only on Android/Linux; the module stays unconditional so its tests keep running on the
+//! host, where the non-test lib build has no caller.
+#![allow(dead_code)]
 
 use std::io::{self, ErrorKind};
 
@@ -10,7 +15,7 @@ const NOT_READY_WRITE_TIMEOUT_MS: u32 = 20;
 /// None means close won. EINTR/timeout issue another IN request, not a replay of lost bytes.
 /// Err provides no valid byte count, so never feed that buffer to the NTB reassembler. Whether
 /// the kernel consumed unreported bytes on EINTR is 待平台确认; existing resync handles later data.
-pub(super) fn read_bulk(
+pub(crate) fn read_bulk(
     buffer: &mut [u8],
     mut closed: impl FnMut() -> bool,
     mut transfer: impl FnMut(&mut [u8]) -> io::Result<usize>,
@@ -34,7 +39,7 @@ pub(super) fn read_bulk(
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum WriteOutcome {
+pub(crate) enum WriteOutcome {
     Sent,
     Dropped,
     Closed,
@@ -46,7 +51,7 @@ pub(super) enum WriteOutcome {
 /// Dropping may lose a frame; sequence gaps at the peer can reflect that loss, not extra increments.
 /// Close is checked before admission and after completion, including errors. An already admitted
 /// synchronous ioctl may finish during stop; these checks do not promise atomic kernel cancellation.
-pub(super) fn write_ntb(
+pub(crate) fn write_ntb(
     block: &mut [u8],
     sequence: &mut u16,
     opened: bool,
