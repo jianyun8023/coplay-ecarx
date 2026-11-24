@@ -1,5 +1,6 @@
 use crate::vehicle::wheel_keys::{
-    press_decision, siri_step, MIN_DOUBLE_PRESS_GAP_MILLIS, REPEAT_GAP_MILLIS,
+    press_decision, siri_step, PressDecision, PressDisposition, SiriEvent, SiriOutcome,
+    SiriSnapshot, MIN_DOUBLE_PRESS_GAP_MILLIS, REPEAT_GAP_MILLIS,
 };
 use jni_sys::{jboolean, jclass, jint, jlong, jlongArray, JNIEnv};
 use std::ptr::null_mut;
@@ -15,7 +16,7 @@ unsafe fn invalid(env: *mut JNIEnv) {
     }
 }
 
-unsafe fn read(env: *mut JNIEnv, token: jlongArray) -> Option<[i64; 3]> {
+unsafe fn read(env: *mut JNIEnv, token: jlongArray) -> Option<SiriSnapshot> {
     let f = &**env;
     if token.is_null() || (f.GetArrayLength.unwrap())(env, token) != 3 {
         invalid(env);
@@ -26,11 +27,36 @@ unsafe fn read(env: *mut JNIEnv, token: jlongArray) -> Option<[i64; 3]> {
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         None
     } else {
-        Some(words)
+        let outcome = match words[2] {
+            0 => SiriOutcome::Ignored,
+            1 => SiriOutcome::Consumed,
+            2 => SiriOutcome::DoublePress,
+            _ => {
+                invalid(env);
+                return None;
+            }
+        };
+        Some(SiriSnapshot {
+            last_press_millis: (words[0] != 0).then_some(words[1]),
+            outcome,
+        })
     }
 }
 
-unsafe fn array(env: *mut JNIEnv, words: [i64; 3]) -> jlongArray {
+fn result_code(outcome: SiriOutcome) -> jint {
+    match outcome {
+        SiriOutcome::Ignored => 0,
+        SiriOutcome::Consumed => 1,
+        SiriOutcome::DoublePress => 2,
+    }
+}
+
+unsafe fn array(env: *mut JNIEnv, snapshot: SiriSnapshot) -> jlongArray {
+    let words = [
+        snapshot.last_press_millis.is_some() as i64,
+        snapshot.last_press_millis.unwrap_or(0),
+        result_code(snapshot.outcome) as i64,
+    ];
     let f = &**env;
     let result = (f.NewLongArray.unwrap())(env, 3);
     if result.is_null() {
@@ -63,7 +89,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_vehicle_NativeWheelInput_p
     down: jboolean,
     first: jboolean,
 ) -> jint {
-    press_decision(token, present != 0, down != 0, first != 0)
+    let recorded = (present != 0).then_some(if token == 1 {
+        PressDisposition::Consume
+    } else {
+        PressDisposition::Pass
+    });
+    match press_decision(recorded, down != 0, first != 0) {
+        PressDecision::Pass => 0,
+        PressDecision::Consume => 1,
+        PressDecision::Decide => 2,
+    }
 }
 
 #[no_mangle]
@@ -80,7 +115,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_vehicle_NativeWheelInput_s
     env: *mut JNIEnv,
     _class: jclass,
 ) -> jlongArray {
-    array(env, [0, 0, 0])
+    array(env, SiriSnapshot::default())
 }
 
 #[no_mangle]
@@ -95,9 +130,20 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_vehicle_NativeWheelInput_s
     let Some(token) = read(env, token) else {
         return null_mut();
     };
-    match siri_step(token, event, now, maximum_gap) {
-        Some(next) => array(env, next),
-        None => {
+    let event = match event {
+        0 => SiriEvent::SinglePress,
+        1 => SiriEvent::DoublePress {
+            maximum_gap_millis: maximum_gap,
+        },
+        2 => SiriEvent::Reset,
+        _ => {
+            invalid(env);
+            return null_mut();
+        }
+    };
+    match siri_step(token, event, now) {
+        Ok(next) => array(env, next),
+        Err(_) => {
             invalid(env);
             null_mut()
         }
@@ -110,7 +156,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_vehicle_NativeWheelInput_s
     _class: jclass,
     token: jlongArray,
 ) -> jint {
-    read(env, token).map_or(0, |token| token[2] as jint)
+    read(env, token).map_or(0, |snapshot| result_code(snapshot.outcome))
 }
 
 #[no_mangle]

@@ -1,51 +1,109 @@
 //! Per-press disposition and independent Siri time-window rules.
+//! Key identity and callback execution stay with the caller; these are values, never references.
 
-pub(crate) const REPEAT_GAP_MILLIS: i64 = 400;
-pub(crate) const MIN_DOUBLE_PRESS_GAP_MILLIS: i64 = 180;
+pub const REPEAT_GAP_MILLIS: i64 = 400;
+pub const MIN_DOUBLE_PRESS_GAP_MILLIS: i64 = 180;
 
-pub(crate) fn press_decision(token: i64, present: bool, down: bool, first: bool) -> i32 {
-    if !down || present {
-        if present && token == 1 {
-            1
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PressDisposition {
+    Pass,
+    Consume,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum PressDecision {
+    Pass,
+    Consume,
+    Decide,
+}
+
+pub fn press_decision(
+    recorded: Option<PressDisposition>,
+    down: bool,
+    first: bool,
+) -> PressDecision {
+    if !down || recorded.is_some() {
+        if recorded == Some(PressDisposition::Consume) {
+            PressDecision::Consume
         } else {
-            0
+            PressDecision::Pass
         }
     } else if first {
-        2
+        PressDecision::Decide
     } else {
-        0
+        PressDecision::Pass
     }
 }
 
-// Token words are presence, full-width last timestamp, and last result.
-pub(crate) fn siri_step(
-    mut token: [i64; 3],
-    event: i32,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SiriOutcome {
+    #[default]
+    Ignored,
+    Consumed,
+    DoublePress,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SiriSnapshot {
+    pub last_press_millis: Option<i64>,
+    pub outcome: SiriOutcome,
+}
+
+pub enum SiriEvent {
+    SinglePress,
+    DoublePress { maximum_gap_millis: i64 },
+    Reset,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum SiriError {
+    InvalidMaximumGap,
+}
+
+pub fn siri_step(
+    snapshot: SiriSnapshot,
+    event: SiriEvent,
     now: i64,
-    maximum_gap: i64,
-) -> Option<[i64; 3]> {
-    let last = (token[0] != 0).then_some(token[1]);
-    match event {
-        0 => {
+) -> Result<SiriSnapshot, SiriError> {
+    let last = snapshot.last_press_millis;
+    Ok(match event {
+        SiriEvent::SinglePress => {
             let opens = last.is_none_or(|last| now.wrapping_sub(last) >= REPEAT_GAP_MILLIS);
-            token = [1, now, opens as i64];
+            SiriSnapshot {
+                last_press_millis: Some(now),
+                outcome: if opens {
+                    SiriOutcome::Consumed
+                } else {
+                    SiriOutcome::Ignored
+                },
+            }
         }
-        1 => {
-            if maximum_gap < MIN_DOUBLE_PRESS_GAP_MILLIS {
-                return None;
+        SiriEvent::DoublePress { maximum_gap_millis } => {
+            if maximum_gap_millis < MIN_DOUBLE_PRESS_GAP_MILLIS {
+                return Err(SiriError::InvalidMaximumGap);
             }
             let gap = last.map(|last| now.wrapping_sub(last));
-            token = match gap {
-                None => [1, now, 0],
-                Some(gap) if gap <= 0 || gap > maximum_gap => [1, now, 0],
-                Some(gap) if gap < MIN_DOUBLE_PRESS_GAP_MILLIS => [1, now, 1],
-                Some(_) => [0, 0, 2],
-            };
+            match gap {
+                None => SiriSnapshot {
+                    last_press_millis: Some(now),
+                    outcome: SiriOutcome::Ignored,
+                },
+                Some(gap) if gap <= 0 || gap > maximum_gap_millis => SiriSnapshot {
+                    last_press_millis: Some(now),
+                    outcome: SiriOutcome::Ignored,
+                },
+                Some(gap) if gap < MIN_DOUBLE_PRESS_GAP_MILLIS => SiriSnapshot {
+                    last_press_millis: Some(now),
+                    outcome: SiriOutcome::Consumed,
+                },
+                Some(_) => SiriSnapshot {
+                    last_press_millis: None,
+                    outcome: SiriOutcome::DoublePress,
+                },
+            }
         }
-        2 => token = [0, 0, 0],
-        _ => return None,
-    }
-    Some(token)
+        SiriEvent::Reset => SiriSnapshot::default(),
+    })
 }
 
 #[cfg(test)]
@@ -54,24 +112,63 @@ mod tests {
 
     #[test]
     fn press_records_pass_and_consume_separately_from_absence() {
-        assert_eq!(press_decision(0, false, true, true), 2);
-        assert_eq!(press_decision(0, false, true, false), 0);
-        assert_eq!(press_decision(0, true, true, true), 0);
-        assert_eq!(press_decision(1, true, true, false), 1);
-        assert_eq!(press_decision(1, true, false, false), 1);
-        assert_eq!(press_decision(0, false, false, true), 0);
+        assert_eq!(press_decision(None, true, true), PressDecision::Decide);
+        assert_eq!(press_decision(None, true, false), PressDecision::Pass);
+        assert_eq!(
+            press_decision(Some(PressDisposition::Pass), true, true),
+            PressDecision::Pass
+        );
+        assert_eq!(
+            press_decision(Some(PressDisposition::Consume), true, false),
+            PressDecision::Consume
+        );
+        assert_eq!(
+            press_decision(Some(PressDisposition::Consume), false, false),
+            PressDecision::Consume
+        );
+        assert_eq!(press_decision(None, false, true), PressDecision::Pass);
     }
 
     #[test]
     fn siri_uses_shared_wrapping_clock_and_rejects_invalid_interval() {
-        let first = siri_step([0, 0, 0], 0, i64::MAX - 89, 0).unwrap();
-        let repeat = siri_step(first, 1, i64::MIN + 89, 600).unwrap();
-        assert_eq!(repeat[2], 1);
+        let first = siri_step(
+            SiriSnapshot::default(),
+            SiriEvent::SinglePress,
+            i64::MAX - 89,
+        )
+        .unwrap();
+        let repeat = siri_step(
+            first,
+            SiriEvent::DoublePress {
+                maximum_gap_millis: 600,
+            },
+            i64::MIN + 89,
+        )
+        .unwrap();
+        assert_eq!(repeat.outcome, SiriOutcome::Consumed);
         assert_eq!(
-            siri_step(repeat, 1, i64::MIN + 269, 600).unwrap(),
-            [0, 0, 2]
+            siri_step(
+                repeat,
+                SiriEvent::DoublePress {
+                    maximum_gap_millis: 600
+                },
+                i64::MIN + 269
+            )
+            .unwrap(),
+            SiriSnapshot {
+                last_press_millis: None,
+                outcome: SiriOutcome::DoublePress
+            }
         );
-        assert!(siri_step(first, 1, 0, 179).is_none());
-        assert!(siri_step(first, -1, 0, 600).is_none());
+        assert_eq!(
+            siri_step(
+                first,
+                SiriEvent::DoublePress {
+                    maximum_gap_millis: 179
+                },
+                0
+            ),
+            Err(SiriError::InvalidMaximumGap)
+        );
     }
 }

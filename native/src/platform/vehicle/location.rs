@@ -1,5 +1,5 @@
 //! Java formatting inputs and NMEA result strings. Numeric and sentence policy stays in the owner.
-use crate::vehicle::location::{frame, prepare};
+use crate::vehicle::location::{frame, prepare, FormattedLocation, LocationFix};
 use jni_sys::{jclass, jdouble, jdoubleArray, jint, jobjectArray, jstring, JNIEnv};
 use std::ptr::null_mut;
 
@@ -26,7 +26,26 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNmeaLocati
     accuracy: jdouble,
     presence: jint,
 ) -> jdoubleArray {
-    let values = prepare(lat, lon, altitude, bearing, speed, accuracy, presence);
+    let plan = prepare(LocationFix {
+        latitude: lat,
+        longitude: lon,
+        altitude: (presence & 1 != 0).then_some(altitude),
+        bearing: (presence & 2 != 0).then_some(bearing),
+        speed: (presence & 4 != 0).then_some(speed),
+        accuracy: (presence & 8 != 0).then_some(accuracy),
+    });
+    let flags = plan.north as u8 | (plan.east as u8) << 1 | (plan.course.is_some() as u8) << 2;
+    let values = [
+        plan.latitude.degrees,
+        plan.latitude.minutes,
+        plan.longitude.degrees,
+        plan.longitude.minutes,
+        plan.hdop,
+        plan.altitude,
+        plan.knots,
+        plan.course.unwrap_or(0.0),
+        f64::from(flags),
+    ];
     let f = &**env;
     let array = (f.NewDoubleArray.unwrap())(env, values.len() as jint);
     if array.is_null() {
@@ -72,10 +91,20 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNmeaLocati
         // This boundary accepts only strings produced by Locale.US Formatter in its facade.
         parts.push(String::from_utf16_lossy(&chars));
     }
-    let Some(sentence) = frame(&parts, flags) else {
-        invalid(env);
-        return null_mut();
-    };
+    let sentence = frame(FormattedLocation {
+        time: &parts[0],
+        date: &parts[1],
+        latitude_degrees: &parts[2],
+        latitude_minutes: &parts[3],
+        longitude_degrees: &parts[4],
+        longitude_minutes: &parts[5],
+        hdop: &parts[6],
+        altitude: &parts[7],
+        knots: &parts[8],
+        course: &parts[9],
+        north: flags & 1 != 0,
+        east: flags & 2 != 0,
+    });
     let chars: Vec<u16> = sentence.encode_utf16().collect();
     (f.NewString.unwrap())(env, chars.as_ptr(), chars.len() as jint)
 }

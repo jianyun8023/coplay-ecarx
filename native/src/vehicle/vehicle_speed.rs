@@ -1,67 +1,89 @@
-//! Apple `$PASCD` layout and checksum. Kotlin supplies this platform's Formatter output.
+//! Apple `$PASCD` layout and speed batches. The platform supplies Formatter output.
 
-/// Parts are start time, then offset/speed pairs. Gear is P/R/N/D in ordinal order.
-pub fn pascd_encode(gear: i32, parts: &[String]) -> Option<String> {
-    if parts.len() < 3 || parts.len() % 2 == 0 || !(0..=3).contains(&gear) {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Gear {
+    Park,
+    Reverse,
+    Neutral,
+    Drive,
+}
+
+pub struct FormattedSpeedSample<'a> {
+    pub offset_seconds: &'a str,
+    pub meters_per_second: &'a str,
+}
+
+pub fn pascd_encode(
+    gear: Gear,
+    start_time: &str,
+    samples: &[FormattedSpeedSample<'_>],
+) -> Option<String> {
+    if samples.is_empty() {
         return None;
     }
-    let mut body = format!(
-        "PASCD,{},C,{},0,{}",
-        parts[0],
-        ['P', 'R', 'N', 'D'][gear as usize],
-        (parts.len() - 1) / 2
-    );
-    for part in &parts[1..] {
+    let gear = match gear {
+        Gear::Park => 'P',
+        Gear::Reverse => 'R',
+        Gear::Neutral => 'N',
+        Gear::Drive => 'D',
+    };
+    let mut body = format!("PASCD,{start_time},C,{gear},0,{}", samples.len());
+    for sample in samples {
         body.push(',');
-        body.push_str(part);
+        body.push_str(sample.offset_seconds);
+        body.push(',');
+        body.push_str(sample.meters_per_second);
     }
     let checksum = body.bytes().fold(0u8, |acc, byte| acc ^ byte);
     Some(format!("${body}*{checksum:02X}\r\n"))
 }
 
-// A value token holds one typed P/R/N/D gear and timestamp/speed-bit pairs. Empty is unknown.
-// A gear transition discards the previous segment: PASCD has one gear for its entire batch.
-pub(crate) fn speed_gear(state: &[i64], gear: i32) -> Vec<i64> {
-    if !(0..=3).contains(&gear) {
-        return Vec::new();
-    }
-    if state.first() == Some(&(gear as i64)) {
-        state.to_vec()
-    } else {
-        vec![gear as i64]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpeedSample {
+    pub elapsed_millis: i64,
+    pub meters_per_second: f64,
+}
+
+/// Owned value for one gear segment. `None` is unknown gear; an empty sample list is known gear.
+/// This is the state itself, restored from platform storage without a second owner or registry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpeedSnapshot {
+    pub gear: Gear,
+    pub samples: Vec<SpeedSample>,
+}
+
+/// A gear transition discards the previous segment: PASCD has one gear for its entire batch.
+pub fn speed_gear(state: Option<SpeedSnapshot>, gear: Option<Gear>) -> Option<SpeedSnapshot> {
+    let gear = gear?;
+    match state {
+        Some(state) if state.gear == gear => Some(state),
+        _ => Some(SpeedSnapshot {
+            gear,
+            samples: Vec::new(),
+        }),
     }
 }
 
-pub(crate) fn speed_sample(state: &[i64], elapsed: i64, speed: f64) -> Vec<i64> {
-    if state.is_empty() {
-        return Vec::new();
-    }
-    if elapsed < 0
-        || !speed.is_finite()
-        || !(0.0..=125.0).contains(&speed)
-        || (state.len() > 1 && elapsed < state[state.len() - 2])
+pub fn speed_sample(state: Option<SpeedSnapshot>, sample: SpeedSample) -> Option<SpeedSnapshot> {
+    let mut state = state?;
+    if sample.elapsed_millis < 0
+        || !sample.meters_per_second.is_finite()
+        || !(0.0..=125.0).contains(&sample.meters_per_second)
+        || state
+            .samples
+            .last()
+            .is_some_and(|last| sample.elapsed_millis < last.elapsed_millis)
     {
-        return state[..1].to_vec();
+        state.samples.clear();
+        return Some(state);
     }
-    let mut next = state.to_vec();
     // Keep a bounded latest batch if the control consumer stalls. 512 worst-width timestamp /
     // speed pairs still fit well below an iAP2 parameter's 65,531-byte payload budget.
-    if (next.len() - 1) / 2 >= 512 {
-        next.drain(1..3);
+    if state.samples.len() >= 512 {
+        state.samples.remove(0);
     }
-    next.extend([elapsed, speed.to_bits() as i64]);
-    next
-}
-
-pub(crate) fn speed_snapshot(state: &[i64]) -> Vec<f64> {
-    if state.len() < 3 {
-        return Vec::new();
-    }
-    let mut result = vec![state[0] as f64];
-    for pair in state[1..].chunks_exact(2) {
-        result.extend([pair[0] as f64, f64::from_bits(pair[1] as u64)]);
-    }
-    result
+    state.samples.push(sample);
+    Some(state)
 }
 
 #[cfg(test)]
@@ -70,62 +92,125 @@ mod tests {
 
     #[test]
     fn pinned_head_unit_layout_and_checksum_match() {
-        let parts = ["17877.092", "0.00", "0.000", "0.16", "0.000"].map(String::from);
+        let samples = [
+            FormattedSpeedSample {
+                offset_seconds: "0.00",
+                meters_per_second: "0.000",
+            },
+            FormattedSpeedSample {
+                offset_seconds: "0.16",
+                meters_per_second: "0.000",
+            },
+        ];
         assert_eq!(
-            pascd_encode(0, &parts).unwrap(),
+            pascd_encode(Gear::Park, "17877.092", &samples).unwrap(),
             "$PASCD,17877.092,C,P,0,2,0.00,0.000,0.16,0.000*54\r\n"
         );
     }
 
     #[test]
-    fn platform_formatted_values_are_preserved_and_invalid_shapes_rejected() {
-        let parts = ["1.000", "-0.00", "-0.000", "1.01", "Infinity"].map(String::from);
-        assert!(pascd_encode(3, &parts)
+    fn platform_formatted_values_are_preserved_and_empty_batches_rejected() {
+        let samples = [
+            FormattedSpeedSample {
+                offset_seconds: "-0.00",
+                meters_per_second: "-0.000",
+            },
+            FormattedSpeedSample {
+                offset_seconds: "1.01",
+                meters_per_second: "Infinity",
+            },
+        ];
+        assert!(pascd_encode(Gear::Drive, "1.000", &samples)
             .unwrap()
             .starts_with("$PASCD,1.000,C,D,0,2,-0.00,-0.000,1.01,Infinity*"));
-        assert!(pascd_encode(4, &parts).is_none());
-        assert!(pascd_encode(0, &[]).is_none());
-        assert!(pascd_encode(0, &parts[..4]).is_none());
+        assert!(pascd_encode(Gear::Park, "1.000", &[]).is_none());
     }
 
     #[test]
     fn speed_batches_preserve_meters_per_second_and_do_not_mix_gears() {
-        assert!(speed_sample(&[], 1000, 5.0).is_empty());
-        let drive = speed_gear(&[], 3);
-        let drive = speed_sample(&drive, 1000, 10.0);
-        let drive = speed_sample(&drive, 1250, 0.0);
-        assert_eq!(speed_snapshot(&drive), [3.0, 1000.0, 10.0, 1250.0, 0.0]);
+        let first = SpeedSample {
+            elapsed_millis: 1000,
+            meters_per_second: 10.0,
+        };
+        let second = SpeedSample {
+            elapsed_millis: 1250,
+            meters_per_second: 0.0,
+        };
+        assert!(speed_sample(None, first).is_none());
+        let drive = speed_sample(speed_gear(None, Some(Gear::Drive)), first);
+        let drive = speed_sample(drive, second).unwrap();
+        assert_eq!(drive.samples, [first, second]);
         assert_eq!(
-            speed_snapshot(&speed_gear(&drive, 3)),
-            speed_snapshot(&drive)
+            speed_gear(Some(drive.clone()), Some(Gear::Drive)),
+            Some(drive.clone())
         );
-        assert!(speed_snapshot(&speed_gear(&drive, 1)).is_empty());
-        assert!(speed_gear(&drive, -1).is_empty());
+        assert!(speed_gear(Some(drive.clone()), Some(Gear::Reverse))
+            .unwrap()
+            .samples
+            .is_empty());
+        assert!(speed_gear(Some(drive), None).is_none());
     }
 
     #[test]
     fn invalid_speed_or_clock_clears_pending_samples_without_inventing_zero() {
-        let state = speed_sample(&speed_gear(&[], 0), 2000, 0.0);
+        let state = speed_sample(
+            speed_gear(None, Some(Gear::Park)),
+            SpeedSample {
+                elapsed_millis: 2000,
+                meters_per_second: 0.0,
+            },
+        );
         for value in [f64::NAN, f64::INFINITY, -0.1, 125.1] {
-            assert_eq!(speed_sample(&state, 2100, value), [0]);
+            let next = speed_sample(
+                state.clone(),
+                SpeedSample {
+                    elapsed_millis: 2100,
+                    meters_per_second: value,
+                },
+            )
+            .unwrap();
+            assert_eq!(next.gear, Gear::Park);
+            assert!(next.samples.is_empty());
         }
-        assert_eq!(speed_sample(&state, 1999, 1.0), [0]);
-        assert_eq!(speed_sample(&state, -1, 1.0), [0]);
+        for time in [1999, -1] {
+            assert!(speed_sample(
+                state.clone(),
+                SpeedSample {
+                    elapsed_millis: time,
+                    meters_per_second: 1.0
+                }
+            )
+            .unwrap()
+            .samples
+            .is_empty());
+        }
+        let max = SpeedSample {
+            elapsed_millis: 0,
+            meters_per_second: 125.0,
+        };
         assert_eq!(
-            speed_snapshot(&speed_sample(&[2], 0, 125.0)),
-            [2.0, 0.0, 125.0]
+            speed_sample(speed_gear(None, Some(Gear::Neutral)), max)
+                .unwrap()
+                .samples,
+            [max]
         );
     }
 
     #[test]
     fn stalled_consumer_retains_only_a_wire_sized_latest_batch() {
-        let mut state = speed_gear(&[], 3);
+        let mut state = speed_gear(None, Some(Gear::Drive));
         for time in 0..1024 {
-            state = speed_sample(&state, time, 125.0);
+            state = speed_sample(
+                state,
+                SpeedSample {
+                    elapsed_millis: time,
+                    meters_per_second: 125.0,
+                },
+            );
         }
-        let snapshot = speed_snapshot(&state);
-        assert_eq!(snapshot.len(), 1 + 512 * 2);
-        assert_eq!(&snapshot[..3], &[3.0, 512.0, 125.0]);
-        assert_eq!(&snapshot[snapshot.len() - 2..], &[1023.0, 125.0]);
+        let snapshot = state.unwrap();
+        assert_eq!(snapshot.samples.len(), 512);
+        assert_eq!(snapshot.samples[0].elapsed_millis, 512);
+        assert_eq!(snapshot.samples[511].elapsed_millis, 1023);
     }
 }

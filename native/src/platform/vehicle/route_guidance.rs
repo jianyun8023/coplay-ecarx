@@ -1,5 +1,5 @@
 //! Synchronous JNI: Kotlin serializes every use and destruction of its sole route handle.
-use crate::vehicle::route_guidance::{lane_update, RouteGuidance};
+use crate::vehicle::route_guidance::{lane_update, LaneUpdate, RouteGuidance};
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jlong, jobject, jstring, jvalue, JNIEnv, JNI_ABORT,
 };
@@ -138,7 +138,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_qu
     handle: jlong,
     field: jint,
 ) -> jlong {
-    let state = &*(handle as *const RouteGuidance);
+    let state = (&*(handle as *const RouteGuidance)).snapshot();
     match field {
         0 => state.index as i64,
         1 => state.announced as i64,
@@ -184,9 +184,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_te
     live: jboolean,
 ) -> jstring {
     let state = &*(handle as *const RouteGuidance);
+    let snapshot = state.snapshot();
     let value = match field {
-        0 => &state.destination,
-        1 => &state.diagnostic_input,
+        0 => snapshot.destination,
+        1 => snapshot.diagnostic_input,
         _ => return text(env, &state.diagnostic_state(now, live != 0)).unwrap_or(null_mut()),
     };
     text(env, value).unwrap_or(null_mut())
@@ -234,8 +235,20 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_iap2_message_NativeLaneGui
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         return null_mut();
     }
-    let Some(rows) = lane_update(&bytes) else {
+    let Some(update) = lane_update(&bytes) else {
         return null_mut();
+    };
+    let rows = match update {
+        LaneUpdate::Clear => vec![vec![-1]],
+        LaneUpdate::Lanes { index, lanes } => {
+            let mut rows = vec![vec![index]];
+            rows.extend(lanes.into_iter().map(|lane| {
+                let mut row = vec![lane.index, lane.status, lane.highlight.unwrap_or(i32::MIN)];
+                row.extend(lane.angles);
+                row
+            }));
+            rows
+        }
     };
     let class = (f.FindClass.unwrap())(env, c"[I".as_ptr());
     if class.is_null() {

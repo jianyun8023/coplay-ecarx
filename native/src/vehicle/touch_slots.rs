@@ -22,8 +22,8 @@ impl TouchSlots {
     }
 
     /// The contacts to report, each with its slot as id, in slot order. Empty slots are left out.
-    /// Coordinates are normalized here; the JNI boundary scales them to the display pixels.
-    pub fn assign(&mut self, contacts: &[Contact]) -> Vec<Contact> {
+    /// Coordinates stay normalized until `assign_report` scales them to display pixels.
+    fn assign(&mut self, contacts: &[Contact]) -> Vec<Contact> {
         let mut report: Vec<Option<Contact>> = vec![None; self.slots];
         for contact in contacts {
             let existing = self

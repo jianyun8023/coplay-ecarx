@@ -1,5 +1,5 @@
 //! Java handles, arrays and UTF-16 publication snapshots. State and policy remain in the HUD owner.
-use crate::vehicle::hud::{Guidance, Hud};
+use crate::vehicle::hud::{Guidance, Hud, Lane, LanePlan, MapIntent, Refresh};
 use jni_sys::{
     jboolean, jclass, jint, jintArray, jlong, jlongArray, jobjectArray, jstring, JNIEnv,
 };
@@ -24,14 +24,21 @@ unsafe fn string(env: *mut JNIEnv, value: Option<&[u16]>) -> jstring {
         .map(|v| ((**env).NewString.unwrap())(env, v.as_ptr(), v.len() as i32))
         .unwrap_or(null_mut())
 }
-unsafe fn ints(env: *mut JNIEnv, value: jintArray) -> Option<Vec<i32>> {
+unsafe fn lanes(env: *mut JNIEnv, value: jintArray) -> Option<Vec<Lane>> {
     if value.is_null() {
         return None;
     }
     let f = &**env;
     let mut out = vec![0; (f.GetArrayLength.unwrap())(env, value) as usize];
     (f.GetIntArrayRegion.unwrap())(env, value, 0, out.len() as i32, out.as_mut_ptr());
-    Some(out)
+    Some(
+        out.chunks_exact(2)
+            .map(|pair| Lane {
+                number: pair[0],
+                icon_id: pair[1],
+            })
+            .collect(),
+    )
 }
 unsafe fn array(env: *mut JNIEnv, value: Option<&[i32]>) -> jintArray {
     let Some(value) = value else {
@@ -51,7 +58,14 @@ unsafe fn guidance(env: *mut JNIEnv, values: jlongArray, road: jstring) -> Optio
     let mut fields = [0; 8];
     ((**env).GetLongArrayRegion.unwrap())(env, values, 0, 8, fields.as_mut_ptr());
     Some(Guidance {
-        values: fields,
+        turn_id: fields[0] as i32,
+        distance_to_next_meters: fields[1],
+        distance_to_destination_meters: fields[2],
+        eta_remaining_seconds: fields[3] as i32,
+        driving_direction: fields[4] as i32,
+        status: fields[5] as i32,
+        mute_state: fields[6] as i32,
+        day_night_mode: fields[7] as i32,
         road: text(env, road)?,
     })
 }
@@ -79,7 +93,23 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_g
     handle: jlong,
     field: jint,
 ) -> jlong {
-    (&*(handle as *const Hud)).scalar(field as usize)
+    let snapshot = (&*(handle as *const Hud)).presentation_snapshot();
+    match field {
+        0 => snapshot.wanted as i64,
+        1 => snapshot.release_stale as i64,
+        2 => snapshot.startup_attempts as i64,
+        3 => snapshot.startup_countdown as i64,
+        4 => snapshot.countdown as i64,
+        5 => snapshot.attempts as i64,
+        6 => snapshot.ticks_since_refresh as i64,
+        7 => snapshot.option as i64,
+        8 => snapshot.visible as i64,
+        9 => snapshot.auto_show as i64,
+        10 => snapshot.guidance_active as i64,
+        11 => snapshot.hud_active as i64,
+        12 => snapshot.output_touched as i64,
+        _ => unreachable!(),
+    }
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_set(
@@ -89,7 +119,25 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
     field: jint,
     value: jlong,
 ) {
-    (&mut *(handle as *mut Hud)).set_scalar(field as usize, value);
+    let h = &mut *(handle as *mut Hud);
+    let mut snapshot = h.presentation_snapshot();
+    match field {
+        0 => snapshot.wanted = value != 0,
+        1 => snapshot.release_stale = value != 0,
+        2 => snapshot.startup_attempts = value as i32,
+        3 => snapshot.startup_countdown = value as i32,
+        4 => snapshot.countdown = value as i32,
+        5 => snapshot.attempts = value as i32,
+        6 => snapshot.ticks_since_refresh = value as i32,
+        7 => snapshot.option = value as i32,
+        8 => snapshot.visible = value != 0,
+        9 => snapshot.auto_show = value != 0,
+        10 => snapshot.guidance_active = value != 0,
+        11 => snapshot.hud_active = value != 0,
+        12 => snapshot.output_touched = value != 0,
+        _ => unreachable!(),
+    }
+    h.restore_presentation(snapshot);
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_step(
@@ -107,9 +155,13 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
             *h = Hud::default();
             0
         }
-        1 => h.intent(a != 0, b != 0) as i64,
+        1 => match h.intent(a != 0, b != 0) {
+            MapIntent::NoRoute => 0,
+            MapIntent::Shown => 1,
+            MapIntent::Hidden => 2,
+        },
         2 => h.cruise(a != 0, b != 0) as i64,
-        3 => h.option(a as i32, b != 0) as i64,
+        3 => h.option(a as i32, b != 0).map(i64::from).unwrap_or(-1),
         4 => {
             h.visibility(a != 0);
             0
@@ -128,7 +180,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
         }
         8 => h.due(a != 0, b != 0) as i64,
         9 => h.finished(a != 0, b as i32, c != 0) as i64,
-        10 => h.refresh(a != 0) as i64,
+        10 => match h.refresh(a != 0) {
+            Refresh::None => 0,
+            Refresh::Current => 1,
+            Refresh::Forced => 2,
+        },
         11 => {
             h.clear_cache(a != 0);
             0
@@ -138,7 +194,13 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
             0
         }
         13 => h.clear_lanes(a != 0) as i64,
-        14 => h.stop_plan(a != 0, b != 0, c != 0) as i64,
+        14 => {
+            let plan = h.stop_plan(a != 0, b != 0, c != 0);
+            plan.needed as i64
+                | (plan.sdk as i64) << 1
+                | (plan.card as i64) << 2
+                | (plan.arrows as i64) << 3
+        }
         15 => {
             h.stopped();
             0
@@ -156,7 +218,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_c
     turn: jint,
     cursor: jint,
 ) {
-    (&mut *(handle as *mut Hud)).cache(index, ints(env, lanes), turn, cursor);
+    (&mut *(handle as *mut Hud)).cache(index, self::lanes(env, lanes), turn, cursor);
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_lanePlan(
@@ -170,17 +232,21 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
     turn: jint,
     enabled: jint,
 ) -> jintArray {
-    array(
-        env,
-        Some(&(&mut *(handle as *mut Hud)).lanes(
-            force != 0,
-            cursor,
-            showing,
-            has_turn != 0,
-            turn,
-            enabled,
-        )),
-    )
+    let plan = (&mut *(handle as *mut Hud)).lanes(
+        force != 0,
+        (cursor >= 0).then_some(cursor),
+        (showing >= 0).then_some(showing != 0),
+        (has_turn != 0).then_some(turn),
+        (enabled >= 0).then_some(enabled != 0),
+    );
+    let values = match plan {
+        LanePlan::Unchanged => vec![0],
+        LanePlan::Clear => vec![1],
+        LanePlan::Publish(lanes) => std::iter::once(2)
+            .chain(lanes.iter().flat_map(|lane| [lane.number, lane.icon_id]))
+            .collect(),
+    };
+    array(env, Some(&values))
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_laneSnapshot(
@@ -190,11 +256,21 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
     field: jint,
 ) -> jintArray {
     let h = &*(handle as *const Hud);
-    match field {
-        0 => array(env, h.applied_lanes()),
-        1 => array(env, Some(&h.cached_lane_indices())),
-        _ => array(env, h.selected_lanes()),
+    if field == 1 {
+        return array(env, Some(&h.cached_lane_indices()));
     }
+    let lanes = if field == 0 {
+        h.applied_lanes()
+    } else {
+        h.selected_lanes()
+    };
+    let values = lanes.map(|lanes| {
+        lanes
+            .iter()
+            .flat_map(|lane| [lane.number, lane.icon_id])
+            .collect::<Vec<_>>()
+    });
+    array(env, values.as_deref())
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_laneCommit(
@@ -203,7 +279,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
     handle: jlong,
     lanes: jintArray,
 ) {
-    (&mut *(handle as *mut Hud)).commit_lanes(ints(env, lanes));
+    (&mut *(handle as *mut Hud)).commit_lanes(self::lanes(env, lanes));
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_guidanceChanged(
@@ -248,7 +324,17 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_g
     if out.is_null() || fields.is_null() || road.is_null() {
         return null_mut();
     }
-    (f.SetLongArrayRegion.unwrap())(env, fields, 0, 8, guidance.values.as_ptr());
+    let values = [
+        guidance.turn_id as i64,
+        guidance.distance_to_next_meters,
+        guidance.distance_to_destination_meters,
+        guidance.eta_remaining_seconds as i64,
+        guidance.driving_direction as i64,
+        guidance.status as i64,
+        guidance.mute_state as i64,
+        guidance.day_night_mode as i64,
+    ];
+    (f.SetLongArrayRegion.unwrap())(env, fields, 0, 8, values.as_ptr());
     (f.SetObjectArrayElement.unwrap())(env, out, 0, fields);
     (f.SetObjectArrayElement.unwrap())(env, out, 1, road);
     out

@@ -3,11 +3,24 @@
 use crate::protocols::iap2_body::parse_parameter_list;
 use std::collections::HashMap;
 
-/// Validated DTO rows: update index, then [lane index, status, highlight, angles...].
+#[derive(Debug, PartialEq, Eq)]
+pub struct Lane {
+    pub index: i32,
+    pub status: i32,
+    pub highlight: Option<i32>,
+    pub angles: Vec<i32>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum LaneUpdate {
+    Clear,
+    Lanes { index: i32, lanes: Vec<Lane> },
+}
+
 /// Empty input alone clears the lanes; malformed nested/duplicate known fields reject the update.
-pub(crate) fn lane_update(payload: &[u8]) -> Option<Vec<Vec<i32>>> {
+pub fn lane_update(payload: &[u8]) -> Option<LaneUpdate> {
     if payload.is_empty() {
-        return Some(vec![vec![-1]]);
+        return Some(LaneUpdate::Clear);
     }
     let outer = parse_parameter_list(payload).ok()?;
     let component = &outer.iter().find(|(id, _)| *id == 0)?.1;
@@ -35,24 +48,28 @@ pub(crate) fn lane_update(payload: &[u8]) -> Option<Vec<Vec<i32>>> {
             .iter()
             .find(|(id, _)| *id == 3)
             .map(|(_, value)| angle(value))
+            .filter(|value| !matches!(value, 1000 | -1000));
+        let angles = fields
+            .iter()
+            .filter(|(id, _)| *id == 2)
+            .map(|(_, value)| angle(value))
             .filter(|value| !matches!(value, 1000 | -1000))
-            .unwrap_or(i32::MIN);
-        let mut row = vec![u16(index) as i32, status[0] as i32, highlight];
-        row.extend(
-            fields
-                .iter()
-                .filter(|(id, _)| *id == 2)
-                .map(|(_, value)| angle(value))
-                .filter(|value| !matches!(value, 1000 | -1000)),
-        );
-        lanes.push(row);
+            .collect();
+        lanes.push(Lane {
+            index: u16(index) as i32,
+            status: status[0] as i32,
+            highlight,
+            angles,
+        });
     }
     if lanes.is_empty() {
         return None;
     }
-    lanes.sort_by_key(|lane| lane[0]);
-    lanes.insert(0, vec![u16(index) as i32]);
-    Some(lanes)
+    lanes.sort_by_key(|lane| lane.index);
+    Some(LaneUpdate::Lanes {
+        index: u16(index) as i32,
+        lanes,
+    })
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -81,34 +98,64 @@ pub struct Guidance<'a> {
     pub eta_raw: Option<i64>,
 }
 
+/// Read-only route facts; mutating a snapshot cannot change the route owner.
+#[derive(Debug, PartialEq, Eq)]
+pub struct RouteSnapshot<'a> {
+    pub index: i32,
+    pub announced: bool,
+    pub input_state: Option<i32>,
+    pub phone_state: Option<i32>,
+    pub destination: &'a str,
+    pub lane_index: Option<i32>,
+    pub lane_showing: Option<bool>,
+    pub arrival: Option<i64>,
+    pub remaining_meters: Option<i64>,
+    pub diagnostic_input: &'a str,
+}
+
 pub struct RouteGuidance {
     stale_ns: i64,
     empty_ns: i64,
     keep_no_route: bool,
     maneuvers: HashMap<i32, Maneuver>,
     active: bool,
-    pub index: i32,
-    pub announced: bool,
-    pub input_state: Option<i32>,
-    pub phone_state: Option<i32>,
+    index: i32,
+    announced: bool,
+    input_state: Option<i32>,
+    phone_state: Option<i32>,
     phone_ns: Option<i64>,
-    pub destination: String,
-    pub lane_index: Option<i32>,
-    pub lane_showing: Option<bool>,
+    destination: String,
+    lane_index: Option<i32>,
+    lane_showing: Option<bool>,
     distance_known: bool,
     distance: i32,
     road: String,
-    pub arrival: Option<i64>,
+    arrival: Option<i64>,
     eta_raw: Option<i64>,
     remaining_seconds: Option<i64>,
-    pub remaining_meters: Option<i64>,
+    remaining_meters: Option<i64>,
     empty_since: Option<i64>,
     updated: Option<i64>,
     end_reason: String,
-    pub diagnostic_input: String,
+    diagnostic_input: String,
 }
 
 impl RouteGuidance {
+    pub fn snapshot(&self) -> RouteSnapshot<'_> {
+        RouteSnapshot {
+            index: self.index,
+            announced: self.announced,
+            input_state: self.input_state,
+            phone_state: self.phone_state,
+            destination: &self.destination,
+            lane_index: self.lane_index,
+            lane_showing: self.lane_showing,
+            arrival: self.arrival,
+            remaining_meters: self.remaining_meters,
+            diagnostic_input: &self.diagnostic_input,
+        }
+    }
+
     pub fn new(stale_ns: i64, empty_ns: i64, keep_no_route: bool) -> Self {
         Self {
             stale_ns,
@@ -455,14 +502,22 @@ mod tests {
         let body = fields(&[(0, &[0, 42]), (1, &[0, 21]), (2, &lane)]);
         assert_eq!(
             lane_update(&body),
-            Some(vec![vec![21], vec![2, 2, i32::MIN, -90, 0]])
+            Some(LaneUpdate::Lanes {
+                index: 21,
+                lanes: vec![Lane {
+                    index: 2,
+                    status: 2,
+                    highlight: None,
+                    angles: vec![-90, 0]
+                }]
+            })
         );
         let bad = [lane, tlv(2, &[0])].concat();
         assert_eq!(
             lane_update(&fields(&[(0, &[0, 42]), (1, &[0, 21]), (2, &bad)])),
             None
         );
-        assert_eq!(lane_update(&[]), Some(vec![vec![-1]]));
+        assert_eq!(lane_update(&[]), Some(LaneUpdate::Clear));
         assert_eq!(lane_update(&body[..body.len() - 1]), None);
     }
     fn start(state: &mut RouteGuidance, now: i64) {
