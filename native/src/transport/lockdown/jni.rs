@@ -46,6 +46,7 @@ impl Env {
         Ok(a)
     }
     unsafe fn longs(&self, a: jlongArray) -> R<Vec<i64>> {
+        self.require_type(a, c"[J")?;
         let mut v = vec![0; self.len(a)?];
         ((**self.0).GetLongArrayRegion.unwrap())(self.0, a, 0, v.len() as i32, v.as_mut_ptr());
         self.ok()?;
@@ -76,6 +77,7 @@ impl Env {
         Ok(a)
     }
     unsafe fn ints(&self, a: jarray) -> R<Vec<i32>> {
+        self.require_type(a, c"[I")?;
         let mut v = vec![0; self.len(a)?];
         ((**self.0).GetIntArrayRegion.unwrap())(self.0, a, 0, v.len() as i32, v.as_mut_ptr());
         self.ok()?;
@@ -144,10 +146,38 @@ impl Env {
         Ok(v)
     }
     unsafe fn throw(&self, class: &CStr, msg: &CStr) -> R<()> {
+        self.ok()?;
         let c = ((**self.0).FindClass.unwrap())(self.0, class.as_ptr());
         self.ok()?;
         ((**self.0).ThrowNew.unwrap())(self.0, c, msg.as_ptr());
+        ((**self.0).DeleteLocalRef.unwrap())(self.0, c);
         Err(Fault::Pending)
+    }
+    unsafe fn contract<T>(&self, msg: &CStr) -> R<T> {
+        self.throw(c"java/lang/IllegalArgumentException", msg)?;
+        Err(Fault::Pending)
+    }
+    unsafe fn require_type(&self, value: jobject, class: &CStr) -> R<()> {
+        self.ok()?;
+        let c = ((**self.0).FindClass.unwrap())(self.0, class.as_ptr());
+        self.ok()?;
+        let valid = !value.is_null() && ((**self.0).IsInstanceOf.unwrap())(self.0, value, c) != 0;
+        ((**self.0).DeleteLocalRef.unwrap())(self.0, c);
+        self.ok()?;
+        if !valid {
+            return self.contract(c"Lockdown JNI contract: missing or incorrectly typed input");
+        }
+        Ok(())
+    }
+    unsafe fn object_array_len(&self, value: jobjectArray) -> R<usize> {
+        self.require_type(value, c"[Ljava/lang/Object;")?;
+        self.len(value)
+    }
+    unsafe fn integer_value(&self, value: jlongArray) -> R<Value> {
+        match self.longs(value)?.as_slice() {
+            [n] => Ok(Value::Int(*n)),
+            _ => self.contract(c"Lockdown JNI contract: integer payload must carry exactly 1 word"),
+        }
     }
     unsafe fn tree(&self, v: &Value) -> R<jobjectArray> {
         let a = self.array(2)?;
@@ -188,27 +218,44 @@ impl Env {
     }
     unsafe fn value(&self, a: jobjectArray) -> R<Value> {
         self.frame(|| {
+            if self.object_array_len(a)? != 2 {
+                return self
+                    .contract(c"Lockdown JNI contract: value tree must carry exactly 2 fields");
+            }
             let meta = self.ints(self.item(a, 0)?)?;
             let v = self.item(a, 1)?;
-            Ok(match meta[0] {
-                0 => {
+            match meta.as_slice() {
+                [0, 0] => {
+                    let len = self.object_array_len(v)?;
+                    if len % 2 != 0 {
+                        return self.contract(
+                            c"Lockdown JNI contract: dictionary tree must carry key/value pairs",
+                        );
+                    }
                     let mut items = Vec::new();
-                    for i in (0..self.len(v)?).step_by(2) {
+                    for i in (0..len).step_by(2) {
                         items.push(self.frame(|| {
-                            Ok((
-                                self.text(self.item(v, i)?)?,
-                                self.value(self.item(v, i + 1)?)?,
-                            ))
+                            let key = self.item(v, i)?;
+                            self.require_type(key, c"java/lang/String")?;
+                            Ok((self.text(key)?, self.value(self.item(v, i + 1)?)?))
                         })?);
                     }
-                    Value::Dict(items)
+                    Ok(Value::Dict(items))
                 }
-                1 => Value::Text(self.text(v)?),
-                2 => Value::Int(self.longs(v)?[0]),
-                3 => Value::Bool(meta[1] != 0),
-                4 => Value::Data(self.bytes(v)?),
-                _ => unreachable!("private Lockdown value tag"),
-            })
+                [1, 0] => {
+                    self.require_type(v, c"java/lang/String")?;
+                    Ok(Value::Text(self.text(v)?))
+                }
+                [2, 0] => self.integer_value(v),
+                [3, b @ (0 | 1)] => Ok(Value::Bool(*b != 0)),
+                [4, 0] => {
+                    self.require_type(v, c"[B")?;
+                    Ok(Value::Data(self.bytes(v)?))
+                }
+                _ => self.contract(
+                    c"Lockdown JNI contract: invalid value metadata (tag, boolean/reserved word)",
+                ),
+            }
         })
     }
     unsafe fn codec(&self, result: R<jobject>) -> R<jobjectArray> {
@@ -292,45 +339,81 @@ impl Lexer for Tokens<'_> {
         }
     }
 }
+enum InputToken {
+    Dictionary(usize),
+    Key(Text),
+    End,
+    Scalar(Value),
+}
+impl Env {
+    /// Validate the visitor's layout once, before either the value or dictionary consumer sees it.
+    unsafe fn input_token(&self, source: jobject) -> R<InputToken> {
+        self.frame(|| {
+            let token = self.call(source, c"next", c"()[Ljava/lang/Object;", &[])?;
+            if self.object_array_len(token)? != 4 {
+                return self
+                    .contract(c"Lockdown JNI contract: visitor token must carry exactly 4 fields");
+            }
+            let meta = self.ints(self.item(token, 0)?)?;
+            Ok(match meta.as_slice() {
+                [0, count] if *count >= 0 => InputToken::Dictionary(*count as usize),
+                [1] => {
+                    let key = self.item(token, 1)?;
+                    self.require_type(key, c"java/lang/String")?;
+                    InputToken::Key(self.text(key)?)
+                }
+                [2] => InputToken::End,
+                [3] => {
+                    let value = self.item(token, 1)?;
+                    self.require_type(value, c"java/lang/String")?;
+                    InputToken::Scalar(Value::Text(self.text(value)?))
+                }
+                [4] => InputToken::Scalar(self.integer_value(self.item(token, 3)?)?),
+                [5, b @ (0 | 1)] => InputToken::Scalar(Value::Bool(*b != 0)),
+                [6] => {
+                    let value = self.item(token, 2)?;
+                    self.require_type(value, c"[B")?;
+                    InputToken::Scalar(Value::Data(self.bytes(value)?))
+                }
+                _ => {
+                    return self.contract(
+                        c"Lockdown JNI contract: invalid visitor metadata (tag, count or boolean)",
+                    )
+                }
+            })
+        })
+    }
+}
 unsafe fn input(e: &Env, source: jobject, depth: usize) -> R<Value> {
     if depth > 64 {
         return Err(Fault::Protocol(text("Lockdown plist nesting exceeds 64")));
     }
-    e.frame(|| {
-        let token = e.call(source, c"next", c"()[Ljava/lang/Object;", &[])?;
-        let meta = e.ints(e.item(token, 0)?)?;
-        Ok(match meta[0] {
-            0 => {
-                if meta[1] > 1024 {
-                    return Err(Fault::Protocol(text(
-                        "Lockdown plist dictionary exceeds 1024 entries",
-                    )));
-                }
-                let mut items = Vec::new();
-                loop {
-                    let key = e.frame(|| {
-                        let a = e.call(source, c"next", c"()[Ljava/lang/Object;", &[])?;
-                        let kind = e.ints(e.item(a, 0)?)?[0];
-                        if kind == 2 {
-                            Ok(None)
-                        } else {
-                            Ok(Some(e.text(e.item(a, 1)?)?))
-                        }
-                    })?;
-                    match key {
-                        Some(k) => items.push((k, input(e, source, depth + 1)?)),
-                        None => break,
+    match e.input_token(source)? {
+        InputToken::Dictionary(count) => {
+            if count > 1024 {
+                return Err(Fault::Protocol(text(
+                    "Lockdown plist dictionary exceeds 1024 entries",
+                )));
+            }
+            let mut items = Vec::new();
+            for _ in 0..count {
+                match e.input_token(source)? {
+                    InputToken::Key(key) => items.push((key, input(e, source, depth + 1)?)),
+                    _ => {
+                        return e
+                            .contract(c"Lockdown JNI contract: dictionary visitor expected a key")
                     }
                 }
-                Value::Dict(items)
             }
-            3 => Value::Text(e.text(e.item(token, 1)?)?),
-            4 => Value::Int(e.longs(e.item(token, 3)?)?[0]),
-            5 => Value::Bool(meta[1] != 0),
-            6 => Value::Data(e.bytes(e.item(token, 2)?)?),
-            _ => unreachable!("private Lockdown visitor event"),
-        })
-    })
+            if !matches!(e.input_token(source)?, InputToken::End) {
+                return e
+                    .contract(c"Lockdown JNI contract: dictionary visitor expected an end token");
+            }
+            Ok(Value::Dict(items))
+        }
+        InputToken::Scalar(value) => Ok(value),
+        _ => e.contract(c"Lockdown JNI contract: visitor expected a value"),
+    }
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_encode(
@@ -403,25 +486,26 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_c
 ) -> jlong {
     let e = Env(env);
     let result: R<i64> = (|| {
-        let mut s = e.longs(state)?;
-        let old = s[1];
+        let words = e.longs(state)?;
+        let [maximum, old] = words.as_slice() else {
+            return e.contract(c"Lockdown JNI contract: channel state must carry exactly 2 words");
+        };
+        let (maximum, old) = (*maximum, *old);
         match operation {
-            0 => return Ok(if old == 0 { s[0] } else { 0 }),
+            0 => Ok(if old == 0 { maximum } else { 0 }),
             1 => {
                 if old == 0 {
-                    s[1] = 1;
-                    e.put_longs(state, &s)?;
+                    e.put_longs(state, &[maximum, 1])?;
                 }
                 Ok((old == 0) as i64)
             }
             2 => {
                 if old == 0 {
-                    s[1] = 2;
-                    e.put_longs(state, &s)?;
+                    e.put_longs(state, &[maximum, 2])?;
                 }
                 Ok(old)
             }
-            _ => unreachable!(),
+            _ => e.contract(c"Lockdown JNI contract: channel operation must be 0, 1 or 2"),
         }
     })();
     result.unwrap_or(0)
@@ -672,13 +756,41 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_s
     state: jobjectArray,
     response: jobjectArray,
 ) -> jobjectArray {
+    #[derive(Clone, Copy)]
+    enum Stage {
+        ConnectLockdown,
+        StartSession,
+        SessionResponse,
+        StartService,
+        ServiceResponse,
+        Done,
+    }
     export(env, |e| {
+        if e.object_array_len(state)? != 5 {
+            return e.contract(c"Lockdown JNI contract: service state must carry exactly 5 fields");
+        }
         let a = e.item(state, 0)?;
-        let mut words = e.longs(a)?;
-        let stage = words[0];
+        let words = e.longs(a)?;
+        let stage = match words.as_slice() {
+            [0] => Stage::ConnectLockdown,
+            [1] => Stage::StartSession,
+            [2] => Stage::SessionResponse,
+            [3] => Stage::StartService,
+            [4] => Stage::ServiceResponse,
+            [5] => Stage::Done,
+            [_] => {
+                return e.contract(
+                    c"Lockdown JNI contract: service stage must be 0..5; cannot step after Done",
+                )
+            }
+            _ => {
+                return e
+                    .contract(c"Lockdown JNI contract: service state must carry exactly 1 word")
+            }
+        };
         let effect = match stage {
-            0 => e.action(2, None, &[62078, 5000], None, None),
-            1 => e.request_action(
+            Stage::ConnectLockdown => e.action(2, None, &[62078, 5000], None, None),
+            Stage::StartSession => e.request_action(
                 &dict(vec![
                     ("Label", Value::Text(e.text(e.item(state, 1)?)?)),
                     ("Request", string("StartSession")),
@@ -688,11 +800,13 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_s
                 5000,
                 false,
             ),
-            2 => match super::flow::service_response(&e.value(response)?, true) {
-                Ok(_) => e.action(4, None, &[5000], None, None),
-                Err((reason, t)) => e.action(11, Some(&t), &[reason], None, None),
-            },
-            3 => e.request_action(
+            Stage::SessionResponse => {
+                match super::flow::service_response(&e.value(response)?, true) {
+                    Ok(_) => e.action(4, None, &[5000], None, None),
+                    Err((reason, t)) => e.action(11, Some(&t), &[reason], None, None),
+                }
+            }
+            Stage::StartService => e.request_action(
                 &dict(vec![
                     ("Request", string("StartService")),
                     ("Service", Value::Text(e.text(e.item(state, 4)?)?)),
@@ -700,15 +814,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_s
                 5000,
                 false,
             ),
-            4 => match super::flow::service_response(&e.value(response)?, false) {
-                Ok((port, ssl)) => e.action(5, None, &[port, 5000, ssl as i64], None, None),
-                Err((reason, t)) => e.action(11, Some(&t), &[reason], None, None),
-            },
-            5 => e.action(10, None, &[], None, None),
-            _ => unreachable!("private service stage"),
+            Stage::ServiceResponse => {
+                match super::flow::service_response(&e.value(response)?, false) {
+                    Ok((port, ssl)) => e.action(5, None, &[port, 5000, ssl as i64], None, None),
+                    Err((reason, t)) => e.action(11, Some(&t), &[reason], None, None),
+                }
+            }
+            Stage::Done => e.action(10, None, &[], None, None),
         }?;
-        words[0] += 1;
-        e.put_longs(a, &words)?;
+        e.put_longs(a, &[stage as i64 + 1])?;
         Ok(effect)
     })
 }
