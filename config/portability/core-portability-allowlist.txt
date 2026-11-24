@@ -1,6 +1,4 @@
 native/src/media/packet.rs
 native/src/media/video/mod.rs
 native/src/media/video/receiver.rs
-native/src/media/video/selection.rs
-native/src/media/video/selection/configuration.rs
 native/src/media/video/vpipe.rs
