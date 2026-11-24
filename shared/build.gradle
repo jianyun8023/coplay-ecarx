@@ -59,6 +59,10 @@ android {
         unitTests.includeAndroidResources = true
         // Optional: a head-unit AdaptAPI JAR kept outside the repository, for EcarxAdaptapiAbiTest.
         unitTests.all {
+            // A warm single fork retains Robolectric SDK/configuration sandboxes, Android resource
+            // tables and coverage data across the full suite. Live data exhausts Gradle's default
+            // 512m even after full GC; match mobile's 4g headroom without changing the fork count.
+            maxHeapSize = System.getenv('SHARED_TEST_MAX_HEAP') ?: '4g'
             def adaptapiJar = findProperty('ecarxAdaptapiJar') ?: System.getenv('ECARX_ADAPTAPI_JAR') ?: ''
             systemProperty 'ecarx.adaptapi.jar', adaptapiJar
             // Some vendor classes lack stack map frames; the ABI test only reads their signatures.

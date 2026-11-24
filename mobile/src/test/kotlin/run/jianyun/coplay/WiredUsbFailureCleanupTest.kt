@@ -61,20 +61,23 @@ class WiredUsbFailureCleanupTest {
             object : AirPlaySessionListener {}, object : AirPlayMediaHandler {},
             { status -> if (status is CarPlayStatus.Failed) { events += "failed"; statuses += status } },
             loadPairRecord = { throw LockdownPairingException.PasswordProtected })
-        // Exercise cleanup of an existing control channel as well as failure before a new one opens.
-        ReflectionHelpers.setField(controller, "csm", control)
-        assertTrue(controller.controllerCoreCallForTest("beginIphone"))
-        val run = checkNotNull(controller.controllerCoreCallForTest<Int?>("beginDataPaths"))
         try {
-            ReflectionHelpers.callInstanceMethod<Unit>(controller, "runStack",
+            assertTrue(controller.controllerCoreCallForTest("beginIphone"))
+            val run = checkNotNull(controller.controllerCoreCallForTest<Int?>("beginDataPaths"))
+            val wired = controller.wiredRunWithControlForTest(run, control)
+            ReflectionHelpers.callInstanceMethod<Unit>(wired, "execute",
                 ClassParameter.from(Iap2UsbSession::class.java, pipe),
-                ClassParameter.from(NcmUsbBridge::class.java, ncm),
-                ClassParameter.from(Int::class.javaPrimitiveType, run))
+                ClassParameter.from(Function0::class.java, { ncm }))
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(listOf("control", "usbmux", "ncm", "failed"), events)
             assertEquals(UsbPairingFailure.PHONE_LOCKED, statuses.single().usbPairingFailure)
+            // The controller's borrowed publications and the executor's release rights are cleared.
             assertNull(ReflectionHelpers.getField<Any?>(controller, "mux"))
             assertNull(ReflectionHelpers.getField<Any?>(controller, "csm"))
+            val owned = ReflectionHelpers.getField<Any>(wired, "owned")
+            assertNull(ReflectionHelpers.getField<Any?>(owned, "mux"))
+            assertNull(ReflectionHelpers.getField<Any?>(owned, "csm"))
+            assertSame(wired, ReflectionHelpers.getField<Any?>(controller, "wiredExecutor"))
             controller.close()
             assertTrue(controller.awaitClosed(2_000))
             verify(pipe, times(1)).close()
@@ -86,4 +89,22 @@ class WiredUsbFailureCleanupTest {
             NavigationOutputs.endNow()
         }
     }
+}
+
+/**
+ * Use the controller's real factory/publication/observer across shared's internal boundary.
+ * start() needs USB/MFi discovery and cannot seed an already-owned control channel before pairing
+ * fails. Like controllerCoreCallForTest, this accessor stays entirely in the mobile test source set.
+ */
+private fun CarPlayController.wiredRunWithControlForTest(run: Int, control: Iap2Session): Any {
+    val wired = ReflectionHelpers.callInstanceMethod<Any>(this, "createWiredExecutor",
+        ClassParameter.from(Int::class.javaPrimitiveType, run))
+    val owned = ReflectionHelpers.getField<Any>(wired, "owned")
+    // Seed the pre-existing channel in its owner, not just the controller's borrowed reference.
+    val withControl = owned.javaClass.declaredMethods.single { it.name == "copy" }
+        .invoke(owned, control, null, null)
+    ReflectionHelpers.setField(wired, "owned", withControl)
+    ReflectionHelpers.callInstanceMethod<Unit>(ReflectionHelpers.getField<Any>(wired, "publication"),
+        "publishCsm", ClassParameter.from(Iap2Session::class.java, control))
+    return wired
 }
