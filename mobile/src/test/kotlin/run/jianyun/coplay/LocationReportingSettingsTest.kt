@@ -6,11 +6,14 @@ import android.content.pm.PackageManager
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Switch
+import run.jianyun.coplay.media.AndroidMediaSink
+import run.jianyun.coplay.orchestration.CarPlayController
 import org.junit.After
 import org.junit.Before
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.mock
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -103,7 +106,10 @@ class LocationReportingSettingsTest {
                 CarPlayBackgroundSession.clear()
                 completion()
             }
-            ReflectionHelpers.setField(CarPlayBackgroundSession, "stopAction", stop)
+            val pending = mock(CarPlayController::class.java)
+            CarPlayBackgroundSession.store(pending, mock(AndroidMediaSink::class.java),
+                800, 480, Any(), CarPlaySessionDisplay(800, 480, 0, false, false, 800, 480), stop)
+            CarPlayBackgroundSession.clear(pending, keepOwner = true)
 
             locationSwitch().performClick()
 

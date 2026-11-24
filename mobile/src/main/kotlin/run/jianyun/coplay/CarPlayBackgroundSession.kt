@@ -37,28 +37,49 @@ internal object CarPlayBackgroundSession {
     @Volatile var callPopupReady = false
     /** The running session's hotspot: a host that adopts the session never saw its HotspotReady. */
     @Volatile var hotspotReady: CarPlayStatus.HotspotReady? = null
-    private var stopAction: (((() -> Unit)) -> Unit)? = null
-    private var stopping = false
+    /** Platform registration only; controller/run/attachment generations remain in the core. */
+    private class SessionHandle(val controller: CarPlayController, var stopAction: (() -> Unit) -> Unit) {
+        var stopping = false
+        var stopped = false
+        val waiters = mutableListOf<() -> Unit>()
+    }
+    private var handle: SessionHandle? = null
+    // Keep an in-flight registration reachable across clear and same-controller Host adoption.
+    private val stoppingHandles = mutableListOf<SessionHandle>()
     private var owner: Any? = null
     @Synchronized fun isOwner(candidate: Any): Boolean = owner === candidate
-    @Synchronized fun hasSession(): Boolean = stopAction != null || stopping
-    private val stopWaiters = mutableListOf<() -> Unit>()
+    @Synchronized fun isOwner(candidate: Any, expected: CarPlayController): Boolean =
+        owner === candidate && controller === expected
+    @Synchronized fun hasSession(): Boolean = handle != null || stoppingHandles.isNotEmpty()
 
     fun stop(completion: () -> Unit = {}) {
         // A stop is the driver ending CarPlay (the host's own rebuild does not come here): a later
         // connect with Bluetooth off must say so instead of waiting for the car's radios.
         run.jianyun.coplay.network.CarRadioOutage.clear()
-        val action: (((() -> Unit)) -> Unit)?
+        val target: SessionHandle?
+        val action: ((() -> Unit) -> Unit)?
         synchronized(this) {
-            if (stopping) { stopWaiters.add(completion); return }
-            action = stopAction
-            if (action != null) { stopping = true; stopWaiters.add(completion) }
+            val current = handle ?: stoppingHandles.lastOrNull()
+            // A completed batch cannot absorb another stop or its waiters: its callback may repeat.
+            target = if (current?.stopped == true) {
+                SessionHandle(current.controller, current.stopAction).also { handle = it }
+            } else current
+            action = target?.stopAction
+            if (target != null && action != null) {
+                target.waiters.add(completion)
+                if (target.stopping) return
+                target.stopping = true
+                stoppingHandles.add(target)
+            }
         }
-        if (action == null) { completion(); return }
+        if (action == null || target == null) { completion(); return }
         action.invoke {
             val callbacks = synchronized(this) {
-                stopping = false
-                stopWaiters.toList().also { stopWaiters.clear() }
+                if (target.stopped) return@invoke
+                target.stopped = true
+                target.stopping = false
+                stoppingHandles.remove(target)
+                target.waiters.toList().also { target.waiters.clear() }
             }
             callbacks.forEach { it() }
         }
@@ -98,7 +119,9 @@ internal object CarPlayBackgroundSession {
             callPopupReady = false
             hotspotReady = null
         }
-        this.stopAction = stop
+        handle = (handle?.takeIf { it.controller === controller }
+            ?: stoppingHandles.firstOrNull { it.controller === controller }
+            ?: SessionHandle(controller, stop)).also { it.stopAction = stop }
         this.owner = owner
         this.controller = controller
         this.sink = sink
@@ -126,7 +149,7 @@ internal object CarPlayBackgroundSession {
         clusterOutput = null
         controller = null
         sink = null
-        if (!keepOwner) { stopAction = null; owner = null; usbTakeover = false }
+        if (!keepOwner) { handle = null; owner = null; usbTakeover = false }
         active = false
         callPopupReady = false
         hotspotReady = null

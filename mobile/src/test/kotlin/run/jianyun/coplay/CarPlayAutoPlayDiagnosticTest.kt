@@ -8,6 +8,7 @@ import run.jianyun.coplay.airplay.AirPlaySessionListener
 import run.jianyun.coplay.airplay.CarPlayMediaButton
 import run.jianyun.coplay.bluetooth.CarBluetoothProfileGuard
 import run.jianyun.coplay.media.CarPlayNowPlaying
+import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.orchestration.CarPlayController
 import java.io.File
 import java.util.concurrent.ExecutorService
@@ -35,18 +36,22 @@ class CarPlayAutoPlayDiagnosticTest {
     private val loop get() = shadowOf(Looper.getMainLooper())
 
     @Before fun setup() {
+        CarPlayBackgroundSession.clear()
         host = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
         controller = mock(CarPlayController::class.java)
         `when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying(playing = true, elapsedMillis = 207_000))
         `when`(controller.sendMediaButton(CarPlayMediaButton.PLAY)).thenReturn(true)
         ReflectionHelpers.setField(host, "controller", controller)
         ReflectionHelpers.setField(host, "activeAirPlaySession", mock(AirPlaySession::class.java))
+        CarPlayBackgroundSession.store(controller, mock(AndroidMediaSink::class.java), 800, 480, host,
+            CarPlaySessionDisplay(800, 480, 0, true, true, 800, 480)) { it() }
         host.javaClass.getDeclaredMethod("initializeSessionLog").apply { isAccessible = true }.invoke(host)
         CarBluetoothProfileGuard.saveAdapterEnabled(host, true)
         shadowOf(host.getSystemService(BluetoothManager::class.java).adapter).setEnabled(false)
     }
 
     @After fun cleanup() {
+        CarPlayBackgroundSession.clear()
         ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
         assertTrue(AsyncDiagnosticLog.awaitIdle(2_000))
         ReflectionHelpers.getField<SessionLogFile>(host, "sessionLog").close()
@@ -241,11 +246,15 @@ class CarPlayAutoPlayDiagnosticTest {
         verify(controller).sendMediaButton(CarPlayMediaButton.PLAY)
         ReflectionHelpers.setField(host, "activeAirPlaySession", mock(AirPlaySession::class.java))
         schedule()
+        val pending = ReflectionHelpers.getField<Runnable>(host, "pendingPlay")
+        val bluetoothRevision = ReflectionHelpers.getField<Long>(CarBluetoothProfileGuard, "ownershipRevision")
         val executor = ReflectionHelpers.getField<ExecutorService>(host, "teardownExecutor")
         executor.shutdownNow()
         ReflectionHelpers.setField(host, "teardownExecutor", mock(ExecutorService::class.java))
         ReflectionHelpers.callInstanceMethod<Void>(host, "shutdown", from(Boolean::class.javaPrimitiveType, false),
             from(String::class.java, "test"), from(kotlin.jvm.functions.Function0::class.java, {}))
+        assertSame(pending, ReflectionHelpers.getField<Runnable>(host, "pendingPlay"))
+        assertEquals(bluetoothRevision + 1, ReflectionHelpers.getField<Long>(CarBluetoothProfileGuard, "ownershipRevision"))
         ReflectionHelpers.setField(host, "controller", controller)
         clearInvocations(controller)
         loop.idleFor(3, TimeUnit.SECONDS)

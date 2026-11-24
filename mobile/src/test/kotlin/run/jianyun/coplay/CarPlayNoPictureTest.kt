@@ -100,6 +100,10 @@ class CarPlayNoPictureTest {
     @Test fun whenTheRestartedIphoneLeavesTheScreenSaysItReconnects() {
         val host = host()
         val sink = sessionSink(host)
+        val controller = mock(CarPlayController::class.java)
+        ReflectionHelpers.setField(host, "controller", controller)
+        CarPlayBackgroundSession.store(controller, sink, 1280, 720, host,
+            CarPlaySessionDisplay(1280, 720, Surface.ROTATION_0, false, false, 1280, 720)) {}
         sink.onScreenStreamActive(MAIN_SCREEN, true)
         idle(10_000)
         assertAsksToRestartTheIphone(host)

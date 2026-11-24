@@ -5,11 +5,14 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import run.jianyun.coplay.media.AndroidMediaSink
+import run.jianyun.coplay.orchestration.CarPlayController
 import org.junit.Assert.*
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -65,7 +68,10 @@ class PhoneBluetoothReceiverTest {
     }
     @Test fun disconnectedOwnerIsReportedWithoutChangingExistingLaunchPolicy() {
         CoPlayPreferences.saveConnectOnPhoneBluetooth(app, true)
-        ReflectionHelpers.setField(CarPlayBackgroundSession, "stopAction", { done: () -> Unit -> done() })
+        val pending = mock(CarPlayController::class.java)
+        CarPlayBackgroundSession.store(pending, mock(AndroidMediaSink::class.java),
+            800, 480, Any(), CarPlaySessionDisplay(800, 480, 0, false, false, 800, 480)) { it() }
+        CarPlayBackgroundSession.clear(pending, keepOwner = true)
         CarPlayBackgroundSession.active = false
         var launches = 0
         val context = object : ContextWrapper(app) {

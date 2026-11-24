@@ -10,6 +10,9 @@ import android.widget.Button
 import android.widget.TextView
 import run.jianyun.coplay.airplay.AirPlaySession
 import run.jianyun.coplay.airplay.AirPlaySessionListener
+import run.jianyun.coplay.media.AndroidMediaSink
+import run.jianyun.coplay.media.CarPlayNowPlaying
+import run.jianyun.coplay.orchestration.CarPlayController
 import run.jianyun.coplay.network.WirelessStartupException
 import run.jianyun.coplay.network.WirelessStartupFailure
 import run.jianyun.coplay.orchestration.UsbPairingFailure
@@ -34,6 +37,7 @@ import java.time.Duration
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
@@ -209,6 +213,11 @@ class WirelessStartupRecoveryTest {
     }
 
     @Test fun sessionEndAndTransportErrorRespectCurrentSessionAndPendingLoss() {
+        val controller = mock(CarPlayController::class.java)
+        `when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())
+        ReflectionHelpers.setField(activity, "controller", controller)
+        CarPlayBackgroundSession.store(controller, mock(AndroidMediaSink::class.java),
+            800, 480, activity, CarPlaySessionDisplay(800, 480, 0, false, false, 800, 480)) {}
         val listener = listener()
         val active = mock(AirPlaySession::class.java)
         listener.onSessionActive(active)

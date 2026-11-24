@@ -41,7 +41,10 @@ class LauncherIntentTest {
         CarPlayBackgroundSession.clear()
         ReflectionHelpers.setField(CarPlayScreen, "open", null)
         val stop: ((() -> Unit) -> Unit) = { done -> stops++; done() }
-        ReflectionHelpers.setField(CarPlayBackgroundSession, "stopAction", stop)
+        val pending = mock(CarPlayController::class.java)
+        CarPlayBackgroundSession.store(pending, mock(AndroidMediaSink::class.java), 800, 480, Any(),
+            CarPlaySessionDisplay(800, 480, 0, false, false, 800, 480), stop)
+        CarPlayBackgroundSession.clear(pending, keepOwner = true)
     }
 
     @After fun cleanup() {
@@ -54,7 +57,7 @@ class LauncherIntentTest {
 
     @Test fun openingSettingsRetainsPendingProjectionReleaseWithoutAnIphoneSession() {
         val app = RuntimeEnvironment.getApplication()
-        ReflectionHelpers.setField(CarPlayBackgroundSession, "stopAction", null)
+        CarPlayBackgroundSession.clear()
         shadowOf(app.packageManager).installPackage(android.content.pm.PackageInfo().apply {
             packageName = "com.ecarx.xui.service"
         })

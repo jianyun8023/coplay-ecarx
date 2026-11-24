@@ -365,6 +365,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         output.clear()
         centerMap.close()
         listOf(restoreBars, menuCheck, sendHeldTouch, pollConfiguration, applySize, noPictureCheck, usbWirelessFallback).forEach(mainHandler::removeCallbacks)
+        mainHandler.removeCallbacks(carBluetoothAudioProbe)
         pendingPlay?.let(mainHandler::removeCallbacks)
         delayedSiri?.let(mainHandler::removeCallbacks)
         videoView = null
@@ -550,22 +551,23 @@ open class CarPlayHostActivity : ComponentActivity() {
             callAtCallRate = p.loadCallAtCallRate(this))
     }
 
-    private fun logCarBluetoothAudio() {
+    private val carBluetoothAudioProbe = Runnable {
+        if (isDestroyed) return@Runnable
         val app = applicationContext
-        val adapter = getSystemService(BluetoothManager::class.java)?.adapter ?: return
-        val probe = Runnable {
-            for (type in listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET)) {
-                runCatching { adapter.getProfileProxy(app, object : BluetoothProfile.ServiceListener {
-                    override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                        try { appendLog("Bluetooth audio profile=" + profile + " connected=" + proxy.connectedDevices.size) }
-                        finally { adapter.closeProfileProxy(profile, proxy) }
-                    }
-                    override fun onServiceDisconnected(profile: Int) {}
-                }, type) }
-            }
+        val adapter = getSystemService(BluetoothManager::class.java)?.adapter ?: return@Runnable
+        for (type in listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET)) {
+            runCatching { adapter.getProfileProxy(app, object : BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+                    try { appendLog("Bluetooth audio profile=" + profile + " connected=" + proxy.connectedDevices.size) }
+                    finally { adapter.closeProfileProxy(profile, proxy) }
+                }
+                override fun onServiceDisconnected(profile: Int) {}
+            }, type) }
         }
-        probe.run()
-        mainHandler.postDelayed(probe, 30_000)
+    }
+    private fun logCarBluetoothAudio() {
+        carBluetoothAudioProbe.run()
+        mainHandler.postDelayed(carBluetoothAudioProbe, 30_000)
     }
 
     private var controller: CarPlayController? = null
@@ -654,7 +656,9 @@ open class CarPlayHostActivity : ComponentActivity() {
         val gps = if (locationReportingEnabled) AndroidCarPlayLocationProvider(this) else null
         val location = if (gps != null && EcarxVehicleSpeedSource.supported(this))
             VehicleSpeedLocationProvider(gps, EcarxVehicleSpeedSource(this, ::appendLog), ::appendLog) else gps
-        val next = CarPlayController(applicationContext, cfg, air, airPlayIdentity, pairs, createSessionListener(restartGeneration),
+        // The listener belongs to this controller, even after the Host replaces its field.
+        lateinit var next: CarPlayController
+        next = CarPlayController(applicationContext, cfg, air, airPlayIdentity, pairs, createSessionListener(restartGeneration) { next },
             media, createStatusReporter(restartGeneration), { AirPlayPersistence.loadLockdownRecord(this) },
             { AirPlayPersistence.saveLockdownRecord(this, it) }, { AirPlayPersistence.clearLockdownRecord(this) }, location)
         controller = next
@@ -732,6 +736,9 @@ open class CarPlayHostActivity : ComponentActivity() {
         activeScreenStreamTypes.clear()
         noPicture = false
         setConnectionStage(reason)
+        // Retire the old owner's shared effects before invalidating its callbacks.
+        // During teardown the old session identity remains active and shutdown is false.
+        endSessionPlayback()
         val generation = ++restartGeneration
         handshakeResetInProgress = true
         val old = controller
@@ -779,6 +786,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         val previous = sink
         val log = sessionLog
         startupRetryBudget.disconnected()
+        // Restore the owner's shared effect now; pending auto-play diagnoses shutdown at its gate.
+        if (old != null && CarPlayBackgroundSession.isOwner(this, old)) restoreCarBluetooth()
         restartGeneration++
         mainHandler.removeCallbacks(applySize)
         CarPlayMediaSession.detach(old)
@@ -1241,6 +1250,11 @@ open class CarPlayHostActivity : ComponentActivity() {
                 " monotonicNs=" + observed + " " + message) }
         }
     }
+    private fun endSessionPlayback() {
+        restoreCarBluetooth()
+        pendingPlay?.let(mainHandler::removeCallbacks)
+        pendingPlay = null
+    }
     private fun sendMedia(index: Int, source: String): Boolean {
         val sent = controller?.sendMediaButton(index) == true
         MediaPowerDiagnostics.note("Media button source=" + source + " index=" + index + " accepted=" + sent)
@@ -1295,6 +1309,10 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     private fun createSessionListener(generation: Int): AirPlaySessionListener {
+        val expected = controller
+        return createSessionListener(generation) { expected }
+    }
+    private fun createSessionListener(generation: Int, controllerForListener: () -> CarPlayController?): AirPlaySessionListener {
         val target = sessionLog
         return object : AirPlaySessionListener {
             override val wantsTrace = false
@@ -1357,13 +1375,16 @@ open class CarPlayHostActivity : ComponentActivity() {
             }
             override fun onSessionEnded(session: AirPlaySession) = runOnUiThread {
                 AsyncDiagnosticLog.append(target, "Session ended generation=" + generation)
+                val expected = controllerForListener() ?: return@runOnUiThread
+                // Recheck on the UI queue: another Host may have adopted this same controller.
+                // Session/engine teardown still belongs to the old resource owner, outside this callback.
+                if (generation != restartGeneration || controller !== expected ||
+                    !CarPlayBackgroundSession.isOwner(this@CarPlayHostActivity, expected)) return@runOnUiThread
                 if (activeAirPlaySession != null && activeAirPlaySession !== session) return@runOnUiThread
                 if (session === activeAirPlaySession) MediaPowerDiagnostics.note("Session ended " + controller?.nowPlayingSnapshot())
                 CarPlayMediaSession.onSessionEnded(session)
-                restoreCarBluetooth()
-                pendingPlay?.let(mainHandler::removeCallbacks)
-                pendingPlay = null
-                if (generation != restartGeneration || failureState.stopped) return@runOnUiThread
+                endSessionPlayback()
+                if (failureState.stopped) return@runOnUiThread
                 startupRetryBudget.disconnected()
                 activeAirPlaySession = null
                 clearMask()

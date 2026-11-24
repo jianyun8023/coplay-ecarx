@@ -3,11 +3,14 @@ package run.jianyun.coplay
 import android.content.Intent
 import run.jianyun.coplay.ConnectionDiagnostics.Event
 import run.jianyun.coplay.ConnectionDiagnostics.Source
+import run.jianyun.coplay.media.AndroidMediaSink
+import run.jianyun.coplay.orchestration.CarPlayController
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.mock
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -48,7 +51,10 @@ class ConnectionDiagnosticsTest {
         val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()
         CoPlayPreferences.savePhone(app, "12:34:56:78:9A:BC", "Private phone")
         CoPlayPreferences.saveConnectOnPhoneBluetooth(app, true)
-        ReflectionHelpers.setField(CarPlayBackgroundSession, "stopAction", { done: () -> Unit -> done() })
+        val pending = mock(CarPlayController::class.java)
+        CarPlayBackgroundSession.store(pending, mock(AndroidMediaSink::class.java),
+            800, 480, Any(), CarPlaySessionDisplay(800, 480, 0, false, false, 800, 480)) { it() }
+        CarPlayBackgroundSession.clear(pending, keepOwner = true)
         val intent = Intent().putExtra(PhoneBluetoothReceiver.EXTRA_AUTO_CONNECT, PhoneBluetoothReceiver.launchToken)
         CoPlayActivity::class.java.getDeclaredMethod("consumeBluetoothLaunch", Intent::class.java)
             .apply { isAccessible = true }.invoke(activity, intent)
