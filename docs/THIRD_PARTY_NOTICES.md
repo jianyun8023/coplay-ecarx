@@ -45,7 +45,10 @@ A follow-up review retained the identified local routing, Home refresh and USB
 settings bridge implementations, and rebuilt seven state declarations and two
 settings mappings from consumer contracts. A further batch replaced four settings,
 setup and page controllers, both phone HTML pages, and the two C auxiliary libraries
-and their NDK declarations. The explicit scope now lists 58 paths: 50 Kotlin files,
+and their NDK declarations. A subsequent batch replaced CarPlayHostActivity and
+eleven dashboard controllers/renderers/dialog builders from reviewed behavior
+contracts, preserving local UI components and existing platform/session owners.
+The explicit scope now lists 70 paths: 62 Kotlin files,
 two HTML pages, two C files, two NDK build files and two local brand vectors.
 Compatible identifiers and declarations retain their recorded lineage;
 see [the source provenance record](licenses/CoPlay-source-provenance.md). This
@@ -56,8 +59,8 @@ written CoPlay code. Do not describe the whole current UI as copied from DiAuto,
 or treat every new file as independent merely because it was added locally.
 The original source files explicitly listed in
 [CoPlay-Commercial.txt](licenses/CoPlay-Commercial.txt) offer
-`AGPL-3.0-only OR LicenseRef-CoPlay-Commercial` (the two brand vectors retain
-`GPL-3.0-only` as their open-source alternative), based on the maintainer's rights
+`AGPL-3.0-only OR LicenseRef-CoPlay-Commercial` (CarPlayHostActivity, AppDialogs
+and the two brand vectors retain `GPL-3.0-only` as their open-source alternative), based on the maintainer's rights
 confirmation, source-history review and the recorded replacement process. The commercial option covers only those
 files, not their dependencies or unlisted referenced assets. Existing open-source grants
 remain available. The combined application still contains upstream GPL/AGPL code.

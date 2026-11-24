@@ -50,8 +50,23 @@
 
 `ic_coplay.xml` 是本地 CoPlay 品牌矢量，正文保持不变；新的通知图由该图形转换为白色单色轮廓。两者列入明确的商业选项，保留原 GPL-3.0-only 选项。未引用的测试 PCM、商店图、占位图及两个旧设置图标已删除。`widget_navigation_background.xml` 仅保留矩形、填色、圆角的基本声明并单列记录，不将此记录表述为清理完所有资源或获得商标许可。
 
+## 投影宿主与剩余页面控制器
+
+以 `a250655ca91d74914b988bac55daf53e88172d04` 为基线，继续替换以下 12 个文件。先由审查者从旧实现、调用方和现有测试整理行为、公开声明及界面契约，再交给未读取目标旧正文的实现代理。协调者审查新实现，并补核线程调度、权限状态、可见性、布局及诊断字段等兼容要求。保留现有本地驾驶舱组件、资源和样式；不将改换文件头或文字相似度作为许可依据。
+
+| 范围 | 替换内容 | 保持的边界 |
+| --- | --- | --- |
+| `CarPlayHostActivity.kt` | 投影宿主的 Activity 生命周期、显示输出、输入、权限协调、等待界面及会话接管 | 继续调用现有会话、连接恢复和媒体 owner，不搬入或重新许可其实现 |
+| `AppearanceController.kt`、`InputController.kt`、`OverlayController.kt`、`WheelKeyController.kt` | 外观观察、窗口输入、USB 权限及方向盘设置和学习协调 | 保留已有本地控件与平台服务、学习结果调度和权限分支 |
+| `DisplaySettingsController.kt`、`SettingsSections.kt`、`SessionController.kt` | 显示设置、设置分区和连接入口、状态展示 | 持久化、后台会话、连接诊断及硬件操作仍由原有 owner 提供 |
+| `AboutUpdateController.kt`、`DiagnosticsController.kt`、`HomePageRenderer.kt`、`AppDialogs.kt` | 关于/更新/备份/身份导入、诊断导出、首页装配和对话框 | 复用本地驾驶舱、控件和服务公开接口，保留现有交互及几何尺寸 |
+
+`HomePageRenderer` 的大量驾驶舱代码本就属于本地实现，但旧热点提示判断仍有上游来源，因此没有直接给整个旧文件换许可。`AppDialogs` 的本地控件样式与旧平台主题包装亦分别核对；其旧独立文件可追至上游 `e9e28411`，该时点根许可为 GPL，不能仅因调用方属于 AGPL 界面而把该文件改标为 AGPL。新 `CarPlayHostActivity` 与 `AppDialogs` 保留 GPL-3.0-only 开源选项，其余十个文件保留 AGPL-3.0-only，并提供明确限定的商业选项。
+
+该过程记录不是经认证的净室实现或整包商业合规结论。必要接口、资源标识和行为兼容仍记录其来源；原历史、归属声明和已授予的开源权利继续保留。`CarPlayBackgroundSession`、`CarPlaySessionService`、共享 `CarPlayController`、独立 I2C/视频 Activity 及接收核心不在此次替换范围。
+
 ## 范围边界
 
-完整清单现为 58 个路径：50 个 Kotlin 文件、2 个 HTML 页面、2 个 C 文件、2 个 NDK 构建文件及 2 个本地品牌矢量。该数量只覆盖已逐项处理的清单，不能用于推导整个 UI 或 APK 已脱离上游许可。`CarPlayHostActivity`、其余未列入清单的控制器、Kotlin/JNI 调用方、Rust 接收核心和协议移植、厂商声明及其他素材仍需按各自来源处理。不能通过查找不到 AGPL 文件头来认定这些问题消失。
+完整清单现为 70 个路径：62 个 Kotlin 文件、2 个 HTML 页面、2 个 C 文件、2 个 NDK 构建文件及 2 个本地品牌矢量。该数量只覆盖已逐项处理的清单，不能用于推导整个 UI 或 APK 已脱离上游许可。其他未列入清单的 Kotlin/JNI 调用方、会话 owner、Rust 接收核心和协议移植、厂商声明及其他素材仍需按各自来源处理。不能通过查找不到 AGPL 文件头来认定这些问题消失。
 
 保留 GPL/AGPL 全文、原项目归属和现有源码交付说明；先前授予的开源使用权不被撤销。商业选项不向第三方自动授予许可，亦不向任何上游贡献者主张权利。

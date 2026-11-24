@@ -50,9 +50,8 @@ class ConnectionDiagnosticsTest {
         CoPlayPreferences.saveConnectOnPhoneBluetooth(app, true)
         ReflectionHelpers.setField(CarPlayBackgroundSession, "stopAction", { done: () -> Unit -> done() })
         val intent = Intent().putExtra(PhoneBluetoothReceiver.EXTRA_AUTO_CONNECT, PhoneBluetoothReceiver.launchToken)
-        val accepted = CoPlayActivity::class.java.getDeclaredMethod("consumeBluetoothAutoConnectIntent", Intent::class.java)
-            .apply { isAccessible = true }.invoke(activity, intent) as Boolean
-        assertFalse(accepted)
+        CoPlayActivity::class.java.getDeclaredMethod("consumeBluetoothLaunch", Intent::class.java)
+            .apply { isAccessible = true }.invoke(activity, intent)
         assertFalse(intent.hasExtra(PhoneBluetoothReceiver.EXTRA_AUTO_CONNECT))
         assertTrue(ConnectionDiagnostics.report(app).contains("source=PHONE_ACL event=OWNER_PRESENT"))
         assertTrue(CarPlayBackgroundSession.hasSession())

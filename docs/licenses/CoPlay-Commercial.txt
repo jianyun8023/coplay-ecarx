@@ -24,8 +24,12 @@ distribution merely because these files have a commercial option.
 
 Covered source paths (relative to mobile/src/main/kotlin/run/jianyun/coplay/):
 
+AboutUpdateController.kt
+AppDialogs.kt
 AppLocale.kt
+AppearanceController.kt
 AppearanceState.kt
+CarPlayHostActivity.kt
 CoPlayActivity.kt
 CoPlayBackPolicy.kt
 CoPlayControls.kt
@@ -33,19 +37,27 @@ CoPlayDiagnosticReport.kt
 CoPlayUpdates.kt
 CoPlayViewBuilders.kt
 ConnectionSetupController.kt
+DiagnosticsController.kt
 DiagnosticsViewState.kt
+DisplaySettingsController.kt
 EcarxVehicleModel.kt
+HomePageRenderer.kt
+InputController.kt
+OverlayController.kt
 OverlayState.kt
 PageShellRenderer.kt
+SessionController.kt
 SessionViewState.kt
 SettingsCategoryPresentation.kt
 SettingsInformationArchitecture.kt
 SettingsPageController.kt
+SettingsSections.kt
 SettingsTextAlignment.kt
 SettingsViewState.kt
 SettingsWidgetsController.kt
 SetupState.kt
 UsbTakeoverPolicy.kt
+WheelKeyController.kt
 WindowKeyLearning.kt
 adapter/AirPlaySettingsRepository.kt
 adapter/CarPlaySessionAdapter.kt
@@ -109,6 +121,14 @@ Source history and scope:
   The coordinator had read the old bodies, reviewed the candidates and supplied
   compatibility corrections. Identifiers, observable behavior and standard build
   declarations may remain the same; textual changes are not the licensing basis.
+- A subsequent batch replaced CarPlayHostActivity and the eleven remaining
+  dashboard controllers/renderers/dialog builders listed above. Implementers used
+  consumer interfaces, existing tests, local UI components and reviewer-supplied
+  behavior contracts without reading the replaced target bodies. The reviewers
+  had read those bodies and supplied compatibility corrections. CarPlayHostActivity
+  and AppDialogs retain GPL-3.0-only as their open-source alternative; the other
+  ten files retain AGPL-3.0-only. This does not cover session/service owners,
+  shared Kotlin/JNI code, the Rust receiver, or independent diagnostic/video hosts.
 - The maintainer also confirmed the current local artwork's ChatGPT origin.
   The local CoPlay brand vector was introduced in c9b7a529 and is explicitly
   covered above; its drawing is unchanged. The new notification vector derives
@@ -118,7 +138,7 @@ Source history and scope:
 
 - On 2026-11-24 the scope was extended to eight source-reviewed local adapters,
   ports, services, navigation/connection owners and the home vehicle controller.
-- The same batch replaced the Activity host, base view construction, legacy
+- The same batch replaced the CoPlayActivity dashboard host, base view construction, legacy
   control drawing/alignment, locale handling, update coordination/installer,
   diagnostic text/preview, back policy, formatters and overlay slider. Implementing
   agents used compatibility contracts and did not read the replaced implementations.
