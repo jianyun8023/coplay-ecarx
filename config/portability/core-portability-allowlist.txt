@@ -21,4 +21,3 @@ native/src/media/video/vpipe.rs
 native/src/protocols/bplist/jni.rs
 native/src/protocols/iap2_body.rs
 native/src/protocols/iap2_csm.rs
-native/src/protocols/iap2_wire.rs

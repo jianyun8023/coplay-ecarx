@@ -7,6 +7,7 @@ mod crypto;
 mod data_stream;
 mod iap2_file_transfer;
 mod iap2_link;
+mod iap2_wire;
 mod iap_stream_queue;
 mod mqtt;
 mod pair_setup;
