@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read existing Android logs; never change logging settings or control the app.
 
-Run with uv run --no-project scripts/collect_logcat.py --adb /path/to/adb --output /path/to/evidence
+Run with python3 scripts/collect_logcat.py --adb /path/to/adb --output /path/to/evidence
 Each reconnect retains the available buffer in a new file; replayed lines are not deduplicated.
 """
 import argparse

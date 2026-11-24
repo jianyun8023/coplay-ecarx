@@ -22,7 +22,7 @@ ECARX 接口通过运行时反射和动态代理调用。编译和单测**不需
 
 ## 1. 工具链与原生库前置
 
-仓库通过 [mise.toml](mise.toml) 固定 JDK 21 LTS、Rust、Node.js、Android 命令行工具、CMake、Python/uv、ast-grep 和 detekt 的具体版本；SDK 平台、Build-Tools 与 NDK 包版本也在该文件维护。Android Studio 的 Gradle JDK 选择 `mise exec -- printenv JAVA_HOME` 输出的路径。主应用最低 API 28，正式环境是 Android 9，较高版本用于测试。
+仓库通过 [mise.toml](mise.toml) 固定 JDK 21 LTS、Rust、Node.js、Android 命令行工具、CMake、Python、ast-grep 和 detekt 的具体版本；SDK 平台、Build-Tools 与 NDK 包版本也在该文件维护。Android Studio 的 Gradle JDK 选择 `mise exec -- printenv JAVA_HOME` 输出的路径。主应用最低 API 28，正式环境是 Android 9，较高版本用于测试。
 
 准备好主机 C/C++ 编译器后，在仓库根目录运行下列命令。已有 SDK 且包含 `cmdline-tools/17.0` 时，可先用 `mise link android-sdk@17.0 /已有的/Android/SDK` 复用。
 

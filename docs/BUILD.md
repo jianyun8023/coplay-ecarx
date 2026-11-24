@@ -23,7 +23,7 @@ Use the module name in each build command to select the required application.
 
 ## Prepare the build environment
 
-Install mise 2026.10.8 or newer, then run `mise trust` and `mise run setup` from the repository root. The project pins JDK 21, Rust, Node, Android command-line tools, CMake, Python/uv, ast-grep and detekt in [mise.toml](../mise.toml). SDK platform, Build-Tools and NDK package versions live there too. `mise run setup` installs the tools and Android build packages; on first use, sdkmanager prompts for any required SDK licenses.
+Install mise 2026.10.8 or newer, then run `mise trust` and `mise run setup` from the repository root. The project pins JDK 21, Rust, Node, Android command-line tools, CMake, Python, ast-grep and detekt in [mise.toml](../mise.toml). SDK platform, Build-Tools and NDK package versions live there too. `mise run setup` installs the tools and Android build packages; on first use, sdkmanager prompts for any required SDK licenses.
 
 To reuse an existing SDK that already contains `cmdline-tools/17.0`, run `mise link android-sdk@17.0 /absolute/path/to/android-sdk` before `mise install`. The plugin exports `ANDROID_HOME` for the selected SDK. Use `mise exec --` for individual commands if shell activation is disabled.
 
@@ -80,10 +80,10 @@ allows only the workspace cannot run `mise`, Gradle or the JVM suites. Allow the
 
 | Path | Why |
 | --- | --- |
-| `~/.local/share/mise` | Android SDK/NDK, JDK, Node, Rust, Python and uv installs |
+| `~/.local/share/mise` | Android SDK/NDK, JDK, Node, Rust and Python installs |
 | `~/.local/state/mise` | `trusted-configs` links; a new git worktree cannot be trusted without it |
 | `~/Library/Caches/mise` on macOS, `~/.cache/mise` on Linux | download and build cache |
-| `~/.cache/uv`, `~/Library/Caches/uv` | uv cache used by `test:python` |
+| `~/.cache/uv`, `~/Library/Caches/uv` | cache used only by an ad hoc `uv` cache |
 | `~/.kotlin` | Kotlin compile-daemon state |
 | `~/.gradle`, `~/.m2`, `~/.cargo`, `~/.rustup`, `~/.android` | Gradle, Maven, cargo, rustup and adb state |
 
@@ -223,7 +223,7 @@ as described above before running tasks that package an APK/AAR. To run the Pyth
 without installing the Android toolchain (also works from a source archive):
 
 ```sh
-mise install python uv
+mise install python
 MISE_TASK_RUN_AUTO_INSTALL=false mise run test:python
 ```
 

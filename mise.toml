@@ -11,7 +11,6 @@ node = "22.23.5"
 android-sdk = "17.0"
 cmake = "4.4.0"
 python = "3.12.16"
-uv = "0.10.11"
 ast-grep = "0.51.2"
 "github:detekt/detekt" = { version = "1.23.8", asset_pattern = "detekt-cli-*.zip", strip_components = 1, bin_path = "bin" }
 
@@ -90,8 +89,7 @@ run = [
 
 [tasks."test:python"]
 description = "Test Python build and diagnostics tooling"
-env.UV_PYTHON = "{{ tools.python.version }}"
-run = "uv run --no-project python -m unittest discover -s scripts -p 'test_*.py'"
+run = "python -m unittest discover -s scripts -p 'test_*.py'"
 
 [tasks."test:rust"]
 description = "Run locked Rust core unit tests"
@@ -138,8 +136,7 @@ run = "bash scripts/run_detekt.sh"
 
 [tasks."check:public"]
 description = "Reject credential containers in tracked source"
-env.UV_PYTHON = "{{ tools.python.version }}"
-run = "uv run --no-project python scripts/check_public_tree.py"
+run = "python scripts/check_public_tree.py"
 
 [tasks.check]
 description = "Run the full local checks and Android packaging checks"

@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v3
         with:
-          install_args: java rust android-sdk cmake python uv
+          install_args: java rust android-sdk cmake python
       - name: Reject credential files in public source
         run: mise run check:public
       - uses: Swatinem/rust-cache@v2
