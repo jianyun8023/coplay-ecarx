@@ -3,7 +3,7 @@
 //! the associated data. Datagrams arrive in batches through recvmmsg and are opened in place, so the
 //! packet Kotlin receives is the plain RTP packet.
 
-use super::route;
+use super::{queue, route};
 use crate::media::audio::{
     receiver::{Event, Receiver},
     route::AudioRoute,
@@ -238,7 +238,7 @@ fn receive(
                         arrival,
                     );
                 }
-                Event::Queue(event) => callbacks.audio_queue_event(env, event),
+                Event::Queue(event) => callbacks.audio_queue_event(env, queue::event_values(event)),
             });
             if let Some(line) = stats.processed(&|| extra(&pool)) {
                 callbacks.report(env, &line);

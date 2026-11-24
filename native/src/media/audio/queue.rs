@@ -1,7 +1,7 @@
 //! Compressed audio ownership, sustained RTP backlog recovery and arrival-weighted clock input.
 use crate::media::packet::{self, PacketHandle};
 use std::collections::VecDeque;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 pub struct AudioPacket {
     pub(crate) handle: PacketHandle,
@@ -35,7 +35,7 @@ impl Drop for AudioPacket {
 }
 
 pub struct AudioQueue {
-    pub packets: VecDeque<AudioPacket>,
+    packets: VecDeque<AudioPacket>,
     clock_rate: i64,
     media: bool,
     newest: u32,
@@ -129,14 +129,24 @@ impl AudioQueue {
     }
 }
 
-/// One queue shared by its producer, route and worker. Closing wakes a blocked worker, while its
-/// retained reference keeps the allocation alive until that worker returns.
+/// One queue shared by its producer, route and worker. Notifications run after releasing the
+/// queue lock; the platform coordinates waiting and keeps the worker's retained reference alive.
 pub struct QueueOwner {
     state: Mutex<QueueState>,
-    ready: std::sync::Condvar,
+    notify: Box<dyn Fn(QueueNotification) + Send + Sync>,
 }
 
-struct QueueState {
+pub(crate) enum QueueNotification {
+    PacketAvailable,
+    Closed,
+}
+
+pub(crate) enum QueueEvent {
+    Recovered { removed: i64, size: i64 },
+    Full { count: i64, warned: bool },
+}
+
+pub(crate) struct QueueState {
     queue: AudioQueue,
     closed: bool,
     received: i32,
@@ -147,10 +157,26 @@ struct QueueState {
     recovery_reports: i32,
     full_reports: i32,
     full_logged: bool,
-    events: VecDeque<[i64; 3]>,
+    events: VecDeque<QueueEvent>,
 }
 
-/// A snapshot published while the queue lock remains held.
+impl QueueState {
+    pub(crate) fn should_wait(&self) -> bool {
+        !self.closed && self.queue.packets.is_empty()
+    }
+
+    /// Non-blocking dequeue, with the empty-queue transition under the caller's queue lock.
+    pub(crate) fn poll(&mut self) -> Option<AudioPacket> {
+        let packet = self.queue.packets.pop_front();
+        if packet.is_some() && self.queue.packets.is_empty() {
+            self.full_logged = false;
+        }
+        packet
+    }
+}
+
+/// A snapshot taken under the queue lock, also used for the final close statistics.
+#[derive(Debug, PartialEq, Eq)]
 pub(crate) struct QueueStats {
     pub(crate) received: i32,
     pub(crate) dropped: i32,
@@ -161,6 +187,14 @@ pub(crate) struct QueueStats {
 
 impl QueueOwner {
     pub fn new(clock_rate: i64, media: bool) -> std::sync::Arc<Self> {
+        Self::with_notify(clock_rate, media, |_| {})
+    }
+
+    pub(crate) fn with_notify(
+        clock_rate: i64,
+        media: bool,
+        notify: impl Fn(QueueNotification) + Send + Sync + 'static,
+    ) -> std::sync::Arc<Self> {
         std::sync::Arc::new(Self {
             state: Mutex::new(QueueState {
                 queue: AudioQueue::new(clock_rate, media),
@@ -175,7 +209,7 @@ impl QueueOwner {
                 full_logged: false,
                 events: VecDeque::new(),
             }),
-            ready: std::sync::Condvar::new(),
+            notify: Box::new(notify),
         })
     }
 
@@ -199,7 +233,10 @@ impl QueueOwner {
         if result.1 != 0 && state.recovery_reports < 5 {
             state.recovery_reports += 1;
             let size = state.queue.packets.len() as i64;
-            state.events.push_back([1, result.1 as i64, size]);
+            state.events.push_back(QueueEvent::Recovered {
+                removed: result.1 as i64,
+                size,
+            });
         }
         if !result.0 {
             let warn = !state.full_logged;
@@ -211,39 +248,26 @@ impl QueueOwner {
                 0
             };
             if warn || count != 0 {
-                state.events.push_back([2, count as i64, warn as i64]);
+                state.events.push_back(QueueEvent::Full {
+                    count: count as i64,
+                    warned: warn,
+                });
             }
         }
         drop(state);
         if result.0 {
-            self.ready.notify_one();
+            (self.notify)(QueueNotification::PacketAvailable);
         }
         result
     }
 
-    pub fn event(&self) -> Option<[i64; 3]> {
+    pub(crate) fn event(&self) -> Option<QueueEvent> {
         self.state.lock().unwrap().events.pop_front()
     }
 
-    pub(crate) fn poll(&self, timeout_ms: i64) -> Option<AudioPacket> {
-        let state = self.state.lock().unwrap();
-        let mut state = if timeout_ms > 0 && !state.closed && state.queue.packets.is_empty() {
-            self.ready
-                .wait_timeout_while(
-                    state,
-                    std::time::Duration::from_millis(timeout_ms as u64),
-                    |state| !state.closed && state.queue.packets.is_empty(),
-                )
-                .unwrap()
-                .0
-        } else {
-            state
-        };
-        let packet = state.queue.packets.pop_front();
-        if packet.is_some() && state.queue.packets.is_empty() {
-            state.full_logged = false;
-        }
-        packet
+    /// The platform must carry this same guard through its wait and the final dequeue.
+    pub(crate) fn lock(&self) -> MutexGuard<'_, QueueState> {
+        self.state.lock().unwrap()
     }
 
     /// Reset only after a successful publication, without releasing the lock between the two.
@@ -284,19 +308,19 @@ impl QueueOwner {
             .arrived_frame_ns(since_ns, now_ns, sample_rate)
     }
 
-    pub fn close(&self) -> [i64; 5] {
+    pub(crate) fn close(&self) -> QueueStats {
         let mut state = self.state.lock().unwrap();
         state.closed = true;
-        let snapshot = [
-            state.received as i64,
-            state.dropped as i64,
-            state.dropped_total as i64,
-            state.last_arrival,
-            state.max_gap_ms,
-        ];
+        let snapshot = QueueStats {
+            received: state.received,
+            dropped: state.dropped,
+            dropped_total: state.dropped_total,
+            last_arrival: state.last_arrival,
+            max_gap_ms: state.max_gap_ms,
+        };
         state.queue.packets.clear();
         drop(state);
-        self.ready.notify_all();
+        (self.notify)(QueueNotification::Closed);
         snapshot
     }
 }
@@ -352,40 +376,24 @@ mod tests {
     }
 
     #[test]
-    fn closing_wakes_a_retained_poll_and_preserves_the_allocation_until_the_worker_returns() {
-        let owner = QueueOwner::new(48_000, true);
-        let weak = std::sync::Arc::downgrade(&owner);
-        let reader = owner.clone();
-        let (ready_tx, ready_rx) = std::sync::mpsc::channel();
-        let (done_tx, done_rx) = std::sync::mpsc::channel();
-        let worker = std::thread::spawn(move || {
-            ready_tx.send(()).unwrap();
-            done_tx.send(reader.poll(60_000).is_none()).unwrap();
-        });
-        ready_rx
-            .recv_timeout(std::time::Duration::from_secs(5))
-            .unwrap();
-        assert_eq!(owner.close(), [0; 5]);
-        drop(owner);
-        assert!(done_rx
-            .recv_timeout(std::time::Duration::from_secs(5))
-            .unwrap());
-        worker.join().unwrap();
-        assert!(weak.upgrade().is_none());
-    }
-
-    #[test]
     fn input_statistics_close_cutoff_and_late_packet_release_have_one_rust_owner() {
         let pool = packet::Pool::new();
         let queue = QueueOwner::new(48_000, false);
         for (sample, arrived) in [(1, 10_000_000), (2, 5_000_000), (3, 25_000_000)] {
             assert_eq!(queue.push(frame(&pool, sample, arrived)), (true, 0));
         }
-        assert_eq!(queue.close(), [3, 0, 0, 25_000_000, 20]);
+        let expected = QueueStats {
+            received: 3,
+            dropped: 0,
+            dropped_total: 0,
+            last_arrival: 25_000_000,
+            max_gap_ms: 20,
+        };
+        assert_eq!(queue.close(), expected);
         assert_eq!(pool.outstanding(), 0);
         assert_eq!(queue.push(frame(&pool, 4, 30_000_000)), (false, 0));
         assert_eq!(pool.outstanding(), 0);
-        assert_eq!(queue.close(), [3, 0, 0, 25_000_000, 20]);
+        assert_eq!(queue.close(), expected);
     }
 
     #[test]

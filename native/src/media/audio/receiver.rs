@@ -2,7 +2,7 @@
 //! batch I/O and synchronous event delivery to the host.
 
 use super::{
-    queue::AudioPacket,
+    queue::{AudioPacket, QueueEvent},
     route::{AudioRoute, Delivery},
 };
 use crate::media::packet::Packet;
@@ -28,7 +28,7 @@ pub(crate) enum Event<'a> {
     Started(i32),
     Clock(i32),
     Packet(AudioPacket),
-    Queue([i64; 3]),
+    Queue(QueueEvent),
 }
 
 pub(crate) struct Receiver<'a> {
