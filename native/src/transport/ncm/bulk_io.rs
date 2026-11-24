@@ -1,25 +1,33 @@
-//! Local bulk completion policy. Closures inject the existing syscall/close boundaries in tests;
-//! they do not model a new transport or cancellation mechanism.
+//! Local bulk completion policy. The platform submits transfers, waits and handles cancellation;
+//! callbacks report normalized completions and whether close won.
 //!
 //! The callers live in the platform NCM data plane (`platform::transport::ncm_engine`), which is
 //! compiled only on Android/Linux; the module stays unconditional so its tests keep running on the
 //! host, where the non-test lib build has no caller.
 #![allow(dead_code)]
 
-use std::io::{self, ErrorKind};
-
 const WRITE_TIMEOUT_MS: u32 = 2_000;
 /// Preserve startup's short NAK window and drop policy until the first accepted OUT frame.
 const NOT_READY_WRITE_TIMEOUT_MS: u32 = 20;
 
-/// None means close won. EINTR/timeout issue another IN request, not a replay of lost bytes.
-/// Err provides no valid byte count, so never feed that buffer to the NTB reassembler. Whether
-/// the kernel consumed unreported bytes on EINTR is 待平台确认; existing resync handles later data.
+/// Platform-normalized completion. Only Completed carries a known transferred byte count;
+/// interruption/failure leaves progress unknown, never implicitly zero. Messages are diagnostic
+/// text from the platform, not inputs to policy classification.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum BulkOutcome {
+    Completed { bytes: usize },
+    Interrupted,
+    TimedOut { message: String },
+    Failed { message: String },
+}
+
+/// None means close won. Interruption/timeout request another IN, not a replay of lost bytes.
+/// Failed completions provide no valid byte count, so never feed that buffer to the reassembler.
 pub(crate) fn read_bulk(
     buffer: &mut [u8],
     mut closed: impl FnMut() -> bool,
-    mut transfer: impl FnMut(&mut [u8]) -> io::Result<usize>,
-) -> io::Result<Option<usize>> {
+    mut transfer: impl FnMut(&mut [u8]) -> BulkOutcome,
+) -> Result<Option<usize>, String> {
     loop {
         if closed() {
             return Ok(None);
@@ -29,11 +37,9 @@ pub(crate) fn read_bulk(
             return Ok(None);
         }
         match result {
-            Ok(count) => return Ok(Some(count)),
-            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
-            Err(error) if error.raw_os_error() == Some(libc::ETIMEDOUT) => continue,
-            // WouldBlock and disconnect retain their existing terminal classification on IN.
-            Err(error) => return Err(error),
+            BulkOutcome::Completed { bytes } => return Ok(Some(bytes)),
+            BulkOutcome::Interrupted | BulkOutcome::TimedOut { .. } => continue,
+            BulkOutcome::Failed { message } => return Err(message),
         }
     }
 }
@@ -46,17 +52,17 @@ pub(crate) enum WriteOutcome {
 }
 
 /// `block` was built with `*sequence`. Admit it once, consuming exactly one wrapping sequence.
-/// EINTR abandons this NTB in both phases: Err cannot prove zero/partial/full submission (待平台确认),
+/// Interruption abandons this NTB in both phases: progress is unknown (待平台确认),
 /// so replaying this block or reusing its sequence for the next frame risks duplicate delivery.
 /// Dropping may lose a frame; sequence gaps at the peer can reflect that loss, not extra increments.
 /// Close is checked before admission and after completion, including errors. An already admitted
-/// synchronous ioctl may finish during stop; these checks do not promise atomic kernel cancellation.
+/// platform transfer may finish during stop; these checks do not promise atomic cancellation.
 pub(crate) fn write_ntb(
     block: &mut [u8],
     sequence: &mut u16,
     opened: bool,
     mut closed: impl FnMut() -> bool,
-    transfer: impl FnOnce(&mut [u8], u32) -> io::Result<usize>,
+    transfer: impl FnOnce(&mut [u8], u32) -> BulkOutcome,
 ) -> Result<WriteOutcome, String> {
     if closed() {
         return Ok(WriteOutcome::Closed);
@@ -72,32 +78,22 @@ pub(crate) fn write_ntb(
         return Ok(WriteOutcome::Closed);
     }
     match result {
-        Ok(sent) if sent == block.len() => Ok(WriteOutcome::Sent),
-        Ok(0) if !opened => Ok(WriteOutcome::Dropped),
-        Ok(sent) => Err(format!(
-            "NCM write transferred {sent} of {} bytes",
+        BulkOutcome::Completed { bytes } if bytes == block.len() => Ok(WriteOutcome::Sent),
+        BulkOutcome::Completed { bytes: 0 } if !opened => Ok(WriteOutcome::Dropped),
+        BulkOutcome::Completed { bytes } => Err(format!(
+            "NCM write transferred {bytes} of {} bytes",
             block.len()
         )),
-        Err(error) if error.kind() == ErrorKind::Interrupted => Ok(WriteOutcome::Dropped),
-        // Preserve WouldBlock separately from timeout: neither proves an unsubmitted OUT.
-        Err(error) if error.kind() == ErrorKind::WouldBlock => {
+        BulkOutcome::Interrupted => Ok(WriteOutcome::Dropped),
+        // Preserve startup's catch-all drop. A failed transfer has unknown progress; the IN/host
+        // teardown paths still detect disconnects, without replaying this OUT.
+        BulkOutcome::TimedOut { message } | BulkOutcome::Failed { message } => {
             if opened {
-                Err(format!("NCM bulk-out failed: {error}"))
+                Err(format!("NCM bulk-out failed: {message}"))
             } else {
                 Ok(WriteOutcome::Dropped)
             }
         }
-        Err(error) if error.raw_os_error() == Some(libc::ETIMEDOUT) => {
-            if opened {
-                Err(format!("NCM bulk-out failed: {error}"))
-            } else {
-                Ok(WriteOutcome::Dropped)
-            }
-        }
-        // Keep startup's existing catch-all drop, including ENODEV/ESHUTDOWN/EPIPE. This does not
-        // classify disconnect as recoverable; the IN/host teardown paths still detect it.
-        Err(_) if !opened => Ok(WriteOutcome::Dropped),
-        Err(error) => Err(format!("NCM bulk-out failed: {error}")),
     }
 }
 
@@ -127,9 +123,9 @@ mod tests {
                         submitted.push(u16::from_le_bytes(block[6..8].try_into().unwrap()));
                         assert_eq!(ntb16_parse(block), vec![frame.as_slice()]);
                         if frame_id < 2 {
-                            Err(io::Error::from_raw_os_error(libc::EINTR))
+                            BulkOutcome::Interrupted
                         } else {
-                            Ok(block.len())
+                            BulkOutcome::Completed { bytes: block.len() }
                         }
                     },
                 )
@@ -148,16 +144,22 @@ mod tests {
     }
 
     #[test]
-    fn would_block_timeout_disconnect_and_other_out_errors_keep_their_phase_policy() {
+    fn timeout_and_other_out_failures_keep_their_phase_policy() {
         for opened in [false, true] {
-            for errno in [
-                libc::EAGAIN,
-                libc::ETIMEDOUT,
-                libc::ENODEV,
-                libc::ESHUTDOWN,
-                libc::EPIPE,
-                libc::EIO,
+            for completion in [
+                BulkOutcome::TimedOut {
+                    message: "deadline expired".into(),
+                },
+                BulkOutcome::Failed {
+                    message: "transfer failed".into(),
+                },
             ] {
+                let message = match &completion {
+                    BulkOutcome::TimedOut { message } | BulkOutcome::Failed { message } => {
+                        message.clone()
+                    }
+                    _ => unreachable!(),
+                };
                 let mut sequence = 17;
                 let mut block = ntb16_build(&[1; 20], sequence, 512).unwrap();
                 let mut calls = 0;
@@ -169,21 +171,15 @@ mod tests {
                     |_, timeout| {
                         calls += 1;
                         assert_eq!(timeout, if opened { 2_000 } else { 20 });
-                        Err(io::Error::from_raw_os_error(errno))
+                        completion
                     },
                 );
                 if opened {
-                    assert_eq!(
-                        result,
-                        Err(format!(
-                            "NCM bulk-out failed: {}",
-                            io::Error::from_raw_os_error(errno)
-                        ))
-                    );
+                    assert_eq!(result, Err(format!("NCM bulk-out failed: {message}")));
                 } else {
                     assert_eq!(result, Ok(WriteOutcome::Dropped));
                 }
-                assert_eq!(calls, 1, "opened={opened}, errno={errno}");
+                assert_eq!(calls, 1, "opened={opened}, message={message}");
                 assert_eq!(sequence, 18);
             }
         }
@@ -196,8 +192,13 @@ mod tests {
                 let mut sequence = 0;
                 let mut block = ntb16_build(&[1; 20], sequence, 512).unwrap();
                 assert_eq!(block.len(), 48);
-                let result =
-                    write_ntb(&mut block, &mut sequence, opened, || false, |_, _| Ok(sent));
+                let result = write_ntb(
+                    &mut block,
+                    &mut sequence,
+                    opened,
+                    || false,
+                    |_, _| BulkOutcome::Completed { bytes: sent },
+                );
                 let expected = match sent {
                     48 => Ok(WriteOutcome::Sent),
                     0 if !opened => Ok(WriteOutcome::Dropped),
@@ -232,13 +233,16 @@ mod tests {
     fn close_during_out_wins_over_every_completion_and_prevents_the_next_submission() {
         for opened in [false, true] {
             for completion in [
-                Ok(48),
-                Ok(0),
-                Ok(1),
-                Err(libc::EINTR),
-                Err(libc::EAGAIN),
-                Err(libc::ETIMEDOUT),
-                Err(libc::ENODEV),
+                BulkOutcome::Completed { bytes: 48 },
+                BulkOutcome::Completed { bytes: 0 },
+                BulkOutcome::Completed { bytes: 1 },
+                BulkOutcome::Interrupted,
+                BulkOutcome::TimedOut {
+                    message: "deadline expired".into(),
+                },
+                BulkOutcome::Failed {
+                    message: "transfer failed".into(),
+                },
             ] {
                 let closed = Cell::new(false);
                 let mut sequence = u16::MAX;
@@ -251,7 +255,7 @@ mod tests {
                         || closed.get(),
                         |_, _| {
                             closed.set(true);
-                            completion.map_err(io::Error::from_raw_os_error)
+                            completion
                         },
                     ),
                     Ok(WriteOutcome::Closed)
@@ -277,10 +281,12 @@ mod tests {
     fn in_interrupted_and_timeout_read_again_without_delivering_failed_buffer_contents() {
         let mut buffer = [0; 64];
         let mut completions = [
-            Err(libc::EINTR),
-            Err(libc::ETIMEDOUT),
-            Err(libc::EINTR),
-            Ok(2),
+            BulkOutcome::Interrupted,
+            BulkOutcome::TimedOut {
+                message: "deadline expired".into(),
+            },
+            BulkOutcome::Interrupted,
+            BulkOutcome::Completed { bytes: 2 },
         ]
         .into_iter();
         let mut calls = 0;
@@ -290,12 +296,12 @@ mod tests {
             |buffer| {
                 calls += 1;
                 let result = completions.next().expect("unexpected extra IN");
-                if result.is_err() {
-                    buffer.fill(0xaa); // Error does not make these bytes a valid completion.
-                } else {
+                if matches!(result, BulkOutcome::Completed { .. }) {
                     buffer[..2].copy_from_slice(&[0x12, 0x34]);
+                } else {
+                    buffer.fill(0xaa); // Failure does not make these bytes a valid completion.
                 }
-                result.map_err(io::Error::from_raw_os_error)
+                result
             },
         )
         .unwrap()
@@ -306,27 +312,21 @@ mod tests {
     }
 
     #[test]
-    fn in_would_block_disconnect_and_other_errors_still_end_without_retry() {
-        for errno in [
-            libc::EAGAIN,
-            libc::ENODEV,
-            libc::ESHUTDOWN,
-            libc::EPIPE,
-            libc::EIO,
-        ] {
-            let mut calls = 0;
-            let error = read_bulk(
-                &mut [0; 64],
-                || false,
-                |_| {
-                    calls += 1;
-                    Err(io::Error::from_raw_os_error(errno))
-                },
-            )
-            .unwrap_err();
-            assert_eq!(error.raw_os_error(), Some(errno));
-            assert_eq!(calls, 1);
-        }
+    fn in_failure_preserves_the_platform_message_and_ends_without_retry() {
+        let mut calls = 0;
+        let error = read_bulk(
+            &mut [0; 64],
+            || false,
+            |_| {
+                calls += 1;
+                BulkOutcome::Failed {
+                    message: "transfer failed".into(),
+                }
+            },
+        )
+        .unwrap_err();
+        assert_eq!(error, "transfer failed");
+        assert_eq!(calls, 1);
     }
 
     #[test]
@@ -336,15 +336,19 @@ mod tests {
             None
         );
         for completion in [
-            Ok(0),
-            Ok(2),
-            Err(libc::EINTR),
-            Err(libc::ETIMEDOUT),
-            Err(libc::EAGAIN),
-            Err(libc::ENODEV),
+            BulkOutcome::Completed { bytes: 0 },
+            BulkOutcome::Completed { bytes: 2 },
+            BulkOutcome::Interrupted,
+            BulkOutcome::TimedOut {
+                message: "deadline expired".into(),
+            },
+            BulkOutcome::Failed {
+                message: "transfer failed".into(),
+            },
         ] {
             let closed = Cell::new(false);
             let mut calls = 0;
+            let mut completion = Some(completion);
             assert_eq!(
                 read_bulk(
                     &mut [0; 64],
@@ -352,7 +356,7 @@ mod tests {
                     |_| {
                         calls += 1;
                         closed.set(true);
-                        completion.map_err(io::Error::from_raw_os_error)
+                        completion.take().expect("no second IN after close")
                     },
                 )
                 .unwrap(),
@@ -364,9 +368,15 @@ mod tests {
 
     #[test]
     fn close_between_in_error_and_retry_is_checked_before_submitting_again() {
-        for errno in [libc::EINTR, libc::ETIMEDOUT] {
+        for completion in [
+            BulkOutcome::Interrupted,
+            BulkOutcome::TimedOut {
+                message: "deadline expired".into(),
+            },
+        ] {
             let mut checks = 0;
             let mut calls = 0;
+            let mut completion = Some(completion);
             assert_eq!(
                 read_bulk(
                     &mut [0; 64],
@@ -376,7 +386,7 @@ mod tests {
                     },
                     |_| {
                         calls += 1;
-                        Err(io::Error::from_raw_os_error(errno))
+                        completion.take().expect("no second IN after close")
                     },
                 )
                 .unwrap(),

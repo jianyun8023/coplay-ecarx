@@ -6,7 +6,7 @@
 use crate::platform::jvm::Env;
 use crate::platform::media::stats::clock;
 use crate::platform::stream::{self, Callbacks, Control};
-use crate::transport::ncm::bulk_io::{read_bulk, write_ntb, WriteOutcome};
+use crate::transport::ncm::bulk_io::{read_bulk, write_ntb, BulkOutcome, WriteOutcome};
 use crate::transport::ncm::{
     ethernet_frame, fix_neighbor_advertisement, ipv6_payload, multicast_mac, ntb16_build, Drained,
     Reassembler, Traffic,
@@ -34,13 +34,7 @@ const USBDEVFS_BULK: c_ulong =
 /// neither this wrapper nor the current device evidence proves that retrying an OUT is safe.
 /// The same missing progress information applies to timeout/WouldBlock errors. Do not infer a
 /// zero-byte transfer from Err, or replay an NTB on the strength of ErrorKind alone.
-fn bulk(
-    fd: i32,
-    endpoint: u32,
-    data: *mut u8,
-    len: usize,
-    timeout_ms: u32,
-) -> std::io::Result<usize> {
+fn bulk(fd: i32, endpoint: u32, data: *mut u8, len: usize, timeout_ms: u32) -> BulkOutcome {
     let mut transfer = BulkTransfer {
         ep: endpoint,
         len: len as c_uint,
@@ -48,10 +42,25 @@ fn bulk(
         data: data as *mut c_void,
     };
     let result = unsafe { libc::ioctl(fd, USBDEVFS_BULK as _, &mut transfer) };
-    if result < 0 {
+    bulk_outcome(if result < 0 {
         Err(std::io::Error::last_os_error())
     } else {
         Ok(result as usize)
+    })
+}
+
+/// Normalize OS completion once, before either direction's core policy observes it. Preserve the
+/// raw timeout check: a synthetic TimedOut error without that OS code was previously terminal on IN.
+fn bulk_outcome(result: std::io::Result<usize>) -> BulkOutcome {
+    match result {
+        Ok(bytes) => BulkOutcome::Completed { bytes },
+        Err(error) if error.kind() == std::io::ErrorKind::Interrupted => BulkOutcome::Interrupted,
+        Err(error) if error.raw_os_error() == Some(libc::ETIMEDOUT) => BulkOutcome::TimedOut {
+            message: error.to_string(),
+        },
+        Err(error) => BulkOutcome::Failed {
+            message: error.to_string(),
+        },
     }
 }
 
@@ -402,4 +411,119 @@ pub(crate) unsafe fn stop(handle: i64) {
     // USB ioctl may outlive this call: Control::stop requests socket shutdown, not USB cancellation.
     engine.inbound.stop();
     engine.outbound.stop();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bulk_completions_preserve_byte_counts_and_error_classification() {
+        for bytes in [0, 1, 48, READ_CHUNK_BYTES] {
+            assert_eq!(bulk_outcome(Ok(bytes)), BulkOutcome::Completed { bytes });
+        }
+        for errno in [
+            libc::EINTR,
+            libc::ETIMEDOUT,
+            libc::EAGAIN,
+            libc::ENODEV,
+            libc::ESHUTDOWN,
+            libc::EPIPE,
+            libc::EIO,
+        ] {
+            let error = std::io::Error::from_raw_os_error(errno);
+            let message = error.to_string();
+            let expected = match errno {
+                libc::EINTR => BulkOutcome::Interrupted,
+                libc::ETIMEDOUT => BulkOutcome::TimedOut { message },
+                _ => BulkOutcome::Failed { message },
+            };
+            assert_eq!(bulk_outcome(Err(error)), expected);
+        }
+        for kind in [
+            std::io::ErrorKind::Interrupted,
+            std::io::ErrorKind::TimedOut,
+            std::io::ErrorKind::WouldBlock,
+            std::io::ErrorKind::Other,
+        ] {
+            let error = std::io::Error::new(kind, "injected completion");
+            let expected = if kind == std::io::ErrorKind::Interrupted {
+                BulkOutcome::Interrupted
+            } else {
+                BulkOutcome::Failed {
+                    message: error.to_string(),
+                }
+            };
+            assert_eq!(bulk_outcome(Err(error)), expected);
+        }
+    }
+
+    #[test]
+    fn normalized_os_errors_keep_in_retry_and_out_drop_policies() {
+        for (errno, retry_in, drop_open_out) in [
+            (libc::EINTR, true, true),
+            (libc::ETIMEDOUT, true, false),
+            (libc::EAGAIN, false, false),
+            (libc::ENODEV, false, false),
+            (libc::ESHUTDOWN, false, false),
+            (libc::EPIPE, false, false),
+            (libc::EIO, false, false),
+        ] {
+            let message = std::io::Error::from_raw_os_error(errno).to_string();
+            let mut calls = 0;
+            let received = read_bulk(
+                &mut [0; 64],
+                || false,
+                |_| {
+                    calls += 1;
+                    bulk_outcome(if calls == 1 {
+                        Err(std::io::Error::from_raw_os_error(errno))
+                    } else {
+                        Ok(2)
+                    })
+                },
+            );
+            if retry_in {
+                assert_eq!(received, Ok(Some(2)));
+                assert_eq!(calls, 2);
+            } else {
+                assert_eq!(received, Err(message.clone()));
+                assert_eq!(calls, 1);
+            }
+            for opened in [false, true] {
+                let mut sequence = u16::MAX;
+                let mut block = ntb16_build(&[1; 20], sequence, NTB_PAD_BOUNDARY).unwrap();
+                let mut calls = 0;
+                let sent = write_ntb(
+                    &mut block,
+                    &mut sequence,
+                    opened,
+                    || false,
+                    |_, timeout| {
+                        calls += 1;
+                        assert_eq!(timeout, if opened { 2_000 } else { 20 });
+                        bulk_outcome(Err(std::io::Error::from_raw_os_error(errno)))
+                    },
+                );
+                if !opened || drop_open_out {
+                    assert_eq!(sent, Ok(WriteOutcome::Dropped));
+                } else {
+                    assert_eq!(sent, Err(format!("NCM bulk-out failed: {message}")));
+                }
+                assert_eq!(calls, 1);
+                assert_eq!(sequence, 0);
+            }
+        }
+    }
+
+    #[test]
+    fn bulk_ioctl_failure_is_normalized_before_reaching_the_core() {
+        let mut buffer = [0u8; 1];
+        assert_eq!(
+            bulk(-1, 0x81, buffer.as_mut_ptr(), buffer.len(), 1),
+            BulkOutcome::Failed {
+                message: std::io::Error::from_raw_os_error(libc::EBADF).to_string(),
+            }
+        );
+    }
 }
