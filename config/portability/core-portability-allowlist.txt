@@ -39,6 +39,3 @@ native/src/session/iap2_handshake/jni.rs
 native/src/session/watchdog/jni.rs
 native/src/session/wireless_recovery.rs
 native/src/session/wireless_state.rs
-native/src/vehicle/cluster_arrow.rs
-native/src/vehicle/day_night.rs
-native/src/vehicle/lane_icon.rs
