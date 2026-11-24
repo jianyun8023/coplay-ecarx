@@ -26,6 +26,8 @@ ControlCipher 独立替换同样将原七项 Rust 测试保留在 `native/src/pr
 
 ## 2. 当前向量登记
 
+crypto/配对独立替换后，原 17 项 Rust 测试分别保留在 `crypto/tests.rs`、`pair_verify/tests.rs`、`pair_setup/tests.rs` 和 `pair_setup/srp/tests.rs`，继续按原 GPL 与向量来源处理。三个 SRP/完整握手 fixture 原样保留；私有测试适配层注入固定秘密，生产不保存测试秘密字段。`NativePairSetupDeviceTest` 另覆盖 save 回调内重入 M1/M3：外层 M6 使用原请求密钥，后续 M5/M6 使用新协商密钥。来源见[crypto与配对记录](licenses/CoPlay-source-provenance.md#crypto与配对)。
+
 | 协议 | 向量 | 预期 | Kotlin 测试 | Rust 测试 | 设备 parity |
 | --- | --- | --- | --- | --- | --- |
 | bplist | LIVI 458 字节字典 | SHA-256 `b4e3e93557bb97d6207978c92e3a52f533a60cd3f0e9034a4253c080b83e872a` | `BplistCodecContractTest` | `protocols/bplist::reference_wire_vector_matches` | `NativeBplistDeviceTest` |
@@ -68,4 +70,4 @@ ControlCipher 独立替换同样将原七项 Rust 测试保留在 `native/src/pr
 2. 把原始字节以十六进制字面量或资源文件加入测试，不从生产实现导出。
 3. Kotlin 与 Rust 各写独立断言；增加设备 parity 时，对比 native 与测试源码中的独立参考或固定字节，不恢复生产 Kotlin 算法回退。
 4. 若桌面与 Android 行为不同，新增平台专属黄金值并注明原因。
-5. 完整握手 transcript 用 `python3 scripts/gen_pair_transcripts.py` 生成到 `shared/src/test/resources/`（固定输入写在脚本内，不读生产实现输出）；修改握手常量后须重跑并对 diff 逐字节复核。Rust 的确定性测试 seam（`PairVerify::use_ephemeral_seed`、`PairSetup::use_srp_secret`，仅 `#[cfg(test)]`）用于注入固定秘密；生产路径仍用 `SystemRandom`。
+5. 完整握手 transcript 用 `uv run --with cryptography==46.0.5 python scripts/gen_pair_transcripts.py` 生成到 `shared/src/test/resources/`（固定输入写在脚本内，不读生产实现输出）；修改握手常量后须重跑并对 diff 逐字节复核。固定秘密由 `#[cfg(test)]` 测试模块通过私有熵供应入口注入（PairVerify 的 `handle_with_rng`、PairSetup 的 `respond`）；生产不保存测试秘密字段，仍使用 `SystemRandom`。

@@ -12,7 +12,7 @@ Upstream credits [LIVI](https://github.com/f-io/LIVI) and [Showcase](https://git
 
 Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
-The bplist, control-cipher, HID and pair-verify primitive tests reuse LIVI's protocol golden-vector data at revision `6ac88bab7351a39b0cffac20c5dcf92ca848319b`; the RTSP standard response cases were compared with the same revision. The HID and pair-verify implementations retain their Kotlin-port provenance; bplist, RTSP and ControlCipher replacements are recorded below. Pair-verify reuses HKDF, Ed25519, labelled ChaCha and TLV8 vectors, not a complete handshake transcript. LIVI is GPL-3.0-or-later, with the attribution requirement in its [NOTICE](https://github.com/f-io/LIVI/blob/6ac88bab7351a39b0cffac20c5dcf92ca848319b/NOTICE). This notice is also packaged in the app's open-source notices.
+The bplist, control-cipher, HID and pair-verify primitive tests reuse LIVI's protocol golden-vector data at revision `6ac88bab7351a39b0cffac20c5dcf92ca848319b`; the RTSP standard response cases were compared with the same revision. The HID implementation and retained test references keep their Kotlin-port provenance; bplist, RTSP, ControlCipher and pairing replacements are recorded below. Pair-verify reuses HKDF, Ed25519, labelled ChaCha and TLV8 vectors, not a complete handshake transcript. LIVI is GPL-3.0-or-later, with the attribution requirement in its [NOTICE](https://github.com/f-io/LIVI/blob/6ac88bab7351a39b0cffac20c5dcf92ca848319b/NOTICE). This notice is also packaged in the app's open-source notices.
 
 The bplist and RTSP Rust codec/JNI implementations and their five Kotlin
 facade/reader files were independently replaced from reviewed functional
@@ -37,6 +37,21 @@ seven Rust tests remain in `control_cipher/tests.rs`, with their original GPL
 terms and LIVI attribution; Kotlin reference algorithms remain test-only and
 outside this option. Other crypto, pairing, session and platform owners are not
 included. See the [source provenance record](licenses/CoPlay-source-provenance.md#controlcipher).
+
+The subsequent crypto/pairing replacement covers eight Rust and eight Kotlin
+production paths listed in [CoPlay-Commercial.txt](licenses/CoPlay-Commercial.txt):
+crypto and its JNI boundary, PairVerify, PairSetup/SRP, TLV8, the Kotlin facades,
+PairingStore and AirPlayIdentity. Implementers did not read their assigned old
+targets; reviewers supplied functional contracts and checked compatibility.
+A separate implementer replaced the identity model, which the other implementers
+had already read as a dependency. These paths offer the same scoped alternative.
+The seventeen original Rust tests remain GPL-only in `crypto/tests.rs`,
+`pair_verify/tests.rs`, `pair_setup/tests.rs` and `pair_setup/srp/tests.rs`.
+Their LIVI data, old Kotlin references and independently generated transcript
+fixtures retain their original attribution and terms. Existing permissive
+dependencies remain separately licensed; no runtime dependency was added.
+Unlisted authentication, session, transport, media and platform code remains
+outside this option. See the [source provenance record](licenses/CoPlay-source-provenance.md#crypto与配对).
 
 ## Home and settings UI
 

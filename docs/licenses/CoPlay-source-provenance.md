@@ -103,8 +103,22 @@ Rust owner 独占两方向预绑定密钥与计数，在本次调用的输出缓
 
 四个新文件提供 `GPL-3.0-only OR LicenseRef-CoPlay-Commercial`。原有七项 Rust 测试移到 `control_cipher/tests.rs`，仅显式补入测试 fixture 所需依赖，保留原断言、GPL 与 LIVI 向量署名；原 Kotlin 参考及其测试也不在商业清单。`protocols::crypto`、配对、会话及平台其他 owner、ring/jni-sys 自身均保留各自来源和许可，先前版本的授权不撤销。
 
+## crypto与配对
+
+以 `06c3b993f76331ce8dc0f2995ee172edafb04041` 为行为与来源基线，独立替换 16 个生产路径：Rust `crypto/{mod,jni}.rs`、`pair_verify/{mod,jni}.rs`、`pair_setup/{mod,jni,srp}.rs`、`tlv8.rs`；共享 Kotlin 的 `AirPlayCrypto`、`NativeCrypto`、`PairVerify`、`NativePairVerify`、`PairSetup`、`NativePairSetup`、`PairingStore` 与 `AirPlayIdentity`。旧 crypto 和配对核心曾经 `bba5d2c4`、`934fee77` 等提交迁移或扩展，迁移本身不是权利清理依据。
+
+审查者读取旧目标、调用方和测试，整理 API、数学关系、字节行为、异常、部分提交及回调重入契约。crypto 和配对实现代理未读取其分配目标的旧正文、历史、差异或旧 Kotlin 参考算法；使用契约、非目标消费者和公开库 API 编写。crypto 的消费者检索曾命中 `data_stream` 测试中的两处 StreamKey 调用上下文，未读取该测试模块或把旧测试算法作为实现来源。两位实现者此前都把 `AirPlayIdentity` 作为非目标依赖读过，因此该模型另交给未读取其旧实现的代理，按数据类、别名、十六进制及随机身份行为契约实现。协调者与审查者复核最终结果。此来源分工不是经认证的净室审查；必要标识、标准算法、数学常量及兼容行为不被主张为新表达。
+
+crypto 集中提供有确定长度的签名、验签和派生原语，JNI 负责平台数组、范围、字符及异常转换；媒体继续复用预绑定 StreamKey 原地解密，成功不另分配帧缓冲，认证失败清除明文区域并保留标签。DER/raw 转换完整检查结构后再检查整数，保持既有异常顺序。TLV8 显式追踪相邻分片，不把分隔或非连续重复字段误合并。
+
+PairVerify 分离本次协商材料与保留的验证结果，保持失败握手不清空旧结果及 M1 的部分提交顺序。PairSetup 用 `Step::Save` 返回待执行的存储动作，携带本次请求的密钥快照；JNI 在回调期间不持有状态锁或借用，活动原生强引用保证回调重入或 close 后外层 M6 仍可正确结束。Kotlin 只串行管理句柄；延迟创建、关闭与未创建状态用两个私有哨兵表示，没有第二套引用计数。SRP 使用现有 num-bigint，模幂仍为 variable-time；不增加加密依赖、全局注册中心或通用策略框架。身份十六进制明确调用 Kotlin 标准库，不依赖尚未清理的同包工具实现。
+
+16 个新生产文件提供 `GPL-3.0-only OR LicenseRef-CoPlay-Commercial`。原 17 项 Rust 测试移至四个 `tests.rs`，只适配导入、私有状态布局和测试熵注入；保留原断言、GPL 以及 LIVI 署名。三个 SRP/完整握手 fixture 字节不变，旧 Kotlin 参考和其他测试也不在商业清单。固定秘密只由测试代码注入；生产使用系统随机源。保存回调内再次协商新密钥的设备测试补充覆盖外层旧密钥与后续新密钥分别生效。
+
+本批实施期间，设置页会话另将 `cd2186d6` 合入 `coplay`，其 UI、资源和 DESIGN 改动保留，不属于本批加密替换。第三方库仍按现有完整声明分发；`NativeMedia`、MFiSAP/auth_setup、会话、媒体、传输及其他未列出的实现未获得本批商业选项，旧版本的许可与署名继续保留。
+
 ## 范围边界
 
-完整清单现为 85 个路径：69 个 Kotlin 文件、6 个 Rust 文件、2 个 HTML 页面、3 个 C 文件、1 个 C 头文件、2 个 NDK 构建文件及 2 个本地品牌矢量。该数量只覆盖已逐项处理的清单，不能用于推导整个 UI 或 APK 已脱离上游许可。其他未列入清单的 Kotlin/JNI 调用方、会话 owner、Rust 接收核心和协议移植、厂商声明及其他素材仍需按各自来源处理。不能通过查找不到 AGPL 文件头来认定这些问题消失。
+完整清单现为 101 个路径：77 个 Kotlin 文件、14 个 Rust 文件、2 个 HTML 页面、3 个 C 文件、1 个 C 头文件、2 个 NDK 构建文件及 2 个本地品牌矢量。该数量只覆盖已逐项处理的清单，不能用于推导整个 UI 或 APK 已脱离上游许可。其他未列入清单的 Kotlin/JNI 调用方、会话 owner、Rust 接收核心和协议移植、厂商声明及其他素材仍需按各自来源处理。不能通过查找不到 AGPL 文件头来认定这些问题消失。
 
 保留 GPL/AGPL 全文、原项目归属和现有源码交付说明；先前授予的开源使用权不被撤销。商业选项不向第三方自动授予许可，亦不向任何上游贡献者主张权利。

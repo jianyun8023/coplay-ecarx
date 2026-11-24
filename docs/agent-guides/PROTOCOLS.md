@@ -38,6 +38,16 @@ or move session/socket lifetime into the cipher.
 
 ## Pairing and authentication
 
+The independent crypto/pairing owners keep protocol state in Rust. `Step::Save`
+carries a request-specific enrollment/key snapshot; never hold a native state
+borrow or lock while calling the platform store. A native active-call strong
+reference pins PairSetup through reentrant handle/close, without adding Kotlin
+reference counts. Preserve the original request's M6 key after reentry. Shared
+crypto primitives receive typed key sizes; each private JNI boundary owns JVM
+range/exception behavior. Keep StreamKey opening in place with no successful
+frame allocation and preserve its failure buffer contract. Deterministic seed
+injection and retained GPL tests belong only to test builds.
+
 - Rust `protocols::pair_verify` owns the complete M1/M2/M3/M4 handshake, ephemeral/shared/encryption keys, verification result and control keys. `PairVerify` serializes all handle use and close; `AirPlaySession` closes it after transport teardown. Kotlin supplies the live PairingStore lookup and platform UTF-8 conversion. Keep the lookup callback, PairingStore class name and ControlKeys constructor R8 rules. Preserve partial M1 commits, prior verified keys across new/failed handshakes, raw transcripts with first-32-byte crypto keys, and BC 1.79's canonical/low-order Ed25519 rejection boundary. Rust `protocols::pair_setup` owns the full SRP/M1–M6 exchange and proof/signature state. Kotlin retains platform PairingStore callbacks, identity storage and JCA hardware-key actions; Rust owns crypto primitives and MFi DER/raw conversion. Preserve save-before-sign ordering and close/reentry behavior. `num-bigint` modular exponentiation remains variable-time, matching the former BigInteger boundary; do not describe it as constant-time. BC is an independent test oracle, not a production provider.
 
 - Rust `protocols::{auth_setup, data_stream, iap_stream_queue}` own MFiSAP transcripts/crypto/OPACK, type130 framing/counters and the bounded tunnel queue. Platform certificate/signature/BAA callbacks preserve original Throwable identity; Kotlin retains socket actions and wait/notify. Close sockets before destroying their owners.

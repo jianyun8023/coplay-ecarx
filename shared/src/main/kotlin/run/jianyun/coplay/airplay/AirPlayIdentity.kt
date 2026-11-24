@@ -1,19 +1,23 @@
+// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
+
 package run.jianyun.coplay.airplay
 
 import java.util.UUID
+import kotlin.text.toHexString as standardHex
 
-/** Long-term Ed25519 identity of the CarPlay accessory, persisted by the caller. */
 data class AirPlayIdentity(
     val privateKey: ByteArray,
     val publicKey: ByteArray,
     val pairingId: String,
 ) {
-    val publicKeyHex: String get() = publicKey.toHexString()
+    val publicKeyHex: String
+        get() = publicKey.standardHex()
 
     companion object {
         fun generate(): AirPlayIdentity {
-            val keyPair = AirPlayCrypto.ed25519Generate()
-            return AirPlayIdentity(keyPair.privateKey, keyPair.publicKey, UUID.randomUUID().toString())
+            val keys = AirPlayCrypto.ed25519Generate()
+            val pairingId = UUID.randomUUID().toString()
+            return AirPlayIdentity(keys.privateKey, keys.publicKey, pairingId)
         }
     }
 }

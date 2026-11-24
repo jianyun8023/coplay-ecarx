@@ -77,6 +77,29 @@ class NativePairSetupDeviceTest {
         }
     }
 
+    @Test fun saveCanNegotiateAnotherSessionBeforeTheOuterM6IsSigned() {
+        val identity = AirPlayIdentity.generate()
+        val controller = AirPlayCrypto.ed25519Generate()
+        lateinit var owner: PairSetup
+        lateinit var next: PairSetupDeviceSrpClient
+        var saves = 0
+        val store = PairingStore { _, _ ->
+            if (++saves == 1) {
+                next = begin(owner)
+            }
+        }
+        owner = PairSetup(identity, store)
+        owner.use {
+            val first = begin(owner)
+            val outer = owner.handle(m5(first, byteArrayOf(1), controller.privateKey, controller.publicKey))
+            verifyM6(identity, first, outer)
+            assertTrue(owner.complete)
+            val inner = owner.handle(m5(next, byteArrayOf(2), controller.privateKey, controller.publicKey))
+            verifyM6(identity, next, inner)
+            assertEquals(2, saves)
+        }
+    }
+
     @Test fun wideSrpPublicValuesRetryAndLowOrderEdKeysRetainTheOldRejectionContract() {
         val identity = AirPlayIdentity.generate()
         PairSetup(identity, PairingStore()).use { owner ->

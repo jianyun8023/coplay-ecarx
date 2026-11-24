@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
+
 package run.jianyun.coplay.airplay
 
 internal object NativePairSetup {
@@ -6,7 +8,8 @@ internal object NativePairSetup {
     @JvmStatic external fun complete(handle: Long): Boolean
     @JvmStatic external fun destroy(handle: Long)
 
-    @JvmStatic fun save(pairings: PairingStore, identifier: ByteArray, publicKey: ByteArray) {
+    @JvmStatic
+    fun save(pairings: PairingStore, identifier: ByteArray, publicKey: ByteArray) {
         pairings.save(identifier.toString(Charsets.UTF_8), publicKey)
     }
 }

@@ -203,6 +203,8 @@ Rust 已持有 codec 选型／probe／重试和输出门限／路由策略；Kot
 
 协议样本、固定来源与独立合同的区别见[向量清单](PROTOCOL_VECTORS.zh-CN.md)；测试入口不等于该批已完成设备验收。
 
+2026-11-24 crypto/配对独立替换保留这些职责：加密原语接收定长密钥，JNI 承担 JVM 数组、范围和异常边界；媒体 StreamKey 原地解密不新增成功帧分配。PairVerify 的本次 transcript 与保留的验证结果分开存储；PairSetup 返回类型化的保存动作及请求密钥快照，由 JNI 在状态锁外执行存储回调，活动原生引用覆盖重入/关闭。Kotlin 继续只管理同步句柄与平台存储，不引入第二套协议状态或引用计数。许可与测试材料的边界见[来源记录](licenses/CoPlay-source-provenance.md#crypto与配对)。
+
 - `protocols::iap2_body` 持有CSM参数编码／解析、长度校验、顺序与重复项，以及builder的未知／类型／重复／必选字段规则。`iap2_wire`持有标量、列表／NUL布局和reader字段长度校验；Kotlin只保留DTO、描述性schema、builder／reader接口及平台UTF-8转换，schema错误由Rust返回输入索引，保留UTF-16字段名。encode保留65529字节body上限，standalone parse沿用更宽的旧输入合同；独立旧算法移至pure testCore，不进入生产。R8保留DTO及协议异常类名／现有构造器。
 - `protocols::iap2_csm` 持有65535字节有界的外层分帧、重同步与link分块；`iap2_link` 持有同步协商、序号／ACK／窗口、重传、有限队列和定时器。同步facade串行使用／销毁，worker用`use`持有link owner；旧完整算法只留测试源码，生产不回退。对照LIVI `6ac88bab7351a39b0cffac20c5dcf92ca848319b` 的`iap2-csm/src/lib.rs`与`iap2-link/src/lib.rs`：保留本仓库严格分块校验、peer长度校验、有界输入／输出／事件、Dead清空语义、原始非control session payload及Long wrapping时钟；没有导入LIVI crate或运行时。
 - `protocols::timing`持有NTP request／peer／sample／filter状态，保留2次选择、8样本窗、128ms／1⁄8 slew和Java rounding／Long wrapping；socket和采钟留Kotlin。

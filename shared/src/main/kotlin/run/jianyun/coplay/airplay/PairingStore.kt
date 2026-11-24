@@ -1,16 +1,19 @@
+// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
+
 package run.jianyun.coplay.airplay
 
-/** Store of paired controllers keyed by their long-term Ed25519 public key. */
+import java.util.concurrent.ConcurrentHashMap
+
 class PairingStore(private val onSave: ((String, ByteArray) -> Unit)? = null) {
-    private val entries = HashMap<String, ByteArray>()
+    private val keys = ConcurrentHashMap<String, ByteArray>()
 
     fun save(identifier: String, longTermPublicKey: ByteArray) {
-        val copy = longTermPublicKey.copyOf()
-        entries[identifier] = copy
-        onSave?.invoke(identifier, copy)
+        val storedKey = longTermPublicKey.copyOf()
+        keys[identifier] = storedKey
+        onSave?.invoke(identifier, storedKey)
     }
 
-    fun get(identifier: String): ByteArray? = entries[identifier]?.copyOf()
+    fun get(identifier: String): ByteArray? = keys[identifier]?.copyOf()
 
-    fun clear() = entries.clear()
+    fun clear() = keys.clear()
 }

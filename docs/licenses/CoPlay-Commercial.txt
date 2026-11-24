@@ -95,13 +95,29 @@ native/src/protocols/bplist/mod.rs
 native/src/protocols/bplist/jni.rs
 native/src/protocols/control_cipher/mod.rs
 native/src/protocols/control_cipher/jni.rs
+native/src/protocols/crypto/mod.rs
+native/src/protocols/crypto/jni.rs
+native/src/protocols/pair_setup/mod.rs
+native/src/protocols/pair_setup/jni.rs
+native/src/protocols/pair_setup/srp.rs
+native/src/protocols/pair_verify/mod.rs
+native/src/protocols/pair_verify/jni.rs
 native/src/protocols/rtsp/mod.rs
 native/src/protocols/rtsp/jni.rs
+native/src/protocols/tlv8.rs
+shared/src/main/kotlin/run/jianyun/coplay/airplay/AirPlayCrypto.kt
+shared/src/main/kotlin/run/jianyun/coplay/airplay/AirPlayIdentity.kt
 shared/src/main/kotlin/run/jianyun/coplay/airplay/BplistCodec.kt
 shared/src/main/kotlin/run/jianyun/coplay/airplay/ControlCipher.kt
 shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeBplist.kt
 shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeControlCipher.kt
+shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeCrypto.kt
+shared/src/main/kotlin/run/jianyun/coplay/airplay/NativePairSetup.kt
+shared/src/main/kotlin/run/jianyun/coplay/airplay/NativePairVerify.kt
 shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeRtsp.kt
+shared/src/main/kotlin/run/jianyun/coplay/airplay/PairSetup.kt
+shared/src/main/kotlin/run/jianyun/coplay/airplay/PairVerify.kt
+shared/src/main/kotlin/run/jianyun/coplay/airplay/PairingStore.kt
 shared/src/main/kotlin/run/jianyun/coplay/airplay/RtspInput.kt
 shared/src/main/kotlin/run/jianyun/coplay/airplay/RtspMessage.kt
 shared/src/main/jni/Android.mk
@@ -200,6 +216,25 @@ Source history and scope:
   frame bytes, signatures, counters and lifecycle behavior are not claimed as
   new expression. Other crypto, pairing, session and platform implementations
   retain their own terms; this is not certified clean-room or whole-app clearance.
+
+- The crypto/pairing batch independently replaced sixteen production files:
+  the crypto, PairVerify and PairSetup/SRP Rust owners and JNI boundaries, TLV8,
+  their six Kotlin facades, PairingStore and AirPlayIdentity, as listed above.
+  Implementers used reviewed functional contracts, non-target consumers and
+  public ring, curve25519-dalek, num-bigint, Kotlin/JDK and JNI APIs. They did
+  not read the old bodies/history of their assigned targets or old Kotlin
+  reference algorithms. The crypto/pairing implementers had read the previous
+  identity model as a non-target dependency; a separate implementer who had
+  not read that body/history replaced AirPlayIdentity from its contract.
+  Reviewers had read the original targets and checked compatibility. Public
+  declarations, mathematical constants, standard algorithms and observable
+  protocol behavior are not claimed as new expression. Seventeen retained
+  Rust tests in the four tests.rs files, Kotlin references, independent test
+  transcripts and LIVI vectors remain outside this commercial option under
+  their original terms. No dependency is relicensed or newly introduced.
+  NativeMedia, MFiSAP/auth_setup, session, transport, media and other unlisted
+  implementations retain their own terms. This process is not a certified
+  clean-room review or clearance of the combined application.
 
 Later additions to these files must have compatible rights. This notice is not
 a grant from any upstream author and does not certify the entire application.
