@@ -1,5 +1,4 @@
 native/src/media/audio/aac/jni.rs
-native/src/media/audio/aaudio.rs
 native/src/media/audio/capture.rs
 native/src/media/audio/capture/jni.rs
 native/src/media/audio/echo.rs

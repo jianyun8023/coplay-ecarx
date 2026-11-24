@@ -1,5 +1,6 @@
 //! media platform bridges. Policy and state remain in `crate::media`.
 
+mod aaudio;
 mod buffered;
 mod clock_trim;
 mod health;
