@@ -58,11 +58,8 @@ native/src/transport/ncm/mod.rs
 native/src/vehicle/cluster_arrow.rs
 native/src/vehicle/day_night.rs
 native/src/vehicle/hid.rs
-native/src/vehicle/hud/jni.rs
 native/src/vehicle/identification.rs
 native/src/vehicle/lane_icon.rs
-native/src/vehicle/location/jni.rs
-native/src/vehicle/route_guidance/jni.rs
 native/src/vehicle/touch_slots.rs
 native/src/vehicle/vehicle_speed.rs
 native/src/vehicle/vehicle_status.rs

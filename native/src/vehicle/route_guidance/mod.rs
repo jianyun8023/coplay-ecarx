@@ -1,12 +1,11 @@
 //! Vendor-neutral iAP2 route owner. Android supplies monotonic/wall clocks and session liveness.
-mod jni;
 
 use crate::protocols::iap2_body::parse_parameter_list;
 use std::collections::HashMap;
 
 /// Validated DTO rows: update index, then [lane index, status, highlight, angles...].
 /// Empty input alone clears the lanes; malformed nested/duplicate known fields reject the update.
-fn lane_update(payload: &[u8]) -> Option<Vec<Vec<i32>>> {
+pub(crate) fn lane_update(payload: &[u8]) -> Option<Vec<Vec<i32>>> {
     if payload.is_empty() {
         return Some(vec![vec![-1]]);
     }

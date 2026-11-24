@@ -1,5 +1,4 @@
 //! ECARX publication intent, retry clocks, lane cache and applied snapshots.
-mod jni;
 
 const WANTED: usize = 0;
 const RELEASE: usize = 1;
@@ -20,11 +19,11 @@ const FAST_ATTEMPTS: i32 = 30;
 const SLOW_SECONDS: i32 = 10;
 
 #[derive(PartialEq, Clone)]
-struct Guidance {
-    values: [i64; 8],
-    road: Vec<u16>,
+pub(crate) struct Guidance {
+    pub(crate) values: [i64; 8],
+    pub(crate) road: Vec<u16>,
 }
-struct Hud {
+pub(crate) struct Hud {
     scalar: [i64; 14],
     cache: Vec<(i32, Option<Vec<i32>>)>,
     selected: Option<Vec<i32>>,
@@ -45,10 +44,43 @@ impl Default for Hud {
     }
 }
 impl Hud {
-    fn cruise(&self, enabled: bool, connected: bool) -> bool {
+    pub(crate) fn scalar(&self, field: usize) -> i64 {
+        self.scalar[field]
+    }
+    pub(crate) fn set_scalar(&mut self, field: usize, value: i64) {
+        self.scalar[field] = value;
+    }
+    pub(crate) fn discard_lanes_before(&mut self, index: i32) {
+        self.cache.retain(|(i, _)| *i >= index);
+    }
+    pub(crate) fn cached_lane_indices(&self) -> Vec<i32> {
+        self.cache.iter().map(|(i, _)| *i).collect()
+    }
+    pub(crate) fn selected_lanes(&self) -> Option<&[i32]> {
+        self.selected.as_deref()
+    }
+    pub(crate) fn applied_lanes(&self) -> Option<&[i32]> {
+        self.applied_lanes.as_deref()
+    }
+    pub(crate) fn commit_lanes(&mut self, lanes: Option<Vec<i32>>) {
+        self.applied_lanes = lanes;
+    }
+    pub(crate) fn applied_guidance(&self) -> Option<&Guidance> {
+        self.applied_guidance.as_ref()
+    }
+    pub(crate) fn commit_guidance(&mut self, guidance: Option<Guidance>) {
+        self.applied_guidance = guidance;
+    }
+    pub(crate) fn destination(&self) -> Option<&[u16]> {
+        self.destination.as_deref()
+    }
+    pub(crate) fn commit_destination(&mut self, destination: Option<Vec<u16>>) {
+        self.destination = destination;
+    }
+    pub(crate) fn cruise(&self, enabled: bool, connected: bool) -> bool {
         self.scalar[GUIDANCE] == 0 && self.scalar[VISIBLE] != 0 && enabled && connected
     }
-    fn intent(&self, cruise: bool, connected: bool) -> i32 {
+    pub(crate) fn intent(&self, cruise: bool, connected: bool) -> i32 {
         if self.scalar[GUIDANCE] == 0 {
             if self.cruise(cruise, connected) {
                 1
@@ -61,7 +93,7 @@ impl Hud {
             2
         }
     }
-    fn option(&mut self, option: i32, idle_wanted: bool) -> i32 {
+    pub(crate) fn option(&mut self, option: i32, idle_wanted: bool) -> i32 {
         if !(1..=3).contains(&option) {
             return -1;
         }
@@ -78,13 +110,13 @@ impl Hud {
             _ => 0,
         }
     }
-    fn visibility(&mut self, show: bool) {
+    pub(crate) fn visibility(&mut self, show: bool) {
         self.scalar[VISIBLE] = show as i64;
         if !show {
             self.scalar[WANTED] = 0;
         }
     }
-    fn accept_presentation(&mut self, show: bool) {
+    pub(crate) fn accept_presentation(&mut self, show: bool) {
         self.scalar[RELEASE] = 0;
         self.scalar[WANTED] = show as i64;
         if !show {
@@ -92,7 +124,7 @@ impl Hud {
             self.scalar[COUNTDOWN] = 0;
         }
     }
-    fn start_guidance(&mut self, auto: bool, cruising: bool) {
+    pub(crate) fn start_guidance(&mut self, auto: bool, cruising: bool) {
         self.scalar[GUIDANCE] = 1;
         self.scalar[AUTO_SHOW] = (auto || cruising) as i64;
         self.scalar[VISIBLE] = match self.scalar[OPTION] {
@@ -101,12 +133,12 @@ impl Hud {
             _ => self.scalar[AUTO_SHOW],
         };
     }
-    fn idle_visibility(&mut self, wanted: bool) {
+    pub(crate) fn idle_visibility(&mut self, wanted: bool) {
         if self.scalar[GUIDANCE] == 0 && !(2..=3).contains(&self.scalar[OPTION]) {
             self.scalar[VISIBLE] = wanted as i64;
         }
     }
-    fn due(&mut self, startup: bool, platform_ready: bool) -> i32 {
+    pub(crate) fn due(&mut self, startup: bool, platform_ready: bool) -> i32 {
         let (countdown, attempts) = if startup {
             if self.scalar[RELEASE] == 0 || self.scalar[GUIDANCE] != 0 || !platform_ready {
                 return 0;
@@ -130,7 +162,7 @@ impl Hud {
         self.scalar[countdown] = (interval - 1) as i64;
         interval
     }
-    fn finished(&mut self, startup: bool, interval: i32, success: bool) -> bool {
+    pub(crate) fn finished(&mut self, startup: bool, interval: i32, success: bool) -> bool {
         if interval == 0 {
             // A manual request starts a fresh fast phase after its platform call.
             self.scalar[ATTEMPTS] = 1;
@@ -149,7 +181,7 @@ impl Hud {
             count == 1 || interval == SLOW_SECONDS && count % 6 == 0
         }
     }
-    fn refresh(&mut self, missing_turn: bool) -> i32 {
+    pub(crate) fn refresh(&mut self, missing_turn: bool) -> i32 {
         self.scalar[REFRESH] = (self.scalar[REFRESH] as i32).wrapping_add(1) as i64;
         if self.scalar[REFRESH] >= 5 {
             self.scalar[REFRESH] = 0;
@@ -160,7 +192,7 @@ impl Hud {
             0
         }
     }
-    fn cache(&mut self, index: i32, group: Option<Vec<i32>>, turn: i32, cursor: i32) {
+    pub(crate) fn cache(&mut self, index: i32, group: Option<Vec<i32>>, turn: i32, cursor: i32) {
         let previous = self.cache.iter_mut().find(|(i, _)| *i == index);
         if previous.as_ref().is_none_or(|(_, p)| *p != group) {
             self.scalar[FALLBACK] = if turn >= 0 { turn as i64 } else { -1 };
@@ -175,14 +207,14 @@ impl Hud {
             self.cache.remove(discard);
         }
     }
-    fn clear_cache(&mut self, reset_fallback: bool) {
+    pub(crate) fn clear_cache(&mut self, reset_fallback: bool) {
         self.cache.clear();
         self.selected = None;
         if reset_fallback {
             self.scalar[FALLBACK] = -1;
         }
     }
-    fn lanes(
+    pub(crate) fn lanes(
         &mut self,
         force: bool,
         cursor: i32,
@@ -227,7 +259,7 @@ impl Hud {
         result.extend(wanted);
         result
     }
-    fn clear_lanes(&mut self, force: bool) -> bool {
+    pub(crate) fn clear_lanes(&mut self, force: bool) -> bool {
         self.scalar[FALLBACK] = -1;
         self.cache.clear();
         if !force && self.selected.is_none() && self.applied_lanes.is_none() {
@@ -236,7 +268,7 @@ impl Hud {
         self.selected = None;
         true
     }
-    fn stop_plan(&self, navi: bool, card: bool, arrows: bool) -> i32 {
+    pub(crate) fn stop_plan(&self, navi: bool, card: bool, arrows: bool) -> i32 {
         if self.scalar[TOUCHED] == 0 {
             return 0;
         }
@@ -246,7 +278,7 @@ impl Hud {
             0
         }
     }
-    fn stopped(&mut self) {
+    pub(crate) fn stopped(&mut self) {
         self.applied_guidance = None;
         self.scalar[REFRESH] = 0;
         self.scalar[ACTIVE] = 0;

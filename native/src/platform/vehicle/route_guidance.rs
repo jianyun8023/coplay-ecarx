@@ -1,5 +1,5 @@
 //! Synchronous JNI: Kotlin serializes every use and destruction of its sole route handle.
-use super::RouteGuidance;
+use crate::vehicle::route_guidance::{lane_update, RouteGuidance};
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jlong, jobject, jstring, jvalue, JNIEnv, JNI_ABORT,
 };
@@ -234,7 +234,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_iap2_message_NativeLaneGui
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         return null_mut();
     }
-    let Some(rows) = super::lane_update(&bytes) else {
+    let Some(rows) = lane_update(&bytes) else {
         return null_mut();
     };
     let class = (f.FindClass.unwrap())(env, c"[I".as_ptr());

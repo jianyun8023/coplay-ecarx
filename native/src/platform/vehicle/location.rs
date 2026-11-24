@@ -1,4 +1,5 @@
-use super::{frame, prepare};
+//! Java formatting inputs and NMEA result strings. Numeric and sentence policy stays in the owner.
+use crate::vehicle::location::{frame, prepare};
 use jni_sys::{jclass, jdouble, jdoubleArray, jint, jobjectArray, jstring, JNIEnv};
 use std::ptr::null_mut;
 

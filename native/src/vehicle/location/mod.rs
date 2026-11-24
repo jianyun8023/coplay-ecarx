@@ -1,5 +1,4 @@
 //! Location numeric policy and GGA/RMC layout. Java supplies calendar and Formatter output.
-mod jni;
 
 fn coordinate(value: f64) -> (f64, f64) {
     let absolute = value.abs();
@@ -11,7 +10,7 @@ fn coordinate(value: f64) -> (f64, f64) {
     }
     (f64::from(degrees), minutes)
 }
-fn prepare(
+pub(crate) fn prepare(
     lat: f64,
     lon: f64,
     altitude: f64,
@@ -52,7 +51,7 @@ fn prepare(
         f64::from(flags),
     ]
 }
-fn frame(parts: &[String], flags: i32) -> Option<String> {
+pub(crate) fn frame(parts: &[String], flags: i32) -> Option<String> {
     if parts.len() != 10 || !(0..8).contains(&flags) {
         return None;
     }
