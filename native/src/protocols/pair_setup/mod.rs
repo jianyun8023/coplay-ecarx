@@ -2,7 +2,9 @@
 
 mod srp;
 
-use super::crypto::{controller_public_key, ed25519_sign, ed25519_verify, hkdf32, StreamKey};
+use super::crypto::{
+    controller_public_key, ed25519_sign, ed25519_verify, hkdf32, SecureRandom, StreamKey,
+};
 use super::tlv8::{decode, encode};
 use srp::Challenge;
 
@@ -45,8 +47,8 @@ impl PairSetup {
         }
     }
 
-    pub(crate) fn handle(&mut self, body: &[u8]) -> Step {
-        self.respond(body, Challenge::generate)
+    pub(crate) fn handle(&mut self, random: SecureRandom<'_>, body: &[u8]) -> Step {
+        self.respond(body, || Challenge::generate(random))
     }
 
     fn respond(&mut self, body: &[u8], challenge: impl FnOnce() -> Option<Challenge>) -> Step {

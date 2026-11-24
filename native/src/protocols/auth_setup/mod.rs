@@ -1,7 +1,7 @@
 //! Complete accessory MFiSAP /auth-setup protocol; certificate/signature effects are platform-owned.
 //! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b livi-cp/auth_setup.rs.
 //! This ports our existing MFI/BAA behavior, not its Tokio signer runtime or implementation.
-use super::crypto::{random32, x25519_shared, KeyPair};
+use super::crypto::{random32, x25519_shared, KeyPair, SecureRandom};
 use aes::cipher::{KeyIvInit, StreamCipher};
 use ring::digest::{self, SHA1_FOR_LEGACY_USE_ONLY, SHA256};
 
@@ -56,13 +56,13 @@ fn aes_ctr(key: &[u8; 16], iv: &[u8; 16], mut value: Vec<u8>) -> Vec<u8> {
     value
 }
 impl Sap {
-    pub fn start(body: &[u8]) -> Result<Start, Error> {
+    pub(crate) fn start(random: SecureRandom<'_>, body: &[u8]) -> Result<Start, Error> {
         if body.len() != 33 || body[0] != 1 {
             return Ok(Start::Ignored);
         }
         Self::new(
             body[1..].try_into().unwrap(),
-            random32().ok_or(Error::Random)?,
+            random32(random).ok_or(Error::Random)?,
         )
         .map(Start::Ready)
     }
@@ -172,9 +172,41 @@ mod tests {
     }
     #[test]
     fn malformed_requests_skip_randomness_and_invalid_peer_keeps_agreement_failure() {
-        assert!(matches!(Sap::start(&[]), Ok(Start::Ignored)));
-        assert!(matches!(Sap::start(&[0; 33]), Ok(Start::Ignored)));
-        assert!(matches!(Sap::new([0; 32], [1; 32]), Err(Error::Agreement)));
+        let calls = std::cell::Cell::new(0);
+        let random = |buf: &mut [u8]| {
+            calls.set(calls.get() + 1);
+            assert_eq!(buf.len(), 32);
+            buf.fill(1);
+            true
+        };
+        for body in [vec![], vec![0; 33], vec![1; 32], vec![1; 34]] {
+            assert!(matches!(Sap::start(&random, &body), Ok(Start::Ignored)));
+        }
+        assert_eq!(calls.get(), 0);
+        let mut body = [0; 33];
+        body[0] = 1;
+        assert!(matches!(Sap::start(&random, &body), Err(Error::Agreement)));
+        assert_eq!(calls.get(), 1);
+
+        // Random failure precedes agreement, even when the peer is invalid.
+        let fail = |buf: &mut [u8]| {
+            calls.set(calls.get() + 1);
+            assert_eq!(buf.len(), 32);
+            buf[..16].fill(7);
+            false
+        };
+        assert!(matches!(Sap::start(&fail, &body), Err(Error::Random)));
+        assert_eq!(calls.get(), 2);
+
+        body[1..].copy_from_slice(&KeyPair::x25519([2; 32]).public);
+        let Ok(Start::Ready(sap)) = Sap::start(&random, &body) else {
+            panic!("valid request must consume the injected seed")
+        };
+        assert_eq!(calls.get(), 3);
+        let expected = Sap::new(body[1..].try_into().unwrap(), [1; 32]).unwrap();
+        assert_eq!(sap.public, expected.public);
+        assert_eq!(sap.key, expected.key);
+        assert_eq!(sap.iv, expected.iv);
     }
 
     #[test]

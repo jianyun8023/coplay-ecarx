@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
+use super::super::crypto::SecureRandom;
 use num_bigint::BigUint;
 use ring::digest::{Context, SHA512};
-use ring::rand::{SecureRandom, SystemRandom};
 use std::sync::LazyLock;
 
 // RFC 5054 Appendix A selects the 3072-bit modulus from RFC 3526 §4, with g = 5.
@@ -77,12 +77,12 @@ pub(super) struct Proof {
 }
 
 impl Challenge {
-    pub(super) fn generate() -> Option<Self> {
-        let random = SystemRandom::new();
+    pub(super) fn generate(random: SecureRandom<'_>) -> Option<Self> {
         let mut salt = [0; 16];
         let mut private = [0; 32];
-        random.fill(&mut salt).ok()?;
-        random.fill(&mut private).ok()?;
+        if !random(&mut salt) || !random(&mut private) {
+            return None;
+        }
         Some(Self::from_secret(salt, private))
     }
 

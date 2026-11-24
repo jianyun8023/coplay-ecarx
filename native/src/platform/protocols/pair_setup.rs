@@ -119,7 +119,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativePairSetup_ha
     let Some(body) = read_bytes(env, request) else {
         return null_mut();
     };
-    let step = active.lock().unwrap().handle(&body);
+    let step = active
+        .lock()
+        .unwrap()
+        .handle(&super::secure_random::fill, &body);
     let reply = match step {
         Step::Reply(reply) => reply,
         Step::Save(enrollment) => match persist(env, class, store, &enrollment) {

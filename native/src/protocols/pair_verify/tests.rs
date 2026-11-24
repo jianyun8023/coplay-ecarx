@@ -5,8 +5,7 @@
 
 use super::*;
 use ring::{
-    agreement, digest,
-    rand::SystemRandom,
+    digest,
     signature::{self, Ed25519KeyPair, KeyPair},
 };
 use std::collections::HashMap;
@@ -16,6 +15,11 @@ const PUBLIC_KEY: u8 = 3;
 const ENCRYPTED: u8 = 5;
 const STATE: u8 = 6;
 const SIGNATURE: u8 = 10;
+
+fn fixed_random(buf: &mut [u8]) -> bool {
+    buf.fill(0x42);
+    true
+}
 
 fn responder() -> PairVerify {
     PairVerify::new(vec![5; 32], b"accessory\0id".to_vec())
@@ -28,22 +32,16 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn begin(owner: &mut PairVerify, suffix: &[u8]) -> (Vec<u8>, Vec<u8>, [u8; 32]) {
-    let private =
-        agreement::EphemeralPrivateKey::generate(&agreement::X25519, &SystemRandom::new()).unwrap();
-    let raw = [private.compute_public_key().unwrap().as_ref(), suffix].concat();
-    let reply = decode(
-        &owner.handle(&encode(&[(STATE, &[1]), (PUBLIC_KEY, &raw)]), |_| {
-            panic!("M1 must not consult storage")
-        }),
-    );
+    let (private, public) = x25519_pair([7; 32]);
+    let raw = [public.as_slice(), suffix].concat();
+    let reply = decode(&owner.handle(
+        &fixed_random,
+        &encode(&[(STATE, &[1]), (PUBLIC_KEY, &raw)]),
+        |_| panic!("M1 must not consult storage"),
+    ));
     assert_eq!(reply[&STATE], [2]);
     let own = &reply[&PUBLIC_KEY];
-    let shared = agreement::agree_ephemeral(
-        private,
-        &agreement::UnparsedPublicKey::new(&agreement::X25519, own),
-        |bytes| <[u8; 32]>::try_from(bytes).unwrap(),
-    )
-    .unwrap();
+    let shared = x25519_shared(private, own.as_slice().try_into().unwrap()).unwrap();
     assert_eq!(owner.shared, Some(shared));
     let key = hkdf32(
         &shared,
@@ -118,7 +116,7 @@ fn complete_handshake_authenticates_both_sides_and_crosses_control_keys() {
     assert!(owner.controller_id.is_none());
     let id = b"controller\0\xff";
     let request = finish(&raw, &own, &shared, id, &controller());
-    let reply = owner.handle(&request, |found| {
+    let reply = owner.handle(&fixed_random, &request, |found| {
         assert_eq!(found, id);
         Some(controller().public_key().as_ref().to_vec())
     });
@@ -144,6 +142,7 @@ fn long_public_keys_use_prefix_for_crypto_but_complete_raw_for_transcript() {
     stored.extend_from_slice(b"ignored key suffix");
     assert_eq!(
         owner.handle(
+            &fixed_random,
             &finish(&raw, &own, &shared, b"id", &controller()),
             |_| Some(stored)
         ),
@@ -156,28 +155,105 @@ fn malformed_and_out_of_order_messages_preserve_error_state() {
     let mut owner = responder();
     for state in [0, 2, 4, 255] {
         assert_eq!(
-            owner.handle(&encode(&[(STATE, &[state])]), |_| None),
+            owner.handle(&fixed_random, &encode(&[(STATE, &[state])]), |_| None),
             error(state)
         );
     }
-    assert_eq!(owner.handle(&[], |_| None), error(0));
-    assert_eq!(owner.handle(&encode(&[(STATE, &[1])]), |_| None), error(2));
-    assert_eq!(owner.handle(&encode(&[(STATE, &[3])]), |_| None), error(4));
+    assert_eq!(owner.handle(&fixed_random, &[], |_| None), error(0));
+    assert_eq!(
+        owner.handle(&fixed_random, &encode(&[(STATE, &[1])]), |_| None),
+        error(2)
+    );
+    assert_eq!(
+        owner.handle(&fixed_random, &encode(&[(STATE, &[3])]), |_| None),
+        error(4)
+    );
     for key in [vec![], vec![1; 31], vec![0; 32]] {
         assert_eq!(
-            owner.handle(&encode(&[(STATE, &[1]), (PUBLIC_KEY, &key)]), |_| None),
+            owner.handle(
+                &fixed_random,
+                &encode(&[(STATE, &[1]), (PUBLIC_KEY, &key)]),
+                |_| None
+            ),
             error(1)
         );
     }
     begin(&mut owner, &[]);
     assert_eq!(
-        owner.handle(&encode(&[(STATE, &[3]), (ENCRYPTED, &[0; 5])]), |_| None),
+        owner.handle(
+            &fixed_random,
+            &encode(&[(STATE, &[3]), (ENCRYPTED, &[0; 5])]),
+            |_| None
+        ),
         error(3)
     );
     assert_eq!(
-        owner.handle(&encode(&[(STATE, &[3]), (ENCRYPTED, &[0; 16])]), |_| None),
+        owner.handle(
+            &fixed_random,
+            &encode(&[(STATE, &[3]), (ENCRYPTED, &[0; 16])]),
+            |_| None
+        ),
         error(3)
     );
+}
+
+#[test]
+fn randomness_stays_after_m1_field_lookup_and_failure_preserves_verified_state() {
+    let mut owner = responder();
+    let unexpected = |_: &mut [u8]| panic!("this request must not consume randomness");
+    for (body, state) in [
+        (vec![], 0),
+        (encode(&[(STATE, &[1])]), 2),
+        (encode(&[(STATE, &[3])]), 4),
+        (encode(&[(STATE, &[3]), (ENCRYPTED, &[0; 16])]), 4),
+        (encode(&[(STATE, &[255])]), 255),
+    ] {
+        assert_eq!(owner.handle(&unexpected, &body, |_| None), error(state));
+    }
+
+    let (raw, own, shared) = begin(&mut owner, &[]);
+    let m3 = finish(&raw, &own, &shared, b"id", &controller());
+    let lookup = |_: &[u8]| Some(controller().public_key().as_ref().to_vec());
+    assert_eq!(
+        owner.handle(&unexpected, &m3, lookup),
+        encode(&[(STATE, &[4])])
+    );
+    let keys = owner.keys;
+    let calls = std::cell::Cell::new(0);
+    let fail = |buf: &mut [u8]| {
+        calls.set(calls.get() + 1);
+        assert_eq!(buf.len(), 32);
+        buf[..16].fill(7);
+        false
+    };
+    let m1 = encode(&[(STATE, &[1]), (PUBLIC_KEY, &raw)]);
+    assert_eq!(owner.handle(&fail, &m1, |_| None), error(1));
+    assert_eq!(calls.get(), 1);
+    let transcript = owner.transcript.as_ref().unwrap();
+    assert_eq!(transcript.controller, raw);
+    assert_eq!(transcript.accessory.as_slice(), own);
+    assert_eq!(owner.shared, Some(shared));
+    assert_eq!(owner.keys, keys);
+    assert_eq!(owner.controller_id.as_deref(), Some(b"id".as_slice()));
+    assert_eq!(
+        owner.handle(&unexpected, &m3, lookup),
+        encode(&[(STATE, &[4])])
+    );
+
+    // A present but invalid peer still consumes a seed before agreement validation.
+    let random = |buf: &mut [u8]| {
+        calls.set(calls.get() + 1);
+        assert_eq!(buf.len(), 32);
+        fixed_random(buf)
+    };
+    for key in [vec![], vec![1; 31], vec![0; 32]] {
+        let body = encode(&[(STATE, &[1]), (PUBLIC_KEY, &key)]);
+        assert_eq!(owner.handle(&random, &body, |_| None), error(1));
+        assert_eq!(owner.transcript.as_ref().unwrap().controller, key);
+        assert_eq!(owner.shared, Some(shared));
+        assert_eq!(owner.keys, keys);
+    }
+    assert_eq!(calls.get(), 4);
 }
 
 #[test]
@@ -185,14 +261,17 @@ fn unknown_controller_bad_signatures_and_short_stored_keys_are_authentication_er
     let mut owner = responder();
     let (raw, own, shared) = begin(&mut owner, &[]);
     let request = finish(&raw, &own, &shared, b"id", &controller());
-    assert_eq!(owner.handle(&request, |_| None), error(4));
-    assert_eq!(owner.handle(&request, |_| Some(vec![1; 31])), error(4));
+    assert_eq!(owner.handle(&fixed_random, &request, |_| None), error(4));
+    assert_eq!(
+        owner.handle(&fixed_random, &request, |_| Some(vec![1; 31])),
+        error(4)
+    );
     let other = Ed25519KeyPair::from_seed_unchecked(&[8; 32]).unwrap();
     let forged = finish(&raw, &own, &shared, b"id", &other);
     assert_eq!(
-        owner.handle(&forged, |_| Some(
-            controller().public_key().as_ref().to_vec()
-        )),
+        owner.handle(&fixed_random, &forged, |_| {
+            Some(controller().public_key().as_ref().to_vec())
+        }),
         error(4)
     );
     assert!(owner.keys.is_none());
@@ -247,11 +326,15 @@ fn stored_ed_public_keys_reject_low_order_and_noncanonical_y_including_both_sign
         .unwrap()
         .seal(*b"\0\0\0\0PV-Msg03", &[], &sub)
         .unwrap();
-    let reply = owner.handle(&encode(&[(STATE, &[3]), (ENCRYPTED, &sealed)]), |_| {
-        let mut identity = vec![0; 32];
-        identity[0] = 1;
-        Some(identity)
-    });
+    let reply = owner.handle(
+        &fixed_random,
+        &encode(&[(STATE, &[3]), (ENCRYPTED, &sealed)]),
+        |_| {
+            let mut identity = vec![0; 32];
+            identity[0] = 1;
+            Some(identity)
+        },
+    );
     assert_eq!(reply, error(4));
     assert!(owner.keys.is_none());
 }
@@ -262,14 +345,18 @@ fn failed_new_m1_replaces_public_transcript_but_retains_previous_shared_secret()
     let (raw, own, shared) = begin(&mut owner, &[]);
     let old_m3 = finish(&raw, &own, &shared, b"id", &controller());
     assert_eq!(
-        owner.handle(&encode(&[(STATE, &[1]), (PUBLIC_KEY, &[1; 31])]), |_| None),
+        owner.handle(
+            &fixed_random,
+            &encode(&[(STATE, &[1]), (PUBLIC_KEY, &[1; 31])]),
+            |_| None
+        ),
         error(1)
     );
     assert_eq!(owner.shared, Some(shared));
     assert_eq!(
-        owner.handle(&old_m3, |_| Some(
-            controller().public_key().as_ref().to_vec()
-        )),
+        owner.handle(&fixed_random, &old_m3, |_| {
+            Some(controller().public_key().as_ref().to_vec())
+        }),
         error(4)
     );
     assert!(owner.keys.is_none());
@@ -281,6 +368,7 @@ fn repeated_or_failed_handshakes_do_not_clear_verified_metadata_or_keys() {
     let (raw, own, shared) = begin(&mut owner, &[]);
     assert_eq!(
         owner.handle(
+            &fixed_random,
             &finish(&raw, &own, &shared, b"id", &controller()),
             |_| Some(controller().public_key().as_ref().to_vec())
         ),
@@ -291,7 +379,11 @@ fn repeated_or_failed_handshakes_do_not_clear_verified_metadata_or_keys() {
     assert_eq!(owner.keys, keys);
     assert_eq!(owner.controller_id.as_deref(), Some(b"id".as_slice()));
     assert_eq!(
-        owner.handle(&encode(&[(STATE, &[3]), (ENCRYPTED, &[0; 16])]), |_| None),
+        owner.handle(
+            &fixed_random,
+            &encode(&[(STATE, &[3]), (ENCRYPTED, &[0; 16])]),
+            |_| None
+        ),
         error(3)
     );
     assert_eq!(owner.keys, keys);
@@ -301,14 +393,11 @@ fn repeated_or_failed_handshakes_do_not_clear_verified_metadata_or_keys() {
 #[test]
 fn bad_identity_seed_is_rejected_at_signing_after_shared_is_published() {
     let mut owner = PairVerify::new(vec![5; 31], b"id".to_vec());
-    let private =
-        agreement::EphemeralPrivateKey::generate(&agreement::X25519, &SystemRandom::new()).unwrap();
+    let (_, public) = x25519_pair([7; 32]);
     assert_eq!(
         owner.handle(
-            &encode(&[
-                (STATE, &[1]),
-                (PUBLIC_KEY, private.compute_public_key().unwrap().as_ref())
-            ]),
+            &fixed_random,
+            &encode(&[(STATE, &[1]), (PUBLIC_KEY, public.as_slice())]),
             |_| None
         ),
         error(1)
@@ -372,16 +461,22 @@ fn external_complete_transcript_matches_byte_for_byte_and_derives_control_keys()
     let mut owner = PairVerify::new(fixture["accessory_seed"].clone(), accessory_id);
 
     // M1 -> M2: no stored key is consulted, and control keys do not exist yet.
-    let m2 = owner.handle_with_rng(
+    let calls = std::cell::Cell::new(0);
+    let m2 = owner.handle(
+        &|buf| {
+            calls.set(calls.get() + 1);
+            buf.copy_from_slice(&fixture["ephemeral_scalar"]);
+            true
+        },
         &fixture["m1_request"],
         |_| panic!("M1 must not consult storage"),
-        || Some(arr32(&fixture["ephemeral_scalar"])),
     );
+    assert_eq!(calls.get(), 1);
     assert_eq!(m2, fixture["expected_m2"]);
     assert!(owner.keys.is_none());
 
     // M3 -> M4: verifies the controller signature, crosses control keys, marks the session.
-    let m4 = owner.handle(&fixture["m3_request"], |found| {
+    let m4 = owner.handle(&fixed_random, &fixture["m3_request"], |found| {
         assert_eq!(found, controller_id.as_slice());
         Some(controller_public.clone())
     });

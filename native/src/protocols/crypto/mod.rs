@@ -9,7 +9,6 @@ use ring::{
     aead::{Aad, LessSafeKey, Nonce, UnboundKey, CHACHA20_POLY1305},
     digest::{Context, SHA512},
     hkdf,
-    rand::{SecureRandom, SystemRandom},
     signature::{self, Ed25519KeyPair, KeyPair as _},
 };
 
@@ -18,10 +17,13 @@ mod tests;
 
 pub const TAG_LEN: usize = 16;
 
-pub fn random32() -> Option<[u8; 32]> {
+/// Fill the entire buffer with cryptographically secure random bytes supplied by the platform.
+/// False means failure; callers must discard the buffer, which may be partially filled.
+pub(crate) type SecureRandom<'a> = &'a dyn Fn(&mut [u8]) -> bool;
+
+pub(crate) fn random32(random: SecureRandom<'_>) -> Option<[u8; 32]> {
     let mut seed = [0; 32];
-    SystemRandom::new().fill(&mut seed).ok()?;
-    Some(seed)
+    random(&mut seed).then_some(seed)
 }
 
 /// Key material is named independently of the platform's private/public array order.

@@ -117,7 +117,7 @@ impl Java {
     }
 
     fn pair(&self, generate: impl FnOnce([u8; 32]) -> Option<KeyPair>) -> Option<jobjectArray> {
-        let seed = random32().or_else(|| {
+        let seed = random32(&super::secure_random::fill).or_else(|| {
             self.fail(
                 c"java/lang/IllegalStateException",
                 c"OS random source failed",

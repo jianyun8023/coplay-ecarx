@@ -16,4 +16,5 @@ mod mqtt;
 mod pair_setup;
 mod pair_verify;
 mod rtsp;
+mod secure_random;
 mod timing;

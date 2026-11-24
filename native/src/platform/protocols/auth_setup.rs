@@ -102,7 +102,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMfiSap_handl
     }
     let result = (|| {
         let body = e.read(body)?;
-        let sap = match Sap::start(&body) {
+        let sap = match Sap::start(&super::secure_random::fill, &body) {
             Ok(Start::Ready(sap)) => sap,
             Ok(Start::Ignored) => return None,
             Err(Error::Random) => {

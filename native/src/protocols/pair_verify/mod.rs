@@ -2,7 +2,7 @@
 
 use super::crypto::{
     controller_public_key, ed25519_sign, ed25519_verify, hkdf32, random32, x25519_pair,
-    x25519_shared, StreamKey,
+    x25519_shared, SecureRandom, StreamKey,
 };
 use super::tlv8::{decode, encode};
 
@@ -38,12 +38,13 @@ impl PairVerify {
         }
     }
 
-    pub fn handle(
+    pub(crate) fn handle(
         &mut self,
+        random: SecureRandom<'_>,
         body: &[u8],
         lookup: impl FnOnce(&[u8]) -> Option<Vec<u8>>,
     ) -> Vec<u8> {
-        self.handle_with_rng(body, lookup, random32)
+        self.handle_with_rng(body, lookup, || random32(random))
     }
 
     fn handle_with_rng(
