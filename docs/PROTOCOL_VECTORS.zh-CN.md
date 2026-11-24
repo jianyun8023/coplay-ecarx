@@ -20,6 +20,8 @@
 3. 失败和宽容样本均应记录：截断、非法长度、认证失败及畸形 UTF-16 可能被拒绝、替换或忽略，以实际合同为准。
 4. 桌面 JDK 与 Android 行为不一致时，各自保留独立黄金值，不互相覆盖（例：`ED A0 80` 替换字节数）。
 
+bplist/RTSP 独立替换后，既有 Rust 测试分别保留在 `native/src/protocols/bplist/tests.rs` 和 `native/src/protocols/rtsp/tests.rs`，通过 `#[cfg(test)]` 引入。原测试与 LIVI 向量不在生产源码的商业选项中，保持原许可及署名；实现来源与限定范围见[来源记录](licenses/CoPlay-source-provenance.md#bplist-与-rtsp)。
+
 ## 2. 当前向量登记
 
 | 协议 | 向量 | 预期 | Kotlin 测试 | Rust 测试 | 设备 parity |

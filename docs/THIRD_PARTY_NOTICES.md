@@ -12,7 +12,18 @@ Upstream credits [LIVI](https://github.com/f-io/LIVI) and [Showcase](https://git
 
 Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
-The bplist, control-cipher, HID and pair-verify primitive tests reuse LIVI's protocol golden-vector data at revision `6ac88bab7351a39b0cffac20c5dcf92ca848319b`; their implementations are ported from this repository's Kotlin code. Pair-verify reuses HKDF, Ed25519, labelled ChaCha and TLV8 vectors, not a complete handshake transcript. LIVI is GPL-3.0-or-later, with the attribution requirement in its [NOTICE](https://github.com/f-io/LIVI/blob/6ac88bab7351a39b0cffac20c5dcf92ca848319b/NOTICE). This notice is also packaged in the app's open-source notices.
+The bplist, control-cipher, HID and pair-verify primitive tests reuse LIVI's protocol golden-vector data at revision `6ac88bab7351a39b0cffac20c5dcf92ca848319b`; the RTSP standard response cases were compared with the same revision. The control-cipher, HID and pair-verify implementations retain their Kotlin-port provenance; bplist and RTSP replacements are recorded below. Pair-verify reuses HKDF, Ed25519, labelled ChaCha and TLV8 vectors, not a complete handshake transcript. LIVI is GPL-3.0-or-later, with the attribution requirement in its [NOTICE](https://github.com/f-io/LIVI/blob/6ac88bab7351a39b0cffac20c5dcf92ca848319b/NOTICE). This notice is also packaged in the app's open-source notices.
+
+The bplist and RTSP Rust codec/JNI implementations and their five Kotlin
+facade/reader files were independently replaced from reviewed functional
+contracts, consumer interfaces and public JNI API documentation. Their explicit
+paths in [CoPlay-Commercial.txt](licenses/CoPlay-Commercial.txt) offer
+`GPL-3.0-only OR LicenseRef-CoPlay-Commercial`. Implementers did not read the
+replaced target bodies or history; reviewers did and checked compatibility.
+This process record is not certified clean-room or whole-application clearance.
+The retained `native/src/protocols/{bplist,rtsp}/tests.rs`, Kotlin test references
+and LIVI vectors remain outside the commercial scope, with their original terms
+and attribution. ControlCipher and other called owners retain their own provenance.
 
 ## Home and settings UI
 
@@ -48,8 +59,9 @@ setup and page controllers, both phone HTML pages, and the two C auxiliary libra
 and their NDK declarations. A subsequent batch replaced CarPlayHostActivity and
 eleven dashboard controllers/renderers/dialog builders from reviewed behavior
 contracts, preserving local UI components and existing platform/session owners.
-The explicit scope now lists 72 paths: 62 Kotlin files, two HTML pages, three C files,
-one C header, two NDK build files and two local brand vectors.
+Together with the protocol replacements, the explicit scope now lists 81 paths:
+67 Kotlin files, four Rust files, two HTML pages, three C files, one C header,
+two NDK build files and two local brand vectors.
 Compatible identifiers and declarations retain their recorded lineage;
 see [the source provenance record](licenses/CoPlay-source-provenance.md). This
 count does not inventory all inherited application code or clear referenced assets.
@@ -59,8 +71,9 @@ written CoPlay code. Do not describe the whole current UI as copied from DiAuto,
 or treat every new file as independent merely because it was added locally.
 The original source files explicitly listed in
 [CoPlay-Commercial.txt](licenses/CoPlay-Commercial.txt) offer
-`AGPL-3.0-only OR LicenseRef-CoPlay-Commercial` (CarPlayHostActivity, AppDialogs
-and the two brand vectors retain `GPL-3.0-only` as their open-source alternative), based on the maintainer's rights
+`AGPL-3.0-only OR LicenseRef-CoPlay-Commercial` (CarPlayHostActivity, AppDialogs,
+the nine bplist/RTSP source files and the two brand vectors retain `GPL-3.0-only`
+as their open-source alternative), based on the maintainer's rights
 confirmation, source-history review and the recorded replacement process. The commercial option covers only those
 files, not their dependencies or unlisted referenced assets. Existing open-source grants
 remain available. The combined application still contains upstream GPL/AGPL code.

@@ -1,13 +1,12 @@
+// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
+
 package run.jianyun.coplay.airplay
 
-/**
- * RTSP/HTTP-style request framing for the CarPlay control channel.
- *
- * The control connection on TCP :7000 speaks a text request line plus headers plus an optional
- * body, using the same framing RTSP and HTTP share. Encryption, once pair-verify completes, wraps
- * this framing in a separate layer.
- */
 object RtspMessage {
+    init {
+        NativeMedia.requireAvailable()
+    }
+
     data class Request(
         val method: String,
         val path: String,
@@ -26,12 +25,23 @@ object RtspMessage {
 
     data class Parsed(val messages: List<Request>, val rest: ByteArray)
 
-    init { NativeMedia.requireAvailable() }
-
     fun parseMessages(buffer: ByteArray): Parsed = NativeRtsp.parse(buffer)
 
-    fun buildResponse(request: Request, response: Response): ByteArray =
-        NativeRtsp.response(response.protocol ?: request.protocol, response.status ?: 200,
-            response.statusText, request.headers["cseq"],
-            response.headers.flatMap { listOf(it.key, it.value) }.toTypedArray(), response.body)
+    fun buildResponse(request: Request, response: Response): ByteArray {
+        val cseq = request.headers["cseq"]
+        val fields = buildList {
+            for ((name, value) in response.headers) {
+                add(name)
+                add(value)
+            }
+        }
+        return NativeRtsp.response(
+            response.protocol ?: request.protocol,
+            response.status ?: 200,
+            response.statusText,
+            cseq,
+            fields.toTypedArray(),
+            response.body,
+        )
+    }
 }

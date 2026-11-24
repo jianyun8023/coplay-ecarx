@@ -39,6 +39,30 @@ class BplistCodecContractTest {
         assertArrayEquals(byteArrayOf(0, -1), decoded["name\u0000😀"] as ByteArray)
     }
 
+    @Test fun dictionaryConvertsEveryKeyBeforeFetchingAnyValue() {
+        val visits = mutableListOf<String>()
+        fun entry(name: String) = object : Map.Entry<Any, String> {
+            override val key: Any = object {
+                override fun toString(): String {
+                    visits += "key $name"
+                    return name
+                }
+            }
+            override val value: String get() {
+                visits += "value $name"
+                return name
+            }
+        }
+        val map = object : AbstractMap<Any, String>() {
+            override val entries: Set<Map.Entry<Any, String>> = linkedSetOf(entry("one"), entry("two"))
+        }
+
+        val encoded = BplistCodec.encode(map)
+
+        assertEquals(listOf("key one", "key two", "value one", "value two"), visits)
+        assertEquals(linkedMapOf("one" to "one", "two" to "two"), BplistCodec.decode(encoded))
+    }
+
     @Test fun textUsesTheHostCharsetOracleForMalformedUtf16() {
         // The desktop JDK may consume malformed high-surrogate + ASCII differently from Android.
         for (value in listOf("", "a\u0000b", "Bülli😀", "\ufeffA", "\ud800", "\udc00", "\ud800A", "\ud800\ud801")) {
@@ -54,7 +78,10 @@ class BplistCodecContractTest {
     }
 
     @Test fun unsupportedValuesAndUnsignedBoundsRemainIllegalArguments() {
-        for (value in listOf(null, Date(0), 1.toBigDecimal(), 'x')) {
+        val unicodeLabel = object {
+            override fun toString() = "名字\u0000😀\ud800"
+        }
+        for (value in listOf(null, Date(0), 1.toBigDecimal(), 'x', unicodeLabel)) {
             val error = assertThrows(IllegalArgumentException::class.java) { BplistCodec.encode(value) }
             assertEquals("bplist: unsupported value $value", error.message)
         }
@@ -80,14 +107,17 @@ class BplistCodecContractTest {
     }
 
     @Test fun bigIntegerCallbackExceptionsPropagateWithoutReplacement() {
+        val failure = IllegalStateException("plist BigInteger\u0000failed")
         val throwing = object : BigInteger("7") {
             override fun toByte(): Byte = 7
             override fun toShort(): Short = 7
-            override fun toLong(): Long = throw IllegalStateException("plist BigInteger\u0000failed")
+            override fun toLong(): Long = throw failure
         }
-        assertEquals("plist BigInteger\u0000failed", assertThrows(IllegalStateException::class.java) {
+        val error = assertThrows(IllegalStateException::class.java) {
             BplistCodec.encode(throwing)
-        }.message)
+        }
+        assertSame(failure, error)
+        assertEquals("plist BigInteger\u0000failed", error.message)
     }
 
     @Test fun fixedReferenceWireVectorKeepsTheExistingOrderAndByteLayout() {

@@ -1,35 +1,17 @@
-//! CarPlay control framing, preserving RtspMessage's wire behavior and receive limits.
-mod jni;
+// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
+//! RTSP text framing for the AirPlay control channel.
+
+mod jni;
+#[cfg(test)]
+mod tests;
+
+use crate::protocols::control_cipher::{ControlCipher, Error as CipherError};
 use std::collections::HashMap;
 
 pub const MAX_HEADER_BYTES: usize = 16 * 1024;
 pub const MAX_BODY_BYTES: usize = 1024 * 1024;
-
-/// One reader's residue. The host borrows its current cipher under the cipher's close monitor.
-#[derive(Default)]
-pub struct Input {
-    encrypted: Vec<u8>,
-    plain: Vec<u8>,
-}
-
-impl Input {
-    pub fn receive(
-        &mut self,
-        bytes: &[u8],
-        cipher: Option<&mut super::control_cipher::ControlCipher>,
-    ) -> Result<(), super::control_cipher::Error> {
-        if let Some(cipher) = cipher {
-            self.encrypted.extend_from_slice(bytes);
-            let decoded = cipher.decrypt(&self.encrypted)?;
-            self.encrypted.drain(..decoded.consumed);
-            self.plain.extend_from_slice(&decoded.data);
-        } else {
-            self.plain.extend_from_slice(bytes);
-        }
-        Ok(())
-    }
-}
+const END_OF_HEADER: &[u8] = b"\r\n\r\n";
 
 #[derive(Debug, PartialEq)]
 pub struct Request<'a> {
@@ -46,64 +28,80 @@ pub struct Parsed<'a> {
     pub rest: &'a [u8],
 }
 
-fn trim(value: &str) -> &str {
-    value.trim_matches(|c| matches!(c, '\u{0009}'..='\u{000d}' | '\u{001c}'..='\u{0020}'))
-}
-
-pub fn parse(buffer: &[u8]) -> Result<Parsed<'_>, String> {
+pub fn parse(mut buffer: &[u8]) -> Result<Parsed<'_>, String> {
     let mut messages = Vec::new();
-    let mut offset = 0;
-    while offset < buffer.len() {
-        let remaining = &buffer[offset..];
-        let end = remaining.windows(4).position(|part| part == b"\r\n\r\n");
-        let Some(end) = end.filter(|&end| end <= MAX_HEADER_BYTES) else {
-            if remaining.len() > MAX_HEADER_BYTES {
+    while !buffer.is_empty() {
+        let prefix = &buffer[..buffer.len().min(MAX_HEADER_BYTES + END_OF_HEADER.len())];
+        let Some(end) = prefix
+            .windows(END_OF_HEADER.len())
+            .position(|w| w == END_OF_HEADER)
+        else {
+            if buffer.len() > MAX_HEADER_BYTES {
                 return Err(format!("RTSP header over {MAX_HEADER_BYTES} bytes"));
             }
             break;
         };
-        // Java US_ASCII replaces high bytes; masking their high bit would change methods/headers.
-        let head: String = remaining[..end]
+
+        let text: String = buffer[..end]
             .iter()
-            .map(|&b| if b < 128 { b as char } else { '\u{fffd}' })
+            .map(|&b| {
+                if b.is_ascii() {
+                    char::from(b)
+                } else {
+                    char::REPLACEMENT_CHARACTER
+                }
+            })
             .collect();
-        let mut lines = head.split("\r\n");
-        let mut request_line = lines.next().unwrap_or("").splitn(3, ' ');
-        let method = request_line.next().unwrap_or("").to_string();
-        let path = request_line.next().unwrap_or("").to_string();
-        let protocol = request_line.next().unwrap_or("RTSP/1.0").to_string();
+        let mut lines = text.split("\r\n");
+        let mut first = lines.next().unwrap_or_default().splitn(3, ' ');
         let mut headers = HashMap::new();
+        let whitespace = |c| matches!(c, '\t'..='\r' | '\u{1c}'..=' ');
         for line in lines {
-            if let Some((key, value)) = line.split_once(':') {
-                headers.insert(trim(key).to_ascii_lowercase(), trim(value).to_string());
+            if let Some((name, value)) = line.split_once(':') {
+                headers.insert(
+                    name.trim_matches(whitespace).to_ascii_lowercase(),
+                    value.trim_matches(whitespace).to_owned(),
+                );
             }
         }
-        let length = headers
+        let size = headers
             .get("content-length")
-            .and_then(|s| s.parse::<i32>().ok())
-            .unwrap_or(0)
+            .and_then(|v| v.parse::<i32>().ok())
+            .unwrap_or_default()
             .max(0) as usize;
-        if length > MAX_BODY_BYTES {
-            return Err(format!("RTSP body of {length} bytes over {MAX_BODY_BYTES}"));
+        if size > MAX_BODY_BYTES {
+            return Err(format!("RTSP body of {size} bytes over {MAX_BODY_BYTES}"));
         }
-        let body_start = offset + end + 4;
-        let body_end = body_start + length;
-        if body_end > buffer.len() {
+        let after_header = &buffer[end + END_OF_HEADER.len()..];
+        let Some((body, next)) = after_header.split_at_checked(size) else {
             break;
-        }
+        };
         messages.push(Request {
-            method,
-            path,
-            protocol,
+            method: first.next().unwrap_or_default().to_owned(),
+            path: first.next().unwrap_or_default().to_owned(),
+            protocol: first.next().unwrap_or("RTSP/1.0").to_owned(),
             headers,
-            body: &buffer[body_start..body_end],
+            body,
         });
-        offset = body_end;
+        buffer = next;
     }
     Ok(Parsed {
         messages,
-        rest: &buffer[offset..],
+        rest: buffer,
     })
+}
+
+pub(crate) fn header(start: &str, headers: &[(String, String)]) -> String {
+    let mut lines = String::from(start);
+    lines.push_str("\r\n");
+    for (name, value) in headers {
+        lines.push_str(name);
+        lines.push_str(": ");
+        lines.push_str(value);
+        lines.push_str("\r\n");
+    }
+    lines.push_str("\r\n");
+    lines
 }
 
 pub fn response(
@@ -120,130 +118,58 @@ pub fn response(
         500 => "Internal Server Error",
         _ => "OK",
     });
-    for (name, value) in cseq
-        .map(|value| ("CSeq", value.to_string()))
-        .into_iter()
-        .chain(std::iter::once(("Content-Length", body.len().to_string())))
-    {
-        if let Some(entry) = headers.iter_mut().find(|(key, _)| key == name) {
-            entry.1 = value;
-        } else {
-            headers.push((name.to_string(), value));
+    let length = body.len().to_string();
+    for (name, value) in [("CSeq", cseq), ("Content-Length", Some(length.as_str()))] {
+        if let Some(value) = value {
+            match headers.iter_mut().find(|(key, _)| key == name) {
+                Some((_, old)) => value.clone_into(old),
+                None => headers.push((name.to_owned(), value.to_owned())),
+            }
         }
     }
-    let head = header(&format!("{protocol} {status} {reason}"), &headers);
-    // Android US_ASCII replaces UTF-16 units, so a supplementary pair becomes two question marks.
-    let mut wire: Vec<u8> = head
-        .encode_utf16()
-        .map(|unit| if unit < 128 { unit as u8 } else { b'?' })
-        .collect();
+    let text = header(&format!("{protocol} {status} {reason}"), &headers);
+    let mut wire = Vec::with_capacity(text.len() + body.len());
+    wire.extend(
+        text.encode_utf16()
+            .map(|unit| if unit < 128 { unit as u8 } else { b'?' }),
+    );
     wire.extend_from_slice(body);
     wire
 }
 
-pub(crate) fn header(start: &str, headers: &[(String, String)]) -> String {
-    let mut head = format!("{start}\r\n");
-    for (key, value) in headers {
-        head.push_str(key);
-        head.push_str(": ");
-        head.push_str(value);
-        head.push_str("\r\n");
-    }
-    head.push_str("\r\n");
-    head
+#[derive(Default)]
+pub struct Input {
+    encrypted: Vec<u8>,
+    plaintext: Vec<u8>,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn merged_and_fragmented_requests_keep_the_exact_unfinished_remainder() {
-        let first = b"POST /pair-verify RTSP/1.0\r\nCSeq: 3\r\nContent-Length: 4\r\n\r\nbody";
-        let second = b"OPTIONS *\r\n\r\n";
-        let wire = [first.as_slice(), second.as_slice(), b"GET /in"].concat();
-        for split in 0..=first.len() {
-            let partial = parse(&wire[..split]).unwrap();
-            let next = [partial.rest, &wire[split..]].concat();
-            let parsed = parse(&next).unwrap();
-            assert_eq!(partial.messages.len() + parsed.messages.len(), 2);
-            assert_eq!(parsed.rest, b"GET /in");
+impl Input {
+    pub fn receive(
+        &mut self,
+        chunk: &[u8],
+        cipher: Option<&mut ControlCipher>,
+    ) -> Result<(), CipherError> {
+        if let Some(cipher) = cipher {
+            self.encrypted.extend_from_slice(chunk);
+            let decrypted = cipher.decrypt(&self.encrypted)?;
+            self.encrypted.drain(..decrypted.consumed);
+            self.plaintext.extend(decrypted.data);
+        } else {
+            self.plaintext.extend_from_slice(chunk);
         }
-        let parsed = parse(&wire).unwrap();
-        assert_eq!(parsed.messages[0].body, b"body");
-        assert_eq!(parsed.messages[0].headers["cseq"], "3");
-        assert_eq!(parsed.messages[1].protocol, "RTSP/1.0");
+        Ok(())
     }
 
-    #[test]
-    fn current_header_duplicates_ascii_replacement_and_content_length_rules_are_preserved() {
-        let wire = b"GET  /info RTSP/1.0\r\nX : old\r\nx:\x1cnew\x1f\r\n\xff: \xff\r\nContent-Length: 12abc\r\n\r\n";
-        let parsed = parse(wire).unwrap();
-        let req = &parsed.messages[0];
-        assert_eq!(req.path, "");
-        assert_eq!(req.protocol, "/info RTSP/1.0");
-        assert_eq!(req.headers["x"], "new");
-        assert_eq!(req.headers["\u{fffd}"], "\u{fffd}");
-        assert!(req.body.is_empty());
-        for length in ["-2", "18446744073709551615", "0x10"] {
-            assert_eq!(
-                parse(format!("POST / RTSP/1.0\r\nContent-Length: {length}\r\n\r\n").as_bytes())
-                    .unwrap()
-                    .messages
-                    .len(),
-                1
-            );
+    fn deliver<T>(
+        &mut self,
+        materialize: impl FnOnce(&[Request<'_>]) -> Option<T>,
+    ) -> Result<Option<T>, String> {
+        let batch = parse(&self.plaintext)?;
+        let consumed = self.plaintext.len() - batch.rest.len();
+        let result = materialize(&batch.messages);
+        if result.is_some() {
+            self.plaintext.drain(..consumed);
         }
-        assert_eq!(
-            parse(b"POST / RTSP/1.0\r\nContent-Length: +2\r\n\r\nab")
-                .unwrap()
-                .messages[0]
-                .body,
-            b"ab"
-        );
-    }
-
-    #[test]
-    fn peer_limits_are_checked_before_waiting_for_more_body_or_header_bytes() {
-        assert!(parse(&vec![b'x'; MAX_HEADER_BYTES])
-            .unwrap()
-            .messages
-            .is_empty());
-        assert!(parse(&vec![b'x'; MAX_HEADER_BYTES + 1]).is_err());
-        assert!(parse(b"POST / RTSP/1.0\r\nContent-Length: 1500000000\r\n\r\n").is_err());
-        assert!(
-            parse(b"POST / RTSP/1.0\r\nContent-Length: 1048576\r\n\r\npartial")
-                .unwrap()
-                .messages
-                .is_empty()
-        );
-    }
-
-    #[test]
-    fn responses_keep_order_replace_exact_header_names_and_match_the_standard_golden_wire() {
-        let headers = vec![
-            (
-                "Content-Type".into(),
-                "application/x-apple-binary-plist".into(),
-            ),
-            ("CSeq".into(), "0".into()),
-        ];
-        assert_eq!(response("RTSP/1.0", 200, None, Some("5"), headers, b"ab"),
-            b"RTSP/1.0 200 OK\r\nContent-Type: application/x-apple-binary-plist\r\nCSeq: 5\r\nContent-Length: 2\r\n\r\nab");
-        assert_eq!(
-            response("RTSP/1.0", 500, None, Some("5"), Vec::new(), b""),
-            b"RTSP/1.0 500 Internal Server Error\r\nCSeq: 5\r\nContent-Length: 0\r\n\r\n"
-        );
-        assert_eq!(
-            response(
-                "HTTP/1.1",
-                470,
-                Some("测试😀"),
-                None,
-                vec![("a".into(), "\0".into())],
-                b"\xff"
-            ),
-            b"HTTP/1.1 470 ????\r\na: \0\r\nContent-Length: 1\r\n\r\n\xff"
-        );
+        Ok(result)
     }
 }

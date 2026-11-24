@@ -23,6 +23,30 @@ class RtspMessageWireTest {
         assertEquals("\ufffd", request.headers["\ufffd"])
     }
 
+    @Test fun responseReadsRequestSequenceBeforeIteratingResponseHeaders() {
+        val reads = mutableListOf<String>()
+        val input = object : Map<String, String> by emptyMap() {
+            override fun get(key: String): String {
+                reads += key
+                return "7"
+            }
+        }
+        val fields = mapOf("X" to "one")
+        val output = object : Map<String, String> by fields {
+            override val size: Int get() = error("Unexpected response header count read")
+            override val entries: Set<Map.Entry<String, String>> get() {
+                reads += "entries"
+                return fields.entries
+            }
+        }
+        val request = RtspMessage.Request("GET", "/", "RTSP/1.0", input, byteArrayOf())
+
+        val wire = RtspMessage.buildResponse(request, RtspMessage.Response(headers = output))
+
+        assertEquals(listOf("cseq", "entries"), reads)
+        assertArrayEquals("RTSP/1.0 200 OK\r\nX: one\r\nCSeq: 7\r\nContent-Length: 0\r\n\r\n".toByteArray(), wire)
+    }
+
     @Test fun responseGoldenBytesKeepInsertionOrderAndBinaryBodies() {
         val request = RtspMessage.Request("GET", "/info", "RTSP/1.0", mapOf("cseq" to "5"), byteArrayOf())
         val response = RtspMessage.Response(headers = linkedMapOf("Content-Type" to "application/x-apple-binary-plist", "CSeq" to "0"),

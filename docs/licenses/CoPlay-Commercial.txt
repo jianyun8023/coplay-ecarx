@@ -91,6 +91,15 @@ Additional covered source paths (relative to the repository root):
 
 mobile/src/main/assets/settings-backup.html
 mobile/src/main/assets/settings-code.html
+native/src/protocols/bplist/mod.rs
+native/src/protocols/bplist/jni.rs
+native/src/protocols/rtsp/mod.rs
+native/src/protocols/rtsp/jni.rs
+shared/src/main/kotlin/run/jianyun/coplay/airplay/BplistCodec.kt
+shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeBplist.kt
+shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeRtsp.kt
+shared/src/main/kotlin/run/jianyun/coplay/airplay/RtspInput.kt
+shared/src/main/kotlin/run/jianyun/coplay/airplay/RtspMessage.kt
 shared/src/main/jni/Android.mk
 shared/src/main/jni/Application.mk
 shared/src/main/jni/linux_i2c_jni.c
@@ -140,6 +149,18 @@ Source history and scope:
   This scope covers only the new adapter and header, not SpeexDSP, KISS FFT,
   the Rust capture owner or the combined receiver. Earlier source versions retain
   their original terms. This process is not a certified clean-room review.
+- The bplist and RTSP batch independently replaced the four Rust codec/JNI files
+  and five Kotlin facade/reader files explicitly listed above. Implementers used
+  reviewer-supplied functional contracts, consumer interfaces and public JNI API
+  documentation without reading the replaced target bodies or their history.
+  Reviewers had read the old implementations and supplied compatibility findings.
+  Public signatures, wire conventions and observable compatibility are not claimed
+  as new expression. These nine files offer GPL-3.0-only as their open-source option.
+  The retained Rust tests in each owner's tests.rs, Kotlin test references and LIVI
+  golden vectors are excluded and retain their original terms and attribution.
+  ControlCipher, other protocol/session/media owners, platform helpers and the
+  combined receiver are not relicensed by this batch. Earlier source versions
+  remain under their original terms; this is not certified clean-room clearance.
 - The maintainer also confirmed the current local artwork's ChatGPT origin.
   The local CoPlay brand vector was introduced in c9b7a529 and is explicitly
   covered above; its drawing is unchanged. The new notification vector derives

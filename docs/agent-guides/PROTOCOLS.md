@@ -8,6 +8,23 @@ These rules are part of [AGENTS.md](../../AGENTS.md). Apply its global ownership
 
 - Rust `protocols::rtsp` owns control request framing and response encoding behind `RtspMessage`, plus each `RtspInput` reader's encrypted and plaintext residue; only complete messages cross JNI, and the reader borrows the existing cipher under its close monitor. Kotlin retains socket I/O and reader teardown; its private `jni` constructs existing DTOs with bounded local references and UTF-16 strings. Keep the DTO constructor R8 rules, US_ASCII behavior, ProtocolException and receive limits. Rust `protocols::bplist` owns binary plist layout, types and decoding budgets behind `BplistCodec`; its private `jni` maps Java collections/scalars and delegates malformed UTF-16 replacement to the platform charset. Encoding has a shared native/fallback depth limit of 128; decoding retains its 32-level and work/payload limits. Rust `protocols::control_cipher` owns control/event framing, AEAD keys and independent wrapping counters. `ControlCipher` serializes operations and close; `AirPlaySession` closes both owners and rejects late installation. Close the event socket before waiting for its write lock. Keep the Decrypted DTO R8 constructor rule. Rust `iap2_body` owns CSM parameter framing and builder schema rules (type, unknown/repeated/required fields); `iap2_wire` owns scalars, list/terminator layout and typed field sizes. Kotlin retains immutable DTOs, descriptive schema metadata, its builder/reader API and platform UTF-8 conversion; schema errors carry input indexes so UTF-16 field names remain intact. `iap2_csm` owns bounded outer framing, resynchronization and link splitting; `iap2_link` owns synchronization, sequence/ACK/window state, retransmission, bounded queues and timers. These protocol facades require native; CSM/link serialize use with close and the link pump owns its engine with `use`. Old Kotlin algorithms are test-only.
 
+The bplist JNI boundary distinguishes wire conversion from internal DTO conversion.
+Wire encoding keeps the existing unsigned/negative-number and platform charset
+rules; DTO conversion preserves boxed numeric types, null, Date and raw UTF-16.
+Use one collection traversal with an explicit conversion mode. Snapshot map
+entries and convert every key before fetching values; preserve callback order
+and the original pending Java Throwable. Reuse JDK class/method bindings within
+one conversion and release its local references with that call, including on
+failure. Do not turn this into a global JNI cache or a second protocol model.
+
+RTSP `Input` owns both residue buffers and the delivery commit. Its delivery
+operation lends complete requests to the JNI materializer and consumes their
+plaintext only after the complete return DTO is available. Parse or materializer
+failure retains plaintext; cipher failure retains encrypted input under the
+existing cipher's counter rules. Stateless parsing still returns the exact
+unfinished suffix, and the Unicode `header` formatter remains available to
+AirPlay control commands. Keep these responsibilities in the current owners.
+
 ## Pairing and authentication
 
 - Rust `protocols::pair_verify` owns the complete M1/M2/M3/M4 handshake, ephemeral/shared/encryption keys, verification result and control keys. `PairVerify` serializes all handle use and close; `AirPlaySession` closes it after transport teardown. Kotlin supplies the live PairingStore lookup and platform UTF-8 conversion. Keep the lookup callback, PairingStore class name and ControlKeys constructor R8 rules. Preserve partial M1 commits, prior verified keys across new/failed handshakes, raw transcripts with first-32-byte crypto keys, and BC 1.79's canonical/low-order Ed25519 rejection boundary. Rust `protocols::pair_setup` owns the full SRP/M1–M6 exchange and proof/signature state. Kotlin retains platform PairingStore callbacks, identity storage and JCA hardware-key actions; Rust owns crypto primitives and MFi DER/raw conversion. Preserve save-before-sign ordering and close/reentry behavior. `num-bigint` modular exponentiation remains variable-time, matching the former BigInteger boundary; do not describe it as constant-time. BC is an independent test oracle, not a production provider.
