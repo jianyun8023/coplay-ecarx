@@ -115,6 +115,8 @@ class CarPlayVpnService : VpnService() {
         listener: AirPlaySessionListener,
         media: AirPlayMediaHandler,
         owner: WiredOwner? = null,
+        // Called at the actual ownership transfer, including when later setup fails.
+        onNcmTaken: () -> Unit = {},
     ): AttachResult {
         val current = owner?.current ?: { true }
         val prepared = prepareAttachment(current, owner) ?: return AttachResult.Superseded
@@ -148,6 +150,7 @@ class CarPlayVpnService : VpnService() {
             localTun = tunFd
 
             localBridge = ncm
+            onNcmTaken()
             val started = ncm.startNative(tunFd, hostMac, { line -> runCatching { listener.onDebugLog(line) } }) { error ->
                 onTransportError(generation, callbacks, error)
             }

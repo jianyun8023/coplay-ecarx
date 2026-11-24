@@ -106,7 +106,13 @@ class CarPlayControllerWiredResultLifetimeTest {
         }
     }
 
-    @Test fun oldCatchAndFinallyLeaveReplacementMuxCsmVpnAndWatchdogOwnedByTheNewRun() {
+    @Test fun oldCatchAndFinallyLeaveReplacementMuxCsmVpnAndWatchdogOwnedByTheNewRun() =
+        checkOldFinallyAfterReplacement(handoffFirst = false)
+
+    @Test fun oldExecutorFinallyAfterHandoffCannotCloseNewMuxCsmVpnOrWatchdog() =
+        checkOldFinallyAfterReplacement(handoffFirst = true)
+
+    private fun checkOldFinallyAfterReplacement(handoffFirst: Boolean) {
         val reached = CountDownLatch(1)
         val release = CountDownLatch(1)
         WiredLifetimeUsb.onPairing = { reached.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
@@ -114,6 +120,7 @@ class CarPlayControllerWiredResultLifetimeTest {
             val serviceHost = Robolectric.buildService(CarPlayVpnService::class.java).create()
             val service = serviceHost.get()
             var oldMux: Iap2UsbMuxHost? = null
+            var oldRelease: WiredRunExecutor.Release? = null
             val streamClosed = CountDownLatch(1)
             val replacementCsm = Iap2Session.openTunnel(object : BlockingDuplexByteStream {
                 override fun send(data: ByteArray) = Unit
@@ -136,6 +143,12 @@ class CarPlayControllerWiredResultLifetimeTest {
                 assertTrue(reached.await(5, TimeUnit.SECONDS))
                 oldMux = ReflectionHelpers.getField(controller, "mux")
                 assertNotNull(oldMux)
+                if (handoffFirst) {
+                    val old = ReflectionHelpers.getField<WiredRunExecutor>(controller, "wiredExecutor")
+                    oldRelease = old.handoff()
+                    old.close()
+                    assertTrue(WiredLifetimeUsb.closes.isEmpty())
+                }
                 restartDiscovery(controller)
                 val lifecycle = ReflectionHelpers.getField<ControllerLifecycleCore>(controller, "lifecycle")
                 val owner = CarPlayVpnService.WiredOwner(lifecycle.diagnosticRun) { true }
@@ -161,9 +174,17 @@ class CarPlayControllerWiredResultLifetimeTest {
                 assertFalse(WiredLifetimeUsb.closes.contains("replacement-usb"))
                 assertTrue(service.isAttached())
                 assertEquals(0, cancelled)
+                if (handoffFirst) {
+                    repeat(2) { oldRelease!!.close() }
+                    assertEquals(listOf("ncm", "usb"), WiredLifetimeUsb.closes)
+                    assertFalse(replacementCsm.isClosed)
+                    assertTrue(service.isAttached())
+                    assertEquals(0, cancelled)
+                }
             } finally {
                 release.countDown()
                 worker(controller).submit {}.get(5, TimeUnit.SECONDS)
+                oldRelease?.close()
                 oldMux?.close()
                 controller.close()
                 assertTrue(controller.awaitClosed(5_000))
@@ -220,6 +241,103 @@ class CarPlayControllerWiredResultLifetimeTest {
             assertEquals(listOf("usb", "ncm"), WiredLifetimeUsb.closes)
             assertTrue(statuses.filterIsInstance<CarPlayStatus.Failed>().single().message.startsWith("Invalid USBMUX version reply"))
         }
+    }
+
+    @Test fun executorCloseReleasesItsOpenedMuxExactlyOnceAcrossCatchFinallyAndControllerClose() {
+        atBoundary({ WiredLifetimeUsb.onPairing = it }) { controller ->
+            val executor = ReflectionHelpers.getField<WiredRunExecutor>(controller, "wiredExecutor")
+            repeat(3) { executor.close() }
+            assertNull(ReflectionHelpers.getField<Any?>(controller, "mux"))
+            assertEquals(listOf("usb"), WiredLifetimeUsb.closes)
+        }
+        assertEquals(listOf("usb", "ncm"), WiredLifetimeUsb.closes)
+    }
+
+    @Test fun executorHandoffRevokesPublicationWithoutClosingAndOldFinallyCannotReclaimTheTransfer() {
+        lateinit var release: WiredRunExecutor.Release
+        lateinit var executor: WiredRunExecutor
+        atBoundary({ WiredLifetimeUsb.onPairing = it }, afterResult = {
+            // Catch/finally has finished, but only the handoff receiver may release the mux.
+            assertEquals(listOf("ncm"), WiredLifetimeUsb.closes)
+            repeat(3) { release.close() }
+            executor.awaitResourcesReleased()
+            assertEquals(listOf("ncm", "usb"), WiredLifetimeUsb.closes)
+        }) { controller ->
+            executor = ReflectionHelpers.getField(controller, "wiredExecutor")
+            release = executor.handoff()
+            assertNull(ReflectionHelpers.getField<Any?>(controller, "mux"))
+            assertEquals(WiredResources(), ReflectionHelpers.getField<WiredResources>(executor, "owned"))
+            repeat(2) { executor.close() }
+            assertTrue(WiredLifetimeUsb.closes.isEmpty())
+        }
+    }
+
+    @Test fun executorMidOpenFailureClosesOnlyOpenedResourcesAndLeavesNoPublishedState() {
+        WiredLifetimeUsb.failNcmOpen = true
+        val statuses = mutableListOf<CarPlayStatus>()
+        withController(statuses) { controller ->
+            open(controller)
+            worker(controller).submit {}.get(5, TimeUnit.SECONDS)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(0, WiredLifetimeUsb.pairingCalls.get())
+            assertEquals(listOf("usb"), WiredLifetimeUsb.closes)
+            assertNull(ReflectionHelpers.getField<Any?>(controller, "mux"))
+            assertNull(ReflectionHelpers.getField<Any?>(controller, "csm"))
+            assertNull(ReflectionHelpers.getField<Any?>(controller, "wiredVpnOwner"))
+            assertNull(ReflectionHelpers.getField<Any?>(controller, "wiredExecutor"))
+            repeat(2) { controller.close() }
+            assertTrue(controller.awaitClosed(5_000))
+            assertEquals(listOf("usb"), WiredLifetimeUsb.closes)
+            assertEquals(1, statuses.filterIsInstance<CarPlayStatus.Failed>().size)
+        }
+    }
+
+    @Test fun executorFailureAfterMuxPublicationReleasesUsbAndNcmOnceAndClearsTheClaim() {
+        lateinit var executor: WiredRunExecutor
+        atBoundary({ WiredLifetimeUsb.onPairing = it }, afterResult = {
+            repeat(2) { executor.close() }
+            executor.awaitResourcesReleased()
+            assertEquals(WiredResources(), ReflectionHelpers.getField<WiredResources>(executor, "owned"))
+            assertEquals(listOf("usb", "ncm"), WiredLifetimeUsb.closes)
+        }) { controller ->
+            executor = ReflectionHelpers.getField(controller, "wiredExecutor")
+        }
+    }
+
+    @Test fun handoffReleaseWaitsForPhysicalCloseAndDoesNotHoldTheControllerMonitor() {
+        val closing = CountDownLatch(1)
+        val finishClose = CountDownLatch(1)
+        val released = CountDownLatch(1)
+        var releaseThread: Thread? = null
+        var waiter: Thread? = null
+        atBoundary({ WiredLifetimeUsb.onPairing = it }, afterResult = {
+            try {
+                assertFalse("Logical unpublication must not finish physical release", released.await(100, TimeUnit.MILLISECONDS))
+            } finally {
+                finishClose.countDown()
+                releaseThread!!.join(5_000)
+                waiter!!.join(5_000)
+            }
+            assertEquals(0L, released.count)
+        }) { controller ->
+            val executor = ReflectionHelpers.getField<WiredRunExecutor>(controller, "wiredExecutor")
+            val lock = ReflectionHelpers.getField<Any>(controller, "wirelessResourceLock")
+            WiredLifetimeUsb.onClose = { name ->
+                assertFalse("Platform close must run outside the owner monitor", Thread.holdsLock(lock))
+                if (name == "usb") {
+                    closing.countDown()
+                    check(finishClose.await(10, TimeUnit.SECONDS))
+                }
+            }
+            val release = executor.handoff()
+            releaseThread = Thread { release.close() }.apply { start() }
+            assertTrue(closing.await(5, TimeUnit.SECONDS))
+            synchronized(lock) { assertNull(ReflectionHelpers.getField<Any?>(controller, "mux")) }
+            // An overlapping close must neither take the receiver's mux nor complete its I/O gate.
+            executor.close()
+            waiter = Thread { executor.awaitResourcesReleased(); released.countDown() }.apply { start() }
+        }
+        assertEquals(listOf("ncm", "usb"), WiredLifetimeUsb.closes)
     }
 
     private fun atBoundary(install: (() -> Unit) -> Unit, statuses: MutableList<CarPlayStatus> = mutableListOf(),
@@ -335,12 +453,13 @@ object WiredLifetimeUsb {
     var onMuxSetup: () -> Unit = {}
     var onVersionRead: () -> Unit = {}
     var onPairing: () -> Unit = {}
+    var onClose: (String) -> Unit = {}
     @Volatile var request: UsbRequest? = null
     @Volatile var buffer: ByteBuffer? = null
     fun reset() {
         opens.set(0); pairingCalls.set(0); closes.clear(); connections.clear(); completions.clear()
         failNcmOpen = false; invalidVersion = false
-        onUsbClaim = {}; onNcmSelected = {}; onMuxSetup = {}; onVersionRead = {}; onPairing = {}
+        onUsbClaim = {}; onNcmSelected = {}; onMuxSetup = {}; onVersionRead = {}; onPairing = {}; onClose = {}
         request = null; buffer = null
     }
 }
@@ -377,7 +496,11 @@ class WiredLifetimeUsbConnectionShadow {
         return true
     }
     @Implementation fun releaseInterface(usbInterface: UsbInterface) = true
-    @Implementation fun close() { WiredLifetimeUsb.closes += WiredLifetimeUsb.connections.getValue(connection) }
+    @Implementation fun close() {
+        val name = WiredLifetimeUsb.connections.getValue(connection)
+        WiredLifetimeUsb.onClose(name)
+        WiredLifetimeUsb.closes += name
+    }
     @Implementation fun bulkTransfer(endpoint: UsbEndpoint, buffer: ByteArray, length: Int, timeout: Int): Int {
         if (buffer[3].toInt() == 0) {
             WiredLifetimeUsb.completions.add(ByteArray(20).also {

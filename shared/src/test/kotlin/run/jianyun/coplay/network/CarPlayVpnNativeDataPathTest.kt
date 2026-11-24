@@ -54,7 +54,17 @@ class CarPlayVpnNativeDataPathTest {
         attach(expected = listOf("native-start", "listener", "usb-close"), failure = "listener rejected")
     }
 
-    private fun attach(expected: List<String>, failure: String? = null) {
+    @Test fun ownershipTransfersBeforeNativeStartupEvenWhenStartupFails() {
+        NcmDataPathBoundary.nativeStarts = false
+        attach(expected = listOf("ncm-taken", "native-start", "usb-close"),
+            failure = "Native USB NCM data path could not start", recordTake = true)
+    }
+
+    @Test fun successfulAttachmentReportsNcmOwnershipExactlyOnce() {
+        attach(expected = listOf("ncm-taken", "native-start", "listener", "usb-close"), recordTake = true)
+    }
+
+    private fun attach(expected: List<String>, failure: String? = null, recordTake: Boolean = false) {
         val controller = Robolectric.buildService(CarPlayVpnService::class.java).create()
         val service = controller.get()
         val pipe = ParcelFileDescriptor.createPipe()
@@ -72,7 +82,8 @@ class CarPlayVpnNativeDataPathTest {
             val result = service.attach(ncm, "fe80::1234", ByteArray(6),
                 AirPlayConfig("test", "00:00:00:00:00:01", "00:00:00:00:00:02", "1", AirPlayDisplayConfig(800, 480), port = 0),
                 AirPlayIdentity(ByteArray(32), ByteArray(32), "test"), PairingStore(), null,
-                object : AirPlaySessionListener {}, object : AirPlayMediaHandler {})
+                object : AirPlaySessionListener {}, object : AirPlayMediaHandler {},
+                onNcmTaken = { if (recordTake) NcmDataPathBoundary.calls += "ncm-taken" })
             if (failure != null) {
                 assertEquals(CarPlayVpnService.AttachResult.Failed(failure), result)
                 assertTrue(service.lastAttachFailure.orEmpty().contains(failure))
