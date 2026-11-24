@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) const MAIN_UUID: &str = "b7e6c5a0-1111-4000-8000-000000000001";
 const ALT_UUID: &str = "b7e6c5a0-2222-4000-8000-000000000002";
-pub(super) fn features(disable_audio: bool) -> i64 {
+pub(crate) fn features(disable_audio: bool) -> i64 {
     let all = 0x615653aee2i64;
     if disable_audio {
         all & !0x10004540a00
@@ -10,7 +10,7 @@ pub(super) fn features(disable_audio: bool) -> i64 {
         all
     }
 }
-pub(super) fn buffered_enabled(buffered: bool, disable_audio: bool) -> bool {
+pub(crate) fn buffered_enabled(buffered: bool, disable_audio: bool) -> bool {
     buffered && !disable_audio
 }
 
@@ -213,7 +213,7 @@ impl Display {
     }
 }
 
-pub(super) fn build(
+pub(crate) fn build(
     config: &Value,
     mut video_features: impl FnMut(i64) -> Result<Value>,
 ) -> Result<Value> {
@@ -415,7 +415,7 @@ pub(super) fn build(
     Ok(value)
 }
 
-pub(super) fn view_area(index: i32, count: i32) -> Value {
+pub(crate) fn view_area(index: i32, count: i32) -> Value {
     dict([
         ("type", text("updateViewArea")),
         (

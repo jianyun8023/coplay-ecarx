@@ -9,9 +9,9 @@ fn features_txt(features: i64) -> Value {
         format!("0x{low:x},0x{high:x}")
     })
 }
-pub(super) const STATUS_PATTERN: &std::ffi::CStr = c"^HTTP/\\d(?:\\.\\d)? (\\d{3})(?: |$)";
+pub(crate) const STATUS_PATTERN: &std::ffi::CStr = c"^HTTP/\\d(?:\\.\\d)? (\\d{3})(?: |$)";
 
-pub(super) fn values(
+pub(crate) fn values(
     operation: i32,
     arguments: &Value,
     mut status: impl FnMut(&[u16]) -> Result<Value>,
@@ -94,11 +94,11 @@ pub(super) fn values(
     })
 }
 
-pub(super) struct ProbeLine {
-    pub bytes: Vec<u8>,
+pub(crate) struct ProbeLine {
+    bytes: Vec<u8>,
 }
 
-pub(super) fn probe_retry(attempt: &mut i64, event: i32, closed: bool) -> Result<i64> {
+pub(crate) fn probe_retry(attempt: &mut i64, event: i32, closed: bool) -> Result<i64> {
     if !(0..=7).contains(attempt) {
         return Err("Invalid AirPlay probe retry token");
     }
@@ -140,7 +140,11 @@ mod tests {
     }
 }
 impl ProbeLine {
-    pub fn feed(&mut self, byte: i32) -> std::result::Result<Option<Value>, &'static str> {
+    pub(crate) fn new() -> Self {
+        Self { bytes: Vec::new() }
+    }
+
+    pub(crate) fn feed(&mut self, byte: i32) -> std::result::Result<Option<Value>, &'static str> {
         if byte < 0 {
             return Ok(Some(array([if self.bytes.is_empty() {
                 Value::Null

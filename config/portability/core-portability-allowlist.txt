@@ -25,7 +25,6 @@ native/src/media/video/receiver.rs
 native/src/media/video/selection.rs
 native/src/media/video/selection/configuration.rs
 native/src/media/video/vpipe.rs
-native/src/protocols/airplay/jni.rs
 native/src/protocols/bplist/jni.rs
 native/src/protocols/data_stream/jni.rs
 native/src/protocols/iap2_body.rs

@@ -1,13 +1,12 @@
 //! AirPlay capability declarations and video control messages, preserving the Kotlin wire contract.
-mod bonjour;
-mod control;
-mod info;
-mod jni;
-mod setup;
-mod video;
+pub(crate) mod bonjour;
+pub(crate) mod control;
+pub(crate) mod info;
+pub(crate) mod setup;
+pub(crate) mod video;
 
 use super::bplist::Value;
-type Result<T> = std::result::Result<T, &'static str>;
+pub(crate) type Result<T> = std::result::Result<T, &'static str>;
 
 fn text(value: &str) -> Value {
     Value::String(value.encode_utf16().collect())
@@ -18,7 +17,7 @@ fn int(value: i32) -> Value {
 fn long(value: i64) -> Value {
     Value::Int(value as u64)
 }
-fn dict<const N: usize>(values: [(&str, Value); N]) -> Value {
+pub(crate) fn dict<const N: usize>(values: [(&str, Value); N]) -> Value {
     Value::Dict(
         values
             .into_iter()

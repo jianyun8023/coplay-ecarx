@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn remote_stream(stream_id: Option<i64>, data_is_bytes: bool) -> Option<i64> {
+pub(crate) fn remote_stream(stream_id: Option<i64>, data_is_bytes: bool) -> Option<i64> {
     stream_id.filter(|_| data_is_bytes)
 }
 
@@ -12,7 +12,7 @@ fn hex_uid(uid: i32) -> String {
     }
 }
 
-pub(super) fn command(operation: i32, arguments: &Value) -> Result<Value> {
+pub(crate) fn command(operation: i32, arguments: &Value) -> Result<Value> {
     let args = list(arguments)?;
     let params = |kind: &str, params| dict([("type", text(kind)), ("params", params)]);
     Ok(match (operation, args) {

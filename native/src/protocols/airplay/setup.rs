@@ -1,5 +1,5 @@
 //! SETUP request interpretation, microphone capture parameters and reply dict layout.
-//! These are the pure rules; the owner's private JNI reads the platform stream map lazily
+//! These are the pure rules; the platform AirPlay bridge reads the stream map lazily
 //! (so scalar classes keep the old Kotlin unsigned semantics) and constructs the replies.
 
 use super::Value;
@@ -10,22 +10,15 @@ use crate::protocols::crypto::hkdf32;
 /// The audio SETUP's type that may carry a microphone request.
 const STREAM_TYPE_MAIN_AUDIO: i32 = 100;
 const DATASTREAM_SALT: &str = "DataStream-Salt";
-pub(super) const OUTPUT_KEY_LABEL: &str = "DataStream-Output-Encryption-Key";
-pub(super) const INPUT_KEY_LABEL: &str = "DataStream-Input-Encryption-Key";
+pub(crate) const OUTPUT_KEY_LABEL: &str = "DataStream-Output-Encryption-Key";
+pub(crate) const INPUT_KEY_LABEL: &str = "DataStream-Input-Encryption-Key";
 
-/// Reply layouts behind [super::jni]: one audio SETUP reply, a socketless remote-control
-/// stream and a generic data-stream reply with its optional connection value.
-pub(super) const REPLY_AUDIO: i32 = 0;
-pub(super) const REPLY_REMOTE_CONTROL: i32 = 1;
-pub(super) const REPLY_DATA: i32 = 2;
-pub(super) const REPLY_BUFFERED: i32 = 3;
-
-pub(super) enum Envelope {
+pub(crate) enum Envelope {
     Streams,
     Peer,
 }
 
-pub(super) fn envelope(streams_is_list: bool) -> Envelope {
+pub(crate) fn envelope(streams_is_list: bool) -> Envelope {
     if streams_is_list {
         Envelope::Streams
     } else {
@@ -33,11 +26,11 @@ pub(super) fn envelope(streams_is_list: bool) -> Envelope {
     }
 }
 
-pub(super) fn buffered_format_supported(bits: i64) -> bool {
+pub(crate) fn buffered_format_supported(bits: i64) -> bool {
     format_bits(bits as u64)[0] == 0
 }
 
-pub(super) fn buffered_optional_int_valid(
+pub(crate) fn buffered_optional_int_valid(
     present: bool,
     value: Option<i32>,
     expected: i32,
@@ -45,7 +38,7 @@ pub(super) fn buffered_optional_int_valid(
     !present || value == Some(expected)
 }
 
-pub(super) fn buffered_reply(data_port: i32) -> Value {
+pub(crate) fn buffered_reply(data_port: i32) -> Value {
     Value::Dict(vec![
         ("type".encode_utf16().collect(), Value::Int32(103)),
         ("dataPort".encode_utf16().collect(), Value::Int32(data_port)),
@@ -81,18 +74,18 @@ pub(super) fn wait_downlink(audio_type: &str) -> bool {
 }
 
 /// One negotiated microphone stream's numeric plan; the platform DTO carries it to capture.
-pub(super) struct MicrophonePlan {
-    pub port: i32,
-    pub frame_millis: i32,
-    pub bitrate: Option<i32>,
-    pub opus_clock_rate: i32,
-    pub wait_downlink: bool,
+pub(crate) struct MicrophonePlan {
+    pub(crate) port: i32,
+    pub(crate) frame_millis: i32,
+    pub(crate) bitrate: Option<i32>,
+    pub(crate) opus_clock_rate: i32,
+    pub(crate) wait_downlink: bool,
 }
 
 /// The capture plan for one audio SETUP request, or None when the request records nothing:
 /// the engine's switch is off, the stream is not main audio, the audio type never records,
 /// or the uplink port is missing or out of range.
-pub(super) fn microphone_plan(
+pub(crate) fn microphone_plan(
     audio_type: &str,
     stream_type: i32,
     enabled: bool,
@@ -124,7 +117,7 @@ pub(super) fn microphone_plan(
 
 /// The DataStream key for one seed decimal and label: the salt is the US-ASCII bytes of
 /// "DataStream-Salt" plus the unsigned decimal, exactly the bytes the old Kotlin assembled.
-pub(super) fn data_stream_key(shared_secret: &[u8], seed: &str, label: &str) -> [u8; 32] {
+pub(crate) fn data_stream_key(shared_secret: &[u8], seed: &str, label: &str) -> [u8; 32] {
     hkdf32(shared_secret, &data_stream_salt(seed), &ascii_bytes(label))
 }
 
@@ -145,7 +138,7 @@ fn ascii_bytes(text: &str) -> Vec<u8> {
 
 /// A reply's connection slot after the scalar class decision.
 #[derive(Debug, PartialEq)]
-pub(super) enum ConnectionSlot {
+pub(crate) enum ConnectionSlot {
     /// A plist value the reply dict carries inline.
     Inline(Value),
     /// The unsigned decimal the JNI bridge builds as a BigInteger.
@@ -156,7 +149,7 @@ pub(super) enum ConnectionSlot {
 
 /// A Long scalar's reply slot: values that fit signed stay Long, the unsigned form becomes
 /// the decimal BigInteger the platform previously built (18446744073709551615 for -1).
-pub(super) fn long_connection(value: i64) -> ConnectionSlot {
+pub(crate) fn long_connection(value: i64) -> ConnectionSlot {
     if value >= 0 {
         ConnectionSlot::Inline(Value::Int(value as u64))
     } else {
@@ -166,7 +159,7 @@ pub(super) fn long_connection(value: i64) -> ConnectionSlot {
 
 /// An Integer scalar's reply slot: positive values stay Integer, negatives become their
 /// 32-bit unsigned decimal.
-pub(super) fn int_connection(value: i32) -> ConnectionSlot {
+pub(crate) fn int_connection(value: i32) -> ConnectionSlot {
     if value >= 0 {
         ConnectionSlot::Inline(Value::Int32(value))
     } else {
@@ -174,13 +167,13 @@ pub(super) fn int_connection(value: i32) -> ConnectionSlot {
     }
 }
 
-pub(super) fn unsigned_decimal_string(value: u64) -> String {
+pub(crate) fn unsigned_decimal_string(value: u64) -> String {
     value.to_string()
 }
 
 /// The audio SETUP reply: type, dataPort, controlPort, then the connection slot. A Null slot
 /// carries an external Java object the JNI bridge puts back unchanged.
-pub(super) fn audio_reply(
+pub(crate) fn audio_reply(
     stream_type: i32,
     data_port: i32,
     control_port: i32,
@@ -199,7 +192,7 @@ pub(super) fn audio_reply(
 
 /// A data-stream reply: type and streamID, then the optional port and connection slot in
 /// the order the old replies appended them.
-pub(super) fn data_reply(
+pub(crate) fn data_reply(
     stream_type: i32,
     stream_id: i64,
     data_port: Option<i32>,

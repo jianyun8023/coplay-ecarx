@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) const FEATURE_BITS: [i32; 2] = [0, 64];
+pub(crate) const FEATURE_BITS: [i32; 2] = [0, 64];
 
 fn playable_url(url: &[u16], iphone_loads_app_schemes: bool) -> bool {
     let Some(end) = url.iter().position(|&unit| unit == b':' as u16) else {
@@ -25,7 +25,7 @@ fn playable_url(url: &[u16], iphone_loads_app_schemes: bool) -> bool {
     }
 }
 
-pub(super) fn features_ex(big_endian: &[u8]) -> Value {
+pub(crate) fn features_ex(big_endian: &[u8]) -> Value {
     let mut bytes: Vec<u8> = big_endian.iter().rev().copied().collect();
     while bytes.last() == Some(&0) {
         bytes.pop();
@@ -128,7 +128,7 @@ impl Player {
     }
 }
 
-pub(super) fn message(
+pub(crate) fn message(
     operation: i32,
     args: &Value,
     mut features: impl FnMut(i64) -> Result<Value>,
@@ -279,7 +279,7 @@ pub(super) fn message(
     })
 }
 
-pub(super) fn availability(token: &mut [i64; 4], event: i32, value: bool) -> Result<i32> {
+pub(crate) fn availability(token: &mut [i64; 4], event: i32, value: bool) -> Result<i32> {
     let [desired, enabled, ready, last] = *token;
     if !(-1..=1).contains(&desired)
         || !(0..=1).contains(&enabled)

@@ -1,11 +1,21 @@
-use super::{bonjour, control, info, setup, video, Value};
+//! AirPlay's Java collection/scalar conversions, object identity and JNI entry points.
+//! Protocol declarations, command rules and probe state remain in `protocols::airplay`.
+
+use crate::protocols::airplay::{bonjour, control, dict, info, setup, video, Result};
 use crate::protocols::bplist::jni::{read_value, replace_map_value, write_value};
+use crate::protocols::bplist::Value;
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jlong, jlongArray, jobject, jobjectArray, jstring, jvalue,
     JNIEnv,
 };
 use std::ffi::{CStr, CString};
 use std::ptr::null_mut;
+
+// The existing NativeAirPlayProtocol SETUP reply operation codes.
+const REPLY_AUDIO: jint = 0;
+const REPLY_REMOTE_CONTROL: jint = 1;
+const REPLY_DATA: jint = 2;
+const REPLY_BUFFERED: jint = 3;
 
 // Search Java collections lazily so unknown leaves and unvisited subtrees stay opaque.
 unsafe fn corner_mask(env: *mut JNIEnv, value: jobject, depth: i32) -> jobject {
@@ -111,7 +121,7 @@ unsafe fn invalid(env: *mut JNIEnv, message: &str) {
 }
 
 // Android 9 BigInteger negative-bit behavior differs from desktop JDKs.
-unsafe fn platform_features(env: *mut JNIEnv, legacy: i64) -> super::Result<Value> {
+unsafe fn platform_features(env: *mut JNIEnv, legacy: i64) -> Result<Value> {
     let f = &**env;
     if (f.PushLocalFrame.unwrap())(env, 16) < 0 {
         return Err("AirPlay platform integer conversion failed");
@@ -179,7 +189,7 @@ unsafe fn platform_features(env: *mut JNIEnv, legacy: i64) -> super::Result<Valu
 }
 
 // Android's ICU regex classes and desktop Pattern classes intentionally differ.
-unsafe fn platform_status(env: *mut JNIEnv, line: &[u16]) -> super::Result<Value> {
+unsafe fn platform_status(env: *mut JNIEnv, line: &[u16]) -> Result<Value> {
     let f = &**env;
     if (f.PushLocalFrame.unwrap())(env, 16) < 0 {
         return Err("AirPlay platform status matching failed");
@@ -272,7 +282,7 @@ unsafe fn platform_status(env: *mut JNIEnv, line: &[u16]) -> super::Result<Value
 unsafe fn object(
     env: *mut JNIEnv,
     input: jobject,
-    operation: impl FnOnce(Value) -> super::Result<Value>,
+    operation: impl FnOnce(Value) -> Result<Value>,
 ) -> jobject {
     let f = &**env;
     if (f.PushLocalFrame.unwrap())(env, 64) < 0 {
@@ -368,7 +378,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     _env: *mut JNIEnv,
     _class: jclass,
 ) -> jlong {
-    Box::into_raw(Box::new(bonjour::ProbeLine { bytes: Vec::new() })) as jlong
+    Box::into_raw(Box::new(bonjour::ProbeLine::new())) as jlong
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_probeRetryCreate(
@@ -888,7 +898,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
         );
         let mic = plan
             .map(|plan| {
-                super::dict([
+                dict([
                     ("port", Value::Int32(plan.port)),
                     ("frameMillis", Value::Int32(plan.frame_millis)),
                     (
@@ -906,7 +916,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
                 ])
             })
             .unwrap_or(Value::Null);
-        let plan = super::dict([
+        let plan = dict([
             (
                 "outputKey",
                 derive(setup::OUTPUT_KEY_LABEL)
@@ -969,7 +979,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
                 }
             }
         }
-        let plan = super::dict([
+        let plan = dict([
             ("reason", Value::Int32(reason)),
             ("formatBits", Value::Int(bits as u64)),
             ("key", Value::Null),
@@ -1010,7 +1020,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
                 .map(|value| Value::String(value.encode_utf16().collect()))
                 .unwrap_or(Value::Null)
         };
-        let parsed = super::dict([
+        let parsed = dict([
             ("controlType", Value::Int32(control_type)),
             ("seed", text(seed)),
             ("connectionIdDecimal", text(connection)),
@@ -1076,19 +1086,19 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
         return null_mut();
     }
     let result = (|| -> Option<jobject> {
-        if operation == setup::REPLY_BUFFERED {
+        if operation == REPLY_BUFFERED {
             return write_value(env, &setup::buffered_reply(data_port));
         }
-        let (slot, external) = connection_field(env, connection, operation == setup::REPLY_AUDIO)?;
+        let (slot, external) = connection_field(env, connection, operation == REPLY_AUDIO)?;
         let value = match operation {
-            setup::REPLY_AUDIO => setup::audio_reply(
+            REPLY_AUDIO => setup::audio_reply(
                 stream_type,
                 data_port,
                 control_port,
                 slot.unwrap_or(Value::Int(0)),
             ),
-            setup::REPLY_REMOTE_CONTROL => setup::data_reply(stream_type, stream_id, None, slot),
-            setup::REPLY_DATA => setup::data_reply(stream_type, stream_id, Some(data_port), slot),
+            REPLY_REMOTE_CONTROL => setup::data_reply(stream_type, stream_id, None, slot),
+            REPLY_DATA => setup::data_reply(stream_type, stream_id, Some(data_port), slot),
             _ => return None,
         };
         let map = write_value(env, &value)?;
