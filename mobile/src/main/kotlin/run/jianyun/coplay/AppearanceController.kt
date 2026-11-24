@@ -45,7 +45,7 @@ internal fun CoPlayActivity.applyPendingAppearanceRender() {
 internal fun CoPlayActivity.refreshAppearance(): Boolean {
     val colors = CoPlayTheme.colors(this)
     val night = colors === CoPlayPalette.DARK
-    val next = if (usesSettingsLayout) CoPlayTokens.Color.dashboard(colors) else colors
+    val next = if (usesSettingsLayout) CoPlayTokens.Color.settings(colors) else colors
     val changed = appNight != night || palette !== next
     palette = next
     appNight = night

@@ -8,6 +8,10 @@ import android.os.Build
 import android.provider.Settings
 import android.text.InputType
 import android.view.View
+import android.view.Gravity
+import run.jianyun.coplay.ui.components.CoPlayArtwork
+import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.home.HomeKit
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -512,7 +516,9 @@ internal fun CoPlayActivity.wirelessLinkControls(parent: LinearLayout) {
     }
     if (coordinator.screen is Screen.Settings || resources.configuration.screenWidthDp >= 850) {
         parent.addView(CoPlaySurfaceViews.createSegmentedTrack(this, palette, names, modes.indexOf(mode),
-            automotive = coordinator.screen is Screen.Settings, selectOnClick = false, onSelected = ::choose))
+            automotive = coordinator.screen is Screen.Settings, selectOnClick = false,
+            icons = listOf(R.drawable.ic_settings_hotspot, R.drawable.ic_settings_wifi, R.drawable.ic_settings_network),
+            onSelected = ::choose))
     } else {
         names.forEachIndexed { index, name ->
             parent.addView(button(name, mode == modes[index]) { choose(index) }, matchButton())
@@ -537,15 +543,34 @@ internal fun CoPlayActivity.wirelessLinkControls(parent: LinearLayout) {
             addAction(getString(R.string.open_car_wi_fi_settings), action = ::openCarClientWifiSettings)
         }
         WirelessHotspotMode.MANUAL, WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> {
-            parent.addView(settingsLabel(getString(R.string.hotspot_setup), AutomotiveText.ROW_TITLE))
-            parent.addView(choiceNote(if (storedSsid().isNotBlank()) storedSsid() else getString(R.string.hotspot_mode_manual_desc)))
-            if (CarHotspotConfigWrite.supported()) {
-                parent.addView(button(getString(R.string.settings_car_hotspot_config_title), true) { importCarHotspotConfig() }
-                    .apply { isEnabled = !carHotspotConfigBusy }, matchButton())
-                carHotspotConfigStatus?.let { parent.addView(choiceNote(getString(it))) }
-            }
-            if (carHotspotDetailsMissing()) addAction(getString(R.string.save_hotspot_details_and_use_this_mode)) { editSaved(false) }
-            toggle(parent, getString(R.string.auto_car_hotspot_title), getString(R.string.settings_auto_car_hotspot_system_description),
+            val readHotspot = if (CarHotspotConfigWrite.supported()) {
+                actionButton(getString(R.string.settings_car_hotspot_config_title), false) { importCarHotspotConfig() }.apply {
+                    applyAutomotiveStyle(palette, header = true)
+                    isEnabled = !carHotspotConfigBusy
+                }
+            } else null
+            parent.addView(row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                background = CoPlayArtwork.settingsRowSurface(context, palette)
+                val inset = dp(CoPlayUiTokens.AUTOMOTIVE_INSET_DP)
+                setPadding(inset, dp(CoPlayTokens.Space.gapSmall), inset, dp(CoPlayTokens.Space.gapSmall))
+                minimumHeight = dp(CoPlayUiTokens.SETTINGS_ROW_MIN_HEIGHT_DP)
+                addView(HomeKit.icon(context, R.drawable.ic_settings_hotspot,
+                    CoPlayTokens.Icon.cardHeader, ACCENT), LinearLayout.LayoutParams(dp(CoPlayTokens.Icon.cardHeader), dp(CoPlayTokens.Icon.cardHeader)).apply {
+                        marginEnd = dp(CoPlayTokens.Space.gapSmall)
+                    })
+                addView(column().apply {
+                    addView(settingsLabel(getString(R.string.hotspot_setup), AutomotiveText.ROW_TITLE))
+                    addView(settingsLabel(storedSsid().ifBlank { getString(R.string.settings_hotspot_summary) }, AutomotiveText.BODY, MUTED))
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                if (readHotspot != null && !isCompactLayout) {
+                    addView(readHotspot, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(CoPlayTokens.Space.gapSmall) })
+                }
+            })
+            if (readHotspot != null && isCompactLayout) parent.addView(readHotspot, matchButton())
+            carHotspotConfigStatus?.let { parent.addView(choiceNote(getString(it))) }
+            toggle(parent, getString(R.string.auto_car_hotspot_title), getString(R.string.settings_auto_hotspot_summary),
                 CarHotspotSettings.enabled(this)) { enabled ->
                 CarHotspotSettings.setEnabled(this, enabled)
                 startupHotspotCancelled = !enabled
@@ -555,6 +580,7 @@ internal fun CoPlayActivity.wirelessLinkControls(parent: LinearLayout) {
                 } else if (enabled) handler.post { startCarHotspotOnLaunch() } else hotspotStartupResult = null
                 render()
             }
+            if (carHotspotDetailsMissing()) addAction(getString(R.string.save_hotspot_details_and_use_this_mode), primary = true) { editSaved(false) }
             if (!CarHotspotTethering.permitted(this)) {
                 parent.addView(choiceNote(getString(R.string.settings_write_settings_missing)))
                 addAction(getString(R.string.settings_write_settings_allow), action = ::openWriteSettingsAccess)
@@ -569,6 +595,8 @@ internal fun CoPlayActivity.wirelessLinkControls(parent: LinearLayout) {
             }
             settingsDetails(parent, R.string.settings_hotspot_more, hotspotDetailsExpanded || settingsState.settingsSearchQuery.isNotBlank(),
                 { hotspotDetailsExpanded = it }) { panel ->
+                panel.addView(choiceNote(getString(R.string.hotspot_mode_manual_desc)))
+                panel.addView(choiceNote(getString(R.string.settings_auto_car_hotspot_system_description)))
                 if (CarHotspotConfigWrite.supported()) {
                     panel.addView(button(getString(R.string.settings_hotspot_modify), false) { importCarHotspotConfig(edit = true) }, matchButton())
                     panel.addView(choiceNote(getString(R.string.settings_hotspot_modify_description)))

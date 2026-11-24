@@ -35,6 +35,26 @@ internal object CoPlayTokens {
             accentEnd = 0xFF0073F0.toInt(),
         )
 
+        // Settings kit v2: native surfaces share Home's materials without changing Home's palette.
+        private val nightSettings = nightDashboard.copy(
+            background = 0xFF071321.toInt(), surface = 0xFF10243A.toInt(),
+            surfaceTop = 0xFF162E49.toInt(), panel = 0xFF162E49.toInt(),
+            panelTop = 0xFF203D59.toInt(), border = 0xFF294762.toInt(),
+            primaryText = 0xFFF2F7FC.toInt(), secondaryText = 0xFFA9BACB.toInt(),
+            accent = 0xFF18D9C4.toInt(), accentEnd = 0xFF35E6D3.toInt(),
+            onAccent = 0xFF052A31.toInt(), accentSoft = 0xFF103D49.toInt(),
+            railSelected = 0xFF103D49.toInt(), railSelectedOutline = 0xFF18D9C4.toInt(),
+        )
+        private val daySettings = dayDashboard.copy(
+            background = 0xFFF0F5FB.toInt(), surface = 0xFFFFFFFF.toInt(),
+            surfaceTop = 0xFFF7FAFE.toInt(), panel = 0xFFE8F0F9.toInt(),
+            panelTop = 0xFFF7FAFE.toInt(), border = 0xFFD3E0EE.toInt(),
+            primaryText = 0xFF14263B.toInt(), secondaryText = 0xFF536A82.toInt(),
+        )
+
+        fun settings(palette: CoPlayPalette): CoPlayPalette =
+            if (palette.systemBarIconsAreDark) daySettings else nightSettings
+
         fun instrumentText(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF0B1425.toInt() else 0xFFF4F7FD.toInt()
         fun instrumentUnit(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF465572.toInt() else 0xFFCFD9E6.toInt()
         fun instrumentSuccess(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF008A52.toInt() else 0xFF28E587.toInt()
@@ -59,6 +79,13 @@ internal object CoPlayTokens {
 
         fun quickControlsScrim(palette: CoPlayPalette): Int =
             if (palette.systemBarIconsAreDark) 0x38101824 else 0x5406080B
+    }
+
+    object Dialog {
+        const val maxWidth = 860
+        const val viewportFraction = 0.88f
+        const val inset = 24
+        const val scrim = 0.6f
     }
 
     /** Typography tokens (sp), calibrated against the concept preview at 1920×1080. */

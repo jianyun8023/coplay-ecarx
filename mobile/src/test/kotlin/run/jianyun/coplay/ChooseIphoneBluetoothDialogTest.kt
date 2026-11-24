@@ -144,4 +144,68 @@ class ChooseIphoneBluetoothDialogTest {
         assertTrue(shown.toString(), screen.getString(R.string.pair_your_iphone) in shown)
         assertFalse(shown.toString(), screen.getString(R.string.turn_on_bluetooth) in shown)
     }
+
+    @Test fun selectingADeviceWaitsForConfirmationAndCancelKeepsTheSavedPhone() {
+        val adapter = context.getSystemService(BluetoothManager::class.java).adapter
+        shadowOf(adapter).setEnabled(true)
+        val first = adapter.getRemoteDevice("00:11:22:33:44:01").also { shadowOf(it).setName("Alice iPhone") }
+        val second = adapter.getRemoteDevice("00:11:22:33:44:02").also { shadowOf(it).setName("Work iPhone") }
+        shadowOf(adapter).setBondedDevices(setOf(first, second))
+        CoPlayPreferences.savePhone(context, first.address, first.name)
+        val screen = open()
+        val dialog = choosePhone(screen)
+        assertEquals(0, dialog.listView.checkedItemPosition)
+        shadowOf(dialog).clickOnItem(1)
+        assertTrue(dialog.isShowing)
+        assertEquals(first.address, CoPlayPreferences.phoneAddress(context))
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        settle()
+        assertEquals(first.address, CoPlayPreferences.phoneAddress(context))
+        val confirmed = choosePhone(screen)
+        shadowOf(confirmed).clickOnItem(1)
+        confirmed.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        settle()
+        assertEquals(second.address, CoPlayPreferences.phoneAddress(context))
+    }
+
+    @Test fun noSavedDeviceRequiresAnExplicitSelectionAndCloseClearsPendingConnection() {
+        val screen = open()
+        var selected = -1
+        var cancelled = false
+        val dialog = screen.showDevicePicker(listOf("iPhone", "Work iPhone"), -1, true, {}, { cancelled = true }) { selected = it }
+        assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
+        assertEquals(-1, dialog.listView.checkedItemPosition)
+        shadowOf(dialog).clickOnItem(1)
+        assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
+        assertEquals(-1, selected)
+        dialog.cancel()
+        settle()
+        assertTrue(cancelled)
+        assertEquals(-1, selected)
+    }
+
+    @Test fun pairingEntryDoesNotConfirmTheDraft() {
+        val screen = open()
+        var paired = false
+        var confirmed = false
+        val dialog = screen.showDevicePicker(listOf("iPhone"), 0, false, { paired = true }, {}) { confirmed = true }
+        val footer = dialog.listView.adapter.getView(1, null, dialog.listView)
+        footer.findViewById<View>(R.id.devicePickerPair).performClick()
+        assertTrue(paired)
+        assertFalse(confirmed)
+        assertFalse(dialog.isShowing)
+    }
+
+
+    @Test fun anEmptyPickerKeepsPairingAvailableAndCannotConfirm() {
+        val adapter = context.getSystemService(BluetoothManager::class.java).adapter
+        shadowOf(adapter).setEnabled(true)
+        shadowOf(adapter).setBondedDevices(emptySet())
+        val screen = open()
+        val dialog = choosePhone(screen)
+        assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
+        assertEquals(1, dialog.listView.adapter.count)
+        val footer = dialog.listView.adapter.getView(0, null, dialog.listView)
+        assertTrue(footer.findViewById<View>(R.id.devicePickerPair).isEnabled)
+    }
 }

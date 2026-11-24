@@ -258,6 +258,7 @@ internal object CoPlaySurfaceViews {
         compact: Boolean = false,
         automotive: Boolean = false,
         selectOnClick: Boolean = true,
+        icons: List<Int> = emptyList(),
         onSelected: (Int) -> Unit,
     ): LinearLayout {
         val pad = CoPlayUiTokens.dp(context, CoPlayUiTokens.SEGMENT_TRACK_PAD_DP)
@@ -273,6 +274,10 @@ internal object CoPlaySurfaceViews {
                 radiusDp = if (automotive) CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP else CoPlayUiTokens.SEGMENT_TRACK_RADIUS_DP,
             )
         }
+        if (automotive) {
+            track.background = null
+            track.setPadding(0, 0, 0, 0)
+        }
         val buttons = mutableListOf<CoPlayButton>()
         fun select(index: Int) {
             buttons.forEachIndexed { idx, btn ->
@@ -280,11 +285,15 @@ internal object CoPlaySurfaceViews {
                 btn.isSelected = active
                 if (automotive) {
                     btn.setTextColor(if (active) palette.accent else palette.primaryText)
-                    btn.background = automotiveRipple(
-                        context, palette,
-                        fill = if (active) palette.button else palette.surface,
-                        stroke = if (active) palette.accent else palette.automotiveOutline,
-                    )
+                    btn.background = CoPlayArtwork.settingsRowSurface(context, palette, selected = active)
+                    val iconRes = if (active) run.jianyun.coplay.R.drawable.ic_cp_check else icons.getOrNull(idx)
+                    val icon = iconRes?.let { context.getDrawable(it)?.mutate() }?.apply {
+                        val size = CoPlayUiTokens.dp(context, CoPlayUiTokens.INLINE_ICON_DP)
+                        setBounds(0, 0, size, size)
+                        setTint(if (active) palette.accent else palette.primaryText)
+                    }
+                    btn.setCompoundDrawablesRelative(icon, null, null, null)
+                    btn.compoundDrawablePadding = CoPlayUiTokens.dp(context, CoPlayUiTokens.CONTROL_GAP_DP)
                     btn.foreground = focusRingDrawable(context, palette, CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
                 } else {
                     btn.style(
@@ -344,7 +353,7 @@ internal object CoPlaySurfaceViews {
                 val fitsInline = itemWidth >= minimum && (0 until childCount).all { index ->
                     val button = getChildAt(index) as CoPlayButton
                     android.text.Layout.getDesiredWidth(button.text, button.paint) +
-                        button.paddingLeft + button.paddingRight <= itemWidth
+                        button.compoundPaddingLeft + button.compoundPaddingRight <= itemWidth
                 }
                 orientation = if (fitsInline) HORIZONTAL else VERTICAL
                 for (index in 0 until childCount) {

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_paired_device_count">Paired devices (%1$d)</string>
+    <string name="settings_pair_new_device">Pair new device</string>
+    <string name="settings_connect_device">Connect device</string>
+    <string name="settings_use_device">Use this device</string>
+    <string name="settings_hotspot_summary">Use the car hotspot to connect your iPhone.</string>
+    <string name="settings_auto_hotspot_summary">Turn on the car hotspot before connecting wirelessly.</string>
+</resources>

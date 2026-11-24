@@ -5,8 +5,12 @@ import android.app.AlertDialog
 import android.app.Dialog
 import android.content.Context
 import android.content.DialogInterface
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.ContextThemeWrapper
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -14,9 +18,14 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.ViewOutlineProvider
 import android.widget.AbsListView
 import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.CheckedTextView
+import android.widget.FrameLayout
 import android.widget.GridView
+import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.ViewCompat
 import run.jianyun.coplay.ui.components.ActionButton
 import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
@@ -40,7 +49,7 @@ internal fun Context.appDialogContext(): Context {
 }
 
 internal fun Context.appDialogWidth(): Int =
-    minOf(Tokens.dp(this, 860), (resources.displayMetrics.widthPixels * 0.88f).toInt())
+    minOf(Tokens.dp(this, Tokens.Dialog.maxWidth), (resources.displayMetrics.widthPixels * Tokens.Dialog.viewportFraction).toInt())
 
 internal fun AlertDialog.Builder.setChoiceTiles(
     labels: List<String>,
@@ -83,11 +92,11 @@ internal fun CoPlayActivity.dialogAction(
     onClick: () -> Unit,
 ): ActionButton {
     val kind = if (primary) ActionButton.Kind.PRIMARY else ActionButton.Kind.SECONDARY
-    val colors = Tokens.Color.dashboard(CoPlayPalette.of(currentAppNight))
+    val colors = Tokens.Color.settings(CoPlayPalette.of(currentAppNight))
     return ActionButton(wrapHomeMaterialContext(this, colors), colors, kind).apply { bind(label, null, onClick = onClick) }
 }
 
-private fun Context.cockpitDialogPalette() = Tokens.Color.dashboard(resolvePaletteFromContext(this))
+private fun Context.cockpitDialogPalette() = Tokens.Color.settings(resolvePaletteFromContext(this))
 
 private class CockpitDialogBuilder(themed: Context) : AlertDialog.Builder(themed, R.style.CoPlayDialogControls) {
     private val palette = themed.cockpitDialogPalette()
@@ -114,13 +123,15 @@ private class CockpitDialogBuilder(themed: Context) : AlertDialog.Builder(themed
         window.decorView.outlineProvider = ViewOutlineProvider.BACKGROUND
         window.decorView.clipToOutline = true
         window.setLayout(width, WRAP_CONTENT)
+        window.setDimAmount(Tokens.Dialog.scrim)
 
         val grid = dialog.findViewById<GridView>(R.id.settingsChoiceGrid)
         val list = dialog.listView
         list?.apply {
-            divider = null
-            dividerHeight = 0
-            setPadding(paddingLeft, 0, paddingRight, 0)
+            divider = ColorDrawable(Color.TRANSPARENT)
+            dividerHeight = gap
+            setPadding(inset, gap, inset, gap)
+            clipToPadding = false
         }
         (grid ?: list)?.apply {
             selector = CoPlaySurfaceViews.focusRingDrawable(context, palette, Tokens.Radius.tile)
@@ -134,7 +145,7 @@ private class CockpitDialogBuilder(themed: Context) : AlertDialog.Builder(themed
         (visible.firstOrNull()?.parent as? View)?.setPadding(inset, gap, inset, inset)
         if (positive in visible && negative in visible) {
             (positive.layoutParams as ViewGroup.MarginLayoutParams).apply { marginStart = gap }
-            if (grid != null) {
+            if (grid != null || list != null) {
                 val buttonWidth = (width - 2 * inset - gap) / 2
                 positive.minWidth = buttonWidth
                 negative.minWidth = buttonWidth
@@ -143,6 +154,16 @@ private class CockpitDialogBuilder(themed: Context) : AlertDialog.Builder(themed
         for (button in visible) {
             val kind = if (button == positive) ActionButton.Kind.PRIMARY else ActionButton.Kind.SECONDARY
             button.applyCockpitAction(palette, kind)
+            val enabledBackground = button.background
+            button.background = StateListDrawable().apply {
+                addState(intArrayOf(-android.R.attr.state_enabled),
+                    CoPlaySurfaceViews.surfaceDrawable(context, palette.panel, palette.border, Tokens.Radius.control))
+                addState(intArrayOf(), enabledBackground)
+            }
+            button.setTextColor(ColorStateList(
+                arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+                intArrayOf(palette.secondaryText, if (button == positive) palette.onAccent else palette.primaryText),
+            ))
             button.typeface = HomeKit.semibold
             val minHeight = Tokens.dp(context, Tokens.Size.secondaryAction)
             button.minHeight = minHeight
@@ -168,9 +189,9 @@ private class DialogRows(
             text.textSize = Tokens.Type.vehicleLabel
             if (icons.isNotEmpty()) text.minHeight = Tokens.dp(context, CoPlayUiTokens.SETTINGS_ROW_MIN_HEIGHT_DP)
             text.compoundDrawablePadding = Tokens.dp(context, Tokens.Space.gapTiny)
-            val surface = CoPlayArtwork.tileSurface(context, palette)
+            val surface = CoPlayArtwork.settingsRowSurface(context, palette)
             text.background = if (text is CheckedTextView) StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_checked), CoPlayArtwork.tileSurface(context, palette, selected = true))
+                addState(intArrayOf(android.R.attr.state_checked), CoPlayArtwork.settingsRowSurface(context, palette, selected = true))
                 addState(intArrayOf(), surface)
             } else surface
         }) as TextView
@@ -184,4 +205,98 @@ private class DialogRows(
         row.setCompoundDrawablesRelative(icon, null, null, null)
         return row
     }
+}
+
+/** A choice is a draft until confirmed; pairing remains a separate list entry. */
+internal fun CoPlayActivity.showDevicePicker(
+    labels: List<String>,
+    selected: Int,
+    connecting: Boolean,
+    onPair: () -> Unit,
+    onCancel: () -> Unit,
+    onConfirm: (Int) -> Unit,
+): AlertDialog {
+    val themed = appDialogContext()
+    val colors = themed.cockpitDialogPalette()
+    val inset = Tokens.dp(themed, Tokens.Dialog.inset)
+    val gap = Tokens.dp(themed, Tokens.Touch.gap)
+    var draft = selected
+    lateinit var dialog: AlertDialog
+    val header = LinearLayout(themed).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(inset, inset, inset, 0)
+        addView(LinearLayout(themed).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(TextView(themed).apply {
+                text = getString(if (labels.isEmpty()) R.string.pair_your_iphone else R.string.choose_your_iphone)
+                textSize = Tokens.Type.cardTitle
+                typeface = HomeKit.semibold
+                setTextColor(colors.primaryText)
+                ViewCompat.setAccessibilityHeading(this, true)
+            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(ImageButton(themed).apply {
+                contentDescription = getString(R.string.close)
+                setImageResource(R.drawable.ic_cp_close)
+                imageTintList = ColorStateList.valueOf(colors.primaryText)
+                background = CoPlaySurfaceViews.automotiveRipple(themed, colors, Color.TRANSPARENT, null)
+                foreground = CoPlaySurfaceViews.focusRingDrawable(themed, colors, Tokens.Radius.inner)
+                setPadding(gap, gap, gap, gap)
+                setOnClickListener { dialog.cancel() }
+            }, LinearLayout.LayoutParams(Tokens.dp(themed, Tokens.Touch.minimum), Tokens.dp(themed, Tokens.Touch.minimum)))
+        })
+        addView(TextView(themed).apply {
+            text = if (labels.isEmpty()) getString(R.string.on_your_iphone_open_settings_bluetooth_and_pair_with_the_c)
+                else getString(R.string.settings_paired_device_count, labels.size)
+            textSize = Tokens.Type.infoRowTitle
+            setTextColor(colors.secondaryText)
+            setPadding(0, 0, 0, gap)
+        })
+    }
+    val builder = appDialogBuilder().setCustomTitle(header)
+        .setSingleChoiceItems(DialogRows(themed, labels, checkable = true,
+            icons = List(labels.size) { R.drawable.ic_settings_phone }), selected) { _, index ->
+            draft = index
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = true
+        }
+        .setNegativeButton(R.string.cancel) { _, _ -> onCancel() }
+        .setPositiveButton(if (connecting) R.string.settings_connect_device else R.string.settings_use_device) { _, _ ->
+            onConfirm(draft)
+        }
+        .setOnCancelListener { onCancel() }
+    dialog = builder.create()
+    val pair = Button(themed).apply {
+        id = R.id.devicePickerPair
+        stateListAnimator = null
+        elevation = 0f
+        text = getString(R.string.settings_pair_new_device)
+        applyCockpitAction(colors, ActionButton.Kind.SECONDARY)
+        isAllCaps = false
+        typeface = HomeKit.semibold
+        setPadding(inset, gap, inset, gap)
+        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        background = CoPlayArtwork.settingsRowSurface(themed, colors)
+        minHeight = Tokens.dp(themed, CoPlayUiTokens.SETTINGS_ROW_MIN_HEIGHT_DP)
+        val icon = themed.getDrawable(R.drawable.ic_settings_plus)!!.mutate().apply {
+            val size = Tokens.dp(themed, Tokens.Icon.cardHeader)
+            setBounds(0, 0, size, size)
+            setTint(colors.accent)
+        }
+        setCompoundDrawablesRelative(icon, null, null, null)
+        compoundDrawablePadding = gap
+        setOnClickListener {
+            dialog.dismiss()
+            onPair()
+        }
+    }
+    dialog.listView.addFooterView(FrameLayout(themed).apply {
+        setPadding(0, gap, 0, 0)
+        addView(pair, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, WRAP_CONTENT))
+    }, null, false)
+    dialog.show()
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).apply {
+        id = R.id.devicePickerConfirm
+        isEnabled = draft >= 0
+    }
+    dialog.window?.let(::applyFullscreenMode)
+    return dialog
 }

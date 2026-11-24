@@ -90,7 +90,7 @@ internal class SettingsShell(
             addView(pane, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         }
         val contentViewport = FrameLayout(context).apply {
-            addView(rightColumn, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL))
+            addView(rightColumn, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.START))
         }
         body.addView(contentViewport, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
             marginStart = dp(CoPlayTokens.Space.gap)
