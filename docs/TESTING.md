@@ -153,10 +153,13 @@ though the mount never moves, and `0` plus `user_rotation=0` returns it to 1920�
 declares `fullSensor`, but the ROM clears window orientation requests, so the lock still governs the display;
 never reposition the device to force a rotation.
 
-Never start an app with a bare `monkey -p <pkg> -c android.intent.category.LAUNCHER 1`. Monkey's random event
-stream contains rotation events — verbose output prints `Sending rotation degree=…, persist=false` — and that
-event re-enables auto-rotate, which flips the bench to portrait. Use `am start -W -n <component>` or the
-launcher card for launch checks, and re-read `accelerometer_rotation` after any monkey run.
+Never start an app with a bare `monkey -p <pkg> -c android.intent.category.LAUNCHER 1`. Monkey injects a rotation
+event on its launch path — verbose output prints `Sending rotation degree=…, persist=false`, and
+`--pct-rotation 0` does not suppress it — which re-enables auto-rotate and flips the bench to portrait. The
+flip only shows for apps that do not pin their own orientation: CoPlay's home activity declares none and the
+host is `fullSensor`, while car apps such as `com.ecarx.mycar` pin `screenOrientation="landscape"` and mask it.
+Use `am start -W -n <component>` or the launcher card for launch checks, and re-read `accelerometer_rotation`
+after any monkey run.
 
 Display-size changes that do not rotate the device stay in scope: changing the custom resolution,
 and opening and closing the camera window on the target head unit, must keep the existing CarPlay session and
