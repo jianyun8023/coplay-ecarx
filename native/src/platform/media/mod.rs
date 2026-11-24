@@ -1,6 +1,7 @@
 //! media platform bridges. Policy and state remain in `crate::media`.
 
 mod buffered;
+mod clock_trim;
 mod health;
 mod output_lease;
 pub(crate) mod packet;

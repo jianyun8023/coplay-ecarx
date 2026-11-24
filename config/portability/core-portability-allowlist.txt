@@ -2,7 +2,6 @@ native/src/media/audio/aac/jni.rs
 native/src/media/audio/aaudio.rs
 native/src/media/audio/capture.rs
 native/src/media/audio/capture/jni.rs
-native/src/media/audio/clock_trim.rs
 native/src/media/audio/echo.rs
 native/src/media/audio/packetizer.rs
 native/src/media/audio/renderer/jni.rs

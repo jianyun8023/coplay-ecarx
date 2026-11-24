@@ -1,9 +1,8 @@
 //! The vehicle-calibrated music PI controller; same targets, sampling and limits as MediaClockTrim.
-use jni_sys::{jboolean, jclass, jdouble, jint, jlong, JNIEnv};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static LEARNED_TRIM: AtomicU64 = AtomicU64::new(0.0f64.to_bits());
-const MAX_TRIM: f64 = 0.015;
+pub(crate) const MAX_TRIM: f64 = 0.015;
 const STALE_NS: i64 = 1_000_000_000;
 
 struct Measuring {
@@ -22,22 +21,22 @@ impl Measuring {
     }
 }
 
-pub struct ClockTrim {
+pub(crate) struct ClockTrim {
     sample_rate: i32,
     target: i64,
-    pub integral: f64,
+    integral: f64,
     measures_target: bool,
     level: Option<f64>,
-    pub last_sample_ns: i64,
+    pub(crate) last_sample_ns: i64,
     last_buffered: i64,
     last_update_ns: Option<i64>,
     compressed_backlog: bool,
     measuring: Option<Measuring>,
-    pub rate: i32,
+    pub(crate) rate: i32,
 }
 
 impl ClockTrim {
-    pub fn new(sample_rate: i32, target: i64, integral: f64, measures_target: bool) -> Self {
+    pub(crate) fn new(sample_rate: i32, target: i64, integral: f64, measures_target: bool) -> Self {
         Self {
             sample_rate,
             target,
@@ -53,13 +52,13 @@ impl ClockTrim {
         }
     }
 
-    pub fn measure_again(&mut self) {
+    pub(crate) fn measure_again(&mut self) {
         if self.measures_target {
             self.measuring = Some(Measuring::new(None, None));
         }
     }
 
-    pub fn sample(
+    pub(crate) fn sample(
         &mut self,
         queued: i64,
         now_ns: i64,
@@ -120,7 +119,7 @@ impl ClockTrim {
         self.last_sample_ns = now_ns;
     }
 
-    pub fn rate_due(&mut self, now_ns: i64) -> Option<i32> {
+    pub(crate) fn rate_due(&mut self, now_ns: i64) -> Option<i32> {
         let next = if self.measuring.is_some() {
             (self.sample_rate as f64 * (1.0 + self.integral)).round() as i32
         } else {
@@ -157,110 +156,14 @@ impl ClockTrim {
     }
 }
 
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_clockCreate(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    sample_rate: jint,
-    target: jlong,
-    integral: jdouble,
-    measures_target: jboolean,
-) -> jlong {
-    if sample_rate <= 0 || !integral.is_finite() {
-        return 0;
-    }
-    Box::into_raw(Box::new(ClockTrim::new(
-        sample_rate,
-        target,
-        integral.clamp(-MAX_TRIM, MAX_TRIM),
-        measures_target != 0,
-    ))) as jlong
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_clockSample(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    queued: jlong,
-    now_ns: jlong,
-    compressed: jlong,
-    head_moving: jboolean,
-    arrived_frame_ns: jdouble,
-) {
-    if handle != 0 {
-        (&mut *(handle as *mut ClockTrim)).sample(
-            queued,
-            now_ns,
-            compressed,
-            head_moving != 0,
-            arrived_frame_ns,
-        );
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_clockRateDue(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    now_ns: jlong,
-) -> jint {
-    if handle == 0 {
-        return 0;
-    }
-    (&mut *(handle as *mut ClockTrim))
-        .rate_due(now_ns)
-        .unwrap_or(0)
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_clockQuery(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    what: jint,
-) -> jlong {
-    if handle == 0 {
-        return 0;
-    }
-    let trim = &mut *(handle as *mut ClockTrim);
-    match what {
-        0 => trim.rate as i64,
-        1 => trim.last_sample_ns,
-        2 => {
-            trim.measure_again();
-            0
-        }
-        _ => 0,
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_clockLearned(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    set: jboolean,
-    value: jdouble,
-) -> jdouble {
-    if set != 0 && value.is_finite() {
+pub(crate) fn learned_trim(set: bool, value: f64) -> f64 {
+    if set && value.is_finite() {
         LEARNED_TRIM.store(
             value.clamp(-MAX_TRIM, MAX_TRIM).to_bits(),
             Ordering::Relaxed,
         );
     }
     f64::from_bits(LEARNED_TRIM.load(Ordering::Relaxed))
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_clockDestroy(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-) {
-    if handle != 0 {
-        drop(Box::from_raw(handle as *mut ClockTrim));
-    }
 }
 
 #[cfg(test)]
