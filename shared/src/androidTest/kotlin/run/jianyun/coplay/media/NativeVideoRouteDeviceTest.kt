@@ -145,12 +145,12 @@ class NativeVideoRouteDeviceTest {
             send(0)
             awaitFrames(first, 1)
             awaitFrames(mirror, 1)
-            val stats = LongArray(16)
+            val stats = LongArray(14)
             NativeMedia.pipeTakeStats(first, stats, IntArray(1024))
-            assertEquals(1L, stats[6])
-            assertEquals(6L, stats[7])
-            assertEquals(1L, stats[11])
-            assertTrue(stats[12] >= 1_000_000)
+            assertEquals(1L, stats[4]) // received frames
+            assertEquals(6L, stats[5]) // received bytes
+            assertEquals(1L, stats[9]) // touch-to-frame samples
+            assertTrue(stats[10] >= 1_000_000) // touch-to-frame total ns
 
             // The route's Arc keeps memory valid, but the destroyed target must release new packets.
             NativeMedia.pipeDestroy(first)

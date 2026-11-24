@@ -1,6 +1,6 @@
 # Rust 核心验收矩阵
 
-更新日期：2026-11-23（`v153+`）。
+更新日期：2026-11-24（`v153+`／CoPlay）。
 
 **源码层面的完整 Rust 核心迁移已由 [PR #97](https://github.com/jianyun8023/diplay-ecarx/pull/97) 及后续边界收敛提交合入 `dev`。** 当前架构与职责边界见[技术架构](ARCHITECTURE.zh-CN.md)和 `docs/agent-guides/`；已关闭的 [#96](https://github.com/jianyun8023/diplay-ecarx/issues/96)、[#98](https://github.com/jianyun8023/diplay-ecarx/issues/98)、[#99](https://github.com/jianyun8023/diplay-ecarx/issues/99) 以及 2026-11-12～11-17 的逐批迁移流水账仅作历史记录（见 Git 历史与本地工作区归档），不作为当前待办清单。
 
@@ -20,6 +20,7 @@
 | 原生 USB NCM／重连 | 2026-11-13 小米 8 接真实 iPhone，4 次主动拔插、#104 修复后 3 轮应用重启均恢复首帧，另有 156 秒有线采样。CoPlay 首版固定使用 Rust NCM，启动失败释放 USB／tun 并报告错误。2026-11-23 通过 248 项定向 JVM 测试、6 项 Rust NCM 用例、移动端 lint 和 ARM64 release 签名校验。 | 一加 3T 当天留存的 8 份 CoPlay 日志只有无线启动记录。目标 ECARX 固件上的原生有线起播与长时运行仍缺直接记录。 |
 | PASCD 车速源／真实 SDK ABI | #101 已接生产；Ultra 车速源、旧日志非零回调、HY 挡位映射及 24 项本地回归（含未 drain 批次清空与 VHAL 重连）已复核，见[车速与挡位复核](benchmarks/vehicle-speed-2026-11-14.md)。SDK 接口已确认 OK。 | 缺当前包非零速度／时间戳／挡位到 PASCD 的实车端到端记录，以及 AdaptAPI／VHAL 真实服务中断恢复。 |
 | 视频首包／配置失败交错（#113、#114） | #113 小米 8 16 项设备回归与 300.334 秒会话观察通过；#114 修复旧配置失败误丢新配置唯一首帧并删除 Java MediaCodec 备用循环（v150 实车 18/18 次走原生路径），小米 8 39 项设备自动化通过。 | 未测物理显示延迟、目标 ECARX／API 28 长时间组合及非 ARM64 运行时，不替代后续批次实车验收。 |
+| 点击图标后的动画停顿／批量送帧时间戳 | 2026-11-24 在 CoPlay `101dfdad` 工作区修复同批多个 MediaCodec 输入共享时间戳的问题；[时间戳回归](../native/src/media/video/pacing.rs)修复前 3 项失败，修复后视频核心 30 项通过。ARM64 原生构建及 JNI 校验通过；OP3-Car／API 28／高通台架的 [12 项启动恢复](../shared/src/androidTest/kotlin/run/jianyun/coplay/media/NativeVideoStartupDeviceTest.kt)和 [3 项原生视频路由](../shared/src/androidTest/kotlin/run/jianyun/coplay/media/NativeVideoRouteDeviceTest.kt)全部通过、无跳过。 | 用户确认 CoPlay 和 DiPlay v154 都有卡顿；DiPlay v154 非平滑视频分支也存在该时间戳路径。本轮修改当前 CoPlay 源码，尚无同一故障时段的 v154 日志与实车修复前后对照，不能据台架通过认定录屏中的所有停顿已消除。 |
 | 导航音量键 | 2026-11-14 用户明确确认此项 OK，本地单测覆盖按键配对与路由回退。 | 已收尾，不再列为当前待办。 |
 | 双屏／HUD／生命周期 | 历史 v149 实车有 cluster 首帧，#98/#113 台架有双路接收与渲染；HUD／车道与双屏生命周期已由用户确认收尾。 | 原记录覆盖范围保持不变，不追加重复回放。 |
 | QTI low-latency 与 v149 观察项 | [#99 v150 实车对照](https://github.com/jianyun8023/diplay-ecarx/issues/99#issuecomment-6872722131)已验证低延迟开关下发／撤销与起播正常，但延迟无可测收益且驱动未回报生效，保持默认关闭。 | #99 08:24 Host 暂停与 3.2 秒到达间隙仅保留观察，不认定当前回归。 |

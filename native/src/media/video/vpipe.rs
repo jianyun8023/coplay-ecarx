@@ -282,8 +282,7 @@ impl Inner {
             self.frame_bytes -= frame.size;
             let index = self.inputs.pop_front().unwrap() as usize;
             self.waiting_since_ns = if self.frames.is_empty() { 0 } else { now };
-            let presentation_us = now / 1000;
-            self.timing.queued(presentation_us, now);
+            let presentation_us = self.timing.queued(now);
             self.frames_since_configure += 1;
             self.reference.queued();
             if !self.first_input_logged {

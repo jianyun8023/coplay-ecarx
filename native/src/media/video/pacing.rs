@@ -13,6 +13,7 @@ struct OutputSlot {
 pub struct OutputTiming {
     slots: [OutputSlot; OUTPUT_SLOTS],
     next: usize,
+    last_presentation_us: i64,
     last_queued_ns: i64,
     resumed_at_ns: i64,
 }
@@ -26,12 +27,18 @@ impl OutputTiming {
         Self {
             slots: [OutputSlot::default(); OUTPUT_SLOTS],
             next: 0,
+            last_presentation_us: 0,
             last_queued_ns: 0,
             resumed_at_ns: 0,
         }
     }
 
-    pub fn queued(&mut self, presentation_us: i64, now: i64) {
+    pub fn queued(&mut self, now: i64) -> i64 {
+        // MediaCodec requires a distinct timestamp for every input frame. The feeder samples
+        // `now` once per batch, and even separate batches can land in the same microsecond.
+        // Keep the real queue time for latency measurements; only the codec timestamp advances.
+        let presentation_us = (now / 1000).max(self.last_presentation_us + 1);
+        self.last_presentation_us = presentation_us;
         if self.last_queued_ns != 0 && now.wrapping_sub(self.last_queued_ns) > 500_000_000 {
             self.resumed_at_ns = now;
         }
@@ -41,6 +48,7 @@ impl OutputTiming {
             queued_ns: now,
         };
         self.next = (self.next + 1) % OUTPUT_SLOTS;
+        presentation_us
     }
 
     pub fn latency(&self, presentation_us: i64, now: i64) -> Option<(i64, bool)> {
@@ -169,13 +177,58 @@ mod tests {
     #[test]
     fn decode_latency_tracks_frames_held_across_a_gap() {
         let mut timing = OutputTiming::new();
-        timing.queued(1, 1_000_000_000);
-        timing.queued(2, 1_600_000_000);
-        assert_eq!(timing.latency(1, 1_605_000_000), Some((605_000_000, true)));
-        assert_eq!(timing.latency(2, 1_605_000_000), Some((5_000_000, false)));
+        let first = timing.queued(1_000_000_000);
+        let resumed = timing.queued(1_600_000_000);
+        assert_eq!(
+            timing.latency(first, 1_605_000_000),
+            Some((605_000_000, true))
+        );
+        assert_eq!(
+            timing.latency(resumed, 1_605_000_000),
+            Some((5_000_000, false))
+        );
         assert_eq!(timing.latency(0, 1_605_000_000), None);
         timing.reset_slots();
-        assert_eq!(timing.latency(2, 1_605_000_000), None);
+        assert_eq!(timing.latency(resumed, 1_605_000_000), None);
+    }
+
+    #[test]
+    fn batched_frames_have_distinct_codec_timestamps() {
+        let mut timing = OutputTiming::new();
+        // The feeder takes one clock sample for a batch, including after an animation backs up.
+        let timestamps: Vec<_> = (0..60).map(|_| timing.queued(1_000_000_000)).collect();
+        assert!(timestamps.windows(2).all(|pair| pair[0] < pair[1]));
+        for timestamp in timestamps {
+            assert_eq!(
+                timing.latency(timestamp, 1_005_000_000),
+                Some((5_000_000, false))
+            );
+        }
+        assert_eq!(timing.queued(1_016_666_000), 1_016_666);
+    }
+
+    #[test]
+    fn submicrosecond_batches_keep_separate_latency_samples() {
+        let mut timing = OutputTiming::new();
+        let first = timing.queued(1_000_000_100);
+        let second = timing.queued(1_000_000_900);
+        assert!(second > first);
+        assert_eq!(timing.latency(first, 1_000_001_000), Some((900, false)));
+        assert_eq!(timing.latency(second, 1_000_001_000), Some((100, false)));
+    }
+
+    #[test]
+    fn timestamp_sequence_survives_slot_wrap_and_decoder_reset() {
+        let mut timing = OutputTiming::new();
+        let mut previous = timing.queued(1_000_000_000);
+        for _ in 0..OUTPUT_SLOTS * 2 {
+            let next = timing.queued(1_000_000_000);
+            assert!(next > previous);
+            previous = next;
+        }
+        timing.reset_slots();
+        assert_eq!(timing.latency(previous, 1_000_001_000), None);
+        assert!(timing.queued(1_000_000_000) > previous);
     }
 
     #[test]
