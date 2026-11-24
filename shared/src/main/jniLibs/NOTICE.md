@@ -80,7 +80,7 @@ video timing/queues/codec policy, incremental playback state, hotspot address/re
 AirPlay info/control/video field schemas and Bonjour publication policy, HID/touch slots,
 EV/identification/PASCD/NMEA and existing HUD conversions. Platform SDK actions, hardware keys,
 Calendar/Formatter and storage remain Kotlin. The native library forwards wired NCM packets between the USB and TUN descriptors. It is built from
-`../rust/carplay-media` (our code plus [ring 0.17.14](https://crates.io/crates/ring/0.17.14), whose ChaCha20
+[`native/`](../../../../native/) (the repository's receiver code plus [ring 0.17.14](https://crates.io/crates/ring/0.17.14), whose ChaCha20
 and Poly1305 come from BoringSSL's assembly; [libopus](https://github.com/xiph/opus) 1.5 series, vendored through [libopus_sys 0.3.3](https://crates.io/crates/libopus_sys/0.3.3) and compiled statically with its NEON/SSE assembly; libopus_sys (MIT), jni-sys and libc).
 The C libopus and SpeexDSP are compiled into this same `.so` from vendored sources; no separate
 `libopus.so` or `libspeex_echo.so` is shipped. `Cargo.lock` pins every crate.
@@ -111,5 +111,7 @@ duplicated an old binary. Rust libraries are built and verified from current sou
 fallback (for example AudioTrack when AAudio cannot open) remains platform behavior, with no production
 Kotlin protocol/DSP substitute.
 
-The crate's own code is covered by this repository's GPL license. The licenses of the linked crates are in
-[the Rust crate licenses](../../../../docs/licenses/dependencies/Rust-crates-LICENSES.txt).
+The crate's own code is covered by this repository's GPL license. See the
+[Rust crate licenses](../../../../docs/licenses/dependencies/Rust-crates-LICENSES.txt) and the
+[Rust 1.97.1 standard library notices](../../../../docs/licenses/dependencies/Rust-1.97.1-stdlib-NOTICES.txt)
+for the linked dependencies and runtime materials.

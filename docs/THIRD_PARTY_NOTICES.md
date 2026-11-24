@@ -48,8 +48,8 @@ setup and page controllers, both phone HTML pages, and the two C auxiliary libra
 and their NDK declarations. A subsequent batch replaced CarPlayHostActivity and
 eleven dashboard controllers/renderers/dialog builders from reviewed behavior
 contracts, preserving local UI components and existing platform/session owners.
-The explicit scope now lists 70 paths: 62 Kotlin files,
-two HTML pages, two C files, two NDK build files and two local brand vectors.
+The explicit scope now lists 72 paths: 62 Kotlin files, two HTML pages, three C files,
+one C header, two NDK build files and two local brand vectors.
 Compatible identifiers and declarations retain their recorded lineage;
 see [the source provenance record](licenses/CoPlay-source-provenance.md). This
 count does not inventory all inherited application code or clear referenced assets.
@@ -123,7 +123,16 @@ test references are not automatically production runtime dependencies.
 
 DiPlay vendors a subset of [SpeexDSP 1.2.1](https://github.com/xiph/speexdsp/tree/SpeexDSP-1.2.1) from Xiph.org Foundation and its contributors, including the acoustic echo canceller, preprocessor and FFT/filterbank support. Cargo statically links it into `libcarplay_media.so` for the optional experimental **Call echo cancellation** feature. Rust owns microphone buffers and invokes `shared/src/main/jni/speex_echo.c` directly; there is no separate Speex JNI library.
 
-SpeexDSP uses a BSD-style three-clause license. The full copyright notices, redistribution conditions and disclaimer are retained in [the vendored COPYING file](../shared/src/main/jni/speexdsp/COPYING). Component source headers retain their additional notices, including KISS FFT's Mark Borgerding attribution, also copied to [KISS-FFT-LICENSE.txt](licenses/dependencies/KISS-FFT-LICENSE.txt). The [vendoring notes](../shared/src/main/jni/speexdsp/README.md) identify the source version and build configuration.
+SpeexDSP uses a BSD-style three-clause license. The original distribution terms are in
+[the vendored COPYING file](../shared/src/main/jni/speexdsp/COPYING). The APK also includes
+[the file-specific notices](licenses/dependencies/SpeexDSP-source-NOTICES.txt) for Epic Games' 2004–2006
+preprocessor copyright and the OggVorbis copyright retained in the SpeexDSP types header, plus
+[the KISS FFT license](licenses/dependencies/KISS-FFT-LICENSE.txt) with Mark Borgerding's attribution.
+See [the vendoring notes](../shared/src/main/jni/speexdsp/README.md) for the source version and build configuration.
+
+The replacement project bridge `shared/src/main/jni/speex_echo.c` and its header `speex_echo.h`
+offer `AGPL-3.0-only OR LicenseRef-CoPlay-Commercial` under [the scoped commercial option](licenses/CoPlay-Commercial.txt).
+The vendored SpeexDSP subset and the Rust receiver retain their respective licenses.
 
 ## Opus codec (libopus)
 
@@ -142,11 +151,12 @@ Concentus uses the Opus BSD-style license. The full copyright notices, redistrib
 
 The CarPlay screen and audio streams are received and opened in `libcarplay_media.so`, with ChaCha20-Poly1305 from [ring 0.17.14](https://github.com/briansmith/ring)
 by Brian Smith, which carries ChaCha20 and Poly1305 assembly from Google's [BoringSSL](https://boringssl.googlesource.com/boringssl)
-and, through it, OpenSSL. They are compiled with the app-owned `carplay-media` crate into `libcarplay_media.so`, built and verified from current source via `scripts/check_rust_android_native.sh` (ARM64 default; ARMv7 and x86_64 are opt-in local targets). The crate also links jni-sys, libc, cfg-if
+and, through it, OpenSSL. They are compiled with this repository's `carplay-media` crate into `libcarplay_media.so`, built and verified from current source via `scripts/check_rust_android_native.sh` (ARM64 default; ARMv7 and x86_64 are opt-in local targets). The crate also links jni-sys, libc, cfg-if
 and getrandom, each dual-licensed MIT or Apache-2.0.
 
-ring's own code and `untrusted` use ISC-style licenses; code taken from BoringSSL keeps its Apache-2.0, ISC or
-OpenSSL notices. The full texts are in [the Rust crate licenses](licenses/dependencies/Rust-crates-LICENSES.txt),
+ring's own code and `untrusted` use ISC-style licenses. Code taken from BoringSSL keeps its Apache-2.0, ISC or
+OpenSSL notices. ring's embedded Fiat Cryptography code also carries its own Apache-2.0 notice. The full texts
+are in [the Rust crate licenses](licenses/dependencies/Rust-crates-LICENSES.txt),
 and [native provenance](../shared/src/main/jniLibs/NOTICE.md) records the source, hashes and rebuild command.
 Protocol, session, screen, crypto and audio data-plane facades require the native Rust core; Android codec and audio output capability fallbacks (such as AudioTrack when AAudio cannot open) are separate platform behavior.
 
@@ -169,6 +179,15 @@ These nine crate notices use MIT, choosing the MIT option where dual-licensed. T
 upstream license texts and copyrights, source archive checksums and revision links are retained in
 [the same license bundle](licenses/dependencies/Rust-crates-LICENSES.txt); exact package versions and
 registry checksums are fixed in [Cargo.lock](../native/Cargo.lock).
+
+## Rust standard library
+
+`libcarplay_media.so` incorporates Rust standard library code from the pinned Rust 1.97.1 toolchain.
+[Rust-1.97.1-stdlib-NOTICES.txt](licenses/dependencies/Rust-1.97.1-stdlib-NOTICES.txt) includes the
+toolchain's standard library copyright report in plain text, the applicable license texts, and additional
+notices for the Android runtime libraries identified in the local build evidence. The complete standard
+library report also covers other targets and build dependencies. The individual libraries linked into a
+given APK depend on the ABI and final link.
 
 ## Experimental authentication data
 
@@ -197,7 +216,7 @@ this file, `NOTICE.md`, and the component license files linked above. Keep those
 copyright notices with redistributions.
 
 The shared library's asset task copies the GPL/AGPL texts, the scoped CoPlay commercial option, these notices, `NOTICE.md`, native
-provenance, Apache/Bouncy Castle/SLF4J/KISS FFT licenses, SpeexDSP/Opus COPYING, Concentus LICENSE and
+provenance, the component license files in `docs/licenses/dependencies/`, SpeexDSP COPYING, Concentus LICENSE and
 source availability information into every consuming APK's `assets/licenses/`. The main app's
 **About → Licenses and source** entry reads these files offline, including selectable text and
 clickable source URLs. It does not replace the component-specific license terms.

@@ -95,6 +95,8 @@ shared/src/main/jni/Android.mk
 shared/src/main/jni/Application.mk
 shared/src/main/jni/linux_i2c_jni.c
 shared/src/main/jni/local_hotspot_radio.c
+shared/src/main/jni/speex_echo.c
+shared/src/main/jni/speex_echo.h
 
 Covered original vector artwork (relative to the repository root; GPL-3.0-only
 remains the open-source alternative for these two files):
@@ -129,6 +131,15 @@ Source history and scope:
   and AppDialogs retain GPL-3.0-only as their open-source alternative; the other
   ten files retain AGPL-3.0-only. This does not cover session/service owners,
   shared Kotlin/JNI code, the Rust receiver, or independent diagnostic/video hosts.
+- A later batch independently implemented the Speex adapter and its C ABI header
+  listed above from a reviewer-supplied functional contract and the permissively
+  licensed SpeexDSP public API. Its implementer did not read the old target bodies
+  or their history. Reviewers who had read the old implementation checked the
+  resulting behavior. The existing C ABI, PCM format and DSP calibration remain
+  compatible; their functional compatibility is not claimed as new expression.
+  This scope covers only the new adapter and header, not SpeexDSP, KISS FFT,
+  the Rust capture owner or the combined receiver. Earlier source versions retain
+  their original terms. This process is not a certified clean-room review.
 - The maintainer also confirmed the current local artwork's ChatGPT origin.
   The local CoPlay brand vector was introduced in c9b7a529 and is explicitly
   covered above; its drawing is unchanged. The new notification vector derives

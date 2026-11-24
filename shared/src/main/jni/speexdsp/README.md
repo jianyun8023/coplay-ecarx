@@ -5,5 +5,6 @@ support from [SpeexDSP 1.2.1](https://github.com/xiph/speexdsp/tree/SpeexDSP-1.2
 `include/speex/speexdsp_config_types.h` replaces the configure-generated header.
 
 Built in floating point with KISS FFT (`-DFLOATING_POINT -DUSE_KISS_FFT`) by
-`../../rust/carplay-media/build.rs`, statically linked into `libcarplay_media`.
-Licensed under the BSD-style licence in `COPYING`.
+[`native/build.rs`](../../../../../native/build.rs) and statically linked into `libcarplay_media.so`.
+See [COPYING](COPYING), the [file-specific notices](../../../../../docs/licenses/dependencies/SpeexDSP-source-NOTICES.txt)
+and the [KISS FFT license](../../../../../docs/licenses/dependencies/KISS-FFT-LICENSE.txt) for attribution and terms.

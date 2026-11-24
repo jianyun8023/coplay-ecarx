@@ -16,7 +16,7 @@
 | **本仓库** | 面向领克 01 / 亿咖通 ECARX 753 车机的移植版 | 按组件保留 GPL-3.0、AGPL-3.0 及第三方许可 |
 
 接收端及按 GPL 发布的修改适用根目录 [`LICENSE`](LICENSE)；DiAuto 派生界面保留 AGPL-3.0 约束，见第四节。
-当前驾驶舱已有大量本地新写实现。经维护者确认权属并核对来源，明确清单内的 70 个路径提供商业选项：62 个 Kotlin、2 个 HTML、2 个 C、2 个 NDK 构建文件和 2 个本地品牌矢量。它们保留各自 AGPL-3.0-only 或 GPL-3.0-only 开源选项，并提供 `LicenseRef-CoPlay-Commercial`，范围及条件见
+当前驾驶舱已有大量本地新写实现。经维护者确认 UI 权属、核对来源及按功能契约独立实现，明确清单内的 72 个路径提供商业选项：62 个 Kotlin、2 个 HTML、3 个 C、1 个 C 头文件、2 个 NDK 构建文件和 2 个本地品牌矢量。它们保留各自 AGPL-3.0-only 或 GPL-3.0-only 开源选项，并提供 `LicenseRef-CoPlay-Commercial`，范围及条件见
 [`CoPlay-Commercial.txt`](docs/licenses/CoPlay-Commercial.txt)，逐项依据见[来源记录](docs/licenses/CoPlay-source-provenance.md)。该选项不覆盖上游实现、被调用组件或未列出的素材，也不表示整个 APK 已可闭源分发。Google Material 图标单独保留 Apache-2.0。
 [GPLv3 第 13 条](https://www.gnu.org/licenses/gpl.en.html#section13)允许与 AGPLv3 作品组合，GPL 部分仍保留 GPL 条款，AGPL 的网络交互源码要求适用于组合；不能把 AGPL 部分统一改标为 GPL。
 
@@ -34,6 +34,7 @@
     **蓝牙 profile 级让出（保留 iAP2 握手）**、**车机品牌化**（品牌名统一为 `Lynk&Co`，并移除设置里的
     「自定义车机图标 / 品牌名」入口，改为只读卡片）等；
   - 两个小型 C 辅助库（`liblocal_hotspot_radio.so`、`libcoplay_i2c.so`）随仓库提供预编译 `.so`（无需在普通 Gradle 构建中跑 `ndk-build`）；CarPlay 协议与媒体核心 `libcarplay_media.so` 已迁至 Rust（`native`），从源码构建需 Rust `1.97.1` 与 Android NDK `28.2.13676358`（见 [`docs/BUILD.md`](docs/BUILD.md)）；
+  - 依据功能契约与 SpeexDSP 公共 API 独立替换 Speex C 适配器及其头文件，集中管理回声状态和帧工作区，保持 C ABI 与回声校准；SpeexDSP、KISS FFT 和 Rust 接收核心仍保留各自许可；
   - DIM/navigation、方控、日夜跟随和音场读取恢复为运行时反射与动态代理；移除 AdaptAPI 编译 JAR 和 Gradle 依赖，编译与单测改用独立接口夹具；
   - 删除未使用的 GKUI Policy 恢复声明模块、旧下载站及 Pages 自动部署；APK 补充离线许可全文与版权声明，发布附件提供同一提交的源码归档；
   - 平台签名改用 AOSP 默认 platform 密钥（本车机固件为 `test-keys`，厂商未更换该密钥），
