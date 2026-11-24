@@ -694,7 +694,13 @@ pub(crate) fn handoff_in_progress(requested: bool, tunnel: bool, session: bool) 
 pub(crate) fn expected_control_close(stage: i32, facts: i32) -> bool {
     stage == 3 && facts & 7 == 7 && facts & 56 == 0
 }
-pub(crate) fn configuration(found: bool, mode: bool, started: bool, tried: i32, maximum: i32) -> i32 {
+pub(crate) fn configuration(
+    found: bool,
+    mode: bool,
+    started: bool,
+    tried: i32,
+    maximum: i32,
+) -> i32 {
     if found && mode && started && tried == 0 {
         2
     } else if found && mode {

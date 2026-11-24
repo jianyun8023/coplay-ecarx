@@ -18,7 +18,12 @@ pub(crate) fn press_decision(token: i64, present: bool, down: bool, first: bool)
 }
 
 // Token words are presence, full-width last timestamp, and last result.
-pub(crate) fn siri_step(mut token: [i64; 3], event: i32, now: i64, maximum_gap: i64) -> Option<[i64; 3]> {
+pub(crate) fn siri_step(
+    mut token: [i64; 3],
+    event: i32,
+    now: i64,
+    maximum_gap: i64,
+) -> Option<[i64; 3]> {
     let last = (token[0] != 0).then_some(token[1]);
     match event {
         0 => {

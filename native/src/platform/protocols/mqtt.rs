@@ -487,13 +487,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_health
         return null_mut();
     }
     let mut state = [0; mqtt::HEALTH_SLOTS];
-    (f.GetLongArrayRegion.unwrap())(
-        env,
-        token,
-        0,
-        mqtt::HEALTH_SLOTS as i32,
-        state.as_mut_ptr(),
-    );
+    (f.GetLongArrayRegion.unwrap())(env, token, 0, mqtt::HEALTH_SLOTS as i32, state.as_mut_ptr());
     if event == 0 {
         return utf(env, &mqtt::health_report(&state));
     }
@@ -705,9 +699,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
     let detail = if debug != 0 && !json.is_null() && matches!(index, 5 | 10) {
         format!(
             " distance={}",
-            mqtt::observer::distance(
-                &json_value(env, json, "distance", false).unwrap_or_default()
-            )
+            mqtt::observer::distance(&json_value(env, json, "distance", false).unwrap_or_default())
         )
     } else {
         String::new()

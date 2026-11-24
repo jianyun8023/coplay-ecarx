@@ -1,7 +1,7 @@
 use crate::session::controller::{
     configuration, dashboard, expected_control_close, handoff_in_progress, timing_policy,
-    wireless_close_plan, ControllerState, DecisionCode, EventCode, KeyEventCode, Proof, ProofEvent, Vpn,
-    VpnEvent, HEADER,
+    wireless_close_plan, ControllerState, DecisionCode, EventCode, KeyEventCode, Proof, ProofEvent,
+    Vpn, VpnEvent, HEADER,
 };
 use jni_sys::{
     jboolean, jclass, jint, jintArray, jlong, jlongArray, jobjectArray, jstring, JNIEnv,
@@ -375,10 +375,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
     result as jboolean
 }
 
-unsafe fn dashboard_read(
-    env: *mut JNIEnv,
-    token: jlongArray,
-) -> Option<dashboard::Dashboard> {
+unsafe fn dashboard_read(env: *mut JNIEnv, token: jlongArray) -> Option<dashboard::Dashboard> {
     let f = &**env;
     if token.is_null() {
         invalid(env);
