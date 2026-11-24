@@ -1,6 +1,3 @@
-native/src/media/audio/capture.rs
-native/src/media/audio/capture/jni.rs
-native/src/media/audio/uplink.rs
 native/src/media/packet.rs
 native/src/media/video/codec.rs
 native/src/media/video/flow/jni.rs

@@ -7,9 +7,7 @@
 //! Capture stays with Kotlin's AudioRecord: the head unit's microphone policy, the source choice and the
 //! platform's noise and echo effects all hang off its session.
 
-use crate::platform::jvm::Env;
 use crate::protocols::crypto::TAG_LEN;
-use jni_sys::{jbyteArray, jclass, jint, jlong, jlongArray, JNIEnv};
 use libopus_sys::{
     opus_encode, opus_encoder_create, opus_encoder_ctl, opus_encoder_destroy, OpusEncoder,
     OPUS_APPLICATION_VOIP, OPUS_OK, OPUS_SET_BITRATE_REQUEST, OPUS_SET_COMPLEXITY_REQUEST,
@@ -17,18 +15,18 @@ use libopus_sys::{
 };
 
 /// `OPUS_RESET_STATE` (opus_defines.h); libopus_sys 0.3 does not re-export it.
-const OPUS_RESET_STATE_REQUEST: i32 = 4028;
+pub(crate) const OPUS_RESET_STATE_REQUEST: i32 = 4028;
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, CHACHA20_POLY1305};
 
 const RTP_HEADER_LEN: usize = 12;
 const NONCE_LEN: usize = 8;
-const OPUS_RATE: i32 = 48_000;
-const OPUS_FRAME_SAMPLES: usize = 960;
+pub(crate) const OPUS_RATE: i32 = 48_000;
+pub(crate) const OPUS_FRAME_SAMPLES: usize = 960;
 // CarPlay sends one 20 ms frame; libopus's packet fits this budget.
-const OPUS_PACKET_BYTES: usize = 1275;
+pub(crate) const OPUS_PACKET_BYTES: usize = 1275;
 
 // Capture recovery counts successful error restarts, but counts every no-audio attempt.
-fn capture_recovery(state: &mut [i64; 3], event: i32, now: i64, timeout_ms: i64) -> i32 {
+pub(crate) fn capture_recovery(state: &mut [i64; 3], event: i32, now: i64, timeout_ms: i64) -> i32 {
     match event {
         0 => {
             state[2] = now;
@@ -54,29 +52,9 @@ fn capture_recovery(state: &mut [i64; 3], event: i32, now: i64, timeout_ms: i64)
     }
 }
 
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_captureRecovery(
-    env: *mut JNIEnv,
-    _: jclass,
-    owner: jlongArray,
-    event: jint,
-    now: jlong,
-    timeout_ms: jlong,
-) -> jint {
-    let f = &**env;
-    let mut state = [0; 3];
-    (f.GetLongArrayRegion.unwrap())(env, owner, 0, 3, state.as_mut_ptr());
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
-        return 0;
-    }
-    let result = capture_recovery(&mut state, event, now, timeout_ms);
-    (f.SetLongArrayRegion.unwrap())(env, owner, 0, 3, state.as_ptr());
-    result
-}
-
 /// A 48 kHz mono VoIP encoder backed by the statically linked C libopus (same settings the
 /// former JNI bridge used: VoIP, complexity 5, voice signal). `None` when libopus refuses.
-fn voice_encoder(bitrate: i32) -> Option<*mut OpusEncoder> {
+pub(crate) fn voice_encoder(bitrate: i32) -> Option<*mut OpusEncoder> {
     if bitrate <= 0 {
         return None;
     }
@@ -102,9 +80,12 @@ fn voice_encoder(bitrate: i32) -> Option<*mut OpusEncoder> {
     }
 }
 
-pub struct Uplink {
-    socket: std::net::UdpSocket,
-    address: std::net::SocketAddr,
+/// Synchronous platform datagram I/O. The platform owns the resource and reports the send result.
+pub(crate) trait DatagramSink {
+    fn send(&mut self, packet: &[u8]) -> i32;
+}
+
+pub(crate) struct Uplink {
     key: LessSafeKey,
     payload_type: u8,
     samples_per_packet: u32,
@@ -148,69 +129,48 @@ pub fn seal(
 }
 
 impl Uplink {
-    pub(super) fn new(
+    pub(crate) fn new<D: DatagramSink>(
         key: &[u8],
         payload_type: i32,
-        address: &[u8],
-        scope_id: i32,
-        port: i32,
         opus_bitrate: i32,
         rtp_samples_per_packet: i32,
         seed_nonce: u64,
-    ) -> Option<Box<Self>> {
-        use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV6, UdpSocket};
-        if !(1..=65535).contains(&port) {
-            return None;
-        }
+        open_datagram: impl FnOnce() -> Option<D>,
+    ) -> Option<(Box<Self>, D)> {
         let unbound = UnboundKey::new(&CHACHA20_POLY1305, key).ok()?;
-        let address = match address.len() {
-            4 => SocketAddr::new(
-                IpAddr::V4(Ipv4Addr::from(<[u8; 4]>::try_from(address).ok()?)),
-                port as u16,
-            ),
-            16 => SocketAddr::V6(SocketAddrV6::new(
-                Ipv6Addr::from(<[u8; 16]>::try_from(address).ok()?),
-                port as u16,
-                0,
-                scope_id as u32,
-            )),
-            _ => return None,
-        };
-        let socket = UdpSocket::bind(if address.is_ipv4() {
-            "0.0.0.0:0"
-        } else {
-            "[::]:0"
-        })
-        .ok()?;
+        // Preserve acquisition order: validate the key, open the endpoint, then create the encoder.
+        // If encoder initialization fails, the platform endpoint is dropped before returning.
+        let datagram = open_datagram()?;
         let encoder = if opus_bitrate > 0 {
             Some(voice_encoder(opus_bitrate)?)
         } else {
             None
         };
-        Some(Box::new(Uplink {
-            socket,
-            address,
-            key: LessSafeKey::new(unbound),
-            payload_type: (payload_type & 0x7f) as u8,
-            samples_per_packet: rtp_samples_per_packet as u32,
-            encoder,
-            sequence: 0,
-            timestamp: 0,
-            nonce: seed_nonce,
-            pcm: Vec::new(),
-            packet: Vec::new(),
-        }))
+        Some((
+            Box::new(Uplink {
+                key: LessSafeKey::new(unbound),
+                payload_type: (payload_type & 0x7f) as u8,
+                samples_per_packet: rtp_samples_per_packet as u32,
+                encoder,
+                sequence: 0,
+                timestamp: 0,
+                nonce: seed_nonce,
+                pcm: Vec::new(),
+                packet: Vec::new(),
+            }),
+            datagram,
+        ))
     }
 
     /// The current ChaCha counter, snapshotted so an identical-key replacement sender resumes it
     /// instead of reusing nonce space. RTP sequence/timestamp stay fresh on replacement.
-    pub(super) fn nonce(&self) -> u64 {
+    pub(crate) fn nonce(&self) -> u64 {
         self.nonce
     }
 
     /// Sends one captured frame (16-bit little-endian PCM). Returns the packets sent
     /// (0 when the encoder produced nothing), -1 when encoding failed, or -errno when the send failed.
-    pub(super) fn send(&mut self, bytes: &[u8]) -> i32 {
+    pub(crate) fn send(&mut self, bytes: &[u8], datagram: &mut impl DatagramSink) -> i32 {
         let up = self;
         up.packet.clear();
         up.packet.resize(RTP_HEADER_LEN, 0);
@@ -262,10 +222,7 @@ impl Uplink {
         up.sequence = up.sequence.wrapping_add(1);
         up.timestamp = up.timestamp.wrapping_add(up.samples_per_packet);
         up.nonce = up.nonce.wrapping_add(1);
-        match up.socket.send_to(&up.packet, up.address) {
-            Ok(_) => 1,
-            Err(error) => -error.raw_os_error().unwrap_or(1),
-        }
+        datagram.send(&up.packet)
     }
 }
 impl Drop for Uplink {
@@ -273,76 +230,6 @@ impl Drop for Uplink {
         if let Some(encoder) = self.encoder {
             unsafe { opus_encoder_destroy(encoder) };
         }
-    }
-}
-
-/// A standalone 48 kHz mono VoIP encoder (Kotlin's `NativeOpusEncoder`); 0 when the bitrate is refused.
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_opusEncoderCreate(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    bitrate: jint,
-) -> jlong {
-    voice_encoder(bitrate)
-        .map(|encoder| encoder as jlong)
-        .unwrap_or(0)
-}
-
-/// Encodes 960 samples of 16-bit little-endian PCM from `pcm` into `output`; the packet length, or
-/// a negative value on failure (the encoder is then reset).
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_opusEncode(
-    env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-    pcm: jbyteArray,
-    output: jbyteArray,
-) -> jint {
-    let e = Env(env);
-    if handle == 0 {
-        return -1;
-    }
-    let encoder = handle as *mut OpusEncoder;
-    if e.array_len(pcm) != OPUS_FRAME_SAMPLES * 2 || e.array_len(output) < OPUS_PACKET_BYTES {
-        return -1;
-    }
-    let mut bytes = vec![0u8; OPUS_FRAME_SAMPLES * 2];
-    if !e.read_array(pcm, 0, &mut bytes) {
-        return -1;
-    }
-    let samples: Vec<i16> = bytes
-        .chunks_exact(2)
-        .map(|s| i16::from_le_bytes([s[0], s[1]]))
-        .collect();
-    let mut out = [0u8; OPUS_PACKET_BYTES];
-    let size = unsafe {
-        opus_encode(
-            encoder,
-            samples.as_ptr(),
-            OPUS_FRAME_SAMPLES as i32,
-            out.as_mut_ptr(),
-            OPUS_PACKET_BYTES as i32,
-        )
-    };
-    if size < 0 {
-        unsafe { opus_encoder_ctl(encoder, OPUS_RESET_STATE_REQUEST) };
-        return -1;
-    }
-    if e.write_array(output, 0, &out[..size as usize]) {
-        size as jint
-    } else {
-        -1
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_opusEncoderDestroy(
-    _env: *mut JNIEnv,
-    _class: jclass,
-    handle: jlong,
-) {
-    if handle != 0 {
-        unsafe { opus_encoder_destroy(handle as *mut OpusEncoder) };
     }
 }
 
@@ -373,135 +260,6 @@ mod tests {
         capture_recovery(&mut state, 0, 900_000, 1);
         assert_eq!(capture_recovery(&mut state, 3, 1_000_000, 1), 0);
         assert_eq!(capture_recovery(&mut state, 3, 1_900_000, 1), 1);
-    }
-
-    /// Decode one packet with the same static libopus the encoder links against.
-    unsafe fn decode_opus(packet: &[u8], pcm: &mut [i16]) -> i32 {
-        unsafe {
-            let mut error = 0;
-            let decoder = opus_decoder_create(OPUS_RATE, 1, &mut error);
-            if decoder.is_null() {
-                return -1;
-            }
-            let frames = opus_decode(
-                decoder,
-                packet.as_ptr(),
-                packet.len() as i32,
-                pcm.as_mut_ptr(),
-                pcm.len() as i32,
-                0,
-            );
-            opus_decoder_destroy(decoder);
-            frames
-        }
-    }
-
-    #[test]
-    fn the_jni_encoder_uses_the_kotlin_twenty_ms_frame_and_packet_contract() {
-        // Exercise the real JNI entry point with the same arrays NativeOpusEncoder allocates.
-        unsafe extern "system" fn array_len(_env: *mut JNIEnv, array: jni_sys::jarray) -> jint {
-            (*(array as *const Vec<u8>)).len() as jint
-        }
-        unsafe extern "system" fn read_array(
-            _env: *mut JNIEnv,
-            array: jbyteArray,
-            offset: jint,
-            length: jint,
-            out: *mut i8,
-        ) {
-            let bytes = &*(array as *const Vec<u8>);
-            std::ptr::copy_nonoverlapping(
-                bytes.as_ptr().add(offset as usize),
-                out as *mut u8,
-                length as usize,
-            );
-        }
-        unsafe extern "system" fn write_array(
-            _env: *mut JNIEnv,
-            array: jbyteArray,
-            offset: jint,
-            length: jint,
-            input: *const i8,
-        ) {
-            let bytes = &mut *(array as *mut Vec<u8>);
-            std::ptr::copy_nonoverlapping(
-                input as *const u8,
-                bytes.as_mut_ptr().add(offset as usize),
-                length as usize,
-            );
-        }
-        unsafe extern "system" fn exception_check(_env: *mut JNIEnv) -> jni_sys::jboolean {
-            0
-        }
-
-        unsafe {
-            let mut functions: jni_sys::JNINativeInterface_ = std::mem::zeroed();
-            functions.GetArrayLength = Some(array_len);
-            functions.GetByteArrayRegion = Some(read_array);
-            functions.SetByteArrayRegion = Some(write_array);
-            functions.ExceptionCheck = Some(exception_check);
-            let mut env = &functions as JNIEnv;
-            let class = std::ptr::null_mut();
-            for bitrate in [24_000, 48_000, 64_000, 96_000] {
-                let handle = Java_run_jianyun_coplay_airplay_NativeMedia_opusEncoderCreate(
-                    &mut env, class, bitrate,
-                );
-                assert_ne!(handle, 0);
-                let mut pcm: Vec<u8> = (0..960)
-                    .flat_map(|n| {
-                        let sample = ((n as f64 * 2.0 * std::f64::consts::PI * 300.0 / 48_000.0)
-                            .sin()
-                            * 8000.0) as i16;
-                        sample.to_le_bytes()
-                    })
-                    .collect();
-                let mut output = vec![0u8; 1275];
-                let input = &mut pcm as *mut Vec<u8> as jbyteArray;
-                let out = &mut output as *mut Vec<u8> as jbyteArray;
-                let first = Java_run_jianyun_coplay_airplay_NativeMedia_opusEncode(
-                    &mut env, class, handle, input, out,
-                );
-                let first_packet = output[..first.max(0) as usize].to_vec();
-                let invalid: Vec<_> = [0, 1918, 1922, 3840]
-                    .into_iter()
-                    .map(|length| {
-                        let mut bad = vec![0u8; length];
-                        Java_run_jianyun_coplay_airplay_NativeMedia_opusEncode(
-                            &mut env,
-                            class,
-                            handle,
-                            &mut bad as *mut Vec<u8> as jbyteArray,
-                            out,
-                        )
-                    })
-                    .collect();
-                let second = Java_run_jianyun_coplay_airplay_NativeMedia_opusEncode(
-                    &mut env, class, handle, input, out,
-                );
-                Java_run_jianyun_coplay_airplay_NativeMedia_opusEncoderDestroy(
-                    &mut env, class, handle,
-                );
-                assert!(
-                    (1..=1275).contains(&first),
-                    "20 ms / {bitrate} bps with Kotlin's 1275-byte output returned {first}"
-                );
-                assert_eq!(invalid, vec![-1; 4]);
-                assert!((1..=1275).contains(&second));
-                let mut decoded = [0i16; 960];
-                assert_eq!(decode_opus(&first_packet, &mut decoded), 960);
-                assert_eq!(decode_opus(&output[..second as usize], &mut decoded), 960);
-                assert!(decoded.iter().any(|&sample| sample != 0));
-            }
-            for bitrate in [0, -1] {
-                let handle = Java_run_jianyun_coplay_airplay_NativeMedia_opusEncoderCreate(
-                    &mut env, class, bitrate,
-                );
-                Java_run_jianyun_coplay_airplay_NativeMedia_opusEncoderDestroy(
-                    &mut env, class, handle,
-                );
-                assert_eq!(handle, 0);
-            }
-        }
     }
 
     /// The same packet as Kotlin's `MicrophonePacketizerGoldenTest`, so both sealers send one layout.
@@ -576,13 +334,165 @@ mod tests {
 
 #[cfg(test)]
 mod nonce_seed_tests {
-    use super::Uplink;
+    use super::{DatagramSink, Uplink};
+
+    #[derive(Default)]
+    struct Sink {
+        packets: Vec<Vec<u8>>,
+        result: i32,
+    }
+    impl DatagramSink for Sink {
+        fn send(&mut self, packet: &[u8]) -> i32 {
+            self.packets.push(packet.to_vec());
+            self.result
+        }
+    }
 
     #[test]
     fn a_replacement_sender_can_resume_the_previous_nonce() {
         let key = [0u8; 32];
-        let up = Uplink::new(&key, 96, &[127, 0, 0, 1], 0, 5000, 0, 480, 7).unwrap();
+        let (up, _) = Uplink::new(&key, 96, 0, 480, 7, || Some(Sink::default())).unwrap();
         // Seeded so an identical-key replacement sender resumes the counter instead of reusing nonce space.
         assert_eq!(up.nonce(), 7);
+    }
+
+    #[test]
+    fn failed_send_consumes_nonce_and_replacement_resumes_with_fresh_rtp_counters() {
+        let key = [0u8; 32];
+        let (mut up, mut sink) =
+            Uplink::new(&key, 96, 0, 480, 7, || Some(Sink::default())).unwrap();
+        sink.result = -55;
+        assert_eq!(up.send(&[1, 2, 3, 4], &mut sink), -55);
+        assert_eq!(up.nonce(), 8);
+        sink.result = 1;
+        assert_eq!(up.send(&[1, 2, 3, 4], &mut sink), 1);
+        assert_eq!(&sink.packets[0][2..8], &[0, 0, 0, 0, 0, 0]);
+        assert_eq!(&sink.packets[1][2..8], &[0, 1, 0, 0, 1, 224]);
+        for (packet, nonce) in sink.packets.iter().zip([7u64, 8]) {
+            assert_eq!(&packet[packet.len() - 8..], &nonce.to_le_bytes());
+        }
+        let seed = up.nonce();
+        drop(up);
+        let (mut replacement, _) =
+            Uplink::new(&key, 96, 0, 480, seed, || Some(Sink::default())).unwrap();
+        assert_eq!(replacement.send(&[1, 2, 3, 4], &mut sink), 1);
+        assert_eq!(&sink.packets[2][2..8], &[0; 6]);
+        assert_eq!(&sink.packets[2][32..], &9u64.to_le_bytes());
+        assert_eq!(replacement.nonce(), 10);
+        replacement.nonce = u64::MAX;
+        replacement.sequence = u16::MAX;
+        replacement.timestamp = u32::MAX;
+        assert_eq!(replacement.send(&[1, 2], &mut sink), 1);
+        assert_eq!(
+            (
+                replacement.nonce,
+                replacement.sequence,
+                replacement.timestamp
+            ),
+            (0, 0, 479)
+        );
+    }
+
+    #[test]
+    fn invalid_key_and_failed_open_do_not_create_a_sender_and_encode_failure_does_not_send() {
+        let mut opened = false;
+        assert!(Uplink::new(&[0; 31], 96, 0, 480, 7, || {
+            opened = true;
+            Some(Sink::default())
+        })
+        .is_none());
+        assert!(!opened);
+        assert!(Uplink::new::<Sink>(&[0; 32], 96, 48_000, 960, 7, || None).is_none());
+        let (mut up, mut sink) =
+            Uplink::new(&[0; 32], 96, 48_000, 960, 7, || Some(Sink::default())).unwrap();
+        assert_eq!(up.send(&[0; 1918], &mut sink), -1);
+        assert!(sink.packets.is_empty());
+        assert_eq!(up.nonce(), 7);
+    }
+}
+
+/// One microphone id's committed effective sender configuration, so a newer configuration for the
+/// same id is replaced instead of silently reusing the earlier sender. The platform supplies the
+/// identity facts; this owner decides reuse vs replace and records when a new sender actually ran.
+pub(crate) struct UplinkConfigHandoff {
+    effective: Option<String>,
+    key_fingerprint: Option<String>,
+}
+
+/// 0 reuse (effective config identical), 2 replace while keeping the ChaCha nonce (same key, other
+/// settings changed), 1 replace with a fresh nonce (a different key).
+fn config_decision(
+    effective: &Option<String>,
+    committed_key: &Option<String>,
+    new: &str,
+    key: &str,
+) -> i32 {
+    if effective.as_deref() == Some(new) {
+        0
+    } else if committed_key.as_deref() == Some(key) {
+        2
+    } else {
+        1
+    }
+}
+
+impl UplinkConfigHandoff {
+    pub(crate) fn new() -> Self {
+        Self {
+            effective: None,
+            key_fingerprint: None,
+        }
+    }
+
+    pub(crate) fn decide(&self, fingerprint: &str, key_fingerprint: &str) -> i32 {
+        config_decision(
+            &self.effective,
+            &self.key_fingerprint,
+            fingerprint,
+            key_fingerprint,
+        )
+    }
+
+    pub(crate) fn commit(&mut self, fingerprint: String, key_fingerprint: String) {
+        self.effective = Some(fingerprint);
+        self.key_fingerprint = Some(key_fingerprint);
+    }
+}
+
+#[cfg(test)]
+mod uplink_cfg_tests {
+    use super::{config_decision, UplinkConfigHandoff};
+
+    #[test]
+    fn deciding_does_not_commit_a_failed_replacement() {
+        let mut handoff = UplinkConfigHandoff::new();
+        assert_eq!(handoff.decide("a", "K"), 1);
+        assert_eq!(handoff.decide("a", "K"), 1);
+        handoff.commit("a".into(), "K".into());
+        assert_eq!(handoff.decide("b", "K"), 2);
+        assert_eq!(handoff.decide("a", "K"), 0);
+        handoff.commit("b".into(), "K".into());
+        assert_eq!(handoff.decide("b", "K"), 0);
+        assert_eq!(handoff.decide("c", "K2"), 1);
+    }
+
+    #[test]
+    fn reuse_only_for_the_committed_effective_configuration() {
+        // Nothing committed, or a different key: replace with a fresh nonce.
+        assert_eq!(config_decision(&None, &None, "a", "K"), 1);
+        assert_eq!(
+            config_decision(&Some("a".into()), &Some("K".into()), "b", "K2"),
+            1
+        );
+        // Same effective configuration: reuse the sender.
+        assert_eq!(
+            config_decision(&Some("a".into()), &Some("K".into()), "a", "K"),
+            0
+        );
+        // Different configuration but the same key: replace while preserving the ChaCha nonce.
+        assert_eq!(
+            config_decision(&Some("a".into()), &Some("K".into()), "b", "K"),
+            2
+        );
     }
 }

@@ -1,9 +1,23 @@
-use super::{echo, stats, Capture, Speex, Uplink};
+//! Microphone JNI, source identity and synchronized native resource lifetime.
+use super::uplink::Sender;
+use crate::media::audio::{
+    capture::{stats, Capture as CaptureState},
+    echo,
+    uplink::UplinkConfigHandoff,
+};
 use crate::platform::jvm::Env;
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jlong, jlongArray, jobject, jstring, JNIEnv, JNI_ABORT,
 };
 use std::ptr::null_mut;
+
+// Field order preserves teardown: encoder, socket, capture DSP/ring. The Java source is
+// explicitly released first by close, under the existing NativeUplinkSender monitor.
+struct Capture {
+    sender: Sender,
+    core: CaptureState,
+    source: jobject,
+}
 
 unsafe fn state<'a>(handle: jlong) -> &'a mut Capture {
     &mut *(handle as *mut Capture)
@@ -30,7 +44,9 @@ unsafe fn longs(env: *mut JNIEnv, values: &[i64]) -> jlongArray {
 /// Takes a source snapshot at each frame boundary. Retain succeeds before the old lease is retired.
 unsafe fn refresh(env: *mut JNIEnv, capture: &mut Capture, source: jobject) -> bool {
     let f = &**env;
-    if capture.echo.is_some() && (f.IsSameObject.unwrap())(env, source, capture.source) != 0 {
+    if capture.core.has_echo_reference()
+        && (f.IsSameObject.unwrap())(env, source, capture.source) != 0
+    {
         return true;
     }
     let mut next = None;
@@ -62,7 +78,7 @@ unsafe fn refresh(env: *mut JNIEnv, capture: &mut Capture, source: jobject) -> b
     }
     Env(env).delete_global(capture.source);
     capture.source = identity;
-    capture.echo = next;
+    capture.core.rebind_echo(next);
     true
 }
 
@@ -96,7 +112,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_cre
     if !e.read_array(key, 0, &mut key_bytes) || !e.read_array(address, 0, &mut address_bytes) {
         return 0;
     }
-    let Some(sender) = Uplink::new(
+    let Some(sender) = Sender::new(
         &key_bytes,
         payload_type,
         &address_bytes,
@@ -110,14 +126,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_cre
     };
     Box::into_raw(Box::new(Capture {
         sender,
-        frame: vec![0; frame_bytes as usize],
-        filled: 0,
-        rate,
-        channels,
-        clock: [0; 3],
-        speex: None,
-        reference: vec![0; frame_bytes as usize / 2],
-        echo: None,
+        core: CaptureState::new(frame_bytes as usize, rate, channels),
         source: null_mut(),
     })) as jlong
 }
@@ -133,17 +142,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_ena
         return 0;
     }
     let capture = state(handle);
-    if !refresh(env, capture, source) || capture.channels != 1 {
+    if !refresh(env, capture, source) {
         return 0;
     }
-    let compatible = capture
-        .echo
-        .as_ref()
-        .is_some_and(|echo| echo.lock().unwrap().rate == capture.rate as i64);
-    if compatible {
-        capture.speex = Speex::new(capture.reference.len(), capture.rate);
-    }
-    capture.speex.is_some() as jboolean
+    capture.core.enable_echo() as jboolean
 }
 
 #[no_mangle]
@@ -153,7 +155,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_dis
     handle: jlong,
 ) {
     if handle != 0 {
-        state(handle).speex = None;
+        state(handle).core.disable_echo();
     }
 }
 
@@ -179,15 +181,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_fee
         return -1;
     };
     let capture = state(handle);
-    echo::capture_read(
-        &mut capture.clock,
-        capture.rate,
-        count / 2,
-        now,
-        stamped != 0,
-        timestamp,
-        frame_position,
-    );
+    capture
+        .core
+        .record_read(count / 2, now, stamped != 0, timestamp, frame_position);
     let class = (f.GetObjectClass.unwrap())(env, host);
     let running = (f.GetMethodID.unwrap())(env, class, c"captureRunning".as_ptr(), c"()Z".as_ptr());
     let source = (f.GetMethodID.unwrap())(
@@ -221,11 +217,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_fee
         {
             break;
         }
-        offset += capture.fill(&input_bytes[offset..]);
-        if capture.filled < capture.frame.len() {
+        offset += capture.core.fill(&input_bytes[offset..]);
+        if !capture.core.frame_ready() {
             continue;
         }
-        if capture.speex.is_some() {
+        if capture.core.echo_enabled() {
             let current = (f.CallObjectMethodA.unwrap())(env, host, source, std::ptr::null());
             if (f.ExceptionCheck.unwrap())(env) != 0 {
                 break;
@@ -235,17 +231,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_fee
             if !refreshed {
                 break;
             }
-            let end = echo::capture_end(&capture.clock, capture.rate, offset as i32 / 2);
-            if !capture.process_echo(end) {
-                capture.speex = None;
+            if !capture.core.process_frame_echo(offset as i32 / 2) {
+                capture.core.disable_echo();
                 (f.CallVoidMethodA.unwrap())(env, host, restore, std::ptr::null());
                 if (f.ExceptionCheck.unwrap())(env) != 0 {
                     break;
                 }
             }
         }
-        stats.level(&capture.frame);
-        let sent = capture.sender.send(&capture.frame);
+        stats.level(capture.core.frame());
+        let sent = capture.sender.send(capture.core.frame());
         if sent >= 0 {
             stats.event(2, sent as i64, (sent == 0) as i64, 0);
             for _ in 0..sent {
@@ -260,7 +255,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_fee
             stats.event(4, 0, 0, 0);
             result = sent;
         }
-        capture.filled = 0;
+        capture.core.clear_frame();
         if result < 0 {
             break;
         }
@@ -294,31 +289,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_clo
     }
 }
 
-/// One microphone id's committed effective sender configuration, so a newer configuration for the
-/// same id is replaced instead of silently reusing the earlier sender. The platform supplies the
-/// identity facts; this owner decides reuse vs replace and records when a new sender actually ran.
-pub struct UplinkConfigHandoff {
-    effective: Option<String>,
-    key_fingerprint: Option<String>,
-}
-
-/// 0 reuse (effective config identical), 2 replace while keeping the ChaCha nonce (same key, other
-/// settings changed), 1 replace with a fresh nonce (a different key).
-fn config_decision(
-    effective: &Option<String>,
-    committed_key: &Option<String>,
-    new: &str,
-    key: &str,
-) -> jint {
-    if effective.as_deref() == Some(new) {
-        0
-    } else if committed_key.as_deref() == Some(key) {
-        2
-    } else {
-        1
-    }
-}
-
 unsafe fn read_utf16(env: *mut JNIEnv, s: jstring) -> Option<String> {
     if s.is_null() {
         return Some(String::new());
@@ -343,10 +313,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_upl
     _env: *mut JNIEnv,
     _: jclass,
 ) -> jlong {
-    Box::into_raw(Box::new(UplinkConfigHandoff {
-        effective: None,
-        key_fingerprint: None,
-    })) as jlong
+    Box::into_raw(Box::new(UplinkConfigHandoff::new())) as jlong
 }
 
 #[no_mangle]
@@ -367,7 +334,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_upl
         return 1;
     };
     let handoff = &*(handle as *const UplinkConfigHandoff);
-    config_decision(&handoff.effective, &handoff.key_fingerprint, &fp, &kfp)
+    handoff.decide(&fp, &kfp)
 }
 
 #[no_mangle]
@@ -388,8 +355,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_upl
         return;
     };
     let handoff = &mut *(handle as *mut UplinkConfigHandoff);
-    handoff.effective = Some(fp);
-    handoff.key_fingerprint = Some(kfp);
+    handoff.commit(fp, kfp);
 }
 
 /// The current ChaCha counter of a running sender, snapshotted before it is replaced.
@@ -413,31 +379,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_upl
 ) {
     if handle != 0 {
         drop(Box::from_raw(handle as *mut UplinkConfigHandoff));
-    }
-}
-
-#[cfg(test)]
-mod uplink_cfg_tests {
-    use super::config_decision;
-
-    #[test]
-    fn reuse_only_for_the_committed_effective_configuration() {
-        // Nothing committed, or a different key: replace with a fresh nonce.
-        assert_eq!(config_decision(&None, &None, "a", "K"), 1);
-        assert_eq!(
-            config_decision(&Some("a".into()), &Some("K".into()), "b", "K2"),
-            1
-        );
-        // Same effective configuration: reuse the sender.
-        assert_eq!(
-            config_decision(&Some("a".into()), &Some("K".into()), "a", "K"),
-            0
-        );
-        // Different configuration but the same key: replace while preserving the ChaCha nonce.
-        assert_eq!(
-            config_decision(&Some("a".into()), &Some("K".into()), "b", "K"),
-            2
-        );
     }
 }
 
@@ -525,6 +466,8 @@ mod tests {
     struct Source {
         reference: Option<echo::SharedReference>,
         retains: usize,
+        global_refs: usize,
+        fail_global: bool,
     }
     impl Source {
         fn new(value: i16, rate: i32) -> Box<Self> {
@@ -534,6 +477,8 @@ mod tests {
             Box::new(Self {
                 reference: Some(Arc::new(Mutex::new(reference))),
                 retains: 0,
+                global_refs: 0,
+                fail_global: false,
             })
         }
         fn object(&mut self) -> jobject {
@@ -572,7 +517,15 @@ mod tests {
             (a == b) as jboolean
         }
         unsafe extern "system" fn global(_: *mut JNIEnv, a: jobject) -> jobject {
+            let source = &mut *a.cast::<Source>();
+            if source.fail_global {
+                return null_mut();
+            }
+            source.global_refs += 1;
             a
+        }
+        unsafe extern "system" fn delete_global(_: *mut JNIEnv, a: jobject) {
+            (*a.cast::<Source>()).global_refs -= 1;
         }
         unsafe extern "system" fn delete(_: *mut JNIEnv, _: jobject) {}
         unsafe extern "system" fn ok(_: *mut JNIEnv) -> jboolean {
@@ -584,40 +537,52 @@ mod tests {
         functions.CallLongMethodA = Some(retain);
         functions.IsSameObject = Some(same);
         functions.NewGlobalRef = Some(global);
-        functions.DeleteGlobalRef = Some(delete);
+        functions.DeleteGlobalRef = Some(delete_global);
         functions.DeleteLocalRef = Some(delete);
         functions.ExceptionCheck = Some(ok);
         let mut env: JNIEnv = &functions;
-        let mut capture = super::super::tests::capture(16_000, 320);
+        let mut capture = Capture {
+            sender: Sender::new(&[0; 32], 100, &[127, 0, 0, 1], 0, 9, 0, 320, 0).unwrap(),
+            core: CaptureState::new(640, 16_000, 1),
+            source: null_mut(),
+        };
+        capture.core.record_read(0, -10_000_000, false, 0, 0);
         let mut first = Source::new(111, 16_000);
         let first_weak = Arc::downgrade(first.reference.as_ref().unwrap());
         unsafe {
             assert!(refresh(&mut env, &mut capture, first.object()));
         }
-        assert!(capture.process_echo(-30_000_000));
-        assert_eq!(capture.reference, vec![111; 320]);
+        assert!(capture.core.process_frame_echo(0));
         first.reference = None;
         unsafe {
             assert!(refresh(&mut env, &mut capture, first.object()));
         }
         assert_eq!(first.retains, 1);
-        assert!(capture.process_echo(-30_000_000));
-        assert_eq!(capture.reference, vec![111; 320]);
+        assert!(capture.core.process_frame_echo(0));
         assert!(first_weak.upgrade().is_some());
 
         let mut second = Source::new(222, 16_000);
+        second.fail_global = true;
+        unsafe {
+            assert!(!refresh(&mut env, &mut capture, second.object()));
+        }
+        assert!(first_weak.upgrade().is_some());
+        assert_eq!(first.global_refs, 1);
+        assert_eq!(second.global_refs, 0);
+        assert_eq!(Arc::strong_count(second.reference.as_ref().unwrap()), 1);
+        second.fail_global = false;
         unsafe {
             assert!(refresh(&mut env, &mut capture, second.object()));
         }
         assert!(first_weak.upgrade().is_none());
-        assert!(capture.process_echo(-30_000_000));
-        assert_eq!(capture.reference, vec![222; 320]);
+        assert_eq!(first.global_refs, 0);
+        assert_eq!(second.global_refs, 1);
+        assert!(capture.core.process_frame_echo(0));
         unsafe {
             assert!(refresh(&mut env, &mut capture, null_mut()));
         }
         assert_eq!(Arc::strong_count(second.reference.as_ref().unwrap()), 1);
-        assert!(capture.process_echo(-30_000_000));
-        assert_eq!(capture.reference, vec![0; 320]);
+        assert!(capture.core.process_frame_echo(0));
 
         let mut closed = Source::new(333, 16_000);
         closed.reference = None; // producer closed between source lookup and native retain
@@ -627,24 +592,28 @@ mod tests {
             }
         }
         assert_eq!(closed.retains, 2);
-        assert!(capture.echo.is_none() && capture.source.is_null());
-        assert!(capture.process_echo(-30_000_000));
-        assert_eq!(capture.reference, vec![0; 320]);
+        assert!(!capture.core.has_echo_reference() && capture.source.is_null());
+        assert!(capture.core.process_frame_echo(0));
 
         let mut recovered = Source::new(444, 16_000);
         unsafe {
             assert!(refresh(&mut env, &mut capture, recovered.object()));
         }
-        assert!(capture.process_echo(-30_000_000));
-        assert_eq!(capture.reference, vec![444; 320]);
+        assert!(capture.core.process_frame_echo(0));
         let mut incompatible = Source::new(555, 8_000);
         unsafe {
             assert!(refresh(&mut env, &mut capture, incompatible.object()));
         }
         assert_eq!(Arc::strong_count(recovered.reference.as_ref().unwrap()), 1);
-        assert!(!capture.process_echo(-30_000_000));
-        assert_eq!(capture.reference, vec![0; 320]);
-        drop(capture);
+        assert!(!capture.core.process_frame_echo(0));
+        unsafe {
+            Java_run_jianyun_coplay_media_NativeMicrophone_close(
+                &mut env,
+                null_mut(),
+                Box::into_raw(Box::new(capture)) as jlong,
+            );
+        }
+        assert_eq!(incompatible.global_refs, 0);
         assert_eq!(
             Arc::strong_count(incompatible.reference.as_ref().unwrap()),
             1

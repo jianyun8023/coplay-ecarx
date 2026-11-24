@@ -1,0 +1,310 @@
+//! Microphone UDP resources and uplink JNI. Counters and encoding remain in the core.
+use crate::media::audio::uplink::{
+    capture_recovery, voice_encoder, DatagramSink, Uplink, OPUS_FRAME_SAMPLES, OPUS_PACKET_BYTES,
+    OPUS_RESET_STATE_REQUEST,
+};
+use crate::platform::jvm::Env;
+use jni_sys::{jbyteArray, jclass, jint, jlong, jlongArray, JNIEnv};
+use libopus_sys::{opus_encode, opus_encoder_ctl, opus_encoder_destroy, OpusEncoder};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV6, UdpSocket};
+
+struct UdpDatagram {
+    socket: UdpSocket,
+    address: SocketAddr,
+}
+
+impl DatagramSink for UdpDatagram {
+    fn send(&mut self, packet: &[u8]) -> i32 {
+        match self.socket.send_to(packet, self.address) {
+            Ok(_) => 1,
+            Err(error) => -error.raw_os_error().unwrap_or(1),
+        }
+    }
+}
+
+/// The synchronized capture handle owns this resource pair. Drop the encoder before the socket.
+pub(super) struct Sender {
+    state: Box<Uplink>,
+    datagram: UdpDatagram,
+}
+
+impl Sender {
+    pub(super) fn new(
+        key: &[u8],
+        payload_type: i32,
+        address: &[u8],
+        scope_id: i32,
+        port: i32,
+        opus_bitrate: i32,
+        rtp_samples_per_packet: i32,
+        seed_nonce: u64,
+    ) -> Option<Self> {
+        if !(1..=65535).contains(&port) {
+            return None;
+        }
+        let (state, datagram) = Uplink::new(
+            key,
+            payload_type,
+            opus_bitrate,
+            rtp_samples_per_packet,
+            seed_nonce,
+            || {
+                let address = match address.len() {
+                    4 => SocketAddr::new(
+                        IpAddr::V4(Ipv4Addr::from(<[u8; 4]>::try_from(address).ok()?)),
+                        port as u16,
+                    ),
+                    16 => SocketAddr::V6(SocketAddrV6::new(
+                        Ipv6Addr::from(<[u8; 16]>::try_from(address).ok()?),
+                        port as u16,
+                        0,
+                        scope_id as u32,
+                    )),
+                    _ => return None,
+                };
+                let socket = UdpSocket::bind(if address.is_ipv4() {
+                    "0.0.0.0:0"
+                } else {
+                    "[::]:0"
+                })
+                .ok()?;
+                Some(UdpDatagram { socket, address })
+            },
+        )?;
+        Some(Self { state, datagram })
+    }
+
+    pub(super) fn nonce(&self) -> u64 {
+        self.state.nonce()
+    }
+
+    pub(super) fn send(&mut self, bytes: &[u8]) -> i32 {
+        self.state.send(bytes, &mut self.datagram)
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler_captureRecovery(
+    env: *mut JNIEnv,
+    _: jclass,
+    owner: jlongArray,
+    event: jint,
+    now: jlong,
+    timeout_ms: jlong,
+) -> jint {
+    let f = &**env;
+    let mut state = [0; 3];
+    (f.GetLongArrayRegion.unwrap())(env, owner, 0, 3, state.as_mut_ptr());
+    if (f.ExceptionCheck.unwrap())(env) != 0 {
+        return 0;
+    }
+    let result = capture_recovery(&mut state, event, now, timeout_ms);
+    (f.SetLongArrayRegion.unwrap())(env, owner, 0, 3, state.as_ptr());
+    result
+}
+
+/// A standalone 48 kHz mono VoIP encoder (Kotlin's `NativeOpusEncoder`); 0 when the bitrate is refused.
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_opusEncoderCreate(
+    _env: *mut JNIEnv,
+    _class: jclass,
+    bitrate: jint,
+) -> jlong {
+    voice_encoder(bitrate)
+        .map(|encoder| encoder as jlong)
+        .unwrap_or(0)
+}
+
+/// Encodes 960 samples of 16-bit little-endian PCM from `pcm` into `output`; the packet length, or
+/// a negative value on failure (the encoder is then reset).
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_opusEncode(
+    env: *mut JNIEnv,
+    _class: jclass,
+    handle: jlong,
+    pcm: jbyteArray,
+    output: jbyteArray,
+) -> jint {
+    let e = Env(env);
+    if handle == 0 {
+        return -1;
+    }
+    let encoder = handle as *mut OpusEncoder;
+    if e.array_len(pcm) != OPUS_FRAME_SAMPLES * 2 || e.array_len(output) < OPUS_PACKET_BYTES {
+        return -1;
+    }
+    let mut bytes = vec![0u8; OPUS_FRAME_SAMPLES * 2];
+    if !e.read_array(pcm, 0, &mut bytes) {
+        return -1;
+    }
+    let samples: Vec<i16> = bytes
+        .chunks_exact(2)
+        .map(|s| i16::from_le_bytes([s[0], s[1]]))
+        .collect();
+    let mut out = [0u8; OPUS_PACKET_BYTES];
+    let size = unsafe {
+        opus_encode(
+            encoder,
+            samples.as_ptr(),
+            OPUS_FRAME_SAMPLES as i32,
+            out.as_mut_ptr(),
+            OPUS_PACKET_BYTES as i32,
+        )
+    };
+    if size < 0 {
+        unsafe { opus_encoder_ctl(encoder, OPUS_RESET_STATE_REQUEST) };
+        return -1;
+    }
+    if e.write_array(output, 0, &out[..size as usize]) {
+        size as jint
+    } else {
+        -1
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_opusEncoderDestroy(
+    _env: *mut JNIEnv,
+    _class: jclass,
+    handle: jlong,
+) {
+    if handle != 0 {
+        unsafe { opus_encoder_destroy(handle as *mut OpusEncoder) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::media::audio::uplink::OPUS_RATE;
+    use libopus_sys::{opus_decode, opus_decoder_create, opus_decoder_destroy};
+
+    /// Decode one packet with the same static libopus the encoder links against.
+    unsafe fn decode_opus(packet: &[u8], pcm: &mut [i16]) -> i32 {
+        unsafe {
+            let mut error = 0;
+            let decoder = opus_decoder_create(OPUS_RATE, 1, &mut error);
+            if decoder.is_null() {
+                return -1;
+            }
+            let frames = opus_decode(
+                decoder,
+                packet.as_ptr(),
+                packet.len() as i32,
+                pcm.as_mut_ptr(),
+                pcm.len() as i32,
+                0,
+            );
+            opus_decoder_destroy(decoder);
+            frames
+        }
+    }
+
+    #[test]
+    fn the_jni_encoder_uses_the_kotlin_twenty_ms_frame_and_packet_contract() {
+        // Exercise the real JNI entry point with the same arrays NativeOpusEncoder allocates.
+        unsafe extern "system" fn array_len(_env: *mut JNIEnv, array: jni_sys::jarray) -> jint {
+            (*(array as *const Vec<u8>)).len() as jint
+        }
+        unsafe extern "system" fn read_array(
+            _env: *mut JNIEnv,
+            array: jbyteArray,
+            offset: jint,
+            length: jint,
+            out: *mut i8,
+        ) {
+            let bytes = &*(array as *const Vec<u8>);
+            std::ptr::copy_nonoverlapping(
+                bytes.as_ptr().add(offset as usize),
+                out as *mut u8,
+                length as usize,
+            );
+        }
+        unsafe extern "system" fn write_array(
+            _env: *mut JNIEnv,
+            array: jbyteArray,
+            offset: jint,
+            length: jint,
+            input: *const i8,
+        ) {
+            let bytes = &mut *(array as *mut Vec<u8>);
+            std::ptr::copy_nonoverlapping(
+                input as *const u8,
+                bytes.as_mut_ptr().add(offset as usize),
+                length as usize,
+            );
+        }
+        unsafe extern "system" fn exception_check(_env: *mut JNIEnv) -> jni_sys::jboolean {
+            0
+        }
+
+        unsafe {
+            let mut functions: jni_sys::JNINativeInterface_ = std::mem::zeroed();
+            functions.GetArrayLength = Some(array_len);
+            functions.GetByteArrayRegion = Some(read_array);
+            functions.SetByteArrayRegion = Some(write_array);
+            functions.ExceptionCheck = Some(exception_check);
+            let mut env = &functions as JNIEnv;
+            let class = std::ptr::null_mut();
+            for bitrate in [24_000, 48_000, 64_000, 96_000] {
+                let handle = Java_run_jianyun_coplay_airplay_NativeMedia_opusEncoderCreate(
+                    &mut env, class, bitrate,
+                );
+                assert_ne!(handle, 0);
+                let mut pcm: Vec<u8> = (0..960)
+                    .flat_map(|n| {
+                        let sample = ((n as f64 * 2.0 * std::f64::consts::PI * 300.0 / 48_000.0)
+                            .sin()
+                            * 8000.0) as i16;
+                        sample.to_le_bytes()
+                    })
+                    .collect();
+                let mut output = vec![0u8; 1275];
+                let input = &mut pcm as *mut Vec<u8> as jbyteArray;
+                let out = &mut output as *mut Vec<u8> as jbyteArray;
+                let first = Java_run_jianyun_coplay_airplay_NativeMedia_opusEncode(
+                    &mut env, class, handle, input, out,
+                );
+                let first_packet = output[..first.max(0) as usize].to_vec();
+                let invalid: Vec<_> = [0, 1918, 1922, 3840]
+                    .into_iter()
+                    .map(|length| {
+                        let mut bad = vec![0u8; length];
+                        Java_run_jianyun_coplay_airplay_NativeMedia_opusEncode(
+                            &mut env,
+                            class,
+                            handle,
+                            &mut bad as *mut Vec<u8> as jbyteArray,
+                            out,
+                        )
+                    })
+                    .collect();
+                let second = Java_run_jianyun_coplay_airplay_NativeMedia_opusEncode(
+                    &mut env, class, handle, input, out,
+                );
+                Java_run_jianyun_coplay_airplay_NativeMedia_opusEncoderDestroy(
+                    &mut env, class, handle,
+                );
+                assert!(
+                    (1..=1275).contains(&first),
+                    "20 ms / {bitrate} bps with Kotlin's 1275-byte output returned {first}"
+                );
+                assert_eq!(invalid, vec![-1; 4]);
+                assert!((1..=1275).contains(&second));
+                let mut decoded = [0i16; 960];
+                assert_eq!(decode_opus(&first_packet, &mut decoded), 960);
+                assert_eq!(decode_opus(&output[..second as usize], &mut decoded), 960);
+                assert!(decoded.iter().any(|&sample| sample != 0));
+            }
+            for bitrate in [0, -1] {
+                let handle = Java_run_jianyun_coplay_airplay_NativeMedia_opusEncoderCreate(
+                    &mut env, class, bitrate,
+                );
+                Java_run_jianyun_coplay_airplay_NativeMedia_opusEncoderDestroy(
+                    &mut env, class, handle,
+                );
+                assert_eq!(handle, 0);
+            }
+        }
+    }
+}

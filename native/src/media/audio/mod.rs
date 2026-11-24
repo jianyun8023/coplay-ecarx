@@ -4,7 +4,7 @@ pub mod aac;
 pub mod aaudio;
 pub mod buffered;
 pub mod buffered_state;
-mod capture;
+pub(crate) mod capture;
 pub mod clock_trim;
 pub(crate) mod echo;
 pub(crate) mod packetizer;

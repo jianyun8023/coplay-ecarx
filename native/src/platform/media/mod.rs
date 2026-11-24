@@ -3,6 +3,7 @@
 mod aac;
 mod aaudio;
 mod buffered;
+mod capture;
 mod clock_trim;
 mod echo;
 mod health;
@@ -16,3 +17,4 @@ mod renderer;
 mod route;
 mod routing;
 mod scheduler;
+mod uplink;

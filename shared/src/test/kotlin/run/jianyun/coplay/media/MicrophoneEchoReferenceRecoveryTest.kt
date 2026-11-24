@@ -8,6 +8,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -97,6 +98,31 @@ class MicrophoneEchoReferenceRecoveryTest {
         live.frames()
         assertTrue(field(live.uplink, "softwareEcho") as Boolean)
         live.assertSameRecorder()
+    }
+
+    @Test fun senderCloseWaitsForTheInFlightEchoCallbackAndSend() {
+        source.set(reference())
+        val live = startCapture()
+        val sender = field(live.uplink, "nativeSender") as NativeUplinkSender
+        val entered = CountDownLatch(1)
+        val closed = CountDownLatch(1)
+        val closer = Thread {
+            entered.countDown()
+            sender.close()
+            closed.countDown()
+        }
+        afterSnapshot = {
+            // feed owns the sender monitor while this callback is on the capture worker.
+            closer.start()
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertFalse(closed.await(50, TimeUnit.MILLISECONDS))
+        }
+        live.frames()
+        assertTrue(closed.await(5, TimeUnit.SECONDS))
+        closer.join(5_000)
+        assertFalse(closer.isAlive)
+        assertEquals(0L, sender.snapshotNonce())
+        live.close()
     }
 
     private fun startCapture() = Capture().also { capture = it; it.start(); snapshots.clear() }

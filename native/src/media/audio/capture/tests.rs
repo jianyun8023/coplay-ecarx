@@ -1,8 +1,7 @@
 use super::*;
 
-pub(super) fn capture(rate: i32, samples: usize) -> Capture {
+fn capture(rate: i32, samples: usize) -> Capture {
     Capture {
-        sender: Uplink::new(&[0; 32], 100, &[127, 0, 0, 1], 0, 9, 0, samples as i32, 0).unwrap(),
         frame: vec![0; samples * 2],
         filled: 0,
         rate,
@@ -11,7 +10,6 @@ pub(super) fn capture(rate: i32, samples: usize) -> Capture {
         speex: Speex::new(samples, rate),
         reference: vec![0; samples],
         echo: None,
-        source: std::ptr::null_mut(),
     }
 }
 
@@ -33,6 +31,35 @@ fn fragmented_reads_keep_exact_residue_until_the_next_complete_frame() {
     assert_eq!(frames, bytes[..1920]);
     assert_eq!(capture.filled, 17);
     assert_eq!(&capture.frame[..17], &bytes[1920..]);
+}
+
+#[test]
+fn echo_rebinding_reads_only_the_retained_ring_and_rejects_incompatible_rates() {
+    use std::sync::{Arc, Mutex};
+
+    let mut capture = Capture::new(640, 16_000, 1);
+    // The fallback clock subtracts 20 ms; the echo read adds the existing 30 ms lead.
+    capture.record_read(0, -10_000_000, false, 0, 0);
+    for value in [111i16, 222, 444] {
+        let mut ring = echo::EchoReference::new(16_000, 32_000);
+        let pcm: Vec<_> = (0..32_000).flat_map(|_| value.to_le_bytes()).collect();
+        ring.append(&pcm, 1, Some(16_000), 0);
+        let ring = Arc::new(Mutex::new(ring));
+        let weak = Arc::downgrade(&ring);
+        capture.rebind_echo(Some(ring));
+        assert!(capture.process_frame_echo(0));
+        assert_eq!(capture.reference, vec![value; 320]);
+        capture.rebind_echo(None);
+        assert!(weak.upgrade().is_none());
+        assert!(capture.process_frame_echo(0));
+        assert_eq!(capture.reference, vec![0; 320]);
+    }
+    capture.rebind_echo(Some(Arc::new(Mutex::new(echo::EchoReference::new(
+        8_000, 320,
+    )))));
+    assert!(!capture.process_frame_echo(0));
+    assert!(!capture.enable_echo());
+    assert_eq!(capture.reference, vec![0; 320]);
 }
 
 #[test]

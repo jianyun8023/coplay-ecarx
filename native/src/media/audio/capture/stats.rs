@@ -1,10 +1,10 @@
 //! Opaque GC-value diagnostics state; no PCM or endpoint data survives a level scan.
-pub(super) const SLOTS: usize = 18;
+pub(crate) const SLOTS: usize = 18;
 pub(super) const SILENT: i64 = i64::MIN + 1;
-pub(super) struct Stats(pub [i64; SLOTS]);
+pub(crate) struct Stats(pub(crate) [i64; SLOTS]);
 
 impl Stats {
-    pub fn new(now: i64) -> Self {
+    pub(crate) fn new(now: i64) -> Self {
         let mut result = Self([0; SLOTS]);
         result.0[0] = now;
         result.0[1] = now;
@@ -12,7 +12,7 @@ impl Stats {
         result
     }
 
-    pub fn event(&mut self, event: i32, value: i64, extra: i64, now: i64) {
+    pub(crate) fn event(&mut self, event: i32, value: i64, extra: i64, now: i64) {
         let s = &mut self.0;
         match event {
             0 => s[1] = now,
@@ -49,7 +49,7 @@ impl Stats {
         }
     }
 
-    pub fn level(&mut self, pcm: &[u8]) {
+    pub(crate) fn level(&mut self, pcm: &[u8]) {
         let s = &mut self.0;
         let mut squares = f64::from_bits(s[15] as u64);
         for pair in pcm.chunks_exact(2) {
@@ -67,7 +67,7 @@ impl Stats {
         s[15] = squares.to_bits() as i64;
     }
 
-    pub fn snapshot(&mut self, now: i64, ended: bool) -> Option<[i64; 15]> {
+    pub(crate) fn snapshot(&mut self, now: i64, ended: bool) -> Option<[i64; 15]> {
         if !ended && now.wrapping_sub(self.0[0]) < 5_000_000_000 {
             return None;
         }
@@ -105,7 +105,7 @@ impl Stats {
     }
 }
 
-pub(super) fn peak_dbfs(peak: i64) -> i64 {
+pub(crate) fn peak_dbfs(peak: i64) -> i64 {
     if peak <= 0 {
         SILENT
     } else {
