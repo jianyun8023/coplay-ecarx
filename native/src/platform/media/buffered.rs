@@ -6,7 +6,7 @@ use crate::media::audio::buffered::{frame_length, open_packet, OpenedFrame};
 use crate::media::audio::buffered_state::BufferedAudio;
 #[cfg(any(target_os = "android", target_os = "linux"))]
 use crate::media::audio::queue::AudioPacket;
-use crate::media::packet::{self, shared_pool};
+use crate::media::packet::{self, shared_pool, Packet, PacketHandle};
 use crate::platform::jvm::Env;
 use crate::platform::protocols::bplist;
 #[cfg(any(target_os = "android", target_os = "linux"))]
@@ -183,7 +183,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
         packet::release(packet);
         return 0;
     }
-    packet
+    packet.0 as jlong
 }
 
 #[no_mangle]
@@ -415,7 +415,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
     _class: jclass,
     handle: jlong,
 ) -> jint {
-    packet::size(handle) as jint
+    packet::size(PacketHandle(handle as *mut Packet)) as jint
 }
 
 /// A pooled packet holding a copy of `length` bytes of `bytes`, for a Kotlin receiver's packet that
@@ -442,7 +442,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
         return 0;
     }
     packet.set_len(length);
-    packet.into_handle()
+    packet.into_handle().0 as jlong
 }
 
 #[no_mangle]

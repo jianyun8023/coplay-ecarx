@@ -229,7 +229,14 @@ fn receive(
                 Event::Packet(packet) => {
                     let size = packet.size();
                     let sample = packet.sample;
-                    callbacks.packet(env, packet.into_handle(), size, 0, sample as i64, arrival);
+                    callbacks.packet(
+                        env,
+                        packet.into_handle().0 as jlong,
+                        size,
+                        0,
+                        sample as i64,
+                        arrival,
+                    );
                 }
                 Event::Queue(event) => callbacks.audio_queue_event(env, event),
             });
@@ -353,7 +360,7 @@ fn receive_video(
                 #[cfg(not(target_os = "android"))]
                 let delivered = false;
                 if !delivered {
-                    callbacks.packet(env, handle, size, flags, sender, arrival);
+                    callbacks.packet(env, handle.0 as jlong, size, flags, sender, arrival);
                 }
             }
             VideoEvent::Configuration(bytes) => callbacks.config(env, bytes),

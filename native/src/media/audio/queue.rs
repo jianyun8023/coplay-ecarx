@@ -1,10 +1,10 @@
 //! Compressed audio ownership, sustained RTP backlog recovery and arrival-weighted clock input.
-use crate::media::packet;
+use crate::media::packet::{self, PacketHandle};
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
 pub struct AudioPacket {
-    pub handle: i64,
+    pub(crate) handle: PacketHandle,
     pub sample: u32,
     pub arrived_ns: i64,
 }
@@ -13,13 +13,13 @@ impl AudioPacket {
     pub fn size(&self) -> usize {
         unsafe { packet::size(self.handle) }
     }
-    pub fn share(&self) -> i64 {
+    pub(crate) fn share(&self) -> PacketHandle {
         unsafe {
             packet::retain(self.handle);
         }
         self.handle
     }
-    pub fn into_handle(self) -> i64 {
+    pub(crate) fn into_handle(self) -> PacketHandle {
         let handle = self.handle;
         std::mem::forget(self);
         handle

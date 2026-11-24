@@ -2,7 +2,7 @@
 //! owner with its codec resources and supplies clock observations at the original call sites.
 
 use super::codec_actions::{Action, Outcome};
-use crate::media::packet;
+use crate::media::packet::{self, PacketHandle};
 use crate::media::stats::VideoInputStats;
 use crate::media::video::annexb::{FLAG_ANNEX_B, FLAG_RANDOM_ACCESS_H264, FLAG_RANDOM_ACCESS_H265};
 use crate::media::video::flow::{
@@ -58,7 +58,7 @@ const TOUCH_STALL_KEYFRAME_NS: i64 = 1_500_000_000;
 const DECODE_SAMPLES: usize = 1024;
 
 struct Frame {
-    handle: i64,
+    handle: PacketHandle,
     size: usize,
     flags: i32,
     received_ns: i64,
@@ -610,7 +610,7 @@ impl State {
         &mut self,
         has_codec: bool,
         counters: &Counters,
-        frame: i64,
+        frame: PacketHandle,
         size: usize,
         flags: i32,
         now: i64,
@@ -726,7 +726,11 @@ impl<T> Route<T> {
     }
 
     /// Returns false without consuming the packet when the host must handle it.
-    pub(crate) unsafe fn deliver(&self, frame: i64, mut submit: impl FnMut(&T, i64)) -> bool {
+    pub(crate) unsafe fn deliver(
+        &self,
+        frame: PacketHandle,
+        mut submit: impl FnMut(&T, PacketHandle),
+    ) -> bool {
         let targets = self.0.lock().unwrap();
         let Some(targets) = targets.as_ref() else {
             return false;
@@ -757,7 +761,7 @@ mod tests {
         fn feed(
             &mut self,
             index: usize,
-            _: i64,
+            _: PacketHandle,
             _: usize,
             presentation_us: i64,
         ) -> Result<bool, String> {
@@ -774,12 +778,12 @@ mod tests {
             Ok(())
         }
 
-        fn release_packet(&mut self, handle: i64) {
+        fn release_packet(&mut self, handle: PacketHandle) {
             unsafe { packet::release(handle) };
         }
     }
 
-    fn frame(pool: &Arc<Pool>) -> i64 {
+    fn frame(pool: &Arc<Pool>) -> PacketHandle {
         let bytes = [0, 0, 0, 1, 0x65, 1];
         let mut packet = pool.take(bytes.len());
         unsafe {

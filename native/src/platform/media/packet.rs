@@ -1,4 +1,4 @@
-use crate::media::packet::{bytes, release, retain};
+use crate::media::packet::{bytes, release, retain, Packet, PacketHandle};
 use crate::platform::jvm::Env;
 use jni_sys::{jbyteArray, jclass, jint, jlong, jobject, JNIEnv};
 
@@ -8,7 +8,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
     _class: jclass,
     handle: jlong,
 ) {
-    retain(handle);
+    retain(PacketHandle(handle as *mut Packet));
 }
 
 #[no_mangle]
@@ -17,7 +17,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
     _class: jclass,
     handle: jlong,
 ) {
-    release(handle);
+    release(PacketHandle(handle as *mut Packet));
 }
 
 /// Copies `length` bytes from `offset` into the direct buffer `target` at `position`.
@@ -35,7 +35,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
     if handle == 0 || offset < 0 || length < 0 || position < 0 {
         return -1;
     }
-    let source = bytes(handle);
+    let source = bytes(PacketHandle(handle as *mut Packet));
     let (offset, length, position) = (offset as usize, length as usize, position as usize);
     if offset > source.len() || length > source.len() - offset {
         return -1;
@@ -64,7 +64,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
     if handle == 0 || offset < 0 || length < 0 || out_offset < 0 {
         return 0;
     }
-    let source = bytes(handle);
+    let source = bytes(PacketHandle(handle as *mut Packet));
     let (offset, length) = (offset as usize, length as usize);
     if offset > source.len() || length > source.len() - offset {
         return 0;

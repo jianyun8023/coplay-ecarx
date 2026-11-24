@@ -1,10 +1,12 @@
 //! Execution results, not planned output, determine render success. This small adapter boundary is
 //! host-testable without linking Android's codec libraries.
 
+use crate::media::packet::PacketHandle;
+
 pub(crate) enum Action {
     Feed {
         index: usize,
-        handle: i64,
+        handle: PacketHandle,
         size: usize,
         presentation_us: i64,
     },
@@ -22,13 +24,13 @@ pub(crate) trait CodecIo {
     fn feed(
         &mut self,
         index: usize,
-        handle: i64,
+        handle: PacketHandle,
         size: usize,
         presentation_us: i64,
     ) -> Result<bool, String>;
     fn output(&mut self, index: usize, render: bool) -> Result<(), String>;
     fn rendered(&mut self) {}
-    fn release_packet(&mut self, handle: i64);
+    fn release_packet(&mut self, handle: PacketHandle);
 }
 
 #[derive(Default)]
@@ -80,7 +82,7 @@ mod tests {
     #[derive(Default)]
     struct FakeCodec {
         calls: Vec<String>,
-        released: Vec<i64>,
+        released: Vec<PacketHandle>,
         fail_at: Option<usize>,
         oversized: bool,
         rendered_at_calls: Vec<usize>,
@@ -96,24 +98,30 @@ mod tests {
         }
     }
     impl CodecIo for FakeCodec {
-        fn feed(&mut self, index: usize, _: i64, _: usize, _: i64) -> Result<bool, String> {
+        fn feed(
+            &mut self,
+            index: usize,
+            _: PacketHandle,
+            _: usize,
+            _: i64,
+        ) -> Result<bool, String> {
             self.call(format!("feed:{index}"))?;
             Ok(self.oversized)
         }
         fn output(&mut self, index: usize, render: bool) -> Result<(), String> {
             self.call(format!("output:{index}:{render}"))
         }
-        fn release_packet(&mut self, handle: i64) {
+        fn release_packet(&mut self, handle: PacketHandle) {
             self.released.push(handle);
         }
         fn rendered(&mut self) {
             self.rendered_at_calls.push(self.calls.len());
         }
     }
-    fn feed(handle: i64) -> Action {
+    fn feed(id: usize) -> Action {
         Action::Feed {
             index: 0,
-            handle,
+            handle: PacketHandle(id as *mut _),
             size: 32,
             presentation_us: 1,
         }
@@ -144,7 +152,10 @@ mod tests {
         };
         let result = execute(&mut codec, vec![feed(10), feed(11), render()]);
         assert_eq!(codec.calls, ["feed:0"]);
-        assert_eq!(codec.released, [10, 11]);
+        assert_eq!(
+            codec.released,
+            [PacketHandle(10 as *mut _), PacketHandle(11 as *mut _)]
+        );
         assert!(result.failure.is_some());
         assert!(result.rendered.is_empty());
     }
@@ -159,7 +170,7 @@ mod tests {
         assert!(result.failure.is_some());
         assert!(result.rendered.is_empty());
         assert_eq!(codec.calls.len(), 1);
-        assert_eq!(codec.released, [12]);
+        assert_eq!(codec.released, [PacketHandle(12 as *mut _)]);
     }
 
     #[test]
@@ -198,6 +209,9 @@ mod tests {
         assert!(result.oversized);
         assert!(result.failure.is_none());
         assert_eq!(codec.calls.len(), 1);
-        assert_eq!(codec.released, [10, 11]);
+        assert_eq!(
+            codec.released,
+            [PacketHandle(10 as *mut _), PacketHandle(11 as *mut _)]
+        );
     }
 }

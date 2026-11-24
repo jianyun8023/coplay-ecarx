@@ -2,7 +2,7 @@
 use crate::media::audio::renderer::{
     DecodePlan, InputAction, InputPump, Renderer, INPUT_TIMEOUT_US,
 };
-use crate::media::packet;
+use crate::media::packet::{self, Packet, PacketHandle};
 use jni_sys::*;
 use std::ffi::CStr;
 use std::ptr::{null, null_mut};
@@ -110,7 +110,7 @@ unsafe fn write_input(
     if packet == 0 || offset < 0 || length < 0 || position < 0 {
         return -1;
     }
-    let source = crate::media::packet::bytes(packet);
+    let source = packet::bytes(PacketHandle(packet as *mut Packet));
     let (offset, length, position) = (offset as usize, length as usize, position as usize);
     let Some(payload) = source.get(offset..offset + length) else {
         return -1;
@@ -505,7 +505,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmFee
         if matches!(plan.decoder, DecodePlan::Native { opus: true }) {
             event(2, 0)?;
         }
-        let Some(payload) = packet::bytes(packet).get(12..12 + length as usize) else {
+        let Some(payload) =
+            packet::bytes(PacketHandle(packet as *mut Packet)).get(12..12 + length as usize)
+        else {
             return Some(());
         };
         let bytes = renderer(handle).decode(payload);

@@ -11,7 +11,7 @@
 //! backlog, pacing, and the counters. It asks Kotlin for a decoder, a keyframe or a rebuild through
 //! events, which a per-pipe thread delivers, so MediaCodec's own callback thread never calls Java.
 
-use crate::media::packet;
+use crate::media::packet::{self, Packet, PacketHandle};
 use crate::media::video::codec_actions::{execute, CodecIo};
 use crate::media::video::flow::touch_latency;
 use crate::media::video::vpipe::{Counters, Event, EventKind, Output, Plan, Route, State};
@@ -193,7 +193,7 @@ impl CodecIo for NdkCodec {
     fn feed(
         &mut self,
         index: usize,
-        handle: jlong,
+        handle: PacketHandle,
         size: usize,
         presentation_us: i64,
     ) -> Result<bool, String> {
@@ -231,7 +231,7 @@ impl CodecIo for NdkCodec {
         }
     }
 
-    fn release_packet(&mut self, handle: jlong) {
+    fn release_packet(&mut self, handle: PacketHandle) {
         unsafe { packet::release(handle) };
     }
 
@@ -830,6 +830,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSu
     sender_nanos: jlong,
     arrival_nanos: jlong,
 ) {
+    let frame = PacketHandle(frame as *mut Packet);
     if size < 0 || size as usize > packet::size(frame) {
         packet::release(frame);
         return;
@@ -846,7 +847,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSu
 
 pub(super) unsafe fn submit(
     pipe: &Pipe,
-    frame: jlong,
+    frame: PacketHandle,
     size: usize,
     flags: i32,
     _sender_nanos: i64,

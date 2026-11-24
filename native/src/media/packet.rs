@@ -2,7 +2,6 @@
 //! (`NativePacket`); every owner releases its reference once, and the last release returns the
 //! buffer to its pool. Kotlin never sees the bytes on the heap unless it asks for a copy.
 
-use jni_sys::jlong;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -24,6 +23,16 @@ pub struct Packet {
     refs: AtomicU32,
     pool: Arc<Pool>,
 }
+
+/// A packet address, with the existing explicit retain/release ownership contract.
+/// Copying this value does not retain the packet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PacketHandle(pub(crate) *mut Packet);
+
+// SAFETY: Published packet bytes are immutable, references are atomic, and pool reuse is locked.
+// Each reader must keep a live reference until it finishes, as required by the unsafe accessors.
+unsafe impl Send for PacketHandle {}
+unsafe impl Sync for PacketHandle {}
 
 impl Pool {
     pub fn new() -> Arc<Pool> {
@@ -114,8 +123,8 @@ impl Packet {
     }
 
     /// Gives up ownership; Kotlin releases the handle.
-    pub fn into_handle(self: Box<Self>) -> jlong {
-        Box::into_raw(self) as jlong
+    pub(crate) fn into_handle(self: Box<Self>) -> PacketHandle {
+        PacketHandle(Box::into_raw(self))
     }
 
     /// Returns the packet to its pool without handing it out.
@@ -125,18 +134,18 @@ impl Packet {
     }
 }
 
-unsafe fn packet<'a>(handle: jlong) -> &'a Packet {
-    &*(handle as *const Packet)
+unsafe fn packet<'a>(handle: PacketHandle) -> &'a Packet {
+    &*handle.0
 }
 
 /// Drops one reference; the last one returns the buffer to its pool.
-pub unsafe fn release(handle: jlong) {
-    if handle == 0 {
+pub(crate) unsafe fn release(handle: PacketHandle) {
+    if handle.0.is_null() {
         return;
     }
     let shared = packet(handle);
     if shared.refs.fetch_sub(1, Ordering::AcqRel) == 1 {
-        Box::from_raw(handle as *mut Packet).recycle();
+        Box::from_raw(handle.0).recycle();
     }
 }
 
@@ -147,8 +156,8 @@ pub fn shared_pool() -> &'static Arc<Pool> {
     BUFFERED_POOL.get_or_init(Pool::new)
 }
 
-pub unsafe fn retain(handle: jlong) {
-    if handle != 0 {
+pub(crate) unsafe fn retain(handle: PacketHandle) {
+    if !handle.0.is_null() {
         packet(handle).refs.fetch_add(1, Ordering::Relaxed);
     }
 }
@@ -162,7 +171,10 @@ mod tests {
         let pool = Pool::new();
         let mut first = pool.take(64);
         let address = first.spare();
-        unsafe { first.set_len(3) };
+        unsafe {
+            std::ptr::copy_nonoverlapping([1, 2, 3].as_ptr(), first.spare(), 3);
+            first.set_len(3);
+        }
         let handle = first.into_handle();
         unsafe {
             retain(handle);
@@ -174,7 +186,8 @@ mod tests {
         let mut again = pool.take(16);
         assert_eq!(again.spare(), address);
         assert_eq!(again.len(), 0);
-        again.recycle();
+        unsafe { release(again.into_handle()) };
+        assert_eq!(pool.outstanding(), 0);
     }
 
     #[test]
@@ -183,10 +196,80 @@ mod tests {
         pool.take(MAX_KEPT_CAPACITY + 1).recycle();
         assert!(pool.free.lock().unwrap().is_empty());
     }
+
+    #[test]
+    fn null_handle_retains_and_releases_are_noops_and_size_is_zero() {
+        let handle = PacketHandle(std::ptr::null_mut());
+        unsafe {
+            retain(handle);
+            release(handle);
+            assert_eq!(size(handle), 0);
+        }
+    }
+
+    #[test]
+    fn handles_preserve_truncated_bytes_and_length_without_growing() {
+        let pool = Pool::new();
+        let mut packet = pool.take(8);
+        unsafe {
+            std::ptr::copy_nonoverlapping([1, 2, 3, 4].as_ptr(), packet.spare(), 4);
+            packet.set_len(4);
+        }
+        packet.truncate(2);
+        packet.truncate(8);
+        assert_eq!(packet.len(), 2);
+        let handle = packet.into_handle();
+        unsafe {
+            assert_eq!(size(handle), 2);
+            assert_eq!(bytes(handle), [1, 2]);
+            release(handle);
+        }
+        assert_eq!(pool.outstanding(), 0);
+    }
+
+    #[test]
+    fn releasing_a_full_pool_keeps_only_its_reuse_budget() {
+        let pool = Pool::new();
+        let handles: Vec<_> = (0..MAX_FREE + 1)
+            .map(|_| pool.take(8).into_handle())
+            .collect();
+        assert_eq!(pool.outstanding(), MAX_FREE + 1);
+        for handle in handles {
+            unsafe { release(handle) };
+        }
+        assert_eq!(pool.outstanding(), 0);
+        assert_eq!(pool.free.lock().unwrap().len(), MAX_FREE);
+    }
+
+    #[test]
+    fn retained_handles_can_be_read_and_released_on_other_threads() {
+        let pool = Pool::new();
+        let mut packet = pool.take(4);
+        unsafe {
+            std::ptr::copy_nonoverlapping([1, 2, 3, 4].as_ptr(), packet.spare(), 4);
+            packet.set_len(4);
+        }
+        let handle = packet.into_handle();
+        let workers: Vec<_> = (0..8)
+            .map(|_| {
+                unsafe { retain(handle) };
+                std::thread::spawn(move || unsafe {
+                    assert_eq!(bytes(handle), [1, 2, 3, 4]);
+                    release(handle);
+                })
+            })
+            .collect();
+        for worker in workers {
+            worker.join().unwrap();
+        }
+        assert_eq!(pool.outstanding(), 1);
+        unsafe { release(handle) };
+        assert_eq!(pool.outstanding(), 0);
+    }
 }
 
-pub unsafe fn size(handle: jlong) -> usize {
-    if handle == 0 {
+pub(crate) unsafe fn size(handle: PacketHandle) -> usize {
+    if handle.0.is_null() {
         0
     } else {
         packet(handle).len()
@@ -194,6 +277,6 @@ pub unsafe fn size(handle: jlong) -> usize {
 }
 
 /// The bytes behind a live handle; the caller keeps its reference for as long as it reads them.
-pub unsafe fn bytes<'a>(handle: jlong) -> &'a [u8] {
+pub(crate) unsafe fn bytes<'a>(handle: PacketHandle) -> &'a [u8] {
     packet(handle).bytes()
 }

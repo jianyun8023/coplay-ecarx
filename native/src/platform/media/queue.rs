@@ -1,5 +1,6 @@
 //! JNI queue handles and Java array publication; queue state stays in the audio owner.
 use crate::media::audio::queue::{AudioPacket, QueueOwner};
+use crate::media::packet::{Packet, PacketHandle};
 use crate::platform::jvm::Env;
 use jni_sys::{jboolean, jclass, jint, jlong, jlongArray, JNIEnv};
 
@@ -60,7 +61,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQ
         return 0;
     }
     let packet = AudioPacket {
-        handle: packet,
+        handle: PacketHandle(packet as *mut Packet),
         sample: sample as u32,
         arrived_ns,
     };
@@ -94,7 +95,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQ
     if ((**env).ExceptionCheck.unwrap())(env) != 0 {
         return 0;
     }
-    packet.into_handle()
+    packet.into_handle().0 as jlong
 }
 
 #[no_mangle]

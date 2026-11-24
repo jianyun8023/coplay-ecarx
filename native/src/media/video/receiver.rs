@@ -1,7 +1,7 @@
 //! Screen framing, authenticated frame counters and Annex B delivery. The platform performs
 //! socket reads and consumes events synchronously, preserving configuration/frame ordering.
 
-use crate::media::packet::Packet;
+use crate::media::packet::{Packet, PacketHandle};
 use crate::media::stats::{Clock, ReceiveStats};
 use crate::media::video::annexb;
 use crate::protocols::crypto::{counter_nonce, StreamKey, TAG_LEN};
@@ -24,7 +24,7 @@ pub(crate) enum Event<'a> {
         message: &'a str,
     },
     Frame {
-        handle: i64,
+        handle: PacketHandle,
         size: usize,
         flags: i32,
         sender: i64,

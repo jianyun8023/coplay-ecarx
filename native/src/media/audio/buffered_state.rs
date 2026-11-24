@@ -2,6 +2,7 @@
 //! callbacks; no core mutex is held while calling the platform (callbacks can pause/close).
 
 use crate::media::audio::queue::AudioPacket;
+use crate::media::packet::PacketHandle;
 use std::collections::VecDeque;
 pub(crate) mod engine;
 
@@ -246,7 +247,7 @@ impl BufferedAudio {
         }
     }
 
-    pub(crate) fn next(&mut self, now_ns: i64) -> Option<(i64, u32, bool, i64)> {
+    pub(crate) fn next(&mut self, now_ns: i64) -> Option<(PacketHandle, u32, bool, i64)> {
         if let Some(position) = self.position(now_ns) {
             while self.fed.front().is_some_and(|packet| {
                 let end = packet.sample.wrapping_add(SAMPLES_PER_FRAME as u32);
