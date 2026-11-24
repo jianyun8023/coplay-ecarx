@@ -1,4 +1,4 @@
-use super::{Offer, Queue, WORDS};
+use crate::protocols::iap_stream_queue::{Offer, Queue, WORDS};
 use jni_sys::{jboolean, jbyteArray, jclass, jint, jintArray, jobject, jobjectArray, JNIEnv};
 use std::ptr::null_mut;
 struct Env(*mut JNIEnv);

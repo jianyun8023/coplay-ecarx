@@ -2,27 +2,26 @@
 //! addressed only by this module; no heap handle survives close while pending data drains.
 //! LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b iap_tunnel.rs hands bytes to a Tokio
 //! channel instead of this repository's 1MiB blocking stream policy; no implementation copied.
-mod jni;
 
-const WORDS: usize = 4;
+pub(crate) const WORDS: usize = 4;
 const MAX_PENDING: usize = 1_048_576;
 const CLOSED: i32 = 1;
 const FAILED: i32 = 2;
 #[derive(Default, Debug)]
-struct Queue {
-    head: usize,
-    count: usize,
+pub(crate) struct Queue {
+    pub(crate) head: usize,
+    pub(crate) count: usize,
     bytes: usize,
-    flags: i32,
+    pub(crate) flags: i32,
 }
 #[derive(Debug, PartialEq)]
-enum Offer {
+pub(crate) enum Offer {
     Ignored,
     Limit,
     Store { grow: bool, slot: usize },
 }
 impl Queue {
-    fn decode(w: [i32; WORDS]) -> Self {
+    pub(crate) fn decode(w: [i32; WORDS]) -> Self {
         Self {
             head: w[0] as usize,
             count: w[1] as usize,
@@ -30,7 +29,7 @@ impl Queue {
             flags: w[3],
         }
     }
-    fn encode(&self) -> [i32; WORDS] {
+    pub(crate) fn encode(&self) -> [i32; WORDS] {
         [
             self.head as i32,
             self.count as i32,
@@ -38,7 +37,7 @@ impl Queue {
             self.flags,
         ]
     }
-    fn offer(&mut self, size: usize, capacity: usize) -> Offer {
+    pub(crate) fn offer(&mut self, size: usize, capacity: usize) -> Offer {
         if size == 0 || self.flags != 0 {
             return Offer::Ignored;
         }
@@ -56,31 +55,31 @@ impl Queue {
             },
         }
     }
-    fn pushed(&mut self, size: usize, grown: bool) {
+    pub(crate) fn pushed(&mut self, size: usize, grown: bool) {
         if grown {
             self.head = 0
         }
         self.count += 1;
         self.bytes += size;
     }
-    fn popped(&mut self, size: usize, capacity: usize) {
+    pub(crate) fn popped(&mut self, size: usize, capacity: usize) {
         self.head = (self.head + 1) % capacity;
         self.count -= 1;
         self.bytes -= size;
     }
-    fn prepend_tail(&mut self, size: usize, capacity: usize) {
+    pub(crate) fn prepend_tail(&mut self, size: usize, capacity: usize) {
         self.head = (self.head + capacity - 1) % capacity;
         self.count += 1;
         self.bytes += size;
     }
-    fn fail(&mut self) -> bool {
+    pub(crate) fn fail(&mut self) -> bool {
         if self.flags != 0 {
             return false;
         }
         self.flags |= FAILED;
         true
     }
-    fn close(&mut self) -> bool {
+    pub(crate) fn close(&mut self) -> bool {
         if self.flags & CLOSED != 0 {
             return false;
         }

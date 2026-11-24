@@ -95,7 +95,7 @@ mod tests {
 use jni_sys::{jbyteArray, jclass, jint, jintArray, jobjectArray, jvalue, JNIEnv};
 use std::ptr::null_mut;
 
-pub(super) unsafe fn throw(env: *mut JNIEnv, class: &str, message: &str) {
+pub(crate) unsafe fn throw(env: *mut JNIEnv, class: &str, message: &str) {
     let f = &**env;
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         return;
@@ -224,7 +224,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_iap2_wire_NativeIap2Body_v
     result
 }
 
-pub(super) unsafe fn read_bytes(env: *mut JNIEnv, array: jbyteArray) -> Option<Vec<u8>> {
+pub(crate) unsafe fn read_bytes(env: *mut JNIEnv, array: jbyteArray) -> Option<Vec<u8>> {
     if array.is_null() {
         return Some(Vec::new());
     }
@@ -239,7 +239,7 @@ pub(super) unsafe fn read_bytes(env: *mut JNIEnv, array: jbyteArray) -> Option<V
     }
 }
 
-pub(super) unsafe fn byte_array(env: *mut JNIEnv, bytes: &[u8]) -> jbyteArray {
+pub(crate) unsafe fn byte_array(env: *mut JNIEnv, bytes: &[u8]) -> jbyteArray {
     let f = &**env;
     let array = (f.NewByteArray.unwrap())(env, bytes.len() as jint);
     if array.is_null() {

@@ -1,4 +1,4 @@
-use super::{Receiver, WORDS};
+use crate::protocols::iap2_file_transfer::{Receiver, WORDS};
 use jni_sys::{jbyteArray, jclass, jint, jintArray, jobject, jobjectArray, JNIEnv};
 use std::ptr::null_mut;
 

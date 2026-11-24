@@ -1,5 +1,4 @@
 //! iAP2 link state, framing, bounded queues and retransmission timers. The host owns stream I/O.
-mod jni;
 
 use std::collections::VecDeque;
 

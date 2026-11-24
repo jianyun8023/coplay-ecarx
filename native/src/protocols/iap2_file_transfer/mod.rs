@@ -1,31 +1,30 @@
 //! iAP2 v2 artwork transfer owner; Android retains only opaque GC buffers and the UI callback.
 //! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b iap2-link/lib.rs:
 //! its link emits raw session-12 FileTransfer events. No receiver or golden transcript is copied.
-mod jni;
 
 const MAX_PENDING: usize = 4;
-const WORDS: usize = 2 + MAX_PENDING * 4;
-struct Entry {
+pub(crate) const WORDS: usize = 2 + MAX_PENDING * 4;
+pub(crate) struct Entry {
     id: u8,
     expected: usize,
     written: usize,
     slot: usize,
 }
-struct Receiver {
-    maximum: usize,
-    entries: Vec<Entry>,
+pub(crate) struct Receiver {
+    pub(crate) maximum: usize,
+    pub(crate) entries: Vec<Entry>,
 }
 #[derive(Default)]
-struct Outcome {
-    replies: Vec<[u8; 2]>,
+pub(crate) struct Outcome {
+    pub(crate) replies: Vec<[u8; 2]>,
     // None means no UI update; Some(id,None) clears artwork; Some(id,slot) transfers a buffer.
-    completed: Option<(u8, Option<usize>)>,
-    retired: Vec<usize>,
-    allocate: Option<(usize, usize)>,
-    append: Option<(usize, usize, usize)>,
+    pub(crate) completed: Option<(u8, Option<usize>)>,
+    pub(crate) retired: Vec<usize>,
+    pub(crate) allocate: Option<(usize, usize)>,
+    pub(crate) append: Option<(usize, usize, usize)>,
 }
 impl Receiver {
-    fn decode(words: &[i32]) -> Self {
+    pub(crate) fn decode(words: &[i32]) -> Self {
         Self {
             maximum: words[0] as usize,
             entries: (0..words[1] as usize)
@@ -41,7 +40,7 @@ impl Receiver {
                 .collect(),
         }
     }
-    fn encode(&self) -> [i32; WORDS] {
+    pub(crate) fn encode(&self) -> [i32; WORDS] {
         let mut words = [0; WORDS];
         words[0] = self.maximum as i32;
         words[1] = self.entries.len() as i32;
@@ -61,7 +60,7 @@ impl Receiver {
         out.retired.push(entry.slot);
         entry
     }
-    fn accept(&mut self, header: &[u8], length: usize) -> Outcome {
+    pub(crate) fn accept(&mut self, header: &[u8], length: usize) -> Outcome {
         let mut out = Outcome::default();
         if length < 2 {
             return out;
