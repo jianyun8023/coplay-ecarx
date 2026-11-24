@@ -100,7 +100,8 @@ object NcmDataPathBoundary {
     var nativeStarts = true
     var listenerFailure: IOException? = null
     val calls = mutableListOf<String>()
-    fun reset() { nativeStarts = true; listenerFailure = null; calls.clear() }
+    var bind: (() -> ServerSocket)? = null
+    fun reset() { bind = null; nativeStarts = true; listenerFailure = null; calls.clear() }
 }
 
 @Implements(VpnService.Builder::class)
@@ -132,6 +133,7 @@ class NcmDataPathUsbShadow {
 class NcmDataPathListenerShadow {
     @Implementation fun bind(address: InetAddress, preferredPort: Int, fallbackPorts: Iterable<Int>,
         onFallback: (Int, Int) -> Unit): ServerSocket {
+        NcmDataPathBoundary.bind?.let { return it() }
         NcmDataPathBoundary.calls += "listener"
         NcmDataPathBoundary.listenerFailure?.let { throw it }
         return ServerSocket(0, 1, InetAddress.getLoopbackAddress())

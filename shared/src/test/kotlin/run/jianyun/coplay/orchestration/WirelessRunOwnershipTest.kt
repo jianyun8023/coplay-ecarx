@@ -10,6 +10,13 @@ import run.jianyun.coplay.network.WirelessHotspotInfo
 import run.jianyun.coplay.network.WirelessHotspotManager
 import run.jianyun.coplay.transport.BlockingDuplexByteStream
 import run.jianyun.coplay.transport.Iap2IdentificationConfig
+import run.jianyun.coplay.transport.BluetoothRfcommDuplexStream
+import run.jianyun.coplay.transport.BluetoothRfcommSocketAccess
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.FutureTask
+import java.util.concurrent.AbstractExecutorService
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -31,6 +38,7 @@ import android.os.Looper
 
 class WirelessRunOwnershipTest {
     private var handlerClears = 0
+    private var onHandlerClear: () -> Unit = {}
     private val statuses = mutableListOf<CarPlayStatus>()
     private val listenerEvents = mutableListOf<String>()
     private val controller = CarPlayController(
@@ -47,7 +55,7 @@ class WirelessRunOwnershipTest {
         },
         object : AirPlayMediaHandler {
             override fun setIapTunnelHandler(handler: ((BlockingDuplexByteStream) -> Boolean)?) {
-                if (handler == null) handlerClears++
+                if (handler == null) { handlerClears++; onHandlerClear() }
             }
         }, { statuses += it },
     )
@@ -73,6 +81,164 @@ class WirelessRunOwnershipTest {
         closeRun(current)
         assertEquals(1, newCloses)
         assertEquals(1, handlerClears)
+    }
+
+    @Test fun blockingHotspotCloseUnpublishesOffLockAndCommitsOnlyAfterSdkReturns() {
+        val old = run(1)
+        val state = field(old, "state") as WirelessRunState
+        val lock = requireNotNull(field(controller, "wirelessResourceLock"))
+        val reached = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val calls = CopyOnWriteArrayList<String>()
+        onHandlerClear = {
+            assertFalse(Thread.holdsLock(lock))
+            calls += "handler"
+        }
+        field(old, "hotspot", hotspot {
+            assertFalse("SDK close must run outside the resource monitor", Thread.holdsLock(lock))
+            assertNull(field(old, "hotspot"))
+            assertEquals(WirelessRunState.Lifecycle.CLOSING, state.lifecycle)
+            calls += "hotspot-enter"
+            closeRun(old) // Synchronous reentrant close must neither wait nor release twice.
+            reached.countDown()
+            check(release.await(5, TimeUnit.SECONDS))
+            calls += "hotspot-return"
+        })
+        val cleanup = background { closeRun(old); calls += "committed" }
+        try {
+            assertTrue(reached.await(5, TimeUnit.SECONDS))
+            background { synchronized(lock) { calls += "lock-acquired" } }.get(2, TimeUnit.SECONDS)
+            closeRun(old)
+            assertEquals(WirelessRunState.Lifecycle.CLOSING, state.lifecycle)
+            assertEquals(1L, (field(old, "resourcesReleased") as CountDownLatch).count)
+            assertEquals(listOf("handler", "hotspot-enter", "lock-acquired"), calls)
+        } finally { release.countDown(); cleanup.get(5, TimeUnit.SECONDS) }
+        assertEquals(WirelessRunState.Lifecycle.CLOSED, state.lifecycle)
+        assertEquals(0L, (field(old, "resourcesReleased") as CountDownLatch).count)
+        closeRun(old)
+        assertEquals(listOf("handler", "hotspot-enter", "lock-acquired", "hotspot-return", "committed"), calls)
+    }
+
+    @Test fun replacementOfAWaitingRunStillWaitsForTheOriginalHotspotRelease() {
+        val old = run(1)
+        val reached = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val executor = RecordingExecutor()
+        field(controller, "executor", executor)
+        field(old, "hotspot", hotspot { reached.countDown(); check(release.await(5, TimeUnit.SECONDS)) })
+        startWireless()
+        assertTrue(reached.await(5, TimeUnit.SECONDS))
+        val middle = requireNotNull(field(controller, "wirelessRun"))
+        try {
+            startWireless()
+            val newest = requireNotNull(field(controller, "wirelessRun"))
+            assertNotSame(middle, newest)
+            assertFalse("Neither replacement can start before the old SDK close returns",
+                executor.submitted.await(200, TimeUnit.MILLISECONDS))
+            assertEquals(WirelessRunState.Lifecycle.CLOSING, (field(old, "state") as WirelessRunState).lifecycle)
+            assertSame(newest, field(controller, "wirelessRun"))
+        } finally { release.countDown() }
+        assertTrue("The newest run can start after physical release", executor.submitted.await(5, TimeUnit.SECONDS))
+        assertEquals(1, executor.count)
+        assertEquals(WirelessRunState.Lifecycle.CLOSED, (field(old, "state") as WirelessRunState).lifecycle)
+    }
+
+    @Test fun bluetoothHandoffCloseDoesNotHoldTheLockOrReleaseTheNextRunsBarrierEarly() {
+        val old = run(1)
+        val lock = requireNotNull(field(controller, "wirelessResourceLock"))
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val readDone = CountDownLatch(1)
+        var closes = 0
+        val stream = BluetoothRfcommDuplexStream(object : BluetoothRfcommSocketAccess {
+            override fun inputStream() = object : java.io.InputStream() {
+                override fun read(): Int { readDone.await(); return -1 }
+            }
+            override fun outputStream() = java.io.ByteArrayOutputStream()
+            override fun close() {
+                assertFalse(Thread.holdsLock(lock))
+                closes++
+                entered.countDown()
+                check(release.await(5, TimeUnit.SECONDS))
+                readDone.countDown()
+            }
+        })
+        field(old, "bluetoothStream", stream)
+        val state = field(old, "state") as WirelessRunState
+        assertTrue(state.requestHandoff())
+        assertTrue(state.markTunnelReady())
+        runType.getDeclaredMethod("maybeCompleteWirelessHandoff").apply { isAccessible = true }.invoke(old)
+        val executor = RecordingExecutor()
+        field(controller, "executor", executor)
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            background { synchronized(lock) { assertNull(field(old, "bluetoothStream")) } }.get(2, TimeUnit.SECONDS)
+            closeRun(old)
+            assertEquals(WirelessRunState.Lifecycle.CLOSING, state.lifecycle)
+            startWireless()
+            assertFalse(executor.submitted.await(200, TimeUnit.MILLISECONDS))
+        } finally { release.countDown(); readDone.countDown() }
+        assertTrue(executor.submitted.await(5, TimeUnit.SECONDS))
+        assertEquals(1, closes)
+        assertEquals(WirelessRunState.Lifecycle.CLOSED, state.lifecycle)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("The old handoff must not publish active for the new run", statuses.none { it is CarPlayStatus.WirelessActive })
+    }
+
+    @Test fun aNewControllerWaitsForTheOldHotspotEvenAfterTheHostsTeardownWaitTimesOut() {
+        val old = run(1)
+        val awaitPredecessor = runType.getDeclaredMethod("awaitHotspotPredecessor").apply { isAccessible = true }
+        awaitPredecessor.invoke(old)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        field(old, "hotspot", hotspot { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)) })
+        val next = CarPlayController(
+            RuntimeEnvironment.getApplication(), field(controller, "config") as CarPlayRuntimeConfig,
+            field(controller, "airPlayConfig") as AirPlayConfig,
+            AirPlayIdentity.generate(), PairingStore(), object : AirPlaySessionListener {},
+            object : AirPlayMediaHandler {}, {},
+        )
+        val nextLifecycle = field(next, "lifecycle") as ControllerLifecycleCore
+        val nextRun = runType.getDeclaredConstructor(CarPlayController::class.java, Int::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(next, nextLifecycle.beginWireless())
+        field(next, "wirelessRun", nextRun)
+        val started = CountDownLatch(1)
+        var startup: FutureTask<Unit>? = null
+        try {
+            controller.close()
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertFalse("Host timeout is not physical release", controller.awaitClosed(1))
+            startup = background { awaitPredecessor.invoke(nextRun); started.countDown() }
+            assertFalse("The new controller must not touch hotspot hardware yet", started.await(200, TimeUnit.MILLISECONDS))
+            release.countDown()
+            assertTrue(controller.awaitClosed(2_000))
+            startup.get(2, TimeUnit.SECONDS)
+            assertEquals(0L, started.count)
+        } finally {
+            release.countDown()
+            startup?.get(5, TimeUnit.SECONDS)
+            next.close()
+            assertTrue(next.awaitClosed(2_000))
+        }
+    }
+
+    private fun startWireless() = controller.javaClass.getDeclaredMethod("startWireless", Int::class.javaObjectType)
+        .apply { isAccessible = true }.invoke(controller, null)
+
+    private fun background(action: () -> Unit): FutureTask<Unit> = FutureTask(action).also {
+        Thread(it, "wireless-resource-test").apply { isDaemon = true; start() }
+    }
+
+    private class RecordingExecutor : AbstractExecutorService() {
+        val submitted = CountDownLatch(1)
+        @Volatile var count = 0
+        private var stopped = false
+        override fun execute(task: Runnable) { count++; submitted.countDown() }
+        override fun shutdown() { stopped = true }
+        override fun shutdownNow(): MutableList<Runnable> { stopped = true; return mutableListOf() }
+        override fun isShutdown() = stopped
+        override fun isTerminated() = stopped
+        override fun awaitTermination(timeout: Long, unit: TimeUnit) = true
     }
 
     @Test fun retiredTunnelReadyCannotMarkTheNewAddressReachableOrReportStatus() {
@@ -179,17 +345,24 @@ class WirelessRunOwnershipTest {
         val state = field(old, "state") as WirelessRunState
         runType.getDeclaredMethod("retire").apply { isAccessible = true }.invoke(old)
         val restartGeneration = lifecycle().beginWireless()
-        if (lifecycle != "retired") state.beginClose()
-        if (lifecycle == "closed") state.finishClose()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        var cleanup: FutureTask<Unit>? = null
+        if (lifecycle == "closing") {
+            field(old, "hotspot", hotspot { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)) })
+            cleanup = background { closeRun(old) }
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+        } else if (lifecycle == "closed") closeRun(old)
+        try {
+            connection.onServiceDisconnected(android.content.ComponentName("test", "VPN"))
+            connection.onServiceDisconnected(android.content.ComponentName("test", "VPN"))
+            controller.javaClass.getDeclaredMethod("startWireless", Int::class.javaObjectType)
+                .apply { isAccessible = true }.invoke(controller, restartGeneration)
+            shadowOf(Looper.getMainLooper()).idle()
 
-        connection.onServiceDisconnected(android.content.ComponentName("test", "VPN"))
-        connection.onServiceDisconnected(android.content.ComponentName("test", "VPN"))
-        controller.javaClass.getDeclaredMethod("startWireless", Int::class.javaObjectType)
-            .apply { isAccessible = true }.invoke(controller, restartGeneration)
-        shadowOf(Looper.getMainLooper()).idle()
-
-        assertSame("A controller failure must stop the queued restart", old, field(controller, "wirelessRun"))
-        assertEquals("CarPlay VPN service disconnected", (statuses.single() as CarPlayStatus.Failed).message)
+            assertSame("A controller failure must stop the queued restart", old, field(controller, "wirelessRun"))
+            assertEquals("CarPlay VPN service disconnected", (statuses.single() as CarPlayStatus.Failed).message)
+        } finally { release.countDown(); cleanup?.get(5, TimeUnit.SECONDS) }
     }
 
     @Test fun vpnDisconnectAfterAnAlreadyReportedFailureDoesNotReportAgain() {

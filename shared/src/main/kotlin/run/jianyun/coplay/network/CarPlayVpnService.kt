@@ -29,6 +29,7 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
 
 /**
  * Hosts the AirPlay TCP listener for both NCM/VPN and local-only Wi-Fi transports.
@@ -103,7 +104,6 @@ class CarPlayVpnService : VpnService() {
 
     override fun onBind(intent: Intent?): IBinder = binder
 
-    @Synchronized
     fun attach(
         ncm: NcmUsbBridge,
         linkLocal: String,
@@ -116,16 +116,18 @@ class CarPlayVpnService : VpnService() {
         media: AirPlayMediaHandler,
         owner: WiredOwner? = null,
     ): AttachResult {
-        val action = transport.prepareAttach(owner?.current?.invoke() ?: true)
-        if (action == 0) return AttachResult.Superseded
-        if (action == 2) {
-            Log.i(TAG, "replacing stale NCM/VPN attachment")
-            releaseLocked()
-        }
-        val generation = transport.beginAttach()
-        wiredOwner = owner
-        val callbacks = ownedListener(listener, owner?.current ?: { true })
+        val current = owner?.current ?: { true }
+        val prepared = prepareAttachment(current, owner) ?: return AttachResult.Superseded
+        val generation = prepared.generation
+        val callbacks = ownedListener(listener, current)
+        var localTun: ParcelFileDescriptor? = null
+        var localBridge: NcmUsbBridge? = null
+        var servers = emptyList<ServerSocket>()
+        var adopted = false
         return try {
+            prepared.predecessor?.awaitCompletion()
+            releaseResources(prepared.previous)
+            if (!transport.current(generation, current())) return AttachResult.Superseded
             val address = InetAddress.getByName(linkLocal)
             if (address !is Inet6Address || !address.isLinkLocalAddress) {
                 throw IllegalArgumentException("linkLocal must be a link-local IPv6 literal")
@@ -143,29 +145,33 @@ class CarPlayVpnService : VpnService() {
                 .addAllowedApplication(packageName)
                 .establish()
                 ?: throw IOException("VpnService.establish returned null")
-            tun = tunFd
+            localTun = tunFd
 
-            bridge = ncm
+            localBridge = ncm
             val started = ncm.startNative(tunFd, hostMac, { line -> runCatching { listener.onDebugLog(line) } }) { error ->
                 onTransportError(generation, callbacks, error)
             }
             if (!started) throw IOException("Native USB NCM data path could not start")
             runCatching { listener.onDebugLog("wired data path=native") }
 
-            startAirPlayServer(
-                generation,
-                AirPlayAttachment(scopedToTunnel(address, listener), config, identity, pairings, mfi, callbacks, media,
-                    ownerCurrent = owner?.current ?: { true }),
-            )
-            if (transport.current(generation, owner?.current?.invoke() ?: true)) AttachResult.Started
-            else {
-                if (transport.matches(generation)) releaseLocked()
-                AttachResult.Superseded
-            }
+            val replacement = AirPlayAttachment(scopedToTunnel(address, listener), config, identity, pairings,
+                mfi, callbacks, media, ownerCurrent = current)
+            servers = bindAirPlayServers(replacement)
+            adopted = publishAttachment(generation, replacement, servers, localBridge, localTun)
+            if (adopted) startAcceptLoops(generation, replacement, servers)
+            if (adopted && transport.current(generation, replacement.ownerCurrent())) AttachResult.Started
+            else { releaseGeneration(generation); AttachResult.Superseded }
         } catch (error: Exception) {
-            if (transport.matches(generation)) releaseLocked()
+            releaseGeneration(generation)
             lastAttachFailure = attachFailure(error)
             AttachResult.Failed(error.message ?: error.javaClass.simpleName)
+        } finally {
+            if (!adopted) {
+                releaseGeneration(generation)
+                releaseResources(ReleasedAttachment(generation, servers, emptyList(), localBridge, localTun))
+            }
+            releaseResources(prepared.previous)
+            completeSetup(prepared)
         }
     }
 
@@ -173,7 +179,6 @@ class CarPlayVpnService : VpnService() {
      * Starts the AirPlay listener on the local-only Wi-Fi AP address without establishing a VPN or
      * NCM bridge.
      */
-    @Synchronized
     fun attachWireless(
         bindAddress: InetAddress,
         config: AirPlayConfig,
@@ -186,48 +191,113 @@ class CarPlayVpnService : VpnService() {
         listenerIdentity: AirPlayListenerIdentity? = null,
         ownerCurrent: () -> Boolean = { true },
     ): AttachResult {
-        val action = transport.prepareAttach(ownerCurrent())
-        if (action == 0) return AttachResult.Superseded
-        if (action == 2) {
-            Log.i(TAG, "replacing stale local-only Wi-Fi attachment")
-            releaseLocked()
-        }
-        val generation = transport.beginAttach()
+        val prepared = prepareAttachment(ownerCurrent, listenerIdentity = listenerIdentity)
+            ?: return AttachResult.Superseded
+        val generation = prepared.generation
         val callbacks = ownedListener(listener, ownerCurrent)
+        var servers = emptyList<ServerSocket>()
+        var adopted = false
         return try {
-            startAirPlayServer(
-                generation,
-                AirPlayAttachment(bindAddress, config, identity, pairings, mfi, callbacks, media,
-                    additionalBindAddresses, listenerIdentity, ownerCurrent),
-            )
-            if (transport.current(generation, ownerCurrent())) AttachResult.Started
-            else {
-                if (transport.matches(generation)) releaseLocked()
-                AttachResult.Superseded
-            }
+            prepared.predecessor?.awaitCompletion()
+            releaseResources(prepared.previous)
+            if (!transport.current(generation, ownerCurrent())) return AttachResult.Superseded
+            val replacement = AirPlayAttachment(bindAddress, config, identity, pairings, mfi, callbacks, media,
+                additionalBindAddresses, listenerIdentity, ownerCurrent)
+            servers = bindAirPlayServers(replacement)
+            adopted = publishAttachment(generation, replacement, servers, null, null)
+            if (adopted) startAcceptLoops(generation, replacement, servers)
+            if (adopted && transport.current(generation, replacement.ownerCurrent())) AttachResult.Started
+            else { releaseGeneration(generation); AttachResult.Superseded }
         } catch (error: Exception) {
-            if (transport.matches(generation)) releaseLocked()
+            releaseGeneration(generation)
             lastAttachFailure = attachFailure(error)
             AttachResult.Failed(error.message ?: error.javaClass.simpleName)
+        } finally {
+            if (!adopted) {
+                releaseGeneration(generation)
+                releaseResources(ReleasedAttachment(generation, servers, emptyList(), null, null))
+            }
+            releaseResources(prepared.previous)
+            completeSetup(prepared)
         }
     }
 
-    /** Releases the active AirPlay listener and whichever VPN/NCM transport resources are active. */
-    @Synchronized
+    /** A setup owns its unpublished SDK results until publication or their actual disposal. */
+    private class PreparedAttachment(
+        val generation: Int, val previous: ReleasedAttachment?, val predecessor: PreparedAttachment?,
+        val worker: Thread = Thread.currentThread(), val complete: CountDownLatch = CountDownLatch(1),
+    ) {
+        fun awaitCompletion() {
+            complete.await()
+            predecessor?.awaitCompletion()
+        }
+    }
+    private var pendingSetup: PreparedAttachment? = null
+
+    private fun completeSetup(setup: PreparedAttachment) {
+        synchronized(this) {
+            setup.complete.countDown()
+            if (pendingSetup === setup) {
+                var waiting = setup.predecessor
+                while (waiting != null && waiting.complete.count == 0L) waiting = waiting.predecessor
+                pendingSetup = waiting
+            }
+        }
+    }
+    private data class ReleasedAttachment(
+        val generation: Int, val servers: List<ServerSocket>, val sessions: List<AirPlaySession>,
+        val bridge: NcmUsbBridge?, val tun: ParcelFileDescriptor?,
+        var claimed: Boolean = false, var complete: Boolean = false,
+    )
+    private var listenerOwner: AirPlayListenerIdentity? = null
+
+    private fun prepareAttachment(current: () -> Boolean, owner: WiredOwner? = null,
+                                  listenerIdentity: AirPlayListenerIdentity? = null): PreparedAttachment? {
+        val ownerCurrent = current()
+        return synchronized(this) {
+            // A synchronous SDK diagnostic may reenter attach; it cannot wait for its own setup.
+            if (pendingSetup?.worker === Thread.currentThread()) return@synchronized null
+            val action = transport.prepareAttach(ownerCurrent)
+            if (action == 0) return@synchronized null
+            val previous = if (action == 2) takeReleasedAttachment() else null
+            val generation = transport.beginAttach()
+            wiredOwner = owner
+            listenerOwner = listenerIdentity
+            PreparedAttachment(generation, previous, pendingSetup).also { pendingSetup = it }
+        }
+    }
+
+    /** Releases only the references claimed under the service monitor. */
     fun detach() {
-        if (!transportState.isInitialized()) return
-        releaseLocked()
+        val resources = synchronized(this) {
+            if (!transportState.isInitialized()) return
+            takeReleasedAttachment()
+        }
+        releaseResources(resources)
     }
 
-    /** An old run/controller must never detach a replacement's NCM/VPN transport. */
-    @Synchronized
     fun detachWired(owner: WiredOwner) {
-        if (wiredOwner === owner) releaseLocked()
+        val resources = synchronized(this) {
+            if (wiredOwner !== owner) return
+            takeReleasedAttachment()
+        }
+        releaseResources(resources)
     }
 
-    @Synchronized
     fun detachWireless(owner: AirPlayListenerIdentity) {
-        if (attachment?.listenerIdentity === owner) releaseLocked()
+        val resources = synchronized(this) {
+            if (listenerOwner !== owner) return
+            takeReleasedAttachment()
+        }
+        releaseResources(resources)
+    }
+
+    private fun releaseGeneration(generation: Int) {
+        val resources = synchronized(this) {
+            if (!transport.matches(generation)) return
+            takeReleasedAttachment()
+        }
+        releaseResources(resources)
     }
 
     fun isAttached(): Boolean = transportState.isInitialized() && transport.active && attachment != null
@@ -274,11 +344,8 @@ class CarPlayVpnService : VpnService() {
         }
     }.getOrDefault(emptyList())
 
-    private fun startAirPlayServer(
-        generation: Int,
-        replacement: AirPlayAttachment,
-    ) {
-        val servers = if (replacement.additionalAddresses.isEmpty()) {
+    private fun bindAirPlayServers(replacement: AirPlayAttachment): List<ServerSocket> =
+        if (replacement.additionalAddresses.isEmpty()) {
             listOf(AirPlayPortSelector.bind(replacement.address, replacement.config.port) { busy, bound ->
                 Log.w(TAG, "AirPlay port $busy is in use; listening on $bound instead")
             })
@@ -288,10 +355,22 @@ class CarPlayVpnService : VpnService() {
                 Log.w(TAG, "AirPlay port $busy is in use; listening on $bound instead")
             }
         }
-        val server = servers.first()
-        attachment = replacement.copy(config = replacement.config.copy(port = server.localPort))
-        serverSocket = server
-        additionalServers = servers.drop(1)
+
+    private fun publishAttachment(generation: Int, replacement: AirPlayAttachment, servers: List<ServerSocket>,
+                                  ncm: NcmUsbBridge?, tunFd: ParcelFileDescriptor?): Boolean {
+        val ownerCurrent = replacement.ownerCurrent()
+        synchronized(this) {
+            if (!transport.current(generation, ownerCurrent)) return false
+            attachment = replacement.copy(config = replacement.config.copy(port = servers.first().localPort))
+            serverSocket = servers.first()
+            additionalServers = servers.drop(1)
+            bridge = ncm
+            tun = tunFd
+        }
+        return true
+    }
+
+    private fun startAcceptLoops(generation: Int, replacement: AirPlayAttachment, servers: List<ServerSocket>) {
         servers.forEach { bound ->
             runCatching { replacement.listener.onDebugLog(
                 "airplay listener ready family=${if (bound.inetAddress is Inet6Address) "IPv6" else "IPv4"} port=${bound.localPort}",
@@ -318,65 +397,67 @@ class CarPlayVpnService : VpnService() {
                 socket.tcpNoDelay = true
                 socket.keepAlive = true
                 socket.setSoLinger(true, 0)
-                val session = synchronized(this) {
-                    if (!transport.current(generation, attachment?.ownerCurrent?.invoke() ?: false) ||
-                        (serverSocket !== server && additionalServers.none { it === server })) {
-                        socket.close()
-                        return
-                    }
-                    val current = attachment
-                    if (current == null) {
-                        socket.close()
-                        return
-                    }
-                    val internalPeer = isInternalAirPlayPeer(socket.inetAddress, socket.localAddress)
-                    current.listenerIdentity?.let { owner ->
-                        current.listener.onTcpAccepted(AirPlayTcpAccepted(
-                            owner, internalPeer, acceptedAtNanos,
-                        ))
-                    }
-                    runCatching { current.listener.onDebugLog(
-                        "airplay TCP accepted family=${if (socket.inetAddress is Inet6Address) "IPv6" else "IPv4"}",
-                    ) }
-                    try { AirPlaySession(
-                        socket = socket,
-                        config = current.config,
-                        identity = current.identity,
-                        pairings = current.pairings,
-                        mfi = current.mfi,
-                        listener = object : AirPlaySessionListener by current.listener {
-                            override fun onSessionConnecting(session: AirPlaySession) {
-                                if (current.listenerIdentity == null || !internalPeer) current.listener.onSessionConnecting(session)
-                            }
-
-                            override fun onSessionActive(session: AirPlaySession) {
-                                if (current.listenerIdentity == null || !internalPeer) current.listener.onSessionActive(session)
-                            }
-
-                            override fun onRemoteControlMessage(
-                                session: AirPlaySession,
-                                streamId: Long,
-                                message: Map<String, Any?>,
-                            ) {
-                                current.listener.onRemoteControlMessage(session, streamId, message)
-                            }
-
-                            override fun onVideoPlaybackUiRequested(session: AirPlaySession) {
-                                current.listener.onVideoPlaybackUiRequested(session)
-                            }
-
-                            override fun onSessionEnded(session: AirPlaySession) {
-                                removeSession(session)
-                                if (current.listenerIdentity == null || !internalPeer) current.listener.onSessionEnded(session)
-                            }
-                        },
-                        media = current.media,
-                    ).also(::addSession) } catch (error: Throwable) {
-                        socket.close()
-                        throw error
-                    }
+                val current = synchronized(this) {
+                    attachment?.takeIf { transport.matches(generation) &&
+                        (serverSocket === server || additionalServers.any { it === server }) }
                 }
-                session.start()
+                if (current == null || !current.ownerCurrent()) {
+                    socket.close()
+                    return
+                }
+                val internalPeer = isInternalAirPlayPeer(socket.inetAddress, socket.localAddress)
+                current.listenerIdentity?.let { owner ->
+                    current.listener.onTcpAccepted(AirPlayTcpAccepted(
+                        owner, internalPeer, acceptedAtNanos,
+                    ))
+                }
+                runCatching { current.listener.onDebugLog(
+                    "airplay TCP accepted family=${if (socket.inetAddress is Inet6Address) "IPv6" else "IPv4"}",
+                ) }
+                val session = try { AirPlaySession(
+                    socket = socket,
+                    config = current.config,
+                    identity = current.identity,
+                    pairings = current.pairings,
+                    mfi = current.mfi,
+                    listener = object : AirPlaySessionListener by current.listener {
+                        override fun onSessionConnecting(session: AirPlaySession) {
+                            if (current.listenerIdentity == null || !internalPeer) current.listener.onSessionConnecting(session)
+                        }
+
+                        override fun onSessionActive(session: AirPlaySession) {
+                            if (current.listenerIdentity == null || !internalPeer) current.listener.onSessionActive(session)
+                        }
+
+                        override fun onRemoteControlMessage(
+                            session: AirPlaySession,
+                            streamId: Long,
+                            message: Map<String, Any?>,
+                        ) {
+                            current.listener.onRemoteControlMessage(session, streamId, message)
+                        }
+
+                        override fun onVideoPlaybackUiRequested(session: AirPlaySession) {
+                            current.listener.onVideoPlaybackUiRequested(session)
+                        }
+
+                        override fun onSessionEnded(session: AirPlaySession) {
+                            removeSession(session)
+                            if (current.listenerIdentity == null || !internalPeer) current.listener.onSessionEnded(session)
+                        }
+                    },
+                    media = current.media,
+                ) } catch (error: Throwable) {
+                    socket.close()
+                    throw error
+                }
+                val accepted = synchronized(this) {
+                    if (attachment?.listener === current.listener && transport.matches(generation)) {
+                        addSession(session)
+                        true
+                    } else false
+                }
+                if (accepted) session.start() else session.close()
             }
         } catch (error: Exception) {
             if (transport.active) {
@@ -394,19 +475,6 @@ class CarPlayVpnService : VpnService() {
         synchronized(sessionsLock) { sessions.remove(session) }
     }
 
-    private fun closeSessionsLocked() {
-        synchronized(sessionsLock) {
-            sessions.toList().forEach { session ->
-                try {
-                    session.close()
-                } catch (error: Exception) {
-                    Log.w(TAG, "AirPlay session replacement failed", error)
-                }
-            }
-            sessions.clear()
-        }
-    }
-
     private fun onTransportError(
         generation: Int,
         listener: AirPlaySessionListener,
@@ -416,14 +484,18 @@ class CarPlayVpnService : VpnService() {
         Log.e(TAG, "CarPlay transport stopped: $message", error)
         Thread(
             {
-                val releasedGeneration = synchronized(this) {
+                val resources = synchronized(this) {
                     if (!transport.matches(generation)) return@Thread
-                    releaseLocked()
-                    transport.generation
+                    takeReleasedAttachment()
                 }
+                releaseResources(resources)
                 listener.onTransportError(message, TransportFailureKind.from(error))
-                synchronized(this) {
-                    if (transport.matches(releasedGeneration) && !transport.active) stopSelf()
+                val stop = synchronized(this) {
+                    if (!resources.complete || !transport.matches(resources.generation) || transport.active || pendingSetup != null) null
+                    else PreparedAttachment(resources.generation, null, null).also { pendingSetup = it }
+                }
+                if (stop != null) {
+                    try { stopSelf() } finally { completeSetup(stop) }
                 }
             },
             "airplay-teardown",
@@ -433,20 +505,35 @@ class CarPlayVpnService : VpnService() {
         }
     }
 
-    /** Caller must hold this service's monitor. Closes only resources active for this attachment. */
-    private fun releaseLocked() {
+    /** Caller holds the service monitor; session cleanup/callbacks never run in either monitor. */
+    private fun takeReleasedAttachment(): ReleasedAttachment {
         transport.release()
+        val resources = ReleasedAttachment(transport.generation, listOfNotNull(serverSocket) + additionalServers,
+            synchronized(sessionsLock) { sessions.toList().also { sessions.clear() } }, bridge, tun)
         wiredOwner = null
+        listenerOwner = null
         attachment = null
-        serverSocket?.close()
         serverSocket = null
-        additionalServers.forEach { it.close() }
         additionalServers = emptyList()
-        closeSessionsLocked()
-        bridge?.close()
         bridge = null
-        tun?.close()
         tun = null
+        return resources
+    }
+
+    private fun releaseResources(resources: ReleasedAttachment?) {
+        if (resources == null) return
+        synchronized(this) {
+            if (resources.claimed) return
+            resources.claimed = true
+        }
+        try {
+            resources.servers.forEach { server -> runCatching { server.close() }.onFailure { Log.w(TAG, "Listener close failed", it) } }
+            resources.sessions.forEach { session -> runCatching { session.close() }.onFailure { Log.w(TAG, "AirPlay session replacement failed", it) } }
+            runCatching { resources.bridge?.close() }.onFailure { Log.w(TAG, "NCM close failed", it) }
+            runCatching { resources.tun?.close() }.onFailure { Log.w(TAG, "TUN close failed", it) }
+        } finally {
+            synchronized(this) { resources.complete = true }
+        }
     }
 
     companion object {

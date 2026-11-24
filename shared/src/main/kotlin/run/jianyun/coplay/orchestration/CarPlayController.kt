@@ -248,6 +248,18 @@ class CarPlayController(
     @Volatile private var wiredVpnOwner: CarPlayVpnService.WiredOwner? = null
     private data class WiredResources(val csm: Iap2Session?, val mux: Iap2UsbMuxHost?, val vpn: CarPlayVpnService.WiredOwner?)
 
+    private data class BluetoothResources(
+        val watchdog: Iap2BootstrapWatchdog?,
+        val csm: Iap2Session?, val stream: BluetoothRfcommDuplexStream?, val socket: BluetoothSocket?,
+    )
+
+    private data class WirelessResources(
+        val plan: List<WirelessCloseAction>, val watchdog: FirstTcpWatchdog?,
+        val diagnostics: WirelessStartupDiagnostics?, val service: CarPlayVpnService?,
+        val tunnel: Iap2Session?, val pending: List<Iap2Session>, val bluetooth: BluetoothResources,
+        val hotspot: WirelessHotspotManager?, val bonjour: CarPlayBonjour?,
+    )
+
     private fun takeOwnedWiredResources(expected: WiredResources): WiredResources = synchronized(wirelessResourceLock) {
         val csm = this.csm?.takeIf { it === expected.csm }
         val mux = this.mux?.takeIf { it === expected.mux }
@@ -786,7 +798,7 @@ class CarPlayController(
             {
                 try {
                     for (action in lifecycle.teardownPlan()) when (action) {
-                        ControllerTeardownAction.CLOSE_WIRELESS_STACK -> closeBestEffort("wireless stack") { wirelessRun?.closeWirelessStack(service) }
+                        ControllerTeardownAction.CLOSE_WIRELESS_STACK -> closeBestEffort("wireless stack") { wirelessRun?.let { it.closeWirelessStack(service); it.awaitResourcesReleased() } }
                         ControllerTeardownAction.CLOSE_WIFI_SCAN_PAUSE -> { closeBestEffort("Wi-Fi scan pause") { wifiScanPause?.close() }; wifiScanPause = null }
                         ControllerTeardownAction.CLOSE_CSM -> closeBestEffort("CSM") { wired.csm?.close() }
                         ControllerTeardownAction.CLOSE_MUX -> closeBestEffort("USBMUX") { wired.mux?.close() }
@@ -1330,6 +1342,7 @@ class CarPlayController(
             // sockets and listener off the lock: a slow SoftAP stop must not stall status posts.
             val previous = wirelessRun?.also { it.retire() }
             val run = WirelessRun(lifecycle.beginWireless()).also {
+                it.predecessor = previous
                 wirelessRun = it
                 onStatus(CarPlayStatus.StartingHotspot, it.generation)
             }
@@ -1338,8 +1351,9 @@ class CarPlayController(
         // Closing the old socket must unblock its control loop before we queue more work behind it.
         Thread({
             previous?.closeWirelessStack()
-            synchronized(wirelessResourceLock) {
-                if (run.acceptsProgress()) executor.execute { run.runWireless() }
+            previous?.awaitResourcesReleased()
+            if (run.acceptsProgress()) executor.execute {
+                if (run.acceptsProgress()) run.runWireless()
             }
         }, "coplay-wireless-start").apply {
             isDaemon = true
@@ -1356,6 +1370,7 @@ class CarPlayController(
         Thread(
             {
                 expected.closeWirelessStack()
+                expected.awaitResourcesReleased()
                 startWireless(generation)
             },
             "coplay-wireless-restart",
@@ -2045,18 +2060,19 @@ class CarPlayController(
         return 0
     }
 
-    // Kept across reconnects within this controller: resuming between attempts would start a scan.
-    // close() sets [closed] under this lock, so a lease is either taken first and released by
-    // close, or never taken.
-    private fun pauseWifiScans(backend: WirelessHotspotBackend) = synchronized(wirelessResourceLock) {
-        if (closed || !WifiScanPause.eligible(backend)) return@synchronized
-        // Settings → Connection lets a driver keep the car's automatic joining, e.g. for the phone's hotspot (#755).
+    // Kept across reconnects; the lease itself rejects pause after close.
+    private fun pauseWifiScans(backend: WirelessHotspotBackend) {
+        if (closed || !WifiScanPause.eligible(backend)) return
         if (!appContext.getSharedPreferences(PreferenceFiles.SETTINGS, android.content.Context.MODE_PRIVATE)
                 .getBoolean("wifi_direct_scan_pause", true)) {
             if (wifiScanPause == null) debugLog("Wi-Fi scan pause off in Settings; the car keeps searching and joining networks")
-            return@synchronized
+            return
         }
-        (wifiScanPause ?: WifiScanPause(appContext, ::debugLog).also { wifiScanPause = it }).pause()
+        val lease = synchronized(wirelessResourceLock) {
+            if (closed) return
+            wifiScanPause ?: WifiScanPause(appContext, ::debugLog).also { wifiScanPause = it }
+        }
+        lease.pause()
     }
 
     /** An RFCOMM link that came up too fast to have reached a phone, kept for [unrealBluetoothFailure]. */
@@ -2333,6 +2349,42 @@ class CarPlayController(
         private val wirelessConnectionProof = WirelessConnectionProof<AirPlaySession>()
         @Volatile private var csm: Iap2Session? = null
 
+        // Physical platform work may outlive retirement and logical unpublication.
+        var predecessor: WirelessRun? = null
+        private var hotspotRelease: run.jianyun.coplay.network.WirelessHotspotHandoff.Release? = null
+        private val resourcesReleased = CountDownLatch(1)
+        private var platformWork = 0
+        private var closeActionsComplete = false
+
+        private inline fun <T> withPlatformWork(action: () -> T): T {
+            synchronized(wirelessResourceLock) {
+                if (!state.running) throw java.util.concurrent.CancellationException("Stale wireless run")
+                platformWork++
+            }
+            try { return action() } finally {
+                synchronized(wirelessResourceLock) {
+                    platformWork--
+                    finishResourceRelease()
+                }
+            }
+        }
+
+        /** Called only under the original controller's resource monitor. */
+        private fun finishResourceRelease() {
+            if (closeActionsComplete && platformWork == 0 && resourcesReleased.count != 0L) {
+                state.finishClose()
+                resourcesReleased.countDown()
+            }
+        }
+
+        fun awaitResourcesReleased() {
+            resourcesReleased.await()
+            // A replacement can itself be retired while still waiting for an older hotspot.
+            val previous = predecessor
+            previous?.awaitResourcesReleased()
+            synchronized(wirelessResourceLock) { if (predecessor === previous) predecessor = null }
+        }
+
         fun runWireless() {
             // The host rebuilds the whole stack 15 s after the tunnel drops, so a new controller must
             // still know the car turned its radios off.
@@ -2422,10 +2474,7 @@ class CarPlayController(
                     return
                 }
                 sampleWirelessStart(CarPlayStartupTimeline.Stage.NETWORK_BACKEND_READY, generation)
-                synchronized(wirelessResourceLock) {
-                    if (!state.running) return
-                    pauseWifiScans(hotspotInfo.backend)
-                }
+                withPlatformWork { pauseWifiScans(hotspotInfo.backend) }
                 val startedHotspot = hotspot
                 wirelessConnectionProof.begin(generation) {
                     whileRunning { startedHotspot?.onCarPlayConfirmed() }
@@ -2492,10 +2541,10 @@ class CarPlayController(
                     },
                     log = { message -> whileRunning { debugLog(message) } },
                 )
-                synchronized(wirelessResourceLock) {
-                    if (!state.running) { diagnostics.close(); return }
-                    wirelessDiagnostics = diagnostics
+                val diagnosticsAdopted = synchronized(wirelessResourceLock) {
+                    if (state.running) { wirelessDiagnostics = diagnostics; true } else false
                 }
+                if (!diagnosticsAdopted) { diagnostics.close(); return }
                 onStatus(
                     CarPlayStatus.HotspotReady(
                         ssid = hotspotInfo.ssid,
@@ -2546,7 +2595,7 @@ class CarPlayController(
                 onStatus(CarPlayStatus.AttachingNetwork)
                 val service = awaitVpnService()
                     ?: throw IOException("Could not bind the CarPlay AirPlay service")
-                synchronized(wirelessResourceLock) {
+                withPlatformWork {
                     if (!state.running) return
                     startedHotspot?.validateReady()
                     when (
@@ -2563,7 +2612,12 @@ class CarPlayController(
                             ownerCurrent = { state.running },
                         )
                     ) {
-                        CarPlayVpnService.AttachResult.Started -> { attachedService = service }
+                        CarPlayVpnService.AttachResult.Started -> {
+                            val adopted = synchronized(wirelessResourceLock) {
+                                if (state.running) { attachedService = service; true } else false
+                            }
+                            if (!adopted) { service.detachWireless(watchdog.listener); return }
+                        }
                         CarPlayVpnService.AttachResult.AlreadyStarted ->
                             throw IOException("Wireless AirPlay transport is already attached")
                         CarPlayVpnService.AttachResult.Superseded -> return
@@ -2604,18 +2658,22 @@ class CarPlayController(
                     } },
                     additionalAddresses = hotspotInfo.hostAddresses.filter { it != hostAddress },
                 )
-                synchronized(wirelessResourceLock) {
-                    if (!state.running) return
-                    bonjour = bonjourClient
-                    startedHotspot?.validateReady()
-                    bonjourClient.start()
+                withPlatformWork {
+                    var adopted = false
+                    try {
+                        startedHotspot?.validateReady()
+                        bonjourClient.start()
+                        adopted = synchronized(wirelessResourceLock) {
+                            if (state.running) { bonjour = bonjourClient; true } else false
+                        }
+                        if (!adopted) return
+                    } finally {
+                        if (!adopted) closeBonjourOffLock(bonjourClient)
+                    }
                 }
                 startedBonjour = bonjourClient
                 sampleWirelessStart(CarPlayStartupTimeline.Stage.BONJOUR_STARTED, generation)
-                synchronized(wirelessResourceLock) {
-                    if (!state.running) return
-                    diagnostics.start()
-                }
+                withPlatformWork { diagnostics.start() }
                 debugLog("wireless Bonjour services started mode=interface iface=${hotspotInfo.interfaceName ?: "unknown"}")
                 if (!state.running) {
                     return
@@ -2646,7 +2704,10 @@ class CarPlayController(
                     if (!state.running) return
                     wirelessRuntimeIdentification = runtimeIdentification
                     wirelessAirPlayEndpoint = endpoint
+                }
+                withPlatformWork {
                     media.setIapTunnelHandler(::startWirelessTunnelControl)
+                    if (!state.running) media.setIapTunnelHandler(null)
                 }
                 debugLog(
                     "wireless endpoint addressCount=${endpoint.ipAddresses.size} " +
@@ -2654,10 +2715,12 @@ class CarPlayController(
                         "port=${endpoint.airPlayPort} channel=${endpoint.channel} security=${endpoint.security}",
                 )
                 fun handoffStarted(): Boolean = state.handoffStarted(wirelessTunnelChannel != null, activeSession != null)
-                fun validateInfrastructure() = synchronized(wirelessResourceLock) {
-                    if (!state.running) throw java.util.concurrent.CancellationException("Stale wireless run")
-                    if (hotspot !== startedHotspot || bonjour !== bonjourClient || vpnService !== service ||
-                        !service.isWirelessAttached(watchdog.listener) || !bonjourClient.isRunning()) {
+                fun validateInfrastructure() {
+                    val owned = synchronized(wirelessResourceLock) {
+                        if (!state.running) throw java.util.concurrent.CancellationException("Stale wireless run")
+                        hotspot === startedHotspot && bonjour === bonjourClient && vpnService === service
+                    }
+                    if (!owned || !service.isWirelessAttached(watchdog.listener) || !bonjourClient.isRunning()) {
                         throw IOException("Wireless infrastructure changed during Bluetooth bootstrap")
                     }
                     requireNotNull(startedHotspot).validateReady()
@@ -2691,34 +2754,36 @@ class CarPlayController(
                             target.address,
                             RFCOMM_CONNECT_TIMEOUT_MILLIS + RFCOMM_PRECONNECT_WAIT_MARGIN_MILLIS,
                         )
-                        val socket = synchronized(wirelessResourceLock) {
+                        val socket = withPlatformWork {
                             try {
                                 attempt.checkCurrent()
                                 if (handoffStarted()) throw java.util.concurrent.CancellationException("Wireless handoff started")
-                                // A pre-connected socket is adopted only after the infrastructure (Bonjour
-                                // included) is validated; a pre-connect failure is rethrown after the same
-                                // check, so the recovery classification and the Bonjour gate are unchanged.
                                 validateInfrastructure()
+                                synchronized(wirelessResourceLock) {
+                                    attempt.checkCurrent()
+                                    bootstrapAttempt = attempt
+                                    bluetoothLinkStarted = true
+                                }
                             } catch (error: Throwable) {
-                                // This attempt never owned the transport, so its cleanup will not close the
-                                // connected pre-connect; the retry would open a second RFCOMM link beside it.
                                 if (preconnected is RfcommPreconnect.Outcome.Adopted) {
                                     closeOwnedBluetoothSocket(preconnected.socket, "unadopted preconnect")
                                 }
                                 throw error
                             }
-                            bootstrapAttempt = attempt
-                            bluetoothLinkStarted = true
                             when (preconnected) {
                                 is RfcommPreconnect.Outcome.Adopted -> preconnected.socket
                                 is RfcommPreconnect.Outcome.Failed -> throw preconnected.error
                                 RfcommPreconnect.Outcome.Unavailable -> {
-                                    // A socket still registered here belongs to an attempt that ended before it
-                                    // owned the transport. Never leave it open beside the new one.
                                     bluetoothSocket?.let { closeOwnedBluetoothSocket(it, "leftover") }
-                                    // A failed socket is never reused, including after a protocol-layer failure.
-                                    target.createRfcommSocketToServiceRecord(UUID.fromString(IAP2_IPHONE_UUID))
-                                        .also { bluetoothSocket = it }
+                                    val created = target.createRfcommSocketToServiceRecord(UUID.fromString(IAP2_IPHONE_UUID))
+                                    val adopted = synchronized(wirelessResourceLock) {
+                                        if (state.running && bootstrapAttempt === attempt) { bluetoothSocket = created; true } else false
+                                    }
+                                    if (!adopted) {
+                                        created.close()
+                                        throw java.util.concurrent.CancellationException("Stale Bluetooth socket")
+                                    }
+                                    created
                                 }
                             }
                         }
@@ -2763,16 +2828,23 @@ class CarPlayController(
                                 log = { if (attempt.isCurrent) debugLog("wireless generation=$generation attempt=${attempt.number} $it") },
                             ).also {
                                 bootstrapWatchdog = it
-                                it.mark(Iap2BootstrapPhase.RFCOMM_CONNECTED)
                             }
                         }
-                        val stream = synchronized(wirelessResourceLock) {
-                            attempt.checkCurrent()
-                            try {
-                                BluetoothRfcommDuplexStream(socket, ::connectionDiagnostic).also { bluetoothStream = it }
-                            } finally {
+                        bootstrap.mark(Iap2BootstrapPhase.RFCOMM_CONNECTED)
+                        val stream = withPlatformWork {
+                            synchronized(wirelessResourceLock) {
+                                attempt.checkCurrent()
                                 if (bluetoothSocket === socket) bluetoothSocket = null
                             }
+                            val opened = BluetoothRfcommDuplexStream(socket, ::connectionDiagnostic)
+                            val adopted = synchronized(wirelessResourceLock) {
+                                if (state.running && bootstrapAttempt === attempt) { bluetoothStream = opened; true } else false
+                            }
+                            if (!adopted) {
+                                opened.close()
+                                throw java.util.concurrent.CancellationException("Stale RFCOMM stream")
+                            }
+                            opened
                         }
                         if (BluetoothLinkCheck.looksUnreal(connectMillis, 0L)) {
                             InstantBluetoothLink(generation, target, stream, connectMillis, attempt).also {
@@ -2780,15 +2852,23 @@ class CarPlayController(
                                 watchForUnrealBluetooth(it)
                             }
                         }
-                        val channel = synchronized(wirelessResourceLock) {
+                        val channel = withPlatformWork {
                             attempt.checkCurrent()
-                            Iap2Session.openWireless(
+                            val opened = Iap2Session.openWireless(
                                 stream,
                                 traceContext = "wireless-rfcomm-${attempt.number}",
                                 onTrace = { if (attempt.isCurrent) debugLog(it) },
                                 onArtwork = { if (attempt.isCurrent) onArtworkTransfer(it) },
                                 isShuttingDown = { closed || !attempt.isCurrent },
-                            ).also { csm = it }
+                            )
+                            val adopted = synchronized(wirelessResourceLock) {
+                                if (state.running && bootstrapAttempt === attempt) { csm = opened; true } else false
+                            }
+                            if (!adopted) {
+                                opened.close()
+                                throw java.util.concurrent.CancellationException("Stale wireless CSM")
+                            }
+                            opened
                         }
                         if (!channel.awaitReady(WirelessBootstrapRecovery.CSM_TIMEOUT_MILLIS)) {
                             throw IOException("Timed out or closed waiting for wireless iAP2 CSM readiness")
@@ -2947,12 +3027,15 @@ class CarPlayController(
                                 }
                             }
                             val unreal = suspect?.let { unrealBluetoothFailure(it, "bootstrap-failure") }
-                            synchronized(wirelessResourceLock) {
+                            val cleanup = synchronized(wirelessResourceLock) {
                                 if (bootstrapAttempt === attempt && !handoffStarted()) {
                                     val reportUnreal = attempt.isCurrent && unreal != null
-                                    closeBluetoothBootstrapTransport()
-                                    if (reportUnreal) throw requireNotNull(unreal)
-                                }
+                                    takeBluetoothResources() to reportUnreal
+                                } else null
+                            }
+                            cleanup?.let { (resources, reportUnreal) ->
+                                closeBluetoothResources(resources)
+                                if (reportUnreal) throw requireNotNull(unreal)
                             }
                         }
                     }
@@ -3003,14 +3086,13 @@ class CarPlayController(
                 debugLog("Could not open the tunneled iAP2 link", error)
                 return false
             }
-            synchronized(wirelessResourceLock) {
-                if (!state.running) {
-                    closeBestEffort("stale tunneled iAP2 link") { channel.close() }
-                    return false
-                }
-                // The query names the channel whose control loop owns the executor, not one that is
-                // merely queued behind it. Publication happens when the task actually takes over.
-                pendingTunnelChannels += channel
+            val accepted = synchronized(wirelessResourceLock) {
+                // Publication happens only when the queued task actually takes the executor.
+                if (state.running) { pendingTunnelChannels += channel; true } else false
+            }
+            if (!accepted) {
+                closeBestEffort("stale tunneled iAP2 link") { channel.close() }
+                return false
             }
             val generation = this.generation
             return try {
@@ -3236,12 +3318,19 @@ class CarPlayController(
             Thread(
                 {
                     synchronized(wirelessResourceLock) {
-                        // A queued completion must not close a replacement generation's bootstrap.
                         if (!state.running || !state.tunnelReady) return@Thread
+                        platformWork++
+                    }
+                    try {
                         debugLog("wireless handoff ready; closing Bluetooth bootstrap transport")
                         closeBluetoothBootstrapTransport()
                         CarBluetoothProfileGuard.yieldNow()
                         onStatus(CarPlayStatus.WirelessActive, generation)
+                    } finally {
+                        synchronized(wirelessResourceLock) {
+                            platformWork--
+                            finishResourceRelease()
+                        }
                     }
                 },
                 "coplay-wireless-handoff",
@@ -3274,24 +3363,27 @@ class CarPlayController(
             )
         }
 
-        private fun handleWirelessHandoffTimeout(generation: Int) = synchronized(wirelessResourceLock) {
-            val decision = state.handoffTimeout(activeSession != null, wirelessConnectionProof.hasRenderedFrame(generation))
-            if (decision == 0) return@synchronized
-            // Only a rendered frame permits keeping Bluetooth control instead of failing the run.
+        private fun handleWirelessHandoffTimeout(generation: Int) {
+            val decision = synchronized(wirelessResourceLock) {
+                val decision = state.handoffTimeout(activeSession != null, wirelessConnectionProof.hasRenderedFrame(generation))
+                if (decision == 0) return
+                if (decision == 1) {
+                    if (!state.keepBluetoothFallback()) return
+                } else {
+                    // Preserve the timeout vs tunnel-promotion claim; only teardown leaves this lock.
+                    fail(ConnectionFailureException(
+                        ConnectionFailureCause.WIRELESS_TUNNEL_NOT_STARTED,
+                        "Wireless CarPlay handoff timed out waiting for the tunneled iAP2 channel",
+                    ), generation)
+                }
+                decision
+            }
             if (decision == 1) {
-                if (!state.keepBluetoothFallback()) return@synchronized
                 bootstrapWatchdog?.terminate()
-                // The Bluetooth link is the only iAP2 channel here. Closing it would stop NowPlaying,
-                // route guidance and call updates for the rest of the session, so keep it until the
-                // tunnel really takes over (see maybeCompleteWirelessHandoff).
                 debugLog("wireless handoff fallback after rendered video; tunnel iAP2 unavailable; " +
                     "preserving AirPlay and keeping the Bluetooth bootstrap for iAP2 control")
                 onStatus(CarPlayStatus.WirelessActiveFallback, generation)
             } else {
-                fail(ConnectionFailureException(
-                    ConnectionFailureCause.WIRELESS_TUNNEL_NOT_STARTED,
-                    "Wireless CarPlay handoff timed out waiting for the tunneled iAP2 channel",
-                ), generation)
                 closeWirelessStack(generation = generation)
             }
         }
@@ -3305,48 +3397,58 @@ class CarPlayController(
             generation: Int,
             attempt: WirelessBootstrapRecovery.Attempt,
             validateInfrastructure: () -> Unit,
-        ) = synchronized(wirelessResourceLock) {
+        ) {
             attempt.checkCurrent()
             validateInfrastructure()
-            attempt.checkCurrent()
-            if (!state.canDispatchStartSession(bootstrapAttempt === attempt)) {
-                throw java.util.concurrent.CancellationException("Stale bootstrap before StartSession dispatch")
+            val watchdog = synchronized(wirelessResourceLock) {
+                attempt.checkCurrent()
+                if (!state.canDispatchStartSession(bootstrapAttempt === attempt)) {
+                    throw java.util.concurrent.CancellationException("Stale bootstrap before StartSession dispatch")
+                }
+                attempt.stage = WirelessBootstrapRecovery.Stage.CONTROL
+                state.markBootstrapDispatched()
+                bootstrapWatchdog
             }
-            attempt.stage = WirelessBootstrapRecovery.Stage.CONTROL
-            state.markBootstrapDispatched()
-            bootstrapWatchdog?.mark(Iap2BootstrapPhase.START_SESSION_SENT)
+            watchdog?.mark(Iap2BootstrapPhase.START_SESSION_SENT)
         }
 
         private fun expireBootstrapAttempt(
             generation: Int,
             attempt: WirelessBootstrapRecovery.Attempt,
             stall: Iap2BootstrapStall,
-        ) = synchronized(wirelessResourceLock) {
-            if (!state.canExpireBootstrap(bootstrapAttempt === attempt, wirelessTunnelChannel != null, activeSession != null)) return@synchronized
-            if (!attempt.timeout(stall)) return@synchronized
+        ) {
+            val resources = synchronized(wirelessResourceLock) {
+                if (!state.canExpireBootstrap(bootstrapAttempt === attempt, wirelessTunnelChannel != null, activeSession != null)) return
+                if (!attempt.timeout(stall)) return
+                takeBluetoothResources()
+            }
             connectionDiagnostic("wireless attempt=${attempt.number} ${stall.logLine()}")
-            // Wake the blocking protocol worker; it maps cancellation/EOF back to the stall and
-            // consumes the local retry budget, rather than failing/tearing down the Wi-Fi stack here.
-            closeBluetoothBootstrapTransport()
+            closeBluetoothResources(resources)
         }
 
         private fun closeBluetoothBootstrapTransport() {
-            bootstrapWatchdog?.terminate()
-            bootstrapWatchdog = null
+            val resources = synchronized(wirelessResourceLock) { takeBluetoothResources() }
+            closeBluetoothResources(resources)
+        }
+
+        /** Caller claims the published bootstrap references under wirelessResourceLock. */
+        private fun takeBluetoothResources(): BluetoothResources {
+            val resources = BluetoothResources(bootstrapWatchdog, csm, bluetoothStream, bluetoothSocket)
             bootstrapAttempt?.invalidate()
+            bootstrapWatchdog = null
             bootstrapAttempt = null
             instantBluetoothLink = null
-            val activeCsm = csm
             csm = null
-            if (activeCsm != null) closeBestEffort("wireless CSM") { activeCsm.close() }
-
-            val activeStream = bluetoothStream
             bluetoothStream = null
-            if (activeStream != null) closeBestEffort("wireless RFCOMM stream") { activeStream.close() }
-
-            val activeSocket = bluetoothSocket
             bluetoothSocket = null
-            if (activeSocket != null) closeBestEffort("wireless Bluetooth socket") { activeSocket.close() }
+            return resources
+        }
+
+        private fun closeBluetoothResources(resources: BluetoothResources) {
+            resources.watchdog?.terminate()
+            resources.csm?.let { closeBestEffort("wireless CSM") { it.close() } }
+            resources.stream?.let { closeBestEffort("wireless RFCOMM stream") { it.close() } }
+            resources.socket?.let { closeBestEffort("wireless Bluetooth socket") { it.close() } }
         }
 
         private fun isBluetoothHandoffCommand(type: String): Boolean =
@@ -3354,6 +3456,25 @@ class CarPlayController(
                 type.equals("disable-bluetooth", ignoreCase = true)
 
         private fun startWirelessHotspot(generation: Int): WirelessHotspotInfo {
+            // Preserve the hotspot prerequisite's cancellation contract at this boundary.
+            if (!state.running) throw WirelessStartupException(WirelessStartupFailure.HOTSPOT_CONFIGURATION,
+                "Hotspot startup was cancelled. Open the car hotspot settings and connect again.")
+            return withPlatformWork { createWirelessHotspot(generation) }
+        }
+
+        private fun awaitHotspotPredecessor() {
+            val release = synchronized(wirelessResourceLock) {
+                if (!state.running) throw java.io.InterruptedIOException("Hotspot startup was cancelled")
+                hotspotRelease ?: run.jianyun.coplay.network.WirelessHotspotHandoff.claim(resourcesReleased)
+                    .also { hotspotRelease = it }
+            }
+            if (!release.awaitPredecessor { state.running }) {
+                throw java.io.InterruptedIOException("Hotspot startup was cancelled")
+            }
+        }
+
+        private fun createWirelessHotspot(generation: Int): WirelessHotspotInfo {
+            awaitHotspotPredecessor()
             if (run.jianyun.coplay.network.HotspotHeadStart.isRunning()) {
                 val started = System.nanoTime()
                 // Bounded by the head start's own budget; a second start meanwhile would only get BUSY.
@@ -3453,12 +3574,12 @@ class CarPlayController(
                     },
                 )
             }
-            synchronized(wirelessResourceLock) {
-                if (!state.running) {
-                    manager.close()
-                    throw java.io.InterruptedIOException("Hotspot startup cancelled")
-                }
-                hotspot = manager
+            val adopted = synchronized(wirelessResourceLock) {
+                if (state.running) { hotspot = manager; true } else false
+            }
+            if (!adopted) {
+                manager.close()
+                throw java.io.InterruptedIOException("Hotspot startup cancelled")
             }
             val timeoutMillis = if (hotspotMode == WirelessHotspotMode.WIFI_P2P) {
                 WIFI_P2P_START_TIMEOUT_MILLIS
@@ -3470,8 +3591,10 @@ class CarPlayController(
             return try {
                 manager.start(timeoutMillis)
             } catch (failure: Exception) {
-                if (hotspot === manager) hotspot = null
-                closeBestEffort(hotspotMode.name) { manager.close() }
+                val owned = synchronized(wirelessResourceLock) {
+                    if (hotspot === manager) { hotspot = null; true } else false
+                }
+                if (owned) closeBestEffort(hotspotMode.name) { manager.close() }
                 if (!state.running) throw failure
                 if (pastOffReport && (failure as? WirelessStartupException)?.reason == WirelessStartupFailure.HOTSPOT_NOT_READY &&
                     run.jianyun.coplay.network.CarHotspotSettings.hotspotNeverCameUp(
@@ -3527,8 +3650,8 @@ class CarPlayController(
                 synchronized(wirelessResourceLock) {
                     if (!link.attempt.isCurrent || instantBluetoothLink !== link) return@Thread
                     fail(failure, link.generation)
-                    closeWirelessStack(generation = link.generation)
                 }
+                closeWirelessStack(generation = link.generation)
             }, "coplay-bluetooth-link-check").apply { isDaemon = true; start() }
         }
 
@@ -3576,13 +3699,16 @@ class CarPlayController(
                 targetAddress = target.address,
                 isCurrent = { state.running },
                 createSocket = {
-                    synchronized(wirelessResourceLock) {
-                        if (!state.running) {
+                    withPlatformWork {
+                        val socket = target.createRfcommSocketToServiceRecord(UUID.fromString(IAP2_IPHONE_UUID))
+                        val adopted = synchronized(wirelessResourceLock) {
+                            if (state.running) { bluetoothSocket = socket; true } else false
+                        }
+                        if (!adopted) {
+                            socket.close()
                             throw java.util.concurrent.CancellationException("Stale wireless run")
                         }
-                        // A failed socket is never reused, including after a protocol-layer failure.
-                        target.createRfcommSocketToServiceRecord(UUID.fromString(IAP2_IPHONE_UUID))
-                            .also { bluetoothSocket = it }
+                        socket
                     }
                 },
                 connectSocket = { socket ->
@@ -3602,83 +3728,71 @@ class CarPlayController(
                     elapsedMillis(started)
                 },
                 closeSocket = { socket ->
-                    synchronized(wirelessResourceLock) { closeOwnedBluetoothSocket(socket, "abandoned preconnect") }
+                    closeOwnedBluetoothSocket(socket, "abandoned preconnect")
                 },
                 log = { debugLog("wireless generation=$generation $it") },
             ).also { it.start() }
         }
 
-        /** Caller holds [wirelessResourceLock]. Closes [socket] and clears the slot if it is registered there. */
         private fun closeOwnedBluetoothSocket(socket: BluetoothSocket, reason: String) {
-            if (bluetoothSocket === socket) bluetoothSocket = null
+            synchronized(wirelessResourceLock) {
+                if (bluetoothSocket !== socket) return
+                bluetoothSocket = null
+            }
             connectionDiagnostic("Bluetooth socket closed reason=$reason")
             closeBestEffort("wireless Bluetooth socket") { socket.close() }
         }
 
-        /**
-         * Releases one wireless generation in two phases.
-         *
-         * The synchronous phase runs under [wirelessResourceLock] and only does work that must stay
-         * ordered with bring-up: it invalidates the generation, unbinds the AirPlay listener, closes the
-         * iAP2 tunnel and RFCOMM bootstrap, releases the hotspot, and detaches the Bonjour instance.
-         *
-         * The slow Bonjour teardown (closing JmDNS, releasing the MulticastLock and joining the worker)
-         * runs afterwards on its own thread. Closing JmDNS has been observed to block for tens of seconds,
-         * so waiting for it while holding the global resource lock starved every other operation.
-         */
+        /** Unpublish once, execute the existing core plan off-lock, then commit to this run. */
         fun closeWirelessStack(service: CarPlayVpnService? = vpnService, generation: Int? = null) {
-            var bonjourToClose: CarPlayBonjour? = null
-            synchronized(wirelessResourceLock) {
+            val resources = synchronized(wirelessResourceLock) {
                 if (generation != null && generation != this.generation || !state.beginClose()) return
-                // A throw between beginClose and finishClose would leave the run in CLOSING, and every
-                // later close would return at beginClose with the sockets and hotspot still open.
-                try {
-                    val owner = firstTcpWatchdog?.listener
-                    for (action in ControllerLifecycleCore.wirelessClosePlan(wirelessRun === this)) when (action) {
-                        WirelessCloseAction.TERMINATE_WATCHDOGS -> { firstTcpWatchdog?.terminate(); bootstrapWatchdog?.terminate() }
-                        WirelessCloseAction.CLOSE_DIAGNOSTICS -> {
-                            val diagnostics = wirelessDiagnostics
-                            wirelessDiagnostics = null
-                            if (diagnostics != null) closeBestEffort("wireless diagnostics") { diagnostics.close() }
-                        }
-                        WirelessCloseAction.CLEAR_CONNECTION_PROOF -> wirelessConnectionProof.clear()
-                        WirelessCloseAction.CLEAR_IAP_TUNNEL_HANDLER -> closeBestEffort("iAP tunnel handler") { media.setIapTunnelHandler(null) }
-                        WirelessCloseAction.DETACH_AIRPLAY_SERVICE -> {
-                            if (owner != null) closeBestEffort("AirPlay service") { (attachedService ?: service)?.detachWireless(owner) }
-                            attachedService = null
-                        }
-                        WirelessCloseAction.CLOSE_TUNNELS -> {
-                            val tunnel = wirelessTunnelChannel
-                            wirelessTunnelChannel = null
-                            if (tunnel != null) closeBestEffort("tunneled iAP2 link") { tunnel.close() }
-                            // The real executor's shutdownNow drains queued tasks unexecuted, so a link
-                            // that never took over would leak unless it is swept with the generation.
-                            val pending = pendingTunnelChannels.toList()
-                            pendingTunnelChannels.clear()
-                            for (queuedTunnel in pending) {
-                                closeBestEffort("queued tunneled iAP2 link") { queuedTunnel.close() }
-                            }
-                        }
-                        WirelessCloseAction.CLOSE_BLUETOOTH -> closeBluetoothBootstrapTransport()
-                        WirelessCloseAction.CLOSE_HOTSPOT -> {
-                            val activeHotspot = hotspot
-                            hotspot = null
-                            if (activeHotspot != null) closeBestEffort("wireless hotspot") { activeHotspot.close() }
-                        }
-                        WirelessCloseAction.TAKE_BONJOUR -> { bonjourToClose = bonjour; bonjour = null }
-                        WirelessCloseAction.CLEAR_ENDPOINT -> {
-                            wirelessRuntimeIdentification = null
-                            wirelessAirPlayEndpoint = null
-                            wirelessPublishedAddress = null
-                            wirelessAlternateAddress = null
-                            wirelessAddressRecovery = null
-                        }
+                val resources = WirelessResources(
+                    ControllerLifecycleCore.wirelessClosePlan(wirelessRun === this), firstTcpWatchdog,
+                    wirelessDiagnostics, attachedService ?: service, wirelessTunnelChannel,
+                    pendingTunnelChannels.toList(), takeBluetoothResources(), hotspot, bonjour,
+                )
+                firstTcpWatchdog = null
+                wirelessDiagnostics = null
+                attachedService = null
+                wirelessTunnelChannel = null
+                pendingTunnelChannels.clear()
+                hotspot = null
+                bonjour = null
+                wirelessRuntimeIdentification = null
+                wirelessAirPlayEndpoint = null
+                wirelessPublishedAddress = null
+                wirelessAlternateAddress = null
+                wirelessAddressRecovery = null
+                resources
+            }
+            try {
+                for (action in resources.plan) when (action) {
+                    WirelessCloseAction.TERMINATE_WATCHDOGS -> {
+                        resources.watchdog?.terminate()
+                        resources.bluetooth.watchdog?.terminate()
                     }
-                } finally {
-                    state.finishClose()
+                    WirelessCloseAction.CLOSE_DIAGNOSTICS -> closeBestEffort("wireless diagnostics") { resources.diagnostics?.close() }
+                    WirelessCloseAction.CLEAR_CONNECTION_PROOF -> wirelessConnectionProof.clear()
+                    WirelessCloseAction.CLEAR_IAP_TUNNEL_HANDLER -> closeBestEffort("iAP tunnel handler") { media.setIapTunnelHandler(null) }
+                    WirelessCloseAction.DETACH_AIRPLAY_SERVICE -> resources.watchdog?.listener?.let { owner ->
+                        closeBestEffort("AirPlay service") { resources.service?.detachWireless(owner) }
+                    }
+                    WirelessCloseAction.CLOSE_TUNNELS -> {
+                        closeBestEffort("tunneled iAP2 link") { resources.tunnel?.close() }
+                        resources.pending.forEach { channel -> closeBestEffort("queued tunneled iAP2 link") { channel.close() } }
+                    }
+                    WirelessCloseAction.CLOSE_BLUETOOTH -> closeBluetoothResources(resources.bluetooth)
+                    WirelessCloseAction.CLOSE_HOTSPOT -> closeBestEffort("wireless hotspot") { resources.hotspot?.close() }
+                    WirelessCloseAction.TAKE_BONJOUR -> closeBonjourOffLock(resources.bonjour)
+                    WirelessCloseAction.CLEAR_ENDPOINT -> Unit // Already unpublished with the snapshot.
+                }
+            } finally {
+                synchronized(wirelessResourceLock) {
+                    closeActionsComplete = true
+                    finishResourceRelease()
                 }
             }
-            closeBonjourOffLock(bonjourToClose)
         }
 
         /**

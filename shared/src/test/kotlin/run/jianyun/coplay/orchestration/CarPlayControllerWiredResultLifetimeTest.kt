@@ -4,6 +4,13 @@ import android.hardware.usb.*
 import android.os.Looper
 import run.jianyun.coplay.airplay.*
 import run.jianyun.coplay.transport.Iap2IdentificationConfig
+import run.jianyun.coplay.transport.Iap2UsbSession
+import run.jianyun.coplay.transport.Iap2UsbMuxHost
+import run.jianyun.coplay.transport.BlockingDuplexByteStream
+import run.jianyun.coplay.iap2.session.Iap2Session
+import run.jianyun.coplay.network.CarPlayVpnService
+import java.net.InetAddress
+import org.robolectric.Robolectric
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.IdentityHashMap
@@ -96,6 +103,74 @@ class CarPlayControllerWiredResultLifetimeTest {
             )
             ReflectionHelpers.setField(controller, "wiredStartWatchdog", replacement)
             replacement.startSessionSent()
+        }
+    }
+
+    @Test fun oldCatchAndFinallyLeaveReplacementMuxCsmVpnAndWatchdogOwnedByTheNewRun() {
+        val reached = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        WiredLifetimeUsb.onPairing = { reached.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
+        withController { controller ->
+            val serviceHost = Robolectric.buildService(CarPlayVpnService::class.java).create()
+            val service = serviceHost.get()
+            var oldMux: Iap2UsbMuxHost? = null
+            val streamClosed = CountDownLatch(1)
+            val replacementCsm = Iap2Session.openTunnel(object : BlockingDuplexByteStream {
+                override fun send(data: ByteArray) = Unit
+                override fun recv(maxBytes: Int, timeoutMillis: Long): ByteArray? =
+                    if (streamClosed.await(timeoutMillis, TimeUnit.MILLISECONDS)) byteArrayOf() else null
+                override fun close() { streamClosed.countDown() }
+            })
+            val connection = ReflectionHelpers.callConstructor(UsbDeviceConnection::class.java,
+                ClassParameter.from(UsbDevice::class.java, null))
+            WiredLifetimeUsb.connections[connection] = "replacement-usb"
+            val usb = device().getConfiguration(0).getInterface(0)
+            val pipe = Iap2UsbSession(connection, usb.getEndpoint(0), usb.getEndpoint(1))
+            val replacementMux = Iap2UsbMuxHost::class.java.getDeclaredConstructor(
+                Iap2UsbSession::class.java, Long::class.javaPrimitiveType, Function1::class.java,
+            ).apply { isAccessible = true }.newInstance(pipe, 50L, { _: String -> Unit })
+            var cancelled = 0
+            val replacementWatchdog = WiredStartWatchdog({ _, _ -> { cancelled++ } }, {})
+            try {
+                open(controller)
+                assertTrue(reached.await(5, TimeUnit.SECONDS))
+                oldMux = ReflectionHelpers.getField(controller, "mux")
+                assertNotNull(oldMux)
+                restartDiscovery(controller)
+                val lifecycle = ReflectionHelpers.getField<ControllerLifecycleCore>(controller, "lifecycle")
+                val owner = CarPlayVpnService.WiredOwner(lifecycle.diagnosticRun) { true }
+                assertEquals(CarPlayVpnService.AttachResult.Started, service.attachWireless(
+                    InetAddress.getLoopbackAddress(),
+                    AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480), port = 0),
+                    AirPlayIdentity(ByteArray(32), ByteArray(32), "test"), PairingStore(), null,
+                    object : AirPlaySessionListener {}, object : AirPlayMediaHandler {},
+                ))
+                ReflectionHelpers.setField(service, "wiredOwner", owner)
+                ReflectionHelpers.setField(controller, "vpnService", service)
+                ReflectionHelpers.setField(controller, "wiredVpnOwner", owner)
+                ReflectionHelpers.setField(controller, "mux", replacementMux)
+                ReflectionHelpers.setField(controller, "csm", replacementCsm)
+                ReflectionHelpers.setField(controller, "wiredStartWatchdog", replacementWatchdog)
+                replacementWatchdog.startSessionSent()
+                release.countDown()
+                worker(controller).submit {}.get(5, TimeUnit.SECONDS)
+                assertSame(replacementMux, ReflectionHelpers.getField(controller, "mux"))
+                assertSame(replacementCsm, ReflectionHelpers.getField(controller, "csm"))
+                assertSame(owner, ReflectionHelpers.getField(controller, "wiredVpnOwner"))
+                assertFalse(replacementCsm.isClosed)
+                assertFalse(WiredLifetimeUsb.closes.contains("replacement-usb"))
+                assertTrue(service.isAttached())
+                assertEquals(0, cancelled)
+            } finally {
+                release.countDown()
+                worker(controller).submit {}.get(5, TimeUnit.SECONDS)
+                oldMux?.close()
+                controller.close()
+                assertTrue(controller.awaitClosed(5_000))
+                serviceHost.destroy()
+                replacementCsm.close()
+                replacementMux.close()
+            }
         }
     }
 
