@@ -8,7 +8,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Surface
 import android.view.SurfaceHolder
-import run.jianyun.coplay.airplay.AirPlayIdentity
 import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.media.CarPlayNowPlaying
 import run.jianyun.coplay.orchestration.CarPlayController
@@ -83,6 +82,7 @@ class CarPlayHostVideoLifecycleTest {
         surfaces.forEach { (texture, surface) -> surface.release(); texture.release() }
         (getField("teardownExecutor") as ExecutorService).shutdownNow()
         (getField("airPlayCommandExecutor") as ExecutorService).shutdownNow()
+        (getField("preparationExecutor") as ExecutorService).shutdownNow()
         CarPlayBackgroundSession.clear()
         AirPlayPersistence.saveDirectVideoOutput(activity, false)
         controllerConstruction.close()
@@ -167,6 +167,7 @@ class CarPlayHostVideoLifecycleTest {
             setField(rebuilt, "directVideoOutput", true)
             allowStartup(rebuilt)
             invoke(rebuilt, "maybeStartCarPlay")
+            HostStartupTestAccess.finishPreparation(rebuilt)
             val started = getField(rebuilt, "sink") as? AndroidMediaSink
             assertNotNull(started)
             assertTrue(CarPlayBackgroundSession.isOwner(rebuilt))
@@ -177,6 +178,7 @@ class CarPlayHostVideoLifecycleTest {
             (getField(rebuilt, "sink") as? AndroidMediaSink)?.close()
             (getField(rebuilt, "teardownExecutor") as ExecutorService).shutdownNow()
             (getField(rebuilt, "airPlayCommandExecutor") as ExecutorService).shutdownNow()
+            (getField(rebuilt, "preparationExecutor") as ExecutorService).shutdownNow()
         }
     }
 
@@ -314,7 +316,7 @@ class CarPlayHostVideoLifecycleTest {
     }
 
     private fun allowStartup(target: CarPlayHostActivity = activity) {
-        setField(target, "airPlayIdentity", AirPlayIdentity.generate())
+        HostStartupTestAccess.pausePreparation(target)
         setField(target, "mfiTarget", MfiTarget.LOCAL)
         setField(target, "vpnReady", true)
         setField(target, "microphonePermissionResolved", true)

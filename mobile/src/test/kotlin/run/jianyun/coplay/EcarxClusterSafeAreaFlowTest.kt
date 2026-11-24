@@ -12,7 +12,6 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Switch
 import run.jianyun.coplay.airplay.AirPlayConfig
-import run.jianyun.coplay.airplay.AirPlayIdentity
 import run.jianyun.coplay.airplay.AirPlayInfoPlist
 import run.jianyun.coplay.airplay.AirPlayInsets
 import run.jianyun.coplay.airplay.SafeAreaRect
@@ -265,15 +264,10 @@ class EcarxClusterSafeAreaFlowTest {
 
     private fun config(width: Int = 1920, height: Int = 720): AirPlayConfig {
         val host = Robolectric.buildActivity(CarPlayHostActivity::class.java).get().also(hosts::add)
-        ReflectionHelpers.setField(host, "airPlayIdentity", AirPlayIdentity.generate())
         ReflectionHelpers.setField(host, "hevcEnabled", false)
         ReflectionHelpers.setField(host, "blackCornerRadiusDp", 0)
         ReflectionHelpers.setField(ReflectionHelpers.getField<Any>(host, "safeArea"), "mainDisplayDisableSafeArea", false)
-        val sizeClass = Class.forName("run.jianyun.coplay.CarPlayHostActivity\$DisplaySize")
-        val size = sizeClass.getDeclaredConstructor(Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
-            .apply { isAccessible = true }.newInstance(width, height)
-        return host.javaClass.getDeclaredMethod("createAirPlayConfig", sizeClass)
-            .apply { isAccessible = true }.invoke(host, size) as AirPlayConfig
+        return HostStartupTestAccess.display(host, width, height)
     }
 
     private fun views(view: View): Sequence<View> = sequence {

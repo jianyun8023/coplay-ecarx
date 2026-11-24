@@ -96,10 +96,7 @@ class WifiDirectChannelSettingsTest {
     @Test fun hostRuntimeConfigReceivesSavedChannel() {
         AirPlayPersistence.saveWifiP2pPreferredChannel(activity, 149)
         val host = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
-        CarPlayHostActivity::class.java.getDeclaredField("airPlayIdentity").apply { isAccessible = true }
-            .set(host, AirPlayPersistence.loadIdentity(host))
-        val config = CarPlayHostActivity::class.java.getDeclaredMethod("createRuntimeConfig")
-            .apply { isAccessible = true }.invoke(host) as CarPlayRuntimeConfig
+        val config = HostStartupTestAccess.runtime(host)
         assertEquals(149, config.wifiP2pPreferredChannel)
     }
 

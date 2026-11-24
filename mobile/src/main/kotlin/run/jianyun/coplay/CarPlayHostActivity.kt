@@ -29,7 +29,6 @@ import androidx.core.view.*
 import run.jianyun.coplay.airplay.*
 import run.jianyun.coplay.bluetooth.CarBluetoothProfileGuard
 import run.jianyun.coplay.hud.*
-import run.jianyun.coplay.location.AndroidCarPlayLocationProvider
 import run.jianyun.coplay.media.*
 import run.jianyun.coplay.network.*
 import run.jianyun.coplay.orchestration.*
@@ -49,6 +48,9 @@ import kotlin.math.*
 open class CarPlayHostActivity : ComponentActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val shuttingDown = AtomicBoolean()
+    private val preparationExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "coplay-host-prepare") }
+    internal var sessionFactory = CarPlayHostSessionFactory()
+    private var preparingRequest: HostStartupRequest? = null
     private val teardownExecutor = Executors.newSingleThreadExecutor()
     private val airPlayCommandExecutor = Executors.newSingleThreadExecutor()
 
@@ -204,11 +206,6 @@ open class CarPlayHostActivity : ComponentActivity() {
             it.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         })
         receiversRegistered = true
-        runCatching { CoPlayBootstrap.ensure(this, AirPlayPersistence.loadMfiTarget(this)) }.onFailure {
-            OwnScreenStart.start(this, Intent(this, CoPlayActivity::class.java))
-            finish()
-            return
-        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         initializeSessionLog()
         lastConfiguration = Configuration(resources.configuration)
@@ -217,7 +214,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         appNight = resolveAppNightNow(darkMode)
         loadPersistedSettings()
         directVideoOutput = AirPlayPersistence.loadDirectVideoOutput(this)
-        airPlayIdentity = AirPlayPersistence.loadIdentity(this)
         AirPlayPersistence.preferences(this).registerOnSharedPreferenceChangeListener(nightSettingsListener)
         preferencesRegistered = true
         MediaPowerDiagnostics.attach(powerLog)
@@ -328,6 +324,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         super.onPause()
     }
     override fun onStop() {
+        if (preparingRequest != null) { restartGeneration++; preparingRequest = null }
         controller?.sampleHostVisibility(false)
         MediaPowerDiagnostics.note("Host stopped " + MediaPowerDiagnostics.screenState(this) + " " + CarPlayBackgroundSession.clusterDiagnostics(controller))
         if (AirPlayPersistence.loadWirelessEnabled(this)) timeline(CarPlayStartupTimeline.Stage.HOST_STOP)
@@ -341,6 +338,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (schedule) LauncherBubble.scheduleShow()
     }
     override fun onDestroy() {
+        if (preparingRequest != null) { restartGeneration++; preparingRequest = null }
+        preparationExecutor.shutdown()
         CarPlayScreen.destroyed(this)
         if (receiversRegistered) {
             unregisterReceiver(bluetoothOnReceiver)
@@ -376,7 +375,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private lateinit var airPlayIdentity: AirPlayIdentity
     private var wirelessEnabled = false
     private val useWirelessTransport: Boolean get() = wirelessEnabled && !CarPlayBackgroundSession.usbTakeover
     private var mfiTarget = MfiTarget.LOCAL
@@ -440,117 +438,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         debugLogs = p.loadDebugLogsEnabled(this)
     }
 
-    private fun createRuntimeConfig(): CarPlayRuntimeConfig {
-        val p = AirPlayPersistence
-        val deviceId = CoPlayBootstrap.deviceId(airPlayIdentity)
-        val id = deviceId.replace(":", "")
-        return CarPlayRuntimeConfig(
-            mfiTarget = mfiTarget,
-            ch341Devices = if (mfiTarget == MfiTarget.USB_CH341) listOf(UsbDeviceId(0x1a86, 0x5512)) else emptyList(),
-            linuxI2cPath = p.loadMfiI2cPath(this).trim().takeIf { mfiTarget == MfiTarget.I2C },
-            remoteMfiServer = p.loadRemoteMfiServer(this).trim().ifEmpty { null },
-            remoteMfiToken = p.loadRemoteMfiToken(this).ifEmpty { null },
-            hostMac = deviceId.split(':').map { it.toInt(16).toByte() }.toByteArray(),
-            identification = Iap2IdentificationConfig("Lynk&Co", p.loadModel(this).trim(), p.loadManufacturer(this).trim(), "COPLAY-" + id,
-                "0.1.0", "1.0", 3, locationInformationEnabled = locationReportingEnabled,
-                chargingConnectors = EvChargingConnectors.GB_T,
-                vehicleSpeedEnabled = locationReportingEnabled && EcarxVehicleSpeedSource.supported(this)),
-            label = "Lynk&Co", hostName = "lynkco-" + id.lowercase(Locale.ROOT),
-            transport = if (useWirelessTransport) CarPlayTransport.WIRELESS else CarPlayTransport.WIRED,
-            wirelessHotspotMode = wirelessHotspotMode,
-            manualHotspotSsid = manualHotspotSsid, manualHotspotPassphrase = manualHotspotPassphrase,
-            manualHotspotBand = manualHotspotBand, manualHotspotChannel = manualHotspotChannel,
-            manualHotspotSecurity = manualHotspotSecurity, manualHotspotInterface = manualHotspotInterface.trim().ifEmpty { null },
-            wirelessBluetoothDeviceAddress = CoPlayPreferences.phoneAddress(this), locationReportingEnabled = locationReportingEnabled,
-            wifiP2pPreferredChannel = p.loadWifiP2pPreferredChannel(this), existingWifiSsid = existingWifiSsid,
-            existingWifiPassphrase = existingWifiPassphrase, existingWifiInterface = existingWifiInterface.trim().ifEmpty { null },
-        )
-    }
-
-    private fun createAirPlayConfig(size: DisplaySize): AirPlayConfig {
-        val p = AirPlayPersistence
-        val w = (size.width and -2).coerceAtLeast(2)
-        val h = (size.height and -2).coerceAtLeast(2)
-        val mm = AirPlayDisplaySettings.resolvePhysicalSizeMm(w, h, p.loadWidthPhysicalMm(this))
-        val base = AirPlayDisplayConfig(w, h, mm.widthMm, mm.heightMm, fps,
-            if (AndroidTvInputMode.shouldUseKnobAsPrimaryInput(this)) 3 else 1)
-        val hevc = HevcSupport.usable(hevcEnabled, HevcSupport.decoders())
-        val requested = displayScalePercent
-        val candidate = CarPlayDisplayScale.applyPercent(base, requested)
-        val mime = if (hevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC
-        var decoderDetails = "not queried"
-        val reason = when {
-            candidate.widthPixels <= w && candidate.heightPixels <= h -> null
-            maxOf(candidate.widthPixels, candidate.heightPixels) > 3840 || minOf(candidate.widthPixels, candidate.heightPixels) > 2160 -> "4k_limit"
-            else -> runCatching {
-                val codec = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull {
-                    !it.isEncoder && it.supportedTypes.any { type -> type.equals(mime, true) }
-                } ?: return@runCatching "decoder_unavailable"
-                val hardware = if (Build.VERSION.SDK_INT >= 29) codec.isHardwareAccelerated
-                    else !codec.name.startsWith("OMX.google.") && !codec.name.startsWith("c2.android.")
-                val video = codec.getCapabilitiesForType(mime).videoCapabilities
-                decoderDetails = "codec=" + codec.name + " hardware=" + hardware + " alignment=" +
-                    video?.widthAlignment + "x" + video?.heightAlignment
-                when {
-                    !hardware -> "software_decoder"
-                    video?.areSizeAndRateSupported(candidate.widthPixels,
-                        candidate.heightPixels, candidate.fps.toDouble()) != true -> "size_rate_unsupported"
-                    else -> null
-                }
-            }.getOrElse { "decoder_query_failed" }
-        }
-        val canvas = if (reason == null) candidate else {
-            displayScalePercent = 100
-            p.saveDisplayScalePercent(this, 100)
-            Toast.makeText(this, R.string.resolution_canvas_unsupported, Toast.LENGTH_LONG).show()
-            base
-        }
-        displayAttempt = DisplayDiagnosticSnapshot.begin(this, "Display request resolution=" + requested + "% window=" +
-            size.width + "x" + size.height + " candidate=" + candidate.widthPixels + "x" + candidate.heightPixels + " fps=" + candidate.fps,
-            "Decoder " + mime + " " + decoderDetails + " capability=" + (reason ?: "supported"),
-            "Display effective resolution=" + displayScalePercent + "% canvas=" + canvas.widthPixels + "x" + canvas.heightPixels +
-                " physicalMm=" + canvas.widthPhysicalMm + "x" + canvas.heightPhysicalMm + " fps=" + canvas.fps)
-        val masks = blackCornerRadiusDp == CarPlayBlackCornerOverlay.IPHONE_MASK
-        val skipSafe = masks || safeArea.mainDisplayDisableSafeArea
-        negotiatedAreas = CarPlayViewAreas.build(canvas.widthPixels, canvas.heightPixels, CarPlayDock.load(this))
-        val main = canvas.copy(
-            safeArea = if (skipSafe) null else AirPlaySafeArea.toInsets(p.loadSafeAreaRect(this, size.width, size.height),
-                size.width, size.height, canvas.widthPixels, canvas.heightPixels),
-            safeAreaDrawOutside = !masks && safeArea.drawOutside, mainDisplayCornerMasks = true.takeIf { skipSafe },
-            useIphoneCornerMask = masks, mainDisplayDisableSafeArea = skipSafe,
-            viewAreas = negotiatedAreas?.areas, initialViewArea = negotiatedAreas?.current ?: 0,
-        )
-        val content = p.loadClusterContent(this)
-        val cluster = when {
-            EcarxCapabilities.detect(this).identified -> {
-                MapMirrors.streamAspect = MapMirrors.PHYSICAL_STREAM_ASPECT
-                val rect = p.loadClusterSafeAreaRect(this)
-                CarPlayClusterDisplay.config(1920, 720, 100, content = content).copy(safeArea = rect?.let {
-                    AirPlaySafeArea.toInsets(it, 1920, 720, 1920, 720)
-                } ?: CarPlayClusterDisplay.ECARX_SAFE_AREA)
-            }
-            p.loadLauncherMapSharing(this) -> {
-                MapMirrors.streamAspect = MapMirrors.VIRTUAL_STREAM_ASPECT
-                CarPlayClusterDisplay.config(1280, 720, 100, content = content, baseSafeArea = CarPlayClusterDisplay.VIRTUAL_SAFE_AREA_PERCENT)
-            }
-            else -> null
-        }
-        val custom = p.loadCustomAirPlayIconFile(this)?.takeIf { it.canRead() }?.let { runCatching { it.readBytes() }.getOrNull() }
-        val icon = custom?.let(AirPlayIconSizing::fit) ?: run {
-            if (custom != null) p.clearCustomAirPlayIcon(this)
-            checkNotNull(resources.openRawResource(R.raw.ic_car_home).use { AirPlayIconSizing.fit(it.readBytes()) })
-        }
-        val device = CoPlayBootstrap.deviceId(airPlayIdentity)
-        if (p.loadCarBluetoothAudio(this)) logCarBluetoothAudio()
-        return AirPlayConfig(getString(R.string.app_name), device, CoPlayBluetooth.localAddress(this) ?: device,
-            "950.7.1", main, cluster, rightHandDrive = p.loadRightHandDrive(this), hevc = hevc,
-            disableAudioOutput = p.loadCarBluetoothAudio(this), microphone = granted(Manifest.permission.RECORD_AUDIO),
-            microphoneOpus = OpusEncoderSupport.isAvailable(), manufacturer = p.loadManufacturer(this).trim(),
-            model = p.loadModel(this).trim(), oemLabel = p.loadOemLabel(this), icons = listOf(AirPlayIcon(icon.first, icon.first, icon.second)),
-            mainBufferedAudio = p.loadMainBufferedAudio(this), speechWithout8And16Khz = p.loadSpeechWithout8And16Khz(this),
-            callAtCallRate = p.loadCallAtCallRate(this))
-    }
-
     private val carBluetoothAudioProbe = Runnable {
         if (isDestroyed) return@Runnable
         val app = applicationContext
@@ -581,37 +468,14 @@ open class CarPlayHostActivity : ComponentActivity() {
         { controller?.setDashboardMapOutputVisible(false) },
         { OwnScreenStart.start(this, CarPlayScreen.intent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, ::appendLog)
 
-    private fun createMediaSink(width: Int, height: Int, cluster: AirPlayDisplayConfig?, generation: Int): AndroidMediaSink {
-        val target = sessionLog
-        val limiter = diagnosticLimiter
-        val p = AirPlayPersistence
-        NavigationOutputs.attachReport(HudReportSink(target))
-        return AndroidMediaSink(context = applicationContext, videoWidth = width, videoHeight = height,
-            clusterVideoWidth = cluster?.widthPixels ?: 0, clusterVideoHeight = cluster?.heightPixels ?: 0,
-            advancedAudioChannelMapping = advancedMapping, audioFocusEnabled = p.loadAudioFocusEnabled(this),
-            audioFocusAutoYield = p.loadAudioFocusAutoYield(this), mediaChannel = p.loadMediaAudioChannel(this),
-            navigationChannel = p.loadNavigationAudioChannel(this), navigationAttenuationDb = p.loadNavigationAudioAttenuationDb(this),
-            navigationFollowsIphone = p.loadNavigationFollowsIphone(this),
-            mediaBufferMillis = p.loadMediaBufferMillis(this, useWirelessTransport), callEchoCancellation = p.loadCallEchoCancellation(this),
-            callVoiceFilter = p.loadCallVoiceFilter(this), callSpeakerphone = { p.loadCallSpeakerphone(this) },
-            mainVideoFrameRate = fps, vendorLowLatencyDecoder = p.loadLowLatencyDecoder(this),
-            navigationPromptAudioFocus = p.loadNavigationPromptAudioFocus(this), debugLogsEnabled = { p.loadDebugLogsEnabled(applicationContext) },
-            onScreenStreamActiveChanged = { type, active -> mainHandler.post { onScreenStreamStateChanged(generation, type, active) } },
-            onMediaAudioChanged = CarPlayMediaSession::onMediaAudioChanged, onAudioDiagnostic = { line ->
-                if (line.startsWith("Media health ") && line.contains("final=true")) ShutdownDiagnosticSnapshot.recordMediaFinal(applicationContext, line)
-                if (line.startsWith("Microphone")) AsyncDiagnosticLog.append(target, line)
-                else logTo(target, limiter, line)
-            })
-    }
-
     private fun maybeStartCarPlay() {
-        if (shuttingDown.get()) return
+        if (shuttingDown.get() || isFinishing || isDestroyed) return
         if (CarPlayBackgroundSession.hasSession() && !CarPlayBackgroundSession.isOwner(this)) {
             if (adoptBackgroundSession()) return
             mainHandler.postDelayed({ if (!isFinishing && !isDestroyed) maybeStartCarPlay() }, 500)
             return
         }
-        if (menuOpen || controller != null || pendingSize != null) return
+        if (menuOpen || controller != null || preparingRequest != null || pendingSize != null) return
         if (handshakeResetInProgress) { startAfterHandshakeReset = true; return }
         if (adoptBackgroundSession()) return
         val size = activeDisplaySize ?: return
@@ -631,49 +495,123 @@ open class CarPlayHostActivity : ComponentActivity() {
         else if (!ManualHotspotControl.runIfIdle { startCarPlayWhenHotspotIdle(size) })
             Toast.makeText(this, R.string.settings_manual_hotspot_working, Toast.LENGTH_SHORT).show()
     }
+    private fun createStartupRequest(size: DisplaySize) = HostStartupRequest(
+        width = size.width, height = size.height, rotation = rotation(),
+        hideTopBar = hideTopBar, hideBottomBar = hideBottomBar, statusBarShown = statusBarShown(),
+        useWirelessTransport = useWirelessTransport, wirelessHotspotMode = wirelessHotspotMode,
+        locationReportingEnabled = locationReportingEnabled,
+        vehicleSpeedSupported = locationReportingEnabled && EcarxVehicleSpeedSource.supported(this),
+        existingWifiSsid = existingWifiSsid, existingWifiPassphrase = existingWifiPassphrase, existingWifiInterface = existingWifiInterface,
+        displayScalePercent = displayScalePercent, fps = fps, hevcEnabled = hevcEnabled,
+        blackCornerRadiusDp = blackCornerRadiusDp, disableSafeArea = safeArea.mainDisplayDisableSafeArea,
+        drawOutside = safeArea.drawOutside, advancedMapping = advancedMapping,
+        microphone = granted(Manifest.permission.RECORD_AUDIO), bluetoothAddress = CoPlayBluetooth.localAddress(this),
+        knobInput = AndroidTvInputMode.shouldUseKnobAsPrimaryInput(this), appName = getString(R.string.app_name),
+    )
+
     private fun startCarPlayWhenHotspotIdle(size: DisplaySize) {
-        if (controller != null || menuOpen || shuttingDown.get() || handshakeResetInProgress ||
+        if (controller != null || preparingRequest != null || menuOpen || shuttingDown.get() || isFinishing || isDestroyed || handshakeResetInProgress ||
             (CarPlayBackgroundSession.hasSession() && !CarPlayBackgroundSession.isOwner(this))) return
-        mfiTarget = AirPlayPersistence.loadMfiTarget(this)
-        runCatching { CoPlayBootstrap.ensure(this, mfiTarget) }.onFailure {
-            appendLog("Accessory bootstrap was unavailable: " + it.javaClass.simpleName)
+        val generation = restartGeneration
+        val request = createStartupRequest(size)
+        preparingRequest = request
+        val app = applicationContext
+        val factory = sessionFactory
+        val target = sessionLog
+        val limiter = diagnosticLimiter
+        preparationExecutor.execute {
+            val prepared = factory.prepare(app, request,
+                { type, active -> mainHandler.post { onScreenStreamStateChanged(generation, type, active) } },
+                { line ->
+                    if (line.startsWith("Media health ") && line.contains("final=true")) ShutdownDiagnosticSnapshot.recordMediaFinal(app, line)
+                    if (line.startsWith("Microphone")) AsyncDiagnosticLog.append(target, line)
+                    else logTo(target, limiter, line)
+                })
+            mainHandler.post {
+                if (preparingRequest === request) preparingRequest = null
+                // These checks precede *all* publication, platform registration and UI/persistence effects.
+                if (generation != restartGeneration || isDestroyed || isFinishing || shuttingDown.get() ||
+                    menuOpen || handshakeResetInProgress || controller != null ||
+                    (CarPlayBackgroundSession.hasSession() && !CarPlayBackgroundSession.isOwner(this))) {
+                    prepared.getOrNull()?.close()
+                    return@post
+                }
+                if (activeDisplaySize != size || pendingSize != null || createStartupRequest(size) != request) {
+                    prepared.getOrNull()?.close()
+                    maybeStartCarPlay()
+                    return@post
+                }
+                val ready = prepared.getOrElse { failure ->
+                    appendLog("Host preparation failed: " + failure)
+                    if (failure is HostBootstrapFailure) {
+                        OwnScreenStart.start(this, Intent(this, CoPlayActivity::class.java))
+                        finish()
+                        return@post
+                    }
+                    setConnectionStage(R.string.connection_start_check_permissions)
+                    return@post
+                }
+                // Preparation no longer holds the manual-hotspot gate; re-enter it for assembly/publication.
+                if (StartupHotspot.isRunning()) acceptPreparedSession(factory, ready, generation)
+                else if (!ManualHotspotControl.runIfIdle { acceptPreparedSession(factory, ready, generation) }) {
+                    ready.close()
+                    Toast.makeText(this, R.string.settings_manual_hotspot_working, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
-        loadManualSettings()
-        if (useWirelessTransport && wirelessHotspotMode == WirelessHotspotMode.MANUAL && manualHotspotSsid.isBlank()) {
+    }
+
+    private fun applyPreparedDisplay(video: PreparedHostDisplay) {
+        displayScalePercent = video.scalePercent
+        if (video.scaleRejected) {
+            AirPlayPersistence.saveDisplayScalePercent(this, video.scalePercent)
+            Toast.makeText(this, R.string.resolution_canvas_unsupported, Toast.LENGTH_LONG).show()
+        }
+        if (video.invalidCustomIcon) AirPlayPersistence.clearCustomAirPlayIcon(this)
+        displayAttempt = DisplayDiagnosticSnapshot.begin(this, video.requestDiagnostic, video.decoderDiagnostic, video.effectiveDiagnostic)
+        negotiatedAreas = video.display.viewAreas
+        video.streamAspect?.let { MapMirrors.streamAspect = it }
+    }
+
+    private fun acceptPreparedSession(factory: CarPlayHostSessionFactory, ready: PreparedHostSession, generation: Int) {
+        val cfg = ready.runtime
+        mfiTarget = cfg.mfiTarget
+        manualHotspotSsid = cfg.manualHotspotSsid.orEmpty()
+        manualHotspotPassphrase = cfg.manualHotspotPassphrase.orEmpty()
+        manualHotspotBand = cfg.manualHotspotBand
+        manualHotspotChannel = cfg.manualHotspotChannel
+        manualHotspotSecurity = cfg.manualHotspotSecurity
+        manualHotspotInterface = cfg.manualHotspotInterface.orEmpty()
+        if (cfg.transport == CarPlayTransport.WIRELESS && cfg.wirelessHotspotMode == WirelessHotspotMode.MANUAL && manualHotspotSsid.isBlank()) {
+            ready.close()
             setConnectionStage(R.string.hotspot_hint_local)
             return
         }
-        val cfg = createRuntimeConfig()
-        val air = createAirPlayConfig(size)
+        val assembled = factory.assemble(applicationContext, ready,
+            { owner -> createSessionListener(generation, owner) }, createStatusReporter(generation), ::appendLog
+        ).getOrElse { failure ->
+            appendLog("Host assembly failed: " + failure)
+            setConnectionStage(R.string.connection_start_check_permissions)
+            return
+        }
         activeAirPlaySession = null
-        val mediaSink = createMediaSink(air.main.widthPixels, air.main.heightPixels, air.cluster, restartGeneration)
-        sink = mediaSink
-        output.current?.let(::attachSurface)
-        MapMirrors.reapply()
-        val captureDir = File(filesDir, "audio-captures").takeIf { File(filesDir, "audio-capture.enabled").exists() }
-        val media = CarPlayMediaEngine(mediaSink, granted(Manifest.permission.RECORD_AUDIO), captureDir)
-        val pairs = AirPlayPersistence.loadPairings(this) { id, key -> AirPlayPersistence.savePairing(this, id, key) }
-        val gps = if (locationReportingEnabled) AndroidCarPlayLocationProvider(this) else null
-        val location = if (gps != null && EcarxVehicleSpeedSource.supported(this))
-            VehicleSpeedLocationProvider(gps, EcarxVehicleSpeedSource(this, ::appendLog), ::appendLog) else gps
-        // The listener belongs to this controller, even after the Host replaces its field.
-        lateinit var next: CarPlayController
-        next = CarPlayController(applicationContext, cfg, air, airPlayIdentity, pairs, createSessionListener(restartGeneration) { next },
-            media, createStatusReporter(restartGeneration), { AirPlayPersistence.loadLockdownRecord(this) },
-            { AirPlayPersistence.saveLockdownRecord(this, it) }, { AirPlayPersistence.clearLockdownRecord(this) }, location)
-        controller = next
-        next.setDashboardMapOutputVisible(false)
-        CarPlayMediaSession.attach(this, next)
-        val display = CarPlaySessionDisplay(air.main.widthPixels, air.main.heightPixels, rotation(), hideTopBar, hideBottomBar,
-            size.width, size.height, negotiatedAreas, statusBarShown())
-        sessionDisplay = display
-        layoutVideo(size.width, size.height)
-        publishSession(next, mediaSink, size.width, size.height, display)
-        try {
+        controller = assembled.controller
+        sink = assembled.sink
+        sessionDisplay = assembled.display
+        runCatching {
+            applyPreparedDisplay(ready.video)
+            NavigationOutputs.attachReport(HudReportSink(sessionLog))
+            output.current?.let(::attachSurface)
+            MapMirrors.reapply()
+            assembled.controller.setDashboardMapOutputVisible(false)
+            CarPlayMediaSession.attach(this, assembled.controller)
+            layoutVideo(assembled.display.windowWidth, assembled.display.windowHeight)
+            publishSession(assembled.controller, assembled.sink, assembled.display.windowWidth, assembled.display.windowHeight, assembled.display)
+            if (ready.video.air.disableAudioOutput) logCarBluetoothAudio()
             ContextCompat.startForegroundService(this, Intent(this, CoPlaySessionService::class.java))
-            next.start()
-        } catch (error: RuntimeException) {
-            appendLog("Foreground service start failed " + error)
+            assembled.controller.start()
+        }.onFailure { error ->
+            appendLog("Host start failed " + error)
             shutdown(false, "foreground service could not start")
             setConnectionStage(R.string.connection_start_check_permissions)
         }
@@ -689,6 +627,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         val saved = CarPlayBackgroundSession.snapshot() ?: return false
         val current = saved.controller
         if (current.isClosed()) { CarPlayBackgroundSession.clear(current); return false }
+        // Cancel only the pending preparation, before attaching the adopted controller's callbacks.
+        if (preparingRequest != null) { restartGeneration++; preparingRequest = null }
         controller = current
         sink = saved.sink
         sessionDisplay = saved.display
@@ -789,6 +729,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         // Restore the owner's shared effect now; pending auto-play diagnoses shutdown at its gate.
         if (old != null && CarPlayBackgroundSession.isOwner(this, old)) restoreCarBluetooth()
         restartGeneration++
+        preparationExecutor.shutdown()
         mainHandler.removeCallbacks(applySize)
         CarPlayMediaSession.detach(old)
         CarPlayBackgroundSession.clear(old)
@@ -2005,6 +1946,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         releaseTouch()
         loadPersistedSettings()
         val sheet = replaceSheet() ?: return
+        if (preparingRequest != null) { restartGeneration++; preparingRequest = null }
         menuOpen = true
         menuOpenedAt = SystemClock.uptimeMillis()
         gestureOverlay?.visibility = View.GONE

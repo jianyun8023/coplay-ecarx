@@ -5,7 +5,6 @@ import android.os.Looper
 import android.view.Surface
 import android.view.View
 import android.widget.TextView
-import run.jianyun.coplay.airplay.AirPlayDisplayConfig
 import run.jianyun.coplay.airplay.AirPlaySession
 import run.jianyun.coplay.airplay.AirPlaySessionListener
 import run.jianyun.coplay.media.AndroidMediaSink
@@ -57,6 +56,8 @@ class CarPlayNoPictureTest {
             ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
             ReflectionHelpers.getField<ExecutorService>(host, "teardownExecutor").shutdownNow()
             ReflectionHelpers.getField<ExecutorService>(host, "airPlayCommandExecutor").shutdownNow()
+            ReflectionHelpers.getField<ExecutorService>(host, "preparationExecutor").shutdownNow()
+            ReflectionHelpers.getField<CarPlayController?>(host, "controller")?.let(CarPlayMediaSession::detach)
         }
         sinks.forEach { it.close() }
         sinks.forEach { it.awaitVideoReleased(5_000) }
@@ -165,12 +166,17 @@ class CarPlayNoPictureTest {
 
     /** The sink the host builds for a new session, whose screen callbacks reach that host. */
     private fun sessionSink(host: CarPlayHostActivity): AndroidMediaSink {
-        val sink = ReflectionHelpers.callInstanceMethod<AndroidMediaSink>(host, "createMediaSink",
-            ClassParameter.from(Int::class.javaPrimitiveType, 1280),
-            ClassParameter.from(Int::class.javaPrimitiveType, 720),
-            ClassParameter.from(AirPlayDisplayConfig::class.java, null),
-            ClassParameter.from(Int::class.javaPrimitiveType, ReflectionHelpers.getField<Int>(host, "restartGeneration")),
-        )
+        AirPlayPersistence.saveMfiTarget(host, run.jianyun.coplay.orchestration.MfiTarget.USB_CH341)
+        HostStartupTestAccess.pausePreparation(host)
+        val size = CarPlayHostActivity.DisplaySize(1280, 720)
+        ReflectionHelpers.setField(host, "activeDisplaySize", size)
+        org.mockito.Mockito.mockConstruction(CarPlayController::class.java) { controller, _ ->
+            `when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())
+        }.use {
+            ReflectionHelpers.callInstanceMethod<Void>(host, "startCarPlay", ClassParameter.from(CarPlayHostActivity.DisplaySize::class.java, size))
+            HostStartupTestAccess.finishPreparation(host)
+        }
+        val sink = ReflectionHelpers.getField<AndroidMediaSink>(host, "sink")
         sinks += sink
         ReflectionHelpers.setField(host, "sink", sink)
         return sink

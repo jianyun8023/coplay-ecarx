@@ -6,7 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import run.jianyun.coplay.airplay.AirPlayConfig
-import run.jianyun.coplay.airplay.AirPlayIdentity
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -29,7 +28,6 @@ class CarPlayHostResolutionTest {
 
     @Before fun setUp() {
         activity = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
-        set("airPlayIdentity", AirPlayIdentity.generate())
         set("hevcEnabled", false)
         ShadowMediaCodecList.reset()
     }
@@ -117,11 +115,7 @@ class CarPlayHostResolutionTest {
     private fun config(percent: Int, width: Int = 1920, height: Int = 990): AirPlayConfig {
         set("displayScalePercent", percent)
         AirPlayPersistence.saveDisplayScalePercent(activity, percent)
-        val sizeClass = Class.forName("run.jianyun.coplay.CarPlayHostActivity\$DisplaySize")
-        val size = sizeClass.getDeclaredConstructor(Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
-            .apply { isAccessible = true }.newInstance(width, height)
-        return activity.javaClass.getDeclaredMethod("createAirPlayConfig", sizeClass)
-            .apply { isAccessible = true }.invoke(activity, size) as AirPlayConfig
+        return HostStartupTestAccess.display(activity, width, height)
     }
 
     private fun decoder(maxWidth: Int, maxHeight: Int, maxFps: Double = 120.0, alignment: Int = 2, hardware: Boolean = true) {

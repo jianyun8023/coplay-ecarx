@@ -76,11 +76,8 @@ class ExistingWifiSettingsTest {
         AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.EXISTING_WIFI)
         AirPlayPersistence.saveExistingWifiCredentials(app, "Pocket", "pocket-password")
         val host = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
-        CarPlayHostActivity::class.java.getDeclaredField("airPlayIdentity").apply { isAccessible = true }
-            .set(host, AirPlayPersistence.loadIdentity(app))
         CarPlayHostActivity::class.java.getDeclaredMethod("loadPersistedSettings").apply { isAccessible = true }.invoke(host)
-        fun runtime() = CarPlayHostActivity::class.java.getDeclaredMethod("createRuntimeConfig")
-            .apply { isAccessible = true }.invoke(host) as CarPlayRuntimeConfig
+        fun runtime() = HostStartupTestAccess.runtime(host)
         assertEquals("Pocket", runtime().existingWifiSsid)
         assertEquals("pocket-password", runtime().existingWifiPassphrase)
         assertEquals(CarPlayTransport.WIRELESS, runtime().transport)
@@ -97,13 +94,16 @@ class ExistingWifiSettingsTest {
         AirPlayPersistence.saveWirelessEnabled(app, true)
         AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.MANUAL)
         val host = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
-        CarPlayHostActivity::class.java.getDeclaredField("airPlayIdentity").apply { isAccessible = true }
-            .set(host, AirPlayPersistence.loadIdentity(app))
         CarPlayHostActivity::class.java.getDeclaredMethod("loadPersistedSettings").apply { isAccessible = true }.invoke(host)
+        HostStartupTestAccess.pausePreparation(host)
+        AirPlayPersistence.saveMfiTarget(host, run.jianyun.coplay.orchestration.MfiTarget.USB_CH341)
+        org.robolectric.util.ReflectionHelpers.setField(host, "activeDisplaySize", CarPlayHostActivity.DisplaySize(1920, 1080))
         CarPlayHostActivity::class.java.getDeclaredMethod("startCarPlayWhenHotspotIdle",
             CarPlayHostActivity.DisplaySize::class.java).apply { isAccessible = true }
             .invoke(host, CarPlayHostActivity.DisplaySize(1920, 1080))
+        HostStartupTestAccess.finishPreparation(host)
         assertNull(CarPlayHostActivity::class.java.getDeclaredField("controller").apply { isAccessible = true }.get(host))
+        org.robolectric.util.ReflectionHelpers.getField<java.util.concurrent.ExecutorService>(host, "preparationExecutor").shutdownNow()
     }
 
     private fun controls(): List<View> {

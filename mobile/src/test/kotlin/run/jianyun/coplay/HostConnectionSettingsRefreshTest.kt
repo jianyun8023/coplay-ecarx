@@ -49,12 +49,7 @@ class HostConnectionSettingsRefreshTest {
         assertEquals(149, config.wifiP2pPreferredChannel)
     }
 
-    private fun runtimeConfig(host: CarPlayHostActivity): CarPlayRuntimeConfig {
-        CarPlayHostActivity::class.java.getDeclaredField("airPlayIdentity").apply { isAccessible = true }
-            .set(host, AirPlayPersistence.loadIdentity(host))
-        return CarPlayHostActivity::class.java.getDeclaredMethod("createRuntimeConfig")
-            .apply { isAccessible = true }.invoke(host) as CarPlayRuntimeConfig
-    }
+    private fun runtimeConfig(host: CarPlayHostActivity): CarPlayRuntimeConfig = HostStartupTestAccess.runtime(host)
 
     /** The projection screen must start without the private MFi identity used by real cars. */
     @Implements(CoPlayBootstrap::class, isInAndroidSdk = false)

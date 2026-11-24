@@ -1,7 +1,6 @@
 package run.jianyun.coplay
 
 import android.os.Handler
-import run.jianyun.coplay.airplay.AirPlayIdentity
 import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.media.CarPlayNowPlaying
 import run.jianyun.coplay.network.ManualHotspotControl
@@ -54,7 +53,7 @@ class ManualHotspotHostGateTest {
         setField("teardownExecutor", PausedExecutorService())
         setField("activeDisplaySize", size())
         // Ephemeral test identity only; no real authentication or transport executes.
-        setField("airPlayIdentity", AirPlayIdentity.generate())
+        HostStartupTestAccess.pausePreparation(activity)
         setField("vpnReady", true)
         setField("microphonePermissionResolved", true)
     }
@@ -70,6 +69,7 @@ class ManualHotspotHostGateTest {
         (field("sink") as? AndroidMediaSink)?.let { it.close(); it.awaitVideoReleased(5_000) }
         (field("teardownExecutor") as ExecutorService).shutdownNow()
         (field("airPlayCommandExecutor") as ExecutorService).shutdownNow()
+        (field("preparationExecutor") as ExecutorService).shutdownNow()
         CarPlayBackgroundSession.clear()
         controllers.close()
     }
@@ -139,6 +139,33 @@ class ManualHotspotHostGateTest {
         assertFalse(ManualHotspotControl.isBusy())
     }
 
+    @Test fun manualRequestThatStartsDuringPreparationStillPreventsHostPublication() {
+        val preparedSink = AtomicReference<AndroidMediaSink>()
+        activity.sessionFactory = CarPlayHostSessionFactory { stage, sink ->
+            if (stage == CarPlayHostSessionFactory.Stage.PREPARED) preparedSink.set(sink)
+        }
+        activity.javaClass.getDeclaredMethod("startCarPlay", sizeClass)
+            .apply { isAccessible = true }.invoke(activity, size())
+        (field("preparationExecutor") as PausedExecutorService).runAll()
+        val enteredWrite = CountDownLatch(1)
+        val control = fakeControl {
+            enteredWrite.countDown()
+            check(releaseWrite.await(5, TimeUnit.SECONDS))
+        }
+        worker = Thread { control.request(true) { cancelled.get() } }.apply { start() }
+        assertTrue(enteredWrite.await(5, TimeUnit.SECONDS))
+
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertTrue(controllers.constructed().isEmpty())
+        assertNull(field("controller"))
+        assertNull(field("sink"))
+        assertFalse(CarPlayBackgroundSession.hasSession())
+        assertEquals(activity.getString(R.string.settings_manual_hotspot_working), ShadowToast.getTextOfLatestToast())
+        assertTrue(org.robolectric.util.ReflectionHelpers.getField<ExecutorService>(
+            requireNotNull(preparedSink.get()), "recoveryExecutor").isShutdown)
+    }
+
     /** Reflect only the shared-module internal test seam, rather than exposing it in production API. */
     private fun fakeControl(write: () -> Unit): ManualHotspotControl {
         val type = Class.forName("run.jianyun.coplay.network.ManualHotspotControl\$Platform")
@@ -162,7 +189,9 @@ class ManualHotspotHostGateTest {
     private fun size(): Any = sizeClass.getDeclaredConstructor(Int::class.javaPrimitiveType,
         Int::class.javaPrimitiveType).apply { isAccessible = true }.newInstance(1920, 990)
     private fun startHost() { activity.javaClass.getDeclaredMethod("startCarPlay", sizeClass)
-        .apply { isAccessible = true }.invoke(activity, size()) }
+        .apply { isAccessible = true }.invoke(activity, size())
+        HostStartupTestAccess.finishPreparation(activity)
+    }
     private fun field(name: String): Any? = activity.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(activity)
     private fun setField(name: String, value: Any?) { activity.javaClass.getDeclaredField(name).apply { isAccessible = true }.set(activity, value) }
 }
