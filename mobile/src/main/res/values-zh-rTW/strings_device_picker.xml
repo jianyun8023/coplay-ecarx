@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_paired_device_count">已配對裝置（%1$d）</string>
+    <string name="settings_pair_new_device">配對新裝置</string>
+    <string name="settings_connect_device">連接裝置</string>
+    <string name="settings_use_device">使用此裝置</string>
+    <string name="settings_hotspot_summary">使用車機熱點連接 iPhone。</string>
+    <string name="settings_auto_hotspot_summary">無線連線前開啟原車熱點。</string>
+</resources>

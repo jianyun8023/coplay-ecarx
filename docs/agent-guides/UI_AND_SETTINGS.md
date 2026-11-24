@@ -41,12 +41,20 @@ The Home page is built with native Android Views composed in Kotlin. The current
 
 `SettingsInformationArchitecture.primaryCategories` defines the six rail destinations. A setting appears in one category based on the driver's goal. Advanced display, transport and recovery controls belong in the engineering lab off System & about. Keep headings brief and explanation next to the action that needs it.
 
-- Settings uses the Home dashboard palette, header panorama and card surfaces from `CoPlayTokens` and `CoPlayArtwork`. The expanded shell keeps the rail and reconnect action visible while the category scrolls.
+- Settings uses `CoPlayTokens.Color.settings` (asset pack v2) with the shared Home header panorama and card materials from `CoPlayArtwork`. Keep the Home palette independent; settings rows, selectors and dialog choices share `settingsRowSurface`. The expanded shell keeps the rail and reconnect action visible while the category scrolls.
 - Use `SettingsSection` and its category assignment for a settings card. Update `SettingsLayoutPolicyTest.everySettingsSectionHasExactlyOneDestination` and relevant UI assertions when assignments change.
 - Use an inline selector for two or three options. Use named dp dimensions for control heights and gaps, and keep controls reachable when the OEM dock reduces the window height.
 - After saving a setting that needs a new connection, call `markReconnectNeeded()`. Reconnect a live session only after the driver's explicit confirmation.
 - Add settings strings to the default, Simplified Chinese and Traditional Chinese resource directories. `SettingsTranslationsTest` checks key coverage.
 - Verify layout using the 1920×1080 landscape screenshot test in both appearances. Confirm all six rail destinations fit above the target device's dock.
+
+## Device picker and asset pack v2
+
+- `AppDialogs.showDevicePicker` renders paired devices as a single-choice draft. Only confirmation invokes the existing save/continue callback; cancelling or closing discards the draft. Preselect the saved address only if it is still paired, never the first device by default. Keep pairing available in the empty state and as a separate list entry.
+- The confirm action says “Use this device” when opened from settings and “Connect device” when continuing a pending wireless connection. Selecting a different phone in settings does not silently reconnect a live session.
+- `ic_settings_{phone,wifi,hotspot,network,plus}` are native VectorDrawables converted from the user-provided `CoPlay_设置页与弹窗_独立素材包_v2/02_图标/SVG` assets (24-unit grid, 1.8-unit round strokes). Text and device state remain native, localized views; reference-board sample devices are not production data.
+- The pack supplies surface/selection styling; `DESIGN.md` retains the large automotive typography and >=64dp touch targets. Light mode retains the established blue action palette from the reference boards. Keep extended hotspot explanations under “More hotspot settings”.
+- Verify picker draft/confirm/cancel/empty behavior with `ChooseIphoneBluetoothDialogTest` and the Chinese, Traditional Chinese and English layouts at 1920×944 / 1280×720 (1.3 font scale) with `DevicePickerScreenshotsTest`. Screenshot renders are layout checks, not real-car acceptance.
 
 ## Preference files
 

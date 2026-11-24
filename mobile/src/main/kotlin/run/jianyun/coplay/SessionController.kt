@@ -222,26 +222,23 @@ internal fun CoPlayActivity.choosePhone() {
         return
     }
     val devices = runCatching { adapter.bondedDevices.sortedBy { it.name.orEmpty() } }.getOrDefault(emptyList())
-    if (devices.isEmpty()) {
-        dialog.setTitle(R.string.pair_your_iphone).setMessage(R.string.on_your_iphone_open_settings_bluetooth_and_pair_with_the_c)
-            .setPositiveButton(R.string.open_bluetooth) { _, _ -> openBluetoothSettings() }
-            .setNegativeButton(R.string.got_it, null).show()
-        return
-    }
     val nameCounts = devices.groupingBy { it.name }.eachCount()
     val labels = devices.map { device ->
         val name = device.name ?: getString(R.string.paired_device)
         if (nameCounts[device.name] == 1) name else name + VALUE_SEPARATOR + device.address.takeLast(5)
     }
-    dialog.setTitle(R.string.choose_your_iphone).setItems(labels.toTypedArray()) { _, index ->
+    showDevicePicker(labels, devices.indexOfFirst { it.address == CoPlayPreferences.phoneAddress(this) },
+        connecting = sessionState.pendingWireless,
+        onPair = ::openBluetoothSettings,
+        onCancel = { sessionState.pendingWireless = false },
+    ) { index ->
         val device = devices[index]
         CoPlayPreferences.savePhone(this, device.address, device.name ?: "iPhone")
         val continueWireless = sessionState.pendingWireless
         sessionState.pendingWireless = false
         render()
         if (continueWireless) connect(true)
-    }.setNeutralButton(R.string.pair_another) { _, _ -> openBluetoothSettings() }
-        .setNegativeButton(R.string.cancel) { _, _ -> sessionState.pendingWireless = false }.show()
+    }
 }
 
 internal fun CoPlayActivity.wirelessHelp() {

@@ -45,7 +45,7 @@ internal fun CoPlayActivity.section(
     }
     panel.addView(column().apply {
         addView(heading)
-        addView(CoPlaySurfaceViews.dividerView(context, palette, Ui.CONTROL_GAP_DP))
+        setPaddingRelative(0, 0, 0, dp(Ui.AUTOMOTIVE_GAP_DP))
     })
     build(panel)
     normalizeSpacing(panel)

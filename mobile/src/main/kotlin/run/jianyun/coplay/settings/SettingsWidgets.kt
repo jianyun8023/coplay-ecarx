@@ -180,7 +180,7 @@ object SettingsWidgets {
         row.minimumHeight = dp(Tokens.SETTINGS_ROW_MIN_HEIGHT_DP)
         row.setPaddingRelative(dp(Tokens.AUTOMOTIVE_INSET_DP), dp(Tokens.COMPACT_GAP_DP),
             dp(Tokens.AUTOMOTIVE_INSET_DP), dp(Tokens.COMPACT_GAP_DP))
-        row.background = CoPlaySurfaceViews.automotiveRipple(row.context, palette, palette.panel, stroke = null)
+        row.background = run.jianyun.coplay.ui.components.CoPlayArtwork.settingsRowSurface(row.context, palette)
         row.foreground = CoPlaySurfaceViews.focusRingDrawable(row.context, palette, Tokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
         title.applyAutomotiveText(AutomotiveText.ROW_TITLE)
         detail.applyAutomotiveText(AutomotiveText.BODY)
@@ -188,7 +188,7 @@ object SettingsWidgets {
         detail.setPaddingRelative(0, dp(Tokens.COMPACT_GAP_DP), 0, 0)
         textColumn.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         (control.layoutParams as LinearLayout.LayoutParams).marginStart = dp(Tokens.AUTOMOTIVE_GAP_DP)
-        applyLargeSwitchStyle(control, palette.onAccent, Color.WHITE, palette.accent, palette.automotiveOutline)
+        applyLargeSwitchStyle(control, Color.WHITE, Color.WHITE, palette.accent, palette.automotiveOutline)
         control.trackDrawable.alpha = 255
         control.isClickable = false
         control.isLongClickable = false

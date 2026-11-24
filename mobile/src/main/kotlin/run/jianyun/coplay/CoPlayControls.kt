@@ -63,8 +63,9 @@ internal class SettingButton(
             android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(palette.ripple),
                 CoPlaySurfaceViews.primaryActionDrawable(context, palette, radius), null)
         } else {
-            CoPlaySurfaceViews.automotiveRipple(context, palette, palette.panel,
+            if (header) CoPlaySurfaceViews.automotiveRipple(context, palette, palette.panel,
                 stroke = palette.border, radiusDp = radius)
+            else run.jianyun.coplay.ui.components.CoPlayArtwork.settingsRowSurface(context, palette)
         }
         foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, radius)
         setPaddingRelative(inset, paddingY, inset, paddingY)

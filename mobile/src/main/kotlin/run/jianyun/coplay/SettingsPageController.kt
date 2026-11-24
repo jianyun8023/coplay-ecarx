@@ -115,8 +115,8 @@ internal fun CoPlayActivity.settingsRailDestination(category: SettingsCategory):
         minimumHeight = dp(settingsState.settingsRailSpacing.itemDp)
         isFocusable = true
         contentDescription = getString(R.string.settings_open_category, name)
-        background = CoPlaySurfaceViews.automotiveRipple(context, palette,
-            if (selected) RAIL_SELECTED else Color.TRANSPARENT, if (selected) RAIL_SELECTED_BORDER else null)
+        background = if (selected) CoPlayArtwork.settingsRowSurface(context, palette, selected = true)
+            else CoPlaySurfaceViews.automotiveRipple(context, palette, Color.TRANSPARENT, null)
         foreground = focusRing(Ui.AUTOMOTIVE_CONTROL_RADIUS_DP)
         val marker = View(context).apply {
             background = CoPlaySurfaceViews.surfaceDrawable(context, color, null, CoPlayTokens.Radius.pill)
@@ -240,6 +240,10 @@ internal fun CoPlayActivity.refreshReadiness() {
         SettingsReadiness.READY_USB -> getString(R.string.settings_ready_usb)
     }
     val line = row().apply { gravity = Gravity.CENTER_VERTICAL }
+    line.addView(HomeKit.icon(this, R.drawable.ic_settings_phone, Ui.ACTION_ICON_DP, ACCENT),
+        LinearLayout.LayoutParams(dp(Ui.HIT_TARGET_DP), dp(Ui.HIT_TARGET_DP)).apply {
+            marginEnd = dp(Ui.AUTOMOTIVE_GAP_DP)
+        })
     val copy = column().apply {
         addView(settingsLabel(getString(heading), AutomotiveText.STATUS, if (state.needsAction) WARNING else READY))
         addView(settingsLabel(description, AutomotiveText.BODY, palette.automotiveSecondaryText),

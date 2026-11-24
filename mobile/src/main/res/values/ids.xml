@@ -122,4 +122,6 @@
     <item name="vehiclePowerState" type="id" />
     <item name="homeDeviceSummary" type="id" />
     <item name="homeDeviceIdentityChip" type="id" />
+    <item name="devicePickerPair" type="id" />
+    <item name="devicePickerConfirm" type="id" />
 </resources>

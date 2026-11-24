@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_paired_device_count">已配对设备（%1$d）</string>
+    <string name="settings_pair_new_device">配对新设备</string>
+    <string name="settings_connect_device">连接设备</string>
+    <string name="settings_use_device">使用此设备</string>
+    <string name="settings_hotspot_summary">使用车机热点连接 iPhone。</string>
+    <string name="settings_auto_hotspot_summary">无线连接前开启原车热点。</string>
+</resources>

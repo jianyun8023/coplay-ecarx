@@ -44,6 +44,19 @@ internal object CoPlayArtwork {
         return material(context, palette, face, CoPlayTokens.Radius.card, grain = true)
     }
 
+    /** Kit v2 settings rows: subtle raised fill, clear selected border, no nested card shadow. */
+    fun settingsRowSurface(context: Context, palette: CoPlayPalette, selected: Boolean = false): Drawable {
+        val radius = CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP
+        val face = CoPlaySurfaceViews.panelTileDrawable(context, palette, radius).apply {
+            if (selected) {
+                colors = intArrayOf(ColorUtils.blendARGB(palette.panelTop, palette.accentSoft, 0.65f), palette.accentSoft)
+                setStroke(CoPlayTokens.dp(context, CoPlayTokens.Border.width), palette.accent)
+            }
+        }
+        return RippleDrawable(ColorStateList.valueOf(palette.ripple), face,
+            CoPlaySurfaceViews.surfaceDrawable(context, palette.primaryText, null, radius))
+    }
+
     /** The tappable tile used inside the Home vehicle card and cockpit pickers. */
     fun tileSurface(context: Context, palette: CoPlayPalette, selected: Boolean = false): Drawable {
         val radius = CoPlayTokens.Radius.tile
