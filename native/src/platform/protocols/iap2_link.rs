@@ -1,5 +1,5 @@
 //! Synchronous link adapter. The Kotlin facade serializes every call against destruction.
-use crate::protocols::iap2_body::{byte_array, read_bytes, throw};
+use super::iap2_body::{byte_array, read_bytes, throw};
 use crate::protocols::iap2_link::{Config, Engine, Event, Synchronization};
 use jni_sys::{jboolean, jbyteArray, jclass, jint, jintArray, jlong, jobject, jvalue, JNIEnv};
 use std::ptr::null_mut;

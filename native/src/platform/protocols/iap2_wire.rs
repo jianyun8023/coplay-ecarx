@@ -1,4 +1,4 @@
-use crate::protocols::iap2_body::{byte_array, read_bytes, throw};
+use super::iap2_body::{byte_array, read_bytes, throw};
 use crate::protocols::iap2_wire::{encode_scalar, read_scalar, width};
 use jni_sys::{jboolean, jbyteArray, jclass, jint, jintArray, jlong, jobjectArray, JNIEnv};
 use std::ptr::null_mut;
