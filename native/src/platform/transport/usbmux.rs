@@ -58,7 +58,7 @@ fn encode_status(status: TcpStatus) -> jint {
 }
 fn encode_retired(tcp: RetiredTcp) -> Vec<u8> {
     let mut bytes =
-        Vec::with_capacity(FROZEN_HEADER + tcp.received.iter().map(|p| p.len() + 4).sum::<usize>());
+        Vec::with_capacity(FROZEN_HEADER + tcp.packets().map(|p| p.len() + 4).sum::<usize>());
     bytes.extend_from_slice(&tcp.source.to_be_bytes());
     bytes.extend_from_slice(&tcp.destination.to_be_bytes());
     bytes.extend_from_slice(&tcp.sequence.to_be_bytes());
@@ -66,7 +66,7 @@ fn encode_retired(tcp: RetiredTcp) -> Vec<u8> {
     bytes.extend_from_slice(&[u8::from(tcp.connected), encode_failure(tcp.failure), 0, 0]);
     bytes.extend_from_slice(&(FROZEN_HEADER as u32).to_be_bytes());
     bytes.extend_from_slice(&0u32.to_be_bytes());
-    for packet in &tcp.received {
+    for packet in tcp.packets() {
         bytes.extend_from_slice(&(packet.len() as u32).to_be_bytes());
         bytes.extend_from_slice(packet);
     }

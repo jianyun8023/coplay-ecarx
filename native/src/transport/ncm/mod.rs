@@ -1,7 +1,7 @@
 //! Wired CarPlay NTB16 framing, Ethernet/IPv6 routing, reassembly and traffic counters.
 
 // Keep the bulk decision paths testable on hosts without usbdevfs/eventfd.
-pub(crate) mod bulk_io;
+pub mod bulk_io;
 
 use std::collections::{HashMap, VecDeque};
 
@@ -63,7 +63,9 @@ pub fn ntb16_parse(block: &[u8]) -> Vec<&[u8]> {
     ntb16_parse_origin(block, false)
 }
 
-pub(crate) fn ntb16_parse_origin(block: &[u8], nonzero_origin: bool) -> Vec<&[u8]> {
+/// Parse a borrowed range with the legacy nonzero-buffer-origin NDP traversal rule.
+/// The platform validates and slices the source range before calling this wire decoder.
+pub fn ntb16_parse_origin(block: &[u8], nonzero_origin: bool) -> Vec<&[u8]> {
     let end = block.len();
     if end < NTH_LENGTH || u32_le(block, 0) != NTH16_SIG {
         return Vec::new();
@@ -272,7 +274,8 @@ pub fn ipv6_payload(frame: &[u8]) -> Option<([u8; 6], &[u8])> {
     ipv6_payload_with_empty(frame, false)
 }
 
-pub(crate) fn ipv6_payload_with_empty(frame: &[u8], allow_empty: bool) -> Option<([u8; 6], &[u8])> {
+/// Decode an Ethernet frame, optionally accepting the empty payload used by the host codec facade.
+pub fn ipv6_payload_with_empty(frame: &[u8], allow_empty: bool) -> Option<([u8; 6], &[u8])> {
     if frame.len() < ETHERNET_HEADER
         || (!allow_empty && frame.len() == ETHERNET_HEADER)
         || u16_be(frame, 12) != ETHERTYPE_IPV6 as usize
@@ -368,24 +371,90 @@ fn icmpv6_checksum(ipv6: &mut [u8]) {
 /// `NcmTrafficCounter`: frames each way, and connection attempts by destination port; headers only.
 #[derive(Default)]
 pub struct Traffic {
-    pub(crate) from_iphone: u64,
-    pub(crate) ipv6: u64,
-    pub(crate) ipv4: u64,
-    pub(crate) to_iphone: u64,
-    pub(crate) syns_by_port: Vec<(u16, u32)>,
-    pub(crate) last_syn_ns: HashMap<u16, i64>,
+    from_iphone: u64,
+    ipv6: u64,
+    ipv4: u64,
+    to_iphone: u64,
+    syns_by_port: Vec<(u16, u32)>,
+    last_syn_ns: HashMap<u16, i64>,
+}
+
+/// Counter values for platform persistence; no serialized word layout or live state is exposed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TrafficCounters {
+    pub from_iphone: u64,
+    pub ipv6: u64,
+    pub ipv4: u64,
+    pub to_iphone: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ConnectionAttempt {
+    pub port: u16,
+    pub count: u32,
+    pub last_syn_ns: Option<i64>,
 }
 
 const MAX_PORTS: usize = 8;
 
 impl Traffic {
+    pub fn counters(&self) -> TrafficCounters {
+        TrafficCounters {
+            from_iphone: self.from_iphone,
+            ipv6: self.ipv6,
+            ipv4: self.ipv4,
+            to_iphone: self.to_iphone,
+        }
+    }
+
+    /// Snapshot values in first-seen port order; the internal containers remain private.
+    pub fn attempts(&self) -> impl Iterator<Item = ConnectionAttempt> + '_ {
+        self.syns_by_port
+            .iter()
+            .map(|&(port, count)| ConnectionAttempt {
+                port,
+                count,
+                last_syn_ns: self.last_syn_ns.get(&port).copied(),
+            })
+    }
+
+    /// Restore at most eight distinct ports. The platform owns its serialization and integer casts.
+    pub fn from_snapshot(
+        counters: TrafficCounters,
+        attempts: impl IntoIterator<Item = ConnectionAttempt>,
+    ) -> Option<Self> {
+        let mut traffic = Self {
+            from_iphone: counters.from_iphone,
+            ipv6: counters.ipv6,
+            ipv4: counters.ipv4,
+            to_iphone: counters.to_iphone,
+            ..Self::default()
+        };
+        for attempt in attempts {
+            if traffic.syns_by_port.len() == MAX_PORTS
+                || traffic
+                    .syns_by_port
+                    .iter()
+                    .any(|&(port, _)| port == attempt.port)
+            {
+                return None;
+            }
+            traffic.syns_by_port.push((attempt.port, attempt.count));
+            if let Some(now_ns) = attempt.last_syn_ns {
+                traffic.last_syn_ns.insert(attempt.port, now_ns);
+            }
+        }
+        Some(traffic)
+    }
+
     pub fn received(&mut self, frame: &[u8], now_ns: i64) {
         if let Some(port) = self.receive_header(frame) {
             self.record_time(port, now_ns);
         }
     }
 
-    pub(crate) fn receive_header(&mut self, frame: &[u8]) -> Option<u16> {
+    /// Count the header and return the SYN port that needs a platform clock sample.
+    pub fn receive_header(&mut self, frame: &[u8]) -> Option<u16> {
         self.from_iphone = self.from_iphone.wrapping_add(1);
         if frame.len() < 14 {
             return None;
@@ -429,7 +498,8 @@ impl Traffic {
         Some(port)
     }
 
-    pub(crate) fn record_time(&mut self, port: u16, now_ns: i64) {
+    /// Commit the platform clock sample for the port returned by `receive_header`.
+    pub fn record_time(&mut self, port: u16, now_ns: i64) {
         self.last_syn_ns.insert(port, now_ns);
     }
 

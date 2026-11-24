@@ -1,6 +1,6 @@
 use super::{base64, text, unbase64, Text, Value};
 use std::collections::HashSet;
-pub(crate) enum Fault {
+pub enum Fault {
     // The caller retains the original source error while the codec unwinds.
     Source,
     Protocol(Text),
@@ -9,13 +9,25 @@ type Result<T> = std::result::Result<T, Fault>;
 fn fail<T>(s: &str) -> Result<T> {
     Err(Fault::Protocol(text(s)))
 }
-pub(crate) struct Token {
-    pub(crate) event: i32,
-    pub(crate) name: Text,
-    pub(crate) value: Option<Text>,
-    pub(crate) blank: bool,
+/// XML facts supplied by the platform lexer; no pull-parser event numbers cross the boundary.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Event {
+    EndDocument,
+    StartElement,
+    EndElement,
+    Text,
+    CData,
+    Entity,
+    Whitespace,
+    Other,
 }
-pub(crate) trait Lexer {
+pub struct Token {
+    pub event: Event,
+    pub name: Text,
+    pub value: Option<Text>,
+    pub blank: bool,
+}
+pub trait Lexer {
     fn next(&mut self, tag: bool) -> Result<Token>;
     fn integer(&mut self, text: &[u16]) -> Result<Option<i64>>;
     fn data(&mut self, text: &[u16]) -> Result<Text>;
@@ -25,8 +37,8 @@ fn simple(lexer: &mut impl Lexer, name: &[u16]) -> Result<Text> {
     loop {
         let token = lexer.next(false)?;
         match token.event {
-            4 | 5 => out.extend(token.value.unwrap_or_default()),
-            6 => match token.value {
+            Event::Text | Event::CData => out.extend(token.value.unwrap_or_default()),
+            Event::Entity => match token.value {
                 Some(t) => out.extend(t),
                 None => {
                     let mut e = text("Unknown entity in Lockdown plist <");
@@ -35,7 +47,7 @@ fn simple(lexer: &mut impl Lexer, name: &[u16]) -> Result<Text> {
                     return Err(Fault::Protocol(e));
                 }
             },
-            3 => {
+            Event::EndElement => {
                 if token.name == name {
                     return Ok(out);
                 } else {
@@ -45,14 +57,14 @@ fn simple(lexer: &mut impl Lexer, name: &[u16]) -> Result<Text> {
                     return Err(Fault::Protocol(e));
                 }
             }
-            2 | 1 => {
-                let mut e = text(if token.event == 2 {
+            Event::StartElement | Event::EndDocument => {
+                let mut e = text(if token.event == Event::StartElement {
                     "Lockdown plist <"
                 } else {
                     "Lockdown plist ended inside <"
                 });
                 e.extend(name);
-                e.extend(text(if token.event == 2 {
+                e.extend(text(if token.event == Event::StartElement {
                     "> must not contain elements"
                 } else {
                     ">"
@@ -73,7 +85,7 @@ fn value(lexer: &mut impl Lexer, start: Token, depth: usize) -> Result<Value> {
             let mut keys = HashSet::new();
             loop {
                 let next = lexer.next(true)?;
-                if next.event != 2 {
+                if next.event != Event::StartElement {
                     if next.name != text("dict") {
                         return fail("Invalid Lockdown plist dictionary");
                     }
@@ -90,7 +102,7 @@ fn value(lexer: &mut impl Lexer, start: Token, depth: usize) -> Result<Value> {
                     return Err(Fault::Protocol(e));
                 }
                 let next = lexer.next(true)?;
-                if next.event != 2 {
+                if next.event != Event::StartElement {
                     return fail("Lockdown plist dictionary value is missing");
                 }
                 items.push((key, value(lexer, next, depth + 1)?));
@@ -113,7 +125,7 @@ fn value(lexer: &mut impl Lexer, start: Token, depth: usize) -> Result<Value> {
         }
         n if n == text("true") || n == text("false") => {
             let next = lexer.next(true)?;
-            if next.event != 3 || next.name != start.name {
+            if next.event != Event::EndElement || next.name != start.name {
                 let mut e = text("Lockdown plist <");
                 e.extend(start.name);
                 e.extend(text("> must be empty"));
@@ -129,26 +141,26 @@ fn value(lexer: &mut impl Lexer, start: Token, depth: usize) -> Result<Value> {
         }
     }
 }
-pub(crate) fn parse(lexer: &mut impl Lexer) -> Result<Value> {
+pub fn parse(lexer: &mut impl Lexer) -> Result<Value> {
     let first = lexer.next(true)?;
-    if first.event != 2 || first.name != text("plist") {
+    if first.event != Event::StartElement || first.name != text("plist") {
         return fail("Lockdown plist root must be <plist>");
     }
     let first = lexer.next(true)?;
-    if first.event != 2 {
+    if first.event != Event::StartElement {
         return fail("Lockdown plist must contain exactly one root value");
     }
     let result = value(lexer, first, 0)?;
     let end = lexer.next(true)?;
-    if end.event != 3 || end.name != text("plist") {
+    if end.event != Event::EndElement || end.name != text("plist") {
         return fail("Lockdown plist must contain exactly one root value");
     }
     loop {
         let t = lexer.next(false)?;
-        if t.event == 1 {
+        if t.event == Event::EndDocument {
             break;
         }
-        if !(matches!(t.event, 4 | 7) && t.blank) {
+        if !(matches!(t.event, Event::Text | Event::Whitespace) && t.blank) {
             return fail("Unexpected content after Lockdown plist");
         }
     }
@@ -157,7 +169,7 @@ pub(crate) fn parse(lexer: &mut impl Lexer) -> Result<Value> {
     }
     Ok(result)
 }
-pub(crate) fn encode(value: &Value) -> Result<Text> {
+pub fn encode(value: &Value) -> Result<Text> {
     let mut out=text("<?xml version=\"1.0\" encoding=\"UTF-8\"?><!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\"><plist version=\"1.0\">");
     append(&mut out, value, 0)?;
     out.extend(text("</plist>"));

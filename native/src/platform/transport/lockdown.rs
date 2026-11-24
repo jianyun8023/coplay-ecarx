@@ -3,10 +3,13 @@
 
 use crate::transport::lockdown::{
     self,
-    flow::{self, Effect, Pair, PairSnapshot, ServiceEffect, ServiceInput, ServiceStage},
+    flow::{
+        self, Effect, Pair, PairError, PairEvent, PairSnapshot, PairStage, ServiceEffect,
+        ServiceInput, ServiceRejection, ServiceStage,
+    },
     remaining, text, timeout,
-    xml::{self, Fault, Lexer, Token},
-    ChannelOperation, ChannelSnapshot, Text, Value,
+    xml::{self, Event, Fault, Lexer, Token},
+    ChannelOperation, ChannelResult, ChannelSnapshot, ChannelState, Text, Value,
 };
 use jni_sys::{
     jarray, jboolean, jbyteArray, jclass, jint, jlong, jlongArray, jobject, jobjectArray, jstring,
@@ -306,7 +309,16 @@ impl Lexer for Tokens<'_> {
                 let meta = self.0.ints(self.0.item(a, 0)?)?;
                 let t = self.0.item(a, 2)?;
                 Ok(Token {
-                    event: meta[0],
+                    event: match meta[0] {
+                        1 => Event::EndDocument,
+                        2 => Event::StartElement,
+                        3 => Event::EndElement,
+                        4 => Event::Text,
+                        5 => Event::CData,
+                        6 => Event::Entity,
+                        7 => Event::Whitespace,
+                        _ => Event::Other,
+                    },
                     blank: meta[1] != 0,
                     name: self.0.text(self.0.item(a, 1)?)?,
                     value: if t.is_null() {
@@ -507,14 +519,28 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_c
         let update = lockdown::channel_step(
             ChannelSnapshot {
                 maximum: *maximum,
-                terminal: *old,
+                state: match *old {
+                    0 => ChannelState::Open,
+                    2 => ChannelState::Detached,
+                    _ => ChannelState::Closed,
+                },
             },
             operation,
         );
         if let Some(next) = update.next {
-            e.put_longs(state, &[next.maximum, next.terminal])?;
+            let terminal = match next.state {
+                ChannelState::Open => 0,
+                ChannelState::Closed => 1,
+                ChannelState::Detached => 2,
+            };
+            e.put_longs(state, &[next.maximum, terminal])?;
         }
-        Ok(update.result)
+        Ok(match update.result {
+            ChannelResult::Maximum(maximum) => maximum,
+            ChannelResult::Close(close) => i64::from(close),
+            // Preserve the facade's original terminal value, including unknown nonzero values.
+            ChannelResult::Detach(_) => *old,
+        })
     })();
     result.unwrap_or(0)
 }
@@ -666,7 +692,30 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_p
         let _host_id = e.text(e.item(state, 2)?)?;
         let system_buid = e.text(e.item(state, 3)?)?;
         let mut snapshot = PairSnapshot {
-            stage: state_words[0],
+            stage: match state_words[0] {
+                0 => PairStage::BeforeConnect,
+                1 => PairStage::Connecting,
+                2 => PairStage::BeforeSetValue,
+                3 => PairStage::SettingValue,
+                4 => PairStage::SetValueResponse,
+                5 => PairStage::BeforePublicKey,
+                6 => PairStage::ReadingPublicKey,
+                7 => PairStage::PublicKeyResponse,
+                8 => PairStage::BeforeWifiAddress,
+                9 => PairStage::ReadingWifiAddress,
+                10 => PairStage::WifiAddressResponse,
+                11 => PairStage::GeneratingRecord,
+                12 => PairStage::LoggingPrepared,
+                13 => PairStage::BeforeAttempt,
+                14 => PairStage::LoggingAttempt,
+                15 => PairStage::Pairing,
+                16 => PairStage::PairResponse,
+                17 => PairStage::ReportingTrust,
+                18 => PairStage::BeforeSleep,
+                19 => PairStage::Sleeping,
+                20 => PairStage::LoggingSet,
+                _ => return e.contract(c"Lockdown JNI contract: pairing stage must be 0..20"),
+            },
             deadline: state_words[1],
             attempt: state_words[2],
             retry_millis: state_words[3],
@@ -700,13 +749,47 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_p
                 ))
             })?)
         }
+        let event = match event {
+            0 => PairEvent::Continue,
+            1 => PairEvent::CancellationChecked {
+                cancelled: cancelled != 0,
+            },
+            3 => PairEvent::Response,
+            4 => PairEvent::GeneratedRecord,
+            5 => PairEvent::SleepInterrupted,
+            6 => PairEvent::ResponseTimedOut,
+            _ => PairEvent::EffectCompleted,
+        };
         let mut pair = Pair::from_snapshot(snapshot);
-        let effect = pair.step(event, cancelled != 0, now);
+        let effect = pair.step(event, now);
         let snapshot = pair.into_snapshot();
+        let stage = match snapshot.stage {
+            PairStage::BeforeConnect => 0,
+            PairStage::Connecting => 1,
+            PairStage::BeforeSetValue => 2,
+            PairStage::SettingValue => 3,
+            PairStage::SetValueResponse => 4,
+            PairStage::BeforePublicKey => 5,
+            PairStage::ReadingPublicKey => 6,
+            PairStage::PublicKeyResponse => 7,
+            PairStage::BeforeWifiAddress => 8,
+            PairStage::ReadingWifiAddress => 9,
+            PairStage::WifiAddressResponse => 10,
+            PairStage::GeneratingRecord => 11,
+            PairStage::LoggingPrepared => 12,
+            PairStage::BeforeAttempt => 13,
+            PairStage::LoggingAttempt => 14,
+            PairStage::Pairing => 15,
+            PairStage::PairResponse => 16,
+            PairStage::ReportingTrust => 17,
+            PairStage::BeforeSleep => 18,
+            PairStage::Sleeping => 19,
+            PairStage::LoggingSet => 20,
+        };
         e.put_longs(
             words,
             &[
-                snapshot.stage,
+                stage,
                 snapshot.deadline,
                 snapshot.attempt,
                 snapshot.retry_millis,
@@ -740,7 +823,17 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_p
             Effect::Trust => e.action(8, None, &[], None, None),
             Effect::Sleep(n) => e.action(9, None, &[n], None, None),
             Effect::Done(b) => e.action(10, None, &[], b.as_deref(), None),
-            Effect::Error(n, t) => e.action(11, Some(&t), &[n], None, None),
+            Effect::Error(reason, t) => {
+                let code = match reason {
+                    PairError::Cancelled => 0,
+                    PairError::TimedOut => 1,
+                    PairError::UserDenied => 2,
+                    PairError::PasswordProtected => 3,
+                    PairError::Remote => 4,
+                    PairError::InvalidResponse => 5,
+                };
+                e.action(11, Some(&t), &[code], None, None)
+            }
         }
     })
 }
@@ -816,7 +909,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_s
                 e.action(5, None, &[port, timeout, tls as i64], None, None)
             }
             ServiceEffect::Done => e.action(10, None, &[], None, None),
-            ServiceEffect::Error(reason, text) => e.action(11, Some(&text), &[reason], None, None),
+            ServiceEffect::Error(reason, text) => {
+                let code = match reason {
+                    ServiceRejection::Other => 0,
+                    ServiceRejection::InvalidPairRecord => 1,
+                    ServiceRejection::InvalidHostId => 2,
+                };
+                e.action(11, Some(&text), &[code], None, None)
+            }
         }?;
         let next = match next {
             ServiceStage::ConnectLockdown => 0,

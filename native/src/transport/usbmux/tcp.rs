@@ -51,7 +51,14 @@ pub struct RetiredTcp {
     pub acknowledgement: u32,
     pub connected: bool,
     pub failure: TcpFailure,
-    pub received: VecDeque<Vec<u8>>,
+    received: VecDeque<Vec<u8>>,
+}
+
+impl RetiredTcp {
+    /// Borrow remaining payloads in receive order without exposing the queue container.
+    pub fn packets(&self) -> impl Iterator<Item = &[u8]> {
+        self.received.iter().map(Vec::as_slice)
+    }
 }
 
 enum Pending {

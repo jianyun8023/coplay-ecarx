@@ -14,7 +14,7 @@ const NOT_READY_WRITE_TIMEOUT_MS: u32 = 20;
 /// interruption/failure leaves progress unknown, never implicitly zero. Messages are diagnostic
 /// text from the platform, not inputs to policy classification.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum BulkOutcome {
+pub enum BulkOutcome {
     Completed { bytes: usize },
     Interrupted,
     TimedOut { message: String },
@@ -23,7 +23,8 @@ pub(crate) enum BulkOutcome {
 
 /// None means close won. Interruption/timeout request another IN, not a replay of lost bytes.
 /// Failed completions provide no valid byte count, so never feed that buffer to the reassembler.
-pub(crate) fn read_bulk(
+/// The platform supplies a completed byte count bounded by `buffer.len()`.
+pub fn read_bulk(
     buffer: &mut [u8],
     mut closed: impl FnMut() -> bool,
     mut transfer: impl FnMut(&mut [u8]) -> BulkOutcome,
@@ -44,8 +45,9 @@ pub(crate) fn read_bulk(
     }
 }
 
+/// An admitted OUT is sent in full, dropped without replay, or superseded by close.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum WriteOutcome {
+pub enum WriteOutcome {
     Sent,
     Dropped,
     Closed,
@@ -57,7 +59,7 @@ pub(crate) enum WriteOutcome {
 /// Dropping may lose a frame; sequence gaps at the peer can reflect that loss, not extra increments.
 /// Close is checked before admission and after completion, including errors. An already admitted
 /// platform transfer may finish during stop; these checks do not promise atomic cancellation.
-pub(crate) fn write_ntb(
+pub fn write_ntb(
     block: &mut [u8],
     sequence: &mut u16,
     opened: bool,

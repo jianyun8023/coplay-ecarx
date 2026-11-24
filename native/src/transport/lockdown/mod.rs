@@ -1,15 +1,16 @@
 //! Lockdown protocol owner. TLS, certificate material and actual stream effects stay on Android.
 //! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b iap2-wired/carkit.rs:
 //! that implementation delegates XML/session/pairing to idevice and Tokio; none is copied here.
-pub(crate) mod flow;
-pub(crate) mod xml;
+pub mod flow;
+pub mod xml;
 
-pub(crate) type Text = Vec<u16>;
-pub(crate) fn text(s: &str) -> Text {
+/// UTF-16 protocol text, preserving the platform's existing string conversion.
+pub type Text = Vec<u16>;
+pub fn text(s: &str) -> Text {
     s.encode_utf16().collect()
 }
 #[derive(Clone)]
-pub(crate) enum Value {
+pub enum Value {
     Dict(Vec<(Text, Value)>),
     Text(Text),
     Int(i64),
@@ -31,47 +32,65 @@ fn dict(items: Vec<(&str, Value)>) -> Value {
 fn string(s: &str) -> Value {
     Value::Text(text(s))
 }
-pub(crate) fn remaining(deadline: i64, now: i64) -> Option<i64> {
+pub fn remaining(deadline: i64, now: i64) -> Option<i64> {
     let n = deadline.wrapping_sub(now);
     (n > 0).then(|| (n + 999_999) / 1_000_000)
 }
-pub(crate) fn timeout(value: i64) -> Result<(), &'static str> {
+pub fn timeout(value: i64) -> Result<(), &'static str> {
     if (1..=300_000).contains(&value) {
         Ok(())
     } else {
         Err("timeoutMillis must be between 1 and 300000")
     }
 }
-pub(crate) struct ChannelSnapshot {
-    pub(crate) maximum: i64,
-    pub(crate) terminal: i64,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChannelState {
+    Open,
+    Closed,
+    Detached,
 }
-pub(crate) enum ChannelOperation {
+pub struct ChannelSnapshot {
+    pub maximum: i64,
+    pub state: ChannelState,
+}
+pub enum ChannelOperation {
     Maximum,
     Close,
     Detach,
 }
-pub(crate) struct ChannelUpdate {
-    pub(crate) result: i64,
-    pub(crate) next: Option<ChannelSnapshot>,
+#[derive(Debug, PartialEq, Eq)]
+pub enum ChannelResult {
+    Maximum(i64),
+    Close(bool),
+    Detach(ChannelState),
 }
-pub(crate) fn channel_step(state: ChannelSnapshot, operation: ChannelOperation) -> ChannelUpdate {
-    let open = state.terminal == 0;
-    let (result, terminal) = match operation {
-        ChannelOperation::Maximum => (if open { state.maximum } else { 0 }, None),
-        ChannelOperation::Close => (i64::from(open), Some(1)),
-        ChannelOperation::Detach => (state.terminal, Some(2)),
+pub struct ChannelUpdate {
+    pub result: ChannelResult,
+    pub next: Option<ChannelSnapshot>,
+}
+pub fn channel_step(state: ChannelSnapshot, operation: ChannelOperation) -> ChannelUpdate {
+    let open = state.state == ChannelState::Open;
+    let (result, next) = match operation {
+        ChannelOperation::Maximum => (
+            ChannelResult::Maximum(if open { state.maximum } else { 0 }),
+            None,
+        ),
+        ChannelOperation::Close => (ChannelResult::Close(open), Some(ChannelState::Closed)),
+        ChannelOperation::Detach => (
+            ChannelResult::Detach(state.state),
+            Some(ChannelState::Detached),
+        ),
     };
     ChannelUpdate {
         result,
-        next: terminal.filter(|_| open).map(|terminal| ChannelSnapshot {
+        next: next.filter(|_| open).map(|next| ChannelSnapshot {
             maximum: state.maximum,
-            terminal,
+            state: next,
         }),
     }
 }
 
-pub(crate) fn frame(bytes: Vec<u8>, maximum: i32) -> Result<Vec<u8>, Text> {
+pub fn frame(bytes: Vec<u8>, maximum: i32) -> Result<Vec<u8>, Text> {
     if bytes.is_empty() || bytes.len() > maximum as usize {
         return Err(text(&format!(
             "Lockdown plist message length {} is outside 1..{maximum}",
@@ -83,7 +102,7 @@ pub(crate) fn frame(bytes: Vec<u8>, maximum: i32) -> Result<Vec<u8>, Text> {
     Ok(frame)
 }
 
-pub(crate) fn frame_length(header: [u8; 4], maximum: i32) -> Result<usize, Text> {
+pub fn frame_length(header: [u8; 4], maximum: i32) -> Result<usize, Text> {
     let length = u32::from_be_bytes(header) as usize;
     if length == 0 || length > maximum as usize {
         return Err(text(&format!(

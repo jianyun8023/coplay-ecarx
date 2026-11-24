@@ -1,7 +1,7 @@
 //! Host JVM bindings for the protocol regression tests.
 use crate::transport::ncm::{
     ethernet_frame, fix_neighbor_advertisement, ipv6_payload, ipv6_payload_with_empty,
-    multicast_mac, ntb16_build, ntb16_parse_origin, Traffic,
+    multicast_mac, ntb16_build, ntb16_parse_origin, ConnectionAttempt, Traffic, TrafficCounters,
 };
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jobjectArray, jstring, JNIEnv,
@@ -118,7 +118,7 @@ unsafe fn arrays(env: *mut JNIEnv, rows: &[&[u8]]) -> jobjectArray {
     array
 }
 unsafe fn traffic(env: *mut JNIEnv, token: jlongArray) -> Option<Traffic> {
-    let state = Traffic::decode(&words(env, token)?);
+    let state = decode_traffic(&words(env, token)?);
     if state.is_none() {
         bad(env);
     }
@@ -146,7 +146,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_traffi
     env: *mut JNIEnv,
     _class: jclass,
 ) -> jlongArray {
-    long_array(env, &Traffic::default().encode())
+    long_array(env, &encode_traffic(&Traffic::default()))
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_ntbBuild(
@@ -291,7 +291,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_traffi
         return -1;
     };
     let port = state.receive_header(&frame).map(i32::from).unwrap_or(-1);
-    save(env, token, &state.encode());
+    save(env, token, &encode_traffic(&state));
     port
 }
 #[no_mangle]
@@ -310,7 +310,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_traffi
         return;
     };
     state.record_time(port, now);
-    save(env, token, &state.encode());
+    save(env, token, &encode_traffic(&state));
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_trafficSent(
@@ -322,7 +322,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_traffi
         return;
     };
     state.sent();
-    save(env, token, &state.encode());
+    save(env, token, &encode_traffic(&state));
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_trafficSummary(
@@ -350,61 +350,56 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNcm_traffi
     u16::try_from(port).is_ok_and(|port| state.attempt_since(port, since)) as jboolean
 }
 
-impl Traffic {
-    fn encode(&self) -> Vec<i64> {
-        let mut words = vec![0; 36];
-        words[..4].copy_from_slice(&[
-            self.from_iphone as i64,
-            self.ipv6 as i64,
-            self.ipv4 as i64,
-            self.to_iphone as i64,
-        ]);
-        for row in words[4..].chunks_exact_mut(4) {
-            row[0] = -1;
-        }
-        for (row, &(port, count)) in words[4..].chunks_exact_mut(4).zip(&self.syns_by_port) {
-            row[0] = port as i64;
-            row[1] = count as i32 as i64;
-            if let Some(&at) = self.last_syn_ns.get(&port) {
-                row[2] = 1;
-                row[3] = at;
-            }
-        }
-        words
+fn encode_traffic(traffic: &Traffic) -> Vec<i64> {
+    let counters = traffic.counters();
+    let mut words = vec![0; 36];
+    words[..4].copy_from_slice(&[
+        counters.from_iphone as i64,
+        counters.ipv6 as i64,
+        counters.ipv4 as i64,
+        counters.to_iphone as i64,
+    ]);
+    for row in words[4..].chunks_exact_mut(4) {
+        row[0] = -1;
     }
-    fn decode(words: &[i64]) -> Option<Self> {
-        if words.len() != 36 {
+    for (row, attempt) in words[4..].chunks_exact_mut(4).zip(traffic.attempts()) {
+        row[0] = attempt.port as i64;
+        row[1] = attempt.count as i32 as i64;
+        if let Some(at) = attempt.last_syn_ns {
+            row[2] = 1;
+            row[3] = at;
+        }
+    }
+    words
+}
+
+fn decode_traffic(words: &[i64]) -> Option<Traffic> {
+    if words.len() != 36 {
+        return None;
+    }
+    let counters = TrafficCounters {
+        from_iphone: words[0] as u64,
+        ipv6: words[1] as u64,
+        ipv4: words[2] as u64,
+        to_iphone: words[3] as u64,
+    };
+    let mut attempts = Vec::new();
+    let mut ended = false;
+    for row in words[4..].chunks_exact(4) {
+        if row[0] == -1 {
+            ended = true;
+            continue;
+        }
+        if ended || !(0..=1).contains(&row[2]) {
             return None;
         }
-        let mut traffic = Self {
-            from_iphone: words[0] as u64,
-            ipv6: words[1] as u64,
-            ipv4: words[2] as u64,
-            to_iphone: words[3] as u64,
-            ..Self::default()
-        };
-        let mut ended = false;
-        for row in words[4..].chunks_exact(4) {
-            if row[0] == -1 {
-                ended = true;
-                continue;
-            }
-            if ended || !(0..=1).contains(&row[2]) {
-                return None;
-            }
-            let port = u16::try_from(row[0]).ok()?;
-            if traffic.syns_by_port.iter().any(|entry| entry.0 == port) {
-                return None;
-            }
-            traffic
-                .syns_by_port
-                .push((port, i32::try_from(row[1]).ok()? as u32));
-            if row[2] != 0 {
-                traffic.last_syn_ns.insert(port, row[3]);
-            }
-        }
-        Some(traffic)
+        attempts.push(ConnectionAttempt {
+            port: u16::try_from(row[0]).ok()?,
+            count: i32::try_from(row[1]).ok()? as u32,
+            last_syn_ns: (row[2] != 0).then_some(row[3]),
+        });
     }
+    Traffic::from_snapshot(counters, attempts)
 }
 
 fn build(frame: &[u8], sequence: i32) -> Result<Vec<u8>, &'static str> {

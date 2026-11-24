@@ -1,5 +1,51 @@
 use super::{dict, error_code, remaining, string, text, Text, Value};
-pub(crate) enum Effect {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PairStage {
+    BeforeConnect,
+    Connecting,
+    BeforeSetValue,
+    SettingValue,
+    SetValueResponse,
+    BeforePublicKey,
+    ReadingPublicKey,
+    PublicKeyResponse,
+    BeforeWifiAddress,
+    ReadingWifiAddress,
+    WifiAddressResponse,
+    GeneratingRecord,
+    LoggingPrepared,
+    BeforeAttempt,
+    LoggingAttempt,
+    Pairing,
+    PairResponse,
+    ReportingTrust,
+    BeforeSleep,
+    Sleeping,
+    LoggingSet,
+}
+
+/// Facts reported after executing the previously returned effect.
+pub enum PairEvent {
+    Continue,
+    CancellationChecked { cancelled: bool },
+    EffectCompleted,
+    Response,
+    GeneratedRecord,
+    SleepInterrupted,
+    ResponseTimedOut,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PairError {
+    Cancelled,
+    TimedOut,
+    UserDenied,
+    PasswordProtected,
+    Remote,
+    InvalidResponse,
+}
+
+pub enum Effect {
     Check,
     Connect(i64),
     Request(Value, i64, bool),
@@ -10,83 +56,83 @@ pub(crate) enum Effect {
     Trust,
     Sleep(i64),
     Done(Option<Vec<u8>>),
-    Error(i64, Text),
+    Error(PairError, Text),
 }
 /// Owned facts persisted by the caller between steps; no Java word layout crosses this boundary.
-pub(crate) struct PairSnapshot {
-    pub(crate) stage: i64,
-    pub(crate) deadline: i64,
-    pub(crate) attempt: i64,
-    pub(crate) retry_millis: i64,
-    pub(crate) last_sleep_millis: i64,
-    pub(crate) label: Text,
-    pub(crate) system_buid: Text,
-    pub(crate) key: Option<Vec<u8>>,
-    pub(crate) wifi: Option<Text>,
-    pub(crate) record: Option<Value>,
-    pub(crate) response: Option<Value>,
+pub struct PairSnapshot {
+    pub stage: PairStage,
+    pub deadline: i64,
+    pub attempt: i64,
+    pub retry_millis: i64,
+    pub last_sleep_millis: i64,
+    pub label: Text,
+    pub system_buid: Text,
+    pub key: Option<Vec<u8>>,
+    pub wifi: Option<Text>,
+    pub record: Option<Value>,
+    pub response: Option<Value>,
 }
-pub(crate) struct Pair {
+pub struct Pair {
     state: PairSnapshot,
 }
 impl Pair {
-    pub(crate) fn from_snapshot(state: PairSnapshot) -> Self {
+    pub fn from_snapshot(state: PairSnapshot) -> Self {
         Self { state }
     }
-    pub(crate) fn into_snapshot(self) -> PairSnapshot {
+    pub fn into_snapshot(self) -> PairSnapshot {
         self.state
     }
     fn budget(&self, now: i64, human: bool) -> Result<i64, Effect> {
         remaining(self.state.deadline, now)
             .map(|n| if human { n } else { n.min(5000) })
-            .ok_or(Effect::Error(1, Vec::new()))
+            .ok_or(Effect::Error(PairError::TimedOut, Vec::new()))
     }
     fn remote(code: Text) -> Effect {
         Effect::Error(
             if code == text("UserDeniedPairing") {
-                2
+                PairError::UserDenied
             } else if code == text("PasswordProtected") {
-                3
+                PairError::PasswordProtected
             } else {
-                4
+                PairError::Remote
             },
             code,
         )
     }
     fn invalid(message: &str) -> Effect {
-        Effect::Error(5, text(message))
+        Effect::Error(PairError::InvalidResponse, text(message))
     }
     fn error(&self) -> Result<Option<Text>, Effect> {
         error_code(self.state.response.as_ref().unwrap())
             .map_err(|_| Self::invalid("Error was not text or integer"))
     }
-    fn request(&self, which: i64, now: i64) -> Effect {
-        let human = which == 15;
+    fn request(&self, which: PairStage, now: i64) -> Effect {
+        let human = which == PairStage::Pairing;
         let budget = match self.budget(now, human) {
             Ok(n) => n,
             Err(e) => return e,
         };
         let label = Value::Text(self.state.label.clone());
         let value = match which {
-            3 => dict(vec![
+            PairStage::SettingValue => dict(vec![
                 ("Label", label),
                 ("Request", string("SetValue")),
                 ("Key", string("UntrustedHostBUID")),
                 ("Value", Value::Text(self.state.system_buid.clone())),
             ]),
-            6 | 9 => dict(vec![
+            PairStage::ReadingPublicKey | PairStage::ReadingWifiAddress => dict(vec![
                 ("Label", label),
                 ("Request", string("GetValue")),
                 (
                     "Key",
-                    string(if which == 6 {
+                    string(if which == PairStage::ReadingPublicKey {
                         "DevicePublicKey"
                     } else {
                         "WiFiAddress"
                     }),
                 ),
             ]),
-            15 => dict(vec![
+            PairStage::Pairing => dict(vec![
                 ("Label", label),
                 ("PairRecord", self.state.record.as_ref().unwrap().clone()),
                 ("Request", string("Pair")),
@@ -100,63 +146,61 @@ impl Pair {
         };
         Effect::Request(value, budget, human)
     }
-    pub(crate) fn step(&mut self, event: i32, cancelled: bool, now: i64) -> Effect {
-        // Events: cancellation result=1, effect completed=2, response=3, generated record=4,
-        // interrupted sleep=5, local human-response deadline=6. Transport failures never enter 6.
-        // Stages alternate the requested effect with its before/after cancellation checks:
-        // connect 0..1; SetValue 2..4 (+log 20); DevicePublicKey 5..7; WiFiAddress 8..10;
-        // generate/log 11..12; Pair check/log/read/reply 13..16; trust/check/sleep 17..19.
+    /// Resume a snapshot after its requested effect. Store response/record facts in the snapshot
+    /// before reporting Response/GeneratedRecord. Transport failures are not ResponseTimedOut.
+    pub fn step(&mut self, event: PairEvent, now: i64) -> Effect {
+        use PairStage::*;
         let result: Result<Effect, Effect> = (|| {
-            if event == 5 {
-                return Ok(Effect::Error(0, Vec::new()));
+            if matches!(event, PairEvent::SleepInterrupted) {
+                return Ok(Effect::Error(PairError::Cancelled, Vec::new()));
             }
-            if event == 6 {
-                return Ok(Effect::Error(1, Vec::new()));
+            if matches!(event, PairEvent::ResponseTimedOut) {
+                return Ok(Effect::Error(PairError::TimedOut, Vec::new()));
             }
-            if event == 0 {
+            if matches!(event, PairEvent::Continue) {
                 return Ok(Effect::Check);
             }
-            if event == 3 {
+            if matches!(event, PairEvent::Response) {
                 self.state.stage = match self.state.stage {
-                    3 => 4,
-                    6 => 7,
-                    9 => 10,
-                    15 => 16,
+                    SettingValue => SetValueResponse,
+                    ReadingPublicKey => PublicKeyResponse,
+                    ReadingWifiAddress => WifiAddressResponse,
+                    Pairing => PairResponse,
                     _ => unreachable!(),
                 };
                 return Ok(Effect::Check);
             }
-            if event == 4 {
-                self.state.stage = 12;
+            if matches!(event, PairEvent::GeneratedRecord) {
+                self.state.stage = LoggingPrepared;
                 return Ok(Effect::LogPrepared);
             }
-            if event == 1 {
+            if let PairEvent::CancellationChecked { cancelled } = event {
                 if cancelled {
-                    return Ok(Effect::Error(0, Vec::new()));
+                    return Ok(Effect::Error(PairError::Cancelled, Vec::new()));
                 }
                 let stage = self.state.stage;
                 return Ok(match stage {
-                    0 => {
-                        self.state.stage = 1;
+                    BeforeConnect => {
+                        self.state.stage = Connecting;
                         Effect::Connect(self.budget(now, false)?)
                     }
-                    2 | 5 | 8 => {
+                    BeforeSetValue | BeforePublicKey | BeforeWifiAddress => {
                         let next = match stage {
-                            2 => 3,
-                            5 => 6,
-                            _ => 9,
+                            BeforeSetValue => SettingValue,
+                            BeforePublicKey => ReadingPublicKey,
+                            _ => ReadingWifiAddress,
                         };
                         self.state.stage = next;
                         self.request(next, now)
                     }
-                    4 => {
+                    SetValueResponse => {
                         if let Some(code) = self.error()? {
                             return Ok(Self::remote(code));
                         }
-                        self.state.stage = 20;
+                        self.state.stage = LoggingSet;
                         Effect::LogSet
                     }
-                    7 | 10 => {
+                    PublicKeyResponse | WifiAddressResponse => {
                         if let Some(code) = self.error()? {
                             return Ok(Self::remote(code));
                         }
@@ -167,31 +211,31 @@ impl Pair {
                             .unwrap()
                             .get("Value")
                             .ok_or_else(|| Self::invalid("GetValue response omitted Value"))?;
-                        if stage == 7 {
+                        if stage == PublicKeyResponse {
                             self.state.key = Some(match value {
                                 Value::Data(b) => b.clone(),
                                 _ => return Ok(Self::invalid("DevicePublicKey was not data")),
                             });
-                            self.state.stage = 8;
+                            self.state.stage = BeforeWifiAddress;
                             Effect::Check
                         } else {
                             self.state.wifi = Some(match value {
                                 Value::Text(t) => t.clone(),
                                 _ => return Ok(Self::invalid("WiFiAddress was not text")),
                             });
-                            self.state.stage = 11;
+                            self.state.stage = GeneratingRecord;
                             Effect::Generate(
                                 self.state.key.as_ref().unwrap().clone(),
                                 self.state.wifi.as_ref().unwrap().clone(),
                             )
                         }
                     }
-                    13 => {
+                    BeforeAttempt => {
                         self.state.attempt += 1;
-                        self.state.stage = 14;
+                        self.state.stage = LoggingAttempt;
                         Effect::LogAttempt(self.state.attempt)
                     }
-                    16 => match self.error()? {
+                    PairResponse => match self.error()? {
                         None => Effect::Done(
                             match self.state.response.as_ref().unwrap().get("EscrowBag") {
                                 None => None,
@@ -200,18 +244,18 @@ impl Pair {
                             },
                         ),
                         Some(code) if code == text("PairingDialogResponsePending") => {
-                            self.state.stage = 17;
+                            self.state.stage = ReportingTrust;
                             Effect::Trust
                         }
                         Some(code) => Self::remote(code),
                     },
-                    18 => {
+                    BeforeSleep => {
                         self.state.last_sleep_millis = self
                             .state
                             .retry_millis
                             .min(100)
                             .min(self.budget(now, true)?);
-                        self.state.stage = 19;
+                        self.state.stage = Sleeping;
                         Effect::Sleep(self.state.last_sleep_millis)
                     }
                     _ => unreachable!("private Pair cancellation stage"),
@@ -219,30 +263,34 @@ impl Pair {
             }
             // The platform has completed the requested I/O, log, callback or sleep effect.
             Ok(match self.state.stage {
-                1 => {
-                    self.state.stage = 2;
+                Connecting => {
+                    self.state.stage = BeforeSetValue;
                     Effect::Check
                 }
-                20 => {
-                    self.state.stage = 5;
+                LoggingSet => {
+                    self.state.stage = BeforePublicKey;
                     Effect::Check
                 }
-                12 => {
-                    self.state.stage = 13;
+                LoggingPrepared => {
+                    self.state.stage = BeforeAttempt;
                     Effect::Check
                 }
-                14 => {
-                    self.state.stage = 15;
-                    self.request(15, now)
+                LoggingAttempt => {
+                    self.state.stage = Pairing;
+                    self.request(Pairing, now)
                 }
-                17 => {
+                ReportingTrust => {
                     self.state.retry_millis = 1000;
-                    self.state.stage = 18;
+                    self.state.stage = BeforeSleep;
                     Effect::Check
                 }
-                19 => {
+                Sleeping => {
                     self.state.retry_millis -= self.state.last_sleep_millis;
-                    self.state.stage = if self.state.retry_millis > 0 { 18 } else { 13 };
+                    self.state.stage = if self.state.retry_millis > 0 {
+                        BeforeSleep
+                    } else {
+                        BeforeAttempt
+                    };
                     Effect::Check
                 }
                 _ => unreachable!("private Pair effect stage"),
@@ -252,7 +300,7 @@ impl Pair {
     }
 }
 
-pub(crate) fn pair_record(
+pub fn pair_record(
     device_certificate: Vec<u8>,
     host_certificate: Vec<u8>,
     host_id: Text,
@@ -268,8 +316,8 @@ pub(crate) fn pair_record(
     ])
 }
 
-#[derive(Clone, Copy)]
-pub(crate) enum ServiceStage {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ServiceStage {
     ConnectLockdown,
     StartSession,
     SessionResponse,
@@ -278,7 +326,7 @@ pub(crate) enum ServiceStage {
     Done,
     Finished,
 }
-pub(crate) enum ServiceInput {
+pub enum ServiceInput {
     ConnectLockdown,
     StartSession {
         label: Text,
@@ -290,16 +338,22 @@ pub(crate) enum ServiceInput {
     ServiceResponse(Value),
     Done,
 }
-pub(crate) enum ServiceEffect {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ServiceRejection {
+    Other,
+    InvalidPairRecord,
+    InvalidHostId,
+}
+pub enum ServiceEffect {
     Connect { port: i64, timeout: i64 },
     Request(Value, i64),
     EnableTls(i64),
     OpenService { port: i64, timeout: i64, tls: bool },
     Done,
-    Error(i64, Text),
+    Error(ServiceRejection, Text),
 }
 
-pub(crate) fn service_step(input: ServiceInput) -> (ServiceStage, ServiceEffect) {
+pub fn service_step(input: ServiceInput) -> (ServiceStage, ServiceEffect) {
     match input {
         ServiceInput::ConnectLockdown => (
             ServiceStage::StartSession,
@@ -356,7 +410,10 @@ pub(crate) fn service_step(input: ServiceInput) -> (ServiceStage, ServiceEffect)
     }
 }
 
-fn service_response(response: &Value, session: bool) -> Result<(i64, bool), (i64, Text)> {
+fn service_response(
+    response: &Value,
+    session: bool,
+) -> Result<(i64, bool), (ServiceRejection, Text)> {
     let request = if session {
         "StartSession"
     } else {
@@ -365,7 +422,7 @@ fn service_response(response: &Value, session: bool) -> Result<(i64, bool), (i64
     match error_code(response) {
         Err(_) => {
             return Err((
-                0,
+                ServiceRejection::Other,
                 text(&format!("{request} response Error was not text or integer")),
             ))
         }
@@ -381,19 +438,30 @@ fn service_response(response: &Value, session: bool) -> Result<(i64, bool), (i64
     if session {
         return match response.get("EnableSessionSSL") {
             Some(Value::Bool(true)) => Ok((0, true)),
-            Some(Value::Bool(false)) => Err((0, text("StartSession did not enable TLS"))),
+            Some(Value::Bool(false)) => Err((
+                ServiceRejection::Other,
+                text("StartSession did not enable TLS"),
+            )),
             _ => Err((
-                0,
+                ServiceRejection::Other,
                 text("StartSession response omitted boolean EnableSessionSSL"),
             )),
         };
     }
     let port = match response.get("Port") {
         Some(Value::Int(n)) => *n,
-        _ => return Err((0, text("StartService response omitted integer Port"))),
+        _ => {
+            return Err((
+                ServiceRejection::Other,
+                text("StartService response omitted integer Port"),
+            ))
+        }
     };
     if !(1..=65535).contains(&port) {
-        return Err((0, text("StartService returned an invalid Port")));
+        return Err((
+            ServiceRejection::Other,
+            text("StartService returned an invalid Port"),
+        ));
     }
     Ok((
         port,
@@ -401,31 +469,45 @@ fn service_response(response: &Value, session: bool) -> Result<(i64, bool), (i64
     ))
 }
 
-/// Structured Lockdown rejection code carried to the platform: 1 = invalid pair record,
-/// 2 = invalid host id, 0 = any other failure. The platform no longer string-matches the message.
-fn rejection_reason(code: &Text) -> i64 {
+/// Classify the protocol's rejection text once; numeric JNI reason codes stay on the platform.
+fn rejection_reason(code: &Text) -> ServiceRejection {
     let s = String::from_utf16_lossy(code).to_ascii_lowercase();
     if s.contains("invalidpairrecord") {
-        1
+        ServiceRejection::InvalidPairRecord
     } else if s.contains("invalidhostid") {
-        2
+        ServiceRejection::InvalidHostId
     } else {
-        0
+        ServiceRejection::Other
     }
 }
 
 #[cfg(test)]
 mod rejection_tests {
-    use super::rejection_reason;
+    use super::{rejection_reason, ServiceRejection};
 
     #[test]
     fn rejection_reason_classifies_lockdown_codes_structurally() {
         let code = |s: &str| -> Vec<u16> { s.encode_utf16().collect() };
-        assert_eq!(rejection_reason(&code("InvalidPairRecord")), 1);
-        assert_eq!(rejection_reason(&code("InvalidHostID")), 2);
-        assert_eq!(rejection_reason(&code("invalidpairrecord")), 1);
-        assert_eq!(rejection_reason(&code("InvalidHostId")), 2);
-        assert_eq!(rejection_reason(&code("SomeOtherError")), 0);
-        assert_eq!(rejection_reason(&code("")), 0);
+        assert_eq!(
+            rejection_reason(&code("InvalidPairRecord")),
+            ServiceRejection::InvalidPairRecord
+        );
+        assert_eq!(
+            rejection_reason(&code("InvalidHostID")),
+            ServiceRejection::InvalidHostId
+        );
+        assert_eq!(
+            rejection_reason(&code("invalidpairrecord")),
+            ServiceRejection::InvalidPairRecord
+        );
+        assert_eq!(
+            rejection_reason(&code("InvalidHostId")),
+            ServiceRejection::InvalidHostId
+        );
+        assert_eq!(
+            rejection_reason(&code("SomeOtherError")),
+            ServiceRejection::Other
+        );
+        assert_eq!(rejection_reason(&code("")), ServiceRejection::Other);
     }
 }
