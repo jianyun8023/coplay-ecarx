@@ -55,7 +55,6 @@ native/src/session/p2p_startup.rs
 native/src/session/playback/jni.rs
 native/src/session/report_subscription/jni.rs
 native/src/session/watchdog/jni.rs
-native/src/session/wired_stack.rs
 native/src/session/wireless_recovery.rs
 native/src/session/wireless_state.rs
 native/src/transport/lockdown/jni.rs
