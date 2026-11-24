@@ -34,6 +34,8 @@
 
 其他 Android 版本（10、11、13、15）只用于台架调试，不作为兼容承诺。小米 8（Android 15 / LineageOS）和 BOOX NoteX2（Android 11）出现在证据里时，都是台架。
 
+台架一加 3T（OP3-Car，1920×1080）和实车中控都按横屏固定安装：保持自动旋转关闭、`user_rotation=0`，不要把屏幕翻成竖屏，也不安排旋转测试。发现竖屏先按[测试清单](TESTING.md#fixed-landscape-orientation)恢复，再继续测试。
+
 ## 2. 识别车机与能力探测
 
 应用启动时两步判断（`EcarxCapabilities.detect`，优先级从高到低）：

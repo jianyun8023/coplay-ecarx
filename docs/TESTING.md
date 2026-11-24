@@ -131,11 +131,28 @@ Include head-unit model, ECARX/Android, iPhone/iOS, wired/wireless, app version 
 - On USB, start a fresh wired session rather than plugging into an already active wireless session. Confirm the USB iAP2 link receives StartLocationInformation and carries all location updates itself.
 - With **Car battery for the iPhone** on, confirm on wireless that the Bluetooth bootstrap does not advertise Vehicle Status and that the Wi-Fi tunnel receives its own `0xa100 start-vehicle-status` before sending `0xa101 vehicle-status`. On USB, the single wired iAP2 link must receive `0xa100` and send `0xa101`. A missing or stale battery reading must leave Vehicle Status undeclared rather than sending invented values.
 
-## Rotation during reconnect
+## Fixed landscape orientation
 
-On an Android device that supports screen rotation, connect until CarPlay renders, then rotate from landscape to portrait and back while the connection is rebuilding. Repeat in both directions, including several quick rotations and a 180-degree turn. Let the device settle after the last rotation and check that the CarPlay picture has the correct aspect ratio and that touch targets match the displayed controls.
+The OnePlus 3T bench device and the target head unit are installed and tested in landscape only. There is no
+portrait or rotation scenario: do not flip the screen, do not turn auto-rotate on, and do not test rotation,
+including during reconnect, resolution changes or a 180-degree turn. A rotated device is a device-state fault
+to repair, not a test result to record.
 
-In the diagnostic report, the next `Starting CarPlay controller at` and `Display request` must use the latest settled dimensions, including a `Display updated while handshake is reset` event that arrived during teardown. A queued size change must settle before startup; cancelling it by returning to the accepted size must still resume the connection. On the target head unit, also open and close the camera window to confirm that a shrink/restore within the original window keeps the existing CarPlay session.
+Expected state on the bench device (`Lynkco_01_DCY11`, 1920×1080 panel):
+
+```sh
+adb shell settings get system accelerometer_rotation   # 0
+adb shell settings get system user_rotation            # 0
+adb shell dumpsys window displays | grep -A1 "mDisplayId=0"   # cur=1920x1080
+```
+
+Restore it with `adb shell settings put system accelerometer_rotation 0` and
+`adb shell settings put system user_rotation 0`, then confirm `cur=1920x1080` before testing again.
+`CarPlayHostActivity` declares `fullSensor`, so the CarPlay window follows the panel sensor rather than the
+auto-rotate lock; mounted in its landscape bracket it stays 1920×1080, so never reposition the device to force
+a rotation. Display-size changes that do not rotate the device stay in scope: changing the custom resolution,
+and opening and closing the camera window on the target head unit, must keep the existing CarPlay session and
+settle the next `Starting CarPlay controller at` and `Display request` on the landscape dimensions.
 
 ## Location reporting
 

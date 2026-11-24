@@ -4,7 +4,7 @@ Instructions for coding agents that work on CoPlay.
 
 ## Vehicle scope
 
-Production targets Android 9 / API 28, ECARX 753 / Qualcomm 820A, with the vehicle platform signature. Ship ARM64 (`arm64-v8a`) by default; the in-app updater downloads it. ARMv7 (`armeabi-v7a`) and x86_64 (emulator) are opt-in: build and test explicitly with `-PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64` or `scripts/check_rust_android_native.sh armeabi-v7a x86_64`. Other Android releases are for debugging. Runtime, permission setup and recovery must not depend on ADB. Follow [the permission checklist](docs/ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md) and issue #21. [Platform notes](docs/ECARX_753_PLATFORM_NOTES.zh-CN.md) record vendor interfaces, firmware behavior and car verification; register new interfaces, property ids or broadcasts there before use.
+Production targets Android 9 / API 28, ECARX 753 / Qualcomm 820A, with the vehicle platform signature. Ship ARM64 (`arm64-v8a`) by default; the in-app updater downloads it. ARMv7 (`armeabi-v7a`) and x86_64 (emulator) are opt-in: build and test explicitly with `-PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64` or `scripts/check_rust_android_native.sh armeabi-v7a x86_64`. Other Android releases are for debugging. Runtime, permission setup and recovery must not depend on ADB. Follow [the permission checklist](docs/ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md) and issue #21. [Platform notes](docs/ECARX_753_PLATFORM_NOTES.zh-CN.md) record vendor interfaces, firmware behavior and car verification; register new interfaces, property ids or broadcasts there before use. Keep the bench device and head unit in fixed landscape; never flip the screen or test rotation ([details](docs/TESTING.md)).
 
 ## Checks
 
@@ -40,7 +40,7 @@ Before editing, read the affected owner's and callers' guides; required guides a
 
 Use current checkout files and the acceptance matrix below. Parent-workspace handoffs, old branches and dated reports are historical evidence, not task gates. Locate moved files with `rg --files` or symbol search.
 
-Keep this root entry below 8 KiB. Update detailed contracts in their owning guide and maintain this index when scope changes; do not append per-owner implementation history here.
+Keep this entry below 8 KiB. Put detailed contracts in their owning guide and keep this index current; do not append implementation history here.
 
 ## Source ownership
 
@@ -48,7 +48,7 @@ See [architecture notes](docs/ARCHITECTURE.zh-CN.md) for layout and ownership. T
 
 The linked ownership guides describe production boundaries. Change one coherent owner and its callers/tests at a time; preserve Android 9 calibration, routing and recovery behavior, and update these rules when ownership changes. Reuse existing Rust media code. Before importing protocol code, compare the relevant [LIVI Rust crates](https://github.com/f-io/LIVI/tree/main/native/crates) and test vectors against our wire behavior; record the source revision, preserve required attribution, and check API 28 and all supported ABIs. Do not import its complete application/runtime merely to reuse a protocol module.
 
-For behavior changes, run affected-module tests according to the Checks policy above. Track current acceptance and remaining work in [the acceptance matrix](docs/RUST_CORE_REMAINING.zh-CN.md), with links to supporting issues/PRs. Closed issues #96/#98/#99 preserve history; their closure does not establish every device/car acceptance item.
+Track current acceptance and remaining work in [the acceptance matrix](docs/RUST_CORE_REMAINING.zh-CN.md), with links to supporting issues/PRs. Closed issues #96/#98/#99 preserve history; their closure does not establish every device/car acceptance item.
 
 Keep shared-only internal-owner contracts in `shared/src/testCoreInternal/kotlin`, included by shared JVM/androidTest source sets only. General `testCore` references and `testCoreShadows` remain available to mobile tests; do not make production internal APIs public to compile fixtures in unrelated modules.
 
