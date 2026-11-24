@@ -1,7 +1,7 @@
 //! JNI route handles and feedback object conversion.
 use super::queue;
 use crate::media::audio::route::{format_bits, AudioRoute};
-use crate::protocols::bplist;
+use crate::platform::protocols::bplist;
 use jni_sys::{jboolean, jclass, jint, jlong, jlongArray, jobject, JNIEnv};
 use std::sync::Arc;
 
@@ -107,15 +107,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioR
     }
     let route = &*(handle as *const AudioRoute);
     let entry = route.feedback_entry(stream_type, now, latency_ms);
-    let Some(map) = bplist::jni::write_value(env, &entry.value) else {
+    let Some(map) = bplist::write_value(env, &entry.value) else {
         return null;
     };
     if entry.anchored {
-        bplist::jni::replace_map_value(env, map, "streamConnectionID", connection);
+        bplist::replace_map_value(env, map, "streamConnectionID", connection);
         if ((**env).ExceptionCheck.unwrap())(env) != 0 {
             return null;
         }
-        bplist::jni::replace_map_value(env, map, "timestamp", timestamp);
+        bplist::replace_map_value(env, map, "timestamp", timestamp);
         if ((**env).ExceptionCheck.unwrap())(env) != 0 {
             return null;
         }

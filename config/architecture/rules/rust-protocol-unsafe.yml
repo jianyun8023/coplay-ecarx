@@ -2,9 +2,6 @@ id: dp-rust-protocol-unsafe
 language: Rust
 severity: error
 files: [native/src/protocols/**/*.rs]
-ignores:
-  - '**/jni.rs'
-  - '**/jni/**'
 rule:
   any:
     - kind: unsafe_block

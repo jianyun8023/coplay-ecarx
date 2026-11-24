@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
 //! The bplist00 object table, including the limits used on received control messages.
-pub(crate) mod jni;
 #[cfg(test)]
 mod tests;
 

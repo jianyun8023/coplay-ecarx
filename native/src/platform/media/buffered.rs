@@ -8,7 +8,7 @@ use crate::media::audio::buffered_state::BufferedAudio;
 use crate::media::audio::queue::AudioPacket;
 use crate::media::packet::{self, shared_pool};
 use crate::platform::jvm::Env;
-use crate::protocols::bplist;
+use crate::platform::protocols::bplist;
 #[cfg(any(target_os = "android", target_os = "linux"))]
 use crate::protocols::crypto::StreamKey;
 use jni_sys::{
@@ -245,7 +245,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
     if (f.ExceptionCheck.unwrap())(env) != 0 || values[0] < 0 {
         return std::ptr::null_mut();
     }
-    let Some(map) = bplist::jni::write_value(
+    let Some(map) = bplist::write_value(
         env,
         &anchor_reply(values[0] as u32, values[1], values[3] as i32),
     ) else {
@@ -277,7 +277,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
     if big.is_null() {
         return std::ptr::null_mut();
     }
-    bplist::jni::replace_map_value(env, map, "networkTimeFrac", big);
+    bplist::replace_map_value(env, map, "networkTimeFrac", big);
     map
 }
 
@@ -292,17 +292,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
     ntp: jni_sys::jobject,
     now: jlong,
 ) -> jni_sys::jobject {
-    let Some(map) =
-        bplist::jni::write_value(env, &feedback_reply(stream_type, rate, position, now))
+    let Some(map) = bplist::write_value(env, &feedback_reply(stream_type, rate, position, now))
     else {
         return std::ptr::null_mut();
     };
     if position >= 0 {
-        bplist::jni::replace_map_value(env, map, "streamConnectionID", connection);
+        bplist::replace_map_value(env, map, "streamConnectionID", connection);
         if ((**env).ExceptionCheck.unwrap())(env) != 0 {
             return std::ptr::null_mut();
         }
-        bplist::jni::replace_map_value(env, map, "timestamp", ntp);
+        bplist::replace_map_value(env, map, "timestamp", ntp);
     }
     map
 }

@@ -2,6 +2,7 @@
 
 mod airplay;
 mod auth_setup;
+pub(crate) mod bplist;
 mod control_cipher;
 mod crypto;
 mod data_stream;

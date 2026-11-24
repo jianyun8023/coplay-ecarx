@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
-use super::{decode, encode, Value, MAX_ENCODE_DEPTH};
+use crate::protocols::bplist::{self, decode, encode, Value, MAX_ENCODE_DEPTH};
 use jni_sys::{jbyteArray, jclass, jint, jmethodID, jobject, jvalue, JNIEnv, JNINativeInterface_};
 use std::cell::Cell;
 use std::ffi::CStr;
@@ -409,7 +409,11 @@ impl Java {
                 return None;
             }
             if depth == MAX_ENCODE_DEPTH {
-                return self.invalid(&super::ENCODE_DEPTH_ERROR.encode_utf16().collect::<Vec<_>>());
+                return self.invalid(
+                    &bplist::ENCODE_DEPTH_ERROR
+                        .encode_utf16()
+                        .collect::<Vec<_>>(),
+                );
             }
             fields.push((self.read_text(key.object, mode)?, Value::Null));
         }
@@ -423,7 +427,11 @@ impl Java {
 
     unsafe fn read(&self, object: jobject, mode: Conversion, depth: usize) -> Option<Value> {
         if depth > MAX_ENCODE_DEPTH {
-            return self.invalid(&super::ENCODE_DEPTH_ERROR.encode_utf16().collect::<Vec<_>>());
+            return self.invalid(
+                &bplist::ENCODE_DEPTH_ERROR
+                    .encode_utf16()
+                    .collect::<Vec<_>>(),
+            );
         }
         if object.is_null() {
             return match mode {

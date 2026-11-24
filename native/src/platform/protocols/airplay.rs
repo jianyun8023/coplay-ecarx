@@ -1,8 +1,8 @@
 //! AirPlay's Java collection/scalar conversions, object identity and JNI entry points.
 //! Protocol declarations, command rules and probe state remain in `protocols::airplay`.
 
+use super::bplist::{read_value, replace_map_value, write_value};
 use crate::protocols::airplay::{bonjour, control, dict, info, setup, video, Result};
-use crate::protocols::bplist::jni::{read_value, replace_map_value, write_value};
 use crate::protocols::bplist::Value;
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jlong, jlongArray, jobject, jobjectArray, jstring, jvalue,

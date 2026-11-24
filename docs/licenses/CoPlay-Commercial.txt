@@ -92,7 +92,7 @@ Additional covered source paths (relative to the repository root):
 mobile/src/main/assets/settings-backup.html
 mobile/src/main/assets/settings-code.html
 native/src/protocols/bplist/mod.rs
-native/src/protocols/bplist/jni.rs
+native/src/platform/protocols/bplist.rs
 native/src/protocols/control_cipher/mod.rs
 native/src/protocols/control_cipher/jni.rs
 native/src/protocols/crypto/mod.rs
