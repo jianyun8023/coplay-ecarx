@@ -28,7 +28,8 @@ class Iap2WiredControlClient(
         locationProvider: Iap2LocationProvider? = null,
         vehicleStatusProvider: VehicleStatusProvider? = null,
         onIncoming: (Iap2Frame) -> Unit = {},
-        onProgress: (String) -> Unit = {},
+        onProgress: (Iap2WiredControlProgress) -> Unit = {},
+        onDiagnostic: (String) -> Unit = {},
         startSessionAgain: () -> StartAgain = { StartAgain.DONE },
     ): Iap2WiredControlResult {
         require(availableCurrentMilliAmps in 0..0xffff) {
@@ -41,16 +42,16 @@ class Iap2WiredControlClient(
         val deadlineNanos = Iap2ControlDeadline(timeoutMillis)
         val identified = identification.withVehicleStatusFrom(vehicleStatusProvider)
         if (identified.vehicleStatusEnabled != identification.vehicleStatusEnabled) {
-            onProgress("iap2 no battery reading: not declaring an electric vehicle")
+            onDiagnostic("iap2 no battery reading: not declaring an electric vehicle")
         }
-        Iap2IdentificationClient(session).identify(identified, requireRemaining(deadlineNanos), onProgress)
-        onProgress("iap2 identification accepted")
+        Iap2IdentificationClient(session).identify(identified, requireRemaining(deadlineNanos), onDiagnostic)
+        onProgress(Iap2WiredControlProgress.IdentificationAccepted)
         val core = Iap2HandshakeCore(2)
         setup@ while (true) when (core.setup) {
             Iap2HandshakeCore.Setup.AUTHENTICATE -> {
-                mfi.run(session, requireRemaining(deadlineNanos), onProgress)
+                mfi.run(session, requireRemaining(deadlineNanos), onDiagnostic)
                 core.authenticated()
-                onProgress("iap2 authentication accepted")
+                onProgress(Iap2WiredControlProgress.AuthenticationAccepted)
                 deadlineNanos.authenticated()
             }
             Iap2HandshakeCore.Setup.POWER -> {
@@ -60,7 +61,7 @@ class Iap2WiredControlClient(
             Iap2HandshakeCore.Setup.SUBSCRIBE -> {
                 for (subscription in subscriptions()) send(subscription, deadlineNanos)
                 core.subscribed()
-                onProgress("iap2 power/subscriptions sent availableCurrentMa=$availableCurrentMilliAmps")
+                onProgress(Iap2WiredControlProgress.PowerSubscriptionsSent(availableCurrentMilliAmps))
             }
             Iap2HandshakeCore.Setup.COMPLETE -> break@setup
         }
@@ -68,8 +69,8 @@ class Iap2WiredControlClient(
         fun result(terminal: Iap2WiredControlTerminal) = Iap2WiredControlResult(
             terminal, Iap2WiredControlStage.entries[core.stage], core.forwarded, core.starts,
         )
-        val location = Iap2LocationReporter(locationProvider, onProgress)
-        val vehicleStatus = Iap2VehicleStatusReporter(vehicleStatusProvider, onProgress)
+        val location = Iap2LocationReporter(locationProvider, onDiagnostic)
+        val vehicleStatus = Iap2VehicleStatusReporter(vehicleStatusProvider, onDiagnostic)
         try {
             while (true) {
                 val remaining = remainingMillis(deadlineNanos)
@@ -82,7 +83,7 @@ class Iap2WiredControlClient(
                 if (core.needsStartAgain && core.startAgain(startSessionAgain().ordinal)) {
                     send(carPlayStartSession(endpoint), deadlineNanos)
                     core.startSent()
-                    onProgress(START_SESSION_AGAIN_PROGRESS)
+                    onProgress(Iap2WiredControlProgress.StartSessionSentAgain)
                 }
                 val pollTimeout = core.boundPoll(vehicleStatus.pollTimeout(location.pollTimeout(remaining)))
                 val incoming = session.recv(pollTimeout)
@@ -98,13 +99,13 @@ class Iap2WiredControlClient(
 
                 when (core.message(incoming.messageId)) {
                     Iap2HandshakeCore.Action.CARPLAY_AVAILABLE -> {
-                        onProgress("iap2 rx=0x4300 carplay-availability")
-                        onProgress(carPlayAvailabilitySummary(incoming.payload))
+                        onDiagnostic("iap2 rx=0x4300 carplay-availability")
+                        onDiagnostic(carPlayAvailabilitySummary(incoming.payload))
                         // LIVI sends its wired answer on every availability notification; do not gate it on
                         // the phone's advertised availability boolean.
                         send(carPlayStartSession(endpoint), deadlineNanos)
                         core.startSent()
-                        onProgress("iap2 tx=0x4301 carplay-start-session")
+                        onProgress(Iap2WiredControlProgress.StartSessionSent)
                     }
 
                     Iap2HandshakeCore.Action.LOCATION -> {
@@ -116,7 +117,7 @@ class Iap2WiredControlClient(
                     }
 
                     else -> {
-                        rxLog.line(incoming.messageId)?.let(onProgress)
+                        rxLog.line(incoming.messageId)?.let(onDiagnostic)
                         onIncoming(incoming)
                         core.forwarded()
                     }
@@ -136,8 +137,6 @@ class Iap2WiredControlClient(
 
     companion object {
         const val NO_TIMEOUT_MILLIS = Long.MAX_VALUE
-        const val START_SESSION_AGAIN_PROGRESS =
-            "iap2 tx=0x4301 carplay-start-session again: no AirPlay connection since the USB network opened"
         private const val DEFAULT_TIMEOUT_MILLIS = 60_000L
         private const val MAX_TIMEOUT_MILLIS = 24 * 60 * 60 * 1_000L
 
@@ -176,6 +175,17 @@ class Iap2WiredControlClient(
         private fun remainingMillis(deadlineNanos: Iap2ControlDeadline): Long = deadlineNanos.remainingMillis()
 
     }
+}
+
+/** Completed wired handshake actions; diagnostic wording is owned by the caller. */
+sealed interface Iap2WiredControlProgress {
+    data object IdentificationAccepted : Iap2WiredControlProgress
+    data object AuthenticationAccepted : Iap2WiredControlProgress
+    data class PowerSubscriptionsSent(val availableCurrentMilliAmps: Int) : Iap2WiredControlProgress
+    /** A successful answer to a phone availability notification, including repeated notifications. */
+    data object StartSessionSent : Iap2WiredControlProgress
+    /** CoPlay's successful second request after the USB network opened without an AirPlay connection. */
+    data object StartSessionSentAgain : Iap2WiredControlProgress
 }
 
 /** A configured wired AirPlay endpoint; configuration does not claim that either service is live. */

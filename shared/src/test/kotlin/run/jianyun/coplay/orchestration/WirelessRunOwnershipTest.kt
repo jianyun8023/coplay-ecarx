@@ -2,6 +2,10 @@ package run.jianyun.coplay.orchestration
 
 import run.jianyun.coplay.airplay.*
 import run.jianyun.coplay.network.CarPlayVpnService
+import run.jianyun.coplay.network.CarPlayBonjour
+import run.jianyun.coplay.network.CarPlayBonjourDiscoverySnapshot
+import run.jianyun.coplay.network.CarPlayBonjourEndpoint
+import run.jianyun.coplay.network.CarPlayBonjourEvent
 import run.jianyun.coplay.network.WirelessHotspotInfo
 import run.jianyun.coplay.network.WirelessHotspotManager
 import run.jianyun.coplay.transport.BlockingDuplexByteStream
@@ -14,12 +18,15 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.LooperMode
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
 
 import org.robolectric.Shadows.shadowOf
 import android.os.Looper
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(sdk = [29], manifest = Config.NONE, shadows = [RecoveryBonjourDiagnosticShadow::class])
 @LooperMode(LooperMode.Mode.PAUSED)
 
 class WirelessRunOwnershipTest {
@@ -215,6 +222,52 @@ class WirelessRunOwnershipTest {
         } finally { release.countDown() }
     }
 
+    @Test fun addedPhonePermitsFamilyRecoveryRegardlessOfDiagnosticWording() = assertBonjourRecovery(
+        CarPlayBonjourEvent.Discovery(CarPlayBonjourEvent.Discovery.Stage.ADDED),
+        CarPlayBonjourDiscoverySnapshot(1, 0),
+    )
+
+    @Test fun resolvedPhonePermitsFamilyRecoveryWithoutAnAddedNotification() = assertBonjourRecovery(
+        CarPlayBonjourEvent.Resolved(CarPlayBonjourEndpoint("phone", "192.168.49.2", 7000, null)),
+        CarPlayBonjourDiscoverySnapshot(0, 1),
+    )
+
+    @Test fun noPhoneDoesNotPermitFamilyRecoveryEvenWhenDiagnosticsClaimOtherwise() = assertBonjourRecovery(
+        CarPlayBonjourEvent.Discovery(CarPlayBonjourEvent.Discovery.Stage.NO_MATCHING_ADDRESS),
+        CarPlayBonjourDiscoverySnapshot(0, 0),
+    )
+
+    private fun assertBonjourRecovery(event: CarPlayBonjourEvent, expected: CarPlayBonjourDiscoverySnapshot) {
+        val run = run(1)
+        val state = field(run, "state") as WirelessRunState
+        val shouldFlip = runType.getDeclaredMethod("shouldFlipAddressFamily").apply { isAccessible = true }
+        assertEquals(false, shouldFlip.invoke(run))
+        val bonjour = CarPlayBonjour(RuntimeEnvironment.getApplication(),
+            AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480)),
+            AirPlayIdentity(ByteArray(32), ByteArray(32), "test"))
+        field(run, "bonjour", bonjour)
+        val initial = bonjour.discoverySnapshot()
+        assertEquals(CarPlayBonjourDiscoverySnapshot(0, 0), initial)
+        CarPlayBonjour::class.java.getDeclaredMethod("emit", CarPlayBonjourEvent::class.java)
+            .apply { isAccessible = true }.invoke(bonjour, event)
+        assertEquals(expected, bonjour.discoverySnapshot())
+        assertEquals("The snapshot is an immutable value", CarPlayBonjourDiscoverySnapshot(0, 0), initial)
+        val diagnostic = Shadow.extract<RecoveryBonjourDiagnosticShadow>(bonjour)
+        for (reachable in listOf(false, true)) {
+            if (reachable) state.markAddressFamilyReachable()
+            for (text in listOf("bonjourAdded=99 bonjourResolved=99", "发现手机的诊断格式已更换", "",
+                "bonjourAdded=0 bonjourResolved=0")) {
+                diagnostic.text = text
+                assertEquals(text, bonjour.diagnosticSnapshot())
+                val reads = diagnostic.reads
+                assertEquals(expected.sawPhone && reachable, shouldFlip.invoke(run))
+                assertEquals("Recovery must not read diagnostic text", reads, diagnostic.reads)
+            }
+        }
+        runType.getDeclaredMethod("retire").apply { isAccessible = true }.invoke(run)
+        assertEquals("Discovery in a retired run cannot authorize recovery", false, shouldFlip.invoke(run))
+    }
+
     private fun run(generation: Int): Any {
         field(controller, "wirelessRun")?.let {
             runType.getDeclaredMethod("retire").apply { isAccessible = true }.invoke(it)
@@ -242,4 +295,12 @@ class WirelessRunOwnershipTest {
         override fun start(timeoutMillis: Long): WirelessHotspotInfo = error("not started by this test")
         override fun close() = onClose()
     }
+}
+
+/** Changes only human-readable output; discovery counters and callbacks remain real. */
+@Implements(CarPlayBonjour::class, isInAndroidSdk = false)
+class RecoveryBonjourDiagnosticShadow {
+    var text = ""
+    var reads = 0
+    @Implementation fun diagnosticSnapshot(): String { reads++; return text }
 }

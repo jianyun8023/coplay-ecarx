@@ -78,6 +78,7 @@ import run.jianyun.coplay.transport.Iap2UsbMuxHost
 import run.jianyun.coplay.transport.Iap2UsbSession
 import run.jianyun.coplay.transport.Iap2WiredCarPlayEndpoint
 import run.jianyun.coplay.transport.Iap2WiredControlClient
+import run.jianyun.coplay.transport.Iap2WiredControlProgress
 import run.jianyun.coplay.transport.Iap2WiredControlTerminal
 import run.jianyun.coplay.transport.Iap2WirelessCarPlayEndpoint
 import run.jianyun.coplay.transport.Iap2WirelessControlClient
@@ -1689,12 +1690,28 @@ class CarPlayController(
      * AirPlay session becoming active (RECORD) may. The 10 s transition retry in #335 depends on that
      * distinction, so keep this seam callable from the regression test.
      */
-    private fun handleWiredControlProgress(message: String, startWatchdog: WiredStartWatchdog) {
-        if (message == Iap2WiredControlClient.START_SESSION_AGAIN_PROGRESS) {
-            startWatchdog.startSessionSentAgain()
-        } else if (message.startsWith(START_SESSION_PROGRESS)) {
-            if (wiredStartSentAtNanos == null) lifecycle.startSent(System.nanoTime())
-            startWatchdog.startSessionSent()
+    private fun handleWiredControlProgress(
+        progress: Iap2WiredControlProgress,
+        startWatchdog: WiredStartWatchdog,
+        run: Int,
+    ) {
+        if (!isWiredRunCurrent(run)) return
+        when (progress) {
+            Iap2WiredControlProgress.StartSessionSentAgain -> startWatchdog.startSessionSentAgain()
+            Iap2WiredControlProgress.StartSessionSent -> {
+                if (wiredStartSentAtNanos == null) lifecycle.startSent(System.nanoTime())
+                startWatchdog.startSessionSent()
+            }
+            else -> Unit
+        }
+        val message = when (progress) {
+            Iap2WiredControlProgress.IdentificationAccepted -> "iap2 identification accepted"
+            Iap2WiredControlProgress.AuthenticationAccepted -> "iap2 authentication accepted"
+            is Iap2WiredControlProgress.PowerSubscriptionsSent ->
+                "iap2 power/subscriptions sent availableCurrentMa=${progress.availableCurrentMilliAmps}"
+            Iap2WiredControlProgress.StartSessionSent -> "iap2 tx=0x4301 carplay-start-session"
+            Iap2WiredControlProgress.StartSessionSentAgain ->
+                "iap2 tx=0x4301 carplay-start-session again: no AirPlay connection since the USB network opened"
         }
         debugLog("wired $message")
     }
@@ -1941,7 +1958,8 @@ class CarPlayController(
                             locationProvider = locationProvider,
                             vehicleStatusProvider = vehicleStatusProvider,
                             onIncoming = { onRouteFrame(it, "wired-usb") },
-                            onProgress = { message -> handleWiredControlProgress(message, startWatchdog) },
+                            onProgress = { progress -> handleWiredControlProgress(progress, startWatchdog, run) },
+                            onDiagnostic = { message -> debugLog("wired $message") },
                             startSessionAgain = ::startAgain,
                         )
                         val terminalCode = when (result.terminal) {
@@ -3486,7 +3504,7 @@ class CarPlayController(
          */
         private fun shouldFlipAddressFamily(): Boolean {
             if (!state.running) return false
-            val phoneOnHotspot = bonjourSawPhone()
+            val phoneOnHotspot = bonjour?.discoverySnapshot()?.sawPhone == true
             val familyReachable = state.addressFamilyReachable
             val reason = AddressFamilyFlipGate.withholdReason(phoneOnHotspot, familyReachable)
             if (reason != null) {
@@ -3494,13 +3512,6 @@ class CarPlayController(
                 return false
             }
             return true
-        }
-
-        private fun bonjourSawPhone(): Boolean {
-            val snapshot = bonjour?.diagnosticSnapshot().orEmpty()
-            fun count(key: String): Int =
-                Regex("$key=(\\d+)").find(snapshot)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            return count("bonjourAdded") > 0 || count("bonjourResolved") > 0
         }
 
         /**
@@ -3849,7 +3860,6 @@ class CarPlayController(
         /** An iPhone answers the mode request within about a second; one took six (#335). */
         val REENUMERATION_WAIT_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(11)
         internal val IPHONE_NOT_LISTED_AFTER_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(12)
-        private const val START_SESSION_PROGRESS = "iap2 tx=0x4301"
         private val EXECUTOR_CLOSE_TIMEOUT_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(13)
         private const val ADAPTER_ADDRESS_PLACEHOLDER = "02:00:00:00:00:00"
         private val BLUETOOTH_ADDRESS = Regex("^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$")

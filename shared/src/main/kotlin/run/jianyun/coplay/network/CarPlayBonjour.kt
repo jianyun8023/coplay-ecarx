@@ -37,6 +37,11 @@ data class CarPlayBonjourEndpoint(
     val bluetoothId: String?,
 )
 
+/** Discovery evidence for this Bonjour instance, independent of diagnostic presentation. */
+data class CarPlayBonjourDiscoverySnapshot(val addedCount: Int, val resolvedCount: Int) {
+    val sawPhone: Boolean get() = addedCount > 0 || resolvedCount > 0
+}
+
 sealed interface CarPlayBonjourEvent {
     data class Discovery(val stage: Stage, val ipv4Count: Int = 0, val ipv6Count: Int = 0) : CarPlayBonjourEvent {
         enum class Stage { ADDED, NO_MATCHING_ADDRESS, INVALID_PORT }
@@ -140,6 +145,9 @@ class CarPlayBonjour(
     private val probeCount = AtomicInteger()
     private val successfulProbeCount = AtomicInteger()
     private val lastProbe = AtomicReference("not_started")
+
+    fun discoverySnapshot(): CarPlayBonjourDiscoverySnapshot =
+        CarPlayBonjourDiscoverySnapshot(addedCount.get(), resolvedCount.get())
 
     /** Includes zero counts so a silent discovery interval is visible in exported reports. */
     fun diagnosticSnapshot(): String =
