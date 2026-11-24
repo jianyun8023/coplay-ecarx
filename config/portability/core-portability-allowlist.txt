@@ -32,7 +32,5 @@ native/src/protocols/iap_stream_queue/jni.rs
 native/src/session/bt_profile_guard.rs
 native/src/session/connection_recovery.rs
 native/src/session/control_deadline.rs
-native/src/session/iap2_handshake/jni.rs
-native/src/session/watchdog/jni.rs
 native/src/session/wireless_recovery.rs
 native/src/session/wireless_state.rs

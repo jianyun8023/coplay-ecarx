@@ -1,7 +1,6 @@
 //! Startup watchdog state and timer decisions. Kotlin owns scheduled/cancel callbacks and clocks.
-mod jni;
 
-const WORDS: usize = 10;
+pub(crate) const WORDS: usize = 10;
 const CANCEL: i64 = 1;
 const ARM: i64 = 2;
 const TIMEOUT: i64 = 4;
@@ -18,16 +17,16 @@ const HELD: i64 = 8;
 const SUCCESS: i64 = 16;
 type Effect = [i64; 7];
 
-struct Watchdog {
-    words: [i64; WORDS],
+pub(crate) struct Watchdog {
+    pub(crate) words: [i64; WORDS],
 }
 impl Watchdog {
-    fn new(kind: i32, now: i64, timeout: i64) -> Self {
+    pub(crate) fn new(kind: i32, now: i64, timeout: i64) -> Self {
         Self {
             words: [kind as i64, 0, 0, -1, now, 0, 0, 0, 0, timeout],
         }
     }
-    fn from_words(words: [i64; WORDS]) -> Option<Self> {
+    pub(crate) fn from_words(words: [i64; WORDS]) -> Option<Self> {
         if !(0..=2).contains(&words[0])
             || !(0..32).contains(&words[1])
             || words[2] != words[2] as i32 as i64
@@ -46,7 +45,7 @@ impl Watchdog {
         self.words[2] = (self.words[2] as i32).wrapping_add(1) as i64;
         [flags | ARM, delay, self.words[2], 0, 0, 0, 0]
     }
-    fn event(&mut self, event: i32, value: i32, time: i64, condition: bool) -> Effect {
+    pub(crate) fn event(&mut self, event: i32, value: i32, time: i64, condition: bool) -> Effect {
         match event {
             1 => {
                 // Wired first StartSession.
@@ -201,7 +200,7 @@ impl Watchdog {
     }
 }
 
-fn budget(missing: i32) -> i64 {
+pub(crate) fn budget(missing: i32) -> i64 {
     match missing {
         1 => 45_000,
         2 => 30_000,
@@ -210,16 +209,16 @@ fn budget(missing: i32) -> i64 {
         _ => 0,
     }
 }
-fn elapsed(start: i64, now: i64) -> i64 {
+pub(crate) fn elapsed(start: i64, now: i64) -> i64 {
     now.wrapping_sub(start).max(0) / 1_000_000
 }
-fn remaining(timeout: i64, start: i64, now: i64) -> i64 {
+pub(crate) fn remaining(timeout: i64, start: i64, now: i64) -> i64 {
     timeout
         .wrapping_sub(now.wrapping_sub(start) / 1_000_000)
         .max(0)
 }
 
-fn start_again(
+pub(crate) fn start_again(
     now: i64,
     start: i64,
     opened: Option<i64>,

@@ -1,10 +1,9 @@
 //! iAP2 identification/authentication and wired/wireless control negotiation.
 //! The JVM executes frame I/O, SDK signing, clock sampling and callbacks from these decisions.
-mod jni;
 use std::collections::HashSet;
 
 #[derive(Clone, Copy)]
-enum Setup {
+pub(crate) enum Setup {
     Complete = 0,
     Authenticate = 1,
     Power = 2,
@@ -22,7 +21,7 @@ impl Setup {
     }
 }
 
-enum Handshake {
+pub(crate) enum Handshake {
     Identification {
         ready: bool,
         accepted: bool,
@@ -53,7 +52,7 @@ enum Handshake {
 }
 
 impl Handshake {
-    fn new(kind: i32) -> Option<Self> {
+    pub(crate) fn new(kind: i32) -> Option<Self> {
         Some(match kind {
             0 => Self::Identification {
                 ready: false,
@@ -83,7 +82,7 @@ impl Handshake {
             _ => return None,
         })
     }
-    fn encode(&self) -> Vec<i64> {
+    pub(crate) fn encode(&self) -> Vec<i64> {
         match self {
             Self::Identification {
                 ready,
@@ -134,7 +133,7 @@ impl Handshake {
             ],
         }
     }
-    fn decode(words: &[i64]) -> Option<Self> {
+    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         Some(match *words.first()? {
             0 if words.len() >= 4 && words[1..4].iter().all(|v| (0..=1).contains(v)) => {
                 let mut seen = HashSet::new();
@@ -184,7 +183,7 @@ impl Handshake {
             _ => return None,
         })
     }
-    fn message(&mut self, id: i32) -> i32 {
+    pub(crate) fn message(&mut self, id: i32) -> i32 {
         match self {
             Self::Identification {
                 ready, accepted, ..
@@ -239,7 +238,7 @@ impl Handshake {
             }
         }
     }
-    fn event(&mut self, event: i32, value: i32, condition: bool) -> bool {
+    pub(crate) fn event(&mut self, event: i32, value: i32, condition: bool) -> bool {
         match self {
             Self::Identification { ready, .. } if event == 0 => {
                 *ready = true;
@@ -317,7 +316,7 @@ impl Handshake {
             _ => false,
         }
     }
-    fn query(&self, field: i32) -> i64 {
+    pub(crate) fn query(&self, field: i32) -> i64 {
         match self {
             Self::Identification { accepted, .. } if field == 10 => *accepted as i64,
             Self::Authentication { accepted } if field == 10 => *accepted as i64,
@@ -362,7 +361,7 @@ impl Handshake {
             _ => 0,
         }
     }
-    fn rejected(&mut self, ids: Option<Vec<i32>>) -> bool {
+    pub(crate) fn rejected(&mut self, ids: Option<Vec<i32>>) -> bool {
         let Self::Identification {
             retried, omitted, ..
         } = self
@@ -379,7 +378,7 @@ impl Handshake {
         *omitted = ids;
         true
     }
-    fn wifi_plan(&self) -> i32 {
+    pub(crate) fn wifi_plan(&self) -> i32 {
         match self {
             Self::Wireless {
                 pre_wifi,
@@ -402,7 +401,7 @@ impl Handshake {
             _ => 0,
         }
     }
-    fn start_again(&mut self, decision: i32) -> bool {
+    pub(crate) fn start_again(&mut self, decision: i32) -> bool {
         let Self::Wired {
             again_decided,
             again_pending,
@@ -429,7 +428,7 @@ impl Handshake {
     }
 }
 
-fn rejection_metadata(ids: &[i32], payloads: &[Vec<u8>]) -> [Option<Vec<i32>>; 3] {
+pub(crate) fn rejection_metadata(ids: &[i32], payloads: &[Vec<u8>]) -> [Option<Vec<i32>>; 3] {
     let mut seen = HashSet::new();
     let parameters = ids.iter().copied().filter(|&id| seen.insert(id)).collect();
     let mut result = [Some(parameters), None, None];
@@ -464,7 +463,7 @@ fn rejection_metadata(ids: &[i32], payloads: &[Vec<u8>]) -> [Option<Vec<i32>>; 3
     result
 }
 
-fn omittable(parameters: &[i32], ids: &[i32], counts: &[i32]) -> Option<Vec<i32>> {
+pub(crate) fn omittable(parameters: &[i32], ids: &[i32], counts: &[i32]) -> Option<Vec<i32>> {
     if parameters.is_empty()
         || parameters.iter().any(|id| !matches!(id, 6 | 7))
         || counts.iter().any(|&count| count > 0)
@@ -480,13 +479,13 @@ fn omittable(parameters: &[i32], ids: &[i32], counts: &[i32]) -> Option<Vec<i32>
     }
 }
 
-struct Deadline {
-    kind: i32,
-    flags: u8,
-    value: i64,
+pub(crate) struct Deadline {
+    pub(crate) kind: i32,
+    pub(crate) flags: u8,
+    pub(crate) value: i64,
 }
 impl Deadline {
-    fn prepare(kind: i32, timeout: i64) -> Option<Self> {
+    pub(crate) fn prepare(kind: i32, timeout: i64) -> Option<Self> {
         if !(0..=2).contains(&kind) {
             return None;
         }
@@ -500,7 +499,7 @@ impl Deadline {
             value: timeout,
         })
     }
-    fn start(&mut self, now: i64) {
+    pub(crate) fn start(&mut self, now: i64) {
         let delta = self.value.wrapping_mul(1_000_000);
         self.value = match self.kind {
             0 => now.wrapping_add(delta),
@@ -521,7 +520,7 @@ impl Deadline {
         };
         self.flags &= !1;
     }
-    fn plan(&self) -> [i64; 2] {
+    pub(crate) fn plan(&self) -> [i64; 2] {
         if self.kind == 2 {
             if self.flags & 2 != 0 {
                 return [2, 0];
@@ -532,7 +531,7 @@ impl Deadline {
         }
         [1, 0]
     }
-    fn at(&self, now: i64) -> [i64; 2] {
+    pub(crate) fn at(&self, now: i64) -> [i64; 2] {
         let remaining = self.value.wrapping_sub(now);
         if remaining <= 0 {
             return [if self.kind == 2 { 3 } else { 0 }, 0];
@@ -542,7 +541,7 @@ impl Deadline {
             (remaining.wrapping_add(999_999) / 1_000_000).min(300_000),
         ]
     }
-    fn keep_alive(&mut self, plan: i32, alive: bool) -> i64 {
+    pub(crate) fn keep_alive(&mut self, plan: i32, alive: bool) -> i64 {
         if alive && plan == 3 {
             self.flags |= 2;
         }
@@ -554,19 +553,19 @@ impl Deadline {
     }
 }
 
-struct TransportWait {
-    wait: i64,
-    start: i64,
+pub(crate) struct TransportWait {
+    pub(crate) wait: i64,
+    pub(crate) start: i64,
 }
 impl TransportWait {
-    fn needs_clock(&self, sent: i32, notified: bool) -> bool {
+    pub(crate) fn needs_clock(&self, sent: i32, notified: bool) -> bool {
         self.wait != i64::MAX && sent <= 0 && !notified
     }
-    fn expired(&self, sent: i32, notified: bool, now: i64) -> bool {
+    pub(crate) fn expired(&self, sent: i32, notified: bool, now: i64) -> bool {
         self.needs_clock(sent, notified)
             && now.wrapping_sub(self.start) >= self.wait.wrapping_mul(1_000_000)
     }
-    fn bound(&self, requested: i64, sent: i32, notified: bool, now: i64) -> i64 {
+    pub(crate) fn bound(&self, requested: i64, sent: i32, notified: bool, now: i64) -> i64 {
         if !self.needs_clock(sent, notified) {
             return requested;
         }

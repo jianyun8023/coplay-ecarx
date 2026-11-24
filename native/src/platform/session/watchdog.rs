@@ -1,4 +1,4 @@
-use super::{budget, elapsed, remaining, start_again, Watchdog, WORDS};
+use crate::session::watchdog::{budget, elapsed, remaining, start_again, Watchdog, WORDS};
 use jni_sys::{jboolean, jclass, jint, jlong, jlongArray, JNIEnv};
 use std::ptr::null_mut;
 

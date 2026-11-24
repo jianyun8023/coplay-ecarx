@@ -1,4 +1,6 @@
-use super::{omittable, rejection_metadata, Deadline, Handshake, TransportWait};
+use crate::session::iap2_handshake::{
+    omittable, rejection_metadata, Deadline, Handshake, TransportWait,
+};
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jobjectArray, JNIEnv,
 };
