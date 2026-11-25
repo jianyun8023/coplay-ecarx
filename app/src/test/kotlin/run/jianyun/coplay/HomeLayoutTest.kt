@@ -15,6 +15,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowChoreographer
+import run.jianyun.coplay.setup.SetupGuide
 
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -29,6 +30,7 @@ class HomeLayoutTest {
         try {
             val owner = Robolectric.buildActivity(CoPlayActivity::class.java)
             controller = owner
+            SetupGuide.markSeen(owner.get())
             val activity = owner.setup().get()
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(48))
             val root = activity.window.decorView
@@ -37,7 +39,10 @@ class HomeLayoutTest {
             root.layout(0, 0, 1920, 1080)
             val labels = descendants(root).filterIsInstance<TextView>().toList()
             for (id in listOf(R.string.connect_phone, R.string.connect_with_usb, R.string.car_home)) {
-                val label = labels.single { it.text == activity.getString(id) }
+                val expected = activity.getString(id)
+                val matches = labels.filter { it.text.toString() == expected }
+                assertEquals("Missing or duplicated '$expected': ${labels.map { it.text }}", 1, matches.size)
+                val label = matches.single()
                 val bounds = android.graphics.Rect()
                 assertTrue("${label.text} has no visible area (size=${label.width}x${label.height}, " +
                     "isShown=${label.isShown}, attached=${label.isAttachedToWindow})",
