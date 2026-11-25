@@ -4,6 +4,7 @@ use carplay_core::media::audio::route::{negotiated_format, AudioEncoding, AudioR
 use jni_sys::{jboolean, jclass, jint, jlong, jlongArray, jobject, JNIEnv};
 use std::sync::Arc;
 
+#[cfg(any(target_os = "android", target_os = "linux"))]
 pub(super) unsafe fn retain(handle: jlong) -> Option<Arc<AudioRoute>> {
     if handle == 0 {
         return None;

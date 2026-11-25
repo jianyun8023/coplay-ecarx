@@ -7,7 +7,7 @@ use carplay_core::media::video::codec_actions::{execute, CodecIo, FeedResult};
 use carplay_core::media::video::flow::touch_latency;
 use carplay_core::media::video::flow::RememberResult;
 use carplay_core::media::video::vpipe::{
-    Counters, Event, EventKind, Output, Plan, ReleaseReason, Route, State,
+    Counters, Event, EventKind, Frame, Output, Plan, ReleaseReason, Route, State,
 };
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jmethodID, jobject,
@@ -876,10 +876,12 @@ pub(super) unsafe fn submit(
         if inner.state.submit(
             has_codec,
             &pipe.counters,
-            frame,
-            size,
-            properties,
-            now,
+            Frame {
+                handle: frame,
+                size,
+                properties,
+                received_ns: now,
+            },
             &mut events,
         ) {
             pipe.work.notify_all();

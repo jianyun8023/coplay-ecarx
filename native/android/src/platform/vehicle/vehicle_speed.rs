@@ -39,7 +39,7 @@ unsafe fn speed_read(env: *mut JNIEnv, state: jlongArray) -> Option<Option<Speed
     let Some(&value) = words.first() else {
         return Some(None);
     };
-    if words.len() % 2 == 0 {
+    if words.len().is_multiple_of(2) {
         return None;
     }
     Some(Some(SpeedSnapshot {

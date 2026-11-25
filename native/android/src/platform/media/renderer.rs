@@ -106,23 +106,35 @@ impl SdkEnv {
         Some(array)
     }
 }
-unsafe fn write_input(
-    env: *mut JNIEnv,
-    adts: bool,
+#[derive(Clone, Copy)]
+struct Payload {
     packet: jlong,
     offset: jint,
     length: jint,
+}
+
+#[derive(Clone, Copy)]
+struct Decoder {
+    codec: jobject,
+    host: jobject,
+}
+
+unsafe fn write_input(
+    env: *mut JNIEnv,
+    adts: bool,
+    payload: Payload,
     target: jobject,
     position: jint,
     rate: jint,
     channels: jint,
 ) -> jint {
-    if packet == 0 || offset < 0 || length < 0 || position < 0 {
+    if payload.packet == 0 || payload.offset < 0 || payload.length < 0 || position < 0 {
         return -1;
     }
-    let source = packet::bytes(PacketHandle::from_ptr(packet as *mut _));
-    let (offset, length, position) = (offset as usize, length as usize, position as usize);
-    let Some(payload) = source.get(offset..offset + length) else {
+    let source = packet::bytes(PacketHandle::from_ptr(payload.packet as *mut _));
+    let (offset, length) = (payload.offset as usize, payload.length as usize);
+    let position = position as usize;
+    let Some(bytes) = source.get(offset..offset + length) else {
         return -1;
     };
     let header_bytes = if adts { 7 } else { 0 };
@@ -149,7 +161,7 @@ unsafe fn write_input(
                     channels,
                 ));
             }
-            out[header_bytes..].copy_from_slice(payload);
+            out[header_bytes..].copy_from_slice(bytes);
         } else {
             let capacity = e.method(class, c"capacity", c"()I")?;
             let capacity =
@@ -181,7 +193,7 @@ unsafe fn write_input(
                 array,
                 base + position as i32 + header_bytes as i32,
                 length as i32,
-                payload.as_ptr().cast(),
+                bytes.as_ptr().cast(),
             );
             e.ok()?;
         }
@@ -193,15 +205,13 @@ unsafe fn write_input(
 unsafe fn feed_decoder(
     env: *mut JNIEnv,
     adts: bool,
-    packet: jlong,
-    offset: jint,
-    length: jint,
+    payload: Payload,
     rate: jint,
     channels: jint,
     time_us: jlong,
-    codec: jobject,
-    host: jobject,
+    decoder: Decoder,
 ) {
+    let Decoder { codec, host } = decoder;
     let e = SdkEnv(env);
     let f = &**env;
     if (f.PushLocalFrame.unwrap())(env, 24) < 0 {
@@ -256,7 +266,7 @@ unsafe fn feed_decoder(
             e.ok()?;
             pump.advance(value);
         }
-        let total = length.checked_add(if adts { 7 } else { 0 })?;
+        let total = payload.length.checked_add(if adts { 7 } else { 0 })?;
         let index = pump.input_index();
         if index < 0 {
             (f.CallVoidMethodA.unwrap())(
@@ -283,7 +293,7 @@ unsafe fn feed_decoder(
         e.ok()?;
         let fits = total <= capacity;
         if fits {
-            let written = write_input(env, adts, packet, offset, length, buffer, 0, rate, channels);
+            let written = write_input(env, adts, payload, buffer, 0, rate, channels);
             e.ok()?;
             if written != total {
                 let error =
@@ -347,7 +357,17 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAac_writeDecod
     channels: jint,
 ) -> jint {
     write_input(
-        env, true, packet, offset, length, target, position, rate, channels,
+        env,
+        true,
+        Payload {
+            packet,
+            offset,
+            length,
+        },
+        target,
+        position,
+        rate,
+        channels,
     )
 }
 #[no_mangle]
@@ -364,7 +384,17 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAac_feedDecode
     host: jobject,
 ) {
     feed_decoder(
-        env, true, packet, offset, length, rate, channels, time_us, codec, host,
+        env,
+        true,
+        Payload {
+            packet,
+            offset,
+            length,
+        },
+        rate,
+        channels,
+        time_us,
+        Decoder { codec, host },
     )
 }
 
@@ -516,7 +546,17 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmFee
             }
             event(2, 0)?;
             feed_decoder(
-                env, adts, packet, 12, length, rate, channels, timestamp, codec, host,
+                env,
+                adts,
+                Payload {
+                    packet,
+                    offset: 12,
+                    length,
+                },
+                rate,
+                channels,
+                timestamp,
+                Decoder { codec, host },
             );
             return e.ok();
         }

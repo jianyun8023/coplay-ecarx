@@ -153,7 +153,7 @@ impl PlaybackToken for Navigation {
         words
     }
     fn decode(words: &[i64]) -> Option<Self> {
-        if words.is_empty() || (words.len() - 1) % 5 != 0 {
+        if words.is_empty() || !(words.len() - 1).is_multiple_of(5) {
             return None;
         }
         let mut entries = Vec::new();

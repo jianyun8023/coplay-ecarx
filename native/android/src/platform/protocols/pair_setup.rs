@@ -122,7 +122,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativePairSetup_ha
     let reply = match step {
         Step::Reply(reply) => reply,
         Step::Save(enrollment) => match persist(env, class, store, &enrollment) {
-            Some(true) => active.lock().unwrap().saved(enrollment),
+            Some(true) => active.lock().unwrap().saved(*enrollment),
             Some(false) => enrollment.save_failed(),
             None => return null_mut(),
         },

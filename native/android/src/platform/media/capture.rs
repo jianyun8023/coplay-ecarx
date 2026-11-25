@@ -1,4 +1,4 @@
-use super::uplink::Sender;
+use super::uplink::{Destination, Sender};
 use crate::platform::jvm::Env;
 use carplay_core::media::audio::{
     capture::{stats, Capture as CaptureState},
@@ -166,9 +166,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_cre
     let Some(sender) = Sender::new(
         &key_bytes,
         payload_type,
-        &address_bytes,
-        scope,
-        port,
+        Destination {
+            address: &address_bytes,
+            scope_id: scope,
+            port,
+        },
         bitrate,
         samples_per_packet,
         seed_nonce as u64,
@@ -647,7 +649,19 @@ mod tests {
         functions.ExceptionCheck = Some(ok);
         let mut env: JNIEnv = &functions;
         let mut capture = Capture {
-            sender: Sender::new(&[0; 32], 100, &[127, 0, 0, 1], 0, 9, 0, 320, 0).unwrap(),
+            sender: Sender::new(
+                &[0; 32],
+                100,
+                Destination {
+                    address: &[127, 0, 0, 1],
+                    scope_id: 0,
+                    port: 9,
+                },
+                0,
+                320,
+                0,
+            )
+            .unwrap(),
             core: CaptureState::new(640, 16_000, 1),
             source: null_mut(),
         };

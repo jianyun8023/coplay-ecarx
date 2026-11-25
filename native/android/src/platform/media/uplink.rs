@@ -25,17 +25,26 @@ pub(super) struct Sender {
     datagram: UdpDatagram,
 }
 
+pub(super) struct Destination<'a> {
+    pub address: &'a [u8],
+    pub scope_id: i32,
+    pub port: i32,
+}
+
 impl Sender {
     pub(super) fn new(
         key: &[u8],
         payload_type: i32,
-        address: &[u8],
-        scope_id: i32,
-        port: i32,
+        destination: Destination<'_>,
         opus_bitrate: i32,
         rtp_samples_per_packet: i32,
         seed_nonce: u64,
     ) -> Option<Self> {
+        let Destination {
+            address,
+            scope_id,
+            port,
+        } = destination;
         if !(1..=65535).contains(&port) {
             return None;
         }

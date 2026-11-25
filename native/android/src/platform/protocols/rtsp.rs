@@ -165,7 +165,7 @@ unsafe fn protocol_result<T>(env: Env, result: Result<T, String>) -> Option<T> {
 
 unsafe fn response_fields(env: Env, fields: jobjectArray) -> Option<Vec<(String, String)>> {
     let size = env.array_len(fields);
-    if size % 2 != 0 {
+    if !size.is_multiple_of(2) {
         fail(
             env,
             c"java/lang/IllegalArgumentException",

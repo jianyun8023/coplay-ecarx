@@ -20,6 +20,7 @@ mod routing;
 mod scheduler;
 mod selection;
 mod selection_configuration;
+#[cfg(any(target_os = "android", target_os = "linux"))]
 pub(crate) mod stats;
 mod uplink;
 #[cfg(target_os = "android")]

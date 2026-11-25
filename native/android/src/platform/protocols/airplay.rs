@@ -1199,7 +1199,7 @@ unsafe fn connection_field(
     zero_when_absent: bool,
 ) -> Option<(Option<Value>, Option<ExternalConnection>)> {
     if raw.is_null() {
-        return Some((zero_when_absent.then(|| Value::Int(0)), None));
+        return Some((zero_when_absent.then_some(Value::Int(0)), None));
     }
     Some(match connection_slot(env, raw)? {
         setup::ConnectionSlot::Inline(value) => (Some(value), None),
@@ -1416,7 +1416,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     if (f.PushLocalFrame.unwrap())(env, 32) < 0 {
         return null_mut();
     }
-    let result = (|| -> Option<jobject> {
+    let result = {
         let control_type = map_get(env, stream, "controlType")
             .and_then(|value| number_int(env, value))
             .unwrap_or(0);
@@ -1434,7 +1434,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
             ("connectionIdDecimal", text(connection)),
         ]);
         write_value(env, &parsed)
-    })();
+    };
     (f.PopLocalFrame.unwrap())(env, result.unwrap_or(null_mut()))
 }
 

@@ -28,7 +28,7 @@ impl SessionToken for Session {
         let state = self.snapshot();
         let mut words = [0; WORDS];
         words[..7].copy_from_slice(&[
-            (((state.closed as i64) << 0)
+            ((state.closed as i64)
                 | ((state.notified as i64) << 1)
                 | ((state.connecting as i64) << 2)
                 | ((state.rendered as i64) << 3)
@@ -36,7 +36,7 @@ impl SessionToken for Session {
                 | ((state.main_live as i64) << 5)
                 | ((state.navigation_exit as i64) << 6)
                 | ((state.cipher_enabled as i64) << 7)),
-            (((state.capabilities.hevc as i64) << 0)
+            ((state.capabilities.hevc as i64)
                 | ((state.capabilities.alt_screen as i64) << 1)
                 | ((state.capabilities.corner_masks as i64) << 2)
                 | ((state.capabilities.video_playback as i64) << 3)

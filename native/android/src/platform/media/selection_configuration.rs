@@ -27,8 +27,8 @@ fn store(v: &mut [i64; 26], state: ConfigurationSnapshot) {
     v[5] = state.vendor_active as i64;
     v[7] = state.vendor_refused as i64;
     v[11] = state.hardware_failed as i64;
-    v[12] = state.probe_interval_ms as i64;
-    v[15] = state.attempt_index as i64;
+    v[12] = state.probe_interval_ms;
+    v[15] = state.attempt_index;
     v[16] = state.round_rate as i64;
     v[19] = state.sdk as i64;
     v[22] = state.candidate_rate as i64;
