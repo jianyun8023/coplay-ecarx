@@ -150,38 +150,6 @@ fn compatibility(owner: &mut [i32]) -> i32 {
     2
 }
 
-#[cfg(test)]
-fn hotspot_conflict(sdk: i32, hotspot: bool, busy: bool, reply: i64) -> bool {
-    sdk >= 33 && hotspot && busy && reply >= 1000
-}
-
-#[cfg(test)]
-fn start(
-    station: i32,
-    preferred_mode: i32,
-    preferred_frequency: i32,
-    has_preferred_frequency: bool,
-    channel: i32,
-    band: bool,
-    five: bool,
-) -> Vec<i32> {
-    let mut values = vec![0, 0, (channel != 0) as i32];
-    values.extend(
-        plan(
-            station,
-            preferred_mode,
-            preferred_frequency,
-            has_preferred_frequency,
-            channel,
-            band,
-            five,
-        )
-        .into_iter()
-        .flat_map(|(mode, frequency)| [mode, frequency]),
-    );
-    values
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RequestMode {
     AlignedFiveGhz,
