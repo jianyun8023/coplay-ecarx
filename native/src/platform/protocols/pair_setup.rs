@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
-use crate::protocols::pair_setup::{error, Enrollment, PairSetup, Step};
+use crate::protocols::pair_setup::{Enrollment, PairSetup, Step};
 use jni_sys::{jboolean, jbyteArray, jclass, jlong, jobject, jvalue, JNIEnv, JNI_FALSE};
 use std::ptr::null_mut;
 use std::sync::{Arc, Mutex};
@@ -127,7 +127,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativePairSetup_ha
         Step::Reply(reply) => reply,
         Step::Save(enrollment) => match persist(env, class, store, &enrollment) {
             Some(true) => active.lock().unwrap().saved(enrollment),
-            Some(false) => error(5),
+            Some(false) => enrollment.save_failed(),
             None => return null_mut(),
         },
     };
@@ -141,7 +141,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativePairSetup_co
     handle: jlong,
 ) -> jboolean {
     let owner = (handle as *const Mutex<PairSetup>).as_ref();
-    owner.is_some_and(|state| state.lock().unwrap().complete) as jboolean
+    owner.is_some_and(|state| state.lock().unwrap().complete()) as jboolean
 }
 
 #[no_mangle]

@@ -3,41 +3,50 @@
 //! LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b iap_tunnel.rs hands bytes to a Tokio
 //! channel instead of this repository's 1MiB blocking stream policy; no implementation copied.
 
-pub(crate) const WORDS: usize = 4;
 const MAX_PENDING: usize = 1_048_576;
 const CLOSED: i32 = 1;
 const FAILED: i32 = 2;
 #[derive(Default, Debug)]
-pub(crate) struct Queue {
-    pub(crate) head: usize,
-    pub(crate) count: usize,
+pub struct Queue {
+    head: usize,
+    count: usize,
     bytes: usize,
-    pub(crate) flags: i32,
+    flags: i32,
 }
 #[derive(Debug, PartialEq)]
-pub(crate) enum Offer {
+pub enum Offer {
     Ignored,
     Limit,
     Store { grow: bool, slot: usize },
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct QueueSnapshot {
+    pub head: usize,
+    pub count: usize,
+    pub bytes: usize,
+    pub closed: bool,
+    pub failed: bool,
+}
+
 impl Queue {
-    pub(crate) fn decode(w: [i32; WORDS]) -> Self {
+    pub fn restore(state: QueueSnapshot) -> Self {
         Self {
-            head: w[0] as usize,
-            count: w[1] as usize,
-            bytes: w[2] as usize,
-            flags: w[3],
+            head: state.head,
+            count: state.count,
+            bytes: state.bytes,
+            flags: if state.closed { CLOSED } else { 0 } | if state.failed { FAILED } else { 0 },
         }
     }
-    pub(crate) fn encode(&self) -> [i32; WORDS] {
-        [
-            self.head as i32,
-            self.count as i32,
-            self.bytes as i32,
-            self.flags,
-        ]
+    pub fn snapshot(&self) -> QueueSnapshot {
+        QueueSnapshot {
+            head: self.head,
+            count: self.count,
+            bytes: self.bytes,
+            closed: self.flags & CLOSED != 0,
+            failed: self.flags & FAILED != 0,
+        }
     }
-    pub(crate) fn offer(&mut self, size: usize, capacity: usize) -> Offer {
+    pub fn offer(&mut self, size: usize, capacity: usize) -> Offer {
         if size == 0 || self.flags != 0 {
             return Offer::Ignored;
         }
@@ -55,31 +64,31 @@ impl Queue {
             },
         }
     }
-    pub(crate) fn pushed(&mut self, size: usize, grown: bool) {
+    pub fn pushed(&mut self, size: usize, grown: bool) {
         if grown {
             self.head = 0
         }
         self.count += 1;
         self.bytes += size;
     }
-    pub(crate) fn popped(&mut self, size: usize, capacity: usize) {
+    pub fn popped(&mut self, size: usize, capacity: usize) {
         self.head = (self.head + 1) % capacity;
         self.count -= 1;
         self.bytes -= size;
     }
-    pub(crate) fn prepend_tail(&mut self, size: usize, capacity: usize) {
+    pub fn prepend_tail(&mut self, size: usize, capacity: usize) {
         self.head = (self.head + capacity - 1) % capacity;
         self.count += 1;
         self.bytes += size;
     }
-    pub(crate) fn fail(&mut self) -> bool {
+    pub fn fail(&mut self) -> bool {
         if self.flags != 0 {
             return false;
         }
         self.flags |= FAILED;
         true
     }
-    pub(crate) fn close(&mut self) -> bool {
+    pub fn close(&mut self) -> bool {
         if self.flags & CLOSED != 0 {
             return false;
         }
@@ -121,8 +130,8 @@ mod tests {
         q.prepend_tail(3, 8);
         assert_eq!(q.head, slot);
         assert_eq!((q.count, q.bytes), (2, 10));
-        let restored = Queue::decode(q.encode());
-        assert_eq!(restored.encode(), q.encode());
+        let restored = Queue::restore(q.snapshot());
+        assert_eq!(restored.snapshot(), q.snapshot());
     }
     #[test]
     fn ring_wrap_then_growth_preserves_order_metadata() {

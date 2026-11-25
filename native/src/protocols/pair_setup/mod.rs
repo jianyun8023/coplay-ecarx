@@ -8,35 +8,42 @@ use super::crypto::{
 use super::tlv8::{decode, encode};
 use srp::Challenge;
 
-pub(crate) struct PairSetup {
+pub struct PairSetup {
     private_seed: Vec<u8>,
     public_key: Vec<u8>,
     accessory_id: Vec<u8>,
     challenge: Option<Challenge>,
     session: Option<[u8; 64]>,
-    pub(crate) complete: bool,
+    complete: bool,
 }
 
 // M5 suspends while the platform persists the pairing. The keys travel with the
 // request because the callback may negotiate a different session before returning.
-pub(crate) struct Enrollment {
-    pub(crate) controller_id: Vec<u8>,
-    pub(crate) controller_key: Vec<u8>,
+pub struct Enrollment {
+    pub controller_id: Vec<u8>,
+    pub controller_key: Vec<u8>,
     session: [u8; 64],
     cipher: StreamKey,
 }
 
-pub(crate) enum Step {
+pub enum Step {
     Reply(Vec<u8>),
     Save(Enrollment),
 }
 
-pub(crate) fn error(state: u8) -> Vec<u8> {
+fn error(state: u8) -> Vec<u8> {
     encode(&[(6, &[state]), (7, &[2])])
 }
 
+impl Enrollment {
+    /// Finish this request when persistence failed, without marking pairing complete.
+    pub fn save_failed(self) -> Vec<u8> {
+        error(5)
+    }
+}
+
 impl PairSetup {
-    pub(crate) fn new(private_seed: Vec<u8>, public_key: Vec<u8>, accessory_id: Vec<u8>) -> Self {
+    pub fn new(private_seed: Vec<u8>, public_key: Vec<u8>, accessory_id: Vec<u8>) -> Self {
         Self {
             private_seed,
             public_key,
@@ -47,7 +54,11 @@ impl PairSetup {
         }
     }
 
-    pub(crate) fn handle(&mut self, random: SecureRandom<'_>, body: &[u8]) -> Step {
+    pub fn complete(&self) -> bool {
+        self.complete
+    }
+
+    pub fn handle(&mut self, random: SecureRandom<'_>, body: &[u8]) -> Step {
         self.respond(body, || Challenge::generate(random))
     }
 
@@ -128,7 +139,7 @@ impl PairSetup {
         })
     }
 
-    pub(crate) fn saved(&mut self, enrollment: Enrollment) -> Vec<u8> {
+    pub fn saved(&mut self, enrollment: Enrollment) -> Vec<u8> {
         let Some(seed) = self.private_seed.first_chunk::<32>() else {
             return error(5);
         };

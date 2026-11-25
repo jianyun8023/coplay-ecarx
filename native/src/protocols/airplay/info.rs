@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) const MAIN_UUID: &str = "b7e6c5a0-1111-4000-8000-000000000001";
 const ALT_UUID: &str = "b7e6c5a0-2222-4000-8000-000000000002";
-pub(crate) fn features(disable_audio: bool) -> i64 {
+pub fn features(disable_audio: bool) -> i64 {
     let all = 0x615653aee2i64;
     if disable_audio {
         all & !0x10004540a00
@@ -10,91 +10,44 @@ pub(crate) fn features(disable_audio: bool) -> i64 {
         all
     }
 }
-pub(crate) fn buffered_enabled(buffered: bool, disable_audio: bool) -> bool {
+pub fn buffered_enabled(buffered: bool, disable_audio: bool) -> bool {
     buffered && !disable_audio
 }
 
 #[derive(Clone, Copy, Default)]
-struct Insets {
-    top: i32,
-    bottom: i32,
-    left: i32,
-    right: i32,
+pub struct Insets {
+    pub top: i32,
+    pub bottom: i32,
+    pub left: i32,
+    pub right: i32,
 }
-impl Insets {
-    fn read(value: &Value) -> Result<Self> {
-        let values = list(value)?;
-        let [top, bottom, left, right] = values else {
-            return Err("Invalid AirPlay insets");
-        };
-        Ok(Self {
-            top: integer(top)?,
-            bottom: integer(bottom)?,
-            left: integer(left)?,
-            right: integer(right)?,
-        })
-    }
+
+pub struct Area {
+    pub width: i32,
+    pub height: i32,
+    pub x: i32,
+    pub y: i32,
+    pub dock: Option<i32>,
 }
-struct Area {
-    width: i32,
-    height: i32,
-    x: i32,
-    y: i32,
-    dock: Option<i32>,
-}
-impl Area {
-    fn read(value: &Value) -> Result<Self> {
-        let [width, height, x, y, dock] = list(value)? else {
-            return Err("Invalid AirPlay view area");
-        };
-        Ok(Self {
-            width: integer(width)?,
-            height: integer(height)?,
-            x: integer(x)?,
-            y: integer(y)?,
-            dock: optional(dock, integer)?,
-        })
-    }
-}
-struct Display {
-    width: i32,
-    height: i32,
-    width_mm: Option<i32>,
-    height_mm: Option<i32>,
-    fps: i32,
-    input: i32,
-    view: Option<Insets>,
-    safe: Option<Insets>,
-    draw_outside: Option<bool>,
-    url: Option<Vec<u16>>,
-    features: Option<i32>,
-    areas: Option<Vec<Area>>,
-    initial: i32,
-    corner_masks: Option<bool>,
-    disable_safe: bool,
+
+pub struct Display {
+    pub width: i32,
+    pub height: i32,
+    pub width_mm: Option<i32>,
+    pub height_mm: Option<i32>,
+    pub fps: i32,
+    pub input: i32,
+    pub view: Option<Insets>,
+    pub safe: Option<Insets>,
+    pub draw_outside: Option<bool>,
+    pub url: Option<Vec<u16>>,
+    pub features: Option<i32>,
+    pub areas: Option<Vec<Area>>,
+    pub initial: i32,
+    pub corner_masks: Option<bool>,
+    pub disable_safe: bool,
 }
 impl Display {
-    fn read(value: &Value) -> Result<Self> {
-        Ok(Self {
-            width: integer(required(value, "widthPixels")?)?,
-            height: integer(required(value, "heightPixels")?)?,
-            width_mm: optional(required(value, "widthPhysicalMm")?, integer)?,
-            height_mm: optional(required(value, "heightPhysicalMm")?, integer)?,
-            fps: integer(required(value, "fps")?)?,
-            input: integer(required(value, "primaryInputDevice")?)?,
-            view: optional(required(value, "viewArea")?, Insets::read)?,
-            safe: optional(required(value, "safeArea")?, Insets::read)?,
-            draw_outside: optional(required(value, "safeAreaDrawOutside")?, boolean)?,
-            url: optional(required(value, "initialUrl")?, string)?,
-            features: optional(required(value, "features")?, integer)?,
-            areas: optional(required(value, "viewAreas")?, |v| {
-                list(v)?.iter().map(Area::read).collect()
-            })?,
-            initial: integer(required(value, "initialViewArea")?)?,
-            corner_masks: optional(required(value, "mainDisplayCornerMasks")?, boolean)?,
-            disable_safe: boolean(required(value, "mainDisplayDisableSafeArea")?)?,
-        })
-    }
     fn area(&self, area: Option<&Area>, disable_safe: bool) -> Value {
         let view = area
             .map(|a| Insets {
@@ -213,24 +166,81 @@ impl Display {
     }
 }
 
-pub(crate) fn build(
-    config: &Value,
+pub struct Icon {
+    pub data: Vec<u8>,
+    pub width: i32,
+    pub height: i32,
+}
+
+pub struct Configuration {
+    pub main: Display,
+    pub cluster: Option<Display>,
+    pub disable_audio: bool,
+    pub rate: i32,
+    pub microphone: bool,
+    pub buffered: bool,
+    pub opus_input: bool,
+    pub speech_restricted: bool,
+    pub call_rate: bool,
+    pub hevc: bool,
+    pub video: bool,
+    pub allowed: bool,
+    pub icons: Vec<Icon>,
+    pub hid: Vec<Value>,
+    pub source_version: Vec<u16>,
+    pub model: Vec<u16>,
+    pub manufacturer: Vec<u16>,
+    pub device_id: Vec<u16>,
+    pub bt_mac: Vec<u16>,
+    pub device_name: Vec<u16>,
+    pub right_hand_drive: bool,
+    pub oem_label: Vec<u16>,
+}
+
+pub fn build(
+    config: &Configuration,
     mut video_features: impl FnMut(i64) -> Result<Value>,
 ) -> Result<Value> {
-    let main = Display::read(required(config, "main")?)?;
-    let cluster = optional(required(config, "cluster")?, Display::read)?;
-    let disable_audio = boolean(required(config, "disableAudioOutput")?)?;
-    let rate = integer(required(config, "entertainmentSampleRate")?)?;
-    let microphone = boolean(required(config, "microphone")?)?;
-    let buffered = boolean(required(config, "mainBufferedAudio")?)?;
-    let opus_input = boolean(required(config, "microphoneOpus")?)?;
-    let speech_restricted = boolean(required(config, "speechWithout8And16Khz")?)?;
-    let call_rate = boolean(required(config, "callAtCallRate")?)?;
-    let hevc = boolean(required(config, "hevc")?)?;
-    let video = boolean(required(config, "videoInCar")?)?;
-    let allowed = boolean(required(config, "videoAllowed")?)?;
-    let icons = list(required(config, "icons")?)?;
-    let hid = list(required(config, "hidDevices")?)?;
+    let Configuration {
+        main,
+        cluster,
+        disable_audio,
+        rate,
+        microphone,
+        buffered,
+        opus_input,
+        speech_restricted,
+        call_rate,
+        hevc,
+        video,
+        allowed,
+        icons,
+        hid,
+        ..
+    } = config;
+    let (
+        disable_audio,
+        rate,
+        microphone,
+        buffered,
+        opus_input,
+        speech_restricted,
+        call_rate,
+        hevc,
+        video,
+        allowed,
+    ) = (
+        *disable_audio,
+        *rate,
+        *microphone,
+        *buffered,
+        *opus_input,
+        *speech_restricted,
+        *call_rate,
+        *hevc,
+        *video,
+        *allowed,
+    );
     let resource = |id| {
         dict([
             ("resourceID", int(id)),
@@ -244,31 +254,19 @@ pub(crate) fn build(
     let mut value = dict([
         (
             "sourceVersion",
-            Value::String(string(required(config, "sourceVersion")?)?),
+            Value::String(config.source_version.clone()),
         ),
         ("features", long(features(disable_audio))),
         ("statusFlags", long(4)),
-        ("model", Value::String(string(required(config, "model")?)?)),
-        (
-            "manufacturer",
-            Value::String(string(required(config, "manufacturer")?)?),
-        ),
-        (
-            "deviceID",
-            Value::String(string(required(config, "deviceId")?)?),
-        ),
+        ("model", Value::String(config.model.clone())),
+        ("manufacturer", Value::String(config.manufacturer.clone())),
+        ("deviceID", Value::String(config.device_id.clone())),
         (
             "bluetoothIDs",
-            array([Value::String(string(required(config, "btMac")?)?)]),
+            array([Value::String(config.bt_mac.clone())]),
         ),
-        (
-            "name",
-            Value::String(string(required(config, "deviceName")?)?),
-        ),
-        (
-            "rightHandDrive",
-            Value::Bool(boolean(required(config, "rightHandDrive")?)?),
-        ),
+        ("name", Value::String(config.device_name.clone())),
+        ("rightHandDrive", Value::Bool(config.right_hand_drive)),
         ("keepAliveLowPower", Value::Bool(false)),
         ("keepAliveSendStatsAsBody", Value::Bool(false)),
         (
@@ -377,26 +375,19 @@ pub(crate) fn build(
         put(
             &mut value,
             "oemIconLabel",
-            Value::String(string(required(config, "oemLabel")?)?),
+            Value::String(config.oem_label.clone()),
         );
         let icons = icons
             .iter()
-            .map(|icon| -> Result<Value> {
-                let data = required(icon, "data")?;
-                if !matches!(data, Value::Data(_)) {
-                    return Err("Invalid AirPlay icon data");
-                }
-                Ok(dict([
-                    ("imageData", data.clone()),
-                    ("widthPixels", int(integer(required(icon, "widthPixels")?)?)),
-                    (
-                        "heightPixels",
-                        int(integer(required(icon, "heightPixels")?)?),
-                    ),
+            .map(|icon| {
+                dict([
+                    ("imageData", Value::Data(icon.data.clone())),
+                    ("widthPixels", int(icon.width)),
+                    ("heightPixels", int(icon.height)),
                     ("prerendered", Value::Bool(true)),
-                ]))
+                ])
             })
-            .collect::<Result<Vec<_>>>()?;
+            .collect::<Vec<_>>();
         put(&mut value, "oemIcons", array(icons));
     }
     if hevc {
@@ -415,7 +406,7 @@ pub(crate) fn build(
     Ok(value)
 }
 
-pub(crate) fn view_area(index: i32, count: i32) -> Value {
+pub fn view_area(index: i32, count: i32) -> Value {
     dict([
         ("type", text("updateViewArea")),
         (

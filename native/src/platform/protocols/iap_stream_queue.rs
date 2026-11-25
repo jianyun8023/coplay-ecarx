@@ -1,6 +1,7 @@
-use crate::protocols::iap_stream_queue::{Offer, Queue, WORDS};
+use crate::protocols::iap_stream_queue::{Offer, Queue, QueueSnapshot};
 use jni_sys::{jboolean, jbyteArray, jclass, jint, jintArray, jobject, jobjectArray, JNIEnv};
 use std::ptr::null_mut;
+const WORDS: usize = 4;
 struct Env(*mut JNIEnv);
 impl Env {
     unsafe fn ok(&self) -> Option<()> {
@@ -33,10 +34,27 @@ impl Env {
         let mut words = [0; WORDS];
         ((**self.0).GetIntArrayRegion.unwrap())(self.0, a, 0, WORDS as i32, words.as_mut_ptr());
         self.ok()?;
-        Some((a, self.item(state, 1)?, Queue::decode(words)))
+        Some((
+            a,
+            self.item(state, 1)?,
+            Queue::restore(QueueSnapshot {
+                head: words[0] as usize,
+                count: words[1] as usize,
+                bytes: words[2] as usize,
+                closed: words[3] & 1 != 0,
+                failed: words[3] & 2 != 0,
+            }),
+        ))
     }
     unsafe fn save(&self, a: jintArray, q: &Queue) -> Option<()> {
-        ((**self.0).SetIntArrayRegion.unwrap())(self.0, a, 0, WORDS as i32, q.encode().as_ptr());
+        let state = q.snapshot();
+        let words = [
+            state.head as i32,
+            state.count as i32,
+            state.bytes as i32,
+            i32::from(state.closed) | (i32::from(state.failed) << 1),
+        ];
+        ((**self.0).SetIntArrayRegion.unwrap())(self.0, a, 0, WORDS as i32, words.as_ptr());
         self.ok()
     }
     unsafe fn copy(&self, source: jbyteArray, offset: usize, n: usize) -> Option<jbyteArray> {
@@ -117,8 +135,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeIapStreamQue
                 let copy = e.copy(bytes, 0, n)?;
                 if grow {
                     let expanded = e.array(capacity * 2)?;
-                    for i in 0..q.count {
-                        let v = e.item(slots, (q.head + i) % capacity)?;
+                    for i in 0..q.snapshot().count {
+                        let v = e.item(slots, (q.snapshot().head + i) % capacity)?;
                         e.set(expanded, i, v)?;
                         ((**env).DeleteLocalRef.unwrap())(env, v);
                     }
@@ -142,13 +160,13 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeIapStreamQue
 ) -> jbyteArray {
     object(env, |e| {
         let (words, slots, mut q) = e.read(state)?;
-        if q.count == 0 {
+        if q.snapshot().count == 0 {
             return None;
         }
         let capacity = e.len(slots)?;
-        let chunk = e.item(slots, q.head)?;
+        let chunk = e.item(slots, q.snapshot().head)?;
         let n = e.len(chunk)?;
-        e.set(slots, q.head, null_mut())?;
+        e.set(slots, q.snapshot().head, null_mut())?;
         q.popped(n, capacity);
         e.save(words, &q)?;
         if n <= maximum as usize {
@@ -160,7 +178,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeIapStreamQue
         let tail_size = n - maximum as usize;
         let tail = e.copy(chunk, maximum as usize, tail_size)?;
         q.prepend_tail(tail_size, capacity);
-        e.set(slots, q.head, tail)?;
+        e.set(slots, q.snapshot().head, tail)?;
         e.save(words, &q)?;
         Some(head)
     })
@@ -171,7 +189,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeIapStreamQue
     _: jclass,
     state: jobjectArray,
 ) -> jint {
-    number(env, |e| Some(e.read(state)?.2.flags))
+    number(env, |e| {
+        let state = e.read(state)?.2.snapshot();
+        Some(i32::from(state.closed) | (i32::from(state.failed) << 1))
+    })
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeIapStreamQueue_fail(

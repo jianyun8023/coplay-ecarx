@@ -1,6 +1,6 @@
 //! Synchronous link adapter. The Kotlin facade serializes every call against destruction.
 use super::iap2_body::{byte_array, read_bytes, throw};
-use crate::protocols::iap2_link::{Config, Engine, Event, Synchronization};
+use crate::protocols::iap2_link::{Config, Engine, Event, State, Synchronization};
 use jni_sys::{jboolean, jbyteArray, jclass, jint, jintArray, jlong, jobject, jvalue, JNIEnv};
 use std::ptr::null_mut;
 
@@ -92,7 +92,13 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_s
     _: jclass,
     handle: jlong,
 ) -> jint {
-    (*(handle as *const Engine)).state as jint
+    match (*(handle as *const Engine)).state() {
+        State::Idle => 0,
+        State::Detecting => 1,
+        State::Negotiating => 2,
+        State::Normal => 3,
+        State::Dead => 4,
+    }
 }
 
 #[no_mangle]
@@ -101,7 +107,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_w
     _: jclass,
     handle: jlong,
 ) -> jboolean {
-    (*(handle as *const Engine)).writable as jboolean
+    (*(handle as *const Engine)).writable() as jboolean
 }
 
 #[no_mangle]
@@ -110,7 +116,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_s
     _: jclass,
     handle: jlong,
 ) -> jintArray {
-    int_array(env, &sync_values(&(*(handle as *const Engine)).peer))
+    int_array(
+        env,
+        &sync_values((*(handle as *const Engine)).synchronization()),
+    )
 }
 
 #[no_mangle]
@@ -119,7 +128,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_t
     _: jclass,
     handle: jlong,
 ) -> jbyteArray {
-    byte_array(env, &std::mem::take(&mut (*(handle as *mut Engine)).output))
+    byte_array(env, &(*(handle as *mut Engine)).take_output())
 }
 
 #[no_mangle]
@@ -128,7 +137,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_p
     _: jclass,
     handle: jlong,
 ) -> jbyteArray {
-    let Some(event) = (*(handle as *mut Engine)).events.pop_front() else {
+    let Some(event) = (*(handle as *mut Engine)).poll_event() else {
         return null_mut();
     };
     let (mut prefix, payload) = match event {
@@ -136,7 +145,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_p
         Event::Session(id, bytes) => (vec![1, id], bytes),
         Event::Writable(value) => (vec![2, value as u8], Vec::new()),
         Event::Dead(None) => (vec![3], Vec::new()),
-        Event::Dead(Some(reason)) => (vec![4], reason.into_bytes()),
+        Event::Dead(Some(reason)) => (vec![4], reason.to_string().into_bytes()),
     };
     prefix.extend(payload);
     byte_array(env, &prefix)
@@ -196,7 +205,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_f
     _: jclass,
     handle: jlong,
 ) {
-    (*(handle as *mut Engine)).die(None);
+    (*(handle as *mut Engine)).end();
 }
 
 #[no_mangle]
@@ -222,7 +231,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_s
         return;
     };
     if let Err(message) = (*(handle as *mut Engine)).send_session(session, &bytes, now) {
-        throw(env, "java/lang/IllegalArgumentException", &message);
+        throw(
+            env,
+            "java/lang/IllegalArgumentException",
+            &message.to_string(),
+        );
     }
 }
 

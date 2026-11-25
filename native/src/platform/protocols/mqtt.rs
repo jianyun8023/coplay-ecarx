@@ -2,6 +2,106 @@ use crate::protocols::mqtt;
 use jni_sys::*;
 use std::ptr::{null, null_mut};
 
+const HEALTH_SLOTS: usize = 12;
+
+fn health_snapshot(words: [i64; HEALTH_SLOTS]) -> mqtt::HealthSnapshot {
+    mqtt::HealthSnapshot {
+        connect_attempts: words[0],
+        connections: words[1],
+        connect_failures: words[2],
+        publish_attempts: words[3],
+        pubacks: words[4],
+        publish_failures: words[5],
+        puback_timeouts: words[6],
+        subacks: words[7],
+        subscriptions_accepted: words[8],
+        subscriptions_rejected: words[9],
+        unexpected_disconnects: words[10],
+        socket_timeouts: words[11],
+    }
+}
+fn health_words(state: mqtt::HealthSnapshot) -> [i64; HEALTH_SLOTS] {
+    [
+        state.connect_attempts,
+        state.connections,
+        state.connect_failures,
+        state.publish_attempts,
+        state.pubacks,
+        state.publish_failures,
+        state.puback_timeouts,
+        state.subacks,
+        state.subscriptions_accepted,
+        state.subscriptions_rejected,
+        state.unexpected_disconnects,
+        state.socket_timeouts,
+    ]
+}
+fn projection(values: [i64; 5]) -> mqtt::projection::Projection {
+    mqtt::projection::Projection::restore(mqtt::projection::ProjectionSnapshot {
+        wanted: values[0] != 0,
+        published: (values[1] >= 0).then_some(values[1] != 0),
+        touched: values[2] != 0,
+        queued: values[3] != 0,
+        packet_id: values[4],
+    })
+}
+fn projection_words(state: &mqtt::projection::Projection) -> [i64; 5] {
+    let state = state.snapshot();
+    [
+        i64::from(state.wanted),
+        state.published.map(i64::from).unwrap_or(-1),
+        i64::from(state.touched),
+        i64::from(state.queued),
+        state.packet_id,
+    ]
+}
+
+const OBSERVER_SLOTS: usize = 61;
+
+fn observer_snapshot(words: [i64; OBSERVER_SLOTS]) -> mqtt::observer::ObserverSnapshot {
+    let topic = |index: usize| {
+        let start = 1 + index * 5;
+        mqtt::observer::TopicSnapshot {
+            count: words[start],
+            seen: words[start + 1],
+            reported: words[start + 2],
+            reported_count: words[start + 3],
+            retained: words[start + 4] != 0,
+        }
+    };
+    mqtt::observer::ObserverSnapshot {
+        sequence: words[0],
+        map_action: topic(0),
+        fullscreen_map_action: topic(1),
+        ongoing_action: topic(2),
+        fullscreen_map_event: topic(3),
+        ongoing_event: topic(4),
+        next_turn: topic(5),
+        icon: topic(6),
+        lane_support: topic(7),
+        projection: topic(8),
+        heartbeat: topic(9),
+        distance: topic(10),
+        eta: topic(11),
+    }
+}
+fn observer_words(state: &mqtt::observer::ObserverSnapshot) -> [i64; OBSERVER_SLOTS] {
+    let mut words = [0; OBSERVER_SLOTS];
+    words[0] = state.sequence;
+    for (index, topic) in mqtt::observer::TOPICS.into_iter().enumerate() {
+        let state = state.topic(topic);
+        let start = 1 + index * 5;
+        words[start..start + 5].copy_from_slice(&[
+            state.count,
+            state.seen,
+            state.reported,
+            state.reported_count,
+            i64::from(state.retained),
+        ]);
+    }
+    words
+}
+
 unsafe fn bytes(env: *mut JNIEnv, array: jbyteArray) -> Vec<u8> {
     let f = &**env;
     let mut out = vec![0; (f.GetArrayLength.unwrap())(env, array) as usize];
@@ -238,7 +338,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_projec
     env: *mut JNIEnv,
     _: jclass,
 ) -> jobjectArray {
-    token(env, &mqtt::projection::Projection::new().0, 1)
+    token(
+        env,
+        &projection_words(&mqtt::projection::Projection::new()),
+        1,
+    )
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_projectionUpdate(
@@ -248,10 +352,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_projec
     wanted: jboolean,
 ) -> jint {
     let (array, values) = slots(env, owner);
-    let mut state = mqtt::projection::Projection(values);
+    let mut state = projection(values);
     let result = state.update(wanted != 0);
-    store(env, array, &state.0);
-    result
+    store(env, array, &projection_words(&state));
+    match result {
+        mqtt::projection::Update::Unchanged => 0,
+        mqtt::projection::Update::Coalesced => 1,
+        mqtt::projection::Update::Enqueue => 2,
+    }
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_projectionPlan(
@@ -260,10 +368,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_projec
     owner: jobjectArray,
 ) -> jstring {
     let (array, values) = slots(env, owner);
-    let mut state = mqtt::projection::Projection(values);
+    let mut state = projection(values);
     let result = state.plan();
-    store(env, array, &state.0);
-    result.map(|s| utf(env, s)).unwrap_or(null_mut())
+    store(env, array, &projection_words(&state));
+    result
+        .map(|target| utf(env, target.wire_name()))
+        .unwrap_or(null_mut())
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_projectionCommit(
@@ -273,14 +383,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_projec
     published: jstring,
 ) {
     let (array, values) = slots(env, owner);
-    let mut state = mqtt::projection::Projection(values);
+    let mut state = projection(values);
     state.commit(
         text(env, published)
             .iter()
             .copied()
             .eq(mqtt::projection::NAVIGATION.encode_utf16()),
     );
-    store(env, array, &state.0);
+    store(env, array, &projection_words(&state));
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_projectionPacketId(
@@ -289,9 +399,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_projec
     owner: jobjectArray,
 ) -> jint {
     let (array, values) = slots(env, owner);
-    let mut state = mqtt::projection::Projection(values);
+    let mut state = projection(values);
     let id = state.packet_id();
-    store(env, array, &state.0);
+    store(env, array, &projection_words(&state));
     id
 }
 #[no_mangle]
@@ -323,7 +433,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_projec
     wanted_only: jboolean,
 ) -> jstring {
     let (_, values) = slots(env, owner);
-    let state = mqtt::projection::Projection(values);
+    let state = projection(values);
     utf(
         env,
         &if wanted_only != 0 {
@@ -353,11 +463,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
     env: *mut JNIEnv,
     _: jclass,
 ) -> jobjectArray {
-    token(
-        env,
-        &[0; mqtt::observer::SLOTS],
-        mqtt::observer::TOPICS.len(),
-    )
+    token(env, &[0; OBSERVER_SLOTS], mqtt::observer::TOPICS.len())
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observerClear(
@@ -366,8 +472,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
     owner: jobjectArray,
 ) {
     let f = &**env;
-    let (array, _) = slots::<{ mqtt::observer::SLOTS }>(env, owner);
-    store(env, array, &[0; mqtt::observer::SLOTS]);
+    let (array, _) = slots::<{ OBSERVER_SLOTS }>(env, owner);
+    store(env, array, &[0; OBSERVER_SLOTS]);
     for i in 1..=mqtt::observer::TOPICS.len() {
         (f.SetObjectArrayElement.unwrap())(env, owner, i as i32, null_mut());
     }
@@ -379,19 +485,21 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
     owner: jobjectArray,
     now: jlong,
 ) -> jstring {
-    let (_, state) = slots::<{ mqtt::observer::SLOTS }>(env, owner);
+    let (_, words) = slots::<{ OBSERVER_SLOTS }>(env, owner);
+    let state = observer_snapshot(words);
     let mut lines = Vec::new();
     for (i, topic) in mqtt::observer::TOPICS.iter().enumerate() {
         let previous = ((**env).GetObjectArrayElement.unwrap())(env, owner, i as i32 + 1);
-        let s = &state[1 + i * 5..];
+        let s = state.topic(*topic);
+        let topic = topic.name();
         lines.push(if previous.is_null() {
             format!("{topic} count=0")
         } else {
             format!(
                 "{topic} count={} ageMs={} retained={} {}",
-                s[0],
-                now.wrapping_sub(s[1]),
-                s[4] != 0,
+                s.count,
+                now.wrapping_sub(s.seen),
+                s.retained,
                 String::from_utf16_lossy(&text(env, previous))
             )
         });
@@ -421,29 +529,29 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
     body: jbyteArray,
     health: jlongArray,
 ) -> jobjectArray {
-    let (accepted, denied) = match mqtt::observer::suback(&bytes(env, body)) {
-        Ok(result) => result,
-        Err(message) => {
-            io_error(env, message);
-            return null_mut();
-        }
-    };
-    if health.is_null()
-        || ((**env).GetArrayLength.unwrap())(env, health) != mqtt::HEALTH_SLOTS as i32
-    {
+    let mqtt::observer::SubscriptionAck { accepted, denied } =
+        match mqtt::observer::suback(&bytes(env, body)) {
+            Ok(result) => result,
+            Err(message) => {
+                io_error(env, message.message());
+                return null_mut();
+            }
+        };
+    if health.is_null() || ((**env).GetArrayLength.unwrap())(env, health) != HEALTH_SLOTS as i32 {
         io_error(env, "Invalid MQTT health token");
         return null_mut();
     }
-    let mut counters = [0; mqtt::HEALTH_SLOTS];
+    let mut counters = [0; HEALTH_SLOTS];
     ((**env).GetLongArrayRegion.unwrap())(
         env,
         health,
         0,
-        mqtt::HEALTH_SLOTS as i32,
+        HEALTH_SLOTS as i32,
         counters.as_mut_ptr(),
     );
-    mqtt::health_subscription(&mut counters, accepted);
-    store(env, health, &counters);
+    let mut state = health_snapshot(counters);
+    state.subscribed(accepted);
+    store(env, health, &health_words(state));
     let f = &**env;
     let class = (f.FindClass.unwrap())(env, c"java/lang/String".as_ptr());
     if class.is_null() {
@@ -480,19 +588,32 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_health
 ) -> jstring {
     let f = &**env;
     if token.is_null()
-        || (f.GetArrayLength.unwrap())(env, token) != mqtt::HEALTH_SLOTS as i32
+        || (f.GetArrayLength.unwrap())(env, token) != HEALTH_SLOTS as i32
         || !(0..=9).contains(&event)
     {
         io_error(env, "Invalid MQTT health token/event");
         return null_mut();
     }
-    let mut state = [0; mqtt::HEALTH_SLOTS];
-    (f.GetLongArrayRegion.unwrap())(env, token, 0, mqtt::HEALTH_SLOTS as i32, state.as_mut_ptr());
+    let mut state = [0; HEALTH_SLOTS];
+    (f.GetLongArrayRegion.unwrap())(env, token, 0, HEALTH_SLOTS as i32, state.as_mut_ptr());
+    let mut state = health_snapshot(state);
     if event == 0 {
-        return utf(env, &mqtt::health_report(&state));
+        return utf(env, &state.report());
     }
-    mqtt::health_event(&mut state, event);
-    store(env, token, &state);
+    let event = match event {
+        1 => mqtt::HealthEvent::ConnectAttempt,
+        2 => mqtt::HealthEvent::Connected,
+        3 => mqtt::HealthEvent::ConnectFailed,
+        4 => mqtt::HealthEvent::PublishAttempt,
+        5 => mqtt::HealthEvent::Puback,
+        6 => mqtt::HealthEvent::PublishFailed,
+        7 => mqtt::HealthEvent::PubackTimeout,
+        8 => mqtt::HealthEvent::UnexpectedDisconnect,
+        9 => mqtt::HealthEvent::SocketTimeout,
+        _ => unreachable!("validated MQTT health event"),
+    };
+    state.record(event);
+    store(env, token, &health_words(state));
     null_mut()
 }
 #[no_mangle]
@@ -503,18 +624,18 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
     body: jbyteArray,
 ) -> jobjectArray {
     let data = bytes(env, body);
-    let (index, payload) = match mqtt::observer::publication(header, &data) {
+    let publication = match mqtt::observer::publication(header, &data) {
         Ok(Some(value)) => value,
         Ok(None) => return null_mut(),
         Err(message) => {
-            io_error(env, message);
+            io_error(env, message.message());
             return null_mut();
         }
     };
     let f = &**env;
     let result = objects(env, 3);
-    let topic = utf(env, mqtt::observer::TOPICS[index]);
-    let payload = array(env, payload);
+    let topic = utf(env, publication.topic.name());
+    let payload = array(env, publication.payload);
     let class = (f.FindClass.unwrap())(env, c"java/lang/Boolean".as_ptr());
     if result.is_null() || topic.is_null() || payload.is_null() || class.is_null() {
         return null_mut();
@@ -528,7 +649,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
         class,
         init,
         [jvalue {
-            z: (header & 1 != 0) as u8,
+            z: publication.retained as u8,
         }]
         .as_ptr(),
     );
@@ -604,7 +725,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
 ) -> jstring {
     let f = &**env;
     let topic = String::from_utf16_lossy(&text(env, topic));
-    let Some(index) = mqtt::observer::TOPICS.iter().position(|t| *t == topic) else {
+    let Some(index) = mqtt::observer::TOPICS
+        .iter()
+        .position(|t| t.name() == topic)
+    else {
         return null_mut();
     };
     let summary = if empty != 0 {
@@ -684,7 +808,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
             return null_mut();
         }
         mqtt::observer::summary(
-            index,
+            mqtt::observer::TOPICS[index],
             |field| json_value(env, json, field, true),
             periodicity,
             lanes,
@@ -693,7 +817,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         return null_mut();
     }
-    let (array, mut state) = slots::<{ mqtt::observer::SLOTS }>(env, owner);
+    let (array, words) = slots::<{ OBSERVER_SLOTS }>(env, owner);
+    let mut state = observer_snapshot(words);
     let old = (f.GetObjectArrayElement.unwrap())(env, owner, index as i32 + 1);
     let previous = (!old.is_null()).then(|| String::from_utf16_lossy(&text(env, old)));
     let detail = if debug != 0 && !json.is_null() && matches!(index, 5 | 10) {
@@ -709,7 +834,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
     }
     let line = mqtt::observer::observe(
         &mut state,
-        index,
+        mqtt::observer::TOPICS[index],
         previous.as_deref(),
         &summary,
         retained != 0,
@@ -721,7 +846,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
     if summary.is_null() {
         return null_mut();
     }
-    store(env, array, &state);
+    store(env, array, &observer_words(&state));
     (f.SetObjectArrayElement.unwrap())(env, owner, index as i32 + 1, summary);
     line.map(|s| utf(env, &s)).unwrap_or(null_mut())
 }

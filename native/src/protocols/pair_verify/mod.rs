@@ -11,14 +11,21 @@ struct Transcript {
     accessory: [u8; 32],
 }
 
+/// Accessory control-channel keys, crossed against the controller's read/write roles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ControlKeys {
+    pub read: [u8; 32],
+    pub write: [u8; 32],
+}
+
 pub struct PairVerify {
     private_seed: Vec<u8>,
     accessory_id: Vec<u8>,
     transcript: Option<Transcript>,
     cipher: Option<StreamKey>,
-    pub shared: Option<[u8; 32]>,
-    pub controller_id: Option<Vec<u8>>,
-    pub keys: Option<([u8; 32], [u8; 32])>,
+    shared: Option<[u8; 32]>,
+    controller_id: Option<Vec<u8>>,
+    keys: Option<ControlKeys>,
 }
 
 fn error(state: u8) -> Vec<u8> {
@@ -38,7 +45,24 @@ impl PairVerify {
         }
     }
 
-    pub(crate) fn handle(
+    pub fn shared_secret(&self) -> Option<&[u8; 32]> {
+        self.shared.as_ref()
+    }
+
+    pub fn controller_id(&self) -> Option<&[u8]> {
+        self.controller_id.as_deref()
+    }
+
+    pub fn verified(&self) -> bool {
+        self.keys.is_some()
+    }
+
+    pub fn control_keys(&self) -> Option<&ControlKeys> {
+        self.keys.as_ref()
+    }
+
+    /// Process wire TLV, requesting entropy and stored identity only at their handshake steps.
+    pub fn handle(
         &mut self,
         random: SecureRandom<'_>,
         body: &[u8],
@@ -136,10 +160,10 @@ impl PairVerify {
         if !ed25519_verify(public, &signed, &signature) {
             return error(4);
         }
-        self.keys = Some((
-            hkdf32(&secret, b"Control-Salt", b"Control-Write-Encryption-Key"),
-            hkdf32(&secret, b"Control-Salt", b"Control-Read-Encryption-Key"),
-        ));
+        self.keys = Some(ControlKeys {
+            read: hkdf32(&secret, b"Control-Salt", b"Control-Write-Encryption-Key"),
+            write: hkdf32(&secret, b"Control-Salt", b"Control-Read-Encryption-Key"),
+        });
         self.controller_id = Some(id);
         encode(&[(6, &[4])])
     }

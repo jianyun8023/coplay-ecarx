@@ -5,18 +5,18 @@ use super::crypto::{counter_nonce, StreamKey};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) enum Mode {
+pub enum Mode {
     Iap,
     Settings,
 }
 #[derive(Debug)]
-pub(crate) enum Error {
+pub enum Error {
     Key,
     Tag,
     Package(i32),
 }
 #[derive(Debug)]
-pub(crate) enum Event {
+pub enum Event {
     Iap(Vec<u8>),
     Reply(Vec<u8>),
 }
@@ -29,7 +29,7 @@ struct Connection {
     plain_at: usize,
     decrypt: bool,
 }
-pub(crate) struct Owner {
+pub struct Owner {
     mode: Mode,
     read_counter: u64,
     write_counter: u64,
@@ -37,7 +37,7 @@ pub(crate) struct Owner {
     connections: HashMap<u64, Connection>,
 }
 impl Owner {
-    pub(crate) fn new(mode: Mode) -> Self {
+    pub fn new(mode: Mode) -> Self {
         Self {
             mode,
             read_counter: 0,
@@ -46,7 +46,7 @@ impl Owner {
             connections: HashMap::new(),
         }
     }
-    pub(crate) fn begin(&mut self) -> u64 {
+    pub fn begin(&mut self) -> u64 {
         // The receive-only tunnel resets its shared counter on each accepted connection;
         // settings counters belong to the channel and are never reset by accepting a socket.
         if self.mode == Mode::Iap {
@@ -57,16 +57,16 @@ impl Owner {
         self.connections.insert(id, Connection::default());
         id
     }
-    pub(crate) fn end(&mut self, id: u64) {
+    pub fn end(&mut self, id: u64) {
         self.connections.remove(&id);
     }
-    pub(crate) fn append(&mut self, id: u64, bytes: &[u8]) {
+    pub fn append(&mut self, id: u64, bytes: &[u8]) {
         if let Some(c) = self.connections.get_mut(&id) {
             c.ciphertext.extend_from_slice(bytes);
             c.decrypt = true;
         }
     }
-    pub(crate) fn next(
+    pub fn next(
         &mut self,
         id: u64,
         read_key: &[u8],

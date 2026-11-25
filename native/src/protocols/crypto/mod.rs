@@ -19,9 +19,9 @@ pub const TAG_LEN: usize = 16;
 
 /// Fill the entire buffer with cryptographically secure random bytes supplied by the platform.
 /// False means failure; callers must discard the buffer, which may be partially filled.
-pub(crate) type SecureRandom<'a> = &'a dyn Fn(&mut [u8]) -> bool;
+pub type SecureRandom<'a> = &'a dyn Fn(&mut [u8]) -> bool;
 
-pub(crate) fn random32(random: SecureRandom<'_>) -> Option<[u8; 32]> {
+pub fn random32(random: SecureRandom<'_>) -> Option<[u8; 32]> {
     let mut seed = [0; 32];
     random(&mut seed).then_some(seed)
 }

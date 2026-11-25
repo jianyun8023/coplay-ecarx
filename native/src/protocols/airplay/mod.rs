@@ -1,9 +1,9 @@
 //! AirPlay capability declarations and video control messages, preserving the Kotlin wire contract.
-pub(crate) mod bonjour;
-pub(crate) mod control;
-pub(crate) mod info;
-pub(crate) mod setup;
-pub(crate) mod video;
+pub mod bonjour;
+pub mod control;
+pub mod info;
+pub mod setup;
+pub mod video;
 
 use super::bplist::Value;
 pub(crate) type Result<T> = std::result::Result<T, &'static str>;
@@ -17,7 +17,7 @@ fn int(value: i32) -> Value {
 fn long(value: i64) -> Value {
     Value::Int(value as u64)
 }
-pub(crate) fn dict<const N: usize>(values: [(&str, Value); N]) -> Value {
+fn dict<const N: usize>(values: [(&str, Value); N]) -> Value {
     Value::Dict(
         values
             .into_iter()
@@ -48,9 +48,6 @@ fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
         .find(|(name, _)| name.iter().copied().eq(key.encode_utf16()))
         .map(|(_, value)| value)
 }
-fn required<'a>(value: &'a Value, key: &str) -> Result<&'a Value> {
-    get(value, key).ok_or("Invalid AirPlay protocol facts")
-}
 fn number(value: &Value) -> Option<f64> {
     Some(match value {
         Value::Int32(n) => f64::from(*n),
@@ -59,41 +56,6 @@ fn number(value: &Value) -> Option<f64> {
         Value::Double(n) => *n,
         _ => return None,
     })
-}
-fn integer(value: &Value) -> Result<i32> {
-    if let Value::Int32(n) = value {
-        Ok(*n)
-    } else {
-        Err("Invalid AirPlay integer fact")
-    }
-}
-fn boolean(value: &Value) -> Result<bool> {
-    if let Value::Bool(n) = value {
-        Ok(*n)
-    } else {
-        Err("Invalid AirPlay boolean fact")
-    }
-}
-fn string(value: &Value) -> Result<Vec<u16>> {
-    if let Value::String(n) = value {
-        Ok(n.clone())
-    } else {
-        Err("Invalid AirPlay string fact")
-    }
-}
-fn list(value: &Value) -> Result<&[Value]> {
-    if let Value::Array(n) = value {
-        Ok(n)
-    } else {
-        Err("Invalid AirPlay list fact")
-    }
-}
-fn optional<T>(value: &Value, read: impl FnOnce(&Value) -> Result<T>) -> Result<Option<T>> {
-    if matches!(value, Value::Null) {
-        Ok(None)
-    } else {
-        read(value).map(Some)
-    }
 }
 fn java_round(value: f64) -> i64 {
     let bits = value.to_bits();

@@ -97,7 +97,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativePairVerify_s
 ) -> jbyteArray {
     let secret = (handle as *const PairVerify)
         .as_ref()
-        .and_then(|owner| owner.shared.as_ref());
+        .and_then(PairVerify::shared_secret);
     secret.map_or(null_mut(), |key| java_bytes(env, key))
 }
 
@@ -109,7 +109,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativePairVerify_c
 ) -> jbyteArray {
     let identifier = (handle as *const PairVerify)
         .as_ref()
-        .and_then(|owner| owner.controller_id.as_deref());
+        .and_then(PairVerify::controller_id);
     identifier.map_or(null_mut(), |bytes| java_bytes(env, bytes))
 }
 
@@ -121,7 +121,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativePairVerify_v
 ) -> jboolean {
     (handle as *const PairVerify)
         .as_ref()
-        .is_some_and(|owner| owner.keys.is_some()) as jboolean
+        .is_some_and(PairVerify::verified) as jboolean
 }
 
 #[no_mangle]
@@ -130,9 +130,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativePairVerify_k
     _: jclass,
     handle: jlong,
 ) -> jobject {
-    let Some((read, write)) = (handle as *const PairVerify)
+    let Some(keys) = (handle as *const PairVerify)
         .as_ref()
-        .and_then(|owner| owner.keys.as_ref())
+        .and_then(PairVerify::control_keys)
     else {
         return null_mut();
     };
@@ -148,11 +148,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativePairVerify_k
     if init.is_null() {
         return null_mut();
     }
-    let read = java_bytes(env, read);
+    let read = java_bytes(env, &keys.read);
     if read.is_null() || jni.ExceptionCheck.unwrap()(env) != JNI_FALSE {
         return null_mut();
     }
-    let write = java_bytes(env, write);
+    let write = java_bytes(env, &keys.write);
     if write.is_null() || jni.ExceptionCheck.unwrap()(env) != JNI_FALSE {
         return null_mut();
     }

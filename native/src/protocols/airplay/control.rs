@@ -1,6 +1,6 @@
 use super::*;
 
-pub(crate) fn remote_stream(stream_id: Option<i64>, data_is_bytes: bool) -> Option<i64> {
+pub fn remote_stream(stream_id: Option<i64>, data_is_bytes: bool) -> Option<i64> {
     stream_id.filter(|_| data_is_bytes)
 }
 
@@ -12,188 +12,256 @@ fn hex_uid(uid: i32) -> String {
     }
 }
 
-pub(crate) fn command(operation: i32, arguments: &Value) -> Result<Value> {
-    let args = list(arguments)?;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IapEnvelope {
+    Command,
+    Remote,
+}
+
+pub enum Command {
+    VideoPlaybackAllowed {
+        allowed: bool,
+    },
+    StopUi {
+        uuid: Vec<u16>,
+    },
+    ShowUi {
+        uuid: Vec<u16>,
+        url: Vec<u16>,
+    },
+    ForceKeyFrame {
+        uuid: Option<Vec<u16>>,
+    },
+    MapZoom {
+        zoom_in: bool,
+    },
+    Siri {
+        action: i32,
+    },
+    NavigationExit {
+        claim: bool,
+    },
+    IapMessage {
+        data: Vec<u8>,
+        envelope: IapEnvelope,
+    },
+    NightMode {
+        night: bool,
+    },
+    HidReport {
+        uid: i32,
+        report: Vec<u8>,
+    },
+    PeerReply {
+        timing: i32,
+        event: i32,
+        keep_alive: Option<i32>,
+        features: Vec<Value>,
+    },
+    StreamReply {
+        kind: i32,
+        port: i32,
+    },
+    StreamsReply {
+        streams: Vec<Value>,
+    },
+    HidDevice {
+        uid: i32,
+        name: Vec<u16>,
+        descriptor: Vec<u8>,
+        display: Vec<u16>,
+    },
+    Header {
+        sequence: i32,
+        size: i32,
+        stream: Option<i64>,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiRequest {
+    None,
+    Main,
+    Video,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Interpretation {
+    pub noisy: bool,
+    pub duck: Option<bool>,
+    pub ui: UiRequest,
+    pub navigation_entity: Option<i32>,
+}
+
+pub fn keep_alive_supported(value: &Value) -> bool {
+    value == &Value::Bool(true) || value == &long(1)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SiriAction {
+    Request,
+    Release,
+}
+
+pub fn siri_sequence() -> [SiriAction; 2] {
+    [SiriAction::Request, SiriAction::Release]
+}
+
+pub fn interpret(kind: &[u16], params: &Value) -> Interpretation {
+    let is = |name: &str| kind.iter().copied().eq(name.encode_utf16());
+    let noisy = ["modesChanged", "duckAudio", "unduckAudio", "suggestUI"]
+        .iter()
+        .any(|name| is(name));
+    let duck = if is("duckAudio") {
+        Some(true)
+    } else if is("unduckAudio") {
+        Some(false)
+    } else {
+        None
+    };
+    let ui = if !is("requestUI") {
+        UiRequest::None
+    } else if get(params, "url") == Some(&text("videoplayback:")) {
+        UiRequest::Video
+    } else {
+        UiRequest::Main
+    };
+    let to_int = |value: &Value| match value {
+        Value::Int32(n) => Some(*n),
+        Value::Int(n) => Some(*n as i64 as i32),
+        Value::Float(n) => Some(*n as i32),
+        Value::Double(n) => Some(*n as i32),
+        _ => None,
+    };
+    let entity = if is("modesChanged") {
+        get(params, "appStates")
+            .and_then(|value| {
+                if let Value::Array(values) = value {
+                    Some(values)
+                } else {
+                    None
+                }
+            })
+            .and_then(|values| {
+                values
+                    .iter()
+                    .find(|value| get(value, "appStateID").and_then(to_int) == Some(3))
+            })
+            .and_then(|value| get(value, "entity"))
+            .and_then(to_int)
+    } else {
+        None
+    };
+    Interpretation {
+        noisy,
+        duck,
+        ui,
+        navigation_entity: entity,
+    }
+}
+
+pub fn command(command: Command) -> Value {
     let params = |kind: &str, params| dict([("type", text(kind)), ("params", params)]);
-    Ok(match (operation, args) {
-        (0, [allowed]) => params(
+    match command {
+        Command::VideoPlaybackAllowed { allowed } => params(
             "setVideoPlaybackAllowed",
-            dict([("videoPlaybackAllowed", Value::Bool(boolean(allowed)?))]),
+            dict([("videoPlaybackAllowed", Value::Bool(allowed))]),
         ),
-        (1, [uuid]) => params("stopUI", dict([("uuid", Value::String(string(uuid)?))])),
-        (2, [uuid, url]) => params(
+        Command::StopUi { uuid } => params("stopUI", dict([("uuid", Value::String(uuid))])),
+        Command::ShowUi { uuid, url } => params(
             "showUI",
-            dict([
-                ("uuid", Value::String(string(uuid)?)),
-                ("url", Value::String(string(url)?)),
-            ]),
+            dict([("uuid", Value::String(uuid)), ("url", Value::String(url))]),
         ),
-        (3, [uuid]) => {
-            if matches!(uuid, Value::Null) {
+        Command::ForceKeyFrame { uuid } => {
+            if uuid.is_none() {
                 dict([("type", text("forceKeyFrame"))])
             } else {
                 params(
                     "forceKeyFrame",
-                    dict([("uuid", Value::String(string(uuid)?))]),
+                    dict([("uuid", Value::String(uuid.unwrap()))]),
                 )
             }
         }
-        (4, [zoom_in]) => params(
+        Command::MapZoom { zoom_in } => params(
             "changeMapZoomLevel",
             dict([
                 ("uuid", text("b7e6c5a0-2222-4000-8000-000000000002")),
-                ("zoomDirection", int(if boolean(zoom_in)? { 0 } else { 1 })),
+                ("zoomDirection", int(if zoom_in { 0 } else { 1 })),
             ]),
         ),
-        (5, [action]) => params("requestSiri", dict([("siriAction", int(integer(action)?))])),
-        (6, [claim]) => {
-            let claim = boolean(claim)?;
-            params(
-                "changeModes",
-                dict([
-                    (
-                        "appStates",
-                        array([dict([
-                            ("appStateID", int(3)),
-                            ("state", Value::Bool(claim)),
-                        ])]),
-                    ),
-                    (
-                        "reasonStr",
-                        text(if claim {
-                            "User requested navigation exit"
-                        } else {
-                            "Navigation exit arbitration complete"
-                        }),
-                    ),
-                ]),
-            )
-        }
-        (7, [data]) | (10, [data]) => {
-            if !matches!(data, Value::Data(_)) {
-                return Err("Invalid AirPlay command data");
-            }
-            if operation == 7 {
-                params("iAPSendMessage", dict([("data", data.clone())]))
-            } else {
-                dict([("params", dict([("data", data.clone())]))])
-            }
-        }
-        (8, [night]) => params(
-            "setNightMode",
-            dict([("nightMode", Value::Bool(boolean(night)?))]),
+        Command::Siri { action } => params("requestSiri", dict([("siriAction", int(action))])),
+        Command::NavigationExit { claim } => params(
+            "changeModes",
+            dict([
+                (
+                    "appStates",
+                    array([dict([
+                        ("appStateID", int(3)),
+                        ("state", Value::Bool(claim)),
+                    ])]),
+                ),
+                (
+                    "reasonStr",
+                    text(if claim {
+                        "User requested navigation exit"
+                    } else {
+                        "Navigation exit arbitration complete"
+                    }),
+                ),
+            ]),
         ),
-        (9, [uid, report]) => {
-            let uid = integer(uid)?;
-            if !matches!(report, Value::Data(_)) {
-                return Err("Invalid AirPlay HID report");
+        Command::IapMessage { data, envelope } => {
+            if envelope == IapEnvelope::Command {
+                params("iAPSendMessage", dict([("data", Value::Data(data))]))
+            } else {
+                dict([("params", dict([("data", Value::Data(data))]))])
             }
+        }
+        Command::NightMode { night } => {
+            params("setNightMode", dict([("nightMode", Value::Bool(night))]))
+        }
+        Command::HidReport { uid, report } => {
             let uid = hex_uid(uid);
             dict([
                 ("type", text("hidSendReport")),
                 ("uuid", text(&uid)),
-                ("hidReport", report.clone()),
+                ("hidReport", Value::Data(report)),
             ])
         }
-        (11, [timing, event, keep_alive, features]) => {
-            let mut response = dict([
-                ("timingPort", int(integer(timing)?)),
-                ("eventPort", int(integer(event)?)),
-            ]);
-            if let Some(port) = optional(keep_alive, integer)? {
+        Command::PeerReply {
+            timing,
+            event,
+            keep_alive,
+            features,
+        } => {
+            let mut response = dict([("timingPort", int(timing)), ("eventPort", int(event))]);
+            if let Some(port) = keep_alive {
                 put(&mut response, "keepAlivePort", int(port));
             }
-            put(
-                &mut response,
-                "enabledFeatures",
-                array(list(features)?.iter().cloned()),
-            );
+            put(&mut response, "enabledFeatures", array(features));
             response
         }
-        (12, [value]) => Value::Bool(value == &Value::Bool(true) || value == &long(1)),
-        (13, [kind, port]) => dict([
-            ("type", int(integer(kind)?)),
-            ("dataPort", int(integer(port)?)),
+        Command::StreamReply { kind, port } => dict([("type", int(kind)), ("dataPort", int(port))]),
+        Command::StreamsReply { streams } => dict([("streams", array(streams))]),
+        Command::HidDevice {
+            uid,
+            name,
+            descriptor,
+            display,
+        } => dict([
+            ("hidProductID", long(1)),
+            ("hidVendorID", long(2)),
+            ("hidCountryCode", long(0)),
+            ("uuid", text(&hex_uid(uid))),
+            ("name", Value::String(name)),
+            ("displayUUID", Value::String(display)),
+            ("hidDescriptor", Value::Data(descriptor)),
         ]),
-        (14, [streams]) => dict([("streams", array(list(streams)?.iter().cloned()))]),
-        (18, []) => array([int(2), int(3)]),
-        (15, [kind, params]) => {
-            let kind = string(kind)?;
-            let is = |name: &str| kind.iter().copied().eq(name.encode_utf16());
-            let noisy = ["modesChanged", "duckAudio", "unduckAudio", "suggestUI"]
-                .iter()
-                .any(|name| is(name));
-            let duck = if is("duckAudio") {
-                Value::Bool(true)
-            } else if is("unduckAudio") {
-                Value::Bool(false)
-            } else {
-                Value::Null
-            };
-            let ui = if !is("requestUI") {
-                0
-            } else if get(params, "url") == Some(&text("videoplayback:")) {
-                2
-            } else {
-                1
-            };
-            let to_int = |value: &Value| match value {
-                Value::Int32(n) => Some(*n),
-                Value::Int(n) => Some(*n as i64 as i32),
-                Value::Float(n) => Some(*n as i32),
-                Value::Double(n) => Some(*n as i32),
-                _ => None,
-            };
-            let entity = if is("modesChanged") {
-                get(params, "appStates")
-                    .and_then(|value| {
-                        if let Value::Array(values) = value {
-                            Some(values)
-                        } else {
-                            None
-                        }
-                    })
-                    .and_then(|values| {
-                        values
-                            .iter()
-                            .find(|value| get(value, "appStateID").and_then(to_int) == Some(3))
-                    })
-                    .and_then(|value| get(value, "entity"))
-                    .and_then(to_int)
-            } else {
-                None
-            };
-            array([
-                Value::Bool(noisy),
-                duck,
-                int(ui),
-                entity.map(int).unwrap_or(Value::Null),
-            ])
-        }
-        (16, [uid, name, descriptor, display]) => {
-            if !matches!(descriptor, Value::Data(_)) {
-                return Err("Invalid AirPlay HID descriptor");
-            }
-            dict([
-                ("hidProductID", long(1)),
-                ("hidVendorID", long(2)),
-                ("hidCountryCode", long(0)),
-                ("uuid", text(&hex_uid(integer(uid)?))),
-                ("name", Value::String(string(name)?)),
-                ("displayUUID", Value::String(string(display)?)),
-                ("hidDescriptor", descriptor.clone()),
-            ])
-        }
-        (17, [sequence, size, stream]) => {
-            let sequence = integer(sequence)?;
-            let size = integer(size)?;
-            let stream = optional(stream, |value| {
-                if let Value::Int(n) = value {
-                    Ok(*n as i64)
-                } else {
-                    Err("Invalid AirPlay stream id")
-                }
-            })?;
+        Command::Header {
+            sequence,
+            size,
+            stream,
+        } => {
             let mut headers = Vec::new();
             if let Some(stream) = stream {
                 headers.push(("X-Apple-StreamID".into(), stream.to_string()));
@@ -211,8 +279,7 @@ pub(crate) fn command(operation: i32, arguments: &Value) -> Result<Value> {
                 &headers,
             ))
         }
-        _ => return Err("Invalid AirPlay command operation"),
-    })
+    }
 }
 
 #[cfg(test)]
@@ -231,49 +298,37 @@ mod remote_stream_tests {
 mod command_interpretation_tests {
     use super::*;
 
-    fn args(kind: &str, params: Value) -> Value {
-        array([text(kind), params])
-    }
-
-    fn array_of(value: Value) -> Vec<Value> {
-        match value {
-            Value::Array(values) => values.into_iter().collect(),
-            other => panic!("expected an array, got {other:?}"),
-        }
-    }
-
     #[test]
     fn command_interprets_noise_duck_and_ui() {
-        // duckAudio → noisy=true, duck=true, ui=0
-        let a = array_of(command(15, &args("duckAudio", dict([]))).unwrap());
-        assert_eq!(a[0], Value::Bool(true));
-        assert_eq!(a[1], Value::Bool(true));
-        assert_eq!(a[2], int(0));
-
-        // unduckAudio → noisy=true, duck=false
-        let a = array_of(command(15, &args("unduckAudio", dict([]))).unwrap());
-        assert_eq!(a[1], Value::Bool(false));
-
-        // requestUI with a videoplayback url → ui=2
-        let a = array_of(
-            command(
-                15,
-                &args("requestUI", dict([("url", text("videoplayback:"))])),
-            )
-            .unwrap(),
+        let read =
+            |kind: &str, params| interpret(&kind.encode_utf16().collect::<Vec<_>>(), &params);
+        assert_eq!(
+            read("duckAudio", dict([])),
+            Interpretation {
+                noisy: true,
+                duck: Some(true),
+                ui: UiRequest::None,
+                navigation_entity: None,
+            }
         );
-        assert_eq!(a[2], int(2));
-
-        // requestUI with another url → ui=1
-        let a =
-            array_of(command(15, &args("requestUI", dict([("url", text("http://x"))]))).unwrap());
-        assert_eq!(a[2], int(1));
-
-        // a benign command → not noisy, no duck, no ui
-        let a = array_of(command(15, &args("volume", dict([]))).unwrap());
-        assert_eq!(a[0], Value::Bool(false));
-        assert_eq!(a[1], Value::Null);
-        assert_eq!(a[2], int(0));
+        assert_eq!(read("unduckAudio", dict([])).duck, Some(false));
+        assert_eq!(
+            read("requestUI", dict([("url", text("videoplayback:"))])).ui,
+            UiRequest::Video
+        );
+        assert_eq!(
+            read("requestUI", dict([("url", text("http://x"))])).ui,
+            UiRequest::Main
+        );
+        assert_eq!(
+            read("volume", dict([])),
+            Interpretation {
+                noisy: false,
+                duck: None,
+                ui: UiRequest::None,
+                navigation_entity: None,
+            }
+        );
     }
 
     #[test]
@@ -285,7 +340,10 @@ mod command_interpretation_tests {
                 dict([("appStateID", int(3)), ("entity", int(42))]),
             ]),
         )]);
-        let a = array_of(command(15, &args("modesChanged", params)).unwrap());
-        assert_eq!(a[3], int(42));
+        assert_eq!(
+            interpret(&"modesChanged".encode_utf16().collect::<Vec<_>>(), &params)
+                .navigation_entity,
+            Some(42)
+        );
     }
 }

@@ -90,33 +90,54 @@ mod tests {
     }
 }
 
-/// Returns an error category and input index; the host formats its original UTF-16 field names.
-pub fn validate_builder(ids: &[i32], kinds: &[i32], specs: &[[i32; 3]]) -> Option<[i32; 2]> {
+/// One builder entry; `kind` is the existing iAP2 wire type number.
+pub struct Field {
+    pub id: i32,
+    pub kind: i32,
+}
+
+pub struct FieldSpec {
+    pub id: i32,
+    /// None accepts any wire kind (the opaque descriptor).
+    pub kind: Option<i32>,
+    pub required: bool,
+    pub repeated: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum SchemaError {
+    UnknownField { entry_index: usize },
+    TypeMismatch { entry_index: usize },
+    RepeatedField { entry_index: usize },
+    MissingRequired { spec_index: usize },
+}
+
+/// The host formats its original UTF-16 field names using the named error index.
+pub fn validate_builder(fields: &[Field], specs: &[FieldSpec]) -> Option<SchemaError> {
     use std::collections::HashMap;
     let mut by_id = HashMap::new();
     let mut counts = HashMap::<i32, usize>::new();
     for (index, spec) in specs.iter().enumerate() {
-        by_id.insert(spec[0], index);
+        by_id.insert(spec.id, index);
     }
-    for id in ids {
-        *counts.entry(*id).or_default() += 1;
+    for field in fields {
+        *counts.entry(field.id).or_default() += 1;
     }
-    for (index, id) in ids.iter().enumerate() {
-        let Some(&spec_index) = by_id.get(id) else {
-            return Some([0, index as i32]);
+    for (index, field) in fields.iter().enumerate() {
+        let Some(&spec_index) = by_id.get(&field.id) else {
+            return Some(SchemaError::UnknownField { entry_index: index });
         };
-        let spec = specs[spec_index];
-        // Iap2WireType.OPAQUE is the final descriptor, index 13; every other type is exact.
-        if spec[1] != 13 && spec[1] != kinds[index] {
-            return Some([1, index as i32]);
+        let spec = &specs[spec_index];
+        if spec.kind.is_some_and(|kind| kind != field.kind) {
+            return Some(SchemaError::TypeMismatch { entry_index: index });
         }
-        if spec[2] & 2 == 0 && counts[id] > 1 {
-            return Some([2, index as i32]);
+        if !spec.repeated && counts[&field.id] > 1 {
+            return Some(SchemaError::RepeatedField { entry_index: index });
         }
     }
     for (index, spec) in specs.iter().enumerate() {
-        if spec[2] & 1 != 0 && !counts.contains_key(&spec[0]) {
-            return Some([3, index as i32]);
+        if spec.required && !counts.contains_key(&spec.id) {
+            return Some(SchemaError::MissingRequired { spec_index: index });
         }
     }
     None
@@ -124,16 +145,73 @@ pub fn validate_builder(ids: &[i32], kinds: &[i32], specs: &[[i32; 3]]) -> Optio
 
 #[cfg(test)]
 mod builder_contracts {
-    use super::validate_builder;
+    use super::*;
 
     #[test]
     fn schema_uses_last_descriptor_and_preserves_entry_before_required_error_order() {
-        let specs = [[1, 1, 1], [2, 13, 2]];
-        assert_eq!(validate_builder(&[2, 2, 1], &[11, 4, 1], &specs), None);
-        assert_eq!(validate_builder(&[9], &[1], &specs), Some([0, 0]));
-        assert_eq!(validate_builder(&[1], &[2], &specs), Some([1, 0]));
-        assert_eq!(validate_builder(&[1, 1], &[1, 2], &specs), Some([2, 0]));
-        assert_eq!(validate_builder(&[], &[], &specs), Some([3, 0]));
-        assert_eq!(validate_builder(&[1], &[3], &[[1, 1, 1], [1, 3, 2]]), None);
+        let specs = [
+            FieldSpec {
+                id: 1,
+                kind: Some(1),
+                required: true,
+                repeated: false,
+            },
+            FieldSpec {
+                id: 2,
+                kind: None,
+                required: false,
+                repeated: true,
+            },
+        ];
+        assert_eq!(
+            validate_builder(
+                &[
+                    Field { id: 2, kind: 11 },
+                    Field { id: 2, kind: 4 },
+                    Field { id: 1, kind: 1 }
+                ],
+                &specs
+            ),
+            None
+        );
+        assert_eq!(
+            validate_builder(&[Field { id: 9, kind: 1 }], &specs),
+            Some(SchemaError::UnknownField { entry_index: 0 })
+        );
+        assert_eq!(
+            validate_builder(&[Field { id: 1, kind: 2 }], &specs),
+            Some(SchemaError::TypeMismatch { entry_index: 0 })
+        );
+        assert_eq!(
+            validate_builder(
+                &[Field { id: 1, kind: 1 }, Field { id: 1, kind: 2 }],
+                &specs
+            ),
+            Some(SchemaError::RepeatedField { entry_index: 0 })
+        );
+        assert_eq!(
+            validate_builder(&[], &specs),
+            Some(SchemaError::MissingRequired { spec_index: 0 })
+        );
+        assert_eq!(
+            validate_builder(
+                &[Field { id: 1, kind: 3 }],
+                &[
+                    FieldSpec {
+                        id: 1,
+                        kind: Some(1),
+                        required: true,
+                        repeated: false
+                    },
+                    FieldSpec {
+                        id: 1,
+                        kind: Some(3),
+                        required: false,
+                        repeated: true
+                    }
+                ]
+            ),
+            None
+        );
     }
 }

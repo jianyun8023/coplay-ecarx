@@ -124,10 +124,10 @@ fn complete_handshake_authenticates_both_sides_and_crosses_control_keys() {
     assert_eq!(owner.controller_id.as_deref(), Some(id.as_slice()));
     assert_eq!(
         owner.keys,
-        Some((
-            hkdf32(&shared, b"Control-Salt", b"Control-Write-Encryption-Key"),
-            hkdf32(&shared, b"Control-Salt", b"Control-Read-Encryption-Key")
-        ))
+        Some(ControlKeys {
+            read: hkdf32(&shared, b"Control-Salt", b"Control-Write-Encryption-Key"),
+            write: hkdf32(&shared, b"Control-Salt", b"Control-Read-Encryption-Key"),
+        })
     );
 }
 
@@ -487,9 +487,9 @@ fn external_complete_transcript_matches_byte_for_byte_and_derives_control_keys()
     );
     assert_eq!(
         owner.keys,
-        Some((
-            arr32(&fixture["control_read_key"]),
-            arr32(&fixture["control_write_key"])
-        ))
+        Some(ControlKeys {
+            read: arr32(&fixture["control_read_key"]),
+            write: arr32(&fixture["control_write_key"]),
+        })
     );
 }

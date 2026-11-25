@@ -65,7 +65,6 @@ pub struct Config {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[repr(i32)]
 pub enum State {
     Idle,
     Detecting,
@@ -79,7 +78,59 @@ pub enum Event {
     Control(Vec<u8>),
     Session(u8, Vec<u8>),
     Writable(bool),
-    Dead(Option<String>),
+    Dead(Option<LinkFailure>),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum SendError {
+    InvalidSession,
+    PayloadTooLarge,
+    PeerLimit { maximum: u16 },
+}
+
+impl std::fmt::Display for SendError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidSession => f.write_str("iAP2 session id must fit in one byte"),
+            Self::PayloadTooLarge => f.write_str("iAP2 session payload exceeds 65525 bytes"),
+            Self::PeerLimit { maximum } => {
+                write!(f, "iAP2 session payload exceeds peer maxLength {maximum}")
+            }
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum LinkFailure {
+    InboundLimit,
+    MissingMarker,
+    PeerReset,
+    PeerPendingLimit,
+    Unacknowledged { sequence: u8 },
+    OutOfOrderLimit,
+    OutboundLimit,
+    OutputLimit,
+    EventLimit,
+}
+
+impl std::fmt::Display for LinkFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InboundLimit => write!(f, "iAP2 inbound frame exceeds {MAX_FRAME} bytes"),
+            Self::MissingMarker => f.write_str("iAP2 marker was not received"),
+            Self::PeerReset => f.write_str("peer sent iAP2 reset"),
+            Self::PeerPendingLimit => {
+                f.write_str("peer iAP2 maxLength cannot carry pending control packets")
+            }
+            Self::Unacknowledged { sequence } => {
+                write!(f, "iAP2 packet {sequence} was not acknowledged")
+            }
+            Self::OutOfOrderLimit => f.write_str("iAP2 out-of-order packet limit exceeded"),
+            Self::OutboundLimit => f.write_str("iAP2 outbound queue limit exceeded"),
+            Self::OutputLimit => f.write_str("iAP2 pending output limit exceeded"),
+            Self::EventLimit => f.write_str("iAP2 pending event limit exceeded"),
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -102,9 +153,9 @@ struct FrameHeader {
 
 pub struct Engine {
     config: Config,
-    pub state: State,
-    pub writable: bool,
-    pub peer: Synchronization,
+    state: State,
+    writable: bool,
+    peer: Synchronization,
     received_sync: bool,
     sent_sequence: u8,
     sent_acknowledged: Option<u8>,
@@ -114,8 +165,8 @@ pub struct Engine {
     unacknowledged: Vec<Packet>,
     queued: VecDeque<Packet>,
     out_of_order: Vec<Packet>,
-    pub events: VecDeque<Event>,
-    pub output: Vec<u8>,
+    events: VecDeque<Event>,
+    output: Vec<u8>,
     receive: VecDeque<u8>,
     awaiting_payload: Option<FrameHeader>,
     // Marker, synchronization, delayed acknowledgement, retransmission; priority is contractual.
@@ -149,6 +200,25 @@ impl Engine {
             awaiting_payload: None,
             deadlines: [None; 4],
         }
+    }
+
+    pub fn state(&self) -> State {
+        self.state
+    }
+    pub fn writable(&self) -> bool {
+        self.writable
+    }
+    pub fn synchronization(&self) -> &Synchronization {
+        &self.peer
+    }
+    pub fn take_output(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.output)
+    }
+    pub fn poll_event(&mut self) -> Option<Event> {
+        self.events.pop_front()
+    }
+    pub fn end(&mut self) {
+        self.die(None);
     }
 
     fn local(config: &Config) -> Synchronization {
@@ -188,9 +258,7 @@ impl Engine {
             let room = MAX_FRAME - self.receive.len();
             if room == 0 {
                 if !self.parse(now) {
-                    self.die(Some(format!(
-                        "iAP2 inbound frame exceeds {MAX_FRAME} bytes"
-                    )));
+                    self.die(Some(LinkFailure::InboundLimit));
                     return;
                 }
                 continue;
@@ -238,18 +306,17 @@ impl Engine {
         }
     }
 
-    pub fn send_session(&mut self, session: i32, bytes: &[u8], now: i64) -> Result<(), String> {
+    pub fn send_session(&mut self, session: i32, bytes: &[u8], now: i64) -> Result<(), SendError> {
         if !(0..=255).contains(&session) {
-            return Err("iAP2 session id must fit in one byte".into());
+            return Err(SendError::InvalidSession);
         }
         if bytes.len() > MAX_FRAME - HEADER - 1 {
-            return Err("iAP2 session payload exceeds 65525 bytes".into());
+            return Err(SendError::PayloadTooLarge);
         }
         if (self.received_sync || self.state == State::Normal) && !self.accepts(bytes.len()) {
-            return Err(format!(
-                "iAP2 session payload exceeds peer maxLength {}",
-                self.peer.length
-            ));
+            return Err(SendError::PeerLimit {
+                maximum: self.peer.length,
+            });
         }
         self.send_packet(
             Packet {
@@ -279,7 +346,7 @@ impl Engine {
                 .copied()
                 .eq(MARKER.iter().copied())
             {
-                self.die(Some("iAP2 marker was not received".into()));
+                self.die(Some(LinkFailure::MissingMarker));
                 return false;
             }
             self.receive.drain(..MARKER.len());
@@ -340,7 +407,7 @@ impl Engine {
 
     fn process(&mut self, header: FrameHeader, payload: Option<Vec<u8>>, now: i64) {
         if header.control & RESET != 0 {
-            self.die(Some("peer sent iAP2 reset".into()));
+            self.die(Some(LinkFailure::PeerReset));
             return;
         }
         if header.control & SYN != 0 && self.state == State::Negotiating {
@@ -394,9 +461,7 @@ impl Engine {
                 || !self.accepts(0)
                 || self.queued.iter().any(|p| !self.accepts(p.payload.len()))
             {
-                self.die(Some(
-                    "peer iAP2 maxLength cannot carry pending control packets".into(),
-                ));
+                self.die(Some(LinkFailure::PeerPendingLimit));
                 return;
             }
             self.state = State::Normal;
@@ -434,7 +499,7 @@ impl Engine {
             packet.retransmissions = packet.retransmissions.wrapping_add(1);
             if packet.retransmissions == self.peer.retransmissions as i32 {
                 let sequence = packet.sequence;
-                self.die(Some(format!("iAP2 packet {sequence} was not acknowledged")));
+                self.die(Some(LinkFailure::Unacknowledged { sequence }));
                 return;
             }
             let packet = packet.clone();
@@ -458,7 +523,7 @@ impl Engine {
             return;
         }
         if self.out_of_order.len() >= self.config.out_of_order_packets {
-            self.die(Some("iAP2 out-of-order packet limit exceeded".into()));
+            self.die(Some(LinkFailure::OutOfOrderLimit));
             return;
         }
         let sequence = packet.sequence;
@@ -510,7 +575,7 @@ impl Engine {
             || distance(self.sent_sequence, self.sent_acknowledged) > self.peer.outgoing as i32
         {
             if self.queued.len() >= self.config.queued_packets {
-                self.die(Some("iAP2 outbound queue limit exceeded".into()));
+                self.die(Some(LinkFailure::OutboundLimit));
             } else {
                 self.queued.push_back(packet);
                 self.set_writable(false);
@@ -556,7 +621,7 @@ impl Engine {
         packet.retransmissions = packet.retransmissions.wrapping_add(1);
         if packet.retransmissions == self.peer.retransmissions as i32 {
             let sequence = packet.sequence;
-            self.die(Some(format!("iAP2 packet {sequence} was not acknowledged")));
+            self.die(Some(LinkFailure::Unacknowledged { sequence }));
             return;
         }
         let packet = packet.clone();
@@ -608,7 +673,7 @@ impl Engine {
         self.enqueue(Event::Writable(value));
     }
 
-    pub fn die(&mut self, reason: Option<String>) {
+    fn die(&mut self, reason: Option<LinkFailure>) {
         if self.state == State::Dead {
             return;
         }
@@ -625,7 +690,7 @@ impl Engine {
             return false;
         }
         if bytes.len() > self.config.output_bytes - self.output.len() {
-            self.die(Some("iAP2 pending output limit exceeded".into()));
+            self.die(Some(LinkFailure::OutputLimit));
             return false;
         }
         self.output.extend_from_slice(bytes);
@@ -637,7 +702,7 @@ impl Engine {
             return;
         }
         if self.events.len() >= self.config.events {
-            self.die(Some("iAP2 pending event limit exceeded".into()));
+            self.die(Some(LinkFailure::EventLimit));
             return;
         }
         self.events.push_back(event);
@@ -750,9 +815,9 @@ mod tests {
         assert_eq!(engine.state, State::Dead);
         assert_eq!(
             engine.events.pop_front(),
-            Some(Event::Dead(Some(
-                "iAP2 packet 100 was not acknowledged".into()
-            )))
+            Some(Event::Dead(Some(LinkFailure::Unacknowledged {
+                sequence: 100
+            })))
         );
         assert_eq!(engine.next_deadline(), None);
         engine.die(None);
@@ -768,21 +833,28 @@ mod tests {
         engine.send_session(10, &[2], 0).unwrap();
         assert_eq!(
             engine.events.pop_back(),
-            Some(Event::Dead(Some(
-                "iAP2 outbound queue limit exceeded".into()
-            )))
+            Some(Event::Dead(Some(LinkFailure::OutboundLimit)))
         );
         let mut engine = established(1);
         assert_eq!(
-            engine.send_session(-1, &vec![0; 65526], 0).unwrap_err(),
+            engine
+                .send_session(-1, &vec![0; 65526], 0)
+                .unwrap_err()
+                .to_string(),
             "iAP2 session id must fit in one byte"
         );
         assert_eq!(
-            engine.send_session(10, &vec![0; 65526], 0).unwrap_err(),
+            engine
+                .send_session(10, &vec![0; 65526], 0)
+                .unwrap_err()
+                .to_string(),
             "iAP2 session payload exceeds 65525 bytes"
         );
         assert_eq!(
-            engine.send_session(10, &vec![0; 4087], 0).unwrap_err(),
+            engine
+                .send_session(10, &vec![0; 4087], 0)
+                .unwrap_err()
+                .to_string(),
             "iAP2 session payload exceeds peer maxLength 4096"
         );
         let mut limits = config();
@@ -791,9 +863,7 @@ mod tests {
         engine.start(true, 0);
         assert_eq!(
             engine.events.pop_front(),
-            Some(Event::Dead(Some(
-                "iAP2 pending output limit exceeded".into()
-            )))
+            Some(Event::Dead(Some(LinkFailure::OutputLimit)))
         );
         assert!(engine.output.is_empty());
     }
@@ -810,7 +880,7 @@ mod tests {
         detecting.feed(&[0; 6], 1011);
         assert_eq!(
             detecting.events.pop_front(),
-            Some(Event::Dead(Some("iAP2 marker was not received".into())))
+            Some(Event::Dead(Some(LinkFailure::MissingMarker)))
         );
         let mut engine = established(1);
         let mut bad = wire(ACK, 2, 99, 10, &[1]);
@@ -820,7 +890,7 @@ mod tests {
         engine.feed(&wire(RESET, 2, 99, 0, &[]), 3);
         assert_eq!(
             engine.events.pop_front(),
-            Some(Event::Dead(Some("peer sent iAP2 reset".into())))
+            Some(Event::Dead(Some(LinkFailure::PeerReset)))
         );
         engine.feed(&[0; 100], 4);
         assert_eq!(engine.state, State::Dead);

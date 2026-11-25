@@ -1,6 +1,27 @@
-use crate::protocols::iap2_file_transfer::{Receiver, WORDS};
+use crate::protocols::iap2_file_transfer::{
+    Append, Completion, PendingTransfer, Receiver, TransferSnapshot,
+};
 use jni_sys::{jbyteArray, jclass, jint, jintArray, jobject, jobjectArray, JNIEnv};
 use std::ptr::null_mut;
+
+const WORDS: usize = 18;
+
+fn transfer_words(receiver: &Receiver) -> [i32; WORDS] {
+    let state = receiver.snapshot();
+    let mut words = [0; WORDS];
+    words[0] = state.maximum as i32;
+    words[1] = state.pending.len() as i32;
+    for (index, entry) in state.pending.iter().enumerate() {
+        let start = 2 + index * 4;
+        words[start..start + 4].copy_from_slice(&[
+            entry.id as i32,
+            entry.expected as i32,
+            entry.written as i32,
+            entry.slot as i32,
+        ]);
+    }
+    words
+}
 
 struct Env(*mut JNIEnv);
 impl Env {
@@ -52,7 +73,23 @@ impl Env {
         let mut words = [0; WORDS];
         ((**self.0).GetIntArrayRegion.unwrap())(self.0, a, 0, WORDS as i32, words.as_mut_ptr());
         self.ok()?;
-        Some((a, Receiver::decode(&words)))
+        Some((
+            a,
+            Receiver::restore(TransferSnapshot {
+                maximum: words[0] as usize,
+                pending: (0..words[1] as usize)
+                    .map(|index| {
+                        let at = 2 + index * 4;
+                        PendingTransfer {
+                            id: words[at] as u8,
+                            expected: words[at + 1] as usize,
+                            written: words[at + 2] as usize,
+                            slot: words[at + 3] as usize,
+                        }
+                    })
+                    .collect(),
+            }),
+        ))
     }
     unsafe fn save(&self, a: jintArray, receiver: &Receiver) -> Option<()> {
         ((**self.0).SetIntArrayRegion.unwrap())(
@@ -60,7 +97,7 @@ impl Env {
             a,
             0,
             WORDS as i32,
-            receiver.encode().as_ptr(),
+            transfer_words(receiver).as_ptr(),
         );
         self.ok()
     }
@@ -82,11 +119,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2FileTr
 ) -> jobjectArray {
     export(env, |e| {
         let a = e.array(5, false)?;
-        let receiver = Receiver {
-            maximum: maximum as usize,
-            entries: Vec::new(),
-        };
-        e.set(a, 0, e.ints(&receiver.encode())?)?;
+        let receiver = Receiver::new(maximum as usize);
+        e.set(a, 0, e.ints(&transfer_words(&receiver))?)?;
         Some(a)
     })
 }
@@ -98,7 +132,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2FileTr
 ) {
     export(env, |e| {
         let (a, mut receiver) = e.read(state)?;
-        receiver.entries.clear();
+        receiver.clear();
         for slot in 1..=4 {
             e.set(state, slot, null_mut())?;
         }
@@ -130,10 +164,17 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2FileTr
         // Capture a completing buffer before removing its state reference. Only native code can
         // address these slots; the returned bytes are no longer modified by this receiver.
         let completed = match outcome.completed {
-            Some((_, Some(slot))) => e.item(state, slot + 1)?,
+            Some(Completion {
+                slot: Some(slot), ..
+            }) => e.item(state, slot + 1)?,
             _ => null_mut(),
         };
-        if let Some((slot, offset, count)) = outcome.append {
+        if let Some(Append {
+            slot,
+            offset,
+            count,
+        }) = outcome.append
+        {
             if count != 0 {
                 let target = e.item(state, slot + 1)?;
                 let mut bytes = vec![0u8; count];
@@ -158,15 +199,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2FileTr
         for slot in outcome.retired {
             e.set(state, slot + 1, null_mut())?;
         }
-        if let Some((slot, size)) = outcome.allocate {
+        if let Some(allocation) = outcome.allocate {
+            let slot = allocation.slot();
+            let size = allocation.capacity();
             // Old Setup first removes/retires its prior ID, then allocates the new payload. A JVM
             // allocation failure must not resurrect that old pending transfer.
-            let entry = receiver.entries.pop().unwrap();
             e.save(words, &receiver)?;
             let bytes = ((**env).NewByteArray.unwrap())(env, size as i32);
             e.ok()?;
             e.set(state, slot + 1, bytes)?;
-            receiver.entries.push(entry);
+            receiver.allocated(allocation);
         }
         e.save(words, &receiver)?;
         let replies = e.array(outcome.replies.len(), true)?;
@@ -180,9 +222,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2FileTr
         e.set(
             out,
             1,
-            e.ints(&[outcome.completed.map(|(id, _)| id as i32).unwrap_or(-1)])?,
+            e.ints(&[outcome
+                .completed
+                .map(|completed| completed.id as i32)
+                .unwrap_or(-1)])?,
         )?;
-        if let Some((_, slot)) = outcome.completed {
+        if let Some(Completion { slot, .. }) = outcome.completed {
             e.set(
                 out,
                 2,

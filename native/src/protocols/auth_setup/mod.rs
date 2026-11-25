@@ -56,7 +56,7 @@ fn aes_ctr(key: &[u8; 16], iv: &[u8; 16], mut value: Vec<u8>) -> Vec<u8> {
     value
 }
 impl Sap {
-    pub(crate) fn start(random: SecureRandom<'_>, body: &[u8]) -> Result<Start, Error> {
+    pub fn start(random: SecureRandom<'_>, body: &[u8]) -> Result<Start, Error> {
         if body.len() != 33 || body[0] != 1 {
             return Ok(Start::Ignored);
         }

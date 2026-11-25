@@ -3,64 +3,91 @@
 //! its link emits raw session-12 FileTransfer events. No receiver or golden transcript is copied.
 
 const MAX_PENDING: usize = 4;
-pub(crate) const WORDS: usize = 2 + MAX_PENDING * 4;
-pub(crate) struct Entry {
-    id: u8,
-    expected: usize,
-    written: usize,
-    slot: usize,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PendingTransfer {
+    pub id: u8,
+    pub expected: usize,
+    pub written: usize,
+    pub slot: usize,
 }
-pub(crate) struct Receiver {
-    pub(crate) maximum: usize,
-    pub(crate) entries: Vec<Entry>,
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TransferSnapshot {
+    pub maximum: usize,
+    pub pending: Vec<PendingTransfer>,
 }
+
+pub struct Receiver {
+    maximum: usize,
+    entries: Vec<PendingTransfer>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Completion {
+    pub id: u8,
+    pub slot: Option<usize>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Append {
+    pub slot: usize,
+    pub offset: usize,
+    pub count: usize,
+}
+
+/// A pending allocation is committed only after the platform buffer exists.
+pub struct Allocation {
+    entry: PendingTransfer,
+}
+impl Allocation {
+    pub fn slot(&self) -> usize {
+        self.entry.slot
+    }
+    pub fn capacity(&self) -> usize {
+        self.entry.expected
+    }
+}
+
 #[derive(Default)]
-pub(crate) struct Outcome {
-    pub(crate) replies: Vec<[u8; 2]>,
-    // None means no UI update; Some(id,None) clears artwork; Some(id,slot) transfers a buffer.
-    pub(crate) completed: Option<(u8, Option<usize>)>,
-    pub(crate) retired: Vec<usize>,
-    pub(crate) allocate: Option<(usize, usize)>,
-    pub(crate) append: Option<(usize, usize, usize)>,
+pub struct Outcome {
+    pub replies: Vec<[u8; 2]>,
+    pub completed: Option<Completion>,
+    pub retired: Vec<usize>,
+    pub allocate: Option<Allocation>,
+    pub append: Option<Append>,
 }
+
 impl Receiver {
-    pub(crate) fn decode(words: &[i32]) -> Self {
+    pub fn new(maximum: usize) -> Self {
         Self {
-            maximum: words[0] as usize,
-            entries: (0..words[1] as usize)
-                .map(|i| {
-                    let p = 2 + i * 4;
-                    Entry {
-                        id: words[p] as u8,
-                        expected: words[p + 1] as usize,
-                        written: words[p + 2] as usize,
-                        slot: words[p + 3] as usize,
-                    }
-                })
-                .collect(),
+            maximum,
+            entries: Vec::new(),
         }
     }
-    pub(crate) fn encode(&self) -> [i32; WORDS] {
-        let mut words = [0; WORDS];
-        words[0] = self.maximum as i32;
-        words[1] = self.entries.len() as i32;
-        for (i, e) in self.entries.iter().enumerate() {
-            let p = 2 + i * 4;
-            words[p..p + 4].copy_from_slice(&[
-                e.id as i32,
-                e.expected as i32,
-                e.written as i32,
-                e.slot as i32,
-            ]);
+    pub fn restore(state: TransferSnapshot) -> Self {
+        Self {
+            maximum: state.maximum,
+            entries: state.pending,
         }
-        words
     }
-    fn remove(&mut self, index: usize, out: &mut Outcome) -> Entry {
+    pub fn snapshot(&self) -> TransferSnapshot {
+        TransferSnapshot {
+            maximum: self.maximum,
+            pending: self.entries.clone(),
+        }
+    }
+    pub fn clear(&mut self) {
+        self.entries.clear();
+    }
+    pub fn allocated(&mut self, allocation: Allocation) {
+        self.entries.push(allocation.entry);
+    }
+    fn remove(&mut self, index: usize, out: &mut Outcome) -> PendingTransfer {
         let entry = self.entries.remove(index);
         out.retired.push(entry.slot);
         entry
     }
-    pub(crate) fn accept(&mut self, header: &[u8], length: usize) -> Outcome {
+    pub fn accept(&mut self, header: &[u8], length: usize) -> Outcome {
         let mut out = Outcome::default();
         if length < 2 {
             return out;
@@ -85,13 +112,13 @@ impl Receiver {
                 }
                 if size > self.maximum as u64 {
                     out.replies.push([id, 2]);
-                    out.completed = Some((id, None));
+                    out.completed = Some(Completion { id, slot: None });
                     return out;
                 }
                 out.replies.push([id, 1]);
                 if size == 0 {
                     out.replies.push([id, 5]);
-                    out.completed = Some((id, None));
+                    out.completed = Some(Completion { id, slot: None });
                     return out;
                 }
                 if self.entries.len() == MAX_PENDING {
@@ -100,13 +127,14 @@ impl Receiver {
                 let slot = (0..MAX_PENDING)
                     .find(|s| self.entries.iter().all(|e| e.slot != *s))
                     .unwrap();
-                self.entries.push(Entry {
-                    id,
-                    expected: size as usize,
-                    written: 0,
-                    slot,
+                out.allocate = Some(Allocation {
+                    entry: PendingTransfer {
+                        id,
+                        expected: size as usize,
+                        written: 0,
+                        slot,
+                    },
                 });
-                out.allocate = Some((slot, size as usize));
             }
             0 => {
                 let index = match index {
@@ -118,10 +146,14 @@ impl Receiver {
                 if count > e.expected - e.written {
                     self.remove(index, &mut out);
                     out.replies.push([id, 2]);
-                    out.completed = Some((id, None));
+                    out.completed = Some(Completion { id, slot: None });
                     return out;
                 }
-                out.append = Some((e.slot, e.written, count));
+                out.append = Some(Append {
+                    slot: e.slot,
+                    offset: e.written,
+                    count,
+                });
                 e.written += count;
                 if flags & 0x40 == 0 && e.written < e.expected {
                     return out;
@@ -129,16 +161,19 @@ impl Receiver {
                 let e = self.remove(index, &mut out);
                 if e.written == e.expected {
                     out.replies.push([id, 5]);
-                    out.completed = Some((id, Some(e.slot)));
+                    out.completed = Some(Completion {
+                        id,
+                        slot: Some(e.slot),
+                    });
                 } else {
                     out.replies.push([id, 2]);
-                    out.completed = Some((id, None));
+                    out.completed = Some(Completion { id, slot: None });
                 }
             }
             2 => {
                 if let Some(i) = index {
                     self.remove(i, &mut out);
-                    out.completed = Some((id, None));
+                    out.completed = Some(Completion { id, slot: None });
                 }
             }
             _ => {}

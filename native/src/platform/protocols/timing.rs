@@ -1,7 +1,9 @@
 //! NtpClock serializes this single opaque value under its existing clock monitor.
-use crate::protocols::timing::{action, TimingClock, PACKET_BYTES, WORDS};
+use crate::protocols::timing::{action, TimingAction, TimingClock, TimingSnapshot, PACKET_BYTES};
 use jni_sys::{jboolean, jbyteArray, jclass, jint, jlong, jlongArray, JNIEnv};
 use std::ptr::null_mut;
+
+const WORDS: usize = 17;
 
 unsafe fn invalid(env: *mut JNIEnv) {
     let f = &**env;
@@ -25,7 +27,26 @@ unsafe fn clock(env: *mut JNIEnv, token: jlongArray) -> Option<TimingClock> {
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         return None;
     }
-    let result = TimingClock::from_token(words);
+    let result = (|| {
+        if !(0..=1).contains(&words[15]) || !(0..=1).contains(&words[16]) {
+            return None;
+        }
+        let mut delays = [0.0; 8];
+        for (delay, word) in delays.iter_mut().zip(&words[1..9]) {
+            *delay = f64::from_bits(*word as u64);
+        }
+        TimingClock::restore(TimingSnapshot {
+            offset_ns: words[0],
+            delays,
+            delay_index: usize::try_from(words[9]).ok()?,
+            pick_left: u32::try_from(words[10]).ok()?,
+            pick_rtt: f64::from_bits(words[11] as u64),
+            pick_offset: f64::from_bits(words[12] as u64),
+            pending: (words[15] != 0)
+                .then_some(((words[13] as i128) << 64) | words[14] as u64 as i128),
+            synced: words[16] != 0,
+        })
+    })();
     if result.is_none() {
         invalid(env);
     }
@@ -33,7 +54,23 @@ unsafe fn clock(env: *mut JNIEnv, token: jlongArray) -> Option<TimingClock> {
 }
 
 unsafe fn save(env: *mut JNIEnv, token: jlongArray, clock: &TimingClock) {
-    ((**env).SetLongArrayRegion.unwrap())(env, token, 0, WORDS as jint, clock.token().as_ptr());
+    let state = clock.snapshot();
+    let mut words = [0; WORDS];
+    words[0] = state.offset_ns;
+    for (word, delay) in words[1..9].iter_mut().zip(state.delays) {
+        *word = delay.to_bits() as i64;
+    }
+    words[9] = state.delay_index as i64;
+    words[10] = i64::from(state.pick_left);
+    words[11] = state.pick_rtt.to_bits() as i64;
+    words[12] = state.pick_offset.to_bits() as i64;
+    if let Some(pending) = state.pending {
+        words[13] = (pending >> 64) as i64;
+        words[14] = pending as i64;
+        words[15] = 1;
+    }
+    words[16] = i64::from(state.synced);
+    ((**env).SetLongArrayRegion.unwrap())(env, token, 0, WORDS as jint, words.as_ptr());
 }
 
 unsafe fn packet(env: *mut JNIEnv, message: jbyteArray) -> Option<[u8; PACKET_BYTES]> {
@@ -125,7 +162,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeNtpTiming_ac
     from_peer: jboolean,
 ) -> jint {
     packet(env, message)
-        .map(|message| action(&message, from_peer != 0))
+        .map(|message| match action(&message, from_peer != 0) {
+            TimingAction::Ignore => 0,
+            TimingAction::Reply => 1,
+            TimingAction::Sample => 2,
+        })
         .unwrap_or(0)
 }
 

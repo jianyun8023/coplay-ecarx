@@ -1,6 +1,8 @@
 // ---- JNI boundary: `run.jianyun.coplay.iap2.wire.NativeIap2Body` ----
 
-use crate::protocols::iap2_body::{encode_parameter_list, parse_parameter_list, validate_builder};
+use crate::protocols::iap2_body::{
+    encode_parameter_list, parse_parameter_list, validate_builder, Field, FieldSpec, SchemaError,
+};
 use jni_sys::{jbyteArray, jclass, jint, jintArray, jobjectArray, jvalue, JNIEnv};
 use std::ptr::null_mut;
 
@@ -71,12 +73,28 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_iap2_wire_NativeIap2Body_v
         );
         return null_mut();
     }
-    let specs: Vec<[i32; 3]> = arrays[2]
+    let specs: Vec<FieldSpec> = arrays[2]
         .chunks_exact(3)
-        .map(|v| [v[0], v[1], v[2]])
+        .map(|v| FieldSpec {
+            id: v[0],
+            kind: (v[1] != 13).then_some(v[1]),
+            required: v[2] & 1 != 0,
+            repeated: v[2] & 2 != 0,
+        })
         .collect();
-    let Some(error) = validate_builder(&arrays[0], &arrays[1], &specs) else {
+    let fields: Vec<_> = arrays[0]
+        .iter()
+        .zip(&arrays[1])
+        .map(|(&id, &kind)| Field { id, kind })
+        .collect();
+    let Some(error) = validate_builder(&fields, &specs) else {
         return null_mut();
+    };
+    let error = match error {
+        SchemaError::UnknownField { entry_index } => [0, entry_index as jint],
+        SchemaError::TypeMismatch { entry_index } => [1, entry_index as jint],
+        SchemaError::RepeatedField { entry_index } => [2, entry_index as jint],
+        SchemaError::MissingRequired { spec_index } => [3, spec_index as jint],
     };
     let result = (f.NewIntArray.unwrap())(env, 2);
     if !result.is_null() {

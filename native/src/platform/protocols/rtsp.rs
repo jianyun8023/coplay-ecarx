@@ -337,7 +337,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeRtsp_inputEn
     handle: jlong,
 ) -> jint {
     let input = &*(handle as *const Input);
-    input.encrypted.len() as jint
+    input.pending_encrypted_len() as jint
 }
 
 #[no_mangle]

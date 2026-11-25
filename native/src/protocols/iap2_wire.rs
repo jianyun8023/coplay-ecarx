@@ -1,6 +1,6 @@
 //! Big-endian scalars and NUL/list layout. Platform UTF-8 conversion remains at the string boundary.
 
-pub(crate) fn width(kind: i32) -> Option<usize> {
+pub fn width(kind: i32) -> Option<usize> {
     match kind {
         0 | 1 | 7 | 8 => Some(1),
         2 | 3 => Some(2),
@@ -36,7 +36,7 @@ pub fn encode_scalar(kind: i32, value: i64) -> Result<Vec<u8>, &'static str> {
     Ok(bytes[8 - width(kind).unwrap()..].to_vec())
 }
 
-pub(crate) fn read_scalar(kind: i32, bytes: &[u8]) -> i64 {
+pub fn read_scalar(kind: i32, bytes: &[u8]) -> i64 {
     let value = bytes.iter().fold(0u64, |a, b| (a << 8) | *b as u64);
     match kind {
         1 => value as i8 as i64,

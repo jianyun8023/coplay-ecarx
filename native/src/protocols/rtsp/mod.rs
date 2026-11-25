@@ -138,11 +138,15 @@ pub fn response(
 
 #[derive(Default)]
 pub struct Input {
-    pub(crate) encrypted: Vec<u8>,
+    encrypted: Vec<u8>,
     plaintext: Vec<u8>,
 }
 
 impl Input {
+    pub fn pending_encrypted_len(&self) -> usize {
+        self.encrypted.len()
+    }
+
     pub fn receive(
         &mut self,
         chunk: &[u8],
@@ -159,7 +163,9 @@ impl Input {
         Ok(())
     }
 
-    pub(crate) fn deliver<T>(
+    /// Borrow complete requests and consume their plaintext only after materialization succeeds.
+    /// Returning `None` retains the entire batch for retry; parse failures also retain input.
+    pub fn deliver<T>(
         &mut self,
         materialize: impl FnOnce(&[Request<'_>]) -> Option<T>,
     ) -> Result<Option<T>, String> {

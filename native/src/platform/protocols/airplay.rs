@@ -2,7 +2,7 @@
 //! Protocol declarations, command rules and probe state remain in `protocols::airplay`.
 
 use super::bplist::{read_value, replace_map_value, write_value};
-use crate::protocols::airplay::{bonjour, control, dict, info, setup, video, Result};
+use crate::protocols::airplay::{bonjour, control, info, setup, video};
 use crate::protocols::bplist::Value;
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jlong, jlongArray, jobject, jobjectArray, jstring, jvalue,
@@ -10,6 +10,367 @@ use jni_sys::{
 };
 use std::ffi::{CStr, CString};
 use std::ptr::null_mut;
+
+type Result<T> = std::result::Result<T, &'static str>;
+
+// Collection layouts belong to the Java DTO adapter, never to the public core contract.
+fn dict<const N: usize>(fields: [(&str, Value); N]) -> Value {
+    Value::Dict(
+        fields
+            .into_iter()
+            .map(|(key, value)| (key.encode_utf16().collect(), value))
+            .collect(),
+    )
+}
+fn argument_list(value: &Value) -> Result<&[Value]> {
+    match value {
+        Value::Array(values) => Ok(values),
+        _ => Err("Invalid AirPlay list fact"),
+    }
+}
+fn argument_string(value: &Value) -> Result<Vec<u16>> {
+    match value {
+        Value::String(value) => Ok(value.clone()),
+        _ => Err("Invalid AirPlay string fact"),
+    }
+}
+fn argument_int(value: &Value) -> Result<i32> {
+    match value {
+        Value::Int32(value) => Ok(*value),
+        _ => Err("Invalid AirPlay integer fact"),
+    }
+}
+fn argument_bool(value: &Value) -> Result<bool> {
+    match value {
+        Value::Bool(value) => Ok(*value),
+        _ => Err("Invalid AirPlay boolean fact"),
+    }
+}
+fn argument_optional<T>(
+    value: &Value,
+    read: impl FnOnce(&Value) -> Result<T>,
+) -> Result<Option<T>> {
+    if matches!(value, Value::Null) {
+        Ok(None)
+    } else {
+        read(value).map(Some)
+    }
+}
+
+fn control_value(operation: i32, args: &Value) -> Result<Value> {
+    use control::{Command, IapEnvelope, SiriAction, UiRequest};
+    let args = argument_list(args)?;
+    let command = match (operation, args) {
+        (0, [allowed]) => Command::VideoPlaybackAllowed {
+            allowed: argument_bool(allowed)?,
+        },
+        (1, [uuid]) => Command::StopUi {
+            uuid: argument_string(uuid)?,
+        },
+        (2, [uuid, url]) => Command::ShowUi {
+            uuid: argument_string(uuid)?,
+            url: argument_string(url)?,
+        },
+        (3, [uuid]) => Command::ForceKeyFrame {
+            uuid: argument_optional(uuid, argument_string)?,
+        },
+        (4, [zoom_in]) => Command::MapZoom {
+            zoom_in: argument_bool(zoom_in)?,
+        },
+        (5, [action]) => Command::Siri {
+            action: argument_int(action)?,
+        },
+        (6, [claim]) => Command::NavigationExit {
+            claim: argument_bool(claim)?,
+        },
+        (7 | 10, [data]) => {
+            let Value::Data(data) = data else {
+                return Err("Invalid AirPlay command data");
+            };
+            Command::IapMessage {
+                data: data.clone(),
+                envelope: if operation == 7 {
+                    IapEnvelope::Command
+                } else {
+                    IapEnvelope::Remote
+                },
+            }
+        }
+        (8, [night]) => Command::NightMode {
+            night: argument_bool(night)?,
+        },
+        (9, [uid, report]) => {
+            let uid = argument_int(uid)?;
+            let Value::Data(report) = report else {
+                return Err("Invalid AirPlay HID report");
+            };
+            Command::HidReport {
+                uid,
+                report: report.clone(),
+            }
+        }
+        (11, [timing, event, keep_alive, features]) => Command::PeerReply {
+            timing: argument_int(timing)?,
+            event: argument_int(event)?,
+            keep_alive: argument_optional(keep_alive, argument_int)?,
+            features: argument_list(features)?.to_vec(),
+        },
+        (12, [value]) => return Ok(Value::Bool(control::keep_alive_supported(value))),
+        (13, [kind, port]) => Command::StreamReply {
+            kind: argument_int(kind)?,
+            port: argument_int(port)?,
+        },
+        (14, [streams]) => Command::StreamsReply {
+            streams: argument_list(streams)?.to_vec(),
+        },
+        (15, [kind, params]) => {
+            let result = control::interpret(&argument_string(kind)?, params);
+            return Ok(Value::Array(vec![
+                Value::Bool(result.noisy),
+                result.duck.map(Value::Bool).unwrap_or(Value::Null),
+                Value::Int32(match result.ui {
+                    UiRequest::None => 0,
+                    UiRequest::Main => 1,
+                    UiRequest::Video => 2,
+                }),
+                result
+                    .navigation_entity
+                    .map(Value::Int32)
+                    .unwrap_or(Value::Null),
+            ]));
+        }
+        (16, [uid, name, descriptor, display]) => {
+            let Value::Data(descriptor) = descriptor else {
+                return Err("Invalid AirPlay HID descriptor");
+            };
+            Command::HidDevice {
+                uid: argument_int(uid)?,
+                name: argument_string(name)?,
+                descriptor: descriptor.clone(),
+                display: argument_string(display)?,
+            }
+        }
+        (17, [sequence, size, stream]) => Command::Header {
+            sequence: argument_int(sequence)?,
+            size: argument_int(size)?,
+            stream: argument_optional(stream, |value| match value {
+                Value::Int(n) => Ok(*n as i64),
+                _ => Err("Invalid AirPlay stream id"),
+            })?,
+        },
+        (18, []) => {
+            return Ok(Value::Array(
+                control::siri_sequence()
+                    .into_iter()
+                    .map(|action| {
+                        Value::Int32(match action {
+                            SiriAction::Request => 2,
+                            SiriAction::Release => 3,
+                        })
+                    })
+                    .collect(),
+            ))
+        }
+        _ => return Err("Invalid AirPlay command operation"),
+    };
+    Ok(control::command(command))
+}
+
+fn argument_number(value: &Value) -> Option<f64> {
+    match value {
+        Value::Int32(n) => Some(f64::from(*n)),
+        Value::Int(n) => Some(*n as i64 as f64),
+        Value::Float(n) => Some(f64::from(*n)),
+        Value::Double(n) => Some(*n),
+        _ => None,
+    }
+}
+fn player_snapshot(value: &Value) -> Result<video::PlayerSnapshot> {
+    let [prepared, playing, position, duration, buffered] = argument_list(value)? else {
+        return Err("Invalid AirPlay player facts");
+    };
+    Ok(video::PlayerSnapshot {
+        prepared: argument_bool(prepared)?,
+        playing: argument_bool(playing)?,
+        position: argument_number(position).ok_or("Invalid AirPlay player position")?,
+        duration: argument_number(duration).ok_or("Invalid AirPlay player duration")?,
+        buffered: argument_number(buffered).ok_or("Invalid AirPlay player buffer")?,
+    })
+}
+unsafe fn video_value(env: *mut JNIEnv, operation: i32, args: &Value) -> Result<Value> {
+    Ok(match (operation, argument_list(args)?) {
+        (0, [legacy, allowed]) => {
+            let Value::Int(legacy) = legacy else {
+                return Err("Invalid AirPlay feature bits");
+            };
+            let features = platform_features(env, *legacy as i64)?;
+            video::info(features, argument_bool(allowed)?)
+        }
+        (1, [message, app_schemes]) => video::play(message, argument_bool(app_schemes)?)
+            .map(|play| {
+                Value::Array(vec![
+                    play.uuid,
+                    Value::String(play.url),
+                    Value::Int32(play.start_millis),
+                ])
+            })
+            .unwrap_or(Value::Null),
+        (2, [message]) => video::seek(message)
+            .map(Value::Int32)
+            .unwrap_or(Value::Null),
+        (3, [id, uuid, state]) => video::playback_info(
+            id.clone(),
+            uuid.clone(),
+            argument_optional(state, player_snapshot)?,
+        ),
+        (4, [id]) => video::seek_response(id.clone()),
+        (5, [id, key, state]) => video::property(
+            id.clone(),
+            key.clone(),
+            argument_optional(state, player_snapshot)?,
+        ),
+        (6, [uuid, code]) => video::error(uuid.clone(), argument_int(code)?),
+        (7, [playing, uuid]) => video::playback_state(argument_bool(playing)?, uuid.clone()),
+        (8, [seconds]) => video::cm_time(argument_number(seconds).ok_or("Invalid AirPlay CMTime")?),
+        (9, [Value::Int(legacy)]) => platform_features(env, *legacy as i64)?,
+        (9, [_]) => return Err("Invalid AirPlay feature bits"),
+        (10, [url, app_schemes]) => Value::Bool(video::playable_url(
+            &argument_string(url)?,
+            argument_bool(app_schemes)?,
+        )),
+        _ => return Err("Invalid AirPlay video operation"),
+    })
+}
+
+fn config_field<'a>(value: &'a Value, name: &str) -> Result<&'a Value> {
+    let Value::Dict(fields) = value else {
+        return Err("Invalid AirPlay protocol facts");
+    };
+    fields
+        .iter()
+        .find(|(key, _)| key.iter().copied().eq(name.encode_utf16()))
+        .map(|(_, value)| value)
+        .ok_or("Invalid AirPlay protocol facts")
+}
+fn config_insets(value: &Value) -> Result<info::Insets> {
+    let values = argument_list(value)?;
+    let [top, bottom, left, right] = values else {
+        return Err("Invalid AirPlay insets");
+    };
+    Ok(info::Insets {
+        top: argument_int(top)?,
+        bottom: argument_int(bottom)?,
+        left: argument_int(left)?,
+        right: argument_int(right)?,
+    })
+}
+
+fn config_area(value: &Value) -> Result<info::Area> {
+    let [width, height, x, y, dock] = argument_list(value)? else {
+        return Err("Invalid AirPlay view area");
+    };
+    Ok(info::Area {
+        width: argument_int(width)?,
+        height: argument_int(height)?,
+        x: argument_int(x)?,
+        y: argument_int(y)?,
+        dock: argument_optional(dock, argument_int)?,
+    })
+}
+
+fn config_display(value: &Value) -> Result<info::Display> {
+    Ok(info::Display {
+        width: argument_int(config_field(value, "widthPixels")?)?,
+        height: argument_int(config_field(value, "heightPixels")?)?,
+        width_mm: argument_optional(config_field(value, "widthPhysicalMm")?, argument_int)?,
+        height_mm: argument_optional(config_field(value, "heightPhysicalMm")?, argument_int)?,
+        fps: argument_int(config_field(value, "fps")?)?,
+        input: argument_int(config_field(value, "primaryInputDevice")?)?,
+        view: argument_optional(config_field(value, "viewArea")?, config_insets)?,
+        safe: argument_optional(config_field(value, "safeArea")?, config_insets)?,
+        draw_outside: argument_optional(
+            config_field(value, "safeAreaDrawOutside")?,
+            argument_bool,
+        )?,
+        url: argument_optional(config_field(value, "initialUrl")?, argument_string)?,
+        features: argument_optional(config_field(value, "features")?, argument_int)?,
+        areas: argument_optional(config_field(value, "viewAreas")?, |v| {
+            argument_list(v)?.iter().map(config_area).collect()
+        })?,
+        initial: argument_int(config_field(value, "initialViewArea")?)?,
+        corner_masks: argument_optional(
+            config_field(value, "mainDisplayCornerMasks")?,
+            argument_bool,
+        )?,
+        disable_safe: argument_bool(config_field(value, "mainDisplayDisableSafeArea")?)?,
+    })
+}
+
+fn info_configuration(config: &Value) -> Result<info::Configuration> {
+    let main = config_display(config_field(config, "main")?)?;
+    let cluster = argument_optional(config_field(config, "cluster")?, config_display)?;
+    let disable_audio = argument_bool(config_field(config, "disableAudioOutput")?)?;
+    let rate = argument_int(config_field(config, "entertainmentSampleRate")?)?;
+    let microphone = argument_bool(config_field(config, "microphone")?)?;
+    let buffered = argument_bool(config_field(config, "mainBufferedAudio")?)?;
+    let opus_input = argument_bool(config_field(config, "microphoneOpus")?)?;
+    let speech_restricted = argument_bool(config_field(config, "speechWithout8And16Khz")?)?;
+    let call_rate = argument_bool(config_field(config, "callAtCallRate")?)?;
+    let hevc = argument_bool(config_field(config, "hevc")?)?;
+    let video = argument_bool(config_field(config, "videoInCar")?)?;
+    let allowed = argument_bool(config_field(config, "videoAllowed")?)?;
+    let icons = argument_list(config_field(config, "icons")?)?;
+    let hid = argument_list(config_field(config, "hidDevices")?)?.to_vec();
+    let source_version = argument_string(config_field(config, "sourceVersion")?)?;
+    let model = argument_string(config_field(config, "model")?)?;
+    let manufacturer = argument_string(config_field(config, "manufacturer")?)?;
+    let device_id = argument_string(config_field(config, "deviceId")?)?;
+    let bt_mac = argument_string(config_field(config, "btMac")?)?;
+    let device_name = argument_string(config_field(config, "deviceName")?)?;
+    let right_hand_drive = argument_bool(config_field(config, "rightHandDrive")?)?;
+    let oem_label = if icons.is_empty() {
+        Vec::new()
+    } else {
+        argument_string(config_field(config, "oemLabel")?)?
+    };
+    let icons = icons
+        .iter()
+        .map(|icon| {
+            let Value::Data(data) = config_field(icon, "data")? else {
+                return Err("Invalid AirPlay icon data");
+            };
+            Ok(info::Icon {
+                data: data.clone(),
+                width: argument_int(config_field(icon, "widthPixels")?)?,
+                height: argument_int(config_field(icon, "heightPixels")?)?,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(info::Configuration {
+        main,
+        cluster,
+        disable_audio,
+        rate,
+        microphone,
+        buffered,
+        opus_input,
+        speech_restricted,
+        call_rate,
+        hevc,
+        video,
+        allowed,
+        icons,
+        hid,
+        source_version,
+        model,
+        manufacturer,
+        device_id,
+        bt_mac,
+        device_name,
+        right_hand_drive,
+        oem_label,
+    })
+}
 
 // The existing NativeAirPlayProtocol SETUP reply operation codes.
 const REPLY_AUDIO: jint = 0;
@@ -308,7 +669,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     facts: jobject,
 ) -> jobject {
     object(env, facts, |facts| {
-        info::build(&facts, |legacy| platform_features(env, legacy))
+        info::build(&info_configuration(&facts)?, |legacy| {
+            platform_features(env, legacy)
+        })
     })
 }
 #[no_mangle]
@@ -349,9 +712,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     operation: jint,
     arguments: jobject,
 ) -> jobject {
-    object(env, arguments, |args| {
-        video::message(operation, &args, |legacy| platform_features(env, legacy))
-    })
+    object(env, arguments, |args| video_value(env, operation, &args))
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_control(
@@ -360,7 +721,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     operation: jint,
     arguments: jobject,
 ) -> jobject {
-    object(env, arguments, |args| control::command(operation, &args))
+    object(env, arguments, |args| control_value(operation, &args))
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_bonjour(
@@ -370,7 +731,29 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     arguments: jobject,
 ) -> jobject {
     object(env, arguments, |args| {
-        bonjour::values(operation, &args, |line| platform_status(env, line))
+        match (operation, argument_list(&args)?) {
+            (0, [Value::Int(features)]) => Ok(bonjour::features_txt(*features as i64)),
+            (1, [device, disable_audio, model, version, pairing, key]) => {
+                Ok(bonjour::txt(bonjour::TxtRecord {
+                    device: argument_string(device)?,
+                    disable_audio: argument_bool(disable_audio)?,
+                    model: argument_string(model)?,
+                    version: argument_string(version)?,
+                    pairing: argument_string(pairing)?,
+                    key: argument_string(key)?,
+                }))
+            }
+            (2, [host, port, version, device]) => bonjour::connect_probe(bonjour::ConnectProbe {
+                host: argument_string(host)?,
+                port: argument_int(port)?,
+                version: argument_string(version)?,
+                device: argument_string(device)?,
+            })
+            .map(Value::String),
+            (3, [Value::String(line)]) => platform_status(env, line),
+            (3, [_]) => Ok(Value::Null),
+            _ => Err("Invalid AirPlay Bonjour operation"),
+        }
     })
 }
 #[no_mangle]
@@ -410,15 +793,28 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         return 0;
     }
-    match bonjour::probe_retry(&mut value[0], event, closed != 0) {
-        Ok(action) => {
-            (f.SetLongArrayRegion.unwrap())(env, token, 0, 1, value.as_ptr());
-            action
+    let Some(mut retry) =
+        bonjour::ProbeRetry::restore(bonjour::ProbeRetrySnapshot { attempts: value[0] })
+    else {
+        invalid(env, "Invalid AirPlay probe retry token");
+        return 0;
+    };
+    let event = match event {
+        0 => bonjour::ProbeEvent::Advance,
+        1 => bonjour::ProbeEvent::Failed,
+        _ => {
+            invalid(env, "Invalid AirPlay probe retry event");
+            return 0;
         }
-        Err(message) => {
-            invalid(env, message);
-            0
-        }
+    };
+    let action = retry.advance(event, closed != 0);
+    value[0] = retry.snapshot().attempts;
+    (f.SetLongArrayRegion.unwrap())(env, token, 0, 1, value.as_ptr());
+    match action {
+        bonjour::ProbeAction::Attempt(number) => number,
+        bonjour::ProbeAction::Stop => 0,
+        bonjour::ProbeAction::Cancel => -1,
+        bonjour::ProbeAction::Wait { millis } => millis,
     }
 }
 #[no_mangle]
@@ -446,9 +842,20 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     if (f.PushLocalFrame.unwrap())(env, 32) < 0 {
         return null_mut();
     }
-    let result = match (&mut *(handle as *mut bonjour::ProbeLine)).feed(byte) {
-        Ok(Some(value)) => write_value(env, &value).unwrap_or(null_mut()),
-        Ok(None) => null_mut(),
+    let input = if byte < 0 {
+        bonjour::ProbeInput::EndOfStream
+    } else if byte == 10 {
+        bonjour::ProbeInput::EndOfLine
+    } else {
+        bonjour::ProbeInput::Byte(byte as u8)
+    };
+    let result = match (&mut *(handle as *mut bonjour::ProbeLine)).feed(input) {
+        Ok(bonjour::ProbeRead::Complete(line)) => write_value(
+            env,
+            &Value::Array(vec![line.map(Value::Data).unwrap_or(Value::Null)]),
+        )
+        .unwrap_or(null_mut()),
+        Ok(bonjour::ProbeRead::Pending) => null_mut(),
         Err(message) => {
             let class = (f.FindClass.unwrap())(env, c"java/io/IOException".as_ptr());
             if !class.is_null() {
@@ -493,15 +900,45 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         return -1;
     }
-    match video::availability(&mut values, event, value != 0) {
-        Ok(action) => {
-            (f.SetLongArrayRegion.unwrap())(env, token, 0, 4, values.as_ptr());
-            action
+    let [desired, enabled, ready, last] = values;
+    if !(-1..=1).contains(&desired)
+        || !(0..=1).contains(&enabled)
+        || !(0..=1).contains(&ready)
+        || !(-1..=1).contains(&last)
+    {
+        invalid(env, "Invalid AirPlay availability token");
+        return -1;
+    }
+    let mut availability = video::Availability::restore(video::AvailabilitySnapshot {
+        desired: (desired >= 0).then_some(desired != 0),
+        enabled: enabled != 0,
+        ready: ready != 0,
+        published: (last >= 0).then_some(last != 0),
+    });
+    let value = value != 0;
+    let event = match event {
+        0 => video::AvailabilityEvent::Desired(value),
+        1 => video::AvailabilityEvent::Enabled(value),
+        2 => video::AvailabilityEvent::Ready(value),
+        3 => video::AvailabilityEvent::Published(value),
+        _ => {
+            invalid(env, "Invalid AirPlay availability event");
+            return -1;
         }
-        Err(message) => {
-            invalid(env, message);
-            -1
-        }
+    };
+    let action = availability.apply(event);
+    let state = availability.snapshot();
+    values = [
+        state.desired.map(i64::from).unwrap_or(-1),
+        i64::from(state.enabled),
+        i64::from(state.ready),
+        state.published.map(i64::from).unwrap_or(-1),
+    ];
+    (f.SetLongArrayRegion.unwrap())(env, token, 0, 4, values.as_ptr());
+    match action {
+        video::AvailabilityAction::Pending => -1,
+        video::AvailabilityAction::Unchanged => -2,
+        video::AvailabilityAction::Publish(value) => i32::from(value),
     }
 }
 

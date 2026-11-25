@@ -2,11 +2,10 @@
 //! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b timing.rs/timing_sync.rs;
 //! ported from our Kotlin contract: signed NTP values, Long wrapping and Java rounding stay intact.
 
-pub(crate) const WORDS: usize = 17;
-pub(crate) const PACKET_BYTES: usize = 32;
+pub const PACKET_BYTES: usize = 32;
 const TWO32: f64 = 4_294_967_296.0;
 
-pub(crate) struct TimingClock {
+pub struct TimingClock {
     offset_ns: i64,
     delays: [f64; 8],
     delay_index: usize,
@@ -17,8 +16,21 @@ pub(crate) struct TimingClock {
     synced: bool,
 }
 
+/// Platform-neutral filter state; adapters serialize floating-point bits and signed NTP values.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TimingSnapshot {
+    pub offset_ns: i64,
+    pub delays: [f64; 8],
+    pub delay_index: usize,
+    pub pick_left: u32,
+    pub pick_rtt: f64,
+    pub pick_offset: f64,
+    pub pending: Option<i128>,
+    pub synced: bool,
+}
+
 impl TimingClock {
-    pub(crate) fn new(mono: i64, wall_millis: i64) -> Self {
+    pub fn new(mono: i64, wall_millis: i64) -> Self {
         let seconds = wall_millis as f64 / 1000.0 + 2_208_988_800.0;
         let whole = seconds.floor() as i64;
         let fraction = ((seconds - whole as f64) * TWO32).floor() as i64;
@@ -36,11 +48,11 @@ impl TimingClock {
         }
     }
 
-    pub(crate) fn synced_ntp(&self, mono: i64) -> i128 {
+    pub fn synced_ntp(&self, mono: i64) -> i128 {
         ntp_from_nanos(mono.wrapping_add(self.offset_ns))
     }
 
-    pub(crate) fn request(&mut self, mono: i64) -> [u8; PACKET_BYTES] {
+    pub fn request(&mut self, mono: i64) -> [u8; PACKET_BYTES] {
         let mut packet = header(210);
         let t1 = self.synced_ntp(mono);
         self.pending = Some(t1);
@@ -48,7 +60,7 @@ impl TimingClock {
         packet
     }
 
-    pub(crate) fn reply(
+    pub fn reply(
         &self,
         request: &[u8; PACKET_BYTES],
         receive_ns: i64,
@@ -61,7 +73,7 @@ impl TimingClock {
         packet
     }
 
-    pub(crate) fn sample(&mut self, response: &[u8; PACKET_BYTES], mono: i64) {
+    pub fn sample(&mut self, response: &[u8; PACKET_BYTES], mono: i64) {
         let t4 = self.synced_ntp(mono);
         let read = |at| u64::from_be_bytes(response[at..at + 8].try_into().unwrap()) as i128;
         let (t1, t2, t3) = (read(8), read(16), read(24));
@@ -102,59 +114,51 @@ impl TimingClock {
         }
     }
 
-    pub(crate) fn token(&self) -> [i64; WORDS] {
-        let mut words = [0; WORDS];
-        words[0] = self.offset_ns;
-        for (word, delay) in words[1..9].iter_mut().zip(self.delays) {
-            *word = delay.to_bits() as i64;
+    pub fn snapshot(&self) -> TimingSnapshot {
+        TimingSnapshot {
+            offset_ns: self.offset_ns,
+            delays: self.delays,
+            delay_index: self.delay_index,
+            pick_left: self.pick_left,
+            pick_rtt: self.pick_rtt,
+            pick_offset: self.pick_offset,
+            pending: self.pending,
+            synced: self.synced,
         }
-        words[9] = self.delay_index as i64;
-        words[10] = self.pick_left as i64;
-        words[11] = self.pick_rtt.to_bits() as i64;
-        words[12] = self.pick_offset.to_bits() as i64;
-        if let Some(pending) = self.pending {
-            words[13] = (pending >> 64) as i64;
-            words[14] = pending as i64;
-            words[15] = 1;
-        }
-        words[16] = self.synced as i64;
-        words
     }
 
-    pub(crate) fn from_token(words: [i64; WORDS]) -> Option<Self> {
-        if !(0..8).contains(&words[9])
-            || !(1..=2).contains(&words[10])
-            || !(0..=1).contains(&words[15])
-            || !(0..=1).contains(&words[16])
-        {
+    pub fn restore(state: TimingSnapshot) -> Option<Self> {
+        if state.delay_index >= 8 || !(1..=2).contains(&state.pick_left) {
             return None;
         }
-        let mut delays = [0.0; 8];
-        for (delay, word) in delays.iter_mut().zip(&words[1..9]) {
-            *delay = f64::from_bits(*word as u64);
-        }
         Some(Self {
-            offset_ns: words[0],
-            delays,
-            delay_index: words[9] as usize,
-            pick_left: words[10] as u32,
-            pick_rtt: f64::from_bits(words[11] as u64),
-            pick_offset: f64::from_bits(words[12] as u64),
-            pending: (words[15] != 0)
-                .then_some(((words[13] as i128) << 64) | words[14] as u64 as i128),
-            synced: words[16] != 0,
+            offset_ns: state.offset_ns,
+            delays: state.delays,
+            delay_index: state.delay_index,
+            pick_left: state.pick_left,
+            pick_rtt: state.pick_rtt,
+            pick_offset: state.pick_offset,
+            pending: state.pending,
+            synced: state.synced,
         })
     }
 }
 
-pub(crate) fn action(message: &[u8], from_peer: bool) -> i32 {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimingAction {
+    Ignore,
+    Reply,
+    Sample,
+}
+
+pub fn action(message: &[u8], from_peer: bool) -> TimingAction {
     if message.len() < PACKET_BYTES {
-        return 0;
+        return TimingAction::Ignore;
     }
     match message[1] {
-        210 => 1,
-        211 if from_peer => 2,
-        _ => 0,
+        210 => TimingAction::Reply,
+        211 if from_peer => TimingAction::Sample,
+        _ => TimingAction::Ignore,
     }
 }
 
@@ -201,10 +205,10 @@ mod tests {
         let reply = clock.reply(&request, 0, 1_000_000_000);
         assert_eq!(&reply[0..4], &[0x80, 211, 0, 7]);
         assert_eq!(&reply[8..16], &request[24..32]);
-        assert_eq!(action(&request, false), 1);
-        assert_eq!(action(&reply, false), 0);
-        assert_eq!(action(&reply, true), 2);
-        assert_eq!(action(&reply[..31], true), 0);
+        assert_eq!(action(&request, false), TimingAction::Reply);
+        assert_eq!(action(&reply, false), TimingAction::Ignore);
+        assert_eq!(action(&reply, true), TimingAction::Sample);
+        assert_eq!(action(&reply[..31], true), TimingAction::Ignore);
     }
 
     #[test]
@@ -252,8 +256,8 @@ mod tests {
             for mono in [i64::MIN, -1, 0, i64::MAX] {
                 let mut clock = TimingClock::new(mono, wall);
                 clock.request(mono);
-                let restored = TimingClock::from_token(clock.token()).unwrap();
-                assert_eq!(restored.token(), clock.token());
+                let restored = TimingClock::restore(clock.snapshot()).unwrap();
+                assert_eq!(restored.snapshot(), clock.snapshot());
                 assert_eq!(restored.synced_ntp(mono), clock.synced_ntp(mono));
             }
         }
