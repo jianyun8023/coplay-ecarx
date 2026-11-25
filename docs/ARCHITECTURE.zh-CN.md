@@ -90,9 +90,9 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 | `platform/` 外的 `cfg(...target_os...)` 属性数 | 19 | 按属性计数，不按 `target_os` 出现次数或文件数；复核包含跨行属性。 |
 | `platform/` 行数 | 815 | 该目录全部 4 个 `.rs` 文件的物理行数，包含注释和空行。 |
 
-当前在仓库根目录运行 `bash scripts/check_core_portability.sh`，扫描 `native/core/src/` 和 `native/core/tests/`，先断言源根、入口及 Rust 文件存在。`config/portability/core-portability-allowlist.txt` 必须保持为空；ast-grep 拒绝 JNI、项目源码直接使用 libc、反向平台引用和 target_os 条件（含跨行属性）。该源码门禁不能替代核心依赖闭包、独立编译、具名 API 和换 OS 时核心 diff 为空的验证；第三方传递依赖中的 libc 不等于核心直接使用平台 API。
+在仓库根目录运行 `mise run portability`。它检查 `native/core/src/` 和 `native/core/tests/` 的源根、入口和 Rust 文件，并要求 [allowlist](../tools/hermes/portability/core-portability-allowlist.txt) 为空。ast-grep 检查 JNI、反向平台引用、`target_os` 条件及宏定义。Hermes 的 Rust AST 检查器识别 `libc`、`std::os` 和 `std::env::consts::OS` 的直接路径及导入。Cargo 按全 feature 解析普通依赖闭包，拒绝 JNI、Android 平台 crate 和 core 直接依赖 libc，允许第三方传递依赖 libc。独立编译、具名 API 和换 OS 时 core diff 为空仍按本节验收条件验证。 [Hermes](../tools/hermes/README.md)
 
-棘轮已接入：`mise run portability`（`mise run lint` 会调用）与 CI 的 `kotlin_static` 任务都会执行它；`mise run native` 另有 ARM64 JNI ABI 基线校验，把产物中的 598 个 `Java_*` 与 `JNI_OnLoad` 符号名与 [`config/portability/android-jni-baseline.txt`](../config/portability/android-jni-baseline.txt) 逐行比对，增删都失败，因此拆分过程不能悄悄丢掉导出。基线保护的是符号名字集合，不校验参数签名与运行行为，入口契约仍需按本节的验收条件单独复核。
+`mise run lint` 和 CI 的 `kotlin_static` 都调用可移植性任务。`mise run native` 另行校验 ARM64 JNI 导出，把 598 个 `Java_*` 和 `JNI_OnLoad` 的符号名与基线逐行比对，增删都会失败。参数签名与运行行为按入口契约单独验证。 [JNI 导出基线](../tools/hermes/portability/android-jni-baseline.txt)
 
 ### LIVI 参考与复用
 
@@ -102,7 +102,7 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 
 ## 可执行的架构规则
 
-在仓库根目录运行 `mise run architecture`。本地与 CI 使用 `mise.toml` 固定的 Node.js 和 ast-grep，工具安装和缓存由 mise 管理。脚本先验证规则的正反样例和目录范围，再扫描三个 Android 模块和 `native`；Rust 规则按 `native/core`、`native/android` 及 `native/platform-smoke` 的路径限定范围。命中规则会输出文件、行号、规则 ID 和修复方向，并以非零状态退出。PR 的 `kotlin_static` 任务运行同一任务，其结果计入 `check`。
+在仓库根目录运行 `mise run architecture`。本地与 CI 使用 `mise.toml` 固定的 Rust、Node.js 和 ast-grep。脚本先验证语法、路径和依赖样例，再扫描三个 Android 模块和 `native`。检查输出文件、行号、规则 ID 和修复方向。新增违规和失效的基线条目均会使任务失败。PR 的 `kotlin_static` 任务运行同一入口，其结果计入 `check`。
 
 | 规则 ID | 拦截的写法 | 修复位置 |
 | --- | --- | --- |
@@ -117,8 +117,18 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 | `dp-core-loader` | 在 `NativeMedia.kt` 以外直接调用 JVM 加载器加载字面量 `"carplay_media"` | 由 `NativeMedia` 缓存加载结果，绑定使用 `requireAvailable()`。 |
 | `dp-core-fallback` | 在生产 Kotlin 中引用 `NativeMedia.available`（含 `check`／`require` 断言或保存为状态） | 核心调用统一走 `requireAvailable()`，保留原始加载异常的 cause 链；测试源集的可用性探针不受限，SDK 编解码能力仍由平台判断。 |
 | `dp-test-oracle` | 在生产 Kotlin 中导入或直接引用 `org.bouncycastle`、`org.concentus` | 使用生产配对或 Opus 接口，独立参照放在测试源集。 |
+| `dp-kotlin-package-path` | 生产 Kotlin 的 `package` 与源码根下的目录不符 | 移动文件或更正包声明，使路径反映归属。 |
+| `dp-app-adapter-boundary` | 装配和适配器目录之外的生产 Kotlin 直接引用具体适配器 | 在 `app/AppServices` 选型，调用方使用 `port` 契约或接收已装配的依赖。 |
+| `dp-app-port-adapter-boundary` | `port` 或 `adapter` 引用装配、页面或导航 | 端口声明契约，适配器实现契约，装配层连接依赖。 |
+| `dp-app-shared-ui-boundary` | `ui/components`、`ui/theme`、`ui/tokens` 引用页面、装配或导航 | 通用控件通过参数或回调消费由页面拥有的状态。 |
+| `dp-app-ui-token-layer` | `ui/tokens` 引用组件或主题 | 样式值和密度换算由 tokens 提供，组件和主题消费它们。 |
+| `dp-app-overlay-home` | `ui/overlay` 引用首页内部实现 | 使用公共视图、主题或由宿主传入的动作。 |
+| `dp-app-home-composition` | `ui/home` 直接引用 `AppServices` | 宿主把所需的值、回调或端口传给首页。 |
+| `dp-shared-network-orchestration` | `:shared` 的 `network` 引用 `orchestration` | 网络适配负责执行 Android 动作，通过事件或窄契约与编排交换状态。 |
+| `dp-rust-protocol-media` | Rust core 的 `protocols` 引用 `media` | 调用方把有类型的媒体能力传给协议层。媒体可以复用 plist 和加密原语。 |
+| `dp-gradle-project-layer` | Android Debug 或 Release 的编译或运行时类路径解析到未允许的工程模块，含传递依赖和 `compileOnly` | `:app` 可依赖 `:shared`。 `:shared` 和 `:maphost` 独立于其他仓库内 Android 模块。运行 `mise run check:android-deps`。 |
 
-Kotlin 规则覆盖当前模块的 `main`、`debug`、`release` 源集。跨函数的错误传播、FD 的实际释放时机和设备表现需要相应的契约测试与设备验证。新增规则时，用一个违规样例和最相近的合法写法定义匹配边界。涉及文件归属时，再补充目录用例。[规则](../config/architecture/rules/) · [语法样例](../config/architecture/tests/) · [目录用例](../scripts/test_architecture_paths.mjs)
+Kotlin 分层规则覆盖三个模块的 `main`、`debug`、`release` 下的 `kotlin` 和 `java` 目录中的 Kotlin 文件。AST 归一化反引号和注释，按变体追踪源码中的显式引用、导入及顶层 `typealias` 链。Rust AST 覆盖分组导入、相对路径和能按表达式解析的宏参数。反射、任意宏展开及跨函数行为由相应的编译器或契约测试验证。新增规则应同时添加违规样例与合法近似写法。 [规则与测试](../tools/hermes/architecture/) · [存量依赖](../tools/hermes/architecture/layer-baseline.tsv)
 
 ## 1. 目标平台
 
@@ -133,6 +143,8 @@ Kotlin 规则覆盖当前模块的 `main`、`debug`、`release` 源集。跨函�
 | `:app` | `app/` | 车机安装的应用（`run.jianyun.coplay`），打包与签名、R8 规则，以及宿主界面与生命周期，包括 `CarPlayHostActivity`、`CoPlayActivity`（设置）、侧边栏、媒体会话、持久化。 |
 | `:shared` | `shared/` | Android 平台适配、连接与媒体 I/O、JNI 绑定；打包来自 `native/` 的已验证原生库。 |
 | `:maphost` | `samples/maphost/` | 仪表地图宿主示例。 |
+
+应用内部由 `app/AppServices` 选择 `adapter` 的实现。适配器依赖 `port` 契约及 `:shared` 提供的 Android 能力。宿主把装配后的接口交给首页，页面组合公共 UI 并传入所需的值和回调。Gradle 门禁检查解析后的编译及运行时依赖图。 [Hermes 架构入口](../tools/hermes/README.md)
 
 `shared` 的包分层：
 

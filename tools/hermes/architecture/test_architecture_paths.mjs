@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 
 const core = 'native/core/src';
+const rules = 'tools/hermes/architecture/rules';
 const android = 'native/android/src';
 const platform = `${android}/platform`;
 const binding = 'external fun read(): Long';
@@ -87,7 +88,7 @@ for (const [name, cases] of scenarios) test(name, t => {
   const root = mkdtempSync(join(tmpdir(), 'coplay-architecture-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   cpSync('sgconfig.yml', join(root, 'sgconfig.yml'));
-  cpSync('config/architecture/rules', join(root, 'config/architecture/rules'), { recursive: true });
+  cpSync(rules, join(root, rules), { recursive: true });
 
   for (const directory of ['native', 'shared', 'app', 'samples']) mkdirSync(join(root, directory));
 

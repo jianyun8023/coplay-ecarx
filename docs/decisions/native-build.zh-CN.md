@@ -8,14 +8,14 @@
 
 - 决策：`carplay-core` 只组装 `protocols`/`session`/`media`/`transport`/`vehicle`，JNI、NDK、OS 适配全部放在 `carplay-android`；依赖方向只能是 platform → core。`native/platform-smoke` 作为纯 host crate 只依赖 core 的公共 API，不引入 Android 或 Java 资源。
 - 原因：core 必须在 host 上独立编译和跑契约测试，一旦反向引用 platform 或 `jni`，host 测试和 Android 构建会同时失去可移植性。移植性脚本除了 ast-grep 源码扫描，还走 `cargo metadata` 的完整依赖闭包，因为 Cargo rename 或传递依赖可以绕过纯文本扫描。架构夹具同时拒绝 crate 根兼容 re-export 与 `#[path]` 别名：它们会让同一份源码在两处编译、两套 `cfg` 生效，使依赖方向和扫描结果失真。host adapter 还证明公共契约不是 JNI 的私有形状；host 没有 calling-thread CPU clock 时返回 -1 表示“未知”，不能用 wall clock 冒充，否则统计会被假数据污染。
-- 适用：`native/core/src/lib.rs`、`native/android/src/lib.rs`、`native/platform-smoke/src/lib.rs`、`scripts/check_core_portability.sh`、`scripts/test_architecture_paths.mjs`
+- 适用：`native/core/src/lib.rs`、`native/android/src/lib.rs`、`native/platform-smoke/src/lib.rs`、`tools/hermes/portability/mod.rs`、`tools/hermes/architecture/test_architecture_paths.mjs`
 - 关联：`docs/ARCHITECTURE.zh-CN.md`
 
 ### 可移植性 allowlist 必须永久为空，core 禁止定义宏和 `cfg(target_os)`
 
-- 决策：core 源码内直接出现 `jni`/`JNIEnv`/`Java_*`、`libc`、`platform`/`carplay_android` 命名空间或 `target_os` 选择即失败；`config/portability/core-portability-allowlist.txt` 只允许为空；core 内禁止 `macro_rules!` 和 `macro` 2.0。
+- 决策：core 源码内直接出现 `jni`/`JNIEnv`/`Java_*`、`libc`、`platform`/`carplay_android` 命名空间或 `target_os` 选择即失败；`tools/hermes/portability/core-portability-allowlist.txt` 只允许为空；core 内禁止 `macro_rules!` 和 `macro` 2.0。
 - 原因：allowlist 一旦开口子，“core 无平台依赖”就退化成逐条人工判断。宏的 token tree 无法被检查出隐藏的 `cfg` 或 `#[path]`，所以只能在 core 禁止定义宏；无法解析的源码也按失败处理，避免规则被 `macro` 2.0 之类语法悄悄绕过。依赖闭包里允许 `ring`/`getrandom` 带进来的传递 `libc`，但 `jni` 和 platform crate 不允许出现。
-- 适用：`scripts/check_core_portability.sh`、`scripts/test_core_portability.py`、`native/core/src`、`native/core/tests`
+- 适用：`tools/hermes/portability/mod.rs`、`tools/hermes/portability/dependencies.rs`、`native/core/src`、`native/core/tests`
 - 关联：`docs/ARCHITECTURE.zh-CN.md#rust-核心可移植性不变量`
 
 ### 平台桥只做 JNI ABI 编解码，策略、状态和资源留在 core 或 Kotlin
@@ -202,14 +202,14 @@
 
 - 决策：构建脚本断言 Android NDK 恰为 `28.2.13676358`、Rust 恰为 `1.97.1`，使用 `aarch64-linux-android28-clang` 等 API 28 编译器；默认 ABI 只有 `arm64-v8a`，ARMv7/x86_64 需显式指定。JDK 与 detekt 版本由 `mise.toml` 统一管理。
 - 原因：NDK 的 crt/libc++ 和默认 API level 会改变 .so 依赖的 Android 版本，Rust 的 android target 在编译期固定 API 级别；机器上碰巧存在的其他 NDK/Rust 会产出不可复现、在车机上加载失败的库。生产车机是 ARM64，额外 ABI 只增加包体和更新选择分支，所以只作为显式 opt-in。
-- 适用：`scripts/check_rust_android_native.sh`、`shared/build.gradle`、`scripts/run_detekt.sh`
+- 适用：`scripts/check_rust_android_native.sh`、`shared/build.gradle`、`tools/hermes/quality/run_detekt.sh`
 - 关联：`docs/BUILD.md#prepare-rust-android-inputs`
 
 ### 每个产物的 JNI 导出集都按完整集合比对：Rust .so 跨 ABI 一致，C prebuilt 与源码一致
 
-- 决策：Rust 构建先扫源码声明生成期望导出集，再与每个 ABI 的实际 `Java_*` 比对，并与 `config/portability/android-jni-baseline.txt` 逐字节比较；签入的 C JNI 库校验 ELF class/machine、与 `.c` 源码完全一致的导出集、无历史 fork 符号前缀、SHA-256 与 `NOTICE.md` 一致。
+- 决策：Rust 构建先扫源码声明生成期望导出集，再与每个 ABI 的实际 `Java_*` 比对，并与 `tools/hermes/portability/android-jni-baseline.txt` 逐字节比较；签入的 C JNI 库校验 ELF class/machine、与 `.c` 源码完全一致的导出集、无历史 fork 符号前缀、SHA-256 与 `NOTICE.md` 一致。
 - 原因：只比数量会因“多一个少一个”而漏；声明 diff 和跨 ABI 比较也可能出现“名字和导出一起消失”而同时通过，固定 baseline 是独立的单点契约。C prebuilt 由 `ndk-build` 生成后签入，Gradle 不再编译它，架构或符号错了只有运行期 `UnsatisfiedLinkError`；历史 fork 的 `Java_com_shilapi_xcertplay`/`shihab_diplay` 符号必须不存在，否则错误版本会被加载。
-- 适用：`scripts/check_rust_android_native.sh`、`config/portability/android-jni-baseline.txt`、`scripts/check_prebuilt_jni_libs.sh`、`shared/src/main/jni/Android.mk`、`shared/src/main/jniLibs/NOTICE.md`
+- 适用：`scripts/check_rust_android_native.sh`、`tools/hermes/portability/android-jni-baseline.txt`、`scripts/check_prebuilt_jni_libs.sh`、`shared/src/main/jni/Android.mk`、`shared/src/main/jniLibs/NOTICE.md`
 - 关联：`docs/BUILD.md#prepare-rust-android-inputs`
 
 ### 用内容指纹 provenance receipt 绑定 .so，Gradle 只能走唯一 staging 入口
@@ -237,7 +237,7 @@
 
 - 决策：shared/app 的 lint 保留 baseline 文件，既有 vendor/private/inlined API 告警不阻塞 CI；detekt 只启用 potential-bugs/coroutines/performance（去掉 SpreadOperator），以当前树零告警为门。
 - 原因：平台适配必须触碰 vendor/private/inlined API 和受权限保护的调用，要求清零会迫使遍地 `@Suppress` 或删功能。style/complexity/naming 规则只会制造噪音和无意义改写；只有“当前树零问题”的 bug 级规则，失败才恰好代表新引入的疑似 bug。有意修改后用 `updateLintBaseline` 显式更新。
-- 适用：`shared/build.gradle`、`shared/lint-baseline.xml`、`scripts/run_detekt.sh`、`config/detekt/detekt.yml`
+- 适用：`shared/build.gradle`、`shared/lint-baseline.xml`、`tools/hermes/quality/run_detekt.sh`、`tools/hermes/quality/detekt.yml`
 - 关联：`docs/BUILD.md`
 
 ### 测试 JVM 默认单 fork + 4g heap，CI 才提高 fork 数
@@ -251,7 +251,7 @@
 
 - 决策：CI 用 `git ls-files` 全量扫描，拒绝 `.pk8`/`.p7b`/`.pem`/`.key`/`.p12`/`.pfx`/`.jks`/`.keystore`/`.apk`/`.aab` 及 `.private` 目录，并用正则拦截裸私钥块；签名和 MFi 身份只从显式本地输入进入构建。
 - 原因：仓库是公开的，任何一次提交都会把密钥留在历史里，事后删除和轮换代价极高，所以必须在提交入口而不是工作区扫描。签名/身份文件属于授权物料，不应随源码分发；普通 CI 构建不含 key，仍能编译。
-- 适用：`scripts/check_public_tree.py`
+- 适用：`tools/hermes/source/mod.rs`
 
 ### test-watchdog 用私有 session/进程组和分级超时，只终止自己的构建
 

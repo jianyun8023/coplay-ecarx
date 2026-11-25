@@ -23,7 +23,7 @@ Use the module name in each build command to select the required application.
 
 ## Prepare the build environment
 
-Install mise 2026.10.8 or newer, then run `mise trust` and `mise run setup` from the repository root. The project pins JDK 21, Rust, Node, Android command-line tools, CMake, Python, ast-grep and detekt in [mise.toml](../mise.toml). SDK platform, Build-Tools and NDK package versions live there too. `mise run setup` installs the tools and Android build packages; on first use, sdkmanager prompts for any required SDK licenses.
+Install mise 2026.10.8 or newer, then run `mise trust` and `mise run setup` from the repository root. The project pins JDK 21, Rust, Node, Android command-line tools, CMake, Python, ast-grep, detekt and actionlint in [mise.toml](../mise.toml). SDK platform, Build-Tools and NDK package versions live there too. `mise run setup` installs the tools and Android build packages; on first use, sdkmanager prompts for any required SDK licenses.
 
 To reuse an existing SDK that already contains `cmdline-tools/17.0`, run `mise link android-sdk@17.0 /absolute/path/to/android-sdk` before `mise install`. The plugin exports `ANDROID_HOME` for the selected SDK. Use `mise exec --` for individual commands if shell activation is disabled.
 
@@ -44,7 +44,7 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run build` | Verify native inputs and build the ARM64 debug APK |
 | `mise run build:release` | Verify native inputs, lint and assemble the release APK using your signing inputs |
 | `mise run build:source` | Verify native inputs, check tracked source, run JVM tests, lint and build debug |
-| `mise run build:check` | Verify native inputs, lint all modules, build debug APKs and check Release R8 |
+| `mise run build:check` | Verify native inputs and production dependencies, run lint, build debug APKs and check Release R8 |
 | `mise run native` / `mise run native:prebuilt` | Build and verify Rust ARM64 / verify checked-in C JNI libraries |
 | `mise run native:all` | Install extra Rust targets and verify all three ABIs (opt-in) |
 | `mise run test` | Run Python tooling, Rust and JVM suites sequentially |
@@ -53,10 +53,15 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run test:platform-smoke` | Test the independent non-Android adapter in `native/platform-smoke` |
 | `mise run test:watchdog <Gradle tasks/options>` | Run selected tests with timeout diagnostics |
 | `mise run architecture` / `detekt` / `lint:rust` / `lint:android` | Run one static check |
-| `mise run portability` | Scan `native/core/src` and `native/core/tests`; reject JNI, direct libc, platform references and target OS selection; require an empty allowlist |
+| `mise run portability` | Check core source, Rust platform API references and the all-features Cargo dependency graph |
+| `mise run hermes` | Run host-side [repository governance checks](../tools/hermes/README.md) |
 | `mise run lint` | Run all static checks sequentially |
 | `mise run coverage` | Generate shared/app Kover XML and HTML reports |
 | `mise run check:public` | Check tracked source for credential containers |
+| `mise run check:ci` / `check:licenses` | Validate workflows and governance fixtures, or compare commercial scope paths and SPDX headers |
+| `mise run check:android-deps` | Verify Debug and Release compile and runtime dependencies for all Android modules |
+| `mise run check:apk <debug\|public> <abi> <apk>` | Verify packaged ABI and ELF, plus credentials and license assets for public APKs |
+| `mise run quality:lint-report` | Compare app and shared Debug and Release lint XML after `build:check` |
 | `mise run check` | Run the full local checks and Android packaging checks |
 | `mise run gradle <tasks/options>` | Prepare the SDK and run the Gradle Wrapper |
 
@@ -158,7 +163,7 @@ To build only selected ABIs, install the corresponding targets with `mise exec -
 and pass ABIs explicitly, for example `mise run native armeabi-v7a x86_64`.
 With more than one ABI it also requires identical JNI export sets across them.
 For ARM64, it also diffs the sorted `Java_*` and `JNI_OnLoad` export names against
-[`config/portability/android-jni-baseline.txt`](../config/portability/android-jni-baseline.txt).
+[`tools/hermes/portability/android-jni-baseline.txt`](../tools/hermes/portability/android-jni-baseline.txt).
 This baseline comes from the built Android library (598 Java exports plus `JNI_OnLoad`),
 so the 13 host-only NCM test exports are excluded. Added or removed symbols fail the check;
 intentional ABI changes require review before updating the baseline.

@@ -20,6 +20,7 @@ fun localInput(name: String): String? =
     providers.environmentVariable(name).orNull ?: dotEnv[name]?.takeIf { it.isNotEmpty() }
 
 val localAuthenticationAssets = localInput("COPLAY_AUTH_ASSETS_DIR")
+    ?.takeIf { it.isNotEmpty() }
     ?.let { file(it.replaceFirst("~", System.getProperty("user.home"))).canonicalFile }
 
 val coplayAbis: List<String> = (providers.gradleProperty("coplayAbis").orNull ?: "arm64-v8a")

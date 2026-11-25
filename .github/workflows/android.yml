@@ -9,7 +9,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
-  pull-requests: read
 env:
   # Each job installs its own subset; tasks must not install the rest of the toolchain.
   MISE_TASK_RUN_AUTO_INSTALL: 'false'
@@ -23,24 +22,24 @@ jobs:
       core: ${{ steps.decide.outputs.core }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: filter
         with:
-          filters: |
-            core:
-              - '**'
-              - '!**/*.md'
-              - '!docs/**'
-              - '!reports/**'
-              - '!artifacts/**'
-              - '!analysis/**'
-      - id: decide
+          fetch-depth: 0
+      - uses: jdx/mise-action@v3
+        with:
+          install_args: rust actionlint ast-grep
+      - name: Validate repository policy
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "core=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "core=${{ steps.filter.outputs.core }}" >> "$GITHUB_OUTPUT"
-          fi
+          mise run check:ci
+          mise run check:public
+          mise run check:licenses
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          core=$(cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- classify "$EVENT" "$BASE" "$HEAD_COMMIT")
+          echo "core=$core" >> "$GITHUB_OUTPUT"
 
   rust_tests:
     needs: changes
@@ -98,7 +97,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v3
         with:
-          install_args: java rust python node ast-grep github:detekt/detekt
+          install_args: java rust node ast-grep github:detekt/detekt
       - name: Rust and Kotlin architecture rules
         run: mise run architecture
       - name: Rust core portability ratchet
@@ -243,7 +242,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v3
         with:
-          install_args: java android-sdk python
+          install_args: java rust android-sdk python
       - uses: actions/download-artifact@v4
         with:
           pattern: rust-lib-*
@@ -263,37 +262,22 @@ jobs:
         run: >
           mise run --skip-deps build:check
           --parallel --max-workers=4 --build-cache --configuration-cache --stacktrace
-      - name: Verify each debug APK carries exactly its own Rust Android ABI
+      - name: Compare Android Lint baselines
+        if: always()
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from zipfile import ZipFile
-
-          apk_dir = Path("app/build/outputs/apk/debug")
-          # Default ships ARM64 only; each split APK must contain only its own library.
-          expected_machine = {
-              "arm64-v8a": 183,   # EM_AARCH64
-          }
-          for abi, machine_code in expected_machine.items():
-              apks = sorted(apk_dir.glob(f"*-{abi}-debug.apk"))
-              assert len(apks) == 1, f"Expected one {abi} debug APK in {apk_dir}, found {apks}"
-              apk = apks[0]
-              lib_path = f"lib/{abi}/libcarplay_media.so"
-              with ZipFile(apk) as archive:
-                  names = set(archive.namelist())
-                  lib_abis = {n.split("/")[1] for n in names if n.startswith("lib/") and "/" in n}
-                  assert lib_abis == {abi}, f"{apk}: expected only lib/{abi}, found {sorted(lib_abis)}"
-                  assert lib_path in names, f"{apk}: missing {lib_path}"
-                  data = archive.read(lib_path)
-                  assert data[:4] == b"\x7fELF", f"{apk}: {lib_path} is not ELF"
-                  byte_order = {1: "little", 2: "big"}.get(data[5])
-                  assert byte_order, f"{apk}: {lib_path} has invalid ELF byte order"
-                  machine = int.from_bytes(data[18:20], byte_order)
-                  assert machine == machine_code, (
-                      f"{apk}: {lib_path} has e_machine={machine}, expected {machine_code}"
-                  )
-              print(f"Verified {abi} debug APK carries only its own ABI in {apk}")
-          PY
+          for report in {app,shared}/build/reports/lint-results-{debug,release}.xml; do
+            if [ ! -f "$report" ]; then
+              echo "Lint comparison unavailable: missing $report"
+              exit 0
+            fi
+          done
+          mise run quality:lint-report
+      - name: Verify the Debug APK
+        run: |
+          set -euo pipefail
+          set -- app/build/outputs/apk/debug/*-arm64-v8a-debug.apk
+          test "$#" -eq 1
+          mise run check:apk debug arm64-v8a "$1"
       - name: Upload build reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -301,6 +285,10 @@ jobs:
           name: build-reports
           path: |
             app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-release.html
+            shared/build/reports/lint-results-debug.html
+            shared/build/reports/lint-results-release.html
+            build/reports/hermes/*-android-lint.md
             samples/maphost/build/reports/lint-results-debug.html
 
   # Single required status: green when every job succeeded or was skipped for a

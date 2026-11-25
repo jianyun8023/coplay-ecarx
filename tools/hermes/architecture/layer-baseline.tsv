@@ -1,0 +1,35 @@
+# Existing project dependencies to remove as their owners are migrated.
+# Rule<TAB>source file<TAB>normalized dependency. New edges fail the check.
+
+# Home reads settings from AppServices until its host passes the settings port.
+dp-app-home-composition	app/src/main/kotlin/run/jianyun/coplay/ui/home/HomeVehicleMetric.kt	run.jianyun.coplay.app.AppServices
+dp-app-home-composition	app/src/main/kotlin/run/jianyun/coplay/ui/home/HomeVehicleTelemetry.kt	run.jianyun.coplay.app.AppServices
+
+# The overlay still shares a Material context wrapper with Home.
+dp-app-overlay-home	app/src/main/kotlin/run/jianyun/coplay/ui/overlay/QuickControlSheet.kt	run.jianyun.coplay.ui.home.wrapHomeMaterialContext
+
+# Tokens still delegate density conversion to a component helper.
+dp-app-ui-token-layer	app/src/main/kotlin/run/jianyun/coplay/ui/tokens/CoPlayTokens.kt	run.jianyun.coplay.ui.components.CoPlayUiTokens
+
+# SETUP still uses media calibration and queue capacity as wire inputs.
+dp-rust-protocol-media	native/core/src/protocols/airplay/setup.rs	media::audio::buffered_state::BUFFER_BYTES
+dp-rust-protocol-media	native/core/src/protocols/airplay/setup.rs	media::audio::packetizer::microphone_frame_millis
+dp-rust-protocol-media	native/core/src/protocols/airplay/setup.rs	media::audio::packetizer::opus_bitrate
+dp-rust-protocol-media	native/core/src/protocols/airplay/setup.rs	media::audio::packetizer::opus_clock
+dp-rust-protocol-media	native/core/src/protocols/airplay/setup.rs	media::audio::route::format_bits
+
+# Network uses orchestration-owned hotspot settings, failure types and the VPN bridge.
+dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/CarHotspotConfigRead.kt	run.jianyun.coplay.orchestration.ManualHotspotSecurity
+dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/CarHotspotConfigWrite.kt	run.jianyun.coplay.orchestration.ManualHotspotBand
+dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/CarHotspotConfigWrite.kt	run.jianyun.coplay.orchestration.ManualHotspotSecurity
+dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/CarHotspotSettings.kt	run.jianyun.coplay.orchestration.WirelessHotspotMode
+dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/CarHotspotTethering.kt	run.jianyun.coplay.orchestration.ManualHotspotBand
+dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/CarPlayVpnService.kt	run.jianyun.coplay.orchestration.VpnAttachmentCore
+dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/ExistingWifiManager.kt	run.jianyun.coplay.orchestration.ManualHotspotValidation
+dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/ManualHotspotManager.kt	run.jianyun.coplay.orchestration.ConnectionFailureCause
+dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/ManualHotspotManager.kt	run.jianyun.coplay.orchestration.ManualHotspotBand
+dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/ManualHotspotManager.kt	run.jianyun.coplay.orchestration.ManualHotspotSecurity
+dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/ManualHotspotReadiness.kt	run.jianyun.coplay.orchestration.ConnectionFailureCause
+dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/WifiP2pChannels.kt	run.jianyun.coplay.orchestration.ConnectionFailureCause
+dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/WifiP2pChannels.kt	run.jianyun.coplay.orchestration.ConnectionFailureException
+dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/WirelessStartupPolicy.kt	run.jianyun.coplay.orchestration.ConnectionFailureCause

@@ -1,5 +1,5 @@
 # Shared editor/formatting baseline. detekt enforces bug-level Kotlin rules
-# (config/detekt/detekt.yml); this file defines the Kotlin style contract for IDEs and for a
+# (tools/hermes/quality/detekt.yml); this file defines the Kotlin style contract for IDEs and for a
 # future ktlint pass. Long-line limits are intentionally not enforced yet: the source keeps
 # some long protocol/format strings, and normalizing them is a separate whole-tree change.
 root = true

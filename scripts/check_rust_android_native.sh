@@ -5,6 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORKSPACE_DIR="$ROOT/native"
 CRATE_DIR="$WORKSPACE_DIR/android"
 SOURCE_ROOT="$CRATE_DIR/src"
+JNI_ABI_BASELINE="tools/hermes/portability/android-jni-baseline.txt"
 
 : "${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME to NDK 28.2.13676358}"
 NDK_REVISION="$(sed -n 's/^Pkg.Revision = //p' "$ANDROID_NDK_HOME/source.properties" | tr -d '\r')"
@@ -130,11 +131,11 @@ check_library() {
     exit 1
   fi
   grep -E '^(Java_|JNI_OnLoad$)' <<<"$symbols" | LC_ALL=C sort -u > "$VERIFY_TMP/$abi-jni-abi.txt"
-  if ! diff -u "$ROOT/config/portability/android-jni-baseline.txt" "$VERIFY_TMP/$abi-jni-abi.txt"; then
-    echo "$abi JNI ABI differs from config/portability/android-jni-baseline.txt; restore exports or review the ABI change before updating the baseline." >&2
+  if ! diff -u "$ROOT/$JNI_ABI_BASELINE" "$VERIFY_TMP/$abi-jni-abi.txt"; then
+    echo "$abi JNI ABI differs from $JNI_ABI_BASELINE; restore exports or review the ABI change before updating the baseline." >&2
     exit 1
   fi
-  echo "$abi JNI ABI baseline matched: config/portability/android-jni-baseline.txt"
+  echo "$abi JNI ABI baseline matched: $JNI_ABI_BASELINE"
   cp "$VERIFY_TMP/$abi-jni-symbols.txt" "$OUTPUT_DIR/$abi-jni-symbols.txt"
 
   printf '%s: %s Java JNI exports + JNI_OnLoad; ELF %s / %s\n' \

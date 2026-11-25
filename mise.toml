@@ -12,6 +12,7 @@ android-sdk = "17.0"
 cmake = "4.4.0"
 python = "3.12.16"
 ast-grep = "0.51.2"
+actionlint = "1.7.7"
 "github:detekt/detekt" = { version = "1.23.8", asset_pattern = "detekt-cli-*.zip", strip_components = 1, bin_path = "bin" }
 
 [env]
@@ -71,12 +72,13 @@ run = "./gradlew :app:lintRelease :app:assembleRelease"
 [tasks."build:source"]
 description = "Test, lint and build the source debug APK"
 depends = ["native", "check:public"]
+env = { COPLAY_AUTH_ASSETS_DIR = "" }
 run = "./gradlew :shared:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
 
 [tasks."build:check"]
 description = "Run Android lint, debug packaging and release R8 checks"
 depends = ["native"]
-run = "./gradlew :app:lintDebug :maphost:lintDebug :shared:lintDebug :app:assembleDebug :maphost:assembleDebug :app:minifyReleaseWithR8 :maphost:minifyReleaseWithR8"
+run = "./gradlew hermesProductionDependencies :app:lintDebug :app:lintRelease :shared:lintDebug :shared:lintRelease :maphost:lintDebug :app:assembleDebug :maphost:assembleDebug :app:minifyReleaseWithR8 :maphost:minifyReleaseWithR8"
 
 [tasks.test]
 description = "Run Python tooling, Rust and Android JVM tests"
@@ -122,11 +124,19 @@ run = "./gradlew :shared:koverXmlReportDebug :app:koverXmlReportDebug :shared:ko
 description = "Run architecture, portability, Kotlin, Rust and Android static checks"
 run = ["mise run architecture", "mise run portability", "mise run detekt", "mise run lint:rust", "mise run lint:android"]
 
+[tasks.hermes]
+description = "Run host-side repository governance checks"
+run = ["mise run check:ci", "mise run check:public", "mise run check:licenses", "mise run architecture", "mise run portability", "mise run detekt", "mise run lint:rust"]
+
 [tasks."lint:rust"]
 description = "Check Rust formatting and bug-level clippy rules"
 run = [
   "cargo fmt --all --manifest-path native/Cargo.toml --check",
   "cargo clippy --locked --workspace --all-targets --manifest-path native/Cargo.toml -- -D clippy::correctness -D clippy::suspicious",
+  "cargo fmt --manifest-path native/platform-smoke/Cargo.toml --check",
+  "cargo clippy --locked --all-targets --manifest-path native/platform-smoke/Cargo.toml -- -D clippy::correctness -D clippy::suspicious",
+  "cargo fmt --manifest-path tools/hermes/Cargo.toml --check",
+  "cargo clippy --locked --all-targets --manifest-path tools/hermes/Cargo.toml -- -D clippy::correctness -D clippy::suspicious",
 ]
 
 [tasks."lint:android"]
@@ -136,20 +146,44 @@ run = "./gradlew :app:lintDebug :maphost:lintDebug :shared:lintDebug"
 
 [tasks.architecture]
 description = "Test and scan Rust/Kotlin ownership rules"
-run = "bash scripts/check_architecture.sh"
+run = "bash tools/hermes/architecture/check_architecture.sh"
 
 [tasks.portability]
-description = "Check the Rust core portability debt ratchet"
-run = "bash scripts/check_core_portability.sh"
+description = "Check Rust core architecture, platform APIs and dependency closure"
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- portability"
 
 [tasks.detekt]
 description = "Check Kotlin bug-level rules"
-run = "bash scripts/run_detekt.sh"
+run = "bash tools/hermes/quality/run_detekt.sh"
 
 [tasks."check:public"]
 description = "Reject credential containers in tracked source"
-run = "python scripts/check_public_tree.py"
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- source"
+
+[tasks."check:licenses"]
+description = "Check commercial scope paths and SPDX headers for drift"
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- licenses"
+
+[tasks."check:ci"]
+description = "Validate GitHub Actions and run Hermes rule fixtures"
+run = ["actionlint", "cargo test --quiet --locked --manifest-path tools/hermes/Cargo.toml"]
+
+[tasks."check:apk"]
+description = "Verify APK ABI and public package contents"
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- apk"
+
+[tasks."check:android-deps"]
+description = "Check Android production project layers and test-only dependencies"
+depends = ["sdk"]
+run = "./gradlew hermesProductionDependencies"
+
+[tasks."quality:lint-report"]
+description = "Compare app and shared Debug and Release Android Lint reports"
+run = [
+  "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- lint-report app/build/reports/lint-results-debug.xml app/build/reports/lint-results-release.xml build/reports/hermes/app-android-lint.md",
+  "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- lint-report shared/build/reports/lint-results-debug.xml shared/build/reports/lint-results-release.xml build/reports/hermes/shared-android-lint.md",
+]
 
 [tasks.check]
 description = "Run the full local checks and Android packaging checks"
-run = ["mise run architecture", "mise run portability", "mise run test:platform-smoke", "mise run detekt", "mise run lint:rust", "mise run check:public", "mise run test", "mise run native:prebuilt", "mise run build:check"]
+run = ["mise run hermes", "mise run test:platform-smoke", "mise run test", "mise run native:prebuilt", "mise run build:check", "mise run quality:lint-report"]

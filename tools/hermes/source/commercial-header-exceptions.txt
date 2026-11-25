@@ -1,0 +1,4 @@
+# Existing SPDX headers on extracted files outside the published path list.
+# Keep them visible for rights review without changing the declared scope.
+app/src/main/kotlin/run/jianyun/coplay/CarPlayHostSessionFactory.kt
+native/android/src/platform/protocols/secure_random.rs

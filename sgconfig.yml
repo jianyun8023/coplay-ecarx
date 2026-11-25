@@ -1,4 +1,4 @@
 ruleDirs:
-  - config/architecture/rules
+  - tools/hermes/architecture/rules
 testConfigs:
-  - testDir: config/architecture/tests
+  - testDir: tools/hermes/architecture/tests

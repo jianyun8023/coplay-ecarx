@@ -50,12 +50,13 @@ jobs:
           test -n "$ANDROID_KEYSTORE_PASSWORD"
           test -n "$ANDROID_KEY_ALIAS"
           test -n "$ANDROID_KEY_PASSWORD"
-          unset COPLAY_AUTH_ASSETS_DIR
+          export COPLAY_AUTH_ASSETS_DIR=""
           mise run --skip-deps build:release --no-parallel --max-workers=1 --build-cache --stacktrace
       - name: Verify APKs and prepare licenses, source and R8 mapping
         env:
           # Through env, not ${{ }} in the script: the body is free text.
           RELEASE_NOTES: ${{ github.event.release.body }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
           ABIS="arm64-v8a"
@@ -85,51 +86,18 @@ jobs:
               echo "APK $apk_name must be named CoPlay-v$version_code-$abi-release.apk" >&2
               exit 1
             fi
-            # Each package must carry exactly its own ABI (and the Rust media library for it).
-            APK="$apk" ABI="$abi" python3 - <<'PY'
-          import os
-          from pathlib import Path
-          from zipfile import ZipFile
-
-          apk = Path(os.environ['APK'])
-          abi = os.environ['ABI']
-          with ZipFile(apk) as archive:
-              names = archive.namelist()
-              assert not any('offline-mfi/' in name or Path(name).suffix.lower() in {
-                  '.pk8', '.p7b', '.pem', '.key', '.p12', '.pfx', '.jks', '.keystore',
-              } for name in names), 'Release APK must contain no authentication credentials'
-              lib_abis = {name.split('/')[1] for name in names if name.startswith('lib/') and '/' in name}
-              assert lib_abis == {abi}, f'{apk}: expected only lib/{abi}, found {sorted(lib_abis)}'
-              assert f'lib/{abi}/libcarplay_media.so' in names, f'{apk}: missing lib/{abi}/libcarplay_media.so'
-          PY
+            mise run check:apk public "$abi" "$apk"
             cp "$apk" release-apk/
           done
-          if [ "${{ github.event_name }}" = release ] && [ "${{ github.event.release.tag_name }}" != "v$version_code" ]; then
-            echo "Release tag ${{ github.event.release.tag_name }} must be v$version_code" >&2
+          if [ "${{ github.event_name }}" = release ] && [ "$RELEASE_TAG" != "v$version_code" ]; then
+            echo "Release tag $RELEASE_TAG must be v$version_code" >&2
             exit 1
           fi
-          # Licenses come from the ARM64 package's assets; the assets are identical across ABIs.
-          APK="app/build/outputs/apk/release/CoPlay-v$version_code-$DEFAULT_ABI-release.apk" python3 - <<'PY'
-          import os
-          from pathlib import Path
-          from zipfile import ZipFile, ZIP_DEFLATED
-
-          apk = Path(os.environ['APK'])
-          with ZipFile(apk) as archive:
-              required = {
-                  'GPL-3.0.txt': Path('LICENSE'),
-                  'AGPL-3.0.txt': Path('docs/licenses/DiAuto-AGPL-3.0.txt'),
-                  'NOTICE.md': Path('NOTICE.md'),
-                  'THIRD_PARTY_NOTICES.md': Path('docs/THIRD_PARTY_NOTICES.md'),
-                  'SOURCE.txt': Path('docs/licenses/SOURCE.txt'),
-              }
-              for name, source in required.items():
-                  assert archive.read('assets/licenses/' + name) == source.read_bytes(), name
-              with ZipFile('release-apk/CoPlay-licenses.zip', 'w', ZIP_DEFLATED) as licenses:
-                  for name in sorted(archive.namelist()):
-                      if name.startswith('assets/licenses/') and not name.endswith('/'):
-                          licenses.writestr(name.removeprefix('assets/'), archive.read(name))
-          PY
+          # Hermes verified the source bytes before this step packages the assets.
+          license_dir=$(mktemp -d)
+          unzip -q "app/build/outputs/apk/release/CoPlay-v$version_code-$DEFAULT_ABI-release.apk" 'assets/licenses/*' -d "$license_dir"
+          (cd "$license_dir/assets" && zip -qr "$GITHUB_WORKSPACE/release-apk/CoPlay-licenses.zip" licenses)
+          rm -r "$license_dir"
           cp app/build/outputs/mapping/release/mapping.txt "release-apk/CoPlay-v$version_code-mapping.txt"
           # The in-app updater reads this through releases/latest/download, which GitHub mirrors also serve.
           # `apks` lets each device download the package built for its own ABI; `apk` stays the ARM64 default.

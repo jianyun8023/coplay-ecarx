@@ -4,6 +4,7 @@ plugins {
 }
 
 apply(from = "gradle/native-core-tests.gradle")
+apply(from = "tools/hermes/architecture/production-dependencies.gradle")
 subprojects {
     plugins.withId("com.android.application") {
         extensions.configure<com.android.build.api.dsl.ApplicationExtension> {

@@ -1,0 +1,61 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+
+def productionLayers = [
+    ':app': [':shared'],
+    ':shared': [],
+    ':maphost': [],
+]
+
+subprojects { module ->
+    def owner = module.path
+    def allowedProjects = productionLayers[owner]
+    def registerCheck = {
+        module.tasks.register('hermesProductionDependencies') {
+            group = 'verification'
+            description = 'Check project boundaries and test-only libraries on production classpaths'
+            ['debugCompileClasspath', 'debugRuntimeClasspath', 'releaseCompileClasspath', 'releaseRuntimeClasspath'].each { classpath ->
+                def root = module.configurations.named(classpath).flatMap {
+                    it.incoming.resolutionResult.rootComponent
+                }
+                inputs.property(classpath, root.map { component ->
+                    def findings = new TreeSet<String>()
+                    def visited = new HashSet()
+                    def pending = [component]
+                    while (!pending.isEmpty()) {
+                        def current = pending.remove(pending.size() - 1)
+                        if (!visited.add(current.id)) continue
+                        if (allowedProjects != null && current.id instanceof ProjectComponentIdentifier &&
+                            current.id != component.id && !allowedProjects.contains(current.id.projectPath)) {
+                            findings.add("dp-gradle-project-layer: ${owner} may depend on ${allowedProjects ?: 'no project modules'}, found ${current.id.displayName}")
+                        }
+                        if (current.id instanceof ModuleComponentIdentifier &&
+                            (current.id.group in ['org.bouncycastle', 'org.concentus'] ||
+                                current.id.module.equalsIgnoreCase('concentus'))) {
+                            findings.add("Move test-only libraries out of production source sets: ${current.id.displayName}")
+                        }
+                        current.dependencies.each { dependency ->
+                            if (dependency instanceof ResolvedDependencyResult) pending.add(dependency.selected)
+                            if (dependency instanceof UnresolvedDependencyResult) {
+                                throw new GradleException("Cannot verify ${classpath} production dependency ${dependency.attempted.displayName}", dependency.failure)
+                            }
+                        }
+                    }
+                    findings.toList()
+                })
+            }
+            doLast {
+                def violations = inputs.properties.collectMany { classpath, findings ->
+                    findings.collect { "${path} ${classpath}: ${it}" }
+                }
+                if (!violations.isEmpty()) {
+                    throw new GradleException(violations.join('\n'))
+                }
+            }
+        }
+    }
+    module.plugins.withId('com.android.application') { registerCheck() }
+    module.plugins.withId('com.android.library') { registerCheck() }
+}

@@ -1,0 +1,62 @@
+id: core-jni
+language: Rust
+severity: error
+rule:
+  any:
+    - kind: identifier
+    - kind: type_identifier
+  regex: '^(jni_sys|jni|JNIEnv|JavaVM|JNI_OnLoad|Java_.*)$'
+message: Move JNI types and entry points into native/android.
+---
+id: core-platform
+language: Rust
+severity: error
+rule:
+  any:
+    - all:
+        - kind: identifier
+        - regex: '^(carplay_android|carplay_media)$'
+    - all:
+        - kind: identifier
+        - regex: '^platform$'
+        - any:
+            - inside: { kind: scoped_identifier }
+            - inside: { kind: scoped_type_identifier }
+            - inside: { kind: scoped_use_list }
+            - inside: { kind: use_declaration, stopBy: end }
+            - inside: { kind: mod_item }
+message: Dependencies must point from the platform crate to carplay_core, never back to platform.
+---
+id: core-target-os
+language: Rust
+severity: error
+rule:
+  kind: identifier
+  regex: '^target_os$'
+  any:
+    - inside:
+        any:
+          - kind: attribute
+            has: { kind: identifier, regex: '^(cfg|cfg_attr)$' }
+          - kind: macro_invocation
+            has: { field: macro, regex: '(^|::)cfg$' }
+        stopBy: end
+    - all:
+        - inside: { kind: macro_invocation, stopBy: end }
+        - follows: { regex: '^\($' }
+        - precedes: { regex: '^=$' }
+message: Move target_os selection into the platform crate.
+---
+id: core-macro-definition
+language: Rust
+severity: error
+rule:
+  kind: macro_definition
+message: Do not define macros in the portable core; write a function or put the macro in native/android. Token-tree bodies cannot be checked for cfg or #[path].
+---
+id: core-parse-error
+language: Rust
+severity: error
+rule:
+  kind: ERROR
+message: The core source is not valid Rust this gate can analyze; fix the syntax or extend the gate.

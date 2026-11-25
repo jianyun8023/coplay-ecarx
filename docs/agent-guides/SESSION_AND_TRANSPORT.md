@@ -4,7 +4,7 @@ Read for connection lifecycle, recovery, Bluetooth/hotspot, USB/VPN, wired hands
 
 These rules are part of [AGENTS.md](../../AGENTS.md). Apply its global ownership and validation rules as well. Paths in code spans are relative to the repository root.
 
-For core/platform changes, follow the [Rust core portability invariants](../ARCHITECTURE.zh-CN.md#rust-核心可移植性不变量) and run `bash scripts/check_core_portability.sh` from the repository root.
+For core/platform changes, follow the [Rust core portability invariants](../ARCHITECTURE.zh-CN.md#rust-核心可移植性不变量) and run `mise run portability` from the repository root.
 
 Core session/transport owners live in `native/core/src/` (`carplay-core`); JNI/OS adapters live in `native/android/src/platform/` (`carplay-android`) and consume `carplay_core` contracts. Core has no platform dependency.
 

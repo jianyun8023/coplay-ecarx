@@ -31,7 +31,14 @@ jobs:
         run: |
           mkdir -p source-apk
           # One debug APK per shipped ABI (ARM64 default, ARMv7 fallback, x86_64 test-only).
-          cp app/build/outputs/apk/debug/CoPlay-v*-*-debug.apk source-apk/
+          for apk in app/build/outputs/apk/debug/CoPlay-v*-*-debug.apk; do
+            stem=${apk##*/}
+            stem=${stem#CoPlay-v}
+            stem=${stem%-debug.apk}
+            abi=${stem#*-}
+            mise run check:apk public "$abi" "$apk"
+            cp "$apk" source-apk/
+          done
           git archive --format=tar.gz --prefix=CoPlay-source/ --output=source-apk/CoPlay-source.tar.gz HEAD
           debug_source_revision=$(git rev-parse HEAD)
           printf 'Repository: %s\nCommit: %s\nSource archive: CoPlay-source.tar.gz\n' \
