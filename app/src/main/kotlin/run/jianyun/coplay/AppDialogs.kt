@@ -155,11 +155,12 @@ private class CockpitDialogBuilder(themed: Context) : AlertDialog.Builder(themed
             val kind = if (button == positive) ActionButton.Kind.PRIMARY else ActionButton.Kind.SECONDARY
             button.applyCockpitAction(palette, kind)
             val enabledBackground = button.background
-            button.background = StateListDrawable().apply {
-                addState(intArrayOf(-android.R.attr.state_enabled),
-                    CoPlaySurfaceViews.surfaceDrawable(context, palette.panel, palette.border, Tokens.Radius.control))
-                addState(intArrayOf(), enabledBackground)
-            }
+            button.background = CoPlaySurfaceViews.stateSurface(
+                context,
+                CoPlaySurfaceViews.surfaceDrawable(context, palette.panel, palette.border, Tokens.Radius.control),
+                enabledBackground,
+                Tokens.Radius.control,
+            )
             button.setTextColor(ColorStateList(
                 arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
                 intArrayOf(palette.secondaryText, if (button == positive) palette.onAccent else palette.primaryText),

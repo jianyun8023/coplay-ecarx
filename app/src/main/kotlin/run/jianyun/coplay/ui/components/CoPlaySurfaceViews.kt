@@ -3,7 +3,9 @@ package run.jianyun.coplay.ui.components
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
@@ -201,6 +203,23 @@ internal object CoPlaySurfaceViews {
     ).apply {
         cornerRadius = radiusPx
         setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), palette.accent)
+    }
+
+    fun stateSurface(
+        context: Context,
+        disabled: Drawable,
+        enabled: Drawable,
+        radiusDp: Int,
+    ): StateListDrawable {
+        val radius = CoPlayUiTokens.dpf(context, radiusDp.toFloat())
+        return object : StateListDrawable() {
+            init {
+                addState(intArrayOf(-android.R.attr.state_enabled), disabled)
+                addState(intArrayOf(), enabled)
+            }
+
+            override fun getOutline(outline: Outline) = outline.setRoundRect(bounds, radius)
+        }
     }
 
     fun focusRingDrawable(context: Context, palette: CoPlayPalette, radiusDp: Int): StateListDrawable =
