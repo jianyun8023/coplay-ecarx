@@ -65,11 +65,11 @@ class SimplifiedSettingsUiTest {
         WheelZoomSettings.setMediaPlayPause(activity, true)
         val root = settings(SettingsCategory.VEHICLE)
         assertTrue(hasTitle(root, R.string.wheel_siri_key))
-        assertFalse(hasTitle(root, "Customize steering-wheel keys"))
-        assertFalse(hasTitle(root, "Generic key learning"))
+        assertFalse(hasTitle(root, "自定义方向盘按键"))
+        assertFalse(hasTitle(root, "通用按键学习"))
         assertFalse(hasTitle(root, R.string.ecarx_sw_key_title))
         assertFalse(views(root).filterIsInstance<TextView>().any {
-            it.contentDescription == "Play/pause key on the wheel"
+            it.contentDescription == "方向盘播放／暂停按钮"
         })
         assertTrue(WheelZoomSettings.mediaPlayPause(activity))
         screenshot(root, "vehicle-wheel-keys")
@@ -106,12 +106,12 @@ class SimplifiedSettingsUiTest {
         assertTrue(hasTitle(navigation, R.string.center_map_follows_dashboard))
         assertTrue(hasTitle(navigation, R.string.ecarx_navigation_on_instrument_cluster))
         assertFalse(hasTitle(advanced, R.string.ecarx_navigation_on_instrument_cluster))
-        assertFalse(hasTitle(navigation, "Cluster lane guidance (experimental)"))
+        assertFalse(hasTitle(navigation, "仪表车道指引（实验性）"))
         assertTrue(hasTitle(navigation, R.string.settings_ecarx_cluster_safe_area))
         assertTrue(hasTitle(advanced, R.string.settings_ecarx_cluster_mirror_main))
         assertFalse(hasTitle(navigation, R.string.settings_ecarx_cluster_mirror_main))
         assertTrue(hasTitle(navigation, R.string.settings_cluster_map_mode))
-        assertFalse(hasTitle(advanced, "Show cluster map when navigation starts"))
+        assertFalse(hasTitle(advanced, "开始导航时自动显示仪表地图"))
         screenshot(advanced, "advanced-cluster-mirror")
         screenshot(navigation, "navigation-output-controls")
         assertFalse(hasTitle(settings(SettingsCategory.CONNECTION), R.string.mfi_certificate_signing_target))
@@ -227,7 +227,7 @@ class SimplifiedSettingsUiTest {
         }
         assertTrue(visible(siri))
         assertTrue(views(activity.window.decorView).filterIsInstance<Button>().none {
-            it.text.startsWith("Customize steering-wheel keys")
+            it.text.startsWith("自定义方向盘按键")
         })
     }
 

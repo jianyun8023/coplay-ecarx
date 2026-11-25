@@ -392,7 +392,7 @@ class CoPlayUiScreenshotsTest {
             val sheetTexts = views(sheet).filterIsInstance<TextView>().map { it.text.toString() }.toList()
             assertFalse(app.getString(R.string.close) in sheetTexts)
             assertTrue(app.getString(R.string.quick_control_home) in sheetTexts)
-            assertFalse("Adjust picture" in sheetTexts)
+            assertFalse("画面调节" in sheetTexts)
             val row2Col1Tile = sheet.findViewById<View>(R.id.quickTile3)
             assertEquals(
                 app.getString(R.string.quick_control_home),
