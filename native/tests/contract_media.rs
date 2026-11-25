@@ -12,6 +12,392 @@ mod media {
             }
         }
 
+        mod renderer {
+            use carplay_media::media::audio::renderer::{
+                Codec, DecodeError, DecodePlan, InputAction, InputPump, InputResult, Processing,
+                Renderer, INPUT_TIMEOUT_US,
+            };
+
+            #[test]
+            fn input_pump_preserves_clock_wrap_retry_stop_and_late_success() {
+                let start = i64::MAX - 50_000_000;
+                let mut pump = InputPump::new(start);
+                assert_eq!(INPUT_TIMEOUT_US, 10_000);
+                for elapsed in [99_999_999, 100_000_000] {
+                    assert_eq!(pump.action(), InputAction::CheckRunning);
+                    pump.advance(InputResult::Running(true));
+                    assert_eq!(pump.action(), InputAction::Drain);
+                    pump.advance(InputResult::Drained);
+                    assert_eq!(pump.action(), InputAction::Dequeue);
+                    pump.advance(InputResult::Dequeued(-1));
+                    assert_eq!(pump.action(), InputAction::ReadClock);
+                    pump.advance(InputResult::Clock(start.wrapping_add(elapsed)));
+                }
+                assert_eq!(pump.action(), InputAction::Done);
+                assert_eq!(pump.input_index(), -1);
+                pump.advance(InputResult::Running(true));
+                assert_eq!(pump.action(), InputAction::Done);
+                let mut ready = InputPump::new(0);
+                ready.advance(InputResult::Running(true));
+                ready.advance(InputResult::Drained);
+                ready.advance(InputResult::Dequeued(3));
+                assert_eq!(ready.action(), InputAction::Done);
+                assert_eq!(ready.input_index(), 3);
+                let mut stopped = InputPump::new(0);
+                stopped.advance(InputResult::Running(false));
+                assert_eq!(stopped.action(), InputAction::Done);
+            }
+
+            #[test]
+            fn feed_plans_and_sdk_configuration_are_owned_across_host_reentry() {
+                let mut aac = Renderer::new(48_000, 7, false, Codec::Aac).unwrap();
+                assert_eq!(aac.feed_plan(12, -1).decoder, DecodePlan::EmptyAac);
+                let plan = aac.feed_plan(13, -1);
+                let configuration = aac.configuration().unwrap();
+                aac.output_buffer(4).copy_from_slice(&[0; 4]); // No plan/config borrow pins the owner.
+                assert_eq!(plan.length, 1);
+                assert_eq!(
+                    plan.decoder,
+                    DecodePlan::Sdk {
+                        adts: true,
+                        rate: 48_000,
+                        channels: 7,
+                        timestamp: 89_478_485_312
+                    }
+                );
+                assert_eq!(configuration.mime, "audio/mp4a-latm");
+                assert!(configuration.adts);
+                assert_eq!(configuration.codec_specific_data, [vec![0x11, 0xb8]]);
+                assert_eq!(aac.decode(&[1, 2]), Err(DecodeError::SdkDecoderRequired));
+                let opus = Renderer::new(44_100, 1, false, Codec::Opus).unwrap();
+                assert_eq!(opus.feed_plan(15, 0).decoder, DecodePlan::IncompleteOpus);
+                let configuration = opus.configuration().unwrap();
+                assert_eq!(configuration.mime, "audio/opus");
+                assert!(!configuration.adts);
+                assert_eq!(
+                    &configuration.codec_specific_data[0][10..16],
+                    &[0x38, 1, 0x44, 0xac, 0, 0]
+                );
+                assert_eq!(
+                    configuration.codec_specific_data[1],
+                    6_500_000i64.to_le_bytes()
+                );
+                assert_eq!(
+                    configuration.codec_specific_data[2],
+                    80_000_000i64.to_le_bytes()
+                );
+            }
+
+            #[test]
+            fn native_decoding_and_processing_reuse_pcm_and_preserve_pre_skip() {
+                let mut lpcm = Renderer::new(48_000, 1, false, Codec::Lpcm).unwrap();
+                let plan = lpcm.feed_plan(17, 0);
+                assert_eq!(plan.decoder, DecodePlan::Native { opus: false });
+                assert_eq!(lpcm.decode(&[0x12, 0x34, 0x56, 0x78, 0xff]), Ok(4));
+                assert_eq!(&lpcm.pcm()[..4], &[0x34, 0x12, 0x78, 0x56]);
+                let mut data = [0xe8, 3, 0xe8, 3, 0xff];
+                assert!(lpcm.process(
+                    &mut data,
+                    Processing {
+                        detect_audible: true,
+                        attenuate: true,
+                        fade_in: true
+                    },
+                    -20,
+                    500
+                ));
+                assert_eq!(data, [50, 0, 100, 0, 0xff]);
+                use carplay_media::media::audio::uplink::{
+                    StandaloneEncoder, OPUS_FRAME_SAMPLES, OPUS_PACKET_BYTES,
+                };
+                let mut encoder = StandaloneEncoder::create(64_000).unwrap();
+                let mut opus = Renderer::new(48_000, 1, false, Codec::Opus).unwrap();
+                assert!(opus.configuration().is_none());
+                let mut packet = [0; OPUS_PACKET_BYTES];
+                for expected in [1296, 1920] {
+                    let length = encoder.encode(&[1000; OPUS_FRAME_SAMPLES], &mut packet);
+                    assert!(length > 0);
+                    assert_eq!(opus.decode(&packet[..length as usize]), Ok(expected));
+                    assert_eq!(opus.pcm().len(), expected);
+                }
+            }
+        }
+
+        mod aac {
+            use carplay_media::media::audio::aac::{
+                access_unit_range, audio_specific_config, frequency_index, header,
+            };
+
+            #[test]
+            fn wire_framing_keeps_golden_bytes_wrapping_and_truncated_access_units() {
+                assert_eq!(frequency_index(44_100), 4);
+                assert_eq!(frequency_index(-1), 3);
+                assert_eq!(audio_specific_config(44_100, 2), [0x12, 0x10]);
+                assert_eq!(
+                    header(2, 44_100, 2),
+                    [0xff, 0xf1, 0x50, 0x80, 1, 0x3f, 0xfc]
+                );
+                assert_eq!(
+                    header(-8, 44_100, 2),
+                    [0xff, 0xf1, 0x50, 0xff, 0xff, 0xff, 0xfc]
+                );
+                assert_eq!(access_unit_range([0, 16, 0, 24], 6), Some(4..6));
+                assert_eq!(access_unit_range([0, 17, 0, 24], 8), None);
+            }
+        }
+
+        mod aaudio {
+            use carplay_media::media::audio::aaudio::Output;
+
+            #[test]
+            fn identity_write_borrows_input_and_errors_preserve_accepted_head() {
+                let mut output = Output::new(1, 48_000);
+                assert_eq!((output.frame_bytes(), output.sample_rate()), (2, 48_000));
+                let bytes = [1, 0, 2, 0, 3, 0, 4, 0];
+                let mut calls = 0;
+                assert_eq!(
+                    output.write(&bytes, |pcm, frames| {
+                        calls += 1;
+                        if calls == 1 {
+                            assert_eq!(pcm.as_ptr(), bytes.as_ptr());
+                            assert_eq!(frames, 4);
+                            2
+                        } else {
+                            0
+                        }
+                    }),
+                    Ok(4)
+                );
+                assert_eq!(output.frames_read(999), 2);
+                assert_eq!(output.write(&bytes[4..], |_, _| -899), Err(-899));
+                assert_eq!(output.frames_read(999), 2);
+                assert_eq!(output.write(&bytes[4..], |_, frames| frames), Ok(4));
+                assert_eq!(output.frames_read(4), 4);
+            }
+
+            #[test]
+            fn resampling_retains_partial_pcm_and_flush_commits_a_new_input_epoch() {
+                let bytes: Vec<_> = (0..100i16).flat_map(i16::to_le_bytes).collect();
+                let mut output = Output::new(1, 48_000);
+                output.set_gain(0.5);
+                output.set_rate(47_520);
+                let mut actual = Vec::new();
+                let mut calls = 0;
+                assert_eq!(
+                    output.write(&bytes, |pcm, _| {
+                        calls += 1;
+                        if calls == 1 {
+                            actual.extend_from_slice(&pcm[..100]);
+                            50
+                        } else {
+                            0
+                        }
+                    }),
+                    Ok(200)
+                );
+                assert_eq!(output.frames_read(1000), 49);
+                assert_eq!(output.write(&bytes, |_, _| 0), Ok(0));
+                assert_eq!(output.write(&[], |_, _| -899), Err(-899));
+                assert_eq!(
+                    output.write(&[], |pcm, frames| {
+                        actual.extend_from_slice(pcm);
+                        frames
+                    }),
+                    Ok(0)
+                );
+                let mut reference = Output::new(1, 48_000);
+                reference.set_gain(0.5);
+                reference.set_rate(47_520);
+                let mut expected = Vec::new();
+                reference
+                    .write(&bytes, |pcm, frames| {
+                        expected.extend_from_slice(pcm);
+                        frames
+                    })
+                    .unwrap();
+                assert_eq!(actual, expected);
+                assert_eq!(output.frames_read(102), 100);
+                output.discard_pending();
+                assert_eq!(output.frames_read(102), 0);
+                assert_eq!(output.write(&bytes, |_, _| 0), Ok(200));
+                output.discard_pending();
+                assert_eq!(output.write(&[], |_, _| panic!("flushed tail")), Ok(0));
+                assert_eq!(output.frames_read(102), 0);
+            }
+        }
+
+        mod clock_trim {
+            use carplay_media::media::audio::clock_trim::{learned_trim, ClockTrim, MAX_TRIM};
+
+            #[test]
+            fn calibration_waits_for_head_and_keeps_stale_samples_out_of_rate_updates() {
+                let mut trim = ClockTrim::new(48_000, 14_400, -0.0075, true);
+                trim.sample(48_000, 1_000_000_000, 0, false, 0.0);
+                assert_eq!(trim.last_sample_ns(), 0);
+                assert_eq!(trim.rate_due(1_000_000_000), Some(47_640));
+                assert_eq!(trim.rate(), 47_640);
+                trim.measure_again();
+                let mut fixed = ClockTrim::new(48_000, 14_400, 0.0, false);
+                fixed.sample(14_400, 0, 0, true, 0.0);
+                assert_eq!(fixed.rate_due(0), None);
+                fixed.sample(10_080, 300_000_000_000, 0, true, 0.0);
+                assert_eq!(fixed.last_sample_ns(), 300_000_000_000);
+                assert_eq!(fixed.rate_due(300_000_000_000), Some(47_539));
+                assert_eq!(fixed.rate_due(302_000_000_000), None);
+                assert_eq!(learned_trim(true, 1.0), MAX_TRIM);
+                assert_eq!(learned_trim(true, f64::NAN), MAX_TRIM);
+                assert_eq!(learned_trim(true, -1.0), -MAX_TRIM);
+                learned_trim(true, 0.0);
+            }
+        }
+
+        mod echo {
+            use carplay_media::media::audio::echo::{
+                capture_end, capture_read, CaptureClock, EchoReference,
+            };
+
+            #[test]
+            fn downmix_and_resumable_capture_clock_preserve_calibration() {
+                let mut reference = EchoReference::new(1000, 4);
+                let pcm: Vec<_> = [100i16, 300, -200, -400, 600, 800, 1000, 1200, 1400, 1600]
+                    .into_iter()
+                    .flat_map(i16::to_le_bytes)
+                    .collect();
+                reference.append(&pcm, 2, Some(0), 0);
+                let mut out = [0; 7];
+                assert!(reference.read(&mut out, 2_000_000));
+                assert_eq!(out, [0, -300, 700, 1100, 1500, 0, 0]);
+                reference.reset();
+                assert!(!reference.read(&mut out, 0));
+                assert_eq!(out, [0; 7]);
+                let mut clock = CaptureClock::default();
+                capture_read(&mut clock, 48_000, 960, 1_000_000_000, false, 0, 0);
+                assert_eq!(capture_end(&clock, 48_000, 480), 970_000_000);
+                assert_eq!(capture_end(&clock, 48_000, 1920), 980_000_000);
+                let mut restored = CaptureClock {
+                    total_samples: clock.total_samples,
+                    read_samples: clock.read_samples,
+                    read_end_ns: clock.read_end_ns,
+                };
+                capture_read(
+                    &mut restored,
+                    48_000,
+                    960,
+                    2_000_000_000,
+                    true,
+                    1_000_000_000,
+                    1440,
+                );
+                assert_eq!(capture_end(&restored, 48_000, 960), 1_010_000_000);
+            }
+        }
+
+        mod capture {
+            use carplay_media::media::audio::capture::{
+                stats::{Dbfs, Stats, StatsEvent},
+                Capture,
+            };
+            use carplay_media::media::audio::echo::{EchoReference, SharedReference};
+            use std::sync::{Arc, Mutex};
+
+            #[test]
+            fn fragmented_pcm_and_echo_rebinding_use_the_public_owner() {
+                let mut capture = Capture::new(640, 16_000, 1);
+                assert_eq!(capture.fill(&[7; 137]), 137);
+                assert!(!capture.frame_ready());
+                assert_eq!(capture.fill(&[9; 600]), 503);
+                assert!(capture.frame_ready());
+                assert_eq!(&capture.frame()[..137], &[7; 137]);
+                assert_eq!(&capture.frame()[137..], &[9; 503]);
+                capture.clear_frame();
+                assert_eq!(capture.fill(&[0; 640]), 640);
+                let reference: SharedReference =
+                    Arc::new(Mutex::new(EchoReference::new(16_000, 640)));
+                reference.lock().unwrap().append(&[0; 640], 1, Some(320), 0);
+                let weak = Arc::downgrade(&reference);
+                capture.rebind_echo(Some(reference));
+                assert!(capture.has_echo_reference());
+                assert!(capture.enable_echo()); // Links and runs the real Speex owner.
+                capture.record_read(320, 10_000_000, false, 0, 0);
+                assert!(capture.process_frame_echo(320));
+                assert_eq!(capture.frame().len(), 640);
+                capture.rebind_echo(Some(Arc::new(Mutex::new(EchoReference::new(8_000, 320)))));
+                assert!(weak.upgrade().is_none());
+                assert!(!capture.process_frame_echo(320));
+                capture.disable_echo();
+                assert!(!capture.echo_enabled());
+                capture.rebind_echo(None);
+                assert!(!capture.has_echo_reference());
+                assert!(capture.process_frame_echo(320));
+            }
+
+            #[test]
+            fn diagnostic_events_resume_and_reset_without_losing_read_or_send_history() {
+                let mut stats = Stats::new(0);
+                assert!(stats.snapshot(4_999_999_999, false).is_none());
+                assert_eq!(stats.snapshot(0, true).unwrap().rms_dbfs, Dbfs::NoSamples);
+                stats.event(StatsEvent::ReadStarted, 10_000_000);
+                for bytes in [8, 0, -1] {
+                    stats.event(StatsEvent::ReadCompleted { bytes }, 15_000_000);
+                }
+                stats.event(
+                    StatsEvent::Encoded {
+                        packets: 2,
+                        empty: 1,
+                    },
+                    0,
+                );
+                stats.event(StatsEvent::Sent, 20_000_000);
+                stats.event(StatsEvent::Sent, 50_000_000);
+                stats.event(StatsEvent::SendFailed, 0);
+                stats.level(&[0, 0, 0, 128, 255, 127, 99]); // Ignore an incomplete sample.
+                let report = stats.snapshot(5_000_000_000, false).unwrap();
+                assert_eq!(
+                    (
+                        report.read_bytes,
+                        report.reads,
+                        report.zero_reads,
+                        report.read_errors
+                    ),
+                    (8, 3, 1, 1)
+                );
+                assert_eq!((report.max_read_ms, report.max_send_gap_ms), (5, 30));
+                assert_eq!(
+                    (
+                        report.encoded,
+                        report.encode_empty,
+                        report.sent,
+                        report.send_errors
+                    ),
+                    (2, 1, 2, 1)
+                );
+                assert_eq!(
+                    (report.peak, report.peak_dbfs, report.rms_dbfs),
+                    (32768, Dbfs::Value(0), Dbfs::Value(-2))
+                );
+                assert_eq!(
+                    (report.zero_sample_percent, report.clipped_samples),
+                    (Some(33), 2)
+                );
+                let mut restored = Stats::from_state(stats.state());
+                assert_eq!(restored.snapshot(5_000_000_000, false), Some(report));
+                restored.event(StatsEvent::ResetWindow, 100_000_000);
+                restored.event(StatsEvent::ReadCompleted { bytes: 2 }, 110_000_000);
+                restored.event(StatsEvent::Sent, 120_000_000);
+                restored.level(&[0, 0]);
+                let report = restored.snapshot(120_000_000, true).unwrap();
+                assert_eq!((report.max_read_ms, report.max_send_gap_ms), (100, 70));
+                assert_eq!(
+                    (report.peak_dbfs, report.rms_dbfs),
+                    (Dbfs::Silent, Dbfs::Silent)
+                );
+                assert_eq!(
+                    (report.zero_sample_percent, report.clipped_samples),
+                    (Some(100), 0)
+                );
+            }
+        }
+
         mod queue {
             use super::*;
             use carplay_media::media::audio::queue::{
@@ -268,6 +654,20 @@ mod media {
                 capture_recovery, DatagramSink, RecoveryAction, RecoveryEvent, RecoverySnapshot,
                 StandaloneEncoder, Uplink, OPUS_FRAME_SAMPLES, OPUS_PACKET_BYTES,
             };
+
+            #[test]
+            fn configuration_replacement_commits_only_after_sender_start() {
+                use carplay_media::media::audio::uplink::{ConfigDecision::*, UplinkConfigHandoff};
+                let mut handoff = UplinkConfigHandoff::new();
+                assert_eq!(handoff.decide("a", "K"), ReplaceFreshNonce);
+                assert_eq!(handoff.decide("a", "K"), ReplaceFreshNonce);
+                handoff.commit("a".into(), "K".into());
+                assert_eq!(handoff.decide("b", "K"), ReplaceKeepNonce);
+                assert_eq!(handoff.decide("a", "K"), Reuse);
+                assert_eq!(handoff.decide("b", "K2"), ReplaceFreshNonce);
+                handoff.commit("b".into(), "K".into());
+                assert_eq!(handoff.decide("b", "K"), Reuse);
+            }
 
             struct Sink {
                 packets: Vec<Vec<u8>>,

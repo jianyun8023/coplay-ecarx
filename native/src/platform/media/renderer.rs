@@ -1,8 +1,9 @@
 //! Synchronous MediaCodec and PCM boundary; no mutable renderer borrow survives a host callback.
 use crate::media::audio::renderer::{
-    DecodePlan, InputAction, InputPump, Renderer, INPUT_TIMEOUT_US,
+    Codec, DecodeError, DecodePlan, DecoderConfiguration, InputAction, InputPump, InputResult,
+    Processing, Renderer, INPUT_TIMEOUT_US,
 };
-use crate::media::packet::{self, Packet, PacketHandle};
+use crate::media::packet::{self, PacketHandle};
 use jni_sys::*;
 use std::ffi::CStr;
 use std::ptr::{null, null_mut};
@@ -24,6 +25,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmCre
     voice_filter: jboolean,
     codec: jint,
 ) -> jlong {
+    let codec = match codec {
+        0 => Codec::Lpcm,
+        1 => Codec::Aac,
+        2 => Codec::Opus,
+        _ => return 0,
+    };
     Renderer::new(rate, channels, voice_filter != 0, codec)
         .map(|s| Box::into_raw(Box::new(s)) as jlong)
         .unwrap_or(0)
@@ -63,7 +70,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmPro
         return -1;
     }
     let data = &mut buffer[..length as usize];
-    state.process(data, flags, attenuation_db, peak) as jint
+    state.process(
+        data,
+        Processing {
+            detect_audible: flags & 1 != 0,
+            attenuate: flags & 2 != 0,
+            fade_in: flags & 4 != 0,
+        },
+        attenuation_db,
+        peak,
+    ) as jint
 }
 
 struct SdkEnv(*mut JNIEnv);
@@ -110,7 +126,7 @@ unsafe fn write_input(
     if packet == 0 || offset < 0 || length < 0 || position < 0 {
         return -1;
     }
-    let source = packet::bytes(PacketHandle(packet as *mut Packet));
+    let source = packet::bytes(PacketHandle::from_ptr(packet as *mut _));
     let (offset, length, position) = (offset as usize, length as usize, position as usize);
     let Some(payload) = source.get(offset..offset + length) else {
         return -1;
@@ -224,19 +240,25 @@ unsafe fn feed_decoder(
         }];
         loop {
             let value = match pump.action() {
-                InputAction::CheckRunning => {
-                    (f.CallBooleanMethodA.unwrap())(env, host, running, std::ptr::null()) as i64
-                }
+                InputAction::CheckRunning => InputResult::Running(
+                    (f.CallBooleanMethodA.unwrap())(env, host, running, std::ptr::null()) != 0,
+                ),
                 InputAction::Drain => {
                     (f.CallVoidMethodA.unwrap())(env, host, drain, codec_arg.as_ptr());
-                    0
+                    InputResult::Drained
                 }
-                InputAction::Dequeue => {
-                    (f.CallIntMethodA.unwrap())(env, codec, dequeue, dequeue_arg.as_ptr()) as i64
-                }
-                InputAction::ReadClock => {
-                    (f.CallStaticLongMethodA.unwrap())(env, system, nano_time, std::ptr::null())
-                }
+                InputAction::Dequeue => InputResult::Dequeued((f.CallIntMethodA.unwrap())(
+                    env,
+                    codec,
+                    dequeue,
+                    dequeue_arg.as_ptr(),
+                )),
+                InputAction::ReadClock => InputResult::Clock((f.CallStaticLongMethodA.unwrap())(
+                    env,
+                    system,
+                    nano_time,
+                    std::ptr::null(),
+                )),
                 InputAction::Done => break,
             };
             e.ok()?;
@@ -360,7 +382,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmCon
     _: jclass,
     handle: jlong,
 ) -> jobjectArray {
-    let Some((mime, adts, csd)) = renderer(handle).configuration() else {
+    let Some(DecoderConfiguration {
+        mime,
+        adts,
+        codec_specific_data: csd,
+    }) = renderer(handle).configuration()
+    else {
         return null_mut();
     };
     let e = SdkEnv(env);
@@ -506,11 +533,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmFee
             event(2, 0)?;
         }
         let Some(payload) =
-            packet::bytes(PacketHandle(packet as *mut Packet)).get(12..12 + length as usize)
+            packet::bytes(PacketHandle::from_ptr(packet as *mut _)).get(12..12 + length as usize)
         else {
             return Some(());
         };
-        let bytes = renderer(handle).decode(payload);
+        let bytes = match renderer(handle).decode(payload) {
+            Ok(bytes) => bytes as i32,
+            Err(DecodeError::InvalidPacket) => -1,
+            Err(DecodeError::SdkDecoderRequired) => -100,
+        };
         if matches!(plan.decoder, DecodePlan::Native { opus: true }) {
             event(4, bytes)?;
         }

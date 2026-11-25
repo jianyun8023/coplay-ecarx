@@ -600,46 +600,37 @@ mod nonce_seed_tests {
 /// One microphone id's committed effective sender configuration, so a newer configuration for the
 /// same id is replaced instead of silently reusing the earlier sender. The platform supplies the
 /// identity facts; this owner decides reuse vs replace and records when a new sender actually ran.
-pub(crate) struct UplinkConfigHandoff {
+pub struct UplinkConfigHandoff {
     effective: Option<String>,
     key_fingerprint: Option<String>,
 }
 
-/// 0 reuse (effective config identical), 2 replace while keeping the ChaCha nonce (same key, other
-/// settings changed), 1 replace with a fresh nonce (a different key).
-fn config_decision(
-    effective: &Option<String>,
-    committed_key: &Option<String>,
-    new: &str,
-    key: &str,
-) -> i32 {
-    if effective.as_deref() == Some(new) {
-        0
-    } else if committed_key.as_deref() == Some(key) {
-        2
-    } else {
-        1
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConfigDecision {
+    Reuse,
+    ReplaceFreshNonce,
+    ReplaceKeepNonce,
 }
 
 impl UplinkConfigHandoff {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             effective: None,
             key_fingerprint: None,
         }
     }
 
-    pub(crate) fn decide(&self, fingerprint: &str, key_fingerprint: &str) -> i32 {
-        config_decision(
-            &self.effective,
-            &self.key_fingerprint,
-            fingerprint,
-            key_fingerprint,
-        )
+    pub fn decide(&self, fingerprint: &str, key_fingerprint: &str) -> ConfigDecision {
+        if self.effective.as_deref() == Some(fingerprint) {
+            ConfigDecision::Reuse
+        } else if self.key_fingerprint.as_deref() == Some(key_fingerprint) {
+            ConfigDecision::ReplaceKeepNonce
+        } else {
+            ConfigDecision::ReplaceFreshNonce
+        }
     }
 
-    pub(crate) fn commit(&mut self, fingerprint: String, key_fingerprint: String) {
+    pub fn commit(&mut self, fingerprint: String, key_fingerprint: String) {
         self.effective = Some(fingerprint);
         self.key_fingerprint = Some(key_fingerprint);
     }
@@ -647,38 +638,18 @@ impl UplinkConfigHandoff {
 
 #[cfg(test)]
 mod uplink_cfg_tests {
-    use super::{config_decision, UplinkConfigHandoff};
+    use super::{ConfigDecision::*, UplinkConfigHandoff};
 
     #[test]
     fn deciding_does_not_commit_a_failed_replacement() {
         let mut handoff = UplinkConfigHandoff::new();
-        assert_eq!(handoff.decide("a", "K"), 1);
-        assert_eq!(handoff.decide("a", "K"), 1);
+        assert_eq!(handoff.decide("a", "K"), ReplaceFreshNonce);
+        assert_eq!(handoff.decide("a", "K"), ReplaceFreshNonce);
         handoff.commit("a".into(), "K".into());
-        assert_eq!(handoff.decide("b", "K"), 2);
-        assert_eq!(handoff.decide("a", "K"), 0);
+        assert_eq!(handoff.decide("b", "K"), ReplaceKeepNonce);
+        assert_eq!(handoff.decide("a", "K"), Reuse);
         handoff.commit("b".into(), "K".into());
-        assert_eq!(handoff.decide("b", "K"), 0);
-        assert_eq!(handoff.decide("c", "K2"), 1);
-    }
-
-    #[test]
-    fn reuse_only_for_the_committed_effective_configuration() {
-        // Nothing committed, or a different key: replace with a fresh nonce.
-        assert_eq!(config_decision(&None, &None, "a", "K"), 1);
-        assert_eq!(
-            config_decision(&Some("a".into()), &Some("K".into()), "b", "K2"),
-            1
-        );
-        // Same effective configuration: reuse the sender.
-        assert_eq!(
-            config_decision(&Some("a".into()), &Some("K".into()), "a", "K"),
-            0
-        );
-        // Different configuration but the same key: replace while preserving the ChaCha nonce.
-        assert_eq!(
-            config_decision(&Some("a".into()), &Some("K".into()), "b", "K"),
-            2
-        );
+        assert_eq!(handoff.decide("b", "K"), Reuse);
+        assert_eq!(handoff.decide("c", "K2"), ReplaceFreshNonce);
     }
 }

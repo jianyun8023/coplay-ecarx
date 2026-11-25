@@ -177,7 +177,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outWri
     let stream = out.stream;
     out.core
         .write(bytes, |data, frames| {
-            (api.stream_write)(stream, data, frames, WRITE_TIMEOUT_NS)
+            (api.stream_write)(stream, data.as_ptr().cast(), frames, WRITE_TIMEOUT_NS)
         })
         .map(|count| count as jint)
         .unwrap_or_else(|error| error)

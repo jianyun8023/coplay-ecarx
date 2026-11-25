@@ -6,7 +6,7 @@ fn capture(rate: i32, samples: usize) -> Capture {
         filled: 0,
         rate,
         channels: 1,
-        clock: [0; 3],
+        clock: echo::CaptureClock::default(),
         speex: Speex::new(samples, rate),
         reference: vec![0; samples],
         echo: None,

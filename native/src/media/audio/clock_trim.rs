@@ -2,7 +2,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static LEARNED_TRIM: AtomicU64 = AtomicU64::new(0.0f64.to_bits());
-pub(crate) const MAX_TRIM: f64 = 0.015;
+pub const MAX_TRIM: f64 = 0.015;
 const STALE_NS: i64 = 1_000_000_000;
 
 struct Measuring {
@@ -21,22 +21,22 @@ impl Measuring {
     }
 }
 
-pub(crate) struct ClockTrim {
+pub struct ClockTrim {
     sample_rate: i32,
     target: i64,
     integral: f64,
     measures_target: bool,
     level: Option<f64>,
-    pub(crate) last_sample_ns: i64,
+    last_sample_ns: i64,
     last_buffered: i64,
     last_update_ns: Option<i64>,
     compressed_backlog: bool,
     measuring: Option<Measuring>,
-    pub(crate) rate: i32,
+    rate: i32,
 }
 
 impl ClockTrim {
-    pub(crate) fn new(sample_rate: i32, target: i64, integral: f64, measures_target: bool) -> Self {
+    pub fn new(sample_rate: i32, target: i64, integral: f64, measures_target: bool) -> Self {
         Self {
             sample_rate,
             target,
@@ -52,13 +52,21 @@ impl ClockTrim {
         }
     }
 
-    pub(crate) fn measure_again(&mut self) {
+    pub fn rate(&self) -> i32 {
+        self.rate
+    }
+
+    pub fn last_sample_ns(&self) -> i64 {
+        self.last_sample_ns
+    }
+
+    pub fn measure_again(&mut self) {
         if self.measures_target {
             self.measuring = Some(Measuring::new(None, None));
         }
     }
 
-    pub(crate) fn sample(
+    pub fn sample(
         &mut self,
         queued: i64,
         now_ns: i64,
@@ -119,7 +127,7 @@ impl ClockTrim {
         self.last_sample_ns = now_ns;
     }
 
-    pub(crate) fn rate_due(&mut self, now_ns: i64) -> Option<i32> {
+    pub fn rate_due(&mut self, now_ns: i64) -> Option<i32> {
         let next = if self.measuring.is_some() {
             (self.sample_rate as f64 * (1.0 + self.integral)).round() as i32
         } else {
@@ -156,7 +164,7 @@ impl ClockTrim {
     }
 }
 
-pub(crate) fn learned_trim(set: bool, value: f64) -> f64 {
+pub fn learned_trim(set: bool, value: f64) -> f64 {
     if set && value.is_finite() {
         LEARNED_TRIM.store(
             value.clamp(-MAX_TRIM, MAX_TRIM).to_bits(),

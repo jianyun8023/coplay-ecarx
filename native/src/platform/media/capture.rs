@@ -3,7 +3,7 @@ use super::uplink::Sender;
 use crate::media::audio::{
     capture::{stats, Capture as CaptureState},
     echo,
-    uplink::UplinkConfigHandoff,
+    uplink::{ConfigDecision, UplinkConfigHandoff},
 };
 use crate::platform::jvm::Env;
 use jni_sys::{
@@ -23,14 +23,69 @@ unsafe fn state<'a>(handle: jlong) -> &'a mut Capture {
     &mut *(handle as *mut Capture)
 }
 
+const STATS_SLOTS: usize = 18;
+
 unsafe fn load_stats(env: *mut JNIEnv, owner: jlongArray) -> Option<stats::Stats> {
-    let mut values = [0; stats::SLOTS];
-    ((**env).GetLongArrayRegion.unwrap())(env, owner, 0, stats::SLOTS as i32, values.as_mut_ptr());
-    (((**env).ExceptionCheck.unwrap())(env) == 0).then_some(stats::Stats(values))
+    let mut values = [0; STATS_SLOTS];
+    ((**env).GetLongArrayRegion.unwrap())(env, owner, 0, STATS_SLOTS as i32, values.as_mut_ptr());
+    (((**env).ExceptionCheck.unwrap())(env) == 0).then_some(stats::Stats::from_state(
+        stats::StatsState {
+            window_start_ns: values[0],
+            read_start_ns: values[1],
+            read_bytes: values[2],
+            reads: values[3],
+            zero_reads: values[4],
+            read_errors: values[5],
+            max_read_ns: values[6],
+            encoded: values[7],
+            encode_empty: values[8],
+            sent: values[9],
+            send_errors: values[10],
+            last_sent_ns: values[11],
+            max_send_gap_ns: values[12],
+            peak: values[13],
+            samples: values[14],
+            square_sum: f64::from_bits(values[15] as u64),
+            zero_samples: values[16],
+            clipped_samples: values[17],
+        },
+    ))
 }
 
 unsafe fn save_stats(env: *mut JNIEnv, owner: jlongArray, stats: &stats::Stats) {
-    ((**env).SetLongArrayRegion.unwrap())(env, owner, 0, stats::SLOTS as i32, stats.0.as_ptr());
+    let values = stats_values(stats.state());
+    ((**env).SetLongArrayRegion.unwrap())(env, owner, 0, STATS_SLOTS as i32, values.as_ptr());
+}
+
+fn stats_values(state: stats::StatsState) -> [i64; STATS_SLOTS] {
+    [
+        state.window_start_ns,
+        state.read_start_ns,
+        state.read_bytes,
+        state.reads,
+        state.zero_reads,
+        state.read_errors,
+        state.max_read_ns,
+        state.encoded,
+        state.encode_empty,
+        state.sent,
+        state.send_errors,
+        state.last_sent_ns,
+        state.max_send_gap_ns,
+        state.peak,
+        state.samples,
+        state.square_sum.to_bits() as i64,
+        state.zero_samples,
+        state.clipped_samples,
+    ]
+}
+
+fn dbfs_value(value: stats::Dbfs) -> i64 {
+    match value {
+        stats::Dbfs::NoSamples => i64::MIN,
+        stats::Dbfs::Silent => i64::MIN + 1,
+        stats::Dbfs::Value(value) => value,
+    }
 }
 
 unsafe fn longs(env: *mut JNIEnv, values: &[i64]) -> jlongArray {
@@ -242,17 +297,35 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_fee
         stats.level(capture.core.frame());
         let sent = capture.sender.send(capture.core.frame());
         if sent >= 0 {
-            stats.event(2, sent as i64, (sent == 0) as i64, 0);
+            stats.event(
+                stats::StatsEvent::Encoded {
+                    packets: sent as i64,
+                    empty: (sent == 0) as i64,
+                },
+                0,
+            );
             for _ in 0..sent {
                 let now =
                     (f.CallStaticLongMethodA.unwrap())(env, system, nano_time, std::ptr::null());
-                stats.event(3, 0, 0, now);
+                stats.event(stats::StatsEvent::Sent, now);
             }
         } else if sent == -1 {
-            stats.event(2, 0, 1, 0);
+            stats.event(
+                stats::StatsEvent::Encoded {
+                    packets: 0,
+                    empty: 1,
+                },
+                0,
+            );
         } else {
-            stats.event(2, 1, 0, 0);
-            stats.event(4, 0, 0, 0);
+            stats.event(
+                stats::StatsEvent::Encoded {
+                    packets: 1,
+                    empty: 0,
+                },
+                0,
+            );
+            stats.event(stats::StatsEvent::SendFailed, 0);
             result = sent;
         }
         capture.core.clear_frame();
@@ -334,7 +407,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_upl
         return 1;
     };
     let handoff = &*(handle as *const UplinkConfigHandoff);
-    handoff.decide(&fp, &kfp)
+    match handoff.decide(&fp, &kfp) {
+        ConfigDecision::Reuse => 0,
+        ConfigDecision::ReplaceFreshNonce => 1,
+        ConfigDecision::ReplaceKeepNonce => 2,
+    }
 }
 
 #[no_mangle]
@@ -388,7 +465,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeCaptureStats_c
     _: jclass,
     now: jlong,
 ) -> jlongArray {
-    longs(env, &stats::Stats::new(now).0)
+    longs(env, &stats_values(stats::Stats::new(now).state()))
 }
 
 #[no_mangle]
@@ -402,7 +479,22 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeCaptureStats_e
     now: jlong,
 ) {
     if let Some(mut stats) = load_stats(env, owner) {
-        stats.event(event, value, extra, now);
+        let event = match event {
+            0 => stats::StatsEvent::ReadStarted,
+            1 => stats::StatsEvent::ReadCompleted { bytes: value },
+            2 => stats::StatsEvent::Encoded {
+                packets: value,
+                empty: extra,
+            },
+            3 => stats::StatsEvent::Sent,
+            4 => stats::StatsEvent::SendFailed,
+            5 => stats::StatsEvent::ResetWindow,
+            _ => {
+                save_stats(env, owner, &stats);
+                return;
+            }
+        };
+        stats.event(event, now);
         save_stats(env, owner, &stats);
     }
 }
@@ -442,7 +534,26 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeCaptureStats_s
     let Some(snapshot) = stats.snapshot(now, ended != 0) else {
         return null_mut();
     };
-    let result = longs(env, &snapshot);
+    let result = longs(
+        env,
+        &[
+            snapshot.read_bytes,
+            snapshot.reads,
+            snapshot.zero_reads,
+            snapshot.read_errors,
+            snapshot.max_read_ms,
+            snapshot.encoded,
+            snapshot.encode_empty,
+            snapshot.sent,
+            snapshot.send_errors,
+            snapshot.max_send_gap_ms,
+            snapshot.peak,
+            dbfs_value(snapshot.peak_dbfs),
+            dbfs_value(snapshot.rms_dbfs),
+            snapshot.zero_sample_percent.unwrap_or(-1),
+            snapshot.clipped_samples,
+        ],
+    );
     if !result.is_null() {
         save_stats(env, owner, &stats);
     }
@@ -455,7 +566,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeCaptureStats_p
     _: jclass,
     peak: jint,
 ) -> jlong {
-    stats::peak_dbfs(peak as i64)
+    dbfs_value(stats::peak_dbfs(peak as i64))
 }
 
 #[cfg(test)]

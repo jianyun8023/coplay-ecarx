@@ -1,3 +1,5 @@
+本次续批已完成 **P-M6–P-M8**，具体契约、文件与门禁见文末「续批」；P-M9–P-M12 尚未实施。下列 P-M1–P-M5 段落是前轮记录。
+
 本记录对应 2026-11-25、`coplay` 分支上的 C1 media 准备阶段。**本轮完成 P-M1 → P-M5；P-M6–P-M12 未开始，不是完整 media 准备验收，也不是 C1 PASS。** 按任务允许的分批交付方式停在 P-M5 绿树，没有把后续批次认定为技术阻塞。
 
 实现仍在单 crate `native/`（`carplay-media`）。没有移动目录、修改 manifest/锁文件或 `config/portability/*`；没有执行 git 写命令、cargo fmt 或 rustfmt。原有 `docs/TESTING.md` 的 3 行新增、1 行删除保持原样。
@@ -97,3 +99,76 @@ JVM 命令格式为 `mise run gradle :shared:testDebugUnitTest --tests '*类名'
 | P-M12 | audio/video receiver、codec plan/commit、通用 Route 和 vpipe 接口尚未收敛；平台 vpipe 仍有旧 PacketHandle 构造访问。 |
 
 上述后续工作未按机械 `pub` 替换处理。当前仍有 crate-private 过渡调用，尚不能宣称媒体平台调用方已全部具备拆 crate 条件；当前单 crate 全量测试和 Android 编译也不能替代未来独立 core 依赖闭包与目标运行验收。
+
+## 续批：P-M6 起（2026-11-25）
+
+以上 P-M1–P-M5 记录保留为前轮交付；以下记录本次续批，仍为单 crate 契约准备，不是 C1 PASS。沿用 C/P/T/R 缩写，路径数包括测试和本记录；原有 `docs/TESTING.md` 改动不计入且未触碰。
+
+| 批次 | 实际改动路径 | 路径数 |
+| --- | --- | ---: |
+| P-M6 | C/media/audio/{mod,capture,echo,uplink}.rs、C/media/audio/capture/{stats,tests}.rs、P/media/{capture,echo}.rs、T、R | 10 |
+
+P-M6 增加 uplink.rs 是为了收敛 capture 平台真实消费、上一批留下的 `UplinkConfigHandoff`。删除仅转发数字的私有 config_decision helper，将同等判断直接放入 decide；原 helper 的重复测试合入 handoff 和外部契约测试，lib 测试总数因此减少 1。
+
+| 批次 | 新公开契约（名称与用途） | 私有边界与行为 |
+| --- | --- | --- |
+| P-M6 | `Capture` 及 new/has_echo_reference/rebind_echo/enable_echo/disable_echo/echo_enabled/record_read/frame/frame_ready/clear_frame/process_frame_echo/fill：帧组装和 AEC；`EchoReference::{new,append,reset,read}`、`SharedReference`：共享 echo 生命周期和 PCM；`CaptureClock`、capture_read/capture_end：具名时钟状态；`Stats/StatsState/StatsEvent/StatsReport/Dbfs`、peak_dbfs：恢复统计、事件、具名报告及空/静音/分贝值；`UplinkConfigHandoff::{new,decide,commit}`、`ConfigDecision`：配置复用和 nonce 保留决策。 | Speex 指针、ring、Capture 缓冲和 Java source 保持私有。18/15 槽统计与三槽时钟数组只在平台读写；PCM 分配/复制、30 ms echo lead、20 ms fallback、回调异常和成功提交顺序保持。 |
+
+T 新增四项，最终按 owner 放在 `media::audio::capture`（2）、`media::audio::echo`（1）和原 `media::audio::uplink`（新增 1）：分片 PCM 与真实 Speex/引用释放/不兼容 rate；downmix 与具名时钟恢复；统计读/发送/空帧/剪切/静音/RMS/窗口重置；sender 配置成功启动后才 commit。
+
+门禁命令沿用前轮六项，日志目录 `/tmp/coplay-c1-media-cont/`：
+
+| 批次 | media:: lib | 外部契约累计 | cargo build | architecture | portability | diff --check |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| P-M6 | 152 通过 | 26 通过 | 通过 | 通过（10 组规则 + 路径/source scan） | 通过（JNI/cfg debt 0） | 通过 |
+
+P-M6 额外 shared JVM：MicrophoneCaptureStatsTest、CaptureClockContractTest、EchoReferenceTest、MicrophoneEchoReferenceRecoveryTest、MicrophoneConfigHandoffContractTest、MicrophonePlatformBoundaryTest、MicrophoneCaptureNativeTest 全部通过。
+
+P-M7 实际路径：C/media/audio/{aaudio,clock_trim}.rs、P/media/{aaudio,clock_trim}.rs、T、R，共 6。新公开 `aaudio::Output::{new,frame_bytes,sample_rate,frames_read,set_gain,set_rate,write,discard_pending}`；write 用同步 `&[u8]` 借用代替裸 PCM 地址，identity 路径直接借原输入，重采样/增益复用原 scratch 和 pending tail，不增加分配或复制。硬件 flush 成功后才调用 discard_pending；Stream/Builder 仍只在平台。`ClockTrim::{new,rate,last_sample_ns,measure_again,sample,rate_due}`、`learned_trim/MAX_TRIM` 提供现有校准与查询，rate/last_sample_ns 字段收回私有。
+
+T 新增 `audio::aaudio` 2 项（输入地址一致性、partial/error/head、重采样 tail 与 flush epoch）和 `audio::clock_trim` 1 项（head 门槛、stale、learned clamp/NaN）。P-M7 首次 lib 编译发现平台 callback 尚需 slice→pointer 适配，补上后重新通过。
+
+| 批次 | media:: lib | 外部契约累计 | cargo build | architecture | portability | diff --check |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| P-M7 | 152 通过 | 29 通过 | 通过 | 通过 | 通过（JNI/cfg debt 0） | 通过 |
+
+P-M7 额外 shared JVM：MediaClockTrimTest、AudioClockTrimTest、BufferedMusicClockTrimTest、RealtimeMusicClockTrimTest 全部通过。AAudio 硬件运行仍待设备验收。
+
+P-M8 实际路径：C/media/audio/aac/mod.rs、C/media/audio/renderer/mod.rs、P/media/renderer.rs、T、R，共 5；P/media/aac.rs 已消费可达函数，复核未改。公开 AAC 的 frequency_index/header/audio_specific_config/access_unit_range（ADTS/ASC/AU 是协议 bytes）；`Renderer` 和 new/configuration/feed_plan/process/pcm/output_buffer/decode；`Codec/Processing/DecoderConfiguration/FeedPlan/DecodePlan/DecodeError`；`InputPump::{new,action,advance,input_index}`、`InputAction/InputResult/INPUT_TIMEOUT_US`。codec 编号、处理 flags、SDK Object[]、decode 负码均在平台转换；Opus decoder 指针/Backend/预跳过/PCM Vec 私有。plan/config 是 owned 值，PCM 借用须在同步可重入宿主回调前结束，原 release-before-callback 和 finally 异常优先级保持。平台旧 PacketHandle 元组构造改用公开 from_ptr；不改 packet 分配/复制。
+
+T 新增 `audio::renderer` 3 项（pump 顺序/回绕/终态、SDK 具名配置和可重入借用、LPCM/处理顺序/真实 Opus 首帧 pre-skip）及 `audio::aac` 1 项（黄金 ADTS/ASC、回绕和截断 AU）。
+
+| 批次 | media:: lib | 外部契约累计 | cargo build | architecture | portability | diff --check |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| P-M8 | 152 通过 | 33 通过 | 通过 | 通过 | 通过（JNI/cfg debt 0） | 通过 |
+
+P-M8 额外 shared JVM：AacCodecContractTest、AacDecoderInputTest、DownlinkPcmTest 全部通过。
+
+### 续批最终验证与交付边界
+
+本轮按允许的分批交付方式，顺序完成 **P-M6 → P-M7 → P-M8** 并在 renderer 绿树收口；没有执行 P-M9 后的代码修改。未把剩余工作称为技术阻塞，也未宣称全部 media 平台调用方已能拆 crate。
+
+末次公开面复核补充了创建边界与 PCM 借用说明，并把 echo/配置 handoff 的外部用例放回对应 owner 子模块。当前 T 累计 **33 项**，较前轮新增 11 项：capture 2、echo 1、uplink 1、aaudio 2、clock_trim 1、renderer 3、aac 1。测试只从 `carplay_media::...` 消费真实 API，无 `#[path]`、JNI 或 OS 适配依赖。StatsState 是宿主实际持久化所需的具名恢复快照，Stats 的 owner 字段保持私有；没有将 Speex/Opus 指针、内部 ring/queue、NDK stream 或 Java source 整体公开。
+
+| 最终门禁 | 结果 |
+| --- | --- |
+| `mise exec -- cargo test --lib --manifest-path native/Cargo.toml` | **409 passed，0 failed**（前轮 410；合并的重复 helper 测试见 P-M6 说明） |
+| `mise exec -- cargo test --manifest-path native/Cargo.toml --test contract_media media::` | **33 passed，0 failed** |
+| `mise exec -- cargo build --manifest-path native/Cargo.toml` | 通过 |
+| `mise run architecture` | 10 组规则 fixture、路径 fixture、source scan 通过 |
+| `mise run portability` | 通过；JNI/cfg debt 0，allowlist 未改 |
+| `mise run native` | ARM64/API 28 release 通过；**598 Java JNI exports + JNI_OnLoad** 与既有基线一致 |
+| `git diff --check` | 通过 |
+
+最终 ARM64 产物 `.native/rust-android/arm64-v8a/libcarplay_media.so` 的 SHA-256 为 `1068f24af2c9757ca4b52e23de6ed344db507c58ea7f65a78936c26a7508a047`。日志位于 `/tmp/coplay-c1-media-cont/`，每批使用 `P-M6-*`/`P-M7-*`/`P-M8-*`，最终使用 `final-*`。既有 host 未激活目标代码的 dead_code warnings 仍保留。
+
+本轮没有设备、真实 AAudio/MediaCodec 运行、Linux receiver/NCM 或额外 ABI 验收。ARM64 构建和 JNI 基线验证不替代这些运行证据，也不替代未来独立核心 crate 的依赖闭包验收。
+
+| 未完成批次 | 剩余工作与本轮未完成原因 |
+| --- | --- |
+| P-M9 | Focus/调度/prompt/diagnostics/health/lease 的具名状态、效果及平台位转换尚未实施；本轮在前三个完整绿树批次后交付，留作下一独立 owner 批。 |
+| P-M10 | video codec/flow/pacing 的具名配置和时序快照尚未实施；保持在 P-M9 后推进。 |
+| P-M11 | selection configuration 状态、flags、round result 尚未实施；保持在 P-M10 后推进。 |
+| P-M12 | audio/video receiver、codec plan/commit、通用 Route 和 vpipe 窄契约尚未实施；保持在 P-M11 后推进，仍需目标平台编译/运行证据。 |
+
+没有移动目录，未修改 manifest/锁文件、`config/portability/*` 或 `docs/TESTING.md`，未执行 Git 写命令、cargo fmt 或 rustfmt。`docs/TESTING.md` 原有 3 行新增/1 行删除仍在工作区。

@@ -70,8 +70,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_clockQ
     }
     let trim = &mut *(handle as *mut ClockTrim);
     match what {
-        0 => trim.rate as i64,
-        1 => trim.last_sample_ns,
+        0 => trim.rate() as i64,
+        1 => trim.last_sample_ns(),
         2 => {
             trim.measure_again();
             0

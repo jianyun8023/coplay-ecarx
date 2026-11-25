@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 const NOT_PLAYING: i64 = i64::MIN;
 
-pub(crate) struct EchoReference {
+pub struct EchoReference {
     pub(super) rate: i64,
     ring: Vec<i16>,
     written: i64,
@@ -17,7 +17,8 @@ pub(crate) struct EchoReference {
 }
 
 impl EchoReference {
-    pub(crate) fn new(rate: i32, capacity: usize) -> Self {
+    /// The host validates a positive sample rate and nonzero capacity before creating the ring.
+    pub fn new(rate: i32, capacity: usize) -> Self {
         Self {
             rate: rate as i64,
             ring: vec![0; capacity],
@@ -32,7 +33,9 @@ impl EchoReference {
         }
     }
 
-    pub(crate) fn append(&mut self, pcm: &[u8], channels: usize, pending: Option<i64>, now: i64) {
+    /// Append complete PCM16LE frames with a host-validated positive channel count.
+    /// `pending` is the queued playback frame count, or None while playback is stopped.
+    pub fn append(&mut self, pcm: &[u8], channels: usize, pending: Option<i64>, now: i64) {
         for frame in pcm.chunks_exact(2 * channels) {
             let sum = frame.chunks_exact(2).fold(0i32, |sum, pair| {
                 sum.wrapping_add(i16::from_le_bytes([pair[0], pair[1]]) as i32)
@@ -50,13 +53,13 @@ impl EchoReference {
         }
     }
 
-    pub(crate) fn reset(&mut self) {
+    pub fn reset(&mut self) {
         self.written = 0;
         self.anchor_sample = NOT_PLAYING;
         self.cursor = NOT_PLAYING;
     }
 
-    pub(crate) fn read(&mut self, out: &mut [i16], end: i64) -> bool {
+    pub fn read(&mut self, out: &mut [i16], end: i64) -> bool {
         if self.anchor_sample == NOT_PLAYING {
             self.cursor = NOT_PLAYING;
             out.fill(0);
@@ -118,9 +121,16 @@ impl EchoReference {
     }
 }
 
-// Opaque GC values keep this per-capture clock independent of native resource lifetimes.
-pub(crate) fn capture_read(
-    state: &mut [i64; 3],
+/// Resumable capture timing, independent of native resource lifetimes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CaptureClock {
+    pub total_samples: i64,
+    pub read_samples: i64,
+    pub read_end_ns: i64,
+}
+
+pub fn capture_read(
+    state: &mut CaptureClock,
     rate: i32,
     samples: i32,
     now: i64,
@@ -128,23 +138,29 @@ pub(crate) fn capture_read(
     timestamp: i64,
     position: i64,
 ) {
-    state[0] = state[0].wrapping_add(samples as i64);
-    state[1] = samples as i64;
-    state[2] = if stamped && timestamp > 0 {
-        timestamp
-            .wrapping_add(state[0].wrapping_sub(position).wrapping_mul(1_000_000_000) / rate as i64)
+    state.total_samples = state.total_samples.wrapping_add(samples as i64);
+    state.read_samples = samples as i64;
+    state.read_end_ns = if stamped && timestamp > 0 {
+        timestamp.wrapping_add(
+            state
+                .total_samples
+                .wrapping_sub(position)
+                .wrapping_mul(1_000_000_000)
+                / rate as i64,
+        )
     } else {
         now.wrapping_sub(20_000_000)
     };
 }
 
-pub(crate) fn capture_end(state: &[i64; 3], rate: i32, samples: i32) -> i64 {
-    state[2].wrapping_sub(
-        (state[1] as i32).wrapping_sub(samples).max(0) as i64 * 1_000_000_000 / rate as i64,
+pub fn capture_end(state: &CaptureClock, rate: i32, samples: i32) -> i64 {
+    state.read_end_ns.wrapping_sub(
+        (state.read_samples as i32).wrapping_sub(samples).max(0) as i64 * 1_000_000_000
+            / rate as i64,
     )
 }
 
-pub(crate) type SharedReference = Arc<Mutex<EchoReference>>;
+pub type SharedReference = Arc<Mutex<EchoReference>>;
 
 #[cfg(test)]
 mod tests {
@@ -168,7 +184,7 @@ mod tests {
 
     #[test]
     fn capture_timestamps_and_fallback_keep_the_same_twenty_millisecond_calibration() {
-        let mut state = [0; 3];
+        let mut state = CaptureClock::default();
         capture_read(&mut state, 48000, 960, 1_000_000_000, false, 0, 0);
         assert_eq!(capture_end(&state, 48000, 480), 970_000_000);
         assert_eq!(capture_end(&state, 48000, 1920), 980_000_000);

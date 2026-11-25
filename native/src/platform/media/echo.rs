@@ -1,4 +1,6 @@
-use crate::media::audio::echo::{capture_end, capture_read, EchoReference, SharedReference};
+use crate::media::audio::echo::{
+    capture_end, capture_read, CaptureClock, EchoReference, SharedReference,
+};
 use crate::platform::jvm::Env;
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jlong, jlongArray, jobject, jshortArray, JNIEnv, JNI_ABORT,
@@ -170,8 +172,13 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         return;
     }
+    let mut clock = CaptureClock {
+        total_samples: state[0],
+        read_samples: state[1],
+        read_end_ns: state[2],
+    };
     capture_read(
-        &mut state,
+        &mut clock,
         rate,
         samples,
         now,
@@ -179,6 +186,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_
         timestamp,
         position,
     );
+    state = [clock.total_samples, clock.read_samples, clock.read_end_ns];
     (f.SetLongArrayRegion.unwrap())(env, owner, 0, 3, state.as_ptr());
 }
 
@@ -196,5 +204,13 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         return 0;
     }
-    capture_end(&state, rate, samples)
+    capture_end(
+        &CaptureClock {
+            total_samples: state[0],
+            read_samples: state[1],
+            read_end_ns: state[2],
+        },
+        rate,
+        samples,
+    )
 }

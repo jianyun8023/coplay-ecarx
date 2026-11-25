@@ -1,5 +1,5 @@
 //! Microphone frame assembly, echo cancellation and sample accounting. Android owns recorder/effects.
-pub(crate) mod stats;
+pub mod stats;
 #[cfg(test)]
 mod tests;
 
@@ -56,40 +56,41 @@ impl Drop for Speex {
     }
 }
 
-pub(crate) struct Capture {
+pub struct Capture {
     frame: Vec<u8>,
     filled: usize,
     rate: i32,
     channels: i32,
-    clock: [i64; 3],
+    clock: echo::CaptureClock,
     speex: Option<Speex>,
     reference: Vec<i16>,
     echo: Option<echo::SharedReference>,
 }
 
 impl Capture {
-    pub(crate) fn new(frame_bytes: usize, rate: i32, channels: i32) -> Self {
+    /// The host validates a positive even frame size, positive rate and channel count at creation.
+    pub fn new(frame_bytes: usize, rate: i32, channels: i32) -> Self {
         Self {
             frame: vec![0; frame_bytes],
             filled: 0,
             rate,
             channels,
-            clock: [0; 3],
+            clock: echo::CaptureClock::default(),
             speex: None,
             reference: vec![0; frame_bytes / 2],
             echo: None,
         }
     }
 
-    pub(crate) fn has_echo_reference(&self) -> bool {
+    pub fn has_echo_reference(&self) -> bool {
         self.echo.is_some()
     }
 
-    pub(crate) fn rebind_echo(&mut self, reference: Option<echo::SharedReference>) {
+    pub fn rebind_echo(&mut self, reference: Option<echo::SharedReference>) {
         self.echo = reference;
     }
 
-    pub(crate) fn enable_echo(&mut self) -> bool {
+    pub fn enable_echo(&mut self) -> bool {
         if self.channels != 1 {
             return false;
         }
@@ -103,15 +104,15 @@ impl Capture {
         self.speex.is_some()
     }
 
-    pub(crate) fn disable_echo(&mut self) {
+    pub fn disable_echo(&mut self) {
         self.speex = None;
     }
 
-    pub(crate) fn echo_enabled(&self) -> bool {
+    pub fn echo_enabled(&self) -> bool {
         self.speex.is_some()
     }
 
-    pub(crate) fn record_read(
+    pub fn record_read(
         &mut self,
         samples: i32,
         now: i64,
@@ -130,24 +131,25 @@ impl Capture {
         );
     }
 
-    pub(crate) fn frame(&self) -> &[u8] {
+    /// Borrow the assembled PCM frame after `frame_ready`; clear it only after processing/sending.
+    pub fn frame(&self) -> &[u8] {
         &self.frame
     }
 
-    pub(crate) fn frame_ready(&self) -> bool {
+    pub fn frame_ready(&self) -> bool {
         self.filled == self.frame.len()
     }
 
-    pub(crate) fn clear_frame(&mut self) {
+    pub fn clear_frame(&mut self) {
         self.filled = 0;
     }
 
-    pub(crate) fn process_frame_echo(&mut self, samples: i32) -> bool {
+    pub fn process_frame_echo(&mut self, samples: i32) -> bool {
         let end = echo::capture_end(&self.clock, self.rate, samples);
         self.process_echo(end)
     }
 
-    pub(crate) fn fill(&mut self, input: &[u8]) -> usize {
+    pub fn fill(&mut self, input: &[u8]) -> usize {
         let copied = input.len().min(self.frame.len() - self.filled);
         self.frame[self.filled..self.filled + copied].copy_from_slice(&input[..copied]);
         self.filled += copied;

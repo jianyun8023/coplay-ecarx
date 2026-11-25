@@ -6,7 +6,6 @@
 //! playback head is reported in the renderer's own (input) frames, so its buffer accounting is unchanged.
 
 use std::collections::VecDeque;
-use std::ffi::c_void;
 
 /// Resamples by `in_rate / out_rate` with linear interpolation; the position carries across blocks.
 struct Resampler {
@@ -153,7 +152,7 @@ impl PlaybackHead {
     }
 }
 
-pub(crate) struct Output {
+pub struct Output {
     channels: usize,
     sample_rate: i32,
     gain: f32,
@@ -165,7 +164,8 @@ pub(crate) struct Output {
 }
 
 impl Output {
-    pub(crate) fn new(channels: usize, sample_rate: i32) -> Self {
+    /// The host validates mono/stereo PCM16 and a positive sample rate before opening its stream.
+    pub fn new(channels: usize, sample_rate: i32) -> Self {
         Self {
             channels,
             sample_rate,
@@ -178,33 +178,42 @@ impl Output {
         }
     }
 
-    pub(crate) fn frame_bytes(&self) -> usize {
+    pub fn frame_bytes(&self) -> usize {
         2 * self.channels
     }
 
-    pub(crate) fn sample_rate(&self) -> i32 {
+    pub fn sample_rate(&self) -> i32 {
         self.sample_rate
     }
 
-    pub(crate) fn frames_read(&mut self, hardware: i64) -> i64 {
+    pub fn frames_read(&mut self, hardware: i64) -> i64 {
         self.head.read(hardware)
     }
 
-    pub(crate) fn set_gain(&mut self, gain: f32) {
+    pub fn set_gain(&mut self, gain: f32) {
         self.gain = gain.clamp(0.0, 1.0);
     }
 
-    pub(crate) fn set_rate(&mut self, rate: i32) {
+    pub fn set_rate(&mut self, rate: i32) {
         self.resampler
             .set_step(rate as f64 / self.sample_rate as f64);
     }
 
     /// Returns false on backpressure; the pending PCM and resampler state belong to this worker.
-    fn drain(&mut self, write: &mut impl FnMut(*const c_void, i32) -> i32) -> Result<bool, i32> {
+    fn drain(&mut self, write: &mut impl FnMut(&[u8], i32) -> i32) -> Result<bool, i32> {
         while self.pending_offset < self.resampled.len() {
             let remaining = (self.resampled.len() - self.pending_offset) / self.channels;
             let result = write(
-                unsafe { self.resampled.as_ptr().add(self.pending_offset) } as *const c_void,
+                // The initialized i16 storage is borrowed only for this synchronous write.
+                unsafe {
+                    std::slice::from_raw_parts(
+                        self.resampled
+                            .as_ptr()
+                            .add(self.pending_offset)
+                            .cast::<u8>(),
+                        remaining * self.channels * 2,
+                    )
+                },
                 remaining as i32,
             );
             if result < 0 {
@@ -221,10 +230,14 @@ impl Output {
         Ok(true)
     }
 
-    pub(crate) fn write(
+    /// Offers interleaved PCM16 to a synchronous writer. The slice is valid only during the
+    /// callback; return accepted frames (at most the offered count), zero for backpressure, or
+    /// a negative hardware error. The identity path borrows the original input without copying.
+    /// Transformed input is consumed once and its unsubmitted tail is retained across calls.
+    pub fn write(
         &mut self,
         bytes: &[u8],
-        mut write: impl FnMut(*const c_void, i32) -> i32,
+        mut write: impl FnMut(&[u8], i32) -> i32,
     ) -> Result<usize, i32> {
         if !self.drain(&mut write)? || bytes.is_empty() {
             return Ok(0);
@@ -235,7 +248,7 @@ impl Output {
             let mut written = 0;
             while written < frames {
                 let result = write(
-                    unsafe { bytes.as_ptr().add(written * frame_bytes) } as *const c_void,
+                    &bytes[written * frame_bytes..frames * frame_bytes],
                     (frames - written) as i32,
                 );
                 if result < 0 {
@@ -282,7 +295,8 @@ impl Output {
         Ok(bytes.len())
     }
 
-    pub(crate) fn discard_pending(&mut self) {
+    /// Commit a successful hardware flush. A failed hardware flush must leave this state intact.
+    pub fn discard_pending(&mut self) {
         self.head.flush();
         self.resampled.clear();
         self.pending_offset = 0;
@@ -466,9 +480,12 @@ mod tests {
                     .collect();
                 let mut reference = renderer(channels, 0.2, step);
                 let mut expected = Vec::new();
-                let all = |data: *const c_void, frames: i32| {
+                let all = |data: &[u8], frames: i32| {
                     expected.extend_from_slice(unsafe {
-                        std::slice::from_raw_parts(data as *const i16, frames as usize * channels)
+                        std::slice::from_raw_parts(
+                            data.as_ptr() as *const i16,
+                            frames as usize * channels,
+                        )
                     });
                     frames
                 };
@@ -483,7 +500,7 @@ mod tests {
                             return 0;
                         }
                         actual.extend_from_slice(unsafe {
-                            std::slice::from_raw_parts(data as *const i16, 50 * channels)
+                            std::slice::from_raw_parts(data.as_ptr() as *const i16, 50 * channels)
                         });
                         50
                     }),
@@ -499,7 +516,7 @@ mod tests {
                     out.write(&[], |data, frames| {
                         actual.extend_from_slice(unsafe {
                             std::slice::from_raw_parts(
-                                data as *const i16,
+                                data.as_ptr() as *const i16,
                                 frames as usize * channels,
                             )
                         });

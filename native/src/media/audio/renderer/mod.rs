@@ -3,16 +3,13 @@ use crate::media::audio::pcm::{self, VoiceFilter, DEFAULT_CUTOFF_HZ};
 use libopus_sys::{opus_decode, opus_decoder_create, opus_decoder_destroy, OpusDecoder, OPUS_OK};
 
 const OPUS_PRE_SKIP: usize = 312;
-const DETECT_AUDIBLE: i32 = 1;
-const ATTENUATE: i32 = 2;
-const FADE_IN: i32 = 4;
-pub(crate) const INPUT_TIMEOUT_US: i64 = 10_000;
+pub const INPUT_TIMEOUT_US: i64 = 10_000;
 
-pub(crate) struct InputPump {
+pub struct InputPump {
     state: [i64; 4],
 }
 #[derive(Debug, PartialEq)]
-pub(crate) enum InputAction {
+pub enum InputAction {
     CheckRunning,
     Drain,
     Dequeue,
@@ -20,12 +17,12 @@ pub(crate) enum InputAction {
     Done,
 }
 impl InputPump {
-    pub(crate) fn new(start: i64) -> Self {
+    pub fn new(start: i64) -> Self {
         Self {
             state: [0, -1, start, 100_000_000],
         }
     }
-    pub(crate) fn action(&self) -> InputAction {
+    pub fn action(&self) -> InputAction {
         match self.state[0] {
             0 => InputAction::CheckRunning,
             1 => InputAction::Drain,
@@ -34,26 +31,59 @@ impl InputPump {
             _ => InputAction::Done,
         }
     }
-    pub(crate) fn advance(&mut self, value: i64) {
-        let event = match self.action() {
-            InputAction::CheckRunning => 1,
-            InputAction::Drain => 2,
-            InputAction::Dequeue => 3,
-            InputAction::ReadClock => 4,
-            InputAction::Done => return,
+    /// Report the result of the current action; completion is terminal.
+    pub fn advance(&mut self, result: InputResult) {
+        if self.action() == InputAction::Done {
+            return;
+        }
+        let (event, value) = match result {
+            InputResult::Running(running) => (1, running as i64),
+            InputResult::Drained => (2, 0),
+            InputResult::Dequeued(index) => (3, index as i64),
+            InputResult::Clock(now) => (4, now),
         };
         crate::media::video::flow::input_step(&mut self.state, event, value);
     }
-    pub(crate) fn input_index(&self) -> i32 {
+    pub fn input_index(&self) -> i32 {
         self.state[1] as i32
     }
 }
 
-pub(crate) struct FeedPlan {
-    pub(crate) length: i32,
-    pub(crate) decoder: DecodePlan,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InputResult {
+    Running(bool),
+    Drained,
+    Dequeued(i32),
+    Clock(i64),
 }
-pub(crate) enum DecodePlan {
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Codec {
+    Lpcm,
+    Aac,
+    Opus,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Processing {
+    pub detect_audible: bool,
+    pub attenuate: bool,
+    pub fade_in: bool,
+}
+
+pub struct DecoderConfiguration {
+    pub mime: &'static str,
+    pub adts: bool,
+    pub codec_specific_data: Vec<Vec<u8>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FeedPlan {
+    pub length: i32,
+    pub decoder: DecodePlan,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DecodePlan {
     EmptyAac,
     IncompleteOpus,
     Sdk {
@@ -67,6 +97,12 @@ pub(crate) enum DecodePlan {
     },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DecodeError {
+    InvalidPacket,
+    SdkDecoderRequired,
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Backend {
     Lpcm,
@@ -74,7 +110,7 @@ enum Backend {
     Opus,
     SdkOpus,
 }
-pub(crate) struct Renderer {
+pub struct Renderer {
     sample_rate: i32,
     wire_channels: i32,
     channels: usize,
@@ -86,12 +122,7 @@ pub(crate) struct Renderer {
     pcm: Vec<u8>,
 }
 impl Renderer {
-    pub(crate) fn new(
-        rate: i32,
-        wire_channels: i32,
-        voice_filter: bool,
-        codec: i32,
-    ) -> Option<Self> {
+    pub fn new(rate: i32, wire_channels: i32, voice_filter: bool, codec: Codec) -> Option<Self> {
         if rate <= 0 {
             return None;
         }
@@ -102,17 +133,16 @@ impl Renderer {
             channels,
             filter: voice_filter.then(|| VoiceFilter::new(rate, channels, DEFAULT_CUTOFF_HZ)),
             backend: match codec {
-                0 => Backend::Lpcm,
-                1 => Backend::Aac,
-                2 => Backend::SdkOpus,
-                _ => return None,
+                Codec::Lpcm => Backend::Lpcm,
+                Codec::Aac => Backend::Aac,
+                Codec::Opus => Backend::SdkOpus,
             },
             opus: None,
             pre_skip_left: 0,
             decoded: Vec::new(),
             pcm: vec![0; 64 * 1024],
         };
-        if codec == 2 {
+        if codec == Codec::Opus {
             let mut error = 0;
             let decoder = unsafe { opus_decoder_create(rate, channels as i32, &mut error) };
             if !decoder.is_null() && error == OPUS_OK as i32 {
@@ -126,16 +156,17 @@ impl Renderer {
         }
         Some(state)
     }
-    pub(crate) fn configuration(&self) -> Option<(&'static str, bool, Vec<Vec<u8>>)> {
+    pub fn configuration(&self) -> Option<DecoderConfiguration> {
         match self.backend {
-            Backend::Aac => Some((
-                "audio/mp4a-latm",
-                true,
-                vec![
-                    super::aac::audio_specific_config(self.sample_rate, self.wire_channels)
-                        .to_vec(),
-                ],
-            )),
+            Backend::Aac => Some(DecoderConfiguration {
+                mime: "audio/mp4a-latm",
+                adts: true,
+                codec_specific_data: vec![super::aac::audio_specific_config(
+                    self.sample_rate,
+                    self.wire_channels,
+                )
+                .to_vec()],
+            }),
             Backend::SdkOpus => {
                 let mut head = vec![0; 19];
                 head[..8].copy_from_slice(b"OpusHead");
@@ -143,21 +174,21 @@ impl Renderer {
                 head[9] = self.wire_channels as u8;
                 head[10..12].copy_from_slice(&312u16.to_le_bytes());
                 head[12..16].copy_from_slice(&self.sample_rate.to_le_bytes());
-                Some((
-                    "audio/opus",
-                    false,
-                    vec![
+                Some(DecoderConfiguration {
+                    mime: "audio/opus",
+                    adts: false,
+                    codec_specific_data: vec![
                         head,
                         6_500_000i64.to_le_bytes().to_vec(),
                         80_000_000i64.to_le_bytes().to_vec(),
                     ],
-                ))
+                })
             }
             _ => None,
         }
     }
-    // Return an owned decision so no renderer borrow crosses a synchronous host callback.
-    pub(crate) fn feed_plan(&self, size: i32, sample: i32) -> FeedPlan {
+    /// Return an owned decision so no renderer borrow crosses a synchronous host callback.
+    pub fn feed_plan(&self, size: i32, sample: i32) -> FeedPlan {
         let length = size.saturating_sub(12).max(0);
         let decoder = match self.backend {
             Backend::Opus | Backend::SdkOpus if length < 4 => DecodePlan::IncompleteOpus,
@@ -174,39 +205,43 @@ impl Renderer {
         };
         FeedPlan { length, decoder }
     }
-    pub(crate) fn process(
+    pub fn process(
         &mut self,
         data: &mut [u8],
-        flags: i32,
+        processing: Processing,
         attenuation_db: i32,
         peak: i32,
     ) -> bool {
         if let Some(filter) = self.filter.as_mut() {
             filter.process(data);
         }
-        let audible = flags & DETECT_AUDIBLE != 0 && pcm::is_audible(data, peak);
-        if flags & ATTENUATE != 0 {
+        let audible = processing.detect_audible && pcm::is_audible(data, peak);
+        if processing.attenuate {
             pcm::attenuate(data, attenuation_db);
         }
-        if flags & FADE_IN != 0 {
+        if processing.fade_in {
             pcm::fade_in(data, self.sample_rate);
         }
         audible
     }
-    pub(crate) fn pcm(&mut self) -> &mut [u8] {
+    /// Borrow the reusable PCM storage. End this borrow before a synchronous host callback;
+    /// any raw view made by the platform must not outlive that callback or overlap another borrow.
+    pub fn pcm(&mut self) -> &mut [u8] {
         &mut self.pcm
     }
-    pub(crate) fn output_buffer(&mut self, size: usize) -> &mut [u8] {
+    /// Resize the existing PCM allocation for an SDK copy; the caller releases the SDK buffer
+    /// before emitting PCM, and must end this borrow before invoking a reentrant host callback.
+    pub fn output_buffer(&mut self, size: usize) -> &mut [u8] {
         self.pcm.resize(size, 0);
         &mut self.pcm
     }
-    pub(crate) fn decode(&mut self, source: &[u8]) -> i32 {
+    pub fn decode(&mut self, source: &[u8]) -> Result<usize, DecodeError> {
         if self.backend == Backend::Lpcm {
             self.pcm.resize(source.len(), 0);
-            return pcm::copy_swapped(source, &mut self.pcm) as i32;
+            return Ok(pcm::copy_swapped(source, &mut self.pcm));
         }
         let Some(decoder) = self.opus else {
-            return -100;
+            return Err(DecodeError::SdkDecoderRequired);
         };
         let frames = unsafe {
             opus_decode(
@@ -219,7 +254,7 @@ impl Renderer {
             )
         };
         if frames < 0 {
-            return -1;
+            return Err(DecodeError::InvalidPacket);
         }
         let frames = frames as usize;
         let skip = self.pre_skip_left.min(frames);
@@ -229,7 +264,7 @@ impl Renderer {
         for (dst, sample) in self.pcm.chunks_exact_mut(2).zip(decoded) {
             dst.copy_from_slice(&sample.to_le_bytes());
         }
-        self.pcm.len() as i32
+        Ok(self.pcm.len())
     }
 }
 impl Drop for Renderer {
@@ -248,36 +283,36 @@ mod tests {
         let mut pump = InputPump::new(start);
         assert_eq!(INPUT_TIMEOUT_US, 10_000);
         assert_eq!(pump.action(), InputAction::CheckRunning);
-        pump.advance(1);
+        pump.advance(InputResult::Running(true));
         assert_eq!(pump.action(), InputAction::Drain);
-        pump.advance(0);
+        pump.advance(InputResult::Drained);
         assert_eq!(pump.action(), InputAction::Dequeue);
-        pump.advance(-1);
+        pump.advance(InputResult::Dequeued(-1));
         assert_eq!(pump.action(), InputAction::ReadClock);
-        pump.advance(start.wrapping_add(99_999_999));
+        pump.advance(InputResult::Clock(start.wrapping_add(99_999_999)));
         assert_eq!(pump.action(), InputAction::CheckRunning);
-        pump.advance(1);
-        pump.advance(0);
-        pump.advance(-1);
-        pump.advance(start.wrapping_add(100_000_000));
+        pump.advance(InputResult::Running(true));
+        pump.advance(InputResult::Drained);
+        pump.advance(InputResult::Dequeued(-1));
+        pump.advance(InputResult::Clock(start.wrapping_add(100_000_000)));
         assert_eq!(pump.action(), InputAction::Done);
         assert_eq!(pump.input_index(), -1);
 
         let mut stopped = InputPump::new(0);
-        stopped.advance(0);
+        stopped.advance(InputResult::Running(false));
         assert_eq!(stopped.action(), InputAction::Done);
         assert_eq!(stopped.input_index(), -1);
 
         let mut ready = InputPump::new(0);
-        ready.advance(1);
-        ready.advance(0);
-        ready.advance(3);
+        ready.advance(InputResult::Running(true));
+        ready.advance(InputResult::Drained);
+        ready.advance(InputResult::Dequeued(3));
         assert_eq!(ready.action(), InputAction::Done);
         assert_eq!(ready.input_index(), 3);
     }
     #[test]
     fn feed_plan_preserves_short_packets_sdk_parameters_and_unsigned_timestamp() {
-        let aac = Renderer::new(48000, 7, false, 1).unwrap();
+        let aac = Renderer::new(48000, 7, false, Codec::Aac).unwrap();
         for size in [i32::MIN, 0, 12] {
             let plan = aac.feed_plan(size, -1);
             assert_eq!(plan.length, 0);
@@ -295,7 +330,7 @@ mod tests {
             }
         ));
         for rate in [44100, 48000] {
-            let opus = Renderer::new(rate, 2, false, 2).unwrap();
+            let opus = Renderer::new(rate, 2, false, Codec::Opus).unwrap();
             assert!(matches!(
                 opus.feed_plan(15, 0).decoder,
                 DecodePlan::IncompleteOpus
@@ -316,7 +351,7 @@ mod tests {
                 assert!(matches!(plan.decoder, DecodePlan::Native { opus: true }));
             }
         }
-        let lpcm = Renderer::new(48000, 2, false, 0).unwrap();
+        let lpcm = Renderer::new(48000, 2, false, Codec::Lpcm).unwrap();
         assert!(matches!(
             lpcm.feed_plan(12, 0).decoder,
             DecodePlan::Native { opus: false }
@@ -324,43 +359,63 @@ mod tests {
     }
     #[test]
     fn pcm_detection_precedes_attenuation_and_fade_without_changing_the_odd_tail() {
-        let mut state = Renderer::new(48000, 1, false, 0).unwrap();
+        let mut state = Renderer::new(48000, 1, false, Codec::Lpcm).unwrap();
         let mut data = vec![0xe8, 0x03, 0xe8, 0x03, 0xff];
-        assert!(state.process(&mut data, DETECT_AUDIBLE | ATTENUATE | FADE_IN, -20, 500));
+        assert!(state.process(
+            &mut data,
+            Processing {
+                detect_audible: true,
+                attenuate: true,
+                fade_in: true
+            },
+            -20,
+            500
+        ));
         assert_eq!(data, [50, 0, 100, 0, 0xff]);
-        assert!(!state.process(&mut data, DETECT_AUDIBLE, 0, 500));
+        assert!(!state.process(
+            &mut data,
+            Processing {
+                detect_audible: true,
+                ..Processing::default()
+            },
+            0,
+            500
+        ));
     }
     #[test]
     fn lpcm_buffer_grows_and_keeps_odd_tail_out_of_the_written_length() {
-        let mut state = Renderer::new(48000, 2, false, 0).unwrap();
+        let mut state = Renderer::new(48000, 2, false, Codec::Lpcm).unwrap();
         let mut source = vec![0; 100001];
         source[0..4].copy_from_slice(&[0x12, 0x34, 0x56, 0x78]);
-        assert_eq!(state.decode(&source), 100000);
+        assert_eq!(state.decode(&source), Ok(100000));
         assert_eq!(&state.pcm[..4], &[0x34, 0x12, 0x78, 0x56]);
-        assert_eq!(state.decode(&[1, 2]), 2);
+        assert_eq!(state.decode(&[1, 2]), Ok(2));
         assert_eq!(state.pcm, [2, 1]);
     }
     #[test]
     fn sdk_capability_plan_preserves_aac_and_unsupported_native_opus_configuration() {
-        let aac = Renderer::new(44100, 2, false, 1)
+        let aac = Renderer::new(44100, 2, false, Codec::Aac)
             .unwrap()
             .configuration()
             .unwrap();
-        assert_eq!(aac.0, "audio/mp4a-latm");
-        assert!(aac.1);
-        assert_eq!(aac.2, [vec![0x12, 0x10]]);
-        assert!(Renderer::new(48000, 1, false, 2)
+        assert_eq!(aac.mime, "audio/mp4a-latm");
+        assert!(aac.adts);
+        assert_eq!(aac.codec_specific_data, [vec![0x12, 0x10]]);
+        assert!(Renderer::new(48000, 1, false, Codec::Opus)
             .unwrap()
             .configuration()
             .is_none());
-        let opus = Renderer::new(44100, 1, false, 2)
+        let opus = Renderer::new(44100, 1, false, Codec::Opus)
             .unwrap()
             .configuration()
             .unwrap();
-        assert_eq!(opus.0, "audio/opus");
-        assert!(!opus.1);
-        assert_eq!(opus.2[0].len(), 19);
-        assert_eq!(&opus.2[0][10..16], &[0x38, 1, 0x44, 0xac, 0, 0]);
-        assert_eq!(opus.2[1], 6_500_000i64.to_le_bytes());
+        assert_eq!(opus.mime, "audio/opus");
+        assert!(!opus.adts);
+        assert_eq!(opus.codec_specific_data[0].len(), 19);
+        assert_eq!(
+            &opus.codec_specific_data[0][10..16],
+            &[0x38, 1, 0x44, 0xac, 0, 0]
+        );
+        assert_eq!(opus.codec_specific_data[1], 6_500_000i64.to_le_bytes());
     }
 }
