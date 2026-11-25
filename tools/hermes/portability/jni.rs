@@ -1,0 +1,370 @@
+use crate::{
+    report::{Finding, Location, Report},
+    Result,
+};
+use regex::Regex;
+use std::{collections::BTreeMap, fs, path::Path, process::Command};
+use syn::{visit::Visit, FnArg, ReturnType, Type};
+
+fn mangle(value: &str) -> String {
+    let mut result = String::new();
+    for ch in value.encode_utf16() {
+        match ch {
+            47 | 46 => result.push('_'),
+            95 => result.push_str("_1"),
+            59 => result.push_str("_2"),
+            91 => result.push_str("_3"),
+            48..=57 | 65..=90 | 97..=122 => result.push(char::from_u32(ch.into()).unwrap()),
+            _ => result.push_str(&format!("_0{ch:04x}")),
+        }
+    }
+    result
+}
+
+fn descriptors(descriptor: &str) -> Result<Vec<&str>> {
+    let mut values = Vec::new();
+    let mut tail = descriptor
+        .strip_prefix('(')
+        .ok_or("invalid JNI descriptor")?;
+    while !tail.is_empty() {
+        if let Some(next) = tail.strip_prefix(')') {
+            tail = next;
+            continue;
+        }
+        let start = tail;
+        tail = tail.trim_start_matches('[');
+        let length = match tail.as_bytes().first() {
+            Some(b'L') => tail.find(';').ok_or("unterminated JNI object descriptor")? + 1,
+            Some(b'Z' | b'B' | b'C' | b'S' | b'I' | b'J' | b'F' | b'D' | b'V') => 1,
+            _ => return Err(format!("invalid JNI descriptor: {descriptor}").into()),
+        };
+        tail = &tail[length..];
+        values.push(&start[..start.len() - tail.len()]);
+    }
+    Ok(values)
+}
+
+fn matches_type(rust: &str, jvm: &str) -> bool {
+    match rust {
+        "jobject" => jvm.starts_with('L') || jvm.starts_with('['),
+        "jobjectArray" => jvm.starts_with("[L") || jvm.starts_with("[["),
+        "jarray" => jvm.starts_with('['),
+        "jclass" => jvm == "Ljava/lang/Class;",
+        "jstring" => jvm == "Ljava/lang/String;",
+        "jboolean" | "u8" => jvm == "Z",
+        "jbyte" | "i8" => jvm == "B",
+        "jchar" | "u16" => jvm == "C",
+        "jshort" | "i16" => jvm == "S",
+        "jint" | "i32" => jvm == "I",
+        "jlong" | "i64" => jvm == "J",
+        "jfloat" | "f32" => jvm == "F",
+        "jdouble" | "f64" => jvm == "D",
+        "void" => jvm == "V",
+        "jbooleanArray" => jvm == "[Z",
+        "jbyteArray" => jvm == "[B",
+        "jcharArray" => jvm == "[C",
+        "jshortArray" => jvm == "[S",
+        "jintArray" => jvm == "[I",
+        "jlongArray" => jvm == "[J",
+        "jfloatArray" => jvm == "[F",
+        "jdoubleArray" => jvm == "[D",
+        _ => false,
+    }
+}
+
+#[derive(Debug)]
+struct Signature {
+    types: Vec<String>,
+    receiver: String,
+    line: usize,
+}
+
+#[derive(Default)]
+struct Exports {
+    signatures: BTreeMap<String, Signature>,
+}
+
+fn rust_type(ty: &Type) -> String {
+    match ty {
+        Type::Path(path) => path.path.segments.last().unwrap().ident.to_string(),
+        Type::Ptr(ptr) => format!(
+            "*{} {}",
+            if ptr.mutability.is_some() {
+                "mut"
+            } else {
+                "const"
+            },
+            rust_type(&ptr.elem)
+        ),
+        _ => "unsupported Rust JNI type".into(),
+    }
+}
+
+impl<'ast> Visit<'ast> for Exports {
+    fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
+        let name = function.sig.ident.to_string();
+        if name.starts_with("Java_") {
+            let inputs: Vec<_> = function
+                .sig
+                .inputs
+                .iter()
+                .map(|arg| match arg {
+                    FnArg::Typed(arg) => rust_type(&arg.ty),
+                    _ => "self".into(),
+                })
+                .collect();
+            let mut types = inputs.iter().skip(2).cloned().collect::<Vec<_>>();
+            types.push(match &function.sig.output {
+                ReturnType::Default => "void".into(),
+                ReturnType::Type(_, ty) => rust_type(ty),
+            });
+            let receiver = if inputs.first().is_some_and(|s| s == "*mut JNIEnv") {
+                inputs.get(1).cloned().unwrap_or_default()
+            } else {
+                "invalid JNIEnv argument".into()
+            };
+            self.signatures.insert(
+                name,
+                Signature {
+                    types,
+                    receiver,
+                    line: function.sig.ident.span().start().line,
+                },
+            );
+        }
+        syn::visit::visit_item_fn(self, function);
+    }
+}
+
+fn java_methods(output: &str) -> Result<BTreeMap<String, (String, bool)>> {
+    let declaration = Regex::new(r"\b(?:class|interface) ([^ <]+)")?;
+    let method = Regex::new(r"\b([\w$-]+)\(")?;
+    let mut class = String::new();
+    let mut pending = None;
+    let mut methods = BTreeMap::new();
+    for line in output.lines() {
+        if let Some(capture) = declaration.captures(line) {
+            class = capture[1].into();
+        }
+        if line.contains(" native ") {
+            let capture = method
+                .captures(line)
+                .ok_or("cannot parse native JVM method")?;
+            pending = Some((
+                format!("Java_{}_{}", mangle(&class), mangle(&capture[1])),
+                line.contains(" static "),
+            ));
+        } else if let Some(descriptor) = line.trim().strip_prefix("descriptor: ") {
+            if let Some((name, is_static)) = pending.take() {
+                let arguments = descriptor
+                    .strip_prefix('(')
+                    .and_then(|s| s.split_once(')'))
+                    .ok_or("invalid JVM method descriptor")?
+                    .0;
+                let long = format!("{name}__{}", mangle(arguments));
+                methods.insert(long, (descriptor.into(), is_static));
+            }
+        }
+    }
+    Ok(methods)
+}
+
+pub(crate) fn check(jar: &Path, report_path: &Path) -> Result<()> {
+    let mut report = Report::new("jni-contract", Path::new("."));
+    report.status = "incomplete".into();
+    report.write(report_path)?;
+    let version = Command::new("javap").arg("-version").output()?;
+    if !version.status.success() {
+        return Err("javap -version failed".into());
+    }
+    report.tools.insert(
+        "javap".into(),
+        String::from_utf8_lossy(&version.stdout).trim().into(),
+    );
+    report.configuration.insert(
+        "matcher".into(),
+        crate::report::hash(include_bytes!("jni.rs")),
+    );
+    let bytes = fs::read(jar)?;
+    report.input(jar, Some(&bytes), "available");
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))?;
+    let mut classes = Vec::new();
+    for i in 0..archive.len() {
+        let file = archive.by_index(i)?;
+        if let Some(name) = file.name()?.strip_suffix(".class") {
+            classes.push(name.replace('/', "."));
+        }
+    }
+    if classes.is_empty() {
+        return Err("compiled JNI classes archive is empty".into());
+    }
+    let output = Command::new("javap")
+        .args(["-p", "-s", "-classpath"])
+        .arg(jar)
+        .args(classes)
+        .output()?;
+    if !output.status.success() {
+        return Err(format!("javap failed: {}", String::from_utf8_lossy(&output.stderr)).into());
+    }
+    let methods = java_methods(&String::from_utf8(output.stdout)?)?;
+    let mut pending = vec![Path::new("native/android/src").to_owned()];
+    let mut total = 0;
+    let mut mismatches = 0;
+    while let Some(path) = pending.pop() {
+        if path.is_dir() {
+            for entry in fs::read_dir(path)? {
+                pending.push(entry?.path());
+            }
+            continue;
+        }
+        if path.extension().is_none_or(|ext| ext != "rs")
+            || path.file_name().is_some_and(|n| n == "ncm_host_test.rs")
+        {
+            continue;
+        }
+        let source = fs::read_to_string(&path)?;
+        let mut exports = Exports::default();
+        exports.visit_file(&syn::parse_file(&source)?);
+        if !exports.signatures.is_empty() {
+            report.input(&path, Some(source.as_bytes()), "available");
+        }
+        for (name, signature) in exports.signatures {
+            total += 1;
+            let candidates: Vec<_> = methods
+                .iter()
+                .filter(|(method, _)| {
+                    *method == &name
+                        || method
+                            .strip_prefix(&name)
+                            .is_some_and(|suffix| suffix.starts_with("__"))
+                })
+                .collect();
+            let result = match candidates.as_slice() {
+                [(method, (descriptor, is_static))] => {
+                    let types = descriptors(descriptor)?;
+                    let valid = types.len() == signature.types.len()
+                        && signature
+                            .types
+                            .iter()
+                            .zip(types)
+                            .all(|(rust, jvm)| matches_type(rust, jvm))
+                        && signature.receiver == if *is_static { "jclass" } else { "jobject" };
+                    if valid {
+                        None
+                    } else {
+                        Some(format!(
+                            "{method} {descriptor}: Rust {:?}, receiver {}",
+                            signature.types, signature.receiver
+                        ))
+                    }
+                }
+                _ => Some(format!(
+                    "{name}: expected one compiled native JVM method, found {}",
+                    candidates.len()
+                )),
+            };
+            if let Some(message) = result {
+                let unbound = candidates.is_empty();
+                mismatches += usize::from(!unbound);
+                report.findings.push(Finding::new(
+                    if unbound { "dp-jni-unbound-export" } else { "dp-jni-signature" },
+                    if unbound { "Warning" } else { "Error" },
+                    if unbound { "P2" } else { "P1" },
+                    if unbound { "No JVM caller in this compiled variant; review retained exports separately from callable signature mismatches." } else { "Compiled JVM descriptor differs from the Rust JNI declaration." },
+                    if unbound { "unreviewed" } else { "current" },
+                    &message,
+                    vec![Location {
+                        file: path.to_string_lossy().into_owned(),
+                        line: Some(signature.line),
+                        column: None,
+                    }],
+                ));
+            }
+        }
+    }
+    if total == 0 {
+        return Err("no Rust JNI declarations found".into());
+    }
+    report.status = "complete".into();
+    report.gate_status = if mismatches > 0 { "failed" } else { "passed" }.into();
+    report.write(report_path)?;
+    for finding in &report.findings {
+        eprintln!("{}: {}", finding.rule, finding.message);
+    }
+    println!("JNI contract: {total} Rust exports, {mismatches} signature mismatches, {} unbound exports; jobject checks reference ABI only, not concrete object semantics", report.findings.len() - mismatches);
+    if mismatches > 0 {
+        return Err("JNI signature contract failed".into());
+    }
+    Ok(())
+}
+
+pub(crate) fn check_variants() -> Result<()> {
+    let mut preparing = Report::new("jni-contract", Path::new("."));
+    preparing.status = "incomplete".into();
+    for variant in ["debug", "release"] {
+        preparing.write(Path::new(&format!(
+            "build/reports/hermes/jni-{variant}.json"
+        )))?;
+    }
+    let result = Command::new("./gradlew")
+        .args([
+            ":shared:bundleLibCompileToJarDebug",
+            ":shared:bundleLibCompileToJarRelease",
+        ])
+        .status()?;
+    if !result.success() {
+        preparing.status = "failed".into();
+        preparing
+            .errors
+            .push("Gradle could not compile JNI classes".into());
+        for variant in ["debug", "release"] {
+            preparing.write(Path::new(&format!(
+                "build/reports/hermes/jni-{variant}.json"
+            )))?;
+        }
+        return Err("Gradle could not compile JNI classes".into());
+    }
+    let mut failures = Vec::new();
+    for (variant, task) in [("debug", "Debug"), ("release", "Release")] {
+        let jar = format!("shared/build/intermediates/compile_library_classes_jar/{variant}/bundleLibCompileToJar{task}/classes.jar");
+        if let Err(error) = check(
+            Path::new(&jar),
+            Path::new(&format!("build/reports/hermes/jni-{variant}.json")),
+        ) {
+            failures.push(format!("{variant}: {error}"));
+        }
+    }
+    if !failures.is_empty() {
+        return Err(failures.join("\n").into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn detects_primitive_array_return_and_receiver_changes() {
+        let java = java_methods("public final class example.Native {\n public static native long read(int, byte[]);\n descriptor: (I[B)J\n}").unwrap();
+        assert_eq!(
+            java["Java_example_Native_read__I_3B"],
+            ("(I[B)J".into(), true)
+        );
+        let desc = descriptors("(I[B[[Ljava/lang/String;)J").unwrap();
+        assert_eq!(desc, ["I", "[B", "[[Ljava/lang/String;", "J"]);
+        assert!(matches_type("jobjectArray", desc[2]));
+        assert!(!matches_type("jlong", desc[0]));
+        assert!(!matches_type("jintArray", desc[1]));
+        assert!(!matches_type("jint", desc[3]));
+        assert_eq!(
+            mangle("Native$Inner.read_value"),
+            "Native_00024Inner_read_1value"
+        );
+        let mut exports = Exports::default();
+        exports.visit_file(&syn::parse_file("pub unsafe extern \"system\" fn Java_example_Native_read(env: *mut JNIEnv, _: jclass, value: jint, bytes: jbyteArray) -> jlong { 0 }").unwrap());
+        assert_eq!(
+            exports.signatures["Java_example_Native_read"].types,
+            ["jint", "jbyteArray", "jlong"]
+        );
+    }
+}

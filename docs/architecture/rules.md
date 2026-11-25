@@ -32,6 +32,9 @@ harness 的修改授权遵循 [AGENTS.md](../../AGENTS.md#检查)。核查报告
 | `dp-core-loader` | 在 `NativeMedia.kt` 以外直接调用 JVM 加载器加载字面量 `"carplay_media"` | 由 `NativeMedia` 缓存加载结果，绑定使用 `requireAvailable()`。 |
 | `dp-core-fallback` | 在生产 Kotlin 中引用 `NativeMedia.available`（含 `check`／`require` 断言或保存为状态） | 核心调用统一走 `requireAvailable()`，保留原始加载异常的 cause 链；测试源集的可用性探针不受限，SDK 编解码能力仍由平台判断。 |
 | `dp-test-oracle` | 在生产 Kotlin 中导入或直接引用 `org.bouncycastle`、`org.concentus` | 使用生产配对或 Opus 接口，独立参照放在测试源集。 |
+| `dp-kotlin-parse-incomplete` | Tree-sitter 出现 ERROR 或 missing 节点 | P2 报告分析不完整，核对语法库覆盖与编译结果；暂不作为业务缺陷或阻断。 |
+| `dp-jni-signature` | 已编译 JVM native 方法的参数、返回值或 static/instance 接收者与 Rust 声明不同 | 修复契约 owner；`mise run check:jni` 对比 Debug/Release。jobject 仅检查引用 ABI。 |
+| `dp-jni-unbound-export` | Rust 导出在当前编译变体没有对应 JVM 声明 | P2 复核存量导出，保留既有导出基线，不能擅自删除 ABI。 |
 | `dp-kotlin-package-path` | 生产 Kotlin 的 `package` 与源码根下的目录不符 | 移动文件或更正包声明，使路径反映归属。 |
 | `dp-app-adapter-boundary` | 装配和适配器目录之外的生产 Kotlin 直接引用具体适配器 | 在 `app/AppServices` 选型，调用方使用 `port` 契约或接收已装配的依赖。 |
 | `dp-app-port-adapter-boundary` | `port` 或 `adapter` 引用装配、页面或导航 | 端口声明契约，适配器实现契约，装配层连接依赖。 |
@@ -43,4 +46,4 @@ harness 的修改授权遵循 [AGENTS.md](../../AGENTS.md#检查)。核查报告
 | `dp-rust-protocol-media` | Rust core 的 `protocols` 引用 `media` | 调用方把有类型的媒体能力传给协议层。媒体可以复用 plist 和加密原语。 |
 | `dp-gradle-project-layer` | Android Debug 或 Release 的编译或运行时类路径解析到未允许的工程模块，含传递依赖和 `compileOnly` | `:app` 可依赖 `:shared`。 `:shared` 和 `:maphost` 独立于其他仓库内 Android 模块。运行 `mise run check:android-deps`。 |
 
-Kotlin 分层规则覆盖三个模块的 `main`、`debug`、`release` 下的 `kotlin` 和 `java` 目录中的 Kotlin 文件。AST 归一化反引号和注释，按变体追踪源码中的显式引用、导入及顶层 `typealias` 链。Rust AST 覆盖分组导入、相对路径和能按表达式解析的宏参数。反射、任意宏展开及跨函数行为由相应的编译器或契约测试验证。新增规则应同时添加违规样例与合法近似写法。 [规则与测试](../../tools/hermes/architecture/) · [存量依赖](../../tools/hermes/architecture/layer-baseline.tsv)
+Kotlin 分层规则覆盖三个模块的 `main`、`debug`、`release` 下的 `kotlin` 和 `java` 目录中的 Kotlin 文件。AST 归一化反引号和注释、覆盖构造器引用，按变体追踪源码中的显式引用、导入及顶层 `typealias` 链。Rust AST 覆盖分组导入、相对路径和能按表达式解析的宏参数。反射、任意宏展开及跨函数行为由相应的编译器或契约测试验证。新增规则应同时添加违规样例与合法近似写法。 [规则与测试](../../tools/hermes/architecture/) · [存量依赖](../../tools/hermes/architecture/layer-baseline.tsv)

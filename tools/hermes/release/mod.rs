@@ -73,10 +73,22 @@ struct Manifest<'a> {
 }
 
 fn manifest<'a>(tag: &'a str, default: &str, abis: &'a str, notes: &str) -> Result<Manifest<'a>> {
-    let apks: BTreeMap<_, _> = abis
-        .split_whitespace()
-        .map(|abi| (abi, format!("CoPlay-{tag}-{abi}-release.apk")))
-        .collect();
+    if !tag
+        .strip_prefix('v')
+        .is_some_and(|value| !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return Err("release tag must be v<versionCode>".into());
+    }
+    let mut apks = BTreeMap::new();
+    for abi in abis.split_whitespace() {
+        crate::artifacts::abi_elf(abi)?;
+        if apks
+            .insert(abi, format!("CoPlay-{tag}-{abi}-release.apk"))
+            .is_some()
+        {
+            return Err(format!("duplicate release ABI: {abi}").into());
+        }
+    }
     let apk = apks
         .get(default)
         .cloned()
@@ -138,5 +150,9 @@ mod tests {
             })
         );
         assert!(manifest("v155", "arm64-v8a", "x86_64", "").is_err());
+        assert!(manifest("v155", "riscv64", "riscv64", "").is_err());
+        assert!(manifest("v155", "arm64-v8a", "arm64-v8a arm64-v8a", "").is_err());
+        assert!(manifest("v../155", "arm64-v8a", "arm64-v8a", "").is_err());
     }
 }
+pub(super) mod preflight;

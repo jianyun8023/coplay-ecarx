@@ -1,4 +1,10 @@
-use crate::Result;
+mod baseline;
+pub(super) mod typed;
+use crate::{
+    report::{Finding, Location, Report},
+    Result,
+};
+pub(super) use baseline::lint_baselines;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write,
@@ -11,6 +17,7 @@ struct LintSummary {
     generator: String,
     baseline: Vec<String>,
     counts: BTreeMap<(String, String), usize>,
+    findings: Vec<Finding>,
 }
 
 fn summarize(xml: &str) -> Result<LintSummary> {
@@ -21,8 +28,33 @@ fn summarize(xml: &str) -> Result<LintSummary> {
     }
     let mut baseline = Vec::new();
     let mut counts = BTreeMap::new();
+    let mut findings = Vec::new();
     for issue in root.children().filter(|node| node.has_tag_name("issue")) {
         let id = issue.attribute("id").ok_or("Lint issue without id")?;
+        let severity = issue.attribute("severity").unwrap_or("Hint");
+        let message = issue.attribute("message").unwrap_or("");
+        let locations = issue
+            .children()
+            .filter(|n| n.has_tag_name("location"))
+            .map(|location| {
+                let raw = location.attribute("file").unwrap_or("");
+                let file = std::env::current_dir()
+                    .ok()
+                    .and_then(|root| {
+                        Path::new(raw)
+                            .strip_prefix(root)
+                            .ok()
+                            .map(|p| p.to_string_lossy().into_owned())
+                    })
+                    .unwrap_or_else(|| raw.to_owned());
+                Ok(Location {
+                    file,
+                    line: location.attribute("line").map(str::parse).transpose()?,
+                    column: location.attribute("column").map(str::parse).transpose()?,
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        findings.push(Finding::new(id, severity, if id == "LintBaseline" { "Info" } else { "P2" }, if id == "LintBaselineFixed" { "Unmatched baseline hint; not proof of a fixed issue." } else { "Analyzer evidence awaiting impact review; original severity does not establish defect priority." }, "unreviewed", message, locations));
         if matches!(id, "LintBaseline" | "LintBaselineFixed") {
             baseline.push(
                 issue
@@ -43,6 +75,7 @@ fn summarize(xml: &str) -> Result<LintSummary> {
         generator: root.attribute("by").unwrap_or("unknown").to_owned(),
         baseline,
         counts,
+        findings,
     })
 }
 
@@ -79,16 +112,71 @@ pub(super) fn lint_reports(root: &Path) -> Result<()> {
 
 fn write_report(variants: &[(&str, PathBuf)], output: &Path, allow_missing: bool) -> Result<()> {
     let mut summaries = Vec::new();
+    let mut failures = Vec::new();
+    let mut structured = Report::new(
+        &format!(
+            "android-lint:{}",
+            output.file_stem().unwrap_or_default().to_string_lossy()
+        ),
+        Path::new("."),
+    );
+    structured.configuration.insert(
+        "summary".into(),
+        crate::report::hash(include_bytes!("mod.rs")),
+    );
     for (variant, path) in variants {
-        let summary = match fs::read_to_string(path) {
-            Ok(xml) => {
-                Some(summarize(&xml).map_err(|error| format!("{}: {error}", path.display()))?)
+        let result = fs::read_to_string(path);
+        let summary = match result {
+            Ok(xml) => match summarize(&xml) {
+                Ok(summary) => {
+                    structured.input(path, Some(xml.as_bytes()), "available");
+                    structured
+                        .tools
+                        .insert((*variant).into(), summary.generator.clone());
+                    for finding in &summary.findings {
+                        let mut finding = finding.clone();
+                        finding.variant = Some((*variant).into());
+                        finding.fingerprint = crate::report::hash(
+                            format!("{variant}:{}", finding.fingerprint).as_bytes(),
+                        );
+                        structured.findings.push(finding);
+                    }
+                    Some(summary)
+                }
+                Err(error) => {
+                    structured.input(path, Some(xml.as_bytes()), "invalid");
+                    failures.push(format!("{}: {error}", path.display()));
+                    None
+                }
+            },
+            Err(error) => {
+                structured.input(
+                    path,
+                    None,
+                    if error.kind() == ErrorKind::NotFound {
+                        "missing"
+                    } else {
+                        "unreadable"
+                    },
+                );
+                if !allow_missing || error.kind() != ErrorKind::NotFound {
+                    failures.push(format!("{}: {error}", path.display()));
+                }
+                None
             }
-            Err(error) if allow_missing && error.kind() == ErrorKind::NotFound => None,
-            Err(error) => return Err(format!("{}: {error}", path.display()).into()),
         };
         summaries.push((variant, path, summary));
     }
+    structured.status = if !failures.is_empty() {
+        "failed"
+    } else if summaries.iter().any(|(_, _, s)| s.is_none()) {
+        "incomplete"
+    } else {
+        "complete"
+    }
+    .into();
+    structured.errors.clone_from(&failures);
+    structured.write(&output.with_extension("json"))?;
     let mut report = String::from(
         "# Android Lint report\n\n\
          Unmatched baseline entries require code and analysis-scope review across analyzed variants; \
@@ -96,6 +184,10 @@ fn write_report(variants: &[(&str, PathBuf)], output: &Path, allow_missing: bool
          Unfiltered findings below are not a diff against a previous scan. \
          Lint severity is preserved and does not establish defect priority.\n",
     );
+    writeln!(report, "\nStatus: **{}**. Generated: {}. Workspace commit: {} (dirty: {:?}).\n\nWorkspace metadata describes report generation, not the original Lint scan. Input hashes and modification times are recorded in the JSON companion.\n", structured.status, structured.generated_at, structured.workspace_commit.as_deref().unwrap_or("unknown"), structured.workspace_dirty)?;
+    for failure in &failures {
+        writeln!(report, "- Input failure: {failure}")?;
+    }
     writeln!(
         report,
         "\n| Variant | Lint | Errors | Warnings | Other | XML |\n| --- | --- | ---: | ---: | ---: | --- |"
@@ -190,6 +282,9 @@ fn write_report(variants: &[(&str, PathBuf)], output: &Path, allow_missing: bool
         fs::create_dir_all(parent)?;
     }
     fs::write(output, report)?;
+    if !failures.is_empty() {
+        return Err(failures.join("\n").into());
+    }
     Ok(())
 }
 
@@ -298,10 +393,21 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let input = temp.path().join("app/build/reports/lint-results-debug.xml");
         fs::create_dir_all(input.parent().unwrap()).unwrap();
+        fs::write(&input, "<issues/>").unwrap();
+        lint_reports(temp.path()).unwrap();
+        let output = temp.path().join("build/reports/hermes/app-android-lint.md");
+        let previous = fs::read_to_string(&output).unwrap();
         fs::write(&input, "<issues>").unwrap();
         let error = lint_reports(temp.path()).unwrap_err().to_string();
         assert!(error.contains("app:"));
         assert!(error.contains(&input.display().to_string()));
+        let report = fs::read_to_string(&output).unwrap();
+        assert_ne!(report, previous);
+        assert!(report.contains("Status: **failed**"));
+        let json: serde_json::Value =
+            serde_json::from_slice(&fs::read(output.with_extension("json")).unwrap()).unwrap();
+        assert_eq!(json["status"], "failed");
+        assert_eq!(json["inputs"][0]["status"], "invalid");
         assert!(temp
             .path()
             .join("build/reports/hermes/shared-android-lint.md")
@@ -323,7 +429,9 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains(&release.display().to_string()));
-        assert!(!output.exists());
+        assert!(fs::read_to_string(&output)
+            .unwrap()
+            .contains("Status: **failed**"));
     }
 
     #[test]

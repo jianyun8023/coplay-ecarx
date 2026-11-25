@@ -83,6 +83,7 @@ fn baseline(source: &str) -> Result<BTreeSet<Edge>> {
 
 fn repair(rule: &str) -> &str {
     match rule {
+        "dp-kotlin-parse-incomplete" => "Review parser coverage and compile the file; dependency results are incomplete.",
         "dp-kotlin-package-path" => "Align the package declaration with the production source directory.",
         "dp-app-adapter-boundary" => "Select concrete adapters in app composition and pass a port to the caller.",
         "dp-app-port-adapter-boundary" => "Connect ports and adapters to screens and navigation in app composition.",
@@ -97,15 +98,43 @@ fn repair(rule: &str) -> &str {
 }
 
 pub(super) fn check() -> Result<()> {
+    let mut report = crate::report::Report::new("architecture", Path::new("."));
+    report.status = "incomplete".into();
+    report.write(Path::new("build/reports/hermes/architecture.json"))?;
+    report.tools.insert(
+        "hermes".into(),
+        crate::report::hash(include_bytes!("../Cargo.lock")),
+    );
+    report.configuration.insert(
+        "scanner".into(),
+        crate::report::hash(
+            concat!(
+                include_str!("mod.rs"),
+                include_str!("kotlin.rs"),
+                include_str!("rust.rs")
+            )
+            .as_bytes(),
+        ),
+    );
     let mut findings = Findings::new();
     let kotlin_count = kotlin::scan(&mut findings)?;
     let rust_count = rust::scan(&mut findings)?;
-    let mut known = baseline(&fs::read_to_string(BASELINE)?)?;
+    report.status = "complete".into();
+    let baseline_source = fs::read_to_string(BASELINE)?;
+    report.configuration.insert(
+        "baseline".into(),
+        crate::report::hash(baseline_source.as_bytes()),
+    );
+    let mut known = baseline(&baseline_source)?;
     let mut violations = 0;
     let mut known_count = 0;
     for (edge, line) in findings {
         let Edge { file, rule, target } = &edge;
-        let status = if known.remove(&edge) {
+        let incomplete = rule == "dp-kotlin-parse-incomplete";
+        let status = if incomplete {
+            report.status = "incomplete".into();
+            "analysis incomplete"
+        } else if known.remove(&edge) {
             known_count += 1;
             "existing dependency"
         } else {
@@ -116,14 +145,42 @@ pub(super) fn check() -> Result<()> {
             "{file}:{line}: [{rule}] {status}: {target}. {}",
             repair(rule)
         );
+        report.findings.push(crate::report::Finding::new(
+            rule,
+            if incomplete { "Warning" } else { "Error" },
+            if status == "error" { "P1" } else { "P2" },
+            repair(rule),
+            status,
+            target,
+            vec![crate::report::Location {
+                file: file.clone(),
+                line: Some(line),
+                column: None,
+            }],
+        ));
     }
     for Edge { file, rule, target } in known {
         violations += 1;
         eprintln!("{BASELINE}: remove stale entry [{rule}] {file} → {target}");
+        report.findings.push(crate::report::Finding::new(
+            &rule,
+            "Error",
+            "P2",
+            "Baseline drift; review the exact dependency before removing the entry.",
+            "stale",
+            &target,
+            vec![crate::report::Location {
+                file,
+                line: None,
+                column: None,
+            }],
+        ));
     }
     println!(
         "architecture: {kotlin_count} Kotlin files, {rust_count} Rust protocol files, {known_count} existing dependencies"
     );
+    report.gate_status = if violations > 0 { "failed" } else { "passed" }.into();
+    report.write(Path::new("build/reports/hermes/architecture.json"))?;
     if violations > 0 {
         return Err(format!("{violations} architecture violations").into());
     }

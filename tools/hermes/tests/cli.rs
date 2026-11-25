@@ -218,3 +218,97 @@ fn release_command_writes_the_update_contract_and_rejects_a_missing_default_abi(
         }
     }
 }
+
+#[test]
+fn jni_contract_checks_real_compiled_descriptors_and_reports_unused_exports() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    write(root, "example/Native.java", "package example; public class Native { public static native long read(int n, byte[] bytes); }");
+    let javac = Command::new("javac")
+        .current_dir(root)
+        .args(["example/Native.java"])
+        .output()
+        .unwrap();
+    assert!(javac.status.success(), "{javac:?}");
+    let jar = Command::new("jar")
+        .current_dir(root)
+        .args(["cf", "classes.jar", "example/Native.class"])
+        .output()
+        .unwrap();
+    assert!(jar.status.success(), "{jar:?}");
+    for (return_type, parameter, receiver, valid) in [
+        ("jlong", "jbyteArray", "jclass", true),
+        ("jint", "jbyteArray", "jclass", false),
+        ("jlong", "jintArray", "jclass", false),
+        ("jlong", "jbyteArray", "jobject", false),
+    ] {
+        write(root, "native/android/src/lib.rs", &format!("pub unsafe extern \"system\" fn Java_example_Native_read(env: *mut JNIEnv, _: {receiver}, n: jint, bytes: {parameter}) -> {return_type} {{ 0 }}\npub unsafe extern \"system\" fn Java_example_Retired_old(env: *mut JNIEnv, _: jclass) {{}}"));
+        let result = hermes(root, &["jni-contract", "classes.jar"]);
+        assert_eq!(result.status.success(), valid, "{result:?}");
+        let report: serde_json::Value = serde_json::from_slice(
+            &fs::read(root.join("build/reports/hermes/jni-contract.json")).unwrap(),
+        )
+        .unwrap();
+        let findings = report["findings"].as_array().unwrap();
+        assert!(findings
+            .iter()
+            .any(|f| f["priority"] == "P2" && f["rule"] == "dp-jni-unbound-export"));
+        assert_eq!(findings.iter().any(|f| f["priority"] == "P1"), !valid);
+    }
+}
+
+#[test]
+fn logcat_stops_at_the_total_byte_budget_and_records_why() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let adb = root.path().join("adb");
+    fs::write(&adb, "#!/bin/sh\nif [ \"$3\" = get-state ]; then echo device; exit; fi\nprintf '12345678901234567890'\n").unwrap();
+    fs::set_permissions(&adb, fs::Permissions::from_mode(0o700)).unwrap();
+    let output = root.path().join("capture");
+    let result = hermes(
+        root.path(),
+        &[
+            "collect-logcat",
+            "--adb",
+            adb.to_str().unwrap(),
+            "--serial",
+            "USB",
+            "--output",
+            output.to_str().unwrap(),
+            "--max-bytes",
+            "7",
+            "--duration",
+            "5",
+        ],
+    );
+    assert!(result.status.success(), "{result:?}");
+    let status: serde_json::Value =
+        serde_json::from_slice(&fs::read(output.join("capture-status.json")).unwrap()).unwrap();
+    assert_eq!(status["status"], "stopped");
+    assert_eq!(status["stopReason"], "byte-limit");
+    assert_eq!(status["totalBytes"], 7);
+    let file = status["file"].as_str().unwrap();
+    assert_eq!(fs::read(output.join(file)).unwrap(), b"1234567");
+    let timed = root.path().join("timed");
+    fs::write(&adb, "#!/bin/sh\nexec sleep 10\n").unwrap();
+    let started = std::time::Instant::now();
+    let result = hermes(
+        root.path(),
+        &[
+            "collect-logcat",
+            "--adb",
+            adb.to_str().unwrap(),
+            "--serial",
+            "USB",
+            "--output",
+            timed.to_str().unwrap(),
+            "--duration",
+            "1",
+        ],
+    );
+    assert!(result.status.success(), "{result:?}");
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    let status: serde_json::Value =
+        serde_json::from_slice(&fs::read(timed.join("capture-status.json")).unwrap()).unwrap();
+    assert_eq!(status["stopReason"], "duration-limit");
+}

@@ -1,0 +1,25 @@
+gradle.projectsEvaluated {
+    rootProject.subprojects.findAll { it.path in [':app', ':shared', ':maphost'] }.each { module ->
+        ['Debug', 'Release'].each { variant ->
+            def compile = module.tasks.named("compile${variant}Kotlin")
+            def output = module.layout.buildDirectory.file("hermes/detekt-${variant.toLowerCase()}.json")
+            module.tasks.register("hermesDetekt${variant}") {
+                dependsOn compile
+                outputs.upToDateWhen { false }
+                doLast {
+                    def kotlin = compile.get()
+                    def payload = [
+                        module: module.path,
+                        variant: variant.toLowerCase(),
+                        input: kotlin.sources.files.findAll { it.isFile() && it.name.endsWith('.kt') }.collect { it.absolutePath }.sort(),
+                        classpath: (kotlin.libraries.files + kotlin.destinationDirectory.get().asFile).collect { it.absolutePath }.sort(),
+                        jvmTarget: kotlin.compilerOptions.jvmTarget.get().target,
+                    ]
+                    def file = output.get().asFile
+                    file.parentFile.mkdirs()
+                    file.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(payload))
+                }
+            }
+        }
+    }
+}

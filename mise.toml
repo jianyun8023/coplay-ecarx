@@ -194,3 +194,31 @@ run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- lin
 [tasks.check]
 description = "Run the full local checks and Android packaging checks"
 run = ["mise run hermes", "mise run test:platform-smoke", "mise run test", "mise run native:prebuilt", "mise run build:check", "mise run quality:lint-report"]
+
+[tasks."hermes:audit"]
+description = "Collect independent Hermes checks and their logs without stopping at the first failure"
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- audit"
+
+[tasks."quality:diff"]
+description = "Compare two compatible Hermes JSON reports"
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- report-diff"
+
+[tasks."quality:baseline-audit"]
+description = "Compare unchanged lint baselines with unfiltered Debug and Release evidence"
+depends = ["sdk"]
+run = "bash tools/hermes/quality/audit_baselines.sh"
+
+[tasks."quality:detekt-typed"]
+description = "Report type-aware Detekt findings using Gradle variant compiler inputs"
+depends = ["sdk"]
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- detekt-typed"
+
+[tasks."check:jni"]
+description = "Compare compiled JVM descriptors with Rust JNI argument and return declarations"
+depends = ["sdk"]
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- jni-contracts"
+
+[tasks."release:preflight"]
+description = "Verify a prepared release directory locally using the CI release contract"
+depends = ["sdk"]
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- release-preflight"

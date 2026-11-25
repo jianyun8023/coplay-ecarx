@@ -2,7 +2,7 @@ pub(super) mod native_inputs;
 
 use crate::{source::packaged_credential, Result};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs::{self, File},
     io::{Read, Seek},
     path::Path,
@@ -38,7 +38,7 @@ fn verify_archive<R: Read + Seek>(
     public: bool,
 ) -> Result<()> {
     let library = format!("lib/{abi}/libcarplay_media.so");
-    let mut found = false;
+    let mut libraries = BTreeSet::new();
     for position in 0..archive.len() {
         let mut entry = archive.by_index(position)?;
         let name = entry.name()?.into_owned();
@@ -48,10 +48,12 @@ fn verify_archive<R: Read + Seek>(
         if !entry.is_dir() && name.starts_with("lib/") && name.split('/').nth(1) != Some(abi) {
             return Err(format!("expected only lib/{abi}/, found {name}").into());
         }
-        if name == library {
+        if !entry.is_dir() && name.starts_with("lib/") && name.ends_with(".so") {
             let mut elf = [0; 20];
-            entry.read_exact(&mut elf)?;
-            if found
+            entry
+                .read_exact(&mut elf)
+                .map_err(|error| format!("{name}: invalid ELF header: {error}"))?;
+            if !libraries.insert(name.clone())
                 || elf[..6] != [0x7f, b'E', b'L', b'F', class, 1]
                 || u16::from_le_bytes([elf[16], elf[17]]) != 3
                 || u16::from_le_bytes([elf[18], elf[19]]) != machine
@@ -61,16 +63,15 @@ fn verify_archive<R: Read + Seek>(
                 )
                 .into());
             }
-            found = true;
         }
     }
-    if !found {
+    if !libraries.contains(&library) {
         return Err(format!("missing {library}").into());
     }
     Ok(())
 }
 
-fn abi_elf(abi: &str) -> Result<(u8, u16)> {
+pub(crate) fn abi_elf(abi: &str) -> Result<(u8, u16)> {
     Ok(match abi {
         "arm64-v8a" => (2, 183),
         "armeabi-v7a" => (1, 40),
@@ -139,6 +140,41 @@ mod tests {
     use super::*;
     use std::io::{Cursor, Write};
     use zip::{write::SimpleFileOptions, ZipWriter};
+
+    #[test]
+    fn every_packaged_shared_library_requires_the_selected_elf_abi() {
+        for (abi, class, machine) in [
+            ("arm64-v8a", 2, 183u16),
+            ("armeabi-v7a", 1, 40),
+            ("x86_64", 2, 62),
+        ] {
+            let mut elf = [0u8; 20];
+            elf[..6].copy_from_slice(&[0x7f, b'E', b'L', b'F', class, 1]);
+            elf[16] = 3;
+            elf[18..20].copy_from_slice(&machine.to_le_bytes());
+            let mut wrong = elf;
+            wrong[18] = 0;
+            for (helper, valid) in [
+                (&elf[..], true),
+                (&wrong[..], false),
+                (&b"not an ELF"[..], false),
+            ] {
+                let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+                for (name, bytes) in [("libcarplay_media.so", &elf[..]), ("libhelper.so", helper)] {
+                    writer
+                        .start_file(format!("lib/{abi}/{name}"), SimpleFileOptions::default())
+                        .unwrap();
+                    writer.write_all(bytes).unwrap();
+                }
+                let mut archive = ZipArchive::new(writer.finish().unwrap()).unwrap();
+                let result = verify_archive(&mut archive, abi, class, machine, false);
+                assert_eq!(result.is_ok(), valid);
+                if let Err(error) = result {
+                    assert!(error.to_string().contains("libhelper.so"));
+                }
+            }
+        }
+    }
 
     #[test]
     fn public_apk_requires_current_native_and_dependency_license_assets() {

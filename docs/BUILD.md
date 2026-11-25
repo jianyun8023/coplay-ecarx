@@ -55,12 +55,18 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run test:core` | Test only core, including contracts and doctests, without SDK/NDK |
 | `mise run test:platform-smoke` | Test the independent non-Android adapter in `native/platform-smoke` |
 | `mise run test:watchdog <Gradle tasks/options>` | Run selected tests with timeout diagnostics |
-| `mise run collect:logcat --output <path>` | Collect Android logcat with reconnect and capture status |
+| `mise run collect:logcat --output <path>` | Collect Android logcat with reconnect and capture status; optional `--duration` seconds / `--max-bytes` body limit |
 | `mise run test:pair-vectors` | Verify independent pairing fixtures without rewriting files |
 | `mise run generate:pair-vectors [directory]` | Explicitly regenerate independent pairing fixtures |
 | `mise run architecture` / `detekt` / `lint:rust` / `lint:android` | Run one static check |
 | `mise run portability` | Check core source, Rust platform API references and the all-features Cargo dependency graph |
 | `mise run hermes` | Run host-side [repository governance checks](../tools/hermes/README.md) |
+| `mise run hermes:audit [task ...]` | Collect checks, per-task exit status, duration and logs; continue after failures |
+| `mise run quality:detekt-typed` | Report type-aware Kotlin findings for all production variants using Gradle compiler inputs |
+| `mise run quality:baseline-audit` | Compare unchanged app/shared baselines with unfiltered Debug/Release Lint evidence |
+| `mise run quality:diff <before.json> <after.json> <out.json>` | Compare compatible complete Hermes finding reports |
+| `mise run check:jni` | Compare compiled shared Debug/Release JVM descriptors with Rust JNI signatures |
+| `mise run release:preflight <tag> <directory>` | Verify prepared release APKs, update manifest, attachments and SHA256SUMS without publishing |
 | `mise run lint` | Run all static checks sequentially |
 | `mise run coverage` | Generate shared/app Kover XML and HTML reports |
 | `mise run check:public` | Check tracked source for credential containers |

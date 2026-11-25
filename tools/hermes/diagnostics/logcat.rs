@@ -16,6 +16,24 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[derive(Default)]
+struct Limits {
+    deadline: Option<Instant>,
+    max_bytes: Option<u64>,
+}
+
+impl Limits {
+    fn reason(&self, bytes: u64) -> Option<&'static str> {
+        if self.deadline.is_some_and(|at| Instant::now() >= at) {
+            Some("duration-limit")
+        } else if self.max_bytes.is_some_and(|limit| bytes >= limit) {
+            Some("byte-limit")
+        } else {
+            None
+        }
+    }
+}
+
 fn utc() -> String {
     Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
 }
@@ -27,6 +45,8 @@ struct Status<'a> {
     status: &'static str,
     attempt: usize,
     bytes: u64,
+    total_bytes: u64,
+    stop_reason: Option<&'static str>,
     last_device_line: Option<String>,
     last_data_host_utc: Option<String>,
     last_received_device_line: Option<String>,
@@ -63,6 +83,7 @@ fn adb_call(
     adb: &str,
     args: &[&str],
     stopped: &AtomicBool,
+    limits: &Limits,
 ) -> Result<Option<(bool, String, String)>> {
     let mut stdout = tempfile::tempfile()?;
     let mut stderr = tempfile::tempfile()?;
@@ -72,7 +93,18 @@ fn adb_call(
         .stdout(stdout.try_clone()?)
         .stderr(stderr.try_clone()?)
         .spawn()?;
-    let Some(status) = wait(&mut child, Duration::from_secs(12), stopped)? else {
+    let Some(status) = wait(
+        &mut child,
+        limits
+            .deadline
+            .map(|at| {
+                at.saturating_duration_since(Instant::now())
+                    .min(Duration::from_secs(12))
+            })
+            .unwrap_or(Duration::from_secs(12)),
+        stopped,
+    )?
+    else {
         let _ = child.kill();
         child.wait()?;
         return Ok(None);
@@ -114,6 +146,7 @@ fn capture(
     state: &mut Status<'_>,
     run: &str,
     stopped: &AtomicBool,
+    limits: &Limits,
 ) -> Result<()> {
     let name = format!("logcat-{run}-{:04}.txt", state.attempt);
     let mut log = BufWriter::new(File::create_new(directory.join(&name))?);
@@ -157,13 +190,17 @@ fn capture(
         let mut pending = Vec::new();
         let mut last_data = None;
         let mut heartbeat = Instant::now();
-        while !stopped.load(Ordering::Relaxed) {
+        while !stopped.load(Ordering::Relaxed) && limits.reason(state.total_bytes).is_none() {
             match receive.recv_timeout(Duration::from_millis(100)) {
                 Ok(data) => {
-                    let data = data?;
+                    let mut data = data?;
+                    if let Some(limit) = limits.max_bytes {
+                        data.truncate((limit - state.total_bytes).min(data.len() as u64) as usize);
+                    }
                     log.write_all(&data)?;
                     log.flush()?;
                     state.bytes += data.len() as u64;
+                    state.total_bytes += data.len() as u64;
                     state.last_data_host_utc = Some(utc());
                     last_data = Some(Instant::now());
                     pending.extend_from_slice(&data);
@@ -220,6 +257,7 @@ fn collect(
     directory: &Path,
     stopped: &AtomicBool,
     mut retry: impl FnMut(),
+    limits: &Limits,
 ) -> Result<()> {
     fs::create_dir_all(directory)?;
     let run = Utc::now().format("%Y%m%dT%H%M%S%6fZ").to_string();
@@ -228,6 +266,8 @@ fn collect(
         status: "starting",
         attempt: 0,
         bytes: 0,
+        total_bytes: 0,
+        stop_reason: None,
         last_device_line: None,
         last_data_host_utc: None,
         last_received_device_line: None,
@@ -239,12 +279,12 @@ fn collect(
         host_utc: utc(),
     };
     let result = (|| -> Result<()> {
-        while !stopped.load(Ordering::Relaxed) {
+        while !stopped.load(Ordering::Relaxed) && limits.reason(state.total_bytes).is_none() {
             state.attempt += 1;
             state.connect_result = None;
             record(directory, &mut state, "connecting")?;
             let connected = if serial.contains(':') {
-                match adb_call(adb, &["connect", serial], stopped)? {
+                match adb_call(adb, &["connect", serial], stopped, limits)? {
                     Some((success, stdout, stderr)) => {
                         state.connect_result = Some(
                             format!("{stdout}{stderr}")
@@ -264,7 +304,7 @@ fn collect(
                 true
             };
             let online = if connected {
-                match adb_call(adb, &["-s", serial, "get-state"], stopped)? {
+                match adb_call(adb, &["-s", serial, "get-state"], stopped, limits)? {
                     Some((success, output, error)) => {
                         if !success {
                             state.connect_result = Some(error.trim().chars().take(300).collect());
@@ -283,32 +323,53 @@ fn collect(
                 break;
             }
             if online {
-                capture(adb, directory, &mut state, &run, stopped)?;
+                capture(adb, directory, &mut state, &run, stopped, limits)?;
             } else {
                 record(directory, &mut state, "disconnected")?;
             }
-            retry();
+            if limits.reason(state.total_bytes).is_none() {
+                retry();
+            }
         }
         Ok(())
     })();
+    state.stop_reason = limits
+        .reason(state.total_bytes)
+        .or(Some(if result.is_err() { "error" } else { "signal" }));
     let stopped_record = record(directory, &mut state, "stopped");
     result.and(stopped_record)
 }
 
 pub(crate) fn run(args: &[String]) -> Result<()> {
     if args == ["--help"] || args == ["-h"] {
-        println!("Usage: mise run collect:logcat --output PATH [--adb ADB] [--serial SERIAL]");
+        println!("Usage: mise run collect:logcat --output PATH [--adb ADB] [--serial SERIAL] [--duration SECONDS] [--max-bytes BYTES]");
         return Ok(());
     }
     let mut adb = "adb";
     let mut serial = "127.0.0.1:5555";
     let mut output = None;
+    let mut limits = Limits::default();
     let mut pairs = args.chunks_exact(2);
     for pair in &mut pairs {
         match pair[0].as_str() {
             "--adb" => adb = &pair[1],
             "--serial" => serial = &pair[1],
             "--output" => output = Some(Path::new(&pair[1])),
+            "--duration" | "--max-bytes" => {
+                let value: u64 = pair[1].parse()?;
+                if value == 0 {
+                    return Err(format!("{} must be positive", pair[0]).into());
+                }
+                if pair[0] == "--duration" {
+                    limits.deadline = Some(
+                        Instant::now()
+                            .checked_add(Duration::from_secs(value))
+                            .ok_or("duration too large")?,
+                    );
+                } else {
+                    limits.max_bytes = Some(value);
+                }
+            }
             value => return Err(format!("unknown collect-logcat option: {value}").into()),
         }
     }
@@ -317,12 +378,22 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
     }
     let directory = output.ok_or("required option: --output")?;
     let stopped = stop_signals()?;
-    collect(adb, serial, directory, &stopped, || {
-        let started = Instant::now();
-        while !stopped.load(Ordering::Relaxed) && started.elapsed() < Duration::from_secs(15) {
-            thread::sleep(Duration::from_millis(100));
-        }
-    })
+    collect(
+        adb,
+        serial,
+        directory,
+        &stopped,
+        || {
+            let started = Instant::now();
+            while !stopped.load(Ordering::Relaxed)
+                && limits.reason(0).is_none()
+                && started.elapsed() < Duration::from_secs(15)
+            {
+                thread::sleep(Duration::from_millis(100));
+            }
+        },
+        &limits,
+    )
 }
 
 #[cfg(test)]
@@ -343,13 +414,20 @@ mod tests {
             let output = root.path().join("logs");
             let stop = AtomicBool::new(false);
             let mut retries = 0;
-            collect(adb.to_str().unwrap(), "USB123", &output, &stop, || {
-                retries += 1;
-                fs::write(&state, "0").unwrap();
-                if retries == 2 {
-                    stop.store(true, Ordering::Relaxed);
-                }
-            })
+            collect(
+                adb.to_str().unwrap(),
+                "USB123",
+                &output,
+                &stop,
+                || {
+                    retries += 1;
+                    fs::write(&state, "0").unwrap();
+                    if retries == 2 {
+                        stop.store(true, Ordering::Relaxed);
+                    }
+                },
+                &Limits::default(),
+            )
             .unwrap();
             let captured = fs::read_dir(&output)
                 .unwrap()
@@ -392,6 +470,7 @@ mod tests {
                         stop.store(true, Ordering::Relaxed);
                     }
                 },
+                &Limits::default(),
             )
             .unwrap();
             let events = fs::read_to_string(output.join("capture-events.jsonl")).unwrap();

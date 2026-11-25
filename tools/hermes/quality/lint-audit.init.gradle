@@ -1,0 +1,18 @@
+gradle.beforeProject { project ->
+    if (project.path in [':app', ':shared', ':maphost']) {
+        project.layout.buildDirectory = project.file('build/hermes-lint-audit')
+    }
+    ['com.android.application', 'com.android.library'].each { plugin ->
+        project.plugins.withId(plugin) {
+            project.extensions.getByName('androidComponents').finalizeDsl { android ->
+                def emptyBaseline = project.layout.buildDirectory.file('hermes/empty-lint-baseline.xml').get().asFile
+                emptyBaseline.parentFile.mkdirs()
+                emptyBaseline.text = '<issues format="6" by="lint" type="baseline" />'
+                android.lint.baseline = emptyBaseline
+                android.lint.abortOnError = false
+                android.lint.xmlReport = true
+                android.lint.xmlOutput = project.file("build/reports/lint-full-${project.providers.gradleProperty('hermesLintVariant').get()}.xml")
+            }
+        }
+    }
+}

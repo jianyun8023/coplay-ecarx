@@ -108,6 +108,9 @@ fn visit<'source>(
             (!type_parameters.contains(&name.as_str())).then_some(name)
         }
         "navigation_expression" => navigation_name(node, source),
+        "callable_reference" => named_children(node)
+            .find(|child| child.kind() == "identifier")
+            .map(|name| identifier(name, source).to_owned()),
         "call_expression" => named_children(node)
             .next()
             .filter(|callee| callee.kind() == "identifier")
@@ -143,6 +146,22 @@ fn parse(
     let tree = parser
         .parse(source, None)
         .ok_or("Kotlin parser returned no tree")?;
+    if tree.root_node().has_error() {
+        let mut pending = vec![tree.root_node()];
+        while let Some(node) = pending.pop() {
+            if node.is_error() || node.is_missing() {
+                record(
+                    findings,
+                    &path,
+                    "dp-kotlin-parse-incomplete",
+                    "Kotlin analysis incomplete",
+                    node.start_position().row + 1,
+                );
+            } else if node.has_error() {
+                pending.extend(node.children(&mut node.walk()));
+            }
+        }
+    }
     let mut file = KotlinFile {
         path,
         module,
@@ -442,6 +461,34 @@ pub(super) fn scan(findings: &mut Findings) -> Result<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn constructor_references_expand_wildcard_aliases_and_incomplete_parses_are_visible() {
+        let mut findings = Findings::new();
+        let sources = [
+            fixture("app", "main", "Alias.kt", "package run.jianyun.coplay\ntypealias Hidden = run.jianyun.coplay.ui.home.HomeState", &mut findings),
+            fixture("app", "main", "ui/home/HomeState.kt", "package run.jianyun.coplay.ui.home\nclass HomeState", &mut findings),
+            fixture("app", "main", "ui/components/View.kt", "package run.jianyun.coplay.ui.components\nimport run.jianyun.coplay.*\nval factory = ::Hidden", &mut findings),
+            fixture("app", "main", "ui/components/Local.kt", "package run.jianyun.coplay.ui.components\nclass Local\nval local = ::Local", &mut findings),
+        ];
+        scan_variant(&sources, "debug", &mut findings);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert!(findings
+            .keys()
+            .any(|edge| edge.rule == "dp-app-shared-ui-boundary"
+                && edge.file.ends_with("View.kt")
+                && edge.target.ends_with("HomeState")));
+        fixture(
+            "app",
+            "main",
+            "Broken.kt",
+            "package run.jianyun.coplay\nfun broken( =",
+            &mut findings,
+        );
+        assert!(findings
+            .keys()
+            .any(|edge| edge.rule == "dp-kotlin-parse-incomplete"));
+    }
 
     fn fixture(
         module: &'static str,

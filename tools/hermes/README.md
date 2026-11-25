@@ -29,3 +29,21 @@ Logcat 的 `--serial` 支持 USB/模拟器序列号和 `host:port`；网络端�
 `mise run quality:lint-report` 通过一次 Hermes 调用为 app、shared、maphost 分别生成 `build/reports/hermes/*-android-lint.md`。报告保留 XML 路径、Lint 版本、基线提示和原始 severity，汇总未过滤告警并提示版本差异。缺失输入显示为未验证，不计为零；其它模块仍会生成报告。XML 损坏或读取失败会带输入路径报错。自定义双变体比较仍可使用 `lint-report <debug.xml> <release.xml> <report.md>`，该入口要求两份输入完整。
 
 报告不修改基线，也不替代 Lint 门禁。变体覆盖和 CI 产物见 [BUILD](../../docs/BUILD.md#mise-tasks)；核查结论和优先级遵循[问题分级](../../docs/architecture/rules.md#问题分级)。
+
+`mise run hermes:audit [任务…]` 顺序执行独立检查，某项失败仍继续，输出 `build/reports/hermes/audit.json` 与逐项日志，保留退出码、耗时、未选任务的 skipped 状态和未能执行的 unverified 状态；最终仍返回失败。默认任务与 `hermes` 相同，可显式选择 Android 依赖、类型分析、基线核对、JNI 或协议向量任务。`passed` 表示该任务的门禁通过；扫描覆盖限制须同时查看对应报告。
+
+架构、Lint、基线核对、类型版 Detekt 和 JNI 报告使用共同的 JSON 发现结构：规则、原始 severity、P0/P1/P2/Info 优先级、分级依据、状态、位置与稳定指纹。自动分析不会认定 P0；未复核的 Lint/Detekt 风险暂列 P2，确定的架构越界和 JNI 签名不一致列 P1，历史耦合、未绑定导出和基线漂移列 P2。优先级不改变已有工具门禁。其它检查保留原始日志和执行结果，不从日志中的 warning 字样推断缺陷等级。
+
+报告记录生成时间、当时的 workspace commit/dirty 状态和输入哈希；导入旧 XML 时，这不是原始扫描的提交证明。Lint 输入损坏会重写 Markdown 和 JSON 为失败状态，缺失输入为未完成，避免复用旧成功报告。`mise run quality:diff <旧.json> <新.json> <差异.json>` 仅在完整性、范围、工具版本和已记录配置一致时输出 `new-in-report`、`existing` 与缺席指纹；不兼容时写出 unverified 并返回失败。行号移动不改变指纹，相同发现的数量仍参与比较。报告新增或缺席不等于缺陷引入或修复。
+
+分层扫描覆盖 `::Constructor` 经通配导入和 typealias 的引用。Tree-sitter 的 ERROR/missing 节点会产生 P2 `dp-kotlin-parse-incomplete`，整体 JSON 标记 incomplete；继续保留可识别的边界违规。解析不完整本身暂不阻断，避免把语法库覆盖限制误认为源码编译错误，也不允许据此报告完整架构合规。
+
+`mise run quality:baseline-audit` 使用 build 目录中的空基线运行 app/shared 的 Debug/Release Lint，生成 `lint-full-*.xml` 和 `*-lint-baseline.json`，不修改签入基线。每条基线按规则、消息和路径与各变体完整报告作精确比较，标记 observed-exact、not-observed-exact 或 unverified。Lint 自身还有模糊匹配，因此 not-observed-exact 仅是复核候选；两个变体均完整后才讨论清理。该任务编译和扫描 Android 输入；发现存量告警不阻断，执行或输入失败仍返回失败。
+
+`mise run quality:detekt-typed` 从实际 Kotlin 编译任务取得三个模块 Debug/Release 的源码、解析类路径与 JVM target，使用固定 Detekt 1.23.8 CLI 分析，输出 `detekt-typed.json`、逐变体 XML/SARIF 和日志。这是报告任务：规则发现不阻断，编译、工具执行或报告解析失败会失败；需人工复核再决定是否晋升门禁。常规 `mise run detekt` 门禁保持原范围。
+
+`mise run check:jni` 编译 shared Debug/Release 类，再用 JDK `javap` 描述符对比 Rust JNI 参数、返回值和 static/instance 接收者，分别输出 `jni-debug.json`、`jni-release.json`。primitive、primitive array、string 和 object array 的不一致阻断；泛型 jobject 只能确认引用 ABI，不能证明具体对象语义。没有当前 JVM 声明的 Rust 导出作为 P2 报告，既有导出基线仍独立约束删除。宿主专用 ncm fixture 不参与 Android 契约。
+
+APK 检查验证包中每个 `.so` 的 ELF class、machine 和共享库类型，并要求存在 `libcarplay_media.so`。`mise run release:preflight <v版本号> <发布目录>` 复用 CI 的签名（API 28）、applicationId、版本/文件名、ABI、公开资产及许可证字节检查，并校验更新清单、mapping/source/licenses 等附件与 SHA256SUMS；同时运行源码、许可证和预编译 JNI 检查。该任务只验证已准备的目录，不签名、不发布。更新清单拒绝不支持/重复的 ABI 与非 `v<versionCode>` 标签。
+
+Logcat 可加 `--duration 秒`、`--max-bytes 字节`，后者限制跨重连累计保存的 logcat 正文字节；状态记录 totalBytes 与 stopReason。停止后仍需回收本次 adb 进程，最多等待既有的 5 秒清理期限。stderr 和状态文件不计入正文限额。

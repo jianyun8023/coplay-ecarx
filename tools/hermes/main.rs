@@ -5,6 +5,7 @@ mod diagnostics;
 mod portability;
 mod quality;
 mod release;
+mod report;
 mod source;
 
 use std::{env, process::ExitCode};
@@ -12,6 +13,14 @@ use std::{env, process::ExitCode};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 const USAGE: &str = "Usage: hermes <command>
+  audit [task ...]                            Collect checks, statuses, timings and logs
+  report-diff <before.json> <after.json> <out> Compare compatible report snapshots
+  jni-contracts                              Compile and check Debug/Release JNI signatures
+  jni-contract <classes.jar> [report.json]    Check compiled JVM/Rust JNI signatures
+  detekt-typed                                Analyze Gradle-exported compiler inputs (report-only)
+  lint-baselines                              Audit baselines against unfiltered variant XML
+  release-preflight <tag> <directory>          Verify prepared release artifacts and hashes
+  release-apk <abi> <apk>                      Verify signature, package identity and public assets
   source                                      Check tracked source for credentials and artifacts
   licenses                                    Check commercial scope and SPDX headers
   architecture                                Check Kotlin/Rust dependencies and architecture baseline
@@ -35,14 +44,32 @@ fn run(args: &[String]) -> Result<()> {
             Ok(())
         }
         ["source"] => source::check(),
+        ["audit", tasks @ ..] => ci::audit::run(tasks),
         ["licenses"] => source::check_licenses(),
         ["portability"] => portability::check(),
+        ["jni-contracts"] => portability::jni::check_variants(),
+        ["jni-contract", jar] => portability::jni::check(
+            jar.as_ref(),
+            "build/reports/hermes/jni-contract.json".as_ref(),
+        ),
+        ["jni-contract", jar, output] => portability::jni::check(jar.as_ref(), output.as_ref()),
         ["architecture"] => architecture::check(),
         ["classify", event, base, head] => ci::classify(event, base, head),
         ["apk", profile, abi, path] => artifacts::check_apk(profile, abi, path.as_ref()),
         ["native-inputs", command, args @ ..] => artifacts::native_inputs::run(command, args),
         ["update-manifest", output] => release::write_manifest(output.as_ref()),
+        ["release-apk", abi, path] => {
+            release::preflight::apk(abi, path.as_ref()).map(|tag| println!("{tag}"))
+        }
+        ["release-preflight", tag, directory] => {
+            release::preflight::verify(tag, directory.as_ref())
+        }
         ["lint-reports"] => quality::lint_reports(".".as_ref()),
+        ["lint-baselines"] => quality::lint_baselines(".".as_ref()),
+        ["detekt-typed"] => quality::typed::run(),
+        ["report-diff", before, after, output] => {
+            report::diff(before.as_ref(), after.as_ref(), output.as_ref())
+        }
         ["lint-report", debug, release, output] => {
             quality::lint_report(debug.as_ref(), release.as_ref(), output.as_ref())
         }
