@@ -20,6 +20,9 @@ pub struct TransferSnapshot {
 pub struct Receiver {
     maximum: usize,
     entries: Vec<PendingTransfer>,
+    /// Slots handed out by `accept` but not yet committed by `allocated`. They hold no buffer
+    /// yet, so they stay out of the snapshot, but they must not be handed out twice.
+    pending: Vec<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,12 +65,14 @@ impl Receiver {
         Self {
             maximum,
             entries: Vec::new(),
+            pending: Vec::new(),
         }
     }
     pub fn restore(state: TransferSnapshot) -> Self {
         Self {
             maximum: state.maximum,
             entries: state.pending,
+            pending: Vec::new(),
         }
     }
     pub fn snapshot(&self) -> TransferSnapshot {
@@ -78,9 +83,15 @@ impl Receiver {
     }
     pub fn clear(&mut self) {
         self.entries.clear();
+        self.pending.clear();
     }
     pub fn allocated(&mut self, allocation: Allocation) {
-        self.entries.push(allocation.entry);
+        let slot = allocation.entry.slot;
+        // A reservation invalidated by `clear`/`restore` must not resurrect a stale transfer.
+        if let Some(index) = self.pending.iter().position(|pending| *pending == slot) {
+            self.pending.remove(index);
+            self.entries.push(allocation.entry);
+        }
     }
     fn remove(&mut self, index: usize, out: &mut Outcome) -> PendingTransfer {
         let entry = self.entries.remove(index);
@@ -89,7 +100,9 @@ impl Receiver {
     }
     pub fn accept(&mut self, header: &[u8], length: usize) -> Outcome {
         let mut out = Outcome::default();
-        if length < 2 {
+        // `header` may be a short prefix (the adapter passes up to 12 bytes), so `length` alone
+        // does not bound the indices below.
+        if length < 2 || header.len() < 2 {
             return out;
         }
         let id = header[0];
@@ -100,7 +113,7 @@ impl Receiver {
                 if let Some(i) = index {
                     self.remove(i, &mut out);
                 }
-                if length < 12 {
+                if length < 12 || header.len() < 12 {
                     out.replies.push([id, 2]);
                     return out;
                 }
@@ -124,9 +137,18 @@ impl Receiver {
                 if self.entries.len() == MAX_PENDING {
                     self.remove(0, &mut out);
                 }
-                let slot = (0..MAX_PENDING)
-                    .find(|s| self.entries.iter().all(|e| e.slot != *s))
-                    .unwrap();
+                let slot = match (0..MAX_PENDING).find(|s| {
+                    self.entries.iter().all(|e| e.slot != *s) && !self.pending.contains(s)
+                }) {
+                    Some(slot) => slot,
+                    // Every slot is held by a live or uncommitted transfer: reject instead of
+                    // handing two transfers the same buffer.
+                    None => {
+                        out.replies.push([id, 2]);
+                        return out;
+                    }
+                };
+                self.pending.push(slot);
                 out.allocate = Some(Allocation {
                     entry: PendingTransfer {
                         id,

@@ -253,6 +253,26 @@ mod protocols {
         use carplay_core::protocols::iap2_file_transfer::{Append, Completion, Receiver};
 
         #[test]
+        fn short_headers_are_rejected_and_uncommitted_allocations_do_not_share_a_slot() {
+            let mut receiver = Receiver::new(100);
+            // Truncated header: the length argument alone does not bound header indices.
+            let short = receiver.accept(&[7, 4], 12);
+            assert_eq!(short.replies, [[7, 2]]);
+            assert!(short.allocate.is_none());
+
+            let setup7 = [7, 4, 0, 0, 0, 0, 0, 0, 0, 4, 0, 2];
+            let setup8 = [8, 4, 0, 0, 0, 0, 0, 0, 0, 4, 0, 2];
+            let first = receiver.accept(&setup7, 12).allocate.unwrap();
+            let second = receiver.accept(&setup8, 12).allocate.unwrap();
+            assert_ne!(first.slot(), second.slot());
+
+            // `clear` invalidates the earlier view; a late commit must not resurrect it.
+            receiver.clear();
+            receiver.allocated(second);
+            assert!(receiver.snapshot().pending.is_empty());
+        }
+
+        #[test]
         fn allocation_commit_and_transfer_snapshots_preserve_partial_progress() {
             let mut receiver = Receiver::new(100);
             let setup = [7, 4, 0, 0, 0, 0, 0, 0, 0, 3, 0, 2];

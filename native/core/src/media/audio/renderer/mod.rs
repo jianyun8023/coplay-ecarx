@@ -36,20 +36,21 @@ impl InputPump {
             _ => InputAction::Done,
         }
     }
-    /// Report the result of the current action; completion is terminal.
+    /// Report the result of the current action; completion is terminal. A result that does not
+    /// answer the pending action is ignored so the caller cannot skip a stage by sending a
+    /// different result type.
     pub fn advance(&mut self, result: InputResult) {
-        if self.action() == InputAction::Done {
-            return;
-        }
-        let event = match result {
-            InputResult::Running(running) => {
-                crate::media::video::flow::InputEvent::Running(running)
+        use crate::media::video::flow::InputEvent;
+        let event = match (self.action(), result) {
+            (InputAction::CheckRunning, InputResult::Running(running)) => {
+                InputEvent::Running(running)
             }
-            InputResult::Drained => crate::media::video::flow::InputEvent::Drained,
-            InputResult::Dequeued(index) => {
-                crate::media::video::flow::InputEvent::Dequeued(index as i64)
+            (InputAction::Drain, InputResult::Drained) => InputEvent::Drained,
+            (InputAction::Dequeue, InputResult::Dequeued(index)) => {
+                InputEvent::Dequeued(index as i64)
             }
-            InputResult::Clock(now) => crate::media::video::flow::InputEvent::Clock(now),
+            (InputAction::ReadClock, InputResult::Clock(now)) => InputEvent::Clock(now),
+            _ => return,
         };
         crate::media::video::flow::input_step(&mut self.state, event);
     }

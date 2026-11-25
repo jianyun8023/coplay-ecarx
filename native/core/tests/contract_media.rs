@@ -1062,6 +1062,17 @@ mod media {
             };
 
             #[test]
+            fn a_mismatched_result_does_not_advance_the_input_pump() {
+                let mut pump = InputPump::new(0);
+                assert_eq!(pump.action(), InputAction::CheckRunning);
+                pump.advance(InputResult::Dequeued(3)); // wrong stage for the pending action
+                assert_eq!(pump.action(), InputAction::CheckRunning);
+                assert_eq!(pump.input_index(), -1);
+                pump.advance(InputResult::Running(true));
+                assert_eq!(pump.action(), InputAction::Drain);
+            }
+
+            #[test]
             fn input_pump_preserves_clock_wrap_retry_stop_and_late_success() {
                 let start = i64::MAX - 50_000_000;
                 let mut pump = InputPump::new(start);
