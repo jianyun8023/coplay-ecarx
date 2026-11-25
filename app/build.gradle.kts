@@ -116,7 +116,7 @@ dependencies {
     implementation(libs.androidx.media3.ui)
     implementation(libs.zxing.core)
     testImplementation(libs.junit)
-    testImplementation("org.robolectric:robolectric:4.17")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     val mockito = "org.mockito:mockito-core:5.20.0"
     testImplementation(mockito)
     mockitoAgent(mockito)
