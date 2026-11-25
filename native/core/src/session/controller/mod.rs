@@ -1060,6 +1060,12 @@ pub struct Vpn {
     generation: i32,
 }
 
+impl Default for Vpn {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Vpn {
     pub fn from_snapshot(snapshot: VpnSnapshot) -> Self {
         Self {
@@ -1197,6 +1203,12 @@ pub struct Proof {
     active_session: bool,
     authenticated: bool,
     rendered: bool,
+}
+
+impl Default for Proof {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Proof {

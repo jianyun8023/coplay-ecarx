@@ -43,7 +43,7 @@ fn save_is_a_separate_commit_and_m6_keeps_the_pre_callback_session_key() {
     assert_eq!(saved.controller_key, raw_public);
     assert!(!owner.complete);
     owner.session = Some([23; 64]);
-    let response = decode(&owner.saved(saved));
+    let response = decode(&owner.saved(*saved));
     assert_eq!(response[&6], [6]);
     let encryption = hkdf32(&key, b"Pair-Setup-Encrypt-Salt", b"Pair-Setup-Encrypt-Info");
     let mut encrypted = response[&5].clone();
@@ -76,7 +76,7 @@ fn invalid_identity_signing_fails_after_the_save_step_without_completing() {
     ) else {
         panic!("invalid accessory seed must not prevent the store commit")
     };
-    assert_eq!(owner.saved(saved), error(5));
+    assert_eq!(owner.saved(*saved), error(5));
     assert!(!owner.complete);
     let Step::Reply(reply) = owner.handle(&unexpected_random, &m5(&key, &[1; 31], &controller))
     else {
@@ -192,7 +192,7 @@ fn external_complete_transcript_matches_byte_for_byte_through_save_and_m6() {
     assert_eq!(saved.controller_key, fixture["controller_public"]);
     assert!(!owner.complete);
 
-    let m6 = owner.saved(saved);
+    let m6 = owner.saved(*saved);
     assert_eq!(m6, fixture["expected_m6"]);
     assert!(owner.complete);
 }

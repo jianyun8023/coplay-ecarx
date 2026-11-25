@@ -23,141 +23,6 @@ pub struct BufferedAudio {
     generation: i64,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::media::packet::Pool;
-    use std::sync::Arc;
-
-    fn frame(pool: &Arc<Pool>, sample: u32, bytes: usize) -> AudioPacket {
-        let mut packet = pool.take(bytes);
-        packet.initialize(bytes);
-        AudioPacket {
-            handle: packet.into_handle(),
-            sample,
-            arrived_ns: 0,
-        }
-    }
-
-    #[test]
-    fn pause_resume_keeps_the_entire_inaudible_renderer_preload() {
-        let pool = Pool::new();
-        let mut stream = BufferedAudio::new(48_000);
-        for i in 0..100 {
-            stream.push(frame(&pool, 1000 + i * 1024, 13));
-        }
-        assert!(!stream.set_rate(Some(1000), 1, 0, 0));
-        let mut fed = 0;
-        while let Some(FeedPlan {
-            packet, generation, ..
-        }) = stream.next(0)
-        {
-            assert!(stream.commit(generation));
-            unsafe {
-                crate::media::packet::release(packet);
-            }
-            fed += 1;
-        }
-        assert_eq!(fed, 47);
-        assert!(stream.set_rate(None, 0, 0, 0));
-        assert_eq!(stream.anchor_rtp, Some(1000));
-        assert_eq!(stream.queue.len(), 100);
-        assert_eq!(stream.bytes, 1300);
-        assert!(stream.next(0).is_none());
-        stream.set_rate(None, 1, 0, 0);
-        let FeedPlan {
-            packet,
-            sample,
-            start: first,
-            ..
-        } = stream.next(0).unwrap();
-        assert_eq!((sample, first), (1000, true));
-        unsafe {
-            crate::media::packet::release(packet);
-        }
-        stream.close();
-        assert_eq!(pool.outstanding(), 0);
-    }
-
-    #[test]
-    fn flush_and_reentrant_close_invalidate_delivery_but_not_the_inflight_reference() {
-        let pool = Pool::new();
-        let mut stream = BufferedAudio::new(48_000);
-        for i in 0..3 {
-            stream.push(frame(&pool, i * 1024, 13));
-        }
-        stream.set_rate(Some(0), 1, 0, 0);
-        let FeedPlan {
-            packet, generation, ..
-        } = stream.next(0).unwrap();
-        assert!(stream.flush(Some(2048)));
-        assert!(!stream.commit(generation));
-        assert!(!stream.accepts(1024));
-        assert!(stream.accepts(2048));
-        assert_eq!(stream.bytes, 13);
-        stream.close();
-        assert!(!stream.commit(generation));
-        assert_eq!(pool.outstanding(), 1);
-        unsafe {
-            crate::media::packet::release(packet);
-        }
-        assert_eq!(pool.outstanding(), 0);
-    }
-
-    #[test]
-    fn byte_and_frame_limits_include_fed_audio_and_pacing_begins_at_fifteen_seconds() {
-        let pool = Pool::new();
-        let mut stream = BufferedAudio::new(48_000);
-        for i in 0..5625 {
-            assert!(!stream.full(13));
-            assert_eq!(
-                stream.push(frame(&pool, i * 1024, 13)),
-                if i < 702 { 0 } else { 5 }
-            );
-        }
-        assert!(stream.full(13));
-        stream.set_rate(Some(0), 1, 0, 0);
-        let FeedPlan { packet, .. } = stream.next(0).unwrap();
-        assert!(stream.full(13));
-        unsafe {
-            crate::media::packet::release(packet);
-        }
-        stream.close();
-        let mut stream = BufferedAudio::new(48_000);
-        while !stream.full(60_000) {
-            stream.push(frame(&pool, 0, 60_000));
-        }
-        assert!(stream.bytes <= BUFFER_BYTES);
-        assert!(stream.bytes > BUFFER_BYTES - 60_000);
-        stream.close();
-        assert_eq!(pool.outstanding(), 0);
-    }
-
-    #[test]
-    fn audible_retirement_rtp_wrap_and_ntp_fraction_carry_preserve_the_anchor() {
-        let pool = Pool::new();
-        let mut stream = BufferedAudio::new(48_000);
-        stream.push(frame(&pool, 0xffff_fc00, 13));
-        let ntp = (3_999_999_999i128 << 32) + 0xf000_0000;
-        stream.set_rate(Some(0xffff_fc00), 1, ntp, 0);
-        assert_eq!(stream.anchor_ntp, Some(ntp + ((400i128 << 32) / 1000)));
-        let FeedPlan {
-            packet, generation, ..
-        } = stream.next(0).unwrap();
-        stream.commit(generation);
-        unsafe {
-            crate::media::packet::release(packet);
-        }
-        assert_eq!(stream.position(422_000_000), Some(32));
-        assert!(stream.next(422_000_000).is_none());
-        assert_eq!(stream.bytes, 0);
-        assert_eq!(pool.outstanding(), 0);
-        stream.set_rate(None, 0, ntp, 422_000_000);
-        assert_eq!(stream.anchor_rtp, Some(32));
-        assert_eq!(stream.anchor_ntp, Some(ntp));
-    }
-}
-
 pub(crate) fn before(a: u32, b: u32) -> bool {
     a.wrapping_sub(b) >= 0x8000_0000
 }
@@ -348,9 +213,7 @@ impl BufferedAudio {
         if let Some(start) = start {
             self.drop_before(start);
         }
-        if rate > 0 {
-            self.anchor_rtp = start;
-        } else if start.is_some() {
+        if rate > 0 || start.is_some() {
             self.anchor_rtp = start;
         }
         self.anchor_ntp = Some(
@@ -383,5 +246,140 @@ impl BufferedAudio {
         self.bytes = 0;
         self.rate = 0;
         self.restart()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::media::packet::Pool;
+    use std::sync::Arc;
+
+    fn frame(pool: &Arc<Pool>, sample: u32, bytes: usize) -> AudioPacket {
+        let mut packet = pool.take(bytes);
+        packet.initialize(bytes);
+        AudioPacket {
+            handle: packet.into_handle(),
+            sample,
+            arrived_ns: 0,
+        }
+    }
+
+    #[test]
+    fn pause_resume_keeps_the_entire_inaudible_renderer_preload() {
+        let pool = Pool::new();
+        let mut stream = BufferedAudio::new(48_000);
+        for i in 0..100 {
+            stream.push(frame(&pool, 1000 + i * 1024, 13));
+        }
+        assert!(!stream.set_rate(Some(1000), 1, 0, 0));
+        let mut fed = 0;
+        while let Some(FeedPlan {
+            packet, generation, ..
+        }) = stream.next(0)
+        {
+            assert!(stream.commit(generation));
+            unsafe {
+                crate::media::packet::release(packet);
+            }
+            fed += 1;
+        }
+        assert_eq!(fed, 47);
+        assert!(stream.set_rate(None, 0, 0, 0));
+        assert_eq!(stream.anchor_rtp, Some(1000));
+        assert_eq!(stream.queue.len(), 100);
+        assert_eq!(stream.bytes, 1300);
+        assert!(stream.next(0).is_none());
+        stream.set_rate(None, 1, 0, 0);
+        let FeedPlan {
+            packet,
+            sample,
+            start: first,
+            ..
+        } = stream.next(0).unwrap();
+        assert_eq!((sample, first), (1000, true));
+        unsafe {
+            crate::media::packet::release(packet);
+        }
+        stream.close();
+        assert_eq!(pool.outstanding(), 0);
+    }
+
+    #[test]
+    fn flush_and_reentrant_close_invalidate_delivery_but_not_the_inflight_reference() {
+        let pool = Pool::new();
+        let mut stream = BufferedAudio::new(48_000);
+        for i in 0..3 {
+            stream.push(frame(&pool, i * 1024, 13));
+        }
+        stream.set_rate(Some(0), 1, 0, 0);
+        let FeedPlan {
+            packet, generation, ..
+        } = stream.next(0).unwrap();
+        assert!(stream.flush(Some(2048)));
+        assert!(!stream.commit(generation));
+        assert!(!stream.accepts(1024));
+        assert!(stream.accepts(2048));
+        assert_eq!(stream.bytes, 13);
+        stream.close();
+        assert!(!stream.commit(generation));
+        assert_eq!(pool.outstanding(), 1);
+        unsafe {
+            crate::media::packet::release(packet);
+        }
+        assert_eq!(pool.outstanding(), 0);
+    }
+
+    #[test]
+    fn byte_and_frame_limits_include_fed_audio_and_pacing_begins_at_fifteen_seconds() {
+        let pool = Pool::new();
+        let mut stream = BufferedAudio::new(48_000);
+        for i in 0..5625 {
+            assert!(!stream.full(13));
+            assert_eq!(
+                stream.push(frame(&pool, i * 1024, 13)),
+                if i < 702 { 0 } else { 5 }
+            );
+        }
+        assert!(stream.full(13));
+        stream.set_rate(Some(0), 1, 0, 0);
+        let FeedPlan { packet, .. } = stream.next(0).unwrap();
+        assert!(stream.full(13));
+        unsafe {
+            crate::media::packet::release(packet);
+        }
+        stream.close();
+        let mut stream = BufferedAudio::new(48_000);
+        while !stream.full(60_000) {
+            stream.push(frame(&pool, 0, 60_000));
+        }
+        assert!(stream.bytes <= BUFFER_BYTES);
+        assert!(stream.bytes > BUFFER_BYTES - 60_000);
+        stream.close();
+        assert_eq!(pool.outstanding(), 0);
+    }
+
+    #[test]
+    fn audible_retirement_rtp_wrap_and_ntp_fraction_carry_preserve_the_anchor() {
+        let pool = Pool::new();
+        let mut stream = BufferedAudio::new(48_000);
+        stream.push(frame(&pool, 0xffff_fc00, 13));
+        let ntp = (3_999_999_999i128 << 32) + 0xf000_0000;
+        stream.set_rate(Some(0xffff_fc00), 1, ntp, 0);
+        assert_eq!(stream.anchor_ntp, Some(ntp + ((400i128 << 32) / 1000)));
+        let FeedPlan {
+            packet, generation, ..
+        } = stream.next(0).unwrap();
+        stream.commit(generation);
+        unsafe {
+            crate::media::packet::release(packet);
+        }
+        assert_eq!(stream.position(422_000_000), Some(32));
+        assert!(stream.next(422_000_000).is_none());
+        assert_eq!(stream.bytes, 0);
+        assert_eq!(pool.outstanding(), 0);
+        stream.set_rate(None, 0, ntp, 422_000_000);
+        assert_eq!(stream.anchor_rtp, Some(32));
+        assert_eq!(stream.anchor_ntp, Some(ntp));
     }
 }

@@ -35,7 +35,7 @@ impl Publication {
         artwork: Option<&[u16]>,
         selected: bool,
     ) -> PublicationPlan {
-        let acquire = self.previous.as_ref().map_or(true, |p| {
+        let acquire = self.previous.as_ref().is_none_or(|p| {
             selected || (info.playing && (!p.playing || p.text[3] != info.text[3]))
         });
         let mut media = info.clone();
@@ -55,9 +55,11 @@ mod tests {
     #[test]
     fn commits_only_published_metadata_and_ignores_transfer_id() {
         let mut state = Publication::default();
-        let mut info = Metadata::default();
-        info.playing = true;
-        info.numbers[0] = Some(1);
+        let mut info = Metadata {
+            playing: true,
+            numbers: [Some(1), None, None],
+            ..Default::default()
+        };
         assert_eq!(
             state.plan(&info, None, false),
             PublicationPlan {

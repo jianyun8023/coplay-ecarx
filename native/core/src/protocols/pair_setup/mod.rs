@@ -26,7 +26,7 @@ pub struct Enrollment {
 
 pub enum Step {
     Reply(Vec<u8>),
-    Save(Enrollment),
+    Save(Box<Enrollment>),
 }
 
 fn error(state: u8) -> Vec<u8> {
@@ -128,12 +128,12 @@ impl PairSetup {
         if !ed25519_verify(public, &transcript, &signature) {
             return Step::Reply(error(6));
         }
-        Step::Save(Enrollment {
+        Step::Save(Box::new(Enrollment {
             controller_id,
             controller_key,
             session,
             cipher,
-        })
+        }))
     }
 
     pub fn saved(&mut self, enrollment: Enrollment) -> Vec<u8> {

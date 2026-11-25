@@ -14,6 +14,12 @@ pub struct OutputTiming {
     resumed_at_ns: i64,
 }
 
+impl Default for OutputTiming {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl OutputTiming {
     pub fn reset_slots(&mut self) {
         self.slots.fill(OutputSlot::default());

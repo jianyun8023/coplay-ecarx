@@ -578,6 +578,12 @@ pub enum ConfigDecision {
     ReplaceKeepNonce,
 }
 
+impl Default for UplinkConfigHandoff {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl UplinkConfigHandoff {
     pub fn new() -> Self {
         Self {

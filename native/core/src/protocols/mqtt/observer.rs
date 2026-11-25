@@ -268,6 +268,7 @@ pub fn distance(value: &[u16]) -> String {
         "unknown".into()
     }
 }
+#[allow(clippy::too_many_arguments)]
 pub fn observe(
     state: &mut ObserverSnapshot,
     topic: Topic,

@@ -91,6 +91,12 @@ pub fn ed25519_verify(public_key: &[u8; 32], message: &[u8], signed: &[u8]) -> b
 
 pub struct Sha512(Context);
 
+impl Default for Sha512 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Sha512 {
     pub fn new() -> Self {
         Self(Context::new(&SHA512))

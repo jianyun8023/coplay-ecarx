@@ -42,7 +42,7 @@ pub fn access_unit_range(first: [u8; 4], total: usize) -> Option<std::ops::Range
         return None;
     }
     let bits = u16::from_be_bytes([first[0], first[1]]) as usize;
-    if bits < 16 || bits % 16 != 0 {
+    if bits < 16 || !bits.is_multiple_of(16) {
         return None;
     }
     let start = 2 + bits / 8;

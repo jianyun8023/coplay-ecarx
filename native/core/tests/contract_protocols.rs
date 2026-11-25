@@ -1048,7 +1048,7 @@ mod protocols {
                 ),
                 Step::Reply(_)
             ));
-            assert_eq!(owner.saved(enrollment), fixture["expected_m6"]);
+            assert_eq!(owner.saved(*enrollment), fixture["expected_m6"]);
             assert!(owner.complete());
         }
 

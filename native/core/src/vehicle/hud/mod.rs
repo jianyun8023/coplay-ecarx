@@ -315,11 +315,12 @@ impl Hud {
                 .iter()
                 .find(|(i, _)| *i == cursor)
                 .and_then(|(_, v)| v.clone())
-        } else if self.cache.len() == 1
-            && turn.is_some()
-            && (self.scalar[FALLBACK] < 0 || Some(self.scalar[FALLBACK]) == turn.map(i64::from))
-        {
-            self.scalar[FALLBACK] = turn.unwrap() as i64;
+        } else if let Some(turn) = turn.filter(|&turn| {
+            self.cache.len() == 1
+                && (self.scalar[FALLBACK] < 0
+                    || Some(self.scalar[FALLBACK]) == Some(i64::from(turn)))
+        }) {
+            self.scalar[FALLBACK] = i64::from(turn);
             self.cache[0].1.clone()
         } else {
             None

@@ -410,7 +410,7 @@ impl GlanceSong {
                         self.artist = None;
                     }
                 }
-                if title.as_ref().map_or(true, |units| !is_blank(units)) {
+                if title.as_ref().is_none_or(|units| !is_blank(units)) {
                     if let Some((_, bytes)) = fields.iter().find(|(id, _)| *id == 12) {
                         if bytes.last() == Some(&0) {
                             self.artist = text(&bytes[..bytes.len() - 1]);
@@ -455,6 +455,12 @@ pub struct Navigation {
     next: i64,
     entries: Vec<Entry>,
 }
+impl Default for Navigation {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Navigation {
     pub fn new() -> Self {
         Self {
@@ -529,7 +535,7 @@ impl Navigation {
     }
     #[cfg(test)]
     pub(crate) fn decode(words: &[i64]) -> Option<Self> {
-        if words.is_empty() || (words.len() - 1) % 5 != 0 {
+        if words.is_empty() || !(words.len() - 1).is_multiple_of(5) {
             return None;
         }
         let mut entries = Vec::new();

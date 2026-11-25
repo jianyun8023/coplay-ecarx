@@ -219,7 +219,7 @@ mod media {
             use carplay_core::media::packet::{self, PacketHandle, Pool};
             use carplay_core::media::video::codec_actions::{execute, Action, CodecIo, FeedResult};
             use carplay_core::media::video::receiver::FrameProperties;
-            use carplay_core::media::video::vpipe::{Counters, ReleaseReason, Route, State};
+            use carplay_core::media::video::vpipe::{Counters, Frame, ReleaseReason, Route, State};
             use std::cell::Cell;
             use std::sync::Arc;
 
@@ -285,14 +285,16 @@ mod media {
                     state.submit(
                         false,
                         &counters,
-                        packet_from(&pool, &[0, 0, 0, 1, 0x26, 1]).into_handle(),
-                        6,
-                        FrameProperties {
-                            annex_b: true,
-                            hevc_random_access: true,
-                            ..FrameProperties::default()
+                        Frame {
+                            handle: packet_from(&pool, &[0, 0, 0, 1, 0x26, 1]).into_handle(),
+                            size: 6,
+                            properties: FrameProperties {
+                                annex_b: true,
+                                hevc_random_access: true,
+                                ..FrameProperties::default()
+                            },
+                            received_ns: 100,
                         },
-                        100,
                         &mut events,
                     );
                 }
@@ -307,14 +309,16 @@ mod media {
                     state.submit(
                         true,
                         &counters,
-                        packet_from(&pool, &[0, 0, 0, 1, 0x26, 1]).into_handle(),
-                        6,
-                        FrameProperties {
-                            annex_b: true,
-                            hevc_random_access: true,
-                            ..FrameProperties::default()
+                        Frame {
+                            handle: packet_from(&pool, &[0, 0, 0, 1, 0x26, 1]).into_handle(),
+                            size: 6,
+                            properties: FrameProperties {
+                                annex_b: true,
+                                hevc_random_access: true,
+                                ..FrameProperties::default()
+                            },
+                            received_ns: 200,
                         },
-                        200,
                         &mut events,
                     );
                 }
@@ -344,10 +348,12 @@ mod media {
                     state.submit(
                         false,
                         &counters,
-                        packet_from(&pool, &[1]).into_handle(),
-                        1,
-                        FrameProperties::default(),
-                        300,
+                        Frame {
+                            handle: packet_from(&pool, &[1]).into_handle(),
+                            size: 1,
+                            properties: FrameProperties::default(),
+                            received_ns: 300,
+                        },
                         &mut events,
                     )
                 });

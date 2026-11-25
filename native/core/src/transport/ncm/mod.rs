@@ -200,7 +200,7 @@ impl Reassembler {
             .map(<[u8]>::to_vec)
             .collect();
         self.buffered.drain(..block_length);
-        self.optional_pad = block_length % self.packet_size == 0;
+        self.optional_pad = block_length.is_multiple_of(self.packet_size);
         if let Some(reason) = self.resync_reason.take() {
             if self.resync_count <= LOGGED_RESYNCS || self.resync_count % 50 == 0 {
                 self.pending_report = Some(format!(
@@ -445,9 +445,7 @@ impl Traffic {
             }
             ETHERTYPE_IPV4 => {
                 self.ipv4 = self.ipv4.wrapping_add(1);
-                let Some(&first) = frame.get(ETHERNET_HEADER) else {
-                    return None;
-                };
+                let &first = frame.get(ETHERNET_HEADER)?;
                 if frame.get(ETHERNET_HEADER + 9) == Some(&6) {
                     ETHERNET_HEADER + (first as usize & 0x0f) * 4
                 } else {
@@ -456,9 +454,7 @@ impl Traffic {
             }
             _ => return None,
         };
-        let Some(&flags) = frame.get(tcp + 13) else {
-            return None;
-        };
+        let &flags = frame.get(tcp + 13)?;
         if flags & 0x02 == 0 || flags & 0x10 != 0 || frame.len() < tcp + 4 {
             return None;
         }

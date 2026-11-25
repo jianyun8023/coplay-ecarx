@@ -38,7 +38,7 @@ pub struct Capabilities {
 }
 impl Capabilities {
     fn bits(self) -> u32 {
-        ((self.hevc as u32) << 0)
+        (self.hevc as u32)
             | ((self.alt_screen as u32) << 1)
             | ((self.corner_masks as u32) << 2)
             | ((self.video_playback as u32) << 3)
@@ -197,7 +197,7 @@ impl Session {
     }
     pub fn from_snapshot(snapshot: SessionSnapshot) -> Self {
         Self {
-            flags: ((snapshot.closed as u32) << 0)
+            flags: (snapshot.closed as u32)
                 | ((snapshot.notified as u32) << 1)
                 | ((snapshot.connecting as u32) << 2)
                 | ((snapshot.rendered as u32) << 3)
@@ -453,7 +453,7 @@ impl Session {
 
     pub(crate) fn event(&mut self, event: i32, value: i32) -> bool {
         match event {
-            1 | 2 | 3 => {
+            1..=3 => {
                 let bit = match event {
                     1 => CLOSED,
                     2 => NOTIFIED,

@@ -38,14 +38,14 @@ impl TouchSlots {
                 down: contact.down,
             });
         }
-        for slot in 0..self.slots {
-            if report[slot].is_none() {
-                report[slot] = self.held[slot].map(|held| Contact {
+        for (slot, entry) in report.iter_mut().enumerate() {
+            if entry.is_none() {
+                *entry = self.held[slot].map(|held| Contact {
                     down: false,
                     ..held
                 });
             }
-            match report[slot] {
+            match *entry {
                 Some(sent) if sent.down => self.held[slot] = Some(sent),
                 _ => {
                     self.held[slot] = None;

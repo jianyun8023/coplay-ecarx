@@ -40,6 +40,12 @@ pub struct Host {
     next_port: u16,
     stale: u32,
 }
+impl Default for Host {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Host {
     pub fn new() -> Self {
         Self {

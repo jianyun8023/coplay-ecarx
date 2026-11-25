@@ -110,7 +110,7 @@ pub fn round_next(v: &mut ConfigurationSnapshot) -> Option<Attempt> {
     if v.succeeded {
         return None;
     }
-    let list = attempts(v.round_rate as i32, v.capabilities.fallback_available);
+    let list = attempts(v.round_rate, v.capabilities.fallback_available);
     while (v.attempt_index as usize) < list.len() {
         let index = v.attempt_index as usize;
         v.attempt_index += 1;

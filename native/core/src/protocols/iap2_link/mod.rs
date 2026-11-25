@@ -449,7 +449,7 @@ impl Engine {
     }
 
     fn accepts(&self, length: usize) -> bool {
-        self.peer.length as usize > HEADER + 1 && length <= self.peer.length as usize - HEADER - 1
+        self.peer.length as usize > HEADER + 1 && length < self.peer.length as usize - HEADER
     }
 
     fn handle_ack(&mut self, ack: u8, now: i64) {

@@ -53,11 +53,11 @@ const INPUT_STALL_NS: i64 = 500_000_000;
 const TOUCH_STALL_KEYFRAME_NS: i64 = 1_500_000_000;
 const DECODE_SAMPLES: usize = 1024;
 
-struct Frame {
-    handle: PacketHandle,
-    size: usize,
-    properties: FrameProperties,
-    received_ns: i64,
+pub struct Frame {
+    pub handle: PacketHandle,
+    pub size: usize,
+    pub properties: FrameProperties,
+    pub received_ns: i64,
 }
 
 #[derive(Default)]
@@ -571,48 +571,51 @@ impl State {
         false
     }
 
+    /// # Safety
+    ///
+    /// `frame.handle` must be null or a live packet handle owned by this call, which
+    /// releases it or keeps it exactly once. `frame.size` must not exceed the bytes
+    /// initialized in that packet.
     pub unsafe fn submit(
         &mut self,
         has_codec: bool,
         counters: &Counters,
-        frame: PacketHandle,
-        size: usize,
-        properties: FrameProperties,
-        now: i64,
+        frame: Frame,
         events: &mut Events,
     ) -> bool {
         if self.destroyed {
-            packet::release(frame);
+            packet::release(frame.handle);
             return false;
         }
         counters.live_received.fetch_add(1, Ordering::Relaxed);
+        let now = frame.received_ns;
         let touch = if self.track_touches {
             touch_latency(now)
         } else {
             None
         };
-        self.input_stats.received(size, now, touch);
+        self.input_stats.received(frame.size, now, touch);
         if !self.accepting {
-            packet::release(frame);
-        } else if !properties.annex_b {
-            packet::release(frame);
+            packet::release(frame.handle);
+        } else if !frame.properties.annex_b {
+            packet::release(frame.handle);
             self.recover(has_codec, "invalid video access unit", false, now, events);
         } else if self.pending_configs == 0
             && self.reference.needs_keyframe()
             && self.frames.is_empty()
             && !(if self.hevc {
-                properties.hevc_random_access
+                frame.properties.hevc_random_access
             } else {
-                properties.avc_random_access
+                frame.properties.avc_random_access
             })
         {
-            packet::release(frame);
+            packet::release(frame.handle);
             self.request_keyframe(now, events);
         } else {
             if frame_overflow(
                 self.frames.len(),
                 self.frame_bytes as i64,
-                size as i64,
+                frame.size as i64,
                 MAX_FRAMES as i32,
                 MAX_BYTES as i32,
             ) {
@@ -620,16 +623,11 @@ impl State {
                 self.drop_frames();
                 self.recover(has_codec, "video queue overflow", true, now, events);
             }
-            if size > MAX_BYTES {
-                packet::release(frame);
+            if frame.size > MAX_BYTES {
+                packet::release(frame.handle);
             } else {
-                self.frames.push_back(Frame {
-                    handle: frame,
-                    size,
-                    properties,
-                    received_ns: now,
-                });
-                self.frame_bytes += size;
+                self.frame_bytes += frame.size;
+                self.frames.push_back(frame);
                 if let Some(watch) = self.cluster_watch.as_mut() {
                     watch.received(now);
                 }
@@ -660,6 +658,12 @@ impl State {
 
 pub struct Route<T>(Mutex<Option<Vec<Arc<T>>>>);
 
+impl<T> Default for Route<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<T> Route<T> {
     pub fn new() -> Self {
         Self(Mutex::new(None))
@@ -669,6 +673,10 @@ impl<T> Route<T> {
         *self.0.lock().unwrap() = targets;
     }
 
+    /// # Safety
+    ///
+    /// `frame` must be null or a live packet handle owned by this call. The callback must
+    /// release every handle it receives exactly once and must not use it afterwards.
     pub unsafe fn deliver(
         &self,
         frame: PacketHandle,
@@ -748,14 +756,16 @@ mod tests {
                 state.submit(
                     false,
                     &counters,
-                    frame(&pool),
-                    6,
-                    FrameProperties {
-                        annex_b: true,
-                        hevc_random_access: true,
-                        ..FrameProperties::default()
+                    Frame {
+                        handle: frame(&pool),
+                        size: 6,
+                        properties: FrameProperties {
+                            annex_b: true,
+                            hevc_random_access: true,
+                            ..FrameProperties::default()
+                        },
+                        received_ns: 100,
                     },
-                    100,
                     &mut events,
                 );
             }
@@ -792,14 +802,16 @@ mod tests {
                 state.submit(
                     true,
                     &counters,
-                    frame(&pool),
-                    6,
-                    FrameProperties {
-                        annex_b: true,
-                        avc_random_access: true,
-                        ..FrameProperties::default()
+                    Frame {
+                        handle: frame(&pool),
+                        size: 6,
+                        properties: FrameProperties {
+                            annex_b: true,
+                            avc_random_access: true,
+                            ..FrameProperties::default()
+                        },
+                        received_ns: 200,
                     },
-                    200,
                     &mut events,
                 );
             }
@@ -910,14 +922,16 @@ mod tests {
             state.submit(
                 false,
                 &counters,
-                frame(&pool),
-                6,
-                FrameProperties {
-                    annex_b: true,
-                    avc_random_access: true,
-                    ..FrameProperties::default()
+                Frame {
+                    handle: frame(&pool),
+                    size: 6,
+                    properties: FrameProperties {
+                        annex_b: true,
+                        avc_random_access: true,
+                        ..FrameProperties::default()
+                    },
+                    received_ns: 100,
                 },
-                100,
                 &mut events,
             )
         });

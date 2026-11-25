@@ -35,6 +35,12 @@ impl Target {
     }
 }
 
+impl Default for Projection {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Projection {
     pub fn new() -> Self {
         Self {

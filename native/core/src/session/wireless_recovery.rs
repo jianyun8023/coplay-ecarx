@@ -82,7 +82,7 @@ pub struct FailureFacts {
 }
 impl FailureFacts {
     fn bits(self) -> i32 {
-        ((self.top_error as i32) << 0)
+        (self.top_error as i32)
             | ((self.top_bootstrap as i32) << 1)
             | ((self.top_cancel as i32) << 2)
             | ((self.top_io as i32) << 3)
@@ -246,6 +246,12 @@ pub struct Attempt {
     timed_out: bool,
     timeout_link: bool,
 }
+impl Default for Attempt {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Attempt {
     pub fn new() -> Self {
         Self {
@@ -312,25 +318,6 @@ impl Attempt {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn decode(token: i64) -> Option<Self> {
-        if !(0..=31).contains(&token) {
-            return None;
-        }
-        Some(Self {
-            valid: token & 1 != 0,
-            stage: ((token >> 1) & 3) as u8,
-            timed_out: token & 8 != 0,
-            timeout_link: token & 16 != 0,
-        })
-    }
-    #[cfg(test)]
-    pub(crate) fn encode(self) -> i64 {
-        self.valid as i64
-            | ((self.stage as i64) << 1)
-            | ((self.timed_out as i64) << 3)
-            | ((self.timeout_link as i64) << 4)
-    }
     pub(crate) fn update(&mut self, event: i32, phase: i32) -> bool {
         match event {
             0 => self.valid = false,
@@ -344,14 +331,6 @@ impl Attempt {
             _ => return false,
         }
         true
-    }
-    #[cfg(test)]
-    pub(crate) fn query(self, field: i32) -> i32 {
-        match field {
-            0 => self.valid as i32,
-            1 => self.stage as i32,
-            _ => -1,
-        }
     }
     pub(crate) fn failure(self, facts: i32) -> i32 {
         if facts & (TOP_ERROR | TOP_BOOTSTRAP) != 0 {

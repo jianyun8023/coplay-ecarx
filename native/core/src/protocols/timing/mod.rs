@@ -164,7 +164,7 @@ fn header(kind: u8) -> [u8; PACKET_BYTES] {
 
 fn ntp_from_nanos(ns: i64) -> i128 {
     ((ns.div_euclid(1_000_000_000) as i128) << 32)
-        | ((ns.rem_euclid(1_000_000_000) as i128) << 32) / 1_000_000_000
+        | (((ns.rem_euclid(1_000_000_000) as i128) << 32) / 1_000_000_000)
 }
 
 fn java_round(value: f64) -> i64 {

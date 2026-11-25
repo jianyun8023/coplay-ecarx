@@ -37,6 +37,10 @@ impl PacketWriter {
         self.capacity
     }
 
+    /// # Safety
+    ///
+    /// The caller must have initialized the first `len` bytes of the region exposed by
+    /// `as_mut_ptr()`, and `len` must not exceed `capacity()` (the call asserts that bound).
     pub unsafe fn finish(mut self, len: usize) -> Box<Packet> {
         assert!(len <= self.capacity, "packet write exceeds its capacity");
         let mut packet = self.packet.take().expect("packet writer already consumed");
@@ -64,6 +68,11 @@ impl Drop for PacketWriter {
 pub struct PacketHandle(pub(crate) *mut Packet);
 
 impl PacketHandle {
+    /// # Safety
+    ///
+    /// `pointer` must be null or a pointer produced by `Packet::into_handle` whose
+    /// referenced packet stays alive; each use of the returned handle must follow the
+    /// reference counting rules of `retain` and `release`.
     pub unsafe fn from_ptr(pointer: *mut Packet) -> Self {
         Self(pointer)
     }
@@ -157,6 +166,10 @@ impl Packet {
         self.len
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
     pub fn into_handle(self: Box<Self>) -> PacketHandle {
         PacketHandle(Box::into_raw(self))
     }
@@ -181,6 +194,10 @@ unsafe fn packet<'a>(handle: PacketHandle) -> &'a Packet {
     &*handle.0
 }
 
+/// # Safety
+///
+/// `handle` must be null or a live packet handle owned by the caller for this release;
+/// the handle must not be used again after the final `release` of that packet.
 pub unsafe fn release(handle: PacketHandle) {
     if handle.0.is_null() {
         return;
@@ -197,10 +214,33 @@ pub fn shared_pool() -> &'static Arc<Pool> {
     BUFFERED_POOL.get_or_init(Pool::new)
 }
 
+/// # Safety
+///
+/// `handle` must be null or a live packet handle, and the added reference must be
+/// released exactly once with `release`.
 pub unsafe fn retain(handle: PacketHandle) {
     if !handle.0.is_null() {
         packet(handle).refs.fetch_add(1, Ordering::Relaxed);
     }
+}
+
+/// # Safety
+///
+/// `handle` must be null or a live packet handle that stays valid for the call.
+pub unsafe fn size(handle: PacketHandle) -> usize {
+    if handle.0.is_null() {
+        0
+    } else {
+        packet(handle).len()
+    }
+}
+
+/// # Safety
+///
+/// `handle` must be a live, non-null packet handle; the returned slice must not outlive
+/// the reference that keeps the packet alive.
+pub unsafe fn bytes<'a>(handle: PacketHandle) -> &'a [u8] {
+    packet(handle).bytes()
 }
 
 #[cfg(test)]
@@ -365,16 +405,4 @@ mod tests {
         unsafe { release(handle) };
         assert_eq!(pool.outstanding(), 0);
     }
-}
-
-pub unsafe fn size(handle: PacketHandle) -> usize {
-    if handle.0.is_null() {
-        0
-    } else {
-        packet(handle).len()
-    }
-}
-
-pub unsafe fn bytes<'a>(handle: PacketHandle) -> &'a [u8] {
-    packet(handle).bytes()
 }

@@ -172,16 +172,10 @@ pub fn command(command: Command) -> Value {
             "showUI",
             dict([("uuid", Value::String(uuid)), ("url", Value::String(url))]),
         ),
-        Command::ForceKeyFrame { uuid } => {
-            if uuid.is_none() {
-                dict([("type", text("forceKeyFrame"))])
-            } else {
-                params(
-                    "forceKeyFrame",
-                    dict([("uuid", Value::String(uuid.unwrap()))]),
-                )
-            }
-        }
+        Command::ForceKeyFrame { uuid } => match uuid {
+            Some(uuid) => params("forceKeyFrame", dict([("uuid", Value::String(uuid))])),
+            None => dict([("type", text("forceKeyFrame"))]),
+        },
         Command::MapZoom { zoom_in } => params(
             "changeMapZoomLevel",
             dict([

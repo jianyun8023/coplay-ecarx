@@ -21,6 +21,12 @@ pub struct Framer {
     reports: i32,
     last_read: usize,
 }
+impl Default for Framer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Framer {
     pub fn new() -> Self {
         Self {

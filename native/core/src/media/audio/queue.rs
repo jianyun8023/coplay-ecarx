@@ -9,6 +9,10 @@ pub struct AudioPacket {
 }
 
 impl AudioPacket {
+    /// # Safety
+    ///
+    /// `handle` must be a live, non-null packet handle whose ownership is transferred to
+    /// the returned packet; the caller must not release it separately.
     pub unsafe fn from_handle(handle: PacketHandle, sample: u32, arrived_ns: i64) -> Self {
         Self {
             handle,

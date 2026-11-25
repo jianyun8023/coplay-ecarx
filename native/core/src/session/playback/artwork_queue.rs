@@ -273,7 +273,6 @@ impl ArtworkQueue {
                 let id = i64::from(transfer_id);
                 self.version = self.version.wrapping_add(1);
                 self.latest[id as usize] = self.version;
-                let hash: ContentHash = hash.try_into().unwrap();
                 let r = Request {
                     session,
                     id,

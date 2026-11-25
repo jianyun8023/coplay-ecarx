@@ -560,6 +560,6 @@ mod tests {
         }
         assert!((985..=995).contains(&out.len()), "{}", out.len());
         assert!(out.windows(2).all(|w| w[0] <= w[1]));
-        let _ = same.process(&input, &mut Vec::new());
+        same.process(&input, &mut Vec::new());
     }
 }
