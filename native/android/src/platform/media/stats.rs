@@ -19,5 +19,9 @@ pub(crate) fn clock(id: libc::clockid_t) -> i64 {
     if unsafe { libc::clock_gettime(id, &mut ts) } != 0 {
         return -1;
     }
-    ts.tv_sec as i64 * 1_000_000_000 + ts.tv_nsec as i64
+    #[cfg(target_pointer_width = "64")]
+    let nanos = ts.tv_sec * 1_000_000_000 + ts.tv_nsec;
+    #[cfg(target_pointer_width = "32")]
+    let nanos = i64::from(ts.tv_sec) * 1_000_000_000 + i64::from(ts.tv_nsec);
+    nanos
 }
