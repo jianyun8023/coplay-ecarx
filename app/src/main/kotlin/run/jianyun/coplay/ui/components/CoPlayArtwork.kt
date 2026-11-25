@@ -128,14 +128,16 @@ internal object CoPlayArtwork {
         }
     }
 
-    fun connectionIllustration(context: Context, palette: CoPlayPalette, widthFraction: Float): Drawable {
-        val light = palette.systemBarIconsAreDark
-        val car = when (EcarxVehicleModel.read()) {
+    fun vehicleIllustrationResource(light: Boolean): Int =
+        when (EcarxVehicleModel.read()) {
             EcarxVehicleModel.LYNK_CO_01 -> if (light) R.drawable.art_home_car_01_light else R.drawable.art_home_car_01_dark
             EcarxVehicleModel.LYNK_CO_05 -> if (light) R.drawable.art_home_car_05_light else R.drawable.art_home_car_05_dark
             EcarxVehicleModel.UNKNOWN -> if (light) R.drawable.art_home_car_light else R.drawable.art_home_car_dark
         }
-        val image = AppCompatResources.getDrawable(context, car)!!
+
+    fun connectionIllustration(context: Context, palette: CoPlayPalette, widthFraction: Float): Drawable {
+        val light = palette.systemBarIconsAreDark
+        val image = AppCompatResources.getDrawable(context, vehicleIllustrationResource(light))!!
         val lighting = AppCompatResources.getDrawable(context, if (light) R.drawable.art_home_car_lighting_light else R.drawable.art_home_car_lighting_dark)!!
         return object : LayerDrawable(arrayOf(lighting, image)) {
             override fun getMinimumWidth() = 0

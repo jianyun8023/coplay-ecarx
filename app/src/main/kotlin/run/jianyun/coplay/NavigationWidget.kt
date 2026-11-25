@@ -21,6 +21,7 @@ import android.text.style.RelativeSizeSpan
 import android.view.View
 import android.widget.RemoteViews
 import run.jianyun.coplay.glance.CarPlayGlance
+import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.components.maneuverIcon
 import run.jianyun.coplay.ui.home.splitMetricNumberAndUnit
 import java.util.Date
@@ -100,7 +101,8 @@ internal object NavigationWidgetUpdater {
     fun views(context: Context, glance: CarPlayGlance.Snapshot, provider: Class<out NavigationWidget>,
         options: Bundle = Bundle.EMPTY): RemoteViews {
         val cockpit = provider != NavigationWidget::class.java
-        val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val configuration = context.resources.configuration
+        val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val width = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
         val height = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
         val half = if (width > 0 && height > 0) height < width else provider == LargeNavigationWidget1x1::class.java
@@ -153,7 +155,7 @@ internal object NavigationWidgetUpdater {
             views.setViewVisibility(R.id.widget_destination, if (destination == null) View.GONE else View.VISIBLE)
             views.setTextViewText(R.id.widget_destination, destination?.let { context.getString(R.string.home_nav_destination_prefix, it) })
             val illustration = when {
-                turn == null -> R.drawable.widget_large_car
+                turn == null -> CoPlayArtwork.vehicleIllustrationResource(light = nightModeOrNull(configuration.uiMode) != true)
                 factory -> R.drawable.widget_factory_map
                 else -> R.drawable.widget_large_map
             }

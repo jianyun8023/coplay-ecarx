@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.appwidget.AppWidgetManager
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -17,6 +18,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemProperties
 import run.jianyun.coplay.glance.CarPlayGlance
 import java.io.File
 
@@ -24,6 +26,40 @@ import java.io.File
 @Config(sdk = [28], qualifiers = "zh-rCN-sw1080dp-w1920dp-h944dp-land-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LargeNavigationWidgetTest {
+    @Test fun idleCardsUseTheVehicleArtworkInBothSizesAndStyles() {
+        val idle = CarPlayGlance.Snapshot()
+        val route = idle.copy(connected = true, maneuverType = 2, road = "滨江大道")
+        for (mode in listOf("notnight", "night")) {
+            RuntimeEnvironment.setQualifiers("+$mode")
+            val app = RuntimeEnvironment.getApplication()
+            val day = mode == "notnight"
+            val cases = listOf(
+                Triple("128", "01", if (day) R.drawable.art_home_car_01_light else R.drawable.art_home_car_01_dark),
+                Triple("133", "05", if (day) R.drawable.art_home_car_05_light else R.drawable.art_home_car_05_dark),
+                Triple("", "unknown", if (day) R.drawable.art_home_car_light else R.drawable.art_home_car_dark),
+            )
+            for ((config, model, resource) in cases) {
+                ShadowSystemProperties.override("persist.device.car.config.01.cache", config)
+                for (factory in listOf(false, true)) {
+                    AirPlayPersistence.saveFactoryWidgetStyle(app, factory)
+                    for ((provider, height) in listOf(LargeNavigationWidget::class.java to 830, LargeNavigationWidget1x1::class.java to 415)) {
+                        val card = NavigationWidgetUpdater.views(app, idle, provider).apply(app, FrameLayout(app))
+                        val illustration = card.findViewById<ImageView>(R.id.widget_illustration)
+                        assertEquals(resource, shadowOf(illustration.drawable).createdFromResId)
+                        if (!factory && model != "unknown") captureMediaSlot(card, "widget-idle-$model-$height-$mode", height)
+
+                        NavigationWidgetUpdater.views(app, route, provider).reapply(app, card)
+                        val map = if (factory) R.drawable.widget_factory_map else R.drawable.widget_large_map
+                        assertEquals(map, shadowOf(illustration.drawable).createdFromResId)
+
+                        NavigationWidgetUpdater.views(app, idle.copy(connected = true), provider).reapply(app, card)
+                        assertEquals(resource, shadowOf(illustration.drawable).createdFromResId)
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun factoryMediaSlotShowsGuidanceInBothAppearances() {
         val route = CarPlayGlance.Snapshot(
             connected = true, maneuverType = 2, distanceMeters = 350, road = "滨江大道",
