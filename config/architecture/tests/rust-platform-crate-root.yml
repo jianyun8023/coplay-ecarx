@@ -1,0 +1,18 @@
+id: dp-rust-platform-crate-root
+valid:
+  - "pub mod platform;"
+  - "//! Android adapters\n#![allow(dead_code)]\n/* platform */\n#[allow(unused)]\npub mod platform;"
+invalid:
+  - "pub mod media;"
+  - "pub mod protocols;"
+  - "pub mod session;"
+  - "pub mod transport;"
+  - "pub mod vehicle;"
+  - "pub use carplay_core::media;"
+  - "pub use carplay_core::protocols;"
+  - "pub use carplay_core::session;"
+  - "pub use carplay_core::transport;"
+  - "pub use carplay_core::vehicle;"
+  - "use carplay_core::media as media;"
+  - "pub mod platform { pub fn work() {} }"
+  - "fn helper() {}"

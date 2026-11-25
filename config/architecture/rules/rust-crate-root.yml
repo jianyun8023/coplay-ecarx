@@ -1,7 +1,7 @@
 id: dp-rust-crate-root
 language: Rust
 severity: error
-files: [native/src/lib.rs]
+files: [native/core/src/lib.rs]
 rule:
   kind: source_file
   has:
@@ -13,5 +13,5 @@ rule:
         - kind: attribute_item
         - all:
             - pattern: pub mod $OWNER;
-            - has: { field: name, regex: '^(media|platform|protocols|session|transport|vehicle)$' }
-message: lib.rs 只装配六个核心模块。将实现、重导出或兼容层移入所属模块，调用方使用该模块路径。
+            - has: { field: name, regex: '^(media|protocols|session|transport|vehicle)$' }
+message: core/src/lib.rs 只装配五个核心模块。将实现、重导出或兼容层移入所属模块，平台适配放入 Android crate。

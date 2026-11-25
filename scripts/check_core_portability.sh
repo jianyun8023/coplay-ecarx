@@ -1,60 +1,106 @@
 #!/usr/bin/env bash
-# Portability ratchet for the Rust core.
-#
-# Goal: an OS port should only add a platform layer, with an empty diff in the core. The two
-# conditions that can be checked statically today are:
-#   1. core files (everything outside native/src/platform) do not reference JNI types;
-#   2. core files do not carry `cfg(... target_os ...)`.
-#
-# The remaining debt is listed in config/portability/core-portability-allowlist.txt. The list may
-# only shrink: a new offender fails the gate, and an entry that no longer offends fails it too, so
-# a resolved refactor has to record its progress instead of silently regressing later.
+# Core source and contract tests must stay independent of Android/JNI and OS selection.
+# Use the existing Rust parser so comments, strings and multiline cfg stay unambiguous.
+# This source gate does not replace Cargo dependency-graph or cross-platform build checks.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+exec python -B - <<'PY'
+import json
+from pathlib import Path
+import subprocess
+import sys
 
-ALLOWLIST="config/portability/core-portability-allowlist.txt"
-if [ ! -f "$ALLOWLIST" ]; then
-  echo "portability: missing $ALLOWLIST"
-  exit 1
-fi
+roots = (Path('native/core/src'), Path('native/core/tests'))
+for directory in (Path('native/core'), *roots):
+    if not directory.is_dir():
+        sys.exit(f'portability: missing source root {directory}')
+if not (roots[0] / 'lib.rs').is_file():
+    sys.exit('portability: missing core entry native/core/src/lib.rs')
 
-jni_files() {
-  grep -rlE 'jni_sys|JNIEnv' native/src --include='*.rs' | grep -v '^native/src/platform/' || true
-}
-cfg_files() {
-  grep -rlE 'cfg\([^)]*target_os' native/src --include='*.rs' | grep -v '^native/src/platform/' || true
-}
+sources = []
+for directory in roots:
+    files = sorted(path for path in directory.rglob('*.rs') if path.is_file())
+    if not files:
+        sys.exit(f'portability: no Rust sources in {directory}')
+    sources.extend(str(path) for path in files)
 
-verify_tmp="$(mktemp -d)"
-trap 'rm -rf "$verify_tmp"' EXIT
-current="$verify_tmp/current.txt"
-allowlist_sorted="$verify_tmp/allowlist.txt"
-{ jni_files; cfg_files; } | sort -u > "$current"
+allowlist = Path('config/portability/core-portability-allowlist.txt')
+if not allowlist.is_file():
+    sys.exit(f'portability: missing {allowlist}')
+if allowlist.read_text().strip():
+    sys.exit(f'portability: {allowlist} must remain empty; move platform dependencies into native/android')
 
-sort -u "$ALLOWLIST" > "$allowlist_sorted"
+rules = r'''
+id: core-jni
+language: Rust
+severity: error
+rule:
+  any:
+    - kind: identifier
+    - kind: type_identifier
+  regex: '^(jni_sys|jni|JNIEnv|JavaVM|JNI_OnLoad|Java_.*)$'
+message: Move JNI types and entry points into native/android.
+---
+id: core-libc
+language: Rust
+severity: error
+rule:
+  kind: identifier
+  regex: '^libc$'
+message: Move direct libc use into native/android.
+---
+id: core-platform
+language: Rust
+severity: error
+rule:
+  any:
+    - all:
+        - kind: identifier
+        - regex: '^(carplay_android|carplay_media)$'
+    - all:
+        - kind: identifier
+        - regex: '^platform$'
+        - any:
+            - inside: { kind: scoped_identifier }
+            - inside: { kind: scoped_type_identifier }
+            - inside: { kind: scoped_use_list }
+            - inside: { kind: use_declaration, stopBy: end }
+            - inside: { kind: mod_item }
+message: Dependencies must point from the platform crate to carplay_core, never back to platform.
+---
+id: core-target-os
+language: Rust
+severity: error
+rule:
+  kind: identifier
+  regex: '^target_os$'
+  inside:
+    any:
+      - kind: attribute
+        has: { kind: identifier, regex: '^(cfg|cfg_attr)$' }
+      - kind: macro_invocation
+        has: { field: macro, regex: '(^|::)cfg$' }
+    stopBy: end
+message: Move target_os selection into the platform crate.
+'''
 
-added="$(comm -13 "$allowlist_sorted" "$current")"
-resolved="$(comm -23 "$allowlist_sorted" "$current")"
-jni_count="$(jni_files | wc -l | tr -d ' ')"
-cfg_count="$(cfg_files | wc -l | tr -d ' ')"
-allow_count="$(wc -l < "$allowlist_sorted" | tr -d ' ')"
-
-echo "portability: core debt files=$allow_count (jni outside platform=$jni_count, cfg outside platform=$cfg_count)"
-
-status=0
-if [ -n "$added" ]; then
-  echo "FAIL: new core file depends on JNI or target-specific cfg; move it into native/src/platform:"
-  printf '%s\n' "$added" | sed 's/^/  + /'
-  status=1
-fi
-if [ -n "$resolved" ]; then
-  echo "FAIL: these allowlist entries no longer offend; delete them so the ratchet keeps its value:"
-  printf '%s\n' "$resolved" | sed 's/^/  - /'
-  status=1
-fi
-if [ "$status" -eq 0 ]; then
-  echo "portability ratchet ok"
-fi
-exit "$status"
+# Explicit files also cover ignored/hidden Rust sources; scan failures are never treated as clean.
+scan = subprocess.run(
+    ['ast-grep', 'scan', '--inline-rules', rules, '--json=compact', *sources],
+    text=True, capture_output=True,
+)
+if scan.returncode not in (0, 1):
+    sys.exit(f'portability: ast-grep failed ({scan.returncode}):\n{scan.stderr}')
+findings = json.loads(scan.stdout)
+offenders = sorted({(item['file'], item['ruleId']) for item in findings})
+print(f'portability: scanned {len(sources)} Rust files; allowlist=0; violations={len(offenders)}')
+if offenders:
+    print('FAIL: move JNI, libc, platform references and target_os selection out of core:')
+    for file, rule in offenders:
+        print(f'  {file} [{rule}]')
+    sys.exit(1)
+if scan.returncode:
+    sys.exit(f'portability: ast-grep failed without findings:\n{scan.stderr}')
+print('portability ratchet ok')
+PY

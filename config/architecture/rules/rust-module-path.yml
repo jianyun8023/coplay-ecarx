@@ -1,7 +1,7 @@
 id: dp-rust-module-path
 language: Rust
 severity: error
-files: [native/src/**/*.rs]
+files: [native/core/**/*.rs, native/android/**/*.rs, native/platform-smoke/**/*.rs]
 rule:
   kind: identifier
   regex: ^path$

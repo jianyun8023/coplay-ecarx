@@ -1,11 +1,11 @@
 id: dp-rust-protocol-unsafe
 language: Rust
 severity: error
-files: [native/src/protocols/**/*.rs]
+files: [native/core/src/protocols/**/*.rs]
 rule:
   any:
     - kind: unsafe_block
     - all:
         - any: [{ kind: function_modifiers }, { kind: impl_item }, { kind: trait_item }, { kind: foreign_mod_item }]
         - has: { regex: '^unsafe$' }
-message: 协议算法消费已校验的值。将裸指针或 JVM 操作放回该协议的 JNI 适配层，向算法传入切片或类型化参数。
+message: 协议算法消费已校验的值。将裸指针或 JVM 操作放入 Android crate 对应协议的 JNI 适配层，向算法传入切片或类型化参数。

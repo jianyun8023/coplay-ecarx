@@ -2,9 +2,9 @@ id: dp-receiver-close
 language: Rust
 severity: error
 files:
-  - native/src/media/audio/receiver.rs
-  - native/src/media/audio/buffered.rs
-  - native/src/media/video/receiver.rs
+  - native/core/src/media/audio/receiver.rs
+  - native/core/src/media/audio/buffered.rs
+  - native/core/src/media/video/receiver.rs
 rule:
   any:
     - pattern: libc::close

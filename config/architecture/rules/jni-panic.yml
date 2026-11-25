@@ -1,7 +1,7 @@
 id: dp-jni-panic
 language: Rust
 severity: error
-files: [native/src/**/*.rs]
+files: [native/core/**/*.rs, native/android/**/*.rs]
 rule:
   inside:
     kind: function_item

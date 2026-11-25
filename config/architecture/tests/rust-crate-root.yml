@@ -1,8 +1,10 @@
 id: dp-rust-crate-root
 valid:
-  - "//! owners\n#![allow(dead_code)]\npub mod media;\npub mod vehicle;"
+  - "//! owners\n#![allow(dead_code)]\n/* core */\n#[allow(unused)]\npub mod media;\npub mod protocols;\npub mod session;\npub mod transport;\npub mod vehicle;"
 invalid:
+  - "pub mod platform;"
   - "pub use media::audio;"
+  - "pub use carplay_media::platform;"
   - "pub mod compat;"
   - "pub mod protocols { pub fn work() {} }"
   - "fn helper() {}"

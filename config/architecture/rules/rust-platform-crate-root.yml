@@ -1,0 +1,15 @@
+id: dp-rust-platform-crate-root
+language: Rust
+severity: error
+files: [native/android/src/lib.rs]
+rule:
+  kind: source_file
+  has:
+    not:
+      any:
+        - kind: line_comment
+        - kind: block_comment
+        - kind: inner_attribute_item
+        - kind: attribute_item
+        - pattern: pub mod platform;
+message: android/src/lib.rs 只装配 platform 模块。平台适配直接使用 carplay_core 的模块路径，不添加业务根别名、重导出或实现。
