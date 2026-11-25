@@ -2,6 +2,10 @@ use crate::Result;
 use regex::bytes::Regex;
 use std::{collections::BTreeSet, fs, path::Path, process::Command};
 
+const SPDX_HEADER: &str =
+    r"^[[:blank:]]*(//|#|/\*|<!--|\*)?[[:blank:]]*SPDX-License-Identifier:[[:blank:]]*";
+const COMMERCIAL_LICENSE: &str = "LicenseRef-CoPlay-Commercial";
+
 fn credential_suffix(path: &Path) -> bool {
     path.extension()
         .and_then(|suffix| suffix.to_str())
@@ -98,7 +102,7 @@ pub(super) fn check_licenses() -> Result<()> {
             "-l",
             "-z",
             "-E",
-            "SPDX-License-Identifier:.*LicenseRef-CoPlay-Commercial",
+            &format!("{SPDX_HEADER}.*{COMMERCIAL_LICENSE}"),
             "--",
             "*.kt",
             "*.rs",
@@ -123,9 +127,9 @@ pub(super) fn check_licenses() -> Result<()> {
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(str::to_owned)
         .collect();
-    let dual_license = Regex::new(
-        r"SPDX-License-Identifier: *(?:A?GPL-3\.0-only) OR LicenseRef-CoPlay-Commercial\b",
-    )?;
+    let dual_license = Regex::new(&format!(
+        r"(?m){SPDX_HEADER}(?:A?GPL-3\.0-only) OR {COMMERCIAL_LICENSE}\b"
+    ))?;
     for path in &headers {
         if !dual_license.is_match(&fs::read(path)?) {
             return Err(format!("{path}: expected an explicit GPL or AGPL alternative on the commercial SPDX header").into());
@@ -176,5 +180,20 @@ mod tests {
                 "native/core/src/x.rs".to_owned(),
             ])
         );
+    }
+
+    #[test]
+    fn discovers_spdx_headers_without_matching_source_string_literals() {
+        let discovery = Regex::new(&format!("(?m){SPDX_HEADER}.*{COMMERCIAL_LICENSE}")).unwrap();
+        for header in [
+            "  SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial",
+            "// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial",
+            "# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial",
+            "/* SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial */",
+            "<!-- SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial -->",
+        ] {
+            assert!(discovery.is_match(header.as_bytes()), "{header}");
+        }
+        assert!(!discovery.is_match(include_bytes!("mod.rs")));
     }
 }
