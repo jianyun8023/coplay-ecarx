@@ -9,6 +9,7 @@ import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.widget.doOnTextChanged
 import org.bouncycastle.asn1.ASN1Encodable
 import org.bouncycastle.asn1.ASN1Integer
 import org.bouncycastle.asn1.DERBitString
@@ -28,13 +29,16 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.clearInvocations
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 import run.jianyun.coplay.app.AppServices
 import run.jianyun.coplay.port.CarPlaySessionGateway
@@ -54,10 +58,12 @@ import java.math.BigInteger
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
+import java.time.Duration
 import java.util.Date
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class HomeConnectedStateTest {
     private val app get() = RuntimeEnvironment.getApplication()
 
@@ -293,6 +299,7 @@ class HomeConnectedStateTest {
         ).setup()
         try {
             val activity = controller.get()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
             assertTrue(activity.homeState.homeLinkValue!!.text.endsWith("AndroidAP_2645"))
             CarPlayGlance.setConnected(true)
             CarPlayGlance.onFrame(Iap2Messages.buildRaw(0x5202) {
@@ -349,6 +356,7 @@ class HomeConnectedStateTest {
         AppServices.carPlaySession = session
         try {
             val activity = controller.setup().get()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
             val root = activity.window.decorView
             assertEquals(View.VISIBLE, root.findViewById<View>(R.id.navLaneStrip).visibility)
             val elapsed = root.findViewById<TextView>(R.id.musicElapsedView)
@@ -367,11 +375,84 @@ class HomeConnectedStateTest {
             assertNull(activity.homeState.homeDeviceSummary)
             activity.page = "home"
             activity.render()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
             assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "Gateway Road" })
             assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "Gateway Song" })
         } finally {
             controller.pause().stop().destroy()
             AppServices.carPlaySession = original
+        }
+    }
+
+    @Test
+    @Config(sdk = [28, 33])
+    fun hiddenHomeSkipsLiveCardUpdatesAndDisplaysLatestSnapshotsWhenShown() {
+        val original = AppServices.carPlaySession
+        val session = mock(CarPlaySessionGateway::class.java)
+        val initialGlance = CarPlayGlance.Snapshot(connected = true, maneuverType = 2, road = "First Road")
+        val initialMedia = CarPlayMediaSession.NowPlayingUiSnapshot(connected = true, title = "First Song")
+        `when`(session.glanceSnapshot()).thenReturn(initialGlance)
+        `when`(session.mediaSnapshot()).thenReturn(initialMedia)
+        `when`(session.currentLanes()).thenReturn(emptyList())
+        val controller = Robolectric.buildActivity(
+            CoPlayActivity::class.java,
+            Intent(app, CoPlayActivity::class.java).putExtra("page", "home"),
+        )
+        AppServices.carPlaySession = session
+        try {
+            val activity = controller.setup().get()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+            val screen = checkNotNull(activity.homeState.screen)
+            val road = screen.findViewById<TextView>(R.id.navSecondaryText)
+            val song = screen.findViewById<TextView>(R.id.musicTitleView)
+            val speed = views(screen.homeVehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileValue }.elementAt(2)
+            activity.homeVehicle.bindSnapshotForTest(HomeVehicleTelemetry.Snapshot(speedKmh = 15f))
+            assertEquals("First Road", road.text.toString())
+            assertEquals("First Song", song.text.toString())
+            assertEquals("15", speed.text.toString())
+
+            activity.window.decorView.visibility = View.INVISIBLE
+            clearInvocations(session)
+            `when`(session.glanceSnapshot()).thenReturn(initialGlance.copy(road = "Latest Road"))
+            `when`(session.mediaSnapshot()).thenReturn(initialMedia.copy(title = "Latest Song"))
+            activity.homeVehicle.bindSnapshotForTest(HomeVehicleTelemetry.Snapshot(speedKmh = 23f))
+            activity.refreshStatus()
+            shadowOf(Looper.getMainLooper()).idle()
+            verifyNoInteractions(session)
+            assertEquals("First Road", road.text.toString())
+            assertEquals("First Song", song.text.toString())
+            assertEquals("15", speed.text.toString())
+
+            activity.window.decorView.visibility = View.VISIBLE
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+            assertEquals("Latest Road", road.text.toString())
+            assertEquals("Latest Song", song.text.toString())
+            assertEquals("23", speed.text.toString())
+        } finally {
+            controller.pause().stop().destroy()
+            AppServices.carPlaySession = original
+        }
+    }
+
+    @Test fun unchangedConnectionStatusDoesNotRewriteHomeLabels() {
+        val controller = Robolectric.buildActivity(
+            CoPlayActivity::class.java,
+            Intent(app, CoPlayActivity::class.java).putExtra("page", "home"),
+        ).setup()
+        try {
+            val activity = controller.get()
+            val state = activity.homeState
+            val labels = listOf(state.homeCardTitle, state.homeLinkValue, state.homeConnectionHint,
+                state.homeDeviceValue, state.homeDeviceSummary, state.homeStatusBadgeText)
+            var writes = 0
+            labels.forEach { checkNotNull(it).doOnTextChanged { _, _, _, _ -> writes++ } }
+            val link = checkNotNull(state.homeLinkIcon)
+            val drawable = link.drawable
+            repeat(3) { activity.refreshStatus() }
+            assertEquals(0, writes)
+            assertSame(drawable, link.drawable)
+        } finally {
+            controller.pause().stop().destroy()
         }
     }
 

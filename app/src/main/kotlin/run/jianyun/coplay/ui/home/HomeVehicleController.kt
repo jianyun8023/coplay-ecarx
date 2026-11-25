@@ -12,6 +12,7 @@ internal class HomeVehicleController(
     private val night: () -> Boolean,
     private val dialogContext: () -> Context,
     private val dialogBuilder: () -> AlertDialog.Builder,
+    private val canRender: () -> Boolean,
 ) {
     private var telemetry: HomeVehicleTelemetry? = null
     private var snapshot = HomeVehicleTelemetry.Snapshot()
@@ -50,7 +51,7 @@ internal class HomeVehicleController(
 
     fun refresh() {
         val target = card ?: return
-        if (snapshot == lastBound) return
+        if (!canRender() || snapshot == lastBound) return
         lastBound = snapshot
         target.bind(HomeVehicleMetric.loadSelected(context), snapshot, night())
     }

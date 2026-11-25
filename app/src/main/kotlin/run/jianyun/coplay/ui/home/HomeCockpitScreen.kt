@@ -24,12 +24,36 @@ internal class HomeCockpitScreen(
     onMediaCommand: (Int) -> Unit,
     onCustomizeVehicle: () -> Unit,
     onVehicleMetric: (HomeVehicleMetric) -> Unit,
+    private val onVisibilityChanged: () -> Unit,
 ) : LinearLayout(context) {
     val header: HomeHeader
     val heroCard: ConnectionCard
     val homeNavigationCard: NavigationCard
     val homeMusicCard: MediaCard
     val homeVehicleCard: VehicleCard
+    var visibleToUser = false
+        private set
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateVisibility(isShown && windowVisibility == VISIBLE)
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        updateVisibility(isVisible)
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        updateVisibility(false)
+    }
+
+    private fun updateVisibility(isVisible: Boolean) {
+        if (visibleToUser == isVisible) return
+        visibleToUser = isVisible
+        onVisibilityChanged()
+    }
 
     init {
         val dashboardPalette = CoPlayTokens.Color.dashboard(palette)

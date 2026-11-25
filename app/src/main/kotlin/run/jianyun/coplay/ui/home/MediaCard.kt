@@ -279,16 +279,14 @@ internal class MediaCard @JvmOverloads constructor(
         val elapsedMs = if (connected && hasTrack) media.currentElapsedMillis() else null
         val showProgress = hasTrack && (durationMs != null || elapsedMs != null)
         progressBar.visibility = if (showProgress) View.VISIBLE else View.GONE
-        if (durationMs != null && elapsedMs != null) {
-            val fraction = elapsedMs.toFloat() / durationMs.toFloat()
-            progressBar.setFraction(fraction)
-            elapsedView.text = formatTime(elapsedMs)
-            durationView.text = formatTime(durationMs)
+        val fraction = if (durationMs != null && elapsedMs != null) {
+            elapsedMs.toFloat() / durationMs.toFloat()
         } else {
-            progressBar.setFraction(0f)
-            elapsedView.text = if (elapsedMs != null) formatTime(elapsedMs) else IDLE_TIME
-            durationView.text = if (durationMs != null) formatTime(durationMs) else IDLE_TIME
+            0f
         }
+        progressBar.setFraction(fraction)
+        elapsedView.setTextIfChanged(elapsedMs?.let(::formatTime) ?: IDLE_TIME)
+        durationView.setTextIfChanged(durationMs?.let(::formatTime) ?: IDLE_TIME)
     }
 
     private fun sizeArtwork(edge: Int) {

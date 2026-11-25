@@ -134,6 +134,7 @@ internal fun CoPlayActivity.render(appearanceOnly: Boolean, preferredFocusTag: A
     ViewCompat.requestApplyInsets(root)
     state.renderedPage = page
     state.renderedSettingsCategory = (screen as? Screen.Settings)?.category
+    syncHomeSessionSubscription()
     refreshStatus()
     root.doOnLayout {
         if (root.parent == null || coordinator.screen != screen) return@doOnLayout

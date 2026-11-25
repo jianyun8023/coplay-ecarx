@@ -28,6 +28,8 @@ import run.jianyun.coplay.orchestration.CarPlayStartupTimeline
 import run.jianyun.coplay.orchestration.WirelessHotspotMode
 import run.jianyun.coplay.storage.PreferenceFiles
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
+import run.jianyun.coplay.ui.home.setImageResourceIfChanged
+import run.jianyun.coplay.ui.home.setTextIfChanged
 
 internal fun CoPlayActivity.hasPreciseLocation(): Boolean =
     checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -323,8 +325,8 @@ internal fun CoPlayActivity.refreshStatus() {
     homeState.homeConnectedHint?.visibility = if (active) View.VISIBLE else View.GONE
     val phone = CoPlayPreferences.phoneAddress(this)?.let { CoPlayPreferences.phoneName(this) }
     val deviceName = phone ?: getString(R.string.home_device_unselected)
-    homeState.homeDeviceValue?.text = deviceName
-    homeState.homeDeviceSummary?.text = deviceName
+    homeState.homeDeviceValue?.setTextIfChanged(deviceName)
+    homeState.homeDeviceSummary?.setTextIfChanged(deviceName)
     val (caption, icon, color) = when {
         setupError != null -> Triple(R.string.home_badge_attention, R.drawable.art_home_connection_mfi_required, WARNING)
         active -> Triple(R.string.home_badge_connected, R.drawable.art_home_connection_brand, READY)
@@ -333,16 +335,12 @@ internal fun CoPlayActivity.refreshStatus() {
         connecting -> Triple(R.string.home_badge_connecting, R.drawable.art_home_connection_connecting, ACCENT)
         else -> Triple(R.string.home_badge_ready, R.drawable.art_home_connection_waiting, ACCENT)
     }
-    homeState.homeStatusIcon?.let {
-        if (it.tag != icon) {
-            it.setImageResource(icon)
-            it.tag = icon
-        }
+    homeState.homeStatusIcon?.setImageResourceIfChanged(icon)
+    (homeState.homeStatusDot?.background as? GradientDrawable)?.let {
+        if (it.color?.defaultColor != color) it.setColor(color)
     }
-    (homeState.homeStatusDot?.background as? GradientDrawable)?.setColor(color)
     homeState.homeStatusBadgeText?.apply {
-        val badge = getString(caption)
-        if (text.toString() != badge) text = badge
+        setTextIfChanged(getString(caption))
         setTextColor(color)
     }
     val railColor = when {
@@ -376,7 +374,7 @@ internal fun CoPlayActivity.refreshStatus() {
         val problem = if (active) null else LastConnectionProblem.homeLine(this@refreshStatus)
         visibility = if (problem != null) View.VISIBLE else View.GONE
         homeState.homeLastProblemContainer?.visibility = visibility
-        if (problem != null && text.toString() != problem) text = problem
+        if (problem != null) setTextIfChanged(problem)
     }
     syncHomeBannersVisibility()
     if (sessionState.lastRunning != running) {

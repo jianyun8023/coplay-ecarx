@@ -23,7 +23,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.lifecycle.Lifecycle
 import run.jianyun.coplay.airplay.EcarxSwKey
 import run.jianyun.coplay.app.AppServices
 import run.jianyun.coplay.backup.SettingsBackupEndpoint
@@ -65,7 +64,10 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     internal var appNight = true
     override val currentAppNight get() = appNight
     override var palette = CoPlayPalette.DARK
-    internal val homeVehicle = HomeVehicleController(this, { palette }, { appNight }, { appDialogContext() }, { appDialogBuilder() })
+    internal val homeVehicle = HomeVehicleController(
+        this, { palette }, { appNight }, { appDialogContext() }, { appDialogBuilder() },
+        canRender = { homeHostStarted && homeState.isVisible },
+    )
     internal val updates = CoPlayUpdates(this) { aboutOnly ->
         if (!aboutOnly || coordinator.screen == Screen.Settings(SettingsCategory.ABOUT)) render()
     }
@@ -128,9 +130,10 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     private var initialResume = true
     private var languageAtCreation = AppLocale.SYSTEM
     private var lastNetworkReady: Boolean? = null
+    private var homeHostStarted = false
     private var subscribedSession: CarPlaySessionGateway? = null
     private val refreshHome = Runnable {
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) homeState.refreshLiveCards(AppServices.carPlaySession)
+        subscribedSession?.let(homeState::refreshLiveCards)
     }
     private val sessionChanged: (Any) -> Unit = {
         handler.removeCallbacks(refreshHome)
@@ -383,13 +386,9 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         CenterMapOverlay.onCoPlayScreenShown()
         LauncherBubble.attach(applicationContext)
         LauncherBubble.onAppScreenShown()
-        val session = AppServices.carPlaySession
-        subscribedSession = session
-        session.addGlanceListener(sessionChanged)
-        session.addLaneListener(sessionChanged)
-        session.addMediaListener(sessionChanged)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) refreshHome.run() else handler.post(refreshHome)
+        homeHostStarted = true
         homeVehicle.setHostStarted(true)
+        syncHomeSessionSubscription()
     }
 
     override fun onResume() {
@@ -463,14 +462,27 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         handler.removeCallbacks(appearancePoll)
     }
 
-    private fun stopHomeUpdates() {
+    internal fun syncHomeSessionSubscription() {
+        val session = if (homeHostStarted && homeState.isVisible) AppServices.carPlaySession else null
+        if (subscribedSession === session) return
         subscribedSession?.let {
             it.removeGlanceListener(sessionChanged)
             it.removeLaneListener(sessionChanged)
             it.removeMediaListener(sessionChanged)
         }
-        subscribedSession = null
+        subscribedSession = session
         handler.removeCallbacks(refreshHome)
+        if (session == null) return
+        session.addGlanceListener(sessionChanged)
+        session.addLaneListener(sessionChanged)
+        session.addMediaListener(sessionChanged)
+        refreshHome.run()
+        homeVehicle.refresh()
+    }
+
+    private fun stopHomeUpdates() {
+        homeHostStarted = false
+        syncHomeSessionSubscription()
         homeVehicle.setHostStarted(false)
         homeVehicle.dismissPicker()
     }

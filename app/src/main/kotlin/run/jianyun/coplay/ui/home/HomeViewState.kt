@@ -11,6 +11,8 @@ import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.port.CarPlaySessionGateway
 
 internal class HomeViewState {
+    var screen: HomeCockpitScreen? = null
+    val isVisible: Boolean get() = screen?.visibleToUser == true
     var homeCardTitle: TextView? = null
     var homeConnectionHint: TextView? = null
     var homeConnectedHint: TextView? = null
@@ -31,6 +33,7 @@ internal class HomeViewState {
     private var lastMedia: CarPlayMediaSession.NowPlayingUiSnapshot? = null
 
     fun refreshLiveCards(session: CarPlaySessionGateway) {
+        if (!isVisible) return
         val navigation = homeNavigationCard ?: return
         val music = homeMusicCard ?: return
         val glance = session.glanceSnapshot()

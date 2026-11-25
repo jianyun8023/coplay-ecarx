@@ -17,6 +17,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.annotation.DrawableRes
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import run.jianyun.coplay.CoPlayPalette
@@ -25,6 +26,16 @@ import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import kotlin.math.ceil
+
+internal fun TextView.setTextIfChanged(value: String) {
+    if (!TextUtils.equals(text, value)) text = value
+}
+
+internal fun ImageView.setImageResourceIfChanged(@DrawableRes resource: Int) {
+    if (tag == resource) return
+    setImageResource(resource)
+    tag = resource
+}
 
 internal object HomeKit {
 

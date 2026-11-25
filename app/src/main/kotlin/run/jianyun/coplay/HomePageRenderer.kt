@@ -20,9 +20,10 @@ import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import run.jianyun.coplay.ui.home.HomeCockpitScreen
 import run.jianyun.coplay.ui.home.HomeVehicleMetric
+import run.jianyun.coplay.ui.home.setImageResourceIfChanged
+import run.jianyun.coplay.ui.home.setTextIfChanged
 import run.jianyun.coplay.ui.theme.CoPlayTheme
 import run.jianyun.coplay.ui.tokens.CoPlayTokens as Tokens
-import java.util.Locale
 
 internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
     val configuration = resources.configuration
@@ -36,6 +37,7 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
         requestAppearanceRender(focusAppearanceButton = true)
     }
     val customize = { homeVehicle.openPicker(::applyFullscreenMode) }
+    val state = homeState
     val screen = HomeCockpitScreen(
         context = this,
         palette = palette,
@@ -56,9 +58,11 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
                 else -> customize()
             }
         },
+        onVisibilityChanged = { if (homeState === state) syncHomeSessionSubscription() },
     )
 
     screen.header.appearanceButton.tag = CoPlayActivity.APPEARANCE_BUTTON_TAG
+    state.screen = screen
     homeVehicle.bindCard(screen.homeVehicleCard)
     val hero = screen.heroCard
     homeState.apply {
@@ -76,7 +80,6 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
         homeLinkValue = hero.homeLinkValue
         homeLinkIcon = hero.homeLinkIcon
     }
-    hero.homeConnectedHint.visibility = View.GONE
     val identityInstalled = MfiIdentityStore.installed(noBackupFilesDir)
     hero.homeIdentityReadyBadge.visibility = if (identityInstalled && !compact) View.VISIBLE else View.GONE
 
@@ -196,10 +199,6 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
     }
     syncHomeBannersVisibility()
 
-    val phone = CoPlayPreferences.phoneAddress(this)?.let { CoPlayPreferences.phoneName(this) }
-        ?: getString(R.string.home_device_unselected)
-    hero.homeDeviceValue.text = phone
-    hero.homeDeviceSummary.text = phone
     hero.homeDeviceCell.setOnClickListener { choosePhone() }
     hero.homeLinkCell.setOnClickListener { openSettingsCategory(SettingsCategory.CONNECTION) }
     sessionState.connectButton = hero.homePrimaryButton.apply {
@@ -213,7 +212,6 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
             CarPlayBackgroundSession.stop { handler.post { refreshStatus() } }
         }
     }
-    renderHomeTransport()
     return screen
 }
 
@@ -221,11 +219,11 @@ internal fun CoPlayActivity.renderHomeTransport() {
     val transport = homeState.homeCardTitle ?: return
     val controller = CarPlayBackgroundSession.snapshot()?.controller
     val wired = controller?.transport == CarPlayTransport.WIRED
-    transport.setText(if (wired) R.string.home_usb_carplay else R.string.home_wireless_carplay)
-    homeState.homeLinkIcon?.setImageResource(if (wired) R.drawable.ic_cp_usb else R.drawable.ic_cp_wifi)
+    transport.setTextIfChanged(getString(if (wired) R.string.home_usb_carplay else R.string.home_wireless_carplay))
+    homeState.homeLinkIcon?.setImageResourceIfChanged(if (wired) R.drawable.ic_cp_usb else R.drawable.ic_cp_wifi)
     val hint = homeState.homeConnectionHint
     if (wired) {
-        homeState.homeLinkValue?.setText(R.string.home_link_usb)
+        homeState.homeLinkValue?.setTextIfChanged(getString(R.string.home_link_usb))
         hint?.visibility = View.GONE
         return
     }
@@ -240,14 +238,10 @@ internal fun CoPlayActivity.renderHomeTransport() {
     val ssid = if (mode != WirelessHotspotMode.MANUAL) null else {
         (if (controller != null) controller.manualHotspotSsid else storedSsid())?.trim()?.takeIf(String::isNotEmpty)
     }
-    homeState.homeLinkValue?.text = String.format(
-        Locale.getDefault(),
-        "%s%s",
-        getString(link),
-        ssid?.let { VALUE_SEPARATOR + it } ?: "",
-    )
+    val linkLabel = getString(link)
+    homeState.homeLinkValue?.setTextIfChanged(if (ssid == null) linkLabel else linkLabel + VALUE_SEPARATOR + ssid)
     hint?.apply {
-        setText(hintRes)
+        setTextIfChanged(getString(hintRes))
         visibility = if (CarPlayBackgroundSession.active) View.GONE else View.VISIBLE
     }
 }
