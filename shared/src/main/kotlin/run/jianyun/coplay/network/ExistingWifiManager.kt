@@ -26,9 +26,10 @@ class ExistingWifiManager(
     private val onNetworkChanged: () -> Unit = {},
     private val preferredInterface: String? = null,
 ) : WirelessHotspotManager {
-    private val connectivity = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+    private val appContext = context.applicationContext
+    private val connectivity = appContext.getSystemService(ConnectivityManager::class.java)
         ?: throw IllegalStateException("ConnectivityManager is unavailable")
-    private val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
+    private val wifi = appContext.getSystemService(WifiManager::class.java)
         ?: throw IllegalStateException("WifiManager is unavailable")
     private val lock = Any()
     private val invalidated = AtomicBoolean()
@@ -66,6 +67,7 @@ class ExistingWifiManager(
         check(selected == null) { "ExistingWifiManager has already started" }
         val started = System.nanoTime()
         val configured = preferredInterface?.trim()?.takeIf { it.isNotEmpty() }
+        if (!closed && configured == null) CarWifiClientGuard.beforeExistingWifiStart(appContext, onDiagnostic)
         while (!closed) {
             val network: Network? = if (configured != null) {
                 connectivity.allNetworks.firstOrNull {

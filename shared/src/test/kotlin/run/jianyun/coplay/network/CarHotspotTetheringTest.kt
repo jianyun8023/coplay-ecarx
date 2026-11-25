@@ -1,6 +1,7 @@
 package run.jianyun.coplay.network
 
 import android.os.ResultReceiver
+import android.net.wifi.WifiManager
 import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -12,6 +13,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import run.jianyun.coplay.network.CarHotspotTethering.Result
 
@@ -103,6 +105,19 @@ class CarHotspotTetheringTest {
 
     @Test fun cancelledRequestDoesNotStartTheHotspot() {
         assertEquals(Result.CANCELLED, enable(cancelled = { true }))
+    }
+
+    @Test @Config(sdk = [28]) @Suppress("DEPRECATION")
+    fun cancelledPlatformRequestDoesNotTurnOffTheWifiClient() {
+        val app = RuntimeEnvironment.getApplication()
+        val wifi = app.getSystemService(WifiManager::class.java)
+        wifi.isWifiEnabled = true
+        CarWifiClientGuard.setKeepOff(app, true)
+
+        assertEquals(Result.CANCELLED, CarHotspotTethering.enable(app, { true }, log = {}))
+
+        assertTrue(wifi.isWifiEnabled)
+        assertFalse(CarWifiClientGuard.turnedOffByCoPlay(app))
     }
 
     @Test fun cancellationDuringStartupStopsWaitingWithoutAnotherRequest() {

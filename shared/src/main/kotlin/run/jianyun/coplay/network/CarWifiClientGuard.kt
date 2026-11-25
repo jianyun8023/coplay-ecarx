@@ -8,6 +8,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import java.io.IOException
 
 object CarWifiClientGuard {
     private const val PREFS = PreferenceFiles.SETTINGS
@@ -51,6 +52,21 @@ object CarWifiClientGuard {
         if (accepted) context.getSharedPreferences(PreferenceFiles.RUNTIME, Context.MODE_PRIVATE).edit().putBoolean(KEY_TURNED_OFF, true).apply()
         log("car Wi-Fi client kept off: persisted=${persisted ?: "unknown"} clientState=${stateLabel(clientState)} accepted=$accepted")
         return accepted
+    }
+
+    @Suppress("DEPRECATION")
+    fun beforeExistingWifiStart(context: Context, log: (String) -> Unit) {
+        if (Build.VERSION.SDK_INT != 28) return
+        val wifi = context.getSystemService(WifiManager::class.java)
+            ?: throw IOException("WifiManager is unavailable")
+        val state = wifi.wifiState
+        val needsEnable = state != WifiManager.WIFI_STATE_ENABLED && state != WifiManager.WIFI_STATE_ENABLING
+        if (needsEnable && !wifi.setWifiEnabled(true)) {
+            throw IOException("Could not enable the car Wi-Fi client. Turn it on in system settings and connect again")
+        }
+        context.getSharedPreferences(PreferenceFiles.RUNTIME, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_TURNED_OFF, false).apply()
+        log("car Wi-Fi client required by existing Wi-Fi: clientState=${stateLabel(state)} enableRequested=$needsEnable")
     }
 
     @Suppress("DEPRECATION")

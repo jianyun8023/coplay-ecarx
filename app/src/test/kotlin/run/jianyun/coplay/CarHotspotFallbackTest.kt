@@ -45,6 +45,7 @@ class CarHotspotFallbackTest {
         CarHotspotSettings.setEnabled(app, true)
         HotspotWritePermissionShadow.allowed = true
         ApState.enabled = null
+        ApState.wifiRequests.clear()
         ManualAttachment.starts = 0
     }
 
@@ -87,13 +88,15 @@ class CarHotspotFallbackTest {
         }
     }
 
-    @Test fun existingWifiBypassesHotspotControlEvenWithAutoStartupSavedAndApOff() {
+    @Test @Config(sdk = [28, 29])
+    fun existingWifiBypassesHotspotControlEvenWithAutoStartupSavedAndApOff() {
         ApState.enabled = false
         HotspotWritePermissionShadow.allowed = false
         controller(WirelessHotspotMode.EXISTING_WIFI).use {
             assertEquals(WirelessHotspotBackend.EXISTING_WIFI, start(it).backend)
         }
         assertEquals(0, ManualAttachment.starts)
+        assertTrue(ApState.wifiRequests.isEmpty())
     }
 
     private fun assertStartupFailure(message: String) {
@@ -127,6 +130,11 @@ class CarHotspotFallbackTest {
 
     @Implements(WifiManager::class)
     class ApState {
+        @Implementation fun getWifiState(): Int = WifiManager.WIFI_STATE_ENABLED
+        @Implementation fun setWifiEnabled(enabled: Boolean): Boolean {
+            wifiRequests += enabled
+            return true
+        }
         @Implementation fun getWifiApState(): Int = when (enabled) {
             true -> 13
             false -> 11
@@ -135,7 +143,10 @@ class CarHotspotFallbackTest {
         @Implementation fun isWifiApEnabled(): Boolean = enabled
             ?: throw UnsupportedOperationException("Firmware hides AP state")
 
-        companion object { var enabled: Boolean? = null }
+        companion object {
+            var enabled: Boolean? = null
+            val wifiRequests = mutableListOf<Boolean>()
+        }
     }
 
     @Implements(ManualHotspotManager::class, isInAndroidSdk = false)

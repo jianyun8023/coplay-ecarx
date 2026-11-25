@@ -110,6 +110,11 @@
 
 ## 热点 / Wi-Fi Direct / USB / VPN
 
+### 已有 Wi-Fi 连接必须恢复客户端，不继承热点关闭策略
+- 决策：Android 9 的已有 Wi-Fi 自动选网路径在等待网络前请求开启客户端；已开启或正在开启时不重复切换，请求被拒绝时报告失败。成功提交开启请求后清除旧的关闭记录，但保留热点保护偏好。显式指定其他局域网接口时不操作 Wi-Fi。热点启动入口先检查取消，再执行关闭客户端的保护动作。
+- 原因：热点模式会持久关闭车机 Wi-Fi；切换到依赖 Wi-Fi 客户端的模式后，仅等待现有网络会一直没有地址。模式切换取消旧热点启动后，也不能继续执行其关闭 Wi-Fi 的副作用。
+- 适用：`shared/src/main/kotlin/run/jianyun/coplay/network/ExistingWifiManager.kt`、`CarWifiClientGuard.kt`、`CarHotspotTethering.kt`
+
 ### AirPlay 监听与 Bonjour 发现都不依赖默认端口和系统 NSD
 - 决策：AirPlay 控制 listener 从首选端口开始逐级回退，最后用临时端口；实际绑定的端口经 Bonjour 与 iAP2 通告给手机。Bonjour 用绑定到具体接口的 mDNS（JmDNS）并按地址族分别探测，本地地址取自注册表而不是已废弃的 `getInterface()`；缓存本地名以避免反向 DNS，同时保留 IPv6 scope。
 - 原因：有的车机出厂就常驻一个 CarPlay daemon，在默认 AirPlay 端口 7000 上监听所有接口，CoPlay 绑定会以 EADDRINUSE 失败；端口既然会被通告，任何空闲端口都可用。mDNS 绑定到接口时不需要 Android 的 NSD 服务，而某些车机没有该服务。一个 JmDNS 实例只加入自己地址族的 multicast 组，所以一个地址族探测失败不能抑制另一族的端点；`getInterface()` 则可能返回同一 Android 接口的另一个地址族。按地址族分别监听还能避开各平台 `IPV6_V6ONLY` 默认值不同的差异。

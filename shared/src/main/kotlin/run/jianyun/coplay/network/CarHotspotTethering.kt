@@ -35,6 +35,7 @@ object CarHotspotTethering {
         log: (String) -> Unit,
         preferredBand: ManualHotspotBand? = null,
     ): Result {
+        if (isCancelled() || Thread.currentThread().isInterrupted) return Result.CANCELLED
         runCatching { CarWifiClientGuard.beforeHotspotStart(context, log) }
         if (android.os.Build.VERSION.SDK_INT == 28) {
             val control = ManualHotspotControl(context, log)

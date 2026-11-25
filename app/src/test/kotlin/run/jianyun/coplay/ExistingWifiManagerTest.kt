@@ -11,8 +11,10 @@ import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import run.jianyun.coplay.network.ExistingWifiManager
+import run.jianyun.coplay.network.CarWifiClientGuard
 import run.jianyun.coplay.network.WirelessHotspotBackend
 import run.jianyun.coplay.network.WirelessHotspotInfo
+import run.jianyun.coplay.storage.PreferenceFiles
 import run.jianyun.coplay.transport.Iap2WirelessSecurity
 import java.io.IOException
 import java.net.Inet6Address
@@ -27,6 +29,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.*
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -48,6 +51,11 @@ class ExistingWifiManagerTest {
         `when`(context.applicationContext).thenReturn(context)
         `when`(context.getSystemService(ConnectivityManager::class.java)).thenReturn(connectivity)
         `when`(context.getSystemService(WifiManager::class.java)).thenReturn(wifi)
+        for (name in listOf(PreferenceFiles.SETTINGS, PreferenceFiles.RUNTIME)) {
+            `when`(context.getSharedPreferences(name, Context.MODE_PRIVATE))
+                .thenReturn(RuntimeEnvironment.getApplication().getSharedPreferences(name, Context.MODE_PRIVATE))
+        }
+        `when`(wifi.wifiState).thenReturn(WifiManager.WIFI_STATE_ENABLED)
         `when`(connectivity.allNetworks).thenReturn(arrayOf(network))
         doReturn(capabilities(NetworkCapabilities.TRANSPORT_WIFI)).`when`(connectivity).getNetworkCapabilities(network)
         properties = link("192.0.2.10/24")
@@ -80,6 +88,52 @@ class ExistingWifiManagerTest {
             verify(connectivity, never()).requestNetwork(any(NetworkRequest::class.java), any(ConnectivityManager.NetworkCallback::class.java))
         }
         verify(connectivity).unregisterNetworkCallback(callback)
+    }
+
+    @Test @Config(sdk = [28]) fun enablesCarWifiDespiteHotspotKeepOffAndLeavesItOnAfterClose() {
+        CarWifiClientGuard.setKeepOff(context, true)
+        context.getSharedPreferences(PreferenceFiles.RUNTIME, Context.MODE_PRIVATE).edit()
+            .putBoolean("car_wifi_turned_off", true).commit()
+        `when`(wifi.wifiState).thenReturn(WifiManager.WIFI_STATE_DISABLED)
+        `when`(wifi.setWifiEnabled(true)).thenReturn(true)
+
+        manager().use { assertEquals(WirelessHotspotBackend.EXISTING_WIFI, start(it).backend) }
+
+        verify(wifi).setWifiEnabled(true)
+        verify(wifi, never()).setWifiEnabled(false)
+        assertTrue(CarWifiClientGuard.keepOff(context))
+        assertFalse(CarWifiClientGuard.turnedOffByCoPlay(context))
+    }
+
+    @Test @Config(sdk = [28]) fun enabledOrEnablingWifiDoesNotCycleTheRadio() {
+        for (state in listOf(WifiManager.WIFI_STATE_ENABLED, WifiManager.WIFI_STATE_ENABLING)) {
+            `when`(wifi.wifiState).thenReturn(state)
+            manager().use { start(it) }
+        }
+        verify(wifi, never()).setWifiEnabled(anyBoolean())
+    }
+
+    @Test @Config(sdk = [28]) fun rejectedWifiEnableDoesNotAttachOrForgetTheRestoreMarker() {
+        context.getSharedPreferences(PreferenceFiles.RUNTIME, Context.MODE_PRIVATE).edit()
+            .putBoolean("car_wifi_turned_off", true).commit()
+        `when`(wifi.wifiState).thenReturn(WifiManager.WIFI_STATE_DISABLED)
+        `when`(wifi.setWifiEnabled(true)).thenReturn(false)
+
+        manager().use {
+            assertTrue(assertThrows(IOException::class.java) { start(it) }.message!!.contains("enable"))
+        }
+
+        verify(connectivity, never()).allNetworks
+        verify(wifi, never()).setWifiEnabled(false)
+        assertTrue(CarWifiClientGuard.turnedOffByCoPlay(context))
+    }
+
+    @Test @Config(sdk = [28]) fun closedManagerDoesNotEnableWifi() {
+        `when`(wifi.wifiState).thenReturn(WifiManager.WIFI_STATE_DISABLED)
+        val manager = manager()
+        manager.close()
+        assertThrows(IOException::class.java) { start(manager) }
+        verify(wifi, never()).setWifiEnabled(anyBoolean())
     }
 
     @Test fun ignoresCellularAndVpnNetworks() {
@@ -221,7 +275,7 @@ class ExistingWifiManagerTest {
         assertThrows(IllegalArgumentException::class.java) { manager("short") }
     }
 
-    @Test fun explicitInterfaceAttachesWithoutWifiTransportOrWifiInfo() {
+    @Test @Config(sdk = [28, 29]) fun explicitInterfaceAttachesWithoutWifiTransportOrWifiInfo() {
         doReturn(capabilities(NetworkCapabilities.TRANSPORT_ETHERNET)).`when`(connectivity).getNetworkCapabilities(network)
         `when`(wifi.connectionInfo).thenThrow(SecurityException("no Wi-Fi"))
         manager(preferredInterface = iface.name).use {
@@ -235,6 +289,7 @@ class ExistingWifiManagerTest {
             assertTrue(line.contains("configuredInterface=${iface.name}"))
         }
         verify(wifi, never()).connectionInfo
+        verify(wifi, never()).setWifiEnabled(anyBoolean())
     }
 
     @Test fun missingConfiguredInterfaceIsNamedInTheTimeoutFailure() {
