@@ -9,6 +9,8 @@
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@drawable/ic_maphost"
         android:label="CoPlay map host"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity
