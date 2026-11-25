@@ -658,7 +658,9 @@
     <string name="home_vehicle_power_state">電源 · %1$s</string>
     <string name="home_vehicle_wait_speed">等待車速</string>
     <string name="home_vehicle_wait_gear">等待檔位</string>
-    <string name="home_vehicle_doors_reported">已回報 %1$d/%2$d 扇門</string>
+    <plurals name="home_vehicle_doors_reported">
+        <item quantity="other">已回報 %1$d/%2$d 扇門</item>
+    </plurals>
     <string name="home_vehicle_tires_unavailable">暫無胎壓資料</string>
     <string name="home_vehicle_tires_reported">已回報 %1$d/4 輪</string>
     <string name="home_vehicle_wheel_fl">左前輪</string>
@@ -676,7 +678,9 @@
     <string name="home_vehicle_service_distance">距保養 %1$s km</string>
     <string name="home_vehicle_doors_all_closed">全關</string>
     <string name="home_vehicle_door_one_open">%1$s未關</string>
-    <string name="home_vehicle_door_many_open">%1$d 扇門未關</string>
+    <plurals name="home_vehicle_door_many_open">
+        <item quantity="other">%1$d 扇門未關</item>
+    </plurals>
     <string name="home_vehicle_door_driver">主駕門</string>
     <string name="home_vehicle_door_rear_left">左後門</string>
     <string name="home_vehicle_door_passenger">副駕門</string>

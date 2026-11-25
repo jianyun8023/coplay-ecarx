@@ -22,6 +22,7 @@ import run.jianyun.coplay.ui.home.HomeCockpitScreen
 import run.jianyun.coplay.ui.home.HomeVehicleMetric
 import run.jianyun.coplay.ui.theme.CoPlayTheme
 import run.jianyun.coplay.ui.tokens.CoPlayTokens as Tokens
+import java.util.Locale
 
 internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
     val configuration = resources.configuration
@@ -239,7 +240,12 @@ internal fun CoPlayActivity.renderHomeTransport() {
     val ssid = if (mode != WirelessHotspotMode.MANUAL) null else {
         (if (controller != null) controller.manualHotspotSsid else storedSsid())?.trim()?.takeIf(String::isNotEmpty)
     }
-    homeState.homeLinkValue?.text = getString(link) + (ssid?.let { VALUE_SEPARATOR + it } ?: "")
+    homeState.homeLinkValue?.text = String.format(
+        Locale.getDefault(),
+        "%s%s",
+        getString(link),
+        ssid?.let { VALUE_SEPARATOR + it } ?: "",
+    )
     hint?.apply {
         setText(hintRes)
         visibility = if (CarPlayBackgroundSession.active) View.GONE else View.VISIBLE

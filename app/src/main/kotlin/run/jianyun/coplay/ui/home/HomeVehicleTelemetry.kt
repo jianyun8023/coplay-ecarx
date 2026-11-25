@@ -552,7 +552,7 @@ internal class HomeVehicleTelemetry(
                     openDoors.isNotEmpty() -> TileDisplay(
                         metric,
                         if (openDoors.size == 1) context.getString(R.string.home_vehicle_door_one_open, doorName(context, openDoors.first()))
-                        else context.getString(R.string.home_vehicle_door_many_open, openDoors.size),
+                        else context.resources.getQuantityString(R.plurals.home_vehicle_door_many_open, openDoors.size, openDoors.size),
                         if (openDoors.size == 1) "" else openDoors.joinToString(" · ") { doorName(context, it) },
                         tone = Tone.WARNING,
                     )
@@ -561,7 +561,12 @@ internal class HomeVehicleTelemetry(
                     )
                     else -> TileDisplay(
                         metric, "--", if (doors.isEmpty()) context.getString(R.string.home_vehicle_signal_unavailable)
-                        else context.getString(R.string.home_vehicle_doors_reported, doors.size, Door.entries.size),
+                        else context.resources.getQuantityString(
+                            R.plurals.home_vehicle_doors_reported,
+                            Door.entries.size,
+                            doors.size,
+                            Door.entries.size,
+                        ),
                     )
                 }
             }

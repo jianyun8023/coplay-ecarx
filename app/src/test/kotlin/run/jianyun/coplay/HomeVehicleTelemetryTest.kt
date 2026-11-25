@@ -136,7 +136,7 @@ class HomeVehicleTelemetryTest {
         )
         assertEquals("--", partialDoors.value)
         assertEquals(HomeVehicleTelemetry.Tone.NEUTRAL, partialDoors.tone)
-        assertEquals(context.getString(R.string.home_vehicle_doors_reported, 1, 5), partialDoors.detail)
+        assertEquals(context.resources.getQuantityString(R.plurals.home_vehicle_doors_reported, Door.entries.size, 1, 5), partialDoors.detail)
         val allClosed = Door.entries.associateWith { false }
         val doorsClosed = HomeVehicleTelemetry.formatTile(context, HomeVehicleMetric.DOORS,
             live.copy(doorsOpen = allClosed), true)

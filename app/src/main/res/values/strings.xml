@@ -683,7 +683,10 @@
     <string name="home_vehicle_power_state">Power · %1$s</string>
     <string name="home_vehicle_wait_speed">Awaiting speed</string>
     <string name="home_vehicle_wait_gear">Awaiting gear</string>
-    <string name="home_vehicle_doors_reported">%1$d/%2$d doors reporting</string>
+    <plurals name="home_vehicle_doors_reported">
+        <item quantity="one">%1$d/%2$d door reporting</item>
+        <item quantity="other">%1$d/%2$d doors reporting</item>
+    </plurals>
     <string name="home_vehicle_tires_unavailable">No tire pressure data</string>
     <string name="home_vehicle_tires_reported">%1$d/4 tires reporting</string>
     <string name="home_vehicle_wheel_fl">Front left</string>
@@ -701,7 +704,10 @@
     <string name="home_vehicle_service_distance">Service in %1$s km</string>
     <string name="home_vehicle_doors_all_closed">All closed</string>
     <string name="home_vehicle_door_one_open">%1$s open</string>
-    <string name="home_vehicle_door_many_open">%1$d doors open</string>
+    <plurals name="home_vehicle_door_many_open">
+        <item quantity="one">%1$d door open</item>
+        <item quantity="other">%1$d doors open</item>
+    </plurals>
     <string name="home_vehicle_door_driver">Driver door</string>
     <string name="home_vehicle_door_rear_left">Rear-left door</string>
     <string name="home_vehicle_door_passenger">Passenger door</string>

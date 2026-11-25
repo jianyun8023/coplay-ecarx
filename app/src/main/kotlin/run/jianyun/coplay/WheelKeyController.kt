@@ -28,6 +28,7 @@ import run.jianyun.coplay.hud.EcarxHicarControl
 import run.jianyun.coplay.hud.EcarxOutputSettings
 import run.jianyun.coplay.hud.EcarxSwKeyIntercept
 import run.jianyun.coplay.hud.NavigationOutputs
+import java.util.Locale
 
 private fun CoPlayActivity.enableWheelService(workerName: String) {
     val app = applicationContext
@@ -477,7 +478,7 @@ internal fun CoPlayActivity.openClusterSafeAreaEditor(setting: Button) {
         val rect = editor.currentRectForSource() ?: return@dialogAction
         if (useDefault) AirPlayPersistence.clearClusterSafeAreaRect(this) else AirPlayPersistence.saveClusterSafeAreaRect(this, rect)
         val summary = if (useDefault) R.string.settings_ecarx_cluster_safe_area_default else R.string.settings_ecarx_cluster_safe_area_custom
-        setting.text = title + VALUE_SEPARATOR + getString(summary)
+        setting.text = String.format(Locale.getDefault(), "%s%s", title, VALUE_SEPARATOR + getString(summary))
         dialog.dismiss()
         markReconnectNeeded()
     }, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { marginStart = controlGap })
