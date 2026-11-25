@@ -11,7 +11,7 @@
 | 目标车机日志 | ECARX 753 / 820A 实车与桌面 dump（见[平台笔记](ECARX_753_PLATFORM_NOTES.zh-CN.md)） | PASCD 固定报文及厂商语义；HUD 完整输入输出样本仍待补 |
 | Android 平台 | API 28 / API 35 行为对照 | UTF-16／ASCII 替换、`Math.round`、Long 环绕等 |
 | 独立 SRP 数学参考 | [公开输入及固定结果](../shared/src/test/resources/pairsetup-srp-golden.properties)，Python 标准库 hashlib／pow 独立重算 | 固定 SRP A／B／S／K／M1／M2；不是完整 PairSetup TLV transcript |
-| 独立参考实现（完整 transcript） | 生成脚本 [`scripts/gen_pair_transcripts.py`](../scripts/gen_pair_transcripts.py)，Python `cryptography` 46.0.5（X25519／Ed25519／ChaCha20-Poly1305／HKDF-SHA512）+ 上行的独立 SRP 数学；固定输入：accessory seed `0x11`(verify)/`0x21`(setup)、X25519 ephemeral `0x42`、controller seed `0x33`/`0x31`、SRP salt `0x11`/b `0x22`/a `0x33` | PairVerify 完整 M1–M4、PairSetup 完整 M1–M6 的固定字节与期望回复；**独立参考实现，非第三方抓包** |
+| 独立参考实现（完整 transcript） | [Hermes 配对向量生成器](../tools/hermes/fixtures/pair_transcripts.rs)，独立密码库（X25519／Ed25519／ChaCha20-Poly1305／HKDF-SHA512）+ 上行的独立 SRP 数学；固定输入：accessory seed `0x11`(verify)/`0x21`(setup)、X25519 ephemeral `0x42`、controller seed `0x33`/`0x31`、SRP salt `0x11`/b `0x22`/a `0x33` | PairVerify 完整 M1–M4、PairSetup 完整 M1–M6 的固定字节与期望回复；**独立参考实现，非第三方抓包** |
 
 规则：
 
@@ -59,7 +59,7 @@ crypto/配对独立替换后，原 17 项 Rust 测试分别保留在 `crypto/tes
 
 ## 3. 独立证据的历史缺口
 
-1. **PairVerify／PairSetup 完整 transcript（2026-11-17 已补）**：现由独立参考实现（[`scripts/gen_pair_transcripts.py`](../scripts/gen_pair_transcripts.py)，Python `cryptography` + 已独立复算的 SRP 数学）生成固定 M1–M4／M1–M6 原始字节与期望回复，Rust 对 M2／M4／M6 与派生 control key 逐字节断言通过。来源为**独立参考实现，而非第三方抓包**；若需第三方互通证据，仍应补一份外部实现发布向量或已知密钥真实抓包。
+1. **PairVerify／PairSetup 完整 transcript（2026-11-17 已补）**：现由独立参考实现（[Hermes 配对向量生成器](../tools/hermes/fixtures/pair_transcripts.rs)，独立密码库及已复算的 SRP golden）生成固定 M1–M4／M1–M6 原始字节与期望回复，Rust 对 M2／M4／M6 与派生 control key 逐字节断言通过。来源为**独立参考实现，而非第三方抓包**；若需第三方互通证据，仍应补一份外部实现发布向量或已知密钥真实抓包。
 2. **bplist 失败样本**主要是实现内的变异 fuzz，缺一份来自外部实现的畸形样本集。
 3. **iAP2 body** 尚未登记更多真实 CSM 帧样本；应从实车／原始日志补固定帧。此表列源码测试入口，当前状态见[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)，issue #96 和实验记录保留历史批次结果。
 4. **HUD/仪表**：原清单曾要求补车机日志的输入→期望值样本；2026-11-14 用户确认 HUD／车道及日夜初始化 OK，取消追加回放／补证待办。既有合同与原始样本来源记录保留，不改称新增的外部 golden。
@@ -70,4 +70,4 @@ crypto/配对独立替换后，原 17 项 Rust 测试分别保留在 `crypto/tes
 2. 把原始字节以十六进制字面量或资源文件加入测试，不从生产实现导出。
 3. Kotlin 与 Rust 各写独立断言；增加设备 parity 时，对比 native 与测试源码中的独立参考或固定字节，不恢复生产 Kotlin 算法回退。
 4. 若桌面与 Android 行为不同，新增平台专属黄金值并注明原因。
-5. 完整握手 transcript 用 `python3 scripts/gen_pair_transcripts.py（需自行准备含 cryptography==46.0.5 的 Python 环境）` 生成到 `shared/src/test/resources/`（固定输入写在脚本内，不读生产实现输出）；修改握手常量后须重跑并对 diff 逐字节复核。固定秘密由 `#[cfg(test)]` 测试模块通过私有熵供应入口注入（PairVerify 的 `handle_with_rng`、PairSetup 的 `respond`）；生产不保存测试秘密字段，仍使用 `SystemRandom`。
+5. 完整握手 transcript 用 `mise run test:pair-vectors` 生成到 `shared/src/test/resources/`（固定输入写在脚本内，不读生产实现输出）；修改握手常量后须重跑并对 diff 逐字节复核。固定秘密由 `#[cfg(test)]` 测试模块通过私有熵供应入口注入（PairVerify 的 `handle_with_rng`、PairSetup 的 `respond`）；生产不保存测试秘密字段，仍使用 `SystemRandom`。

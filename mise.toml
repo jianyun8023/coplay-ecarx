@@ -7,10 +7,8 @@ activate_aggressive = true
 [tools]
 java = "zulu-21.54.201.0"
 rust = { version = "1.97.1", components = "clippy,rustfmt", targets = "aarch64-linux-android" }
-node = "22.23.5"
 android-sdk = "17.0"
 cmake = "4.4.0"
-python = "3.12.16"
 ast-grep = "0.51.2"
 actionlint = "1.7.7"
 "github:detekt/detekt" = { version = "1.23.8", asset_pattern = "detekt-cli-*.zip", strip_components = 1, bin_path = "bin" }
@@ -81,17 +79,17 @@ depends = ["native"]
 run = "./gradlew hermesProductionDependencies :app:lintDebug :app:lintRelease :shared:lintDebug :shared:lintRelease :maphost:lintDebug :app:assembleDebug :maphost:assembleDebug :app:minifyReleaseWithR8 :maphost:minifyReleaseWithR8"
 
 [tasks.test]
-description = "Run Python tooling, Rust and Android JVM tests"
+description = "Run build tooling, Rust and Android JVM tests"
 # Keep Gradle and Cargo owners sequential; Gradle also builds the host Rust library.
 run = [
-  "mise run test:python",
+  "mise run test:tooling",
   "mise run test:rust",
   "mise run test:android",
 ]
 
-[tasks."test:python"]
-description = "Test Python build and diagnostics tooling"
-run = "python -m unittest discover -s scripts -p 'test_*.py'"
+[tasks."test:tooling"]
+description = "Test repository build, release and diagnostics tooling"
+run = "cargo test --quiet --locked --manifest-path tools/hermes/Cargo.toml --all-targets"
 
 [tasks."test:rust"]
 description = "Run locked Rust core and Android library, contract and doc tests"
@@ -114,6 +112,10 @@ run = "./gradlew :shared:testDebugUnitTest :app:testDebugUnitTest"
 description = "Run selected Gradle tests with timeout diagnostics"
 depends = ["sdk"]
 run = "bash scripts/test-watchdog.sh"
+
+[tasks."collect:logcat"]
+description = "Collect Android logcat across off-device reconnects"
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- collect-logcat"
 
 [tasks.coverage]
 description = "Generate shared and app Kover XML and HTML reports"
@@ -144,6 +146,10 @@ description = "Run Android debug lint for every module"
 depends = ["native"]
 run = "./gradlew :app:lintDebug :maphost:lintDebug :shared:lintDebug"
 
+[tasks."test:pair-vectors"]
+description = "Regenerate independent pairing vectors"
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml --example pair-transcripts --"
+
 [tasks.architecture]
 description = "Test and scan Rust/Kotlin ownership rules"
 run = "bash tools/hermes/architecture/check_architecture.sh"
@@ -166,7 +172,7 @@ run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- lic
 
 [tasks."check:ci"]
 description = "Validate GitHub Actions and run Hermes rule fixtures"
-run = ["actionlint", "cargo test --quiet --locked --manifest-path tools/hermes/Cargo.toml"]
+run = ["actionlint", "mise run test:tooling"]
 
 [tasks."check:apk"]
 description = "Verify APK ABI and public package contents"

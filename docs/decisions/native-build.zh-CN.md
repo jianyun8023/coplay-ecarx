@@ -8,7 +8,7 @@
 
 - 决策：`carplay-core` 只组装 `protocols`/`session`/`media`/`transport`/`vehicle`，JNI、NDK、OS 适配全部放在 `carplay-android`；依赖方向只能是 platform → core。`native/platform-smoke` 作为纯 host crate 只依赖 core 的公共 API，不引入 Android 或 Java 资源。
 - 原因：core 必须在 host 上独立编译和跑契约测试，一旦反向引用 platform 或 `jni`，host 测试和 Android 构建会同时失去可移植性。移植性脚本除了 ast-grep 源码扫描，还走 `cargo metadata` 的完整依赖闭包，因为 Cargo rename 或传递依赖可以绕过纯文本扫描。架构夹具同时拒绝 crate 根兼容 re-export 与 `#[path]` 别名：它们会让同一份源码在两处编译、两套 `cfg` 生效，使依赖方向和扫描结果失真。host adapter 还证明公共契约不是 JNI 的私有形状；host 没有 calling-thread CPU clock 时返回 -1 表示“未知”，不能用 wall clock 冒充，否则统计会被假数据污染。
-- 适用：`native/core/src/lib.rs`、`native/android/src/lib.rs`、`native/platform-smoke/src/lib.rs`、`tools/hermes/portability/mod.rs`、`tools/hermes/architecture/test_architecture_paths.mjs`
+- 适用：`native/core/src/lib.rs`、`native/android/src/lib.rs`、`native/platform-smoke/src/lib.rs`、`tools/hermes/portability/mod.rs`、`tools/hermes/architecture/path_tests.rs`
 - 关联：`docs/ARCHITECTURE.zh-CN.md`
 
 ### 可移植性 allowlist 必须永久为空，core 禁止定义宏和 `cfg(target_os)`
@@ -216,7 +216,7 @@
 
 - 决策：每次 native 构建为每个 ABI 生成 `provenance.json`，记录所有构建输入（两 crate 源码/清单、`core/build.rs`、根 `Cargo.lock`、`rust-toolchain.toml`、`.cargo/config.toml`、构建脚本、Gradle staging 脚本、Speex 源）和 `.so` 的 SHA-256；Gradle 每次打包前强制重验并只从生成的 verified JNI 目录取库。重建失败先删除旧 receipt。
 - 原因：只跑 Gradle 很容易把上一次的 .so 打进 APK（尤其改了 Rust 却忘了 native 构建）。receipt 把“源码—脚本—库字节”绑定，缺失、过期或字节不符都在打包前失败并提示重建；不用 git revision 是因为 dirty tree 和源码归档也必须遵守同一契约。若失败重建保留旧 receipt，它会继续为旧产物背书。
-- 适用：`scripts/rust_android_inputs.py`、`shared/rust-android-inputs.gradle`、`gradle/native-core-tests.gradle`
+- 适用：`tools/hermes/artifacts/native_inputs.rs`、`shared/rust-android-inputs.gradle`、`gradle/native-core-tests.gradle`
 - 关联：`docs/BUILD.md#prepare-rust-android-inputs`
 
 ### Gradle 的 JVM 测试单独编译 host 版 `libcarplay_media`
@@ -257,17 +257,17 @@
 
 - 决策：每次用 `--no-daemon` 的单次 Gradle daemon，借助私有 init script 记录 build JVM PID；只接受“launcher session 或 daemon 自身 session”两种布局，超时后只 `killpg` 自己的进程组，并按 startup/no-progress/total 三类阈值收集线程栈、daemon 日志和进程树。
 - 原因：CI 可能并行跑多个 Gradle/daemon，按进程名或全局 kill 会误杀别人的构建；Gradle 可能把 daemon detach 到新 session，不记录 PID 就无法安全停止。卡死（尤其 Robolectric/attach）没有线程栈和日志就无法定位，所以证据收集必须自动且限时（jcmd 5 秒、SIGQUIT 兜底）。
-- 适用：`scripts/test-watchdog.sh`、`scripts/test-watchdog.py`
+- 适用：`scripts/test-watchdog.sh`、`tools/hermes/diagnostics/watchdog.rs`
 
 ### 配对向量由独立参考实现生成并固定种子
 
-- 决策：`gen_pair_transcripts.py` 用 pyca/cryptography 的 X25519/Ed25519/ChaCha20-Poly1305/HKDF-SHA512 和 Python stdlib 的 hashlib+pow 重算 SRP，使用固定种子，输出 byte-exact 的 `.properties` 期望值，并明确声明不派生自 Rust/Kotlin 生产代码。
+- 决策：Hermes 的 pair-transcripts example 使用独立密码库和已签入的 SRP golden，保留固定种子和标识，输出 byte-exact 的 `.properties` 期望值，并明确声明不派生自 Rust/Kotlin 生产代码。
 - 原因：用被测实现生成期望值只能证明“自己和自己一致”，无法发现 wire 层偏差。独立实现 + 固定种子既能逐字节对照，又能复现；SRP 值来自独立重算的 golden 文件，避免把生产实现的口径带进测试。
-- 适用：`scripts/gen_pair_transcripts.py`、`native/core/src/protocols/pair_verify/tests.rs`
+- 适用：`tools/hermes/fixtures/pair_transcripts.rs`、`native/core/src/protocols/pair_verify/tests.rs`
 - 关联：`docs/PROTOCOL_VECTORS.zh-CN.md`
 
 ### 安装与取证脚本必须自证成功且不改变现场
 
-- 决策：`install_android_packages.sh` 在 sdkmanager 返回后逐个复查 `package.xml` 是否存在；`collect_logcat.py` 只连接用户给的 ADB transport、读取现有 logcat，不重启 adbd、不改日志开关、不控制 app，manifest 只记录时间戳不记录消息内容。
+- 决策：`install_android_packages.sh` 在 sdkmanager 返回后逐个复查 `package.xml` 是否存在；Hermes 的 logcat 采集器 只连接用户给的 ADB transport、读取现有 logcat，不重启 adbd、不改日志开关、不控制 app，manifest 只记录时间戳不记录消息内容。
 - 原因：sdkmanager 在 license 被拒时可能仍以 0 退出，不复查会让后续构建以“缺 SDK”的怪异方式失败。取证工具若重启 adbd 或改 logcat 缓冲区会破坏现场；日志正文可能含用户数据，只落时间戳才能在不泄漏隐私的前提下判断采集是否有 gap。
-- 适用：`scripts/install_android_packages.sh`、`scripts/collect_logcat.py`
+- 适用：`scripts/install_android_packages.sh`、`tools/hermes/diagnostics/logcat.rs`

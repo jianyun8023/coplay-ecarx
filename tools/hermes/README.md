@@ -8,7 +8,10 @@
 | [portability](portability/) | Rust core 的 AST、Cargo 依赖闭包、Android JNI 导出基线 | `mise run portability`、`mise run native` |
 | [quality](quality/) | Detekt 与 Android Lint 变体比较。Rustfmt 和 Clippy 覆盖主 workspace、platform-smoke 和 Hermes | `mise run detekt`、`mise run lint:rust`、`mise run quality:lint-report` |
 | [source](source/) | Git 跟踪文件中的凭据和制品，以及商业范围清单与 SPDX 标记的一致性 | `mise run check:public`、`mise run check:licenses` |
-| [artifacts](artifacts/) | APK 的 ABI、ELF、公开包凭据和许可证资产 | `mise run check:apk <debug\|public> <abi> <apk>` |
+| [artifacts](artifacts/) | APK 校验、Rust Android 产物来源回执和 Gradle JNI staging | `mise run check:apk <debug\|public> <abi> <apk>`、`mise run native` |
+| [release](release/) | 每个 ABI 的应用内更新清单与纯文本更新说明 | Release workflow |
+| [diagnostics](diagnostics/) | Gradle 测试超时及线程诊断、断线自动重连的 logcat 采集 | `mise run test:watchdog`、`mise run collect:logcat` |
+| [fixtures](fixtures/) | 可独立复现的配对协议测试向量 | `mise run test:pair-vectors` |
 | [ci](ci/) | 工作流语法、变更分类、Hermes 回归样例 | `mise run check:ci` |
 
 Hermes 的命令通过一个 Rust 工具分派到各自的职责模块。固定语法保留 ast-grep，依赖关系用 Cargo 或 Gradle 的解析结果，APK 规则直接检查文件。Rust AST 能区分常见的导入和局部变量，名称遮蔽、间接别名、宏展开和跨函数行为需要编译器语义或契约测试。 [架构验收条件](../../docs/architecture/rust-core.md#rust-核心可移植性不变量)

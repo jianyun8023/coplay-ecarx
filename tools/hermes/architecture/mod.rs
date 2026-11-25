@@ -1,4 +1,6 @@
 mod kotlin;
+#[cfg(test)]
+mod path_tests;
 mod rust;
 
 use crate::Result;

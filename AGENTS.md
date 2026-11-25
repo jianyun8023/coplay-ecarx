@@ -10,7 +10,7 @@
 
 ## 检查
 
-**强制使用 mise 管理 SDK 与任务**：JDK 21 LTS、Rust、Node、Android SDK/NDK、CMake、Python、ast-grep 和 detekt 都由 mise 固定。优先用 `mise run <task>` 执行任务，用 `mise exec -- <command>` 运行工具；不要直接调用系统 Java、Gradle、Rust、Node、Android SDK 工具或全局安装的替代版本。入口为 `mise run setup`、`mise run build`、`mise run test`、`mise run gradle <tasks/options>` 和 `mise exec -- <command>`；任务表、完整 CI 命令和 sandbox 路径见 [BUILD.md](docs/BUILD.md#mise-tasks)。
+**强制使用 mise 管理 SDK 与任务**：JDK 21 LTS、Rust、Android SDK/NDK、CMake、ast-grep 和 detekt 都由 mise 固定。优先用 `mise run <task>` 执行任务，用 `mise exec -- <command>` 运行工具；不要直接调用系统 Java、Gradle、Rust、Android SDK 工具或全局安装的替代版本。入口为 `mise run setup`、`mise run build`、`mise run test`、`mise run gradle <tasks/options>` 和 `mise exec -- <command>`；任务表、完整 CI 命令和 sandbox 路径见 [BUILD.md](docs/BUILD.md#mise-tasks)。
 
 按改动选择验证级别：
 

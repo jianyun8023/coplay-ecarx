@@ -12,8 +12,9 @@ abstract class StageRustAndroidInputs extends DefaultTask {
     @TaskAction
     void stage() {
         execOperations.exec {
-            commandLine 'python3', new File(repositoryDirectory.get().asFile, 'scripts/rust_android_inputs.py'),
-                'stage', '--root', repositoryDirectory.get().asFile,
+            commandLine 'cargo', 'run', '--quiet', '--locked', '--manifest-path',
+                new File(repositoryDirectory.get().asFile, 'tools/hermes/Cargo.toml'),
+                '--', 'native-inputs', 'stage', '--root', repositoryDirectory.get().asFile,
                 '--inputs', nativeInputsPath.get(), '--output', outputDirectory.get().asFile,
                 '--abis', abis.get()
         }

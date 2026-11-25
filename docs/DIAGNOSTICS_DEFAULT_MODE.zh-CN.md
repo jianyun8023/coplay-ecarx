@@ -33,7 +33,7 @@
 无线采集使用仓库脚本：
 
 ```sh
-python3 scripts/collect_logcat.py \
+mise run collect:logcat \
   --adb /path/to/adb --serial 127.0.0.1:5555 --output /path/to/evidence
 ```
 

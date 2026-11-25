@@ -1,3 +1,5 @@
+pub(super) mod native_inputs;
+
 use crate::{source::packaged_credential, Result};
 use std::{
     fs::{self, File},
@@ -58,13 +60,17 @@ fn verify_archive<R: Read + Seek>(
     Ok(())
 }
 
-pub(super) fn check_apk(profile: &str, abi: &str, apk: &Path) -> Result<()> {
-    let (class, machine) = match abi {
+fn abi_elf(abi: &str) -> Result<(u8, u16)> {
+    Ok(match abi {
         "arm64-v8a" => (2, 183),
         "armeabi-v7a" => (1, 40),
         "x86_64" => (2, 62),
         _ => return Err(format!("unsupported ABI: {abi}").into()),
-    };
+    })
+}
+
+pub(super) fn check_apk(profile: &str, abi: &str, apk: &Path) -> Result<()> {
+    let (class, machine) = abi_elf(abi)?;
     let public = match profile {
         "debug" => false,
         "public" => true,

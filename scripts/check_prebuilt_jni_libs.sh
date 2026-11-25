@@ -45,22 +45,23 @@ for abi in arm64-v8a armeabi-v7a x86_64; do
     fi
     new_count="$(printf '%s\n' "$exported_syms" | grep -c . || true)"
 
-    expected_sha="$(python3 - "$NOTICE" "$abi" "$lib.so" <<'PY'
-import re, sys
-notice, abi, lib = sys.argv[1:4]
-for line in open(notice, encoding="utf-8"):
-    if f"| {abi} | {lib} |" in line:
-        match = re.search(r"`([0-9a-fA-F]{64})`", line)
-        if match:
-            print(match.group(1).lower())
-            break
-PY
-)"
-    actual_sha="$(python3 - "$file" <<'PY'
-import hashlib, sys
-print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())
-PY
-)"
+    expected_sha="$(awk -v abi="$abi" -v lib="$lib.so" '
+      index($0, "| " abi " | " lib " |") {
+        count = split($0, values, "`")
+        for (n = 2; n <= count; n += 2) {
+          if (length(values[n]) == 64 && values[n] ~ /^[[:xdigit:]]+$/) {
+            print tolower(values[n])
+            exit
+          }
+        }
+      }
+    ' "$NOTICE")"
+    if command -v sha256sum >/dev/null; then
+      digest="$(sha256sum < "$file")"
+    else
+      digest="$(shasum -a 256 < "$file")"
+    fi
+    actual_sha="${digest%% *}"
     if [[ -z "$expected_sha" ]]; then
       echo "FAIL $abi/$lib.so is not registered in jniLibs/NOTICE.md" >&2; fail=1
     elif [[ "$actual_sha" != "$expected_sha" ]]; then

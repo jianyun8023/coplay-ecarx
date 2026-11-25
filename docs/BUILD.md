@@ -26,7 +26,7 @@ Use the module name in each build command to select the required application.
 
 ## Prepare the build environment
 
-Install mise 2026.10.8 or newer, then run `mise trust` and `mise run setup` from the repository root. The project pins JDK 21, Rust, Node, Android command-line tools, CMake, Python, ast-grep, detekt and actionlint in [mise.toml](../mise.toml). SDK platform, Build-Tools and NDK package versions live there too. `mise run setup` installs the tools and Android build packages; on first use, sdkmanager prompts for any required SDK licenses.
+Install mise 2026.10.8 or newer, then run `mise trust` and `mise run setup` from the repository root. The project pins JDK 21, Rust, Android command-line tools, CMake, ast-grep, detekt and actionlint in [mise.toml](../mise.toml). SDK platform, Build-Tools and NDK package versions live there too. `mise run setup` installs the tools and Android build packages; on first use, sdkmanager prompts for any required SDK licenses.
 
 To reuse an existing SDK that already contains `cmdline-tools/17.0`, run `mise link android-sdk@17.0 /absolute/path/to/android-sdk` before `mise install`. The plugin exports `ANDROID_HOME` for the selected SDK. Use `mise exec --` for individual commands if shell activation is disabled.
 
@@ -50,11 +50,13 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run build:check` | Verify native inputs and production dependencies, run lint, build debug APKs and check Release R8 |
 | `mise run native` / `mise run native:prebuilt` | Build and verify Rust ARM64 / verify checked-in C JNI libraries |
 | `mise run native:all` | Install extra Rust targets and verify all three ABIs (opt-in) |
-| `mise run test` | Run Python tooling, Rust and JVM suites sequentially |
-| `mise run test:python` / `test:rust` / `test:android` | Run one suite |
+| `mise run test` | Run repository tooling, native Rust and JVM suites sequentially |
+| `mise run test:tooling` / `test:rust` / `test:android` | Run one suite |
 | `mise run test:core` | Test only core, including contracts and doctests, without SDK/NDK |
 | `mise run test:platform-smoke` | Test the independent non-Android adapter in `native/platform-smoke` |
 | `mise run test:watchdog <Gradle tasks/options>` | Run selected tests with timeout diagnostics |
+| `mise run collect:logcat --output <path>` | Collect Android logcat with reconnect and capture status |
+| `mise run test:pair-vectors` | Regenerate independent pairing fixtures |
 | `mise run architecture` / `detekt` / `lint:rust` / `lint:android` | Run one static check |
 | `mise run portability` | Check core source, Rust platform API references and the all-features Cargo dependency graph |
 | `mise run hermes` | Run host-side [repository governance checks](../tools/hermes/README.md) |
@@ -91,7 +93,7 @@ allows only the workspace cannot run `mise`, Gradle or the JVM suites. Allow the
 
 | Path | Why |
 | --- | --- |
-| `~/.local/share/mise` | Android SDK/NDK, JDK, Node, Rust and Python installs |
+| `~/.local/share/mise` | Android SDK/NDK, JDK and Rust installs |
 | `~/.local/state/mise` | `trusted-configs` links; a new git worktree cannot be trusted without it |
 | `~/Library/Caches/mise` on macOS, `~/.cache/mise` on Linux | download and build cache |
 | `~/.cache/uv`, `~/Library/Caches/uv` | cache used only by an ad hoc `uv` cache |
@@ -115,7 +117,7 @@ The production head unit runs Android 9 (API 28), the minimum supported by the m
 - Rust 1.97.1 for core unit tests, JVM JNI tests, and cross-compiling the Android native library.
 - Android NDK 28.2.13676358 to build the Rust library packaged by `shared` and the main app.
 - CMake and a host C/C++ build toolchain for bundled libopus and host JNI tests.
-- Python 3 for Rust artifact provenance checks and JNI staging.
+- The pinned host Rust toolchain runs Hermes artifact provenance checks and Gradle JNI staging.
 
 Use the Gradle wrapper included in this repository.
 The first build needs an internet connection to download dependencies.
@@ -178,7 +180,7 @@ Receipts bind the library bytes to the current `native/` workspace inputs (both 
 and Gradle staging script. They include per-file hashes
 so a source mismatch names the first changed, added or removed path; a library-byte mismatch has
 a separate error. The fingerprint does not require Git, so uncommitted edits and source archives
-are checked too. Cargo output and common OS/editor/Python cache files are excluded, but real
+are checked too. Cargo output and common OS and editor cache files are excluded, but real
 hidden inputs such as `.cargo/config.toml` remain included.
 
 Missing ABIs or receipts, outdated receipt formats, changed sources and mismatched library bytes
@@ -270,12 +272,12 @@ Check that Gradle reports `BUILD SUCCESSFUL`.
 JVM test tasks build and load the host Rust JNI library with `cargo build --locked -p carplay-android --lib`
 from `native/`, using `build/native-core-tests` as the target directory; the separate
 `cargo test --workspace` command executes both packages' Rust tests. Prepare the current Android native inputs
-as described above before running tasks that package an APK/AAR. To run the Python tooling suite
+as described above before running tasks that package an APK/AAR. To run the repository tooling suite
 without installing the Android toolchain (also works from a source archive):
 
 ```sh
-mise install python
-MISE_TASK_RUN_AUTO_INSTALL=false mise run test:python
+mise install rust ast-grep
+MISE_TASK_RUN_AUTO_INSTALL=false mise run test:tooling
 ```
 
 The Android checks, release, and source-only workflows build and verify the ARM64 ABI artifact
@@ -364,7 +366,7 @@ That opt-in embeds the runtime identity in the APK, where recipients can extract
 
 The [Android checks workflow](../.github/workflows/android.yml) runs standalone core, both Rust packages,
 the independent non-Android adapter and JVM tests with locked Rust dependencies.
-Its `rust_tests` job installs only Rust/CMake/Python and clears Android variables after mise prepares
+Its `rust_tests` job installs only Rust/CMake/ast-grep and clears Android variables after mise prepares
 the Rust test environment. Core and adapter checks use separate fresh host target directories;
 the workspace cache remains `native -> target`, and Linux NCM/receiver tests stay in the full workspace suite.
 The workflow

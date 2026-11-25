@@ -7,6 +7,13 @@ CRATE_DIR="$WORKSPACE_DIR/android"
 SOURCE_ROOT="$CRATE_DIR/src"
 JNI_ABI_BASELINE="tools/hermes/portability/android-jni-baseline.txt"
 
+hermes_native_inputs() {
+  local operation="$1"
+  shift
+  cargo run --quiet --locked --manifest-path "$ROOT/tools/hermes/Cargo.toml" -- \
+    native-inputs "$operation" --root "$ROOT" "$@"
+}
+
 : "${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME to NDK 28.2.13676358}"
 NDK_REVISION="$(sed -n 's/^Pkg.Revision = //p' "$ANDROID_NDK_HOME/source.properties" | tr -d '\r')"
 if [[ "$NDK_REVISION" != "28.2.13676358" ]]; then
@@ -94,7 +101,7 @@ find "$SOURCE_ROOT" ! -path "$SOURCE_ROOT/platform/transport/ncm_host_test.rs" -
   | LC_ALL=C sort > "$VERIFY_TMP/expected-jni-symbols.txt"
 test -s "$VERIFY_TMP/expected-jni-symbols.txt"
 mkdir -p "$OUTPUT_DIR"
-SOURCE_DIGEST="$(python3 "$ROOT/scripts/rust_android_inputs.py" fingerprint)"
+SOURCE_DIGEST="$(hermes_native_inputs fingerprint)"
 for abi in "${SELECTED_ABIS[@]}"; do
   rm -f "$OUTPUT_DIR/$abi/provenance.json"
 done
@@ -160,7 +167,7 @@ if [[ "${#SELECTED_ABIS[@]}" -gt 1 ]]; then
 fi
 
 for abi in "${SELECTED_ABIS[@]}"; do
-  python3 "$ROOT/scripts/rust_android_inputs.py" stamp --inputs "$OUTPUT_DIR" \
+  hermes_native_inputs stamp --inputs "$OUTPUT_DIR" \
     --abi "$abi" --source "$SOURCE_DIGEST"
 done
 echo "Rust Android native build passed: ${SELECTED_ABIS[*]} valid and JNI contract checked."
