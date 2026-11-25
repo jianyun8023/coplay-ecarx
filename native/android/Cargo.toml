@@ -1,0 +1,20 @@
+[package]
+name = "carplay-android"
+version = "0.1.0"
+edition = "2021"
+publish = false
+build = false
+
+[lib]
+name = "carplay_media"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+
+[dependencies]
+carplay-core = { path = "../core" }
+jni-sys = "0.3"
+libc = "0.2"
+ring = "0.17"
