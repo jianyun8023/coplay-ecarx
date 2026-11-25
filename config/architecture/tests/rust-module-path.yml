@@ -1,8 +1,10 @@
 id: dp-rust-module-path
 valid:
   - "mod jni;"
+  - "macro_rules! m { () => { let path = \"ok\"; } }"
   - "#[cfg(target_os = \"android\")] mod ndk;"
   - "const NOTE: &str = \"#[path]\";"
 invalid:
   - "#[path = \"../old.rs\"] mod codec;"
+  - "macro_rules! m { () => { #[path = \"../old.rs\"] mod old; } }"
   - "#[cfg_attr(target_os = \"android\", path = \"old.rs\")] mod codec;"

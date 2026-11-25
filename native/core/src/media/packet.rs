@@ -150,15 +150,16 @@ impl Pool {
     }
 
     fn put(&self, mut packet: Box<Packet>) {
+        // Detach first: `Packet::drop` must not also decrement when this Box is freed.
+        packet.pool = None;
         self.outstanding.fetch_sub(1, Ordering::Relaxed);
         if packet.data.capacity() > MAX_KEPT_CAPACITY {
             return;
         }
         let mut free = self.free.lock().unwrap();
         if free.len() < MAX_FREE {
-            // `Pool -> free Packet -> Arc<Pool>` would be a strong cycle, so the parked packet
-            // drops its owner. Otherwise the last external reference could never free the pool.
-            packet.pool = None;
+            // `Pool -> free Packet -> Arc<Pool>` would be a strong cycle, but the parked packet
+            // dropped its owner above, so the last external reference frees the pool.
             free.push(packet);
         }
     }
@@ -204,6 +205,17 @@ impl Packet {
         let pool = self.pool.take();
         if let Some(pool) = pool {
             pool.put(self);
+        }
+    }
+}
+
+impl Drop for Packet {
+    /// A packet destroyed without `recycle`/`release` (e.g. a committed `Box<Packet>` dropped on
+    /// an error path) still owns one outstanding count; keep the pool's accounting honest. The
+    /// buffer itself is freed normally; this only corrects the counter.
+    fn drop(&mut self) {
+        if let Some(pool) = self.pool.take() {
+            pool.outstanding.fetch_sub(1, Ordering::Relaxed);
         }
     }
 }
@@ -365,6 +377,14 @@ mod tests {
             weak.upgrade().is_none(),
             "a parked packet must not keep its pool alive"
         );
+    }
+
+    #[test]
+    fn dropping_a_committed_packet_keeps_outstanding_consistent() {
+        let pool = Pool::new();
+        let packet = unsafe { pool.writer(4).finish(0) };
+        drop(packet);
+        assert_eq!(pool.outstanding(), 0);
     }
 
     #[test]

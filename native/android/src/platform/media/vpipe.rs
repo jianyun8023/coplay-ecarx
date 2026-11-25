@@ -608,19 +608,20 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeCo
     let pipe = pipe(handle);
     // A create failure must still let the next keyframe retry with the configured codec's type.
     pipe.inner.lock().unwrap().state.select_codec(hevc != 0);
-    let string = |s: jstring| -> Option<CString> {
+    // `Ok(None)` means the caller passed no string; `Err(())` means a present string failed to
+    // convert (allocation), which must not be treated as "not specified".
+    let string = |s: jstring| -> Result<Option<CString>, ()> {
         if s.is_null() {
-            return None;
+            return Ok(None);
         }
         let chars = (f.GetStringUTFChars.unwrap())(env, s, std::ptr::null_mut());
         if chars.is_null() {
-            // Conversion allocates; a null result means failure with a pending exception.
             e.clear_exception();
-            return None;
+            return Err(());
         }
         let owned = CStr::from_ptr(chars).to_owned();
         (f.ReleaseStringUTFChars.unwrap())(env, s, chars);
-        Some(owned)
+        Ok(Some(owned))
     };
     let set_detail = |text: String| {
         let value = e.string(&text);
@@ -631,12 +632,17 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeCo
         (f.SetObjectArrayElement.unwrap())(env, detail_out, 0, value);
         e.delete_local(value);
     };
-    let Some(mime_c) = string(mime) else {
-        return -1;
+    let mime_c = match string(mime) {
+        Ok(Some(mime)) => mime,
+        Ok(None) | Err(()) => return -1,
     };
     let codec = match string(name) {
-        Some(n) => AMediaCodec_createCodecByName(n.as_ptr()),
-        None => AMediaCodec_createDecoderByType(mime_c.as_ptr()),
+        Ok(Some(name)) => AMediaCodec_createCodecByName(name.as_ptr()),
+        Ok(None) => AMediaCodec_createDecoderByType(mime_c.as_ptr()),
+        Err(()) => {
+            set_detail("codec name conversion failed".into());
+            return -1;
+        }
     };
     if codec.is_null() {
         set_detail("create returned null".into());
@@ -662,8 +668,17 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeCo
     }
     for (i, value) in ints.iter().enumerate() {
         let key = (f.GetObjectArrayElement.unwrap())(env, keys, i as i32);
-        if let Some(k) = string(key) {
-            AMediaFormat_setInt32(format, k.as_ptr(), *value);
+        match string(key) {
+            Ok(Some(key_name)) => AMediaFormat_setInt32(format, key_name.as_ptr(), *value),
+            Ok(None) => {}
+            Err(()) => {
+                // A present key that failed to convert would silently drop a requested parameter.
+                e.delete_local(key);
+                AMediaCodec_delete(codec);
+                AMediaFormat_delete(format);
+                set_detail("format key conversion failed".into());
+                return -2;
+            }
         }
         e.delete_local(key);
     }

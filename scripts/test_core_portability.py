@@ -97,6 +97,13 @@ fn describe() {
 ''')
         self.check_gate(0, 'portability ratchet ok')
 
+    def test_ordinary_names_are_not_target_os_selection(self):
+        self.source.write_text(
+            'fn ordinary() { let target_os = "metadata"; let _ = target_os; }\n'
+            'macro_rules! m { () => { let target_os = 1; let _ = target_os; } }\n'
+        )
+        self.check_gate(0, 'portability ratchet ok')
+
     def test_android_files_are_not_scanned(self):
         for file in ('src/platform/adapter.rs', 'tests/contract.rs'):
             path = self.root / 'native/android' / file

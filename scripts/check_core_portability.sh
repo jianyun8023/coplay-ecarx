@@ -72,12 +72,30 @@ message: Dependencies must point from the platform crate to carplay_core, never 
 id: core-target-os
 language: Rust
 severity: error
-# Match the name anywhere: a cfg attribute, a multiline cfg!, a value forwarded through a macro
-# (`os!(target_os = "android")`) and a literal inside an unexpanded `macro_rules!` body all leave
-# the core non-portable, and comments/strings are not identifier nodes.
+# A cfg attribute, a multiline cfg!, and a literal inside an unexpanded `macro_rules!` body all
+# leave the core non-portable. The macro clause must anchor on the token shape `cfg( target_os =`
+# so an ordinary `let target_os` (in real code or a macro body) is not a false positive.
 rule:
   kind: identifier
   regex: '^target_os$'
+  any:
+    - inside:
+        any:
+          - kind: attribute
+            has: { kind: identifier, regex: '^(cfg|cfg_attr)$' }
+          - kind: macro_invocation
+            has: { field: macro, regex: '(^|::)cfg$' }
+        stopBy: end
+    - all:
+        - inside: { kind: macro_definition, stopBy: end }
+        - follows: { regex: '^\($' }
+        - precedes: { regex: '^=$' }
+    # A value forwarded through any macro call, e.g. os!(target_os = "android"), still selects an
+    # OS; anchor on the `( target_os =` shape so a plain `let target_os` in real code is allowed.
+    - all:
+        - inside: { kind: macro_invocation, stopBy: end }
+        - follows: { regex: '^\($' }
+        - precedes: { regex: '^=$' }
 message: Move target_os selection into the platform crate.
 '''
 

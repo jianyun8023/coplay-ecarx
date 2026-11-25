@@ -272,6 +272,57 @@ mod protocols {
             assert!(receiver.snapshot().pending.is_empty());
         }
 
+        fn setup(id: u8, size: u64) -> [u8; 12] {
+            let mut header = [0u8; 12];
+            header[0] = id;
+            header[1] = 4;
+            header[2..10].copy_from_slice(&size.to_be_bytes());
+            header[10..12].copy_from_slice(&2u16.to_be_bytes());
+            header
+        }
+
+        #[test]
+        fn a_stale_allocation_cannot_commit_a_later_reservation() {
+            let mut receiver = Receiver::new(100);
+            let stale = receiver.accept(&setup(7, 4), 12).allocate.unwrap();
+            let slot = stale.slot();
+            receiver.clear();
+            let fresh = receiver.accept(&setup(8, 4), 12).allocate.unwrap();
+            assert_eq!(fresh.slot(), slot); // the slot number is reused
+            receiver.allocated(stale); // stale identity: ignored
+            assert!(receiver.snapshot().pending.is_empty());
+            receiver.allocated(fresh);
+            assert_eq!(receiver.snapshot().pending.len(), 1);
+        }
+
+        #[test]
+        fn cancelling_returns_the_slot_and_a_repeat_id_replaces_its_reservation() {
+            let mut receiver = Receiver::new(100);
+            let first = receiver.accept(&setup(9, 4), 12).allocate.unwrap();
+            let slot = first.slot();
+            receiver.cancelled(first);
+            let again = receiver.accept(&setup(10, 4), 12).allocate.unwrap();
+            assert_eq!(again.slot(), slot);
+
+            let replaced = receiver.accept(&setup(10, 4), 12);
+            assert_eq!(replaced.retired, [slot]);
+        }
+
+        #[test]
+        fn an_exhausted_slot_pool_returns_only_a_rejection() {
+            let mut receiver = Receiver::new(100);
+            let mut held = Vec::new();
+            for id in 0..4u8 {
+                held.push(receiver.accept(&setup(id, 4), 12).allocate.unwrap());
+            }
+            let rejected = receiver.accept(&setup(9, 4), 12);
+            assert_eq!(rejected.replies, [[9, 2]]);
+            assert!(rejected.allocate.is_none());
+            for allocation in held {
+                receiver.cancelled(allocation);
+            }
+        }
+
         #[test]
         fn allocation_commit_and_transfer_snapshots_preserve_partial_progress() {
             let mut receiver = Receiver::new(100);
