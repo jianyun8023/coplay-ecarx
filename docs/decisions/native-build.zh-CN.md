@@ -16,14 +16,14 @@
 - 决策：core 源码内直接出现 `jni`/`JNIEnv`/`Java_*`、`libc`、`platform`/`carplay_android` 命名空间或 `target_os` 选择即失败；`tools/hermes/portability/core-portability-allowlist.txt` 只允许为空；core 内禁止 `macro_rules!` 和 `macro` 2.0。
 - 原因：allowlist 一旦开口子，“core 无平台依赖”就退化成逐条人工判断。宏的 token tree 无法被检查出隐藏的 `cfg` 或 `#[path]`，所以只能在 core 禁止定义宏；无法解析的源码也按失败处理，避免规则被 `macro` 2.0 之类语法悄悄绕过。依赖闭包里允许 `ring`/`getrandom` 带进来的传递 `libc`，但 `jni` 和 platform crate 不允许出现。
 - 适用：`tools/hermes/portability/mod.rs`、`tools/hermes/portability/dependencies.rs`、`native/core/src`、`native/core/tests`
-- 关联：`docs/ARCHITECTURE.zh-CN.md#rust-核心可移植性不变量`
+- 关联：`docs/architecture/rust-core.md#rust-核心可移植性不变量`
 
 ### 平台桥只做 JNI ABI 编解码，策略、状态和资源留在 core 或 Kotlin
 
 - 决策：`native/android/src/platform/` 下每个桥只把 JNI 整数、数组、Java 对象解码成命名事实，调用 core 的具名 API，再按既有 Kotlin 契约编码结果；不持有 owner、不复制状态、不做会话/媒体决策。
 - 原因：JNI 的 token/数组布局是已有 Kotlin 契约，必须逐位保留（未知码、wrapping、越界都维持旧行为），这些解释只应存在一个薄边界；否则平台层会形成第二份状态，恢复、生命周期和焦点判断会分叉。Java 集合的布局属于 DTO 适配器，不能泄漏进公共 core 契约。
 - 适用：`native/android/src/platform/session/wired_stack.rs`、`native/android/src/platform/media/buffered.rs`、`native/android/src/platform/protocols/airplay.rs`、`native/android/src/platform`
-- 关联：`docs/ARCHITECTURE.zh-CN.md#可执行的架构规则`
+- 关联：`docs/architecture/rules.md#可执行的架构规则`
 
 ## 二、JNI 与 FFI 安全
 

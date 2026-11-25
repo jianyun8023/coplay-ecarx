@@ -87,6 +87,8 @@
 
 ## 4. 固件与第三方行为（已确认的坑）
 
+本节只记录复现过的平台事实；对应方案取舍见[连接与传输决策](decisions/connection.zh-CN.md)、[媒体与车辆决策](decisions/media.zh-CN.md)与[App 模块决策](decisions/app.zh-CN.md)，不在此重复理由。
+
 **启动与网络**
 
 - 冷启动 `BOOT_COMPLETED` 在 52.1 s，桌面约 26.7 s 可见（issue #48）。台架 Android 9：`LOCKED_BOOT_COMPLETED` 比 `BOOT_COMPLETED` 早 2.3 s。
@@ -177,11 +179,7 @@ stateDiagram-v2
 
 ## 5. 权限与签名
 
-- 平台签名可授予 signature 级权限，但不等于 shell、不等于系统应用、不等于任意文件访问。获得权限还要 Manifest 声明、安装授予、固件允许该 UID 调用，AppOps / SELinux 仍可能拦。
-- 实车已回读授予（2026-11-02 截图）：`WRITE_SECURE_SETTINGS`、`MANAGE_APP_OPS_MODES`、`MANAGE_USB`、`CONTROL_VPN`、`CONNECTIVITY_INTERNAL`、`NETWORK_SETTINGS`、`OVERRIDE_WIFI_CONFIG`、`TETHER_PRIVILEGED`、`READ_LOGS`、DIM / 媒体 / 导航相关厂商权限、`SYSTEM_ALERT_WINDOW`、`WRITE_SETTINGS`、`PACKAGE_USAGE_STATS`（功能访问仍显示未授予，依赖 `GET_USAGE_STATS` AppOp）。存储权限未授予。
-- 以上 API 28 专用权限均声明 `maxSdkVersion=28`；不为 Android 10/13 调试机补 ADB 路径。
-- 正式功能无一依赖 ADB（2026-11-02 起）。缺权限时明确失败并给系统设置入口，不回退 ADB。
-- 公开 Release 不含 MFi 身份；身份在 `no_backup/offline-mfi/`，可在设置导入 `identity.pk8` + `certificate.p7b`。覆盖升级要同包名同签名且 versionCode 不低于已装版本；不要先卸载。
+权限声明、授予回读、无 ADB 验收和 MFi 身份导入统一由[753 车机权限与无 ADB 实施清单](ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md)维护；本节不再复制清单。
 
 ## 6. 手机侧要求
 

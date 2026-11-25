@@ -61,8 +61,8 @@ Rust/Kotlin 所有权改动运行 `mise run architecture`，它会执行 CI fixt
 
 跨领域规则（细节见链接的 owner）：
 
-- **上游/协议导入**：对比 [LIVI Rust crates](https://github.com/f-io/LIVI/tree/main/native/crates) 与测试向量；记录版本、保留必要署名，并检查 API 28 与全部 ABI。不要导入其完整应用/运行时。见 [ARCHITECTURE](docs/ARCHITECTURE.zh-CN.md#livi-参考与复用) 与 [协议向量](docs/PROTOCOL_VECTORS.zh-CN.md)。
+- **上游/协议导入**：对比 [LIVI Rust crates](https://github.com/f-io/LIVI/tree/main/native/crates) 与测试向量；记录版本、保留必要署名，并检查 API 28 与全部 ABI。不要导入其完整应用/运行时。见 [LIVI 参考](docs/architecture/livi.md#livi-参考与复用) 与 [协议向量](docs/PROTOCOL_VECTORS.zh-CN.md)。
 - **许可证**：遵循[组件声明](docs/THIRD_PARTY_NOTICES.md)与[限定的商业源码选项](docs/licenses/CoPlay-Commercial.txt)。保留继承、提取和翻译代码的署名。没有来源和权利证据，不得把商业 SPDX 选项扩展到其他文件；也不要因为包依赖是宽松许可就宣称整个应用已清理。见 [licenses](docs/licenses/)。
-- **原生边界**：`native/core`（`carplay-core`，rlib）拥有协议、会话、媒体、车辆和传输；`native/android`（`carplay-android`，`libcarplay_media.so`）只声明 `platform`，core 不依赖 platform。遵循[可移植性不变量](docs/ARCHITECTURE.zh-CN.md#rust-核心可移植性不变量)；不要为移动 FFI 而新增根级兼容导出、`#[path]` 别名、万能工具层或拆分私有状态。保留目标特定行为、JNI/C ABI 和封装。见 [BUILD](docs/BUILD.md)。
+- **原生边界**：`native/core`（`carplay-core`，rlib）拥有协议、会话、媒体、车辆和传输；`native/android`（`carplay-android`，`libcarplay_media.so`）只声明 `platform`，core 不依赖 platform。遵循[可移植性不变量](docs/architecture/rust-core.md#rust-核心可移植性不变量)；不要为移动 FFI 而新增根级兼容导出、`#[path]` 别名、万能工具层或拆分私有状态。保留目标特定行为、JNI/C ABI 和封装。见 [BUILD](docs/BUILD.md)。
 - **测试**：仅 shared 使用的内部 owner 契约放在 `shared/src/testCoreInternal/kotlin`；通用 `testCore`/`testCoreShadows` 引用仍可供 app 测试使用。不要为了在不相关模块编译 fixture 而公开生产 internal API。Bouncy Castle 与 Concentus 仅用于测试。见 [BUILD](docs/BUILD.md) 与 [媒体决策](docs/decisions/media.zh-CN.md)。
 - **验收**：当前验收状态记录在 [RUST_CORE_REMAINING](docs/RUST_CORE_REMAINING.zh-CN.md)。#96/#98/#99 是历史，不是当前门槛。已迁移的生产 core facade 需要原生实现；硬件/SDK 能力回退有独立的平台前提。实现或编译通过不等于完成设备验收。

@@ -4,7 +4,7 @@ Read for RTSP/bplist, pairing/crypto, iAP2, AirPlay/SETUP, timing, screen framin
 
 These rules are part of [AGENTS.md](../../AGENTS.md). Apply its global ownership and validation rules as well. Paths in code spans are relative to the repository root.
 
-For core/platform changes, follow the [Rust core portability invariants](../ARCHITECTURE.zh-CN.md#rust-核心可移植性不变量) and run `mise run portability` from the repository root.
+For core/platform changes, follow the [Rust core portability invariants](../architecture/rust-core.md#rust-核心可移植性不变量) and run `mise run portability` from the repository root.
 
 Protocol owners live in `native/core/src/protocols/` (`carplay-core`); JNI adapters live in `native/android/src/platform/protocols/` (`carplay-android`) and consume `carplay_core` contracts. Core has no JNI or platform dependency.
 

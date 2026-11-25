@@ -4,7 +4,7 @@ Read for HUD/DIM, route guidance/lanes, location/EV/speed reports, identificatio
 
 These rules are part of [AGENTS.md](../../AGENTS.md). Apply its global ownership and validation rules as well. Paths in code spans are relative to the repository root.
 
-For core/platform changes, follow the [Rust core portability invariants](../ARCHITECTURE.zh-CN.md#rust-核心可移植性不变量) and run `mise run portability` from the repository root.
+For core/platform changes, follow the [Rust core portability invariants](../architecture/rust-core.md#rust-核心可移植性不变量) and run `mise run portability` from the repository root.
 
 Vehicle owners live in `native/core/src/vehicle/` (`carplay-core`); JNI adapters live in `native/android/src/platform/vehicle/` (`carplay-android`) and consume `carplay_core` contracts. SDK calls remain in Kotlin; core has no platform dependency.
 

@@ -1,6 +1,6 @@
 # CoPlay 技术架构
 
-本文说明 CoPlay 领克 01 / ECARX 753 移植版的模块划分、会话组成和当前 Rust 核心／Kotlin 薄宿主边界。代码归属的全局规则以根目录 [AGENTS.md](../AGENTS.md) 为准，详细契约按其[任务索引](../AGENTS.md#task-guides)读取对应指南；厂商接口与实车结论见[平台笔记](ECARX_753_PLATFORM_NOTES.zh-CN.md)。
+本文说明 CoPlay 领克 01 / ECARX 753 移植版的模块划分、会话组成和当前 Rust 核心／Kotlin 薄宿主边界。代码归属的全局规则以根目录 [AGENTS.md](../AGENTS.md) 为准，详细契约按其[任务索引](../AGENTS.md#任务指南)读取对应指南；厂商接口与实车结论见[平台笔记](ECARX_753_PLATFORM_NOTES.zh-CN.md)。
 
 原生媒体阶段 1 由 PR #94 合入 `dev`，阶段 2–6 及 AAudio 正确性修复经 PR #97 合入，Rust 核心主体迁移已完成。后续修复与验收按批记录；实现完成不等于所有实车场景通过。当前状态见[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)。
 
@@ -36,99 +36,13 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 
 当前验收状态与恢复条件以[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)为准。开发中运行定向回归，可交付批次最终运行完整 CI、所需 ABI 构建和可执行的设备验证，不把旧批通过替代最新变更验收。
 
-### Rust 核心可移植性不变量
+## 架构分册
 
-#### 验收条件
-
-以下四条约束独立核心与平台 crate；源码门禁、独立构建及新增平台验证分别提供证据，不能把棘轮通过当成全部达成：
-
-1. 核心可在不引入任何 JNI 类型（jni_sys / JNIEnv / jobject / jlong / local-ref / global-ref / pending exception）的前提下编译；
-2. `native/core/src/` 和 `native/core/tests/` 中 `cfg(... target_os ...)` 为零，目标选择留在 `native/android/src/platform/`；
-3. 核心对外输入/输出是平台无关具名值类型（不是 Java 数组/集合，不是裸 wire 位布局）；
-4. 换 OS 只新增平台 crate，核心 crate diff 为空。
-
-第一条须独立编译核心 crate 验证，不能靠禁用 JNI 入口掩盖依赖；第三条检查核心公开 API 的参数、结果、事件与错误，Java 引用寿命和异常处理留在平台边界；第四条须以新增 OS 平台 crate 的变更集核对核心源码及其构建／依赖声明均无改动。协议收发的字节载荷可以作为具名值的内容，协议编解码函数仍可在核心内部操作字节切片；禁止的是让核心调用方解析数组下标、字段偏移或状态位来理解业务结果。
-
-#### 归属与装配
-
-`native/core`（`carplay-core`）持有协议、状态和决策，`native/android`（`carplay-android`）持有 `src/platform/` 下对应领域的 JNI／NDK／OS 适配。平台通过 `carplay_core` 调用核心的具名契约；依赖方向为平台 → 核心，核心不反向依赖平台。
-
-`native/core/src/lib.rs` 只装配 `protocols`、`session`、`media`、`vehicle`、`transport` 五个 namespace；`native/android/src/lib.rs` 只声明 `platform`。核心只生成 rlib，Android crate 的库名仍为 `carplay_media`，生成 cdylib + rlib，并将核心静态链入同一个 `libcarplay_media.so`。JNI/C ABI、平台行为、资源寿命和封装边界保持不变。
-
-#### 修改代码前先判断：这段逻辑属于核心还是平台
-
-| 判定问题 | 归属与处理 |
-| --- | --- |
-| 是否直接持有 Java／NDK 对象、JNI 引用，或处理 JVM pending exception？ | 平台；由领域适配模块管理对象、引用与异常寿命，转换为具名值后再调用核心。 |
-| 是否直接做 OS I/O，如 socket／FD、USB／TUN、系统时钟读取或硬件编解码调用？ | 平台；负责执行、等待、取消和资源释放，把能力、时间及动作结果作为值报告核心。 |
-| 是否只做协议编解码、状态推进、队列／时钟计算或路由／恢复决策？ | 核心；只消费平台无关值，产出结果、动作或期限，不自行访问平台对象。 |
-
-混合文件按这些职责拆边界，不能整文件搬进 `platform/` 来消除命中；平台资源由平台持有，核心私有状态继续归原 owner，边界转换在拥有该边界的一侧完成。
-
-#### 允许与禁止
-
-允许：
-
-- 按 owner 迁移 JNI／NDK／OS I/O 适配，保留已有协议算法、校准、时序、异常契约与资源释放行为。
-- 在平台边界转换 Java 数组／集合与具名核心值；通过具名动作及结果传递平台能力和执行事实，不复制核心状态。
-- allowlist 保持为空；平台相关 cfg 位于 `native/android/src/platform/`，保留原目标行为。
-
-禁止：
-
-- 新增 root 兼容再导出、`#[path]` 别名或万能 utilities 层；仅为搬 FFI 而拆私有状态，或暴露私有字段供平台操作。
-- 通过搬走整个业务 owner、增加 allowlist 条目或隐藏匹配词来降低债务数字。
-- **永远不做：**用 `jobject → usize` 之类改名伪装资源解耦；只要仍代表 Java／NDK 资源及其寿命，就属于平台。
-- **永远不做：**为提高“纯核心比例”重写 NCM/iAP2 的正常 wire 编解码；`transport/ncm/mod.rs` 的编解码函数应保留，JNI／engine 的平台依赖单独拆出。
-
-#### 现状基线与棘轮
-
-历史基线：2026-11-24 在 `coplay` 的 `00a69260`（`build(native): add a portability ratchet for the Rust core`）复核；当时扫描范围为 `native/src/**/*.rs`，核心债务按排除 `native/src/platform/` 后的脚本口径计数：
-
-| 指标 | 基线 | 口径 |
-| --- | --- | --- |
-| 核心债务文件数 | 77 | 命中 `jni_sys\|JNIEnv` 或 `cfg\([^)]*target_os` 的文件去重并集；其中 JNI 74 个、cfg 5 个，二者重叠 2 个。 |
-| `platform/` 外的 `cfg(...target_os...)` 属性数 | 19 | 按属性计数，不按 `target_os` 出现次数或文件数；复核包含跨行属性。 |
-| `platform/` 行数 | 815 | 该目录全部 4 个 `.rs` 文件的物理行数，包含注释和空行。 |
-
-在仓库根目录运行 `mise run portability`。它检查 `native/core/src/` 和 `native/core/tests/` 的源根、入口和 Rust 文件，并要求 [allowlist](../tools/hermes/portability/core-portability-allowlist.txt) 为空。ast-grep 检查 JNI、反向平台引用、`target_os` 条件及宏定义。Hermes 的 Rust AST 检查器识别 `libc`、`std::os` 和 `std::env::consts::OS` 的直接路径及导入。Cargo 按全 feature 解析普通依赖闭包，拒绝 JNI、Android 平台 crate 和 core 直接依赖 libc，允许第三方传递依赖 libc。独立编译、具名 API 和换 OS 时 core diff 为空仍按本节验收条件验证。 [Hermes](../tools/hermes/README.md)
-
-`mise run lint` 和 CI 的 `kotlin_static` 都调用可移植性任务。`mise run native` 另行校验 ARM64 JNI 导出，把 598 个 `Java_*` 和 `JNI_OnLoad` 的符号名与基线逐行比对，增删都会失败。参数签名与运行行为按入口契约单独验证。 [JNI 导出基线](../tools/hermes/portability/android-jni-baseline.txt)
-
-### LIVI 参考与复用
-
-[LIVI](https://github.com/f-io/LIVI) 是协议迁移的优先参考：`native/crates/livi-cp` 包含 RTSP、bplist、SRP、配对、控制加密、时钟、HID、UI Sync 和车辆状态，iAP2 在 `iap2-csm/link/mfi/usbmux/wired` 等 crate；`livi-cp` 还保留 `ts_vectors` 测试。现有 `Srp6a.kt` 注明移植自其早期 `srp.ts`；本地 2026-11-11 的 Ultra 调研已核对 Rust 提交 `870d2644`。2026-11-12 重新核查了当前 Rust 模块结构。
-
-每次复用按实际协议边界记录来源提交，先验证本项目样本的字节布局、认证结果、异常和恢复语义。参考 workspace 包含 Tokio／OpenSSL，livi-cp 密码实现使用 aws-lc-rs；其 Android 10+ ARM64 分发不能代替本项目 API 28 和 ARMv7 的验证。bplist、control cipher、HID 与 PairVerify primitives 复用 `6ac88bab7351a39b0cffac20c5dcf92ca848319b` 的黄金向量数据，未导入实现或运行时；PairVerify 没有完整握手黄金向量。已将其 [NOTICE](https://github.com/f-io/LIVI/blob/6ac88bab7351a39b0cffac20c5dcf92ca848319b/NOTICE) 要求的署名加入 README 和应用可查看的第三方许可声明。
-
-## 可执行的架构规则
-
-在仓库根目录运行 `mise run architecture`。本地与 CI 使用 `mise.toml` 固定的 Rust、Node.js 和 ast-grep。脚本先验证语法、路径和依赖样例，再扫描三个 Android 模块和 `native`。检查输出文件、行号、规则 ID 和修复方向。新增违规和失效的基线条目均会使任务失败。PR 的 `kotlin_static` 任务运行同一入口，其结果计入 `check`。
-
-| 规则 ID | 拦截的写法 | 修复位置 |
-| --- | --- | --- |
-| `dp-rust-crate-root` | 在 `native/core/src/lib.rs` 添加业务实现、兼容模块或重导出 | 根文件只声明五个核心模块。实现放入所属模块，调用方使用其路径。 |
-| `dp-rust-platform-crate-root` | 在 `native/android/src/lib.rs` 添加业务根别名、重导出或实现 | 根文件只声明 `platform`，适配直接使用 `carplay_core` 的模块路径。 |
-| `dp-rust-module-path` | 在 core、Android 或 platform-smoke 源码用 `#[path]` 或条件路径属性指向别处的文件 | 按实际目录声明子模块，使源码位置反映归属。 |
-| `dp-rust-protocol-unsafe` | 在 `native/core/src/protocols/` 算法文件中写 `unsafe` 块、函数或实现 | 在 `native/android/src/platform/protocols/` 的 JNI 适配层处理裸指针，算法接收切片或类型化的值；核心不保留 JNI 豁免。 |
-| `dp-jni-panic` | 在 `Java_*` 或 `JNI_OnLoad` 函数体直接使用 `panic!`、`todo!`、`unimplemented!`、`expect`、`expect_err`，对变量、`get`、`get_mut` 的结果调用 `unwrap()`，或使用 `try_into().unwrap()` 完成未校验的转换 | 发布构建使用 `panic = "abort"`。按该入口的契约返回错误或设置 Java 异常；先校验布局，再以固定类型向内传递。 |
-| `dp-session-thread` | 在 Rust `session` 中直接引用 `thread::sleep` 或 `thread::spawn` | 状态机返回期限或动作，Android 宿主负责等待和执行。 |
-| `dp-receiver-close` | 在音频、缓冲音频或视频接收器中直接引用 `libc::close` | 启动返回零时由 Kotlin 回收 socket FD，启动成功后由 `platform::stream` 释放。 |
-| `dp-host-jni` | 在 `app` 或 `maphost` 生产 Kotlin 中声明 `external fun` | 将绑定放在 `shared` 的对应 owner，宿主调用其 Kotlin 接口。 |
-| `dp-core-loader` | 在 `NativeMedia.kt` 以外直接调用 JVM 加载器加载字面量 `"carplay_media"` | 由 `NativeMedia` 缓存加载结果，绑定使用 `requireAvailable()`。 |
-| `dp-core-fallback` | 在生产 Kotlin 中引用 `NativeMedia.available`（含 `check`／`require` 断言或保存为状态） | 核心调用统一走 `requireAvailable()`，保留原始加载异常的 cause 链；测试源集的可用性探针不受限，SDK 编解码能力仍由平台判断。 |
-| `dp-test-oracle` | 在生产 Kotlin 中导入或直接引用 `org.bouncycastle`、`org.concentus` | 使用生产配对或 Opus 接口，独立参照放在测试源集。 |
-| `dp-kotlin-package-path` | 生产 Kotlin 的 `package` 与源码根下的目录不符 | 移动文件或更正包声明，使路径反映归属。 |
-| `dp-app-adapter-boundary` | 装配和适配器目录之外的生产 Kotlin 直接引用具体适配器 | 在 `app/AppServices` 选型，调用方使用 `port` 契约或接收已装配的依赖。 |
-| `dp-app-port-adapter-boundary` | `port` 或 `adapter` 引用装配、页面或导航 | 端口声明契约，适配器实现契约，装配层连接依赖。 |
-| `dp-app-shared-ui-boundary` | `ui/components`、`ui/theme`、`ui/tokens` 引用页面、装配或导航 | 通用控件通过参数或回调消费由页面拥有的状态。 |
-| `dp-app-ui-token-layer` | `ui/tokens` 引用组件或主题 | 样式值和密度换算由 tokens 提供，组件和主题消费它们。 |
-| `dp-app-overlay-home` | `ui/overlay` 引用首页内部实现 | 使用公共视图、主题或由宿主传入的动作。 |
-| `dp-app-home-composition` | `ui/home` 直接引用 `AppServices` | 宿主把所需的值、回调或端口传给首页。 |
-| `dp-shared-network-orchestration` | `:shared` 的 `network` 引用 `orchestration` | 网络适配负责执行 Android 动作，通过事件或窄契约与编排交换状态。 |
-| `dp-rust-protocol-media` | Rust core 的 `protocols` 引用 `media` | 调用方把有类型的媒体能力传给协议层。媒体可以复用 plist 和加密原语。 |
-| `dp-gradle-project-layer` | Android Debug 或 Release 的编译或运行时类路径解析到未允许的工程模块，含传递依赖和 `compileOnly` | `:app` 可依赖 `:shared`。 `:shared` 和 `:maphost` 独立于其他仓库内 Android 模块。运行 `mise run check:android-deps`。 |
-
-Kotlin 分层规则覆盖三个模块的 `main`、`debug`、`release` 下的 `kotlin` 和 `java` 目录中的 Kotlin 文件。AST 归一化反引号和注释，按变体追踪源码中的显式引用、导入及顶层 `typealias` 链。Rust AST 覆盖分组导入、相对路径和能按表达式解析的宏参数。反射、任意宏展开及跨函数行为由相应的编译器或契约测试验证。新增规则应同时添加违规样例与合法近似写法。 [规则与测试](../tools/hermes/architecture/) · [存量依赖](../tools/hermes/architecture/layer-baseline.tsv)
+- [Rust 核心与平台约束](architecture/rust-core.md) — 可移植性不变量、crate 布局、构建与边界约定。
+- [协议、会话与各路径实现](architecture/ownership.md) — 6.3／6.4 的逐 owner 实现事实。
+- [可执行的架构规则](architecture/rules.md) — Hermes 规则 ID、拦截写法与修复位置。
+- [LIVI 参考与复用](architecture/livi.md) — 上游模块对应、来源提交与复用边界。
+- [迁移开销与阶段验收](architecture/history.md) — 迁移前测量与阶段验收目标。
 
 ## 1. 目标平台
 
@@ -209,159 +123,6 @@ Rust 已持有 codec 选型／probe／重试和输出门限／路由策略；Kot
 
 - **视频**：解码由高通硬件完成，Java 与 NDK 走同一条 OMX/Codec2 路径，迁移省下的是轮询与线程交接。Java `MediaCodec` 以 `dequeueOutputBuffer` 超时轮询，台架上它的 `MediaCodec_loop` 线程单独占一个核的约 16%；API 28 起 NDK 提供 `AMediaCodec_setAsyncNotifyCallback`。Rust 返回选型、回退与节拍决策并执行 NDK 解码循环；Kotlin 执行控制和 Surface 动作。Java 轮询循环已删除，上述轮询开销是迁移前的历史测量。
 - **音频输出**：按 usage 路由的音乐与导航流尝试 AAudio，打开失败时回退到 `AudioTrack`。通话、Siri 和指定旧式流类型的流保留 `AudioTrack`。AAudio 路径用 Rust PCM 增益处理焦点衰减，用重采样处理原先由 `AudioTrack.setPlaybackRate` 执行的时钟微调。AAC 输入由 Rust 组装并按既有等待预算提交，解码仍由系统 Google AAC 完成（实车上高通 AAC 解码器创建失败，见平台笔记）。
-
-## 5. 迁移前的开销与测量依据
-
-| 路径 | 迁移前实现 | 每包 / 每帧的 Java 侧工作 |
-| --- | --- | --- |
-| 视频接收 | `ScreenStream` 用 `InputStream` 读头和体 → `NativeChacha`（Rust）解密到新数组 → Kotlin 原地转 Annex B → 经 `LinkedBlockingQueue` 交给解码线程 → `ByteBuffer.put` 拷进输入缓冲 | 每帧一个与帧等长的新数组（关键帧达数百 KB）；解码前再扫描一次 NAL |
-| UDP 音频 | `AudioStream` 每包复制 wire、AAD、密文、nonce、明文、RTP 拼接共约 6 个数组 → 渲染队列 → 再复制 payload → MediaCodec | 每秒数百个小对象 |
-| 缓冲音乐 | `DataInputStream` 每帧新数组，解密再拼接 | 同上 |
-| 麦克风 | `AudioRecord` → Speex AEC（C/JNI）→ libopus（C/JNI）→ Kotlin 打包、Java Cipher 封装、`DatagramSocket.send` | 每 20 ms 三次跨 JNI，多次拷贝 |
-| 有线 | iPhone → USB bulk（Java `UsbRequest`）→ NTB16 解析（Kotlin）→ tun fd → 内核 TCP → 回到 Java 套接字 | 所有字节两次经过 Java |
-
-已测数据（小米 8，2026-11-11，原生 ChaCha 与 Java 对照，同等负载）：
-
-- 视频主屏解密平均 385 µs → 81 µs，但接收线程每包 CPU 只从 934 µs 降到 768 µs；单换解密只省一小部分，其余在套接字读、对象分配和线程交接上。接收线程内核态约占 35–40%。
-- 整进程约占一个核的 39–46%。
-- 实车：视频输入拷贝约 29 µs/帧，不是主要成本（`analysis/20261110-car-codec-kit`，工作区）。
-
-这些数据用于选择迁移方向。后续实验确认的主要收益来自视频解码循环变化；不能把减少数组分配直接等同于已测得的 GC 或体感改善。
-
-## 6. Rust 核心与 Android 平台 crate
-
-### 6.1 库与构建
-
-- `native/` 是虚拟 workspace，成员为 `native/core`（`carplay-core`，rlib）与 `native/android`（`carplay-android`，库名 `carplay_media`，cdylib + rlib），默认成员仅 core。Android 产物仍为 `libcarplay_media.so`。
-- 源码按职责组织，[core 入口](../native/core/src/lib.rs) 只组装五个核心 namespace，[Android 入口](../native/android/src/lib.rs) 只声明 `platform`，不保留平铺兼容导出或 `#[path]` 别名：
-
-| 目录（相对 `native/`） | 职责 |
-| --- | --- |
-| `core/src/protocols/` | MQTT、RTSP 及 control／event 残留、bplist、control cipher、配对／SRP／MFiSAP、NTP、iAP2 编解码／link／文件传输、type130 和 tunnel 队列。 |
-| `core/src/session/` | controller／VPN／wireless 代际、recovery／deadline／watchdog、AirPlay 协商、iAP2 握手与位置／EV 订阅；NowPlaying／导航播放状态、热点地址／readiness／radio-return 决策。 |
-| `core/src/media/audio/`、`core/src/media/video/` | 音频接收／直连队列／buffered／时钟／AAC／PCM／输出／上行与 scheduler；视频接收／Annex B／pacing／flow／selection／vpipe。`media/packet` 和 `media/stats` 为媒体共享设施。 |
-| `core/src/vehicle/` | HID／touch_slots、EV／identification／vehicle_speed／NMEA、导航状态及 cluster_arrow／lane_icon／day_night 转换。 |
-| `android/src/platform/` | 各领域 JNI／JVM／NDK／OS 适配、共享 stream 句柄与关闭生命周期，包含 stop JNI、receiver I/O 和 USB／tun engine。 |
-| `core/src/transport/` | USBMUX framing／TCP／队列、Lockdown XML／会话流程、NCM 编解码及 bulk I/O 策略。 |
-
-在仓库根运行 `mise run test:core` 只需 host Rust／C／CMake，无 SDK／NDK 依赖；包含核心单测、crate 外契约及 doctests。`mise run test:rust` 或 `mise exec -- cargo test --locked --manifest-path native/Cargo.toml --workspace` 覆盖两个包，保留平台单测。默认成员 core 不生成 host JNI 库，Android／JVM 构建必须显式选择 `-p carplay-android`。
-
-核心通过具名公开契约供平台调用，私有状态和 JNI 模块保持封装。Android／Linux receiver、stream、NCM engine 与 Android-only NDK／vpipe 的目标 cfg 位于 `native/android/src/platform/`，保留各自目标行为；纯算法和 AAudio 状态可独立 host 编译。NCM engine 沿用媒体 stats 的 clock，不新增通用时间层。
-
-当前 Android 产物将两 crate 链入同一发布库，无额外应用运行时。依赖版本由共享的 `native/Cargo.lock` 锁定，release profile 只定义在 workspace 根 `native/Cargo.toml`，许可证保存在 docs/licenses。bplist 保留 32 层解码与工作／载荷预算，生产与测试参考编码统一限制为 128 层；Java 类型／畸形 UTF-16 替换留在 JNI 平台边界。导航两个进程级输出各持独立 owner，Kotlin 仅提供时钟、当前会话存活和 SDK 输出。
-- Opus 由 core 直接依赖的 [libopus](https://github.com/xiph/opus)（经 [libopus_sys 0.3.3](https://crates.io/crates/libopus_sys/0.3.3) 的 bundled 源码静态链接）编解码，编进同一 `.so`；不再携带单独的 `libopus.so` 与 JNI 桥。现有测试覆盖本项目的编码回解与 PCM 黄金向量，没有在这里重新验证上游的全部一致性声明。SpeexDSP 及 PCM 字节桥由 `native/core/build.rs` 唯一编译，经 core rlib 静态链接到同一库，不再发布独立 `libspeex_echo.so`；其源文件和头文件纳入来源校验，许可继续随 APK 打包。
-  麦克风上行按 20 ms／1275 字节的单帧预算验证 Opus 缓冲，保留码率与 VoIP 校准。当前台架／实车覆盖见[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)。
-- Android 构建：Rust 1.97.1、NDK 28.2.13676358、CMake、Python 3，默认目标为 `aarch64-linux-android`，最低 API 28；`armv7-linux-androideabi` 与 `x86_64-linux-android` 为按需显式目标，默认不构建、不测试。APK／AAR 打包前运行 `scripts/check_rust_android_native.sh`：通过 `native/build.sh` 显式构建 `-p carplay-android --lib`，从 `CARGO_TARGET_DIR`（缺省 `target`）提取所选 ABI 产物，校验 ELF 架构与 ET_DYN 类型、Java JNI 导出与 `JNI_OnLoad`（多 ABI 时另校验符号一致），默认保留在 `.native/rust-android/`，并写入每 ABI 的 `provenance.json`。具体导出数随验证批次记录。
-- 产物来源：receipt 绑定整个 `native/` 输入（含两个成员的源码／manifest、core/build.rs、根 Cargo.lock／工具链配置）、构建／验证脚本、Gradle staging 脚本与实际库字节的 SHA-256，保存逐文件指纹以定位第一个新增／删除／变更路径。指纹不依赖 Git 提交号，未提交源码与无 `.git` 源码包使用同一契约；忽略 Cargo 输出及常见 OS／编辑器／Python 缓存，但不忽略 `.cargo/config.toml` 等实际构建输入。Gradle 的所有 variant 只打包验证后生成的 JNI 目录：保留检入的 C 预编译库，排除历史检入的 Rust `.so`。缺 ABI／receipt、旧 receipt 格式、源码变化或库字节不符都会在打包前失败并提示重跑验证构建脚本；单独运行 `build.sh` 不会产生有效 receipt。该机制防止意外陈旧／混用，不是抗恶意篡改签名。
-- 构建入口：本地、Android checks、release 和 source-only workflow 均使用同一验证／staging 入口，不再覆盖检入的 Rust 库。自定义输出时，构建脚本与 Gradle 必须使用同一个 `COPLAY_JNI_LIBS_DIR`；默认目录由 `gradlew clean` 保留以便下次验证复用。Android checks 保留本次库与 receipt artifact，不要求其与历史检入库跨主机字节相等。JVM-only 测试不需要 Android 产物，显式构建 `carplay-android` 并加载同名 host JNI，输出仍在 `build/native-core-tests`；CI 的两包 host 测试保留 Linux NCM／receiver 覆盖。发布配置 `lto`、`panic = "abort"`、`strip`，并去掉构建机路径。完整命令见[构建文档](BUILD.md#prepare-rust-android-inputs)。
-- 第三方许可写进 `shared/src/main/jniLibs/NOTICE.md` 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-
-### 6.2 边界约定
-
-- **套接字移交**：Kotlin 照旧负责绑定、`accept`、对端校验（只接受控制会话的 iPhone），之后把 fd 交给 Rust（`ParcelFileDescriptor.detachFd`），Rust 拥有它直到关闭。关闭流时 Kotlin 调 `close(handle)`，Rust 用 `shutdown` 唤醒阻塞读并在线程退出时 `close(fd)`。
-- **线程**：每条流一个 Rust 接收线程，名字沿用 `airplay-screen`、`airplay-audio-rx`、`airplay-buffered-rx`，诊断和 `/proc` 采样脚本不必改。音频线程设 `THREAD_PRIORITY_AUDIO` 对应的 nice 值。
-- **AAudio 输出**：`NativeAudioOut` 的原生句柄仅由音频 worker 访问；焦点回调只更新 Kotlin volatile 目标增益，由 worker 在写入／排空前应用。原生写入返回消费的输入字节；衰减／重采样后的未写完 PCM 留在 Rust，排空前不接受下一块输入，零长度写入只排空。输入／生成输出分别计数，部分写入不重算重采样、不重复消费；worker 空闲时继续排空，原生写入失败结束 renderer，关闭前取消焦点，FLUSH 丢弃待写 PCM 和插值历史。
-- **视频直连**：每条接收流持有 Rust route，直接把解密后的包送入一个或多个原生解码队列；镜像各持有包引用，逐帧不回调 Kotlin、不经 JNI 提交。Kotlin 在配置／拓扑变化时更新目的地；route 与解码器通过 Arc 保持内存所有权，已销毁的解码器只释放新到的包。换流、关闭先断开旧 route，接收线程即使尚未退出也不能向新流提交。
-- **向上回调**：视频仅回调配置、首次接收、诊断与结束，解码器事件走既有事件线程；任一目标没有原生 pipe 时保留原有句柄回调分发，避免镜像漏帧。UDP 音频默认从 Rust receiver 直入 renderer 的 Rust 队列，Kotlin 只接收开始、时钟／队列动作和诊断；wiretap 或无直连目的地时仍可交付原生包句柄。缓冲音乐接收器直接入 Rust 队列，Kotlin 输出 worker 按 Rust 返回的步骤执行开始／交付，保留平台调用边界，不传字节数组。
-- **音频状态**：缓冲音乐的 queue 与尚未听到的 fed 包、字节和帧数上限、15 秒后四倍速填充、400 ms 锚点、1 秒预填、RTP 回绕、SETRATE／FLUSH／GETANCHOR／feedback 均由 Rust 计算。平台回调外不持 Rust 锁；Kotlin 输出锁排序暂停／切歌／关闭与交付，开始回调后用 core generation 验证，重入控制使旧交付失效。关闭先销毁／唤醒 owner，再停止接收线程；Arc 保持接收器结束前的内存安全。
-- **音频队列与时钟**：渲染器压缩包在 Rust 持有，保持 192 包上限及持续拥塞恢复阈值，语音不执行音乐积压跳过。入队／关闭唤醒 Android worker；Rust 计算压缩积压与到达加权样本、PI 误差平均、目标测量和进程级 learned drift。Kotlin 只向输出设置请求的速率；系统拒绝时关闭该时钟控制。JNI 句柄销毁与生产者串行，已取出的包独立持引用；时钟随 output worker 释放。生产路径要求原生核心；独立 Kotlin 算法仅留测试源码。
-- **帧句柄**：`NativePacket` 持有引用计数的池化缓冲，Kotlin 通过 `MediaPacket` 传递所有权。镜像消费方各持有自己的引用；写入解码器、被队列丢弃或流关闭时释放。
-- **写入解码器**：原生视频路径的 NDK 回调只排队，由专用线程喂帧和释放输出；Kotlin worker 执行配置、Surface 操作和恢复请求，核心选型与恢复策略由 Rust 持有。生产视频不再通过 Java MediaCodec 输入缓冲喂帧；桌面测试的 SDK pipe 替身仅验证宿主动作，不构成 NDK 解码验收。
-- **配置与首包顺序**：原生 pipe 在发布到接收路由前，按已有 Surface 初始化接收能力。接收线程先登记待处理配置，再收后续帧；Rust 保留这些帧，直到 Kotlin worker 逐个完成所有待处理配置，才按实际 codec 类型检查关键帧并喂入。配置暂停与故障退休状态独立，旧配置完成不能放行新配置的帧。配置失败时，worker 告知该任务是否持有 Config hold；Rust 在同一把锁内判断并清理失败旧链，保留更新配置的帧，无更新配置时允许新关键帧重试。无 Surface 时仍不缓存。#113 及后续失败交错修复的验收边界见[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)。
-- **统计**：`StreamReceiveStats` 的字段与日志格式不变，计数在 Rust 内累计，按原有心跳与异常间隔回调一行文本。
-- **视频输入统计**：输入帧数、字节、活跃／静止间隔和触摸到下一帧由 Rust 累积，随解码统计定期拉取；主屏独占触摸样本。FPS 直接读取原生计数，保留原有日志字段，不为统计恢复逐帧回调。
-- **核心加载与能力回退**：协议、会话、媒体和车辆领域 facade 要求 Rust 核心；启动失败显式通知并回收已交接资源。JVM 核心测试加载真实 host JNI，旧算法留 testCore 独立对照；SDK socket／codec 边界另做 Android FD 验收。AudioTrack／AAudio、MediaCodec、平台 AEC 等硬件／SDK 能力分支保留。
-
-### 6.3 协议、会话和领域首批
-
-协议样本、固定来源与独立合同的区别见[向量清单](PROTOCOL_VECTORS.zh-CN.md)；测试入口不等于该批已完成设备验收。
-
-2026-11-24 crypto/配对独立替换保留这些职责：加密原语接收定长密钥，JNI 承担 JVM 数组、范围和异常边界；媒体 StreamKey 原地解密不新增成功帧分配。PairVerify 的本次 transcript 与保留的验证结果分开存储；PairSetup 返回类型化的保存动作及请求密钥快照，由 JNI 在状态锁外执行存储回调，活动原生引用覆盖重入/关闭。Kotlin 继续只管理同步句柄与平台存储，不引入第二套协议状态或引用计数。许可与测试材料的边界见[来源记录](licenses/CoPlay-source-provenance.md#crypto与配对)。
-
-- `protocols::iap2_body` 持有CSM参数编码／解析、长度校验、顺序与重复项，以及builder的未知／类型／重复／必选字段规则。`iap2_wire`持有标量、列表／NUL布局和reader字段长度校验；Kotlin只保留DTO、描述性schema、builder／reader接口及平台UTF-8转换，schema错误由Rust返回输入索引，保留UTF-16字段名。encode保留65529字节body上限，standalone parse沿用更宽的旧输入合同；独立旧算法移至pure testCore，不进入生产。R8保留DTO及协议异常类名／现有构造器。
-- `protocols::iap2_csm` 持有65535字节有界的外层分帧、重同步与link分块；`iap2_link` 持有同步协商、序号／ACK／窗口、重传、有限队列和定时器。同步facade串行使用／销毁，worker用`use`持有link owner；旧完整算法只留测试源码，生产不回退。对照LIVI `6ac88bab7351a39b0cffac20c5dcf92ca848319b` 的`iap2-csm/src/lib.rs`与`iap2-link/src/lib.rs`：保留本仓库严格分块校验、peer长度校验、有界输入／输出／事件、Dead清空语义、原始非control session payload及Long wrapping时钟；没有导入LIVI crate或运行时。
-- `protocols::timing`持有NTP request／peer／sample／filter状态，保留2次选择、8样本窗、128ms／1⁄8 slew和Java rounding／Long wrapping；socket和采钟留Kotlin。
-- `session::airplay`持有RTSP route、feature、stream／timing claim、TEARDOWN、night／navigation关联及本会话远程控制流 ID 的分配；平台socket、cipher安装、DTO和回调留Kotlin。
-- `session::iap2_handshake`唯一持有Identification／MFi／wired／wireless的实际下一动作、消息分派、一次安全省略重试、Wi-Fi前5后2预算、StartAgain、计数及deadline算术；Kotlin保留证书／签名、I/O、取消与回调，不再镜像stage或重试集合。
-- `transport::usbmux`持有可选1004B padding、mux／TCP序号、窗口、队列、16KiB分片和send-success commit；Kotlin保留真实I/O和等待。关闭后的尾队列是Rust解释的不透明GC值，native heap释放。`transport::lockdown` 已持有 XML／plist framing 和 Pair／StartSession／StartService 流程；Kotlin 保留 socket、等待及 PKIX 身份／存储适配。
-- wired USB结果携带所属run，取消／换代后迟到的Connected在交接边界释放。mux发布与close用既有resource monitor排序，锁内不做I/O或关闭。USB pipe只交给factory一次，局部finally只关自己的startup watchdog，不能终止替代run；controller／CSM／VPN代际和资源交接决策已由Rust token持有，SDK关闭与I/O保持在现有资源锁之外。
-- `RtspMessage` 的公开 DTO 与调用入口不变；Rust 解析合包／分片、限制头／体大小、生成响应，JNI 直接构造 Request／Parsed。边界保留 Kotlin US_ASCII 替换、trim／大小写、Content-Length、NUL、重复头和响应顺序语义；错误继续抛 ProtocolException。JNI 使用 UTF-16 并按消息释放局部引用，R8 保留 DTO 名称／构造器。
-- 首次 Rust 迁移时对照 LIVI `6ac88bab7351a39b0cffac20c5dcf92ca848319b` 的 rtsp.rs／ts_vectors：其 16 MiB body、leading-digit 长度解析、非 ASCII 等规则与本项目不同，因此当时移植本仓库行为，保留 16 KiB header／1 MiB body 上限；标准 RTSP／500 响应与其向量逐字节相同。没有复制 LIVI 文件或导入依赖。2026-11-24 按兼容契约独立替换 bplist/RTSP 的 Rust、JNI 和 Kotlin 门面，旧测试单独保留原许可；过程与限定范围见[来源记录](licenses/CoPlay-source-provenance.md#bplist-与-rtsp)，当前职责见[协议指南](agent-guides/PROTOCOLS.md#control-framing-plist-and-iap2)。
-- `WirelessRunState` 的生命周期、handoff、tunnelReady 与首次失败由 Rust 查询／转移。Kotlin 只串行保存一个 opaque value token，不解释其编码，不分配 native 堆句柄。关闭后首次迟到失败沿用相同转移规则；controller代际、关闭计划及超时决策已接入Rust，原资源锁和平台动作留Kotlin；无线state／recovery生产回退已移出，独立旧实现留testCore。
-- `Iap2VehicleStatus.update` 将 EV 快照的范围／电量／能量转换交给 Rust；保留未知能量省略、负值钳零、u32 溢出拒绝、缩放／舍入、NaN 拒绝和无穷钳制。对照 LIVI `870d26441e073cdb802c427c5ae8833dba694951` 的 iap2-csm vehicle_status 字段／类型一致；livi-cp vehicle_state 属于另一车辆特征协议，不能替代该参数体。SDK provider、订阅和 Iap2Frame 包装继续使用 Kotlin。
-- `ControlCipher` 的分帧、AEAD 与双向 wrapping nonce counter 由 Rust 持有。Kotlin 以同步的 Closeable owner 串行使用／释放句柄；AirPlaySession 关闭 control 和 event owner，拒绝关闭后的迟到安装，并在等待 event 写锁前关闭 socket 以唤醒阻塞写。保留空输入加密帧、u16 解密长度、部分帧 rest identity 及认证失败前已成功帧的计数进度。独立替换后直接使用既有 ring API，在每次调用的输出缓冲中就地处理帧；JNI 直接使用 jni-sys，Kotlin 只以零句柄表示关闭，职责与锁边界不变。过程见[ControlCipher 来源记录](licenses/CoPlay-source-provenance.md#controlcipher)。
-- `PairVerify` 的完整 M1/M2/M3/M4、临时／shared／加密 key、验证状态与 control keys 由 Rust 持有；同步 facade 和 Session 管理释放。Kotlin 只保留实时 PairingStore 查询及平台 UTF-8，JNI 显式保留回调／DTO 签名。保留 M2 阶段 shared 可读、M1 部分失败更新顺序、旧验证结果不被新／失败握手清空、长 key 前32字节计算而完整 raw 参与签名。原生边界保留 BC1.79 的 Ed25519 编码拒绝范围，拒绝低阶／非规范公钥。PairSetup／SRP完整M1–M6、proof和签名状态也已迁入Rust；保留save-before-sign、close／重入顺序。身份与配对存储、JCA硬件密钥及MFi真实I/O留Kotlin，DER／raw转换已原生化。SRP模幂仍是与原BigInteger同类的variable-time实现，不作constant-time承诺。
-- `WirelessBootstrapRecovery` 用 Rust value token 持有 run 预算与 attempt 状态，并决定 Java Throwable facts 的终止／重试／超时包装。保留一次 connect retry、一次 fallback、一次 bootstrap retry、400／800 ms 等待、验证及资源执行顺序；Kotlin 仅保留平台异常描述、100 ms 可取消等待、watchdog 调度与实际资源动作。
-- `Iap2ControlDeadline` 的有限认证窗口、认证后无限模式与30秒 poll 上限由 Rust 决定；Kotlin 保留时钟与原 Iap2WiredControlClient I/O。两 Long token 原样保留全部时间／预算位，认证无限态用独立空 token 表示；不分配 native 堆句柄。保留 Long wrapping、回拨、向上取整与时钟重入的单次查询快照，无限认证后不再读取时钟。
-- Rust `hid` 持有二指触摸、旋钮、媒体及电话报告和四类 descriptor 的编码，`touch_slots` 持有 pointer→slot 状态并合成报告。Kotlin 保留 UID／元数据、Android 输入及显示尺寸；facade 串行使用／关闭句柄，关闭后的迟到报告安全返回 false。保留按 slot id 首次匹配、Android Math.round 与低16位截断；这些与 LIVI 的列表顺序／饱和规则不同。
-- `media::audio::scheduler` 持有输出记账、unsigned head、playback／prebuffer、容量内启动门限、写入分块／结果动作、重缓冲／尾包期限、buffer校准和导航路由决策。worker惰性分配，同worker reset／释放；平台play／pause成功后才回报Rust，不在core锁内调用SDK。压缩包始终由Rust队列持有，UDP RTP 直连路径通过 `media::audio::route` 投递并回报队列事件，旧Kotlin恢复算法只留testCore。普通音频 feedback 的锚点、sampleTime 计算与单流回复 entry 也归 `media::audio::route`：Kotlin 在原有时点读取时钟、提交实际流启动并在发送前取回完整 entry；buffered 的回复 schema 不变。`media::video::selection`持有软硬解选择、重试与probe计划，保留首个非alias、2000／30000ms、Long wrapping和callback后才推进重试的顺序；平台保留Char折叠、枚举／create／sleep。
-- `media::audio::{capture, uplink}` 持有采集分帧／残留、capture clock、逐帧 echo lease、样本统计／报告窗口、Opus／PCM、RTP／加密；UDP socket 由 `platform::media::{capture, uplink}` 持有。Speex C 在原生帧内完成转换／AEC／写回。Kotlin 保留 AudioRecord 读取、timestamp 事实、effects、重启取消及诊断文字。原生创建失败终止启动，不再有 Java 发送或 SDK Opus 编码后备；`packetizer` 保留帧长／时钟／MTU 配置与 wire 门面，复用 `uplink::seal`。
-- `vehicle::identification` 编组20／21的字段与重复连接器；名称经既有平台字符串 codec，保留畸形UTF-16替换、NUL拒绝及既有参数／body预算。`vehicle_speed` 持有PASCD布局与XOR／CRLF，平台 Formatter 保留舍入、负零及非有限数拼写。`cluster_arrow／lane_icon／day_night` 持有OEM纯转换，车机适配保留；status0且angles为空仍以原始highlight推断方向，不激活高亮。
-- `session::playback` 持有 0x5001 NowPlaying 增量字段解析／保留／清空——主媒体与 Glance 两种投影都在这里（Glance 在播放状态 1/3/4 认为在播、显式空标题同时清除保留歌手），以及导航播放 renderer lease、quiet tail 与路由／priority voice 聚合。Kotlin 只发布不可变 DTO 并提供平台 UTF-8／trim、时钟与 renderer token 引用；Glance 卡片的标题／歌手组合与 UTF-16LE 255 字节裁剪留在 Kotlin。字段缺失、畸形字段和空文本保持原合同。
-- `session::playback` 还持有宿主自动播放的重复激活决策、蓝牙等待计数、等待／发送／放弃规则及 3 秒首次等待、2 秒延期、最多五次延期的校准。Kotlin 保留最近 session 引用和身份比较、设置／蓝牙 SDK 查询、诊断序号、Handler、取消入口及实际 Play 发送。新 session 先移除旧回调、占用引用、重置预算，再读取模式；模式关闭、发送被拒、耗尽或取消均不为同一最近 session 重新排队，A→B→A 仍可重新占用。接管已有 session 仅占用引用，不额外播放。第六次检查蓝牙关闭仍可发送，开启则放弃；相对延期不改成 13 秒硬截止。回调先检查 shutdown／session 再读 SDK，NowPlaying 仅作日志；重复激活不能跳过前面的蓝牙让位，onStop 不取消，session-ended／销毁取消及 shutdown 门禁保留原位置。
-- `session::{network_address, hotspot_recovery}` 持有热点地址／alternate 选择、scoped IPv6 readiness、首个 TCP 失败后的 family-flip 证据门槛、preferred-family deadline、稳定样本确认及 radio-return／outage 时间窗。SDK 接口识别、地址能力分类、取消、采样、等待和配置持久化保留 Kotlin。
-- `session::p2p_startup` 持有 remembered frequency、同频道／单 band／手动频道计划、BUSY 一次重试和 compatibility fallback；Kotlin 执行 Wi-Fi Direct 请求，保留外部异常身份与 SDK 前置互斥，不在结果不确定的 timeout 后重新创建。
-- `vehicle::route_guidance::lane_update` 复用共享 iAP2 body parser 解析完整 0x5204，保留 known-field duplicate 的精确长度、稳定 lane index 排序、角度 wire 顺序与 ±1000 unknown 值，空 body 才是清空。Glance／HUD 调用原 facade 获取不可变 DTO。
-- `protocols::airplay` 持有 `/info` 能力、固定 event／command、VideoInCar、Bonjour TXT／connect probe 编码，SETUP streams-vs-peer／远程命令信封选择，控制命令解释（noise／duck／UI kind／navigationEntity），视频 URL 可播放规则（http／https 与 app-scheme 接受、本地／FairPlay 排除），以及 SETUP 流字段解释、回复布局、DataStream-Salt 密钥派生和麦克风参数规则（audioType 请求规则含显式 input 优先、等待下行标志、端口范围、Opus 帧长／码率／时钟，参数复用 `media::audio::packetizer`）。Kotlin 保留 audioType／UUID 的平台文本转换、socket 绑定、MicrophoneConfig DTO 和实际执行；feedback／buffered 仍用的无符号回复编码留在各自 owner 旁。`media::audio::{routing, echo}` 持有路由与 speaker fallback、far-end PCM 和 capture clock；buffered owner 也持有 anchor／feedback 回复 schema 和 NTP 换算。Java bplist 数值／字符串转换与实际 SDK 执行继续保留。
-- 已迁协议、配对、媒体、导航／HUD、NTP、会话状态与恢复要求原生核心；旧算法只作为testCore对照。所有权与当前验收见[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)，issue #96 保留已完成迁移的历史证据。PASCD／VehicleSpeedLocationProvider 的生产车速源已接入：`EcarxVehicleSpeedSource` 读取 ECARX `ISensor` 1048832（m/s）并经 VHAL `GEAR_SELECTION` 取得挡位，平台笔记已登记接口与单位；真实车机已记录订阅路径，完整动态数据链和服务断线恢复仍需对应证据。
-
-`vehicle::wheel_keys` 持有按键配对消费及 Siri 纯时间规则；每个消费者保存独立 opaque 值，Kotlin 保留
-Any 键映射及原 equals/hashCode 语义。未记录、已放行和已消费有别：孤立 repeat 不建记录，UP 先移除
-记录再取消费结果；只有未记录的首次 DOWN 调用 `decide()`，正常返回后才提交，并保留原 Action。
-回调异常不提交，重入时外层结果仍最后写入。不增加全局键表、超时或 session 重置。
-单击与双击在同一实例共享可空时间戳：400 ms 单击过滤被拒也更新起点，双击 180 ms 至配置上限含两端，
-确认后清起点；保留 Long wrapping，非法上限在状态更新前抛异常。时间读取、Android 事件与设置、
-session 引用及 Handler 留 Kotlin；Host／服务的 pending、1500 ms 释放窗口及 VoiceKeyPair 不在本批迁移范围。
-
-生产核心 facade 必须加载 Rust；独立旧算法只供测试对照，库加载失败显式上报。Bouncy Castle 已从 shared 生产依赖移除，仅作测试 oracle。AudioTrack、MediaCodec、AAudio 等真实硬件／SDK 能力回退保留。历史候选的双 ABI／设备结果仅适用于其构建源码；各批 JNI／R8／设备验收见[验收矩阵与历史审计](RUST_CORE_REMAINING.zh-CN.md)，不能用历史记录替代当前变更验收。
-
-### 6.4 各路径的实现
-
-| 路径 | 目标 |
-| --- | --- |
-| 视频 | Rust：`recv` 进池化缓冲 → 原地开封 → 原地 AVCC→Annex B、解析 NAL 类型 → route 直接分发至解码队列 → NDK `AMediaCodec` 异步循环。关键帧门控、输入背压恢复、按 iPhone 帧时间的节拍与统计在 Rust；`VideoDecoder` 的 worker 处理配置、Surface、镜像、停放与 Rust 发来的事件（要关键帧、要解码器、重建、出错）。无原生 pipe 的目标保留句柄回调路径。 |
-| UDP 音频 | Rust 接收、开封并默认直入 renderer Rust 队列；诊断 wiretap 保留原生包句柄交付。Opus 用 libopus 解码；AAC 的组装、输入调度和提交由 Rust 经 JNI 完成，解码保留系统 MediaCodec；LPCM 字节序、通话高通、有声检测、导航衰减与淡入在 Rust 处理。音乐和导航的 usage 路径尝试 AAudio；通话、Siri、旧式流类型及打开失败时使用 `AudioTrack`。 |
-| 缓冲音乐 | Rust 读长度前缀、开封并直接入有界队列，拥有锚点、SETRATE／FLUSH、暂停预填保留、填充节奏与 TCP 回压；Android worker 拉取核心发送步骤，串行执行平台开始／交付／停止。 |
-| 麦克风 | Kotlin 保留 AudioRecord／timestamp／音效会话与重启取消。Rust 持有分帧、采集时钟、回声引用、统计、编码／RTP／加密／UDP socket；Speex C 直接处理原生缓冲。无 Kotlin 数据处理或 Java 发送回退。 |
-| 有线 | Kotlin 保留 USB 接口认领、VPN 与生命周期。Rust 引擎负责 usbdevfs 同步 bulk、NTB16 重组、邻居通告修补与 tun 转发。引擎启动失败时释放 USB 和 tun，并向连接流程报告错误。 |
-
-## 7. 分阶段与验收
-
-以下是已完成源码迁移时使用的阶段与验收目标：阶段 1 经 PR #94、阶段 2–6 经 PR #97 合入。表中目标不代表每项已在所有硬件／版本通过；当前状态见[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)。小米 8 台架对照与实车验收分别记录，不能互相替代。
-
-| 阶段 | 内容 | 验收 |
-| --- | --- | --- |
-| 0 | 基线：60 fps 会话 + 音乐，记录各线程与整进程 CPU、每包接收耗时、恢复次数 | 两轮可复现的数字 |
-| 1 | 接收与开封：视频、UDP 音频、缓冲音乐；池化包句柄，解码器从包直接拷入输入缓冲 | 接收线程每包 CPU 下降；包无泄漏（`pooled` 稳定）；无新增恢复、欠载 |
-| 2 | 音频解码与 PCM 处理（libopus、LPCM、PCM 步骤；AAC 输出经直接缓冲） | 与 Kotlin 实现同一黄金向量；Siri 走原生 Opus；导航衰减、通话路由、焦点不变 |
-| 3 | 视频解码循环：NDK `AMediaCodec` 异步模式，回调只排队、专用喂帧线程调用编解码器；Rust 内节拍、关键帧门控与背压恢复 | `MediaCodec_loop` 与解码线程 CPU 下降；首帧、恢复、Surface 切换与停放行为不变 |
-| 4 | 音频输出：AAudio（按 usage 路由的音乐与导航），通话、Siri 与旧式流类型保留 `AudioTrack`；焦点压低音量改为 PCM 增益，时钟微调改为 Rust 重采样 | 实车各声道路由、焦点、欠载不变 |
-| 5 | 麦克风发送：libopus 编码、RTP、封装、`sendto` 一次调用；采集仍是 `AudioRecord`（车机麦克风策略与平台音效挂在它的会话上），Speex 回声消除仍是原 C 库 | Siri 与通话实车可用；同输入下上行包与 Kotlin 逐字节一致 |
-| 6 | 有线 NCM ↔ tun：usbdevfs 同步 bulk、NTB16 重组与重同步、邻居通告修补、流量计数全在 Rust | 有线连接、断开、重连实车可用；有线帧率与 CPU 对照 |
-
-阶段 0 / 1 结果（小米 8，Android 15，请求 60 fps，两路视频合计约 57 个接收消息/秒，并播放音乐；A/B/A/B 各 300 秒，2026-11-11）。两路均值约为 22 和 35，日志没有流 ID，不把合计值写成主屏帧率：
-
-| 指标 | 基线 A1 / A2 | 阶段 1 B1 / B2 |
-| --- | --- | --- |
-| 整进程 CPU（一个核） | 50.7% / 50.8% | 49.7% / 50.2% |
-| 视频接收线程 | 3.55% / 3.75%，每帧 633 / 666 µs | 3.21% / 3.26%，每帧 571 / 578 µs |
-| 音乐接收线程 | 0.61% / 0.62%，每包 132 µs | 0.34% / 0.34%，每包 73 / 72 µs |
-| 未释放的包（`pooled` 峰值） | — | 8 |
-
-接收线程每帧 / 每包 CPU 分别降约 11% 与 45%；整进程只降约 0.8 个点，在噪声范围内。
-
-阶段 2–5 结果（同一台架与流程，2026-11-12）：
-
-| 指标 | 基线 A | 阶段 1–3（C1 / C2） | 阶段 1–5（D1 / D2） |
-| --- | --- | --- | --- |
-| 整进程 CPU | 50.7% / 50.8% | 40.7% / 40.5% | 41.3% / 41.6% |
-| `MediaCodec_loop` | 16.3% / 16.2% | 9.4% / 9.2% | 9.3% / 9.3% |
-| 视频解码（Kotlin worker → Rust 喂帧线程 + NDK 回调线程） | 9.0% / 8.9% | 0.4% + 2.0% + 2.2% | 0.4% + 2.0% + 2.2–2.4% |
-| `carplay-audio` | 6.6% / 6.5% | 7.2% / 7.1% | 7.4% / 7.4% |
-
-包含原生视频解码循环的 C 版本比 A 基线低约 10.16 个百分点（20.0%）；主要线程下降与视频循环变化相符，但这不是单一改动的隔离实验。D 版本约为 41.45%，比 C 均值高约 0.87 个百分点，没有测出 AAudio 带来的 CPU 改善。台架日志观察到 AAudio 使用 AudioStreamTrack，尚不能推断 753 车机的 MMAP 能力或实际延迟。台架 GC 线程 CPU 接近计数精度下限，没有测得明确的 GC 收益。当前验收边界见[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)。
-
-测量方法：接收线程 CPU 取 `/proc/<pid>/task/*/stat` 的 utime/stime，会话日志里的 `Receive:` 心跳行给出每包读、处理与解密耗时；A/B 为同一流程构建的两个 release 车测包交替安装，脚本与原始结果放在本地工作区，结论回填到本节或平台笔记。
 
 ## 8. 新代码放在哪
 
@@ -485,5 +246,5 @@ Kotlin 唯一持有完整暂存失败与恢复待办标记，并负责菜单可�
 
 - 按包、按帧执行的核心逻辑放进 `carplay-core`，OS I/O 留在 `carplay-android`，在 Kotlin 侧只暴露句柄与配置；不要在接收或渲染循环里新建 `ByteArray`。
 - 核心选型、回退、路由和恢复决策放在对应 Rust owner；平台焦点请求、SDK 调用和设置存储保留 Kotlin 适配层。改动时同步其调用方与测试，不新增第二份核心状态。
-- 新的 JNI 入口放在 `native/android/src/platform/` 下对应 owner 的领域模块，调用 `carplay_core` 的具名契约，按[可移植性不变量](#rust-核心可移植性不变量)收敛；共享 JVM／NDK 设施仍留在该 `platform`。每个入口检查参数边界后才触碰内存；Rust 侧不 `panic` 跨越 FFI（发布配置为 abort），错误以返回码或既有异常契约交给 Kotlin。
+- 新的 JNI 入口放在 `native/android/src/platform/` 下对应 owner 的领域模块，调用 `carplay_core` 的具名契约，按[可移植性不变量](architecture/rust-core.md#rust-核心可移植性不变量)收敛；共享 JVM／NDK 设施仍留在该 `platform`。每个入口检查参数边界后才触碰内存；Rust 侧不 `panic` 跨越 FFI（发布配置为 abort），错误以返回码或既有异常契约交给 Kotlin。
 - 新的车机接口或属性先登记到平台笔记，再使用。

@@ -6,7 +6,7 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 ## 使用说明（车主与安装者）
 
 - [车主使用说明](USER-GUIDE.zh-CN.md) — 当前 CoPlay 的连接、日常设置、排错与升级。
-- [功能与使用说明](FEATURES.zh-CN.md) — 继承自 DiPlay 的 ECARX 功能、各地图在仪表上的差异及带版本的实车截图。
+- [功能与使用说明](FEATURES.zh-CN.md) — 继承自 DiPlay 的 ECARX 功能、各地图在仪表上的差异及带版本的实车截图；操作正文分在 [features/](features/) 的连接、仪表导航、音频、语音、显示与诊断六册。
 - [Install and connect](INSTALL.md) — 英文安装与首次连接指南。
 - [Built-in car hotspot setup](CONNECTION_SETUP.md) — 车机热点连接方式。
 - [Existing Wi-Fi / Same LAN](EXISTING_WIFI.md) — 现有 Wi-Fi 同网段连接。
@@ -17,10 +17,11 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 ## 开发与构建
 
 - [车机首页设计](../DESIGN.md) — 当前浅色与深色实图、布局、文字层级、车型素材和截图验证入口。
-- [技术架构](ARCHITECTURE.zh-CN.md) — 当前模块、会话数据流、Rust 核心与 Kotlin 平台适配边界及代码归属。
-- [可执行的架构规则](ARCHITECTURE.zh-CN.md#可执行的架构规则) — 本地检查命令、CI 门禁和各条规则的适用范围。
+- [技术架构](ARCHITECTURE.zh-CN.md) — 当前模块、会话数据流、Rust 核心与 Kotlin 平台适配边界及代码归属；详细分册见 [Rust 核心与平台约束](architecture/rust-core.md)、[各路径实现](architecture/ownership.md)、[架构规则](architecture/rules.md)、[LIVI 参考](architecture/livi.md) 与[迁移历史](architecture/history.md)。
+- [可执行的架构规则](architecture/rules.md) — 本地检查命令、CI 门禁和各条规则的适用范围。
 - [代码决策记录](DECISIONS.zh-CN.md) — 注释清理后保留的“为什么”决策索引，按 App／连接／媒体／原生构建分册。
 - [开发 Cookbook](COOKBOOK.zh-CN.md) — 需求/方案与可重复工程操作的分目录维护入口。
+- [踩坑记录](pitfalls/README.md) — 已经踩过的坑：现象、触发条件、根因、避坑做法与证据。
 - [Rust 核心验收矩阵](RUST_CORE_REMAINING.zh-CN.md) — 当前已验证范围与剩余待验项；已关闭的 issue 不作为当前待办清单。
 - [协议样本与黄金向量](PROTOCOL_VECTORS.zh-CN.md) — 样本来源、独立预期、测试入口和外部证据缺口。
 - [领克 01 / ECARX 753 平台笔记](ECARX_753_PLATFORM_NOTES.zh-CN.md) — 厂商接口、固件行为、权限、验证矩阵与证据索引，长期维护；新接口先登记再使用。
@@ -79,5 +80,7 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 ## 文档维护
 
 当前行为写入对应功能说明，职责归属写入架构，验收结论写入矩阵；不要将已完成的任务方案继续列为待办。一次性方案、交接、原始日志和机器路径留在本地工作区，仓库只保留可公开复核的摘要与必要素材。
+
+大型主题按分册维护，索引保留在原路径：功能正文在 [features/](features/)，架构细节在 [architecture/](architecture/)；踩坑经验在 [pitfalls/](pitfalls/)，需求与 recipe 在 [cookbook/](cookbook/)。新分册在对应索引登记，不另建第二份总索引。
 
 删除过时文档时同步处理入站链接；已有有效基准、导航决策依据和第三方许可不因日期较早而删除。历史发布说明保留版本标记，当前发行以 Release 为准。说明书中的界面基线与源码版本、被测包、公开发行版本分别标注。

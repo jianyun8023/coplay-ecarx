@@ -84,7 +84,7 @@ or a simulated microphone grant does not establish support on this head unit.
 `testImplementation`. Gradle resolves the agent path and tracks it as a test input; no local
 init script or dynamic agent attachment is required on JDK 21.
 
-Run the complete unit-test, lint and debug-build command in [AGENTS.md](../AGENTS.md).
+Run the complete unit-test, lint and debug-build command from [BUILD.md](BUILD.md#mise-tasks).
 The USB permission command tests need a POSIX shell: `sh` on Linux/macOS, or Git for Windows.
 On Windows the tests find the standard `%ProgramFiles%/Git/bin/sh.exe` installation automatically;
 set `DIPLAY_TEST_SHELL` to the executable path for a custom installation.

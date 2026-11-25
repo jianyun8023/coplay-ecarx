@@ -3,6 +3,9 @@
 Use this procedure to build the CoPlay app for an Android head unit.
 Run the commands from the repository root, where `gradlew` and `settings.gradle.kts` are located.
 
+> Platform signing, `.env`, the car-test APK and MFi identity are specific to this port and live in the
+> repository-root [`BUILD.md`](../BUILD.md). This page owns the general toolchain, mise tasks and CI.
+
 ## Select the application
 
 This repository contains several Android applications.
