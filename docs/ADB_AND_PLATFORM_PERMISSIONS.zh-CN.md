@@ -134,7 +134,7 @@ PR [#23](https://github.com/jianyun8023/diplay-ecarx/pull/23) 提交后，已从
 | 使用情况访问 | `PACKAGE_USAGE_STATS` 已授予，功能访问仍显示未授予 | 当前检查依赖 `GET_USAGE_STATS` AppOp 为 `MODE_ALLOWED`；Manifest 授予不能替代该检查 |
 | 无障碍与方向盘服务 | USB／方向盘无障碍授权显示未授予，方向盘服务未连接 | 仍须启用并确认实际绑定；用户不确定是否执行过启用，尚不能认定启用操作失败 |
 | 悬浮窗 | `SYSTEM_ALERT_WINDOW` 与功能访问均已授予 | 此次可确认悬浮窗访问检查通过 |
-| 存储 | `READ_EXTERNAL_STORAGE`、`WRITE_EXTERNAL_STORAGE` 未授予 | 与五项平台权限分开处理，按具体文件功能使用系统授权或文件选择器，不引入 ADB |
+| 存储 | `READ_EXTERNAL_STORAGE`、`WRITE_EXTERNAL_STORAGE` 未授予 | 与五项平台权限分开处理，按具体文件功能使用系统授权或文件选择器，不引入 ADB。`READ_EXTERNAL_STORAGE` 已从 Manifest 移除（无读取公共存储的代码路径）；`WRITE_EXTERNAL_STORAGE` 仅保留 `maxSdkVersion=28`，API 29 以上走 `MediaStore` 插入 |
 | 较新 Android 权限 | `ACCESS_LOCAL_NETWORK`、`BLUETOOTH_CONNECT`、前台服务细分权限、`NEARBY_WIFI_DEVICES`、`POST_NOTIFICATIONS` 等显示系统未提供 | 符合本车 Android 9 范围，不作为缺权故障补授 |
 
 下一步使用应用现有入口验证：连接设置中的“设置 USB 与地图权限”，以及方向盘服务中的“启用方向盘按键服务”；随后回到权限检查点击“刷新”。若明确执行后仍未通过，记录页面提示并导出诊断报告，检查授权操作的 `verified`／`failed` 和方向盘服务绑定结果。权限检查页面本身只读，不会因打开或刷新自动启用功能。
