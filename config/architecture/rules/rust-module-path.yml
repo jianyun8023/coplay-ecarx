@@ -11,6 +11,9 @@ rule:
     - inside: { kind: attribute, stopBy: end }
     # Macro bodies are unexpanded token trees. Anchor on the `[, path =` token shape so an ordinary
     # `let path` inside a macro stays valid while #[path] / cfg_attr(..., path=) are still caught.
+    # Known limit: a comment between `path` and `=` in a macro body (e.g. `#[path /*c*/ = "x"]`)
+    # breaks node adjacency; core is covered by core-macro-definition, Android/platform-smoke rely
+    # on this rule and on review. Do not relax `precedes` - that would flag `foo(a, path)`.
     - all:
         - inside: { kind: macro_definition, stopBy: end }
         - follows: { regex: '^(\[|,)$' }
