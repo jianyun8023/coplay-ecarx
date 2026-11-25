@@ -1,0 +1,99 @@
+本记录对应 2026-11-25、`coplay` 分支上的 C1 media 准备阶段。**本轮完成 P-M1 → P-M5；P-M6–P-M12 未开始，不是完整 media 准备验收，也不是 C1 PASS。** 按任务允许的分批交付方式停在 P-M5 绿树，没有把后续批次认定为技术阻塞。
+
+实现仍在单 crate `native/`（`carplay-media`）。没有移动目录、修改 manifest/锁文件或 `config/portability/*`；没有执行 git 写命令、cargo fmt 或 rustfmt。原有 `docs/TESTING.md` 的 3 行新增、1 行删除保持原样。
+
+执行前读取了执行计划第 2.2、4、5、10 节、`native/tests/contract_transport.rs`、媒体指南及架构可移植性不变量。公开面按实际平台调用核对，未批量开放私有状态或容器。新的外部测试只通过 `carplay_media::...` 调用，无源码引入、JNI 或 OS 适配依赖。
+
+下表沿用 `C = native/src`、`P = native/src/platform`；`T = native/tests/contract_media.rs`，`R = 本记录`。路径预算保守地把共享测试和本记录计入每批。
+
+| 批次 | 实际改动路径 | 路径数 |
+| --- | --- | ---: |
+| P-M1 | C/media/packet.rs、C/media/stats.rs、P/media/packet.rs、P/media/receiver.rs、T、R | 6 |
+| P-M2 | C/media/audio/queue.rs、C/media/audio/route.rs、P/media/queue.rs、P/media/route.rs、T、R | 6 |
+| P-M3a | C/media/audio/buffered.rs、C/media/audio/buffered_state.rs、P/media/buffered.rs、T、R | 5 |
+| P-M3b | C/media/audio/buffered_state.rs、C/media/audio/buffered_state/engine.rs、P/media/buffered.rs、T、R | 5 |
+| P-M4 | C/media/audio/uplink.rs、P/media/uplink.rs、T、R | 4 |
+| P-M5 | C/media/audio/mod.rs、C/media/audio/packetizer.rs、C/media/audio/queue.rs、P/media/packetizer.rs、T、R | 6 |
+
+P-M3 拆成 BufferedAudio 与 Engine 两个独立绿树子批：前者管理音频队列/在途引用和 feed generation，后者管理跨会话替换屏障。P-M5 必须开放父模块 `audio::packetizer` 才能从 crate 外消费；末次公开面复核同时把只由核心调用的 `AudioPacket::share` 收回 crate-private，计入该批路径预算。P-M1 的 `media/mod.rs`、平台 stats，以及 P-M2/P-M4 的父模块已满足可达性，复核后未改动。
+
+| 批次 | 新公开契约与用途 | 保持私有的内容 |
+| --- | --- | --- |
+| P-M1 | `PacketWriter`、`Pool::writer`、writer 的 `as_mut_ptr/capacity/finish/recycle`：有界初始化及提交；`PacketHandle::{from_ptr,as_ptr}`、`Packet::into_handle`、`retain/release/size/bytes`：显式引用与宿主地址往返；`VideoInputSnapshot`、`VideoInputStats::take`：具名窗口计数。已有 `Clock/ReceiveStats` 纳入外部验证。 | Packet 数据/引用计数/池容器；writer 底层字段；时钟读取仍由平台实现。PacketHandle 的元组字段暂留 crate-private，后续 owner 接线完成前不扩大可见性。 |
+| P-M2 | `AudioPacket::{from_handle,into_handle}`：转移已持有的引用；`QueueState::{should_wait,poll}` 与 `QueueOwner::lock`：宿主持同一 guard 等待/出队；`QueueNotification/QueueEvent/QueueStats/QueuePush`：通知、事件、统计及入队结果；`QueueOwner::{with_notify,event,report_stats,size,pending_frames,arrived_frame_ns,close}`：平台消费能力。`AudioRoute::{feedback_entry,set_queue,close,retire,feedback}`、`FeedbackEntry/Feedback`：回复、诊断和路由生命周期；`AudioEncoding/AudioFormat/negotiated_format`：具名格式协商。 | QueueState、AudioRoute 的状态字段和容器；Condvar 留平台。`share` 不对外开放。既有 SETUP 调用的数组适配 `format_bits` 仍为 crate-private。 |
+| P-M3a | `ControlPlan/control_plan`：具名控制动作；`FrameLength/frame_length/OpenedFrame/open_packet`：帧界限及原地认证解密；`anchor_reply/feedback_reply`：协议回复。`BufferedAudio` 的 `new/control/is_closed/queued_seconds/accepts/full/push/next/commit/close` 与 `Control/ControlSnapshot/FeedPlan`：有界接收、控制、在途 packet 计划及 generation 提交。 | queue/fed、字节预算、锚点、generation 字段；内部 set_rate/flush/position 及恢复算法。 |
+| P-M3b | `engine::{Engine,Eligibility,Operation,Action,Barrier,EngineStep}`、`Engine::step`：替换、取消、完成和清理的具名事实/效果。 | 无 Java 对象进入核心；身份事实由宿主提供。数字状态/operation/flags 校验及数组编码全部留平台。 |
+| P-M4 | `StandaloneEncoder::{create,encode}`：宿主保存的 opaque 核心对象；`OPUS_FRAME_SAMPLES/OPUS_PACKET_BYTES`：960 样本、1275 字节约束；`Uplink::{new,nonce,send}`、`DatagramSink`：核心发送及同步平台 I/O 能力；`RecoverySnapshot/RecoveryEvent/RecoveryAction/capture_recovery`：独立恢复预算、事件和提交结果。 | `VoiceEncoder` 及其 Opus 指针、create/encode/reset/drop；48 kHz 常量；编码器状态、媒体缓冲和发送计数。`UplinkConfigHandoff` 尚待 P-M6 平台调用方收敛。 |
+| P-M5 | `packetizer::PacketPlan/plan`：捕获样本、RTP 时钟/步进和 PCM 字节数；`PacketCounters/advance`：具名计数快照及显式提交；`opus_clock/frame_millis`：现有协商/MTU 校准。已有 `uplink::seal` 经公开契约复核。 | 编码/加密内部状态；仅核心调用的 bitrate、microphone_frame_millis 等不额外开放。 |
+
+P-M4 的 `VoiceEncoder` 是两个编码入口共用的唯一 Opus encoder 指针 owner。设置保留 48 kHz、mono、960 samples、VoIP、complexity 5、voice signal；codec 负返回先 reset 再返回 -1，短输入不推进 codec。Uplink 的 PCM/packet Vec 和 standalone JNI 的输入/样本 Vec 保持原有分配、转换方式；新增 Box 只用于 standalone 创建时保存核心对象。JNI 零句柄返回和销毁零值 no-op 保留，正常句柄仍由原有宿主同步协议销毁一次。平台生产代码与 tests 的 `libopus_sys` 引用均为零。
+
+T 的模块与覆盖如下，过滤器 `media::` 实际执行 22 项：
+
+| 外部测试模块 | 项数 | 覆盖 |
+| --- | ---: | --- |
+| media::packet | 3 | 初始化前缀、截断、地址往返、retain/最后 release、缓冲复用、零长度/零句柄、复用大缓冲仍不可越过本次 writer 边界。 |
+| media::stats | 2 | RTP 回绕/缺包/迟包、延迟报告回调、解密指标；具名 video 窗口清空且保留 arrival 历史。 |
+| media::audio::queue | 3 | 解锁后通知、出队所有权、关闭后的拒收和释放；队列满事件、统计发布失败不清零；持续 backlog 恢复、RTP 回绕与 arrival 反馈。 |
+| media::audio::route | 3 | detach 恢复、retire 永久拒收、wiretap 回调；具名反馈与回复占位；codec 优先级和独立 RTP clock。 |
+| media::audio::buffered | 4 | 完整 i64 控制时间戳、回复结构；帧长/原地解密/认证失败；重入 FLUSH/close 拒绝旧 commit 且在途引用有效；pause 恢复 preload 与 feed 提前量。 |
+| media::audio::buffered_engine | 2 | 取消与 stale finish 的屏障保护、旧会话资格退役、失败关闭后的 cleanup 条件、被拒 preflight 仍可清理已完成屏障。 |
+| media::audio::uplink | 3 | standalone 固定帧契约、短输入不推进；无效 key 不打开 I/O、失败发送先消耗 nonce、替换保留 nonce/重置 RTP；恢复预算和时钟回绕。 |
+| media::audio::packetizer | 2 | PacketPlan/MTU/clock 优先级和整型回绕；黄金 seal datagram、显式计数提交及 sequence/timestamp/nonce 回绕。 |
+
+核心同文件 tests 保留 PCM seal 黄金字节和 50 帧 Opus 回解能量验证；新增四种 bitrate 的 standalone/Uplink 编码字节一致性、解密后回解 960 samples、真实 libopus 错误 reset 与短输入不 reset。没有在外部契约测试或平台测试放置 Opus decode。
+
+平台 tests 继续调用真实 JNI encoder 入口，验证合法/非法 PCM 和输出长度、零句柄、坏 bitrate、读/写异常清理、失败写入已经消耗 codec 帧。新增 Engine 边界非法 token/flags 测试和 packetizer JNI 发布测试，后者验证状态读取失败、输出分配失败、写入 pending exception、坏 key 均不推进计数；成功发布保持黄金字节且提交计数。Linux receiver tests 本机未运行。
+
+每批使用以下六项门禁；build 通过 mise 使用同一 manifest：
+
+```sh
+mise exec -- cargo test --lib --manifest-path native/Cargo.toml media::
+mise exec -- cargo test --manifest-path native/Cargo.toml --test contract_media media::
+mise exec -- cargo build --manifest-path native/Cargo.toml
+mise run architecture
+mise run portability
+git diff --check
+```
+
+| 批次 | media:: lib 测试 | 外部契约累计 | build | architecture | portability | diff --check |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| P-M1 | 149 通过 | 5 通过 | 通过 | 通过 | 通过 | 通过 |
+| P-M2 | 149 通过 | 11 通过 | 通过 | 通过 | 通过 | 通过 |
+| P-M3a | 149 通过 | 15 通过 | 通过 | 通过 | 通过 | 通过 |
+| P-M3b | 150 通过 | 17 通过 | 通过 | 通过 | 通过 | 通过 |
+| P-M4 | 152 通过 | 20 通过 | 通过 | 通过 | 通过 | 通过 |
+| P-M5（含末次公开面复核） | 153 通过 | 22 通过 | 通过 | 通过 | 通过 | 通过 |
+
+`media::` lib 过滤包含当前 macOS 激活的 `platform::media::` tests。architecture 每次均通过 10 组规则 fixture、路径 fixture 和 source scan；portability 每次为 JNI/cfg debt 0、allowlist 0。既有 macOS 未激活目标代码的 dead_code warnings 仍存在，没有把 warning 静默处理。P-M4 新 JNI 夹具第一次编译因 `Vec<i32>`/`Vec<u8>` 推断不符失败；显式 `0u8` 后重跑通过。
+
+| 批次 | 额外 shared JVM 定向测试（均通过） |
+| --- | --- |
+| P-M2 | AudioRouteFeedbackEntryTest、FeedbackPositionMonitorTest |
+| P-M3a | BufferedAudioHostContractTest、BufferedAudioReplyContractTest、BufferedPolicyReferenceTest |
+| P-M3b | BufferedEngineCoreTest、BufferedEngineOwnershipTest |
+| P-M4 | SoftwareOpusEncoderTest、OpusEncoderSupportTest、MicrophoneNoAudioRestartTest、MicrophoneEncoderAttachmentTest |
+| P-M5 | MicrophonePacketizerTest、MicrophonePacketizerGoldenTest、MicrophoneNativeContractTest |
+
+JVM 命令格式为 `mise run gradle :shared:testDebugUnitTest --tests '*类名' ...`。相关构建成功日志及 Rust 验证日志保存在本机 `/tmp/coplay-c1-media.CabGI9/`；临时日志不作为可移植构建输入。
+
+最终验证：
+
+- `mise exec -- cargo test --lib --manifest-path native/Cargo.toml`：**410 passed，0 failed**。
+- `mise run native`：ARM64/API 28 release 构建通过；**598 Java JNI exports + JNI_OnLoad**；与既有 `config/portability/android-jni-baseline.txt` 完全匹配，未修改基线。
+- 产物 `.native/rust-android/arm64-v8a/libcarplay_media.so` 的 SHA-256：`98ab969052ee4d9cc85139f1020a721fcea986ce6c59247c36ebbc4956ff1fd5`。
+- Android receiver 分支由本次 ARM64 构建编译；本机 Docker daemon 不可用、没有已配置 Orb Linux 实例，因此没有 Linux receiver/NCM 运行证据。未运行设备、NDK vpipe 运行验证、ARMv7 或 x86_64。
+
+剩余批次保持原顺序，均未实施：
+
+| 下一批 | 剩余契约与本轮未完成原因 |
+| --- | --- |
+| P-M6 | Capture/SharedReference、18 槽捕获统计和 echo capture-clock 状态仍需具名化；Speex 与 Java 引用必须各自保持私有。留作下一独立 owner 批。 |
+| P-M7 | AAudio PCM/flush/resample 与 clock-trim 校准的窄接口尚未收敛；须在 P-M6 后执行。 |
+| P-M8 | AAC/renderer 的 FeedPlan/DecodePlan/InputPump、回调借用和私有 decoder 尚未收敛；平台 renderer 仍有旧 PacketHandle 构造访问。 |
+| P-M9 | scheduler/routing/health/output-lease 的具名效果与位转换尚未收敛。 |
+| P-M10 | video codec/flow/pacing 的配置和时序快照尚未收敛。 |
+| P-M11 | selection configuration 状态、flags 与 round result 尚未具名化。 |
+| P-M12 | audio/video receiver、codec plan/commit、通用 Route 和 vpipe 接口尚未收敛；平台 vpipe 仍有旧 PacketHandle 构造访问。 |
+
+上述后续工作未按机械 `pub` 替换处理。当前仍有 crate-private 过渡调用，尚不能宣称媒体平台调用方已全部具备拆 crate 条件；当前单 crate 全量测试和 Android 编译也不能替代未来独立 core 依赖闭包与目标运行验收。

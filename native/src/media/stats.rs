@@ -331,15 +331,15 @@ pub struct VideoInputStats {
 
 /// One reporting window; gap and touch durations are nanoseconds.
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct VideoInputSnapshot {
-    pub(crate) received: i64,
-    pub(crate) bytes: i64,
-    pub(crate) active_max_gap: i64,
-    pub(crate) idle_gaps: i64,
-    pub(crate) idle_max_gap: i64,
-    pub(crate) touch_samples: i64,
-    pub(crate) touch_total_ns: i64,
-    pub(crate) touch_max_ns: i64,
+pub struct VideoInputSnapshot {
+    pub received: i64,
+    pub bytes: i64,
+    pub active_max_gap: i64,
+    pub idle_gaps: i64,
+    pub idle_max_gap: i64,
+    pub touch_samples: i64,
+    pub touch_total_ns: i64,
+    pub touch_max_ns: i64,
 }
 
 impl VideoInputStats {
@@ -363,7 +363,7 @@ impl VideoInputStats {
         }
     }
 
-    pub(crate) fn take(&mut self) -> VideoInputSnapshot {
+    pub fn take(&mut self) -> VideoInputSnapshot {
         std::mem::take(&mut self.snapshot)
     }
 }

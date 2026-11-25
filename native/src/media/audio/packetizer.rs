@@ -1,23 +1,32 @@
 //! The SDK DatagramSocket path shares the native sender's wire seal, clock and frame calibration.
-pub(crate) fn plan(opus: bool, rate: i32, channels: i32, millis: i32, clock: i32) -> [i32; 4] {
+/// Capture and RTP clocks can differ for Opus; byte counts retain the negotiated channel count.
+#[derive(Debug, PartialEq, Eq)]
+pub struct PacketPlan {
+    pub capture_samples: i32,
+    pub rtp_clock_rate: i32,
+    pub rtp_samples: i32,
+    pub pcm_bytes: i32,
+}
+
+pub fn plan(opus: bool, rate: i32, channels: i32, millis: i32, clock: i32) -> PacketPlan {
     let samples = if opus {
         960
     } else {
         (rate.wrapping_mul(millis) / 1000).max(1)
     };
-    [
-        samples,
-        if opus { clock } else { rate },
-        if opus {
+    PacketPlan {
+        capture_samples: samples,
+        rtp_clock_rate: if opus { clock } else { rate },
+        rtp_samples: if opus {
             clock.wrapping_mul(20) / 1000
         } else {
             samples
         },
-        samples.wrapping_mul(channels).wrapping_mul(2),
-    ]
+        pcm_bytes: samples.wrapping_mul(channels).wrapping_mul(2),
+    }
 }
 
-pub(crate) fn opus_clock(bits: i64) -> i32 {
+pub fn opus_clock(bits: i64) -> i32 {
     if bits & 0x4000_0000 != 0 {
         48_000
     } else if bits & 0x2000_0000 != 0 {
@@ -29,7 +38,7 @@ pub(crate) fn opus_clock(bits: i64) -> i32 {
     }
 }
 
-pub(crate) fn frame_millis(rate: i32, channels: i32) -> i32 {
+pub fn frame_millis(rate: i32, channels: i32) -> i32 {
     [20, 10, 5]
         .into_iter()
         .find(|millis| {
@@ -74,10 +83,19 @@ pub(crate) fn opus_bitrate(bits: i64) -> i32 {
     }
 }
 
-pub(crate) fn advance(state: &mut [i64; 3], samples: i32) {
-    state[0] = ((state[0] as i32).wrapping_add(1) & 0xffff) as i64;
-    state[1] = (state[1] as i32).wrapping_add(samples) as i64;
-    state[2] = state[2].wrapping_add(1);
+/// A counter snapshot. Retain full host values until advance applies the existing wire widths.
+#[derive(Debug, PartialEq, Eq)]
+pub struct PacketCounters {
+    pub sequence: i64,
+    pub timestamp: i64,
+    pub nonce: i64,
+}
+
+/// Commit only after sealing and publishing a packet successfully.
+pub fn advance(state: &mut PacketCounters, samples: i32) {
+    state.sequence = ((state.sequence as i32).wrapping_add(1) & 0xffff) as i64;
+    state.timestamp = (state.timestamp as i32).wrapping_add(samples) as i64;
+    state.nonce = state.nonce.wrapping_add(1);
 }
 
 #[cfg(test)]
@@ -85,8 +103,24 @@ mod tests {
     use super::*;
     #[test]
     fn capture_calibration_and_counter_wrap_keep_wire_contract() {
-        assert_eq!(plan(true, 48_000, 1, 20, 24_000), [960, 24_000, 480, 1920]);
-        assert_eq!(plan(false, 24_000, 1, 20, 0), [480, 24_000, 480, 960]);
+        assert_eq!(
+            plan(true, 48_000, 1, 20, 24_000),
+            PacketPlan {
+                capture_samples: 960,
+                rtp_clock_rate: 24_000,
+                rtp_samples: 480,
+                pcm_bytes: 1920,
+            }
+        );
+        assert_eq!(
+            plan(false, 24_000, 1, 20, 0),
+            PacketPlan {
+                capture_samples: 480,
+                rtp_clock_rate: 24_000,
+                rtp_samples: 480,
+                pcm_bytes: 960,
+            }
+        );
         assert_eq!(
             [
                 frame_millis(48_000, 1),
@@ -103,8 +137,19 @@ mod tests {
             ],
             [48_000, 24_000, 16_000]
         );
-        let mut state = [65535, i32::MAX as i64, i64::MAX];
+        let mut state = PacketCounters {
+            sequence: 65535,
+            timestamp: i32::MAX as i64,
+            nonce: i64::MAX,
+        };
         advance(&mut state, 1);
-        assert_eq!(state, [0, i32::MIN as i64, i64::MIN]);
+        assert_eq!(
+            state,
+            PacketCounters {
+                sequence: 0,
+                timestamp: i32::MIN as i64,
+                nonce: i64::MIN
+            }
+        );
     }
 }

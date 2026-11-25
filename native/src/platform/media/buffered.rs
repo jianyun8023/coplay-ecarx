@@ -1,9 +1,12 @@
 //! Buffered audio JNI, receiver FD lifetime, waits and clocks; policy stays in the audio owner.
 
-use crate::media::audio::buffered::{anchor_reply, control_plan, feedback_reply};
+use crate::media::audio::buffered::{anchor_reply, control_plan, feedback_reply, ControlPlan};
 #[cfg(any(target_os = "android", target_os = "linux"))]
 use crate::media::audio::buffered::{frame_length, open_packet, OpenedFrame};
-use crate::media::audio::buffered_state::BufferedAudio;
+use crate::media::audio::buffered_state::engine::{
+    Action, Barrier, Eligibility, Engine, EngineStep, Operation,
+};
+use crate::media::audio::buffered_state::{BufferedAudio, Control};
 #[cfg(any(target_os = "android", target_os = "linux"))]
 use crate::media::audio::queue::AudioPacket;
 use crate::media::packet::{self, shared_pool, Packet, PacketHandle};
@@ -117,12 +120,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
             None
         };
         let plan = control_plan(&method, rtp, rate, flush);
-        let words = [
-            plan.action,
-            plan.timestamp.is_some() as i64,
-            plan.timestamp.unwrap_or(0),
-            plan.rate,
-        ];
+        let words = match plan {
+            ControlPlan::Noop => [0, 0, 0, 0],
+            ControlPlan::SetRate { timestamp, rate } => {
+                [1, timestamp.is_some() as i64, timestamp.unwrap_or(0), rate]
+            }
+            ControlPlan::Anchor => [2, 0, 0, 0],
+            ControlPlan::Flush { timestamp } => [3, 1, timestamp, 0],
+        };
         let out = (f.NewLongArray.unwrap())(env, words.len() as jint);
         if out.is_null() {
             return None;
@@ -176,14 +181,18 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
     let owner = owner(handle);
     let step = owner.state.lock().unwrap().next(now_ns);
     owner.changed.notify_all();
-    let Some((packet, sample, start, generation)) = step else {
+    let Some(step) = step else {
         return 0;
     };
-    if !write_longs(env, out, &[sample as i64, start as i64, generation]) {
-        packet::release(packet);
+    if !write_longs(
+        env,
+        out,
+        &[step.sample as i64, step.start as i64, step.generation],
+    ) {
+        packet::release(step.packet);
         return 0;
     }
-    packet.0 as jlong
+    step.packet.as_ptr() as jlong
 }
 
 #[no_mangle]
@@ -218,7 +227,17 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
     let mut state = owner.state.lock().unwrap();
     let timestamp = (has_timestamp != 0).then_some(timestamp as u32);
     let ntp = ((ntp_seconds as i128) << 32) + ntp_fraction as u32 as i128;
-    let snapshot = state.control(op, timestamp, rate, ntp, now_ns);
+    let operation = match op {
+        1 => Control::SetRate {
+            timestamp,
+            rate,
+            ntp,
+        },
+        2 => Control::Flush { timestamp },
+        3 => Control::Feedback,
+        _ => Control::Anchor,
+    };
+    let snapshot = state.control(operation, now_ns);
     write_longs(
         env,
         out,
@@ -375,7 +394,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
                     continue;
                 };
                 let OpenedFrame::Audio { timestamp } = opened else { packet.recycle(); continue; };
-                let frame = AudioPacket { handle: packet.into_handle(), sample: timestamp, arrived_ns: 0 };
+                let frame = AudioPacket::from_handle(packet.into_handle(), timestamp, 0);
                 received_bytes += length.wire as u64;
                 let mut state = owner.state.lock().unwrap();
                 while state.accepts(timestamp) && state.full(frame.size()) {
@@ -416,7 +435,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
     _class: jclass,
     handle: jlong,
 ) -> jint {
-    packet::size(PacketHandle(handle as *mut Packet)) as jint
+    packet::size(PacketHandle::from_ptr(handle as *mut Packet)) as jint
 }
 
 /// A pooled packet holding a copy of `length` bytes of `bytes`, for a Kotlin receiver's packet that
@@ -442,7 +461,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
     }
     // GetByteArrayRegion initialized the requested prefix without a pending exception.
     let packet = writer.finish(length);
-    packet.into_handle().0 as jlong
+    packet.into_handle().as_ptr() as jlong
 }
 
 #[no_mangle]
@@ -450,9 +469,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
     env: *mut JNIEnv,
     _class: jclass,
 ) -> jlongArray {
-    use crate::media::audio::buffered_state::engine::{Engine, ELIGIBLE};
     let f = &**env;
-    let values = [Engine::Idle.encode(), ELIGIBLE];
+    let values = [engine_state(Engine::Idle), 0];
     let result = (f.NewLongArray.unwrap())(env, values.len() as jint);
     if !result.is_null() {
         (f.SetLongArrayRegion.unwrap())(env, result, 0, values.len() as jint, values.as_ptr());
@@ -469,11 +487,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
     eligibility: jlong,
     facts: jint,
 ) -> jlongArray {
-    use crate::media::audio::buffered_state::engine::Engine;
     let f = &**env;
-    let Some(step) =
-        Engine::decode(state).and_then(|state| state.step(operation, eligibility, facts))
-    else {
+    let Some(step) = engine_step(state, operation, eligibility, facts) else {
         let class = (f.FindClass.unwrap())(env, c"java/lang/IllegalArgumentException".as_ptr());
         if !class.is_null() {
             (f.ThrowNew.unwrap())(env, class, c"Invalid buffered engine value".as_ptr());
@@ -481,10 +496,18 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
         return std::ptr::null_mut();
     };
     let values = [
-        step.state.encode(),
-        step.action as i64,
-        step.barrier,
-        step.old_eligibility,
+        engine_state(step.state),
+        i64::from(step.action != Action::None),
+        match step.barrier {
+            Barrier::Unchanged => 0,
+            Barrier::Clear => 1,
+            Barrier::RetirementOnly => 2,
+        },
+        match step.old_eligibility {
+            None => -1,
+            Some(Eligibility::Eligible) => 0,
+            Some(Eligibility::Retired) => 1,
+        },
     ];
     let result = (f.NewLongArray.unwrap())(env, values.len() as jint);
     if !result.is_null() {
@@ -493,11 +516,96 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
     result
 }
 
+fn engine_state(state: Engine) -> i64 {
+    match state {
+        Engine::Idle => 0,
+        Engine::Installing => 1,
+        Engine::Cancelled => 2,
+        Engine::Retiring => 3,
+    }
+}
+
+/// Validate opaque host values once before passing named facts to the core.
+fn engine_step(state: i64, operation: i32, eligibility: i64, facts: i32) -> Option<EngineStep> {
+    let state = match state {
+        0 => Engine::Idle,
+        1 => Engine::Installing,
+        2 => Engine::Cancelled,
+        3 => Engine::Retiring,
+        _ => return None,
+    };
+    let eligibility = match eligibility {
+        0 => Eligibility::Eligible,
+        1 => Eligibility::Retired,
+        _ => return None,
+    };
+    let mask = match operation {
+        0 | 2 | 4 => 7,
+        1 | 3 => 31,
+        _ => return None,
+    };
+    if facts & !mask != 0 {
+        return None;
+    }
+    let operation = match operation {
+        0 => Operation::Preflight {
+            closed: facts & 1 != 0,
+            has_retiring_stream: facts & 2 != 0,
+            cleanup_complete: facts & 4 != 0,
+        },
+        1 => Operation::Begin {
+            closed: facts & 1 != 0,
+            has_retiring_stream: facts & 2 != 0,
+            cleanup_complete: facts & 4 != 0,
+            has_previous_owner: facts & 8 != 0,
+            same_owner_session: facts & 16 != 0,
+        },
+        2 => Operation::Cancel {
+            matches_transition_session: facts & 1 != 0,
+            has_candidate: facts & 2 != 0,
+            has_registered_stream: facts & 4 != 0,
+        },
+        3 => Operation::Finish {
+            close_returned_normally: facts & 1 != 0,
+            has_retiring_stream: facts & 2 != 0,
+            cleanup_complete: facts & 4 != 0,
+            same_transition: facts & 8 != 0,
+            closed: facts & 16 != 0,
+        },
+        4 => Operation::Cleanup {
+            same_transition: facts & 1 != 0,
+            has_retiring_stream: facts & 2 != 0,
+            cleanup_complete: facts & 4 != 0,
+        },
+        _ => return None,
+    };
+    Some(state.step(operation, eligibility))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::mpsc;
     use std::time::Duration;
+
+    #[test]
+    fn engine_boundary_rejects_invalid_tokens_flags_and_preserves_numeric_rows() {
+        for state in [i64::MIN, -1, 4, i64::MAX] {
+            assert!(engine_step(state, 0, 0, 0).is_none());
+        }
+        for (operation, eligibility, facts) in
+            [(0, 2, 0), (9, 0, 0), (0, 0, 8), (1, 0, 32), (2, 0, -1)]
+        {
+            assert!(engine_step(0, operation, eligibility, facts).is_none());
+        }
+        let begin = engine_step(0, 1, 0, 8).unwrap();
+        assert_eq!(engine_state(begin.state), 1);
+        assert_eq!(begin.action, Action::Accept);
+        assert_eq!(begin.old_eligibility, Some(Eligibility::Retired));
+        let cancel = engine_step(1, 2, 0, 3).unwrap();
+        assert_eq!(engine_state(cancel.state), 2);
+        assert_eq!(cancel.action, Action::CloseCandidate);
+    }
 
     #[test]
     fn destroy_wakes_a_retained_receiver_waiting_for_capacity_or_pacing() {

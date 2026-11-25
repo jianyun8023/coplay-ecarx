@@ -7,7 +7,7 @@ pub mod buffered_state;
 pub(crate) mod capture;
 pub mod clock_trim;
 pub(crate) mod echo;
-pub(crate) mod packetizer;
+pub mod packetizer;
 pub mod pcm;
 pub mod queue;
 pub(crate) mod receiver;

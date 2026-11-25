@@ -64,9 +64,21 @@ pub(crate) fn math_round(value: f64) -> i64 {
     }
 }
 
-pub(crate) struct FeedbackEntry {
-    pub(crate) value: Value,
-    pub(crate) anchored: bool,
+pub struct FeedbackEntry {
+    pub value: Value,
+    pub anchored: bool,
+}
+
+/// Receive-clock diagnostics for one report, with durations in milliseconds.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Feedback {
+    pub received: u32,
+    pub ahead_ms: i64,
+    pub overrun: bool,
+    pub max_ahead_ms: i64,
+    pub overrun_samples: i64,
+    pub overrun_span_ms: i64,
+    pub receive_age_ms: i64,
 }
 
 pub enum Delivery {
@@ -157,12 +169,7 @@ impl AudioRoute {
     }
 
     /// Assemble the core reply before the platform restores the original connection/NTP objects.
-    pub(crate) fn feedback_entry(
-        &self,
-        stream_type: i32,
-        now: i64,
-        latency_ms: i32,
-    ) -> FeedbackEntry {
+    pub fn feedback_entry(&self, stream_type: i32, now: i64, latency_ms: i32) -> FeedbackEntry {
         let mut fields = vec![
             ("type".encode_utf16().collect(), Value::Int32(stream_type)),
             (
@@ -191,14 +198,14 @@ impl AudioRoute {
         }
     }
 
-    pub(crate) fn set_queue(&self, target: Option<Arc<QueueOwner>>) {
+    pub fn set_queue(&self, target: Option<Arc<QueueOwner>>) {
         let mut state = self.state.lock().unwrap();
         if !state.closed && self.direct {
             state.target = target;
         }
     }
 
-    pub(crate) fn close(&self) {
+    pub fn close(&self) {
         let mut state = self.state.lock().unwrap();
         state.closed = true;
         state.target = None;
@@ -207,13 +214,13 @@ impl AudioRoute {
     /// Permanently retires a replaced route. Unlike `set_queue(None)` (a recoverable detach whose
     /// packets still fall back to the Kotlin sink for a renderer recovery), a retired receiver drops
     /// every later packet, so an old session's still-open stream cannot deliver into a new output.
-    pub(crate) fn retire(&self) {
+    pub fn retire(&self) {
         let mut state = self.state.lock().unwrap();
         state.retired = true;
         state.target = None;
     }
 
-    pub(crate) fn feedback(&self, reported: u32, now: i64) -> Option<[i64; 7]> {
+    pub fn feedback(&self, reported: u32, now: i64) -> Option<Feedback> {
         let mut state = self.state.lock().unwrap();
         if state.closed {
             return None;
@@ -246,20 +253,36 @@ impl AudioRoute {
         let span_ms = state
             .first_overrun_sample_ns
             .map_or(0, |first| now.wrapping_sub(first).max(0) / 1_000_000);
-        Some([
-            received as i64,
-            ahead * 1000 / self.clock_rate,
-            overrun as i64,
-            state.max_ahead * 1000 / self.clock_rate,
-            state.overrun_samples,
-            span_ms,
-            now.wrapping_sub(state.newest_rx_ns).max(0) / 1_000_000,
-        ])
+        Some(Feedback {
+            received,
+            ahead_ms: ahead * 1000 / self.clock_rate,
+            overrun,
+            max_ahead_ms: state.max_ahead * 1000 / self.clock_rate,
+            overrun_samples: state.overrun_samples,
+            overrun_span_ms: span_ms,
+            receive_age_ms: now.wrapping_sub(state.newest_rx_ns).max(0) / 1_000_000,
+        })
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AudioEncoding {
+    Aac,
+    Opus,
+    Pcm,
+}
+
+/// Decoder parameters and the independently negotiated RTP clock.
+#[derive(Debug, PartialEq, Eq)]
+pub struct AudioFormat {
+    pub encoding: AudioEncoding,
+    pub sample_rate: i32,
+    pub channels: i32,
+    pub clock_rate: i32,
+}
+
 /// Negotiated audioFormat bits. Opus wins over AAC; PCM formats require an exact table key.
-pub(crate) fn format_bits(bits: u64) -> [i32; 4] {
+pub fn negotiated_format(bits: u64) -> AudioFormat {
     if bits & 0x7000_0000 != 0 {
         let clock = if bits & 0x4000_0000 != 0 {
             48_000
@@ -268,7 +291,12 @@ pub(crate) fn format_bits(bits: u64) -> [i32; 4] {
         } else {
             16_000
         };
-        return [1, 48_000, 1, clock];
+        return AudioFormat {
+            encoding: AudioEncoding::Opus,
+            sample_rate: 48_000,
+            channels: 1,
+            clock_rate: clock,
+        };
     }
     if bits & 0x00c0_0000 != 0 {
         let rate = if bits & 0x0080_0000 != 0 {
@@ -276,7 +304,12 @@ pub(crate) fn format_bits(bits: u64) -> [i32; 4] {
         } else {
             44_100
         };
-        return [0, rate, 2, rate];
+        return AudioFormat {
+            encoding: AudioEncoding::Aac,
+            sample_rate: rate,
+            channels: 2,
+            clock_rate: rate,
+        };
     }
     let (rate, channels) = match bits {
         0x4 => (8_000, 1),
@@ -293,7 +326,28 @@ pub(crate) fn format_bits(bits: u64) -> [i32; 4] {
         0x8000 => (48_000, 2),
         _ => (44_100, 2),
     };
-    [2, rate, channels, rate]
+    AudioFormat {
+        encoding: AudioEncoding::Pcm,
+        sample_rate: rate,
+        channels,
+        clock_rate: rate,
+    }
+}
+
+// Crate-private adapter for the existing SETUP caller; never part of the platform contract.
+pub(crate) fn format_bits(bits: u64) -> [i32; 4] {
+    let format = negotiated_format(bits);
+    let encoding = match format.encoding {
+        AudioEncoding::Aac => 0,
+        AudioEncoding::Opus => 1,
+        AudioEncoding::Pcm => 2,
+    };
+    [
+        encoding,
+        format.sample_rate,
+        format.channels,
+        format.clock_rate,
+    ]
 }
 
 #[cfg(test)]
@@ -459,17 +513,44 @@ mod tests {
         route.observe(u32::MAX - 15, 0);
         route.observe(16, 1);
         route.observe(u32::MAX - 15, 2); // late packet must not move the received frontier back
-        assert_eq!(route.feedback(16, 1_000), Some([16, 0, 0, 0, 0, 0, 0]));
+        assert_eq!(
+            route.feedback(16, 1_000),
+            Some(Feedback {
+                received: 16,
+                ahead_ms: 0,
+                overrun: false,
+                max_ahead_ms: 0,
+                overrun_samples: 0,
+                overrun_span_ms: 0,
+                receive_age_ms: 0
+            })
+        );
         assert_eq!(route.feedback(4816, 2_000), None); // exactly 100 ms is not an overrun
         assert_eq!(
             route.feedback(4817, 3_000),
-            Some([16, 100, 1, 100, 1, 0, 0])
+            Some(Feedback {
+                received: 16,
+                ahead_ms: 100,
+                overrun: true,
+                max_ahead_ms: 100,
+                overrun_samples: 1,
+                overrun_span_ms: 0,
+                receive_age_ms: 0
+            })
         );
         assert_eq!(route.feedback(4817, 2_999), None); // clock rollback preserves rate limiting
         assert_eq!(route.feedback(4817, 10_000_002_999), None);
         assert_eq!(
             route.feedback(4817, 10_000_003_000),
-            Some([16, 100, 1, 100, 4, 10_000, 10_000])
+            Some(Feedback {
+                received: 16,
+                ahead_ms: 100,
+                overrun: true,
+                max_ahead_ms: 100,
+                overrun_samples: 4,
+                overrun_span_ms: 10_000,
+                receive_age_ms: 10_000
+            })
         );
         route.close();
         assert_eq!(route.feedback(4817, 20_000_003_000), None);
@@ -484,11 +565,27 @@ mod tests {
             route.observe(newest, origin);
             assert_eq!(
                 route.feedback(newest, origin),
-                Some([newest as i64, 0, 0, 0, 0, 0, 0])
+                Some(Feedback {
+                    received: newest,
+                    ahead_ms: 0,
+                    overrun: false,
+                    max_ahead_ms: 0,
+                    overrun_samples: 0,
+                    overrun_span_ms: 0,
+                    receive_age_ms: 0
+                })
             );
             assert_eq!(
                 route.feedback(newest.wrapping_add(4801), at(100)),
-                Some([newest as i64, 100, 1, 100, 1, 0, 100])
+                Some(Feedback {
+                    received: newest,
+                    ahead_ms: 100,
+                    overrun: true,
+                    max_ahead_ms: 100,
+                    overrun_samples: 1,
+                    overrun_span_ms: 0,
+                    receive_age_ms: 100
+                })
             );
             assert_eq!(route.feedback(newest.wrapping_add(24_000), at(1100)), None);
             // Late/duplicate RTP does not refresh the receive frontier, even during quiet feedback.
@@ -496,7 +593,15 @@ mod tests {
             route.observe(newest, at(3000));
             assert_eq!(
                 route.feedback(newest.wrapping_add(9601), at(10_100)),
-                Some([newest as i64, 200, 1, 500, 3, 10_000, 10_100])
+                Some(Feedback {
+                    received: newest,
+                    ahead_ms: 200,
+                    overrun: true,
+                    max_ahead_ms: 500,
+                    overrun_samples: 3,
+                    overrun_span_ms: 10_000,
+                    receive_age_ms: 10_100
+                })
             );
             let recovered = newest.wrapping_add(9601);
             route.observe(recovered, at(10_200));
@@ -508,7 +613,15 @@ mod tests {
             );
             assert_eq!(
                 route.feedback(recovered.wrapping_add(4801), at(20_100)),
-                Some([recovered as i64, 100, 1, 500, 5, 8900, 9900])
+                Some(Feedback {
+                    received: recovered,
+                    ahead_ms: 100,
+                    overrun: true,
+                    max_ahead_ms: 500,
+                    overrun_samples: 5,
+                    overrun_span_ms: 8900,
+                    receive_age_ms: 9900
+                })
             );
         }
     }

@@ -1,134 +1,172 @@
-//! One media engine's replacement barrier; sessions retain opaque eligibility in the JVM weak map.
+//! One media engine's replacement barrier; the host keeps session and transition identities.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Engine {
+pub enum Engine {
     Idle,
     Installing,
     Cancelled,
     Retiring,
 }
 
-pub(crate) const ELIGIBLE: i64 = 0;
-const RETIRED: i64 = 1;
-const UNCHANGED: i64 = 0;
-const CLEAR: i64 = 1;
-const RETIREMENT_ONLY: i64 = 2;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Eligibility {
+    Eligible,
+    Retired,
+}
 
-pub(crate) struct EngineStep {
-    pub(crate) state: Engine,
-    pub(crate) action: bool,
-    pub(crate) barrier: i64,
-    pub(crate) old_eligibility: i64,
+#[derive(Debug, PartialEq, Eq)]
+pub enum Barrier {
+    Unchanged,
+    Clear,
+    RetirementOnly,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Action {
+    None,
+    Accept,
+    CloseCandidate,
+}
+
+pub enum Operation {
+    Preflight {
+        closed: bool,
+        has_retiring_stream: bool,
+        cleanup_complete: bool,
+    },
+    Begin {
+        closed: bool,
+        has_retiring_stream: bool,
+        cleanup_complete: bool,
+        has_previous_owner: bool,
+        same_owner_session: bool,
+    },
+    Cancel {
+        matches_transition_session: bool,
+        has_candidate: bool,
+        has_registered_stream: bool,
+    },
+    Finish {
+        close_returned_normally: bool,
+        has_retiring_stream: bool,
+        cleanup_complete: bool,
+        same_transition: bool,
+        closed: bool,
+    },
+    Cleanup {
+        same_transition: bool,
+        has_retiring_stream: bool,
+        cleanup_complete: bool,
+    },
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct EngineStep {
+    pub state: Engine,
+    pub action: Action,
+    pub barrier: Barrier,
+    pub old_eligibility: Option<Eligibility>,
 }
 
 impl Engine {
-    pub(crate) fn decode(token: i64) -> Option<Self> {
-        match token {
-            0 => Some(Self::Idle),
-            1 => Some(Self::Installing),
-            2 => Some(Self::Cancelled),
-            3 => Some(Self::Retiring),
-            _ => None,
-        }
-    }
-    pub(crate) fn encode(self) -> i64 {
-        match self {
-            Self::Idle => 0,
-            Self::Installing => 1,
-            Self::Cancelled => 2,
-            Self::Retiring => 3,
-        }
-    }
-
-    // Results: next opaque state, accepted/close-candidate action, barrier disposition, optional old eligibility.
-    pub(crate) fn step(
-        mut self,
-        operation: i32,
-        eligibility: i64,
-        facts: i32,
-    ) -> Option<EngineStep> {
-        let mask = match operation {
-            0 | 2 | 4 => 7,
-            1 | 3 => 31,
-            _ => return None,
-        };
-        if ![ELIGIBLE, RETIRED].contains(&eligibility) || facts & !mask != 0 {
-            return None;
-        }
-        let mut action = false;
-        let mut barrier = UNCHANGED;
-        let mut old_eligibility = -1;
+    pub fn step(mut self, operation: Operation, eligibility: Eligibility) -> EngineStep {
+        let mut action = Action::None;
+        let mut barrier = Barrier::Unchanged;
+        let mut old_eligibility = None;
         match operation {
-            0 | 1 => {
-                let closed = facts & 1 != 0;
-                let has_retiring_stream = facts & 2 != 0;
-                let cleanup_complete = facts & 4 != 0;
+            Operation::Preflight {
+                closed,
+                has_retiring_stream,
+                cleanup_complete,
+            }
+            | Operation::Begin {
+                closed,
+                has_retiring_stream,
+                cleanup_complete,
+                ..
+            } => {
                 // Release even for a request which will subsequently be declined.
                 if self == Self::Retiring && has_retiring_stream && cleanup_complete {
                     self = Self::Idle;
-                    barrier = CLEAR;
+                    barrier = Barrier::Clear;
                 }
-                action = !closed && eligibility == ELIGIBLE && self == Self::Idle;
-                if action && operation == 1 {
-                    self = Self::Installing;
-                    let has_previous_owner = facts & 8 != 0;
-                    let same_owner_session = facts & 16 != 0;
-                    if has_previous_owner && !same_owner_session {
-                        old_eligibility = RETIRED;
+                if !closed && eligibility == Eligibility::Eligible && self == Self::Idle {
+                    action = Action::Accept;
+                    if let Operation::Begin {
+                        has_previous_owner,
+                        same_owner_session,
+                        ..
+                    } = operation
+                    {
+                        self = Self::Installing;
+                        if has_previous_owner && !same_owner_session {
+                            old_eligibility = Some(Eligibility::Retired);
+                        }
                     }
                 }
             }
-            2 => {
-                let matches_transition_session = facts & 1 != 0;
-                let has_candidate = facts & 2 != 0;
-                let has_registered_stream = facts & 4 != 0;
+            Operation::Cancel {
+                matches_transition_session,
+                has_candidate,
+                has_registered_stream,
+            } => {
                 if matches_transition_session && matches!(self, Self::Installing | Self::Cancelled)
                 {
                     self = Self::Cancelled;
-                    action = has_candidate;
+                    if has_candidate {
+                        action = Action::CloseCandidate;
+                    }
                 }
                 if has_registered_stream && self == Self::Idle {
                     self = Self::Retiring;
-                    barrier = RETIREMENT_ONLY;
+                    barrier = Barrier::RetirementOnly;
                 }
             }
-            3 => {
-                let close_returned_normally = facts & 1 != 0;
-                let has_retiring_stream = facts & 2 != 0;
-                let cleanup_complete = facts & 4 != 0;
-                let same_transition = facts & 8 != 0;
-                let closed = facts & 16 != 0;
+            Operation::Finish {
+                close_returned_normally,
+                has_retiring_stream,
+                cleanup_complete,
+                same_transition,
+                closed,
+            } => {
                 let retired = close_returned_normally && (!has_retiring_stream || cleanup_complete);
-                action = retired
+                if retired
                     && same_transition
                     && self == Self::Installing
                     && !closed
-                    && eligibility == ELIGIBLE;
+                    && eligibility == Eligibility::Eligible
+                {
+                    action = Action::Accept;
+                }
                 if same_transition && matches!(self, Self::Installing | Self::Cancelled) {
                     self = if retired { Self::Idle } else { Self::Retiring };
-                    barrier = if retired { CLEAR } else { RETIREMENT_ONLY };
+                    barrier = if retired {
+                        Barrier::Clear
+                    } else {
+                        Barrier::RetirementOnly
+                    };
                 }
             }
-            4 => {
-                let same_transition = facts & 1 != 0;
-                let has_retiring_stream = facts & 2 != 0;
-                let cleanup_complete = facts & 4 != 0;
+            Operation::Cleanup {
+                same_transition,
+                has_retiring_stream,
+                cleanup_complete,
+            } => {
                 if same_transition
                     && has_retiring_stream
                     && cleanup_complete
                     && self == Self::Retiring
                 {
                     self = Self::Idle;
-                    barrier = CLEAR;
+                    barrier = Barrier::Clear;
                 }
             }
-            _ => unreachable!(),
         }
-        Some(EngineStep {
+        EngineStep {
             state: self,
             action,
             barrier,
             old_eligibility,
-        })
+        }
     }
 }
 
@@ -136,84 +174,173 @@ impl Engine {
 mod tests {
     use super::*;
 
-    fn step(state: Engine, operation: i32, eligibility: i64, facts: i32) -> Option<[i64; 4]> {
-        state.step(operation, eligibility, facts).map(|step| {
-            [
-                step.state.encode(),
-                step.action as i64,
-                step.barrier,
-                step.old_eligibility,
-            ]
-        })
-    }
     #[test]
     fn cleanup_after_throw_waits_for_next_preflight_even_if_that_request_is_closed() {
-        let installing = step(Engine::Idle, 1, ELIGIBLE, 8).unwrap();
-        assert_eq!(installing, [1, 1, UNCHANGED, RETIRED]);
-        let failed = step(Engine::Installing, 3, ELIGIBLE, 2 | 4 | 8).unwrap();
-        assert_eq!(failed, [3, 0, RETIREMENT_ONLY, -1]);
+        let installing = Engine::Idle.step(
+            Operation::Begin {
+                closed: false,
+                has_retiring_stream: false,
+                cleanup_complete: false,
+                has_previous_owner: true,
+                same_owner_session: false,
+            },
+            Eligibility::Eligible,
+        );
+        assert_eq!(installing.state, Engine::Installing);
+        assert_eq!(installing.action, Action::Accept);
+        assert_eq!(installing.old_eligibility, Some(Eligibility::Retired));
+        let failed = installing.state.step(
+            Operation::Finish {
+                close_returned_normally: false,
+                has_retiring_stream: true,
+                cleanup_complete: true,
+                same_transition: true,
+                closed: false,
+            },
+            Eligibility::Eligible,
+        );
+        assert_eq!(failed.state, Engine::Retiring);
+        assert_eq!(failed.barrier, Barrier::RetirementOnly);
+        assert_eq!(failed.action, Action::None);
         assert_eq!(
-            step(Engine::Retiring, 0, RETIRED, 1 | 2 | 4),
-            Some([0, 0, CLEAR, -1])
+            failed.state.step(
+                Operation::Preflight {
+                    closed: true,
+                    has_retiring_stream: true,
+                    cleanup_complete: true,
+                },
+                Eligibility::Retired
+            ),
+            EngineStep {
+                state: Engine::Idle,
+                action: Action::None,
+                barrier: Barrier::Clear,
+                old_eligibility: None,
+            }
         );
     }
+
     #[test]
     fn cancellation_keeps_installing_barrier_and_does_not_revoke_other_sessions_retirement() {
-        assert_eq!(
-            step(Engine::Installing, 2, ELIGIBLE, 1 | 2),
-            Some([2, 1, UNCHANGED, -1])
+        let cancelled = Engine::Installing.step(
+            Operation::Cancel {
+                matches_transition_session: true,
+                has_candidate: true,
+                has_registered_stream: false,
+            },
+            Eligibility::Eligible,
         );
-        assert_eq!(
-            step(Engine::Cancelled, 0, ELIGIBLE, 2 | 4),
-            Some([2, 0, UNCHANGED, -1])
+        assert_eq!(cancelled.state, Engine::Cancelled);
+        assert_eq!(cancelled.action, Action::CloseCandidate);
+        assert_eq!(cancelled.barrier, Barrier::Unchanged);
+        let preflight = cancelled.state.step(
+            Operation::Preflight {
+                closed: false,
+                has_retiring_stream: true,
+                cleanup_complete: true,
+            },
+            Eligibility::Eligible,
         );
-        assert_eq!(
-            step(Engine::Cancelled, 3, ELIGIBLE, 1 | 2 | 4 | 8),
-            Some([0, 0, CLEAR, -1])
+        assert_eq!(preflight.state, Engine::Cancelled);
+        assert_eq!(preflight.action, Action::None);
+        assert_eq!(preflight.barrier, Barrier::Unchanged);
+        let finished = cancelled.state.step(
+            Operation::Finish {
+                close_returned_normally: true,
+                has_retiring_stream: true,
+                cleanup_complete: true,
+                same_transition: true,
+                closed: false,
+            },
+            Eligibility::Eligible,
         );
-        assert_eq!(
-            step(Engine::Idle, 0, RETIRED, 0),
-            Some([0, 0, UNCHANGED, -1])
-        );
-        assert_eq!(
-            step(Engine::Idle, 0, ELIGIBLE, 0),
-            Some([0, 1, UNCHANGED, -1])
-        );
+        assert_eq!(finished.state, Engine::Idle);
+        assert_eq!(finished.action, Action::None);
+        assert_eq!(finished.barrier, Barrier::Clear);
+        for (eligibility, expected) in [
+            (Eligibility::Retired, Action::None),
+            (Eligibility::Eligible, Action::Accept),
+        ] {
+            let step = Engine::Idle.step(
+                Operation::Preflight {
+                    closed: false,
+                    has_retiring_stream: false,
+                    cleanup_complete: false,
+                },
+                eligibility,
+            );
+            assert_eq!(step.action, expected);
+        }
     }
+
     #[test]
     fn absent_retiring_resource_only_counts_as_completed_in_setup() {
-        assert_eq!(
-            step(Engine::Installing, 3, ELIGIBLE, 1 | 8),
-            Some([0, 1, CLEAR, -1])
+        let finished = Engine::Installing.step(
+            Operation::Finish {
+                close_returned_normally: true,
+                has_retiring_stream: false,
+                cleanup_complete: false,
+                same_transition: true,
+                closed: false,
+            },
+            Eligibility::Eligible,
         );
-        assert_eq!(
-            step(Engine::Retiring, 0, ELIGIBLE, 4),
-            Some([3, 0, UNCHANGED, -1])
+        assert_eq!(finished.state, Engine::Idle);
+        assert_eq!(finished.action, Action::Accept);
+        assert_eq!(finished.barrier, Barrier::Clear);
+        let preflight = Engine::Retiring.step(
+            Operation::Preflight {
+                closed: false,
+                has_retiring_stream: false,
+                cleanup_complete: true,
+            },
+            Eligibility::Eligible,
         );
-        assert_eq!(
-            step(Engine::Retiring, 4, ELIGIBLE, 1 | 4),
-            Some([3, 0, UNCHANGED, -1])
-        );
-        assert_eq!(
-            step(Engine::Retiring, 4, ELIGIBLE, 1 | 2 | 4),
-            Some([0, 0, CLEAR, -1])
-        );
-    }
-    #[test]
-    fn stale_finish_does_not_release_the_current_barrier_and_invalid_tokens_are_rejected() {
-        assert_eq!(
-            step(Engine::Installing, 3, ELIGIBLE, 1 | 2 | 4),
-            Some([1, 0, UNCHANGED, -1])
-        );
-        assert_eq!(
-            step(Engine::Retiring, 4, ELIGIBLE, 2 | 4),
-            Some([3, 0, UNCHANGED, -1])
-        );
-        for token in [i64::MIN, -1, 4, i64::MAX] {
-            assert_eq!(Engine::decode(token), None);
+        assert_eq!(preflight.state, Engine::Retiring);
+        for has_retiring_stream in [false, true] {
+            let cleanup = Engine::Retiring.step(
+                Operation::Cleanup {
+                    same_transition: true,
+                    has_retiring_stream,
+                    cleanup_complete: true,
+                },
+                Eligibility::Eligible,
+            );
+            assert_eq!(
+                cleanup.state,
+                if has_retiring_stream {
+                    Engine::Idle
+                } else {
+                    Engine::Retiring
+                }
+            );
         }
-        assert_eq!(step(Engine::Idle, 0, 2, 0), None);
-        assert_eq!(step(Engine::Idle, 9, ELIGIBLE, 0), None);
-        assert_eq!(step(Engine::Idle, 0, ELIGIBLE, 8), None);
+    }
+
+    #[test]
+    fn stale_finish_does_not_release_the_current_barrier() {
+        let finished = Engine::Installing.step(
+            Operation::Finish {
+                close_returned_normally: true,
+                has_retiring_stream: true,
+                cleanup_complete: true,
+                same_transition: false,
+                closed: false,
+            },
+            Eligibility::Eligible,
+        );
+        assert_eq!(finished.state, Engine::Installing);
+        assert_eq!(finished.action, Action::None);
+        assert_eq!(finished.barrier, Barrier::Unchanged);
+        let cleanup = Engine::Retiring.step(
+            Operation::Cleanup {
+                same_transition: false,
+                has_retiring_stream: true,
+                cleanup_complete: true,
+            },
+            Eligibility::Eligible,
+        );
+        assert_eq!(cleanup.state, Engine::Retiring);
+        assert_eq!(cleanup.barrier, Barrier::Unchanged);
     }
 }

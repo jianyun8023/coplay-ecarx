@@ -121,14 +121,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQ
     if packet == 0 {
         return 0;
     }
-    let packet = AudioPacket {
-        handle: PacketHandle(packet as *mut Packet),
-        sample: sample as u32,
+    let packet = AudioPacket::from_handle(
+        PacketHandle::from_ptr(packet as *mut Packet),
+        sample as u32,
         arrived_ns,
-    };
+    );
     let Some(owner) = owner(handle) else { return 0 };
-    let (accepted, removed) = owner.core.push(packet);
-    ((removed as i32) << 1) | accepted as i32
+    let result = owner.core.push(packet);
+    ((result.recovered as i32) << 1) | result.accepted as i32
 }
 
 #[no_mangle]
@@ -156,7 +156,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioQ
     if ((**env).ExceptionCheck.unwrap())(env) != 0 {
         return 0;
     }
-    packet.into_handle().0 as jlong
+    packet.into_handle().as_ptr() as jlong
 }
 
 #[no_mangle]
@@ -269,11 +269,7 @@ mod tests {
     fn frame(pool: &Arc<Pool>, sample: u32, arrived_ns: i64) -> AudioPacket {
         let mut packet = pool.take(13);
         packet.initialize(13);
-        AudioPacket {
-            handle: packet.into_handle(),
-            sample,
-            arrived_ns,
-        }
+        unsafe { AudioPacket::from_handle(packet.into_handle(), sample, arrived_ns) }
     }
 
     #[test]
@@ -417,7 +413,7 @@ mod tests {
                         &mut env,
                         class,
                         queue,
-                        packet.into_handle().0 as jlong,
+                        packet.into_handle().as_ptr() as jlong,
                         (i * 1024) as jint,
                         100_000_000
                     ),
@@ -430,7 +426,7 @@ mod tests {
                     &mut env,
                     class,
                     queue,
-                    packet.into_handle().0 as jlong,
+                    packet.into_handle().as_ptr() as jlong,
                     151 * 1024,
                     1_600_000_000
                 ),
@@ -448,12 +444,12 @@ mod tests {
             let packet = poll(&mut env, class, consumer, short_out, 60_000);
             assert_ne!(packet, 0);
             assert_eq!(short, [128 * 1024, 100_000_000]);
-            packet::release(PacketHandle(packet as *mut Packet));
+            packet::release(PacketHandle::from_ptr(packet as *mut Packet));
             row.fill(-99);
             let packet = poll(&mut env, class, consumer, out, 0);
             assert_ne!(packet, 0);
             assert_eq!(row, [129 * 1024, 100_000_000, 13, -99, -99, -99]);
-            packet::release(PacketHandle(packet as *mut Packet));
+            packet::release(PacketHandle::from_ptr(packet as *mut Packet));
             stats(&mut env, class, queue, out, 1);
             assert_eq!(row, [152, 128, 128, 1_600_000_000, 1500, -99]);
             destroy(&mut env, class, queue, out);

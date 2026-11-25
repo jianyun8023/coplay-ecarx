@@ -10,16 +10,31 @@ pub struct AudioPacket {
 }
 
 impl AudioPacket {
+    /// Takes one retained packet reference; dropping this value releases that reference.
+    ///
+    /// # Safety
+    /// `handle` must be non-null and own a live reference transferred exclusively to this
+    /// value. The caller must not release that reference or mutate its packet afterward.
+    pub unsafe fn from_handle(handle: PacketHandle, sample: u32, arrived_ns: i64) -> Self {
+        Self {
+            handle,
+            sample,
+            arrived_ns,
+        }
+    }
+
     pub fn size(&self) -> usize {
         unsafe { packet::size(self.handle) }
     }
+    /// Retains a new reference which the caller must release exactly once.
     pub(crate) fn share(&self) -> PacketHandle {
         unsafe {
             packet::retain(self.handle);
         }
         self.handle
     }
-    pub(crate) fn into_handle(self) -> PacketHandle {
+    /// Transfers this owned reference without retaining or releasing it.
+    pub fn into_handle(self) -> PacketHandle {
         let handle = self.handle;
         std::mem::forget(self);
         handle
@@ -136,17 +151,19 @@ pub struct QueueOwner {
     notify: Box<dyn Fn(QueueNotification) + Send + Sync>,
 }
 
-pub(crate) enum QueueNotification {
+#[derive(Debug, PartialEq, Eq)]
+pub enum QueueNotification {
     PacketAvailable,
     Closed,
 }
 
-pub(crate) enum QueueEvent {
+#[derive(Debug, PartialEq, Eq)]
+pub enum QueueEvent {
     Recovered { removed: i64, size: i64 },
     Full { count: i64, warned: bool },
 }
 
-pub(crate) struct QueueState {
+pub struct QueueState {
     queue: AudioQueue,
     closed: bool,
     received: i32,
@@ -161,12 +178,12 @@ pub(crate) struct QueueState {
 }
 
 impl QueueState {
-    pub(crate) fn should_wait(&self) -> bool {
+    pub fn should_wait(&self) -> bool {
         !self.closed && self.queue.packets.is_empty()
     }
 
     /// Non-blocking dequeue, with the empty-queue transition under the caller's queue lock.
-    pub(crate) fn poll(&mut self) -> Option<AudioPacket> {
+    pub fn poll(&mut self) -> Option<AudioPacket> {
         let packet = self.queue.packets.pop_front();
         if packet.is_some() && self.queue.packets.is_empty() {
             self.full_logged = false;
@@ -175,14 +192,21 @@ impl QueueState {
     }
 }
 
+/// Admission and stale packet recovery from one enqueue attempt.
+#[derive(Debug, PartialEq, Eq)]
+pub struct QueuePush {
+    pub accepted: bool,
+    pub recovered: usize,
+}
+
 /// A snapshot taken under the queue lock, also used for the final close statistics.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct QueueStats {
-    pub(crate) received: i32,
-    pub(crate) dropped: i32,
-    pub(crate) dropped_total: i32,
-    pub(crate) last_arrival: i64,
-    pub(crate) max_gap_ms: i64,
+pub struct QueueStats {
+    pub received: i32,
+    pub dropped: i32,
+    pub dropped_total: i32,
+    pub last_arrival: i64,
+    pub max_gap_ms: i64,
 }
 
 impl QueueOwner {
@@ -190,7 +214,7 @@ impl QueueOwner {
         Self::with_notify(clock_rate, media, |_| {})
     }
 
-    pub(crate) fn with_notify(
+    pub fn with_notify(
         clock_rate: i64,
         media: bool,
         notify: impl Fn(QueueNotification) + Send + Sync + 'static,
@@ -214,10 +238,13 @@ impl QueueOwner {
     }
 
     /// Consumes the packet, including after close and when the bounded queue is full.
-    pub fn push(&self, packet: AudioPacket) -> (bool, usize) {
+    pub fn push(&self, packet: AudioPacket) -> QueuePush {
         let mut state = self.state.lock().unwrap();
         if state.closed {
-            return (false, 0);
+            return QueuePush {
+                accepted: false,
+                recovered: 0,
+            };
         }
         state.received = state.received.wrapping_add(1);
         if state.last_arrival != 0 {
@@ -258,20 +285,23 @@ impl QueueOwner {
         if result.0 {
             (self.notify)(QueueNotification::PacketAvailable);
         }
-        result
+        QueuePush {
+            accepted: result.0,
+            recovered: result.1,
+        }
     }
 
-    pub(crate) fn event(&self) -> Option<QueueEvent> {
+    pub fn event(&self) -> Option<QueueEvent> {
         self.state.lock().unwrap().events.pop_front()
     }
 
     /// The platform must carry this same guard through its wait and the final dequeue.
-    pub(crate) fn lock(&self) -> MutexGuard<'_, QueueState> {
+    pub fn lock(&self) -> MutexGuard<'_, QueueState> {
         self.state.lock().unwrap()
     }
 
     /// Reset only after a successful publication, without releasing the lock between the two.
-    pub(crate) fn report_stats(&self, report: impl FnOnce(QueueStats) -> bool) {
+    pub fn report_stats(&self, report: impl FnOnce(QueueStats) -> bool) {
         let mut state = self.state.lock().unwrap();
         let snapshot = QueueStats {
             received: state.received,
@@ -287,12 +317,12 @@ impl QueueOwner {
         }
     }
 
-    pub(crate) fn size(&self) -> usize {
+    pub fn size(&self) -> usize {
         self.state.lock().unwrap().queue.packets.len()
     }
 
     /// Publish the drop count and read the backlog under the same queue lock.
-    pub(crate) fn pending_frames(&self, report_dropped: impl FnOnce(i32) -> bool) -> i64 {
+    pub fn pending_frames(&self, report_dropped: impl FnOnce(i32) -> bool) -> i64 {
         let state = self.state.lock().unwrap();
         if !report_dropped(state.dropped_total) {
             return 0;
@@ -300,7 +330,7 @@ impl QueueOwner {
         state.queue.pending_frames()
     }
 
-    pub(crate) fn arrived_frame_ns(&self, since_ns: i64, now_ns: i64, sample_rate: i64) -> f64 {
+    pub fn arrived_frame_ns(&self, since_ns: i64, now_ns: i64, sample_rate: i64) -> f64 {
         self.state
             .lock()
             .unwrap()
@@ -308,7 +338,7 @@ impl QueueOwner {
             .arrived_frame_ns(since_ns, now_ns, sample_rate)
     }
 
-    pub(crate) fn close(&self) -> QueueStats {
+    pub fn close(&self) -> QueueStats {
         let mut state = self.state.lock().unwrap();
         state.closed = true;
         let snapshot = QueueStats {
@@ -377,7 +407,13 @@ mod tests {
         let pool = packet::Pool::new();
         let queue = QueueOwner::new(48_000, false);
         for (sample, arrived) in [(1, 10_000_000), (2, 5_000_000), (3, 25_000_000)] {
-            assert_eq!(queue.push(frame(&pool, sample, arrived)), (true, 0));
+            assert_eq!(
+                queue.push(frame(&pool, sample, arrived)),
+                QueuePush {
+                    accepted: true,
+                    recovered: 0
+                }
+            );
         }
         let expected = QueueStats {
             received: 3,
@@ -388,7 +424,13 @@ mod tests {
         };
         assert_eq!(queue.close(), expected);
         assert_eq!(pool.outstanding(), 0);
-        assert_eq!(queue.push(frame(&pool, 4, 30_000_000)), (false, 0));
+        assert_eq!(
+            queue.push(frame(&pool, 4, 30_000_000)),
+            QueuePush {
+                accepted: false,
+                recovered: 0
+            }
+        );
         assert_eq!(pool.outstanding(), 0);
         assert_eq!(queue.close(), expected);
     }

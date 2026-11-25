@@ -1,6 +1,6 @@
 //! JNI route handles and feedback object conversion.
 use super::queue;
-use crate::media::audio::route::{format_bits, AudioRoute};
+use crate::media::audio::route::{negotiated_format, AudioEncoding, AudioRoute};
 use crate::platform::protocols::bplist;
 use jni_sys::{jboolean, jclass, jint, jlong, jlongArray, jobject, JNIEnv};
 use std::sync::Arc;
@@ -61,9 +61,18 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioR
     if handle == 0 {
         return std::ptr::null_mut();
     }
-    let Some(row) = (&*(handle as *const AudioRoute)).feedback(reported as u32, now) else {
+    let Some(feedback) = (&*(handle as *const AudioRoute)).feedback(reported as u32, now) else {
         return std::ptr::null_mut();
     };
+    let row = [
+        feedback.received as i64,
+        feedback.ahead_ms,
+        i64::from(feedback.overrun),
+        feedback.max_ahead_ms,
+        feedback.overrun_samples,
+        feedback.overrun_span_ms,
+        feedback.receive_age_ms,
+    ];
     let out = ((**env).NewLongArray.unwrap())(env, row.len() as jint);
     if out.is_null() || ((**env).ExceptionCheck.unwrap())(env) != 0 {
         return std::ptr::null_mut();
@@ -140,7 +149,18 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioF
     _class: jclass,
     bits: jlong,
 ) -> jni_sys::jintArray {
-    let row = format_bits(bits as u64);
+    let format = negotiated_format(bits as u64);
+    let encoding = match format.encoding {
+        AudioEncoding::Aac => 0,
+        AudioEncoding::Opus => 1,
+        AudioEncoding::Pcm => 2,
+    };
+    let row = [
+        encoding,
+        format.sample_rate,
+        format.channels,
+        format.clock_rate,
+    ];
     let out = ((**env).NewIntArray.unwrap())(env, 4);
     if out.is_null() || ((**env).ExceptionCheck.unwrap())(env) != 0 {
         return std::ptr::null_mut();

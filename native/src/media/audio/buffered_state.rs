@@ -4,13 +4,13 @@
 use crate::media::audio::queue::AudioPacket;
 use crate::media::packet::PacketHandle;
 use std::collections::VecDeque;
-pub(crate) mod engine;
+pub mod engine;
 
 pub(crate) const BUFFER_BYTES: usize = 8 * 1024 * 1024;
 pub(crate) const SAMPLES_PER_FRAME: i64 = 1024;
 pub(crate) const START_LATENCY_MS: i64 = 400;
 
-pub(crate) struct BufferedAudio {
+pub struct BufferedAudio {
     sample_rate: i64,
     queue: VecDeque<AudioPacket>,
     fed: VecDeque<AudioPacket>,
@@ -51,7 +51,10 @@ mod tests {
         }
         assert!(!stream.set_rate(Some(1000), 1, 0, 0));
         let mut fed = 0;
-        while let Some((packet, _, _, generation)) = stream.next(0) {
+        while let Some(FeedPlan {
+            packet, generation, ..
+        }) = stream.next(0)
+        {
             assert!(stream.commit(generation));
             unsafe {
                 crate::media::packet::release(packet);
@@ -65,7 +68,12 @@ mod tests {
         assert_eq!(stream.bytes, 1300);
         assert!(stream.next(0).is_none());
         stream.set_rate(None, 1, 0, 0);
-        let (packet, sample, first, _) = stream.next(0).unwrap();
+        let FeedPlan {
+            packet,
+            sample,
+            start: first,
+            ..
+        } = stream.next(0).unwrap();
         assert_eq!((sample, first), (1000, true));
         unsafe {
             crate::media::packet::release(packet);
@@ -82,7 +90,9 @@ mod tests {
             stream.push(frame(&pool, i * 1024, 13));
         }
         stream.set_rate(Some(0), 1, 0, 0);
-        let (packet, _, _, generation) = stream.next(0).unwrap();
+        let FeedPlan {
+            packet, generation, ..
+        } = stream.next(0).unwrap();
         assert!(stream.flush(Some(2048)));
         assert!(!stream.commit(generation));
         assert!(!stream.accepts(1024));
@@ -110,7 +120,7 @@ mod tests {
         }
         assert!(stream.full(13));
         stream.set_rate(Some(0), 1, 0, 0);
-        let (packet, _, _, _) = stream.next(0).unwrap();
+        let FeedPlan { packet, .. } = stream.next(0).unwrap();
         assert!(stream.full(13));
         unsafe {
             crate::media::packet::release(packet);
@@ -134,7 +144,9 @@ mod tests {
         let ntp = (3_999_999_999i128 << 32) + 0xf000_0000;
         stream.set_rate(Some(0xffff_fc00), 1, ntp, 0);
         assert_eq!(stream.anchor_ntp, Some(ntp + ((400i128 << 32) / 1000)));
-        let (packet, _, _, generation) = stream.next(0).unwrap();
+        let FeedPlan {
+            packet, generation, ..
+        } = stream.next(0).unwrap();
         stream.commit(generation);
         unsafe {
             crate::media::packet::release(packet);
@@ -153,28 +165,49 @@ pub(crate) fn before(a: u32, b: u32) -> bool {
     a.wrapping_sub(b) >= 0x8000_0000
 }
 
-pub(crate) struct ControlSnapshot {
-    pub(crate) position: Option<u32>,
-    pub(crate) ntp: i128,
-    pub(crate) rate: i32,
-    pub(crate) stop: bool,
+pub struct ControlSnapshot {
+    pub position: Option<u32>,
+    pub ntp: i128,
+    pub rate: i32,
+    pub stop: bool,
 }
 
-impl BufferedAudio {
-    pub(crate) fn control(
-        &mut self,
-        op: i32,
+/// A control operation sampled at the host boundary. NTP is unsigned 32.32 time in i128.
+pub enum Control {
+    Anchor,
+    SetRate {
         timestamp: Option<u32>,
         rate: i32,
         ntp: i128,
-        now_ns: i64,
-    ) -> ControlSnapshot {
-        let stop = match op {
-            1 => self.set_rate(timestamp, rate, ntp, now_ns),
-            2 => self.flush(timestamp),
-            _ => false,
+    },
+    Flush {
+        timestamp: Option<u32>,
+    },
+    Feedback,
+}
+
+/// A separately retained packet for synchronous delivery outside the owner's lock.
+/// The caller releases `packet` once, even when publication fails or a callback invalidates
+/// `generation`. Only a successful current-generation callback may commit the feed.
+pub struct FeedPlan {
+    pub packet: PacketHandle,
+    pub sample: u32,
+    pub start: bool,
+    pub generation: i64,
+}
+
+impl BufferedAudio {
+    pub fn control(&mut self, operation: Control, now_ns: i64) -> ControlSnapshot {
+        let stop = match operation {
+            Control::SetRate {
+                timestamp,
+                rate,
+                ntp,
+            } => self.set_rate(timestamp, rate, ntp, now_ns),
+            Control::Flush { timestamp } => self.flush(timestamp),
+            Control::Anchor | Control::Feedback => false,
         };
-        let position = if op == 3 {
+        let position = if matches!(operation, Control::Feedback) {
             self.position(now_ns)
         } else {
             self.anchor_rtp
@@ -187,15 +220,15 @@ impl BufferedAudio {
         }
     }
 
-    pub(crate) fn is_closed(&self) -> bool {
+    pub fn is_closed(&self) -> bool {
         self.closed
     }
 
-    pub(crate) fn queued_seconds(&self) -> i64 {
+    pub fn queued_seconds(&self) -> i64 {
         self.queue.len() as i64 * 1024 / self.sample_rate
     }
 
-    pub(crate) fn new(sample_rate: i64) -> Self {
+    pub fn new(sample_rate: i64) -> Self {
         Self {
             sample_rate,
             queue: Default::default(),
@@ -213,18 +246,18 @@ impl BufferedAudio {
         }
     }
 
-    pub(crate) fn accepts(&self, sample: u32) -> bool {
+    pub fn accepts(&self, sample: u32) -> bool {
         !self.closed && !self.flush_until.is_some_and(|until| before(sample, until))
     }
 
-    pub(crate) fn full(&self, bytes: usize) -> bool {
+    pub fn full(&self, bytes: usize) -> bool {
         self.bytes + bytes > BUFFER_BYTES
             || self.queue.len() + self.fed.len()
                 >= (self.sample_rate * 120 / SAMPLES_PER_FRAME) as usize
     }
 
     /// Delay after an accepted frame; the first fifteen seconds still fill at TCP speed.
-    pub(crate) fn push(&mut self, packet: AudioPacket) -> i64 {
+    pub fn push(&mut self, packet: AudioPacket) -> i64 {
         self.bytes += packet.size();
         self.queue.push_back(packet);
         if self.queue.len() + self.fed.len() >= (self.sample_rate * 15 / SAMPLES_PER_FRAME) as usize
@@ -244,7 +277,7 @@ impl BufferedAudio {
         }
     }
 
-    pub(crate) fn next(&mut self, now_ns: i64) -> Option<(PacketHandle, u32, bool, i64)> {
+    pub fn next(&mut self, now_ns: i64) -> Option<FeedPlan> {
         if let Some(position) = self.position(now_ns) {
             while self.fed.front().is_some_and(|packet| {
                 let end = packet.sample.wrapping_add(SAMPLES_PER_FRAME as u32);
@@ -268,13 +301,18 @@ impl BufferedAudio {
             self.feed_start_ns = now_ns;
             self.fed_samples = 0;
         }
-        let result = (packet.share(), packet.sample, start, self.generation);
+        let result = FeedPlan {
+            packet: packet.share(),
+            sample: packet.sample,
+            start,
+            generation: self.generation,
+        };
         self.fed.push_back(packet);
         Some(result)
     }
 
     /// The platform may reenter SETRATE/FLUSH/close from its start callback.
-    pub(crate) fn commit(&mut self, generation: i64) -> bool {
+    pub fn commit(&mut self, generation: i64) -> bool {
         if self.closed || self.rate == 0 || self.generation != generation {
             return false;
         }
@@ -347,7 +385,7 @@ impl BufferedAudio {
         self.restart()
     }
 
-    pub(crate) fn close(&mut self) -> bool {
+    pub fn close(&mut self) -> bool {
         self.closed = true;
         self.queue.clear();
         self.fed.clear();

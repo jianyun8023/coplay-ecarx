@@ -244,7 +244,7 @@ fn receive(
                     let sample = packet.sample;
                     callbacks.packet(
                         env,
-                        packet.into_handle().0 as jlong,
+                        packet.into_handle().as_ptr() as jlong,
                         size,
                         0,
                         sample as i64,
@@ -374,7 +374,7 @@ fn receive_video(
                 #[cfg(not(target_os = "android"))]
                 let delivered = false;
                 if !delivered {
-                    callbacks.packet(env, handle.0 as jlong, size, flags, sender, arrival);
+                    callbacks.packet(env, handle.as_ptr() as jlong, size, flags, sender, arrival);
                 }
             }
             VideoEvent::Configuration(bytes) => callbacks.config(env, bytes),

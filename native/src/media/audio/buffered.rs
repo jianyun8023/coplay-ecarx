@@ -4,30 +4,35 @@ use crate::media::packet;
 use crate::protocols::bplist::Value;
 use crate::protocols::crypto::{StreamKey, TAG_LEN};
 
-pub(crate) struct ControlPlan {
-    pub(crate) action: i64,
-    pub(crate) timestamp: Option<i64>,
-    pub(crate) rate: i64,
+#[derive(Debug, PartialEq, Eq)]
+pub enum ControlPlan {
+    Noop,
+    SetRate { timestamp: Option<i64>, rate: i64 },
+    Anchor,
+    Flush { timestamp: i64 },
 }
 
-// Actions: 0 no-op, 1 set rate, 2 anchor, 3 flush. Timestamp presence is separate from its full i64 value.
-pub(crate) fn control_plan(
+/// Interpret control fields without encoding the host's action or presence slots.
+pub fn control_plan(
     method: &str,
     rtp: Option<i64>,
     rate: Option<f64>,
     flush: Option<i64>,
 ) -> ControlPlan {
-    let (action, timestamp, rate) = match method {
-        "SETRATE" | "SETRATEANCHORTIME" if rate == Some(0.0) => (1, rtp, 0),
-        "SETRATE" | "SETRATEANCHORTIME" if rate == Some(1.0) => (1, rtp, 1),
-        "GETANCHOR" => (2, None, 0),
-        "FLUSHBUFFERED" if flush.is_some() => (3, flush, 0),
-        _ => (0, None, 0),
-    };
-    ControlPlan {
-        action,
-        timestamp,
-        rate,
+    match method {
+        "SETRATE" | "SETRATEANCHORTIME" if rate == Some(0.0) => ControlPlan::SetRate {
+            timestamp: rtp,
+            rate: 0,
+        },
+        "SETRATE" | "SETRATEANCHORTIME" if rate == Some(1.0) => ControlPlan::SetRate {
+            timestamp: rtp,
+            rate: 1,
+        },
+        "GETANCHOR" => ControlPlan::Anchor,
+        "FLUSHBUFFERED" => flush.map_or(ControlPlan::Noop, |timestamp| ControlPlan::Flush {
+            timestamp,
+        }),
+        _ => ControlPlan::Noop,
     }
 }
 
@@ -35,52 +40,49 @@ pub(crate) fn control_plan(
 mod control_plan_tests {
     use super::*;
 
-    fn words(plan: ControlPlan) -> [i64; 4] {
-        [
-            plan.action,
-            plan.timestamp.is_some() as i64,
-            plan.timestamp.unwrap_or(0),
-            plan.rate,
-        ]
-    }
-
     #[test]
     fn preserves_full_timestamp_and_rate_decisions() {
         for value in [i64::MIN, -1, 0, i64::MAX] {
             assert_eq!(
-                words(control_plan("SETRATE", Some(value), Some(1.0), None)),
-                [1, 1, value, 1]
+                control_plan("SETRATE", Some(value), Some(1.0), None),
+                ControlPlan::SetRate {
+                    timestamp: Some(value),
+                    rate: 1
+                }
             );
             assert_eq!(
-                words(control_plan("FLUSHBUFFERED", None, None, Some(value))),
-                [3, 1, value, 0]
+                control_plan("FLUSHBUFFERED", None, None, Some(value)),
+                ControlPlan::Flush { timestamp: value }
             );
         }
         assert_eq!(
-            words(control_plan("SETRATE", None, Some(-0.0), None)),
-            [1, 0, 0, 0]
+            control_plan("SETRATE", None, Some(-0.0), None),
+            ControlPlan::SetRate {
+                timestamp: None,
+                rate: 0
+            }
         );
         assert_eq!(
-            words(control_plan("SETRATE", None, Some(f64::NAN), None)),
-            [0, 0, 0, 0]
+            control_plan("SETRATE", None, Some(f64::NAN), None),
+            ControlPlan::Noop
         );
         assert_eq!(
-            words(control_plan("GETANCHOR", None, None, None)),
-            [2, 0, 0, 0]
+            control_plan("GETANCHOR", None, None, None),
+            ControlPlan::Anchor
         );
         assert_eq!(
-            words(control_plan("FLUSHBUFFERED", None, None, None)),
-            [0, 0, 0, 0]
+            control_plan("FLUSHBUFFERED", None, None, None),
+            ControlPlan::Noop
         );
     }
 }
 
-pub(crate) struct FrameLength {
-    pub(crate) wire: usize,
-    pub(crate) payload: usize,
+pub struct FrameLength {
+    pub wire: usize,
+    pub payload: usize,
 }
 
-pub(crate) fn frame_length(prefix: [u8; 2]) -> Result<FrameLength, String> {
+pub fn frame_length(prefix: [u8; 2]) -> Result<FrameLength, String> {
     let length = u16::from_be_bytes(prefix) as usize;
     if length < 2 + RTP_HEADER_LEN + TAG_LEN + NONCE_LEN {
         return Err(format!("invalid frame length {length}"));
@@ -91,12 +93,12 @@ pub(crate) fn frame_length(prefix: [u8; 2]) -> Result<FrameLength, String> {
     })
 }
 
-pub(crate) enum OpenedFrame {
+pub enum OpenedFrame {
     Empty,
     Audio { timestamp: u32 },
 }
 
-pub(crate) fn open_packet(key: &StreamKey, packet: &mut packet::Packet) -> Option<OpenedFrame> {
+pub fn open_packet(key: &StreamKey, packet: &mut packet::Packet) -> Option<OpenedFrame> {
     let length = packet.len();
     if length < RTP_HEADER_LEN + TAG_LEN + NONCE_LEN {
         return None;
@@ -126,7 +128,7 @@ pub(crate) fn open_packet(key: &StreamKey, packet: &mut packet::Packet) -> Optio
 const RTP_HEADER_LEN: usize = 12;
 const NONCE_LEN: usize = 8;
 
-pub(crate) fn anchor_reply(rtp: u32, ntp_seconds: i64, rate: i32) -> Value {
+pub fn anchor_reply(rtp: u32, ntp_seconds: i64, rate: i32) -> Value {
     Value::Dict(vec![
         ("rtpTime".encode_utf16().collect(), Value::Int(rtp as u64)),
         (
@@ -138,7 +140,7 @@ pub(crate) fn anchor_reply(rtp: u32, ntp_seconds: i64, rate: i32) -> Value {
     ])
 }
 
-pub(crate) fn feedback_reply(stream_type: i32, rate: i32, position: i64, now: i64) -> Value {
+pub fn feedback_reply(stream_type: i32, rate: i32, position: i64, now: i64) -> Value {
     let mut fields = vec![
         ("type".encode_utf16().collect(), Value::Int32(stream_type)),
         ("sampleRate".encode_utf16().collect(), Value::Int32(rate)),
