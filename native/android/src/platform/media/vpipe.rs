@@ -381,9 +381,13 @@ unsafe extern "C" fn on_format(
     format: *mut AMediaFormat,
 ) {
     let pipe = &*(user as *const Pipe);
+    if format.is_null() {
+        return;
+    }
     let (vendor, (width, height)) = {
         let inner = pipe.inner.lock().unwrap();
         if inner.codec != codec {
+            AMediaFormat_delete(format);
             return;
         }
         (inner.report_vendor_format, inner.requested_size)
@@ -403,6 +407,9 @@ unsafe extern "C" fn on_format(
         f(KEY_WIDTH), f(KEY_HEIGHT), f(c"crop-left"), f(c"crop-top"), f(c"crop-right"), f(c"crop-bottom"),
         f(c"stride"), f(c"slice-height"), f(c"color-standard"), f(c"color-range"), f(c"color-transfer")))));
     pipe.post_all(events);
+    // AOSP builds this format copy specifically for the client and never frees it; the callback
+    // owns it and must release it on every path.
+    AMediaFormat_delete(format);
 }
 
 unsafe extern "C" fn on_error(
@@ -606,12 +613,21 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeCo
             return None;
         }
         let chars = (f.GetStringUTFChars.unwrap())(env, s, std::ptr::null_mut());
+        if chars.is_null() {
+            // Conversion allocates; a null result means failure with a pending exception.
+            e.clear_exception();
+            return None;
+        }
         let owned = CStr::from_ptr(chars).to_owned();
         (f.ReleaseStringUTFChars.unwrap())(env, s, chars);
         Some(owned)
     };
     let set_detail = |text: String| {
         let value = e.string(&text);
+        if value.is_null() {
+            e.clear_exception();
+            return;
+        }
         (f.SetObjectArrayElement.unwrap())(env, detail_out, 0, value);
         e.delete_local(value);
     };

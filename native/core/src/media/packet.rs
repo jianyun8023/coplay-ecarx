@@ -21,21 +21,29 @@ pub struct Packet {
     data: Vec<u8>,
     len: usize,
     refs: AtomicU32,
-    pool: Arc<Pool>,
+    /// Cleared while the packet sits in the pool's free list so a parked packet cannot keep the
+    /// pool alive through an `Arc` cycle; restored on `take`.
+    pool: Option<Arc<Pool>>,
 }
 
 /// Exclusive, bounded initialization of a pooled packet. No packet bytes or handle are
 /// available until the writer commits an initialized prefix.
 pub struct PacketWriter {
-    packet: Box<Packet>,
+    packet: Option<Box<Packet>>,
     capacity: usize,
 }
 
 impl PacketWriter {
+    fn packet(&mut self) -> &mut Box<Packet> {
+        self.packet
+            .as_mut()
+            .expect("packet writer already consumed")
+    }
+
     /// Writable storage for at most `capacity()` bytes, valid until finish/recycle/drop.
     /// Raw writes must stay in that range and must finish before consuming the writer.
     pub fn as_mut_ptr(&mut self) -> *mut u8 {
-        self.packet.data.as_mut_ptr()
+        self.packet().data.as_mut_ptr()
     }
 
     pub fn capacity(&self) -> usize {
@@ -49,13 +57,26 @@ impl PacketWriter {
     /// from this writer must have completed; those pointers must never be used again.
     pub unsafe fn finish(mut self, len: usize) -> Box<Packet> {
         assert!(len <= self.capacity, "packet write exceeds its capacity");
-        self.packet.data.set_len(len);
-        self.packet.len = len;
-        self.packet
+        let mut packet = self.packet.take().expect("packet writer already consumed");
+        packet.data.set_len(len);
+        packet.len = len;
+        packet
     }
 
-    pub fn recycle(self) {
-        self.packet.recycle();
+    pub fn recycle(mut self) {
+        if let Some(packet) = self.packet.take() {
+            packet.recycle();
+        }
+    }
+}
+
+impl Drop for PacketWriter {
+    /// An abandoned writer still owns an outstanding packet; returning it keeps the pool's
+    /// `outstanding` count equal to the buffers it actually holds.
+    fn drop(&mut self) {
+        if let Some(packet) = self.packet.take() {
+            packet.recycle();
+        }
     }
 }
 
@@ -103,11 +124,13 @@ impl Pool {
                 data: Vec::new(),
                 len: 0,
                 refs: AtomicU32::new(1),
-                pool: self.clone(),
+                pool: None,
             })
         });
         packet.len = 0;
         packet.refs.store(1, Ordering::Relaxed);
+        // Reused packets were detached in `put`; every handed-out packet owns its pool again.
+        packet.pool = Some(self.clone());
         if packet.data.capacity() < capacity {
             packet.data = Vec::with_capacity(capacity);
         }
@@ -121,18 +144,21 @@ impl Pool {
     /// Starts a zero-copy write with an exact bound, even when the pool reuses a larger buffer.
     pub fn writer(self: &Arc<Self>, capacity: usize) -> PacketWriter {
         PacketWriter {
-            packet: self.take(capacity.max(1)),
+            packet: Some(self.take(capacity.max(1))),
             capacity,
         }
     }
 
-    fn put(&self, packet: Box<Packet>) {
+    fn put(&self, mut packet: Box<Packet>) {
         self.outstanding.fetch_sub(1, Ordering::Relaxed);
         if packet.data.capacity() > MAX_KEPT_CAPACITY {
             return;
         }
         let mut free = self.free.lock().unwrap();
         if free.len() < MAX_FREE {
+            // `Pool -> free Packet -> Arc<Pool>` would be a strong cycle, so the parked packet
+            // drops its owner. Otherwise the last external reference could never free the pool.
+            packet.pool = None;
             free.push(packet);
         }
     }
@@ -174,9 +200,11 @@ impl Packet {
     }
 
     /// Returns the packet to its pool without handing it out.
-    pub fn recycle(self: Box<Self>) {
-        let pool = self.pool.clone();
-        pool.put(self);
+    pub fn recycle(mut self: Box<Self>) {
+        let pool = self.pool.take();
+        if let Some(pool) = pool {
+            pool.put(self);
+        }
     }
 }
 
@@ -323,6 +351,30 @@ mod tests {
         }
         assert_eq!(pool.outstanding(), 0);
         assert_eq!(pool.free.lock().unwrap().len(), MAX_FREE);
+    }
+
+    #[test]
+    fn the_pool_is_freed_once_the_last_external_reference_is_gone() {
+        let pool = Pool::new();
+        let weak = Arc::downgrade(&pool);
+        let packet = pool.take(8);
+        packet.recycle();
+        assert_eq!(pool.outstanding(), 0);
+        drop(pool);
+        assert!(
+            weak.upgrade().is_none(),
+            "a parked packet must not keep its pool alive"
+        );
+    }
+
+    #[test]
+    fn an_abandoned_writer_returns_its_packet_and_clears_outstanding() {
+        let pool = Pool::new();
+        {
+            let mut writer = pool.writer(8);
+            unsafe { std::ptr::write_bytes(writer.as_mut_ptr(), 7, 8) };
+        }
+        assert_eq!(pool.outstanding(), 0);
     }
 
     #[test]
