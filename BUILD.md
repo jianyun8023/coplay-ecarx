@@ -129,10 +129,10 @@ runtime-assets/
 
 ### 构建检查
 
-当前 `mobile/build.gradle.kts` 的行为是：
+当前 `app/build.gradle.kts` 的行为是：
 
-1. `:mobile:assembleStandaloneDebug` 与 `:mobile:assembleStandaloneRelease` 要求显式设置 `COPLAY_AUTH_ASSETS_DIR`，并检查两个身份文件存在且非空。
-   `:mobile:assembleDebug` 和 `:mobile:assembleRelease` 不要求身份输入；Release 仍需要 Android 签名配置。
+1. `:app:assembleStandaloneDebug` 与 `:app:assembleStandaloneRelease` 要求显式设置 `COPLAY_AUTH_ASSETS_DIR`，并检查两个身份文件存在且非空。
+   `:app:assembleDebug` 和 `:app:assembleRelease` 不要求身份输入；Release 仍需要 Android 签名配置。
 2. `rejectBundledCredentials` 白名单：APK 打包时会拒绝白名单之外的一切凭据容器
    （`*.pk8` / `*.p7b` / `*.key` / …），防止凭据被误塞进仓库或产物。
 
@@ -145,7 +145,7 @@ runtime-assets/
 ```sh
 cp .env.example .env
 # 填好绝对路径后直接构建，不用再设环境变量
-mise run gradle :mobile:assembleStandaloneRelease
+mise run gradle :app:assembleStandaloneRelease
 ```
 
 同名环境变量优先于 `.env`；两者都没有时构建保持无身份、未签名，与 CI 和公开 Release 一致。
@@ -163,24 +163,24 @@ export ANDROID_KEYSTORE_PATH=/absolute/path/to/platform.jks
 export ANDROID_KEYSTORE_PASSWORD=android
 export ANDROID_KEY_ALIAS=aosp-platform
 export ANDROID_KEY_PASSWORD=android
-mise run gradle :mobile:assembleRelease
-# → mobile/build/outputs/apk/release/CoPlay-v<versionCode>-arm64-v8a-release.apk（默认仅 ARM64；加 -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64 可按需打出多 ABI）
+mise run gradle :app:assembleRelease
+# → app/build/outputs/apk/release/CoPlay-v<versionCode>-arm64-v8a-release.apk（默认仅 ARM64；加 -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64 可按需打出多 ABI）
 
 # 普通源码 Debug
-mise run gradle :mobile:assembleDebug
-# → mobile/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk
+mise run gradle :app:assembleDebug
+# → app/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk
 
 # 仅在本地独立车测时显式注入身份
-COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets mise run gradle :mobile:assembleStandaloneDebug
-# → mobile/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk
+COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets mise run gradle :app:assembleStandaloneDebug
+# → app/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk
 
 # 首装包：Release 包名 + 身份，之后由 GitHub 公开 Release 覆盖升级（签名变量同上）
-COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets mise run gradle :mobile:assembleStandaloneRelease
-# → mobile/build/outputs/apk/release/CoPlay-v<versionCode>-arm64-v8a-release.apk（含身份，不要分享）
+COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets mise run gradle :app:assembleStandaloneRelease
+# → app/build/outputs/apk/release/CoPlay-v<versionCode>-arm64-v8a-release.apk（含身份，不要分享）
 ```
 
 Release 默认开启 R8 代码与资源优化，主应用保留名称和源码调试信息供诊断使用。
-构建后保存对应的 `mobile/build/outputs/mapping/release/mapping.txt`；内联、类合并后的堆栈仍需它还原。
+构建后保存对应的 `app/build/outputs/mapping/release/mapping.txt`；内联、类合并后的堆栈仍需它还原。
 GitHub Release 附带 `CoPlay-v<versionCode>-mapping.txt`，并将它纳入 `SHA256SUMS.txt`，详见 [构建说明](docs/BUILD.md#build-a-release-apk)。
 
 ### 首装与升级
@@ -207,7 +207,7 @@ GitHub Release 附带 `CoPlay-v<versionCode>-mapping.txt`，并将它纳入 `SHA
 
 ```sh
 BT="$ANDROID_HOME/build-tools/36.0.0"
-APK="mobile/build/outputs/apk/release/CoPlay-v<versionCode>-arm64-v8a-release.apk"
+APK="app/build/outputs/apk/release/CoPlay-v<versionCode>-arm64-v8a-release.apk"
 
 # ① 签名证书是不是那一把
 "$BT/apksigner" verify --print-certs "$APK" \

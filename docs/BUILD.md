@@ -6,17 +6,17 @@ Run the commands from the repository root, where `gradlew` and `settings.gradle.
 ## Select the application
 
 This repository contains several Android applications.
-Select `mobile` to build the main CoPlay app.
+Select `app` to build the main CoPlay app.
 
 | Gradle module | Purpose | Debug APK |
 | --- | --- | --- |
-| `:mobile` | Main CoPlay app for Android head units | `mobile/build/outputs/apk/debug/CoPlay-v<versionCode>-<abi>-debug.apk` |
+| `:app` | Main CoPlay app for Android head units | `app/build/outputs/apk/debug/CoPlay-v<versionCode>-<abi>-debug.apk` |
 | `:maphost` | Sample application that displays a map from CoPlay | `samples/maphost/build/outputs/apk/debug/maphost-debug.apk` |
 
 The main app owns the Android UI and depends on `:shared` for the platform adapters and the Rust workspace in `native/`. Its default member `native/core` is `carplay-core` (rlib); `native/android` is `carplay-android` (library name `carplay_media`, cdylib + rlib) and depends on core. Android still ships one `libcarplay_media.so`. The map host is a separate sample APK.
 
 If the installed app is **CoPlay map host**, you selected `:maphost` or its APK.
-Build `:mobile` and select its `arm64-v8a` APK for the production target.
+Build `:app` and select its `arm64-v8a` APK for the production target.
 The default build ships only ARM64 (`arm64-v8a`); ARMv7 and x86_64 are opt-in with `-PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64`. Each main-app APK contains one ABI.
 A command such as `mise run gradle assembleDebug` can build more than one application.
 Use the module name in each build command to select the required application.
@@ -55,7 +55,7 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run architecture` / `detekt` / `lint:rust` / `lint:android` | Run one static check |
 | `mise run portability` | Scan `native/core/src` and `native/core/tests`; reject JNI, direct libc, platform references and target OS selection; require an empty allowlist |
 | `mise run lint` | Run all static checks sequentially |
-| `mise run coverage` | Generate shared/mobile Kover XML and HTML reports |
+| `mise run coverage` | Generate shared/app Kover XML and HTML reports |
 | `mise run check:public` | Check tracked source for credential containers |
 | `mise run check` | Run the full local checks and Android packaging checks |
 | `mise run gradle <tasks/options>` | Prepare the SDK and run the Gradle Wrapper |
@@ -63,7 +63,7 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 `gradle` does not build Android native inputs automatically: run `native` before custom packaging
 commands. `build`, `build:release`, `build:source`, `build:check` and `lint:android` include that dependency.
 Extra arguments to these tasks go to Gradle, not their dependencies. For a multi-ABI build, run
-`native:all` first, then `mise run gradle :mobile:assembleDebug -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64`.
+`native:all` first, then `mise run gradle :app:assembleDebug -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64`.
 Gradle itself stays on the checked-in Wrapper; Android Studio and the host C/C++ compiler are system prerequisites.
 
 CI installs only each job's required tools with `jdx/mise-action` and calls these same tasks.
@@ -194,7 +194,7 @@ mise run build
 Check that this file exists:
 
 ```text
-mobile/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk
+app/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk
 ```
 
 The debug application ID is `run.jianyun.coplay.dev`.
@@ -210,13 +210,13 @@ Keep test private keys outside Git.
 
 1. Open **Run → Edit Configurations**.
 2. Select an **Android App** configuration, or create one.
-3. Set **Module** to `mobile`.
+3. Set **Module** to `app`.
 4. Select this configuration in the toolbar.
 5. Select the Android device.
 6. Click **Run** to install the main debug app.
 
-To build an APK without installation, run `:mobile:assembleDebug` in the Android Studio terminal.
-Select the APK from the `mobile` output directory.
+To build an APK without installation, run `:app:assembleDebug` in the Android Studio terminal.
+Select the APK from the `app` output directory.
 
 ## Check the source build
 
@@ -277,10 +277,10 @@ directory through `COPLAY_JNI_LIBS_DIR`. The source-only workflow uses `.native/
 None of these workflows overwrites the checked-in Rust libraries or depends on byte-for-byte
 equality with them.
 Shared-only contracts that access internal core owners live in `shared/src/testCoreInternal/kotlin`
-and are included only in shared JVM/Android tests. Mobile tests reuse the general test references and
+and are included only in shared JVM/Android tests. App tests reuse the general test references and
 real-host JNI shadows without compiling those internal contracts.
 For the complete CI procedure, see [the Android workflow](../.github/workflows/android.yml).
-That workflow checks and builds the `mobile` and `maphost` applications,
+That workflow checks and builds the `app` and `maphost` applications,
 and runs Release R8 optimization for both apps. Current device acceptance is recorded in
 the [acceptance matrix](RUST_CORE_REMAINING.zh-CN.md), separately from CI results.
 
@@ -303,11 +303,11 @@ The build rejects unexpected credential containers in APK assets.
 2. Run the standalone debug task.
 
 ```sh
-COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets mise run gradle :mobile:assembleStandaloneDebug
+COPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets mise run gradle :app:assembleStandaloneDebug
 ```
 
 The task stops if either required file is absent or empty.
-Its ARM64 APK output is `mobile/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk`.
+Its ARM64 APK output is `app/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk`.
 ARMv7 and x86_64 splits are built only when requested with `-PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64`.
 Check both files in the APK against your selected local inputs:
 
@@ -338,13 +338,13 @@ mise run test:android
 mise run build:release
 ```
 
-The default output is a single ARM64 APK under `mobile/build/outputs/apk/release/`:
+The default output is a single ARM64 APK under `app/build/outputs/apk/release/`:
 `CoPlay-v<versionCode>-arm64-v8a-release.apk`. ARMv7 and x86_64 release APKs appear only when built
 with `-PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64`. Each APK carries exactly one ABI.
 Release builds enable R8 code and resource optimization. The main app disables name obfuscation and
 retains `SourceFile`/`LineNumberTable` metadata because its diagnostics identify app frames by package
 and report exception class names. Inlining, class merging and line-number remapping still require the
-matching `mobile/build/outputs/mapping/release/mapping.txt` for accurate retracing; save it with each APK.
+matching `app/build/outputs/mapping/release/mapping.txt` for accurate retracing; save it with each APK.
 For example, run `retrace CoPlay-v146-mapping.txt crash.txt` with the SDK command-line tools.
 The APK excludes the Android signing key.
 An in-place update can reuse valid MFi files already installed in the app's private directory.
@@ -378,7 +378,7 @@ and uploads the same files as the `CoPlay-signed-release` Actions artifact witho
 
 The released tag supplies `.github/workflows/release.yml` and the source to build.
 Creating a release branch, pushing a tag alone, or saving an unpublished draft does not publish an APK.
-Increment `mobile`'s `versionCode` before each new version; the workflow uses the checked-out source value.
+Increment `app`'s `versionCode` before each new version; the workflow uses the checked-out source value.
 
 Configure these repository Actions secrets:
 
@@ -413,10 +413,10 @@ archive does not establish correspondence for extracted native binaries.
 
 | Symptom | Action |
 | --- | --- |
-| Installed app is CoPlay map host | Select `mobile` in Android Studio. Build and install the APK from the `mobile` output directory. |
+| Installed app is CoPlay map host | Select `app` in Android Studio. Build and install the APK from the `app` output directory. |
 | Gradle cannot find the Android SDK | Run through mise; align `sdk.dir` in `local.properties` with `mise where android-sdk`. |
 | A required SDK or NDK package is absent | Run `mise run ndk` from the repository root. |
 | Java or Gradle JDK version is incorrect | Run through mise; select the `mise exec -- printenv JAVA_HOME` directory in Android Studio. |
-| Source APK cannot start standalone CarPlay | Supply runtime authentication assets. Use `:mobile:assembleStandaloneDebug`. |
+| Source APK cannot start standalone CarPlay | Supply runtime authentication assets. Use `:app:assembleStandaloneDebug`. |
 | Standalone task reports missing authentication files | Check the external directory path and both required files. |
 | Android rejects an app update | Use the same application ID and signing key as the installed app. |

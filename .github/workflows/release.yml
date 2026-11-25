@@ -65,7 +65,7 @@ jobs:
           mkdir -p release-apk
           for abi in $ABIS; do
             # The split APK name carries the versionCode; discover it per ABI and require it to match.
-            apk=$(ls "mobile/build/outputs/apk/release/CoPlay-v"*"-${abi}-release.apk")
+            apk=$(ls "app/build/outputs/apk/release/CoPlay-v"*"-${abi}-release.apk")
             apk_name=$(basename "$apk")
             "$ANDROID_HOME/build-tools/$COPLAY_BUILD_TOOLS_VERSION/apksigner" verify --verbose --min-sdk-version 28 "$apk"
             # The in-app updater reads the tag as the versionCode, so a release tag must be v<versionCode>.
@@ -109,7 +109,7 @@ jobs:
             exit 1
           fi
           # Licenses come from the ARM64 package's assets; the assets are identical across ABIs.
-          APK="mobile/build/outputs/apk/release/CoPlay-v$version_code-$DEFAULT_ABI-release.apk" python3 - <<'PY'
+          APK="app/build/outputs/apk/release/CoPlay-v$version_code-$DEFAULT_ABI-release.apk" python3 - <<'PY'
           import os
           from pathlib import Path
           from zipfile import ZipFile, ZIP_DEFLATED
@@ -130,7 +130,7 @@ jobs:
                       if name.startswith('assets/licenses/') and not name.endswith('/'):
                           licenses.writestr(name.removeprefix('assets/'), archive.read(name))
           PY
-          cp mobile/build/outputs/mapping/release/mapping.txt "release-apk/CoPlay-v$version_code-mapping.txt"
+          cp app/build/outputs/mapping/release/mapping.txt "release-apk/CoPlay-v$version_code-mapping.txt"
           # The in-app updater reads this through releases/latest/download, which GitHub mirrors also serve.
           # `apks` lets each device download the package built for its own ABI; `apk` stays the ARM64 default.
           UPDATE_TAG="v$version_code" DEFAULT_ABI="$DEFAULT_ABI" ABIS="$ABIS" python3 - <<'PY'

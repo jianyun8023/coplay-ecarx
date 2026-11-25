@@ -15,6 +15,6 @@ exec detekt-cli \
   --build-upon-default-config \
   --config "$ROOT/config/detekt/detekt.yml" \
   --parallel \
-  --input "shared/src/main/kotlin,mobile/src/main/kotlin" \
+  --input "shared/src/main/kotlin,app/src/main/kotlin" \
   --report "txt:$ROOT/build/reports/detekt/detekt.txt" \
   --report "sarif:$ROOT/build/reports/detekt/detekt.sarif"

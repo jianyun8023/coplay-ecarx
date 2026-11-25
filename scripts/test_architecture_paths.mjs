@@ -22,16 +22,16 @@ const checked = 'extern "system" fn Java_example() -> i32 { input().unwrap_or(-1
 // ast-grep's snippet tests exercise the matcher without applying its files/ignores.
 const scenarios = [
   ['architecture rules apply at their production source paths', [
-    ['mobile/src/main/kotlin/Binding.kt', binding, 'dp-host-jni'],
+    ['app/src/main/kotlin/Binding.kt', binding, 'dp-host-jni'],
     ['samples/maphost/src/release/kotlin/Map.kt', binding, 'dp-host-jni'],
     ['shared/src/main/kotlin/Owner.kt', binding],
-    ['mobile/src/debug/kotlin/Host.kt', loader, 'dp-core-loader'],
+    ['app/src/debug/kotlin/Host.kt', loader, 'dp-core-loader'],
     ['shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeMedia.kt', loader],
-    ['mobile/src/main/kotlin/Host.kt', 'val hasCore = NativeMedia.available', 'dp-core-fallback'],
-    ['mobile/src/main/kotlin/Guard.kt', 'fun begin() { check(NativeMedia.available) }', 'dp-core-fallback'],
+    ['app/src/main/kotlin/Host.kt', 'val hasCore = NativeMedia.available', 'dp-core-fallback'],
+    ['app/src/main/kotlin/Guard.kt', 'fun begin() { check(NativeMedia.available) }', 'dp-core-fallback'],
     ['shared/src/main/kotlin/Codec.kt', oracle, 'dp-test-oracle'],
     ['shared/src/testCore/kotlin/Codec.kt', oracle],
-    ['mobile/src/test/kotlin/Host.kt', binding],
+    ['app/src/test/kotlin/Host.kt', binding],
     [`${core}/lib.rs`, 'pub use media::audio;', 'dp-rust-crate-root'],
     [`${core}/vehicle/mod.rs`, pathAlias, 'dp-rust-module-path'],
     ['native/core/tests/contract.rs', pathAlias, 'dp-rust-module-path'],
@@ -90,7 +90,7 @@ for (const [name, cases] of scenarios) test(name, t => {
   cpSync('sgconfig.yml', join(root, 'sgconfig.yml'));
   cpSync('config/architecture/rules', join(root, 'config/architecture/rules'), { recursive: true });
 
-  for (const directory of ['native', 'shared', 'mobile', 'samples']) mkdirSync(join(root, directory));
+  for (const directory of ['native', 'shared', 'app', 'samples']) mkdirSync(join(root, directory));
 
   const expected = [];
   for (const [file, source, rule] of cases) {
@@ -98,7 +98,7 @@ for (const [name, cases] of scenarios) test(name, t => {
     writeFileSync(join(root, file), source + '\n');
     if (rule) expected.push(`${file} ${rule}`);
   }
-  const scan = spawnSync('ast-grep', ['scan', '--json=compact', 'native', 'shared', 'mobile', 'samples'], {
+  const scan = spawnSync('ast-grep', ['scan', '--json=compact', 'native', 'shared', 'app', 'samples'], {
     cwd: root, encoding: 'utf8',
   });
   assert.ifError(scan.error);

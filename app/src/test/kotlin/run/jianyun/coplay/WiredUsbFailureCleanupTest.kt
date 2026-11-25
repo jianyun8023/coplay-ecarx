@@ -94,7 +94,7 @@ class WiredUsbFailureCleanupTest {
 /**
  * Use the controller's real factory/publication/observer across shared's internal boundary.
  * start() needs USB/MFi discovery and cannot seed an already-owned control channel before pairing
- * fails. Like controllerCoreCallForTest, this accessor stays entirely in the mobile test source set.
+ * fails. Like controllerCoreCallForTest, this accessor stays entirely in the app test source set.
  */
 private fun CarPlayController.wiredRunWithControlForTest(run: Int, control: Iap2Session): Any {
     val wired = ReflectionHelpers.callInstanceMethod<Any>(this, "createWiredExecutor",

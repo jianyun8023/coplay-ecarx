@@ -199,9 +199,9 @@ YAML 中的 `px` 是规范格式认可的设计标尺：在 **160 dpi、字体�
 
 ### Android 落点
 
-- [CoPlayTokens.kt](mobile/src/main/kotlin/run/jianyun/coplay/ui/tokens/CoPlayTokens.kt) 管理配色、材质与弹窗尺寸；[CoPlayUiTokens.kt](mobile/src/main/kotlin/run/jianyun/coplay/ui/components/CoPlayUiTokens.kt) 和 `CoPlayAutomotiveText.kt` 管理既有车机尺寸与字号角色。共享语义引用同一 token，不在页面内散落魔法值。
-- [SettingsShell.kt](mobile/src/main/kotlin/run/jianyun/coplay/ui/settings/SettingsShell.kt) 负责固定栏与独立滚动；`CoPlayArtwork.settingsRowSurface` 统一设置行、选项和弹窗列表的材质。`SettingsPageController` / `ConnectionSetupController` 组合页面，`AppDialogs.showDevicePicker` 负责草稿选择，`SessionController.choosePhone` 保留设备读取、保存与继续连接的边界。
-- 回归入口为 `ChooseIphoneBluetoothDialogTest`、`DevicePickerScreenshotsTest`、`SettingsRailFitScreenshotTest` 以及既有热点、日夜模式和分辨率弹窗测试。截图生成于 `mobile/build/reports/device-picker-ui`、`mobile/build/reports/settings-rail-ui`。UI 变更与协议、连接架构改动分开提交。
+- [CoPlayTokens.kt](app/src/main/kotlin/run/jianyun/coplay/ui/tokens/CoPlayTokens.kt) 管理配色、材质与弹窗尺寸；[CoPlayUiTokens.kt](app/src/main/kotlin/run/jianyun/coplay/ui/components/CoPlayUiTokens.kt) 和 `CoPlayAutomotiveText.kt` 管理既有车机尺寸与字号角色。共享语义引用同一 token，不在页面内散落魔法值。
+- [SettingsShell.kt](app/src/main/kotlin/run/jianyun/coplay/ui/settings/SettingsShell.kt) 负责固定栏与独立滚动；`CoPlayArtwork.settingsRowSurface` 统一设置行、选项和弹窗列表的材质。`SettingsPageController` / `ConnectionSetupController` 组合页面，`AppDialogs.showDevicePicker` 负责草稿选择，`SessionController.choosePhone` 保留设备读取、保存与继续连接的边界。
+- 回归入口为 `ChooseIphoneBluetoothDialogTest`、`DevicePickerScreenshotsTest`、`SettingsRailFitScreenshotTest` 以及既有热点、日夜模式和分辨率弹窗测试。截图生成于 `app/build/reports/device-picker-ui`、`app/build/reports/settings-rail-ui`。UI 变更与协议、连接架构改动分开提交。
 
 ## Do's and Don'ts
 

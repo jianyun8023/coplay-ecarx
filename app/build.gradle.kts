@@ -102,7 +102,7 @@ android {
         }
     }
     // Baseline existing lint findings (vendor/RestrictedApi/UseKtx/SetTextI18n legacy) so CI
-    // gates only NEW regressions. Regenerate with `./gradlew :mobile:updateLintBaseline`.
+    // gates only NEW regressions. Regenerate with `./gradlew :app:updateLintBaseline`.
     lint {
         baseline = file("lint-baseline.xml")
     }

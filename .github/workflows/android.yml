@@ -153,7 +153,7 @@ jobs:
 
   # The suite used to run every module in one serial job (~9-11 min, the pipeline's
   # critical path). Split it into parallel legs so the slowest module alone bounds the
-  # time: `mobile` (largest UI/Robolectric suite) runs alone, `shared` runs in
+  # time: `app` (largest UI/Robolectric suite) runs alone, `shared` runs in
   # the other leg. Each leg runs its test classes in two forked JVMs (TEST_FORKS;
   # Robolectric sandboxes each class, forks are isolated processes) while legs run
   # concurrently. Build cache is enabled so repeated compiles are reused across runs.
@@ -164,8 +164,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - leg: mobile
-            tasks: ':mobile:testDebugUnitTest'
+          - leg: app
+            tasks: ':app:testDebugUnitTest'
           - leg: shared
             tasks: ':shared:testDebugUnitTest'
     runs-on: ubuntu-latest
@@ -183,7 +183,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests (${{ matrix.leg }}; forked JVMs)
         env:
-          # Two forked JVMs let the large mobile suite use the runner's cores.
+          # Two forked JVMs let the large app suite use the runner's cores.
           TEST_FORKS: '2'
         run: >
           mise run gradle ${{ matrix.tasks }}
@@ -195,11 +195,11 @@ jobs:
           name: unit-test-reports-${{ matrix.leg }}
           path: |
             shared/build/reports/tests/
-            mobile/build/reports/tests/
-            mobile/build/reports/album-artwork-ui/
-            mobile/build/reports/foreground-layout-ui/
-            mobile/build/reports/open-source-ui/
-            mobile/build/reports/side-panel-ui/
+            app/build/reports/tests/
+            app/build/reports/album-artwork-ui/
+            app/build/reports/foreground-layout-ui/
+            app/build/reports/open-source-ui/
+            app/build/reports/side-panel-ui/
 
   # Non-blocking coverage (Kover). Deliberately not part of the required `check` aggregate:
   # it publishes trends without failing a PR on coverage thresholds.
@@ -220,7 +220,7 @@ jobs:
           workspaces: native -> target
           key: ${{ runner.os }}-carplay-media-host
       - uses: gradle/actions/setup-gradle@v4
-      - name: Kover coverage (shared + mobile)
+      - name: Kover coverage (shared + app)
         run: >
           mise run coverage
           --build-cache --stacktrace
@@ -231,7 +231,7 @@ jobs:
           name: coverage-reports
           path: |
             shared/build/reports/kover/
-            mobile/build/reports/kover/
+            app/build/reports/kover/
           if-no-files-found: ignore
 
   build:
@@ -269,7 +269,7 @@ jobs:
           from pathlib import Path
           from zipfile import ZipFile
 
-          apk_dir = Path("mobile/build/outputs/apk/debug")
+          apk_dir = Path("app/build/outputs/apk/debug")
           # Default ships ARM64 only; each split APK must contain only its own library.
           expected_machine = {
               "arm64-v8a": 183,   # EM_AARCH64
@@ -300,7 +300,7 @@ jobs:
         with:
           name: build-reports
           path: |
-            mobile/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.html
             samples/maphost/build/reports/lint-results-debug.html
 
   # Single required status: green when every job succeeded or was skipped for a

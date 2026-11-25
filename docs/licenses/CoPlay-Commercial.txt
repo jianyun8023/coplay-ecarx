@@ -22,7 +22,7 @@ Calling another component does not relicense that component. The current combine
 application still contains GPL/AGPL components and is not cleared for proprietary
 distribution merely because these files have a commercial option.
 
-Covered source paths (relative to mobile/src/main/kotlin/run/jianyun/coplay/):
+Covered source paths (relative to app/src/main/kotlin/run/jianyun/coplay/):
 
 AboutUpdateController.kt
 AppDialogs.kt
@@ -89,8 +89,8 @@ update/UpdateInstallerLaunch.kt
 
 Additional covered source paths (relative to the repository root):
 
-mobile/src/main/assets/settings-backup.html
-mobile/src/main/assets/settings-code.html
+app/src/main/assets/settings-backup.html
+app/src/main/assets/settings-code.html
 native/src/protocols/bplist/mod.rs
 native/src/platform/protocols/bplist.rs
 native/src/protocols/control_cipher/mod.rs
@@ -130,8 +130,8 @@ shared/src/main/jni/speex_echo.h
 Covered original vector artwork (relative to the repository root; GPL-3.0-only
 remains the open-source alternative for these two files):
 
-mobile/src/main/res/drawable/ic_coplay.xml
-mobile/src/main/res/drawable/ic_coplay_notification.xml
+app/src/main/res/drawable/ic_coplay.xml
+app/src/main/res/drawable/ic_coplay_notification.xml
 
 Source history and scope:
 - The initial cockpit components and design tokens were introduced primarily in

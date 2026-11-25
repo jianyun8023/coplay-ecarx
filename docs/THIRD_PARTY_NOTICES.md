@@ -109,7 +109,7 @@ remain available. The combined application still contains upstream GPL/AGPL code
 
 ## CoPlay icon
 
-CoPlay uses original vector artwork in `mobile/src/main/res/drawable/ic_coplay.xml` and its
+CoPlay uses original vector artwork in `app/src/main/res/drawable/ic_coplay.xml` and its
 adaptive launcher resources. The historical DiPlay artwork was distributed as `ic_carplay.png`.
 The unchanged local `ic_coplay.xml` geometry and its new monochrome notification
 derivative are explicitly included in the commercial option. This does not cover

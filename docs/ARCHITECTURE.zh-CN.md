@@ -113,7 +113,7 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 | `dp-jni-panic` | 在 `Java_*` 或 `JNI_OnLoad` 函数体直接使用 `panic!`、`todo!`、`unimplemented!`、`expect`、`expect_err`，对变量、`get`、`get_mut` 的结果调用 `unwrap()`，或使用 `try_into().unwrap()` 完成未校验的转换 | 发布构建使用 `panic = "abort"`。按该入口的契约返回错误或设置 Java 异常；先校验布局，再以固定类型向内传递。 |
 | `dp-session-thread` | 在 Rust `session` 中直接引用 `thread::sleep` 或 `thread::spawn` | 状态机返回期限或动作，Android 宿主负责等待和执行。 |
 | `dp-receiver-close` | 在音频、缓冲音频或视频接收器中直接引用 `libc::close` | 启动返回零时由 Kotlin 回收 socket FD，启动成功后由 `platform::stream` 释放。 |
-| `dp-host-jni` | 在 `mobile` 或 `maphost` 生产 Kotlin 中声明 `external fun` | 将绑定放在 `shared` 的对应 owner，宿主调用其 Kotlin 接口。 |
+| `dp-host-jni` | 在 `app` 或 `maphost` 生产 Kotlin 中声明 `external fun` | 将绑定放在 `shared` 的对应 owner，宿主调用其 Kotlin 接口。 |
 | `dp-core-loader` | 在 `NativeMedia.kt` 以外直接调用 JVM 加载器加载字面量 `"carplay_media"` | 由 `NativeMedia` 缓存加载结果，绑定使用 `requireAvailable()`。 |
 | `dp-core-fallback` | 在生产 Kotlin 中引用 `NativeMedia.available`（含 `check`／`require` 断言或保存为状态） | 核心调用统一走 `requireAvailable()`，保留原始加载异常的 cause 链；测试源集的可用性探针不受限，SDK 编解码能力仍由平台判断。 |
 | `dp-test-oracle` | 在生产 Kotlin 中导入或直接引用 `org.bouncycastle`、`org.concentus` | 使用生产配对或 Opus 接口，独立参照放在测试源集。 |
@@ -130,7 +130,7 @@ Kotlin 规则覆盖当前模块的 `main`、`debug`、`release` 源集。跨函�
 
 | Gradle 模块 | 目录 | 职责 |
 | --- | --- | --- |
-| `:mobile` | `mobile/` | 车机安装的应用（`run.jianyun.coplay`），打包与签名、R8 规则，以及宿主界面与生命周期，包括 `CarPlayHostActivity`、`CoPlayActivity`（设置）、侧边栏、媒体会话、持久化。 |
+| `:app` | `app/` | 车机安装的应用（`run.jianyun.coplay`），打包与签名、R8 规则，以及宿主界面与生命周期，包括 `CarPlayHostActivity`、`CoPlayActivity`（设置）、侧边栏、媒体会话、持久化。 |
 | `:shared` | `shared/` | Android 平台适配、连接与媒体 I/O、JNI 绑定；打包来自 `native/` 的已验证原生库。 |
 | `:maphost` | `samples/maphost/` | 仪表地图宿主示例。 |
 

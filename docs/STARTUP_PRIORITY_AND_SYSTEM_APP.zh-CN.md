@@ -24,7 +24,7 @@
 - `BootReceiver` 增加 `LOCKED_BOOT_COMPLETED` + `directBootAware=true` + `intent-filter android:priority="1000"`。锁定启动阶段只读取 device-protected 的 `auto_start_on_boot` 镜像并提前创建进程，不读写 CE 存储、不启动 Activity；正常 `BOOT_COMPLETED` 仍负责实际拉起。
 - `AirPlayPersistence.saveAutoStartOnBoot()` 同步写入 `createDeviceProtectedStorageContext()` 的镜像；正常启动时从 CE 设置回填镜像，兼容升级。
 - `StartupDiagnosticSnapshot` 改存 device-protected，报告增加 `lockedBootReceivedAtEpochMs`，便于实车对比两个广播时刻。
-- `mobile` 的 `<application>` 增加 `android:persistent="true"`。普通 `/data/app` 安装会被 Android 清除该标志（已用台架安装验证，`flags` 无 `PERSISTENT`）；只有预置到 `/system/priv-app` 时才生效。persistent 包不可覆盖升级，系统应用升级需走固件/系统分区更新，或卸载重装。
+- `app` 的 `<application>` 增加 `android:persistent="true"`。普通 `/data/app` 安装会被 Android 清除该标志（已用台架安装验证，`flags` 无 `PERSISTENT`）；只有预置到 `/system/priv-app` 时才生效。persistent 包不可覆盖升级，系统应用升级需走固件/系统分区更新，或卸载重装。
 
 ## 预置为系统应用的条件
 

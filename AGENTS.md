@@ -17,9 +17,9 @@ Use mise for pinned JDK 21 LTS, Rust, Node, Android SDK/NDK, CMake, Python, ast-
 The full CI command from `.github/workflows/android.yml` is a reference, not a requirement for every delivery:
 
 ```sh
-mise run gradle :shared:testDebugUnitTest :mobile:testDebugUnitTest \
-  :mobile:lintDebug :maphost:lintDebug :shared:lintDebug \
-  :mobile:assembleDebug :maphost:assembleDebug
+mise run gradle :shared:testDebugUnitTest :app:testDebugUnitTest \
+  :app:lintDebug :maphost:lintDebug :shared:lintDebug \
+  :app:assembleDebug :maphost:assembleDebug
 ```
 
 `mise run test:core` needs only host Rust/C/CMake, without SDK/NDK. `mise run test:rust` tests both workspace packages. mise exports Android paths; keep any `local.properties` `sdk.dir` aligned with `mise where android-sdk`.
@@ -50,7 +50,7 @@ The linked ownership guides describe production boundaries. Change one coherent 
 
 Track current acceptance and remaining work in [the acceptance matrix](docs/RUST_CORE_REMAINING.zh-CN.md), with links to supporting issues/PRs. Closed issues #96/#98/#99 preserve history; their closure does not establish every device/car acceptance item.
 
-Keep shared-only internal-owner contracts in `shared/src/testCoreInternal/kotlin`, included by shared JVM/androidTest source sets only. General `testCore` references and `testCoreShadows` remain available to mobile tests; do not make production internal APIs public to compile fixtures in unrelated modules.
+Keep shared-only internal-owner contracts in `shared/src/testCoreInternal/kotlin`, included by shared JVM/androidTest source sets only. General `testCore` references and `testCoreShadows` remain available to app tests; do not make production internal APIs public to compile fixtures in unrelated modules.
 
 License work targets this repository and its actual dependencies while retaining existing functionality and locally written UI. Follow [the component notices](docs/THIRD_PARTY_NOTICES.md) and the explicit [scoped commercial source option](docs/licenses/CoPlay-Commercial.txt). Before any upstream import (including LIVI code or vectors), check its terms against the intended distribution; protocol comparison is not permission to copy. Preserve attribution for inherited, extracted and translated code. Do not extend a commercial SPDX option to other files without source and rights evidence, or describe the whole application as cleared because its package dependencies are permissively licensed.
 

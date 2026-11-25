@@ -14,7 +14,7 @@ SurfaceView 和恢复占位图现在在同一个受控 measure/layout 阶段获�
 
 - API 28：用户保留/隐藏系统栏的四种组合、19 次临时显隐、侧边导航栏、同一安全区域内的视频和触摸和多窗口路径。
 - SurfaceView 布局：视频与占位图一致、无需第二遍布局、真实大小变化以及会话画布改变时正常重排。
-- 1920×1080、正常字体的合成画面截图：`mobile/build/reports/foreground-layout-ui/`。截图由 Robolectric 渲染，并非车机拍摄；四角标记用于检查完整画面，不能替代实车验收。
+- 1920×1080、正常字体的合成画面截图：`app/build/reports/foreground-layout-ui/`。截图由 Robolectric 渲染，并非车机拍摄；四角标记用于检查完整画面，不能替代实车验收。
 
 ## 停车实车验收
 

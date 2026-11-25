@@ -80,7 +80,7 @@ For the ECARX microphone lifecycle and the target server's unsupported arbitrati
 [SDK context and vehicle checks](ECARX_SDK_CONTEXT.zh-CN.md). A successful SDK initialization
 or a simulated microphone grant does not establish support on this head unit.
 
-`mobile` loads Mockito as a Java agent when its test JVM starts, using the same version as
+`app` loads Mockito as a Java agent when its test JVM starts, using the same version as
 `testImplementation`. Gradle resolves the agent path and tracks it as a test input; no local
 init script or dynamic agent attachment is required on JDK 21.
 

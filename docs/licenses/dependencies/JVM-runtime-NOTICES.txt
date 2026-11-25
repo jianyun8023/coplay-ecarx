@@ -1,7 +1,7 @@
 Resolved Android runtime dependency notices
 
 Snapshot: 2026-11-24, source baseline 101dfdadf5ec1855ec425ac0885a96ffa6297531.
-Configuration: :mobile:releaseRuntimeClasspath (debug selected the same modules).
+Configuration: :app:releaseRuntimeClasspath (debug selected the same modules).
 93 selected modules, 89 artifact-resolution entries, 84 distinct external archives.
 Repeated resolution entries are counted once when collecting notices.
 Metadata-only modules are included; this is not an inventory of surviving code
