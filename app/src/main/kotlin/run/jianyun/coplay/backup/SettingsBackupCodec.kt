@@ -13,7 +13,6 @@ import org.json.JSONObject
 
 data class SettingsImportOutcome(val applied: Int, val skipped: Int, val invalid: Boolean)
 
-/** Versioned, typed allowlist for the user settings exchanged by QR backup. */
 object SettingsBackupCodec {
     const val FORMAT = "coplay-settings"
     const val VERSION = 1

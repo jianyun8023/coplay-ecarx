@@ -1,13 +1,8 @@
-//! SETUP request interpretation, microphone capture parameters and reply dict layout.
-//! These are the pure rules; the platform AirPlay bridge reads the stream map lazily
-//! (so scalar classes keep the old Kotlin unsigned semantics) and constructs the replies.
-
 use super::Value;
 use crate::media::audio::packetizer::{microphone_frame_millis, opus_bitrate, opus_clock};
 use crate::media::audio::route::format_bits;
 use crate::protocols::crypto::hkdf32;
 
-/// The audio SETUP's type that may carry a microphone request.
 const STREAM_TYPE_MAIN_AUDIO: i32 = 100;
 const DATASTREAM_SALT: &str = "DataStream-Salt";
 pub const OUTPUT_KEY_LABEL: &str = "DataStream-Output-Encryption-Key";
@@ -45,9 +40,6 @@ pub fn buffered_reply(data_port: i32) -> Value {
     ])
 }
 
-/// Calls and Siri always record. App audio ("default", e.g. a WhatsApp voice note) also carries
-/// guidance prompts, so it records only when the iPhone asks for input: an explicit `input` flag,
-/// or, without one, the uplink port the iPhone sends for a recording stream.
 pub(super) fn wants_microphone(
     audio_type: &str,
     input: Option<bool>,
@@ -63,13 +55,10 @@ pub(super) fn wants_microphone(
     }
 }
 
-/// Calls wait for their downlink: call capture uses the far-end audio as its echo reference.
-/// Other eligible streams may start silently after SETUP.
 pub(super) fn wait_downlink(audio_type: &str) -> bool {
     audio_type == "telephony"
 }
 
-/// One negotiated microphone stream's numeric plan; the platform DTO carries it to capture.
 pub struct MicrophonePlan {
     pub port: i32,
     pub frame_millis: i32,
@@ -78,9 +67,6 @@ pub struct MicrophonePlan {
     pub wait_downlink: bool,
 }
 
-/// The capture plan for one audio SETUP request, or None when the request records nothing:
-/// the engine's switch is off, the stream is not main audio, the audio type never records,
-/// or the uplink port is missing or out of range.
 pub fn microphone_plan(
     audio_type: &str,
     stream_type: i32,
@@ -111,8 +97,6 @@ pub fn microphone_plan(
     })
 }
 
-/// The DataStream key for one seed decimal and label: the salt is the US-ASCII bytes of
-/// "DataStream-Salt" plus the unsigned decimal, exactly the bytes the old Kotlin assembled.
 pub fn data_stream_key(shared_secret: &[u8], seed: &str, label: &str) -> [u8; 32] {
     hkdf32(shared_secret, &data_stream_salt(seed), &ascii_bytes(label))
 }
@@ -124,27 +108,19 @@ fn data_stream_salt(seed: &str) -> Vec<u8> {
     salt
 }
 
-/// The old US_ASCII encoding: the protocol's seeds and labels are decimal digits and names,
-/// and any other character the platform replaced with '?'.
 fn ascii_bytes(text: &str) -> Vec<u8> {
     text.chars()
         .map(|c| if (c as u32) < 0x80 { c as u8 } else { b'?' })
         .collect()
 }
 
-/// A reply's connection slot after the scalar class decision.
 #[derive(Debug, PartialEq)]
 pub enum ConnectionSlot {
-    /// A plist value the reply dict carries inline.
     Inline(Value),
-    /// The unsigned decimal the JNI bridge builds as a BigInteger.
     UnsignedDecimal(u64),
-    /// The original scalar object crosses back unchanged.
     Original,
 }
 
-/// A Long scalar's reply slot: values that fit signed stay Long, the unsigned form becomes
-/// the decimal BigInteger the platform previously built (18446744073709551615 for -1).
 pub fn long_connection(value: i64) -> ConnectionSlot {
     if value >= 0 {
         ConnectionSlot::Inline(Value::Int(value as u64))
@@ -153,8 +129,6 @@ pub fn long_connection(value: i64) -> ConnectionSlot {
     }
 }
 
-/// An Integer scalar's reply slot: positive values stay Integer, negatives become their
-/// 32-bit unsigned decimal.
 pub fn int_connection(value: i32) -> ConnectionSlot {
     if value >= 0 {
         ConnectionSlot::Inline(Value::Int32(value))
@@ -167,8 +141,6 @@ pub fn unsigned_decimal_string(value: u64) -> String {
     value.to_string()
 }
 
-/// The audio SETUP reply: type, dataPort, controlPort, then the connection slot. A Null slot
-/// carries an external Java object the JNI bridge puts back unchanged.
 pub fn audio_reply(
     stream_type: i32,
     data_port: i32,
@@ -186,8 +158,6 @@ pub fn audio_reply(
     ])
 }
 
-/// A data-stream reply: type and streamID, then the optional port and connection slot in
-/// the order the old replies appended them.
 pub fn data_reply(
     stream_type: i32,
     stream_id: i64,
@@ -227,15 +197,12 @@ mod tests {
 
     #[test]
     fn microphone_requests_follow_the_audio_type_and_explicit_input() {
-        // Calls and Siri always ask to record.
         assert!(wants_microphone("telephony", None, None));
         assert!(wants_microphone("speechrecognition", None, None));
         assert!(wants_microphone("telephony", Some(false), Some(0)));
-        // App audio records only when the iPhone asks for input; the uplink port is the fallback.
         assert!(wants_microphone("default", None, Some(50_000)));
         assert!(wants_microphone("compatibility", None, Some(50_000)));
         assert!(wants_microphone("default", Some(true), None));
-        // An explicit input wins over the port it arrives with.
         assert!(wants_microphone("default", Some(true), Some(0)));
         assert!(!wants_microphone("default", Some(false), Some(50_000)));
         assert!(!wants_microphone("default", Some(false), None));
@@ -243,7 +210,6 @@ mod tests {
         assert!(!wants_microphone("default", None, Some(0)));
         assert!(!wants_microphone("default", None, Some(65_536)));
         assert!(wants_microphone("default", None, Some(65_535)));
-        // Media and alerts never record.
         assert!(!wants_microphone("media", Some(true), Some(50_000)));
         assert!(!wants_microphone("alert", Some(true), Some(50_000)));
     }
@@ -258,7 +224,6 @@ mod tests {
 
     #[test]
     fn microphone_parameters_follow_the_codec_and_packet_shape() {
-        // Opus records 20 ms frames at the negotiated clock with the bitrate the bit names.
         let call =
             microphone_plan("telephony", 100, true, 0x4000_0000, 0, Some(50_000), None).unwrap();
         assert_eq!(call.frame_millis, 20);
@@ -281,7 +246,6 @@ mod tests {
             microphone_plan("default", 100, true, 0x1000_0000, 0, Some(50_000), None).unwrap();
         assert_eq!(quiet.bitrate, Some(48_000));
         assert_eq!(quiet.opus_clock_rate, 16_000);
-        // A named framesPerPacket rounds half-up into the 5..60 clamp.
         let pcm = microphone_plan("telephony", 100, true, 0x10, 160, Some(50_000), None).unwrap();
         assert_eq!(pcm.frame_millis, 10);
         assert_eq!(pcm.bitrate, None);
@@ -298,7 +262,6 @@ mod tests {
                 .frame_millis,
             60
         );
-        // Without framesPerPacket the MTU calibration names the longest fitting PCM packet.
         assert_eq!(
             microphone_plan("telephony", 100, true, 0x10, 0, Some(50_000), None)
                 .unwrap()
@@ -327,13 +290,11 @@ mod tests {
 
     #[test]
     fn the_data_stream_salt_and_label_assemble_byte_exact() {
-        // The unsigned decimal travels as US-ASCII digits after the fixed salt prefix.
         assert_eq!(
             data_stream_salt("18446744073709551615"),
             b"DataStream-Salt18446744073709551615".to_vec()
         );
         assert_eq!(data_stream_salt("42"), b"DataStream-Salt42".to_vec());
-        // Two derivations over the same secret, seed and label agree; a different seed does not.
         let key = data_stream_key(&[7u8; 32], "42", OUTPUT_KEY_LABEL);
         assert_eq!(key, data_stream_key(&[7u8; 32], "42", OUTPUT_KEY_LABEL));
         assert_ne!(key, data_stream_key(&[7u8; 32], "43", OUTPUT_KEY_LABEL));

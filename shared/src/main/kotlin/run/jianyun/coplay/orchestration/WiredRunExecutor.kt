@@ -30,14 +30,12 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
-/** Published references are borrowed. Only the executor or its handed-off Release may close them. */
 internal data class WiredResources(
     val csm: Iap2Session? = null,
     val mux: Iap2UsbMuxHost? = null,
     val vpn: CarPlayVpnService.WiredOwner? = null,
 )
 
-/** Executes one Rust wired plan and owns every platform result until adoption, handoff or disposal. */
 internal class WiredRunExecutor(
     private val run: Int,
     private val lifecycle: ControllerLifecycleCore,
@@ -61,7 +59,6 @@ internal class WiredRunExecutor(
     private val vehicleStatusProvider: VehicleStatusProvider?,
     private val observer: Observer,
 ) : Closeable {
-    /** These operations only read/revoke/publish references under resourceLock; no platform I/O. */
     interface Publication {
         fun replaceMux(owner: WiredRunExecutor, mux: Iap2UsbMuxHost): Release?
         fun publishCsm(csm: Iap2Session)
@@ -82,8 +79,6 @@ internal class WiredRunExecutor(
         fun progress(progress: Iap2WiredControlProgress, watchdog: WiredStartWatchdog)
     }
 
-    // Only published resources participate in identity-based claiming. Unpublished USB/NCM/open
-    // results stay with execute's worker until the next Rust gate, including after Controller.close.
     private var owned = WiredResources()
     private var ownedStartWatchdog: WiredStartWatchdog? = null
     private var attachedService: CarPlayVpnService? = null
@@ -113,7 +108,6 @@ internal class WiredRunExecutor(
 
     fun awaitResourcesReleased() = resourcesReleased.await()
 
-    /** Revoke publication and transfer release rights atomically; the receiver performs I/O later. */
     fun handoff(): Release = synchronized(resourceLock) {
         val resources = publication.takeOwnedWiredResources(owned)
         owned = WiredResources()
@@ -127,7 +121,6 @@ internal class WiredRunExecutor(
 
     override fun close() = handoff().close()
 
-    /** A single-use resource transfer, also used by the controller's ordered teardown plan. */
     inner class Release internal constructor(
         private var resources: WiredResources,
         private var watchdog: WiredStartWatchdog?,
@@ -164,7 +157,6 @@ internal class WiredRunExecutor(
         fun closeMux() = release("USBMUX") {
             resources.mux?.let { value -> resources = resources.copy(mux = null); { value.close() } }
         }
-        // CLOSE_NCM means the service never took the bridge; there is no VPN transport to detach.
         fun forgetUnattachedVpn() = release("VPN lease") { resources = resources.copy(vpn = null); null }
         fun detachVpn() = release("VPN/NCM") {
             resources.vpn?.let { value -> resources = resources.copy(vpn = null); { service?.detachWired(value); Unit } }
@@ -206,8 +198,6 @@ internal class WiredRunExecutor(
         var endpoint: Iap2WiredCarPlayEndpoint? = null
         var failureRelease: Release? = null
         try {
-            // The core owns the bring-up order and its abort gates; this loop executes each action's
-            // I/O and reports the gate fact back. The guard only defends against a broken transition.
             var action = NativeWiredStack.BRING_UP_BEGIN
             var guard = 0
             while (true) {
@@ -218,7 +208,6 @@ internal class WiredRunExecutor(
                         NativeWiredStack.advance(action, if (ok) 1 else 0)
                     }
                     NativeWiredStack.BRING_UP_OPEN_MUX -> {
-                        // The factory owns the pipe from here, including when its handshake throws.
                         usbOwnedLocally = false
                         mux = Iap2UsbMuxHost.open(usbSession, onDiagnostic = ::connectionDiagnostic)
                         NativeWiredStack.advance(action, 1)
@@ -273,7 +262,6 @@ internal class WiredRunExecutor(
                     }
                     NativeWiredStack.BRING_UP_OPEN_CSM -> {
                         val openedCarkit = carkit!!
-                        // Lab transport diagnostics: packet headers only, never certificate or challenge data.
                         fun wireSummary(bytes: ByteArray): String {
                             if (bytes.size < 9 || bytes[0].toInt() and 0xff != 0xff ||
                                 bytes[1].toInt() and 0xff != 0x5a) return "bytes=${bytes.size}"
@@ -288,7 +276,6 @@ internal class WiredRunExecutor(
                                 var result = ConnectionIoDiagnostics.Result.FAILED
                                 try {
                                     debugLog("wired link TX begin ${wireSummary(data)}")
-                                    // Bound each TLS write while diagnosing the stalled certificate transfer.
                                     for (offset in data.indices step 256) {
                                         openedCarkit.send(data.copyOfRange(offset, minOf(offset + 256, data.size)))
                                     }
@@ -467,8 +454,6 @@ internal class WiredRunExecutor(
             }
         } catch (error: Throwable) {
             debugLog("wired bring-up failed", error)
-            // Stop control and USBMUX before releasing NCM back to the kernel driver. The core owns
-            // the release order and the NCM-close vs VPN-detach branch.
             val failed = handoff()
             for (action in NativeWiredStack.catchPlan(ncmOwnedLocally)) {
                 when (action) {
@@ -518,7 +503,6 @@ internal class WiredRunExecutor(
             onTrustPending = { observer.status(CarPlayStatus.WaitingForIphoneTrust) },
         ).pairRecord.also(savePairRecord)
 
-    /** Reads the core's structured CarKit rejection code (1 = invalid pair record, 2 = invalid host id). */
     private fun rejectedPairRecordErrorCode(error: Throwable): Int {
         var cause: Throwable? = error
         while (cause != null) {
@@ -528,7 +512,6 @@ internal class WiredRunExecutor(
         return 0
     }
 
-    /** The abort action detaches VPN before finally releases CSM/MUX; claim only this identity. */
     private fun detachOwnedVpn() {
         val release = synchronized(resourceLock) {
             val vpn = owned.vpn ?: return

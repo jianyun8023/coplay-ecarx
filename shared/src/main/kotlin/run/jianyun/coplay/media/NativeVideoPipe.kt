@@ -6,15 +6,8 @@ import run.jianyun.coplay.airplay.NativeMedia
 import run.jianyun.coplay.airplay.NativePacket
 import run.jianyun.coplay.airplay.NativeVideoCallbacks
 
-/**
- * A screen stream's Rust decode loop: frames go directly from the receiver into async NDK MediaCodec.
- * Rust owns pacing, configuration policy and memory, recovery, and shared keyframe throttling.
- * [VideoDecoder] supplies platform capabilities and executes codec/Surface operations from its worker,
- * preserving resource ownership and reporting actual operation results to the core.
- */
 internal class NativeVideoPipe private constructor(private val handle: Long) {
     fun retainTarget(): Long = NativeMedia.pipeRetain(handle)
-    /** Takes ownership of [frame]. A Kotlin receiver's frame (packet capture) is copied into a pooled one. */
     fun submit(frame: MediaPacket, senderNanos: Long, arrivalNanos: Long) {
         val native = frame as? NativePacket ?: run {
             val annexB = frame.annexBOrNull()
@@ -22,7 +15,6 @@ internal class NativeVideoPipe private constructor(private val handle: Long) {
             if (annexB == null) return
             val copy = NativeMedia.packetWrap(annexB.toByteArray(), annexB.size)
             if (copy == 0L) return
-            // A Kotlin frame carries no flags: the random-access bits are worked out here, once.
             val flags = MediaPacket.FLAG_ANNEX_B or
                 (if (annexB.isRandomAccess(run.jianyun.coplay.airplay.VideoCodec.H264)) MediaPacket.FLAG_RANDOM_ACCESS_H264 else 0) or
                 (if (annexB.isRandomAccess(run.jianyun.coplay.airplay.VideoCodec.H265)) MediaPacket.FLAG_RANDOM_ACCESS_H265 else 0)
@@ -32,7 +24,6 @@ internal class NativeVideoPipe private constructor(private val handle: Long) {
         NativeMedia.pipeSubmit(handle, native.detach(), native.size, native.flags, senderNanos, arrivalNanos)
     }
 
-    /** Null on success, else why ([detail] carries the codec name the platform gave, when it got that far). */
     class Result(val status: Int, val detail: String?)
 
     fun configure(
@@ -55,14 +46,11 @@ internal class NativeVideoPipe private constructor(private val handle: Long) {
         VideoJob.Config(run.jianyun.coplay.airplay.VideoCodec.entries[it[0].toInt()], it.copyOfRange(1, it.size))
     }
 
-    /** Discard the failed chain only when no newer Config has acquired a hold. */
     fun configurationFailed(completingConfigHold: Boolean) =
         NativeMedia.pipeRelease(handle, if (completingConfigHold) 1 else 0)
 
-    /** Moves the running decoder to [surface]. */
     fun setSurface(surface: Surface): Boolean = NativeMedia.pipeSetSurface(handle, surface) == 0
 
-    /** Pair each received configuration with its worker completion; overlapping configurations stay held. */
     fun hold(hold: Boolean) = NativeMedia.pipeHold(handle, hold)
 
     fun setAccepting(accepting: Boolean, resetChain: Boolean) = NativeMedia.pipeSetAccepting(handle, accepting, resetChain)
@@ -70,7 +58,6 @@ internal class NativeVideoPipe private constructor(private val handle: Long) {
     fun live(): LongArray = LongArray(4).also { NativeMedia.pipeLive(handle, it) }
     fun sampleNextFrame() = NativeMedia.pipeSampleNextFrame(handle)
 
-    /** Moves the native five-second counters into [stats]. */
     fun drainStats(stats: VideoStats?, health: MediaHealth? = null, ended: Boolean = false) {
         val values = LongArray(14)
         val decode = IntArray(if (stats == null) 0 else 1024)
@@ -92,7 +79,6 @@ internal class NativeVideoPipe private constructor(private val handle: Long) {
         const val EVENT_LOG = 8
         const val EVENT_FRAME_SAMPLE = 9
 
-        /** Video requires the async NDK loop; initialization failure must not select a second decoder path. */
         fun create(
             trackTouches: Boolean,
             watchCluster: Boolean = false,

@@ -2,7 +2,6 @@ package com.ecarx.xui.adaptapi.audio.audiofx
 
 import android.content.Context
 
-/** Independent read-only endpoint fixture; never packaged in an APK. */
 class Audio(private val state: IAudioState) {
     fun getAudioState(): IAudioState = state
 

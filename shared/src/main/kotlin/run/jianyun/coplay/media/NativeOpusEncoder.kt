@@ -2,12 +2,6 @@ package run.jianyun.coplay.media
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/**
- * The microphone's Opus encoder in `libcarplay_media` (statically linked C libopus): 48 kHz
- * mono, VoIP, complexity 5, voice signal. The uplink owns it; close may also run after its worker's
- * bounded join times out. [onError] reports a refused encoder configuration; a missing required core
- * library propagates its load failure.
- */
 internal class NativeOpusEncoder(
     bitrate: Int,
     private val onError: (String, Throwable) -> Unit = { _, _ -> },

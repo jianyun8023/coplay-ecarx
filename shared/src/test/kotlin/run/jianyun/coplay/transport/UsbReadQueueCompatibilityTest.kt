@@ -22,7 +22,6 @@ import org.robolectric.annotation.RealObject
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/** Exercises the USBMUX read path; queue rejection is a compatibility hypothesis. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE,
     shadows = [CompatibilityUsbConnectionShadow::class, CompatibilityUsbRequestShadow::class])
@@ -133,10 +132,8 @@ object UsbQueueReplay {
     var queueException: RuntimeException? = null
     var onQueue: ((UsbRequest) -> Unit)? = null
     @Volatile var untimedWaits = 0
-    /** Timed waits that time out once each before a completion is returned. */
     var timeouts = 0
     var cancelResult = true
-    /** The next completion carries no bytes, as a cancelled read does. */
     var emptyCompletion = false
     var cancels = 0
     var initializes = 0
@@ -169,7 +166,6 @@ class CompatibilityUsbRequestShadow {
         if (queued) { UsbQueueReplay.request = request; UsbQueueReplay.buffer = buffer }
         return queued
     }
-    /** Android 7.x queue; the buffer is filled from position 0 up to [length]. */
     @Implementation fun queue(buffer: ByteBuffer, length: Int): Boolean {
         check(buffer.position() == 0 && buffer.remaining() == length) { "Unexpected Android 7 queue range" }
         return queue(buffer)
@@ -197,7 +193,6 @@ class CompatibilityUsbConnectionShadow {
         UsbQueueReplay.buffer!!.put(UsbReadQueueCompatibilityTest.payload)
         return UsbQueueReplay.request!!
     }
-    /** Android 7.x blocking wait. */
     @Implementation fun requestWait(): UsbRequest {
         UsbQueueReplay.untimedWaits += 1
         return requestWait(Long.MAX_VALUE)

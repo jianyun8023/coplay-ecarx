@@ -14,7 +14,6 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 
-/** Executes the handshake and its retry owner, replacing only session frame I/O. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, shadows = [WiredProgressSessionShadow::class])
 class Iap2WiredControlProgressTest {
@@ -76,7 +75,6 @@ class Iap2WiredControlProgressTest {
                 }
                 events += event
             },
-            // Diagnostics are intentionally discarded, including identification/MFi/availability logs.
             onDiagnostic = {},
             startSessionAgain = { retryQueries++; Iap2WiredControlClient.StartAgain.SEND },
         )

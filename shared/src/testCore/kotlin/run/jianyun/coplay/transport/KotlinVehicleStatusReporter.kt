@@ -3,8 +3,6 @@ package run.jianyun.coplay.transport
 import run.jianyun.coplay.iap2.wire.Iap2Frame
 import kotlin.math.min
 
-// Independent pre-migration implementation (73ed555); never shipped in production.
-/** Serves the phone's vehicle-status subscription inside an iAP2 control loop. */
 internal class KotlinIap2VehicleStatusReporter(
     private val provider: VehicleStatusProvider?,
     private val onProgress: (String) -> Unit,
@@ -13,7 +11,6 @@ internal class KotlinIap2VehicleStatusReporter(
     private var active = false
     private var lastSentNanos = 0L
 
-    /** Handles 0xA100/0xA102; returns false for any other message. */
     fun handle(frame: Iap2Frame, send: (Iap2Frame) -> Unit): Boolean = when (frame.messageId) {
         Iap2VehicleStatus.START_VEHICLE_STATUS_UPDATES -> {
             active = provider != null
@@ -29,7 +26,6 @@ internal class KotlinIap2VehicleStatusReporter(
         else -> false
     }
 
-    /** Sends the periodic update when it is due. */
     fun tick(send: (Iap2Frame) -> Unit) {
         if (active && nanoTime() - lastSentNanos >= Iap2VehicleStatus.UPDATE_INTERVAL_MILLIS * 1_000_000) sendNow(send)
     }

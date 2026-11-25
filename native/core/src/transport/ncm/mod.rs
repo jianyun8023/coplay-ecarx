@@ -1,6 +1,3 @@
-//! Wired CarPlay NTB16 framing, Ethernet/IPv6 routing, reassembly and traffic counters.
-
-// Keep the bulk decision paths testable on hosts without usbdevfs/eventfd.
 pub mod bulk_io;
 
 use std::collections::{HashMap, VecDeque};
@@ -32,7 +29,6 @@ fn u16_be(b: &[u8], at: usize) -> usize {
     (b[at] as usize) << 8 | b[at + 1] as usize
 }
 
-/// One Ethernet frame in one NTB16 block, with the pad byte when it ends on a `packet_size` boundary.
 pub fn ntb16_build(frame: &[u8], sequence: u16, packet_size: usize) -> Option<Vec<u8>> {
     if frame.is_empty() || frame.len() > MAX_DATAGRAM_BYTES {
         return None;
@@ -57,14 +53,10 @@ pub fn ntb16_build(frame: &[u8], sequence: u16, packet_size: usize) -> Option<Ve
     Some(block)
 }
 
-/// The frames of one NTB16 block (`Ntb16Codec.parse`): garbage yields none, bad entries are skipped,
-/// and a block with a repeated NDP, too many entries or overlapping entries is dropped whole.
 pub fn ntb16_parse(block: &[u8]) -> Vec<&[u8]> {
     ntb16_parse_origin(block, false)
 }
 
-/// Parse a borrowed range with the legacy nonzero-buffer-origin NDP traversal rule.
-/// The platform validates and slices the source range before calling this wire decoder.
 pub fn ntb16_parse_origin(block: &[u8], nonzero_origin: bool) -> Vec<&[u8]> {
     let end = block.len();
     if end < NTH_LENGTH || u32_le(block, 0) != NTH16_SIG {
@@ -74,7 +66,6 @@ pub fn ntb16_parse_origin(block: &[u8], nonzero_origin: bool) -> Vec<&[u8]> {
     let mut ndp = u16_le(block, 10);
     let mut visited = Vec::new();
     let (mut entries, mut total) = (0usize, 0usize);
-    // Preserve the old range decoder's initial offset+NDP behavior, including a zero NDP at nonzero origin.
     let mut first = true;
     while ndp != 0 || (first && nonzero_origin) {
         first = false;
@@ -115,9 +106,6 @@ pub fn ntb16_parse_origin(block: &[u8], nonzero_origin: bool) -> Vec<&[u8]> {
     frames
 }
 
-/// Reassembles NTB16 blocks from bulk-IN completions that may split or merge them.
-/// Honours the optional short-packet pad and resynchronizes at the next plausible
-/// header after damage, failing only when damage keeps recurring.
 pub struct Reassembler {
     buffered: Vec<u8>,
     packet_size: usize,
@@ -160,7 +148,6 @@ impl Reassembler {
         }
     }
 
-    /// Adds one completion and returns the whole frames it finished, and a report line on resync.
     pub fn push(&mut self, chunk: &[u8], now_ns: i64, reports: &mut Vec<String>) -> Drained {
         self.buffered.extend_from_slice(chunk);
         let mut frames = Vec::new();
@@ -242,7 +229,6 @@ impl Reassembler {
         header == NTH_LENGTH && block >= 28 && ndp >= NTH_LENGTH && ndp % 4 == 0 && ndp + 8 <= block
     }
 
-    /// Ok(true) when a header is next, Ok(false) while none is buffered yet, Err when damage recurs.
     fn resynchronize(&mut self, reason: &str, now_ns: i64) -> Result<bool, String> {
         if self.resync_reason.is_none() {
             while self
@@ -269,12 +255,10 @@ impl Reassembler {
     }
 }
 
-/// The source MAC and the IPv6 payload of an untagged IPv6 Ethernet frame.
 pub fn ipv6_payload(frame: &[u8]) -> Option<([u8; 6], &[u8])> {
     ipv6_payload_with_empty(frame, false)
 }
 
-/// Decode an Ethernet frame, optionally accepting the empty payload used by the host codec facade.
 pub fn ipv6_payload_with_empty(frame: &[u8], allow_empty: bool) -> Option<([u8; 6], &[u8])> {
     if frame.len() < ETHERNET_HEADER
         || (!allow_empty && frame.len() == ETHERNET_HEADER)
@@ -285,7 +269,6 @@ pub fn ipv6_payload_with_empty(frame: &[u8], allow_empty: bool) -> Option<([u8; 
     Some((frame[6..12].try_into().unwrap(), &frame[ETHERNET_HEADER..]))
 }
 
-/// Ethernet's 33:33 group address for an IPv6 multicast destination.
 pub fn multicast_mac(ipv6: &[u8]) -> Option<[u8; 6]> {
     if ipv6.len() < IPV6_HEADER || ipv6[0] >> 4 != 6 || ipv6[24] != 0xff {
         return None;
@@ -302,9 +285,6 @@ pub fn ethernet_frame(source: &[u8; 6], destination: &[u8; 6], ipv6: &[u8]) -> V
     frame
 }
 
-/// A tun has no link-layer address, so Android's neighbor advertisements lack the target link-layer
-/// option the Ethernet peer needs: set it to `host_mac` (adding it when absent) and repair the IPv6
-/// payload length and the ICMPv6 checksum. Other packets pass through unchanged.
 pub fn fix_neighbor_advertisement(ipv6: &[u8], host_mac: &[u8; 6]) -> Option<Vec<u8>> {
     if ipv6.len() < IPV6_HEADER + NA_BYTES || ipv6[0] >> 4 != 6 {
         return None;
@@ -368,7 +348,6 @@ fn icmpv6_checksum(ipv6: &mut [u8]) {
     ipv6[IPV6_HEADER + 2..IPV6_HEADER + 4].copy_from_slice(&checksum.to_be_bytes());
 }
 
-/// `NcmTrafficCounter`: frames each way, and connection attempts by destination port; headers only.
 #[derive(Default)]
 pub struct Traffic {
     from_iphone: u64,
@@ -379,7 +358,6 @@ pub struct Traffic {
     last_syn_ns: HashMap<u16, i64>,
 }
 
-/// Counter values for platform persistence; no serialized word layout or live state is exposed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TrafficCounters {
     pub from_iphone: u64,
@@ -407,7 +385,6 @@ impl Traffic {
         }
     }
 
-    /// Snapshot values in first-seen port order; the internal containers remain private.
     pub fn attempts(&self) -> impl Iterator<Item = ConnectionAttempt> + '_ {
         self.syns_by_port
             .iter()
@@ -418,7 +395,6 @@ impl Traffic {
             })
     }
 
-    /// Restore at most eight distinct ports. The platform owns its serialization and integer casts.
     pub fn from_snapshot(
         counters: TrafficCounters,
         attempts: impl IntoIterator<Item = ConnectionAttempt>,
@@ -453,7 +429,6 @@ impl Traffic {
         }
     }
 
-    /// Count the header and return the SYN port that needs a platform clock sample.
     pub fn receive_header(&mut self, frame: &[u8]) -> Option<u16> {
         self.from_iphone = self.from_iphone.wrapping_add(1);
         if frame.len() < 14 {
@@ -498,7 +473,6 @@ impl Traffic {
         Some(port)
     }
 
-    /// Commit the platform clock sample for the port returned by `receive_header`.
     pub fn record_time(&mut self, port: u16, now_ns: i64) {
         self.last_syn_ns.insert(port, now_ns);
     }
@@ -537,7 +511,6 @@ mod tests {
         b.iter().map(|x| format!("{x:02x}")).collect()
     }
 
-    /// The same block as Kotlin's `NcmNativeCodecGoldenTest`.
     #[test]
     fn a_block_matches_the_kotlin_codec_and_parses_back() {
         let frame: Vec<u8> = (0..20u8).collect();
@@ -550,7 +523,6 @@ mod tests {
 
     const NTB_GOLDEN: &str = "4e434d480c00341230000c004e434d30100000001c00140000000000000102030405060708090a0b0c0d0e0f10111213";
 
-    /// The same advertisement as Kotlin's `NcmNativeCodecGoldenTest`.
     #[test]
     fn a_neighbor_advertisement_gains_the_target_option_and_a_valid_checksum() {
         let fixed =

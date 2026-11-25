@@ -164,7 +164,6 @@ class DashboardContentDeliveryTest {
             assertArrayEquals(image, retained.second)
             retained.second[0] = 0
             assertArrayEquals(image, f.controller.activeIphoneCornerMask()!!.second)
-            // A concurrent handshake must not overwrite the live phone's corner mask.
             val probe = f.phone(setup = false)
             f.cornerMask(probe, byteArrayOf(1, 2, 3))
             assertSame(phone, f.controller.activeIphoneCornerMask()!!.first)
@@ -189,7 +188,7 @@ class DashboardContentDeliveryTest {
             f.controller.setDashboardMapOutputVisible(true)
             val complete = Completion()
             f.controller.showDashboardContent(CarPlayClusterDisplay.MAP_URL, complete::accept)
-            assertFalse(complete.await()) // Accepted by the executor, but there is no event channel.
+            assertFalse(complete.await())
             assertEquals(CarPlayClusterDisplay.Content.TURN_CARD.url, phone.clusterUrl())
             assertNull(f.controller.dashboardMapRoute())
         }
@@ -285,7 +284,7 @@ class DashboardContentDeliveryTest {
             visibility(f.controller, false)
             val complete = Completion()
             f.controller.showDashboardContent(CarPlayClusterDisplay.MAP_URL, complete::accept)
-            assertTrue(complete.await()) // The pending choice is safely retained while paused.
+            assertTrue(complete.await())
             assertEquals(1, event.writes)
             assertEquals(CarPlayClusterDisplay.Content.TURN_CARD.url, phone.clusterUrl())
             assertNull(f.controller.dashboardMapRoute())
@@ -308,7 +307,7 @@ class DashboardContentDeliveryTest {
             val event = eventReady(second)
             val release = blockQueue(f.controller)
             try {
-                f.record(second) // Activation must return while command execution is still blocked.
+                f.record(second)
                 assertEquals(0, event.writes)
                 assertEquals(CarPlayClusterDisplay.Content.TURN_CARD.url, second.clusterUrl())
                 release.countDown()

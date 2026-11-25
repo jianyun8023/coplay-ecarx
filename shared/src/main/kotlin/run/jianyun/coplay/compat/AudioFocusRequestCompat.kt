@@ -7,11 +7,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 
-/**
- * One audio focus request that works on every supported Android version.
- * API 26+ uses [AudioFocusRequest]. Android 7.x uses the stream-based calls, whose callbacks are
- * moved to [handler] so that both paths deliver them on the same thread.
- */
 class AudioFocusRequestCompat(
     val gain: Int,
     val attributes: AudioAttributes,
@@ -49,7 +44,6 @@ class AudioFocusRequestCompat(
         }
 
     internal companion object {
-        /** The stream Android 7.x derives from these usages for its own focus bookkeeping. */
         fun legacyStreamType(usage: Int): Int = when (usage) {
             AudioAttributes.USAGE_VOICE_COMMUNICATION -> AudioManager.STREAM_VOICE_CALL
             AudioAttributes.USAGE_ALARM -> AudioManager.STREAM_ALARM

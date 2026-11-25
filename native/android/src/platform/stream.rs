@@ -1,6 +1,3 @@
-//! What every receiver shares: the socket it owns, how Kotlin stops it, and the Kotlin callbacks
-//! (`NativeStreamCallbacks`) it reports to from its own attached thread.
-
 use crate::platform::jvm::{Attached, Env};
 use jni_sys::{jlong, jmethodID, jobject, jvalue};
 use std::os::raw::c_int;
@@ -9,9 +6,7 @@ use std::sync::{Arc, Mutex};
 
 pub struct Control {
     closed: AtomicBool,
-    /// The receiver's duplicate of the Kotlin socket; None once the thread has closed it.
     socket: Mutex<Option<c_int>>,
-    /// Wakes a receiver waiting in poll (UDP has no shutdown that reliably wakes a reader).
     wake: c_int,
 }
 
@@ -37,7 +32,6 @@ impl Control {
         *self.socket.lock().unwrap()
     }
 
-    /// Stops the receiver: wakes it in poll and ends a blocking TCP read.
     pub fn stop(&self) {
         self.closed.store(true, Ordering::Release);
         if self.wake >= 0 {
@@ -49,7 +43,6 @@ impl Control {
         }
     }
 
-    /// Called once by the receiver as it exits.
     pub fn close_socket(&self) {
         if let Some(fd) = self.socket.lock().unwrap().take() {
             unsafe { libc::close(fd) };
@@ -66,7 +59,6 @@ impl Drop for Control {
     }
 }
 
-/// The Kotlin side of one stream. Method ids come from the callbacks object's class.
 pub struct Callbacks {
     object: jobject,
     on_packet: jmethodID,
@@ -81,7 +73,6 @@ pub struct Callbacks {
     on_ended: jmethodID,
 }
 
-// The global reference and method ids are valid on every thread.
 unsafe impl Send for Callbacks {}
 
 impl Callbacks {
@@ -124,7 +115,6 @@ impl Callbacks {
         }
     }
 
-    /// Hands a packet's handle to Kotlin, which owns it from here on.
     pub fn packet(&self, env: Env, handle: jlong, size: usize, flags: i32, a: i64, b: i64) {
         let args = [
             jvalue { j: handle },
@@ -156,7 +146,6 @@ impl Callbacks {
         );
     }
 
-    /// Debug capture only: preserve the original datagram and opened RTP, including rejected wire.
     pub fn audio_wire(
         &self,
         env: Env,
@@ -193,7 +182,6 @@ impl Callbacks {
         env.call_void(self.object, self.on_receiving, &[]);
     }
 
-    /// Logcat: 0 info, 1 warning.
     pub fn log(&self, env: Env, level: i32, line: &str) {
         let text = env.string(line);
         env.call_void(
@@ -204,7 +192,6 @@ impl Callbacks {
         env.delete_local(text);
     }
 
-    /// The session's diagnostic log.
     pub fn report(&self, env: Env, line: &str) {
         let text = env.string(line);
         env.call_void(self.object, self.on_report, &[jvalue { l: text }]);
@@ -222,8 +209,6 @@ impl Callbacks {
     }
 }
 
-/// Starts only after the receiver has attached to the JVM. A zero return leaves the socket
-/// with the caller, matching all media JNI start contracts. Captured resources are always dropped.
 pub fn spawn<F>(env: Env, name: &str, control: Arc<Control>, callbacks: Callbacks, body: F) -> jlong
 where
     F: FnOnce(Env, &Control, &Callbacks) + Send + 'static,
@@ -273,7 +258,6 @@ where
             let Ok((callbacks, body)) = work_rx.recv() else {
                 return;
             };
-            // Drop before Attached, including when body unwinds.
             let callbacks = RunningCallbacks {
                 callbacks,
                 env: attached.env,
@@ -283,7 +267,6 @@ where
         }),
     );
     if started.is_err() || ready_rx.recv().is_err() {
-        // Do not close a descriptor which Kotlin still owns after a zero result.
         control.socket.lock().unwrap().take();
         callbacks.dispose(env);
         return 0;
@@ -313,14 +296,12 @@ impl Drop for RunningCallbacks {
     }
 }
 
-/// Gives up a handle from [spawn] without stopping its thread, for an owner that keeps the control.
 pub unsafe fn release_handle(handle: jlong) {
     if handle != 0 {
         drop(Box::from_raw(handle as *mut Arc<Control>));
     }
 }
 
-/// Stops the stream and gives up Kotlin's handle; safe to call from the receiver's own callbacks.
 pub unsafe fn stop(handle: jlong) {
     if handle == 0 {
         return;
@@ -329,7 +310,6 @@ pub unsafe fn stop(handle: jlong) {
     control.stop();
 }
 
-/// A blocking read of exactly `out.len()` bytes; false at EOF, on error, or once stopped.
 pub fn recv_exact(fd: c_int, out: *mut u8, len: usize) -> Result<bool, std::io::Error> {
     let mut done = 0usize;
     while done < len {
@@ -349,8 +329,6 @@ pub fn recv_exact(fd: c_int, out: *mut u8, len: usize) -> Result<bool, std::io::
     Ok(true)
 }
 
-/// Stops a stream started by `startVideo` or `startAudio` and gives up its handle. Safe from the
-/// stream's own callbacks; the receiver thread then ends by itself.
 #[cfg(any(target_os = "android", target_os = "linux"))]
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_stop(
@@ -375,7 +353,6 @@ mod startup_tests {
 
     fn failed_start(attach_fails: bool) {
         let _guard = TEST_LOCK.lock().unwrap();
-        // A minimal fake JNI environment makes deletion observable without a JVM.
         let mut functions: jni_sys::JNINativeInterface_ = unsafe { std::mem::zeroed() };
         functions.DeleteGlobalRef = Some(delete_global);
         let mut interface = &functions as *const _;
@@ -433,8 +410,6 @@ mod startup_tests {
             1,
             "captured TUN resources must be dropped even without running body"
         );
-        // Replace the caller's FD atomically before retiring the last Control: its destructor
-        // must not close an unrelated descriptor that has acquired the old integer.
         let fd = caller_fd.into_raw_fd();
         let replacement = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC) };
         assert!(replacement >= 0);

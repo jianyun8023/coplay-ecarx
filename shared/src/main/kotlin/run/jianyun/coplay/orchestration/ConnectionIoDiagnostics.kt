@@ -1,6 +1,5 @@
 package run.jianyun.coplay.orchestration
 
-/** Scalar transport timings only. No payloads, addresses, names, UUIDs or failure messages. */
 internal class ConnectionIoDiagnostics(
     private val report: (String) -> Unit,
     private val clockNanos: () -> Long = System::nanoTime,
@@ -65,7 +64,6 @@ internal class ConnectionIoDiagnostics(
 
     private fun emit(message: String) {
         try { report(message) } catch (_: Exception) {
-            // Diagnostics must not change connection or cleanup behavior.
         }
     }
 

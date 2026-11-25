@@ -2,7 +2,6 @@ package run.jianyun.coplay.transport
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** Ethernet/IPv6 framing and neighbor-advertisement correction in the shared Rust NCM codec. */
 object EthernetIpv6Codec {
     const val ETHERTYPE_IPV6 = 0x86dd
     const val MAC_BYTES = 6

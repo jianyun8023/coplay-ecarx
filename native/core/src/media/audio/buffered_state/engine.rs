@@ -1,4 +1,3 @@
-//! One media engine's replacement barrier; the host keeps session and transition identities.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Engine {
     Idle,
@@ -84,7 +83,6 @@ impl Engine {
                 cleanup_complete,
                 ..
             } => {
-                // Release even for a request which will subsequently be declined.
                 if self == Self::Retiring && has_retiring_stream && cleanup_complete {
                     self = Self::Idle;
                     barrier = Barrier::Clear;

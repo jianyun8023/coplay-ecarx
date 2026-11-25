@@ -3,7 +3,6 @@ package run.jianyun.coplay.orchestration
 import java.io.IOException
 import java.net.InetAddress
 
-/** The exception chain on one line, up to five causes deep, each with the frame it was thrown from. */
 internal fun describeThrowable(error: Throwable): String {
     val builder = StringBuilder()
     var current: Throwable? = error
@@ -23,7 +22,6 @@ internal fun describeThrowable(error: Throwable): String {
     return builder.toString()
 }
 
-/** The hotspot host address without its scope id; the address is mandatory for the tunnel. */
 internal fun hostAddressText(address: InetAddress): String {
     val text = address.hostAddress?.substringBefore('%')
     if (text.isNullOrBlank()) {
@@ -35,6 +33,5 @@ internal fun hostAddressText(address: InetAddress): String {
 internal fun ByteArray.macString(): String =
     joinToString(":") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
-/** Whole milliseconds since a `System.nanoTime()` reading, never negative. */
 internal fun elapsedMillis(startedNanos: Long): Long =
     ((System.nanoTime() - startedNanos) / 1_000_000L).coerceAtLeast(0)

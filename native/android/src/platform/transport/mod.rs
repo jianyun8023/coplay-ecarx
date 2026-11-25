@@ -1,5 +1,3 @@
-//! transport platform bridges. Policy and state remain in `carplay_core::transport`.
-
 mod lockdown;
 #[cfg(any(target_os = "android", target_os = "linux"))]
 mod ncm;

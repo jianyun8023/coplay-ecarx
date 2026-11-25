@@ -5,7 +5,6 @@ import run.jianyun.coplay.airplay.NativeMedia
 import run.jianyun.coplay.airplay.NativePacket
 import java.io.Closeable
 
-/** Rust owns the queue, wakeups, bounds and statistics. The worker retains once for its lifetime. */
 internal class NativeAudioQueue private constructor(private var handle: Long) : Closeable {
     private val lock = Any()
     private val finalStats = LongArray(5)
@@ -54,7 +53,6 @@ internal class NativeAudioQueue private constructor(private var handle: Long) : 
         }
     }
 
-    /** Thread-confined retained reference; owner.close() wakes poll but never frees this reference. */
     class Consumer internal constructor(private var handle: Long) : Closeable {
         fun poll(out: LongArray, timeoutMillis: Long): MediaPacket? {
             val packet = NativeMedia.audioQueuePoll(handle, out, timeoutMillis)

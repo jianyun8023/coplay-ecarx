@@ -24,7 +24,6 @@ class CarPlayControllerFirstFrameTest {
             val active = session()
             val stale = session()
             var updates = 0
-            // Register before a current output exists, then replace it exactly as a session does.
             controller.setClusterOutputStateListener {}
             val old: () -> Unit = {}
             controller.setClusterOutputStateListener(old)
@@ -97,7 +96,7 @@ class CarPlayControllerFirstFrameTest {
             await()
             active.javaClass.getDeclaredMethod("handleStreams", List::class.java).apply { isAccessible = true }
                 .invoke(active, listOf(mapOf("type" to 111L)))
-            ready() // Initial URL is already shown; do not send showUI.
+            ready()
             assertEquals(0, bytes.size())
             active.javaClass.getDeclaredField("eventSocket").apply { isAccessible = true }.set(active, socket)
             active.javaClass.getDeclaredField("eventCipher").apply { isAccessible = true }
@@ -107,7 +106,7 @@ class CarPlayControllerFirstFrameTest {
             await()
             active.javaClass.getDeclaredField("eventSocket").apply { isAccessible = true }.set(active, null)
             wanted = true
-            controller.setClusterOutputVisible(true) // Failed while the event channel was absent.
+            controller.setClusterOutputVisible(true)
             await()
             active.javaClass.getDeclaredField("eventSocket").apply { isAccessible = true }.set(active, socket)
             ready()

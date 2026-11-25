@@ -24,7 +24,6 @@ class ManualHotspotConfigTest {
 
     @Test
     fun wiredSessionIgnoresAnUnfinishedManualHotspot() {
-        // Manual hotspot chosen for wireless, but its name never entered: USB must still start.
         val config = config(CarPlayTransport.WIRED, ssid = "")
 
         assertEquals(CarPlayTransport.WIRED, config.transport)

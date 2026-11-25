@@ -29,9 +29,6 @@ private val TILE_ICON_DP = CoPlayTokens.Icon.control
 private val CARD_ICON_DP = CoPlayTokens.Icon.vehicleTitle
 private val CARD_TITLE_SIZE_SP = CoPlayTokens.Type.vehicleTitle
 
-// Design kit sections 5 and 7.5: the reading is the loudest element of the tile, the label/unit are
-// secondary chrome. One baseline size keeps the four tiles reading as a single grid; long strings
-// (odometer, status words) drop a step so they are never clipped.
 private val VALUE_SIZE_SP = CoPlayTokens.Type.keyValue
 private val LONG_VALUE_SIZE_SP = CoPlayTokens.Type.keyValueLong
 private val UNIT_SIZE_SP = CoPlayTokens.Type.unit
@@ -39,20 +36,6 @@ private val STATUS_VALUE_SIZE_SP = CoPlayTokens.Type.body
 private val LABEL_SIZE_SP = CoPlayTokens.Type.vehicleLabel
 private val DETAIL_SIZE_SP = CoPlayTokens.Type.vehicleNote
 
-/**
- * Home "vehicle basics" card: the driver's four configured metrics as a 2×2 tile grid, or a single
- * row of four when the stage is short and wide.
- *
- * Rewritten from `home_vehicle_card.xml` + `home_vehicle_tile.xml` + ViewBinding into plain Kotlin
- * composition (LinearLayout only) so the API 28 ConstraintLayout solver is never involved and the
- * unit tests can stay on the target SDK. Visuals follow the CoPlay design kit v1.0.0 (sections 3, 4,
- * 6, 7.5): `HomeKit.card` surface, `HomeKit.tile` metric panels, tabular key readings, semantic tone
- * colors, and the kit's "no data means -- / waiting for vehicle signal, never 0" rule.
- *
- * Every node the old layout exposed keeps its id from `res/values/ids.xml` (`vehicleCardSurface`,
- * `vehicleCardTitle`, `vehicleCustomizeChip`, `vehicleGrid`, `vehicleFirstRow`, `vehicleSecondRow`
- * and the per-tile `tile*` ids), so viewers, tests and accessibility keep resolving the same nodes.
- */
 internal class VehicleCard @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -65,7 +48,6 @@ internal class VehicleCard @JvmOverloads constructor(
     private var onCustomize: () -> Unit = {}
     private var onMetricClick: (HomeVehicleMetric) -> Unit = { onCustomize() }
 
-    /** The kit card surface. One level down so `vehicleCardSurface` survives the host's own id. */
     private val surface: LinearLayout
     private val heading: LinearLayout
     private val titleView: TextView
@@ -93,14 +75,12 @@ internal class VehicleCard @JvmOverloads constructor(
     init {
         orientation = VERTICAL
 
-        // ---- Card surface (kit 7.1: 24dp card, opaque gradient, hairline rim) ----
         surface = HomeKit.card(context, palette).apply { id = R.id.vehicleCardSurface }
         addView(
             surface,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
 
-        // ---- Header: car glyph, section title, "Customize ›" pill ----
         titleView = HomeKit.label(
             context,
             context.getString(R.string.home_vehicle_title),
@@ -135,7 +115,6 @@ internal class VehicleCard @JvmOverloads constructor(
             )
             setOnClickListener { onCustomize() }
         }
-        // Taps land on the label, not the chip: forward them so both the driver and tests work.
         customizeChipLabel.setOnClickListener { customizeChip.performClick() }
         titleIcon = HomeKit.icon(context, R.drawable.ic_dp_car, CARD_ICON_DP, palette.accent).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -161,7 +140,6 @@ internal class VehicleCard @JvmOverloads constructor(
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
 
-        // ---- 2×2 tile grid: two weighted rows of two weighted tiles ----
         grid = HomeKit.column(context).apply {
             id = R.id.vehicleGrid
             isBaselineAligned = false
@@ -209,10 +187,6 @@ internal class VehicleCard @JvmOverloads constructor(
         applyLayoutMode()
     }
 
-    /**
-     * Re-themes the card and restores the geometry for [compact]. Replaces whatever callbacks the
-     * previous render wired, so a themed re-render never keeps a stale click target.
-     */
     fun configure(
         palette: CoPlayPalette,
         compact: Boolean = false,
@@ -227,7 +201,6 @@ internal class VehicleCard @JvmOverloads constructor(
         applyLayoutMode()
     }
 
-    /** Swaps between the 2×2 grid and a single row of four tiles (short, wide stages). */
     fun useSingleRow(singleRow: Boolean) {
         if (singleRowMode == singleRow) return
         singleRowMode = singleRow
@@ -298,7 +271,6 @@ internal class VehicleCard @JvmOverloads constructor(
             } else {
                 splitMetricNumberAndUnit(display.value)
             }
-            // The short door status is a reading in its own right. Leave room for localized sentences.
             val hasDigits = number.any { it.isDigit() }
             tile.value.setTextSize(
                 TypedValue.COMPLEX_UNIT_SP,
@@ -325,7 +297,6 @@ internal class VehicleCard @JvmOverloads constructor(
         if (singleRowMode) updateColumnWeights()
     }
 
-    /** Card fill, chip chrome and tile chrome; safe to call on every palette/compact change. */
     private fun styleCard() {
         surface.background = CoPlayArtwork.cardSurface(context, palette)
         val padH = dp(if (compactMode) CoPlayTokens.Space.gapSmall else CoPlayTokens.Space.sectionGap + CoPlayTokens.Space.gapHairline)
@@ -374,7 +345,6 @@ internal class VehicleCard @JvmOverloads constructor(
         tile.confirmationIcon.imageTintList = ColorStateList.valueOf(if (HomeKit.isDark(palette)) ColorUtils.setAlphaComponent(success, 0x60) else success)
     }
 
-    /** Applies the 2×2 / single-row geometry plus the compact (scrolling) variant. */
     private fun applyLayoutMode() {
         val matchParent = ViewGroup.LayoutParams.MATCH_PARENT
         val wrapContent = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -408,14 +378,12 @@ internal class VehicleCard @JvmOverloads constructor(
     }
 
     private fun updateColumnWeights() {
-        // Reserve room for long readings without moving the other tiles as the values change.
         val weights = boundMetrics.map { metric ->
             if (!singleRowMode) {
                 1f
             } else {
                 when (metric) {
                     HomeVehicleMetric.SPEED_GEAR -> if (resources.configuration.fontScale >= 1.25f) 1.12f else 1f
-                    // The location source carries both a status and a sentence below the label.
                     HomeVehicleMetric.LOCATION_SOURCE -> if (resources.configuration.fontScale >= 1.25f) 1.3f else 1f
                     HomeVehicleMetric.ODOMETER -> 1.35f
                     HomeVehicleMetric.TIRE_PRESSURE -> 1.7f
@@ -461,7 +429,6 @@ internal class VehicleCard @JvmOverloads constructor(
     private val instrumentIconAccent: Int
         get() = if (HomeKit.isDark(palette)) palette.accent else ColorUtils.blendARGB(palette.accent, CoPlayTokens.Color.instrumentText(palette), 0.45f)
 
-    /** A reading, its optional supporting information, and one accessible tap target. */
     internal class VehicleMetricCard(private val context: Context, palette: CoPlayPalette) {
 
         val root: LinearLayout = HomeKit.tile(context, palette)
@@ -530,7 +497,6 @@ internal class VehicleCard @JvmOverloads constructor(
                 addView(tireUnit)
             }
 
-            // Share spare height above and below the reading instead of pinning it to the floor.
             spacer = View(context).apply {
                 id = R.id.tileReadingSpacer
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO

@@ -85,7 +85,6 @@ class UpdateCatalogTest {
 
     @Test
     fun fallsBackToTheTopLevelApkWhenTheAbiEntryIsMissing() {
-        // A manifest that only names a universal/default APK still upgrades every device.
         val release = UpdateCatalog.parse(manifest(apk = "CoPlay-v137-release.apk"), "x86_64")!!
         assertEquals("CoPlay-v137-release.apk", release.apkName)
     }
@@ -103,11 +102,8 @@ class UpdateCatalogTest {
     @Test
     fun platformAbiPicksTheFirstShippedAbiInDeviceOrder() {
         assertEquals("arm64-v8a", UpdateCatalog.platformAbi(listOf("arm64-v8a", "armeabi-v7a")))
-        // An x86_64 emulator reports only x86_64.
         assertEquals("x86_64", UpdateCatalog.platformAbi(listOf("x86_64", "x86")))
-        // ARMv7-only hardware.
         assertEquals("armeabi-v7a", UpdateCatalog.platformAbi(listOf("armeabi-v7a", "armeabi")))
-        // An unsupported device falls back to the ARM64 default rather than an unrunnable ABI.
         assertEquals("arm64-v8a", UpdateCatalog.platformAbi(listOf("riscv64")))
         assertEquals("arm64-v8a", UpdateCatalog.platformAbi(emptyList()))
     }

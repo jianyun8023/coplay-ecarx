@@ -2,7 +2,6 @@ package run.jianyun.coplay.iap2.message
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** One lane in a complete CarPlay 0x5204 update. Angles retain their wire order. */
 data class LaneGuidanceLane(
     val index: Int,
     val status: Int,
@@ -15,7 +14,6 @@ data class LaneGuidanceLane(
 data class LaneGuidanceUpdate(val index: Int?, val lanes: List<LaneGuidanceLane>)
 
 object Iap2LaneGuidance {
-    /** Null means malformed; an empty body alone means an explicit clear. */
     fun parse(payload: ByteArray): List<LaneGuidanceLane>? = parseUpdate(payload)?.lanes
 
     fun parseUpdate(payload: ByteArray): LaneGuidanceUpdate? {

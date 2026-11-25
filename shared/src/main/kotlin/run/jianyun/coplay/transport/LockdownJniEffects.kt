@@ -1,40 +1,26 @@
 package run.jianyun.coplay.transport
 
-/**
- * The one place the Lockdown JNI step results are translated: clients consume named actions with
- * typed fields and never read action indices, cast metadata or dispatch on raw action numbers.
- * The layout (kind `IntArray`, optional text/request, `LongArray` numbers, optional payload and
- * extra) is private to this adapter; decoding happens before any I/O, so an unknown or malformed
- * action fails as a recognizable contract error with no platform call started.
- */
 internal class LockdownContractException(message: String) :
     IllegalStateException("Lockdown JNI contract violation: $message")
 
-/** Named effects the Rust pairing state machine asks the platform to execute, in its own order. */
 internal sealed interface LockdownPairAction {
-    /** Report the current cancellation flag before the state machine proceeds. */
     data object Check : LockdownPairAction
-    /** Open the Lockdown connection with this timeout budget. */
     data class Connect(val timeoutMillis: Long) : LockdownPairAction
-    /** Send the request and wait; [waitForTrust] marks the human wait that stays cancellable. */
     data class Request(
         val request: Array<Any?>,
         val timeoutMillis: Long,
         val waitForTrust: Boolean,
     ) : LockdownPairAction
-    /** Build the pair record from the device public key and WiFi address the phone reported. */
     data class Generate(val devicePublicKey: ByteArray, val wifi: String) : LockdownPairAction
     data object LogUntrustedBuidSet : LockdownPairAction
     data object LogPairPrepared : LockdownPairAction
     data class LogPairAttempt(val attempt: Long) : LockdownPairAction
-    /** The phone is showing its trust dialog; keep the connection open while waiting. */
     data object TrustPending : LockdownPairAction
     data class Sleep(val millis: Long) : LockdownPairAction
     data class Done(val escrowBag: ByteArray?) : LockdownPairAction
     data class Error(val code: LockdownPairErrorCode, val text: String) : LockdownPairAction
 }
 
-/** Typed pairing failures; the numbers below are the contract the Rust side reports. */
 internal enum class LockdownPairErrorCode(val native: Int) {
     CANCELLED(0),
     TIMED_OUT(1),
@@ -49,34 +35,27 @@ internal enum class LockdownPairErrorCode(val native: Int) {
     }
 }
 
-/** Named effects of the Rust StartSession/StartService negotiation. */
 internal sealed interface LockdownServiceAction {
     data class ConnectLockdown(val port: Int, val timeoutMillis: Long) : LockdownServiceAction
     data class Request(val request: Array<Any?>, val timeoutMillis: Long) : LockdownServiceAction
     data class SwitchToTls(val timeoutMillis: Long) : LockdownServiceAction
     data class ConnectService(val port: Int, val timeoutMillis: Long, val tls: Boolean) : LockdownServiceAction
     data object Done : LockdownServiceAction
-    /** [reason] is the structured rejection code; 1 invalid pair record, 2 invalid host id, 0 other. */
     data class Error(val reason: Int, val text: String) : LockdownServiceAction
 }
 
-/** Named platform facts the pairing loop reports back to the Rust state machine. */
 internal sealed interface LockdownPairEvent {
-    /** The cancellation check the state machine requested; [cancelled] is the current flag. */
     data class Cancelled(val cancelled: Boolean) : LockdownPairEvent
     data object Continue : LockdownPairEvent
     data class Response(val value: Array<Any?>) : LockdownPairEvent
     data class RecordGenerated(val value: Array<Any?>) : LockdownPairEvent
     data object SleepInterrupted : LockdownPairEvent
-    /** The local human-response deadline expired; transport failures never use this event. */
     data object ResponseTimedOut : LockdownPairEvent
 }
 
-/** Outcome of the cancellable trust-dialog wait. */
 internal enum class LockdownTrustWait { WAITING, CANCELLED, TIMED_OUT }
 
 internal object LockdownJniEffects {
-    /** One pairing step: report [event], then decode the next named action. */
     fun pairStep(state: Array<Any?>, event: LockdownPairEvent, now: Long): LockdownPairAction {
         val (number, value, cancelled) = when (event) {
             is LockdownPairEvent.Cancelled -> Triple(1, null, event.cancelled)
@@ -89,7 +68,6 @@ internal object LockdownJniEffects {
         return pairAction(NativeLockdown.pairStep(state, number, value, cancelled, now))
     }
 
-    /** The cancellable trust wait between pairing attempts; timeouts here are the overall budget. */
     fun trustWait(state: Array<Any?>, cancelled: Boolean, now: Long): LockdownTrustWait =
         when (NativeLockdown.pairWait(state, cancelled, now)) {
             1 -> LockdownTrustWait.CANCELLED
@@ -97,7 +75,6 @@ internal object LockdownJniEffects {
             else -> LockdownTrustWait.WAITING
         }
 
-    /** One service negotiation step; [response] is the previous request's native reply. */
     fun serviceStep(state: Array<Any?>, response: Array<Any?>?): LockdownServiceAction =
         serviceAction(NativeLockdown.serviceStep(state, response))
 

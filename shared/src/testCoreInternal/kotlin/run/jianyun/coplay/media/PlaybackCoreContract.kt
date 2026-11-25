@@ -6,7 +6,6 @@ import run.jianyun.coplay.iap2.wire.Iap2Frame
 import org.junit.Assert.assertEquals
 import java.util.Random
 
-/** The old Kotlin algorithms remain independent references for both host and Android JNI. */
 object PlaybackCoreContract {
     fun verifyNowPlaying() {
         val actual = CarPlayPlaybackStatus()
@@ -39,10 +38,6 @@ object PlaybackCoreContract {
         }
     }
 
-    /**
-     * The Glance song projection shares the wire parser but keeps its own blank-title rules;
-     * both implementations must agree frame by frame, including unchanged and cleared cards.
-     */
     fun verifyGlanceSong() {
         val actual = ClusterSongState()
         val reference = KotlinClusterSongState()
@@ -52,7 +47,6 @@ object PlaybackCoreContract {
             return byteArrayOf((size shr 8).toByte(), size.toByte(), (id shr 8).toByte(), id.toByte()) + bytes
         }
         fun group(id: Int, bytes: ByteArray): ByteArray = parameter(id, bytes)
-        // NEL is not blank in Kotlin: keep the artist through this title and the next update.
         for (fields in listOf(
             parameter(1, "Song\u0000".toByteArray()) + parameter(12, "Artist\u0000".toByteArray()),
             parameter(1, "\u0085\u0000".toByteArray()),

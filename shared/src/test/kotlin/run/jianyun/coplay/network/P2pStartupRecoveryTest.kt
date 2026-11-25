@@ -140,16 +140,12 @@ class P2pStartupRecoveryTest {
     }
 
     @Test fun nextToAFiveGhzStationTwoGhzComesBeforeAnotherFiveGhzChannel() {
-        // The reference head unit on its home network at 5200 MHz: 5745 made the radio switch channels.
         assertEquals(listOf(5200, 2437, 2412, 2462, 5180, 5745, null), P2pStartupRecovery.plan(5200).map { it.frequencyMHz })
-        // A remembered 5745 no longer goes first there, but stays as a late fallback.
         val remembered = P2pCreationRequest(P2pCreationMode.FIXED_5_GHZ, 5745)
         assertEquals(listOf(5200, 2437, 2412, 2462, 5180, 5745, null),
             P2pStartupRecovery.plan(5200, remembered).map { it.frequencyMHz })
-        // The station's own channel remembered still goes first; away from a station nothing changes.
         assertEquals(5200, P2pStartupRecovery.plan(5200, P2pCreationRequest(P2pCreationMode.FIXED_5_GHZ, 5200)).first().frequencyMHz)
         assertEquals(listOf(5745, 5180, 2437, 2412, 2462, null), P2pStartupRecovery.plan(null, remembered).map { it.frequencyMHz })
-        // A station on a DFS 5 GHz channel is not aligned to, but still keeps the group off 5 GHz first.
         assertEquals(listOf(2437, 2412, 2462, 5180, 5745, null), P2pStartupRecovery.plan(5500).map { it.frequencyMHz })
     }
 
@@ -174,7 +170,6 @@ class P2pStartupRecoveryTest {
         }
         assertEquals(listOf(5200, 2437), attempts)
         assertEquals(2437, result.frequencyMHz)
-        // Proven default configuration remains first outside the new 5 GHz station policy.
         assertEquals(remembered, P2pStartupRecovery.plan(null, remembered).first())
         assertEquals(remembered, P2pStartupRecovery.plan(2437, remembered).first())
     }
@@ -225,7 +220,6 @@ class P2pStartupRecoveryTest {
         }
         assertEquals(P2pCreationMode.FIXED_2_GHZ, result.mode)
         assertEquals(2437, result.frequencyMHz)
-        // Next to a 5 GHz station, 2.4 GHz is tried right after the station's own channel.
         assertEquals(listOf(5200, 5200, 2437), attempts)
     }
 
@@ -275,7 +269,6 @@ class P2pStartupRecoveryTest {
             val plan = P2pStartupRecovery.plan(station)
             assertEquals(listOf(5180, 5745, 2437, 2412, 2462, null), plan.map { it.frequencyMHz })
         }
-        // 5 GHz stations the group cannot align to (off-grid or DFS) keep it on 2.4 GHz first.
         for (station in listOf(5191, 5260, 5500)) {
             val plan = P2pStartupRecovery.plan(station)
             assertEquals(listOf(2437, 2412, 2462, 5180, 5745, null), plan.map { it.frequencyMHz })
@@ -482,7 +475,6 @@ class P2pStartupRecoveryTest {
     }
 
     @Test fun autoSkipsFiveGhzOnAChipWithoutIt() {
-        // #582: an i.MX8 head unit (Android 8.1, fiveGhzSupported=false, no station) was asked for 5180 first.
         assertEquals(listOf(
             P2pCreationRequest(P2pCreationMode.FIXED_2_GHZ, 2437),
             P2pCreationRequest(P2pCreationMode.FIXED_2_GHZ, 2412),
@@ -499,7 +491,6 @@ class P2pStartupRecoveryTest {
             P2pStartupRecovery.plan(null, preferredChannel = 36, fiveGhz = false))
     }
 
-    // Each further request would show Android's "turn the hotspot off?" prompt again (Galaxy Note20, Android 13).
     @Test fun aBusyWithAKnownCauseEndsThePlanAtOnce() {
         val attempts = mutableListOf<P2pCreationRequest>()
         val asked = mutableListOf<P2pCreateRejected>()
@@ -549,12 +540,9 @@ class P2pStartupRecoveryTest {
 
     @Test fun otherBusyAnswersAreNotARefusedPrompt() {
         fun busy(replyMillis: Long?) = P2pCreateRejected(WifiP2pManager.BUSY, "busy", replyMillis)
-        // Android 12 and older do not ask.
         assertNull(P2pHotspotConflict.failure(32, true, busy(3_500)))
         assertNull(P2pHotspotConflict.failure(33, false, busy(3_500)))
-        // Firmware that hides the hotspot state keeps the old behaviour.
         assertNull(P2pHotspotConflict.failure(33, null, busy(3_500)))
-        // A firmware's own per-channel BUSY answers without waiting for anyone.
         assertNull(P2pHotspotConflict.failure(33, true, busy(40)))
         assertNull(P2pHotspotConflict.failure(33, true, busy(null)))
         assertNull(P2pHotspotConflict.failure(33, true, P2pCreateRejected(WifiP2pManager.ERROR, "error", 3_500)))

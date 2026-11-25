@@ -1,7 +1,3 @@
-//! The wired control worker's handshake/drive deadline. Android supplies clock samples and I/O.
-//! A token has two unchanged i64 values (start, timeout), or is empty after unlimited authentication.
-//! The empty variant needs no clock or start value, avoiding a lossy sentinel in either i64.
-
 const HANDSHAKE_MILLIS: i64 = 60_000;
 const MAX_POLL_MILLIS: i64 = 30_000;
 
@@ -35,7 +31,6 @@ impl Deadline {
             timeout
         };
         let elapsed = now.wrapping_sub(started).max(0);
-        // Preserve Kotlin Long overflow, including unusual constructor inputs outside the wired API.
         let remaining = budget.wrapping_mul(1_000_000).wrapping_sub(elapsed);
         if remaining <= 0 {
             return 0;
@@ -125,7 +120,6 @@ mod tests {
             .remaining(0),
             0
         );
-        // A positive remainingNanos can overflow during Kotlin's existing ceiling addition.
         assert_eq!(
             Deadline::Budgeted {
                 started: 0,

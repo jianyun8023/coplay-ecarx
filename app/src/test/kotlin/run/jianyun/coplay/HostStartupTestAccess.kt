@@ -9,7 +9,6 @@ import org.robolectric.android.util.concurrent.PausedExecutorService
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter.from
 
-/** Drive the new preparation boundary without changing the existing behavior assertions. */
 internal object HostStartupTestAccess {
     fun request(host: CarPlayHostActivity, width: Int = 1920, height: Int = 990): HostStartupRequest =
         ReflectionHelpers.callInstanceMethod(host, "createStartupRequest",

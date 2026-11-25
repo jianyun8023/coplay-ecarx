@@ -22,7 +22,6 @@ import java.util.concurrent.Executor
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Exact Apple USB identities allowed by the deployment configuration. */
 class IphoneUsbMatcher private constructor(
     private val allowedDevices: Set<UsbDeviceId>?,
     private val allowAnyAppleProduct: Boolean,
@@ -46,23 +45,12 @@ class IphoneUsbMatcher private constructor(
         else UsbDeviceId(vendorId, productId) in allowedDevices.orEmpty()
 
     companion object {
-        /** Apple VID used by LIVI commit 0a3dcaa0bf30d5319506d0e47c7b0d46bc942ec3. */
         const val APPLE_VENDOR_ID = 0x05ac
 
-        /** Discovers every Apple device, matching only the vendor ID confirmed by LIVI. */
         fun appleVendor(): IphoneUsbMatcher = IphoneUsbMatcher(null, allowAnyAppleProduct = true)
     }
 }
 
-/**
- * Android USB Host bring-up boundary for a configured iPhone identity.
- *
- * LIVI's fixed commit uses Apple vendor request `0x52`, value `0`, index `4`, and then selects
- * configuration `6`. The vendor request can make the iPhone re-enumerate. Android does not offer
- * Linux sysfs configuration control or a synchronous re-enumeration primitive, so this class
- * closes the first connection and requires the caller to receive, re-authorize, and pass the new
- * [UsbDevice] to [selectCarPlayConfigurationAsync]. All opens run on the supplied executor.
- */
 class IphoneUsbHost(
     context: Context,
     private val usbManager: UsbManager,
@@ -87,7 +75,6 @@ class IphoneUsbHost(
     }
 
     sealed class TransitionResult {
-        /** The connection was closed; wait for a new matching attached device before continuing. */
         data object ReenumerationRequested : TransitionResult()
 
         data class Failed(val error: IphoneUsbException) : TransitionResult()
@@ -101,10 +88,6 @@ class IphoneUsbHost(
     fun discover(): List<UsbDevice> =
         usbManager.deviceList.values.filter { matcher.matches(it.vendorId, it.productId) }
 
-    /**
-     * Every USB device Android lists, as `vid:pid node` like [Ch341UsbHost.describe], sorted. When no iPhone is
-     * listed, this shows whether Android sees anything on the head unit's port at all.
-     */
     fun listedDevices(): List<String> =
         usbManager.deviceList.values.map(Ch341UsbHost::describe).sorted()
 
@@ -133,7 +116,6 @@ class IphoneUsbHost(
         )
     }
 
-    /** Returns null for unrelated broadcasts, malformed results, or non-configured devices. */
     fun parsePermissionResult(intent: Intent): PermissionResult? {
         if (intent.action != permissionAction) return null
         val device = intent.usbDevice() ?: return null
@@ -145,27 +127,20 @@ class IphoneUsbHost(
         }
     }
 
-    /** Returns the new matching device after the vendor request caused Android USB re-enumeration. */
     fun parseAttachedDevice(intent: Intent): UsbDevice? {
         if (intent.action != UsbManager.ACTION_USB_DEVICE_ATTACHED) return null
         val device = intent.usbDevice() ?: return null
         return device.takeIf { matcher.matches(it.vendorId, it.productId) }
     }
 
-    /** Register once for this host instance and close the returned handle to unregister it. */
     fun registerPermissionReceiver(onResult: (PermissionResult) -> Unit): Closeable =
         registerReceiver(IntentFilter(permissionAction), guarded = true) { parsePermissionResult(it)?.let(onResult) }
 
-    /** Register once for this host instance and close the returned handle to unregister it. */
     fun registerAttachReceiver(onAttached: (UsbDevice) -> Unit): Closeable =
         registerReceiver(IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED)) {
             parseAttachedDevice(it)?.let(onAttached)
         }
 
-    /**
-     * Sends the LIVI-evidenced vendor request then closes the connection before re-enumeration.
-     * The callback is invoked from [executor].
-     */
     fun requestCarPlayReenumerationAsync(
         device: UsbDevice,
         executor: Executor,
@@ -184,8 +159,6 @@ class IphoneUsbHost(
                     CONTROL_TRANSFER_TIMEOUT_MILLIS,
                 )
                 if (transferred != response.size) {
-                    // iOS 12 and 15 rejected this request even while unlocked (#509, #455); a locked
-                    // iPhone rejects it too (#100). Record what the iPhone exposes to tell them apart.
                     runCatching { onDiagnostic(modeRejectionDiagnostic(connection, device)) }
                     throw IphoneUsbException.Protocol(
                         "CarPlay configuration request transferred $transferred of ${response.size} bytes",
@@ -196,14 +169,6 @@ class IphoneUsbHost(
         }
     }
 
-    /**
-     * Opens LIVI's USBMUX bulk pipe on the re-enumerated iPhone.
-     *
-     * This repeats CarPlay configuration selection on the newly opened Android connection and
-     * claims the Apple USB Multiplexor interface, preferring the LIVI bulk pair 0x04/0x85.
-     * After a successful callback, it owns the returned session and must close it. If the callback
-     * throws, this method closes the session before propagating the callback failure.
-     */
     fun openIap2UsbSessionAsync(
         device: UsbDevice,
         executor: Executor,
@@ -299,10 +264,6 @@ class IphoneUsbHost(
         }
     }
 
-    /**
-     * Selects [configuration], detaching head-unit drivers that block the switch (#518). Returns
-     * the connection to use from now on: the detach replaces [connection] with a new one.
-     */
     private fun selectConfiguration(
         connection: UsbDeviceConnection,
         device: UsbDevice,
@@ -318,9 +279,7 @@ class IphoneUsbHost(
                 interfaceIds = interfaces.keys.toList(),
                 setConfiguration = { current.setConfiguration(configuration) },
                 activeConfiguration = { activeConfiguration(current) },
-                // A forced claim detaches the kernel driver. It stays claimed until the reopen.
                 detach = { id -> current.claimInterface(interfaces.getValue(id), true) },
-                // Closing drops the claims without the driver reattach that releaseInterface() requests.
                 reopen = {
                     current.close()
                     current = usbManager.openDevice(device)
@@ -345,13 +304,11 @@ class IphoneUsbHost(
             }
             return current
         } catch (error: Throwable) {
-            // The caller closes the connection it passed in; a replacement is closed here.
             if (current !== connection) current.close()
             throw error
         }
     }
 
-    /** The iPhone's current configuration value (standard GET_CONFIGURATION), or null if unreadable. */
     private fun activeConfiguration(connection: UsbDeviceConnection): Int? {
         val value = ByteArray(1)
         val read = connection.controlTransfer(
@@ -400,7 +357,6 @@ class IphoneUsbHost(
         getParcelableExtra(UsbManager.EXTRA_DEVICE)
     }
 
-    /** The iPhone's current USB mode (usbmuxd's 0x45 request) and every configuration it exposes. */
     private fun modeRejectionDiagnostic(connection: UsbDeviceConnection, device: UsbDevice): String {
         val mode = ByteArray(USB_MODE_RESPONSE_LENGTH)
         val read = connection.controlTransfer(
@@ -422,7 +378,6 @@ class IphoneUsbHost(
         private const val CONTROL_TRANSFER_TIMEOUT_MILLIS = 1_000
 
         /** usbmuxd reads 3:3:3:0 in the initial mode and 5:3:3:0 once a mode is set. */
-        /** iOS 12 and 15 answer the mode request with 3 bytes instead of 4 (#509, #455); keep them. */
         internal fun usbModeDiagnostic(read: Int, mode: ByteArray, deviceVersion: String?, configurations: List<String>): String {
             val bytes = mode.copyOf(read.coerceIn(0, mode.size)).joinToString(":") { (it.toInt() and 0xff).toString() }
             val current = when (read) {
@@ -441,11 +396,6 @@ class IphoneUsbHost(
 
 }
 
-/**
- * A blocking, full-duplex USBMUX pipe. A null [read] result means only that its timeout elapsed.
- *
- * All operations must run off the Android main thread. The session does not parse iAP2 frames.
- */
 class Iap2UsbSession internal constructor(
     private val connection: UsbDeviceConnection,
     private val outEndpoint: UsbEndpoint,
@@ -458,9 +408,6 @@ class Iap2UsbSession internal constructor(
     private var closed = false
     private var failure: IphoneUsbException? = null
     private var pendingRead: UsbRequest? = null
-    // One request and buffer serve every read. A fresh pair per read cost a JNI init/close (each
-    // logged by the platform) and a 64 KiB direct allocation about 14 times a second while wired.
-    // A read that returns normally leaves the request idle: completed, or cancelled and drained.
     private var readRequest: UsbRequest? = null
     private val readBuffer = ByteBuffer.allocateDirect(USBMUX_READ_CHUNK_BYTES)
     private val readQueuePolicy = UsbReadQueuePolicy.forCurrentPlatform()
@@ -478,13 +425,10 @@ class Iap2UsbSession internal constructor(
         }
     }
 
-    /** Returns null only when no completed USB request arrives before [timeoutMillis]. */
     fun read(timeoutMillis: Long): ByteArray? = synchronized(readLock) {
         checkOpen()
         require(timeoutMillis > 0) { "timeoutMillis must be positive" }
         val buffer = readBuffer
-        // Published as pendingRead under the same lock that close() takes, so close() leaves the
-        // request to this reader instead of freeing it.
         val request = try {
             synchronized(stateLock) {
                 checkOpenLocked()
@@ -516,7 +460,6 @@ class Iap2UsbSession internal constructor(
                         "firstBytes=${queueResult.firstBytes} fallbackBytes=${queueResult.fallbackBytes ?: "not_attempted"})",
                 )
             }
-            // The policy remembers an accepted fallback, so this event occurs once per pipe.
             if (queueResult.fallbackBytes != null) runCatching {
                 onDiagnostic(
                     "USBMUX read queue compatibility fallback api=${Build.VERSION.SDK_INT} " +
@@ -578,13 +521,6 @@ class Iap2UsbSession internal constructor(
         if (closed) throw IphoneUsbException.DeviceUnavailable("USBMUX session is closed")
     }
 
-    /**
-     * Cancels a read that timed out and takes it back from Android. A read that completes between
-     * the timeout and the cancel can no longer be cancelled: it is already on its way back. That
-     * race ended the whole session every few minutes on two different head units
-     * (#610, #301). The read is drained either way, and any bytes it carries are returned so the
-     * USBMUX stream stays intact.
-     */
     private fun drainTimedOutRead(request: UsbRequest, buffer: ByteBuffer): ByteArray? {
         val cancelled = request.cancel()
         val completed = try {
@@ -629,13 +565,11 @@ internal fun describeUsbEndpoint(endpoint: UsbEndpoint): String =
     "0x${endpoint.address.toString(16)}(direction=${endpoint.direction}," +
         "type=${endpoint.type},maxPacket=${endpoint.maxPacketSize})"
 
-/** USB bring-up failures that precede iAP2 and are distinct from MFi I2C failures. */
 sealed class IphoneUsbException(message: String, cause: Throwable? = null) : IOException(message, cause) {
     class PermissionDenied(message: String, cause: Throwable? = null) : IphoneUsbException(message, cause)
     class DeviceUnavailable(message: String, cause: Throwable? = null) : IphoneUsbException(message, cause)
     class TimedOut(message: String, cause: Throwable? = null) : IphoneUsbException(message, cause)
     class Protocol(message: String) : IphoneUsbException(message)
 
-    /** A CarKit-service open rejected by Lockdown; reason is the core's structured rejection code. */
     class CarkitRejected(message: String, val reason: Int) : IphoneUsbException(message)
 }

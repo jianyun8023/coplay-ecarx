@@ -10,7 +10,6 @@ class WifiScanPauseJournalTest {
         var disk = initial
         var writable = false
 
-        // Android updates the in-memory preference before knowing whether disk commit succeeded.
         fun commit(value: Boolean): Boolean {
             memory = value
             if (writable) disk = value

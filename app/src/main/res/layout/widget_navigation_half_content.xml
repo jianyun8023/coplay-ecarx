@@ -1,4 +1,3 @@
-<!-- The launcher inflates these RemoteViews with framework ImageViews. -->
 <LinearLayout xmlns:tools="http://schemas.android.com/tools"
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"

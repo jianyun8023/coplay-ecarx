@@ -1,5 +1,3 @@
-//! Buffered/live audio, renderer queues, clocks, output and microphone uplink.
-
 pub mod aac;
 pub mod aaudio;
 pub mod buffered;

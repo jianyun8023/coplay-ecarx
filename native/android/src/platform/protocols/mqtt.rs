@@ -207,7 +207,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_ack(
     }
 }
 
-/// Reads the existing InputStream without transferring its lifetime or swallowing its exceptions.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_readPacket(
     env: *mut JNIEnv,
@@ -419,7 +418,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_projec
         return null_mut();
     }
     let result = string(env, &payload);
-    // Match the original attempt dedupe, including failure: ongoing commits before scheduling I/O.
     if !result.is_null() {
         (f.SetObjectArrayElement.unwrap())(env, owner, 1, result);
     }
@@ -662,7 +660,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
     result
 }
 
-// JSONObject stays a platform parser. Rust selects fields, interprets values and keeps only summaries.
 unsafe fn json_value(
     env: *mut JNIEnv,
     json: jobject,
@@ -901,7 +898,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_publis
     string(env, &result.encode_utf16().collect::<Vec<_>>())
 }
 
-/// Retry once through a fresh connection after a failed PUBACK; a failed connect stops immediately.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_publishLoop(
     env: *mut JNIEnv,

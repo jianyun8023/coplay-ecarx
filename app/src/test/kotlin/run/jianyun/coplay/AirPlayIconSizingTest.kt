@@ -21,7 +21,6 @@ import org.robolectric.annotation.GraphicsMode
 class AirPlayIconSizingTest {
     private fun png(width: Int, height: Int): ByteArray {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        // Noise keeps the PNG large, like a cropped photo.
         for (y in 0 until height) for (x in 0 until width) bitmap.setPixel(x, y, Color.rgb((x * 31 + y * 17) % 256, (x * y) % 256, (x + y * 7) % 256))
         return ByteArrayOutputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it); it.toByteArray() }
     }
@@ -44,10 +43,6 @@ class AirPlayIconSizingTest {
         assertNull(AirPlayIconSizing.fit(byteArrayOf(1, 2, 3)))
     }
 
-    /**
-     * The packaged icon is decoded, scaled and PNG-encoded on the launch path whenever it is larger
-     * than [AirPlayIconSizing.MAX_PIXELS]. Shipping it at that size keeps that work off startup.
-     */
     @Test fun thePackagedIconIsAlreadyTheSizeThePhoneGets() {
         val packaged = RuntimeEnvironment.getApplication().resources
             .openRawResource(R.raw.ic_car_home).use { it.readBytes() }

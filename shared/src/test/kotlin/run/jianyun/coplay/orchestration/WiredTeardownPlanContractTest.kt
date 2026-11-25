@@ -5,7 +5,6 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Contracts session::wired_stack's real native release order and its phase-specific action ids. */
 class WiredTeardownPlanContractTest {
     private val catchActions = listOf(
         0 to WiredCatchAction.CLOSE_CSM,
@@ -65,7 +64,6 @@ class WiredTeardownPlanContractTest {
     }
 
     @Test fun unknownAndOtherPhaseActionsFailBeforeAnyCleanupExecutes() {
-        // The entire remaining nibble space is either another phase's action or an unknown id.
         for (id in 4..14) {
             var executed = 0
             val error = assertThrows(WiredStackContractException::class.java) {

@@ -3,7 +3,6 @@ package run.jianyun.coplay.airplay
 import run.jianyun.coplay.mfi.MfiAuthenticator
 import run.jianyun.coplay.mfi.MfiCertificateType
 
-/** The ephemeral MFiSAP exchange is owned by Rust; hardware actions remain on the platform. */
 object MfiSapAuthSetup {
     fun handle(body: ByteArray, mfi: MfiAuthenticator): ByteArray? =
         NativeMfiSap.handle(body, MfiSapPlatform(mfi))
@@ -14,7 +13,6 @@ internal object NativeMfiSap {
     @JvmStatic external fun handle(body: ByteArray, sdk: Any): ByteArray?
 }
 
-/** Only SDK effects and typed certificate metadata; no transcript, hash or packet policy. */
 internal class MfiSapPlatform(private val mfi: MfiAuthenticator) {
     fun kind(): Int = when (mfi.certificateType) { MfiCertificateType.MFI -> 0; MfiCertificateType.BAA -> 1 }
     fun certificate(): ByteArray = mfi.readCertificate()

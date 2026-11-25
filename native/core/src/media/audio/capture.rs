@@ -1,4 +1,3 @@
-//! Microphone frame assembly, echo cancellation and sample accounting. Android owns recorder/effects.
 pub mod stats;
 #[cfg(test)]
 mod tests;
@@ -68,7 +67,6 @@ pub struct Capture {
 }
 
 impl Capture {
-    /// The host validates a positive even frame size, positive rate and channel count at creation.
     pub fn new(frame_bytes: usize, rate: i32, channels: i32) -> Self {
         Self {
             frame: vec![0; frame_bytes],
@@ -131,7 +129,6 @@ impl Capture {
         );
     }
 
-    /// Borrow the assembled PCM frame after `frame_ready`; clear it only after processing/sending.
     pub fn frame(&self) -> &[u8] {
         &self.frame
     }

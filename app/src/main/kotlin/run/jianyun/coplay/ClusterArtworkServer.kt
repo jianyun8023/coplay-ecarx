@@ -7,7 +7,6 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.UUID
 
-/** Local HTTP image handoff, limited to four covers on IPv4 loopback. */
 internal class ClusterArtworkServer : Closeable {
     private val images = LinkedHashMap<String, ByteArray>()
     private val server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
@@ -67,8 +66,6 @@ internal class ClusterArtworkServer : Closeable {
 
     fun publish(png: ByteArray): String {
         val path = synchronized(images) {
-            // Repeated transfers of the same cover refresh its bounded cache entry without
-            // counting or allocating a second published image.
             val existing = images.entries.firstOrNull { it.value.contentEquals(png) }?.key
             val path = existing ?: "/${UUID.randomUUID()}.png"
             images.remove(path)

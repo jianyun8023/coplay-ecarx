@@ -125,7 +125,6 @@ class Iap2ProtocolTest {
             Iap2WirelessMessages.wirelessCarPlayAvailability(invalid)
             throw AssertionError("Expected an invalid boolean availability to be rejected")
         } catch (_: Iap2ProtocolException) {
-            // Expected.
         }
     }
 

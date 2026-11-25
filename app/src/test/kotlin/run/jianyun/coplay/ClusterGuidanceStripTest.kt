@@ -129,9 +129,7 @@ class ClusterGuidanceStripTest {
     private companion object {
         const val PANEL_WIDTH = 1920
         const val PANEL_HEIGHT = 720
-        /** V3 reference package: the bottom status bar starts here. */
         const val BOTTOM_BAR_TOP = 620
-        /** V3 reference package: the right-hand menu starts here. */
         const val RIGHT_MENU_LEFT = 1730
     }
 }

@@ -5,10 +5,8 @@ import org.robolectric.internal.ClassTracker
 import org.robolectric.internal.ShadowProvider
 import java.util.AbstractMap
 
-/** Registered only in unit-test resources; no shadow or Robolectric code enters Android APKs. */
 @DoNotInstrument
 class CoreShadowProvider : ShadowProvider {
-    // Instrument only JNI facades; application clocks and providers must retain normal behavior.
     override fun getProvidedPackageNames(): Array<String> = bindings.map { it.first }.toTypedArray()
 
     override fun getShadows(): Collection<Map.Entry<String, String>> = bindings.map {
@@ -16,7 +14,6 @@ class CoreShadowProvider : ShadowProvider {
     }
 
     override fun reset(classes: ClassTracker) {
-        // Facades own close(). Process-lifetime owners must survive a reused Android sandbox.
     }
 
     private val bindings = listOf(

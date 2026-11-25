@@ -1,4 +1,3 @@
-//! Projection publication decisions; successful PUBACK is the only applied-state commit.
 pub const NAVIGATION: &str = "carPlayNavigation";
 const NONE: &str = "noProjection";
 
@@ -73,7 +72,6 @@ impl Projection {
             Target::None
         })
     }
-    /// Apply only after successful PUBACK; planning and failed sends never commit.
     pub fn commit(&mut self, navigation: bool) {
         self.state.published = Some(navigation);
         self.state.touched = true;
@@ -126,7 +124,7 @@ mod tests {
         assert_eq!(p.plan(), None);
         assert_eq!(p.update(true), Update::Enqueue);
         assert_eq!(p.plan(), Some(Target::Navigation));
-        assert_eq!(p.update(true), Update::Enqueue); // failed PUBACK does not mark the state applied
+        assert_eq!(p.update(true), Update::Enqueue);
         assert_eq!(p.plan(), Some(Target::Navigation));
         p.commit(true);
         assert_eq!(p.update(true), Update::Unchanged);

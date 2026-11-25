@@ -6,15 +6,9 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The control channel decodes plists that a peer on the network sends before it is authenticated. A hostile
- * plist must fail with an Exception, which the control loop catches. An OutOfMemoryError or a
- * StackOverflowError is not caught there, so it ends the thread and the app.
- */
 class BplistCodecHostileInputTest {
     private fun longBytes(value: Long) = ByteArray(8) { (value ushr (56 - 8 * it)).toByte() }
 
-    /** A bplist built by hand: [objects] in order, one-byte references, the top object is object 0. */
     private fun plist(objects: List<ByteArray>, declaredObjects: Long = objects.size.toLong(), offsetSize: Int = 1): ByteArray {
         val out = ByteArrayOutputStream()
         out.write("bplist00".toByteArray())
@@ -27,7 +21,7 @@ class BplistCodecHostileInputTest {
         for (offset in offsets) out.write(longBytes(offset.toLong()), 8 - offsetSize, offsetSize)
         val trailer = ByteArray(32)
         trailer[6] = offsetSize.toByte()
-        trailer[7] = 1 // reference size
+        trailer[7] = 1
         longBytes(declaredObjects).copyInto(trailer, 8)
         longBytes(0).copyInto(trailer, 16)
         longBytes(tableOffset.toLong()).copyInto(trailer, 24)
@@ -45,33 +39,30 @@ class BplistCodecHostileInputTest {
     }
 
     @Test fun aDictionaryThatContainsItselfIsRejected() {
-        val dictionary = byteArrayOf(0xd1.toByte(), 1, 0) // one entry: key is object 1, value is object 0 (itself)
+        val dictionary = byteArrayOf(0xd1.toByte(), 1, 0)
         val key = byteArrayOf(0x51, 'k'.code.toByte())
         assertThrows(IllegalArgumentException::class.java) { BplistCodec.decode(plist(listOf(dictionary, key))) }
     }
 
     @Test fun anArrayCountLargerThanThePlistCanHoldIsRejected() {
-        val array = byteArrayOf(0xaf.toByte(), 0x12, 0x7f, 0xff.toByte(), 0xff.toByte(), 0xff.toByte()) // 4-byte count
+        val array = byteArrayOf(0xaf.toByte(), 0x12, 0x7f, 0xff.toByte(), 0xff.toByte(), 0xff.toByte())
         assertThrows(IllegalArgumentException::class.java) { BplistCodec.decode(plist(listOf(array))) }
     }
 
     @Test(timeout = 10_000) fun aSmallPlistThatExpandsExponentiallyIsRejected() {
         val levels = 30
-        // Object i is an array of two references to object i + 1: 2^30 leaves from about 100 bytes.
         val objects = (0 until levels).map { byteArrayOf(0xa2.toByte(), (it + 1).toByte(), (it + 1).toByte()) } + falseObject
         assertThrows(IllegalArgumentException::class.java) { BplistCodec.decode(plist(objects)) }
     }
 
     @Test(timeout = 20_000) fun aLargeBlobThatManyReferencesPointAtIsRejected() {
-        // One 200 KB data object, and an array of 20,000 references to it. Every read of the blob copies it:
-        // 4 GB from a plist of 220 KB.
         val blob = byteArrayOf(0x4f, 0x12) + intBytes(200_000) + ByteArray(200_000)
         val array = byteArrayOf(0xaf.toByte(), 0x12) + intBytes(20_000) + ByteArray(20_000) { 1 }
         assertThrows(IllegalArgumentException::class.java) { BplistCodec.decode(plist(listOf(array, blob), offsetSize = 4)) }
     }
 
     @Test fun aWideIntegerThatTheDataCouldHoldIsRejected() {
-        val wide = byteArrayOf(0x1f) + ByteArray(32_768) // an integer of 32,768 bytes, read once per reference
+        val wide = byteArrayOf(0x1f) + ByteArray(32_768)
         assertThrows(IllegalArgumentException::class.java) { BplistCodec.decode(plist(listOf(wide), offsetSize = 4)) }
     }
 
@@ -81,7 +72,6 @@ class BplistCodecHostileInputTest {
     }
 
     @Test(timeout = 30_000) fun aPlistThatSharesContainersIntoMillionsOfObjectsIsRejected() {
-        // 250,000 references to one array of 8 references to one empty array: 2.25 million objects from 250 KB.
         val outer = byteArrayOf(0xaf.toByte(), 0x12) + intBytes(250_000) + ByteArray(250_000) { 1 }
         val middle = byteArrayOf(0xa8.toByte()) + ByteArray(8) { 2 }
         val inner = byteArrayOf(0xa0.toByte())
@@ -90,22 +80,18 @@ class BplistCodecHostileInputTest {
     }
 
     @Test(timeout = 60_000) fun anArrayThatContainsItselfDoesNotAllocateItsFullCountAtEveryLevel() {
-        // 16 million references to object 0, the array itself. Each of the 33 levels before the depth limit would
-        // allocate room for 16 million references: 2 GB from a 16 MB plist.
         val count = 16_000_000
         val array = byteArrayOf(0xaf.toByte(), 0x12) + intBytes(count) + ByteArray(count)
         assertThrows(IllegalArgumentException::class.java) { BplistCodec.decode(plist(listOf(array), offsetSize = 4)) }
     }
 
     @Test fun moreThanAHundredThousandObjectReadsAreRejected() {
-        // 250,000 references to one empty array: 250,001 object reads from 250 KB.
         val outer = byteArrayOf(0xaf.toByte(), 0x12) + intBytes(250_000) + ByteArray(250_000) { 1 }
         val inner = byteArrayOf(0xa0.toByte())
         assertThrows(IllegalArgumentException::class.java) { BplistCodec.decode(plist(listOf(outer, inner), offsetSize = 4)) }
     }
 
     @Test fun aWriterThatSharesTheKeysOfManyDictionariesStillDecodes() {
-        // 100 dictionaries with the same 5 twenty-character keys: the writer stores each key once.
         val dictionaries = 100
         val keyCount = 5
         val array = byteArrayOf(0xaf.toByte(), 0x12) + intBytes(dictionaries) + ByteArray(dictionaries) { (it + 1).toByte() }
@@ -128,7 +114,7 @@ class BplistCodecHostileInputTest {
     }
 
     @Test fun aDictionaryKeyThatIsNotAStringIsRejected() {
-        val dictionary = byteArrayOf(0xd1.toByte(), 1, 2) // the key is object 1, an empty array
+        val dictionary = byteArrayOf(0xd1.toByte(), 1, 2)
         val emptyArray = byteArrayOf(0xa0.toByte())
         assertThrows(IllegalArgumentException::class.java) {
             BplistCodec.decode(plist(listOf(dictionary, emptyArray, falseObject)))
@@ -136,13 +122,12 @@ class BplistCodecHostileInputTest {
     }
 
     @Test fun anIntegerThatRunsPastTheDataIsRejectedWithAnIllegalArgument() {
-        val tooWide = byteArrayOf(0x1f) // an integer of 32,768 bytes
+        val tooWide = byteArrayOf(0x1f)
         assertThrows(IllegalArgumentException::class.java) { BplistCodec.decode(plist(listOf(tooWide))) }
     }
 
     @Test fun aPlistWithRepeatedReferencesToOneStringStillDecodes() {
-        // The writer stores equal strings once: both keys' values point at the same string object.
-        val dictionary = byteArrayOf(0xd2.toByte(), 1, 2, 3, 3) // keys 1 and 2, both values object 3
+        val dictionary = byteArrayOf(0xd2.toByte(), 1, 2, 3, 3)
         val first = byteArrayOf(0x51, 'a'.code.toByte())
         val second = byteArrayOf(0x51, 'b'.code.toByte())
         val shared = byteArrayOf(0x52, 'o'.code.toByte(), 'k'.code.toByte())

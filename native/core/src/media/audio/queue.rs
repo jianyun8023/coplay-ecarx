@@ -1,4 +1,3 @@
-//! Compressed audio ownership, sustained RTP backlog recovery and arrival-weighted clock input.
 use crate::media::packet::{self, PacketHandle};
 use std::collections::VecDeque;
 use std::sync::{Mutex, MutexGuard};
@@ -10,11 +9,6 @@ pub struct AudioPacket {
 }
 
 impl AudioPacket {
-    /// Takes one retained packet reference; dropping this value releases that reference.
-    ///
-    /// # Safety
-    /// `handle` must be non-null and own a live reference transferred exclusively to this
-    /// value. The caller must not release that reference or mutate its packet afterward.
     pub unsafe fn from_handle(handle: PacketHandle, sample: u32, arrived_ns: i64) -> Self {
         Self {
             handle,
@@ -26,14 +20,12 @@ impl AudioPacket {
     pub fn size(&self) -> usize {
         unsafe { packet::size(self.handle) }
     }
-    /// Retains a new reference which the caller must release exactly once.
     pub(crate) fn share(&self) -> PacketHandle {
         unsafe {
             packet::retain(self.handle);
         }
         self.handle
     }
-    /// Transfers this owned reference without retaining or releasing it.
     pub fn into_handle(self) -> PacketHandle {
         let handle = self.handle;
         std::mem::forget(self);
@@ -112,7 +104,6 @@ impl AudioQueue {
         removed
     }
 
-    /// Consumes the packet on every path. Returns (accepted, recovered stale packets).
     pub fn push(&mut self, packet: AudioPacket) -> (bool, usize) {
         self.newest = packet.sample;
         let removed = if self.media {
@@ -144,8 +135,6 @@ impl AudioQueue {
     }
 }
 
-/// One queue shared by its producer, route and worker. Notifications run after releasing the
-/// queue lock; the platform coordinates waiting and keeps the worker's retained reference alive.
 pub struct QueueOwner {
     state: Mutex<QueueState>,
     notify: Box<dyn Fn(QueueNotification) + Send + Sync>,
@@ -182,7 +171,6 @@ impl QueueState {
         !self.closed && self.queue.packets.is_empty()
     }
 
-    /// Non-blocking dequeue, with the empty-queue transition under the caller's queue lock.
     pub fn poll(&mut self) -> Option<AudioPacket> {
         let packet = self.queue.packets.pop_front();
         if packet.is_some() && self.queue.packets.is_empty() {
@@ -192,14 +180,12 @@ impl QueueState {
     }
 }
 
-/// Admission and stale packet recovery from one enqueue attempt.
 #[derive(Debug, PartialEq, Eq)]
 pub struct QueuePush {
     pub accepted: bool,
     pub recovered: usize,
 }
 
-/// A snapshot taken under the queue lock, also used for the final close statistics.
 #[derive(Debug, PartialEq, Eq)]
 pub struct QueueStats {
     pub received: i32,
@@ -237,7 +223,6 @@ impl QueueOwner {
         })
     }
 
-    /// Consumes the packet, including after close and when the bounded queue is full.
     pub fn push(&self, packet: AudioPacket) -> QueuePush {
         let mut state = self.state.lock().unwrap();
         if state.closed {
@@ -295,12 +280,10 @@ impl QueueOwner {
         self.state.lock().unwrap().events.pop_front()
     }
 
-    /// The platform must carry this same guard through its wait and the final dequeue.
     pub fn lock(&self) -> MutexGuard<'_, QueueState> {
         self.state.lock().unwrap()
     }
 
-    /// Reset only after a successful publication, without releasing the lock between the two.
     pub fn report_stats(&self, report: impl FnOnce(QueueStats) -> bool) {
         let mut state = self.state.lock().unwrap();
         let snapshot = QueueStats {
@@ -321,7 +304,6 @@ impl QueueOwner {
         self.state.lock().unwrap().queue.packets.len()
     }
 
-    /// Publish the drop count and read the backlog under the same queue lock.
     pub fn pending_frames(&self, report_dropped: impl FnOnce(i32) -> bool) -> i64 {
         let state = self.state.lock().unwrap();
         if !report_dropped(state.dropped_total) {
@@ -448,7 +430,6 @@ mod tests {
         );
         assert_eq!(queue.packets.len(), 24);
         assert!(queue.pending_frames() <= 24_000);
-        // Stay in recovery until the live edge is reached, without another grace period.
         assert!(queue.push(frame(&pool, 180 * 1024, 1_610_000_000)).1 > 0);
         drop(queue);
         assert_eq!(pool.outstanding(), 0);

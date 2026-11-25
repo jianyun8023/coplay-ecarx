@@ -1,6 +1,3 @@
-//! AAudio resources and JNI for Kotlin's `NativeAudioOut`.
-//! AAudio exists from API 26 and gained usage and content type in API 28, so it is opened with dlopen.
-
 use crate::platform::jvm::Env;
 use carplay_core::media::audio::aaudio;
 use jni_sys::{jclass, jfloat, jint, jlong, jobject, JNIEnv};
@@ -38,9 +35,6 @@ struct Api {
     stream_getDeviceId: unsafe extern "C" fn(*mut Stream) -> i32,
 }
 
-// The `load!` macro transmutes each symbol into its `Api` field's `unsafe extern "C" fn`
-// type, so the destination type is carried by the struct field rather than written inline
-// at every call site. That inference is deliberate; keep the lint off for this block only.
 #[allow(clippy::missing_transmute_annotations)]
 fn api() -> Option<&'static Api> {
     static API: OnceLock<Option<Api>> = OnceLock::new();
@@ -94,7 +88,6 @@ const DIRECTION_OUTPUT: i32 = 0;
 const FORMAT_PCM_I16: i32 = 1;
 const SHARING_MODE_SHARED: i32 = 1;
 const PERFORMANCE_MODE_NONE: i32 = 10;
-/// Requests a blocking write; API 28's legacy AudioTrack backend ignores the timeout duration.
 const WRITE_TIMEOUT_NS: i64 = 1_000_000_000;
 
 struct Output {
@@ -102,12 +95,10 @@ struct Output {
     core: aaudio::Output,
 }
 
-// NativeAudioOut's worker is the sole caller; focus callbacks only publish a Kotlin volatile gain.
 unsafe fn output<'a>(handle: jlong) -> &'a mut Output {
     &mut *(handle as *mut Output)
 }
 
-/// An output stream for 16-bit PCM, or 0 when AAudio cannot open it (the renderer then uses AudioTrack).
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outOpen(
     _env: *mut JNIEnv,
@@ -152,8 +143,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outOpe
     })) as jlong
 }
 
-/// Writes `length` bytes of the direct `buffer` from `offset`, blocking like AudioTrack's blocking
-/// write. Returns input bytes consumed (possibly buffered), or a terminal AAudio error.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outWrite(
     env: *mut JNIEnv,
@@ -183,7 +172,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outWri
         .unwrap_or_else(|error| error)
 }
 
-/// Frames played, in the renderer's input frames (AudioTrack.getPlaybackHeadPosition), as an int.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outFramesRead(
     _env: *mut JNIEnv,
@@ -196,7 +184,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outFra
     out.core.frames_read(read) as jint
 }
 
-/// Underruns, buffer size in frames, state: the AudioTrack figures the renderer reports.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outQuery(
     _env: *mut JNIEnv,
@@ -216,7 +203,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outQue
     }
 }
 
-/// 0 start, 1 pause, 2 flush. Returns the AAudio result.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outControl(
     _env: *mut JNIEnv,
@@ -240,7 +226,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outCon
     }
 }
 
-/// The focus ducking volume, applied to the PCM.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outSetGain(
     _env: *mut JNIEnv,
@@ -251,7 +236,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outSet
     output(handle).core.set_gain(gain);
 }
 
-/// AudioTrack.setPlaybackRate: plays at `rate` Hz worth of input per second by resampling.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outSetRate(
     _env: *mut JNIEnv,

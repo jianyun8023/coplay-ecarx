@@ -1,5 +1,3 @@
-//! Hotspot address selection, preferred-family deadline and evidence required to persist a flip.
-//! Android supplies InetAddress capability facts; addresses, clocks, waits and preferences stay there.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct AddressFacts {
     pub ipv4_usable: bool,
@@ -96,7 +94,6 @@ pub(crate) fn select(facts: &[i32], operation: i32, strict: bool) -> i32 {
             .map_or(-1, |index| index as i32);
     }
     let mut link_local = -1;
-    // Prefer IPv6 only for an explicit family preference; default and alternate retain input order.
     if operation == 1 {
         if let Some(index) = facts
             .iter()

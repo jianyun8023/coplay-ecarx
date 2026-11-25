@@ -29,7 +29,6 @@ class AirPlayHidInputSemanticsTest {
 
     private data class InputField(val page: Int, val usages: List<Int>, val size: Int, val count: Int, val flags: Int)
 
-    /** Decode HID short items so these checks assert field semantics, not byte positions. */
     private fun inputFields(descriptor: ByteArray): List<InputField> {
         val fields = mutableListOf<InputField>()
         val usages = mutableListOf<Int>()

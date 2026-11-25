@@ -69,7 +69,7 @@ class CarPlayHostVideoSurfaceTest {
         assertEquals(bounds.height, fallback.height)
         assertEquals(bounds.left, fallback.left)
         assertEquals(bounds.top, fallback.top)
-        assertEquals(-1, fallback.layoutParams.width) // No LayoutParams rewrite during traversal.
+        assertEquals(-1, fallback.layoutParams.width)
         assertFalse(viewport.isLayoutRequested)
         assertEquals(1920, viewport.width)
         assertEquals(942, viewport.height)

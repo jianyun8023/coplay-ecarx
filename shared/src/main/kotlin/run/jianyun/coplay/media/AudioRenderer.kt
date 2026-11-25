@@ -21,7 +21,6 @@ import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** Decodes AAC-LC/Opus to PCM and plays it, or plays wired LPCM directly. */
 internal class AudioRenderer(
     val format: AudioFormat,
     private val advancedAudioChannelMapping: Boolean,
@@ -33,36 +32,25 @@ internal class AudioRenderer(
     private val mediaBufferMillis: Int,
     private val report: (String) -> Unit,
     private val speakerphoneCall: Boolean = false,
-    /** Receives the played call audio so the call microphone can cancel its echo. */
     private val echoReference: EchoReference? = null,
     voiceFilter: Boolean = false,
     private val outputDeviceResolver: ((Int) -> android.media.AudioDeviceInfo?)? = null,
 ) : Closeable {
-    /** The configured navigation channel, or the route chosen for the current prompt ([navigationRouteWanted]). */
     @Volatile private var navigationChannel = initialNavigationChannel
     val navigationRoute: Int get() = navigationChannel
-    /**
-     * The route the next prompt wants, read from this worker. The iPhone keeps a navigation stream open
-     * for up to 32 s, and AMap asks to lower the music for some prompts but not others, so one stream
-     * carries both kinds (car test 2026-11-07); the track is rebuilt on the wanted route between prompts.
-     */
     @Volatile var navigationRouteWanted: (() -> Int)? = null
     @Volatile var onNavigationRouteChanged: (Int) -> Unit = {}
     var debugLogsEnabled: () -> Boolean = { false }
-    /** The sink's iPhone-duck and prompt-focus state, for the per-prompt log line. */
     var navigationPromptState: () -> String = { "" }
-    /** This navigation track started (true) or stopped (false) playing sound; always reported in pairs. */
     var onNavigationAudio: (Boolean) -> Unit = {}
     private val navigationAudioLock = Any()
     @Volatile private var navigationAudible = false
     private var navigationAudioEnded = false
     @Volatile private var lastAudibleNs = 0L
-    /** A queued RTP packet; whoever takes it off the queue releases [rtp]. */
     private class AudioPacket(val rtp: MediaPacket, val sample: Int, val arrivedNs: Long)
 
     private val pcmChannels = if (format.channels >= 2) 2 else 1
     private val voiceFilterEnabled = voiceFilter && format.sampleRate > 0
-    /** Created and closed by the output worker; PCM storage belongs to Rust. */
     private var nativePcm: NativePcm? = null
 
     private var trackAttributes: AudioAttributes? = null
@@ -77,14 +65,11 @@ internal class AudioRenderer(
     @Volatile private var started = false
     @Volatile private var workerFailed = false
 
-    /** The worker stopped on its own failure; this renderer can never start or play again. */
     internal val isTerminal: Boolean get() = workerFailed
     private var codec: MediaCodec? = null
     private var track: AudioTrack? = null
-    // AAudio in place of [track] for a stream routed by usage, when the native PCM path runs.
     private var nativeOut: NativeAudioOut? = null
     private var trackOutput: TrackOutput? = null
-    /** Where the worker plays: the AAudio output when open, else [track] (which tests may set directly). */
     private val output: PcmOutput?
         get() = nativeOut ?: track?.let { current ->
             trackOutput?.takeIf { it.track === current } ?: TrackOutput(current).also { trackOutput = it }
@@ -119,7 +104,6 @@ internal class AudioRenderer(
     internal var health: MediaHealth? = null
     private val healthPrevious = LongArray(3)
     private var bytesPerSecond = 0
-    // Only the worker uses this owner; a renderer closed before start must not allocate it.
     private val bufferProgress by lazy(LazyThreadSafetyMode.NONE) {
         AudioBufferProgress(if (format.channels >= 2) 4 else 2)
     }
@@ -127,7 +111,6 @@ internal class AudioRenderer(
     private var headAtPlaybackStart = 0
     private var droppedAtLastTrim = 0
     private var clockTrim: MediaClockTrim? = null
-    /** Called when this call's track is routed to the earpiece; the sink moves the call to the loudspeaker. */
     @Volatile var onRoutedToEarpiece: (() -> Unit)? = null
     private var routingListener: AudioRouting.OnRoutingChangedListener? = null
     private var rebufferCount = 0
@@ -139,7 +122,6 @@ internal class AudioRenderer(
     private val thread = Thread(::run, "carplay-audio").apply { isDaemon = true }
     private val callOutputReleased = if (format.audioType == "telephony") CountDownLatch(1) else null
 
-    /** Called after the output worker has released all of its platform resources. */
     internal var onExit: (AudioRenderer) -> Unit = {}
 
     @Synchronized
@@ -154,7 +136,6 @@ internal class AudioRenderer(
 
     internal fun retainNativeQueue(): Long = if (started && running) nativeQueue.retain() else 0L
 
-    /** Takes ownership of [rtp]. Capture and non-native sinks retain the packet callback path. */
     fun submit(rtp: MediaPacket, sample: Int) {
         if (!started || !running) { rtp.release(); return }
         val result = nativeQueue.push(rtp, sample, System.nanoTime())
@@ -165,7 +146,6 @@ internal class AudioRenderer(
         if (!running) releaseQueued()
     }
 
-    /** Queue report limits and counts are owned by Rust, including direct receiver pushes. */
     internal fun queueEvent(kind: Int, value: Long, extra: Long) {
         when (kind) {
             1 -> report("Audio: stale media packet backlog recovered audioType=${format.audioType} " +
@@ -190,7 +170,6 @@ internal class AudioRenderer(
         thread.interrupt()
     }
 
-    /** Wait off the sink monitor, keeping teardown bounded if the Android output is stalled. */
     internal fun awaitCallOutputRelease(): Boolean {
         val released = callOutputReleased ?: return true
         if (!started) return true
@@ -202,10 +181,6 @@ internal class AudioRenderer(
         }
     }
 
-    /**
-     * Reports each change between sound and silence once. After [ended] (close, or the worker
-     * stopping) a late write from the worker cannot start a new prompt that nobody would end.
-     */
     private fun reportNavigationAudio(audible: Boolean, ended: Boolean = false) {
         val notify = synchronized(navigationAudioLock) {
             if (ended) navigationAudioEnded = true
@@ -214,13 +189,10 @@ internal class AudioRenderer(
         }
         if (!notify) return
         runCatching { onNavigationAudio(audible) }
-        // One line per prompt: whether the iPhone asked to duck the music and whether the prompt
-        // plays with its own focus. The session log's repeat limiter never drops it.
         if (audible) runCatching { report("Audio: navigation prompt start ${navigationPromptState()} " +
             "usage=${trackAttributes?.usage} contentType=${trackAttributes?.contentType}") }
     }
 
-    /** Called from the worker loop: silence long enough to have played out ends the prompt. */
     private fun endNavigationSoundIfSilent() {
         if (navigationAudible && System.nanoTime() - lastAudibleNs >= NAVIGATION_SILENCE_NS) {
             reportNavigationAudio(false)
@@ -249,7 +221,6 @@ internal class AudioRenderer(
             diagnosticStage = "focus"
             requestAudioFocus()
             while (running) {
-                // Report Settings changes from this worker, never from the UI thread, also between prompts.
                 applyNavigationAttenuation()
                 diagnosticStage = "packet"
                 val packet = reader.poll(nativePacketInfo, AUDIO_POLL_MILLIS)
@@ -258,8 +229,6 @@ internal class AudioRenderer(
                     break
                 }
                 if (packet != null) handle(AudioPacket(packet, nativePacketInfo[0].toInt(), nativePacketInfo[1]))
-                // Output becomes ready asynchronously, including after the last packet of a burst.
-                // Waiting for the next UDP packet can strand decoded sound for hundreds of ms.
                 diagnosticStage = "decoder-output"
                 codec?.let(::drainCodec)
                 diagnosticStage = "buffer-maintenance"
@@ -270,7 +239,6 @@ internal class AudioRenderer(
                 switchNavigationRouteIfWanted()
             }
         } catch (_: InterruptedException) {
-            // Worker shut down.
         } catch (error: Exception) {
             if (running) {
                 workerFailed = true
@@ -285,7 +253,6 @@ internal class AudioRenderer(
             throw error
         } finally {
             running = false
-            // A worker that stops on an error must still end its prompt focus.
             reportNavigationAudio(false, ended = true)
             runCatching { logStatsIfDue(force = true) }
             try { release() } finally {
@@ -297,7 +264,6 @@ internal class AudioRenderer(
         }
     }
 
-    /** Only while no prompt plays: the old track then holds the iPhone's digital silence at most. */
     private fun switchNavigationRouteIfWanted() {
         val wanted = navigationRouteWanted?.let { runCatching(it).getOrNull() } ?: return
         if (wanted == navigationChannel || mappedChannel != AudioChannel.NAVIGATION || navigationAudible || output == null) return
@@ -344,7 +310,6 @@ internal class AudioRenderer(
                 start = { diagnosticStage = "decoder-start"; it.start() },
                 release = { it.release() },
             ).also {
-                // A vendor name getter or diagnostic callback must not discard a started codec.
                 runCatching {
                     val name = it.name
                     Log.i(TAG, "audio decoder configured mime=$mime name=$name")
@@ -381,7 +346,6 @@ internal class AudioRenderer(
             format.sampleRate, format.channels, minBuffer, mediaBufferMillis)
         bytesPerSecond = format.sampleRate * frameBytes
         diagnosticStage = "track-build"
-        // AAudio for music and guidance routed by usage; calls, Siri and legacy stream types keep AudioTrack.
         val native = if (streamOverride == 0 && nativePcm != null &&
             (selection.channel == AudioChannel.MEDIA || selection.channel == AudioChannel.NAVIGATION)) {
             val nativeAttributes = audioAttributesFor(selection)
@@ -441,7 +405,6 @@ internal class AudioRenderer(
             audioTrackAttributesForFocus(built, attributes), routeLabel)
     }
 
-    /** What every output gets once built: thresholds, clock trim, and the ready/route lines. */
     private fun prepareOutput(
         built: PcmOutput,
         selection: AudioChannelSelection,
@@ -455,7 +418,6 @@ internal class AudioRenderer(
         diagnosticStage = "track-capacity"
         val capacityBytes = built.bufferSizeInFrames * frameBytes
         bufferProgress.configure(plan.startBytes, capacityBytes, PREBUFFER_WRITE_CHUNK_BYTES)
-        // Only music plays long enough for the clocks to drift apart; calls keep their echo reference exact.
         clockTrim = if (mappedChannel == AudioChannel.MEDIA) MediaClockTrim(format.sampleRate, (startThresholdBytes / frameBytes).toLong(),
             measuresTarget = true) else null
         val trackMetadata = runCatching {
@@ -487,29 +449,19 @@ internal class AudioRenderer(
         )
     }
 
-    /** 0 uses usage-based routing; 1–20 attempt legacy stream types supported by the head unit. */
     private fun channelOverride(channel: AudioChannel): Int = when (channel) {
-        // ECARX can silently consume USAGE_ASSISTANT; use the driver's working media output for Siri.
         AudioChannel.MEDIA, AudioChannel.ASSISTANT -> mediaChannel
         AudioChannel.NAVIGATION -> navigationChannel
         else -> 0
     }
 
     fun setNavigationAttenuationDb(db: Int) {
-        // The Settings callback must never wait for release(), which may be blocked in
-        // vendor MediaCodec.stop()/release() while holding the renderer monitor.
         navigationAttenuationDb = NavigationAudioGain.clamp(db)
     }
 
-    /**
-     * Worker-thread only. The guidance is scaled by native PCM processing as it is written, not with
-     * AudioTrack.setVolume: on one head unit the track accepted every setVolume and the guidance on
-     * stream 14 stayed as loud (#719). Each change is reported once, when it reaches this stream.
-     */
     private fun applyNavigationAttenuation() {
         if (mappedChannel != AudioChannel.NAVIGATION) return
         val requestedDb = navigationAttenuationDb
-        // Leave default playback exactly as it was before this setting existed.
         if (requestedDb == 0 && appliedNavigationAttenuationDb == null) return
         if (appliedNavigationAttenuationDb == requestedDb) return
         appliedNavigationAttenuationDb = requestedDb
@@ -543,11 +495,6 @@ internal class AudioRenderer(
             .setContentType(contentTypeFor(selection.contentType))
             .build()
 
-    /**
-     * Shares a sink-level focus request across all active non-navigation renderers.
-     * Navigation guidance takes no focus here: it overlays media without ducking it. The opt-in
-     * [NavigationPromptFocus] requests focus for each prompt, between duckAudio and unduckAudio.
-     */
     private fun requestAudioFocus() {
         val channel = mappedChannel ?: return
         val attributes = trackAttributes ?: return
@@ -562,7 +509,6 @@ internal class AudioRenderer(
         output?.let { audioFocusCoordinator.release(focusOwner(it)) }
     }
 
-    /** The focus coordinator keys an AudioTrack by itself, as before. */
     private fun focusOwner(out: PcmOutput): Any = (out as? TrackOutput)?.track ?: out
 
     private fun pcmFormat(encoding: Int, channelMask: Int) = AndroidAudioFormat.Builder()
@@ -588,7 +534,6 @@ internal class AudioRenderer(
     private fun usageFor(channel: AudioChannel): Int = when (channel) {
         AudioChannel.MEDIA -> AudioAttributes.USAGE_MEDIA
         AudioChannel.PHONE -> AudioAttributes.USAGE_VOICE_COMMUNICATION
-        // Keep Siri's transient focus identity while playing speech through the working media route.
         AudioChannel.ASSISTANT -> AudioAttributes.USAGE_MEDIA
         AudioChannel.NAVIGATION -> AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE
     }
@@ -611,7 +556,6 @@ internal class AudioRenderer(
         checkNotNull(nativePcm).feed(packet.rtp, packet.sample, codec, this)
     }
 
-    /** Diagnostics only: codec dispatch and input results are owned by Rust. */
     private fun pcmInputResult(event: Int, payloadBytes: Int, length: Int) {
         when (event) {
             0 -> if (!firstAacPayloadLogged) {
@@ -648,7 +592,6 @@ internal class AudioRenderer(
 
     private fun aacInputRunning(): Boolean = running
 
-    /** SDK diagnostics for the native AAC driver and platform Opus input. */
     private fun decoderInputResult(result: Int, length: Int) {
         when (result) {
             1 -> {
@@ -675,7 +618,6 @@ internal class AudioRenderer(
     private fun decoderOutputRunning(): Boolean = running.also { if (it) diagnosticStage = "decoder-output" }
 
     private fun decoderOutputFormat(codec: MediaCodec) {
-        // Vendor metadata inspection must not interrupt otherwise working playback.
         if (decoderOutputReports < 4) runCatching {
             val outputFormat = codec.outputFormat
             val metadata = "rate=${outputFormat.intOrNull(MediaFormat.KEY_SAMPLE_RATE)} " +
@@ -726,7 +668,6 @@ internal class AudioRenderer(
         }
     }
 
-    /** Writes [length] bytes to the track through [write] (offset, count), prebuffering before playback. */
     private inline fun writeTrack(
         track: PcmOutput,
         length: Int,
@@ -795,7 +736,6 @@ internal class AudioRenderer(
         if (!running) return
         val priorityVoice = mappedChannel == AudioChannel.PHONE || mappedChannel == AudioChannel.ASSISTANT
         if (mappedChannel != AudioChannel.NAVIGATION && !priorityVoice) return
-        // The optional key-routing hint must never interrupt audio on unusual vendor ROMs.
         runCatching {
             val pendingFrames = bufferProgress.queuedBytes(track.playbackHeadPosition) / frameBytes
             val bufferedMillis = (pendingFrames * 1000L + format.sampleRate - 1L) / format.sampleRate
@@ -824,14 +764,12 @@ internal class AudioRenderer(
         val rate = trim.rateDue(now) ?: return
         val result = runCatching { track.setPlaybackRate(rate) }.getOrDefault(AudioTrack.ERROR)
         if (result != AudioTrack.SUCCESS) {
-            // The track keeps its rate; music then plays as it did before the trim.
             trim.close()
             clockTrim = null
             report("Audio: clock trim off audioType=${format.audioType} rate=$rate result=$result")
         }
     }
 
-    /** For the packets queued since [sinceNs], the frames each adds to the queue times how long it has waited. */
     private fun queuedFrameNsSince(sinceNs: Long, nowNs: Long): Double =
         nativeQueue.arrivedFrameNs(sinceNs, nowNs, format.sampleRate)
 
@@ -843,12 +781,8 @@ internal class AudioRenderer(
         }
         if (bufferProgress.needsRebuffer(mappedChannel == AudioChannel.MEDIA,
                 track.underrunCount > underrunsAtPlaybackStart, queuedPacketCount == 0, track.playbackHeadPosition)) {
-            // The hardware buffer has starved below the recovery floor. Pause without flushing
-            // or discarding PCM, then use the configured start threshold again when music resumes.
             track.pause()
             bufferProgress.playback(false)
-            // Pausing retains queued PCM. Count it toward the restart threshold so a
-            // blocking write cannot fill the paused track before we call play().
             bufferProgress.retainAfterPause(track.playbackHeadPosition, System.nanoTime())
             rebufferCount++
             if (rebufferPauseReportCount < MAX_REBUFFER_REPORTS) {
@@ -857,14 +791,12 @@ internal class AudioRenderer(
                 report("Audio: rebuffer paused audioType=${format.audioType} rebufferCount=$rebufferCount retainedMs=$retainedMs")
             }
         }
-        // A short final burst may never reach the start threshold. Play it after a bounded wait.
         if (bufferProgress.waitingForTail(queuedPacketCount == 0) &&
             bufferProgress.tailReady(System.nanoTime(), BUFFER_TAIL_WAIT_NS)) {
             startPlayback(track)
         }
     }
 
-    // Persist counters even during packet starvation, and flush before disconnect releases the track.
     private fun logStatsIfDue(force: Boolean = false) = logStatsIfDue(force, ended = force)
 
     private fun logStatsIfDue(force: Boolean, ended: Boolean) {
@@ -883,10 +815,7 @@ internal class AudioRenderer(
             previous?.let { (current - it) and 0xffff_ffffL }
         }
         val queuedFrames = playbackHeadFrames?.let { (totalWrittenFrames - it).coerceAtLeast(0L) }
-        // A route decided before the listener was added reaches no callback; the stats see it.
         if (mappedChannel == AudioChannel.PHONE) runCatching { checkCallRoute(currentTrack?.routedDevice) }
-        // "PHONE " marks the iPhone's own log lines, which the report drops, and it dropped every
-        // call's playback line with it (#647).
         val received = queueStats[0].toInt()
         val dropped = queueStats[1].toInt()
         val arrivalGapMs = queueStats[4]
@@ -916,7 +845,6 @@ internal class AudioRenderer(
             Log.i(STATS_TAG, line)
             report(line)
             if (format.codec != AudioCodecKind.LPCM) {
-                // Keep this separate: the exported diagnostic recorder caps each line at 700 characters.
                 val decoderLine = "Audio: decoder stats audioType=${format.audioType} codec=${format.codec} " +
                     "inputQueuedTotal=$inputQueued inputDroppedTotal=$inputDropped " +
                     "shortOpusPacketsTotal=$shortOpusPackets decoderUnavailablePacketsTotal=$decoderUnavailablePackets " +
@@ -943,8 +871,6 @@ internal class AudioRenderer(
 
     @Synchronized
     private fun release() {
-        // A phone track left active after its network source closes drains to an underrun while
-        // microphone cleanup runs. Pause/flush the platform track before focus or codec cleanup.
         callOutputReleased?.let { released ->
             val focusOwner = output?.let(::focusOwner)
             releaseTrack()
@@ -963,12 +889,10 @@ internal class AudioRenderer(
             try {
                 codec.stop()
             } catch (_: Exception) {
-                // Best effort.
             }
             try {
                 codec.release()
             } catch (_: Exception) {
-                // Best effort.
             }
         }
         if (callOutputReleased == null) releaseTrack()
@@ -991,17 +915,14 @@ internal class AudioRenderer(
             try {
                 track.pause()
             } catch (_: Exception) {
-                // Best effort.
             }
             try {
                 track.flush()
             } catch (_: Exception) {
-                // Best effort.
             }
             try {
                 track.release()
             } catch (_: Exception) {
-                // Best effort.
             }
         }
     }
@@ -1010,12 +931,9 @@ internal class AudioRenderer(
         const val TAG = "coplay-usb"
         const val AUDIO_POLL_MILLIS = 10L
         const val CALL_OUTPUT_RELEASE_MILLIS = 250L
-        /** About -54 dBFS: above dither, below any spoken prompt. */
         const val NAVIGATION_AUDIBLE_PEAK = 64
-        /** Covers the track's playout delay so the prompt's tail is not cut by the release. */
         const val NAVIGATION_SILENCE_NS = 600_000_000L
         const val BUFFER_TAIL_WAIT_NS = 500_000_000L
-        // Holds a burst after a Wi-Fi gap (~4 s of AAC) instead of dropping it.
         const val MAX_QUEUED_PACKETS = 192
         const val PREBUFFER_WRITE_CHUNK_BYTES = 2 * 1024
         const val STATS_TAG = "CoPlay-AudioStats"

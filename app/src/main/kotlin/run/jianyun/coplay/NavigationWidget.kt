@@ -25,11 +25,6 @@ import run.jianyun.coplay.ui.components.maneuverIcon
 import run.jianyun.coplay.ui.home.splitMetricNumberAndUnit
 import java.util.Date
 
-/**
- * A home-screen widget with CarPlay's next turn (arrow, distance, road), arrival and the
- * song. A standard Android widget, so it works in any launcher that hosts widgets; the factory home
- * accepts only its listed widgets. A widget cannot show video, so there is no live map here.
- */
 open class NavigationWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         NavigationWidgetUpdater.attach(context)
@@ -44,11 +39,8 @@ open class NavigationWidget : AppWidgetProvider() {
 
 class LargeNavigationWidget : NavigationWidget()
 
-// DCY11 pairs providers whose component names differ only in their last three characters.
-// Preserve the original full-height component so existing placements also gain the resize handle.
 class LargeNavigationWidget1x1 : NavigationWidget()
 
-/** Follows [CarPlayGlance] and redraws every placed widget, at most once a second. */
 internal object NavigationWidgetUpdater {
     private const val MIN_INTERVAL_MILLIS = 1_000L
     private val providers = listOf(NavigationWidget::class.java, LargeNavigationWidget::class.java,
@@ -56,8 +48,8 @@ internal object NavigationWidgetUpdater {
 
     private val worker = Handler(HandlerThread("coplay-widget").apply { start() }.looper)
     @Volatile private var context: Context? = null
-    private var lastRender = 0L // worker thread
-    private var pending = false // worker thread
+    private var lastRender = 0L
+    private var pending = false
     private val render = Runnable {
         pending = false
         lastRender = SystemClock.elapsedRealtime()
@@ -72,8 +64,6 @@ internal object NavigationWidgetUpdater {
         for ((provider, ids) in placed) {
             runCatching { update(app, manager, ids, provider, glance) }
         }
-        // Route state has expiry deadlines. Keep checking while an instruction is visible,
-        // including when the iPhone stops sending updates without ending the session.
         if (glance.connected && glance.maneuverType != null) schedule()
     }
 
@@ -113,7 +103,6 @@ internal object NavigationWidgetUpdater {
         val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val width = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
         val height = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-        // DCY11 sends 610 × 415 or 610 × 830 dp on resize, retaining the original provider and ID.
         val half = if (width > 0 && height > 0) height < width else provider == LargeNavigationWidget1x1::class.java
         val factory = cockpit && AirPlayPersistence.factoryWidgetStyle(context)
         val layout = when {
@@ -215,8 +204,6 @@ internal object NavigationWidgetUpdater {
             views.setViewVisibility(R.id.widget_song, if (song == null) View.GONE else View.VISIBLE)
         }
         if (factory) {
-            // Use the same transparent gutters, square face and shadow as the adjacent factory card.
-            // RemoteViews resolves the on-device artwork in the launcher's current day/night configuration.
             val pkg = "ecarx.naviservice"
             val name = if (half) "widget_bg_1x1" else "widget_bg_2x1"
             val face = try {

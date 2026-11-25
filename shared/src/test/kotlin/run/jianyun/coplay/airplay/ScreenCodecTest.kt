@@ -35,11 +35,9 @@ class ScreenCodecTest {
 
     @Test fun readsTheFrameTimeFromTheScreenHeader() {
         val header = ByteArray(128)
-        // NTP 32.32 little-endian at byte 8: 3 s + 0x40000000/2^32 s = 3.25 s.
         val raw = (3L shl 32) or 0x4000_0000L
         for (i in 0 until 8) header[8 + i] = (raw ushr (8 * i)).toByte()
         assertEquals(3_250_000_000L, ScreenCodec.senderNanos(header))
-        // One 1/60 s step, as the iPhone stamps consecutive main-screen frames.
         val next = raw + 0x0444_4444L
         for (i in 0 until 8) header[8 + i] = (next ushr (8 * i)).toByte()
         assertEquals(16_666_666L, ScreenCodec.senderNanos(header) - 3_250_000_000L)

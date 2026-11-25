@@ -15,8 +15,6 @@ ABIS = {"arm64-v8a": (2, 183), "armeabi-v7a": (1, 40), "x86_64": (2, 62)}
 CRATE = "native"
 LIB = "libcarplay_media.so"
 REBUILD = "Run scripts/check_rust_android_native.sh for the affected ABI(s), then retry Gradle."
-# Keep this list independent of Git so source archives follow the same contract.
-# Do not broadly ignore hidden files: .cargo/config.toml is a real build input.
 IGNORED_PARTS = {'target', '.git', '__pycache__', '.DS_Store', 'Thumbs.db'}
 IGNORED_SUFFIXES = {'.pyc', '.pyo', '.swp', '.swo'}
 
@@ -79,8 +77,6 @@ def stamp(root, inputs, abi, expected_source):
 
 
 def verify(root, inputs, abis=None):
-    # None keeps the historical contract (every shipped ABI). Gradle passes the configured
-    # subset so a default ARM64-only build does not require receipts for unbuilt ABIs.
     abis = list(ABIS) if abis is None else abis
     if not abis:
         raise ValueError('no Rust Android ABIs selected')
@@ -106,7 +102,6 @@ def verify(root, inputs, abis=None):
 
 
 def stage(root, inputs, output, abis=None):
-    # Validate the entire selected set before replacing any previously staged output.
     verify(root, inputs, abis)
     abis = list(ABIS) if abis is None else abis
     if output.exists():
@@ -115,7 +110,6 @@ def stage(root, inputs, output, abis=None):
     for abi in abis:
         dest = output / abi
         dest.mkdir()
-        # Retain existing C prebuilts, but never the obsolete checked-in Rust binary.
         for library in (root / 'shared/src/main/jniLibs' / abi).glob('*.so'):
             if library.name != LIB:
                 shutil.copy2(library, dest / library.name)

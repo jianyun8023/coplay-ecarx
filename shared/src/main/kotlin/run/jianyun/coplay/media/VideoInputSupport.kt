@@ -5,7 +5,6 @@ import run.jianyun.coplay.airplay.MediaPacket
 import run.jianyun.coplay.airplay.VideoCodec
 import java.util.concurrent.TimeUnit
 
-/** The decode-loop timing pieces the Kotlin side shares with the Rust vpipe. */
 internal object NativeVideoFlow {
     init { run.jianyun.coplay.airplay.NativeMedia.requireAvailable() }
     @JvmStatic external fun inputCreate(start: Long, timeout: Long): LongArray
@@ -15,7 +14,6 @@ internal object NativeVideoFlow {
     @JvmStatic external fun touchFrame(now: Long): Long
 }
 
-/** Drain output while waiting for input: full output buffers can otherwise starve input forever. Video and audio decoders share it. */
 internal object DecoderInputPump {
     fun acquire(
         running: () -> Boolean,
@@ -38,10 +36,6 @@ internal object DecoderInputPump {
     }
 }
 
-/**
- * The frame as Annex B, or null when it is not a valid access unit. A native receiver converted it
- * already; a Kotlin one's length-prefixed units are converted here, as [MediaCodecSupport.toAnnexB].
- */
 internal fun MediaPacket.annexBOrNull(): MediaPacket? = when {
     flags and MediaPacket.FLAG_ANNEX_B != 0 -> this
     this is HeapPacket -> MediaCodecSupport.toAnnexB(bytes).let { converted ->
@@ -54,7 +48,6 @@ internal fun MediaPacket.annexBOrNull(): MediaPacket? = when {
     else -> null
 }
 
-/** Whether an Annex B frame starts an independently decodable chain: IDR (AVC) or IRAP (HEVC). */
 internal fun MediaPacket.isRandomAccess(codec: VideoCodec): Boolean =
     if (flags and MediaPacket.FLAG_ANNEX_B != 0) {
         flags and (if (codec == VideoCodec.H265) MediaPacket.FLAG_RANDOM_ACCESS_H265 else MediaPacket.FLAG_RANDOM_ACCESS_H264) != 0

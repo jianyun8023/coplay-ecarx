@@ -24,7 +24,6 @@ class SessionLogFileLatencyTest {
 
     private fun SessionLogFile.flushed() = assertTrue("writer did not drain", awaitIdle(30_000))
 
-    /** Holds the file lock, which stalls the writer thread without a test hook in production code. */
     private fun stallWriter(log: SessionLogFile, holdMillis: Long): Thread {
         val lock = checkNotNull(SessionLogFile::class.java.getDeclaredField("lock").apply { isAccessible = true }.get(log))
         val held = CountDownLatch(1)
@@ -36,7 +35,6 @@ class SessionLogFileLatencyTest {
         return holder
     }
 
-    /** Leaves every archive present and the current file empty. */
     private fun fillWithArchives(folder: File): SessionLogFile {
         repeat(SessionLogFile.REPORT_NAMES.size) { session ->
             val log = SessionLogFile(folder.resolve("coplay.log"))
@@ -57,7 +55,6 @@ class SessionLogFileLatencyTest {
         try {
             val log = SessionLogFile(folder.resolve("coplay.log"))
             log.reset("started")
-            // Batches stay below the 4096-line queue, so every timed call is an accepted line.
             val samples = ArrayList<Long>()
             repeat(20) {
                 repeat(500) { samples += nanosOf { log.append(line) } }
@@ -66,7 +63,6 @@ class SessionLogFileLatencyTest {
             samples.sort()
             log.close()
             println("SESSIONLOG per-call p50=${percentile(samples, 0.5) / 1000}us p99=${percentile(samples, 0.99) / 1000}us max=${samples.last() / 1000}us")
-            // main measures 62 us (one file open per call); the queue is sub-microsecond. 20 us is 3x under main.
             assertTrue("p50 ${percentile(samples, 0.5)}ns", percentile(samples, 0.5) < 20_000)
         } finally { folder.deleteRecursively() }
     }
@@ -296,7 +292,6 @@ class SessionLogFileLatencyTest {
                 repeat(3) { old.append("OLD queued evidence $it") }
                 val elapsed = nanosOf { old.close() }
                 assertTrue("close took ${elapsed / 1_000_000} ms", elapsed < 700_000_000)
-                // The old queue is still blocked here; resetting must not wait for it to drain.
                 next.reset("NEW identity")
                 another.reset("OTHER identity")
                 another.append("OTHER evidence")

@@ -1,5 +1,3 @@
-//! ECARX publication intent, retry clocks, lane cache and applied snapshots.
-
 const WANTED: usize = 0;
 const RELEASE: usize = 1;
 const START_ATTEMPTS: usize = 2;
@@ -30,7 +28,6 @@ pub struct Guidance {
     pub day_night_mode: i32,
     pub road: Vec<u16>,
 }
-/// Applied lane values, independent of the platform's interleaved integer array.
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Lane {
     pub number: i32,
@@ -66,8 +63,6 @@ pub struct StopPlan {
     pub arrows: bool,
 }
 
-/// Scalar publication facts restored synchronously by the platform after SDK calls.
-/// Lane caches, fallback selection and applied publications remain private to `Hud`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PresentationSnapshot {
     pub wanted: bool,
@@ -253,7 +248,6 @@ impl Hud {
     }
     pub fn finished(&mut self, startup: bool, interval: i32, success: bool) -> bool {
         if interval == 0 {
-            // A manual request starts a fresh fast phase after its platform call.
             self.scalar[ATTEMPTS] = 1;
             self.scalar[COUNTDOWN] = self.scalar[COUNTDOWN].max((FAST_SECONDS - 1) as i64);
             return false;

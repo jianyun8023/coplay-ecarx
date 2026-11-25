@@ -7,11 +7,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The microphone request rules live in protocols::airplay::setup. The host library runs the same
- * Rust core as production, so these drive the JNI boundary and assert the same values the old
- * Kotlin rule tests did.
- */
 class AppMicrophoneRequestTest {
     @Test fun typedPlanPreservesNativeKeysAndAudioFields() {
         val secret = ByteArray(32) { it.toByte() }
@@ -53,12 +48,10 @@ class AppMicrophoneRequestTest {
     }
 
     @Test fun appAudioRecordsOnlyWhenTheIphoneAsksForInput() {
-        // A WhatsApp voice note arrives as app audio with an uplink port.
         assertTrue(wants("default", "dataPort" to 50_000L))
         assertTrue(wants("compatibility", "dataPort" to 50_000L))
         assertTrue(wants("default", "input" to true, "dataPort" to 50_000L))
         assertTrue(wants("default", "input" to 1L, "dataPort" to 50_000L))
-        // Guidance prompts use the same audio type without input.
         assertFalse(wants("default"))
         assertFalse(wants("default", "dataPort" to 0L))
         assertFalse(wants("default", "input" to false, "dataPort" to 50_000L))
@@ -71,8 +64,6 @@ class AppMicrophoneRequestTest {
     }
 
     @Test fun anUplinkPortOutsideTheValidRangeRefusesThePlanEvenForCalls() {
-        // An explicit input makes the audio type want the microphone, but the port still has to
-        // be one the platform can send a datagram to.
         assertFalse(wants("telephony", "dataPort" to 0L))
         assertFalse(wants("telephony", "dataPort" to 65_536L))
         assertFalse(wants("default", "input" to true, "dataPort" to 65_536L))
@@ -96,11 +87,9 @@ class AppMicrophoneRequestTest {
     }
 
     @Test fun aNamedFramesPerPacketRoundsIntoTheClampAndPcmFallsBackToMtu() {
-        // 160 frames of 16 kHz mono are 10 ms; non-Opus streams carry no bitrate.
         val pcm = mic("telephony", "audioFormat" to 0x10L, "framesPerPacket" to 160L, "dataPort" to 50_000L)!!
         assertEquals(10, pcm.frameMillis)
         assertNull(pcm.bitrate)
-        // Math.round carries the half-up boundary; the clamp maps any count into 5..60 ms.
         assertEquals(
             5,
             mic("telephony", "audioFormat" to 0x10L, "framesPerPacket" to 1L, "dataPort" to 50_000L)!!.frameMillis,
@@ -109,8 +98,6 @@ class AppMicrophoneRequestTest {
             60,
             mic("telephony", "audioFormat" to 0x10L, "framesPerPacket" to 2_000_000L, "dataPort" to 50_000L)!!.frameMillis,
         )
-        // Without framesPerPacket the longest PCM packet that fits one link MTU wins: 10 ms at
-        // 48 kHz mono, 20 ms at 16 kHz mono.
         assertEquals(10, mic("telephony", "audioFormat" to 0x4000L, "dataPort" to 50_000L)!!.frameMillis)
         assertEquals(20, mic("telephony", "audioFormat" to 0x10L, "dataPort" to 50_000L)!!.frameMillis)
     }

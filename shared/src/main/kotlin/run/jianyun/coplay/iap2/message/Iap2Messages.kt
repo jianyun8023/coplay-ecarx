@@ -8,7 +8,6 @@ import run.jianyun.coplay.iap2.wire.Iap2Frame
 import run.jianyun.coplay.iap2.wire.Iap2ParameterList
 import run.jianyun.coplay.iap2.wire.Iap2ProtocolException
 
-/** Reusable entry points for constructing and reading iAP2 CSM bodies. */
 object Iap2Messages {
     inline fun build(
         endpoint: Iap2Endpoint,
@@ -23,7 +22,6 @@ object Iap2Messages {
     fun reader(frame: Iap2Frame): Iap2BodyReader = Iap2BodyReader.of(frame)
 }
 
-/** Parameters carried by the optional `wireless` group of 0x4301. */
 data class Iap2WirelessSessionParameters(
     val ssid: String,
     val passphrase: String,
@@ -50,7 +48,6 @@ data class Iap2ClusterAsset(
     }
 }
 
-/** Typed codec for the high-value CarPlay endpoints. */
 object Iap2CarPlayMessages {
     fun startSession(
         airPlayPort: Int,
@@ -106,7 +103,6 @@ object Iap2CarPlayMessages {
         return availability(frame.payload)
     }
 
-    /** Decodes an already extracted 0x4300 body without requiring the caller to rebuild a frame. */
     fun availability(payload: ByteArray): Iap2CarPlayAvailability {
         val body = Iap2BodyReader.of(Iap2ParameterList.parse(payload))
         val wired = body.optionalGroup(0)?.let {
@@ -150,7 +146,6 @@ data class Iap2CarPlayAvailability(
     val themeAssets: Iap2AvailabilityState?,
 )
 
-/** Typed codecs for Wi-Fi sharing and Wireless CarPlay notifications. */
 object Iap2WirelessMessages {
     fun accessoryWiFiConfiguration(
         ssid: String,
@@ -204,27 +199,17 @@ object Iap2WirelessMessages {
     }
 }
 
-/** Typed accessory-authentication bodies, including the BAA certificate package layout. */
 object Iap2AuthenticationMessages {
     fun accessoryCertificate(certificate: ByteArray): Iap2Frame =
         Iap2Messages.build(Iap2Endpoints.AUTHENTICATION_CERTIFICATE) {
             bytes(0, certificate)
         }
 
-    /**
-     * Wraps an already encoded 0xAA01 body, as returned by the remote MFi/BAA transport.
-     * The body is parsed before wrapping so malformed parameter framing cannot escape this layer.
-     */
     fun accessoryCertificateBody(body: ByteArray): Iap2Frame {
         Iap2ParameterList.parse(body)
         return Iap2Frame(Iap2Endpoints.AUTHENTICATION_CERTIFICATE.id, body)
     }
 
-    /**
-     * The remote BAA service returns a package whose three fields are already the final 0xAA01
-     * parameter sequence. It is intentionally built through the raw endpoint wrapper because this
-     * package uses a schema variant that is not represented by the baseline MFi endpoint.
-     */
     fun baaCertificatePackage(leaf: ByteArray, intermediate: ByteArray): Iap2Frame =
         Iap2Messages.buildRaw(Iap2Endpoints.AUTHENTICATION_CERTIFICATE.id) {
             bytes(0, leaf)
@@ -259,7 +244,6 @@ data class Iap2DeviceTransportIdentifier(
     val usbTransportIdentifier: String?,
 )
 
-/** Typed codecs for power and subscription requests used during bring-up. */
 object Iap2ControlMessages {
     fun powerSourceUpdate(
         availableCurrentMilliAmps: Int,

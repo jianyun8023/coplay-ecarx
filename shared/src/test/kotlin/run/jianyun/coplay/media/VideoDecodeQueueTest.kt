@@ -11,7 +11,7 @@ class VideoDecodeQueueTest {
         val idr = byteArrayOf(0, 0, 0, 1, 0x65, 1)
         assertFalse(chain.accepts(predicted, VideoCodec.H264))
         assertTrue(chain.accepts(idr, VideoCodec.H264))
-        assertTrue(chain.needsKeyFrame) // Receiving it is insufficient if the codec is still busy.
+        assertTrue(chain.needsKeyFrame)
         chain.onQueued()
         assertTrue(chain.accepts(predicted, VideoCodec.H264))
         chain.reset()
@@ -38,13 +38,13 @@ class VideoDecodeQueueTest {
         val queue = KotlinVideoDecodeQueue(maxFrames = 1)
         assertFalse(queue.resyncPending())
         queue.offer(KotlinVideoDecodeQueue.Frame(byteArrayOf(1)))
-        queue.offer(KotlinVideoDecodeQueue.Frame(byteArrayOf(2))) // overflow: the worker's current frame lost its chain
+        queue.offer(KotlinVideoDecodeQueue.Frame(byteArrayOf(2)))
         assertTrue(queue.resyncPending())
         val later = KotlinVideoDecodeQueue(maxFrames = 1)
         later.offer(VideoJob.SurfaceChanged(null))
         later.offer(KotlinVideoDecodeQueue.Frame(byteArrayOf(1)))
         later.offer(KotlinVideoDecodeQueue.Frame(byteArrayOf(2)))
-        assertFalse(later.resyncPending()) // that overflow belongs to the chain after the surface change
+        assertFalse(later.resyncPending())
     }
 
     @Test fun byteBudgetAlsoTriggersRecoveryAndRejectsOversizedFrame() {
@@ -87,7 +87,6 @@ class VideoDecodeQueueTest {
         assertEquals(-1, DecoderInputPump.acquire(running = { false }, drain = { fail() }, dequeue = { fail(); 0 }))
     }
     @Test fun aWaitShorterThanOneDrainStillDrainsAndRetriesOnce() {
-        // Audio caps the wait at 100 ms (#649); a blocking track write can take longer than that.
         var time = 0L
         var drains = 0
         var dequeues = 0
@@ -141,7 +140,7 @@ class VideoDecodeQueueTest {
         val now = 2_000_000_000L
         assertTrue(VideoRecoveryFrameAge.isObsolete(now, 500_000_000L, 3, 600_000_000L))
         assertFalse(VideoRecoveryFrameAge.isObsolete(now, 500_000_001L, 3, 600_000_001L))
-        assertFalse(VideoRecoveryFrameAge.isObsolete(now, 0, 0, null)) // A static tail is still useful.
+        assertFalse(VideoRecoveryFrameAge.isObsolete(now, 0, 0, null))
         assertFalse(VideoRecoveryFrameAge.isObsolete(now, 0, 2, 99_999_999L))
         assertFalse(VideoRecoveryFrameAge.isObsolete(now, 0, 3, now + 1))
         assertFalse(VideoRecoveryFrameAge.isObsolete(now, now + 1, 3, now + 2))

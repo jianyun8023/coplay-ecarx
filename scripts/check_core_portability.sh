@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Core source and contract tests must stay independent of Android/JNI and OS selection.
-# Use the existing Rust parser so comments, strings and multiline cfg stay unambiguous.
-# This source gate does not replace Cargo dependency-graph or cross-platform build checks.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -72,9 +69,6 @@ message: Dependencies must point from the platform crate to carplay_core, never 
 id: core-target-os
 language: Rust
 severity: error
-# Only a cfg attribute or a cfg! macro selects an OS; anchored on the `( target_os =` shape so a
-# plain `let target_os` is not a false positive. Macro definitions are rejected separately, so a
-# cfg hidden in an unexpanded macro body cannot exist in the core.
 rule:
   kind: identifier
   regex: '^target_os$'
@@ -86,7 +80,6 @@ rule:
           - kind: macro_invocation
             has: { field: macro, regex: '(^|::)cfg$' }
         stopBy: end
-    # Named arguments only exist inside a macro call, so this cannot match ordinary code.
     - all:
         - inside: { kind: macro_invocation, stopBy: end }
         - follows: { regex: '^\($' }
@@ -103,14 +96,11 @@ message: Do not define macros in the portable core; write a function or put the 
 id: core-parse-error
 language: Rust
 severity: error
-# An unparsable file hides its contents from every other rule (e.g. `macro` 2.0 items become ERROR
-# nodes). Fail instead of silently passing.
 rule:
   kind: ERROR
 message: The core source is not valid Rust this gate can analyze; fix the syntax or extend the gate.
 '''
 
-# Explicit files also cover ignored/hidden Rust sources; scan failures are never treated as clean.
 scan = subprocess.run(
     ['ast-grep', 'scan', '--inline-rules', rules, '--json=compact', *sources],
     text=True, capture_output=True,
@@ -128,9 +118,6 @@ if offenders:
 if scan.returncode:
     sys.exit(f'portability: ast-grep failed without findings:\n{scan.stderr}')
 
-# The source scan cannot see Cargo renames or transitive crates, so also walk the resolved
-# dependency graph of carplay-core. Transitive libc (ring/getrandom) is allowed by policy; a JNI
-# or platform-crate dependency is not.
 if not Path('native/Cargo.toml').is_file():
     print('portability: dependency closure skipped (no native/Cargo.toml)')
     print('portability ratchet ok')

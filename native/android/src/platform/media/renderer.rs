@@ -1,4 +1,3 @@
-//! Synchronous MediaCodec and PCM boundary; no mutable renderer borrow survives a host callback.
 use carplay_core::media::audio::renderer::{
     Codec, DecodeError, DecodePlan, DecoderConfiguration, InputAction, InputPump, InputResult,
     Processing, Renderer, INPUT_TIMEOUT_US,
@@ -45,9 +44,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDes
         drop(Box::from_raw(handle as *mut Renderer));
     }
 }
-/// Runs the renderer's PCM steps in place on the first `length` bytes of `buffer`, in Kotlin's order:
-/// call high-pass, sound detection, attenuation, fade-in. Returns 1 when `DETECT_AUDIBLE` found sound,
-/// 0 when not, -1 on bad arguments.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmProcess(
     env: *mut JNIEnv,
@@ -110,8 +106,6 @@ impl SdkEnv {
         Some(array)
     }
 }
-/// Writes a native access unit and its ADTS header directly into the SDK input buffer.
-/// Kotlin owns its position/limit and the packet lease; no packet bytes are changed here.
 unsafe fn write_input(
     env: *mut JNIEnv,
     adts: bool,
@@ -157,7 +151,6 @@ unsafe fn write_input(
             }
             out[header_bytes..].copy_from_slice(payload);
         } else {
-            // Heap SDK buffers use their backing array; assembly remains in this native owner.
             let capacity = e.method(class, c"capacity", c"()I")?;
             let capacity =
                 (f.CallIntMethodA.unwrap())(env, target, capacity, std::ptr::null()) as usize;
@@ -197,7 +190,6 @@ unsafe fn write_input(
     write().unwrap_or(-1)
 }
 
-/// The same input pump used by video, with the established audio 10 ms dequeue / 100 ms budget.
 unsafe fn feed_decoder(
     env: *mut JNIEnv,
     adts: bool,
@@ -441,7 +433,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmCon
     (f.PopLocalFrame.unwrap())(env, result)
 }
 
-// The host may call pcmProcess on this view. End the owner borrow before crossing back to Java.
 unsafe fn emit_pcm(
     env: *mut JNIEnv,
     handle: jlong,
@@ -683,7 +674,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDra
                         );
                         e.ok()?;
                     } else {
-                        // SDK heap/read-only buffers remain readable; the worker still owns the PCM allocation.
                         let bytes = (f.NewByteArray.unwrap())(env, size);
                         e.ok()?;
                         let get = e.method(class, c"get", c"([B)Ljava/nio/ByteBuffer;")?;
@@ -700,7 +690,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDra
                     Some(true)
                 };
                 let copied = copy();
-                // Match Java finally: always release before a track write; a release failure wins.
                 let failure = (f.ExceptionOccurred.unwrap())(env);
                 if !failure.is_null() {
                     (f.ExceptionClear.unwrap())(env);

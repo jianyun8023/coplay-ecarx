@@ -9,7 +9,6 @@
         <item name="android:tint">?attr/coplayAccent</item>
     </style>
     <item type="drawable" name="widget_large_map">@drawable/art_home_map_light</item>
-    <!-- Same CoPlay route illustration, with neutral ink for the factory palette. -->
     <item type="drawable" name="widget_factory_map">@drawable/widget_factory_map_light</item>
     <item type="drawable" name="widget_large_car">@drawable/art_home_car_light</item>
     <item type="drawable" name="widget_large_edge">@drawable/art_home_edge_light</item>

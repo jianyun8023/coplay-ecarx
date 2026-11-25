@@ -71,7 +71,6 @@ class WiredUsbFailureCleanupTest {
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(listOf("control", "usbmux", "ncm", "failed"), events)
             assertEquals(UsbPairingFailure.PHONE_LOCKED, statuses.single().usbPairingFailure)
-            // The controller's borrowed publications and the executor's release rights are cleared.
             assertNull(ReflectionHelpers.getField<Any?>(controller, "mux"))
             assertNull(ReflectionHelpers.getField<Any?>(controller, "csm"))
             val owned = ReflectionHelpers.getField<Any>(wired, "owned")
@@ -91,16 +90,10 @@ class WiredUsbFailureCleanupTest {
     }
 }
 
-/**
- * Use the controller's real factory/publication/observer across shared's internal boundary.
- * start() needs USB/MFi discovery and cannot seed an already-owned control channel before pairing
- * fails. Like controllerCoreCallForTest, this accessor stays entirely in the app test source set.
- */
 private fun CarPlayController.wiredRunWithControlForTest(run: Int, control: Iap2Session): Any {
     val wired = ReflectionHelpers.callInstanceMethod<Any>(this, "createWiredExecutor",
         ClassParameter.from(Int::class.javaPrimitiveType, run))
     val owned = ReflectionHelpers.getField<Any>(wired, "owned")
-    // Seed the pre-existing channel in its owner, not just the controller's borrowed reference.
     val withControl = owned.javaClass.declaredMethods.single { it.name == "copy" }
         .invoke(owned, control, null, null)
     ReflectionHelpers.setField(wired, "owned", withControl)

@@ -6,13 +6,7 @@ import run.jianyun.coplay.iap2.message.Iap2LaneGuidance
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.iap2.wire.Iap2Frame
 
-/**
- * What CarPlay is doing, at a glance, for widgets and other screens outside CarPlay: the next
- * maneuver from iAP2 route guidance (0x5201/0x5202) and the song from NowPlayingUpdate (0x5001).
- * Fed by every CarPlay session, whatever the cluster output settings.
- */
 object CarPlayGlance {
-    /** One state of the glance; [maneuverType] is Apple's RouteGuidanceManeuverType, null without a route. */
     data class Snapshot(
         val connected: Boolean = false,
         val maneuverType: Int? = null,
@@ -35,7 +29,6 @@ object CarPlayGlance {
     private var connected = false
     private var last = Snapshot()
 
-    /** Called with each new snapshot, on the thread that changed it. */
     @Volatile var listener: ((Snapshot) -> Unit)? = null
 
     private val extraListeners = java.util.concurrent.CopyOnWriteArrayList<(Snapshot) -> Unit>()
@@ -53,7 +46,6 @@ object CarPlayGlance {
         for (observer in extraListeners) observer(snapshot)
     }
 
-    /** Lane guidance from 0x5204, on the iAP2 thread; empty when the lane strip goes away. */
     @Volatile var laneListener: ((List<LaneGuidanceLane>) -> Unit)? = null
 
     private val extraLaneListeners = java.util.concurrent.CopyOnWriteArrayList<(List<LaneGuidanceLane>) -> Unit>()
@@ -75,10 +67,8 @@ object CarPlayGlance {
         for (observer in extraLaneListeners) observer(lanes)
     }
 
-    /** The last strip written to the log: Apple Maps repeats it while the overlap lasts. */
     private var loggedLanes: List<LaneGuidanceLane>? = null
 
-    /** Refresh time-dependent guidance even when no new metadata frame has arrived. */
     fun snapshot(): Snapshot {
         val (changed, current) = synchronized(this) { publishLocked() to last }
         changed?.let(::dispatch)
@@ -87,8 +77,6 @@ object CarPlayGlance {
 
     fun onFrame(frame: Iap2Frame, debugLogsEnabled: Boolean = false) {
         if (frame.messageId == LANE_GUIDANCE_UPDATE) {
-            // Lane guidance is a side channel: log it, hand it to whoever draws lanes, and leave
-            // the route/now-playing state alone.
             val lanes = Iap2LaneGuidance.parse(frame.payload) ?: return
             if (debugLogsEnabled && lanes != loggedLanes) {
                 loggedLanes = lanes
@@ -133,10 +121,6 @@ object CarPlayGlance {
         changed?.let(::dispatch)
     }
 
-    /**
-     * One line per lane strip for the diagnostic report: the parsed fields, and the raw payload once,
-     * so a report from a car we cannot test still shows what the phone actually sent.
-     */
     private fun describeLanes(lanes: List<LaneGuidanceLane>, payload: ByteArray): String {
         if (lanes.isEmpty()) return "lane strip cleared"
         val strip = lanes.joinToString("; ") {

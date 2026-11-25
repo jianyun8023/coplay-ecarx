@@ -52,7 +52,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnec
     facts: jint,
     startup: jint,
 ) -> jint {
-    // Menu deferral retains terminal failures even when the immediate action is a Wi-Fi reset.
     let decision = recovery_decision(FailureFacts {
         usb_pairing: facts & 1 != 0,
         wifi_reset: facts & 2 != 0,
@@ -149,7 +148,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnec
     let mut state = control_read(token);
     state.apply(event);
     let snapshot = state.snapshot();
-    // Loss preserves opaque upper bits just as the original boundary did.
     if matches!(event, ControlEvent::Lost) {
         token | (1i64 << 32)
     } else {

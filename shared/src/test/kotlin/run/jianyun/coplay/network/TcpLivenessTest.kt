@@ -23,7 +23,6 @@ class TcpLivenessTest {
         )
     }
 
-    /** Android's java.net.Socket exposes its own descriptor this way; the JVM's Socket does not. */
     private class AndroidSocket : Socket() {
         @Suppress("unused")
         fun `getFileDescriptor$`(): FileDescriptor = FileDescriptor()

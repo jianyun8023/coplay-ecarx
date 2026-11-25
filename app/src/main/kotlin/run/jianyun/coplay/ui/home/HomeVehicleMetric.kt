@@ -4,10 +4,6 @@ import android.content.Context
 import run.jianyun.coplay.app.AppServices
 import run.jianyun.coplay.R
 
-/**
- * Available real vehicle metrics that the driver can pin into the 4-slot Home Vehicle Basics card.
- * Every entry maps to a verified ECARX 753 AdaptAPI, VHAL, or local CoPlay capability signal.
- */
 internal enum class HomeVehicleMetric(
     val key: String,
     val labelRes: Int,

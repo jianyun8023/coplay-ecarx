@@ -22,7 +22,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.nio.ByteBuffer
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** API 28 has neither the standard low-latency feature nor vendor-parameter enumeration. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, shadows = [QualcommLowLatencyTest.NamedCodec::class])
 class QualcommLowLatencyTest {
@@ -75,7 +74,6 @@ class QualcommLowLatencyTest {
         assertEquals(formats[0].getInteger(MediaFormat.KEY_OPERATING_RATE),
             formats[1].getInteger(MediaFormat.KEY_OPERATING_RATE))
         assertTrue(reports.any { "retry=same-format-without-private-parameters" in it })
-        // A later codec rebuild in the same stream must keep the safe format.
         assertTrue(sink!!.beginSurfaceDetach(surfaces.first()).await())
         sink!!.setSurface(110, surface())
         barrier()

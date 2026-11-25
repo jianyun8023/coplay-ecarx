@@ -5,7 +5,6 @@ import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 
-/** SDK objects and family preference strings are adapted here; Rust selects the address. */
 internal object HotspotAddressPolicy {
     const val FAMILY_IPV4 = "IPv4"
     const val FAMILY_IPV6 = "IPv6"

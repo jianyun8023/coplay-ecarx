@@ -32,7 +32,6 @@ import org.robolectric.annotation.RealObject
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/** Exercise the real attachment transaction while controlling only the Android VPN boundary. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28, 33], manifest = Config.NONE, shadows = [VpnScopeBuilderShadow::class])
 class CarPlayVpnScopeTest {
@@ -132,7 +131,6 @@ class CarPlayVpnScopeTest {
     private val identity = AirPlayIdentity(ByteArray(32), ByteArray(32), "test")
 }
 
-/** No TUN can be created here: rejected scoping must stop before this boundary is reached. */
 object VpnScopeBoundary {
     val calls = mutableListOf<String>()
     var allowFailure: Exception? = null
@@ -149,8 +147,6 @@ object VpnScopeBoundary {
 class VpnScopeBuilderShadow {
     @RealObject private lateinit var builder: VpnService.Builder
 
-    // The Android implementation calls InetAddress.parseNumericAddress, which the host JVM lacks.
-    // Control that platform plumbing while keeping scope/establish ordering in the real service.
     @Implementation fun addAddress(address: String, prefixLength: Int): VpnService.Builder = builder
 
     @Implementation fun addRoute(address: String, prefixLength: Int): VpnService.Builder = builder

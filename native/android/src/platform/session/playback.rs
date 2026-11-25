@@ -368,7 +368,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativePlaybackCore_n
     if ((**env).ExceptionCheck.unwrap())(env) != 0 || !changed {
         return null_mut();
     }
-    // Construct the public immutable snapshot before committing the retained value.
     let result = snapshot(env, &state);
     if !result.is_null() {
         save(env, owner, &state.encode());
@@ -394,8 +393,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativePlaybackCore_n
     }
     result
 }
-/// One static `[B)Ljava/lang/String;` callback per projection: the byte array crosses into the
-/// platform for its UTF-8 replacement, and the resulting UTF-16 units come back.
 unsafe fn text_decoder(
     env: *mut JNIEnv,
     class: jclass,
@@ -551,7 +548,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativePlaybackCore_g
     if ((**env).ExceptionCheck.unwrap())(env) != 0 || !changed {
         return null_mut();
     }
-    // Construct the public immutable snapshot before committing the retained value.
     let result = glance_snapshot(env, &state);
     if !result.is_null() {
         save(env, owner, &state.encode());

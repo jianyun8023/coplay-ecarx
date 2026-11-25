@@ -10,11 +10,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/**
- * A custom Siri key learnt through the ECARX interception: the ROM reports a bare key code, so the stored
- * [WheelKey] can only be matched by code. The full-key match that the accessibility service and the
- * CarPlay window use must stay untouched, or a standard press would no longer be recognised.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
 class WheelSiriKeyCodeTest {
@@ -37,7 +32,6 @@ class WheelSiriKeyCodeTest {
         WheelZoomSettings.assign(context, WheelZoomSettings.Role.SIRI, WheelKey(200164, 0, "ECARX interception"))
         assertTrue(WheelZoomSettings.isSiriKeyCode(context, 200164))
         assertFalse(WheelZoomSettings.isSiriKeyCode(context, 200087))
-        // The full-key match is unchanged: a press whose scan code differs is still not the same key.
         assertFalse(WheelZoomSettings.isSiriKey(context, WheelKey(200164, 1, "ECARX interception")))
     }
 

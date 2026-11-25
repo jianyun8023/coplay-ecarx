@@ -3,15 +3,9 @@ package run.jianyun.coplay.media
 import run.jianyun.coplay.airplay.VideoCodec
 import java.io.ByteArrayOutputStream
 
-/**
- * Pure byte helpers that convert the CarPlay screen/audio payloads into the
- * records Android MediaCodec and AudioTrack expect. Kept free of Android types
- * so they stay testable on the JVM.
- */
 internal object KotlinVideoCodecReference {
     private val START_CODE = byteArrayOf(0x00, 0x00, 0x00, 0x01)
 
-    /** Splits an AVCDecoderConfigurationRecord into raw first SPS and first PPS. */
     fun avcParameterSets(codecData: ByteArray): Pair<ByteArray, ByteArray> {
         if (codecData.size < 7) return emptySet()
         var cursor = 6
@@ -22,12 +16,6 @@ internal object KotlinVideoCodecReference {
         return (sps.firstOrNull() ?: ByteArray(0)) to (pps.firstOrNull() ?: ByteArray(0))
     }
 
-    /**
-     * Converts an HEVCDecoderConfigurationRecord (hvcC) into Annex B VPS/SPS/PPS CSD.
-     *
-     * Android video decoders expect the initialization data as NAL units with start codes,
-     * not as the raw ISO-BMFF hvcC record.
-     */
     fun hevcCodecSpecificData(codecData: ByteArray): ByteArray {
         if (codecData.size < HEVC_FIXED_RECORD_SIZE || codecData[0].toInt() != 1) {
             return ByteArray(0)
@@ -38,7 +26,7 @@ internal object KotlinVideoCodecReference {
         val output = ByteArrayOutputStream()
         repeat(arrayCount) {
             if (cursor >= codecData.size) return ByteArray(0)
-            cursor += 1 // array_completeness, reserved, and nal_unit_type
+            cursor += 1
             if (cursor + 2 > codecData.size) return ByteArray(0)
             val nalUnitCount = readU16Be(codecData, cursor)
             cursor += 2
@@ -55,7 +43,6 @@ internal object KotlinVideoCodecReference {
         return output.toByteArray()
     }
 
-    /** Converts CarPlay's length-prefixed NAL units into an Annex B byte stream. */
     fun toAnnexB(lengthPrefixed: ByteArray): ByteArray {
         if (lengthPrefixed.size >= 4 &&
             lengthPrefixed[0] == 0.toByte() &&
@@ -94,7 +81,6 @@ internal object KotlinVideoCodecReference {
         return output
     }
 
-    /** IDR (AVC) or IRAP (HEVC) starts an independently decodable reference chain. */
     fun isRandomAccess(annexB: ByteArray, codec: VideoCodec): Boolean {
         var cursor = 0
         while (cursor + 3 < annexB.size) {

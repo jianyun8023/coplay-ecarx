@@ -4,15 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.ByteArrayOutputStream
 
-/**
- * The car-button icon travels inside the /info reply the iPhone reads while connecting. A custom
- * icon was saved as a 1024-pixel PNG, which can be megabytes for a photo, and the iPhone stopped
- * connecting after it was replaced (#567). Send it at the size of the packaged icon instead.
- */
 internal object AirPlayIconSizing {
     const val MAX_PIXELS = 192
 
-    /** Square PNG bytes no larger than [MAX_PIXELS]; null when [encoded] is not a square image. */
     fun fit(encoded: ByteArray): Pair<Int, ByteArray>? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(encoded, 0, encoded.size, bounds)

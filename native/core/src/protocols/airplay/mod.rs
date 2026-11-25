@@ -1,4 +1,3 @@
-//! AirPlay capability declarations and video control messages, preserving the Kotlin wire contract.
 pub mod bonjour;
 pub mod control;
 pub mod info;

@@ -7,11 +7,11 @@ class VideoOperatingRateTest {
     @Test fun theMainScreenDecoderAsksForTheFrameRateSetting() {
         assertEquals(60, videoOperatingRate(110, statsLabel = null, frameRate = 60))
         assertEquals(30, videoOperatingRate(110, statsLabel = null, frameRate = 30))
-        assertEquals(0, videoOperatingRate(110, statsLabel = null, frameRate = 0)) // none known: leave it unset
+        assertEquals(0, videoOperatingRate(110, statsLabel = null, frameRate = 0))
     }
 
     @Test fun otherDecodersKeepTheirFormat() {
-        assertEquals(0, videoOperatingRate(111, statsLabel = null, frameRate = 60)) // the cluster stream
+        assertEquals(0, videoOperatingRate(111, statsLabel = null, frameRate = 60))
         assertEquals(0, videoOperatingRate(110, statsLabel = " stream=110 mirror=centre", frameRate = 60))
     }
 
@@ -36,9 +36,9 @@ class VideoOperatingRateTest {
 
     @Test fun aRefusedRateIsNotAskedForAgain() {
         assertEquals(60, nextOperatingRate(60, DecoderAttempt(null, tuned = true, operatingRate = 60)))
-        assertEquals(0, nextOperatingRate(60, DecoderAttempt(null, tuned = true))) // refused, tuned worked
-        assertEquals(0, nextOperatingRate(60, DecoderAttempt(null, tuned = false))) // the MediaTek case
-        assertEquals(60, nextOperatingRate(60, used = null)) // nothing worked: not the rate's fault
+        assertEquals(0, nextOperatingRate(60, DecoderAttempt(null, tuned = true)))
+        assertEquals(0, nextOperatingRate(60, DecoderAttempt(null, tuned = false)))
+        assertEquals(60, nextOperatingRate(60, used = null))
         assertEquals(0, nextOperatingRate(0, DecoderAttempt(null, tuned = true)))
     }
 

@@ -16,12 +16,10 @@ import run.jianyun.coplay.media.VideoKeyFrameRequests
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentLinkedQueue
 
-/** SDK adapter for host control/lifecycle tests. This does not validate NDK callbacks or frame timing. */
 object HostVideoPipe {
     var failCreate = false
     private var nextHandle = 1L
     private val pipes = mutableMapOf<Long, Pipe>()
-    /** The frame samples this double posted, for field-fidelity assertions against the typed events. */
     val postedFrameSamples = ConcurrentLinkedQueue<Pair<Long, Long>>()
     val activeCount: Int get() = synchronized(pipes) { pipes.size }
     fun codec(handle: Long): MediaCodec? = synchronized(pipes) { pipes[handle]?.codec }

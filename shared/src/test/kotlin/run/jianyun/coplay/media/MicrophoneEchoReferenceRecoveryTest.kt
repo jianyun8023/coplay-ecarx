@@ -23,7 +23,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAudioRecord
 
-/** Real Rust/Speex/UDP pipeline with a gated SDK recorder; exact ring contents are checked in Rust. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class MicrophoneEchoReferenceRecoveryTest {
@@ -112,7 +111,6 @@ class MicrophoneEchoReferenceRecoveryTest {
             closed.countDown()
         }
         afterSnapshot = {
-            // feed owns the sender monitor while this callback is on the capture worker.
             closer.start()
             assertTrue(entered.await(5, TimeUnit.SECONDS))
             assertFalse(closed.await(50, TimeUnit.MILLISECONDS))

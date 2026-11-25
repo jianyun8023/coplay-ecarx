@@ -1,6 +1,5 @@
 package run.jianyun.coplay.media
 
-/** Per-track navigation attenuation; never changes the head unit's system stream volume. */
 object NavigationAudioGain {
     const val MIN_DB = -20
     const val MAX_DB = 0

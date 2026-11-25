@@ -18,11 +18,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/**
- * Pairing material assembled locally from Lockdown values already obtained by the caller.
- *
- * It deliberately has no transport dependency: it neither requests values nor sends Pair.
- */
 class LockdownPairRecord private constructor(
     val hostId: String,
     val systemBuid: String,
@@ -48,7 +43,6 @@ class LockdownPairRecord private constructor(
     val rootPrivateKeyPem: ByteArray get() = storedRootPrivateKeyPem.copyOf()
     val rootCertificatePem: ByteArray get() = storedRootCertificatePem.copyOf()
 
-    /** Builds only the nested Pair request value; EscrowBag is intentionally unavailable yet. */
     fun toPairRequestDictionary(): LockdownPlistValue.Dictionary = LockdownPlistValue.Dictionary(
         linkedMapOf(
             "DeviceCertificate" to LockdownPlistValue.Data(deviceCertificatePem),
@@ -62,7 +56,6 @@ class LockdownPairRecord private constructor(
     override fun toString(): String = "LockdownPairRecord(redacted)"
 
     companion object {
-        /** Rebuilds a record from previously persisted material; all PEM buffers are copied. */
         fun restore(
             hostId: String,
             systemBuid: String,
@@ -118,7 +111,6 @@ class LockdownPairRecord private constructor(
     }
 }
 
-/** Generates a Lockdown PairRecord from values supplied by the caller, without any USB I/O. */
 object LockdownPairRecordGenerator {
     @Throws(GeneralSecurityException::class, IllegalArgumentException::class)
     fun generate(
@@ -164,7 +156,6 @@ internal class CertificateMaterial(
     val rootCertificatePem: ByteArray get() = storedRootCertificatePem.copyOf()
 }
 
-/** Minimal Android/JCA implementation of the certificate profile used by the locked dependency. */
 private object CertificateMaterialGenerator {
     private const val RSA_KEY_BITS = 2048
     private const val CERTIFICATE_LIFETIME_SECONDS = 10L * 365 * 24 * 60 * 60
@@ -254,7 +245,6 @@ private object CertificateMaterialGenerator {
         return encoded
     }
 
-    /** JBR's CertificateFactory rejects the locked empty issuer DN, so verify the signed TBS directly. */
     private fun verifyGeneratedCertificate(tbs: ByteArray, signature: ByteArray, signingPublicKey: PublicKey) {
         val verifier = Signature.getInstance("SHA256withRSA").apply {
             initVerify(signingPublicKey)

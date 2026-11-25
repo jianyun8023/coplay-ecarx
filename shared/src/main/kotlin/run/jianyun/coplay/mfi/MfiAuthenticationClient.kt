@@ -18,7 +18,6 @@ class BaaCertificatePair(leaf: ByteArray, intermediate: ByteArray) {
     }
 }
 
-/** Common certificate/signing contract implemented by local coprocessors and remote services. */
 interface MfiAuthenticator {
     val certificateType: MfiCertificateType
         get() = MfiCertificateType.MFI
@@ -35,12 +34,6 @@ interface MfiAuthenticator {
         throw MfiInvalidDataException("Authenticator does not provide BAA certificates")
 }
 
-/**
- * Blocking register client for one MFi authentication coprocessor.
- *
- * It follows the LIVI I2C sequence: a register read is a write-only register selection (with a
- * STOP), followed by a separate read-only transaction.  Call it from a worker thread.
- */
 class MfiAuthenticationClient(
     private val transport: I2cTransport,
     val address7Bit: Int,
@@ -51,12 +44,10 @@ class MfiAuthenticationClient(
         require(address7Bit in 0x00..0x7f) { "address7Bit must be in 0x00..0x7f" }
     }
 
-    /** Returns the raw value advertised by register 0x02; no protocol-major policy is imposed. */
     override fun protocolMajor(): Int = synchronized(COPROCESSOR_LOCK) {
         readByte(PROTOCOL_MAJOR_REGISTER)
     }
 
-    /** Reads the certificate length from 0x30 and its body through 128-byte register windows. */
     override fun readCertificate(
         maximumOutputLength: Int,
     ): ByteArray = synchronized(COPROCESSOR_LOCK) {
@@ -81,12 +72,6 @@ class MfiAuthenticationClient(
         certificate
     }
 
-    /**
-     * Writes a 1..128 byte challenge and returns the dynamically sized signature response.
-     *
-     * The protocol-major register intentionally does not participate in this sequence: LIVI's
-     * implementation uses the same registers for every observed major version.
-     */
     override fun signChallenge(challenge: ByteArray): ByteArray = synchronized(COPROCESSOR_LOCK) {
         if (challenge.size !in MINIMUM_CHALLENGE_BYTES..MAXIMUM_CHALLENGE_BYTES) {
             throw MfiInvalidDataException(
@@ -104,7 +89,6 @@ class MfiAuthenticationClient(
             try {
                 if (readByte(AUTH_CONTROL_STATUS_REGISTER) == AUTH_SUCCESS_STATUS) break
             } catch (_: I2cTransportException) {
-                // A polling read can be transiently unavailable while the chip is computing.
             }
             if (System.nanoTime() >= deadlineNanos) {
                 throw MfiAuthenticationFailedException(bestEffortErrorCode())
@@ -142,9 +126,6 @@ class MfiAuthenticationClient(
     private fun readRegister(register: Int, length: Int): ByteArray {
         require(length in 1..MAX_REGISTER_READ_BYTES) { "read length must be in 1..$MAX_REGISTER_READ_BYTES" }
         return retryIo("read at 0x${register.toString(16).padStart(2, '0')}") {
-            // The coprocessor can be asleep when the register-select write arrives. CH341 does
-            // not surface that I2C NACK separately, so retry the complete select/read pair; a
-            // retry of only the pure-read half can otherwise keep reading the old register.
             selectRegisterOnce(register)
             val result = transport.transaction(address7Bit, ByteArray(0), length)
             if (result.size != length) {
@@ -249,12 +230,10 @@ class MfiAuthenticationClient(
     }
 }
 
-/** MFi-layer failures that are distinct from [I2cTransportException]. */
 sealed class MfiException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 class MfiInvalidDataException(message: String, cause: Throwable? = null) : MfiException(message, cause)
 
-/** The chip did not complete an authentication request; [errorCode] is best-effort only. */
 class MfiAuthenticationFailedException(val errorCode: Int?, cause: Throwable? = null) :
     MfiException(
         if (errorCode == null) "MFi authentication failed (error code unavailable)"

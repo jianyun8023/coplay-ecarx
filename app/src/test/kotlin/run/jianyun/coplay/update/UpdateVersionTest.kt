@@ -20,13 +20,11 @@ class UpdateVersionTest {
 
     @Test
     fun sameBuildIsNotAnUpdate() {
-        // Android would accept it, but it is what is already installed.
         assertFalse(UpdateVersion.isNewer("v136", 136))
     }
 
     @Test
     fun lowerBuildIsIgnored() {
-        // Android refuses a lower versionCode over an installed package.
         assertFalse(UpdateVersion.isNewer("v134", 136))
     }
 

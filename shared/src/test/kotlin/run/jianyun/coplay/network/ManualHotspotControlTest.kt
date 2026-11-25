@@ -143,7 +143,7 @@ class ManualHotspotControlTest {
         for (hotspotState in listOf(ManualHotspotControl.State.FAILED, ManualHotspotControl.State.STARTING)) {
             val fake = Fake().apply {
                 current = hotspotState
-                permission = false // WRITE_SETTINGS belongs to tethering, not Wi-Fi.
+                permission = false
                 wifiEffect = { enabled, response ->
                     assertTrue(enabled)
                     response(0)
@@ -196,7 +196,6 @@ class ManualHotspotControlTest {
                     assertTrue(ManualHotspotControl.isBusy())
                     assertFalse(ManualHotspotControl.runIfIdle { fail("connection must stay blocked throughout recovery") })
                     response(0)
-                    // Both stop and start return before the latched FAILED state changes.
                     if (enabled) tick = { current = ManualHotspotControl.State.ON }
                 }
                 wifiEffect = { enabled, response ->
@@ -318,7 +317,7 @@ class ManualHotspotControlTest {
         assertEquals(ManualHotspotControl.Result.TIMED_OUT,
             ManualHotspotControl(fake).ensureHotspot({ false }, 300))
         assertEquals(300L, fake.time)
-        assertEquals(2, fake.writes) // Initial start and recovery stop; no start after the budget.
+        assertEquals(2, fake.writes)
         assertEquals(2, fake.wifiWrites)
         assertFalse(ManualHotspotControl.isBusy())
     }

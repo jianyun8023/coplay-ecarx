@@ -8,7 +8,6 @@ import run.jianyun.coplay.media.PlaybackMetadataCore.ArtworkSubmitResult
 import run.jianyun.coplay.transport.Iap2FileTransferReceiver
 import java.util.concurrent.Executor
 
-/** Rust owns queue and cache policy; this adapter owns platform image references and executors. */
 internal class NowPlayingArtworkQueue<Image : Any>(
     private val worker: Executor,
     private val main: Executor,
@@ -108,8 +107,6 @@ internal class NowPlayingArtworkQueue<Image : Any>(
         }
     }
 
-    /** Apply resource retention changes selected by Rust; image lifetimes remain platform-owned.
-     * A deliverable's null image token is the decode-failure placeholder that publishes a clear. */
     private fun applyRetention(retention: PlaybackMetadataCore.ArtworkRetention) {
         payloads.keys.retainAll(retention.pendingVersions)
         val retained = retention.deliverables.mapTo(mutableSetOf()) { it.version }

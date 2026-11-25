@@ -1,7 +1,6 @@
 use super::{segment, TcpControl};
 use std::collections::VecDeque;
 
-/// Effects of receiving a packet or committing its acknowledgement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TcpEvent {
     None,
@@ -43,7 +42,6 @@ pub struct PreparedTcpPacket {
     pub segment: Vec<u8>,
 }
 
-/// Terminal state transferred to the platform after the live owner is retired.
 pub struct RetiredTcp {
     pub source: u16,
     pub destination: u16,
@@ -55,7 +53,6 @@ pub struct RetiredTcp {
 }
 
 impl RetiredTcp {
-    /// Borrow remaining payloads in receive order without exposing the queue container.
     pub fn packets(&self) -> impl Iterator<Item = &[u8]> {
         self.received.iter().map(Vec::as_slice)
     }
@@ -128,7 +125,6 @@ impl Tcp {
         self.sequence = self.sequence.wrapping_add(count);
     }
     pub fn receive(&mut self, flags: u8, sequence: u32, payload: Vec<u8>) -> TcpEvent {
-        // Unlike LIVI, our existing implementation gives RST priority over SYN+ACK.
         if flags & 4 != 0 {
             self.failure = TcpFailure::Reset;
             self.closed = true;
@@ -184,7 +180,6 @@ impl Tcp {
         }
         Some(packet)
     }
-    // Kotlin serializes final retirement with writes.
     pub fn close_plan(&mut self, abort: bool) -> CloseAction {
         if self.closed {
             return CloseAction::Finalize;

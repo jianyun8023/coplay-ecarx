@@ -1,7 +1,3 @@
-//! The screen streams' access units: CarPlay sends 4-byte length-prefixed NAL units; the decoders
-//! take Annex B. Mirrors `MediaCodecSupport.toAnnexB` and `isRandomAccess` in Kotlin.
-
-/// Bits of the flags a video packet carries to Kotlin (`MediaPacket.flags`).
 pub const FLAG_ANNEX_B: i32 = 1;
 pub const FLAG_RANDOM_ACCESS_H264: i32 = 2;
 pub const FLAG_RANDOM_ACCESS_H265: i32 = 4;
@@ -10,8 +6,6 @@ pub fn starts_with_start_code(bytes: &[u8]) -> bool {
     bytes.len() >= 4 && bytes[..4] == [0, 0, 0, 1]
 }
 
-/// Rewrites each NAL length as a start code in place. False, with the bytes untouched, when the
-/// unit is neither Annex B already nor a complete chain of non-empty length-prefixed NAL units.
 pub fn to_annex_b_in_place(bytes: &mut [u8]) -> bool {
     if starts_with_start_code(bytes) {
         return true;
@@ -49,7 +43,6 @@ pub fn to_annex_b_in_place(bytes: &mut [u8]) -> bool {
     true
 }
 
-/// [FLAG_RANDOM_ACCESS_H264] when an IDR starts here, [FLAG_RANDOM_ACCESS_H265] for an IRAP.
 pub fn random_access_flags(annex_b: &[u8]) -> i32 {
     let mut flags = 0;
     let mut cursor = 0usize;
@@ -82,7 +75,6 @@ pub fn random_access_flags(annex_b: &[u8]) -> i32 {
     flags
 }
 
-/// The frame time in a screen header: bytes 8..15, a little-endian NTP 32.32 value, in nanoseconds.
 pub fn sender_nanos(header: &[u8]) -> i64 {
     if header.len() < 16 {
         return 0;
@@ -119,7 +111,6 @@ mod tests {
 
     #[test]
     fn hevc_irap_and_avc_non_idr() {
-        // HEVC IDR_W_RADL: type 19 -> header byte 0x26.
         assert_eq!(
             random_access_flags(&[0, 0, 0, 1, 0x26, 0x01, 0xaf]) & FLAG_RANDOM_ACCESS_H265,
             FLAG_RANDOM_ACCESS_H265

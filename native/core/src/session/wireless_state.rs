@@ -1,6 +1,3 @@
-//! One wireless run's lifecycle and transport handoff. The token is a value, not a pointer:
-//! closed runs still accept their first late failure without retaining native heap state.
-
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 #[repr(u8)]
 pub enum Lifecycle {

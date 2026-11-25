@@ -99,7 +99,7 @@ class WirelessRunOwnershipTest {
             assertNull(field(old, "hotspot"))
             assertEquals(WirelessRunState.Lifecycle.CLOSING, state.lifecycle)
             calls += "hotspot-enter"
-            closeRun(old) // Synchronous reentrant close must neither wait nor release twice.
+            closeRun(old)
             reached.countDown()
             check(release.await(5, TimeUnit.SECONDS))
             calls += "hotspot-return"
@@ -379,7 +379,6 @@ class WirelessRunOwnershipTest {
     @Test fun reconnectMfiRetiresTheLiveWirelessRunBeforeDiscoveryCompletes() {
         val executor = field(controller, "executor") as java.util.concurrent.ExecutorService
         val release = java.util.concurrent.CountDownLatch(1)
-        // Hold the single worker: retirement must not depend on MFi discovery succeeding or failing.
         executor.execute { release.await(5, java.util.concurrent.TimeUnit.SECONDS) }
         val old = run(1)
         val state = field(old, "state") as WirelessRunState
@@ -470,7 +469,6 @@ class WirelessRunOwnershipTest {
     }
 }
 
-/** Changes only human-readable output; discovery counters and callbacks remain real. */
 @Implements(CarPlayBonjour::class, isInAndroidSdk = false)
 class RecoveryBonjourDiagnosticShadow {
     var text = ""

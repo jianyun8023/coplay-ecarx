@@ -1,6 +1,5 @@
 package run.jianyun.coplay.airplay
 
-/** One normalized touch contact (0..1 coordinates). */
 data class AirPlayContact(
     val id: Int,
     val x: Double,
@@ -8,7 +7,6 @@ data class AirPlayContact(
     val down: Boolean,
 )
 
-/** Momentary knob/button state for the head-unit rotary controller. */
 data class AirPlayKnobState(
     val select: Boolean = false,
     val home: Boolean = false,
@@ -18,7 +16,6 @@ data class AirPlayKnobState(
     val wheel: Int = 0,
 )
 
-/** Rust owns HID wire bytes; Kotlin retains device registration and the Android input adapter. */
 object AirPlayHid {
     init { NativeMedia.requireAvailable() }
     const val TOUCH_HID_UID = 0x2a2a2a2a
@@ -40,7 +37,6 @@ object AirPlayHid {
     fun telephonyHidDevice(displayUuid: String): Map<String, Any?> =
         hidDeviceEntry(TELEPHONY_HID_UID, "CoPlay Telephony", descriptor(3), displayUuid)
 
-    /** Selection by slot id, rounding and packing happen in one native call per report. */
     fun touchReport(contacts: List<AirPlayContact>): ByteArray {
         val ids = IntArray(contacts.size)
         val xy = DoubleArray(contacts.size * 2)
@@ -59,7 +55,6 @@ object AirPlayHid {
 
     fun mediaReport(index: Int): ByteArray = NativeMedia.hidIndexReport(index)
 
-    /** The press(index) then release(0) bytes for a media/telephony key, decided in Rust. */
     fun indexPressRelease(index: Int): ByteArray = NativeMedia.hidIndexPressRelease(index)
 
     fun telephonyReport(index: Int): ByteArray = NativeMedia.hidIndexReport(index)

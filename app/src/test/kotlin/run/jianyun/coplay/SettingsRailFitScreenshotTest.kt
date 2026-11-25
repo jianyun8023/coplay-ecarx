@@ -20,15 +20,10 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Every settings destination stays in view on the current head unit, whose own dock leaves
- * CoPlay 1920x944 of the 1920x1080 screen, and again when the bars are hidden.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SettingsRailFitScreenshotTest {
-    // The head unit's dock leaves a 1920x944 window, shown at the stock display density.
     @Test @Config(qualifiers = "zh-rCN-w1920dp-h944dp-land-mdpi")
     fun everyDestinationFitsAboveTheHeadUnitDockAndRefitsWhenTheHeightChanges() {
         val app = RuntimeEnvironment.getApplication()
@@ -70,7 +65,6 @@ class SettingsRailFitScreenshotTest {
         }
     }
 
-    /** Lays out at [height], lets the rail refit, then lays out again so the checks see [height]. */
     private fun layout(root: View, width: Int, height: Int) {
         repeat(2) {
             root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),

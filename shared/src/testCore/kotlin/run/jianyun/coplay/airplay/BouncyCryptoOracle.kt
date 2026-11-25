@@ -14,7 +14,6 @@ import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
 import org.bouncycastle.crypto.params.X25519PublicKeyParameters
 import org.bouncycastle.crypto.signers.Ed25519Signer
 
-/** Independent BC 1.79 test oracle; this source is never packaged in the application. */
 internal object BouncyCryptoOracle {
     fun x25519Shared(privateKey: ByteArray, publicKey: ByteArray): ByteArray = ByteArray(32).also {
         X25519PrivateKeyParameters(privateKey, 0).generateSecret(X25519PublicKeyParameters(publicKey, 0), it, 0)

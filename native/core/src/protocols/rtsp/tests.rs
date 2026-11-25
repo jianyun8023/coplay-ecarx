@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Tests extracted from native/src/protocols/rtsp/mod.rs at CoPlay revision
-// b21705f04ec5eac64d48eed5ab7d2a858d084c15.
 
 use super::*;
 

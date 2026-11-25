@@ -17,7 +17,6 @@ import run.jianyun.coplay.bluetooth.CarBluetoothProfileGuard
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
-/** Device-only probe, packaged separately from the app. Runs as the target app, without shell UID adoption. */
 class BluetoothMediaProbeInstrumentation : Instrumentation() {
     private var options = Bundle()
     private val report: (String) -> Unit = {
@@ -48,7 +47,6 @@ class BluetoothMediaProbeInstrumentation : Instrumentation() {
                     "peerAddress must identify an already paired device"
                 }
             }
-            // Reuse exactly the profile acquisition path shipped in this APK.
             val acquire = CarBluetoothProfileGuard::class.java.getDeclaredMethod("proxyFor", Context::class.java,
                 BluetoothAdapter::class.java, Int::class.javaPrimitiveType, kotlin.jvm.functions.Function1::class.java)
                 .apply { isAccessible = true }

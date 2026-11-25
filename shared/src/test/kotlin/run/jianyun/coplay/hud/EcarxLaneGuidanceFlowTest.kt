@@ -37,7 +37,6 @@ class EcarxLaneGuidanceFlowTest {
     class NaviWithStatus : NaviFixture() {
         fun notifyNavigationStatus(status: Int) = FixtureLog.capture("notifyNavigationStatus", "status", status)
     }
-    /** Every DIM frame, including the final idle update, must precede factory service restoration. */
     class NaviCheckingFactory(val context: Context) : NaviFixture() {
         override fun updateNavigationInfo(info: INaviInteraction.INavigationInfo) {
             assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER,
@@ -55,7 +54,6 @@ class EcarxLaneGuidanceFlowTest {
         shadowOf(context).grantPermissions(EcarxHicarControl.PERMISSION)
     }
 
-    /** After an exit the factory package is immediately available to Android again. */
     private fun assertFactoryRestored() {
         assertNotEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER,
             context.packageManager.getApplicationEnabledSetting(FACTORY_PACKAGE))
@@ -96,7 +94,6 @@ class EcarxLaneGuidanceFlowTest {
         for (name in listOf("context", "dim", "navi", "protocol", "dimCallback", "naviCallback",
             "lastArrowChannel", "lastNavigationRefreshOutcome", "presentedPackage")) set(name, null)
         set("ecarxDetected", false)
-        // Only the scheduler is suppressed: tests explicitly run the production tick below.
         set("tickerStarted", true)
         route = field("route").get(EcarxHudBridge) as RouteGuidanceState
         route.clear()
@@ -444,7 +441,6 @@ class EcarxLaneGuidanceFlowTest {
         }
         repeat(5) { tick() }
         assertTrue(calls("updateLaneInfo").isEmpty())
-        // Apple Maps sends this initial NoRouteSet after its prefetch burst.
         send(0x5201) { u8(1, 0) }
         maneuver()
         send(0x5201) { u8(1, 6); u16List(0x0d, listOf(7)); u32(0x0a, 90); u16(0x10, 0) }
@@ -457,7 +453,6 @@ class EcarxLaneGuidanceFlowTest {
         assertNull(calls("updateLaneInfo").last().payload["lanes"])
         send(0x5201) { u16(0x10, 0) }
         assertNull(calls("updateLaneInfo").last().payload["lanes"])
-        // A cursor rollback must wait for fresh data after the old event was retired.
         send(0x5204) {
             u16(0, 42); u16(1, 0); group(2) { u16(0, 0); u8(1, 2); i16(2, -90) }
         }
@@ -520,7 +515,6 @@ class EcarxLaneGuidanceFlowTest {
         assertEquals(setOf(0) + (34..64), laneKeys)
         send(0x5201) { u8(0x12, 1) }
         assertEquals(current, calls("updateLaneInfo").last().payload["lanes"])
-        // Replacing an existing event must not evict another slot.
         send(0x5204) {
             u16(0, 42); u16(1, 64); group(2) { u16(0, 0); u8(1, 2); i16(2, 90) }
         }
@@ -543,7 +537,6 @@ class EcarxLaneGuidanceFlowTest {
             assertEquals((cursor..3).toSet(), laneKeys)
             assertNotNull(calls("updateLaneInfo").last().payload["lanes"])
         }
-        // New-route prefetch may arrive while the old cursor is still selected.
         send(0x5204) {
             u16(0, 42); u16(1, 0); group(2) { u16(0, 0); u8(1, 2); i16(2, 90) }
         }
@@ -651,7 +644,6 @@ class EcarxLaneGuidanceFlowTest {
         assertEquals(true, calls("setPresentationToDimSwitch").last().payload["show"])
         assertFalse(EcarxHudBridge.isActive())
 
-        // The cluster's own controls still win.
         DimInteraction.instance().callback.onShowPresentationOptionChanged(3)
         shadowOf(Looper.getMainLooper()).idle()
         assertFalse(panelRequests.last())
@@ -679,9 +671,7 @@ class EcarxLaneGuidanceFlowTest {
         assertTrue(panelRequests.last())
         assertEquals(switches, calls("setPresentationToDimSwitch").size)
         assertTrue(reports.any { "cluster map kept for cruising" in it })
-        // Guidance stops on the cluster; the projection itself is not handed back.
         assertEquals("idle", DimInteraction.navi.navigationEvents.last())
-        // The projection keepalive goes on without a route.
         repeat(3) { tick() }
         assertTrue(calls("setPresentationToDimSwitch").size > switches)
         assertEquals(true, calls("setPresentationToDimSwitch").last().payload["show"])
@@ -742,7 +732,7 @@ class EcarxLaneGuidanceFlowTest {
         }
         val lane = calls("updateLaneInfo").last().payload["lanes"] as List<*>
         assertEquals(1, lane.size)
-        guidance(distance = 345) // No video frame or platform option has arrived.
+        guidance(distance = 345)
         assertEquals(345, calls("updateDistanceToNextGuidancePoint").last().payload["meters"])
         assertEquals(lane, calls("updateLaneInfo").last().payload["lanes"])
         assertTrue(calls("setPresentationToDimSwitch").isEmpty())
@@ -1137,7 +1127,7 @@ class EcarxLaneGuidanceFlowTest {
             val start = DimInteraction.navi.navigationEvents.size
             val traceStart = FixtureLog.snapshot().size
             assertTrue(NavigationOutputs.requestPresentation(context, true, "replacement surface"))
-            guidance(distance = distance) // Unchanged phone data must not be required to repair DIM state.
+            guidance(distance = distance)
             val events = DimInteraction.navi.navigationEvents.drop(start)
             assertEquals("firstFrameReady", events.first())
             assertEquals("ongoingNavi", events.last())
@@ -1348,7 +1338,6 @@ class EcarxLaneGuidanceFlowTest {
             assertFalse(end, panelRequests.last())
             assertFactoryRestored()
         }
-        // A cleared output owner cannot retain a later route, even if its old session probe was true.
         maneuver(); guidance()
         nowNs += 30_000_000_000L
         tick()
@@ -1358,7 +1347,6 @@ class EcarxLaneGuidanceFlowTest {
     @Test fun identicalRoutesRestartAfterNoRouteArrivalAndDisconnect() {
         initialize()
         repeat(3) { cycle ->
-            // Route data can precede its maneuver; never reuse the previous route's cached turn.
             guidance()
             assertFalse(EcarxHudBridge.isActive())
             maneuver()
@@ -1415,7 +1403,6 @@ class EcarxLaneGuidanceFlowTest {
 
     @Test fun guidancePausesFactoryNavigationBeforeFirstPublishAndRestoresAcrossAllExitPaths() {
         installFactoryNavigation(); initialize()
-        // The DIM fixture checks the package state at the instant of publication.
         set("navi", EcarxDimApi.NaviHandle(NaviCheckingFactory(context)))
         repeat(5) { cycle ->
             maneuver(); guidance()
@@ -1494,7 +1481,6 @@ class EcarxLaneGuidanceFlowTest {
         assertEquals(listOf(true, false), DimInteraction.navi.ongoingTransitions)
         repeat(5) { tick() }
         assertEquals(listOf(true, false), DimInteraction.navi.ongoingTransitions)
-        // A timeout hides output but retains maneuver details; a fresh partial update can resume it.
         send(0x5201) { u32(0x0a, 290) }
         assertTrue(EcarxHudBridge.isActive())
         assertEquals(290L, calls("updateNavigationInfo").last().payload["getDistanceToNextGuidancePoint"])
@@ -1559,14 +1545,14 @@ class EcarxLaneGuidanceFlowTest {
         var sessionA = true
         var sessionB = true
         NavigationOutputs.start(context)
-        awaitOutputWorker() // Let the DIM main-thread acquisition finish before exercising A/B.
+        awaitOutputWorker()
         NavigationOutputs.onFrame(Iap2Messages.buildRaw(0x5202) { u16(1, 7); u8(3, 2); string(4, "old road") })
         NavigationOutputs.onFrame(Iap2Messages.buildRaw(0x5201) {
             u8(1, 1); u16List(0x0d, listOf(7)); u32(0x0a, 100); string(4, "old destination")
         })
         NavigationOutputs.onSessionActive { sessionA }
         awaitOutputWorker()
-        assertTrue(EcarxHudBridge.isActive()) // Frames before the first session remain valid.
+        assertTrue(EcarxHudBridge.isActive())
         assertEquals("old destination", route.destinationName)
         val starts = calls("notifyTurnByTurnStarted").size
         NavigationOutputs.onSessionActive(newSession = false) { sessionA }
@@ -1589,7 +1575,7 @@ class EcarxLaneGuidanceFlowTest {
             u8(1, 1); u16List(0x0d, listOf(7)); u32(0x0a, 200)
         })
         awaitOutputWorker()
-        assertFalse(EcarxHudBridge.isActive()) // A's maneuver cannot revive B's route.
+        assertFalse(EcarxHudBridge.isActive())
         NavigationOutputs.onFrame(Iap2Messages.buildRaw(0x5202) { u16(1, 7); u8(3, 3) })
         awaitOutputWorker()
         assertTrue(EcarxHudBridge.isActive())

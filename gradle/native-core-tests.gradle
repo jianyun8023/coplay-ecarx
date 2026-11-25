@@ -1,4 +1,3 @@
-// Only JVM Test tasks build the host core. Android APKs continue consuming the shipped ABIs.
 def coreDirectory = rootProject.file('native')
 def hostTarget = rootProject.layout.buildDirectory.dir('native-core-tests')
 def hostLibrary = hostTarget.map { it.file('debug/' + System.mapLibraryName('carplay_media')) }
@@ -26,13 +25,11 @@ def configureCoreTests = { Project project ->
     android.sourceSets.getByName('test').kotlin.srcDir(rootProject.file('shared/src/testCoreShadows/kotlin'))
     android.sourceSets.getByName('test').resources.srcDir(rootProject.file('shared/src/testCoreShadows/resources'))
     if (project.path == ':shared') {
-        // These contracts use shared's internal owners; app only needs the shared JNI shadows.
         android.sourceSets.getByName('test').kotlin.srcDir(rootProject.file('shared/src/testCoreInternal/kotlin'))
         android.sourceSets.getByName('androidTest').kotlin.srcDir(rootProject.file('shared/src/testCoreInternal/kotlin'))
         android.sourceSets.getByName('androidTest').kotlin.srcDir(rootProject.file('shared/src/testCore/kotlin'))
         android.sourceSets.getByName('androidTest').java.srcDir(rootProject.file('shared/src/testCore/java'))
     }
-    // The old crypto algorithms are test oracles, never a production dependency.
     def libraries = rootProject.extensions.getByType(VersionCatalogsExtension).named('libs')
     project.dependencies.add('testImplementation', libraries.findLibrary('bouncycastle').get())
     if (project.path == ':shared') project.dependencies.add('androidTestImplementation', libraries.findLibrary('bouncycastle').get())
@@ -40,9 +37,6 @@ def configureCoreTests = { Project project ->
         dependsOn prepareHostCore
         inputs.file(hostLibrary)
         systemProperty 'java.library.path', hostTarget.get().dir('debug').asFile.absolutePath
-        // Run test classes in separate forked JVMs. Robolectric sandboxes each test class with its own
-        // classloader, and forks are isolated processes, so this is safe; CI raises TEST_FORKS to
-        // shorten the long app suite. Local runs stay single-fork unless the variable is set.
         def forks = (System.getenv('TEST_FORKS') ?: '1') as int
         if (forks > 1) maxParallelForks = forks
     }

@@ -16,10 +16,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/**
- * A USBMUX read that completes between its timeout and the cancel ended the whole session every
- * few minutes on a Telechips head unit (#610). The read is drained and its bytes kept instead.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE,
     shadows = [CompatibilityUsbConnectionShadow::class, CompatibilityUsbRequestShadow::class])
@@ -32,7 +28,6 @@ class UsbmuxTimedOutReadTest {
         val pipe = pipe()
         try {
             assertArrayEquals(UsbReadQueueCompatibilityTest.payload, pipe.read(100))
-            // The pipe stays usable afterwards.
             UsbQueueReplay.cancelResult = true
             assertArrayEquals(UsbReadQueueCompatibilityTest.payload, pipe.read(100))
         } finally { pipe.close() }

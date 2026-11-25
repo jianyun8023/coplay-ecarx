@@ -8,14 +8,6 @@ import run.jianyun.coplay.mfi.Iap2MfiAuthenticationClient
 import java.net.Inet6Address
 import java.net.InetAddress
 
-/**
- * The wired LIVI control sequence after a CSM channel is ready:
- * Identification, MFi, power announcement, five update subscriptions, then CarPlay availability.
- *
- * The caller retains ownership of [session]. While [run] is active it is the only receiver and
- * forwards each non-availability CSM frame to [onIncoming]; it neither opens NCM nor implements
- * an AirPlay receiver.
- */
 class Iap2WiredControlClient(
     private val session: Iap2Session,
     private val mfi: Iap2MfiAuthenticationClient,
@@ -101,8 +93,6 @@ class Iap2WiredControlClient(
                     Iap2HandshakeCore.Action.CARPLAY_AVAILABLE -> {
                         onDiagnostic("iap2 rx=0x4300 carplay-availability")
                         onDiagnostic(carPlayAvailabilitySummary(incoming.payload))
-                        // LIVI sends its wired answer on every availability notification; do not gate it on
-                        // the phone's advertised availability boolean.
                         send(carPlayStartSession(endpoint), deadlineNanos)
                         core.startSent()
                         onProgress(Iap2WiredControlProgress.StartSessionSent)
@@ -140,14 +130,11 @@ class Iap2WiredControlClient(
         private const val DEFAULT_TIMEOUT_MILLIS = 60_000L
         private const val MAX_TIMEOUT_MILLIS = 24 * 60 * 60 * 1_000L
 
-        /** Exact LIVI wired PowerSourceUpdate encoding: current and the charge-if-powered flag. */
         fun powerSourceUpdate(availableCurrentMilliAmps: Int): Iap2Frame =
             Iap2ControlMessages.powerSourceUpdate(availableCurrentMilliAmps, charging = true)
 
-        /** Exact five subscription requests emitted by LIVI's wired bring-up. */
         fun subscriptions(): List<Iap2Frame> = Iap2ControlMessages.subscriptions()
 
-        /** Builds the wired-only CarPlayStartSession message; no NCM or AirPlay socket is opened. */
         fun carPlayStartSession(endpoint: Iap2WiredCarPlayEndpoint): Iap2Frame =
             Iap2CarPlayMessages.startSession(
                 wiredIpv6Addresses = endpoint.ipv6Addresses,
@@ -177,18 +164,14 @@ class Iap2WiredControlClient(
     }
 }
 
-/** Completed wired handshake actions; diagnostic wording is owned by the caller. */
 sealed interface Iap2WiredControlProgress {
     data object IdentificationAccepted : Iap2WiredControlProgress
     data object AuthenticationAccepted : Iap2WiredControlProgress
     data class PowerSubscriptionsSent(val availableCurrentMilliAmps: Int) : Iap2WiredControlProgress
-    /** A successful answer to a phone availability notification, including repeated notifications. */
     data object StartSessionSent : Iap2WiredControlProgress
-    /** CoPlay's successful second request after the USB network opened without an AirPlay connection. */
     data object StartSessionSentAgain : Iap2WiredControlProgress
 }
 
-/** A configured wired AirPlay endpoint; configuration does not claim that either service is live. */
 class Iap2WiredCarPlayEndpoint(
     ipv6Addresses: List<String>,
     val airPlayPort: Int,
@@ -196,7 +179,6 @@ class Iap2WiredCarPlayEndpoint(
     val sourceVersion: String,
     val deviceIdentifier: String? = null,
 ) {
-    /** A stable copy so a caller cannot mutate a validated endpoint before it is encoded. */
     val ipv6Addresses: List<String> = ipv6Addresses.toList()
 
     init {
@@ -234,7 +216,6 @@ enum class Iap2WiredControlStage {
 
 enum class Iap2WiredControlTerminal { CHANNEL_CLOSED, TIMED_OUT }
 
-/** End state of the control loop only; it is not evidence of NCM or AirPlay availability. */
 data class Iap2WiredControlResult(
     val terminal: Iap2WiredControlTerminal,
     val stage: Iap2WiredControlStage,

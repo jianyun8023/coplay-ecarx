@@ -13,10 +13,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * A renderer whose worker failed on its own can never play again; the sink must hand the same
- * stream a fresh renderer instead of silently discarding every later packet.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class AndroidMediaSinkTerminalRendererTest {
@@ -61,11 +57,8 @@ class AndroidMediaSinkTerminalRendererTest {
         val id = AudioStreamId(103, "media")
         val format = AudioFormat(AudioCodecKind.LPCM, 48_000, 2, 103, "media")
         try {
-            // BufferedAudioStream starts once, then feeds onAudioPacket for the rest of its generation.
             sink.onAudioStarted(id, format, 0)
             val original = audioRenderer(sink, id, format)
-            // Use the ordinary five-second diagnostic tick. The callback was published before
-            // Thread.start(), and the one-shot trigger is atomic; no worker fields are mutated.
             worker(original).join(10_000)
             assertFalse("Failure must come from the configured diagnostic callback", failWorker.get())
             assertFalse("Original worker must terminate", worker(original).isAlive)

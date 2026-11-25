@@ -1,6 +1,3 @@
-//! ECARX cluster turn-arrow code (Kotlin's old `EcarxArrowCode`), recovered from the head unit's
-//! own navigation app. Pure tables only; the ECARX HUD/cluster adapters stay Kotlin.
-
 pub const NO_ARROW: i32 = 0;
 pub const NO_ICON: i32 = 120;
 
@@ -27,7 +24,6 @@ pub fn amap_to_ecarx(icon_id: i32, around_num: i32) -> i32 {
     }
 }
 
-/// Reverse lookup; the table is not injective, so the lowest matching Amap id wins, -1 is unknown.
 pub fn ecarx_to_amap(arrow_id: i32) -> i32 {
     for id in 1..=28 {
         if amap_to_ecarx(id, 0) == arrow_id {

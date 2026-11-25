@@ -24,10 +24,6 @@ import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.util.ReflectionHelpers
 
-/**
- * Some firmware reports the car hotspot off while it is on (Geely Galaxy E8, #604). The "Car hotspot is off"
- * dialog's Connect button must then connect, not open the same dialog again.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi", shadows = [CarHotspotOffConnectTest.HotspotState::class])
 class CarHotspotOffConnectTest {
@@ -66,7 +62,6 @@ class CarHotspotOffConnectTest {
 
     @Test fun connectInTheOffDialogConnectsInsteadOfAskingAgain() {
         val home = openHome()
-        // Robolectric has no MFi setup; a real head unit gets this far.
         ReflectionHelpers.setField(home, "setupError", null)
         assertTrue(carHotspotOff(home))
         home.connect(true)
@@ -76,7 +71,6 @@ class CarHotspotOffConnectTest {
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
         shadowOf(Looper.getMainLooper()).idle()
 
-        // On main the tap opened this dialog a second time, and every later tap again.
         assertEquals(1, offDialogs(home).size)
         assertTrue(CarHotspotSettings.offReportIgnored(context))
         assertFalse(carHotspotOff(home))
@@ -86,7 +80,6 @@ class CarHotspotOffConnectTest {
         CarHotspotSettings.setOffReportIgnored(context, true)
         val home = openHome()
         assertFalse(carHotspotOff(home))
-        // The hotspot reads on once: the report works on this head unit after all.
         HotspotState.on = true
         assertFalse(carHotspotOff(home))
         assertFalse(CarHotspotSettings.offReportIgnored(context))
@@ -94,7 +87,6 @@ class CarHotspotOffConnectTest {
         assertTrue(carHotspotOff(home))
     }
 
-    /** Whether the car hotspot is on, as Android's Wi-Fi state reports it. */
     @Implements(className = "run.jianyun.coplay.network.CarHotspotStatus", isInAndroidSdk = false)
     class HotspotState {
         @Implementation fun isEnabled(context: Context): Boolean? = on

@@ -6,16 +6,13 @@ import run.jianyun.coplay.airplay.NativePacket
 import java.nio.ByteBuffer
 import java.nio.ReadOnlyBufferException
 
-/** Rust owns AAC bytes and decoder input flow; Android supplies its codec and output adapter. */
 internal object NativeAac {
     init { NativeMedia.requireAvailable() }
     @JvmStatic external fun frequencyIndex(sampleRate: Int): Int
-    /** -1 when complete, otherwise the original SDK array write's first failing index. */
     @JvmStatic external fun writeAdtsHeader(target: ByteArray, accessUnitBytes: Int, sampleRate: Int, channels: Int): Int
     @JvmStatic external fun audioSpecificConfig(sampleRate: Int, channels: Int): ByteArray
     @JvmStatic external fun accessUnit(payload: ByteArray): ByteArray
 
-    /** Writes ADTS and the access unit at the SDK buffer's position, without staging native packets. */
     fun writeDecoderInput(packet: MediaPacket, offset: Int, length: Int, target: ByteBuffer, sampleRate: Int, channels: Int) {
         require(offset >= 0 && length >= 0 && offset <= packet.size - length)
         require(length <= target.remaining() - MediaCodecSupport.ADTS_HEADER_BYTES)
@@ -33,7 +30,6 @@ internal object NativeAac {
         feedDecoderNative(handle, offset, length, rate, channels, timeUs, codec, host)
     }
 
-    // Array ingress joins the same native path; it does not assemble AAC on the Kotlin side.
     private inline fun <T> withPacket(packet: MediaPacket, action: (Long) -> T): T {
         if (packet is NativePacket) return action(packet.nativeHandle())
         val bytes = packet.toByteArray()

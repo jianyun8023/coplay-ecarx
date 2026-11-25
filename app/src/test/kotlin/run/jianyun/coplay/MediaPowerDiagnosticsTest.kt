@@ -28,7 +28,6 @@ class MediaPowerDiagnosticsTest {
         MediaPowerDiagnostics.attach(firstSink)
         MediaPowerDiagnostics.note("one", nowMillis = 0)
         MediaPowerDiagnostics.attach(secondSink)
-        // An older host going away must not cut off the newer one.
         MediaPowerDiagnostics.detach(firstSink)
         MediaPowerDiagnostics.note("two", nowMillis = 0)
         MediaPowerDiagnostics.detach(secondSink)
@@ -55,7 +54,6 @@ class MediaPowerDiagnosticsTest {
         val events = MediaPowerDiagnostics.report()
         assertTrue(events.toString(), events.any { it.contains("Media power diagnostics started display=") })
         assertTrue(events.toString(), events.any { it.contains("Screen broadcast SCREEN_OFF display=") })
-        // Robolectric is not an ECARX car service.
         assertTrue(events.toString(), events.any { it.contains("Vehicle signal probe not started") })
     }
 

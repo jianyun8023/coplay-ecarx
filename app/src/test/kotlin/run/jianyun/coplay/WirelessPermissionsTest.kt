@@ -48,13 +48,11 @@ class WirelessPermissionsTest {
         val nearby = R.string.permission_nearby_devices_hint
         val checkPermissions = R.string.connection_start_check_permissions
         assertEquals(location, WirelessPermissions.refusalMessage(listOf(Manifest.permission.ACCESS_FINE_LOCATION)))
-        // Android 12 asks for both; Location is named first, Nearby devices once Location is allowed.
         assertEquals(location, WirelessPermissions.refusalMessage(
             listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.ACCESS_COARSE_LOCATION)))
         assertEquals(nearby, WirelessPermissions.refusalMessage(listOf(Manifest.permission.BLUETOOTH_CONNECT)))
         assertEquals(nearby, WirelessPermissions.refusalMessage(
             listOf(Manifest.permission.NEARBY_WIFI_DEVICES, Manifest.permission.ACCESS_LOCAL_NETWORK)))
-        // Android 17 with Nearby devices allowed: local network access alone is not under Nearby devices.
         assertEquals(checkPermissions, WirelessPermissions.refusalMessage(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK)))
     }
 }

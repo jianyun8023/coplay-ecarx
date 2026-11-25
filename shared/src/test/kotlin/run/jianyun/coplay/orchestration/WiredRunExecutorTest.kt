@@ -27,7 +27,6 @@ import org.robolectric.shadow.api.Shadow
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/** Real executor, Rust action plan, mux, CSM and watchdog; substitute phone/VPN I/O only. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, shadows = [
     WiredLifetimeUsbConnectionShadow::class, WiredLifetimeUsbRequestShadow::class,
@@ -54,7 +53,7 @@ class WiredRunExecutorTest {
         assertNotNull(publication.resources.csm)
         assertNotNull(publication.resources.mux)
         assertNotNull(publication.resources.vpn)
-        assertTrue(timer.queue.isEmpty()) // The control loop's finally terminated its watchdog.
+        assertTrue(timer.queue.isEmpty())
         repeat(3) { executor.close() }
         executor.awaitResourcesReleased()
         assertEquals(WiredResources(), publication.resources)
@@ -106,7 +105,7 @@ class WiredRunExecutorTest {
             assertTrue(WiredLifetimeUsb.closes.isEmpty())
             assertEquals(1, timer.queue.size)
         }
-        execute() // Its old finally must not close any resource already handed off.
+        execute()
         assertFalse(csm.isClosed)
         assertEquals(0, ExecutorIo.csmCloses)
         assertEquals(0, ExecutorIo.detaches)
@@ -199,7 +198,6 @@ class WiredRunExecutorTest {
             executor.close()
             timer.shutdownNow()
             serviceHost.destroy()
-            // Only fixture fallback cleanup: assertions above count executor/service calls beforehand.
             pipe.close()
             ncm.close()
         }

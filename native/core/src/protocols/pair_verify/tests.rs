@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Tests retained from CoPlay 06c3b993f76331ce8dc0f2995ee172edafb04041.
-// Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI).
-// Pinned LIVI test references: 6ac88bab7351a39b0cffac20c5dcf92ca848319b, GPL-3.0-or-later.
 
 use super::*;
 use ring::{
@@ -82,7 +79,6 @@ fn finish(raw: &[u8], own: &[u8], shared: &[u8], id: &[u8], signing: &Ed25519Key
 
 #[test]
 fn pinned_livi_primitive_and_tlv_vectors() {
-    // LIVI's ts_vectors.json at 6ac88bab7351a39b0cffac20c5dcf92ca848319b (no full Verify transcript vector).
     assert_eq!(
         hex(&hkdf32(
             &[9; 32],
@@ -240,7 +236,6 @@ fn randomness_stays_after_m1_field_lookup_and_failure_preserves_verified_state()
         encode(&[(STATE, &[4])])
     );
 
-    // A present but invalid peer still consumes a seed before agreement validation.
     let random = |buf: &mut [u8]| {
         calls.set(calls.get() + 1);
         assert_eq!(buf.len(), 32);
@@ -450,8 +445,6 @@ fn arr32(bytes: &[u8]) -> [u8; 32] {
     bytes.try_into().unwrap()
 }
 
-/// Complete M1..M4 lifecycle against a fixed external transcript: the responder's M2 and M4
-/// bytes and the derived control keys must equal the independently generated reference.
 #[test]
 fn external_complete_transcript_matches_byte_for_byte_and_derives_control_keys() {
     let fixture = transcript();
@@ -460,7 +453,6 @@ fn external_complete_transcript_matches_byte_for_byte_and_derives_control_keys()
     let controller_public = fixture["controller_public"].clone();
     let mut owner = PairVerify::new(fixture["accessory_seed"].clone(), accessory_id);
 
-    // M1 -> M2: no stored key is consulted, and control keys do not exist yet.
     let calls = std::cell::Cell::new(0);
     let m2 = owner.handle(
         &|buf| {
@@ -475,7 +467,6 @@ fn external_complete_transcript_matches_byte_for_byte_and_derives_control_keys()
     assert_eq!(m2, fixture["expected_m2"]);
     assert!(owner.keys.is_none());
 
-    // M3 -> M4: verifies the controller signature, crosses control keys, marks the session.
     let m4 = owner.handle(&fixed_random, &fixture["m3_request"], |found| {
         assert_eq!(found, controller_id.as_slice());
         Some(controller_public.clone())

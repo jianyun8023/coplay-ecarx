@@ -31,7 +31,6 @@ import org.robolectric.shadow.api.Shadow
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/** The real attachment owns native startup and cleanup; platform adapters do not perform USB I/O here. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, shadows = [
     NcmDataPathVpnBuilderShadow::class, NcmDataPathUsbShadow::class,

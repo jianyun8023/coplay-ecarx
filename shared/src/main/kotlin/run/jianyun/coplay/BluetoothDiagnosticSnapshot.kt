@@ -6,11 +6,6 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-/**
- * Diagnostic snapshot for Bluetooth state using public Android APIs.
- *
- * Privacy guarantee: Never records MAC addresses, PINs, pairing secrets, or device names.
- */
 object BluetoothDiagnosticSnapshot {
 
     enum class Classification {

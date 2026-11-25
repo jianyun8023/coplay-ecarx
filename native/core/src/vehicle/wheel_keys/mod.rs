@@ -1,6 +1,3 @@
-//! Per-press disposition and independent Siri time-window rules.
-//! Key identity and callback execution stay with the caller; these are values, never references.
-
 pub const REPEAT_GAP_MILLIS: i64 = 400;
 pub const MIN_DOUBLE_PRESS_GAP_MILLIS: i64 = 180;
 

@@ -18,7 +18,7 @@ import org.robolectric.util.ReflectionHelpers
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class CarPlayExitTest {
-    @Suppress("DEPRECATION") // API 28 exposes the task ID as persistentId.
+    @Suppress("DEPRECATION")
     @Test fun exitRemovesBothTheProjectionAndLauncherTasks() {
         val host = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
         val projection = ShadowAppTask.newInstance()

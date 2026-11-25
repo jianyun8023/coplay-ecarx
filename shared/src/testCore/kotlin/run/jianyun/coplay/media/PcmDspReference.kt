@@ -1,6 +1,5 @@
 package run.jianyun.coplay.media
 
-/** True when any 16-bit little-endian sample in the range reaches [peak]. */
 internal fun isAudiblePcm16(data: ByteArray, offset: Int, length: Int, peak: Int): Boolean {
     var index = offset
     val end = offset + length - 1

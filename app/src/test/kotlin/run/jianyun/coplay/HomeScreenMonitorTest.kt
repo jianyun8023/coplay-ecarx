@@ -31,14 +31,11 @@ class HomeScreenMonitorTest {
             isAccessible = true
         }
 
-        // The AOSP launcher
         assertTrue(isHomeMethod.invoke(monitor, "com.android.launcher3") as Boolean)
 
-        // Third-party launchers
         assertTrue(isHomeMethod.invoke(monitor, "com.dudu.android.launcher") as Boolean)
         assertFalse(isHomeMethod.invoke(monitor, "com.custom.carlauncher") as Boolean)
 
-        // Non-home full-screen apps
         assertFalse(isHomeMethod.invoke(monitor, "com.example.camera") as Boolean)
         assertFalse(isHomeMethod.invoke(monitor, "com.netease.cloudmusic") as Boolean)
         assertFalse(isHomeMethod.invoke(monitor, "com.example.carsettings") as Boolean)
@@ -58,17 +55,14 @@ class HomeScreenMonitorTest {
         monitor.start()
         assertTrue(monitor.running)
 
-        // Switch to NetEase music -> should hide (false)
         HomeScreenMonitor.notifyForegroundPackage("com.netease.cloudmusic")
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
         assertEquals(false, observedVisibility)
 
-        // Switch to a third-party launcher -> should show (true)
         HomeScreenMonitor.notifyForegroundPackage("com.dudu.android.launcher")
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
         assertEquals(true, observedVisibility)
 
-        // Switch to 360 Panoramic Camera -> should hide (false)
         HomeScreenMonitor.notifyForegroundPackage("com.example.camera")
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
         assertEquals(false, observedVisibility)

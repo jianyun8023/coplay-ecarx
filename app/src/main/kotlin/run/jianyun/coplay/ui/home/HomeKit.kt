@@ -25,18 +25,6 @@ import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import kotlin.math.ceil
 
-/**
- * Building blocks for the programmatic Home screen.
- *
- * The Home screen used to be seven XML layouts inflated into MaterialCardViews. That combination
- * made the API 28 ConstraintLayout solver recurse on the nested cards and forced the unit tests
- * onto SDK 33 (see the p4 commits). Every Home component is now composed here in Kotlin:
- * LinearLayout/FrameLayout only, one palette source, no ViewBinding, ids from `res/values/ids.xml`.
- *
- * Visual rules come from the CoPlay automotive HMI design kit (v1.0.0):
- * 24dp cards on a `surfaceTop -> surface` gradient, 17dp metric tiles on `panelTop -> panel`,
- * 16dp controls, 64dp hit targets, 20dp section titles, 42sp key values.
- */
 internal object HomeKit {
 
     val semibold: Typeface = if (android.os.Build.VERSION.SDK_INT >= 28) {
@@ -58,7 +46,6 @@ internal object HomeKit {
         orientation = LinearLayout.VERTICAL
     }
 
-    /** Fixed-size transparent gap view (avoids margins leaking through `layout_weight` rows). */
     fun gap(context: Context, sizeDp: Int, vertical: Boolean = true): View = View(context).apply {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         layoutParams = if (vertical) {
@@ -92,15 +79,12 @@ internal object HomeKit {
         includeFontPadding = true
     }
 
-    /** Key numeric readout: tabular figures so values do not jitter while driving. */
     fun value(context: Context, text: CharSequence, sizeSp: Float, color: Int): TextView = TextView(context).apply {
         this.text = text
         setTextColor(color)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
         typeface = Typeface.create("sans-serif", Typeface.BOLD)
         fontFeatureSettings = "tnum"
-        // Keep font padding: without it the measured height can be a few px shorter than the laid
-        // out line box, which clips ascenders/descenders and trips the clip assertions.
         includeFontPadding = true
         gravity = Gravity.CENTER_VERTICAL
         maxLines = 1
@@ -118,10 +102,6 @@ internal object HomeKit {
     fun chevron(context: Context, palette: CoPlayPalette, tint: Int = palette.subtle): ImageView =
         icon(context, R.drawable.ic_cp_chevron_right, 18, tint)
 
-    /**
-     * Cockpit card: opaque `surfaceTop -> surface` gradient, hairline border, 24dp corners.
-     * `hero = true` keeps a single soft elevation, matching the kit's "only the primary card lifts".
-     */
     fun card(
         context: Context,
         palette: CoPlayPalette,
@@ -140,7 +120,6 @@ internal object HomeKit {
         clipToPadding = false
     }
 
-    /** Inner metric tile: `panelTop -> panel` gradient with a 17dp radius. */
     fun tile(
         context: Context,
         palette: CoPlayPalette,
@@ -152,7 +131,6 @@ internal object HomeKit {
         setPadding(dp(context, paddingH), dp(context, paddingV), dp(context, paddingH), dp(context, paddingV))
     }
 
-    /** Section title line: heading plus an optional trailing pill. */
     fun sectionHeader(
         context: Context,
         palette: CoPlayPalette,
@@ -170,7 +148,6 @@ internal object HomeKit {
         trailing?.let { addView(it) }
     }
 
-    /** Capsule status pill. `dotColor != null` prepends the kit's "●" status dot. */
     fun chip(
         context: Context,
         text: CharSequence,
@@ -207,7 +184,6 @@ internal object HomeKit {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    /** Ripple + press shape for a tappable surface (cards, rows, quick actions). */
     fun applyRipple(view: View, palette: CoPlayPalette, fill: Int, stroke: Int?, radiusDp: Int) {
         val shape = CoPlaySurfaceViews.surfaceDrawable(view.context, fill, stroke, radiusDp)
         view.background = RippleDrawable(
@@ -221,7 +197,6 @@ internal object HomeKit {
         view.foreground = CoPlaySurfaceViews.focusRingDrawable(view.context, palette, radiusDp)
     }
 
-    /** Gradient primary action fill: `accent -> accentEnd`. */
     fun primaryFill(context: Context, palette: CoPlayPalette, radiusDp: Int = CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP): GradientDrawable =
         CoPlaySurfaceViews.primaryGradientDrawable(
             context,
@@ -229,7 +204,6 @@ internal object HomeKit {
             dpf(context, radiusDp.toFloat()),
         )
 
-    /** Secondary control fill: `panelTop -> panel`, hairline border. */
     fun controlFill(context: Context, palette: CoPlayPalette, radiusDp: Int = CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP): GradientDrawable =
         CoPlaySurfaceViews.surfaceDrawable(
             context,
@@ -240,14 +214,12 @@ internal object HomeKit {
 
     fun blendBorder(palette: CoPlayPalette): Int = ColorUtils.setAlphaComponent(palette.border, 0xCC)
 
-    /** Danger-soft control fill used by "disconnect". */
     fun dangerFill(context: Context, palette: CoPlayPalette, radiusDp: Int = CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP): GradientDrawable =
         CoPlaySurfaceViews.surfaceDrawable(context, palette.dangerSoft, palette.danger, radiusDp)
 
     fun isDark(palette: CoPlayPalette): Boolean = ColorUtils.calculateLuminance(palette.surface) < 0.5
 }
 
-/** Wraps the activity context in the Material3 cockpit theme when the caller has none. */
 internal fun wrapHomeMaterialContext(context: Context, palette: CoPlayPalette): Context {
     val ta = context.obtainStyledAttributes(intArrayOf(R.attr.coplayCardBackground))
     val hasTheme = try {
@@ -270,7 +242,6 @@ internal fun resolvePaletteFromContext(context: Context): CoPlayPalette {
     }
 }
 
-/** Splits a formatted distance or measurement string like "350 米" or "39.4 L" into number + unit. */
 internal fun splitMetricNumberAndUnit(raw: String): Pair<String, String?> {
     val trimmed = raw.trim()
     val spaceIdx = trimmed.indexOf(' ')
@@ -281,7 +252,6 @@ internal fun splitMetricNumberAndUnit(raw: String): Pair<String, String?> {
     return if (looksNumeric && tail.isNotEmpty()) head to tail else trimmed to null
 }
 
-/** Keeps metric value and unit baseline-aligned on one line whenever they fit, stacking only on overflow. */
 internal class InlineMetricReadingLayout @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,

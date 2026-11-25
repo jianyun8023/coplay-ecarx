@@ -30,28 +30,12 @@ import java.util.Locale
 
 private const val IDLE_TIME = "--:--"
 
-/** Design-kit 24-unit icon grid: each transport target insets its glyph by the leftover edge. */
 private const val ICON_GRID_DP = CoPlayTokens.Icon.sheet
 
-/** Design-kit media transport geometry: secondary targets 52dp, the primary play/pause 66dp. */
 private val SIDE_TARGET_DP = CoPlayTokens.Size.mediaButton
 private val MAIN_TARGET_DP = CoPlayTokens.Size.mediaPrimaryButton
 private const val TRANSPORT_GAP_DP = CoPlayTokens.Space.cardPaddingH
 
-/**
- * Now Playing card of the Home cockpit: source tag, album artwork, track hierarchy, progress and the
- * three transport controls.
- *
- * Composed in Kotlin (LinearLayout + [HomeKit] primitives only) because the XML/ViewBinding/
- * MaterialCardView version forced the API 28 ConstraintLayout solver into infinite recursion on the
- * nested Home cards (see commit 72e6f624) and pinned the tests to SDK 33. The public surface and the
- * view ids are unchanged so `HomePageRenderer`, `HomeViewState` and the UI tests keep resolving the
- * same nodes.
- *
- * Design kit v1.0.0: 24dp card on `surfaceTop -> surface`, 23sp section title, source tag pill on
- * `primarySoft` with the `blue` information colour, 26/19/17sp metadata hierarchy, 6dp progress
- * track and 52/66dp circular transport targets on `panelTop` and `accent`.
- */
 internal class MediaCard @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -331,7 +315,6 @@ internal class MediaCard @JvmOverloads constructor(
         val playing = connected && (media.playing || glance.playing)
         val hasTrack = resolvedTitle != null
 
-        // Header pill: the kit's "source tag" role. Without a source app it still names the transport state.
         statusText.text = when {
             resolvedSource != null -> resolvedSource
             playing -> context.getString(R.string.home_glance_playing)
@@ -354,7 +337,6 @@ internal class MediaCard @JvmOverloads constructor(
         } else {
             titleView.text = context.getString(R.string.home_music_idle_headline)
             titleView.setTextColor(palette.secondaryText)
-            // The empty-state hint already carries this sentence; do not print it twice.
             artistView.visibility = View.GONE
             albumView.visibility = View.GONE
         }
@@ -363,14 +345,12 @@ internal class MediaCard @JvmOverloads constructor(
         durationView.visibility = elapsedView.visibility
         refreshProgress(media)
 
-        // Empty state: 暂无播放内容, plus the same recovery hint the old card used for "no session".
         hintView.text = when {
             playing -> context.getString(R.string.home_glance_playing)
             hasTrack -> context.getString(R.string.home_glance_paused)
             connected -> context.getString(R.string.home_music_connected_hint)
             else -> context.getString(R.string.home_music_idle_artist)
         }
-        // The kit's playing row is progress + times only; the state word would sit between them.
         hintView.visibility = if (playing) View.GONE else View.VISIBLE
 
         val controlsAvailable = connected
@@ -391,11 +371,6 @@ internal class MediaCard @JvmOverloads constructor(
         }
     }
 
-    /**
-     * Only a card that owns a definite height hands the remaining space to the artwork stage, which
-     * keeps the transport row pinned to the bottom of a tall dashboard cell. A compact card that is
-     * measured against the scroll viewport stays content-sized instead of stretching to it.
-     */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val stageParams = stage.layoutParams as? LayoutParams
         if (stageParams != null) {
@@ -439,7 +414,6 @@ internal class MediaCard @JvmOverloads constructor(
         playPauseButton.background = playActiveBackground
     }
 
-    /** Applies the kit ripple, press shape and focus ring; returns the ripple so state changes reuse it. */
     private fun styleTransportButton(button: ImageButton, fill: Int, stroke: Int?): Drawable? {
         val radius = CoPlayUiTokens.PILL_RADIUS_DP
         val face = CoPlaySurfaceViews.surfaceDrawable(context, fill, stroke, radius)
@@ -454,7 +428,6 @@ internal class MediaCard @JvmOverloads constructor(
         return button.background
     }
 
-    /** Circular transport target sized from the kit target, inset so the icon keeps the 24-unit grid. */
     private fun transportButton(viewId: Int, iconRes: Int, labelRes: Int, targetDp: Int): ImageButton =
         ImageButton(context).apply {
             id = viewId

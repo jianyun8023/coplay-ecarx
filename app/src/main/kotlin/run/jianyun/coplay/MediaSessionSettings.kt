@@ -4,19 +4,8 @@ import run.jianyun.coplay.storage.PreferenceFiles
 
 import android.content.Context
 
-// Keep the stored boolean and enum order: ANDROID leaves vehicle media to a standard-session reader
-// such as HY; ECARX is direct. Both publish a standard Android session, and the choice takes effect at
-// the next connection.
 internal enum class MediaSessionMode { ANDROID, ECARX }
 
-/**
- * Which press of the factory voice key CoPlay takes over on an ECARX head unit.
- *
- * The key service broadcasts both presses with `ecarx.extra.ECARX_KEY_ACTION_TYPE`: 0 for the short
- * press and 1 for the long one (the same two values HY's own receiver splits into key 6 and key 7).
- * CoPlay aborts only the chosen one, so the other still reaches the factory assistant. It takes effect
- * immediately: the receiver decides per press, so no reconnect is needed.
- */
 internal enum class VoiceKeyPress(val type: Int) { SHORT(0), LONG(1) }
 
 internal enum class HySiriKey(val value: Int, val label: String, vararg val codes: Int) {
@@ -55,7 +44,6 @@ internal object MediaSessionSettings {
             .edit().putBoolean("ecarx", mode == MediaSessionMode.ECARX).apply()
     }
 
-    /** Whether ANDROID mode also sends HY its dashboard broadcast; read per publish, so it applies at once. */
     fun hyArtworkBroadcast(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HY_ARTWORK, false)
 

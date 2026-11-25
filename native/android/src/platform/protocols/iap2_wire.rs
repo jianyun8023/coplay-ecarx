@@ -152,7 +152,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_iap2_wire_NativeIap2Wire_j
         let Some(value) = value else {
             return null_mut();
         };
-        // Each platform-encoded string was validated at its String boundary before materialization.
         bytes.extend_from_slice(&value);
         bytes.push(0);
     }

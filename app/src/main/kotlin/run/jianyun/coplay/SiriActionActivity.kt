@@ -3,7 +3,6 @@ package run.jianyun.coplay
 import android.app.Activity
 import android.os.Bundle
 
-/** HY's action handoff must not bring either CoPlay screen to the foreground. */
 class SiriActionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

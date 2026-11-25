@@ -36,7 +36,6 @@ def collect(adb, serial, directory, stop):
         while not stop.is_set():
             attempt += 1
             record("connecting", attempt=attempt, possibleGap=True)
-            # connect only restores the user-supplied ADB transport; it does not restart adbd.
             try:
                 connected = subprocess.run([adb, "connect", serial], capture_output=True, timeout=12)
                 state["connectResult"] = (connected.stdout + connected.stderr).decode(errors="replace").strip()[:300]
@@ -75,7 +74,6 @@ def collect(adb, serial, directory, stop):
                             lines = (pending + data).split(b"\n")
                             pending = lines.pop()[-4096:]
                             for line in lines:
-                                # Only timestamps enter the manifest, never message contents.
                                 if len(line) >= 18 and line[2:3] == b"-" and line[5:6] == b" ":
                                     state["lastDeviceLine"] = line[:18].decode(errors="replace")
                                     state["lastReceivedDeviceLine"] = state["lastDeviceLine"]

@@ -1,4 +1,3 @@
-//! Microphone UDP resources and uplink JNI. Counters and encoding remain in the core.
 use crate::platform::jvm::Env;
 use carplay_core::media::audio::uplink::{
     capture_recovery, DatagramSink, RecoveryAction, RecoveryEvent, RecoverySnapshot,
@@ -21,7 +20,6 @@ impl DatagramSink for UdpDatagram {
     }
 }
 
-/// The synchronized capture handle owns this resource pair. Drop the encoder before the socket.
 pub(super) struct Sender {
     state: Box<Uplink>,
     datagram: UdpDatagram,
@@ -122,7 +120,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAudioScheduler
     }
 }
 
-/// A standalone 48 kHz mono VoIP encoder (Kotlin's `NativeOpusEncoder`); 0 when the bitrate is refused.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_opusEncoderCreate(
     _env: *mut JNIEnv,
@@ -134,8 +131,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_opusEn
         .unwrap_or(0)
 }
 
-/// Encodes 960 samples of 16-bit little-endian PCM from `pcm` into `output`; the packet length, or
-/// a negative value on failure (the encoder is then reset).
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_opusEncode(
     env: *mut JNIEnv,
@@ -188,7 +183,6 @@ mod tests {
     use super::*;
     #[test]
     fn the_jni_encoder_uses_the_kotlin_twenty_ms_frame_and_packet_contract() {
-        // Exercise the real JNI entry point with the same arrays NativeOpusEncoder allocates.
         thread_local! {
             static FAIL_READ: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
             static FAIL_WRITE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -328,7 +322,6 @@ mod tests {
                 );
                 FAIL_WRITE.with(|fail| fail.set(false));
                 assert!(!PENDING.with(|pending| pending.get()));
-                // The failed publication consumed one codec frame; read/length failures did not.
                 assert!(core.encode(&samples, &mut expected) > 0);
                 let second = Java_run_jianyun_coplay_airplay_NativeMedia_opusEncode(
                     &mut env, class, handle, input, out,

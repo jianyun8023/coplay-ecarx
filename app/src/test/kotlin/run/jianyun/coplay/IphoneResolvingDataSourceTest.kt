@@ -101,7 +101,7 @@ class IphoneResolvingDataSourceTest {
         val request = spec("https://example.com/video")
         assertThrows(IOException::class.java) { source.open(request) }
         assertEquals(1, upstream.closes)
-        source.close() // ExoPlayer also closes after a failed open.
+        source.close()
         assertEquals(1L, source.open(request))
         source.close()
         assertEquals(2, upstream.closes)

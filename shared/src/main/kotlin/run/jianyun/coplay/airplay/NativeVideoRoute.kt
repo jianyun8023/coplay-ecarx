@@ -1,8 +1,6 @@
 package run.jianyun.coplay.airplay
 
-/** One receiver's destinations. Replacing or closing a stream disconnects its old route. */
 class NativeVideoRoute internal constructor(private var handle: Long) {
-    /** Target handles are retained pipe references, consumed by Rust in this call. */
     @Synchronized internal fun setTargets(retainTargets: () -> LongArray) {
         if (handle != 0L) NativeMedia.videoRouteSetTargets(handle, retainTargets())
     }

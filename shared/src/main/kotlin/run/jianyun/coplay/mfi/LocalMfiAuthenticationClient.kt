@@ -10,10 +10,6 @@ import java.security.cert.CertificateFactory
 import java.security.interfaces.ECPublicKey
 import java.security.spec.PKCS8EncodedKeySpec
 
-/**
- * Experimental, local P-256 provider. Identity provisioning is owned by the host application.
- * A valid signature here proves key consistency, not that an iPhone trusts the identity.
- */
 class LocalMfiAuthenticationClient private constructor(
     private val privateKey: PrivateKey,
     private val certificate: ByteArray,
@@ -30,7 +26,6 @@ class LocalMfiAuthenticationClient private constructor(
 
     override fun signChallenge(challenge: ByteArray): ByteArray {
         require(challenge.size == 32) { "Local MFi v3 expects a 32-byte digest" }
-        // The iAP2/AirPlay caller supplies a digest already. Do not hash it a second time.
         val signer = Signature.getInstance("NONEwithECDSA")
         signer.initSign(privateKey)
         signer.update(challenge)
@@ -40,7 +35,6 @@ class LocalMfiAuthenticationClient private constructor(
     }
 
     companion object {
-        /** Private app directory loaded only when local authentication is selected. */
         const val DIRECTORY = "offline-mfi"
         private const val MAX_FILE_BYTES = 16 * 1024
 

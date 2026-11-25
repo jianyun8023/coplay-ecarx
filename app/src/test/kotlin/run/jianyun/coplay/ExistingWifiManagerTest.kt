@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
-@Suppress("DEPRECATION") // Exercise the legacy Wi-Fi APIs used by the head unit and its fallback path.
+@Suppress("DEPRECATION")
 class ExistingWifiManagerTest {
     private val context = mock(Context::class.java)
     private val connectivity = mock(ConnectivityManager::class.java)
@@ -49,7 +49,6 @@ class ExistingWifiManagerTest {
         `when`(context.getSystemService(ConnectivityManager::class.java)).thenReturn(connectivity)
         `when`(context.getSystemService(WifiManager::class.java)).thenReturn(wifi)
         `when`(connectivity.allNetworks).thenReturn(arrayOf(network))
-        // No INTERNET or VALIDATED capability: neither is a requirement for local CarPlay.
         doReturn(capabilities(NetworkCapabilities.TRANSPORT_WIFI)).`when`(connectivity).getNetworkCapabilities(network)
         properties = link("192.0.2.10/24")
         `when`(connectivity.getLinkProperties(network)).thenAnswer { properties }
@@ -71,7 +70,7 @@ class ExistingWifiManagerTest {
             assertEquals(36, result.channel)
             assertEquals(Iap2WirelessSecurity.WPA_WPA2, result.security)
             assertEquals("pocket-password", result.passphrase)
-            assertNull(result.bssid) // Router BSSID must never replace the receiver identity.
+            assertNull(result.bssid)
             assertArrayEquals(byteArrayOf(0xaa.toByte(), 0xbb.toByte(), 0xcc.toByte(), 0xdd.toByte(), 0xee.toByte(), 0xff.toByte()), result.accessPointBssid)
             assertTrue(diagnostics.none { it.contains("pocket-password") })
             assertTrue(diagnostics.any { DiagnosticRedactor.redact(it)?.contains("Existing Wi-Fi attached") == true })
@@ -223,7 +222,6 @@ class ExistingWifiManagerTest {
     }
 
     @Test fun explicitInterfaceAttachesWithoutWifiTransportOrWifiInfo() {
-        // A USB NIC such as eth1 carries the LAN without a Wi-Fi transport and WifiInfo is unusable.
         doReturn(capabilities(NetworkCapabilities.TRANSPORT_ETHERNET)).`when`(connectivity).getNetworkCapabilities(network)
         `when`(wifi.connectionInfo).thenThrow(SecurityException("no Wi-Fi"))
         manager(preferredInterface = iface.name).use {

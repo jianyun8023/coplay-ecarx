@@ -25,7 +25,6 @@ import org.robolectric.shadows.ShadowBluetoothAdapter
 import org.robolectric.shadows.ShadowChoreographer
 import java.time.Duration
 
-/** What "Choose iPhone" says when Android's Bluetooth is missing, off, or will not stay on. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -36,9 +35,7 @@ class ChooseIphoneBluetoothDialogTest {
     private var previousChoreographerPaused = false
 
     @After fun tearDown() {
-        // Close any dialog this test opened before tearing the window down.
         ShadowAlertDialog.getShownDialogs().forEach { it.dismiss() }
-        // Drive the Activity through its real lifecycle to detach views and cancel animators.
         controller?.let { ctl ->
             ctl.pause()
             ctl.stop()
@@ -51,8 +48,6 @@ class ChooseIphoneBluetoothDialogTest {
         context.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
     }
 
-    /** Pause the frame clock before the window is created so Robolectric's visible()/idle() cannot spin an
-     *  infinite home animation; the caller restores it in tearDown. Frames are advanced explicitly below. */
     private fun open(): CoPlayActivity {
         previousChoreographerPaused = ShadowChoreographer.isPaused()
         ShadowChoreographer.setPaused(true)
@@ -60,12 +55,10 @@ class ChooseIphoneBluetoothDialogTest {
             .also { controller = it }.get().also { activity = it }
     }
 
-    /** Run already-posted main-thread tasks without draining future/re-posting frame callbacks. */
     private fun settle() {
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16))
     }
 
-    /** Advance the paused frame clock by a bounded number of frames (no runToEndOfTasks). */
     private fun frames(count: Int = 2) {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16L * count))
     }
@@ -85,7 +78,6 @@ class ChooseIphoneBluetoothDialogTest {
         if (view is ViewGroup) for (index in 0 until view.childCount) yieldAll(descendants(view.getChildAt(index)))
     }
 
-    // Issue 703's screen: the car's own Bluetooth is on, Android has none, and CoPlay asked to turn it on.
     @Test fun aHeadUnitWithoutAndroidBluetoothIsToldSoInsteadOfBeingSentToASwitch() {
         ShadowBluetoothAdapter.setIsBluetoothSupported(false)
         val screen = open()
@@ -108,7 +100,6 @@ class ChooseIphoneBluetoothDialogTest {
         assertEquals(screen.getString(R.string.open_bluetooth), dialog.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
     }
 
-    // Issue 581's head unit: the switch in Android's settings turns itself off again.
     @Test fun bluetoothStillOffAfterAVisitToItsSettingsGetsTheHint() {
         shadowOf(context.getSystemService(BluetoothManager::class.java).adapter).setEnabled(false)
         val screen = open()
@@ -126,7 +117,6 @@ class ChooseIphoneBluetoothDialogTest {
         assertEquals(screen.getString(R.string.open_bluetooth), second.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
     }
 
-    // Declining the dialog is not a visit to the settings: nothing suggests the switch failed.
     @Test fun choosingLaterDoesNotBringTheHint() {
         shadowOf(context.getSystemService(BluetoothManager::class.java).adapter).setEnabled(false)
         val screen = open()

@@ -9,7 +9,6 @@ import android.view.View
 import run.jianyun.coplay.airplay.AirPlaySafeArea
 import run.jianyun.coplay.airplay.SafeAreaRect
 
-/** Full-screen editor for the two horizontal and two vertical safe-area boundaries. */
 internal class SafeAreaEditorView(
     context: Context,
     palette: CoPlayPalette = CoPlayPalette.DARK,
@@ -118,7 +117,6 @@ internal class SafeAreaEditorView(
         }
 
         canvas.drawRect(left, top, right, bottom, borderPaint)
-        // Keep strokes visible even when a boundary is at the canvas edge.
         val inset = minOf(linePaint.strokeWidth / 2f, width / 2f, height / 2f)
         canvas.drawLine(left.coerceIn(inset, width - inset), 0f, left.coerceIn(inset, width - inset), height, linePaint)
         canvas.drawLine(right.coerceIn(inset, width - inset), 0f, right.coerceIn(inset, width - inset), height, linePaint)

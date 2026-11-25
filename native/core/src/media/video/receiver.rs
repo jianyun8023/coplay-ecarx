@@ -1,6 +1,3 @@
-//! Screen framing, authenticated frame counters and Annex B delivery. The platform performs
-//! socket reads and consumes events synchronously, preserving configuration/frame ordering.
-
 use crate::media::packet::{Packet, PacketHandle};
 use crate::media::stats::{Clock, ReceiveStats};
 use crate::media::video::annexb;
@@ -22,7 +19,6 @@ pub enum LogLevel {
     Info,
 }
 
-/// Parsing facts carried independently of the platform callback's bit encoding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FrameProperties {
     pub annex_b: bool,
@@ -30,8 +26,6 @@ pub struct FrameProperties {
     pub hevc_random_access: bool,
 }
 
-/// Frame transfers one packet reference to the synchronous consumer, which must release or
-/// transfer it exactly once. Configuration and log bytes are borrowed only for the callback.
 pub enum Event<'a> {
     Receiving,
     Log {

@@ -5,7 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Contracts from the original Kotlin tables, including the empty-angle status-0 distinction. */
 class HudConversionRemainingContractTest {
     @Test fun anUnhighlightedLaneStillUsesItsOnlyHighlightFieldAsAnAbsentDirectionList() {
         for ((angle, icon) in listOf(0 to 0, -90 to 1, -45 to 2, 90 to 3, 45 to 4, -180 to 5)) {

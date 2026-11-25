@@ -1,10 +1,5 @@
 package run.jianyun.coplay.transport
 
-/**
- * Counts the Ethernet frames on the NCM link, so a wired attempt that never gets its AirPlay session can tell an
- * iPhone that never tried (no frames, or no TCP connection attempt) from one whose packets arrive but do not reach
- * CoPlay's listener (#889, #890). Only headers are read, never payloads. Free of Android types for JVM tests.
- */
 internal class KotlinNcmTrafficCounter(private val nanoTime: () -> Long = System::nanoTime) {
     private var fromIphone = 0L
     private var ipv6 = 0L
@@ -37,7 +32,6 @@ internal class KotlinNcmTrafficCounter(private val nanoTime: () -> Long = System
         }
     }
 
-    /** Whether the iPhone tried to connect to [port] at or after [sinceNanos] ([System.nanoTime] time). */
     @Synchronized fun connectionAttemptSince(port: Int, sinceNanos: Long): Boolean =
         lastSynNanosByPort[port]?.let { it - sinceNanos >= 0 } == true
 
@@ -45,7 +39,6 @@ internal class KotlinNcmTrafficCounter(private val nanoTime: () -> Long = System
         toIphone++
     }
 
-    /** One line for the report; [airPlayPort] is CoPlay's listener, whose connection attempts are named apart. */
     @Synchronized fun summary(airPlayPort: Int?): String {
         val toAirPlay = airPlayPort?.let { synsByPort[it] } ?: 0
         val others = synsByPort.filterKeys { it != airPlayPort }.entries.joinToString(",") { "${it.key}:${it.value}" }

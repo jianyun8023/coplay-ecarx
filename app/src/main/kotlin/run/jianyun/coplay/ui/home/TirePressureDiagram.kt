@@ -18,7 +18,6 @@ import run.jianyun.coplay.ui.home.HomeVehicleTelemetry.TirePosition
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry.TireReading
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 
-/** Physical wheel positions stay fixed with the front of the vehicle at the top. */
 internal class TirePressureDiagram(context: Context) : LinearLayout(context) {
     private val values = mutableMapOf<TirePosition, TextView>()
     private val car = ImageView(context).apply {

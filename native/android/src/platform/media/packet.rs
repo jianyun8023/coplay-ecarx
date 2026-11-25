@@ -20,8 +20,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
     release(PacketHandle::from_ptr(handle as *mut Packet));
 }
 
-/// Copies `length` bytes from `offset` into the direct buffer `target` at `position`.
-/// Returns the bytes copied, or -1 when the target is not direct or a bound does not hold.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packetCopyInto(
     env: *mut JNIEnv,
@@ -50,7 +48,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
     length as jint
 }
 
-/// Copies `length` bytes from `offset` into `out` at `out_offset`; false when a bound does not hold.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packetRead(
     env: *mut JNIEnv,

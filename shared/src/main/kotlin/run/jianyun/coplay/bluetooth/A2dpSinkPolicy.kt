@@ -4,7 +4,6 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
 import java.lang.reflect.Method
 
-/** Hidden SDK boundary: Android 9 uses priority, newer stacks use connection policy. */
 internal class A2dpSinkPolicy private constructor(
     val profile: BluetoothProfile,
     private val getter: Method,
@@ -36,7 +35,6 @@ internal class A2dpSinkPolicy private constructor(
     }
 
     companion object {
-        // AOSP Android 9 BluetoothProfile.A2DP_SINK; absent from the public SDK stubs.
         const val PROFILE_ID = 11
 
         fun from(profile: BluetoothProfile, log: (String) -> Unit): A2dpSinkPolicy? {

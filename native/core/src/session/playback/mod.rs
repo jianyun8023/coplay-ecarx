@@ -1,4 +1,3 @@
-//! Incremental NowPlaying metadata and renderer activity/route deadlines. JVM owns clocks and text decoding.
 pub mod artwork_queue;
 pub mod artwork_recovery;
 pub mod publication;
@@ -8,7 +7,6 @@ const AUTO_PLAY_MAX_CHECKS: i32 = 5;
 const AUTO_PLAY_INITIAL_MILLIS: i64 = 3_000;
 const AUTO_PLAY_RETRY_MILLIS: i64 = 2_000;
 
-// The low 32 bits preserve Kotlin's wrapping Int count; bits 32..34 hold the last action.
 #[cfg(test)]
 fn auto_play_transition(token: i64, event: i32) -> i64 {
     let checks = token as u32 as i32;
@@ -169,7 +167,6 @@ pub struct RendererPlayback {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct NowPlaying {
     text: [Option<Vec<u16>>; 4],
-    // Artwork ID, duration ms, elapsed ms; -1 means absent on the wire.
     numbers: [Option<i64>; 3],
     playing: bool,
 }
@@ -284,7 +281,6 @@ impl NowPlaying {
             };
             for &(id, index) in string_fields {
                 if let Some((_, bytes)) = fields.iter().find(|(field, _)| *field == id) {
-                    // A scalar string drops only the final terminator, preserving embedded NULs.
                     if bytes.last() == Some(&0) {
                         self.text[index] = text(&bytes[..bytes.len() - 1]);
                     }
@@ -318,10 +314,6 @@ impl NowPlaying {
     }
 }
 
-/// The Glance song-card projection of the same 0x5001 stream: raw title/artist text plus the
-/// playback status. Shares the wire parser with [NowPlaying] but keeps the Glance-only rules
-/// (playing for status 1/3/4, an explicitly blank title also forgets the artist) and its own
-/// state so the two consumers never share a lifecycle.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GlanceSong {
     title: Option<Vec<u16>>,
@@ -407,7 +399,6 @@ impl GlanceSong {
         let previous = self.clone();
         if let Some((_, raw)) = body.iter().find(|(id, _)| *id == 0) {
             if let Ok(fields) = parse_parameter_list(raw) {
-                // A scalar string drops only the final terminator, preserving embedded NULs.
                 let title = fields
                     .iter()
                     .find(|(id, _)| *id == 1)
@@ -432,7 +423,6 @@ impl GlanceSong {
             if let Ok(fields) = parse_parameter_list(raw) {
                 if let Some((_, bytes)) = fields.iter().find(|(id, _)| *id == 0) {
                     if bytes.len() == 1 {
-                        // The Glance counts playing and seeking as playback.
                         self.playing = matches!(bytes[0], 1 | 3 | 4);
                     }
                 }
@@ -447,8 +437,6 @@ impl GlanceSong {
     }
 }
 
-/// Kotlin `String.isBlank()` over UTF-16: empty, or every unit whitespace. Unicode White_Space
-/// except U+0085, plus Java-only separators U+001C..U+001F; lone surrogates are never whitespace.
 fn is_blank(units: &[u16]) -> bool {
     units.iter().all(|&unit| {
         (0x1c..=0x1f).contains(&unit)
@@ -600,7 +588,6 @@ impl Navigation {
         self.entries.retain(|entry| entry.id != id);
     }
     pub(crate) fn snapshot(&mut self, now: i64) -> [i64; 4] {
-        // Expiry releases activity, but a live renderer may play again with the same token.
         for entry in &mut self.entries {
             if entry.played && entry.until <= now {
                 entry.played = false;
@@ -669,7 +656,6 @@ mod tests {
                 .unwrap()
         };
         let decode = |bytes: &[u8]| Some(String::from_utf8_lossy(bytes).encode_utf16().collect());
-        // Title and artist arrive together; the composed card is the Glance consumer's business.
         assert!(state.accept(
             0x5001,
             &body(vec![
@@ -680,7 +666,6 @@ mod tests {
         ));
         assert_eq!(state.title.as_deref(), Some(&[78, 117, 109, 98][..]));
         assert!(state.artist.is_some());
-        // Kotlin treats NEL as a non-blank title, so an absent artist must stay retained.
         assert!(state.accept(
             0x5001,
             &body(vec![(1, "\u{0085}\0".as_bytes().to_vec())]),
@@ -688,7 +673,6 @@ mod tests {
         ));
         assert_eq!(state.title, Some(vec![0x0085]));
         assert!(state.artist.is_some());
-        // The Glance counts playing and seeking as playback; only flag changes report an update.
         assert!(state.accept(0x5001, &playback(3), decode));
         assert!(state.playing);
         assert!(!state.accept(0x5001, &playback(4), decode));
@@ -697,8 +681,6 @@ mod tests {
         assert!(state.accept(0x5001, &playback(2), decode));
         assert!(!state.playing);
         assert!(!state.accept(0x5001, &playback(2), decode));
-        // A blank title updates the retained title and forgets the artist; the same frame's
-        // artist field is ignored.
         assert!(state.accept(
             0x5001,
             &body(vec![(1, b"  \0".to_vec()), (12, b"ignored\0".to_vec())]),
@@ -706,8 +688,6 @@ mod tests {
         ));
         assert!(is_blank(state.title.as_ref().unwrap()));
         assert_eq!(state.artist, None);
-        // A non-blank title lets the artist update again; missing fields preserve old values
-        // and a bad terminator is ignored like an absent field.
         assert!(state.accept(
             0x5001,
             &body(vec![(1, b"Numb\0".to_vec()), (12, b"LP\0".to_vec())]),
@@ -716,14 +696,11 @@ mod tests {
         assert_eq!(state.artist, Some(vec![76, 80]));
         assert!(!state.accept(0x5001, &body(vec![(1, b"bad".to_vec())]), decode));
         assert_eq!(state.title, Some(vec![78, 117, 109, 98]));
-        // An explicitly empty title is blank too.
         assert!(state.accept(0x5001, &body(vec![(1, vec![0])]), decode));
         assert_eq!(state.title, Some(Vec::new()));
         assert_eq!(state.artist, None);
-        // Embedded NULs survive the scalar-string conversion.
         assert!(state.accept(0x5001, &body(vec![(1, b"A\0B\0".to_vec())]), decode));
         assert_eq!(state.title, Some(vec![65, 0, 66]));
-        // Other messages, malformed bodies and malformed groups preserve everything.
         assert!(!state.accept(0x5002, &body(vec![(1, b"X\0".to_vec())]), decode));
         assert!(!state.accept(0x5001, &[9, 9, 9], decode));
         assert!(!state.accept(

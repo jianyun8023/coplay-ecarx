@@ -1,4 +1,3 @@
-//! GC-managed opaque timing values. No platform decoder, JNI global reference, or native heap lease.
 use carplay_core::media::video::pacing::{BacklogRecovery, BacklogSnapshot};
 
 fn encode(owner: &BacklogRecovery) -> [i64; 6] {

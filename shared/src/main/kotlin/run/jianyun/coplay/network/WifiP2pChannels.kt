@@ -11,10 +11,8 @@ enum class WifiP2pBand(val label: String, val frequenciesMHz: IntRange) {
     fun contains(frequencyMHz: Int?): Boolean = frequencyMHz != null && frequencyMHz in frequenciesMHz
 }
 
-/** Non-DFS channel choices. Android still enforces the radio's capabilities and country limits. */
 object WifiP2pChannels {
     const val AUTO = 0
-    /** Auto inside one band. Negative values never collide with a real channel number. */
     const val AUTO_5_GHZ = -5
     const val AUTO_2_4_GHZ = -2
     val bandChoices: List<Int> = listOf(AUTO_5_GHZ, AUTO_2_4_GHZ)
@@ -22,7 +20,6 @@ object WifiP2pChannels {
 
     fun isValid(channel: Int): Boolean = NativeP2pStartup.validChannel(channel)
 
-    /** The band an "Auto · band" choice is restricted to, or null for Auto and manual channels. */
     fun band(channel: Int): WifiP2pBand? = when (channel) {
         AUTO_5_GHZ -> WifiP2pBand.FIVE_GHZ
         AUTO_2_4_GHZ -> WifiP2pBand.TWO_GHZ
@@ -34,7 +31,6 @@ object WifiP2pChannels {
         return NativeP2pStartup.frequency(channel).takeIf { it != 0 }
     }
 
-    /** Diagnostic and error text; never localized. */
     fun describe(channel: Int): String = when {
         channel == AUTO -> "auto"
         band(channel) != null -> "auto-${requireNotNull(band(channel)).label.replace(" ", "")}"

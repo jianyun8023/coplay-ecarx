@@ -39,7 +39,6 @@ class VideoSurfaceHandoffTest {
     }
 
     @Test fun aWorkerThatHasExitedCountsAsLettingGo() {
-        // A worker releases its codec in its finally block before the thread ends.
         val alive = AtomicBoolean(true)
         val request = SurfaceDetachRequest(Any())
         thread { Thread.sleep(100); alive.set(false) }
@@ -57,7 +56,7 @@ class VideoSurfaceHandoffTest {
     @Test fun aLaterResultDoesNotOverwriteTheFirst() {
         val request = SurfaceDetachRequest(Any())
         request.complete(DetachOutcome.NOT_RENDERING)
-        request.complete(DetachOutcome.RELEASED) // a shutdown drain after the worker already answered
+        request.complete(DetachOutcome.RELEASED)
         assertEquals(DetachOutcome.NOT_RENDERING, request.outcome)
     }
 
@@ -78,7 +77,6 @@ class VideoSurfaceHandoffTest {
         mailbox.offer(VideoJob.DetachSurface(request))
         val woke = CountDownLatch(1)
         thread { if (request.await(5 * second, workerAlive = { true })) woke.countDown() }
-        // What a worker does in its finally block after releasing the codec.
         mailbox.drain().forEach { (it as? VideoJob.DetachSurface)?.request?.complete(DetachOutcome.RELEASED) }
         assertTrue(woke.await(2, TimeUnit.SECONDS))
         assertEquals(DetachOutcome.RELEASED, request.outcome)

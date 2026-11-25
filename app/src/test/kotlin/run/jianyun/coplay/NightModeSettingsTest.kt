@@ -37,13 +37,10 @@ class NightModeSettingsTest {
     private lateinit var activity: CoPlayActivity
     private lateinit var page: LinearLayout
     private var previouslyPaused = false
-    // Robolectric is not an ECARX head unit, so Android's own theme stays a choice.
     private val choices = carPlayNightModeChoices(ecarx = false)
 
     @Before fun setUp() {
         previouslyPaused = ShadowChoreographer.isPaused()
-        // Start directly on the settings page so setup() never renders the animated home page; with frames
-        // running the real attach/layout traversal makes View.isShown() meaningful on both sdk28 and sdk33.
         controller = Robolectric.buildActivity(
             CoPlayActivity::class.java,
             Intent(RuntimeEnvironment.getApplication(), CoPlayActivity::class.java).putExtra("page", "settings"),
@@ -269,7 +266,6 @@ class NightModeSettingsTest {
             assertEquals(activity.getString(id), expected, button(id).isShown)
         }
         assertEquals(expected, label(R.string.carplay_night_ambient_hint).isShown)
-        // Settings apply at once, so only the iPhone appearance note remains.
         val nightHint = activity.getString(R.string.carplay_night_time_note)
         assertTrue(nightHint, views(page).filterIsInstance<TextView>().single { it.text == nightHint }.isShown)
         assertTrue(activity.getString(R.string.picture_adjustments), label(R.string.picture_adjustments).isShown)

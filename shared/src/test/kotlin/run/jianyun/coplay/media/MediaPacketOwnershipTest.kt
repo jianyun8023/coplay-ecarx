@@ -13,7 +13,6 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Every pooled packet is released exactly once, whichever way it leaves a queue. */
 class MediaPacketOwnershipTest {
     private class CountingPacket(private val bytes: ByteArray, override val flags: Int = 0) : MediaPacket() {
         var releases = 0
@@ -30,7 +29,7 @@ class MediaPacketOwnershipTest {
         val dropped = listOf(CountingPacket(byteArrayOf(1)), CountingPacket(byteArrayOf(2)))
         dropped.forEach { queue.offer(KotlinVideoDecodeQueue.Frame(it)) }
         val kept = CountingPacket(byteArrayOf(3))
-        queue.offer(KotlinVideoDecodeQueue.Frame(kept)) // overflow drops the two older frames
+        queue.offer(KotlinVideoDecodeQueue.Frame(kept))
         assertEquals(listOf(1, 1), dropped.map { it.releases })
         assertEquals(0, kept.releases)
 
@@ -51,7 +50,7 @@ class MediaPacketOwnershipTest {
         queue.offer(KotlinVideoDecodeQueue.Frame(pending))
         val drained = queue.drain()
         assertEquals(1, drained.size)
-        assertEquals(0, pending.releases) // the worker releases what it drained
+        assertEquals(0, pending.releases)
         val late = CountingPacket(byteArrayOf(3))
         queue.offer(KotlinVideoDecodeQueue.Frame(late))
         assertEquals(1, late.releases)
@@ -78,7 +77,6 @@ class MediaPacketOwnershipTest {
         assertSame(idr, idr.annexBOrNull())
         assertTrue(idr.isRandomAccess(VideoCodec.H264))
         assertFalse(idr.isRandomAccess(VideoCodec.H265))
-        // A native frame without the Annex B flag did not parse: it is invalid, never re-scanned.
         assertNull(CountingPacket(byteArrayOf(0, 0, 0, 9, 1), flags = 0).let { NativeLike(it) }.annexBOrNull())
     }
 
@@ -93,7 +91,6 @@ class MediaPacketOwnershipTest {
         assertNull(HeapPacket(byteArrayOf(0, 0, 0, 9, 1)).annexBOrNull())
     }
 
-    /** Stands in for a NativePacket: anything that is not a HeapPacket. */
     private class NativeLike(private val inner: MediaPacket) : MediaPacket() {
         override val size get() = inner.size
         override val flags get() = inner.flags

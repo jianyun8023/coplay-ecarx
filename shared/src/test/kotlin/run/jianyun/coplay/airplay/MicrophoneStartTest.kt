@@ -40,15 +40,13 @@ class MicrophoneStartTest {
     }
 
     @Test fun aStreamTornDownBeforeTheDelayNeverStartsLate() {
-        gate.scheduleSilentStart(scheduler, 0) { /* TEARDOWN already removed the stream's microphone. */ }
+        gate.scheduleSilentStart(scheduler, 0) {  }
         drain()
 
         assertEquals(0, starts.get())
     }
 
     @Test fun callsWaitForTheirDownlinkAndOtherInputStreamsDoNot() {
-        // The per-audioType rule travels with the Rust microphone plan (`waitDownlink`); this
-        // class only keeps the platform start guard and the 500 ms scheduling parameter.
         assertTrue(waitsForDownlink("telephony"))
         assertFalse(waitsForDownlink("speechrecognition"))
         assertFalse(waitsForDownlink("default"))
@@ -60,7 +58,6 @@ class MicrophoneStartTest {
             ?.microphone?.waitDownlink == true
 
     private fun drain() {
-        // Delayed tasks still run after shutdown; cancelled ones are dropped.
         scheduler.shutdown()
         assertTrue(scheduler.awaitTermination(5, TimeUnit.SECONDS))
     }

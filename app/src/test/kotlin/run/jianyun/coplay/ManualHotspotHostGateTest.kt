@@ -30,7 +30,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowToast
 
-/** Drives the actual Host entry point, with transport construction mocked and no system writes. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -52,7 +51,6 @@ class ManualHotspotHostGateTest {
         (field("teardownExecutor") as ExecutorService).shutdownNow()
         setField("teardownExecutor", PausedExecutorService())
         setField("activeDisplaySize", size())
-        // Ephemeral test identity only; no real authentication or transport executes.
         HostStartupTestAccess.pausePreparation(activity)
         setField("vpnReady", true)
         setField("microphonePermissionResolved", true)
@@ -116,7 +114,6 @@ class ManualHotspotHostGateTest {
         assertFalse(ManualHotspotControl.isBusy())
         assertEquals("cancellation never sends a compensating write", 1, writes.get())
 
-        // No automatic retry: only this next explicit Host invocation creates a connection owner.
         assertEquals(0, controllers.constructed().size)
         startHost()
         assertEquals(1, controllers.constructed().size)
@@ -166,7 +163,6 @@ class ManualHotspotHostGateTest {
             requireNotNull(preparedSink.get()), "recoveryExecutor").isShutdown)
     }
 
-    /** Reflect only the shared-module internal test seam, rather than exposing it in production API. */
     private fun fakeControl(write: () -> Unit): ManualHotspotControl {
         val type = Class.forName("run.jianyun.coplay.network.ManualHotspotControl\$Platform")
         val platform = Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { proxy, method, args ->

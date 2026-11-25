@@ -1,6 +1,3 @@
-//! Buffered music owns both queued and not-yet-audible packets. Android serializes output
-//! callbacks; no core mutex is held while calling the platform (callbacks can pause/close).
-
 use crate::media::audio::queue::AudioPacket;
 use crate::media::packet::PacketHandle;
 use std::collections::VecDeque;
@@ -172,7 +169,6 @@ pub struct ControlSnapshot {
     pub stop: bool,
 }
 
-/// A control operation sampled at the host boundary. NTP is unsigned 32.32 time in i128.
 pub enum Control {
     Anchor,
     SetRate {
@@ -186,9 +182,6 @@ pub enum Control {
     Feedback,
 }
 
-/// A separately retained packet for synchronous delivery outside the owner's lock.
-/// The caller releases `packet` once, even when publication fails or a callback invalidates
-/// `generation`. Only a successful current-generation callback may commit the feed.
 pub struct FeedPlan {
     pub packet: PacketHandle,
     pub sample: u32,
@@ -256,7 +249,6 @@ impl BufferedAudio {
                 >= (self.sample_rate * 120 / SAMPLES_PER_FRAME) as usize
     }
 
-    /// Delay after an accepted frame; the first fifteen seconds still fill at TCP speed.
     pub fn push(&mut self, packet: AudioPacket) -> i64 {
         self.bytes += packet.size();
         self.queue.push_back(packet);
@@ -311,7 +303,6 @@ impl BufferedAudio {
         Some(result)
     }
 
-    /// The platform may reenter SETRATE/FLUSH/close from its start callback.
     pub fn commit(&mut self, generation: i64) -> bool {
         if self.closed || self.rate == 0 || self.generation != generation {
             return false;

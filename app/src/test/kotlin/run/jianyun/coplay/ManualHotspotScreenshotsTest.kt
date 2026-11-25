@@ -31,7 +31,6 @@ class ManualHotspotScreenshotsTest {
             override fun request(enabled: Boolean, cancelled: () -> Boolean): ManualHotspotControl.Result = error("Screenshot must never write")
             override fun execute(block: () -> Unit) = error("Screenshot must never queue work")
         }
-        // Use the same app widgets as the production Connection card, not platform test substitutes.
         val controls = ManualHotspotControls(activity, { false }, {}, {}, backend,
             labelFactory = { activity.label(it, 15, 0xffdddddd.toInt(), false, false) },
             buttonFactory = { title, click -> activity.button(title, false, click) })

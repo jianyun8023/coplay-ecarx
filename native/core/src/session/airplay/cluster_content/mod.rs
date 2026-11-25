@@ -1,5 +1,3 @@
-//! Requested and delivered cluster content, independent of platform route identities and I/O.
-
 pub type Url = Vec<u16>;
 
 #[derive(Clone, Debug, PartialEq)]

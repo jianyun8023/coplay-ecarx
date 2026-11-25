@@ -1,5 +1,3 @@
-//! Wi-Fi Direct channel planning and bounded retries; Kotlin executes SDK calls and guards.
-
 const FIVE_CHANNELS: [i32; 9] = [36, 40, 44, 48, 149, 153, 157, 161, 165];
 const FIVE_FREQUENCIES: [i32; 9] = [5180, 5200, 5220, 5240, 5745, 5765, 5785, 5805, 5825];
 type RawRequest = (i32, i32);
@@ -96,7 +94,6 @@ pub(crate) fn plan(
     if aligned_5 {
         push_channel(&mut result, (0, station));
     }
-    // Preserve the tested shared-radio order: avoid hopping beside a 5 GHz station.
     let fallback: &[i32] = if aligned_24 || station_on_five {
         &[2437, 2412, 2462, 5180, 5745]
     } else {
@@ -125,7 +122,6 @@ fn current(owner: &[i32]) -> Option<RawRequest> {
     Some((*owner.get(at)?, *owner.get(at + 1)?))
 }
 
-// 0 preserves the platform failure, 1 adds the selected-channel context, 2 executes the guard/retry.
 #[cfg(test)]
 fn rejected(owner: &mut [i32], busy: bool, terminal: bool) -> i32 {
     if terminal {

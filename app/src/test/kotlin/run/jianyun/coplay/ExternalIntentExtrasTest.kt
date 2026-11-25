@@ -26,7 +26,6 @@ import org.robolectric.annotation.LooperMode
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.shadows.ShadowChoreographer
 
-/** CoPlayActivity is exported, so any app can send it extras. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -54,7 +53,6 @@ class ExternalIntentExtrasTest {
         ShadowChoreographer.setPaused(true)
         val controller = Robolectric.buildActivity(CoPlayActivity::class.java, intent).create()
         controllers += controller
-        // Source-only test builds have no authentication assets.
         ReflectionHelpers.setField(controller.get(), "setupError", null)
         controller.start().resume()
         shadowOf(Looper.getMainLooper()).idle()
@@ -149,11 +147,9 @@ class ExternalIntentExtrasTest {
         return launches.single()
     }
 
-    /** A cold start runs onCreate with the launch intent, the usual case for the real wake. */
     private fun coldStart(intent: Intent): CoPlayActivity {
         val controller = Robolectric.buildActivity(CoPlayActivity::class.java, intent)
         controllers += controller
-        // Source-only test builds have no authentication assets; a remote target skips loading them.
         AirPlayPersistence.saveMfiTarget(app, MfiTarget.REMOTE)
         controller.create()
         return controller.get()

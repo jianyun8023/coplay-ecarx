@@ -6,8 +6,6 @@ import run.jianyun.coplay.media.PlaybackMetadataCore
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Single-worker, coalescing owner state. Binder timeouts do not imply remote cancellation.
- * No second worker or backend is ever started while an operation remains uncertain. */
 internal class MediaCenterSessionEngine(
     private val worker: Executor,
     private val factory: (Any, () -> Boolean) -> MediaCenterTransport,
@@ -26,7 +24,6 @@ internal class MediaCenterSessionEngine(
     @Volatile private var operation = "NONE"
     private val scheduled = AtomicBoolean(false)
     private val dirty = AtomicBoolean(false)
-    // The fields below belong exclusively to the single worker.
     @Volatile private var transport: MediaCenterTransport? = null
     private var currentOwner: Any? = null
     private var failedOwner: Any? = null
@@ -43,7 +40,6 @@ internal class MediaCenterSessionEngine(
         if (changed) queue()
     }
     fun snapshot(): Status = status
-    /** A stopped owner may still have queued IPC or a late registration token. */
     fun cleanForOtherBackend(): Boolean = desired == null && !scheduled.get() && !dirty.get() &&
         transport == null && registeredOwner == null && operationAt == 0L && !status.uncertain
     fun canSelect(owner: Any): Boolean = ownsCallbacks(owner) && operation == "NONE"
@@ -53,7 +49,6 @@ internal class MediaCenterSessionEngine(
         it.owner === owner && runCatching(it.valid).getOrDefault(false)
     } == true && !status.uncertain && transport?.connected == true
 
-    /** Called by one process-wide timer, not by creating a new timer per frame or session. */
     fun tick() {
         synchronized(operationLock) {
             val at = operationAt
@@ -71,7 +66,6 @@ internal class MediaCenterSessionEngine(
         if (!scheduled.compareAndSet(false, true)) return
         worker.execute {
             try {
-                // At most the latest snapshot is queued, even when Binder blocks indefinitely.
                 while (dirty.getAndSet(false)) reconcile()
             } finally {
                 scheduled.set(false)
@@ -118,7 +112,6 @@ internal class MediaCenterSessionEngine(
                     cleanup(); return
                 }
                 registeredOwner = owner
-                // A late token is still cleaned against the original transport, never discarded.
                 if (desired?.owner !== owner || !usable(desired) || status.uncertain) { cleanup(); return }
                 status = Status("REGISTERED", "NONE", true, false, false, artworkSupported = transport!!.artworkSupported)
             } catch (error: Exception) {
@@ -179,7 +172,7 @@ internal class MediaCenterSessionEngine(
         try {
             if (hadToken) {
                 phase("CLEARING")
-                try { original.clear() } catch (_: Exception) { /* Still attempt the mandatory unregister. */ } catch (_: LinkageError) { }
+                try { original.clear() } catch (_: Exception) {  } catch (_: LinkageError) { }
                 phase("UNREGISTERING")
                 cleaned = original.unregister()
             }

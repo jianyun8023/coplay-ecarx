@@ -5,18 +5,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * What the wheel key service saw and did with it, for the diagnostic report. The service wrote only to
- * logcat, so a head unit without adb could not show whether a wheel key reaches Android at all (#662).
- * The media keys that reach CoPlay's media session, and its audio focus changes, are noted here too:
- * without them a report could not tell a key the head unit kept from one the iPhone ignored (#610).
- *
- * Kept in memory since the app process started: storage on a key press would delay the head unit's own
- * key handling. A press is one entry; a held key's repeats and its release add nothing.
- *
- * The service is handed every hardware key, a connected keyboard's too. A key that writes text is counted
- * and never listed, and no input device name is kept.
- */
 internal object WheelKeyLog {
     internal const val ENTRIES = 40
 
@@ -35,11 +23,9 @@ internal object WheelKeyLog {
         boundAtMillis = nowMillis
     }
 
-    /** A line the service also writes to logcat. */
     @Synchronized
     fun note(message: String, nowMillis: Long = System.currentTimeMillis()) = add(message, nowMillis)
 
-    /** [text] is a key that writes text; [detail] says which feature kept the key or why one did not. */
     @Synchronized
     fun press(code: Int, scan: Int, device: Int, kept: Boolean, detail: String?, text: Boolean,
         nowMillis: Long = System.currentTimeMillis()) {
@@ -53,7 +39,6 @@ internal object WheelKeyLog {
             (detail?.let { ": $it" } ?: ""), nowMillis)
     }
 
-    // Some head units send a held key as a new press every 100 ms; one entry counts them.
     private fun add(text: String, nowMillis: Long) {
         entries.lastOrNull()?.takeIf { it.text == text }?.let {
             it.times++
@@ -64,7 +49,6 @@ internal object WheelKeyLog {
         entries.addLast(Entry(nowMillis, text))
     }
 
-    /** [bound] is whether the service is running now. A key press waits only for the copy, not for the text. */
     fun report(bound: Boolean, nowMillis: Long = System.currentTimeMillis()): List<String> {
         val summary: String
         val seen: List<Entry>
@@ -86,7 +70,6 @@ internal object WheelKeyLog {
         }).mapNotNull(DiagnosticRedactor::redact)
     }
 
-    /** A keyboard's typing area: characters, and the keys that edit or modify them. */
     fun writesText(code: Int): Boolean =
         code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_POUND ||
             code in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_SYM ||

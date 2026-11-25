@@ -154,7 +154,6 @@ class NativePairSetupDeviceTest {
         val response = Tlv8Codec.decode(owner.handle(message(1) + byteArrayOf(6, 2, 7)))
         assertTrue(handle(owner) != 0L)
         assertArrayEquals(byteArrayOf(2), response[6])
-        // N<<16 is added to A to exercise the original uncapped minimum-width SRP padding.
         val offset = if (wide) PairSetupDeviceSrpClient.modulus.shiftLeft(16) else BigInteger.ZERO
         val exchange = PairSetupDeviceSrpClient(response[2]!!, response[3]!!, publicOffset = offset)
         assertArrayEquals(error(4), owner.handle(message(3, Tlv8Item(3, exchange.publicA), Tlv8Item(4, ByteArray(64)))))

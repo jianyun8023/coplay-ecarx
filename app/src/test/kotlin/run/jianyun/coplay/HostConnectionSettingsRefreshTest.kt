@@ -15,11 +15,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.Implementation
 
-/**
- * The connection settings screen lives in [CoPlayActivity] and comes back to the projection screen
- * with FLAG_ACTIVITY_REORDER_TO_FRONT, so the projection screen is resumed, not recreated.
- * Settings saved while it was in the background must reach the next handshake.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE, shadows = [HostConnectionSettingsRefreshTest.Bootstrap::class])
 class HostConnectionSettingsRefreshTest {
@@ -36,7 +31,6 @@ class HostConnectionSettingsRefreshTest {
         val host = Robolectric.buildActivity(CarPlayHostActivity::class.java).setup()
         assertEquals(WirelessHotspotMode.MANUAL, runtimeConfig(host.get()).wirelessHotspotMode)
 
-        // The user switches to a car hotspot with another name while the projection screen lives on.
         AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.WIFI_P2P)
         AirPlayPersistence.saveManualHotspotSsid(app, "New car")
         AirPlayPersistence.saveWifiP2pPreferredChannel(app, 149)
@@ -51,7 +45,6 @@ class HostConnectionSettingsRefreshTest {
 
     private fun runtimeConfig(host: CarPlayHostActivity): CarPlayRuntimeConfig = HostStartupTestAccess.runtime(host)
 
-    /** The projection screen must start without the private MFi identity used by real cars. */
     @Implements(CoPlayBootstrap::class, isInAndroidSdk = false)
     internal class Bootstrap {
         @Implementation fun ensure(context: Context) = Unit

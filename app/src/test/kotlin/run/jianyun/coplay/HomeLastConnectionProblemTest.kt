@@ -34,7 +34,6 @@ class HomeLastConnectionProblemTest {
 
     @Before fun setUp() {
         previouslyPaused = ShadowChoreographer.isPaused()
-        // Prevent setup()'s implicit main-looper drain from chasing rendered frames.
         ShadowChoreographer.setPaused(true)
         clearSettings()
         CarPlayBackgroundSession.clear()

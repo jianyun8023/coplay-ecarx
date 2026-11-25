@@ -9,7 +9,6 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.view.TextureView
 
-/** Pixel adjustments for CarPlay video textures, not Android or OEM UI. */
 internal object CarPlayPicture {
     const val BRIGHTNESS = "brightness"
     const val CONTRAST = "contrast"
@@ -19,7 +18,6 @@ internal object CarPlayPicture {
     private val previewListeners = mutableSetOf<() -> Unit>()
     private var originalPreview = false
 
-    /** Transient A/B comparison; never written to preferences or left on after panel closure. */
     fun showOriginal(show: Boolean) {
         originalPreview = show
         previewListeners.toList().forEach { it() }
@@ -49,7 +47,6 @@ internal object CarPlayPicture {
         context.getSharedPreferences(PreferenceFiles.SETTINGS, Context.MODE_PRIVATE)
 
     fun reset(prefs: SharedPreferences) {
-        // clear() does not notify listeners on Android 10. Explicit values update live views.
         val editor = prefs.edit()
         keys.forEach { editor.putInt(it, defaultValue(it)) }
         editor.apply()

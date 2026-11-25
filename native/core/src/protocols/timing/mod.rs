@@ -1,7 +1,3 @@
-//! CarPlay timing packets and the complete NtpClock sample/offset owner.
-//! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b timing.rs/timing_sync.rs;
-//! ported from our Kotlin contract: signed NTP values, Long wrapping and Java rounding stay intact.
-
 pub const PACKET_BYTES: usize = 32;
 const TWO32: f64 = 4_294_967_296.0;
 
@@ -16,7 +12,6 @@ pub struct TimingClock {
     synced: bool,
 }
 
-/// Platform-neutral filter state; adapters serialize floating-point bits and signed NTP values.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TimingSnapshot {
     pub offset_ns: i64,
@@ -81,7 +76,6 @@ impl TimingClock {
             return;
         }
         self.pending = None;
-        // Kotlin combines exact BigInteger differences before converting once to Double.
         let offset = ((t2 - t1) + (t3 - t4)) as f64 * 0.5 / TWO32;
         let rtt = ((t4 - t1) - (t3 - t2)) as f64 / TWO32;
         if rtt < 0.0 {

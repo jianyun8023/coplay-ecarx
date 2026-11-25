@@ -26,7 +26,6 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
-        <!-- Header Bar -->
         <FrameLayout
             android:id="@+id/pictureHeaderIconPod"
             android:layout_width="38dp"
@@ -123,7 +122,6 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/pictureHintText" />
 
-        <!-- Scrollable 4-Parameter Sliders (fits all 4 rows cleanly without scrolling on 1080p) -->
         <ScrollView
             android:id="@+id/pictureSlidersScroll"
             android:layout_width="0dp"
@@ -149,7 +147,6 @@
                 android:orientation="vertical" />
         </ScrollView>
 
-        <!-- Recessed Glass A/B Comparison Row -->
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/pictureOriginalRow"
             android:layout_width="0dp"
@@ -213,7 +210,6 @@
                 app:layout_constraintTop_toTopOf="parent" />
         </androidx.constraintlayout.widget.ConstraintLayout>
 
-        <!-- Bottom Action Bar -->
         <LinearLayout
             android:id="@+id/pictureActionsRow"
             android:layout_width="0dp"

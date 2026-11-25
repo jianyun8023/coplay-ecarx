@@ -3,7 +3,6 @@ package run.jianyun.coplay.mfi
 import run.jianyun.coplay.transport.I2cTransport
 import run.jianyun.coplay.transport.I2cTransportException
 
-/** Transport-independent MFi presence check for the documented address candidates. */
 class MfiSelfCheck(
     private val transport: I2cTransport,
 ) {

@@ -1,4 +1,3 @@
-//! Host JVM bindings for the protocol regression tests.
 use carplay_core::transport::ncm::{
     ethernet_frame, fix_neighbor_advertisement, ipv6_payload, ipv6_payload_with_empty,
     multicast_mac, ntb16_build, ntb16_parse_origin, ConnectionAttempt, Traffic, TrafficCounters,

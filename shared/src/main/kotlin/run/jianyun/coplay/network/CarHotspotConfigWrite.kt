@@ -7,7 +7,6 @@ import android.os.Build
 import run.jianyun.coplay.orchestration.ManualHotspotBand
 import run.jianyun.coplay.orchestration.ManualHotspotSecurity
 
-/** Credentials for an explicit car-hotspot write; connection settings change only after verification. */
 data class HotspotCredentials(
     val ssid: String,
     val passphrase: String,
@@ -15,7 +14,6 @@ data class HotspotCredentials(
     val band: ManualHotspotBand = ManualHotspotBand.AUTO,
 )
 
-/** Writes and verifies the Android 9 vehicle hotspot configuration in the app. */
 object CarHotspotConfigWrite {
     enum class Result(val diagnostic: String) {
         WRITTEN("car hotspot configuration written"),
@@ -25,7 +23,6 @@ object CarHotspotConfigWrite {
         OPEN_REJECTED("an open hotspot does not overwrite the car's password"),
     }
 
-    /** The result of a write plus the SSID that is actually saved, which the car may have kept. */
     data class WriteOutcome(val result: Result, val ssid: String? = null)
 
     fun supported(sdk: Int = Build.VERSION.SDK_INT): Boolean =
@@ -56,7 +53,6 @@ object CarHotspotConfigWrite {
         return writeWithApp(context, credentials, sdk, log)
     }
 
-    /** Android 7.1 stores raw (unquoted) SSID and passphrase, like the framework's own default AP configuration. */
     internal fun writeApp(
         credentials: HotspotCredentials,
         newConfig: () -> WifiConfiguration,
@@ -79,14 +75,11 @@ object CarHotspotConfigWrite {
             }
             val effective = if (sdk != 28 && current?.SSID?.isNotBlank() == true) credentials.copy(ssid = current.SSID) else credentials
             val config = if (sdk == 28) WifiConfiguration(current!!).apply {
-                // The verified API-28 path changes credentials only; keep the car's radio/security settings.
                 SSID = credentials.ssid
                 preSharedKey = credentials.passphrase
             } else newConfig().apply {
                 applyTo(this, effective)
                 if (current != null) {
-                    // The car keeps everything else about its saved configuration: hidden SSID and band/channel
-                    // unless a 5 GHz move was asked for.
                     hiddenSSID = current.hiddenSSID
                     val type = WifiConfiguration::class.java
                     val currentBand = current.javaClass.getField("apBand").getInt(current)
@@ -139,7 +132,6 @@ object CarHotspotConfigWrite {
             log = log, sdk = sdk)
     }
 
-    /** True when the saved configuration is not open, so an open write would strip its password. */
     internal fun isSecured(config: WifiConfiguration?): Boolean {
         if (config == null) return false
         if (config.allowedKeyManagement.get(WifiConfiguration.KeyMgmt.NONE)) return false
@@ -153,7 +145,6 @@ object CarHotspotConfigWrite {
             config.preSharedKey = credentials.passphrase
         }
         if (credentials.band == ManualHotspotBand.GHZ_5) {
-            // apBand was removed from the public SDK in API 27 but exists on 7.1.
             val type = WifiConfiguration::class.java
             config.javaClass.getField("apBand").set(config, type.getField("AP_BAND_5GHZ").getInt(null))
         }

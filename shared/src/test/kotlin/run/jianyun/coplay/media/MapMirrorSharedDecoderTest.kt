@@ -22,7 +22,6 @@ import org.robolectric.shadows.ShadowMediaCodec
 import java.nio.ByteBuffer
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** The dashboard map and its copies (centre card, launchers) come from one hardware decoder. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, shadows = [MapMirrorSharedDecoderTest.TrackedCodec::class])
 class MapMirrorSharedDecoderTest {
@@ -93,7 +92,6 @@ class MapMirrorSharedDecoderTest {
         assertNull(fanout.shownOn)
         assertEquals(1, TrackedCodec.live.get())
 
-        // The dashboard appearing later only becomes another target.
         val dashboard = surface()
         sink.setSurface(MAP, dashboard)
         frame()
@@ -190,7 +188,6 @@ class FanoutStatsTest {
     @Test fun oneLinePerWindowWithRateDrawTimeAndCpuShare() {
         val stats = FanoutStats(intervalNanos = 10 * second)
         var line: String? = null
-        // 30 fps: frame k starts at k/30 s and takes 2 ms on the wall (the last one 8 ms) and 1 ms of CPU.
         for (k in 0..300) {
             val wall = if (k == 300) 8_000_000L else 2_000_000L
             line = stats.onFrame(k * second / 30 + wall, wall, 1_000_000L, targets = 3) ?: line

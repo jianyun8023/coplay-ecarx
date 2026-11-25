@@ -7,7 +7,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** duckAudio and unduckAudio mark each navigation prompt (#946); they reach the sink as one duck state. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class AudioDuckCommandTest {
@@ -61,7 +60,6 @@ class AudioDuckCommandTest {
         val first = session(engine)
         val current = session(engine)
         try {
-            // B takes over while A's prompt is still open; A's late unduck must not release B's.
             command(first, "duckAudio")
             command(current, "duckAudio")
             command(first, "unduckAudio")

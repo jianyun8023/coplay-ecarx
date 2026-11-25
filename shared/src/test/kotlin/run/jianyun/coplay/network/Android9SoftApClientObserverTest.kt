@@ -70,14 +70,12 @@ class Android9SoftApClientObserverTest {
             registrar, dispatch = { it() }, log = transitions::add, onApLost = { lost++ },
         )
         observer.start()
-        // A hotspot that was never up is no loss: the start path reports that itself.
         registrar.state(11)
         assertEquals(0, lost)
         registrar.state(12)
         registrar.state(13)
         registrar.state(13)
         assertEquals(0, lost)
-        // The car's Wi-Fi client coming on stops the AP (car test 2026-11-07).
         registrar.state(10)
         assertEquals(1, lost)
         registrar.state(11)

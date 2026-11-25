@@ -1,7 +1,3 @@
-//! The audio renderer's platform-output buffer accounting (Kotlin's old `AudioBufferProgress`):
-//! it tracks the unsigned AudioTrack/AAudio head across wrap without flushing queued sound, and
-//! decides the music rebuffer. Kotlin still performs the writes and owns the platform output.
-
 pub fn duck_output_may_notify(
     ducked: bool,
     session_closing: bool,
@@ -11,7 +7,6 @@ pub fn duck_output_may_notify(
     ducked || released_current || (!session_closing && !owner_present)
 }
 
-/// The device may grant a smaller track than requested; the start level must stay inside it.
 pub fn start_bytes_for(
     planned_start_bytes: i32,
     actual_capacity_bytes: i32,
@@ -58,7 +53,6 @@ impl AudioBufferProgress {
         }
     }
 
-    /// A freshly built output starts from zero without releasing the native owner.
     pub fn reset(&mut self) {
         self.written_bytes = 0;
         self.played_frames = 0;
@@ -102,7 +96,6 @@ impl AudioBufferProgress {
         self.prebuffer_bytes >= self.start_bytes
     }
 
-    /// Applied only after the platform play/pause action succeeds.
     pub fn playback(&mut self, playing: bool) {
         self.playing = playing;
     }
@@ -137,7 +130,6 @@ impl AudioBufferProgress {
         now.wrapping_sub(self.last_write_ns) >= wait
     }
 
-    /// Bytes written but not yet played. `raw_head` is the platform's unsigned 32-bit position.
     pub fn queued_bytes(&mut self, raw_head: i32) -> i64 {
         let head = raw_head as u32 as i64;
         self.played_frames += (head - self.last_head) & 0xffff_ffff;
@@ -232,8 +224,6 @@ pub fn navigation_route(follows: bool, configured: i32, ducking: bool) -> i32 {
     }
 }
 
-// ---- Audio focus policy ----
-// The platform persists snapshots and reports actual grant/listener facts; plans do not grant focus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FocusChannel {
     #[default]
@@ -241,7 +231,6 @@ pub enum FocusChannel {
     Media,
     Phone,
     Assistant,
-    /// An unrecognized channel restored by the platform; it cannot acquire focus.
     Other(i32),
 }
 
@@ -254,8 +243,6 @@ pub enum FocusIntent {
     MayDuck,
 }
 
-/// Per-channel output counts, the channel of the request Kotlin still holds (0 none), the reported
-/// grant fact and the media gain level. This is the business view of the six-word JNI token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FocusSnapshot {
     pub media: i32,
@@ -266,7 +253,6 @@ pub struct FocusSnapshot {
     pub media_gain: MediaGain,
 }
 
-/// Gain levels returned to the platform: full volume, duck to 0.2 or mute.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MediaGain {
     #[default]
@@ -276,7 +262,6 @@ pub enum MediaGain {
 }
 
 impl FocusSnapshot {
-    /// Phone outranks assistant outranks media.
     fn primary_channel(&self) -> FocusChannel {
         if self.phone > 0 {
             FocusChannel::Phone
@@ -288,7 +273,6 @@ impl FocusSnapshot {
             FocusChannel::None
         }
     }
-    /// CarPlay music holds granted focus now, so the car's audio controller already plays Android.
     pub fn holds_media(&self) -> bool {
         self.held_channel == FocusChannel::Media && self.granted
     }
@@ -300,7 +284,6 @@ impl FocusSnapshot {
             _ => None,
         }
     }
-    /// A rejected request silences every channel; an ordinary duck lowers only media.
     fn media_target(&self) -> MediaGain {
         if self.granted {
             self.media_gain
@@ -317,7 +300,6 @@ impl FocusSnapshot {
     }
 }
 
-/// One reported focus fact. The numeric codes exist only at the JNI boundary.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FocusEvent {
     Acquire,
@@ -330,7 +312,6 @@ pub enum FocusEvent {
     Close,
 }
 
-/// Outputs a plan's gains apply to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FocusScope {
     #[default]
@@ -339,7 +320,6 @@ pub enum FocusScope {
     AllOutputs,
 }
 
-/// One platform action plan. A new request's gains arrive with the reported result, never the plan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FocusDecision {
     pub abandon: bool,
@@ -351,8 +331,6 @@ pub struct FocusDecision {
     pub scope: FocusScope,
 }
 
-/// The focus policy itself, expressed over named state, events and actions. A new request's gains
-/// arrive with the reported result, never with the plan.
 pub fn focus_step(
     state: &mut FocusSnapshot,
     event: FocusEvent,
@@ -383,7 +361,6 @@ pub fn focus_step(
                 state.granted = true;
                 state.media_gain = MediaGain::Full;
             } else if state.held_channel == primary && state.granted {
-                // The held request already covers the primary channel; a new output only joins it.
                 if event == FocusEvent::Acquire {
                     decision.media_gain = state.media_target();
                     decision.other_gain = state.other_target();
@@ -411,7 +388,6 @@ pub fn focus_step(
                     state.media_gain = MediaGain::Full;
                 }
             }
-            // Kotlin skips only successfully applied gains; unchanged targets may need a retry.
             decision.media_gain = state.media_target();
             decision.other_gain = state.other_target();
             decision.scope = FocusScope::AllOutputs;
@@ -445,7 +421,6 @@ pub fn focus_step(
     decision
 }
 
-/// Persisted navigation prompt facts. No platform request or runnable is retained here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PromptSnapshot {
     pub ducked: bool,

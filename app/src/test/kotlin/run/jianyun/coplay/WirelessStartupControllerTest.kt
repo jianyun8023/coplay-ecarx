@@ -125,9 +125,7 @@ class WirelessStartupControllerTest {
         doAnswer { socketClosed.countDown(); null }.`when`(socket).close()
         ReflectionHelpers.setField(old, "bluetoothSocket", socket)
         val executor = ReflectionHelpers.getField<java.util.concurrent.ExecutorService>(controller, "executor")
-        // Model the old control loop waiting for its socket to close.
         executor.execute { socketClosed.await(5, TimeUnit.SECONDS) }
-        // Hold the next bring-up before it can open real radios.
         executor.execute {
             workerReleased.countDown()
             release.await(5, TimeUnit.SECONDS)
@@ -198,7 +196,6 @@ class WirelessStartupControllerTest {
                 "closeWirelessStack must not wait for a slow Bonjour close",
                 closeReturned.await(1, TimeUnit.SECONDS),
             )
-            // The controller drops the stale instance synchronously, before a new session can adopt one.
             assertNull(ReflectionHelpers.getField<Any?>(controller.wirelessRunForTest(), "bonjour"))
             controller.replaceWirelessRunForTest()
             val newBonjour = mock(CarPlayBonjour::class.java)
@@ -325,8 +322,6 @@ class WirelessStartupControllerTest {
 
     private fun selectionFailure(chosenIphone: String?, vararg bonded: Pair<String, String>): Throwable {
         val adapter = RuntimeEnvironment.getApplication().getSystemService(BluetoothManager::class.java).adapter
-        // No profile service answers in a test, so each profile query would wait out its timeout.
-        // Setting any proxy, even null, makes Robolectric's getProfileProxy return false for every profile left unset.
         shadowOf(adapter).setProfileProxy(BluetoothProfile.HEADSET, null)
         shadowOf(adapter).setBondedDevices(bonded.mapTo(mutableSetOf()) { (name, address) ->
             adapter.getRemoteDevice(address).also { shadowOf(it).setName(name) }

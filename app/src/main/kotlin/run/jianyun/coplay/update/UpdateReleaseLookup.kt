@@ -3,7 +3,6 @@ package run.jianyun.coplay.update
 import java.net.URL
 import java.net.URLConnection
 
-/** What a check found, and the route that answered, so downloads try it first. */
 internal data class UpdateLookup(val release: UpdateRelease?, val route: String)
 
 internal object UpdateReleaseLookup {
@@ -21,7 +20,6 @@ internal object UpdateReleaseLookup {
         return UpdateLookup(release, route)
     }
 
-    /** The release of the installed build, read from its own tag, so its notes stay readable after the upgrade. */
     fun installed(
         installedBuild: Long,
         userAgent: String,

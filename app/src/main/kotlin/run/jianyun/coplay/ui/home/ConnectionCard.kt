@@ -18,16 +18,6 @@ import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 
-/**
- * Hero connection card: the one element the driver must read in a glance.
- *
- * Layout follows the design kit's 7.2: transport + MFi identity, unmistakable status line,
- * current device, context hint, actionable banners, then the primary/secondary actions and the
- * device / link rows pinned to the bottom so a status refresh never moves them.
- *
- * Built in Kotlin (no XML, no ViewBinding). Every child the binder touches is a public property,
- * and each one keeps the stable id from `res/values/ids.xml` so tests and viewers still find it.
- */
 internal class ConnectionCard(
     baseContext: Context,
     private val palette: CoPlayPalette,
@@ -77,7 +67,6 @@ internal class ConnectionCard(
         if (!compact) introduction.background = CoPlayArtwork.connectionIllustration(context, palette, carWidthFraction)
         addView(introduction, LinearLayout.LayoutParams(-1, -2, 0.85f).apply { marginEnd = dp(CoPlayTokens.Material.side) - paddingRight })
 
-        // ---- Header: brand emblem, transport eyebrow, MFi identity ----
         val badgeSize = dp(if (compact) CoPlayTokens.Touch.minimum else CoPlayTokens.Size.brandBadge)
         homeStatusIcon = ImageView(context).apply {
             id = R.id.homeBrandBadge
@@ -131,7 +120,6 @@ internal class ConnectionCard(
         }
         introduction.addView(headerRow, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        // ---- Status: kit's "● 已连接" line ----
         homeStatusDot = HomeKit.statusDot(context, palette.success, CoPlayTokens.Size.statusDot).apply { id = R.id.homeStatusDot }
         homeStatusBadgeText = HomeKit.label(context, "", CoPlayTokens.Type.status, palette.success, medium = true).apply {
             id = R.id.homeStatusBadgeText
@@ -154,7 +142,6 @@ internal class ConnectionCard(
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = dp(CoPlayTokens.Space.gapHairline) })
 
-        // ---- Current device (kit 7.2: phone + name + MFi chip, above the description) ----
         homeDeviceSummary = HomeKit.label(
             context,
             context.getString(R.string.home_device_unselected),
@@ -175,7 +162,6 @@ internal class ConnectionCard(
         }
         introduction.addView(deviceRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
-        // ---- Context hint ----
         homeConnectionHint = HomeKit.label(context, "", 18f, palette.secondaryText, maxLines = 2).apply {
             id = R.id.homeConnectionHint
             setLineSpacing(dp(2).toFloat(), 1f)
@@ -200,14 +186,12 @@ internal class ConnectionCard(
             addView(hints, LinearLayout.LayoutParams(0, -2, 1f))
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CoPlayTokens.Space.cardPaddingV) })
 
-        // ---- Actionable banners ----
         heroBannersContainer = HomeKit.column(context).apply {
             id = R.id.heroBannersContainer
             visibility = GONE
         }
         addView(heroBannersContainer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
-        // ---- Primary action with the kit's trailing chevron (token-built button) ----
         homePrimaryButton = ActionButton(context, palette, ActionButton.Kind.PRIMARY).apply {
             id = R.id.homePrimaryButton
             bind(context.getString(R.string.connect_phone), R.drawable.ic_cp_brand)
@@ -235,7 +219,6 @@ internal class ConnectionCard(
             },
         )
 
-        // ---- Secondary actions ----
         homeUsbButton = ActionButton(context, palette, ActionButton.Kind.SECONDARY).apply {
             id = R.id.homeUsbButton
             bind(context.getString(R.string.connect_with_usb), R.drawable.ic_cp_usb)
@@ -255,7 +238,6 @@ internal class ConnectionCard(
         }
         addView(secondaryRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
-        // ---- Bottom anchor: device + link rows ----
         heroBottomSpacer = View(context).apply {
             id = R.id.heroBottomSpacer
             minimumHeight = dp(16)

@@ -3,9 +3,6 @@ plugins {
     id("org.jetbrains.kotlinx.kover")
 }
 
-// Optional local-only inputs. An environment variable wins; otherwise a git-ignored `.env` at the
-// repository root supplies the same names for local signing and MFi identity builds. CI has neither,
-// so ordinary source builds still contain no keys and no accessory identity.
 val dotEnv: Map<String, String> = rootProject.file(".env").takeIf { it.isFile }?.let { env ->
     env.readLines().mapNotNull { raw ->
         val line = raw.trim()
@@ -25,7 +22,6 @@ fun localInput(name: String): String? =
 val localAuthenticationAssets = localInput("COPLAY_AUTH_ASSETS_DIR")
     ?.let { file(it.replaceFirst("~", System.getProperty("user.home"))).canonicalFile }
 
-// Default ships ARM64 only; request others with -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64.
 val coplayAbis: List<String> = (providers.gradleProperty("coplayAbis").orNull ?: "arm64-v8a")
     .split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
@@ -43,7 +39,6 @@ android {
         applicationId = "run.jianyun.coplay"
         minSdk = 28
         targetSdk = 37
-        // CoPlay has its own release sequence.
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "run.jianyun.coplay.BluetoothMediaProbeInstrumentation"
@@ -51,9 +46,6 @@ android {
 
     localAuthenticationAssets?.let { sourceSets.getByName("main").assets.srcDir(it) }
 
-    // Default ships a single ARM64 APK. ARMv7 (fallback) and x86_64 (emulator) are opt-in via
-    // -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64; each split APK carries exactly one native
-    // ABI, so the in-app updater selects the package that matches the device's own ABI.
     splits {
         abi {
             isEnable = true
@@ -94,15 +86,10 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        // The UI suite covers several SDKs and locale-specific resource sandboxes. With Material 3
-        // resources loaded across multiple Robolectric SDK sandboxes, 4g gives a single warm test
-        // JVM ample headroom without paying repeated Robolectric sandbox startup penalties.
         unitTests.all {
             it.maxHeapSize = "4g"
         }
     }
-    // Baseline existing lint findings (vendor/RestrictedApi/UseKtx/SetTextI18n legacy) so CI
-    // gates only NEW regressions. Regenerate with `./gradlew :app:updateLintBaseline`.
     lint {
         baseline = file("lint-baseline.xml")
     }
@@ -112,7 +99,6 @@ android {
     }
 }
 
-// APKs are named CoPlay-v<versionCode>-<buildType>.apk, the name the GitHub Release carries.
 base.archivesName = "CoPlay-v${android.defaultConfig.versionCode}"
 
 dependencies {
@@ -144,13 +130,11 @@ abstract class MockitoAgentProvider : CommandLineArgumentProvider {
 }
 
 tasks.withType<Test>().configureEach {
-    // Load instrumentation at startup; inline mocks must not rely on dynamic JVM attachment.
     jvmArgumentProviders.add(objects.newInstance<MockitoAgentProvider>().apply {
         agentJar.from(mockitoAgent)
     })
 }
 
-// No implicit import. Only the two explicitly selected local runtime assets are allowed.
 val credentialAssets = files(android.sourceSets.flatMap { source ->
     source.assets.directories.map { directory ->
         fileTree(directory) {
@@ -175,7 +159,6 @@ val rejectBundledCredentials by tasks.registering {
 }
 tasks.named("preBuild") { dependsOn(rejectBundledCredentials) }
 
-// Car-test packages must be standalone. Keep ordinary source/CI builds identity-free.
 val verifyStandaloneAuthentication by tasks.registering {
     group = "verification"
     description = "Require the explicit runtime authentication input for a standalone car-test APK."

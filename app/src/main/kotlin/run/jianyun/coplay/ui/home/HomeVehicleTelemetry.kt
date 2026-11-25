@@ -23,11 +23,6 @@ import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/**
- * Read-only background reader for ECARX 753 vehicle basics displayed in the Home 2x2 card.
- * Never touches AdaptAPI or Android CarService on the main thread, and never fabricates values:
- * unavailable or out-of-range readings surface cleanly as "--".
- */
 internal class HomeVehicleTelemetry(
     context: Context,
     private val onSnapshot: (Snapshot) -> Unit,
@@ -113,7 +108,6 @@ internal class HomeVehicleTelemetry(
     fun start() {
         if (run != null) return
         if (!EcarxCapabilities.detect(appContext).identified) {
-            // Non-ECARX hosts and unit tests stay lightweight with local-only metrics.
             return
         }
         val active = Run(newWorker("coplay-home-vehicle"))
@@ -229,7 +223,6 @@ internal class HomeVehicleTelemetry(
                 SENSOR_TYPE_ENDURANCE_MILEAGE -> next.copy(rangeKm = parseNonNegativeFloat(raw))
                 SENSOR_TYPE_ODOMETER -> next.copy(odometerKm = parseNonNegativeFloat(raw))
                 SENSOR_TYPE_CAR_SPEED -> next.copy(speedKmh = parseSpeedKmh(raw))
-                // The vendor also returns zero when the underlying service-distance payload is missing.
                 TYPE_MAINTENANCE_MILEAGE -> next.copy(serviceDistanceKm = parseNonNegativeFloat(raw)?.takeIf { it > 0f && it <= 32_000f })
                 else -> next
             }
@@ -484,11 +477,9 @@ internal class HomeVehicleTelemetry(
             TYPE_MAINTENANCE_MILEAGE,
         )
 
-        /** AdaptAPI fuel level is reported in mL (e.g. 39400 -> 39.4 L). */
         internal fun parseFuelLiters(rawMl: Float?): Float? =
             parseNonNegativeFloat(rawMl)?.div(1000f)
 
-        /** AdaptAPI wheel speed is reported in m/s (0..125 m/s -> km/h). */
         internal fun parseSpeedKmh(rawMetersPerSec: Float?): Float? =
             parseNonNegativeFloat(rawMetersPerSec)?.times(3.6f)
 

@@ -1,6 +1,3 @@
-//! One wireless bootstrap run's retry budgets and its attempts. Tokens are values, not handles.
-//! Android supplies cause-chain type facts and executes validation, sockets, logging and sleeps.
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
     Connect,
@@ -337,7 +334,6 @@ impl Attempt {
     pub(crate) fn update(&mut self, event: i32, phase: i32) -> bool {
         match event {
             0 => self.valid = false,
-            // Iap2BootstrapPhase.RFCOMM_CONNECTED is the only Bluetooth-link stall.
             1 if self.valid => {
                 self.valid = false;
                 self.timed_out = true;

@@ -65,11 +65,9 @@ class LauncherIntentTest {
             .putBoolean("dim_navigation_enabled", false).commit()
         val prefs = app.getSharedPreferences("coplay_runtime", 0)
         prefs.edit().putBoolean("dim_presentation_release_pending", true).commit()
-        // Robolectric can reuse this singleton across activities; this case starts a new process.
         ReflectionHelpers.setStaticField(Class.forName("run.jianyun.coplay.hud.EcarxHudBridge"), "context", null)
         controller = Robolectric.buildActivity(CoPlayActivity::class.java,
             Intent().putExtra("page", "settings")).create()
-        // No vendor DIM implementation here: retain the release record until an interface is ready.
         assertTrue(prefs.getBoolean("dim_presentation_release_pending", false))
         assertFalse(CarPlayBackgroundSession.hasSession())
     }
@@ -207,7 +205,6 @@ class LauncherIntentTest {
         val saved = Bundle()
         controller!!.saveInstanceState(saved).destroy()
 
-        // A restored navigation stack takes precedence over a new launcher route.
         controller = Robolectric.buildActivity(CoPlayActivity::class.java,
             launcher().putExtra("page", "home")).create(saved)
         val restored = controller!!.get()
@@ -262,7 +259,6 @@ class LauncherIntentTest {
             CoPlayPreferences.saveDefaultConnectionMode(app, if (autoConnect) DefaultConnectionMode.LAST_USED else DefaultConnectionMode.HOME)
             val home = Robolectric.buildActivity(CoPlayActivity::class.java, bootLaunch()).create()
             val activity = home.get()
-            // Source-only test builds have no authentication assets; exercise the startup decision.
             ReflectionHelpers.setField(activity, "setupError", null)
             home.start().resume()
             shadowOf(Looper.getMainLooper()).idle()

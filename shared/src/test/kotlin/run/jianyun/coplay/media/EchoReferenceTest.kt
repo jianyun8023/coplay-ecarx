@@ -25,8 +25,6 @@ class EchoReferenceTest {
     }
 
     @Test fun readsTheSamplesThatWerePlayingAtTheRequestedTime() {
-        // 1 kHz: one sample per millisecond. Ten samples written, four still queued at t=0,
-        // so sample 6 is reaching the speaker at t=0 and sample 8 at t=2 ms.
         val reference = reference(sampleRate = 1_000)
         reference.append(pcm(*IntArray(10) { it * 100 }), 0, 20, 1, pendingFrames = 4, nowNs = 0)
         val out = ShortArray(3)
@@ -39,7 +37,6 @@ class EchoReferenceTest {
         reference.append(pcm(*IntArray(6) { (it + 1) * 10 }), 0, 12, 1, pendingFrames = 0, nowNs = 0)
         val out = ShortArray(8)
         assertTrue(reference.read(out, endNs = 2_000_000))
-        // Samples 0-5 written, only 2-5 kept; the window covers samples 0-7.
         assertArrayEquals(shortArrayOf(0, 0, 30, 40, 50, 60, 0, 0), out)
     }
 
@@ -58,12 +55,10 @@ class EchoReferenceTest {
         assertFalse(reference.read(ShortArray(2), endNs = 0))
     }
 
-    // 1 kHz, sample n holds value n, so a window's first value is the sample position it started at.
     private fun ramp(samples: Int = 1_000) = reference(sampleRate = 1_000).also {
         it.append(pcm(*IntArray(samples) { n -> n }), 0, samples * 2, 1, pendingFrames = samples.toLong(), nowNs = 0)
     }
 
-    /** Moves the speaker anchor without writing audio: [played] samples have reached the speaker at [nowMs]. */
     private fun EchoReference.anchor(played: Long, nowMs: Long, written: Long = 1_000) =
         append(ByteArray(0), 0, 0, 1, pendingFrames = written - played, nowNs = nowMs * 1_000_000)
 
@@ -73,7 +68,6 @@ class EchoReferenceTest {
         val jitter = intArrayOf(0, 3, -4, 2, -1, 4, -3, 1, -2, 0, 3, -4, 2, -1, 4, -3, 1, -2, 0, 3)
         val starts = jitter.mapIndexed { frame, error ->
             val endMs = 10L * (frame + 1)
-            // The true speaker position is endMs; the anchor reports it off by up to 4 ms.
             reference.anchor(played = endMs + error, nowMs = endMs)
             assertTrue(reference.read(out, endNs = endMs * 1_000_000))
             for (i in 1 until out.size) assertEquals(out[0] + i, out[i].toInt())
@@ -86,7 +80,6 @@ class EchoReferenceTest {
     @Test fun aSteadyOffsetIsCorrectedOnceTheEstimateSettles() {
         val reference = ramp()
         val out = ShortArray(10)
-        // The first estimate happens to be 4 ms early; every later one is exact.
         val starts = (0 until 12).map { frame ->
             val endMs = 100L + 10 * frame
             reference.anchor(played = endMs + if (frame == 0) -4 else 0, nowMs = endMs)
@@ -104,7 +97,6 @@ class EchoReferenceTest {
         val out = ShortArray(10)
         val starts = (0 until 30).map { frame ->
             val endMs = 10L * (frame + 1)
-            // From frame 15 on, playback is 50 ms behind (an underrun the cursor did not see).
             reference.anchor(played = endMs - if (frame >= 15) 50 else 0, nowMs = endMs)
             reference.read(out, endNs = endMs * 1_000_000)
             out[0].toInt()

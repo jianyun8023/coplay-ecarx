@@ -4,10 +4,6 @@ import run.jianyun.coplay.mfi.LocalMfiAuthenticationClient
 import java.io.File
 import java.io.InputStream
 
-/**
- * The local identity lives only in `noBackupFilesDir/offline-mfi`. Public APKs carry none, so an
- * upgrade keeps whatever a local build or an import put there.
- */
 internal object MfiIdentityStore {
     internal const val KEY_FILE = "identity.pk8"
     internal const val CERTIFICATE_FILE = "certificate.p7b"
@@ -19,7 +15,6 @@ internal object MfiIdentityStore {
 
     fun installed(root: File): Boolean = directory(root).isDirectory
 
-    /** Checks that the key signs for the certificate, then replaces the current identity in one rename. */
     fun install(root: File, key: ByteArray, certificate: ByteArray) {
         val staging = File(root, "offline-mfi-staging")
         val previous = File(root, "offline-mfi-previous")
@@ -46,7 +41,6 @@ internal object MfiIdentityStore {
         }
     }
 
-    /** The picker does not say which file is which, and names can be lost, so try both orders. */
     fun import(root: File, first: ByteArray, second: ByteArray) {
         val firstOrder = runCatching { install(root, first, second) }.exceptionOrNull() ?: return
         runCatching { install(root, second, first) }.onFailure {

@@ -16,11 +16,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/**
- * A new request per USBMUX read cost a JNI init/close pair, each logged as `UsbRequestJNI`, and a
- * 64 KiB direct buffer about 14 times a second during wired CarPlay: about 100k log lines an hour
- * on the ECARX head unit. One request and one buffer now serve the whole session.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE,
     shadows = [CompatibilityUsbConnectionShadow::class, CompatibilityUsbRequestShadow::class])
@@ -31,7 +26,6 @@ class UsbmuxReadRequestReuseTest {
         val pipe = pipe()
         try {
             assertArrayEquals(UsbReadQueueCompatibilityTest.payload, pipe.read(100))
-            // A timed-out read is cancelled and drained, which leaves the request reusable.
             UsbQueueReplay.timeouts = 1
             UsbQueueReplay.emptyCompletion = true
             assertNull(pipe.read(100))
@@ -59,7 +53,6 @@ class UsbmuxReadRequestReuseTest {
     }
 
     @Test fun aRejectedQueueKeepsTheRequestForTheNextRead() {
-        // 64 KiB, then the 16, 8, 4 and 2 KiB compatibility retries.
         repeat(5) { UsbQueueReplay.outcomes.addLast(false) }
         val pipe = pipe()
         try {

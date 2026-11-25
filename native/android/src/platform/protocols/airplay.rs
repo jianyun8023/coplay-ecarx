@@ -1,6 +1,3 @@
-//! AirPlay's Java collection/scalar conversions, object identity and JNI entry points.
-//! Protocol declarations, command rules and probe state remain in `protocols::airplay`.
-
 use super::bplist::{read_value, replace_map_value, write_value};
 use carplay_core::protocols::airplay::{bonjour, control, info, setup, video};
 use carplay_core::protocols::bplist::Value;
@@ -13,7 +10,6 @@ use std::ptr::null_mut;
 
 type Result<T> = std::result::Result<T, &'static str>;
 
-// Collection layouts belong to the Java DTO adapter, never to the public core contract.
 fn dict<const N: usize>(fields: [(&str, Value); N]) -> Value {
     Value::Dict(
         fields
@@ -372,13 +368,11 @@ fn info_configuration(config: &Value) -> Result<info::Configuration> {
     })
 }
 
-// The existing NativeAirPlayProtocol SETUP reply operation codes.
 const REPLY_AUDIO: jint = 0;
 const REPLY_REMOTE_CONTROL: jint = 1;
 const REPLY_DATA: jint = 2;
 const REPLY_BUFFERED: jint = 3;
 
-// Search Java collections lazily so unknown leaves and unvisited subtrees stay opaque.
 unsafe fn corner_mask(env: *mut JNIEnv, value: jobject, depth: i32) -> jobject {
     if value.is_null() || depth > 6 {
         return null_mut();
@@ -481,7 +475,6 @@ unsafe fn invalid(env: *mut JNIEnv, message: &str) {
     }
 }
 
-// Android 9 BigInteger negative-bit behavior differs from desktop JDKs.
 unsafe fn platform_features(env: *mut JNIEnv, legacy: i64) -> Result<Value> {
     let f = &**env;
     if (f.PushLocalFrame.unwrap())(env, 16) < 0 {
@@ -549,7 +542,6 @@ unsafe fn platform_features(env: *mut JNIEnv, legacy: i64) -> Result<Value> {
     result.ok_or("AirPlay platform integer conversion failed")
 }
 
-// Android's ICU regex classes and desktop Pattern classes intentionally differ.
 unsafe fn platform_status(env: *mut JNIEnv, line: &[u16]) -> Result<Value> {
     let f = &**env;
     if (f.PushLocalFrame.unwrap())(env, 16) < 0 {
@@ -942,9 +934,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     }
 }
 
-// The SETUP boundary reads the platform stream map lazily, so every scalar class keeps the
-// unsigned semantics the old Kotlin helpers gave it; the plist bridge is not used here.
-
 unsafe fn string(env: *mut JNIEnv, value: jstring) -> Option<String> {
     if value.is_null() {
         return None;
@@ -959,7 +948,6 @@ unsafe fn string(env: *mut JNIEnv, value: jstring) -> Option<String> {
     Some(String::from_utf16_lossy(&units))
 }
 
-/// One stream field by name; None means the read itself failed, a null object means absent.
 unsafe fn map_get(env: *mut JNIEnv, map: jobject, key: &str) -> Option<jobject> {
     let f = &**env;
     let class = (f.GetObjectClass.unwrap())(env, map);
@@ -1010,7 +998,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     (f.PopLocalFrame.unwrap())(env, result.unwrap_or(null_mut()))
 }
 
-// Long.parseLong retains the platform's Unicode digits; only malformed numbers become missing.
 unsafe fn stream_header(env: *mut JNIEnv, header: jstring) -> Option<i64> {
     if header.is_null() {
         return None;
@@ -1082,7 +1069,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     (f.PopLocalFrame.unwrap())(env, result.unwrap_or(null_mut()))
 }
 
-/// Kotlin's `(value as? Number)?.toLong()`: absent or non-Number values stay missing.
 unsafe fn number_long(env: *mut JNIEnv, value: jobject) -> Option<i64> {
     let f = &**env;
     let number = (f.FindClass.unwrap())(env, c"java/lang/Number".as_ptr());
@@ -1100,7 +1086,6 @@ unsafe fn number_long(env: *mut JNIEnv, value: jobject) -> Option<i64> {
     Some(result)
 }
 
-/// Kotlin's `.toInt()` on a Number: Number#intValue (Long truncation, Double saturation).
 unsafe fn number_int(env: *mut JNIEnv, value: jobject) -> Option<i32> {
     let f = &**env;
     let number = (f.FindClass.unwrap())(env, c"java/lang/Number".as_ptr());
@@ -1118,7 +1103,6 @@ unsafe fn number_int(env: *mut JNIEnv, value: jobject) -> Option<i32> {
     Some(result)
 }
 
-/// Kotlin's `is Boolean -> input; is Number -> input.toInt() != 0; else -> port fallback`.
 unsafe fn input_flag(env: *mut JNIEnv, value: jobject) -> Option<bool> {
     let f = &**env;
     if value.is_null() {
@@ -1141,8 +1125,6 @@ unsafe fn input_flag(env: *mut JNIEnv, value: jobject) -> Option<bool> {
     number_int(env, value).map(|value| value != 0)
 }
 
-/// The old unsignedPlistDecimal semantics: each scalar class keeps its unsigned decimal form,
-/// a negative BigInteger and any non-number are missing.
 unsafe fn unsigned_decimal(env: *mut JNIEnv, value: jobject) -> Option<String> {
     let f = &**env;
     if value.is_null() {
@@ -1190,11 +1172,9 @@ unsafe fn unsigned_decimal(env: *mut JNIEnv, value: jobject) -> Option<String> {
     if class(c"java/lang/Byte").is_some_and(|class| is(value, class)) {
         return number_int(env, value).map(|value| (value as u8).to_string());
     }
-    // Any other Number falls through to its long value, like the old helper's else branch.
     number_long(env, value).map(|value| (value as u64).to_string())
 }
 
-/// The reply slot for one connection scalar under the old unsignedPlistInteger semantics.
 unsafe fn connection_slot(env: *mut JNIEnv, value: jobject) -> Option<setup::ConnectionSlot> {
     let f = &**env;
     let long = (f.FindClass.unwrap())(env, c"java/lang/Long".as_ptr());
@@ -1205,18 +1185,14 @@ unsafe fn connection_slot(env: *mut JNIEnv, value: jobject) -> Option<setup::Con
     if !integer.is_null() && (f.IsInstanceOf.unwrap())(env, value, integer) != 0 {
         return number_long(env, value).map(|value| setup::int_connection(value as i32));
     }
-    // A BigInteger or any other object crossed back unchanged.
     Some(setup::ConnectionSlot::Original)
 }
 
 enum ExternalConnection {
-    /// The unsigned decimal the old platform built as BigInteger(toUnsignedString(value)).
     BigInteger(u64),
-    /// The original scalar object crosses back unchanged.
     Object(jobject),
 }
 
-/// The connection slot and its external replacement, if the dict needs one.
 unsafe fn connection_field(
     env: *mut JNIEnv,
     raw: jobject,
@@ -1285,8 +1261,6 @@ unsafe fn secret(env: *mut JNIEnv, shared: jbyteArray) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-/// Interprets one audio SETUP request: the DataStream keys, the reply's raw fields and the
-/// microphone plan. Null aborts the SETUP before anything else runs.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_audioSetup(
     env: *mut JNIEnv,
@@ -1370,7 +1344,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     (f.PopLocalFrame.unwrap())(env, result.unwrap_or(null_mut()))
 }
 
-/// Buffered SETUP reads only the fields reached by the original host validation order.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_bufferedSetup(
     env: *mut JNIEnv,
@@ -1433,8 +1406,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     (f.PopLocalFrame.unwrap())(env, result.unwrap_or(null_mut()))
 }
 
-/// Interprets one data-stream SETUP request: the control type, the seed decimal and the
-/// connection decimal the setup log and reply need.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_dataStreamSetup(
     env: *mut JNIEnv,
@@ -1467,8 +1438,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     (f.PopLocalFrame.unwrap())(env, result.unwrap_or(null_mut()))
 }
 
-/// Derives the 32-byte DataStream key the platform builds its sockets with: the seed decimal
-/// and label name cross the boundary, the salt assembly stays with the Rust owner.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_dataStreamKey(
     env: *mut JNIEnv,
@@ -1504,9 +1473,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     (f.PopLocalFrame.unwrap())(env, result.unwrap_or(null_mut()))
 }
 
-/// Builds one SETUP reply dict in the protocol's field order. The connection value keeps the
-/// old unsigned representation: signed scalars stay Long/Integer, a negative scalar becomes
-/// its unsigned decimal BigInteger, and any other object crosses back unchanged.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_setupReply(
     env: *mut JNIEnv,

@@ -71,7 +71,6 @@ class NavigationPromptFocusTest {
         assertEquals("skipped-musicHoldsFocus", focus.state())
         assertEquals(listOf("Audio: navigation prompt focus skipped trigger=audio music holds focus"), reports)
         focus.onNavigationAudio(false)
-        // Cold boot, no music yet: the request is what gives the car's amplifier a source.
         musicHoldsFocus = false
         focus.onNavigationAudio(true)
         assertNotNull(shadowOf(manager).lastAudioFocusRequest)
@@ -85,7 +84,6 @@ class NavigationPromptFocusTest {
         focus.onUnduck()
         idle(RELEASE_DELAY_MILLIS - 1)
         assertFalse(abandoned(sent))
-        // 08:54:27 in #946: unduckAudio, then duckAudio 67 ms later for the next prompt.
         focus.onDuck()
         idle(RELEASE_DELAY_MILLIS)
         assertSame(sent, shadowOf(manager).lastAudioFocusRequest)
@@ -164,7 +162,6 @@ class NavigationPromptFocusTest {
         assertEquals(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, automatic.usage)
         assertEquals(AudioAttributes.CONTENT_TYPE_SPEECH, automatic.contentType)
         assertEquals(AudioAttributes.USAGE_MEDIA, AudioRouteAttributes.navigation(AudioManager.STREAM_MUSIC).usage)
-        // Stream 15 is not an Android legacy stream; the track keeps usage attributes for it.
         assertEquals(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, AudioRouteAttributes.navigation(15).usage)
     }
 
@@ -178,7 +175,6 @@ class NavigationPromptFocusTest {
         optionOff.close()
         assertNull(shadowOf(manager).lastAudioFocusRequest)
 
-        // #946: the Harman head unit plays navigation on the media stream (3).
         val sink = AndroidMediaSink(context = context, audioFocusEnabled = true,
             navigationChannel = AudioManager.STREAM_MUSIC, navigationPromptAudioFocus = true,
             onAudioDiagnostic = reports::add)
@@ -193,7 +189,6 @@ class NavigationPromptFocusTest {
     }
 
     @Test fun soundWithoutDuckAudioHoldsFocusUntilItFallsSilent() {
-        // AMap set to mix with music: the iPhone sends no duckAudio, only the navigation sound.
         val prompt = focus()
         prompt.onNavigationAudio(true)
         val sent = shadowOf(manager).lastAudioFocusRequest
@@ -272,7 +267,6 @@ class NavigationPromptFocusTest {
         assertFalse(isAudiblePcm16(pcm(3, -2, 63, -63), 0, 8, 64))
         assertTrue(isAudiblePcm16(pcm(0, 0, -64, 0), 0, 8, 64))
         assertTrue(isAudiblePcm16(pcm(0, 12000), 0, 4, 64))
-        // Only the given range counts.
         assertFalse(isAudiblePcm16(pcm(12000, 0, 0), 2, 4, 64))
     }
 

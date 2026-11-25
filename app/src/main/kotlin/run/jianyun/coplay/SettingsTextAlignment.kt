@@ -17,7 +17,6 @@ internal fun usesChineseGlyphAlignment(language: String, text: CharSequence): Bo
     language.equals("zh", ignoreCase = true) && text.isNotBlank() &&
         text.none { it in 'a'..'z' || it in 'A'..'Z' }
 
-/** Distance from the baseline to the middle of the visible text, in canvas coordinates. */
 internal fun TextView.textMidpointFromBaseline(value: CharSequence, bounds: Rect): Float {
     val display = value.toString()
     paint.getTextBounds(display, 0, display.length, bounds)
@@ -27,7 +26,6 @@ internal fun TextView.textMidpointFromBaseline(value: CharSequence, bounds: Rect
     return (paint.ascent() + paint.descent()) * 0.5f
 }
 
-/** Keep relative icons stationary while the framework draws the text, highlight, and caret. */
 internal inline fun TextView.drawAlignedContent(
     canvas: Canvas,
     shift: Float,
@@ -52,7 +50,6 @@ internal inline fun TextView.drawAlignedContent(
     canvas.restoreToCount(checkpoint)
 }
 
-// The header sets its own typeface and aligns it to the platform TextView baseline.
 @SuppressLint("AppCompatCustomView")
 internal class HeaderTitleView(context: Context) : TextView(context) {
     private val ink = Rect()
@@ -69,7 +66,6 @@ internal class HeaderTitleView(context: Context) : TextView(context) {
     }
 }
 
-// The locally styled search field draws the platform hint, selection and caret together.
 @SuppressLint("AppCompatCustomView")
 internal class SettingsSearchEditText(context: Context) : EditText(context) {
     private val ink = Rect()
@@ -91,8 +87,6 @@ internal class SettingsSearchEditText(context: Context) : EditText(context) {
 
         val availableHeight = height - compoundPaddingTop - compoundPaddingBottom
         val displayBaseline = if (showingHint) {
-            // The editable layout describes an empty line. Its metrics can differ from the hint's
-            // when Android selects a fallback CJK font.
             val hintLayout = singleLineHint?.takeIf { it.text === visible && sourceLayout === layout } ?: run {
                 val measured = ceil(Layout.getDesiredWidth(visible, paint).toDouble()).toInt()
                 val lineWidth = maxOf(1, measured, width - compoundPaddingLeft - compoundPaddingRight)

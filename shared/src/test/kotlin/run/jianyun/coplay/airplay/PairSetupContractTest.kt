@@ -4,7 +4,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.After
 
-/** Executable contract of the old Kotlin M1-M6 responder, including its partial store commits. */
 class PairSetupContractTest {
     private val owners = ArrayList<PairSetup>()
     @After fun closeOwners() { owners.forEach { it.close() } }
@@ -150,14 +149,14 @@ class PairSetupContractTest {
         val fixture = Fixture()
         val first = fixture.throughM4()
         val oldM5 = fixture.m5(first)
-        fixture.setup.handle(message(1)) // Only the SRP session is replaced.
+        fixture.setup.handle(message(1))
         assertError(4, fixture.setup.handle(message(3, Tlv8Item(3, byteArrayOf(0)), Tlv8Item(4, ByteArray(64)))))
         fixture.checkM6(first, fixture.setup.handle(oldM5))
         assertError(5, fixture.setup.handle(message(5, Tlv8Item(5, ByteArray(16)))))
         assertTrue(fixture.setup.complete)
         val next = fixture.throughM4()
         assertTrue(fixture.setup.complete)
-        assertError(5, fixture.setup.handle(oldM5)) // New valid M3 replaces the encryption session.
+        assertError(5, fixture.setup.handle(oldM5))
         assertTrue(fixture.setup.complete)
         fixture.checkM6(next, fixture.setup.handle(fixture.m5(next)))
     }

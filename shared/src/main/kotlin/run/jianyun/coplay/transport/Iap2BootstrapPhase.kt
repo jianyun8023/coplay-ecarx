@@ -14,24 +14,17 @@ package run.jianyun.coplay.transport
  * phone, not always in this exact order, so callers treat "reached" as the highest ordinal seen.
  */
 enum class Iap2BootstrapPhase {
-    /** The RFCOMM socket to the iPhone's iAP2 service is connected. */
     RFCOMM_CONNECTED,
 
-    /** The iAP2 control session (CSM) negotiated and is writable. */
     CSM_ESTABLISHED,
 
-    /** The iPhone accepted the accessory's MFi authentication. */
     MFi_AUTHENTICATED,
 
-    /** The iPhone reported `WirelessCarPlayUpdate` available=true (0x4E0D). */
     WIRELESS_CARPLAY_AVAILABLE,
 
-    /** The iPhone sent its `DeviceTransportIdentifier` notification (0x4E0E). */
     TRANSPORT_IDENTIFIED,
 
-    /** CoPlay sent CarPlay `StartSession` (0x4301) carrying the Wi-Fi endpoint. */
     START_SESSION_SENT,
 
-    /** The tunneled iAP2 channel over AirPlay/Wi-Fi is ready; the bootstrap handed off. */
     TUNNEL_ESTABLISHED,
 }

@@ -3,7 +3,6 @@ package run.jianyun.coplay.media
 import run.jianyun.coplay.airplay.NativeMedia
 import java.io.Closeable
 
-/** The renderer worker owns this Rust output schedule; platform play/pause/writes stay in Kotlin. */
 internal class AudioBufferProgress(frameBytes: Int) : Closeable {
     private var handle = NativeAudioScheduler.create(frameBytes).also { check(it != 0L) }
     val playing: Boolean get() = NativeAudioScheduler.outputState(handle, 0) != 0L
@@ -49,10 +48,8 @@ internal object NativeAudioScheduler {
     @JvmStatic external fun navigationRoute(follows: Boolean, configured: Int, ducking: Boolean): Int
     @JvmStatic external fun captureRecovery(state: LongArray, event: Int, nowNanos: Long, timeoutMillis: Long): Int
     @JvmStatic external fun promptFocus(state: LongArray, event: Int, enabled: Boolean, held: Boolean): Int
-    /** One audio-focus event; the decision slots are documented on the Rust `focus_step`. */
     @JvmStatic external fun focusStep(state: LongArray, event: Int, channel: Int, enabled: Boolean, muteTransient: Boolean): IntArray
     @JvmStatic external fun mediaFocusHeld(state: LongArray): Boolean
-    /** Diagnostic facts only: event 0 snapshots, 1 request result, 2 abandon result; MIN_VALUE means an exception. */
     @JvmStatic external fun focusDiagnostics(state: LongArray, event: Int, result: Int): String?
     @JvmStatic external fun create(frameBytes: Int): Long
     @JvmStatic external fun destroy(handle: Long)

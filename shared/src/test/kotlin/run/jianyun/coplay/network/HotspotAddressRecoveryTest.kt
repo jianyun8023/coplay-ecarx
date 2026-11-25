@@ -34,7 +34,6 @@ class HotspotAddressRecoveryTest {
         assertEquals(ipv4, published)
         assertEquals(0, polls)
 
-        // Issue #464: framework group creation initially has IPv4 only; scoped IPv6 appears later.
         live = listOf(ipv4, ipv6)
         preference = first.nextFamily(published)
         assertEquals(HotspotAddressPolicy.FAMILY_IPV6, preference)

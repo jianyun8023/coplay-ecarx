@@ -1,6 +1,5 @@
 package run.jianyun.coplay.media
 
-/** A failed configure/start still owns the created codec and must release it before propagating. */
 internal object MediaCodecStartup {
     fun <T> create(
         create: () -> T,
@@ -14,7 +13,6 @@ internal object MediaCodecStartup {
             start(candidate)
             return candidate
         } catch (failure: Throwable) {
-            // Driver cleanup can fail too; preserve the original configure/start failure.
             runCatching { release(candidate) }
             throw failure
         }

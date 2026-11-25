@@ -233,7 +233,6 @@ class AirPlayInfoPlistTest {
             telephony(AirPlayInfoPlist.build(base.copy(microphone = true)))["audioInputFormats"],
         )
 
-        // Explicitly disabling Opus describes neither platform nor software encoding being usable.
         val withoutOpus = AirPlayInfoPlist.build(base.copy(microphone = true, microphoneOpus = false))
         assertEquals(0x4154, telephony(withoutOpus)["audioInputFormats"])
         assertEquals(0x4154, defaultAudio(withoutOpus)["audioInputFormats"])
@@ -243,7 +242,6 @@ class AirPlayInfoPlistTest {
                 .map { it as Map<*, *> }
                 .single { it["audioType"] == "speechRecognition" }["audioInputFormats"],
         )
-        // Output is untouched: the Opus decoder exists from API 21, only the encoder is missing.
         assertEquals(
             telephony(AirPlayInfoPlist.build(base.copy(microphone = true)))["audioOutputFormats"],
             telephony(withoutOpus)["audioOutputFormats"],
@@ -351,7 +349,6 @@ class AirPlayInfoPlistTest {
     @Test
     fun aSavedMappingOutsideTheSplitAreaUsesItsBoundsWithoutChangingTheFullArea() {
         val split = AirPlayViewArea(1270, 1208)
-        // The first mapping lies to the right, the second below, and the third only touches the edge.
         for (mapping in listOf(
             SafeAreaRect(1280, 0, 2560, 1440),
             SafeAreaRect(0, 1300, 2560, 1440),
@@ -416,7 +413,6 @@ class AirPlayInfoPlistTest {
         val mainView = (mainDisplay["viewAreas"] as List<*>).single() as Map<*, *>
         assertFalse(mainView.containsKey("safeArea"))
 
-        // AltScreen (cluster) must keep its safeArea even if mainDisplayDisableSafeArea was passed
         val clusterView = (clusterDisplay["viewAreas"] as List<*>).single() as Map<*, *>
         assertTrue(clusterView.containsKey("safeArea"))
     }
@@ -434,7 +430,6 @@ class AirPlayInfoPlistTest {
             (AirPlayInfoPlist.build(config)["audioFormats"] as List<*>).map { it as Map<*, *> }
                 .single { it["type"] == type && it["audioType"] == audioType }["audioOutputFormats"] as Int
         val on = base.copy(speechWithout8And16Khz = true)
-        // #148, #341: over USB the iPhone picked 0x8, PCM 8 kHz stereo, for navigation prompts.
         for ((type, audioType) in listOf(100 to "default", 100 to "alert", 101 to "default")) {
             assertEquals(0x3c, outputs(base, type, audioType) and 0x3c)
             assertEquals(0, outputs(on, type, audioType) and 0x3c)
@@ -458,14 +453,10 @@ class AirPlayInfoPlistTest {
             (AirPlayInfoPlist.build(config)["audioFormats"] as List<*>).map { it as Map<*, *> }
                 .single { it["type"] == 100 && it["audioType"] == audioType }
         val on = base.copy(callAtCallRate = true)
-        // Default: PCM mono 8/16/24/32/48 kHz plus the three Opus rates.
         assertEquals(0x70004154, format(base, "telephony")["audioOutputFormats"])
-        // On: PCM mono 8, 16, 24 and 32 kHz; no Opus, no 44.1 or 48 kHz.
         assertEquals(0x154, format(on, "telephony")["audioOutputFormats"])
-        // The call microphone is offered at the same rates; every other stream is untouched.
         assertEquals(0x70004154, format(base, "telephony")["audioInputFormats"])
         assertEquals(0x154, format(on, "telephony")["audioInputFormats"])
-        // Without a microphone there is still no input offer.
         assertFalse(format(on.copy(microphone = false), "telephony").containsKey("audioInputFormats"))
         for (audioType in listOf("default", "alert", "media", "speechRecognition", "compatibility")) {
             assertEquals(format(base, audioType), format(on, audioType))

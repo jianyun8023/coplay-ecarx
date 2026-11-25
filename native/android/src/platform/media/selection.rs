@@ -5,7 +5,6 @@ use carplay_core::media::video::selection::{
 use jni_sys::{jboolean, jclass, jint, jintArray, jlong, jlongArray, jstring, JNIEnv};
 use std::ptr::null_mut;
 
-/// NativeVideoPolicy's installed-codec flags; unknown bits do not affect selection.
 pub(super) fn decoder_capabilities(flags: &[i32]) -> Vec<DecoderCapabilities> {
     flags
         .iter()

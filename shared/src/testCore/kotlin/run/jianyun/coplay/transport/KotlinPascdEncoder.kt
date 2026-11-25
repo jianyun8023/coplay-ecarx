@@ -5,7 +5,6 @@ package run.jianyun.coplay.transport
 import java.util.Locale
 
 internal object KotlinPascdEncoder {
-    /** Original byte encoder, compiled only into tests. */
     fun encode(reading: VehicleSpeedReading): String? {
         val samples = reading.samples.takeIf { it.isNotEmpty() } ?: return null
         val start = samples.first().elapsedMillis

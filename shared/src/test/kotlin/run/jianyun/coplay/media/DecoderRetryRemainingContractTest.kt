@@ -3,7 +3,6 @@ package run.jianyun.coplay.media
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Existing decoder policy executes platform callbacks in this order and preserves their failure. */
 class DecoderRetryRemainingContractTest {
     @Test fun retryNotificationPrecedesWaitAndTheNextPlatformCreate() {
         val events = mutableListOf<String>()

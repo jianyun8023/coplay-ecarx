@@ -24,9 +24,6 @@ import run.jianyun.coplay.R
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 
-/**
- * Automotive 2-column tile picker letting the user choose exactly 4 vehicle metrics from the 8-item pool.
- */
 internal object HomeVehicleMetricPickerDialog {
     private data class ChoiceTile(
         val view: LinearLayout,

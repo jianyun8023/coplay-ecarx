@@ -47,7 +47,7 @@ class LockdownPlistWaitTest {
         try {
             LockdownPlistChannel(stream).use { it.requestAwaitingResponse(request, 1_000) {} }
             fail("Expected EOF failure")
-        } catch (_: IphoneUsbException.Protocol) { /* not pending or a trust timeout */ }
+        } catch (_: IphoneUsbException.Protocol) {  }
         assertEquals(1, stream.closes)
     }
 
@@ -56,7 +56,7 @@ class LockdownPlistWaitTest {
         try {
             LockdownPlistChannel(stream).use { it.request(request, 1_000) }
             fail("Expected ordinary read timeout")
-        } catch (_: IphoneUsbException.TimedOut) { /* unchanged ordinary request contract */ }
+        } catch (_: IphoneUsbException.TimedOut) {  }
         assertEquals(1, stream.reads)
         assertEquals(1, stream.closes)
     }

@@ -34,7 +34,6 @@ class InitialAlbumRecoveryTest {
             assertFalse(recovery.observe(media(title = null, id = 128, playing = false), false))
             assertFalse(recovery.observe(media(title = null, id = 129, playing = false), false))
         }
-        // Playback may begin in the middle of the track, minutes after connection.
         val token = begin(recovery, media(title = null, elapsed = 95_000))
         assertTrue(recovery.claimSend(token, media(title = null, elapsed = 95_000), false))
     }
@@ -56,8 +55,6 @@ class InitialAlbumRecoveryTest {
     @Test fun artworkReferenceChangesDoNotResetTheTrackRecoveryBudget() {
         val recovery = InitialAlbumRecovery()
         val token = begin(recovery)
-        // A rotating artwork reference for the same media is not a new track: it must not cancel
-        // the pending request, and the same token still claims the send.
         assertFalse(recovery.observe(media(id = 130), false))
         assertEquals(token, recovery.pendingToken)
         assertTrue(recovery.claimSend(token, media(id = 130), false))
@@ -140,7 +137,7 @@ class InitialAlbumRecoveryTest {
     @Test fun preflightSkipReleasesWorkerOnlyAndWaitsForNextMetadataUpdate() {
         val recovery = InitialAlbumRecovery()
         val token = begin(recovery)
-        recovery.finished(token) // Closed/inactive/channel unavailable: no channel.send happened.
+        recovery.finished(token)
         assertFalse(recovery.timerPending)
         assertFalse(recovery.claimSend(token, media(), false))
         val retry = begin(recovery)
@@ -152,7 +149,7 @@ class InitialAlbumRecoveryTest {
         val token = begin(recovery)
         assertTrue(recovery.claimSend(token, media(), false))
         assertFalse(recovery.claimSend(token, media(), false))
-        recovery.finished(token) // Successful or failed send; never keep resubscribing.
+        recovery.finished(token)
         assertFalse(recovery.observe(media(playing = false), false))
         repeat(50) { assertFalse(recovery.observe(media(title = "line $it"), false)) }
         assertTrue(recovery.observe(media(title = "next", elapsed = 0), false))

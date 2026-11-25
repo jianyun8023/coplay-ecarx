@@ -1,6 +1,5 @@
 package run.jianyun.coplay.airplay
 
-/** Called under the engine's existing ownership lock; no platform callbacks or native heap handles. */
 internal class BufferedEngineCore {
     enum class Barrier { UNCHANGED, CLEAR, RETIREMENT_ONLY }
     data class Admission(val accepted: Boolean, val releaseBarrier: Boolean)

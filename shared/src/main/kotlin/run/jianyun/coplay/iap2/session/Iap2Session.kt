@@ -12,13 +12,6 @@ import run.jianyun.coplay.transport.BlockingDuplexByteStream
 import run.jianyun.coplay.transport.Iap2CsmChannel
 import run.jianyun.coplay.transport.Iap2ArtworkTransfer
 
-/**
- * One immediately readable and writable iAP2 CSM session.
- *
- * [Iap2CsmChannel] remains the lower-level frame transport. This class is the protocol-facing
- * facade used by services: it accepts endpoint builders, sends complete frames, receives complete
- * frames, and exposes the typed body reader.
- */
 class Iap2Session private constructor(
     private val channel: Iap2CsmChannel,
     private val traceContext: String,
@@ -128,7 +121,6 @@ class Iap2Session private constructor(
         try {
             onTrace(message)
         } catch (_: Exception) {
-            // Logging must never change protocol behavior.
         }
     }
 

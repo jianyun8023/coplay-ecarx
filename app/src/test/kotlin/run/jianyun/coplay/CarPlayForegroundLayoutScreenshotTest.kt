@@ -20,7 +20,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Synthetic frame, real layout, current 1920x1080 head-unit size. Not a vehicle screenshot. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -52,7 +51,7 @@ class CarPlayForegroundLayoutScreenshotTest {
         fun capture(visible: Boolean): Bitmap {
             val status = Insets.of(0, 64, 0, 0)
             val navigation = Insets.of(0, 0, 0, 136)
-            @Suppress("DEPRECATION") // On API 29, setInsetsIgnoringVisibility cannot seed stable bar insets.
+            @Suppress("DEPRECATION")
             val insets = WindowInsetsCompat.Builder()
                 .setStableInsets(Insets.max(status, navigation))
                 .setSystemWindowInsets(if (visible) Insets.max(status, navigation) else Insets.NONE)

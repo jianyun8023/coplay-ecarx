@@ -4,7 +4,6 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 
-/** Own-app numeric exit metadata only; never read traces, descriptions or process state blobs. */
 internal object ProcessExitDiagnostics {
     private const val MAX_RECORDS = 3
     private const val UNSUPPORTED = "Process exits available=false requiresApi=30"
@@ -57,7 +56,6 @@ internal object ProcessExitDiagnostics {
         return "Process exits available=false error=$type"
     }
 
-    // Stable public Android 11 reason codes. Keep newer/unknown values visible as numbers.
     private fun reason(code: Int) = when (code) {
         0 -> "unknown"
         1 -> "self_exit"

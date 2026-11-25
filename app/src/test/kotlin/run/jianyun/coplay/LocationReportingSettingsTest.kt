@@ -70,7 +70,7 @@ class LocationReportingSettingsTest {
             request.requestedPermissions)
 
         shadowOf(context).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
-        @Suppress("DEPRECATION") // Deliver the permission callback used by the activity.
+        @Suppress("DEPRECATION")
         activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions,
             intArrayOf(PackageManager.PERMISSION_DENIED, PackageManager.PERMISSION_GRANTED))
         assertFalse(locationSwitch().isChecked)
@@ -83,7 +83,7 @@ class LocationReportingSettingsTest {
         val request = shadowOf(activity).lastRequestedPermission
 
         shadowOf(context).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-        @Suppress("DEPRECATION") // Deliver the permission callback used by the activity.
+        @Suppress("DEPRECATION")
         activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions,
             intArrayOf(PackageManager.PERMISSION_GRANTED, PackageManager.PERMISSION_GRANTED))
 
@@ -95,8 +95,6 @@ class LocationReportingSettingsTest {
         shadowOf(context).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         AirPlayPersistence.saveWirelessEnabled(context, false)
         openSettings()
-        // Authentication assets are deliberately absent from unit tests. Model an already
-        // provisioned, connected host without constructing transports or native decoders.
         ReflectionHelpers.setField(activity, "setupError", null)
         val stoppedWithSettings = mutableListOf<Boolean>()
 

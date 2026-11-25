@@ -30,8 +30,6 @@ unsafe fn java_bytes(env: *mut JNIEnv, bytes: &[u8]) -> jbyteArray {
     target
 }
 
-// None leaves a JVM failure pending. Only an Exception from the actual save
-// maps to a negative protocol reply. Errors escape as the original Throwable.
 unsafe fn persist(
     env: *mut JNIEnv,
     class: jclass,
@@ -112,8 +110,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativePairSetup_ha
     if owner.is_null() {
         return null_mut();
     }
-    // The synchronized facade owns one strong reference on entry. Acquire a
-    // second one for this call before the store can reenter close().
     Arc::increment_strong_count(owner);
     let active = Arc::from_raw(owner);
     let Some(body) = read_bytes(env, request) else {

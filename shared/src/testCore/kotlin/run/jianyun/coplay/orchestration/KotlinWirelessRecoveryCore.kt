@@ -2,7 +2,6 @@
 
 package run.jianyun.coplay.orchestration
 
-/** Independent pre-migration reference, excluded from production. */
 internal object KotlinWirelessRecoveryCore {
     fun budgetAdvance(token: Long, stage: Int): Long {
         var flags = token.toInt() and 7

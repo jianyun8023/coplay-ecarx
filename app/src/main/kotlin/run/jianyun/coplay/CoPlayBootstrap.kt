@@ -8,7 +8,6 @@ import run.jianyun.coplay.mfi.LocalMfiAuthenticationClient
 import run.jianyun.coplay.orchestration.MfiTarget
 import java.security.MessageDigest
 
-/** Installs a locally built identity once; later APKs, public ones included, reuse what is on disk. */
 internal object CoPlayBootstrap {
     @Volatile private var ready = false
 
@@ -29,7 +28,6 @@ internal object CoPlayBootstrap {
         ready = true
     }
 
-    /** An import replaced the identity on disk; load it again at the next check. */
     @Synchronized fun invalidate() {
         ready = false
     }

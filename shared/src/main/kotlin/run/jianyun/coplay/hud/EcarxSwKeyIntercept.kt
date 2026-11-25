@@ -10,20 +10,6 @@ import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
-/**
- * Reflective ECARX steering-wheel key interception, recovered from a third-party
- * app that runs on this head unit.
- *
- * On 领克 / 亿咖通 (820A) head units the steering wheel does NOT deliver standard Android key codes
- * through a normal `Activity.dispatchKeyEvent`: the wheel reports keys in the ECARX 200000-offset
- * space and only surfaces them through the ROM's key-interception API. A third-party app that only
- * listens to standard key codes therefore never sees a wheel press (the exact "方控学习后按键无反应"
- * symptom). The reference app fixes this by registering the nine wheel keys with
- * `com.ecarx.xui.adaptapi.input.Input.requestKeysInterception(int[], IKeyCallback)`.
- *
- * Vendor interfaces are resolved at runtime and are never packaged in this APK.
- * A head unit without the API keeps the normal key path.
- */
 object EcarxSwKeyIntercept {
     private const val TAG = "CoPlay-Ecarx-SwKey"
     private const val READY = "com.ecarx.input.action.ACTION_INPUT_KEY_SERVICE_READY"
@@ -41,43 +27,29 @@ object EcarxSwKeyIntercept {
     private var lastAction = "none"
     private var lastEpochMs = 0L
 
-    /** The nine wheel keys the reference app intercepts (media.oneOsKey, media.smali:22626). */
     private val oneOsKey: IntArray = intArrayOf(
-        0x30D98, // 200088 prev
-        0x30D97, // 200087 next
-        0x30D95, // 200085 play/pause
-        0x30E27, // 200231 voice
-        0x30DE4, // 200164 ?
-        0x30ED0, // 200400 ?
-        0x30D58, // 200024 volume+
-        0x30D59, // 200025 volume-
-        0x77,    // 119 ?
+        0x30D98,
+        0x30D97,
+        0x30D95,
+        0x30E27,
+        0x30DE4,
+        0x30ED0,
+        0x30D58,
+        0x30D59,
+        0x77,
     )
 
-    /**
-     * [oneOsKey] by position. A bare key code says nothing in a log line, and the whole point of
-     * printing the ROM's answer is to see *which* keys it kept for itself.
-     */
     private val oneOsName: Array<String> = arrayOf(
         "prev", "next", "play", "voice", "k200164", "k200400", "vol+", "vol-", "k119",
     )
 
-    /** A single wheel key press (or release) surfaced by the platform callback. */
     interface Listener {
-        /** [keyCode] uses ECARX codes; the platform may ignore the callback's Boolean result. */
         fun onKeyPressed(keyCode: Int): Boolean
         fun onKeyReleased(keyCode: Int): Boolean
     }
 
     data class Result(val ok: Boolean, val reason: String)
 
-    /**
-     * Registers the nine wheel keys; the returned handle must be released on teardown.
-     *
-     * [label] only names the caller in diagnostics: the ROM's key-interception API is per-process,
-     * so two live registrations (the settings screen and the CarPlay screen) can both answer one
-     * press, and the log has to say which one did.
-     */
     fun register(context: Context, listener: Listener, label: String = "app"): Handle? {
         val inputClass = runCatching { Class.forName("com.ecarx.xui.adaptapi.input.Input") }.getOrNull()
         val callbackClass = runCatching { Class.forName("com.ecarx.xui.adaptapi.input.IKeyCallback") }.getOrNull()
@@ -93,7 +65,6 @@ object EcarxSwKeyIntercept {
         return Handle(context.applicationContext, listener, inputClass, callbackClass, label).also { it.start() }
     }
 
-    /** A held interception registration; [release] hands the keys back to the platform. */
     class Handle internal constructor(
         private val app: Context,
         private var listener: Listener?,
@@ -107,7 +78,6 @@ object EcarxSwKeyIntercept {
         private var callback: Any? = null
         private var callbackHandler: CallbackHandler? = null
         private var state = "waiting"
-        /** SDK whitelist answer; it does not prove events are delivered or exclusively owned. */
         var registered: IntArray? = null
             private set
         private val receiver = object : BroadcastReceiver() {
@@ -193,7 +163,6 @@ object EcarxSwKeyIntercept {
             }
         }
 
-        /** One log line: which key set went out and what the ROM answered, each key named. */
         fun describe(): String {
             val registeredKeys = registered ?: return "keys=${oneOsKey.size} registered=unknown state=$state"
             if (registeredKeys.isEmpty()) return "keys=${oneOsKey.size} registered=none state=$state"
@@ -227,7 +196,6 @@ object EcarxSwKeyIntercept {
             "counts are process-lifetime; SDKAccepted is whitelist only, not exclusive delivery; received=0 cannot establish HY interception"
     }
 
-    /** The name of [keyCode] when it is one of [oneOsKey]; the number itself otherwise. */
     private fun nameFor(keyCode: Int): String {
         var index = 0
         while (index < oneOsKey.size) {
@@ -237,7 +205,6 @@ object EcarxSwKeyIntercept {
         return keyCode.toString()
     }
 
-    // ---------------------------------------------------------------- plumbing
 
     private fun lookup(target: Any, name: String, params: Array<Class<*>>): Method? =
         runCatching { target.javaClass.getMethod(name, *params) }

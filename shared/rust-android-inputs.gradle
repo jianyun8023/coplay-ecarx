@@ -1,8 +1,6 @@
 import javax.inject.Inject
 import org.gradle.process.ExecOperations
 
-// Every Android variant packages exactly this generated, verified JNI tree.
-// JVM-only tests do not need Android Rust artifacts.
 abstract class StageRustAndroidInputs extends DefaultTask {
     @Internal
     abstract DirectoryProperty getRepositoryDirectory()
@@ -33,7 +31,6 @@ def stagedRustInputs = tasks.register('stageRustAndroidInputs', StageRustAndroid
         .orElse(rootProject.file('.native/rust-android').absolutePath))
     abis.set(configuredAbis.join(','))
     outputDirectory.set(layout.buildDirectory.dir('generated/verifiedJniLibs'))
-    // Always recheck external artifact bytes and current source, even on incremental builds.
     outputs.upToDateWhen { false }
 }
 android.sourceSets.main.jniLibs.setSrcDirs([])

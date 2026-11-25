@@ -1,5 +1,3 @@
-//! Media packet lifetimes, audio/video pipelines and receive statistics.
-
 pub mod audio;
 pub mod health;
 pub mod output_lease;

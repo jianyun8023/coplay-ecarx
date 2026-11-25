@@ -70,8 +70,6 @@ internal object WifiP2pLegacyChannels {
         }
         if (!completed) {
             diagnostic("Wi-Fi P2P legacy channel callback timeout requestedChannel=$operatingChannel")
-            // The command may already have changed the shared supplicant state. A retry
-            // cannot safely treat an unanswered asynchronous request as a rejection.
             throw LegacyChannelOutcomeUnknown("Wi-Fi Direct channel selection did not respond")
         }
         return completed && accepted.get()

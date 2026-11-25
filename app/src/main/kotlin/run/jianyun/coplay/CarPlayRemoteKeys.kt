@@ -5,23 +5,10 @@ import run.jianyun.coplay.airplay.AirPlayKnobState
 import run.jianyun.coplay.airplay.CarPlayMediaButton
 import run.jianyun.coplay.orchestration.CarPlayController
 
-/**
- * Android TV / hardware navigation keys -> CarPlay's native knob HID controller.
- *
- * CarPlay's non-touch focus model is rotary-first. A D-pad therefore maps to rotary wheel deltas
- * for normal focus traversal. Select and Back preserve real down/up transitions so long-press
- * semantics remain available to CarPlay. Touchscreen input is completely separate and unchanged.
- */
 internal object CarPlayRemoteKeys {
     private const val WHEEL_STEP = 1
     private const val HELD_REPEAT_INTERVAL = 3
 
-    /**
-     * Standard TV/controller navigation, system and transport keys are never available for the
-     * *new* custom play/pause assignment. This preserves the existing knob, Android MediaSession
-     * and OEM/system handlers for Fire TV, Google TV and other HID remotes. A previously saved
-     * assignment using one of these codes is deliberately ignored.
-     */
     fun isProtectedNavigationKey(keyCode: Int): Boolean = when (keyCode) {
         KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
         KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
@@ -100,7 +87,6 @@ internal object CarPlayRemoteKeys {
                 }
             }
 
-            // Relative wheel movement has no release state.
             KeyEvent.ACTION_UP -> true
             else -> false
         }

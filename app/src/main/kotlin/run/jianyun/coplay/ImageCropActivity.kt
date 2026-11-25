@@ -34,7 +34,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Loads one local image and writes a user-positioned 1:1 PNG into the AirPlay icon slot. */
 class ImageCropActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var cropView: SquareCropView

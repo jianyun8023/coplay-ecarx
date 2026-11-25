@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
-//! Java byte arrays, exceptions and exported entry points for the primitive API.
-
 use carplay_core::protocols::crypto::{
     controller_public_key, derive, ecdsa_der_to_raw, ecdsa_raw_to_der, ed25519_sign,
     ed25519_verify, random32, x25519_shared, KeyPair, Sha512, SignatureError, StreamKey, TAG_LEN,
@@ -15,7 +13,6 @@ struct Java(*mut JNIEnv);
 
 impl Java {
     fn calls(&self) -> &JNINativeInterface_ {
-        // JNI supplies this thread's environment for the duration of the native call.
         unsafe { &**self.0 }
     }
 
@@ -47,8 +44,6 @@ impl Java {
         count: jint,
         destination: &mut [u8],
     ) -> Option<()> {
-        // The JVM checks the source region before copying. For an invalid request the
-        // destination can stay bounded by the actual source array's length.
         unsafe {
             (self.calls().GetByteArrayRegion.unwrap())(
                 self.0,
@@ -425,7 +420,6 @@ mod tests {
         unsafe extern "system" fn pending(_: *mut JNIEnv) -> jboolean {
             1
         }
-        // No lookup, clear or throw functions: invoking any of them fails this test.
         let mut functions: JNINativeInterface_ = unsafe { std::mem::zeroed() };
         functions.ExceptionCheck = Some(pending);
         let mut env = &functions as JNIEnv;

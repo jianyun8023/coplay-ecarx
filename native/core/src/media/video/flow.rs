@@ -1,5 +1,3 @@
-//! Decode-chain policy shared with the Android SDK adapter. The media queue, its backlog and
-//! reference chains live in the native vpipe; Kotlin only carries control jobs in a mailbox.
 use super::codec::Codec;
 use std::sync::atomic::{AtomicI64, Ordering};
 
@@ -79,7 +77,6 @@ impl ClusterKeyframeWatch {
                 .last_frame
                 .is_some_and(|last| now.wrapping_sub(last) >= CLUSTER_IDLE_NS)
         {
-            // A single keyframe reply must not rearm the probe on a static map.
             self.last_frame = None;
             self.activity_start = None;
             self.idle_probe_armed = false;
@@ -170,7 +167,6 @@ pub enum InputEvent {
     Clock(i64),
 }
 
-/// The platform persists this snapshot; InputPump retains the same policy for audio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InputSnapshot {
     pub action: InputAction,

@@ -1,13 +1,11 @@
 package run.jianyun.coplay.airplay
 
-/** Screen wire conversions share the receiver's Rust implementation. */
 object ScreenCodec {
     fun senderNanos(header: ByteArray): Long = NativeScreenCodec.senderNanos(header)
 
     fun decryptFrame(key: ByteArray, counter: Long, header: ByteArray, body: ByteArray, bodySize: Int = body.size): ByteArray =
         AirPlayCrypto.chachaOpen(key, AirPlayCrypto.nonce64(counter), body, header, length = bodySize)
 
-    /** Mutates valid complete NAL chains; malformed payloads retain their bytes and identity. */
     fun lengthPrefixedToAnnexB(payload: ByteArray): ByteArray {
         NativeScreenCodec.annexB(payload)
         return payload

@@ -4,7 +4,6 @@ import java.math.BigInteger
 import java.security.MessageDigest
 import java.util.Properties
 
-/** Independent client-side SRP equations; does not call the server's verify/encoding helpers. */
 internal class PairSetupSrpClient(
     salt: ByteArray,
     publicB: ByteArray,

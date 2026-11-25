@@ -8,17 +8,13 @@ internal class WiredStackContractException(message: String) :
 internal enum class WiredCatchAction { CLOSE_CSM, CLOSE_MUX, CLOSE_NCM, DETACH_VPN }
 internal enum class WiredFinallyAction { TERMINATE_WATCHDOG, CLOSE_OWNED_IF_STALE, CLOSE_USB_SESSION, CLOSE_NCM }
 
-/** Wired bring-up policy owned by the Rust core; the host only executes the returned action. */
 internal object NativeWiredStack {
     init { NativeMedia.requireAvailable() }
 
-    /** 1 = clear the saved pair record and pair again; 0 = rethrow the original failure. */
     @JvmStatic external fun carkitErrorAction(hasSaved: Boolean, rejection: Int): Int
 
-    /** 1 = the control channel failed; 0 = it ended normally. Codes mirror Iap2WiredControlTerminal. */
     @JvmStatic external fun terminalOutcome(terminal: Int): Int
 
-    /** Wired bring-up action codes, shared with session::wired_stack::advance. */
     const val BRING_UP_BEGIN = 0
     const val BRING_UP_OPEN_MUX = 1
     const val BRING_UP_ADOPT_MUX = 2
@@ -33,7 +29,6 @@ internal object NativeWiredStack {
     const val BRING_UP_ABORT_CLOSE_CSM = 11
     const val BRING_UP_ABORT_DETACH_VPN = 12
 
-    /** Next bring-up action from (current action, approved gate fact); the core owns the order. */
     @JvmStatic external fun advance(action: Int, approved: Int): Int
 
     fun catchPlan(ncmOwnedLocally: Boolean): List<WiredCatchAction> =
@@ -73,6 +68,5 @@ internal object NativeWiredStack {
         }
     }
 
-    /** Packed ordered teardown plan (nibbles, action+1, 0 = end); the core owns the release order. */
     @JvmStatic private external fun teardownPlan(phase: Int, facts: Int): Long
 }

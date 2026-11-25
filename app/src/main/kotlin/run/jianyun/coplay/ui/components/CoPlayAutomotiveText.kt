@@ -5,7 +5,6 @@ import android.os.Build
 import android.util.TypedValue
 import android.widget.TextView
 
-/** Type roles for the driver-facing large-text surfaces; legacy screens keep their own sizes. */
 internal enum class AutomotiveText(val sp: Float, val weight: Int, val lineHeight: Float) {
     PAGE_TITLE(36f, 700, 1.2f),
     SECTION_TITLE(30f, 600, 1.25f),

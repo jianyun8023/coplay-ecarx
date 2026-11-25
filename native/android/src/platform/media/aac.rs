@@ -65,8 +65,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAac_writeAdtsH
     if e.ok().is_none() {
         return -1;
     }
-    // Kotlin executes this one out-of-range SDK array write after returning. Both VMs keep their
-    // original array-index exception message, and the already-written valid prefix remains visible.
     if n < 7 {
         n as i32
     } else {

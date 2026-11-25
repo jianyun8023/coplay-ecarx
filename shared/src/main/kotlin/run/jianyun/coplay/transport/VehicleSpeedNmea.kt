@@ -5,36 +5,24 @@ import java.util.Locale
 
 enum class VehicleGear(val letter: Char) { PARK('P'), REVERSE('R'), NEUTRAL('N'), DRIVE('D') }
 
-/** One wheel-speed reading; [elapsedMillis] is on the monotonic clock since boot. */
 data class VehicleSpeedSample(val elapsedMillis: Long, val metersPerSecond: Double)
 
-/** Wheel-speed readings collected since the last sentence, with the gear at the time. */
 data class VehicleSpeedReading(val gear: VehicleGear, val samples: List<VehicleSpeedSample>)
 
-/** Car wheel speed for dead reckoning; sampled in the background so the iAP2 loop never waits. */
 interface VehicleSpeedSource {
     fun start()
 
     fun stop()
 
-    /** Readings since the previous call, or null when there are none. */
     fun drain(): VehicleSpeedReading?
 
-    /** What the reads returned, for a report minute that sent no speed; null when there is nothing to say. */
     fun status(): String? = null
 }
 
-/**
- * Apple's `$PASCD` vehicle-speed sentence, sent in iAP2 0xFFFB next to GGA/RMC. The layout follows a
- * real head unit's log: `$PASCD,17877.092,C,P,0,2,0.00,0.000,0.16,0.000*54` is the first sample's
- * time in seconds, `C`, the gear, `0`, the sample count, then offset/speed (m/s) pairs. What `C` and
- * the `0` mean is not public, so they are copied as seen.
- */
 object PascdEncoder {
     init { NativeMedia.requireAvailable() }
     fun encode(reading: VehicleSpeedReading): String? {
         val samples = reading.samples.takeIf { it.isNotEmpty() } ?: return null
-        // Keep this platform's Formatter rounding, signed zero and non-finite spelling.
         val start = samples.first().elapsedMillis
         val parts = Array(samples.size * 2 + 1) { "" }
         parts[0] = format("%.3f", start / 1000.0)
@@ -48,21 +36,14 @@ object PascdEncoder {
     private fun format(format: String, vararg arguments: Any): String = String.format(Locale.US, format, *arguments)
 }
 
-/** The native `$PASCD` encoder; [VehicleGear.ordinal] is the wire gear index (P/R/N/D). */
 internal object NativeVehicleSpeed {
     init { NativeMedia.requireAvailable() }
     @JvmStatic external fun pascdEncode(gear: Int, formattedParts: Array<String>): String?
-    /** Opaque GC value: only Rust interprets the retained gear/samples. */
     @JvmStatic external fun speedGear(state: LongArray, gear: Int): LongArray
     @JvmStatic external fun speedSample(state: LongArray, elapsedMillis: Long, metersPerSecond: Double): LongArray
-    /** Snapshot DTO: gear ordinal followed by timestamp-millis / m/s pairs. */
     @JvmStatic external fun speedSnapshot(state: LongArray): DoubleArray
 }
 
-/**
- * Adds `$PASCD` to [position]'s GGA/RMC when the iPhone asked for vehicle speed. Speed is still sent
- * when there is no position fix, as in a tunnel, which is when the iPhone needs it most.
- */
 class VehicleSpeedLocationProvider(
     private val position: Iap2LocationProvider,
     private val speed: VehicleSpeedSource,
@@ -70,8 +51,6 @@ class VehicleSpeedLocationProvider(
     private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000L },
 ) : Iap2LocationProvider {
     @Volatile private var speedRequested = false
-    // A minute of what reached the iPhone. In a tunnel the speed went after about two minutes (#807), and
-    // the report could not say whether the car's position or its wheel speed had stopped.
     private var windowStart = -1L
     private var updates = 0
     private var withFix = 0

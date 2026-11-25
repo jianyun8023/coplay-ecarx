@@ -197,7 +197,6 @@ class CarButtonImagePickerTest {
     private fun withHome(check: (CoPlayActivity) -> Unit) {
         CarPlayBackgroundSession.clear()
         val previouslyPaused = ShadowChoreographer.isPaused()
-        // setup() already makes the window visible and drains its pending work.
         ShadowChoreographer.setPaused(true)
         try {
             val controller = Robolectric.buildActivity(CoPlayActivity::class.java)

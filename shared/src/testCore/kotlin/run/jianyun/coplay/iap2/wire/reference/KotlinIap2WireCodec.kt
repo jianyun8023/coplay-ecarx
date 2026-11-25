@@ -1,19 +1,11 @@
 @file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
 
-// Independent scalar/string reference from 6cd98d70; test sources only.
 package run.jianyun.coplay.iap2.wire.reference
 
 import run.jianyun.coplay.iap2.wire.Iap2ProtocolException
 
 import java.io.ByteArrayOutputStream
 
-/**
- * Big-endian scalar and string codecs shared by every iAP2 endpoint body.
- *
- * The codec intentionally contains no endpoint IDs or business defaults. Optional values are
- * represented by nullable arguments at the builder layer, so an omitted value never becomes a
- * zero-filled wire parameter.
- */
 object KotlinIap2WireCodec {
     fun void(): ByteArray = ByteArray(0)
 

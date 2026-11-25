@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
-//! ControlCipher handles, Java arrays, DTO construction and exception mapping.
-
 use carplay_core::protocols::control_cipher::{ControlCipher, Error};
 use jni_sys::{jbyteArray, jclass, jint, jlong, jobject, jvalue, JNIEnv, JNINativeInterface_};
 use std::{ffi::CStr, ptr::null_mut};
@@ -9,7 +7,6 @@ use std::{ffi::CStr, ptr::null_mut};
 struct Jni(*mut JNIEnv);
 
 impl Jni {
-    // Only entered with the environment supplied by the JVM on this calling thread.
     fn functions(&self) -> &JNINativeInterface_ {
         unsafe { &**self.0 }
     }
@@ -119,7 +116,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeControlCiphe
     let jni = Jni(env);
     let result = || {
         let plain = unsafe { jni.read_bytes(plaintext) }?;
-        // The Kotlin cipher monitor guards every access to this live owner.
         let cipher = unsafe { &mut *(handle as *mut ControlCipher) };
         let wire = jni.cipher_result(cipher.encrypt(&plain))?;
         jni.write_bytes(&wire.wire)
@@ -140,7 +136,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeControlCiphe
         let cipher = unsafe { &mut *(handle as *mut ControlCipher) };
         let decrypted = jni.cipher_result(cipher.decrypt(&wire))?;
 
-        // The JVM releases the DTO class and array locals on return from this native call.
         let calls = jni.functions();
         let class = unsafe {
             (calls.FindClass.unwrap())(
@@ -177,7 +172,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeControlCiphe
     handle: jlong,
 ) {
     if handle != 0 {
-        // The Kotlin close method can give up this Box only once, excluding all borrows.
         unsafe { drop(Box::from_raw(handle as *mut ControlCipher)) };
     }
 }
@@ -213,7 +207,6 @@ mod tests {
 
     unsafe extern "system" fn allocation_failure(env: *mut JNIEnv, _: jint) -> jbyteArray {
         let pending = &*(*(*env)).reserved0.cast::<Cell<jobject>>();
-        // A stable stand-in for the original VM Throwable; no throw/clear/lookup hooks exist.
         pending.set(std::ptr::dangling_mut::<jni_sys::_jobject>());
         null_mut()
     }

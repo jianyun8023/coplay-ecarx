@@ -2,7 +2,6 @@
 
 package run.jianyun.coplay.airplay
 
-// Original Kotlin state owner from6cd98d70, retained only as an independent test reference.
 internal class KotlinPairVerify(
     private val identity: AirPlayIdentity,
     private val pairings: PairingStore,

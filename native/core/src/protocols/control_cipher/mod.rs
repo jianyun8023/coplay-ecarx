@@ -16,7 +16,6 @@ pub enum Error {
 
 pub struct Decrypted {
     pub data: Vec<u8>,
-    /// Complete authenticated frames only; an incomplete suffix remains with the caller.
     pub consumed: usize,
 }
 
@@ -32,8 +31,6 @@ pub struct ControlCipher {
     write_counter: FrameCounter,
 }
 
-/// Each direction commits immediately after each successful AEAD operation, including before
-/// a later frame fails or the platform fails to materialize the operation's result.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct FrameCounter(u64);
 
@@ -71,7 +68,6 @@ impl ControlCipher {
         let mut wire = Vec::with_capacity(plain.len() + frames * overhead);
         let mut remaining = plain;
 
-        // Even an empty write carries a length and an authentication tag.
         loop {
             let (payload, rest) = remaining.split_at(remaining.len().min(MAX_PAYLOAD));
             let header = (payload.len() as u16).to_le_bytes();

@@ -8,7 +8,6 @@ import java.nio.ReadOnlyBufferException
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Runs against real JNI on both the host JVM and ART. */
 open class AacInputContract {
     @Test fun decoderInputMatchesTheOldCompositionWithoutChangingPacketOrBufferMargins() {
         for (native in listOf(false, true)) for (direct in listOf(false, true)) {

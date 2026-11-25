@@ -1,5 +1,3 @@
-//! Per-link LocationInformation/VehicleStatus subscription state. Android owns provider and I/O.
-
 #[cfg(test)]
 const WORDS: usize = 4;
 #[derive(Clone, Copy, Debug)]
@@ -45,7 +43,6 @@ impl Subscription {
     pub fn active(self) -> bool {
         self.active
     }
-    /// Called at the existing location-attempt or successful-vehicle-send commit point.
     pub fn mark(&mut self, now: i64) {
         self.last = now;
     }
@@ -91,8 +88,6 @@ impl Subscription {
     pub fn stop(&mut self) {
         self.start(false);
     }
-    // Active was sampled by the caller before its reentrant clock callback. Read the current last
-    // timestamp here, just as the original Kotlin subtraction did after that callback returned.
     pub fn due(self, now: i64) -> bool {
         let elapsed = now.wrapping_sub(self.last);
         if self.vehicle {

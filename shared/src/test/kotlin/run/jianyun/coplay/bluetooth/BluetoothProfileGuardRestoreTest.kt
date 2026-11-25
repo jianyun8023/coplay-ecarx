@@ -134,7 +134,6 @@ class BluetoothProfileGuardRestoreTest {
             assertTrue(CarBluetoothProfileGuard.restorationDiagnostic(context).contains("phase=superseded"))
         } finally {
             release.countDown()
-            // Cancel the delayed yield, then restore the state owned by this new session.
             CarBluetoothProfileGuard.restore(context)
             assertTrue(restored.await(3, TimeUnit.SECONDS))
         }
@@ -148,14 +147,13 @@ class BluetoothProfileGuardRestoreTest {
         try {
             CarBluetoothProfileGuard.requireAdapterReadyForConnection(context, isCurrent = { true }, log = {})
             connectionWork = true
-        } catch (_: java.io.IOException) { /* the production gate blocks hotspot/RFCOMM */ }
+        } catch (_: java.io.IOException) {  }
         assertFalse(connectionWork)
         assertEquals(BluetoothAdapter.STATE_OFF, adapter.state)
         assertFalse(prefs.getBoolean("applied", false))
     }
 
     @Test fun radioTheCarTurnsBackOnIsWaitedForWithoutEnablingIt() {
-        // Engine off then the driver door: the car turns Bluetooth off and back on when the screen wakes.
         prefs.edit().clear().commit()
         val adapter = BluetoothAdapter.getDefaultAdapter()
         shadowOf(adapter).setState(BluetoothAdapter.STATE_OFF)
@@ -182,7 +180,6 @@ class BluetoothProfileGuardRestoreTest {
     }
 
     @Test fun unconfirmedEnableBlocksConnectionWorkAtDeadline() {
-        // An in-flight platform enable must finish; merely TURNING_ON cannot start RFCOMM.
         prefs.edit().clear().commit()
         shadowOf(BluetoothAdapter.getDefaultAdapter()).setState(BluetoothAdapter.STATE_TURNING_ON)
         var connectionWork = false

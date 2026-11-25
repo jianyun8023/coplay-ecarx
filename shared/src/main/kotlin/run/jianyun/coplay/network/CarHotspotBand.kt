@@ -5,20 +5,6 @@ import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
 
-/**
- * Preferred band for an automatic car-hotspot start.
- *
- * The head unit keeps the hotspot band in its saved [WifiConfiguration]: `apBand` 0 is 2.4 GHz and
- * 1 is 5 GHz. The car's own settings app changes it the same way (see the recovered
- * `com.ecarx.settings.wifiap.WifiAPManager.setCurrentFrequencyMode` and
- * `IWifiAPHost.setFrequencyMode`), and only writes the saved configuration, so the access point
- * has to be off for the change to reach the next start.
- *
- * This helper preserves the saved SSID, passphrase and security. It never touches a running AP and
- * never writes when the radio does not advertise dual-band support. A failed read or write leaves
- * the saved configuration unchanged and reports the reason, so the caller can keep using the
- * car's saved band instead of failing the whole hotspot startup.
- */
 object CarHotspotBand {
     enum class Result(val diagnostic: String) {
         ALREADY_5GHZ("car hotspot band is already 5 GHz"),
@@ -29,14 +15,9 @@ object CarHotspotBand {
         FAILED("the car hotspot band write failed"),
     }
 
-    /** Only the versions whose app-side [WifiManager.setWifiApConfiguration] path CoPlay already uses. */
     fun supported(sdk: Int = Build.VERSION.SDK_INT): Boolean =
         sdk == Build.VERSION_CODES.N_MR1 || sdk == Build.VERSION_CODES.P
 
-    /**
-     * Blocking; call off the main thread. Changes only the saved configuration, so a running
-     * hotspot is not disturbed. The caller must check that the AP is off first.
-     */
     fun preferFiveGhz(
         context: Context,
         sdk: Int = Build.VERSION.SDK_INT,
@@ -79,7 +60,6 @@ object CarHotspotBand {
 
             val proposed = WifiConfiguration(current)
             bandField.setInt(proposed, fiveGhz)
-            // The saved channel may belong to 2.4 GHz. Zero lets the driver choose a 5 GHz channel.
             runCatching { WifiConfiguration::class.java.getField("apChannel").setInt(proposed, 0) }
             if (!write(proposed)) return report(Result.FAILED, log)
 

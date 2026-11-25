@@ -13,7 +13,6 @@ import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.orchestration.CarPlayController
 
-/** The cluster window and its selected video source belong to the retained session, never an Activity. */
 internal class EcarxClusterSession(
     context: Context,
     private val controller: CarPlayController,
@@ -48,7 +47,6 @@ internal class EcarxClusterSession(
         NavigationOutputs.setClusterPanelOwner(routeListener)
     }
 
-    /** DIM calls under its own lock: record intent and return without calling back into the bridge. */
     fun onRouteRequested(next: ClusterMapIntent) {
         main.post {
             if (closed) return@post
@@ -81,13 +79,10 @@ internal class EcarxClusterSession(
             hide()
             return
         }
-        // Creating a hidden route's window can make OEM firmware display the map anyway.
         if (!wanted && presentation == null) return
-        // DIM controls map visibility. The route owns the independent window and its video source.
         if (!wanted) projectionRequested = false
         surface?.takeIf { it.isValid }?.let {
             if (mirrorMain) sink.setMirrorSurface(110, MIRROR_KEY, it) else sink.setSurface(111, it)
-            // The phone must draw before DIM selects this window; waiting for DIM here would deadlock first-frame gating.
             controller.setClusterOutputVisible(!mirrorMain)
             if (wanted && (mirrorMain || firstFrameObserved) && !projectionRequested) {
                 projectionRequested = NavigationOutputs.requestPresentation(app, true,
@@ -116,7 +111,6 @@ internal class EcarxClusterSession(
         else panel.setVideoSize(WIDTH, HEIGHT)
         presentation = panel
         panel.setOnDismissListener {
-            // An old Dialog's asynchronous dismiss must never clear its replacement.
             if (presentation === panel) {
                 presentation = null
                 onSurface(null)
@@ -142,20 +136,11 @@ internal class EcarxClusterSession(
         refreshGuidance()
     }
 
-    /**
-     * The strip counts down, so it cannot wait for the phone to send again: route updates are quiet
-     * for long stretches while the arrival time runs. One second matches the DIM publication rhythm
-     * and the widget's own redraw limit.
-     */
     private fun refreshGuidance() {
         main.removeCallbacks(guidanceTick)
         val panel = presentation
         if (closed || panel == null || !panel.isShowing) return
-        // The mirrored centre screen is CarPlay's own UI, which already carries its own guidance;
-        // the switch is read every tick so turning it off applies without reconnecting.
         val wanted = !mirrorMain && EcarxOutputSettings.arrivalStrip(app)
-        // The glass sits on the map, so it follows the day/night the map itself is drawn with —
-        // the mode published for CarPlay — not CoPlay's own chrome theme, which defaults to dark.
         val night = AppAppearanceRuntime.hostNight() ?: app.resolveAppNightNow()
         panel.setGuidance(
             if (wanted) ClusterGuidanceStrip.content(app, CarPlayGlance.snapshot()) else null,

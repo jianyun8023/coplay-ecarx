@@ -1,5 +1,3 @@
-//! Pairing, control-wire codecs and shared cryptography.
-
 pub mod airplay;
 pub mod auth_setup;
 pub mod bplist;

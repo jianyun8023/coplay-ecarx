@@ -19,7 +19,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAudioRecord
 
-/** A recorder that returns no audio is restarted instead of being read in a tight loop (#566). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25, 29], manifest = Config.NONE)
 class MicrophoneNoAudioRestartTest {
@@ -47,7 +46,6 @@ class MicrophoneNoAudioRestartTest {
         assertEquals(diagnostics.joinToString("\n"), 3, restarts.size)
         assertTrue(restarts.first(), restarts.first().contains("attempt=1 reason=no-audio routedDeviceType="))
         assertEquals(AudioRecord.RECORDSTATE_RECORDING, requireNotNull(recorder.get()).recordingState)
-        // About one read per 5 ms pause, not hundreds of thousands per second.
         assertTrue("reads=${reads.get()}", reads.get() < 300)
     }
 

@@ -1078,7 +1078,6 @@
     <string name="home_badge_preparing">Preparing</string>
     <string name="settings_rail_status_preparing">Preparing</string>
 
-    <!-- Home quick actions (design kit 1.0.0). -->
     <string name="widget_style">Home screen widget style</string>
     <string name="widget_style_factory">Factory style</string>
 </resources>

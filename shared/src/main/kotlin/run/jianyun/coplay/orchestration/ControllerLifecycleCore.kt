@@ -14,7 +14,6 @@ internal enum class WirelessCloseAction {
     DETACH_AIRPLAY_SERVICE, CLOSE_TUNNELS, CLOSE_BLUETOOTH, CLOSE_HOTSPOT, TAKE_BONJOUR, CLEAR_ENDPOINT,
 }
 
-/** One opaque value, including lossless UTF-16 USB keys; no Android object or callback lives here. */
 internal class ControllerLifecycleCore(wireless: Boolean, location: Boolean) {
     private val owner = run {
         requireNative()
@@ -91,7 +90,6 @@ internal class ControllerLifecycleCore(wireless: Boolean, location: Boolean) {
             return decodeWirelessClosePlan(NativeCarPlayController.wirelessClosePlan(current))
         }
 
-        // Decode the complete plan before the executor starts any platform cleanup.
         internal fun decodeTeardownPlan(raw: IntArray): List<ControllerTeardownAction> = raw.map { id ->
             when (id) {
                 1 -> ControllerTeardownAction.CLOSE_WIRELESS_STACK
@@ -138,7 +136,6 @@ internal class ControllerLifecycleCore(wireless: Boolean, location: Boolean) {
     }
 }
 
-/** The service's attachment generation is independent of the controller's run generation. */
 internal class VpnAttachmentCore {
     private val state = run { ControllerLifecycleCore.requireNative(); NativeCarPlayController.vpnCreate() }
     @get:Synchronized val active: Boolean get() = NativeCarPlayController.vpnQuery(state, 0) != 0

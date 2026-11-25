@@ -17,7 +17,6 @@ internal object ControlInputContract {
                 assertArrayEquals("body".toByteArray(), messages[0].body)
                 assertEquals("OPTIONS", messages[1].method)
                 assertEquals(0, reader.encryptedBytes)
-                // The two directions still use the original cipher's independent counters.
                 ControlCipher(key, key).use { peer ->
                     peer.encrypt(wire)
                     val suffix = peer.encrypt(" RTSP/1.0\r\n\r\n".toByteArray())

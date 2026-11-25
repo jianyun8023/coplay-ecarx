@@ -1,18 +1,8 @@
-//! Local bulk completion policy. The platform submits transfers, waits and handles cancellation;
-//! callbacks report normalized completions and whether close won.
-//!
-//! The callers live in the platform NCM data plane (`platform::transport::ncm_engine`), which is
-//! compiled only on Android/Linux; the module stays unconditional so its tests keep running on the
-//! host, where the non-test lib build has no caller.
 #![allow(dead_code)]
 
 const WRITE_TIMEOUT_MS: u32 = 2_000;
-/// Preserve startup's short NAK window and drop policy until the first accepted OUT frame.
 const NOT_READY_WRITE_TIMEOUT_MS: u32 = 20;
 
-/// Platform-normalized completion. Only Completed carries a known transferred byte count;
-/// interruption/failure leaves progress unknown, never implicitly zero. Messages are diagnostic
-/// text from the platform, not inputs to policy classification.
 #[derive(Debug, PartialEq, Eq)]
 pub enum BulkOutcome {
     Completed { bytes: usize },
@@ -21,9 +11,6 @@ pub enum BulkOutcome {
     Failed { message: String },
 }
 
-/// None means close won. Interruption/timeout request another IN, not a replay of lost bytes.
-/// Failed completions provide no valid byte count, so never feed that buffer to the reassembler.
-/// The platform supplies a completed byte count bounded by `buffer.len()`.
 pub fn read_bulk(
     buffer: &mut [u8],
     mut closed: impl FnMut() -> bool,
@@ -45,7 +32,6 @@ pub fn read_bulk(
     }
 }
 
-/// An admitted OUT is sent in full, dropped without replay, or superseded by close.
 #[derive(Debug, PartialEq, Eq)]
 pub enum WriteOutcome {
     Sent,
@@ -53,12 +39,6 @@ pub enum WriteOutcome {
     Closed,
 }
 
-/// `block` was built with `*sequence`. Admit it once, consuming exactly one wrapping sequence.
-/// Interruption abandons this NTB in both phases: progress is unknown (待平台确认),
-/// so replaying this block or reusing its sequence for the next frame risks duplicate delivery.
-/// Dropping may lose a frame; sequence gaps at the peer can reflect that loss, not extra increments.
-/// Close is checked before admission and after completion, including errors. An already admitted
-/// platform transfer may finish during stop; these checks do not promise atomic cancellation.
 pub fn write_ntb(
     block: &mut [u8],
     sequence: &mut u16,
@@ -87,8 +67,6 @@ pub fn write_ntb(
             block.len()
         )),
         BulkOutcome::Interrupted => Ok(WriteOutcome::Dropped),
-        // Preserve startup's catch-all drop. A failed transfer has unknown progress; the IN/host
-        // teardown paths still detect disconnects, without replaying this OUT.
         BulkOutcome::TimedOut { message } | BulkOutcome::Failed { message } => {
             if opened {
                 Err(format!("NCM bulk-out failed: {message}"))
@@ -111,7 +89,6 @@ mod tests {
             let mut opened = initially_opened;
             let mut sequence = u16::MAX - 1;
             let mut submitted = Vec::new();
-            // Re-enter with the NEXT frame after each drop; this is deliberately not an NTB retry.
             for frame_id in 0..4 {
                 let frame = [frame_id; 20];
                 let mut block = ntb16_build(&frame, sequence, 512).unwrap();
@@ -301,7 +278,7 @@ mod tests {
                 if matches!(result, BulkOutcome::Completed { .. }) {
                     buffer[..2].copy_from_slice(&[0x12, 0x34]);
                 } else {
-                    buffer.fill(0xaa); // Failure does not make these bytes a valid completion.
+                    buffer.fill(0xaa);
                 }
                 result
             },
@@ -384,7 +361,7 @@ mod tests {
                     &mut [0; 64],
                     || {
                         checks += 1;
-                        checks == 3 // Open before and after the first call; closed before retry.
+                        checks == 3
                     },
                     |_| {
                         calls += 1;

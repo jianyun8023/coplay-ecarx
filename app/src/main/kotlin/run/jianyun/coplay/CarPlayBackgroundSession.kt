@@ -11,40 +11,28 @@ internal data class CarPlaySessionDisplay(
     val rotation: Int,
     val hideTopBar: Boolean,
     val hideBottomBar: Boolean,
-    // Compare unscaled startup window dimensions, not the scaled video canvas.
     val windowWidth: Int,
     val windowHeight: Int,
-    /** The view areas this session declared, or null for the whole screen as one area. */
     val viewAreas: CarPlayViewAreas? = null,
-    /** Whether the status bar was on screen when the session started, or null when unknown. */
     val statusBarShown: Boolean? = null,
 )
 
-/**
- * The driver keeps the status bar, and another window (the head unit's reversing camera) hid it: the window
- * grew by the bar only for a while. A new session at that size stayed scaled down below the returning bar (#643).
- */
 internal fun statusBarHiddenByAnotherWindow(display: CarPlaySessionDisplay, width: Int, height: Int,
     statusBarShown: Boolean?): Boolean =
     !display.hideTopBar && display.statusBarShown == true && statusBarShown == false &&
         width == display.windowWidth && height > display.windowHeight
 
-/** Process-local hand-off for keeping the CarPlay session alive while no Activity is visible. */
 internal object CarPlayBackgroundSession {
-    /** USB temporarily takes over; the saved wireless preference belongs to the driver. */
     @Volatile var usbTakeover = false
     @Volatile var active = false
     @Volatile var callPopupReady = false
-    /** The running session's hotspot: a host that adopts the session never saw its HotspotReady. */
     @Volatile var hotspotReady: CarPlayStatus.HotspotReady? = null
-    /** Platform registration only; controller/run/attachment generations remain in the core. */
     private class SessionHandle(val controller: CarPlayController, var stopAction: (() -> Unit) -> Unit) {
         var stopping = false
         var stopped = false
         val waiters = mutableListOf<() -> Unit>()
     }
     private var handle: SessionHandle? = null
-    // Keep an in-flight registration reachable across clear and same-controller Host adoption.
     private val stoppingHandles = mutableListOf<SessionHandle>()
     private var owner: Any? = null
     @Synchronized fun isOwner(candidate: Any): Boolean = owner === candidate
@@ -53,14 +41,11 @@ internal object CarPlayBackgroundSession {
     @Synchronized fun hasSession(): Boolean = handle != null || stoppingHandles.isNotEmpty()
 
     fun stop(completion: () -> Unit = {}) {
-        // A stop is the driver ending CarPlay (the host's own rebuild does not come here): a later
-        // connect with Bluetooth off must say so instead of waiting for the car's radios.
         run.jianyun.coplay.network.CarRadioOutage.clear()
         val target: SessionHandle?
         val action: ((() -> Unit) -> Unit)?
         synchronized(this) {
             val current = handle ?: stoppingHandles.lastOrNull()
-            // A completed batch cannot absorb another stop or its waiters: its callback may repeat.
             target = if (current?.stopped == true) {
                 SessionHandle(current.controller, current.stopAction).also { handle = it }
             } else current
@@ -159,15 +144,6 @@ internal object CarPlayBackgroundSession {
     }
 }
 
-/**
- * Appends one line to the session report, for producers that are not the media sink — currently the
- * instrument-cluster bridge, which otherwise exists only in logcat.
- *
- * A named class rather than a lambda on purpose. Kotlin numbers `CarPlayHostActivity`'s lambda
- * classes by their position in the file, so one more lambda in there renames an unrelated one and
- * the class-set regression check lights up; named classes sit outside that numbering. It also gets
- * the bounded, serialised writer in [AsyncDiagnosticLog], which the bridge's own ticker thread needs.
- */
 internal class HudReportSink(private val target: SessionLogFile?) : (String) -> Unit {
     override fun invoke(message: String) {
         AsyncDiagnosticLog.append(target, message)

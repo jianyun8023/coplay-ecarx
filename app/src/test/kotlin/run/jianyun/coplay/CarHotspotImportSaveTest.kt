@@ -39,8 +39,6 @@ class CarHotspotImportSaveTest {
         CarHotspotSettings.setConfigWrite(app, true)
     }
 
-    // Galaxy Note20, Android 13: the import read the car's own details, and saving them unchanged
-    // warned that devices using the hotspot might have to re-enter its password.
     @Test fun savingTheImportedDetailsUnchangedDoesNotWarn() {
         save(editCredentials())
         assertNotEquals(overwrite, shadowOf(ShadowAlertDialog.getLatestAlertDialog()).title)

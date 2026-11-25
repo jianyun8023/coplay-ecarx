@@ -3,15 +3,6 @@ package run.jianyun.coplay
 import android.graphics.Color
 import androidx.core.graphics.ColorUtils
 
-/**
- * Semantic colors for CoPlay-owned chrome.
- *
- * Values come from the CoPlay automotive HMI design kit (v1.0.0, `tokens/design-tokens.json`):
- * a deep navy dark theme with a cyan primary, and a cool mist light theme with a blue primary.
- * The kit's names are mapped onto the existing field names so every call site keeps compiling;
- * fields added by the kit (surface gradients, panel, border, subtle, accentEnd, blue, shadow)
- * are appended rather than renamed.
- */
 internal data class CoPlayPalette(
     val background: Int,
     val surface: Int,
@@ -50,29 +41,18 @@ internal data class CoPlayPalette(
     val warningSoft: Int,
     val successSoft: Int,
     val dangerSoft: Int,
-    /** Gradient start of the page canvas (kit `backgroundTop`). */
     val backgroundTop: Int,
-    /** Gradient start of a card (kit `surfaceTop`); the card fades to [surface] below. */
     val surfaceTop: Int,
-    /** Secondary panel / metric-tile fill (kit `panel`). */
     val panel: Int,
-    /** Gradient start of a metric tile (kit `panelTop`); the tile fades to [panel] below. */
     val panelTop: Int,
-    /** Card and control boundary (kit `border`). */
     val border: Int,
-    /** Tertiary text for captions and notes (kit `subtle`). */
     val subtle: Int,
-    /** End color of the primary action gradient (kit `primaryEnd`). */
     val accentEnd: Int,
-    /** Secondary information color for source tags and ranges (kit `blue`). */
     val blue: Int,
-    /** Elevation shadow base color (kit `shadow`). */
     val shadow: Int,
 ) {
-    // Stronger semantic foregrounds and control edges for the large-text surfaces.
     val automotiveSecondaryText: Int get() = secondaryText
 
-    /** Control edge kept at >= 3:1 against the card fill; [border] alone is a hairline only. */
     val automotiveOutline: Int
         get() = ColorUtils.blendARGB(border, primaryText, if (systemBarIconsAreDark) 0.5f else 0.35f)
 

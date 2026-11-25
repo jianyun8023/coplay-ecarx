@@ -3,12 +3,6 @@ package run.jianyun.coplay.testcore
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
-/**
- * Robolectric shadow for the Rust-owned BT-guard decisions. Under Robolectric the JNI library is
- * not bound to this facade, so the same pure logic is expressed here as an independent Kotlin
- * reference (the project's standard `testCoreShadows` pattern). Plain JVM tests still exercise the
- * real Rust implementation through `NativeBtProfileGuard`.
- */
 @Implements(className = "run.jianyun.coplay.bluetooth.NativeBtProfileGuard", isInAndroidSdk = false, callNativeMethodsByDefault = true)
 class ShadowNativeBtProfileGuard {
     companion object {

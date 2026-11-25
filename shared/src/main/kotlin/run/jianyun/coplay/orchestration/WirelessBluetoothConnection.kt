@@ -24,13 +24,11 @@ import java.util.concurrent.atomic.AtomicReference
 
 internal const val IAP2_IPHONE_UUID = "00000000-deca-fade-deca-deafdecacafe"
 
-// Measured connects: 147–1714ms. Leave >4x headroom, without spending 15s on each dead socket.
 internal const val RFCOMM_CONNECT_TIMEOUT_MILLIS = 8_000L
 
 internal fun diagnosticFailureClass(error: Throwable): String =
     error.javaClass.simpleName.take(80).replace(Regex("[^A-Za-z0-9_$]"), "?")
 
-/** Bluetooth target selection and the blocking RFCOMM connect; cancellation belongs to the caller. */
 internal class WirelessBluetoothConnection(
     private val appContext: Context,
     private val selectedAddress: String?,
@@ -60,10 +58,6 @@ internal class WirelessBluetoothConnection(
         selectedAddress?.let { selected ->
             val picked = bonded.firstOrNull { it.address.equals(selected, ignoreCase = true) }
             if (picked != null) return picked
-            // The picked phone is gone from this head unit's pairing list — a new phone, or the old
-            // pairing was forgotten on one side. That is not a reason to stop: the ladder below
-            // picks what is actually paired here, which is what "connect to the paired iPhone"
-            // means once the picked one no longer exists.
             debugLog("wireless picked address=$selected is no longer paired; choosing automatically")
         }
         val iPhones = bonded.filter { device ->
@@ -104,14 +98,6 @@ internal class WirelessBluetoothConnection(
         )
     }
 
-    /**
-     * The iPhone to try after the picked one refuses the RFCOMM link.
-     *
-     * Only a phone the head unit already has a live Bluetooth link to counts. "Another paired
-     * iPhone" would be a guess, and a wrong guess costs a second full timeout where the original
-     * error at least names the phone the driver picked. Null means there is no better candidate,
-     * and the caller rethrows the original failure unchanged.
-     */
     fun wirelessBluetoothFallback(adapter: BluetoothAdapter, tried: BluetoothDevice): BluetoothDevice? {
         val candidates = adapter.bondedDevices.orEmpty().filter { device ->
             device.name?.contains("iPhone", ignoreCase = true) == true &&
@@ -119,12 +105,9 @@ internal class WirelessBluetoothConnection(
         }
         if (candidates.isEmpty()) return null
         val live = candidates.filter(::isBluetoothDeviceConnected).ifEmpty {
-            // A head unit is the sink side of the phone's audio and calls, so the link that proves
-            // "this iPhone is in the car" can sit in a hidden profile that `isConnected` misses.
             val byProfile = connectedBluetoothDevices(adapter)
             candidates.filter { device -> byProfile.any { it.address.equals(device.address, ignoreCase = true) } }
         }
-        // Two live iPhones is exactly the ambiguity the caller must not resolve by guessing.
         return live.singleOrNull()
     }
 
@@ -190,7 +173,6 @@ internal class WirelessBluetoothConnection(
         throw BluetoothLinkCheck.connectFailure(failure, address)
     }
 
-    /** Reads cached service metadata only; it does not start/cancel discovery or require SCAN. */
     fun logBluetoothConnectionSnapshot(device: BluetoothDevice, point: String) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -235,9 +217,6 @@ internal class WirelessBluetoothConnection(
         buildSet {
             addAll(connectedBluetoothDevices(adapter, BluetoothProfile.HEADSET, BluetoothHeadset::class.java))
             addAll(connectedBluetoothDevices(adapter, BluetoothProfile.A2DP, BluetoothA2dp::class.java))
-            // A head unit is the sink side of a phone's audio and calls, so the iPhone shows up under
-            // these hidden profiles. Asked only when connected: an absent profile service never
-            // answers the proxy request and would cost its full timeout.
             for (profile in intArrayOf(PROFILE_A2DP_SINK, PROFILE_HEADSET_CLIENT)) {
                 val connected = try {
                     adapter.getProfileConnectionState(profile) == BluetoothProfile.STATE_CONNECTED
@@ -282,7 +261,6 @@ internal class WirelessBluetoothConnection(
     }
 
     private companion object {
-        // BluetoothProfile.A2DP_SINK and HEADSET_CLIENT, hidden from the public SDK.
         private const val PROFILE_A2DP_SINK = 11
         private const val PROFILE_HEADSET_CLIENT = 16
     }

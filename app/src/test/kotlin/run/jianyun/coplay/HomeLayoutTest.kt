@@ -30,7 +30,6 @@ class HomeLayoutTest {
             val owner = Robolectric.buildActivity(CoPlayActivity::class.java)
             controller = owner
             val activity = owner.setup().get()
-            // Allow the attached window to process its initial traversals, without draining animations.
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(48))
             val root = activity.window.decorView
             root.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),

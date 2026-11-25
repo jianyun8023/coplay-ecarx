@@ -6,13 +6,11 @@ import java.io.IOException
 
 internal enum class P2pCreationMode {
     ALIGNED_5_GHZ, ALIGNED_2_GHZ, FIXED_5_GHZ, FIXED_2_GHZ, SYSTEM_DEFAULT, PREFERRED_CHANNEL,
-    /** Band-only request (API 29+): the driver picks the channel inside the band. */
     BAND_5_GHZ, BAND_2_GHZ,
 }
 
 internal data class P2pCreationRequest(val mode: P2pCreationMode, val frequencyMHz: Int? = null)
 
-/** [replyMillis]: from createGroup to this answer, when known. */
 internal class P2pCreateRejected(val reason: Int, message: String, val replyMillis: Long? = null) : IOException(message)
 
 internal object P2pHotspotConflict {
@@ -24,11 +22,9 @@ internal object P2pHotspotConflict {
     }
 }
 
-/** Raised only for a recognized framework defect before createGroup has been called. */
 internal class P2pConfigBuildCompatibilityFailure(cause: NoSuchMethodError) :
     IOException("Wi-Fi P2P custom configuration unavailable on this Android 10 framework", cause)
 
-/** Rust owns channel plans and retry budgets; Android requests and original failures stay here. */
 internal object P2pStartupRecovery {
     fun rememberedFrequency(frequency: Int): P2pCreationRequest? =
         NativeP2pStartup.remembered(frequency).takeIf { it >= 0 }?.let { P2pCreationRequest(P2pCreationMode.entries[it], frequency) }
@@ -70,7 +66,6 @@ internal object P2pStartupRecovery {
                         beforeRetry()
                         val fallbackSpec = NativeP2pStartup.current(owner)
                         val fallback = P2pCreationRequest(P2pCreationMode.entries[fallbackSpec[0]], fallbackSpec[1].takeIf { it != 0 })
-                        // A default SDK failure exits directly; it must not reenter the channel plan.
                         request(fallback)
                         return fallback
                     }

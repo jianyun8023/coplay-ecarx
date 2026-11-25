@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Tests retained from CoPlay 06c3b993f76331ce8dc0f2995ee172edafb04041.
 
 use super::*;
 use ring::signature::{self, Ed25519KeyPair, KeyPair};
@@ -43,7 +42,6 @@ fn save_is_a_separate_commit_and_m6_keeps_the_pre_callback_session_key() {
     assert_eq!(saved.controller_id, b"controller\0");
     assert_eq!(saved.controller_key, raw_public);
     assert!(!owner.complete);
-    // A store callback may reenter authentication; the in-flight M6 uses its captured K.
     owner.session = Some([23; 64]);
     let response = decode(&owner.saved(saved));
     assert_eq!(response[&6], [6]);
@@ -155,8 +153,6 @@ fn transcript() -> std::collections::HashMap<String, Vec<u8>> {
     map
 }
 
-/// Complete M1..M6 lifecycle against a fixed external transcript: M2/M4 replies, the
-/// save commit, and the sealed M6 must all equal the independent reference byte-for-byte.
 #[test]
 fn external_complete_transcript_matches_byte_for_byte_through_save_and_m6() {
     let fixture = transcript();

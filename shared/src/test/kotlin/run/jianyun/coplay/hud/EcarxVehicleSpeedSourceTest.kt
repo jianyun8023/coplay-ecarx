@@ -22,13 +22,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/**
- * Drives the read-only 753 wheel-speed/gear adapter through fake AdaptAPI + VHAL surfaces.
- *
- * The real vendor interfaces are recovered from the firmware DTOs (see
- * `docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`); these fixtures only reproduce their exact shapes so a
- * Robolectric run can prove subscription, gear mapping, drain, and disconnect recovery.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class EcarxVehicleSpeedSourceTest {
@@ -40,7 +33,7 @@ class EcarxVehicleSpeedSourceTest {
         vendor = FakeVendorCar()
         com.ecarx.xui.adaptapi.car.Car.instance = vendor
         android.car.Car.available = true
-        android.car.Car.seeded[GEAR] = 8 // CarSensorEvent.GEAR_DRIVE
+        android.car.Car.seeded[GEAR] = 8
     }
 
     @After fun tearDown() {
@@ -61,7 +54,6 @@ class EcarxVehicleSpeedSourceTest {
         source.start()
         idle()
 
-        // The vendor connect watcher reports the signal service ready after the initial setup.
         vendor.watcher!!.onConnected()
         idle()
 
@@ -71,7 +63,6 @@ class EcarxVehicleSpeedSourceTest {
         assertEquals(1_000L, reading.samples[0].elapsedMillis)
         assertEquals(12.5, reading.samples[0].metersPerSecond, 1e-9)
 
-        // A value pushed by the SDK listener is sampled at its own monotonic timestamp.
         now = 2_000L
         vendor.sensor.value = 13.5f
         vendor.sensor.listener!!.onSensorValueChanged(SPEED, 13.5f)
@@ -105,7 +96,6 @@ class EcarxVehicleSpeedSourceTest {
             assertEquals(expected, source.drain()!!.gear)
         }
 
-        // An unknown raw gear is not guessed into P or D; a non-zero status is not a selection.
         properties.listener!!.onChangeEvent(CarPropertyValue(GEAR, 0))
         idle()
         assertNull(source.drain())
@@ -123,12 +113,10 @@ class EcarxVehicleSpeedSourceTest {
         idle()
         assertEquals(5.0, source.drain()!!.samples.last().metersPerSecond, 1e-9)
 
-        // This batch was already drained; the separate undrained-batch test covers stale data.
         vendor.watcher!!.onDisConnected()
         idle()
         assertNull(source.drain())
 
-        // Reconnecting with the same gear must resume sampling (the recovery path).
         vendor.watcher!!.onConnected()
         idle()
         now = 3_000L
@@ -163,7 +151,6 @@ class EcarxVehicleSpeedSourceTest {
         vendor.watcher!!.onConnected()
         idle()
 
-        // Leave both readings pending: draining before disconnect would hide a stale-batch bug.
         now = 2_000L
         vendor.sensor.value = 6.0f
         vendor.sensor.listener!!.onSensorValueChanged(SPEED, 6.0f)
@@ -199,7 +186,6 @@ class EcarxVehicleSpeedSourceTest {
         val car = android.car.Car.last!!
         val oldListener = car.properties.listener!!
 
-        // The speed service stays live, but its pending batch loses its valid gear.
         car.disconnectService()
         idle()
         assertNull(source.drain())
@@ -210,7 +196,6 @@ class EcarxVehicleSpeedSourceTest {
         idle()
         assertNull(source.drain())
 
-        // Recovery must read the new manager's initial gear before any gear event arrives.
         car.properties.values[GEAR] = 2
         now = 3_000L
         vendor.sensor.value = 1.0f
@@ -235,7 +220,6 @@ class EcarxVehicleSpeedSourceTest {
     }
 
     @Test fun doesNotAdvertiseSupportOffTheCar() {
-        // No ECARX identity, no CAR_POWERTRAIN grant, so config-time support stays false here.
         assertFalse(EcarxVehicleSpeedSource.supported(RuntimeEnvironment.getApplication()))
     }
 

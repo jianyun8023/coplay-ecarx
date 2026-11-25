@@ -56,7 +56,6 @@ class CarPlayHostBluetoothProbeTest {
     }
 
     @Test fun destroyCancelsAllQueuedProbesButOutstandingProxiesStillClose() {
-        // A Host can build more than one connection configuration before it is destroyed.
         repeat(2) { ReflectionHelpers.callInstanceMethod<Void>(host, "logCarBluetoothAudio") }
         assertEquals(4, ProbeAdapter.requests.size)
         ReflectionHelpers.callInstanceMethod<Void>(host, "onDestroy")

@@ -22,7 +22,6 @@ class VoiceFilterTest {
         }
     }
 
-    // RMS over the second half, after the filter has settled.
     private fun rms(pcm: ByteArray, channels: Int, channel: Int): Double {
         val frames = pcm.size / (2 * channels)
         var sum = 0.0

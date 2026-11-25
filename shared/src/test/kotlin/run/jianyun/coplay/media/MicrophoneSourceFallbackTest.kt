@@ -31,7 +31,6 @@ import org.robolectric.shadows.ShadowAudioEffect
 import org.robolectric.shadows.ShadowAudioRecord
 import org.robolectric.util.ReflectionHelpers
 
-/** Exercises the real sink/uplink, including creation, teardown and exported diagnostics. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28, 33], manifest = Config.NONE, shadows = [MicrophoneSourceFallbackTest.RecorderBuilder::class, ShadowAudioModeRequests::class])
 class MicrophoneSourceFallbackTest {
@@ -169,18 +168,11 @@ class MicrophoneSourceFallbackTest {
         channels = 1, payloadType = 100, frameMillis = 20, host = InetAddress.getLoopbackAddress(),
         port = 9, key = ByteArray(32))
 
-    /**
-     * This fixture tests source selection/reporting, not Build-name detection. The detector caches
-     * its result during object initialization, before a test method can change Build.PRODUCT.
-     * Shadow that device boundary in this test's sandbox instead of changing production detection
-     * or relying on class-initialization order. The real sink, recorder and uplink still run.
-     */
     @Implements(value = GeelyHeadUnit::class, isInAndroidSdk = false)
     class GeelyDetection {
         @Implementation fun getDetected(): Boolean = true
     }
 
-    /** Only this test changes recorder metadata; capture and the production uplink remain real. */
     @Implements(AudioRecord.Builder::class)
     class DifferentReportedSource {
         @RealObject private lateinit var builder: AudioRecord.Builder

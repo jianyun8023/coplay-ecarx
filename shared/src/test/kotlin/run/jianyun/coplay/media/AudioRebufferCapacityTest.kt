@@ -58,7 +58,7 @@ class AudioRebufferCapacityTest {
         @Implementation fun write(buffer: java.nio.ByteBuffer, size: Int, mode: Int): Int {
             if (!playing && queued + size > capacity) {
                 blocked = true
-                return 0 // A real blocking AudioTrack.write waits here indefinitely.
+                return 0
             }
             if (!playing) queued += size
             return size

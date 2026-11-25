@@ -1,5 +1,3 @@
-//! Vehicle contracts consumed through the same public API as a future platform crate.
-
 mod vehicle {
     mod p_v3 {
         use carplay_core::vehicle::vehicle_speed::{
@@ -387,7 +385,6 @@ mod vehicle {
             assert_eq!(sentence, "$GPGGA,120405.00,5231.2005,N,01324.2972,E,1,08,2.4,34.6,M,0.0,M,,*69\r\n$GPRMC,120405.00,A,5231.2005,N,01324.2972,E,27.02,271.50,051025,,*0C\r\n");
         }
 
-        // Build protocol bytes locally; the public owner parses them, without importing source.
         fn fields(values: &[(u16, &[u8])]) -> Vec<u8> {
             values
                 .iter()

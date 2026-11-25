@@ -97,7 +97,7 @@ class CarPlayHostStartupTest {
         set("displayScalePercent", 160)
         AirPlayPersistence.saveDisplayScalePercent(host, 160)
         start()
-        executor.runAll() // Result is queued on main, with a complete sink/engine but no controller.
+        executor.runAll()
         assertNull(get<Any?>("sink"))
         set("restartGeneration", 1)
         loop.idle()
@@ -221,7 +221,6 @@ class CarPlayHostStartupTest {
         } finally {
             release.countDown()
         }
-        // A serial-executor barrier, not a sleep: the worker has posted its result before main drains.
         get<ExecutorService>("preparationExecutor").submit {}.get(10, TimeUnit.SECONDS)
         loop.idle()
         val snapshot = requireNotNull(CarPlayBackgroundSession.snapshot())

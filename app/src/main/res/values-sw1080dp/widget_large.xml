@@ -1,5 +1,4 @@
 <resources>
-    <!-- Insets match the visible face of the ECARX media widget in its 610 × 830 mdpi slot. -->
     <dimen name="widget_large_inset">20dp</dimen>
     <dimen name="widget_large_padding">32dp</dimen>
     <dimen name="widget_half_padding">@dimen/widget_large_padding</dimen>

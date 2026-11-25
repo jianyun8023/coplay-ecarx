@@ -13,7 +13,6 @@ import run.jianyun.coplay.settings.SettingsTheme
 import run.jianyun.coplay.settings.SettingsWidgets
 import kotlin.math.roundToInt
 
-/** One text line of the in-session settings overlay. */
 internal fun overlayMenuText(
     context: Context,
     text: String,
@@ -28,15 +27,6 @@ internal fun overlayMenuText(
     includeFontPadding = false
 }
 
-/**
- * The safe-area block of the in-session settings menu and the full-screen editor it opens.
- *
- * Owns the two safe-area switches, the summary line, the editor overlay and the edit in progress.
- * The host supplies the activity size the mapping is keyed by, the overlay palette, the settings
- * baseline for cancel, and what to refresh when the mapping changes. Persistence stays in
- * [AirPlayPersistence]; the host loads and saves [drawOutside] and [mainDisplayDisableSafeArea]
- * with its other settings.
- */
 internal class CarPlaySafeAreaEditor(
     private val context: Context,
     private val overlayPalette: () -> CoPlayPalette,
@@ -46,11 +36,8 @@ internal class CarPlaySafeAreaEditor(
     private val onSafeAreaChanged: () -> Unit,
     private val appendLog: (String) -> Unit,
 ) {
-    /** CarPlay may draw outside the safe area. */
     var drawOutside = true
-    /** The main display fills its rectangle and ignores the safe area. */
     var mainDisplayDisableSafeArea = false
-    /** The full-screen editor is on top of the settings menu. */
     var editorActive = false
         private set
 
@@ -78,10 +65,6 @@ internal class CarPlaySafeAreaEditor(
             onChanged = onChanged,
         ).rowView
 
-    /**
-     * The settings-menu block: title, summary, Set and Reset, the two switches, then the black
-     * corner controls the host builds (their radius belongs to the host's corner overlay).
-     */
     fun buildSection(blackCornerControls: () -> View): View {
         val section = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -173,7 +156,6 @@ internal class CarPlaySafeAreaEditor(
         return section
     }
 
-    /** The full-screen editor overlay; the host adds it to its root, hidden. */
     fun buildEditor(): View {
         val overlay = FrameLayout(context).apply {
             setBackgroundColor(palette.overlayBackground)
@@ -235,7 +217,6 @@ internal class CarPlaySafeAreaEditor(
         return overlay
     }
 
-    /** Recolors the editor after a day/night change. */
     fun applyPalette() {
         val overlay = editor ?: return
         overlay.setBackgroundColor(palette.overlayBackground)
@@ -243,7 +224,6 @@ internal class CarPlaySafeAreaEditor(
         editorTitle?.setTextColor(palette.overlayPrimaryText)
     }
 
-    /** Takes the editor off screen without ending an edit; used when the host tears its views down. */
     fun hide() {
         editor?.visibility = View.GONE
     }
@@ -279,7 +259,6 @@ internal class CarPlaySafeAreaEditor(
             ?: AirPlaySafeArea.default(size.width, size.height)
         editSize = size
         editorActive = true
-        // Keep the current activity size; changing system bars here would remap the safe area.
         setSettingsMenuVisible(false)
         editor?.visibility = View.VISIBLE
         editorView.setRect(initial, size.width, size.height)
@@ -289,7 +268,6 @@ internal class CarPlaySafeAreaEditor(
         )
     }
 
-    /** Closes the editor without saving; a no-op when it is not open. */
     fun close() {
         if (!editorActive) return
         editorActive = false

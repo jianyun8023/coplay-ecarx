@@ -100,7 +100,7 @@ class CenterMapLifecycleTest {
         lifecycle.onStreamChanged(false)
         advance(1_000)
         sink = 2
-        MapMirrors.reapply() // Both host session adoption and fresh sink creation use this path.
+        MapMirrors.reapply()
         active = true
         lifecycle.onStreamChanged(true)
         advance(3_000)

@@ -25,13 +25,6 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.annotation.RequiresApi
 
-/**
- * Lets another app, such as a car launcher, show the live dashboard map (CarPlay stream 111)
- * inside its own screen. The app binds with [ACTION], sends [MSG_ATTACH] with its SurfaceView's
- * host token and size, and gets back a SurfaceControlViewHost.SurfacePackage to put into that
- * SurfaceView. Android 9 and 10 launchers can send their Surface directly instead. Each attached
- * view gets its own decoder. Off until the driver allows it in CoPlay.
- */
 class MapEmbedService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private val messenger = Messenger(Handler(Looper.getMainLooper()) { handle(it); true })
@@ -157,7 +150,6 @@ class MapEmbedService : Service() {
         val release: () -> Unit,
     )
 
-    /** One map in one launcher view. Main thread. */
     @RequiresApi(Build.VERSION_CODES.R)
     private inner class Embed(
         context: Context,
@@ -208,7 +200,6 @@ class MapEmbedService : Service() {
             setBackgroundColor(Color.BLACK)
             addView(video, FrameLayout.LayoutParams(-1, -1))
             addView(waiting, FrameLayout.LayoutParams(-1, -1))
-            // A tap opens CarPlay, as a tap on the dashboard card does.
             setOnClickListener {
                 context.startActivity(CarPlayScreen.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
@@ -242,23 +233,18 @@ class MapEmbedService : Service() {
         private const val TAG = "CoPlay-MapEmbed"
         private const val RELEASE_DELAY_MILLIS = 1_000L
 
-        // Each embed holds a decoder surface and a view host. Any app can bind once the driver allows sharing,
-        // and an app can bind with many Messengers; a launcher uses one view (docs/LAUNCHER_INTEGRATION.md).
         private const val MAX_EMBEDS_PER_UID = 4
         private const val MAX_EMBEDS = 8
 
-        /** Bind to CoPlay's service with this action (the package differs between builds). */
         const val ACTION = "run.jianyun.coplay.action.EMBED_MAP"
 
-        // Launcher -> CoPlay. Every message needs replyTo.
-        const val MSG_ATTACH = 1 // KEY_HOST_TOKEN, KEY_DISPLAY_ID, KEY_WIDTH, KEY_HEIGHT
-        const val MSG_RESIZE = 2 // KEY_WIDTH, KEY_HEIGHT
+        const val MSG_ATTACH = 1
+        const val MSG_RESIZE = 2
         const val MSG_DETACH = 3
 
-        // CoPlay -> launcher.
-        const val MSG_ATTACHED = 101 // KEY_SURFACE_PACKAGE, KEY_STREAM_ACTIVE
-        const val MSG_STREAM_STATE = 102 // KEY_STREAM_ACTIVE
-        const val MSG_ERROR = 199 // KEY_ERROR
+        const val MSG_ATTACHED = 101
+        const val MSG_STREAM_STATE = 102
+        const val MSG_ERROR = 199
 
         const val KEY_HOST_TOKEN = "hostToken"
         const val KEY_SURFACE = "surface"
@@ -270,12 +256,11 @@ class MapEmbedService : Service() {
         const val KEY_STREAM_ASPECT = "streamAspect"
         const val KEY_ERROR = "error"
 
-        const val ERROR_DISABLED = "disabled" // the driver has not allowed sharing in CoPlay
-        const val ERROR_UNSUPPORTED = "unsupported" // older Android requires a client-owned Surface
+        const val ERROR_DISABLED = "disabled"
+        const val ERROR_UNSUPPORTED = "unsupported"
         const val ERROR_BAD_REQUEST = "bad_request"
-        const val ERROR_TOO_MANY = "too_many" // this app or all apps already show the most maps allowed
+        const val ERROR_TOO_MANY = "too_many"
 
-        /** Keeps the stream's shape (8:3 or 16:9) and fills the view, cutting the edges that do not fit. */
         internal fun cropToFill(view: TextureView, width: Int, height: Int) {
             if (width <= 0 || height <= 0) return
             val viewAspect = width.toFloat() / height

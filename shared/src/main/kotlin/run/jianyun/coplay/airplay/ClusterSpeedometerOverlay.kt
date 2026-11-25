@@ -1,11 +1,5 @@
 package run.jianyun.coplay.airplay
 
-/**
- * Placement and size of CoPlay's optional speedometer drawn over the dashboard map.
- *
- * Coordinates are percentages of the full cluster panel, matching the custom turn-card
- * placement model so both overlays can be positioned independently.
- */
 object ClusterSpeedometerOverlay {
     data class Rect(
         val left: Int,
@@ -35,8 +29,6 @@ object ClusterSpeedometerOverlay {
 
         val size = snap(sizePercent, sizePercents)
 
-        // Square card, with the same height-based sizing and corner proportions as album art.
-        // Clamp both dimensions together so narrow projection areas remain square too.
         val side = (panelHeight * 0.30f * size / DEFAULT_SIZE_PERCENT)
             .toInt()
             .coerceAtLeast(80)

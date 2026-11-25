@@ -161,8 +161,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2FileTr
         e.ok()?;
         let (words, mut receiver) = e.read(state)?;
         let outcome = receiver.accept(&header, length as usize);
-        // Capture a completing buffer before removing its state reference. Only native code can
-        // address these slots; the returned bytes are no longer modified by this receiver.
         let completed = match outcome.completed {
             Some(Completion {
                 slot: Some(slot), ..
@@ -202,8 +200,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2FileTr
         if let Some(allocation) = outcome.allocate {
             let slot = allocation.slot();
             let size = allocation.capacity();
-            // Old Setup first removes/retires its prior ID, then allocates the new payload. A JVM
-            // allocation failure must not resurrect that old pending transfer.
             e.save(words, &receiver)?;
             let bytes = ((**env).NewByteArray.unwrap())(env, size as i32);
             e.ok()?;

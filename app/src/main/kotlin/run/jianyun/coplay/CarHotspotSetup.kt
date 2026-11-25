@@ -8,11 +8,9 @@ import run.jianyun.coplay.network.CarHotspotSettings
 import run.jianyun.coplay.network.CarHotspotStatus
 import run.jianyun.coplay.network.CarHotspotTethering
 
-/** Each grant is requested explicitly from settings; startup never calls this authorization path. */
 internal object CarHotspotSetup {
     enum class Phase { CHECKING, STARTING, WAITING_FOR_NETWORK, READY }
 
-    /** Internet readiness is evidence for one startup retry, never a prerequisite for local CarPlay. */
     fun networkReady(context: Context): Boolean? = runCatching {
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return@runCatching null
         @Suppress("DEPRECATION")
@@ -25,7 +23,6 @@ internal object CarHotspotSetup {
         }
     }.getOrNull()
 
-    /** Blocking worker entry, shared by launch and connect; never writes hotspot credentials. */
     fun prepare(context: Context, isCancelled: () -> Boolean, onProgress: (Phase) -> Unit, log: (String) -> Unit): CarHotspotTethering.Result =
         prepare(30_000L, isCancelled, onProgress, log,
             hotspotEnabled = { CarHotspotStatus.isEnabled(context) },

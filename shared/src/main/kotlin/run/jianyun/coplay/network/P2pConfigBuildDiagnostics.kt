@@ -1,6 +1,5 @@
 package run.jianyun.coplay.network
 
-/** Distinguishes config construction from group creation without reading credentials. */
 internal object P2pConfigBuildDiagnostics {
     fun <T> build(
         sdkInt: Int,
@@ -21,18 +20,14 @@ internal object P2pConfigBuildDiagnostics {
                 }
                 throw P2pConfigBuildCompatibilityFailure(failure as NoSuchMethodError)
             }
-            // Logging failures never replace an unrecognized error or authorize a retry.
             throw failure
         }
     }
 
-    /** Only the reported API 29 builder defect is safe to classify before createGroup. */
     internal fun isKnownApi29BuilderFailure(sdkInt: Int, error: Throwable): Boolean {
         if (sdkInt != 29 || error !is NoSuchMethodError) return false
         return runCatching {
             val message = error.message ?: return@runCatching false
-            // Match the actual #15 ART error, including the return type and terminating
-            // class descriptor. A similarly named method or class is a different failure.
             message.startsWith(
                 "No virtual method getNetworkName()Ljava/lang/String; in class Landroid/net/wifi/p2p/WifiP2pConfig;",
             ) &&
@@ -44,7 +39,6 @@ internal object P2pConfigBuildDiagnostics {
         try {
             diagnostic(message())
         } catch (_: Throwable) {
-            // Diagnostics are optional, including when firmware metadata access is broken.
         }
     }
 
@@ -62,7 +56,6 @@ internal object P2pConfigBuildDiagnostics {
             current = next.cause
         }
         val classes = failures.joinToString("/") { identifier(it.javaClass.simpleName, 64) }
-        // One relevant location is sufficient; never export a stack or source filename.
         val frame = failures.asSequence().flatMap { it.stackTrace.asSequence() }.firstOrNull {
             it.className.startsWith("android.net.wifi.p2p.") ||
                 it.className.startsWith("run.jianyun.coplay.network.")

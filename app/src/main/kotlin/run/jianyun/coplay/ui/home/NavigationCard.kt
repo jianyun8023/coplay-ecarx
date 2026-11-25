@@ -29,25 +29,6 @@ import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import run.jianyun.coplay.ui.components.LaneGuidanceStripView
 import java.util.Date
 
-/**
- * Right-hand Home card for live CarPlay turn-by-turn guidance.
- *
- * Previously inflated from `layout/home_navigation_card.xml` into a `MaterialCardView`; the nested
- * MaterialCardView/ConstraintLayout combination made the API 28 solver recurse, so the whole card
- * is now composed from plain `LinearLayout`/`FrameLayout` views through [HomeKit]. The one-off
- * `HomeNavigationCardBinding` is gone but every view keeps the id the XML declared
- * (`navCardSurface`, `navHeaderTitle`, `navLaneStrip`, ...) so existing UI tests still resolve
- * the same nodes.
- *
- * Regions, top to bottom:
- * 1. header - 22dp navigation glyph, 23sp title, capsule status pill with status dot;
- * 2. hero stage - 62dp accent-soft maneuver square, 43sp tabular distance + 20sp unit, road name,
- *    lane guidance strip (only when 0x5204 delivered lanes);
- * 3. trip details - destination line plus a three-column ETA / distance / remaining trip computer;
- * 4. footer hint - "tap to return to CarPlay Maps" bar when connected without trip metrics.
- *
- * State semantics (idle / connected-without-route / guiding) are unchanged from the XML version.
- */
 internal class NavigationCard @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -109,7 +90,6 @@ internal class NavigationCard @JvmOverloads constructor(
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
 
-        // 1. Header: glyph + title + status pill.
         val header = HomeKit.row(context)
         headerIcon = HomeKit.icon(context, R.drawable.ic_cp_nav_turn, HEADER_ICON_DP, palette.accent)
         header.addView(headerIcon)
@@ -147,7 +127,6 @@ internal class NavigationCard @JvmOverloads constructor(
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
 
-        // 2. Hero stage: vertically centred maneuver + distance + road + lanes.
         heroStage = HomeKit.row(context).apply {
             id = R.id.navHeroStage
             gravity = Gravity.CENTER_VERTICAL
@@ -162,7 +141,6 @@ internal class NavigationCard @JvmOverloads constructor(
             ).apply { topMargin = dp(12) },
         )
 
-        // Kit: the manoeuvre is a bare glyph with a soft glow, not a filled tile.
         arrowBox = FrameLayout(context).apply {
             id = R.id.navArrowBox
             background = null
@@ -170,7 +148,6 @@ internal class NavigationCard @JvmOverloads constructor(
         arrowIcon = HomeKit.icon(context, R.drawable.ic_dp_navigation, HERO_ICON_DP, palette.accent).apply {
             id = R.id.navArrowIcon
             scaleType = ImageView.ScaleType.FIT_CENTER
-            // HomeKit.icon() returns a LinearLayout child spec; the box is a FrameLayout.
             layoutParams = FrameLayout.LayoutParams(dp(HERO_ICON_DP), dp(HERO_ICON_DP), Gravity.CENTER)
         }
         arrowBox.addView(arrowIcon)
@@ -264,7 +241,6 @@ internal class NavigationCard @JvmOverloads constructor(
             ).apply { topMargin = dp(CoPlayTokens.Space.gapHairline) },
         )
 
-        // 3. Trip details: destination line + three equal trip-computer columns.
         tripDetails = HomeKit.column(context).apply { id = R.id.navTripDetails }
         card.addView(
             tripDetails,
@@ -358,7 +334,6 @@ internal class NavigationCard @JvmOverloads constructor(
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
 
-        // 4. Footer hint: accent bar, only when connected without trip metrics.
         footerHintText = HomeKit.label(context, "", FOOTER_SP, palette.accent).apply {
             id = R.id.navFooterHintText
         }
@@ -386,7 +361,6 @@ internal class NavigationCard @JvmOverloads constructor(
         applyLayoutMetrics()
     }
 
-    /** Re-themes the card for [palette] and re-applies the compact rhythm of the current screen. */
     private fun configure(
         palette: CoPlayPalette,
         compact: Boolean = false,
@@ -411,7 +385,6 @@ internal class NavigationCard @JvmOverloads constructor(
         val guiding = snapshot.connected && maneuver != null
         mapArt.visibility = if (guiding && !compactMode && !largeText) VISIBLE else GONE
 
-        // Status pill: guiding -> success, connected -> accent, idle -> muted on button fill.
         val badgeColor = when {
             guiding -> palette.success
             snapshot.connected -> palette.accent
@@ -547,7 +520,6 @@ internal class NavigationCard @JvmOverloads constructor(
         heroStage.requestLayout()
     }
 
-    /** Idle / no-route headline reuses the hero reading slot at section-title scale. */
     private fun setHeadline(text: CharSequence) {
         primaryText.text = text
         primaryText.setTextSize(TypedValue.COMPLEX_UNIT_SP, HEADLINE_SP)
@@ -574,7 +546,6 @@ internal class NavigationCard @JvmOverloads constructor(
         footerHintText.setTextColor(palette.accent)
     }
 
-    /** One spoken summary for the whole tappable card; decorative glyphs stay out of the a11y tree. */
     private fun updateContentDescription() {
         val unit = primaryUnit.text?.toString()?.trim().orEmpty()
         val reading = listOfNotNull(

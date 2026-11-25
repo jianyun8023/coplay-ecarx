@@ -1,7 +1,3 @@
-//! A thin layer over jni-sys: the cached JavaVM, thread attachment, and the few calls the
-//! receivers make. Every call clears a pending Java exception, so a callback that throws never
-//! leaves the receive thread unable to call Java again.
-
 use jni_sys::{
     jbyteArray, jclass, jint, jmethodID, jobject, jsize, jstring, jvalue, JNIEnv, JavaVM,
     JavaVMAttachArgs, JNI_OK, JNI_VERSION_1_6,
@@ -30,7 +26,6 @@ impl Env {
         &**self.0
     }
 
-    /// True (and cleared, after printing it to logcat) when the last call threw.
     pub fn clear_exception(&self) -> bool {
         unsafe {
             if (self.f().ExceptionCheck.unwrap())(self.0) != 0 {
@@ -75,7 +70,6 @@ impl Env {
         self.clear_exception();
     }
 
-    /// A Java string for ASCII text (logs and reports); interior NULs are dropped.
     pub fn string(&self, text: &str) -> jstring {
         let c = CString::new(text.replace('\0', "")).unwrap();
         unsafe { (self.f().NewStringUTF.unwrap())(self.0, c.as_ptr()) }
@@ -128,7 +122,6 @@ impl Env {
         !self.clear_exception()
     }
 
-    /// The address and capacity of a direct ByteBuffer, or None for a heap buffer.
     pub fn direct_buffer(&self, buffer: jobject) -> Option<(*mut u8, usize)> {
         unsafe {
             let address = (self.f().GetDirectBufferAddress.unwrap())(self.0, buffer) as *mut u8;
@@ -141,7 +134,6 @@ impl Env {
         }
     }
 
-    /// `android.os.Process.setThreadPriority(priority)` for the calling thread.
     pub fn set_thread_priority(&self, priority: jint) {
         unsafe {
             let name = CString::new("android/os/Process").unwrap();
@@ -165,7 +157,6 @@ impl Env {
     }
 }
 
-/// Attaches the calling native thread as a daemon under its own name; detaches on drop.
 pub struct Attached {
     pub env: Env,
 }

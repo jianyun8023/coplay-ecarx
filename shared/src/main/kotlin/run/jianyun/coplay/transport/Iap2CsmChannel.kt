@@ -6,14 +6,6 @@ import java.io.IOException
 import java.util.ArrayDeque
 import kotlin.math.min
 
-/**
- * Blocking CSM facade over one owned [Iap2LinkChannel].
- *
- * It keeps CSM framing separate from typed control messages.  Sending waits for a completed iAP2
- * negotiation so every complete CSM frame can be split to the peer's advertised session-10 limit.
- * One receiver owns the stateful framer; concurrent senders are serialized so their split frames
- * cannot interleave.  Closing this channel closes its link and the link's owned byte stream.
- */
 class Iap2CsmChannel private constructor(
     private val link: Iap2LinkChannel,
 ) : AutoCloseable {
@@ -26,17 +18,14 @@ class Iap2CsmChannel private constructor(
     private var closed = false
     private var terminalFailure: Throwable? = null
 
-    /** True once this channel is closed or has recorded a terminal transport failure. */
     val isClosed: Boolean
         get() = synchronized(stateLock) {
             closed || terminalFailure != null
         }
 
-    /** A terminal transport error also closes the channel; it is not evidence of local shutdown. */
     internal val locallyClosed: Boolean
         get() = synchronized(stateLock) { closed && terminalFailure == null }
 
-    /** Waits for the underlying link to negotiate a writable session 10. */
     fun awaitReady(timeoutMillis: Long): Boolean {
         requireTimeout(timeoutMillis)
         try {
@@ -56,13 +45,6 @@ class Iap2CsmChannel private constructor(
         }
     }
 
-    /**
-     * Queues one complete CSM frame.  Call [awaitReady] successfully first.
-     *
-     * A false result from the link can mean that a previous chunk of this frame was accepted.  In
-     * that case continuing would corrupt CSM framing, so the owned link is closed and an exception
-     * is thrown instead of returning a partial-send result.
-     */
     fun send(frame: Iap2Frame, timeoutMillis: Long = DEFAULT_SEND_TIMEOUT_MILLIS) {
         requireTimeout(timeoutMillis)
         synchronized(sendLock) {
@@ -89,11 +71,6 @@ class Iap2CsmChannel private constructor(
         }
     }
 
-    /**
-     * Returns the next complete CSM frame, null on timeout or clean close, and throws on failure.
-     * A single underlying control payload can decode into several frames; the remainder stays in a
-     * bounded queue for later calls.
-     */
     fun recv(timeoutMillis: Long): Iap2Frame? {
         requireTimeout(timeoutMillis)
         synchronized(receiveLock) {
@@ -125,7 +102,6 @@ class Iap2CsmChannel private constructor(
         }
     }
 
-    /** Closes the owned iAP2 link and its owned byte stream. */
     override fun close() {
         val close = synchronized(stateLock) {
             if (closed) false else {
@@ -169,7 +145,6 @@ class Iap2CsmChannel private constructor(
         }
     }
 
-    /** Records a terminal error, breaks a blocked receiver, then always throws that error. */
     private fun failClosed(failure: Throwable): Nothing {
         val terminal = terminalize(failure)
         try {
@@ -181,13 +156,11 @@ class Iap2CsmChannel private constructor(
         throw terminal
     }
 
-    /** Closes best-effort before propagating the original fatal VM or transport error. */
     private fun fatal(error: Error): Nothing {
         terminalize(error)
         try {
             close()
         } catch (_: Throwable) {
-            // The original Error is the failure the caller must observe.
         }
         throw error
     }
@@ -227,21 +200,18 @@ class Iap2CsmChannel private constructor(
         private const val MAX_TIMEOUT_MILLIS = 5 * 60 * 1_000L
         private const val DEFAULT_SEND_TIMEOUT_MILLIS = 5_000L
 
-        /** Opens the owned iAP2 link over an owned carkit stream. */
         fun open(
             underlying: BlockingDuplexByteStream,
             onArtwork: (Iap2ArtworkTransfer) -> Unit = {},
         ): Iap2CsmChannel =
             Iap2CsmChannel(Iap2LinkChannel.open(underlying, onArtwork))
 
-        /** Opens the owned iAP2 link over an owned wireless RFCOMM stream. */
         fun openWireless(
             underlying: BlockingDuplexByteStream,
             onArtwork: (Iap2ArtworkTransfer) -> Unit = {},
         ): Iap2CsmChannel =
             Iap2CsmChannel(Iap2LinkChannel.openWireless(underlying, onArtwork))
 
-        /** Opens the owned iAP2 link over an AirPlay type-130 tunnel. */
         fun openTunnel(
             underlying: BlockingDuplexByteStream,
             onArtwork: (Iap2ArtworkTransfer) -> Unit = {},

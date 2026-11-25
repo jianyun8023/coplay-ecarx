@@ -57,9 +57,6 @@ class SettingsBackupServerTest {
         return status to text
     }
 
-    // The port is not proof on its own: the accept() the loop thread waits in can hold it for one poll
-    // after the server lets go, and on a busy machine another listener may take a freed port. So ask
-    // what the driver asks: does the page still come back?
     private fun pageStillAnswered(port: Int, token: String): Boolean = runCatching {
         Socket("127.0.0.1", port).use { socket ->
             socket.soTimeout = 1_000
@@ -127,7 +124,6 @@ class SettingsBackupServerTest {
         }
     }
 
-    // Session logs make a report of a megabyte or more; all of it has to arrive.
     @Test
     fun aLargeReportArrivesWhole() {
         val line = "12:00:00.000  wireless bring-up generation=1 starting 診斷\n".toByteArray(Charsets.UTF_8)
@@ -164,7 +160,6 @@ class SettingsBackupServerTest {
         }
     }
 
-    // A page opened by a build that has no report to give does not grow a dead link's worth of route.
     @Test
     fun aServerWithoutAReportHasNoReportRoute() {
         val plain = SettingsBackupServer(page = ByteArray(0), export = { ByteArray(0) },
@@ -212,7 +207,6 @@ class SettingsBackupServerTest {
         }
         try {
             test(typed, started) { code -> request("/code", "POST", code.toByteArray()) }
-            // Whatever was typed, the link from the QR code still opens the page.
             assertEquals(200, request("/b/${started.token}/", "GET", null).first)
         } finally {
             typed.stop()
@@ -221,7 +215,6 @@ class SettingsBackupServerTest {
 
     private fun wrong(code: String) = ((code.toInt() + 1) % 1_000_000).toString().padStart(6, '0')
 
-    // An Arabic head unit formats numbers with Arabic-Indic digits; a computer's keyboard types 0 to 9.
     @Test
     fun theCodeIsMadeOfTheDigitsAKeyboardTypesInEveryLocale() {
         val before = java.util.Locale.getDefault()
@@ -252,7 +245,6 @@ class SettingsBackupServerTest {
     fun theRightCodeLeadsToThePage() = withTypedCode { typed, endpoint, enter ->
         assertEquals(200 to "{\"path\":\"/b/${endpoint.token}/\"}", enter(endpoint.code))
         typed.landing = "#report"
-        // Typed the way the head unit shows it, in two groups.
         val spaced = endpoint.code.chunked(3).joinToString(" ")
         assertEquals(200 to "{\"path\":\"/b/${endpoint.token}/#report\"}", enter(spaced))
         assertTrue(typed.codeEntryOpen)
@@ -264,11 +256,9 @@ class SettingsBackupServerTest {
         assertEquals(403 to "{\"left\":3}", enter("12"))
         assertEquals(403 to "{\"left\":2}", enter(""))
         assertTrue(typed.codeEntryOpen)
-        // A right code after wrong ones is still accepted while tries remain.
         assertEquals(200, enter(endpoint.code).first)
     }
 
-    // Six digits can be guessed; five tries in a million cannot, in practice.
     @Test
     fun afterFiveWrongCodesNoCodeIsAcceptedNotEvenTheRightOne() = withTypedCode { typed, endpoint, enter ->
         val closed = java.util.concurrent.atomic.AtomicInteger()
@@ -302,7 +292,6 @@ class SettingsBackupServerTest {
 
     private fun freePort(): Int = java.net.ServerSocket(0).use { it.localPort }
 
-    // The same address every time: a browser remembers it, and only the code has to be typed again.
     @Test
     fun theTypedAddressKeepsItsPortFromOneOpeningToTheNext() {
         val wanted = freePort()
@@ -339,7 +328,6 @@ class SettingsBackupServerTest {
         assertTrue(SettingsBackupServer.TYPED_PORT in 1024..9999)
     }
 
-    // Without the page there is nothing to type a code into, and the address gives nothing away.
     @Test
     fun aServerWithoutACodePageHasNoTypedEntry() {
         assertEquals(404, get("/").first)
@@ -348,7 +336,6 @@ class SettingsBackupServerTest {
         assertTrue(!server.codeEntryOpen)
     }
 
-    // Some browsers try HTTPS first on a typed address and fall back to HTTP only when that fails.
     @Test
     fun aTlsHelloIsClosedAtOnce() {
         Socket("127.0.0.1", endpoint.port).use { socket ->
@@ -362,7 +349,6 @@ class SettingsBackupServerTest {
         }
     }
 
-    // Browsers open spare connections before they need them and may never use them.
     @Test
     fun aConnectionThatSendsNothingDoesNotHoldUpTheNextRequest() {
         Socket("127.0.0.1", endpoint.port).use {
@@ -393,13 +379,11 @@ class SettingsBackupServerTest {
             Thread.sleep(200)
             waiting.soTimeout = 3_000
             server.stop()
-            // End of stream, or a reset: either way the head unit let go of it at once.
             val read = runCatching { waiting.getInputStream().read() }
             assertTrue(read.isFailure && read.exceptionOrNull() !is java.net.SocketTimeoutException || read.getOrNull() == -1)
         }
     }
 
-    // Connections end on their own threads while stop() walks the ones still open.
     @Test
     fun stopDoesNotFailWhileConnectionsAreEnding() {
         repeat(1000) {
@@ -412,7 +396,6 @@ class SettingsBackupServerTest {
         }
     }
 
-    // Without an answer the browser shows a connection that opened and then gave nothing.
     @Test
     fun aFailureWhilePreparingTheAnswerIsReportedToTheBrowser() {
         val failing = SettingsBackupServer(page = ByteArray(0), export = { error("storage unavailable") },
@@ -424,7 +407,6 @@ class SettingsBackupServerTest {
             connection.readTimeout = 5000
             assertEquals(500, connection.responseCode)
             connection.disconnect()
-            // The page still answers afterwards.
             val page = URL("http://127.0.0.1:${started.port}/b/${started.token}/").openConnection() as HttpURLConnection
             assertEquals(200, page.responseCode)
             page.disconnect()
@@ -445,8 +427,6 @@ class SettingsBackupServerTest {
         assertTrue("the page still answered after stop", !pageStillAnswered(endpoint.port, endpoint.token))
     }
 
-    // The listener can outlive close() until the accept loop wakes; once stop() returns it is gone, so the
-    // next start() can take the same typed port again.
     @Test
     fun stopReturnsOnlyOnceTheAcceptLoopHasEnded() {
         val accepting = SettingsBackupServer::class.java.getDeclaredField("thread").apply { isAccessible = true }

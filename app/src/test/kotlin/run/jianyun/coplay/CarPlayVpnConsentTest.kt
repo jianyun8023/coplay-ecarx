@@ -230,7 +230,6 @@ class VpnConsentTestShadow {
     }
 }
 
-/** Platform consent is independent of the OEM dialog and never needs a shell. */
 @Implements(VpnPreConsent::class, isInAndroidSdk = false)
 class VpnPreConsentTestShadow {
     @Implementation fun grant(context: Context): Boolean {

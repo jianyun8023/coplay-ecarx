@@ -11,13 +11,6 @@ import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.ui.theme.CoPlayTheme
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 
-/**
- * Pill-shaped status chip shared by the connection, navigation and media cards.
- *
- * Renders "● 文案" (optional leading dot) from semantic [Tone] only, so a palette or token change
- * reaches every chip at once. Tones never come from the component itself: the caller passes the
- * business state (connected, guiding, warning …) and the chip maps it to tokens.
- */
 internal class StatusChip @JvmOverloads constructor(
     context: Context,
     private var palette: CoPlayPalette,
@@ -99,12 +92,6 @@ internal class StatusChip @JvmOverloads constructor(
     }
 }
 
-/**
- * Primary / secondary / danger action button built from tokens.
- *
- * `PRIMARY` uses the kit's `accent -> accentEnd` gradient with a trailing chevron, `SECONDARY` the
- * panel surface, `DANGER` the danger-soft surface. Every variant keeps a >= 64dp touch target.
- */
 internal class ActionButton @JvmOverloads constructor(
     context: Context,
     private var palette: CoPlayPalette,
@@ -199,7 +186,6 @@ internal fun android.widget.Button.applyCockpitAction(
         CoPlayArtwork.material(context, palette, fill, radiusDp, accentShadow = kind == ActionButton.Kind.PRIMARY),
         CoPlaySurfaceViews.surfaceDrawable(context, Color.WHITE, null, radiusDp),
     ) {
-        // The reflection bitmap stretches to fit. A wrap-content button sizes to its label.
         override fun getIntrinsicWidth() = -1
         override fun getIntrinsicHeight() = -1
     }

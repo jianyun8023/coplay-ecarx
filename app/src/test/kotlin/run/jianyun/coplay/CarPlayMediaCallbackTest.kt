@@ -43,7 +43,6 @@ class CarPlayMediaCallbackTest {
         assertEquals(List(3) { CarPlayMediaButton.PLAY_PAUSE }, sent)
     }
 
-    // #610: a car's own code for a wheel key must show in the report, not look like no key at all.
     @Test fun aButtonCarPlayDoesNotUseIsNotedOncePerPress() {
         val notUsed = mutableListOf<String>()
         val callback = CarPlayMediaCallback(notUsed = { notUsed += it }) { index, _ -> sent += index }

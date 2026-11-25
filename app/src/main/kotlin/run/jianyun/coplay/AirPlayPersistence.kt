@@ -21,9 +21,7 @@ import run.jianyun.coplay.network.WifiP2pChannels
 import run.jianyun.coplay.transport.LockdownPairRecord
 import java.io.File
 
-/** SharedPreferences persistence for the accessory identity and paired controllers. */
 object AirPlayPersistence {
-    /** 0 uses usage-based routing; 1–20 select stream types supported by the head unit. */
     val AUDIO_CHANNELS = 0..20
     private const val PREFS = PreferenceFiles.SETTINGS
     private const val KEY_IDENT_PRIVATE = "identity_private"
@@ -53,7 +51,6 @@ object AirPlayPersistence {
     private const val KEY_USB_AUTO_TAKEOVER = "usb_auto_takeover"
     private const val KEY_WIRELESS_HOTSPOT_MODE = "wireless_hotspot_mode"
     private const val KEY_WIFI_P2P_PREFERRED_CHANNEL = "wifi_p2p_preferred_channel"
-    /** Read by CarPlayController in the shared module under the same name. */
     const val KEY_WIFI_DIRECT_SCAN_PAUSE = "wifi_direct_scan_pause"
     private const val KEY_MANUAL_HOTSPOT_SSID = "manual_hotspot_ssid"
     private const val KEY_MANUAL_HOTSPOT_PASSPHRASE = "manual_hotspot_passphrase"
@@ -75,7 +72,7 @@ object AirPlayPersistence {
     private const val KEY_CARPLAY_NIGHT_END = "carplay_night_end_minute"
     private const val KEY_AMBIENT_LUX_THRESHOLD = "ambient_lux_threshold"
     private const val KEY_FPS = "display_fps"
-    private const val KEY_MEDIA_BUFFER_MS = "media_buffer_ms" // wireless; was shared by both transports
+    private const val KEY_MEDIA_BUFFER_MS = "media_buffer_ms"
     private const val KEY_WIRED_MEDIA_BUFFER_MS = "wired_media_buffer_ms"
     private const val KEY_MAIN_BUFFERED_AUDIO = "main_buffered_audio"
     private const val KEY_SPEECH_WITHOUT_8_16_KHZ = "speech_without_8_16_khz"
@@ -118,7 +115,6 @@ object AirPlayPersistence {
 
     const val DEFAULT_MANUFACTURER = "Lynk&Co"
     const val DEFAULT_MODEL = "Lynk&Co"
-    /** Default label shown below this ECARX build's CarPlay car button. */
     const val DEFAULT_OEM_LABEL = "Lynk&Co"
     const val DEFAULT_MFI_I2C_PATH = "/dev/i2c-1"
 
@@ -143,7 +139,6 @@ object AirPlayPersistence {
                 percent.coerceIn(CarPlayDisplayScale.MIN_PERCENT, CarPlayDisplayScale.MAX_PERCENT),
             ).apply()
     }
-    /** Applied by the CarPlay host so overlay position/size updates without reconnecting. */
     @Volatile var overlaySettingsListener: (() -> Unit)? = null
 
     private const val KEY_CLUSTER_TURN_CARD_OVERLAY_SIZE_PERCENT = "cluster_turn_card_overlay_size_percent"
@@ -179,7 +174,6 @@ object AirPlayPersistence {
             .apply()
     }
 
-    /** Navigation sound following the iPhone needs CarPlay audio to take focus ([loadNavigationFollowsIphone]). */
     fun loadAudioFocusEnabled(context: Context): Boolean = loadNavigationFollowsIphone(context) ||
         preferences(context)
             .getBoolean(KEY_AUDIO_FOCUS_ENABLED, true)
@@ -200,18 +194,12 @@ object AirPlayPersistence {
             .apply()
     }
 
-    /** Each navigation prompt requests duckable focus while audio focus is on. */
     fun loadNavigationPromptAudioFocus(context: Context): Boolean = loadNavigationFollowsIphone(context) ||
         preferences(context)
             .getBoolean(KEY_NAVIGATION_PROMPT_AUDIO_FOCUS, true)
 
     @Volatile private var ecarxHeadUnit: Boolean? = null
 
-    /**
-     * ECARX: each navigation prompt plays where the iPhone's own "lower music" choice puts it, at the
-     * car's navigation volume, with no CoPlay audio settings to combine (car test 2026-11-07). On by
-     * default on ECARX head units only; elsewhere the existing audio settings stay in charge.
-     */
     fun loadNavigationFollowsIphone(context: Context): Boolean {
         val prefs = preferences(context)
         if (prefs.contains(KEY_NAVIGATION_FOLLOWS_IPHONE)) return prefs.getBoolean(KEY_NAVIGATION_FOLLOWS_IPHONE, false)
@@ -229,7 +217,6 @@ object AirPlayPersistence {
             .apply()
     }
 
-    /** Opt-out for head units that route physical volume buttons to CoPlay's focus owner. */
     fun loadDisableMediaKeyAudioFocus(context: Context): Boolean =
         preferences(context)
             .getBoolean(KEY_DISABLE_MEDIA_KEY_AUDIO_FOCUS, false)
@@ -356,7 +343,6 @@ object AirPlayPersistence {
             .putInt(KEY_WIFI_P2P_PREFERRED_CHANNEL, channel).apply()
     }
 
-    /** Wi-Fi Direct: pause the car's own Wi-Fi search while CarPlay runs (on by default, Android 9 platform grant). */
     fun loadWifiDirectScanPause(context: Context): Boolean =
         preferences(context).getBoolean(KEY_WIFI_DIRECT_SCAN_PAUSE, true)
 
@@ -379,7 +365,6 @@ object AirPlayPersistence {
             .putString("existing_wifi_passphrase", passphrase).apply()
     }
 
-    /** Interface that carries the station LAN when Android does not report it as Wi-Fi, e.g. a USB NIC on eth1. */
     fun loadExistingWifiInterface(context: Context): String =
         preferences(context)
             .getString("existing_wifi_interface", null).orEmpty()
@@ -452,7 +437,6 @@ object AirPlayPersistence {
             .apply()
     }
 
-    /** Interface that carries the car hotspot when the platform does not report it as a Wi-Fi AP. */
     fun loadManualHotspotInterface(context: Context): String =
         preferences(context)
             .getString(KEY_MANUAL_HOTSPOT_INTERFACE, null)
@@ -482,15 +466,9 @@ object AirPlayPersistence {
         preferences(context).edit()
             .putBoolean(KEY_AUTO_START_ON_BOOT, enabled)
             .apply()
-        // LOCKED_BOOT_COMPLETED can arrive before credential-encrypted storage is readable.
         runCatching { BootStartupPreferences.saveAutoStartOnBoot(context, enabled) }
     }
 
-    /**
-     * Whether plugging the iPhone into the car's USB data port may take the running session away from
-     * wireless CarPlay. Defaults to false: a USB attach must not break an established wireless session
-     * or ask for VPN consent unless the driver opted in or explicitly chose wired CarPlay.
-     */
     fun loadUsbAutoTakeover(context: Context): Boolean =
         preferences(context)
             .getBoolean(KEY_USB_AUTO_TAKEOVER, false)
@@ -574,24 +552,20 @@ object AirPlayPersistence {
 
     fun preferences(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** The saved choice as this head unit applies it; see [effectiveCarPlayNightMode]. */
     fun loadCarPlayNightMode(context: Context): CarPlayNightMode =
         effectiveCarPlayNightMode(loadSavedCarPlayNightModeKey(context), isEcarxHeadUnit(context))
 
-    /** The stored key, before [effectiveCarPlayNightMode]; null when the driver never chose. */
     fun loadSavedCarPlayNightModeKey(context: Context): String? =
         preferences(context).getString(KEY_CARPLAY_NIGHT_MODE, null)
 
     fun isEcarxHeadUnit(context: Context): Boolean =
         run.jianyun.coplay.hud.EcarxCapabilities.detect(context).identified
 
-    /** Preferences the CarPlay host re-applies at once when Settings changes them. */
     fun isCarPlayNightSettingKey(key: String?): Boolean = key in setOf(
         KEY_CARPLAY_NIGHT_MODE, KEY_CARPLAY_NIGHT_START, KEY_CARPLAY_NIGHT_END,
         KEY_AMBIENT_DELAY_SECONDS, KEY_AMBIENT_LUX_THRESHOLD,
     )
 
-    /** Keeps the last head-unit or outside-light decision for the next cold start. */
     fun saveRecentNight(context: Context, mode: CarPlayNightMode, night: Boolean, nowMillis: Long) {
         context.getSharedPreferences(PreferenceFiles.RUNTIME, Context.MODE_PRIVATE).edit()
             .putBoolean("$KEY_RECENT_NIGHT_PREFIX${mode.key}", night)
@@ -599,7 +573,6 @@ object AirPlayPersistence {
             .apply()
     }
 
-    /** The value saved by [saveRecentNight] when it is at most [maxAgeMillis] old, otherwise null. */
     fun loadRecentNight(
         context: Context,
         mode: CarPlayNightMode,
@@ -655,19 +628,16 @@ object AirPlayPersistence {
             .getInt(KEY_FPS, 30),
     )
 
-    /** Music buffer for the session's transport. Wireless and wired USB have separate settings. */
     fun loadMediaBufferMillis(context: Context, wireless: Boolean): Int {
         val prefs = preferences(context)
         val shared = prefs.getInt(KEY_MEDIA_BUFFER_MS, run.jianyun.coplay.media.MediaAudioBuffer.DEFAULT_MILLIS)
         return if (wireless) {
             run.jianyun.coplay.media.MediaAudioBuffer.sanitizeWireless(shared)
         } else {
-            // Until wired has its own value, keep the delay saved when one setting covered both transports.
             run.jianyun.coplay.media.MediaAudioBuffer.sanitizeWired(prefs.getInt(KEY_WIRED_MEDIA_BUFFER_MS, shared))
         }
     }
 
-    /** CarPlay's buffered music (Apple Music sends ahead over TCP); off by default, applies at reconnect. */
     fun loadMainBufferedAudio(context: Context): Boolean =
         preferences(context).getBoolean(KEY_MAIN_BUFFERED_AUDIO, false)
 
@@ -675,7 +645,6 @@ object AirPlayPersistence {
         preferences(context).edit().putBoolean(KEY_MAIN_BUFFERED_AUDIO, enabled).apply()
     }
 
-    /** Do not offer 8 and 16 kHz PCM for navigation prompts and alerts; applies at reconnect. */
     fun loadSpeechWithout8And16Khz(context: Context): Boolean =
         preferences(context).getBoolean(KEY_SPEECH_WITHOUT_8_16_KHZ, false)
 
@@ -683,7 +652,6 @@ object AirPlayPersistence {
         preferences(context).edit().putBoolean(KEY_SPEECH_WITHOUT_8_16_KHZ, enabled).apply()
     }
 
-    /** Offer calls only as PCM at the call's own rate instead of 48 kHz Opus; experimental, applies at reconnect. */
     fun loadCallAtCallRate(context: Context): Boolean =
         preferences(context).getBoolean(KEY_CALL_AT_CALL_RATE, false)
 
@@ -691,7 +659,6 @@ object AirPlayPersistence {
         preferences(context).edit().putBoolean(KEY_CALL_AT_CALL_RATE, enabled).apply()
     }
 
-    /** Offer no CarPlay audio, so the iPhone keeps audio on its Bluetooth link with the car; applies at reconnect. */
     fun loadCarBluetoothAudio(context: Context): Boolean =
         preferences(context).getBoolean(KEY_CAR_BLUETOOTH_AUDIO, false)
 
@@ -725,7 +692,6 @@ object AirPlayPersistence {
         if (wireless) {
             val wired = loadMediaBufferMillis(context, wireless = false)
             prefs.edit()
-                // Pin the wired delay first, so it no longer follows the wireless value.
                 .putInt(KEY_WIRED_MEDIA_BUFFER_MS, wired)
                 .putInt(KEY_MEDIA_BUFFER_MS, run.jianyun.coplay.media.MediaAudioBuffer.sanitizeWireless(millis))
                 .apply()
@@ -736,7 +702,6 @@ object AirPlayPersistence {
         }
     }
 
-    /** CoPlay's own experimental echo canceller on CarPlay call audio; opt-in, applies at reconnect. */
     fun loadCallEchoCancellation(context: Context): Boolean =
         preferences(context).getBoolean(KEY_CALL_ECHO_CANCELLATION, false)
 
@@ -744,7 +709,6 @@ object AirPlayPersistence {
         preferences(context).edit().putBoolean(KEY_CALL_ECHO_CANCELLATION, enabled).apply()
     }
 
-    /** Experimental bass cut on CarPlay call audio; opt-in, applies at reconnect. */
     fun loadCallVoiceFilter(context: Context): Boolean =
         preferences(context).getBoolean(KEY_CALL_VOICE_FILTER, false)
 
@@ -785,7 +749,6 @@ object AirPlayPersistence {
     fun loadCenterMapOverlay(context: Context): Boolean =
         preferences(context).getBoolean(KEY_CENTER_MAP_OVERLAY, false)
 
-    /** Automatically hide the floating card when non-launcher apps are in the foreground. */
     fun loadCenterMapAutoHide(context: Context): Boolean =
         preferences(context).getBoolean(KEY_CENTER_MAP_AUTO_HIDE, true)
 
@@ -793,7 +756,6 @@ object AirPlayPersistence {
         preferences(context).edit().putBoolean(KEY_CENTER_MAP_AUTO_HIDE, enabled).apply()
     }
 
-    /** Other launchers may show the live dashboard map in their own screen (MapEmbedService). */
     fun loadLauncherMapSharing(context: Context): Boolean =
         preferences(context).getBoolean(KEY_LAUNCHER_MAP_SHARING, false)
 
@@ -801,7 +763,6 @@ object AirPlayPersistence {
         preferences(context).edit().putBoolean(KEY_LAUNCHER_MAP_SHARING, enabled).apply()
     }
 
-    /** A shortcut over the launcher's home screen that comes back to CarPlay (LauncherBubble). */
     fun loadLauncherBubble(context: Context): Boolean =
         preferences(context).getBoolean(KEY_LAUNCHER_BUBBLE, false)
 
@@ -809,7 +770,6 @@ object AirPlayPersistence {
         preferences(context).edit().putBoolean(KEY_LAUNCHER_BUBBLE, enabled).apply()
     }
 
-    /** Bubble height as a share of the screen height; the bubble width follows the icon's ratio. */
     fun loadLauncherBubbleSize(context: Context): Int = LauncherBubbleLayout.snapSizePercent(
         preferences(context)
             .getInt(KEY_LAUNCHER_BUBBLE_SIZE, LauncherBubbleLayout.DEFAULT_SIZE_PERCENT),
@@ -881,7 +841,6 @@ object AirPlayPersistence {
             .putInt("cluster_speedometer_opacity", ClusterSpeedometerOverlay.snap(value, ClusterSpeedometerOverlay.opacityPercents)).apply()
     }
 
-    /** Observe consent changes for already attached launcher maps; call the returned function to unregister. */
     internal fun observeLauncherMapSharing(context: Context, changed: (Boolean) -> Unit): () -> Unit {
         val prefs = preferences(context)
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -905,7 +864,6 @@ object AirPlayPersistence {
         overlaySettingsListener?.invoke()
     }
 
-    /** Fingers for the swipe-down that opens settings; some head units reserve three. */
     fun loadSettingsGestureFingers(context: Context): Int =
         preferences(context)
             .getInt(KEY_SETTINGS_GESTURE_FINGERS, 3).let { if (it == 0) 0 else it.coerceIn(2, 4) }
@@ -983,7 +941,6 @@ object AirPlayPersistence {
                 ClusterTurnCardOverlay.snap(percent, CarPlayClusterDisplay.markerYPercents)).apply()
     }
 
-    /** Small-window card theme: 0 follow the full-screen card theme, 1 always day, 2 always night. */
     fun loadClusterSmallWindowCardTheme(context: Context): Int =
         preferences(context)
             .getInt(KEY_CLUSTER_SMALL_WINDOW_CARD_THEME, 0).coerceIn(0, 2)
@@ -994,11 +951,6 @@ object AirPlayPersistence {
         overlaySettingsListener?.invoke()
     }
 
-    /**
-     * The custom turn card keeps a second rect for the small window: x/y/size, panel percents. Its
-     * defaults sit right of centre and smaller, where the small navi window is. Until the driver sets
-     * the small-window card, a full-screen card value the driver chose still applies, as it did before.
-     */
     fun loadClusterSmallWindowCardSizePercent(context: Context): Int {
         val prefs = preferences(context)
         val size = when {
@@ -1049,7 +1001,6 @@ object AirPlayPersistence {
         overlaySettingsListener?.invoke()
     }
 
-    /** The small-window card falls back to the shared opacity until it gets its own value. */
     fun loadClusterSmallWindowCardOpacityPercent(context: Context): Int {
         val prefs = preferences(context)
         if (prefs.contains(KEY_CLUSTER_SMALL_WINDOW_CARD_OPACITY)) {
@@ -1064,7 +1015,6 @@ object AirPlayPersistence {
         overlaySettingsListener?.invoke()
     }
 
-    /** Turn-card glass theme: 0 follow the head unit, 1 always day, 2 always night. */
     fun loadClusterTurnCardTheme(context: Context): Int =
         preferences(context)
             .getInt(KEY_CLUSTER_TURN_CARD_THEME, 0).coerceIn(0, 2)
@@ -1126,7 +1076,6 @@ object AirPlayPersistence {
         preferences(context).edit().putInt(KEY_CLUSTER_MAP_SCALE, percent).apply()
     }
 
-    /** 0 off, 1 always small-window positions, 2 auto from the cluster. Default off. */
     fun loadClusterSmallWindowMode(context: Context): Int =
         preferences(context)
             .getInt(KEY_CLUSTER_SMALL_WINDOW_MODE, 0).coerceIn(0, 2)
@@ -1136,7 +1085,6 @@ object AirPlayPersistence {
             .putInt(KEY_CLUSTER_SMALL_WINDOW_MODE, mode.coerceIn(0, 2)).apply()
     }
 
-    // Cluster mapping has its own key; never reuse the main display mapping at the same resolution.
     fun loadClusterSafeAreaRect(context: Context): SafeAreaRect? =
         SafeAreaCodec.decode(preferences(context)
             .getString("cluster_safe_area_1920x720", null))?.clampTo(1920, 720)
@@ -1188,7 +1136,6 @@ object AirPlayPersistence {
             .apply()
     }
 
-    /** Optional three-finger upward reveal; does not alter the saved bar visibility preference. */
     fun loadTemporarySystemBars(context: Context): Boolean =
         preferences(context)
             .getBoolean(KEY_TEMPORARY_SYSTEM_BARS, false)
@@ -1209,7 +1156,6 @@ object AirPlayPersistence {
             .apply()
     }
 
-    /** Off by default: square full-screen video is for screens that show a gap or wallpaper corners (#578, #586). */
     fun loadMainDisplayDisableSafeArea(context: Context): Boolean =
         preferences(context)
             .getBoolean(KEY_MAIN_DISPLAY_DISABLE_SAFE_AREA, false)
@@ -1220,7 +1166,6 @@ object AirPlayPersistence {
             .apply()
     }
 
-    /** Local video overlay; does not alter the iPhone's display or safe-area negotiation. */
     fun loadBlackCornerRadiusDp(context: Context): Int =
         preferences(context)
             .getInt(KEY_BLACK_CORNER_RADIUS, 0)

@@ -19,7 +19,6 @@ const panic = 'extern "system" fn Java_example() { panic!(); }';
 const unwrap = 'extern "system" fn Java_example(v: Vec<i64>) -> i32 { let w: [i64; 5] = v.try_into().unwrap(); 0 }';
 const checked = 'extern "system" fn Java_example() -> i32 { input().unwrap_or(-1) }';
 
-// ast-grep's snippet tests exercise the matcher without applying its files/ignores.
 const scenarios = [
   ['architecture rules apply at their production source paths', [
     ['app/src/main/kotlin/Binding.kt', binding, 'dp-host-jni'],

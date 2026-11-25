@@ -3,10 +3,6 @@ package run.jianyun.coplay.media
 import android.view.MotionEvent
 import run.jianyun.coplay.airplay.AirPlayContact
 
-/**
- * Converts Android MotionEvents into normalized CarPlay touch contacts, one per pointer. A contact's
- * id is the pointer id, which stays with its finger; the session picks the report slots (#444).
- */
 object CarPlayTouchMapper {
     fun contacts(event: MotionEvent, viewWidth: Int, viewHeight: Int): List<AirPlayContact> =
         contacts(event, CarPlayVideoLayout(0f, 0f, viewWidth.toFloat(), viewHeight.toFloat()))

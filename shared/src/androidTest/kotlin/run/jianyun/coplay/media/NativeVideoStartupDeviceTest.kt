@@ -66,8 +66,6 @@ class NativeVideoStartupDeviceTest {
             report = { line ->
                 reports.add(line)
                 if (line.startsWith("decoder configuration failed ") && failures.incrementAndGet() == expectedFailures) {
-                    // The report precedes failed-config cleanup. A receiver may deliver a newer Config
-                    // and its only IDR here, including while a pipe-requested rebuild has no Config hold.
                     decoder.setSurface(surface)
                     decoder.configure(HEVC.codec, HEVC.config)
                     decoder.submit(HEVC.bytes)
@@ -77,10 +75,7 @@ class NativeVideoStartupDeviceTest {
                 if (line == "first frame rendered") rendered.countDown()
             },
         )
-        // A non-null Surface without a native window deterministically fails every codec attempt.
-        // The replacement uses a real Surface; no codec factory or cleanup implementation is mocked.
         decoder.configure(AVC.codec, AVC.config)
-        // Detaching an unattached Surface changes nothing, but its acknowledgement is a FIFO worker barrier.
         val firstConfigDone = if (rebuild) decoder.requestDetach(surface) else null
         decoder.start()
         try {
@@ -91,7 +86,6 @@ class NativeVideoStartupDeviceTest {
                 assertTrue("The first failed Config did not complete: $reports", didComplete)
                 assertEquals(DetachOutcome.NOT_RENDERING, firstConfigDone.outcome)
                 assertEquals("The initial Config must fail before a native rebuild: $reports", 1, failures.get())
-                // Its hold is complete. This old AVC IDR requests a real native rebuild, not a second HEVC IDR.
                 decoder.submit(AVC.bytes)
             }
             val didQueue = replacementQueued.await(15, TimeUnit.SECONDS)
@@ -126,7 +120,6 @@ class NativeVideoStartupDeviceTest {
             requestKeyFrame = { requests.incrementAndGet() },
             report = { reports.add(it); if (it == "first frame rendered") rendered.countDown() },
         )
-        // The receiver can deliver its only IDR before the worker ever handles Config.
         repeat(configurations) { decoder.configure(frame.codec, frame.config) }
         decoder.submit(frame.bytes)
         decoder.start()
@@ -160,7 +153,6 @@ class NativeVideoStartupDeviceTest {
         decoder.configure(HEVC.codec, HEVC.config)
         decoder.submit(HEVC.bytes)
         decoder.setSurface(surface)
-        // Refresh is processed after SurfaceChanged has configured the codec and updated acceptance.
         decoder.refreshPicture()
         decoder.start()
         try {
@@ -199,7 +191,6 @@ class NativeVideoStartupDeviceTest {
         )
         repeat(2) { decoder.configure(HEVC.codec, HEVC.config) }
         decoder.submit(HEVC.bytes)
-        // Closing before start leaves both Config holds and the IDR for the worker's finally block.
         decoder.close()
         decoder.start()
         try {
@@ -265,7 +256,6 @@ class NativeVideoStartupDeviceTest {
                 session.surface, hevc = true, reportVendorFormat = false,
             )
             assertNotEquals("The deliberately absent decoder must fail creation", 0, failed.status)
-            // Use VideoDecoder's failure boundary; this chain must not retry forever without a new IDR.
             pipe.configurationFailed(completingConfigHold = true)
             pipe.hold(false)
             assertFalse("Failed configuration must discard its old chain", session.needsDecoder.await(150, TimeUnit.MILLISECONDS))
@@ -373,10 +363,6 @@ class NativeVideoStartupDeviceTest {
             !it.isEncoder && mime in it.supportedTypes && !isSoftwareDecoderName(it.name)
         })
 
-        // Synthetic black 320x240 frame: Qualcomm hardware rejects the old 64x64 fixture.
-        // ffmpeg -f lavfi -i color=c=black:s=320x240:r=30 -frames:v 1 -pix_fmt yuv420p -c:v libx264
-        // -profile:v baseline -preset ultrafast -tune zerolatency
-        // -x264-params keyint=30:bframes=0:repeat-headers=1:threads=1:sliced-threads=0 -f h264 frame.h264
         val AVC = EncodedFrame(VideoCodec.H264, listOf(
             "6742c00dda0507ec0440000003004000000f23c50aa8", "68ce0fc8",
         ),
@@ -387,10 +373,6 @@ class NativeVideoStartupDeviceTest {
             "75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75e0",
         )
 
-        // ffmpeg -f lavfi -i color=c=black:s=320x240:r=30 -frames:v 1 -pix_fmt yuv420p -c:v libx265
-        // -profile:v main -preset ultrafast -tune zerolatency
-        // -x265-params keyint=30:bframes=0:repeat-headers=1:pools=1:frame-threads=1:wpp=0 -f hevc frame.hevc
-        // Only parameter sets and exactly one IDR per codec are retained; there is no captured video.
         val HEVC = EncodedFrame(VideoCodec.H265, listOf(
             "40010c01ffff01600000030090000003000003003cba0240",
             "42010101600000030090000003000003003ca00a080f165ba4a4c2f0168080000003008000000f04",

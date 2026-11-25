@@ -8,7 +8,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** CarKit service negotiation against the native state machine, with scripted platform streams. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class LockdownCarKitServiceTest {
@@ -17,7 +16,6 @@ class LockdownCarKitServiceTest {
     fun openServiceSwitchesTlsThenConnectsTheServiceAndHandsBothStreamsOff() {
         val closes = mutableListOf<String>()
         val lockdown = ScriptedStream("lockdown", closes) { "<key>EnableSessionSSL</key><true/>" }
-        // The TLS line over Lockdown answers StartService after the switch.
         val tlsOverLockdown = ScriptedStream("tls-lockdown", closes, lockdown) {
             "<key>Port</key><integer>1234</integer><key>EnableServiceSSL</key><true/>"
         }
@@ -48,7 +46,6 @@ class LockdownCarKitServiceTest {
 
         val result = client.openService(record(), "test", "com.apple.carkit.service")
 
-        // Connection order and budgets, exactly as the native negotiation plans them.
         assertEquals(listOf(62078 to 5_000L, 1234 to 5_000L), connections)
         assertEquals(1, lockdown.requests.count { "<string>StartSession</string>" in it })
         assertEquals(1, tlsOverLockdown.requests.count { "<string>StartService</string>" in it })
@@ -56,10 +53,7 @@ class LockdownCarKitServiceTest {
         assertEquals(listOf(5_000L, 5_000L), tlsTimeouts)
         assertTrue(closes.isEmpty())
 
-        // The stream that reaches the caller keeps the Lockdown session that created it alive.
         result.close()
-        // The service line closes first; its own TLS wrapper releases the raw stream beneath it.
-        // The Lockdown channel then closes its TLS line, which releases the detached Lockdown stream.
         assertEquals(listOf("service-tls", "service-line", "tls-lockdown", "lockdown"), closes)
     }
 
@@ -87,7 +81,6 @@ class LockdownCarKitServiceTest {
 
         client.openService(record(), "test", "com.apple.carkit.service").close()
 
-        // One TLS handshake: only the Lockdown session line, never the plain service stream.
         assertEquals(listOf(62078 to 5_000L, 2345 to 5_000L), connections)
         assertEquals(1, tlsCalls)
         assertEquals(listOf("service-line", "tls-lockdown", "lockdown"), closes)
@@ -111,13 +104,11 @@ class LockdownCarKitServiceTest {
             val message = rejected.message ?: ""
             assertTrue(message, message.contains("InvalidPairRecord"))
         }
-        // Only the Lockdown line was opened, and the failure path closed it before handoff.
         assertEquals(listOf(62078 to 5_000L), connections)
         assertEquals(listOf("lockdown"), closes)
     }
 }
 
-/** Serves one scripted plist reply per request and records its close order by [name]. */
 private class ScriptedStream(
     private val name: String,
     private val closes: MutableList<String>,

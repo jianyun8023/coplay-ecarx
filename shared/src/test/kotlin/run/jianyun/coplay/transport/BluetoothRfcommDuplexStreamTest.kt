@@ -151,7 +151,6 @@ class BluetoothRfcommDuplexStreamTest {
         val input = BlockingInput()
         val written = ByteArrayOutputStream()
         var flushes = 0
-        // Ford SYNC+ (#582): LocalSocket's flush polls TIOCOUTQ and SELinux refuses the ioctl.
         val socket = FakeSocket(input, object : OutputStream() {
             override fun write(value: Int) = written.write(value)
             override fun flush() {
@@ -247,7 +246,6 @@ class BluetoothRfcommDuplexStreamTest {
             assertEquals("reader exceeded the bounded queue", 1L, input.ninthRead.count)
 
             val received = ByteArrayOutputStream()
-            // Drain only part of the first chunk: the reader must wake even when its tail remains.
             received.write(stream.recv(64, 2_000)!!)
             assertTrue("reader remained blocked after recv freed capacity", input.ninthRead.await(2, TimeUnit.SECONDS))
             while (true) {

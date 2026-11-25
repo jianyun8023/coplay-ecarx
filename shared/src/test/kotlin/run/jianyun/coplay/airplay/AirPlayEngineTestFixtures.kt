@@ -4,11 +4,6 @@ import java.io.Closeable
 import java.net.Socket
 import org.junit.Assert.assertTrue
 
-/**
- * Fixtures shared by the engine tests that drive [CarPlayMediaEngine.onScreen] and reach the
- * production listener through its private seams: a loopback-backed session, its shared secret and
- * the registry/listener reflection accessors.
- */
 
 internal fun withSharedSecret(session: AirPlaySession) {
     session.pairVerify.handle(Tlv8Codec.encode(listOf(
@@ -26,7 +21,6 @@ internal fun listenerOf(screen: ScreenStream): ScreenStream.Listener =
     ScreenStream::class.java.getDeclaredField("listener").apply { isAccessible = true }
         .get(screen) as ScreenStream.Listener
 
-// onScreen needs the control peer's address.
 internal fun connectedSocket(): Socket =
     java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress()).use { server ->
         Socket(server.inetAddress, server.localPort)

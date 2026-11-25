@@ -10,8 +10,6 @@ class CarPlayPlaybackStatusTest {
     @Test
     fun realCarReconnectPositionsAreAlreadyScaledOnTheIncomingWire() {
         val status = CarPlayPlaybackStatus()
-        // Complete elapsed fields from 2026-10-31 log lines 103357, 107759, 191900, 192333.
-        // Also accept an intentional restart to zero; a blanket x1000 "repair" would break it.
         for ((hex, expected) in listOf(
             "000c00010008000100032898" to 207_000L,
             "000c000100080001000000cf" to 207L,
@@ -35,7 +33,6 @@ class CarPlayPlaybackStatusTest {
 
         assertEquals(true, status.accept(update { group(1) { u8(0, 1) } }))
         assertNull(status.accept(update { group(1) { u8(0, 1) } }))
-        // Elapsed time alone, as the iPhone sends it every half second: no status, no change.
         assertNull(status.accept(update { group(1) { u32(1, 120_706L) } }))
         assertEquals(false, status.accept(update { group(1) { u8(0, 2) } }))
     }

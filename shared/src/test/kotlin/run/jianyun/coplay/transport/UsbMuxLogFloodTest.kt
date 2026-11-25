@@ -14,7 +14,6 @@ import org.robolectric.shadows.ShadowLog
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/** A wired session sends and receives thousands of ACKs and large writes. Logcat must not fill. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], manifest = Config.NONE,
     shadows = [EvidenceUsbConnectionShadow::class, EvidenceUsbRequestShadow::class])
@@ -82,7 +81,6 @@ class UsbMuxLogFloodTest {
         assertEquals(count, UsbEvidenceReplay.completedReads)
     }
 
-    // proto 6, length 36, magic, mux seq, mux ack; TCP: ports, seq, ack, offset 5, ACK flag, window.
     private fun pureAck(sequence: Int): ByteArray = hex(
         "00 00 00 06 00 00 00 24 fa ce fa ce 00 00 00 00 " +
             "f2 7e 00 01 00 00 00 00 00 00 00 01 50 10 02 00 00 00 00 00").also { it[15] = sequence.toByte() }

@@ -80,7 +80,6 @@ class ControlCipherSessionCloseTest {
         } finally {
             failWrite.countDown(); eof.countDown(); event.close()
             workers.forEach { it.join(100) }
-            // A baseline lock cycle cannot be interrupted; daemon workers let a failed test finish.
             if (workers.none { it.isAlive }) session.close()
         }
     }

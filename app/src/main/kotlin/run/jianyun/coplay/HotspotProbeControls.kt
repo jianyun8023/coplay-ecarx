@@ -14,7 +14,6 @@ import run.jianyun.coplay.network.CarHotspotProbe.Action
 import run.jianyun.coplay.network.CarHotspotProbe.Result
 import run.jianyun.coplay.network.CarHotspotProbe.Status
 
-/** An explicit diagnostic session; rendering and reading never modify connection preferences. */
 internal class HotspotProbeControls(
     private val activity: Activity,
     private val connectionBusy: () -> Boolean,

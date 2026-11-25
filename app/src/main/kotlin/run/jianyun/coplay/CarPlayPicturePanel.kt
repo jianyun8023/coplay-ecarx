@@ -20,12 +20,6 @@ import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 import kotlin.math.roundToInt
 
-/**
- * Floating Lynk & Co OEM glass overlay for live CarPlay video adjustments.
- * Keeps CarPlay video un-dimmed behind it so brightness, contrast, saturation and warmth
- * can be judged in real time with zero decoder restart or stream renegotiation.
- * Backed by standard Android XML + ConstraintLayout + Material Components + ViewBinding.
- */
 internal class CarPlayPicturePanel(
     context: Context,
     private val adjustmentsAvailable: Boolean = true,
@@ -158,7 +152,6 @@ internal class CarPlayPicturePanel(
             active = adjustmentsAvailable,
         )
 
-        // Header styling
         binding.pictureHeaderIconPod.background = CoPlaySurfaceViews.surfaceDrawable(
             context,
             fill = if (adjustmentsAvailable) palette.accentSoft else palette.button,
@@ -189,7 +182,6 @@ internal class CarPlayPicturePanel(
             radiusDp = CoPlayUiTokens.PILL_RADIUS_DP,
         )
 
-        // Sliders styling
         val innerGlassRes = if (isDark) R.drawable.bg_inner_glass_dark else R.drawable.bg_inner_glass_light
         val trackBgColor = if (isDark) 0x33FFFFFF else 0x26102030
         sliderRows.forEach { (key, holder) ->
@@ -204,7 +196,6 @@ internal class CarPlayPicturePanel(
             updateValueBadge(holder.binding.pictureSliderValueBadge, key, currentVal)
         }
 
-        // Original A/B toggle row styling
         binding.pictureOriginalRow.setBackgroundResource(innerGlassRes)
         binding.pictureOriginalRow.foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, 16)
         binding.pictureOriginalTitle.setTextColor(palette.overlayPrimaryText)
@@ -217,7 +208,6 @@ internal class CarPlayPicturePanel(
             palette.overlayTrackOff,
         )
 
-        // Action buttons styling
         binding.pictureResetButton.apply {
             setTextColor(palette.overlayPrimaryText)
             backgroundTintList = ColorStateList.valueOf(palette.button)

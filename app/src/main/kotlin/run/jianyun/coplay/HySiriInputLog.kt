@@ -5,7 +5,6 @@ import android.view.KeyEvent
 import java.io.IOException
 import kotlin.concurrent.thread
 
-/** Android 9's input command logs before injection. HY's support service runs it as UID 1000. */
 internal object HySiriInputLog {
     private val down = Regex(
         """I/Input\s*\(\s*(?:1000|system):\s*\d+\): injectKeyEvent: KeyEvent \{ action=ACTION_DOWN, """ +
@@ -31,7 +30,6 @@ internal object HySiriInputLog {
                     for (line in lines) parse(line, since, group)?.let { onPress(process, it) }
                 }
             } catch (_: IOException) {
-                // Closing the session also closes logcat's pipe.
             } finally {
                 process.destroy()
             }

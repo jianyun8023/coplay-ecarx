@@ -15,17 +15,11 @@ import run.jianyun.coplay.transport.VehicleSpeedReading
 import run.jianyun.coplay.transport.VehicleSpeedSample
 import run.jianyun.coplay.transport.VehicleSpeedSource
 
-/** Read-only 753 wheel-speed and selected-gear SDK adapter. No GPS or simulated substitute. */
 class EcarxVehicleSpeedSource(
     context: Context,
     private val log: (String) -> Unit,
     private val elapsedMillis: () -> Long = SystemClock::elapsedRealtime,
 ) : VehicleSpeedSource {
-    /**
-     * The scheduling thread that runs every SDK callback and read. Production uses a
-     * [HandlerThread]; a Robolectric test replaces it with the main looper to drive it
-     * deterministically. Internal so it is not part of the platform API.
-     */
     internal class Worker(val handler: Handler, val quit: () -> Unit)
 
     internal var newWorker: (String) -> Worker = { name ->
@@ -185,7 +179,6 @@ class EcarxVehicleSpeedSource(
             state = NativeVehicleSpeed.speedGear(state, gear?.ordinal ?: -1)
             diagnostic = "gear=${gear?.letter ?: "unavailable"}"
         }
-        // Read this gear's speed now instead of relabelling a sample collected in the old gear.
         readSpeed(active)
     }
 

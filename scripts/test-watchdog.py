@@ -17,7 +17,6 @@ import threading
 import time
 
 
-# Include the class name in events even for nested tests.
 TEST_EVENT = re.compile(r"^(\S.* > .+) (STARTED|PASSED|FAILED|SKIPPED)$")
 TEST_TASK = re.compile(r"^> Task (:\S+)$")
 STACK_BODY = re.compile(rb'(?m)^"(?:[^"\r\n]+)"[^\r\n]*\b(?:tid|nid)=')
@@ -72,7 +71,6 @@ def process_tree(sessions):
 
 
 def has_stack(content):
-    # A timed-out attach may write only "<pid>:"; that is not a stack.
     return bool(STACK_BODY.search(content))
 
 
@@ -96,8 +94,6 @@ def stack_trace(pid, session, directory):
                 err.write(f"\n{exc}\n".encode())
         if has_stack(trace.read_bytes()):
             return True
-    # HotSpot prints its dump to the Gradle worker's stdout. Use the daemon log as
-    # well as the wrapper console: Gradle does not always forward worker output.
     if same_session(pid, session):
         try:
             os.kill(pid, signal.SIGQUIT)
@@ -124,8 +120,6 @@ def get_daemon(record, launcher):
         session = os.getsid(pid)
     except (OSError, ValueError):
         return None
-    # Linux/Mac Gradle may create a new session for its single-use daemon, or
-    # execute in-place. Reject any PID not in either of our two allowed layouts.
     if session not in (launcher, pid) or not same_session(pid, session):
         return None
     return pid, session, Path(gradle_home)
@@ -154,8 +148,6 @@ def signal_group(session, sig):
 
 
 def terminate_groups(sessions):
-    # Keep the wrapper leader unreaped; the other group belongs to the fresh
-    # Gradle daemon and exists only as long as a member of that session exists.
     signalled = [group for group in reversed(sessions) if signal_group(group, signal.SIGTERM)]
     if signalled:
         time.sleep(2)
@@ -187,8 +179,6 @@ def main(argv):
     daemon_record = run_dir / "build-owner.txt"
     quoted_record = json.dumps(str(daemon_record)).replace("$", r"\$")
     init_file.write_text(
-        # Use an absolute path in our private run directory. This is evaluated
-        # inside the Gradle build JVM, even if Gradle detached from the launcher.
         f"new File({quoted_record}).text = "
         "(ProcessHandle.current().pid().toString() + '\\n' + "
         "gradle.gradleUserHomeDir.absolutePath + '\\n')\n"
@@ -298,8 +288,6 @@ def main(argv):
                 announce(f"{reason}; active tests: {list(active)}; workers: {workers}")
                 daemon_offsets = daemon_logs(daemon[0], daemon[2]) if daemon else {}
                 targets = workers[:8] or ([(daemon[0], daemon[1])] if daemon else [])
-                # Inspect workers independently: even eight stuck attach attempts
-                # must not multiply the five-second diagnostic budget.
                 diagnosis = [
                     threading.Thread(target=stack_trace, args=(pid, pgid, evidence), daemon=True)
                     for pid, pgid in targets
@@ -327,7 +315,6 @@ def main(argv):
                 return 124
 
             rc = child.wait()
-            # Mirror direct shell execution if Gradle ended on a signal.
             rc = 128 - rc if rc < 0 else rc
             announce(f"Gradle rc={rc}; per-test results and console: {run_dir}")
             if rc:
@@ -350,8 +337,6 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    # Treat a CI cancellation just like Ctrl+C so the detached build is not left
-    # running. The Gradle process group has its own independent signal handling.
     def terminate(_signum, _frame):
         raise KeyboardInterrupt
 

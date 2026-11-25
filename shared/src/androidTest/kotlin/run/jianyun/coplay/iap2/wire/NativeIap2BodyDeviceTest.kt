@@ -6,7 +6,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The native CSM body parameter codec must match the Kotlin contract, including malformed input. */
 class NativeIap2BodyDeviceTest {
     private fun parameters() = Iap2ParameterList.of(
         Iap2Parameter(10, byteArrayOf(1, 2, 3)),

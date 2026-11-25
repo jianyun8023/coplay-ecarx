@@ -2,7 +2,6 @@ package run.jianyun.coplay.airplay
 
 import java.math.BigInteger
 
-/** The caller serializes this sole clock owner under NtpClock's clock monitor. */
 internal class NtpTiming(monoNanos: Long, wallMillis: Long) {
     private val token = NativeNtpTiming.create(monoNanos, wallMillis)
 
@@ -10,7 +9,6 @@ internal class NtpTiming(monoNanos: Long, wallMillis: Long) {
 
     fun request(monoNanos: Long): ByteArray = NativeNtpTiming.request(token, monoNanos)
 
-    /** Ignore, reply to this address, or consume a response from the configured peer. */
     fun action(message: ByteArray, fromPeer: Boolean): Int = NativeNtpTiming.action(message, fromPeer)
 
     fun reply(message: ByteArray, receivedNanos: Long, sentNanos: Long): ByteArray =

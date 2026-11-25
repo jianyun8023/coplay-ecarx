@@ -1,13 +1,9 @@
-//! NCM engine JNI entry points. Engine policy and state remain in `carplay_core::transport::ncm`.
-
 use super::ncm_engine::{self as engine, duplicate_inputs};
 use crate::platform::jvm::Env;
 use crate::platform::stream::Callbacks;
 use jni_sys::{jbyteArray, jclass, jint, jlong, jobject, jstring, JNIEnv};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 
-/// Starts both directions; borrows the input FDs only until return, including failure.
-/// Kotlin retains its managed descriptors; only the duplicates below belong to this engine.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_ncmStart(
     env: *mut JNIEnv,
@@ -57,7 +53,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_ncmSta
     )
 }
 
-/// The traffic summary for the report (`NcmUsbBridge.trafficSummary`); `airplay_port` < 0 for none.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_ncmTraffic(
     env: *mut JNIEnv,
@@ -80,7 +75,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_ncmAtt
     engine::attempt_since(handle, port as u16, since_nanos) as jni_sys::jboolean
 }
 
-/// CLOCK_MONOTONIC (System.nanoTime) of the first accepted bulk-OUT frame, or 0.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_ncmLinkOpened(
     _env: *mut JNIEnv,
@@ -90,7 +84,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_ncmLin
     engine::link_opened(handle)
 }
 
-/// Requests both threads to stop and frees the handle; an in-flight bulk call keeps its timeout.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_ncmStop(
     _env: *mut JNIEnv,

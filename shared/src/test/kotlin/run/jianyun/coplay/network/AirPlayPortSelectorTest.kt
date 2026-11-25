@@ -20,12 +20,9 @@ class AirPlayPortSelectorTest {
     }
 
     @Test fun fallsBackWhenAnotherListenerOwnsTheWildcardPort() {
-        // A factory daemon listening on 0.0.0.0 blocks a later bind to a specific address on that port.
         ServerSocket().use { factory ->
             factory.bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), 0))
             val busy = factory.localPort
-            // Some BSD/JDK combinations allow this overlap with the default SO_REUSEADDR value.
-            // Keep the Android/Linux conflict assertion, but only run it where the host enforces it.
             val wildcardBlocksLoopback = try {
                 ServerSocket().use { it.bind(InetSocketAddress(loopback, busy)) }
                 false
@@ -90,7 +87,6 @@ class AirPlayPortSelectorTest {
             }
             assertSame(failure, caught)
             assertTrue(selectedPort in 1..65535)
-            // A leaked listener still owns this exact address/port and prevents the next bind.
             ServerSocket().use { replacement ->
                 replacement.bind(InetSocketAddress(loopback, selectedPort))
             }

@@ -23,7 +23,6 @@ private const val ACCOUNT_LABEL = "CoPlay call audio"
 private const val ADDRESS = "carplay@coplay"
 private const val START_TIMEOUT_MILLIS = 3_000L
 
-/** Places the self-managed call through Telecom and waits until the system has accepted it. */
 internal class TelecomPhoneAudioBackend(private val context: Context) : PhoneAudioBackend {
     override fun start(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
@@ -64,7 +63,6 @@ internal class TelecomPhoneAudioBackend(private val context: Context) : PhoneAud
     override fun isActive(): Boolean = PhoneAudioCall.isActive()
 }
 
-/** The one Telecom connection CoPlay keeps open, shared between the backend and [PhoneAudioConnectionService]. */
 internal object PhoneAudioCall {
     private val lock = Any()
     private var created: CountDownLatch? = null
@@ -102,10 +100,6 @@ internal object PhoneAudioCall {
     }
 }
 
-/**
- * A self-managed call carries no UI and no audio of its own: Telecom only learns that a call is on, which is
- * what moves the car's audio into its phone state.
- */
 @RequiresApi(Build.VERSION_CODES.O)
 class PhoneAudioConnectionService : ConnectionService() {
     override fun onCreateOutgoingConnection(

@@ -52,8 +52,6 @@ class ManualHotspotControlsTest {
         fun click(id: Int) { button(id).performClick() }
         fun confirm() {
             ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-            // AlertDialog dispatches its button listener through the main Handler. Deliver that
-            // real callback before asserting pending work or simulating a lifecycle transition.
             shadowOf(Looper.getMainLooper()).idle()
         }
         fun finishWork() {

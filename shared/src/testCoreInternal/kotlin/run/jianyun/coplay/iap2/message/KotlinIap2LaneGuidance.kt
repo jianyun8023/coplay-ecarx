@@ -4,7 +4,6 @@ import run.jianyun.coplay.iap2.wire.Iap2ParameterList
 import run.jianyun.coplay.iap2.wire.Iap2WireCodec
 
 object KotlinIap2LaneGuidance {
-    /** Null means malformed; an empty body alone means an explicit clear. */
     fun parse(payload: ByteArray): List<LaneGuidanceLane>? = parseUpdate(payload)?.lanes
 
     fun parseUpdate(payload: ByteArray): LaneGuidanceUpdate? {

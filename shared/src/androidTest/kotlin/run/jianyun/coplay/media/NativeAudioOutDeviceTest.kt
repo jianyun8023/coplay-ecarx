@@ -19,13 +19,11 @@ class NativeAudioOutDeviceTest {
             try {
                 out.setVolume(0.2f)
                 assertEquals(0, out.setPlaybackRate(48_480))
-                // More than the paused device buffer can accept: Rust must retain the tail.
                 val frames = out.bufferSizeInFrames * 4 + 48_000
                 val bytes = frames * channels * 2
                 val pcm = ByteBuffer.allocateDirect(bytes)
                 assertEquals(bytes, out.write(pcm, 0, bytes))
                 out.play()
-                // API 28 legacy writes block without honoring the timeout; time playback after submission.
                 assertTrue(out.drain() >= 0)
                 val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
                 while (out.playbackHeadPosition < frames && System.nanoTime() < deadline) {
@@ -62,12 +60,10 @@ class NativeAudioOutDeviceTest {
                         Thread.sleep(10)
                     }
                     assertTrue("AAudio must play before renderer cleanup: cycle=$cycle", out.playbackHeadPosition > 0)
-                    // Exercise the production cleanup; the next cycle must open and play a new stream.
                     releaseTrack.invoke(renderer)
                     assertNull(nativeOut.get(renderer))
                     assertEquals(AudioTrack.STATE_UNINITIALIZED, out.state)
                 } finally {
-                    // Cleanup is safe after both a successful release and an assertion failure.
                     releaseTrack.invoke(renderer)
                 }
             }

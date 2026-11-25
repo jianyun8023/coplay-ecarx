@@ -6,7 +6,6 @@ import run.jianyun.coplay.iap2.wire.Iap2Frame
 import run.jianyun.coplay.transport.Iap2HandshakeCore
 import run.jianyun.coplay.transport.Iap2HandshakeDeadline
 
-/** Runs LIVI's minimal iAP2 CSM MFi exchange without taking ownership of [Iap2Session]. */
 class Iap2MfiAuthenticationClient(
     private val authentication: MfiAuthenticator,
     private val maximumCertificateLength: Int = MfiAuthenticationClient.DEFAULT_MAXIMUM_CERTIFICATE_OUTPUT_LENGTH,
@@ -17,7 +16,6 @@ class Iap2MfiAuthenticationClient(
         }
     }
 
-    /** Blocks until the phone confirms AA05, or throws a typed authentication failure. */
     fun run(
         session: Iap2Session,
         timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
@@ -99,10 +97,8 @@ class Iap2MfiAuthenticationClient(
     }
 }
 
-/** A malformed, rejected, unexpected, or timed-out iAP2 MFi authentication exchange. */
 class Iap2MfiAuthenticationException(
     message: String,
     cause: Throwable? = null,
-    /** Only a silent/closed transport is recoverable; a phone's rejection is not. */
     val retryable: Boolean = false,
 ) : MfiException(message, cause)

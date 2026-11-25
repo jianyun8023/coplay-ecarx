@@ -1,11 +1,3 @@
-//! Bluetooth profile-guard *decisions*.
-//!
-//! `CarBluetoothProfileGuard` is dominated by Android adapter/profile verbs, broadcasts, retry
-//! threads and its persisted journal. Only the policy shell is pure: which yield to arm, the
-//! adapter delay, whether a pause is ours, the restore phase, the recovery gate and the
-//! boot-radio / adapter-ready predicates. That shell lives here — the same "decisions in Rust,
-//! verbs in Kotlin" split used by `session::connection_recovery`. Android keeps every SDK call.
-
 const ADAPTER_SECONDS_MIN: i32 = 1;
 const ADAPTER_SECONDS_MAX: i32 = 10;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,16 +8,11 @@ pub enum AdapterState {
     Other,
 }
 
-/// Yield decision, encoded as the same integers the Kotlin facade switches on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YieldMode {
-    /// Media-only yield, but CarPlay audio is routed through car Bluetooth, so nothing to do.
     SkipMediaUsesCarAudio = 0,
-    /// Neither media-only nor adapter-off is enabled, so the head unit keeps its Bluetooth.
     SkipAdapterOff = 1,
-    /// Media-only yield: drop the phone's A2DP_SINK policy only.
     ArmMediaOnly = 2,
-    /// Adapter-off fallback: switch the head unit radio off after the configured delay.
     ArmAdapter = 3,
 }
 
@@ -48,7 +35,6 @@ pub fn clamp_adapter_seconds(raw: i32) -> i32 {
     raw.clamp(ADAPTER_SECONDS_MIN, ADAPTER_SECONDS_MAX)
 }
 
-/// Milliseconds before an adapter-off arm fires. Media-only applies immediately.
 pub fn arm_delay_ms(mode: YieldMode, adapter_delay_seconds: i32) -> i64 {
     match mode {
         YieldMode::ArmAdapter => clamp_adapter_seconds(adapter_delay_seconds) as i64 * 1_000,
@@ -56,7 +42,6 @@ pub fn arm_delay_ms(mode: YieldMode, adapter_delay_seconds: i32) -> i64 {
     }
 }
 
-/// True while the head unit's radio is off because this app turned it off for adapter mode.
 pub fn paused_by_us(applied: bool, applied_mode_is_adapter: bool, adapter_off: bool) -> bool {
     applied && applied_mode_is_adapter && adapter_off
 }
@@ -78,7 +63,6 @@ pub fn restore_phase(ownership_matches: bool, returned: bool) -> RestorePhase {
     }
 }
 
-/// Observe an OEM-enabled radio from OFF only during the early boot window and not our own pause.
 pub fn should_passively_observe_boot_radio(
     early_boot: bool,
     initial_state: AdapterState,
@@ -87,12 +71,10 @@ pub fn should_passively_observe_boot_radio(
     early_boot && !owned_pause && initial_state == AdapterState::Off
 }
 
-/// Startup recovery gate: a journal exists, no live session owns it, and no attempt is in flight.
 pub fn should_attempt_recovery(applied: bool, has_session: bool, recovery_pending: bool) -> bool {
     applied && !has_session && !recovery_pending
 }
 
-/// A radio that is not ON/TURNING_ON and not being passively observed must be rejected at once.
 pub fn reject_adapter_ready(
     owned_pause: bool,
     initial_state: AdapterState,
@@ -110,18 +92,13 @@ mod tests {
 
     #[test]
     fn yield_mode_prefers_media_audio_skip_then_adapter_off_then_arm() {
-        // Media-only but CarPlay uses car Bluetooth audio: skip even if adapter-off were also on.
         assert_eq!(
             yield_mode(true, true, false),
             YieldMode::SkipMediaUsesCarAudio
         );
-        // Neither mode enabled (media-only off, adapter-off off): nothing to do.
         assert_eq!(yield_mode(false, false, true), YieldMode::SkipAdapterOff);
-        // Media-only, CarPlay audio not on car BT: arm media-only.
         assert_eq!(yield_mode(true, false, true), YieldMode::ArmMediaOnly);
-        // Adapter-off enabled and not media-only: arm adapter mode.
         assert_eq!(yield_mode(false, true, true), YieldMode::ArmAdapter);
-        // adapterEnabled is ignored while media-only holds.
         assert_eq!(yield_mode(true, true, true), YieldMode::ArmMediaOnly);
     }
 
@@ -192,10 +169,10 @@ mod tests {
     #[test]
     fn adapter_ready_rejects_only_when_not_ours_not_on_and_not_observed() {
         assert!(reject_adapter_ready(false, AdapterState::Off, false));
-        assert!(!reject_adapter_ready(true, AdapterState::Off, false)); // owned pause may enable
+        assert!(!reject_adapter_ready(true, AdapterState::Off, false));
         assert!(!reject_adapter_ready(false, AdapterState::On, false));
         assert!(!reject_adapter_ready(false, AdapterState::TurningOn, false));
-        assert!(!reject_adapter_ready(false, AdapterState::Off, true)); // passively observed
-        assert!(reject_adapter_ready(false, AdapterState::Other, false)); // TURNING_OFF
+        assert!(!reject_adapter_ready(false, AdapterState::Off, true));
+        assert!(reject_adapter_ready(false, AdapterState::Other, false));
     }
 }

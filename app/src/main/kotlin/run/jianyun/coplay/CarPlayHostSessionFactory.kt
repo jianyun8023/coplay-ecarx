@@ -14,7 +14,6 @@ import run.jianyun.coplay.transport.*
 import java.io.File
 import java.util.Locale
 
-/** Window/permission facts and the Host's current settings, frozen on the UI thread. */
 internal data class HostStartupRequest(
     val width: Int, val height: Int, val rotation: Int,
     val hideTopBar: Boolean, val hideBottomBar: Boolean, val statusBarShown: Boolean?,
@@ -39,7 +38,6 @@ internal data class PreparedHostDisplay(
     val effectiveDiagnostic: String,
 )
 
-/** No transport, Surface, observers or live streams are started during preparation. */
 internal class PreparedHostSession(
     val runtime: CarPlayRuntimeConfig,
     val identity: AirPlayIdentity,
@@ -48,11 +46,9 @@ internal class PreparedHostSession(
     val sink: AndroidMediaSink,
     val engine: CarPlayMediaEngine,
 ) {
-    // The engine has no close API or live streams before controller.start(). Its state is GC-owned.
     fun close() = sink.close()
 }
 
-/** The only successful assembly value; no nullable runtime members can escape. */
 internal data class AssembledHostSession(
     val controller: CarPlayController,
     val sink: AndroidMediaSink,
@@ -60,10 +56,8 @@ internal data class AssembledHostSession(
     val display: CarPlaySessionDisplay,
 )
 
-/** Keep the existing missing/unusable accessory identity route back to Home. */
 internal class HostBootstrapFailure(cause: Throwable) : IllegalStateException("Accessory bootstrap unavailable", cause)
 
-/** Concrete startup boundary, with checkpoints for failure and blocking tests. No Host state lives here. */
 internal class CarPlayHostSessionFactory(
     private val checkpoint: (Stage, AndroidMediaSink?) -> Unit = { _, _ -> },
 ) {
@@ -92,7 +86,6 @@ internal class CarPlayHostSessionFactory(
         }
     }
 
-    /** Register platform adapters only on the main thread, after the Host accepts the preparation. */
     fun assemble(context: Context, prepared: PreparedHostSession,
         listener: (() -> CarPlayController?) -> AirPlaySessionListener,
         statusReporter: (CarPlayStatus) -> Unit, log: (String) -> Unit): Result<AssembledHostSession> {
@@ -104,7 +97,6 @@ internal class CarPlayHostSessionFactory(
             location = gps
             if (gps != null && cfg.identification.vehicleSpeedEnabled)
                 location = VehicleSpeedLocationProvider(gps, EcarxVehicleSpeedSource(context, log), log)
-            // The listener retains this exact controller even when the Host replaces its field (F12).
             lateinit var next: CarPlayController
             next = CarPlayController(context, cfg, prepared.video.air, prepared.identity, prepared.pairings,
                 listener { next }, prepared.engine, statusReporter,
@@ -114,7 +106,6 @@ internal class CarPlayHostSessionFactory(
             checkpoint(Stage.CONTROLLER_CREATED, prepared.sink)
             AssembledHostSession(next, prepared.sink, prepared.engine, prepared.video.display)
         }.onFailure { failure ->
-            // Once constructed, the controller owns location cleanup; before that, assembly owns it.
             runCatching { if (controller != null) controller.close() else location?.close() }
                 .exceptionOrNull()?.let(failure::addSuppressed)
             runCatching { prepared.close() }.exceptionOrNull()?.let(failure::addSuppressed)

@@ -1,5 +1,3 @@
-//! Startup watchdog state and timer decisions. Kotlin owns scheduled/cancel callbacks and clocks.
-
 const WORDS: usize = 10;
 const CANCEL: i64 = 1;
 const ARM: i64 = 2;
@@ -245,7 +243,6 @@ impl Watchdog {
     fn event(&mut self, event: i32, value: i32, time: i64, condition: bool) -> RawEffect {
         match event {
             1 => {
-                // Wired first StartSession.
                 if self.has(ARMED | FINISHED) {
                     return [0; 7];
                 }
@@ -253,7 +250,6 @@ impl Watchdog {
                 self.arm(self.words[9], 0)
             }
             2 => {
-                // Begin the once-only second request, before cancelling its predecessor.
                 if !self.has(ARMED) || self.has(FINISHED | REARMED) {
                     return [0; 7];
                 }
@@ -268,7 +264,6 @@ impl Watchdog {
                 [CANCEL | ACCEPTED, 0, 0, 0, 0, 0, 0]
             }
             4 => {
-                // Only an eligible timer may sample the platform's second-request predicate.
                 let decision = if self.has(FINISHED) || self.words[2] as i32 != value {
                     0
                 } else if !self.has(HELD | REARMED) {
@@ -288,7 +283,6 @@ impl Watchdog {
                 }
             }
             6 => {
-                // Bootstrap checkpoint commit precedes the platform log callback.
                 if self.has(FINISHED) {
                     return [0; 7];
                 }
@@ -302,7 +296,6 @@ impl Watchdog {
                 [PROGRESS, 0, 0, elapsed, value as i64, 0, 0]
             }
             7 => {
-                // Capture the stall and finish before sampling the injected clock.
                 let reached = self.words[3];
                 if self.has(FINISHED) || self.words[2] as i32 != value || !(0..6).contains(&reached)
                 {
@@ -320,7 +313,6 @@ impl Watchdog {
                 [PROGRESS, 0, 0, 0, 0, 0, time]
             }
             9 => {
-                // Called after the StartSession log; acceptance may already have won there.
                 if self.has(SUCCESS) || self.words[7] != 0 {
                     return [0; 7];
                 }
@@ -370,27 +362,24 @@ impl Watchdog {
                 self.words[1] |= FINISHED;
                 [TIMEOUT, 0, 0, 0, 0, 0, self.words[6]]
             }
-            14 => {
-                // Bootstrap timer policy runs after its log, preserving callback/reentry order.
-                match value {
-                    6 => {
-                        self.words[1] |= FINISHED;
-                        [CANCEL, 0, 0, 0, 0, 0, 0]
-                    }
-                    5 => {
-                        self.words[2] = (self.words[2] as i32).wrapping_add(1) as i64;
-                        [CANCEL, 0, 0, 0, 0, 0, 0]
-                    }
-                    _ => {
-                        let delay = budget(value + 1);
-                        if delay <= 0 {
-                            [0; 7]
-                        } else {
-                            self.arm(delay, CANCEL)
-                        }
+            14 => match value {
+                6 => {
+                    self.words[1] |= FINISHED;
+                    [CANCEL, 0, 0, 0, 0, 0, 0]
+                }
+                5 => {
+                    self.words[2] = (self.words[2] as i32).wrapping_add(1) as i64;
+                    [CANCEL, 0, 0, 0, 0, 0, 0]
+                }
+                _ => {
+                    let delay = budget(value + 1);
+                    if delay <= 0 {
+                        [0; 7]
+                    } else {
+                        self.arm(delay, CANCEL)
                     }
                 }
-            }
+            },
             15 => self.arm(self.words[9], 0),
             _ => [0; 7],
         }
@@ -445,7 +434,6 @@ pub fn phase_budget(missing: Phase) -> i64 {
 mod budget_tests {
     use super::budget;
 
-    /// The single source of truth the Kotlin `Iap2BootstrapPolicy` reads for its phase budgets.
     #[test]
     fn bootstrap_budget_table_matches_the_published_phase_limits() {
         assert_eq!(budget(1), 45_000);

@@ -21,7 +21,6 @@ import org.robolectric.annotation.LooperMode
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/** The stage line must not fall back to "Getting CarPlay ready" just because the UI is not English. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28, 29])
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -70,7 +69,6 @@ class CarPlayStageTextTest {
     }
 
     private fun stagesFollowTheConnection() {
-        // A wired Android 7.1 failure (#557) is a retry, not a stage that never ends.
         assertStage(R.string.connection_interrupted_retrying, CarPlayStatus.Failed("Invalid argument"))
         assertStage(R.string.iphone_usb_mode_rejected,
             CarPlayStatus.Failed("CarPlay configuration request transferred -1 of 1 bytes"))

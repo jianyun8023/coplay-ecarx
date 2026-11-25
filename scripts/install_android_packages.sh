@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# sdkmanager package IDs map to their installation directories in the SDK root.
 missing=()
 for package in "$@"; do
   directory=${package//;/\/}
@@ -19,7 +18,6 @@ else
   sdkmanager --sdk_root="$ANDROID_HOME" --install "${missing[@]}"
 fi
 
-# sdkmanager can exit successfully when a package's license was declined.
 for package in "${missing[@]}"; do
   directory=${package//;/\/}
   if [[ ! -f "$ANDROID_HOME/$directory/package.xml" ]]; then

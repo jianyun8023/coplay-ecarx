@@ -52,8 +52,8 @@ class ConnectionStateMachineTest {
         m.begin(); m.waiting()
         m.connected()
         assertEquals(ConnectionPhase.Connected, m.phase)
-        assertEquals(null, s.action) // cleaned up
-        s.fireTimeout()             // late: no-op
+        assertEquals(null, s.action)
+        s.fireTimeout()
         assertEquals(ConnectionPhase.Connected, m.phase)
     }
 

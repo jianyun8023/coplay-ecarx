@@ -38,7 +38,6 @@ class RfcommPreconnectTest {
         release.countDown()
         worker.join(5_000)
         assertEquals(listOf("socket"), synchronized(closed) { closed.toList() })
-        // The retry connects serially; nothing is handed out twice.
         assertSame(RfcommPreconnect.Outcome.Unavailable, preconnect.consume(TARGET, AWAIT))
     }
 
@@ -90,7 +89,6 @@ class RfcommPreconnectTest {
 
         assertTrue(preconnect.consume(TARGET, AWAIT) is RfcommPreconnect.Outcome.Adopted)
 
-        // Backoff retries and fallback phones must connect serially with a fresh socket.
         assertEquals(RfcommPreconnect.Outcome.Unavailable, preconnect.consume(TARGET, AWAIT))
     }
 
@@ -152,7 +150,6 @@ class RfcommPreconnectTest {
         }
         assertTrue(failure.message!!.contains("Timed out"))
 
-        // The wedged connect must not be adopted later, and it is released for teardown.
         assertEquals(RfcommPreconnect.Outcome.Unavailable, preconnect.consume(TARGET, AWAIT))
         proceed.countDown()
         worker.join(TimeUnit.SECONDS.toMillis(5))

@@ -1,5 +1,3 @@
-//! media platform bridges. Policy and state remain in `carplay_core::media`.
-
 mod aac;
 mod aaudio;
 mod buffered;

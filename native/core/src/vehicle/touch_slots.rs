@@ -1,11 +1,5 @@
-//! Android pointer-id → CarPlay HID slot state (Kotlin's old `AirPlayTouchSlots`).
-//! A finger keeps one slot from press to release; a finger that is gone is released where it last was.
-//! Kotlin supplies the Android pointer ids and normalized coordinates; this owner keeps the slots and
-//! emits the same 12-byte report through [crate::vehicle::hid].
-
 use crate::vehicle::hid::{touch_report, Contact};
 
-/// `slots` is the report's finger count (`AirPlayHid.TOUCH_CONTACTS`, two today).
 pub struct TouchSlots {
     slots: usize,
     pointers: Vec<Option<i32>>,
@@ -21,8 +15,6 @@ impl TouchSlots {
         }
     }
 
-    /// The contacts to report, each with its slot as id, in slot order. Empty slots are left out.
-    /// Coordinates stay normalized until `assign_report` scales them to display pixels.
     fn assign(&mut self, contacts: &[Contact]) -> Vec<Contact> {
         let mut report: Vec<Option<Contact>> = vec![None; self.slots];
         for contact in contacts {
@@ -65,7 +57,6 @@ impl TouchSlots {
     }
 }
 
-/// The report bytes for `contacts`; the JNI entry point calls this after reading the arrays.
 pub fn assign_report(
     slots: &mut TouchSlots,
     contacts: &[Contact],
@@ -103,7 +94,6 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![0, 1]
         );
-        // Pointer 9 lifts; 7's pointer index changes but keeps slot 0.
         let now = slots.assign(&[c(7, 0.11, 0.21, true)]);
         assert_eq!(now.len(), 2);
         assert_eq!((now[0].id, now[0].down), (0, true));
@@ -128,14 +118,12 @@ mod tests {
                 down: false
             }]
         );
-        // A third finger beyond the two slots is left out; a release without a slot is ignored.
         let only_two = slots.assign(&[
             c(1, 0.1, 0.1, true),
             c(2, 0.2, 0.2, true),
             c(3, 0.3, 0.3, true),
         ]);
         assert_eq!(only_two.len(), 2);
-        // Both slots are held down, so an unknown third finger is left out and the held fingers release.
         let released = slots.assign(&[c(3, 0.3, 0.3, true)]);
         assert_eq!(released.len(), 2);
         assert!(released.iter().all(|contact| !contact.down));
@@ -145,7 +133,6 @@ mod tests {
     fn report_scales_normalized_coordinates_and_reuses_the_hid_encoder() {
         let mut slots = TouchSlots::new(2);
         let report = assign_report(&mut slots, &[c(0, 0.5, 0.25, true)], 1920.0, 1080.0);
-        // Slot 0 down, x=960=0x03c0, y=270=0x010e, little-endian.
         assert_eq!(report, [0, 1, 0xc0, 0x03, 0x0e, 0x01, 1, 0, 0, 0, 0, 0]);
     }
 }

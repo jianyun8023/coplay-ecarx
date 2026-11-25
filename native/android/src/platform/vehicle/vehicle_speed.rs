@@ -25,7 +25,6 @@ fn gear_code(gear: Gear) -> i64 {
     }
 }
 
-// Outer None is an invalid JNI read; inner None is a valid unknown-gear snapshot.
 unsafe fn speed_read(env: *mut JNIEnv, state: jlongArray) -> Option<Option<SpeedSnapshot>> {
     let f = &**env;
     if state.is_null() {

@@ -18,24 +18,9 @@ data class AudioFormat(
     val channels: Int,
     val payloadType: Int,
     val audioType: String = "media",
-    /**
-     * The rate of the stream's RTP timestamps. Opus is always decoded at 48 kHz, but audioFormat
-     * 0x10000000 and 0x20000000 count at 16 and 24 kHz (see [MicrophoneConfig.opusClockRate]).
-     */
     val rtpClockRate: Int = sampleRate,
 )
 
-/**
- * Binds the RTP data and RTCP control UDP ports for one CarPlay audio stream.
- *
- * Wire layout follows LIVI `livi_audio_stream`: one RTP packet per datagram, a 12-byte header,
- * ciphertext, a 16-byte tag, then an 8-byte little-endian nonce. The header's last eight bytes
- * (timestamp + SSRC) are the AEAD associated data.
- *
- * Rust receives, opens and routes each packet directly to the renderer queue. With [preferNative]
- * false, native wiretap preserves raw datagrams and rejected packets for capture and disables the
- * direct route; socket binding, dump storage and hardware rendering remain Android adapters.
- */
 class AudioStream(
     private val key: ByteArray,
     private val streamType: Int = -1,
@@ -48,7 +33,6 @@ class AudioStream(
         fun onClock(hz: Int) {}
         fun onQueueEvent(kind: Int, value: Long, extra: Long) {}
         fun onRtp(rtp: ByteArray, sample: Int) {}
-        /** An opened RTP packet the listener now owns: it releases [rtp] once done with it. */
         fun onPacket(rtp: MediaPacket, sample: Int) {
             try {
                 onRtp(rtp.toByteArray(), sample)
@@ -76,8 +60,6 @@ class AudioStream(
         var listening = false
         try {
             val data = bindAnyPort().also { dataSocket = it }
-            // Keep short Wi-Fi bursts in the kernel while decrypting or scheduling pauses
-            // the receive thread. The platform may cap this request; log the actual size.
             val originalBufferBytes = runCatching { data.receiveBufferSize }.getOrDefault(0)
             if (originalBufferBytes < AUDIO_RECEIVE_BUFFER_BYTES) {
                 runCatching { data.receiveBufferSize = AUDIO_RECEIVE_BUFFER_BYTES }
@@ -105,7 +87,6 @@ class AudioStream(
         controlThread?.interrupt()
     }
 
-    /** Hands [socket]'s receiving to the native receiver; false when it could not start. */
     private fun startNative(socket: DatagramSocket, listener: Listener): Boolean {
         val fd = runCatching { ParcelFileDescriptor.fromDatagramSocket(socket).detachFd() }.getOrNull() ?: return false
         val callbacks = object : NativeStreamCallbacks() {
@@ -176,7 +157,6 @@ class AudioStream(
     }
 }
 
-/** Maps the phone's negotiated audioFormat bits to a decode/render format. */
 object AudioStreamCodec {
     fun fromFormatBits(bits: Long, payloadType: Int, audioType: String = "media"): AudioFormat {
         NativeMedia.requireAvailable()

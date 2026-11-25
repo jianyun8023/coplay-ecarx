@@ -1,5 +1,3 @@
-//! HID reports, navigation state and vehicle-data wire conversion.
-
 pub mod cluster_arrow;
 pub mod day_night;
 pub mod hid;

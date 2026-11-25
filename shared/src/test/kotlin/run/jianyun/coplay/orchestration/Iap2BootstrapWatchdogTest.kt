@@ -52,8 +52,6 @@ class Iap2BootstrapWatchdogTest {
     }
 
     @Test fun theCsmBudgetCoversTheObservedLongTail() {
-        // Real-car CSM bring-up has been observed as late as 34.6 s; the budget must not fire before
-        // then, and the blocking safety net must sit above the watchdog budget.
         assertTrue(Iap2BootstrapPolicy.RFCOMM_TO_CSM_MILLIS > 34_626L)
         assertTrue(WirelessBootstrapRecovery.CSM_TIMEOUT_MILLIS > Iap2BootstrapPolicy.RFCOMM_TO_CSM_MILLIS)
         val watch = watchdog()
@@ -76,7 +74,6 @@ class Iap2BootstrapWatchdogTest {
         )) {
             watch.mark(phase)
         }
-        // AirPlay TCP and the handoff watchdog own the tunnel; no bootstrap timer past StartSession.
         assertNull(timer)
         assertFalse(watch.finished)
         watch.mark(Iap2BootstrapPhase.TUNNEL_ESTABLISHED)
@@ -87,7 +84,6 @@ class Iap2BootstrapWatchdogTest {
     @Test fun aJumpedCheckpointAdvancesStraightToTheNextMissingBudget() {
         val watch = watchdog()
         watch.mark(Iap2BootstrapPhase.RFCOMM_CONNECTED)
-        // CSM never reported on its own; a jump to MFi must next wait for availability.
         watch.mark(Iap2BootstrapPhase.MFi_AUTHENTICATED)
         assertEquals(65_000L, scheduledDelay)
     }
@@ -98,7 +94,6 @@ class Iap2BootstrapWatchdogTest {
         watch.mark(Iap2BootstrapPhase.CSM_ESTABLISHED)
         watch.mark(Iap2BootstrapPhase.MFi_AUTHENTICATED)
         val armed = scheduledDelay
-        // A repeated/out-of-order earlier checkpoint must not rewind the budget.
         watch.mark(Iap2BootstrapPhase.CSM_ESTABLISHED)
         assertEquals(armed, scheduledDelay)
     }
@@ -148,7 +143,6 @@ class Iap2BootstrapWatchdogTest {
         val firstTimer = timer!!
         watch.mark(Iap2BootstrapPhase.CSM_ESTABLISHED)
         val secondTimer = timer!!
-        // The first timer belongs to the RFCOMM stage and was superseded by the CSM stage.
         now = Iap2BootstrapPolicy.RFCOMM_TO_CSM_MILLIS
         firstTimer()
         assertTrue(stalls.isEmpty())

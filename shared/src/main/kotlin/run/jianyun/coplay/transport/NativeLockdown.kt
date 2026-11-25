@@ -5,7 +5,6 @@ import run.jianyun.coplay.airplay.NativeMedia
 import java.io.StringReader
 import org.xmlpull.v1.XmlPullParser
 
-/** Bootstrap-only JNI values; protocol state and decisions are opaque to the I/O adapters. */
 internal object NativeLockdown {
     init { NativeMedia.requireAvailable() }
     @JvmStatic external fun encode(source: Any): Array<Any?>
@@ -48,7 +47,6 @@ internal object NativeLockdown {
     }
 }
 
-/** Incremental lexical adapter: nextTag/nextToken ordering is selected by Rust. */
 internal class LockdownXmlTokens(xml: String) {
     private val parser = Xml.newPullParser().apply {
         setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
@@ -62,12 +60,10 @@ internal class LockdownXmlTokens(xml: String) {
         return arrayOf(intArrayOf(event, if (text.orEmpty().isBlank()) 1 else 0), parser.name, text)
     }
 
-    // Character.digit/whitespace and charset behavior belongs to the actual Android/JVM platform.
     fun integer(text: String): LongArray = text.trim().toLongOrNull()?.let { longArrayOf(it) } ?: longArrayOf()
     fun data(text: String): String = text.filterNot(Char::isWhitespace)
 }
 
-/** Bounded pull visitor. Rust checks depth before requesting the next nested value. */
 internal class LockdownXmlInput(root: LockdownPlistValue.Dictionary) {
     private var pending: LockdownPlistValue? = root
     private var dictionary: LockdownPlistValue.Dictionary? = null
@@ -100,7 +96,6 @@ internal class LockdownXmlInput(root: LockdownPlistValue.Dictionary) {
     }
 }
 
-/** Actual blocking operations only. Native reads retain partial bytes across idle callbacks. */
 internal class LockdownIo(
     private val stream: BlockingDuplexByteStream,
     private val checkCancelled: (() -> Unit)?,

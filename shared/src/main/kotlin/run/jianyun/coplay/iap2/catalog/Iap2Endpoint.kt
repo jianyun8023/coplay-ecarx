@@ -29,12 +29,6 @@ enum class Iap2WireType {
     OPAQUE,
 }
 
-/**
- * One endpoint field description.
- *
- * A group's [children] use the same parameter namespace as its parent. [repeatable] describes
- * repeated parameter IDs or repeated group records; the body builder and reader preserve both.
- */
 data class Iap2FieldSpec(
     val id: Int,
     val name: String,
@@ -44,13 +38,6 @@ data class Iap2FieldSpec(
     val children: List<Iap2FieldSpec> = emptyList(),
 )
 
-/**
- * Metadata for one CSM endpoint.
- *
- * [fields] may be empty for endpoints whose reference body is intentionally opaque or has not yet
- * received a typed schema. The endpoint itself is still registered, named, and usable through the
- * generic body builder.
- */
 data class Iap2Endpoint(
     val id: Int,
     val name: String,
@@ -60,12 +47,6 @@ data class Iap2Endpoint(
     val fields: List<Iap2FieldSpec> = emptyList(),
 )
 
-/**
- * The endpoint registry from IAP2_ENDPOINT_BODY_REFERENCE.zh-CN.md.
- *
- * The registry is intentionally source-level rather than loaded from markdown at runtime. This
- * keeps Android builds deterministic and lets typed message code refer to named endpoints.
- */
 object Iap2Endpoints {
     val START_IDENTIFICATION = endpoint(
         0x1d00,
@@ -143,8 +124,6 @@ object Iap2Endpoints {
                     field(2, "MaxCurrentRoadNameLength", Iap2WireType.U16),
                     field(4, "MaxAfterManeuverRoadNameLength", Iap2WireType.U16),
                     field(6, "MaxGuidanceManeuverStorageCapacity", Iap2WireType.U16),
-                    // Declared last because the phone only sends 0x5204 lane guidance when the
-                    // accessory says it can store it.
                     field(7, "MaxLaneGuidanceDescriptionLength", Iap2WireType.U16),
                     field(8, "MaxLaneGuidanceStorageCapacity", Iap2WireType.U16),
                 ),
@@ -559,10 +538,6 @@ object Iap2Endpoints {
         endpoint(0xda01, "DigitalAudioInformationUpdate", "DigitalAudio", Iap2Direction.IPHONE_TO_ACCESSORY)
     val DIGITAL_AUDIO_STOP = endpoint(0xda02, "digitalAudio_stop", "DigitalAudio", Iap2Direction.ACCESSORY_TO_IPHONE)
 
-    /**
-     * The remaining reference endpoints are registered here without a claimed schema. Their body
-     * can still be built and read through the generic body API, but no enum or field ID is invented.
-     */
     val ALL: List<Iap2Endpoint> = listOf(
         START_IDENTIFICATION,
         IDENTIFICATION_INFORMATION,

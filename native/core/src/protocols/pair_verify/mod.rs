@@ -11,7 +11,6 @@ struct Transcript {
     accessory: [u8; 32],
 }
 
-/// Accessory control-channel keys, crossed against the controller's read/write roles.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ControlKeys {
     pub read: [u8; 32],
@@ -61,7 +60,6 @@ impl PairVerify {
         self.keys.as_ref()
     }
 
-    /// Process wire TLV, requesting entropy and stored identity only at their handshake steps.
     pub fn handle(
         &mut self,
         random: SecureRandom<'_>,
@@ -103,7 +101,6 @@ impl PairVerify {
 
     fn begin(&mut self, controller: Vec<u8>, ephemeral_seed: [u8; 32]) -> Vec<u8> {
         let (private, accessory) = x25519_pair(ephemeral_seed);
-        // M3 uses the most recently exchanged public keys even when this agreement fails.
         let transcript = self.transcript.insert(Transcript {
             controller,
             accessory,

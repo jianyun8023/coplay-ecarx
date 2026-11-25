@@ -63,7 +63,6 @@ class RemoteMfiAuthenticationClientTest {
             val body = exchange.requestBody.readText()
             signRequests += body
             if (signRequests.size == 1) {
-                // Longer than the read timeout, so the client retries with the same request ID.
                 Thread.sleep(1_500)
             }
             exchange.respond(
@@ -75,7 +74,6 @@ class RemoteMfiAuthenticationClientTest {
         val client = RemoteMfiAuthenticationClient(
             serverAddress = serverAddress(),
             token = "test-token",
-            // 50 ms timed out the unretried reset on a busy CI runner; only the delayed sign must.
             readTimeoutMillis = 750,
         )
         client.reset()

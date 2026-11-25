@@ -20,10 +20,6 @@ internal enum class CoPlayButtonKind {
     SEGMENT_IDLE,
 }
 
-/**
- * Button for views built in code outside `CoPlayActivity`, whose own `button()` stays private.
- * Uses crisp Lynk & Co automotive corner radii with touch-safe ripple and D-pad focus rings.
- */
 @SuppressLint("AppCompatCustomView")
 internal class CoPlayButton(context: Context) : Button(context) {
     private var kind = CoPlayButtonKind.SECONDARY
@@ -36,7 +32,6 @@ internal class CoPlayButton(context: Context) : Button(context) {
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
-    /** [overlay] picks the in-car menu colours instead of the app chrome colours. */
     fun style(kind: CoPlayButtonKind, palette: CoPlayPalette, overlay: Boolean) {
         this.kind = kind
         this.palette = palette
@@ -113,7 +108,6 @@ internal class CoPlayButton(context: Context) : Button(context) {
                 cornerRadius = radius
             },
         )
-        // Remote and D-pad users need to see where they are; touch mode never shows it.
         foreground = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)

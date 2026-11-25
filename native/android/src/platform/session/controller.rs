@@ -389,7 +389,6 @@ impl EventCodeCode for EventCode {
     }
 }
 
-/// Decision codes crossing the JNI boundary (`NativeCarPlayController_decide`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum DecisionCode {
     WiredCurrent,
@@ -542,17 +541,11 @@ impl ProofEventCode for ProofEvent {
 
 #[derive(Clone, Copy)]
 enum DashboardTransition {
-    /// Commit an accepted selection after a send attempt.
     CommitSelection,
-    /// Commit a restore attempt for a stream.
     CommitRestore,
-    /// Begin a visibility plan without committing the shown flag yet.
     BeginVisibility,
-    /// Commit the shown flag.
     CommitVisibility,
-    /// Apply the physical/instrument visibility for a session.
     SetPhysicalVisible,
-    /// Clear the physical visibility.
     Close,
 }
 
@@ -592,11 +585,8 @@ impl DashboardTransitionCode for DashboardTransition {
 
 #[derive(Clone, Copy)]
 enum DashboardQuery {
-    /// Whether the accepted selection should be sent for the current snapshot.
     Selection,
-    /// Whether a visibility event needs a send.
     Visibility,
-    /// Result of a selection commit.
     CommitResult,
 }
 
@@ -748,7 +738,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
     owner: jobjectArray,
     field: jint,
 ) -> jlong {
-    // Hot read-only gates need no allocation or decoding of unrelated USB device keys.
     read_header(env, owner)
         .map(|state| {
             let snapshot = state.snapshot();

@@ -4,14 +4,6 @@ import run.jianyun.coplay.storage.PreferenceFiles
 
 import android.content.Context
 
-/**
- * The small part of the startup setting that must be readable before the user unlocks the device.
- *
- * `LOCKED_BOOT_COMPLETED` runs before credential-encrypted storage is available, so the normal
- * `AirPlayPersistence` preference is not readable there. Keep a device-protected mirror of the one
- * boolean that decides whether the boot receiver should warm the process. Everything else remains
- * in credential-protected storage and is read only after the normal boot broadcast.
- */
 internal object BootStartupPreferences {
     private const val PREFS = PreferenceFiles.BOOT
     private const val KEY_AUTO_START_ON_BOOT = "auto_start_on_boot"

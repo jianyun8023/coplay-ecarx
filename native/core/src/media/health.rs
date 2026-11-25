@@ -1,5 +1,3 @@
-//! Session diagnostics; no playback decisions or retained platform resources.
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Phase {
     #[default]
@@ -8,7 +6,6 @@ pub enum Phase {
     Final,
 }
 
-/// Named persistence snapshot. The platform alone owns its serialized representation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct HealthSnapshot {
     pub audio_rx: i64,
@@ -97,7 +94,6 @@ pub fn step(
     if s.phase == Phase::Final {
         return None;
     }
-    // The output track has its own underrun origin; decoder drops/rebuffers belong to the renderer.
     if event == HealthEvent::TrackChanged {
         previous.underruns = 0;
         return None;
@@ -187,7 +183,6 @@ pub fn step(
     if final_sample {
         s.phase = Phase::Final;
     }
-    // Normal and repeated-anomaly output share a one-minute budget. The first anomaly is immediate.
     if event == HealthEvent::Close
         || final_sample
         || first_anomaly

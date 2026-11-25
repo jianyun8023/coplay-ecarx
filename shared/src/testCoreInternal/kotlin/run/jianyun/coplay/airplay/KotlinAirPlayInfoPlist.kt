@@ -1,11 +1,5 @@
 package run.jianyun.coplay.airplay
 
-/**
- * Builds the /info response the phone reads before it requests media streams.
- *
- * The declaration is complete on purpose: it must carry the display, audio formats/latencies,
- * CarPlay resource modes, and the HID input devices, otherwise the phone aborts the session.
- */
 internal object KotlinAirPlayInfoPlist {
     const val MAIN_UUID = "b7e6c5a0-1111-4000-8000-000000000001"
     const val ALT_UUID = "b7e6c5a0-2222-4000-8000-000000000002"
@@ -24,7 +18,6 @@ internal object KotlinAirPlayInfoPlist {
     private const val PRIORITY_NICE_TO_HAVE = 100
     private const val CONSTRAINT_ANYTIME = 100
 
-    /** Discovery and /info must describe the same receiver capabilities. */
     fun features(config: AirPlayConfig): Long =
         if (config.disableAudioOutput) CARPLAY_FEATURES_NO_AUDIO else CARPLAY_FEATURES
 
@@ -74,10 +67,8 @@ internal object KotlinAirPlayInfoPlist {
             }
         }
         if (config.hevc) info["hevcInfo"] = emptyMap<String, Any?>()
-        // With the mainBuffered session feature the iPhone requires this key; an empty dictionary is accepted.
         if (config.mainBufferedAudio && !config.disableAudioOutput) info["mainBufferedInfo"] = emptyMap<String, Any?>()
         if (config.videoInCar) {
-            // The iPhone tears down a session that enables videoPlayback without this key.
             val legacy = features(config)
             info["videoPlaybackInfo"] = KotlinVideoInCar.info(legacy, VideoInCar.allowed)
         }
@@ -146,19 +137,13 @@ internal object KotlinAirPlayInfoPlist {
         val is48 = entertainmentRate == 48000
         val pcmVoice = 0x3fc
         val pcm = pcmVoice or (if (is48) 0xc000 else 0xc00)
-        // PCM 8 kHz and 16 kHz, mono and stereo.
         val speech = if (speechWithout8And16Khz) pcm and 0x3c.inv() else pcm
         val pcmMono = 0x154 or (if (is48) 0x4000 else 0x400)
         val opus = 0x70000000
         val aacLc = if (is48) 0x800000 else 0x400000
-        // Calls at their own rate: PCM mono at the vocoder rates (8, 16, 24, 32 kHz), no Opus and no 44.1/48 kHz.
         val telephonyOutput = if (callAtCallRate) 0x154 else pcmMono or opus
         val pcmInput = if (microphone) pcmMono else null
-        // Retain Opus whenever platform or bundled software encoding is usable. PCM-only wireless
-        // negotiation is not a universal fallback; a missing MediaCodec encoder is insufficient.
         val wirelessInput = if (microphone) (if (microphoneOpus) pcmMono or opus else pcmMono) else null
-        // The iPhone picks one audioFormat for both directions of the call stream, so the call microphone is offered
-        // at the same rates; otherwise a 48 kHz microphone offer let it keep choosing 48 kHz.
         val telephonyInput = if (callAtCallRate && microphone) 0x154 else wirelessInput
 
         return listOf(
@@ -172,23 +157,14 @@ internal object KotlinAirPlayInfoPlist {
             format(101, "default", speech or opus),
             format(102, "media", aacLc),
         ) + if (mainBuffered) {
-            // The buffered music stream; the iPhone (iOS 27) opened it only with AAC-LC, not PCM or ALAC.
             listOf(format(BufferedAudioStream.STREAM_TYPE, "media", aacLc))
         } else emptyList()
     }
 
-    /**
-     * viewAreaStatusBarEdge values, as CarPlay Simulator's StatusBarEdge (automatic, bottom, driver) and as
-     * seen on a Tang with iOS 27: 1 puts the dock at the bottom, 2 on the driver's side.
-     */
     const val DOCK_EDGE_BOTTOM = 1
     const val DOCK_EDGE_DRIVER_SIDE = 2
     private const val VIEW_AREA_ANIMATION_MILLIS = 300
 
-    /**
-     * updateViewArea for the main screen. Seen on a Tang with iOS 27: the iPhone acts on it only with an
-     * animation duration and the adjacent areas, the arguments CarPlaySDK's ViewAreaUpdate takes.
-     */
     fun viewAreaCommand(index: Int, areaCount: Int): Map<String, Any?> = linkedMapOf(
         "type" to "updateViewArea",
         "params" to linkedMapOf(
@@ -221,15 +197,12 @@ internal object KotlinAirPlayInfoPlist {
             "heightPhysical" to heightPhysical,
             "features" to (display.features ?: (DISPLAY_FEATURE_HIGH_FIDELITY_TOUCH or DISPLAY_FEATURE_KNOBS)),
             "primaryInputDevice" to display.primaryInputDevice,
-            // Declare automatic UI/map appearance before runtime setNightMode commands.
             "uiAppearanceMode" to 0,
             "uiAppearanceSetting" to 0,
             "mapAppearanceMode" to 0,
             "mapAppearanceSetting" to 0,
         )
 
-        // Several areas let the car move CarPlay between them (another dock edge, the head unit's split
-        // screen) with updateViewArea, without reconnecting.
         val areas = display.viewAreas?.takeIf { it.isNotEmpty() }
         val disableSafeArea = uuid == MAIN_UUID && display.mainDisplayDisableSafeArea
         entry["viewAreas"] = areas?.map { areaDict(display, it, disableSafeArea) } ?: listOf(areaDict(display, null, disableSafeArea))
@@ -245,9 +218,6 @@ internal object KotlinAirPlayInfoPlist {
         area: AirPlayViewArea? = null,
         disableSafeArea: Boolean = false,
     ): Map<String, Any?> {
-        // The session SETUP response enables "viewAreas", so /info must always describe one.
-        // A display without custom insets uses the full panel for both the view and safe areas; an
-        // explicit area replaces the display's view insets and clips its safe area.
         val width = display.widthPixels
         val height = display.heightPixels
         val view = area?.let {
@@ -269,8 +239,6 @@ internal object KotlinAirPlayInfoPlist {
                 left = maxOf(displaySafe.left, view.left),
                 right = maxOf(displaySafe.right, view.right),
             )
-            // A valid saved mapping can lie wholly outside a smaller view area. In that case the
-            // intersection is empty: use this area's bounds instead of advertising negative/zero sizes.
             val safe = if (area != null &&
                 (clipped.left + clipped.right >= width || clipped.top + clipped.bottom >= height)
             ) view else clipped

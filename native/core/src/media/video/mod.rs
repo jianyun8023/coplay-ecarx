@@ -1,5 +1,3 @@
-//! Screen framing, Annex B, decode/reference ownership and frame pacing.
-
 pub mod annexb;
 pub mod codec;
 pub mod codec_actions;

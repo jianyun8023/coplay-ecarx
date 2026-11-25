@@ -27,7 +27,6 @@ import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowWifiManager
 import org.robolectric.util.ReflectionHelpers
 
-/** Exercise the actual API-28 read/write workers, without ADB or a physical device. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], qualifiers = "en-w1920dp-h1080dp-land-mdpi", shadows = [CarHotspotConfigCompletionTest.WifiApi::class])
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -70,7 +69,6 @@ class CarHotspotConfigCompletionTest {
         select(WirelessHotspotMode.EXISTING_WIFI)
         finishBlocked()
         assertUnchanged(WirelessHotspotMode.EXISTING_WIFI)
-        // The already-authorized platform write may finish; a stale UI completion is not a rollback.
         assertEquals(desired.ssid, WifiApi.saved.SSID)
     }
 

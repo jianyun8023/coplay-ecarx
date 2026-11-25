@@ -51,7 +51,6 @@ class WheelSiriKeyTest {
         val siri = WheelSiriKey()
         assertTrue(siri.opens(1_000))
         assertFalse(siri.opens(1_100))
-        // The gap counts from the latest press, so a long hold stays one press.
         assertFalse(siri.opens(1_450))
         assertFalse(siri.opens(1_800))
         assertTrue(siri.opens(1_800 + WheelSiriKey.REPEAT_GAP_MILLIS))
@@ -61,7 +60,6 @@ class WheelSiriKeyTest {
         val siri = WheelSiriKey()
         assertEquals(WheelSiriKey.DoublePressAction.FIRST, siri.onDoublePress(1_000, 600))
         assertEquals(WheelSiriKey.DoublePressAction.CONFIRMED, siri.onDoublePress(1_450, 600))
-        // A completed pair never lends its second press to the next pair.
         assertEquals(WheelSiriKey.DoublePressAction.FIRST, siri.onDoublePress(1_700, 600))
         assertEquals(WheelSiriKey.DoublePressAction.CONFIRMED, siri.onDoublePress(2_250, 600))
     }

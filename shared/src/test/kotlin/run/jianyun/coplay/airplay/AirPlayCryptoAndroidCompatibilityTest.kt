@@ -9,11 +9,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * The ChaCha20-Poly1305 path (including its direct-buffer staging) now lives in the Rust core, so the
- * old Kotlin `platformState` ThreadLocal no longer exists. Keep the behavioral guarantee on every
- * supported API level: sealing and opening round-trips the plaintext.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28, 30], manifest = Config.NONE)
 class AirPlayCryptoAndroidCompatibilityTest {
@@ -32,7 +27,6 @@ class AirPlayCryptoAndroidCompatibilityTest {
         val nonce = AirPlayCrypto.nonce64(10)
         val plain = byteArrayOf(1, 2, 3)
         val sealed = AirPlayCrypto.chachaSeal(key, nonce, ByteArray(0))
-        // Use a separate nonce after the empty message so each encryption is unique.
         val dataNonce = AirPlayCrypto.nonce64(11)
         val data = AirPlayCrypto.chachaSeal(key, dataNonce, plain)
         assertEquals(16, sealed.size)

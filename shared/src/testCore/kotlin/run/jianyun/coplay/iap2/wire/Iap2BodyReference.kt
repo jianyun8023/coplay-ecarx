@@ -6,7 +6,6 @@ import run.jianyun.coplay.iap2.wire.reference.KotlinIap2CsmFramer
 import run.jianyun.coplay.iap2.wire.reference.KotlinIap2WireCodec
 import java.io.ByteArrayOutputStream
 
-/** Independent pre-migration algorithm; included only by unit/instrumentation test source sets. */
 internal fun Iap2ParameterList.encodeKotlin(): ByteArray {
     val encoded = ByteArrayOutputStream()
     for (parameter in asList()) {

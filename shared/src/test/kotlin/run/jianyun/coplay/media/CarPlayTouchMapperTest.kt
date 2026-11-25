@@ -53,7 +53,6 @@ class CarPlayTouchMapperTest {
         }
     }
 
-    // #444: the id follows the finger. After pointer 0 lifted, pointer 1 is at index 0.
     @Test fun aContactCarriesItsPointerIdNotItsIndex() {
         val contacts = contacts(MotionEvent.ACTION_MOVE, intArrayOf(1), floatArrayOf(960f), floatArrayOf(471f))
         assertEquals(listOf(1), contacts.map { it.id })
@@ -67,7 +66,6 @@ class CarPlayTouchMapperTest {
         assertEquals(0.5, contacts[1].x, 1e-6)
     }
 
-    // The session chooses the two report slots, so it sees every finger.
     @Test fun everyPointerIsMapped() {
         val contacts = contacts(MotionEvent.ACTION_MOVE, intArrayOf(0, 2, 3),
             floatArrayOf(480f, 960f, 1440f), floatArrayOf(471f, 471f, 471f))

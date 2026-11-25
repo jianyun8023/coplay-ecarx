@@ -1,5 +1,3 @@
-//! Location numeric policy and GGA/RMC layout. Java supplies calendar and Formatter output.
-
 fn coordinate(value: f64) -> Coordinate {
     let absolute = value.abs();
     let mut degrees = absolute as i32;
@@ -13,7 +11,6 @@ fn coordinate(value: f64) -> Coordinate {
         minutes,
     }
 }
-/// Measurements supplied by a location provider; absence is independent of numeric validity.
 pub struct LocationFix {
     pub latitude: f64,
     pub longitude: f64,
@@ -52,7 +49,6 @@ pub fn prepare(fix: LocationFix) -> PreparedLocation {
         .altitude
         .filter(|value| value.is_finite())
         .unwrap_or(0.0);
-    // The finite input may overflow during conversion. Preserve Formatter's Infinity result.
     let knots = fix
         .speed
         .filter(|value| value.is_finite() && *value >= 0.0)
@@ -70,7 +66,6 @@ pub fn prepare(fix: LocationFix) -> PreparedLocation {
     }
 }
 
-/// Platform-formatted decimal and calendar fields, preserving its rounding and signed zero.
 pub struct FormattedLocation<'a> {
     pub time: &'a str,
     pub date: &'a str,
@@ -105,7 +100,6 @@ pub fn frame(fix: FormattedLocation<'_>) -> String {
     let lon = if east { 'E' } else { 'W' };
     let gga = format!("GPGGA,{time},{lat_deg}{lat_min},{lat},{lon_deg}{lon_min},{lon},1,08,{hdop},{altitude},M,0.0,M,,");
     let rmc = format!("GPRMC,{time},A,{lat_deg}{lat_min},{lat},{lon_deg}{lon_min},{lon},{knots},{course},{date},,");
-    // Formatter output is ASCII, as are all fixed fields.
     let checksum = |body: &str| body.bytes().fold(0u8, |value, byte| value ^ byte);
     format!(
         "${gga}*{:02X}\r\n${rmc}*{:02X}\r\n",

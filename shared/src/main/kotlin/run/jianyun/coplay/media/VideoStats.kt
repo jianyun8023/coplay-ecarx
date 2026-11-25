@@ -2,7 +2,6 @@ package run.jianyun.coplay.media
 
 import android.util.Log
 
-/** Five-second video counters that separate network/iPhone gaps from decoder throughput. */
 internal class VideoStats(
     private val label: String = "",
     private val nanoTime: () -> Long = System::nanoTime,
@@ -33,7 +32,6 @@ internal class VideoStats(
             maxIdleGapNs = maxOf(maxIdleGapNs, gap)
         }
         lastArrivalNs = now
-        // Touches only change the main screen; a second stream must not consume their samples.
         val touchLatency = if (label.isEmpty()) TouchLatencyProbe.onFrame(now) else -1L
         if (touchLatency >= 0) {
             touchSamples++
@@ -48,9 +46,7 @@ internal class VideoStats(
 
     @Synchronized fun onRecovery() { recoveries++ }
 
-    /** Time from queueing a frame into the decoder to dequeueing its output. */
     @Synchronized fun onDecodeLatency(ns: Long, heldOverGap: Boolean = false) {
-        // Preserve throughput percentiles, but expose the tail frames they deliberately exclude.
         if (heldOverGap) {
             heldDecodeSamples++
             maxHeldDecodeNs = maxOf(maxHeldDecodeNs, ns)
@@ -59,7 +55,6 @@ internal class VideoStats(
         if (decodeSamples < decodeMicros.size) decodeMicros[decodeSamples++] = (ns / 1000).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
     }
 
-    /** The counters a native decode loop kept over the window ([NativeVideoPipe.drainStats]). */
     @Synchronized fun addNative(
         values: LongArray, decode: IntArray, decodeCount: Int,
     ) {
@@ -112,6 +107,6 @@ internal class VideoStats(
     private companion object {
         const val TAG = "CoPlay-VideoStats"
         const val WINDOW_NS = 5_000_000_000L
-        const val IDLE_GAP_NS = 2_000_000_000L // report separately: static content can also cause long gaps
+        const val IDLE_GAP_NS = 2_000_000_000L
     }
 }

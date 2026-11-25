@@ -10,8 +10,6 @@ import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
-/** One explicit hotspot or Wi-Fi request, preserving the saved hotspot configuration. Never uses ADB,
- * changes credentials, grants permissions, retries a write, or exempts hidden API restrictions. */
 class ManualHotspotControl @JvmOverloads internal constructor(
     private val platform: Platform,
     private val onDiagnostic: (String) -> Unit = {},
@@ -45,10 +43,9 @@ class ManualHotspotControl @JvmOverloads internal constructor(
     fun capability(): Capability = when {
         platform.sdk != 28 -> Capability.UNSUPPORTED
         !runCatching { platform.permitted() }.getOrDefault(false) -> Capability.PERMISSION_REQUIRED
-        else -> Capability.AVAILABLE // Preflight only: the service may still reject this caller.
+        else -> Capability.AVAILABLE
     }
 
-    /** Blocking: call off the main thread. Cancellation never performs a compensating system write. */
     fun request(targetEnabled: Boolean, isCancelled: () -> Boolean): Result =
         request(targetEnabled, isCancelled, 8_000L)
 
@@ -134,7 +131,6 @@ class ManualHotspotControl @JvmOverloads internal constructor(
                     if (state == target) break
                     if (response.get() > 0) return Result.FAILED
                     if (stoppingFailedHotspot && state == State.FAILED) {
-                        // FAILED can stay latched until the Wi-Fi cycle; do not claim it was observed OFF.
                         report("recovery phase=stop-requested state=FAILED; cycling Wi-Fi")
                         break
                     }
@@ -169,12 +165,10 @@ class ManualHotspotControl @JvmOverloads internal constructor(
     companion object {
         private val busy = AtomicBoolean(false)
         private val connectionGate = Any()
-        /** Register a connection owner atomically against a manual request. No queued restart. */
         fun runIfIdle(action: () -> Unit): Boolean = synchronized(connectionGate) {
             if (busy.get()) false else { action(); true }
         }
         fun isBusy(): Boolean = busy.get()
-        /** Exact API 28 platform signatures; exposed internally for fake-service contract tests. */
         internal fun invokePlatform(service: Any, api: Class<*>, packageName: String,
             enabled: Boolean, response: (Int) -> Unit) {
             val intType = Int::class.javaPrimitiveType!!
@@ -225,7 +219,6 @@ class ManualHotspotControl @JvmOverloads internal constructor(
         }
 
         override fun request(enabled: Boolean, response: (Int) -> Unit) {
-            // API 28 AOSP IConnectivityManager signatures. No vendor setter, shell, or exemption.
             val manager = context.getSystemService(ConnectivityManager::class.java)
                 ?: throw NoSuchMethodException("Connectivity service unavailable")
             val service = ConnectivityManager::class.java.getDeclaredField("mService")

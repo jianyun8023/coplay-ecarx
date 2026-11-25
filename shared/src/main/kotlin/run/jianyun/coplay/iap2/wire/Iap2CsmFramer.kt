@@ -2,7 +2,6 @@ package run.jianyun.coplay.iap2.wire
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** One bounded Rust receive owner; the adapter serializes parsing against close. */
 class Iap2CsmFramer : AutoCloseable {
     private var handle = NativeIap2Csm.create().also { check(it != 0L) }
 
@@ -49,11 +48,3 @@ internal object NativeIap2Csm {
     @JvmStatic external fun encode(parameter: Boolean, id: Int, payload: ByteArray): ByteArray
     @JvmStatic external fun split(frame: ByteArray, chunkSize: Int): Array<ByteArray>
 }
-
-/**
- * Pure CSM framing for iAP2 control-session bytes.
- *
- * CSM is `0x4040 | u16 length | u16 messageId | body`, big-endian and without a checksum.
- * The retained receive data is bounded to one largest-valid frame. This class deliberately has no
- * threading, I/O, link-engine, or message-specific knowledge.
- */

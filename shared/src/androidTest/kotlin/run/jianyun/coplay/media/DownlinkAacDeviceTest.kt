@@ -10,7 +10,6 @@ import java.nio.ByteOrder
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real SDK buffers exercise the native input/output driver without playing through a speaker. */
 class DownlinkAacDeviceTest {
     @Test fun sdkAacRoundTripUsesNativeOwnedPcm() {
         val units = mutableListOf<ByteArray>()
@@ -66,7 +65,6 @@ class DownlinkAacDeviceTest {
                 decoder.configure(format, null, null, 0); decoder.start()
                 val host = Host(pcm)
                 units.forEachIndexed { index, bytes -> pcm.feed(HeapPacket(ByteArray(12) + bytes), index * 1024, decoder, host) }
-                // This finite fixture needs EOS to flush the SDK decoder's retained tail.
                 val end = decoder.dequeueInputBuffer(1_000_000)
                 assertTrue("decoder EOS input", end >= 0)
                 decoder.queueInputBuffer(end, 0, 0, units.size * 1024L * 1_000_000 / 48_000, MediaCodec.BUFFER_FLAG_END_OF_STREAM)

@@ -7,7 +7,6 @@ import java.lang.reflect.Constructor
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
-/** ECARX service access and reflected contract; inspecting them never registers a media session. */
 internal object MediaCenterProbe {
     const val PERMISSION = "ecarx.oem.permission.OPENAPI_MEDIACENTER_PERMISSION"
     const val SERVICE_PACKAGE = "ecarx.xsf.mediacenter"

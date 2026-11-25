@@ -10,7 +10,7 @@ struct CoPlaySpeex {
     SpeexEchoState *echo;
     SpeexPreprocessState *preprocessor;
     size_t frame_samples;
-    spx_int16_t scratch[]; /* Microphone input followed by filtered output. */
+    spx_int16_t scratch[];
 };
 
 void coplay_speex_destroy(CoPlaySpeex *stream)

@@ -11,7 +11,6 @@ import org.junit.Test
 class VehicleSpeedNmeaTest {
     @Test
     fun encodesLikeARealHeadUnit() {
-        // From a production head unit's iAP2 log: parked, two samples 0.16 s apart.
         val reading = VehicleSpeedReading(
             VehicleGear.PARK,
             listOf(VehicleSpeedSample(17_877_092, 0.0), VehicleSpeedSample(17_877_252, 0.0)),
@@ -74,7 +73,6 @@ class VehicleSpeedNmeaTest {
         assertEquals("\$GPGGA\r\n", provider.latestNmea())
     }
 
-    // #807: in a tunnel the speed went after about two minutes, and the report could not say why.
     @Test
     fun summarisesWhatReachedTheIphoneOnceAMinute() {
         var now = 1_000L
@@ -94,7 +92,6 @@ class VehicleSpeedNmeaTest {
             "lastWheelSpeed=50.0 km/h speedRequested=true"), logs)
     }
 
-    // Missing wheel speed must remain distinguishable from a failed read.
     @Test
     fun aMinuteWithoutWheelSpeedSaysWhatTheReadsReturned() {
         var now = 1_000L
@@ -165,7 +162,6 @@ class VehicleSpeedNmeaTest {
         override fun start() { started = true }
         override fun stop() { started = false }
         override fun drain() = VehicleSpeedReading(VehicleGear.DRIVE, listOf(VehicleSpeedSample(5_000, 13.9)))
-        // Never shown: a minute with speed in it needs no explanation.
         override fun status() = "adb=READY speed=4/4 gear=D"
     }
 }

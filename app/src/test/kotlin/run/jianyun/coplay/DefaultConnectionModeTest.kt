@@ -49,11 +49,8 @@ class DefaultConnectionModeTest {
             AirPlayPersistence.saveWirelessEnabled(app, !expectedWireless)
             val controller = Robolectric.buildActivity(CoPlayActivity::class.java, Intent(Intent.ACTION_MAIN)).create()
             val activity = controller.get()
-            // Source-only test builds have no authentication assets; exercise the startup decision.
             ReflectionHelpers.setField(activity, "setupError", null)
             controller.start().resume()
-            // Launch-time auto-connect waits for the head unit's own hotspot to come up, so the
-            // posted connect() only runs once the clock has moved past that delay.
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
             assertEquals(expectedWireless, AirPlayPersistence.loadWirelessEnabled(app))
             assertEquals(CarPlayHostActivity::class.java.name,

@@ -21,7 +21,7 @@ class CarPlaySurfaceViewportTest {
         lateinit var viewport: CarPlaySurfaceViewport
         viewport = CarPlaySurfaceViewport(activity, { w, h -> CarPlayVideoLayout.fit(1920, 944, w, h) }) { _, _ ->
             notifications++
-            viewport.updateContent() // The host's callback is allowed to request the same content.
+            viewport.updateContent()
         }
         val video = View(activity)
         val picture = ImageView(activity)

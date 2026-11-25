@@ -1,8 +1,5 @@
-//! One AirPlay session's negotiation, stream ownership and close transitions.
-//! Platform callbacks run between transitions, never while a Rust state borrow is alive.
 pub mod cluster_content;
 
-/// Whether an incoming event-channel request is a control command the session must answer.
 pub fn event_command(path: &str) -> bool {
     path == "/command"
 }
@@ -21,7 +18,6 @@ mod event_command_tests {
 
 #[cfg(test)]
 pub(crate) const WORDS: usize = 54;
-/// The first remote-control data stream id a session hands out.
 const FIRST_REMOTE_CONTROL_STREAM_ID: i64 = 3;
 const CLOSED: u32 = 1;
 const NOTIFIED: u32 = 2;
@@ -541,16 +537,12 @@ impl Session {
         }
     }
 
-    /// Hands out this session's next remote-control data stream id and advances the counter:
-    /// the iPhone tears a stream down by the streamID the SETUP reply carried.
     pub fn remote_control_stream(&mut self) -> i64 {
         let id = self.next_remote_control_stream_id;
         self.next_remote_control_stream_id = self.next_remote_control_stream_id.wrapping_add(1);
         id
     }
 
-    /// Begin: -1 closed / 0 coalesced / 1 claim. Release: -1 absent / 0 closed / 1 write.
-    /// Entity: bit 1 changed, bit 2 grants accessory navigation. No platform calls here.
     pub(crate) fn navigation(&mut self, event: i32, value: i64, present: bool) -> i32 {
         match event {
             1 => {
@@ -590,7 +582,6 @@ impl Session {
         }
     }
 
-    /// 1 installs a main-screen lease; 2 starts a fresh cluster content generation.
     pub(crate) fn accepted(&mut self, stream: i32) -> i32 {
         if kind(stream) == 0 {
             return 0;
@@ -613,8 +604,6 @@ impl Session {
         }
     }
 
-    /// After a control response is written, return 1 exactly once when control keys are available and
-    /// the session is open, so the platform installs the control cipher for the next message; else 0.
     pub(crate) fn after_response(&mut self, keys_available: bool) -> i32 {
         if self.flags & CLOSED != 0 || !keys_available || self.flags & CIPHER_ENABLED != 0 {
             return 0;
@@ -762,7 +751,6 @@ mod tests {
         assert_eq!(session.remote_control_stream(), 4);
         let mut restored = Session::from_token(session.token()).unwrap();
         assert_eq!(restored.remote_control_stream(), 5);
-        // A session whose token carries a later counter continues from there.
         let mut later = Session::new(Capabilities::default());
         for _ in 0..9 {
             later.remote_control_stream();
@@ -784,7 +772,6 @@ mod tests {
         let mut closed = Session::new(Capabilities::default());
         closed.event(1, 0);
         assert_eq!(closed.after_response(true), 0);
-        // The cipher bit survives the token round-trip without disturbing the other flags.
         let reopened = Session::from_token(session.token()).unwrap();
         assert_eq!(reopened.flags & CIPHER_ENABLED, CIPHER_ENABLED);
     }

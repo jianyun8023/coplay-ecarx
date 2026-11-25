@@ -10,7 +10,6 @@ import java.io.IOException
 
 private const val COPLAY_EA_PROTOCOL = "run.jianyun.coplay"
 
-/** The wireless transport identity advertised on the Bluetooth identification session. */
 class Iap2WirelessIdentification(
     val bluetoothMac: String,
     val ssid: String,
@@ -35,7 +34,6 @@ class Iap2WirelessIdentification(
     }
 }
 
-/** Required identity for the minimal wired or wireless iAP2 identification exchange. */
 data class Iap2IdentificationConfig(
     val name: String,
     val modelIdentifier: String,
@@ -43,20 +41,13 @@ data class Iap2IdentificationConfig(
     val serialNumber: String,
     val firmwareVersion: String,
     val hardwareVersion: String,
-    /** The iPhone USB interface used by CarPlay, supplied explicitly by the deployment. */
     val carPlayUsbInterfaceNumber: Int,
     val language: String = "en",
-    /** This app's own EA protocol identifier; it deliberately does not claim a CarPlay EA flag. */
     val externalAccessoryProtocol: String = COPLAY_EA_PROTOCOL,
-    /** Non-null selects the wireless Bluetooth and WirelessCarPlay transport components. */
     val wireless: Iap2WirelessIdentification? = null,
-    /** Advertises and enables iAP2 LocationInformation from the accessory to the phone. */
     val locationInformationEnabled: Boolean = false,
-    /** Declares an electric vehicle and answers the phone's vehicle-status subscription. */
     val vehicleStatusEnabled: Boolean = false,
-    /** The charging inlets declared with [vehicleStatusEnabled]. */
     val chargingConnectors: EvChargingConnectors = EvChargingConnectors.CCS2_TYPE2,
-    /** Also offer wheel speed ($PASCD) in the location component; needs [locationInformationEnabled]. */
     val vehicleSpeedEnabled: Boolean = false,
 ) {
     constructor(
@@ -106,20 +97,12 @@ data class Iap2IdentificationConfig(
     }
 }
 
-/** The two iAP2 links used during one wireless CarPlay connection have different responsibilities. */
 internal enum class Iap2WirelessLinkRole {
-    /** Short-lived RFCOMM link used only to authenticate and hand the iPhone the Wi-Fi endpoint. */
     BLUETOOTH_BOOTSTRAP,
 
-    /** Long-lived iAP2 DataStream inside the active Wi-Fi AirPlay session. */
     RUNTIME_TUNNEL,
 }
 
-/**
- * Builds identification for one wireless link. Long-lived accessory data must not be advertised on
- * Bluetooth: iOS can bind Location or Vehicle to that endpoint and reject the same data on Wi-Fi
- * after RFCOMM closes.
- */
 internal fun Iap2IdentificationConfig.forWirelessLink(
     role: Iap2WirelessLinkRole,
     wirelessIdentification: Iap2WirelessIdentification,
@@ -135,7 +118,6 @@ internal fun Iap2IdentificationConfig.forWirelessLink(
     }
 }
 
-/** Identification failures distinguished from the underlying iAP2 transport failure. */
 sealed class Iap2IdentificationException(message: String) : IOException(message) {
     class Rejected(
         parameterIds: Set<Int>,
@@ -154,7 +136,6 @@ sealed class Iap2IdentificationException(message: String) : IOException(message)
     )
 }
 
-/** Bounded diagnostic values from IdentificationRejected parameter 6 or 7, not negotiated features. */
 data class Iap2RejectedMessageList internal constructor(
     val messageIds: List<Int>,
     val payloadCount: Int,
@@ -173,30 +154,16 @@ data class Iap2RejectedMessageList internal constructor(
 private fun Iterable<Int>.hexadecimalIds(): String =
     joinToString(prefix = "[", postfix = "]") { "0x${it.toString(16).padStart(4, '0')}" }
 
-/**
- * Synchronous accessory-side wired or wireless identification over an already owned CSM channel.
- *
- * This is intentionally only identification: it neither invokes MFi nor itself starts any
- * CarPlay, subscription, power, media, or UI service.
- */
 class Iap2IdentificationClient(private val session: Iap2Session) {
-    /**
-     * Waits for link negotiation, then completes the 1D00/1D01/1D02 exchange. When the iPhone
-     * rejects only messages it does not know (older iOS rejects the CarPlay 0x4300/0x4301 pair),
-     * identification is sent once more without them, as iAP2 allows after a rejection.
-     */
     @Throws(IphoneUsbException::class, Iap2IdentificationException::class)
     fun identify(
         config: Iap2IdentificationConfig,
         timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
         onProgress: (String) -> Unit = {},
-        // Called once the link has negotiated the writable iAP2 control session, before the
-        // identification frames are exchanged. Lets a caller time the CSM stage apart from MFi.
         onLinkReady: () -> Unit = {},
     ) = exchange(session::awaitReady, session::recv, session::send, config, timeoutMillis, onProgress, onLinkReady)
 
     companion object {
-        /** The identification exchange over any message link; [identify] runs it on the session. */
         internal fun exchange(
             awaitReady: (Long) -> Boolean,
             recv: (Long) -> Iap2Frame?,
@@ -245,14 +212,8 @@ class Iap2IdentificationClient(private val session: Iap2Session) {
         internal fun identificationRejection(frame: Iap2Frame): Iap2IdentificationException.Rejected =
             Iap2HandshakeCore.rejection(Iap2BodyReader.of(frame).list())
 
-        /**
-         * The message IDs a rejection lists as unsupported, when dropping them is all it asks for:
-         * only the two message-list parameters are rejected, their IDs are intact, and none is an
-         * authentication message. Null when identification cannot be corrected this way.
-         */
         internal fun Iap2IdentificationException.Rejected.omittableMessages(): Set<Int>? = Iap2HandshakeCore.omittable(this)
 
-        /** Builds the smallest honest LIVI-compatible wired or wireless IdentificationInformation. */
         fun identificationInformation(config: Iap2IdentificationConfig, omitted: Set<Int> = emptySet()): Iap2Frame {
             val wireless = config.wireless
             var sentMessages = if (config.locationInformationEnabled) {
@@ -344,14 +305,11 @@ class Iap2IdentificationClient(private val session: Iap2Session) {
                 group(30) {
                     u16(0, 42)
                     string(1, "RouteGuidance")
-                    // Without these limits the iPhone may omit road names from 0x5201/0x5202.
-                    u16(2, 64) // MaxCurrentRoadNameLength
-                    u16(4, 64) // MaxAfterManeuverRoadNameLength
+                    u16(2, 64)
+                    u16(4, 64)
                     u16(6, 8)
-                    // The iPhone only sends 0x5204 lane guidance when the accessory says it can
-                    // store it; without these two it stays silent and no lane data arrives at all.
-                    u16(7, 64) // MaxLaneGuidanceDescriptionLength
-                    u16(8, 8) // MaxLaneGuidanceStorageCapacity
+                    u16(7, 64)
+                    u16(8, 8)
                 }
             }
         }
@@ -360,38 +318,37 @@ class Iap2IdentificationClient(private val session: Iap2Session) {
             if (it == 0L) throw IphoneUsbException.TimedOut("iAP2 identification timed out")
         }
 
-        /* Include the authentication messages implemented by Iap2MfiAuthenticationClient. */
         private val MESSAGES_SENT_BY_ACCESSORY = intArrayOf(
-            0xaa01, // AuthenticationCertificate
-            0xaa03, // AuthenticationResponse
-            0x5000, // StartNowPlayingUpdates
-            0x5002, // StopNowPlayingUpdates
-            0x5200, // StartRouteGuidanceUpdates
-            0x5203, // StopRouteGuidanceUpdates
-            0xae00, // StartPowerUpdates
-            0xae02, // StopPowerUpdates
-            0x4157, // StartCommunicationsUpdates
-            0x4159, // StopCommunicationsUpdates
-            0x4154, // StartCallStateUpdates
-            0x4156, // StopCallStateUpdates
-            0xae03, // PowerSourceUpdate
-            0x4301, // CarPlayStartSession
+            0xaa01,
+            0xaa03,
+            0x5000,
+            0x5002,
+            0x5200,
+            0x5203,
+            0xae00,
+            0xae02,
+            0x4157,
+            0x4159,
+            0x4154,
+            0x4156,
+            0xae03,
+            0x4301,
         )
         private val MESSAGES_RECEIVED_FROM_PHONE = intArrayOf(
-            0xaa00, // RequestAuthenticationCertificate
-            0xaa02, // RequestAuthenticationChallengeResponse
-            0xaa04, // AuthenticationFailed
-            0xaa05, // AuthenticationSucceeded
-            0xea00, // StartExternalAccessoryProtocolSession
-            0xea01, // StopExternalAccessoryProtocolSession
-            0x5001, // NowPlayingUpdate
-            0x5201, // RouteGuidanceUpdate
-            0x5202, // RouteGuidanceManeuverUpdate
-            0x5204, // LaneGuidanceInfoUpdate
-            0xae01, // PowerUpdate
-            0x4158, // CommunicationsUpdate
-            0x4155, // CallStateUpdate
-            0x4300, // CarPlayAvailability
+            0xaa00,
+            0xaa02,
+            0xaa04,
+            0xaa05,
+            0xea00,
+            0xea01,
+            0x5001,
+            0x5201,
+            0x5202,
+            0x5204,
+            0xae01,
+            0x4158,
+            0x4155,
+            0x4300,
         )
         private const val POWER_SOURCE_UPDATE = 0xae03
         private const val CARPLAY_AVAILABILITY = 0x4300

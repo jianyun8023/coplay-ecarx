@@ -98,7 +98,6 @@ class CarPlayHostResolutionTest {
     }
 
     @Test fun firstDisplaySizeIsAppliedWithoutTheSettleDebounce() {
-        // Nothing has been applied yet, so this is the cold-start canvas and must not wait 500 ms.
         assertNull(get("activeDisplaySize"))
         scheduleDisplaySize(1920, 990)
         val delay = nextScheduledDelayMillis()

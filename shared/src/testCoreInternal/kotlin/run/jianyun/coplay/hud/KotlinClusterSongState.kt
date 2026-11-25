@@ -3,18 +3,12 @@ package run.jianyun.coplay.hud
 import run.jianyun.coplay.iap2.body.Iap2BodyReader
 import run.jianyun.coplay.iap2.wire.Iap2Frame
 
-/**
- * Independent Kotlin reference for the Glance song projection; the native core must match it.
- * This is the pre-migration production algorithm, kept only so the playback core contract in
- * `run.jianyun.coplay.media` can drive both implementations over the same random frames.
- */
 internal class KotlinClusterSongState {
     private var title: String? = null
     private var artist: String? = null
     private var playing = false
     private var last: ClusterSong? = null
 
-    /** The complete new card when this frame changed it, otherwise null. */
     internal fun accept(frame: Iap2Frame): ClusterSong? {
         if (frame.messageId != ClusterSongState.NOW_PLAYING_UPDATE) return null
         val body = runCatching { Iap2BodyReader.of(frame) }.getOrNull() ?: return null
@@ -37,10 +31,8 @@ internal class KotlinClusterSongState {
         return next
     }
 
-    /** The card for the song known so far, if any. */
     internal fun current(): ClusterSong? = last
 
-    /** The session ended: forget the song. */
     internal fun clear() {
         title = null
         artist = null

@@ -7,18 +7,9 @@ import run.jianyun.coplay.airplay.RtspMessage.Request
 import run.jianyun.coplay.airplay.RtspMessage.Response
 import run.jianyun.coplay.airplay.RtspMessage.Parsed
 
-/**
- * RTSP/HTTP-style request framing for the CarPlay control channel.
- *
- * The control connection on TCP :7000 speaks a text request line plus headers plus an optional
- * body, using the same framing RTSP and HTTP share. Encryption, once pair-verify completes, wraps
- * this framing in a separate layer.
- */
 internal object KotlinRtspMessage {
-    /** Real requests carry headers under 1 KiB; the cap leaves ample room. */
     private const val MAX_HEADER_BYTES = 16 * 1024
 
-    /** Above the largest legitimate body, a corner-mask PNG plus its plist wrapper (about 576 KiB). */
     private const val MAX_BODY_BYTES = 1024 * 1024
 
     private val headerEnd = "\r\n\r\n".toByteArray(Charsets.US_ASCII)
@@ -29,11 +20,6 @@ internal object KotlinRtspMessage {
         500 to "Internal Server Error",
     )
 
-    /**
-     * Parses as many complete messages as are buffered, retaining any partial remainder.
-     *
-     * @throws ProtocolException when a header or body exceeds its cap, so a peer cannot make the caller buffer without limit.
-     */
     fun parseMessages(buffer: ByteArray): Parsed {
         return parseFallback(buffer)
     }
@@ -80,7 +66,6 @@ internal object KotlinRtspMessage {
         return Parsed(messages, buffer.copyOfRange(offset, buffer.size))
     }
 
-    /** Builds a response, echoing the request protocol and CSeq. */
     fun buildResponse(request: Request, response: Response): ByteArray {
         return buildResponseFallback(request, response)
     }

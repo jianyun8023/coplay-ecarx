@@ -14,21 +14,11 @@ import run.jianyun.coplay.orchestration.ManualHotspotValidation
 import run.jianyun.coplay.orchestration.WirelessHotspotMode
 import run.jianyun.coplay.setup.SetupGuide
 
-/**
- * Opens the CarPlay screen straight from BOOT_COMPLETED instead of going through the CoPlay home
- * screen. On a cold boot the home screen, its hotspot check and the projection request took 5.5 s
- * before the CarPlay screen was even created (v129 car test, 2026-11-07).
- *
- * Only the common, fully configured case takes this path: wireless auto-connect to a chosen
- * iPhone, over the car hotspot or an existing Wi-Fi. Anything the home screen would have to ask
- * the driver about returns [Decision.HOME], and the boot opens the home screen as before.
- */
 internal object BootCarPlayLaunch {
     private const val TAG = "coplay-boot"
 
     enum class Decision { CARPLAY, HOME }
 
-    /** The checks CoPlayActivity makes before an automatic wireless connection, as plain inputs. */
     data class Inputs(
         val autoConnect: Boolean,
         val wireless: Boolean,
@@ -47,9 +37,7 @@ internal object BootCarPlayLaunch {
         val ready = autoConnect && wireless && phoneChosen && !setupGuidePending && authenticationReady &&
             !sessionRunning && !notificationPermissionPending && when (mode) {
                 WirelessHotspotMode.EXISTING_WIFI -> true
-                // The home screen asks for missing details or offers to open the car settings.
                 WirelessHotspotMode.MANUAL -> hotspotDetailsValid && (!hotspotReportedOff || appStartsHotspot)
-                // Wi-Fi Direct and local-only hotspots keep their unchanged start-up timing.
                 else -> false
             }
         if (ready) Decision.CARPLAY else Decision.HOME
@@ -80,12 +68,7 @@ internal object BootCarPlayLaunch {
         )
     }
 
-    /**
-     * Returns true when the CarPlay screen is open or was asked to open; false leaves the home-screen
-     * launch to the caller. [early]: called at user unlock, before BOOT_COMPLETED.
-     */
     fun open(context: Context, early: Boolean = false): Boolean {
-        // An earlier call at user unlock already opened it; BOOT_COMPLETED must not open Home over it.
         if (CarPlayScreen.current() != null) {
             Log.i(TAG, "Boot: CarPlay screen already open")
             if (!early) StartupDiagnosticSnapshot.launchResult(context, target = "carplay-already-open")
@@ -100,14 +83,11 @@ internal object BootCarPlayLaunch {
             if (early) CarPlayStartupTimeline.Stage.UNLOCK_DIRECT_HOST else CarPlayStartupTimeline.Stage.BOOT_DIRECT_HOST,
             inputs.mode)
         ConnectionDiagnostics.record(context, ConnectionDiagnostics.Source.BOOT, ConnectionDiagnostics.Event.PROJECTION_REQUESTED)
-        // The same write CoPlayActivity makes before it opens the projection.
         AirPlayPersistence.saveWirelessEnabled(context, true)
         return try {
             context.startActivity(CarPlayScreen.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             StartupDiagnosticSnapshot.launchResult(context, target = if (early) "carplay-unlock" else "carplay")
-            // Only after the screen is on its way: the home-screen fallback runs its own hotspot start.
             if (inputs.mode == WirelessHotspotMode.MANUAL && inputs.appStartsHotspot) StartupHotspot.start(context)
-            // The home screen schedules this when it opens; this path skips it.
             runCatching { run.jianyun.coplay.update.BackgroundUpdateScheduler.schedule(context.applicationContext) }
             true
         } catch (error: RuntimeException) {

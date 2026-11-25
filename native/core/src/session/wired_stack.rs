@@ -1,9 +1,3 @@
-//! Wired bring-up control policy.
-//!
-//! The platform performs USBMUX, Lockdown pairing, CarKit, iAP2 CSM and NCM/VPN I/O. This owner
-//! decides retry outcomes, startup order and release plans using platform-independent values.
-
-/// Platform classification of a CarKit-service open failure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CarKitRejection {
     InvalidPairRecord,
@@ -13,12 +7,10 @@ pub enum CarKitRejection {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CarKitErrorAction {
-    /// Clear the saved record and pair again; a fresh pairing cannot take this branch.
     RetryPairing,
     Rethrow,
 }
 
-/// Only an invalid saved record is retried, so a rejected saved record never loops.
 pub fn carkit_error_action(has_saved: bool, rejection: CarKitRejection) -> CarKitErrorAction {
     let rejected = matches!(
         rejection,
@@ -44,7 +36,6 @@ pub enum ControlOutcome {
     EndedNormally,
 }
 
-/// A closed channel is a failure; a timeout is a normal end, not an NCM/AirPlay verdict.
 pub fn terminal_outcome(terminal: ControlTerminal) -> ControlOutcome {
     match terminal {
         ControlTerminal::ChannelClosed => ControlOutcome::ChannelFailed,
@@ -52,8 +43,6 @@ pub fn terminal_outcome(terminal: ControlTerminal) -> ControlOutcome {
     }
 }
 
-/// Startup stages and their cleanup/terminal actions. The platform executes one I/O block per
-/// action and reports its gate facts; action identity does not encode execution order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WiredAction {
     Begin,
@@ -73,12 +62,9 @@ pub enum WiredAction {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GateFacts {
-    /// Result of the current begin/adoption/current-run gate, already evaluated by the platform.
-    /// Stages without a gate ignore this fact.
     pub approved: bool,
 }
 
-/// The wired bring-up order and its three cleanup abort branches live here.
 pub fn advance(action: WiredAction, facts: GateFacts) -> WiredAction {
     use WiredAction::*;
     match action {
@@ -118,7 +104,6 @@ pub fn advance(action: WiredAction, facts: GateFacts) -> WiredAction {
     }
 }
 
-/// Resource ownership/current-run facts; resource objects remain with the platform.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TeardownFacts {
     pub stale: bool,
@@ -142,7 +127,6 @@ pub enum FinallyAction {
     CloseNcm,
 }
 
-/// Stop control and USBMUX before releasing NCM or detaching VPN.
 pub fn catch_plan(facts: TeardownFacts) -> [CatchAction; 3] {
     [
         CatchAction::CloseCsm,
@@ -155,7 +139,6 @@ pub fn catch_plan(facts: TeardownFacts) -> [CatchAction; 3] {
     ]
 }
 
-/// Terminate this run's watchdog before releasing its remaining resources in ownership order.
 pub fn finally_plan(facts: TeardownFacts) -> Vec<FinallyAction> {
     let mut plan = vec![FinallyAction::TerminateWatchdog];
     if facts.stale {
@@ -223,7 +206,6 @@ mod tests {
     #[test]
     fn bring_up_order_and_abort_branches_are_the_cores_decision() {
         use WiredAction::*;
-        // Each row is (completed stage, approved next action, rejected next action).
         for (action, approved, rejected) in [
             (Begin, OpenMux, Done),
             (OpenMux, AdoptMux, AdoptMux),

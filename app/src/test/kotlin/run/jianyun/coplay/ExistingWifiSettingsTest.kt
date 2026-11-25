@@ -60,7 +60,7 @@ class ExistingWifiSettingsTest {
         shadowOf(Looper.getMainLooper()).idle()
         val dialog = ShadowAlertDialog.getLatestAlertDialog()
         val fields = descendants(dialog.window!!.decorView).filterIsInstance<EditText>().toList()
-        fields[0].setText(" Pocket ") // SSID whitespace is meaningful.
+        fields[0].setText(" Pocket ")
         fields[1].setText("short")
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         assertTrue(dialog.isShowing)
@@ -83,7 +83,7 @@ class ExistingWifiSettingsTest {
         assertEquals(CarPlayTransport.WIRELESS, runtime().transport)
         val permissions = CarPlayHostActivity::class.java.getDeclaredMethod("requiredWirelessPermissions")
             .apply { isAccessible = true }.invoke(host) as List<*>
-        assertTrue(permissions.isEmpty()) // Manual SSID input must work without fine location on API 29.
+        assertTrue(permissions.isEmpty())
         AirPlayPersistence.saveExistingWifiCredentials(app, "", "")
         AirPlayPersistence.saveWirelessEnabled(app, false)
         CarPlayHostActivity::class.java.getDeclaredMethod("loadPersistedSettings").apply { isAccessible = true }.invoke(host)

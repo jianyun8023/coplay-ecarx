@@ -1,4 +1,3 @@
-//! JNI route handles and feedback object conversion.
 use super::queue;
 use crate::platform::protocols::bplist;
 use carplay_core::media::audio::route::{negotiated_format, AudioEncoding, AudioRoute};
@@ -97,8 +96,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioR
     }
 }
 
-/// The complete single-stream feedback entry: the route owner computes sampleTime and assembles
-/// the reply dict, with the platform-encoded connection and NTP objects put back unchanged.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_audioRouteFeedbackEntry(
     env: *mut JNIEnv,

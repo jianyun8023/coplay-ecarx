@@ -38,7 +38,7 @@ class KotlinBufferedAudioReferenceTest {
         assertEquals(emptyMap<String, Any?>(), info["mainBufferedInfo"])
         val entry = (info["audioFormats"] as List<*>).single { (it as Map<*, *>)["type"] == 103 } as Map<*, *>
         assertEquals("media", entry["audioType"])
-        assertEquals(0x800000, entry["audioOutputFormats"]) // AAC-LC 48 kHz stereo
+        assertEquals(0x800000, entry["audioOutputFormats"])
         assertTrue(MAIN_BUFFERED_FEATURE in setupEnabledFeatures(on, listOf("mainBuffered", "iAPChannel")))
         assertFalse(MAIN_BUFFERED_FEATURE in setupEnabledFeatures(on, listOf("iAPChannel")))
     }
@@ -66,7 +66,7 @@ class KotlinBufferedAudioReferenceTest {
                             out.write(body)
                         }
                         out.flush()
-                    } catch (_: java.io.IOException) { /* Closing the stream interrupts a blocked writer. */ }
+                    } catch (_: java.io.IOException) {  }
                 }
                 waitFor { queuedBytes(stream) >= KotlinBufferedAudioStream.AUDIO_BUFFER_BYTES - 120_000L }
                 Thread.sleep(150)
@@ -82,7 +82,6 @@ class KotlinBufferedAudioReferenceTest {
 
     @Test
     fun theFillRunsFreeToTheFloorAndIsPacedBeyondIt() {
-        // 15 s of 1024-sample frames at 48 kHz, the point past which the intake is held back.
         val floor = 48_000 * 15_000 / (1024 * 1000)
         val extra = 200
         val pauses = CopyOnWriteArrayList<Long>()
@@ -99,15 +98,12 @@ class KotlinBufferedAudioReferenceTest {
                             out.writeShort(body.size + 2); out.write(body)
                         }
                         out.flush()
-                    } catch (_: java.io.IOException) { /* Closing the stream interrupts a blocked writer. */ }
+                    } catch (_: java.io.IOException) {  }
                 }
                 waitFor { queuedFrames(stream) >= floor + extra }
                 sending.get(3, TimeUnit.SECONDS)
             }
             assertEquals(floor + extra, queuedFrames(stream))
-            // Music starts at once: nothing is held back until the floor is reached, and from
-            // there every frame costs a quarter of its own duration, so the intake settles at
-            // about four times real time instead of racing TCP to the two-minute cap.
             assertEquals(extra + 1, pauses.size)
             assertEquals(setOf(5L), pauses.toSet())
         } finally {
@@ -150,8 +146,6 @@ class KotlinBufferedAudioReferenceTest {
 
     @Test
     fun tinyAuthenticatedFramesCannotGrowAnUnboundedObjectQueue() {
-        // The frame-count bound, not the paced fill: take the frames at full speed so the two
-        // minutes this fills are reached inside the test's own deadline.
         val stream = KotlinBufferedAudioStream(key, format, RecordingSink(), pause = {})
         val executor = Executors.newSingleThreadExecutor()
         try {
@@ -208,7 +202,6 @@ class KotlinBufferedAudioReferenceTest {
 
     @Test
     fun theAnchorUsesThe1970EpochAndA64BitFraction() {
-        // NTP seconds 2208988800 + 131959 (the iPhone's clock) and half a second.
         val ntp = BigInteger.valueOf(2_208_988_800L + 131_959L).shiftLeft(32).or(BigInteger.valueOf(0x8000_0000L))
         val anchor = KotlinBufferedAudioStream.anchorPlist(0x1_0000_0010L, ntp, 1)
         assertEquals(0x10L, anchor["rtpTime"])

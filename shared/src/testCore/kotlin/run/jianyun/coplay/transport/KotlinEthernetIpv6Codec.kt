@@ -1,11 +1,5 @@
 package run.jianyun.coplay.transport
 
-/**
- * Untagged Ethernet II framing around IPv6 payloads, the shape NCM datagrams carry.
- *
- * The NCM data path moves raw Ethernet frames. This codec is the seam the later Android VPN layer
- * uses to exchange IPv6 packets with the phone; it does not create or own a network interface.
- */
 object KotlinEthernetIpv6Codec {
     const val ETHERTYPE_IPV6 = 0x86dd
     const val MAC_BYTES = 6
@@ -24,7 +18,6 @@ object KotlinEthernetIpv6Codec {
         val payloadLength: Int,
     )
 
-    /** Returns null for tagged frames, non-IPv6 frames, or truncated input. */
     fun parseIpv6(frame: ByteArray): Ipv6Frame? {
         if (frame.size < HEADER_BYTES || readU16(frame, 12) != ETHERTYPE_IPV6) return null
         return Ipv6Frame(
@@ -34,7 +27,6 @@ object KotlinEthernetIpv6Codec {
         )
     }
 
-    /** Returns an allocation-light view for callers that can consume the payload in place. */
     fun parseIpv6View(frame: ByteArray): Ipv6FrameView? {
         if (frame.size <= HEADER_BYTES || readU16(frame, 12) != ETHERTYPE_IPV6) return null
         return Ipv6FrameView(
@@ -57,7 +49,6 @@ object KotlinEthernetIpv6Codec {
         return frame
     }
 
-    /** Maps an IPv6 multicast destination to its Ethernet 33:33:xx:xx:xx:xx address. */
     fun multicastDestinationMac(ipv6: ByteArray): ByteArray? {
         if (ipv6.size < IPV6_HEADER_BYTES || (ipv6[0].toInt() ushr 4 and 0x0f) != 6) return null
         if ((ipv6[IPV6_DESTINATION_OFFSET].toInt() and 0xff) != 0xff) return null
@@ -71,11 +62,6 @@ object KotlinEthernetIpv6Codec {
         )
     }
 
-    /**
-     * A TUN interface has no layer-2 address, so Android emits Neighbor Advertisements without a
-     * Target Link-Layer Address option. Add the option required by the Ethernet peer and repair
-     * the IPv6 payload length and ICMPv6 checksum.
-     */
     fun addNeighborAdvertisementTargetMac(ipv6: ByteArray, hostMac: ByteArray): ByteArray {
         require(hostMac.size == MAC_BYTES) { "hostMac must be $MAC_BYTES bytes" }
         if (ipv6.size < ICMPV6_NA_MIN_BYTES || (ipv6[0].toInt() ushr 4 and 0x0f) != 6) return ipv6

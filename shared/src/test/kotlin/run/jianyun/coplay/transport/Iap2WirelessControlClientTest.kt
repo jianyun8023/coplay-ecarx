@@ -144,7 +144,7 @@ class Iap2WirelessControlClientTest {
     @Test fun apHintIsEncodedOnlyInWifiConfigurationAndDoesNotChangeReceiverStartIdentity() {
         val ap = byteArrayOf(0x02, 0x11, 0x22, 0x33, 0x44, 0x55)
         val configured = endpoint(ap)
-        ap[0] = 0x04 // Input mutation must not change the endpoint snapshot.
+        ap[0] = 0x04
         val frame = Iap2WirelessControlClient.accessoryWiFiConfiguration(configured)
         assertArrayEquals(byteArrayOf(0x02, 0x11, 0x22, 0x33, 0x44, 0x55), parameters(frame.payload).single { it.id == 0 }.payload)
         assertArrayEquals(Iap2WirelessControlClient.carPlayStartSession(endpoint()).encodedFrame(),

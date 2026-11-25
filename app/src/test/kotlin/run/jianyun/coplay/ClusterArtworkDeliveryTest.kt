@@ -51,7 +51,6 @@ class ClusterArtworkDeliveryTest {
         val song = CarPlayNowPlaying(title = "A", artist = "Artist", artworkTransferId = 7, elapsedMillis = 90_000)
         val art = seed(song)
         val owner = field<Any>("artworkOwner")
-        // Title and artist may carry lyrics; their updates must not replace the current cover.
         `when`(controller.nowPlayingSnapshot()).thenReturn(song.copy(title = "lyric B", artist = "lyric artist"))
         call("onNowPlayingChanged", controller); idle()
         assertSame(owner, field<Any>("artworkOwner"))

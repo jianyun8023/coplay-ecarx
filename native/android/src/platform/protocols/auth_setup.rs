@@ -1,5 +1,3 @@
-//! MFi/BAA callback ordering, local references and pending exceptions stay at this boundary.
-
 use carplay_core::protocols::auth_setup::{Certificates, Challenge, Error, Sap, Start};
 use jni_sys::{jbyteArray, jclass, jint, jobject, jobjectArray, jvalue, JNIEnv};
 use std::{ffi::CStr, ptr::null_mut};
@@ -9,7 +7,6 @@ impl Env {
         (((**self.0).ExceptionCheck.unwrap())(self.0) == 0).then_some(())
     }
     unsafe fn throw(&self, class: &CStr, message: &CStr) {
-        // A callback's pending Throwable must never be looked up, cleared or replaced.
         if self.ok().is_none() {
             return;
         }
@@ -86,8 +83,6 @@ impl Env {
     }
 }
 
-/// The complete ephemeral owner is local to this call. No native lock, handle or mutable borrow
-/// crosses an SDK callback, so callbacks may close the session or reenter auth-setup safely.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMfiSap_handle(
     env: *mut JNIEnv,
@@ -122,8 +117,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMfiSap_handl
         };
         let result = match e.number(sdk, c"kind")? {
             0 => {
-                // Retain the actual SDK array until after both later SDK callbacks. They may
-                // mutate their returned certificate, which the former Kotlin path also observed.
                 let certificate = e.call(sdk, c"certificate", c"()[B", &[])?;
                 let challenge = match e.number(sdk, c"major")? {
                     2 => Challenge::MfiSha1,

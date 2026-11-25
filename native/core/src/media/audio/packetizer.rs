@@ -1,5 +1,3 @@
-//! The SDK DatagramSocket path shares the native sender's wire seal, clock and frame calibration.
-/// Capture and RTP clocks can differ for Opus; byte counts retain the negotiated channel count.
 #[derive(Debug, PartialEq, Eq)]
 pub struct PacketPlan {
     pub capture_samples: i32,
@@ -51,9 +49,6 @@ pub fn frame_millis(rate: i32, channels: i32) -> i32 {
         .unwrap_or(5)
 }
 
-/// The captured microphone's frame length for one negotiated format: Opus records 20 ms frames;
-/// a named framesPerPacket rounds to the nearest millisecond inside the 5..60 clamp; without one
-/// the longest PCM packet that still fits the link MTU wins.
 pub(crate) fn microphone_frame_millis(
     opus: bool,
     frames_per_packet: i32,
@@ -63,7 +58,6 @@ pub(crate) fn microphone_frame_millis(
     if opus {
         20
     } else if frames_per_packet > 0 {
-        // Math.round carries the half-up boundary; the clamp maps any value into the window.
         (super::route::math_round(frames_per_packet as f64 * 1000.0 / rate as f64).clamp(5, 60))
             as i32
     } else {
@@ -71,8 +65,6 @@ pub(crate) fn microphone_frame_millis(
     }
 }
 
-/// The Opus uplink bitrate the negotiated clock bit names: 48 kHz records 96 kbps,
-/// 24 kHz 64 kbps, every other format 48 kbps.
 pub(crate) fn opus_bitrate(bits: i64) -> i32 {
     if bits & 0x4000_0000 != 0 {
         96_000
@@ -83,7 +75,6 @@ pub(crate) fn opus_bitrate(bits: i64) -> i32 {
     }
 }
 
-/// A counter snapshot. Retain full host values until advance applies the existing wire widths.
 #[derive(Debug, PartialEq, Eq)]
 pub struct PacketCounters {
     pub sequence: i64,
@@ -91,7 +82,6 @@ pub struct PacketCounters {
     pub nonce: i64,
 }
 
-/// Commit only after sealing and publishing a packet successfully.
 pub fn advance(state: &mut PacketCounters, samples: i32) {
     state.sequence = ((state.sequence as i32).wrapping_add(1) & 0xffff) as i64;
     state.timestamp = (state.timestamp as i32).wrapping_add(samples) as i64;

@@ -1,5 +1,3 @@
-//! Big-endian scalars and NUL/list layout. Platform UTF-8 conversion remains at the string boundary.
-
 pub fn width(kind: i32) -> Option<usize> {
     match kind {
         0 | 1 | 7 | 8 => Some(1),

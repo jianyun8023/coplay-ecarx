@@ -5,20 +5,14 @@ import android.media.AudioTrack
 import run.jianyun.coplay.airplay.NativeMedia
 import java.nio.ByteBuffer
 
-/**
- * Where an [AudioRenderer] plays its PCM: an [AudioTrack], or AAudio through `libcarplay_media`
- * ([NativeAudioOut]). The members are the AudioTrack ones the renderer uses, with the same meaning.
- */
 internal interface PcmOutput {
     val bufferSizeInFrames: Int
     val sampleRate: Int
     val underrunCount: Int
-    /** Frames played so far, wrapping like AudioTrack's. */
     val playbackHeadPosition: Int
     val state: Int
     val playState: Int
     val routedDevice: AudioDeviceInfo?
-    /** Blocking writes; the count written or a negative error. */
     fun write(data: ByteArray, offset: Int, length: Int): Int
     fun write(buffer: ByteBuffer, offset: Int, length: Int): Int
     fun play()
@@ -26,7 +20,6 @@ internal interface PcmOutput {
     fun flush()
     fun release()
     fun setPlaybackRate(rate: Int): Int
-    /** The focus ducking gain on both channels; native output applies accepted changes on its worker. */
     fun setVolume(volume: Float): Boolean
 }
 
@@ -51,14 +44,9 @@ internal class TrackOutput(val track: AudioTrack) : PcmOutput {
     override fun setVolume(volume: Float) = track.setStereoVolume(volume, volume) == AudioTrack.SUCCESS
 }
 
-/**
- * AAudio for a stream routed by usage. Ducking is a PCM gain and the clock trim's rate is resampling,
- * both in Rust; the playback head counts the renderer's own frames. The renderer's worker owns it.
- */
 internal class NativeAudioOut private constructor(
     private var handle: Long,
     private val frameBytes: Int,
-    /** Maps this worker's live AAudio stream to its current SDK route for diagnostics. */
     private val routedDeviceProvider: ((Long) -> AudioDeviceInfo?)?,
 ) : PcmOutput {
     private var staging: ByteBuffer = ByteBuffer.allocateDirect(0)
@@ -70,7 +58,6 @@ internal class NativeAudioOut private constructor(
     override val sampleRate get() = NativeMedia.outQuery(handle, 3)
     override val underrunCount get() = NativeMedia.outQuery(handle, 0)
     override val playbackHeadPosition get() = NativeMedia.outFramesRead(handle)
-    /** AudioTrack.STATE_INITIALIZED while open. */
     override val state get() = if (handle != 0L) AudioTrack.STATE_INITIALIZED else AudioTrack.STATE_UNINITIALIZED
     override val playState get() = if (playing) AudioTrack.PLAYSTATE_PLAYING else AudioTrack.PLAYSTATE_PAUSED
     override val routedDevice: AudioDeviceInfo? get() = if (handle != 0L) routedDeviceProvider?.invoke(handle) else null
@@ -91,7 +78,6 @@ internal class NativeAudioOut private constructor(
         return NativeMedia.outWrite(handle, buffer, offset, length - length % frameBytes)
     }
 
-    /** Drains a transformed block even when no more packets arrive. Called only by the worker. */
     fun drain(): Int = write(staging, 0, 0)
 
     override fun play() { control(0, "start"); playing = true }
@@ -110,11 +96,9 @@ internal class NativeAudioOut private constructor(
     }
 
     override fun setPlaybackRate(rate: Int) = if (NativeMedia.outSetRate(handle, rate) == 0) AudioTrack.SUCCESS else AudioTrack.ERROR
-    // Focus callbacks never touch the worker's native handle, including after it has closed.
     override fun setVolume(volume: Float): Boolean { requestedGain = volume; return true }
 
     companion object {
-        /** Null when AAudio cannot open this format and these attributes; the renderer then builds an AudioTrack. */
         fun open(
             sampleRate: Int, channels: Int, usage: Int, contentType: Int, capacityFrames: Int,
             deviceResolver: ((Int) -> AudioDeviceInfo?)? = null,
@@ -131,7 +115,6 @@ internal class NativeAudioOut private constructor(
     }
 }
 
-/** Keep platform failures on the renderer's exception path, before committing scheduler state. */
 internal fun requireAudioControlSuccess(operation: String, result: Int) {
     check(result == 0) { "AAudio $operation failed: $result" }
 }

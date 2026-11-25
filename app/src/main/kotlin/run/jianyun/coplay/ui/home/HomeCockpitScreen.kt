@@ -11,12 +11,6 @@ import android.widget.ScrollView
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.R
 
-/**
- * The Home cockpit, composed in Kotlin: OEM-safe header, then the hero connection card next to the
- * guidance/media row and the vehicle card.
- *
- * Page geometry is resolved against the measured app viewport, including the OEM dock.
- */
 internal class HomeCockpitScreen(
     context: Context,
     palette: CoPlayPalette,
@@ -50,7 +44,6 @@ internal class HomeCockpitScreen(
         }
         addView(divider, LinearLayout.LayoutParams(-1, HomeKit.dp(context, CoPlayTokens.Size.divider)))
 
-        // ---- Stage ----
         val homeStageScroll = ScrollView(context).apply {
             id = R.id.homeStageScroll
             isFillViewport = true

@@ -1,4 +1,3 @@
-//! NtpClock serializes this single opaque value under its existing clock monitor.
 use carplay_core::protocols::timing::{
     action, TimingAction, TimingClock, TimingSnapshot, PACKET_BYTES,
 };

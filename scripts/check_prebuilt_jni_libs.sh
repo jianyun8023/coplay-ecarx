@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Verifies the checked-in prebuilt C JNI libraries: ELF architecture, JNI export names,
-# absence of legacy JNI symbols, and SHA-256 registered in NOTICE.md.
-# Usage: ANDROID_NDK_HOME=/path/to/ndk/28.2.13676358 scripts/check_prebuilt_jni_libs.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -39,8 +36,6 @@ for abi in arm64-v8a armeabi-v7a x86_64; do
     if grep -Eq '^Java_com_(shilapi_xcertplay|shihab_diplay)_' <<<"$symbols"; then
       echo "FAIL $abi/$lib.so still exports legacy JNI symbols" >&2; fail=1
     fi
-    # Compare the complete sorted set, not just the count: a wrong symbol could otherwise slip through
-    # when another one happens to make the totals equal.
     exported_syms="$(grep '^Java_' <<<"$symbols" | LC_ALL=C sort -u)"
     source_syms="$(grep -ho 'Java_run_jianyun_coplay_[A-Za-z0-9_]*' "$ROOT/shared/src/main/jni/$(src_for "$lib")" | LC_ALL=C sort -u)"
     if [[ "$exported_syms" != "$source_syms" ]]; then

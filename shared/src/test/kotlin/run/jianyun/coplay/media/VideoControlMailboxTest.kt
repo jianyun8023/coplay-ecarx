@@ -3,7 +3,6 @@ package run.jianyun.coplay.media
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The decoder worker's control mailbox: FIFO, interruptible, woken by close, drained on shutdown. */
 class VideoControlMailboxTest {
     @Test fun jobsLeaveInOfferOrderAndTheWaitIsWokenByTheNextOffer() {
         val mailbox = VideoControlMailbox()

@@ -14,16 +14,9 @@ import run.jianyun.coplay.airplay.VideoCodec
 import run.jianyun.coplay.airplay.VideoStreamEvent
 import java.io.Closeable
 
-/** CarPlay's main screen stream type. */
 internal const val MAIN_SCREEN_TYPE = 110
 internal const val CLUSTER_SCREEN_TYPE = 111
 
-/**
- * The operating rate requested from a stream's decoder, 0 for none: the main screen asks for the frame
- * rate the iPhone is asked for ([frameRate], the frame-rate setting). At 60 fps on my Tang, the Qualcomm
- * decoder's median time from queueing a frame to dequeueing its output was 8.5–9 ms lower with it.
- * Mirrors and the cluster stream keep the format they had.
- */
 internal fun videoOperatingRate(type: Int, statsLabel: String?, frameRate: Int): Int =
     NativeVideoPolicy.operatingRate(type, statsLabel != null, frameRate)
 
@@ -33,14 +26,10 @@ internal data class DecoderAttempt(
     val operatingRate: Int = 0,
 )
 
-/** Qualcomm's private request can be submitted to older OMX drivers, including on API 28.
- * Picture order is separate: do not request it here without a guarantee of no reordered frames.
- */
 internal const val QTI_LOW_LATENCY_PARAMETER = "vendor.qti-ext-dec-low-latency.enable"
 internal fun vendorLowLatencyKeys(codecName: String): List<String> =
     if (videoCodecNameFlags(codecName) and 1 != 0) listOf(QTI_LOW_LATENCY_PARAMETER) else emptyList()
 
-/** Serial platform control for the Rust NDK video loop; the worker owns configuration and surfaces. */
 internal class VideoDecoder(
     streamType: Int,
     surface: Surface?,
@@ -49,25 +38,18 @@ internal class VideoDecoder(
     private val preferSoftwareHevcDecoder: Boolean,
     private val requestKeyFrame: () -> Unit,
     private val report: (String) -> Unit,
-    /** The named decode-loop facts this decoder delivers to the stream; diagnostic text stays with [report]. */
     private val onEvent: (VideoStreamEvent) -> Unit = {},
     statsLabel: String? = null,
-    /** Called on the worker as its last step, after it has released its codec. */
     private val onExit: (VideoDecoder) -> Unit = {},
     operatingRate: Int = 0,
-    /** Set [vendorLowLatencyKeys] on the tuned configure attempts. */
     private val vendorLowLatency: Boolean = false,
-    /** Another decoder of this sink had to drop [vendorLowLatency]; this one starts without it. */
     vendorLowLatencyRefusedEarlier: Boolean = false,
-    /** Called when this decoder drops [vendorLowLatency], so the sink's later decoders skip it. */
     private val onVendorLowLatencyRefused: () -> Unit = {},
     private val debugLogsEnabled: () -> Boolean = { false },
     private val health: MediaHealth? = null,
-    /** Draws this decoder's pictures onto its surface and its mirrors while it has any ([setMirror]). */
     private val fanoutFactory: (width: Int, height: Int, report: (String) -> Unit) -> VideoFanout =
         { w, h, r -> GlVideoFanout(w, h, r) },
 ) : Closeable {
-    // Worker only: the cached debug-log switch for the periodic stats line.
     private var debugLogsCached = false
     private var debugLogsCheckedNanos = 0L
     private var lastStatsNanos = System.nanoTime()
@@ -78,17 +60,12 @@ internal class VideoDecoder(
     ) { kind, detail, numberA, numberB ->
         queue.offer(VideoJob.NativeEvent(kind, detail, numberA, numberB))
     }.apply { setAccepting(surface != null, resetChain = false) }
-    // Guards [pipe] against [submit] and [liveCounters] once the worker has destroyed it.
     private val pipeLock = Any()
     private var pipeAlive = true
-    // The decoder the pipe runs, by name, null while it has none; and whether the pipe keeps frames for
-    // one (there is a surface). Worker only.
     @Volatile private var nativeCodecName: String? = null
     private var pipeAccepting = surface != null
     @Volatile private var running = true
     private var outputSurface: Surface? = surface
-    // The stream's mirrors and, while there are any, the fanout the codec renders to instead of
-    // [outputSurface]; the fanout then draws onto [outputSurface] and every mirror. Worker only.
     private val mirrors = LinkedHashMap<String, Surface>()
     private var fanout: VideoFanout? = null
     private val configuration = DecoderConfigurationPolicy(operatingRate, vendorLowLatencyRefusedEarlier)
@@ -96,18 +73,13 @@ internal class VideoDecoder(
     private val configuredRate get() = configuration.configuredRate
     private val configuredVendorLowLatency get() = configuration.configuredVendorLowLatency
     private val vendorLowLatencyRefused get() = configuration.vendorLowLatencyRefused
-    // Installed decoders per MIME type, read once: the list does not change while the app runs.
     private val installedDecoders = HashMap<String, List<InstalledDecoder>>()
-    // Set within one configure pass once the hardware decoder could not be created even after its retries;
-    // the pass then goes to the software decoder instead of creating the hardware one again per attempt.
     private var hardwareCreateFailed: Boolean
         get() = configuration.hardwareCreateFailed
         set(value) { configuration.hardwareCreateFailed = value }
-    // While the stream decodes in software because the hardware was busy: when to check for it again.
     private var hardwareProbe: HardwareDecoderProbe? = null
     private val hardwareProbeIntervalMillis get() = configuration.probeIntervalMillis
     private var failureReports = 0
-    // The main screen keeps the historical log format; other screens are labelled.
     private val stats = VideoStats(statsLabel ?: if (streamType == MAIN_SCREEN_TYPE) "" else " stream=$streamType")
     fun liveCounters(): LiveVideoCounters = synchronized(pipeLock) {
         if (pipeAlive) {
@@ -128,7 +100,6 @@ internal class VideoDecoder(
     }
 
     fun configure(codec: VideoCodec, codecData: ByteArray) {
-        // On the receiver's thread, before the keyframe that follows: the pipe must not feed it to the old decoder.
         synchronized(pipeLock) { if (pipeAlive) pipe.hold(true) }
         queue.offer(VideoJob.Config(codec, codecData))
     }
@@ -136,7 +107,6 @@ internal class VideoDecoder(
     fun submit(nalus: ByteArray, senderNanos: Long = 0L, arrivalNanos: Long = 0L) =
         submit(HeapPacket(nalus), senderNanos, arrivalNanos)
 
-    /** Takes ownership of [frame]: the worker releases it once fed or dropped. */
     fun submit(frame: MediaPacket, senderNanos: Long = 0L, arrivalNanos: Long = 0L) {
         synchronized(pipeLock) { if (pipeAlive) pipe.submit(frame, senderNanos, arrivalNanos) else frame.release() }
     }
@@ -149,28 +119,20 @@ internal class VideoDecoder(
         queue.offer(VideoJob.SurfaceChanged(surface))
     }
 
-    /** Also shows this stream on [surface] under [key], from the same decoded pictures; null stops it. */
     fun setMirror(key: String, surface: Surface?) {
         queue.offer(VideoJob.MirrorChanged(key, surface))
     }
 
-    /** Asks the worker to stop rendering to [surface]. */
     fun requestDetach(surface: Surface): SurfaceDetachRequest {
         check(Thread.currentThread() !== thread) { "detach from the decoder worker" }
         return SurfaceDetachRequest(surface).also { queue.offer(VideoJob.DetachSurface(it)) }
     }
 
-    /** True once [request] is confirmed or the worker has exited; false when [deadlineNanos] passed first. */
     fun awaitDetach(request: SurfaceDetachRequest, deadlineNanos: Long): Boolean =
         request.await(deadlineNanos - System.nanoTime(), workerAlive = thread::isAlive)
 
-    /** True once the worker has exited, so its codec is released. */
     val exited: Boolean get() = !thread.isAlive
 
-    /**
-     * After [close], waits until [deadlineNanos] for the worker to release its codec and exit. An
-     * interrupt does not end the wait early; it is restored before returning.
-     */
     fun awaitExitUntil(deadlineNanos: Long): Boolean {
         var interrupted = false
         try {
@@ -208,7 +170,6 @@ internal class VideoDecoder(
                         is VideoJob.SurfaceChanged -> changeSurface(job.surface)
                         is VideoJob.MirrorChanged -> changeMirror(job.key, job.surface)
                         is VideoJob.DetachSurface -> detach(job.request)
-                        // Once per new surface, so it skips the rate limit an earlier request may still hold.
                         is VideoJob.NativeEvent -> onPipeEvent(job.kind, job.detail, job.numberA, job.numberB)
                         is VideoJob.RefreshPicture -> if (hasCodec()) {
                             pipe.requestKeyframe(System.nanoTime(), force = true)
@@ -232,7 +193,6 @@ internal class VideoDecoder(
                 }
             }
         } catch (_: InterruptedException) {
-            // Worker shut down.
         } finally {
             running = false
             releaseDecoder()
@@ -252,7 +212,6 @@ internal class VideoDecoder(
 
     private fun hasCodec(): Boolean = nativeCodecName != null
 
-    /** Moves the running native codec to [surface]; throws when it cannot. */
     private fun setCodecSurface(surface: Surface) {
         if (hasCodec()) check(pipe.setSurface(surface)) {
             "native video decoder could not move to the surface"
@@ -266,12 +225,9 @@ internal class VideoDecoder(
         pipe.setAccepting(accepting, resetChain = false)
     }
 
-    /** What the native decode loop asks of the worker; see [NativeVideoPipe]. */
     private fun onPipeEvent(kind: Int, detail: String?, numberA: Long, numberB: Long) {
         when (kind) {
             NativeVideoPipe.EVENT_FRAME_SAMPLE -> {
-                // The named fact carries the sampled timestamp, the decoder epoch and this decoder's
-                // identity as fields; the diagnostic line below only keeps its historical format.
                 report("frame sample $numberA $numberB ${System.identityHashCode(this)}")
                 onEvent(VideoStreamEvent.FrameSampled(numberA, numberB, System.identityHashCode(this)))
             }
@@ -300,12 +256,9 @@ internal class VideoDecoder(
     private fun onJobFailure(stage: String, error: Exception) {
         if (running) Log.e(TAG, "video decoder job failed: $stage", error)
         if (running) reportFailure("stage=$stage", error)
-        // Retire the active experimental mode before recreating the decoder.
         if (error is IllegalStateException) {
             dropVendorLowLatency("codec failed during $stage")
         }
-        // A codec can accept the rate and still fail once it runs (start errors may surface on
-        // later calls): one that failed before its first frame with it is not given it again.
         if (configuration.dropsRateAfterFailure(error is MediaCodec.CodecException)) {
             dropOperatingRate("codec failed before its first frame")
         }
@@ -313,7 +266,6 @@ internal class VideoDecoder(
         requestKeyFrameIfDue()
     }
 
-    /** [resetChain] false only when the pipe asks for a decoder for the keyframe it holds. */
     private fun configureDecoder(config: VideoJob.Config, resetChain: Boolean = true, completingConfigHold: Boolean = false) {
         val memory = pipe.rememberConfiguration(config, hasCodec())
         if (memory != 0) {
@@ -356,7 +308,6 @@ internal class VideoDecoder(
         if (outcome and 1 != 0) dropOperatingRate("refused at configure")
         configuration.finishedAttempt()
         nativeCodecName = configured
-        // Retire only this failure's chain; a newer Config may already have delivered its only IDR.
         if (configured == null) pipe.configurationFailed(completingConfigHold)
         configuration.finish(if (configured != null) configuration.successfulRate else 0)
         if (configured != null) {
@@ -416,7 +367,6 @@ internal class VideoDecoder(
                     "request=${vendorKeys.joinToString { "$it=1" }}")
             }
             val hevc = mime == MediaFormat.MIMETYPE_VIDEO_HEVC
-            // Hardware sessions are freed asynchronously, so retry creation before selecting software.
             val retries = if (attempt.codecName == null && requestedName != null) HARDWARE_CREATE_RETRY_MILLIS else emptyList()
             val result = try {
                 createWithRetries(retries, sleep = Thread::sleep, onRetry = { tries, failure ->
@@ -454,7 +404,6 @@ internal class VideoDecoder(
         }
     }
 
-    /** Resolve an unnamed attempt; null keeps the platform's own decoder choice. */
     private fun nativeDefaultDecoderName(mime: String): String? {
         return preferredDefaultDecoder(installedDecoders(mime), prefersSoftware(mime), hardwareCreateFailed)
     }
@@ -476,20 +425,17 @@ internal class VideoDecoder(
         }.getOrDefault(emptyList())
     }
 
-    /** Whether a software decoder took over only because the hardware was busy; if so, look for it again later. */
     private fun noteSoftwareFallback(mime: String, codecName: String) {
         val hardware = defaultHardwareDecoder(installedDecoders(mime))
         if (!configuration.probesHardware(hardware != null, isSoftwareDecoderName(codecName), prefersSoftware(mime),
                 hardware != null && codecName.equals(hardware, ignoreCase = true))) return
         val probe = HardwareDecoderProbe.start(checkNotNull(hardware), System.nanoTime(), hardwareProbeIntervalMillis)
         hardwareProbe = probe
-        // A probe that finds the hardware free but whose decoder then fails again waits longer next time.
         configuration.advanceProbeInterval()
         report("software decoder fallback decoder=$codecName hardware=$hardware unavailable; " +
             "next hardware check in ${probe.intervalMillis} ms")
     }
 
-    /** Worker only: once the hardware decoder can be created again, rebuild the stream on it at the next keyframe. */
     private fun probeHardwareIfDue() {
         val probe = hardwareProbe ?: return
         if (!hasCodec()) { hardwareProbe = null; return }
@@ -510,12 +456,10 @@ internal class VideoDecoder(
     private fun prefersSoftware(mime: String): Boolean =
         NativeVideoPolicy.prefersSoftware(Build.VERSION.SDK_INT, mime == MediaFormat.MIMETYPE_VIDEO_HEVC, preferSoftwareHevcDecoder)
 
-    /** Completes [request] once the codec no longer renders to its surface, whatever happens here. */
     private fun detach(request: SurfaceDetachRequest): Unit {
         var outcome = DetachOutcome.RELEASED
         val sharing = fanout
         if (sharing != null) {
-            // The codec renders to the fanout: only the fanout lets go of the surface, and the codec keeps its state.
             try {
                 if (outputSurface === request.surface) {
                     sharing.setPrimary(null)
@@ -580,7 +524,6 @@ internal class VideoDecoder(
         pipe.lastConfiguration()?.let(::configureDecoder)
     }
 
-    /** Mirrors: one decoder for all of them, through a fanout that also draws onto the stream's own surface. */
     private fun changeMirror(key: String, surface: Surface?): Unit {
         if (surface == null) {
             if (mirrors.remove(key) == null) return
@@ -612,7 +555,6 @@ internal class VideoDecoder(
         try {
             mirrors.forEach { (key, surface) -> sharing.setMirror(key, surface) }
             if (hasCodec()) {
-                // Leaves the stream's own surface at once, so the fanout can draw there.
                 try {
                     setCodecSurface(sharing.input)
                 } catch (error: Exception) {
@@ -632,7 +574,6 @@ internal class VideoDecoder(
     }
 
     private fun stopFanout(sharing: VideoFanout) {
-        // Frees the stream's own surface before the codec renders there again.
         runCatching { sharing.setPrimary(null) }
         fanout = null
         updatePipeAccepting()
@@ -651,7 +592,6 @@ internal class VideoDecoder(
         report("mirrors stopped; decoder renders to its surface")
     }
 
-    /** After a fanout failure: the codec rendered to it, so it goes too and the next keyframe starts again. */
     private fun closeFanout() {
         val sharing = fanout ?: return
         fanout = null
@@ -661,10 +601,8 @@ internal class VideoDecoder(
         mirrors.clear()
     }
 
-    /** Where the codec renders: the fanout while the stream has mirrors, else the stream's own surface. */
     private fun codecSurface(): Surface? = fanout?.input ?: outputSurface
 
-    /** [debugLogsEnabled] reads settings; the worker loop checks it at most once a second. */
     private fun statsLoggingEnabled(): Boolean {
         val now = System.nanoTime()
         if (debugLogsCheckedNanos == 0L || now - debugLogsCheckedNanos >= DEBUG_LOGS_RECHECK_NS) {
@@ -681,7 +619,6 @@ internal class VideoDecoder(
     }
 
     private fun reportFailure(context: String, error: Throwable) {
-        // A bad decoder can fail again on every frame; exported detail stays bounded per worker.
         if (failureReports >= 8) return
         failureReports++
         runCatching { report("decoder failed api=${Build.VERSION.SDK_INT} $context " +
@@ -700,7 +637,6 @@ internal class VideoDecoder(
         const val TAG = "coplay-usb"
         const val MAX_INPUT_SIZE = 8 * 1024 * 1024
         const val DEBUG_LOGS_RECHECK_NS = 1_000_000_000L
-        // Waits before creating a refused hardware decoder again: 0.7 s in all, while frames queue up.
         val HARDWARE_CREATE_RETRY_MILLIS = listOf(100L, 200L, 400L)
         const val VIDEO_IDLE_POLL_MS = 50L
         val START_CODE = byteArrayOf(0x00, 0x00, 0x00, 0x01)

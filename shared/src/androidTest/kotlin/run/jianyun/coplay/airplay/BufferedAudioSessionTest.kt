@@ -21,7 +21,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import androidx.test.runner.AndroidJUnit4
 
-/** Native TCP reception requires real Android ParcelFileDescriptor sockets; no receiver fake. */
 @RunWith(AndroidJUnit4::class)
 class BufferedAudioSessionTest {
     @Test
@@ -169,8 +168,6 @@ class BufferedAudioSessionTest {
                 sendFrame(socket, 0, 1024)
                 engine.onBufferedAudioControl(old, "SETRATE", mapOf("rate" to 1, "rtpTime" to 1024))
                 assertTrue(entered.await(10, TimeUnit.SECONDS))
-                // feedback/anchor acquire the stream lock held by this callback. Observe only
-                // the concurrent registry so the test does not release delivery by timing out.
                 assertTrue(registrations.containsKey(old))
                 val pending = executor.submit<Map<String, Any?>?> { engine.onBufferedAudio(replacement, validSetup()) }
                 waitFor(10) { !registrations.containsKey(old) }
@@ -250,7 +247,6 @@ class BufferedAudioSessionTest {
                 sendFrame(socket, 0, 1024)
                 engine.onBufferedAudioControl(old, "SETRATE", mapOf("rate" to 1, "rtpTime" to 1024))
                 assertTrue(delivered.await(3, TimeUnit.SECONDS))
-                // A malformed TCP frame closes the stream from its receiver, outside the engine.
                 DataOutputStream(socket.getOutputStream()).apply { writeShort(2); flush() }
                 assertTrue(stopped.await(3, TimeUnit.SECONDS))
                 assertTrue(declined.get())
@@ -285,8 +281,6 @@ class BufferedAudioSessionTest {
         }
         val format = AudioFormat(AudioCodecKind.LPCM, 48_000, 2, 103, "media")
         val id = AudioStreamId(103, "media")
-        // Freeze only the buffered scheduling clock, so pause/resume retains the same inaudible
-        // preload while the real output worker and encrypted TCP receiver run normally.
         val buffered = BufferedAudioStream(ByteArray(32), format, sink, nanoTime = { 0L },
             expectedPeer = InetAddress.getByName("127.0.0.1"))
         try {
@@ -327,7 +321,6 @@ class BufferedAudioSessionTest {
                 val flushed = bufferedRenderer(rendererSink, id)!!
                 assertTrue(resumed !== flushed)
                 assertTrue(audioWorker(flushed).isAlive)
-                // A failed worker's delayed exit cannot remove the current buffered renderer.
                 original.onExit(original)
                 assertTrue(flushed === bufferedRenderer(rendererSink, id))
                 buffered.close()
@@ -380,7 +373,6 @@ class BufferedAudioSessionTest {
 
     private fun session(disabled: Boolean = false, media: AirPlayMediaHandler): AirPlaySession = AirPlaySession(
         socket = object : Socket() {
-            // These tests connect their data sockets to 127.0.0.1, so the control peer must be IPv4 too.
             override fun getRemoteSocketAddress(): SocketAddress = InetSocketAddress(InetAddress.getByName("127.0.0.1"), 1234)
         },
         config = AirPlayConfig(

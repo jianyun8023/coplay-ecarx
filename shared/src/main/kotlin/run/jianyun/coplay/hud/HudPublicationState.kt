@@ -2,7 +2,6 @@ package run.jianyun.coplay.hud
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** Process-owned ECARX policy. SDK calls commit facts under EcarxHudBridge's existing monitor. */
 internal class HudPublicationState : java.io.Closeable {
     init { NativeMedia.requireAvailable() }
     private var handle = NativeHudPublication.create().also { check(it != 0L) }

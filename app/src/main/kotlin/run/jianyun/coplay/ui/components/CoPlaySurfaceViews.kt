@@ -18,7 +18,6 @@ import run.jianyun.coplay.CoPlayButton
 import run.jianyun.coplay.CoPlayButtonKind
 import run.jianyun.coplay.CoPlayPalette
 
-/** Pure native View helpers implementing the Lynk & Co 01 OEM automotive surface language. */
 internal object CoPlaySurfaceViews {
 
     fun surfaceDrawable(
@@ -46,18 +45,12 @@ internal object CoPlaySurfaceViews {
         surfaceDrawable(context, Color.WHITE, radiusDp = radiusDp),
     )
 
-    /** Page canvas: the kit's `backgroundTop` fading down into `background`. */
     fun canvasDrawable(palette: CoPlayPalette): GradientDrawable =
         GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(palette.backgroundTop, palette.background),
         )
 
-    /**
-     * Cockpit card: kit `surfaceTop` fading into `surface`, 1dp `border` rim.
-     * No outer shadow — the kit reserves elevation for the hero card only, and an unbounded
-     * ShadowLayer is expensive on the 820A GPU.
-     */
     fun cockpitCardDrawable(
         context: Context,
         palette: CoPlayPalette,
@@ -70,7 +63,6 @@ internal object CoPlaySurfaceViews {
         setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), palette.border)
     }
 
-    /** Metric tile / inner panel: kit `panelTop` fading into `panel`, hairline rim. */
     fun panelTileDrawable(
         context: Context,
         palette: CoPlayPalette,
@@ -83,7 +75,6 @@ internal object CoPlaySurfaceViews {
         setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), palette.border)
     }
 
-    /** Primary action: horizontal `accent` -> `accentEnd` satin gradient, 16dp corners. */
     fun primaryActionDrawable(
         context: Context,
         palette: CoPlayPalette,
@@ -96,10 +87,6 @@ internal object CoPlaySurfaceViews {
         setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), palette.accent)
     }
 
-    /**
-     * Horizontal 6dp track with a rounded fill. Drawn directly instead of a ProgressBar so the
-     * level is deterministic under Robolectric (no animator, no drawable level plumbing).
-     */
     class ProgressStripView(context: Context, private val showPosition: Boolean = false) : View(context) {
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         private val trackPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
@@ -136,7 +123,6 @@ internal object CoPlaySurfaceViews {
         }
     }
 
-    /** Sculpted vertical-lit glass tile with chamfered top highlight for overlays (QuickControlSheet). */
     fun overlayTileDrawable(
         context: Context,
         palette: CoPlayPalette,
@@ -180,7 +166,6 @@ internal object CoPlaySurfaceViews {
         }
     }
 
-    /** Soft translucent inner tile eliminating heavy nested-box clutter ("框套框"). */
     fun glassTileDrawable(
         context: Context,
         palette: CoPlayPalette,
@@ -206,7 +191,6 @@ internal object CoPlaySurfaceViews {
         }
     }
 
-    /** Luminous gradient primary CTA background (kit `primary` -> `primaryEnd`). */
     fun primaryGradientDrawable(
         context: Context,
         palette: CoPlayPalette,
@@ -245,11 +229,6 @@ internal object CoPlaySurfaceViews {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
 
-    /**
-     * Recessed track-based segmented selector replacing giant full-width solid active buttons.
-     * Each option is a real [CoPlayButton] (subclass of [android.widget.Button]) so accessibility
-     * and existing UI tests continue to discover options by their text.
-     */
     fun createSegmentedTrack(
         context: Context,
         palette: CoPlayPalette,
@@ -341,7 +320,6 @@ internal object CoPlaySurfaceViews {
         return track
     }
 
-    /** A native radio-style row when all choices fit; a list when the actual labels cannot. */
     private class AutomotiveSegmentTrack(context: Context) : LinearLayout(context) {
         private val gap = CoPlayUiTokens.dp(context, CoPlayUiTokens.CONTROL_GAP_DP)
         private val minimum = CoPlayUiTokens.dp(context, CoPlayUiTokens.HIT_TARGET_DP)
@@ -369,7 +347,6 @@ internal object CoPlaySurfaceViews {
         }
     }
 
-    /** Small pill badge with optional leading status dot. */
     fun createStatusBadge(
         context: Context,
         label: String,
@@ -407,7 +384,6 @@ internal object CoPlaySurfaceViews {
         )
     }
 
-    /** Capsule chip (used for transport tag or customize action). */
     fun createTagChip(
         context: Context,
         palette: CoPlayPalette,

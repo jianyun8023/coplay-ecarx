@@ -1,4 +1,3 @@
-// Reverse-engineered from the head unit's com.geely.inputservice; transaction order must match.
 package com.geely.lib.oneosapi.input;
 
 import com.geely.lib.oneosapi.input.IInputListener;

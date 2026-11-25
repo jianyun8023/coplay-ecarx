@@ -17,10 +17,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * The steering-wheel card on the current 1920×1080 head unit: the one switch CoPlay needs (Siri on the
- * voice key) and none of the key learning it does not.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -28,7 +24,6 @@ class WheelKeysSettingsScreenshotsTest {
     @Test fun cardOffersTheSiriKeyAndNoLearningList() {
         val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
-        // Identify the head unit as ECARX, so the voice-key takeover row is part of the screenshot.
         org.robolectric.Shadows.shadowOf(activity.packageManager).installPackage(
             android.content.pm.PackageInfo().apply { packageName = "com.ecarx.xui.service" })
         MediaSessionSettings.setMode(activity, MediaSessionMode.ECARX)

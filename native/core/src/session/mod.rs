@@ -1,5 +1,3 @@
-//! Session negotiation, lifecycle/recovery tokens and control deadlines.
-
 pub mod airplay;
 pub mod bt_profile_guard;
 pub mod connection_recovery;

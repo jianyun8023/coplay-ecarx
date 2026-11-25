@@ -13,24 +13,6 @@ import com.geely.lib.oneosapi.input.IInputManager
 import run.jianyun.coplay.airplay.CarPlayMediaButton
 import run.jianyun.coplay.network.GeelyHeadUnit
 
-/**
- * Geely/Lynk steering-wheel voice keys except in ECARX/HY mode; media keys only in direct ECARX mode.
- *
- * The head unit maps the wheel's keys to vendor key codes and routes them only through its own input
- * stack - no standard Android KeyEvent is produced - so a media session or accessibility service
- * never sees them. Its input service (`com.geely.inputservice.InputService`) is exported and its
- * `registerListener` has no permission check, so we subscribe to the raw codes there (exactly how
- * the car's own `KeyInputController` does) and forward them to the active CarPlay session.
- *
- * With [AirPlayPersistence.loadCarBluetoothAudio] on, the car's own Bluetooth (AVRCP) control drives
- * the iPhone's music, so forwarding the media keys too would double-fire; only the microphone key is
- * registered then, for Siri.
- *
- * On DCY11, CarPlayMediaSession owns only short voice broadcasts; raw voice callbacks cannot
- * distinguish the broadcast gesture and must not trigger Siri a second time.
- *
- * Silently does nothing off this head unit ([GeelyHeadUnit.detected]).
- */
 internal object GeelyWheelKeys {
     private const val TAG = "CoPlay-GeelyWheel"
     private const val INPUT_PACKAGE = "com.geely.inputservice"
@@ -44,7 +26,6 @@ internal object GeelyWheelKeys {
     private var manager: IInputManager? = null
     private var listener: IInputListener? = null
 
-    /** Binds while a CarPlay session is active; safe to call repeatedly. */
     @Synchronized
     fun start(context: Context) {
         if (!CarPlayMediaSession.managesVehicleKeys() && !CarPlayMediaSession.shouldHandleSiriKey(context)) {
@@ -57,7 +38,6 @@ internal object GeelyWheelKeys {
         bindLocked()
     }
 
-    /** Unbinds when the CarPlay session ends. */
     @Synchronized
     fun stop() {
         listener?.let { registered ->
@@ -101,7 +81,6 @@ internal object GeelyWheelKeys {
                 override fun onHoldingPressStopped(keyCode: Int, softKeyFunction: Int) {}
                 override fun onLongPressTriggered(keyCode: Int, softKeyFunction: Int) {
                     Log.i(TAG, "long press key=$keyCode func=$softKeyFunction")
-                    // Keep the long-press shortcut alongside the connected-session short press.
                     if (keyCode == GeelyWheelKeyCodes.KEY_VOICE_ASSIST) {
                         Log.i(TAG, "Siri queued=${CarPlayMediaSession.onExternalSiriKey()}")
                     }
@@ -113,9 +92,6 @@ internal object GeelyWheelKeys {
                 listener = registered
             }
             runCatching {
-                // With CarPlay audio on the car's Bluetooth, the head unit's own AVRCP already drives
-                // the iPhone's music, so forwarding play/pause and skip over iAP2 as well would
-                // double-fire. Keep only the microphone key then.
                 if (bluetoothAudio) {
                     Log.i(TAG, "car Bluetooth audio on: media keys pass to the head unit, only the Siri key is wired")
                 }
@@ -134,7 +110,6 @@ internal object GeelyWheelKeys {
                 retry = appContext != null
             }
             if (retry) {
-                // The car service is persistent; rebind shortly after an unexpected drop.
                 handler.postDelayed({
                     synchronized(this@GeelyWheelKeys) {
                         if (appContext != null && manager == null) {

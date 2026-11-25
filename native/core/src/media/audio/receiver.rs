@@ -1,6 +1,3 @@
-//! RTP audio packet validation, decryption and delivery policy. The platform owns the socket,
-//! batch I/O and synchronous event delivery to the host.
-
 use super::{
     queue::{AudioPacket, QueueEvent},
     route::{AudioRoute, Delivery},
@@ -26,7 +23,6 @@ pub enum WireStatus {
     AuthenticationFailed,
 }
 
-/// Events are consumed synchronously; borrowed wire/plain bytes do not outlive the callback.
 pub enum Event<'a> {
     Log {
         level: LogLevel,

@@ -15,7 +15,6 @@ enum class AppAppearance(val key: String) {
     }
 }
 
-/** Resolves CoPlay chrome without changing the day/night mode sent to CarPlay. */
 internal fun resolveAppNight(
     appearance: AppAppearance,
     carPlayMode: CarPlayNightMode,
@@ -32,8 +31,6 @@ internal fun resolveAppNight(
         CarPlayNightMode.NIGHT -> true
         CarPlayNightMode.SCHEDULE -> schedule.isNight(minuteOfDay)
         CarPlayNightMode.SYSTEM -> systemNight
-        // Outside a live host the follow modes have no source; use the same guess the host
-        // starts from, because ECARX locks Android's theme to night.
         CarPlayNightMode.AMBIENT, CarPlayNightMode.VEHICLE -> recentNight ?: schedule.isNight(minuteOfDay)
     }
 }
@@ -56,10 +53,6 @@ internal fun Context.resolveAppNightNow(hostNight: Boolean? = AppAppearanceRunti
     )
 }
 
-/**
- * The resumed CarPlay host owns the live controller result. Identity ownership prevents a stale
- * activity from clearing a newer host after recreation or multi-window task replacement.
- */
 internal object AppAppearanceRuntime {
     private val lock = Any()
     private var hostOwner: Any? = null
@@ -89,10 +82,6 @@ internal object AppAppearanceRuntime {
         callbacks.forEach { callback -> callback(null) }
     }
 
-    /**
-     * Returns an idempotent removal callback. Callers remain responsible for lifecycle cleanup.
-     * Observers run on the publisher's thread and must not throw: an exception reaches the host's lifecycle callback.
-     */
     fun observeHost(observer: (Boolean?) -> Unit): () -> Unit {
         val token = Any()
         val initial = synchronized(lock) {

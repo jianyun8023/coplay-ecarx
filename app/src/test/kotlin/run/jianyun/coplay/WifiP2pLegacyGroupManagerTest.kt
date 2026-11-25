@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE,
     shadows = [WifiP2pLegacyGroupManagerTest.P2pRadio::class, WifiP2pLegacyGroupManagerTest.P2pChannel::class])
-@Suppress("DEPRECATION") // Configure the Wi-Fi APIs used on the API 28 head unit.
+@Suppress("DEPRECATION")
 class WifiP2pLegacyGroupManagerTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val radio get() = shadowOf(context.getSystemService(WifiP2pManager::class.java)) as P2pRadio
@@ -46,7 +46,6 @@ class WifiP2pLegacyGroupManagerTest {
         shadowOf(context).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         val wifi = context.getSystemService(WifiManager::class.java)
         wifi.isWifiEnabled = true
-        // A station on 5180 MHz implies a 5 GHz radio; Robolectric reports none by default.
         shadowOf(wifi).setIs5GHzBandSupported(true)
         shadowOf(wifi.connectionInfo).setFrequency(5180)
         shadowOf(wifi.connectionInfo).setSupplicantState(SupplicantState.COMPLETED)
@@ -85,7 +84,6 @@ class WifiP2pLegacyGroupManagerTest {
     }
 
     @Test fun aChipWithoutFiveGhzIsAskedForTwoGhzFirst() {
-        // #582: an i.MX8 head unit (Android 8.1) reported no 5 GHz band and no station, and was asked for 36.
         val wifi = context.getSystemService(WifiManager::class.java)
         shadowOf(wifi).setIs5GHzBandSupported(false)
         shadowOf(wifi.connectionInfo).setSupplicantState(SupplicantState.DISCONNECTED)

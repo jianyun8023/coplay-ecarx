@@ -10,18 +10,12 @@ import run.jianyun.coplay.media.LiveVideoCounters
 import run.jianyun.coplay.media.LiveVideoMeter
 import run.jianyun.coplay.media.LiveVideoReading
 
-/** The counter's colour for [shownFps]: green from 50 fps, yellow from 30, red below. */
 internal fun fpsCounterColor(shownFps: Int): Int = when {
     shownFps >= 50 -> 0xFF4CD964.toInt()
     shownFps >= 30 -> 0xFFFFCC00.toInt()
     else -> 0xFFFF3B30.toInt()
 }
 
-/**
- * A game-style FPS counter over the CarPlay picture (the Diagnostics setting): frames shown on screen per
- * second, frames received from the iPhone per second, and the average decode time, refreshed twice a
- * second. It never takes touches, so CarPlay under it keeps working.
- */
 internal class FpsCounterOverlay(
     context: Context,
     private val handler: Handler,

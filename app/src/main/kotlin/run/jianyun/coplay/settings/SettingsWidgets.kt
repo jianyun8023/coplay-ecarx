@@ -40,10 +40,6 @@ object SettingsWidgets {
         val switch: Switch,
     )
 
-    /**
-     * Replaces the platform switch with a crisp 60x34dp OEM pill track and 28dp thumb,
-     * so ON/OFF state reads clearly at arm's length in both dark and light cockpit lighting.
-     */
     fun applyLargeSwitchStyle(switch: Switch, thumbOn: Int, thumbOff: Int, trackOn: Int, trackOff: Int) {
         val density = switch.resources.displayMetrics.density
         fun px(value: Int) = (value * density).roundToInt().coerceAtLeast(1)
@@ -131,7 +127,6 @@ object SettingsWidgets {
             textCol.addView(descView.apply { if (description.isBlank()) visibility = View.GONE })
             row.addView(textCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             row.addView(switch)
-            // The whole row is the target; the switch stays out of the focus order so D-pad stops once.
             switch.isFocusable = false
             row.isFocusable = true
             row.background = android.graphics.drawable.RippleDrawable(
@@ -170,7 +165,6 @@ object SettingsWidgets {
         }
     }
 
-    /** Upgrades the settings-page variant; keep the safe-area editor and setup guide independent. */
     internal fun applyAutomotiveSwitchRow(row: LinearLayout, palette: CoPlayPalette): Boolean {
         val control = row.getChildAt(1) as? RowOwnedSwitch ?: return false
         val textColumn = row.getChildAt(0) as? LinearLayout ?: return false

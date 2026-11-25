@@ -38,7 +38,6 @@ private fun isRobolectricEnvironment(): Boolean =
         CockpitHeroMedallionView::class.java.classLoader?.javaClass?.name?.contains("SandboxClassLoader") == true ||
         Thread.currentThread().contextClassLoader?.javaClass?.name?.contains("SandboxClassLoader") == true
 
-/** True only inside the Robolectric test sandbox (org.robolectric is on the test classpath). */
 private fun robolectricOnClasspath(): Boolean =
     try { Class.forName("org.robolectric.Robolectric"); true } catch (_: Throwable) { false }
 
@@ -52,10 +51,6 @@ private fun resolveDefaultPalette(context: Context): CoPlayPalette {
     }
 }
 
-/**
- * Multi-stop radial ambient atmosphere light layer for cockpit cards (CarPlay Hero aurora,
- * active Navigation glow, and dynamic Palette-extracted Music album cover atmosphere).
- */
 internal class CockpitAmbientGlowView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -136,12 +131,6 @@ internal class CockpitAmbientGlowView @JvmOverloads constructor(
     }
 }
 
-/**
- * Sculptural hardware-accelerated CarPlay Hero Medallion:
- * renders an ambient radial aurora, gently breathing concentric radar rings,
- * 24 fine cockpit graduation ticks, soft drop shadow, brushed metallic collar,
- * specular glass bezel with top-left light sheen, and the glowing CoPlay emblem.
- */
 internal class CockpitHeroMedallionView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -191,7 +180,6 @@ internal class CockpitHeroMedallionView @JvmOverloads constructor(
         val cy = height / 2f
         val d = resources.displayMetrics.density
 
-        // 1. Multi-stop radial aurora halo
         val maxRadius = size * 0.50f
         val centerAlpha = if (isDark) (if (connected) 92 else 66) else (if (connected) 58 else 42)
         val midAlpha = (centerAlpha * 0.34f).toInt()
@@ -209,7 +197,6 @@ internal class CockpitHeroMedallionView @JvmOverloads constructor(
         )
         canvas.drawCircle(cx, cy, maxRadius, glowPaint)
 
-        // 2. Concentric precision wireless radar rings
         ringPaint.strokeWidth = (1.15f * d).coerceAtLeast(1f)
         val radii = floatArrayOf(size * 0.468f, size * 0.384f, size * 0.300f)
         val alphas = if (isDark) intArrayOf(48, 88, 170) else intArrayOf(26, 48, 84)
@@ -218,7 +205,6 @@ internal class CockpitHeroMedallionView @JvmOverloads constructor(
             canvas.drawCircle(cx, cy, radii[i], ringPaint)
         }
 
-        // 2b. 24 fine precision automotive calibration ticks when hero-sized
         if (size >= 132f * d) {
             val innerR = size * 0.368f
             val outerR = size * 0.400f
@@ -241,7 +227,6 @@ internal class CockpitHeroMedallionView @JvmOverloads constructor(
             }
         }
 
-        // 3. Soft realistic elevation shadow behind the glass bezel
         val bezelRadius = size * 0.236f
         shadowPaint.shader = RadialGradient(
             cx,
@@ -256,7 +241,6 @@ internal class CockpitHeroMedallionView @JvmOverloads constructor(
         )
         canvas.drawCircle(cx, cy + bezelRadius * 0.14f, bezelRadius * 1.22f, shadowPaint)
 
-        // 4. Brushed metallic outer collar
         val collarRadius = bezelRadius + 2.4f * d
         collarPaint.shader = LinearGradient(
             cx - collarRadius,
@@ -269,7 +253,6 @@ internal class CockpitHeroMedallionView @JvmOverloads constructor(
         )
         canvas.drawCircle(cx, cy, collarRadius, collarPaint)
 
-        // 5. Elevated glass medallion core
         val topBezel = if (isDark) 0xFF30353F.toInt() else Color.WHITE
         val bottomBezel = if (isDark) 0xFF17191E.toInt() else 0xFFEBF0F6.toInt()
         bezelFillPaint.shader = LinearGradient(
@@ -287,14 +270,12 @@ internal class CockpitHeroMedallionView @JvmOverloads constructor(
         bezelStrokePaint.color = ColorUtils.setAlphaComponent(glowColor, if (connected) 210 else 135)
         canvas.drawCircle(cx, cy, bezelRadius, bezelStrokePaint)
 
-        // Top-left specular glass reflection arc
         val innerInset = bezelRadius - (2.4f * d)
         highlightRect.set(cx - innerInset, cy - innerInset, cx + innerInset, cy + innerInset)
         highlightPaint.strokeWidth = (1.5f * d).coerceAtLeast(1f)
         highlightPaint.color = ColorUtils.setAlphaComponent(Color.WHITE, if (isDark) 64 else 190)
         canvas.drawArc(highlightRect, 208f, 124f, false, highlightPaint)
 
-        // 6. Crisp CoPlay vector emblem centered in the medallion
         logoDrawable?.let { drawable ->
             val iconHalf = (bezelRadius * 0.56f).toInt().coerceAtLeast(1)
             drawable.setBounds(
@@ -308,11 +289,6 @@ internal class CockpitHeroMedallionView @JvmOverloads constructor(
     }
 }
 
-/**
- * Real-time CarPlay 0x5204 Lane Guidance strip for the Home Navigation card.
- * Draws precision automotive lane arrow glyphs with recommended lanes illuminated and
- * dashed lane separators.
- */
 internal class LaneGuidanceStripView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -380,7 +356,6 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
             val mutedColor = palette.subtle
             val activeColor = if (lane.recommended) palette.accent else palette.primaryText
             val angles = if (lane.angles.isEmpty()) listOfNotNull(lane.highlightAngle) else lane.angles
-            // Draw muted non-highlighted arrows first, then highlighted arrow crisp on top
             for (angle in angles) {
                 if (lane.highlightAngle != null && angle == lane.highlightAngle) continue
                 drawLaneArrow(canvas, cx, cy, glyphR, angle, if (lane.recommended && lane.highlightAngle == null) activeColor else mutedColor, d, highlighted = false)
@@ -408,13 +383,11 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
         val norm = ((angleDeg + 180) % 360 + 360) % 360 - 180
         when {
             norm in -22..22 -> {
-                // Straight up
                 val top = cy - r * 0.92f
                 canvas.drawLine(cx, stemBottom, cx, top, arrowPaint)
                 drawArrowHead(canvas, cx, top, -90f, r * 0.45f)
             }
             norm in 23..67 -> {
-                // Slight right
                 canvas.drawLine(cx, stemBottom, cx, stemMid, arrowPaint)
                 val tipX = cx + r * 0.65f
                 val tipY = cy - r * 0.72f
@@ -422,7 +395,6 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
                 drawArrowHead(canvas, tipX, tipY, -45f, r * 0.42f)
             }
             norm in -67..-23 -> {
-                // Slight left
                 canvas.drawLine(cx, stemBottom, cx, stemMid, arrowPaint)
                 val tipX = cx - r * 0.65f
                 val tipY = cy - r * 0.72f
@@ -430,7 +402,6 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
                 drawArrowHead(canvas, tipX, tipY, -135f, r * 0.42f)
             }
             norm in 68..135 -> {
-                // Right turn
                 canvas.drawLine(cx, stemBottom, cx, cy - r * 0.15f, arrowPaint)
                 val tipX = cx + r * 0.82f
                 val tipY = cy - r * 0.15f
@@ -438,7 +409,6 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
                 drawArrowHead(canvas, tipX, tipY, 0f, r * 0.42f)
             }
             norm in -135..-68 -> {
-                // Left turn
                 canvas.drawLine(cx, stemBottom, cx, cy - r * 0.15f, arrowPaint)
                 val tipX = cx - r * 0.82f
                 val tipY = cy - r * 0.15f
@@ -446,7 +416,6 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
                 drawArrowHead(canvas, tipX, tipY, 180f, r * 0.42f)
             }
             else -> {
-                // U-turn (left by default unless positive)
                 val dir = if (norm >= 0) 1f else -1f
                 canvas.drawLine(cx, stemBottom, cx, cy - r * 0.45f, arrowPaint)
                 val arcW = r * 0.72f
@@ -477,11 +446,6 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
     }
 }
 
-/**
- * Precision 270-degree circular digital instrument cluster gauge for Vehicle Telemetry tiles.
- * Renders radial inner glow, 19 fine graduation ticks, multi-stop SweepGradient progress arc,
- * luminous leading-edge tip orb, and bold centered readout or tinted vector icon.
- */
 internal class VehicleDialGaugeView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -519,7 +483,6 @@ internal class VehicleDialGaugeView @JvmOverloads constructor(
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         fontFeatureSettings = "tnum"
     }
-    // Cached shaders so onDraw does not allocate gradients every frame (see review M2/perf).
     private var glowShaderKey: Long = Long.MIN_VALUE
     private var sweepShaderKey: Long = Long.MIN_VALUE
     private var glowShader: android.graphics.Shader? = null
@@ -561,7 +524,6 @@ internal class VehicleDialGaugeView @JvmOverloads constructor(
         val half = size / 2f - inset
         arcBounds.set(cx - half, cy - half, cx + half, cy + half)
 
-        // 1. Subtle inner radial ambient glow
         val glowKey = (width.toLong() shl 33) xor (height.toLong() shl 1) xor
             (dialColor.toLong() and 0xffffffffL) xor (if (isDark) 1L else 0L)
         if (glowKey != glowShaderKey) {
@@ -581,7 +543,6 @@ internal class VehicleDialGaugeView @JvmOverloads constructor(
         glowPaint.shader = glowShader
         canvas.drawCircle(cx, cy, half * 0.96f, glowPaint)
 
-        // 2. 19 fine radial cockpit graduation ticks inside the 270° sweep
         val tickInner = half - stroke * 0.72f - (3.5f * d)
         val tickOuter = half - stroke * 0.72f
         tickPaint.strokeWidth = (1.1f * d).coerceAtLeast(1f)
@@ -600,12 +561,10 @@ internal class VehicleDialGaugeView @JvmOverloads constructor(
             canvas.drawLine(cx + r0 * cosA, cy + r0 * sinA, cx + tickOuter * cosA, cy + tickOuter * sinA, tickPaint)
         }
 
-        // 3. 270-degree recessed background arc track
         trackPaint.strokeWidth = stroke
         trackPaint.color = if (isDark) 0x24FFFFFF else 0x1A000000
         canvas.drawArc(arcBounds, 135f, 270f, false, trackPaint)
 
-        // 4. Multi-stop SweepGradient foreground progress arc + glowing leading orb
         if (fraction > 0.005f) {
             val sweepDeg = (270f * fraction).coerceAtLeast(8f)
             val sweepKey = (width.toLong() shl 33) xor (height.toLong() shl 3) xor
@@ -641,7 +600,6 @@ internal class VehicleDialGaugeView @JvmOverloads constructor(
             canvas.drawCircle(tx, ty, stroke * 0.36f, tipCorePaint)
         }
 
-        // 5. Center readout: bold tabular percentage/gear or crisp vector icon
         val label = centerText
         if (!label.isNullOrBlank()) {
             textPaint.color = dialColor
@@ -665,7 +623,6 @@ internal class VehicleDialGaugeView @JvmOverloads constructor(
     }
 }
 
-/** Clips the real album art or the themed placeholder to the same square. */
 internal class AlbumArtworkView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -716,12 +673,10 @@ internal class AlbumArtworkView @JvmOverloads constructor(
         val radius = 16f * d
         boundsF.set(pad, pad * 0.5f, w - pad, h - pad * 1.5f)
 
-        // 1. Soft multi-layered drop shadow beneath artwork
         shadowRect.set(boundsF.left + 1f * d, boundsF.top + 4f * d, boundsF.right - 1f * d, boundsF.bottom + 4.5f * d)
         shadowPaint.color = if (isDark) 0x70000000 else 0x22101A28
         canvas.drawRoundRect(shadowRect, radius, radius, shadowPaint)
 
-        // 2. Clipped album artwork or themed placeholder
         val saveCount = canvas.save()
         clipPath.reset()
         clipPath.addRoundRect(boundsF, radius, radius, Path.Direction.CW)
@@ -738,7 +693,6 @@ internal class AlbumArtworkView @JvmOverloads constructor(
             dstRect.set(boundsF.left.toInt(), boundsF.top.toInt(), boundsF.right.toInt(), boundsF.bottom.toInt())
             canvas.drawBitmap(bmp, srcRect, dstRect, bitmapPaint)
 
-            // Delicate top-edge specular glass reflection
             sheenPaint.shader = LinearGradient(
                 boundsF.left, boundsF.top, boundsF.left, boundsF.top + boundsF.height() * 0.34f,
                 0x2AFFFFFF, Color.TRANSPARENT, Shader.TileMode.CLAMP,
@@ -750,7 +704,6 @@ internal class AlbumArtworkView @JvmOverloads constructor(
         }
         canvas.restoreToCount(saveCount)
 
-        // 3. Crisp specular chamfer rim
         val stroke = (1.1f * d).coerceAtLeast(1f)
         rimPaint.strokeWidth = stroke
         rimPaint.color = when {
@@ -764,10 +717,6 @@ internal class AlbumArtworkView @JvmOverloads constructor(
     }
 }
 
-/**
- * Miniature 3-bar acoustic equalizer indicator for the Music Card header.
- * Subtly animates while playing on real devices, stays deterministic under Robolectric.
- */
 internal class AudioEqualizerView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -848,9 +797,6 @@ internal class AudioEqualizerView @JvmOverloads constructor(
     }
 }
 
-/**
- * Sleek automotive playback progress track with luminous gradient fill and glowing playhead orb.
- */
 internal class MediaProgressBarView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,

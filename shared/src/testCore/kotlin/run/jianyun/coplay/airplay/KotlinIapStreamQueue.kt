@@ -2,7 +2,6 @@ package run.jianyun.coplay.airplay
 
 import java.util.ArrayDeque
 
-/** Independent test-only queue policy from the former AirPlayIapTunnelStream implementation. */
 class KotlinIapStreamQueue {
     private val pending = ArrayDeque<ByteArray>()
     private var pendingBytes = 0

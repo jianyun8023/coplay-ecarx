@@ -34,8 +34,6 @@ class DiagnosticExportUiTest {
 
     @Before fun pauseFrames() {
         previousPaused = ShadowChoreographer.isPaused()
-        // A prior class can leave a repeating AnimatorSet queued; with the frame clock paused its callbacks
-        // are never "due", so setup()/idle() cannot spin. Assertions do not depend on layout/traversal.
         ShadowChoreographer.setPaused(true)
     }
 
@@ -118,9 +116,6 @@ class DiagnosticExportUiTest {
             assertTrue(report.contains("Firmware: product="))
             assertTrue(report.contains("action=MANUAL_HOTSPOT phase=finished enabled=true result=TIMED_OUT after=OFF"))
             saved.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
-            // The viewer dialog is built by showDiagnosticReport() after an off-main reportTail()
-            // hop, so a single idle() races it on loaded CI runners: wait for a dialog that is not
-            // the one we just dismissed instead of sampling the latest one once.
             val viewer = awaitAlertDialog(exclude = saved)
             assertTrue(descendants(viewer.window!!.decorView).filterIsInstance<TextView>()
                 .any { it.isTextSelectable && it.text.contains("Android 9 / API 28") })
@@ -130,7 +125,6 @@ class DiagnosticExportUiTest {
         }
     }
 
-    /** Drains the main looper until a dialog newer than [exclude] shows up, or fails loudly. */
     private fun awaitAlertDialog(
         exclude: android.app.AlertDialog? = null,
         timeoutMs: Long = 5_000,

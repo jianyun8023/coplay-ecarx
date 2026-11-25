@@ -5,7 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Where the bubble goes and what a touch means, without an Android window. */
 class LauncherBubbleLayoutTest {
 
     @Test fun aBubbleIsAShareOfTheScreenHeightAndTheIconGivesTheWidth() {
@@ -20,7 +19,6 @@ class LauncherBubbleLayoutTest {
             LauncherBubbleLayout.Box(200, 100, 0, 980),
             LauncherBubbleLayout.clamp(LauncherBubbleLayout.Box(200, 100, -50, 1200), 1920, 1080),
         )
-        // A bubble larger than the screen still has a defined place.
         assertEquals(
             LauncherBubbleLayout.Box(2000, 1200, 0, 0),
             LauncherBubbleLayout.clamp(LauncherBubbleLayout.Box(2000, 1200, 100, 100), 1920, 1080),
@@ -29,7 +27,6 @@ class LauncherBubbleLayoutTest {
 
     @Test fun aDragStopsAtTheEdgeOfTheScreen() {
         val origin = LauncherBubbleLayout.Box(108, 108, 1952, 486)
-        // A finger dragged into the corner leaves the whole bubble on the screen.
         assertEquals(
             LauncherBubbleLayout.Box(108, 108, 2015, 909),
             LauncherBubbleLayout.drag(origin, 400, 900, 2123, 1017),
@@ -45,7 +42,6 @@ class LauncherBubbleLayoutTest {
     }
 
     @Test fun theBarsAndTheCutoutAreNotPartOfTheScreen() {
-        // Galaxy Note20 in landscape: 2316 x 1080, cutout 67 on the left, status bar 63, navigation bar 126.
         assertEquals(2123 to 1017, LauncherBubbleLayout.area(2316, 1080, 67, 63, 126, 0))
         assertEquals(1 to 1, LauncherBubbleLayout.area(100, 100, 60, 60, 60, 60))
     }
@@ -75,7 +71,6 @@ class LauncherBubbleLayoutTest {
         assertEquals(listOf(8, 10, 12, 16), LauncherBubbleLayout.sizePercents)
         assertEquals(10, LauncherBubbleLayout.snapSizePercent(10))
         assertEquals(12, LauncherBubbleLayout.snapSizePercent(12))
-        // A tie goes to the smaller step, and anything outside the list goes to either end.
         assertEquals(8, LauncherBubbleLayout.snapSizePercent(9))
         assertEquals(10, LauncherBubbleLayout.snapSizePercent(11))
         assertEquals(16, LauncherBubbleLayout.snapSizePercent(15))

@@ -21,13 +21,6 @@ import java.util.UUID
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 
-/**
- * Owns one Android LocalOnlyHotspot reservation and reports its live configuration.
- *
- * [start] must run on a worker thread because it blocks until the system callback arrives and
- * the AP interface is usable. The reservation and multicast lock stay owned by this instance
- * until [close].
- */
 @RequiresApi(Build.VERSION_CODES.O)
 class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (String) -> Unit = {}) : WirelessHotspotManager {
     private val connectivityManager =
@@ -43,10 +36,6 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
     private var stopped = false
     private var closed = false
 
-    /**
-     * Starts a LocalOnlyHotspot and waits up to [timeoutMillis] for the live configuration and AP
-     * interface. The returned credentials are not retained by this manager.
-     */
     override fun start(timeoutMillis: Long): WirelessHotspotInfo {
         check(Looper.myLooper() != Looper.getMainLooper()) {
             "LocalOnlyHotspotManager.start must not run on the main thread"
@@ -104,10 +93,6 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
             }
             radioInfo.watch(apInterface.bssid ?: configuration.bssid, onDiagnostic)
 
-            // With a live radio reading the channel is measured; Android 11/12 head units
-            // have neither a live callback nor working WEXT, so there the advertised
-            // channel degrades to the configuration's, the one this manager requested,
-            // or 36 — in that order — and the phone joining is the real verification.
             val advertisedChannel = when {
                 liveRadio != null -> wifiFrequencyMhzToChannel(liveRadio.frequencyMHz)
                     ?: configuration.channel.takeIf { it > 0 } ?: requestedChannel ?: 36
@@ -144,20 +129,10 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
         }
     }
 
-    /**
-     * Frees the radio for a 5 GHz hotspot on Android 11/12. Observed on the reference
-     * head unit: while the car's Wi-Fi client stays associated to a 2.4 GHz network, the
-     * Qualcomm stack pins the local hotspot onto the same channel even when 5 GHz was
-     * explicitly requested. Disconnecting the station first is best-effort — where the
-     * platform ignores it, the 2.4 GHz refusal message still names the Wi-Fi switch.
-     */
     @Suppress("DEPRECATION")
     private fun disconnectTwoPointFourStation() {
         if (Build.VERSION.SDK_INT !in 30..32) return
         val connection = runCatching { wifiManager.connectionInfo }.getOrNull() ?: return
-        // The BSSID is masked for ordinary apps on factory builds, so associate on
-        // supplicant state + frequency alone; a completed 2.4 GHz association is what
-        // pins the hotspot onto 2.4 GHz.
         val associatedOn2Point4 = connection.supplicantState ==
             android.net.wifi.SupplicantState.COMPLETED && connection.frequency in 2412..2484
         if (!associatedOn2Point4) return
@@ -170,18 +145,7 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
             }
     }
 
-    /**
-     * Posts the hotspot request and returns the 5 GHz channel that was explicitly asked
-     * for, or null when the platform got the plain Android-generated AP. The caller uses
-     * the returned channel as the advertised fallback when no live radio reading exists.
-     */
     private fun requestHotspot(callback: WifiManager.LocalOnlyHotspotCallback): Int? {
-        // Android 13's service accepts a custom LOHS configuration from target-33+ callers
-        // with Nearby devices permission. Android 12 builds expose the same entry
-        // point but return a 2.4 GHz hotspot regardless of the requested band (observed
-        // 2026-09-28 with the Wi-Fi client both on and off), while their plain reservation
-        // runs 5 GHz (Hotspot Check on the same build) — so Android 11/12 keep the plain
-        // path and rely on the band check below. Android 14/15 also keep the plain path.
         val main = Handler(Looper.getMainLooper())
         val executor = Executor { main.post(it) }
         if (Build.VERSION.SDK_INT == 33 || Build.VERSION.SDK_INT >= 36) {
@@ -191,9 +155,6 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
                     .invoke(builder, "CoPlay-${UUID.randomUUID().toString().take(6)}")
                 SoftApConfiguration.Builder::class.java.getMethod("setPassphrase", String::class.java, Int::class.javaPrimitiveType)
                     .invoke(builder, UUID.randomUUID().toString().replace("-", "").take(20), SoftApConfiguration.SECURITY_TYPE_WPA2_PSK)
-                // Request the station's 5 GHz channel, or 36 without a 5 GHz station.
-                // The firmware may override even a fixed channel (observed 40 -> 149), so credentials
-                // below always use the settled live callback rather than this preference.
                 @Suppress("DEPRECATION")
                 val stationFrequency = runCatching { wifiManager.connectionInfo?.frequency }.getOrNull()
                 val preferredChannel = stationFrequency?.takeIf { it in 5160..5895 }
@@ -202,8 +163,6 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
                     SoftApConfiguration.Builder::class.java.getMethod("setChannel", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
                         .invoke(builder, preferredChannel, SoftApConfiguration.BAND_5GHZ)
                 } catch (_: NoSuchMethodException) {
-                    // Android 11 has no setChannel(channel, band); asking for the band
-                    // alone still pins 5 GHz and leaves the channel to the firmware.
                     SoftApConfiguration.Builder::class.java.getMethod("setBand", Int::class.javaPrimitiveType)
                         .invoke(builder, SoftApConfiguration.BAND_5GHZ)
                 }
@@ -215,12 +174,9 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
                 if (failure.cause != null && failure.cause !is SecurityException && failure.cause !is UnsupportedOperationException) {
                     throw IOException("LocalOnlyHotspot custom startup failed", failure.cause)
                 }
-                // Unsupported firmware retains the ordinary Android-generated AP.
             } catch (_: SecurityException) {
-                // No privileged permission is requested to enable this optional path.
             }
         }
-        // Main-loop callback delivery survives cancellation to close late reservations.
         wifiManager.startLocalOnlyHotspot(callback, main)
         return null
     }
@@ -251,27 +207,13 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
                         )
                     ) {
                         if (configuration.bandLabel == "5 GHz") {
-                            // Every Qualcomm unit tested answers WEXT with errno 95 and
-                            // Android 11/12 has no live LOHS channel callback, so an
-                            // unreadable channel cannot be treated as a broken hotspot.
-                            // The framework already confirmed the 5 GHz band, so accept
-                            // the reservation; the advertised channel falls back to the
-                            // requested one and the phone joining is the live check.
                             onDiagnostic("LocalOnlyHotspot: 5 GHz band confirmed by configuration; live channel unreadable (${reading.error ?: "radio did not settle"}); advertising the requested channel without live verification")
                             return null
                         }
                         if (configuration.bandLabel == "2.4 GHz") {
                             if (Build.VERSION.SDK_INT < 30) {
-                                // Android 10 firmware pins the local hotspot to 2.4 GHz
-                                // regardless of the Wi-Fi switch (extracted-firmware fact);
-                                // switching Wi-Fi off cannot help, so do not suggest it.
                                 throw IOException("LocalOnlyHotspot: this Android 10 firmware always places the local hotspot on 2.4 GHz; use the Car hotspot or Wi-Fi Direct")
                             }
-                            // Observed on the reference head unit: while the car's Wi-Fi
-                            // client stays associated to a 2.4 GHz network, the Qualcomm
-                            // stack pins the local hotspot onto the same channel even when
-                            // 5 GHz was explicitly requested. Name the remedy, not the
-                            // unreadable driver channel.
                             throw IOException("LocalOnlyHotspot: this firmware placed the hotspot on 2.4 GHz while the car's Wi-Fi client was using a 2.4 GHz network; turn the car's Wi-Fi client off and try again, or choose the Car hotspot")
                         }
                         throw IOException("LocalOnlyHotspot: Android ${Build.VERSION.SDK_INT} cannot read the AP channel (${reading.error ?: "radio did not settle"}); choose a 5 GHz Car hotspot or Wi-Fi Direct")
@@ -510,8 +452,6 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
         configuration: WifiConfiguration,
         channel: Int,
     ): String {
-        // WifiConfiguration.apBand uses its own constants (0=2.4 GHz, 1=5 GHz), which do
-        // not line up with SoftApConfiguration's band values — map them explicitly.
         val band = try {
             (WifiConfiguration::class.java.getField("apBand").get(configuration) as? Number)
                 ?.toInt()
@@ -739,7 +679,6 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
     private fun ByteArray.toMacAddressString(): String =
         joinToString(":") { "%02x".format(it.toInt() and 0xff) }
 
-    /** Parses `aa:bb:cc:dd:ee:ff` as `MacAddress.fromString` does; that call needs API 28. */
     private fun parseMacAddress(value: String): ByteArray? {
         val parts = value.split(':')
         if (parts.size != 6 || parts.any { it.isEmpty() || it.length > 2 }) return null
@@ -799,7 +738,6 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
         try {
             if (lock.isHeld) lock.release()
         } catch (_: RuntimeException) {
-            // close() is best-effort; the hotspot reservation remains the authoritative owner.
         }
     }
 

@@ -8,7 +8,6 @@ import java.net.NetworkInterface
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Observes startup without changing connection deadlines, address selection or retry behavior. */
 internal class WirelessStartupDiagnostics(
     private val sample: () -> String,
     private val log: (String) -> Unit,
@@ -84,7 +83,6 @@ internal class WirelessStartupDiagnostics(
                 Thread.sleep(intervalMillis)
             }
         } catch (_: InterruptedException) {
-            // Teardown interrupts sleep or an in-flight Android callback wait.
         }
     }
 
@@ -93,8 +91,6 @@ internal class WirelessStartupDiagnostics(
         worker.interrupt()
         emit("${summary()} observation=ended")
         emitSnapshot(lastSnapshot, cached = true)
-        // The 10 s historical sample may predate the phone's association. This lightweight
-        // final observation is read before the hotspot owner closes, without Binder/IO work.
         finalSnapshot?.let { snapshot ->
             val fresh = try { snapshot() } catch (error: Exception) {
                 "association=unavailable failureClass=${error.javaClass.simpleName}"
@@ -104,8 +100,6 @@ internal class WirelessStartupDiagnostics(
     }
 
     private fun emitSnapshot(snapshot: String, cached: Boolean = false, fresh: Boolean = false) {
-        // The report redactor caps each log line at 700 characters. Never append the kernel
-        // counters to the already detailed startup/interface/P2P/Bonjour state line.
         snapshot.lineSequence().filter { it.isNotBlank() }.take(4).forEach { line ->
             emit("wireless snapshot${if (cached) " cached=true" else if (fresh) " fresh=true" else ""} $line")
         }
@@ -113,12 +107,10 @@ internal class WirelessStartupDiagnostics(
 
     private fun emit(message: String) {
         try { log(message) } catch (_: RuntimeException) {
-            // An observer cannot fail startup or teardown.
         }
     }
 }
 
-/** Counts are useful in exported reports; literals, hardware identifiers and names are not. */
 internal object WirelessInterfaceDiagnostics {
     fun snapshot(interfaceName: String?): String {
         if (interfaceName == null) return "interfaceState=unknown"

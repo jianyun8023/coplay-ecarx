@@ -7,14 +7,6 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * The "CarPlayVideo Settings App" data stream (type 130, [VideoInCar.SETTINGS_CHANNEL_UUID]) the iPhone
- * opens once video in car is declared; it tears the session down when this stream is refused. Framing
- * as the iAP tunnel: ChaCha20-Poly1305 frames with a 2-byte little-endian length, carrying packages
- * with a 32-byte header (size, 12-byte type such as "sync"/"rply", 4-byte command, 8-byte sequence
- * number) and a body. Each "sync" is answered with an empty "rply", as AirPlay data streams expect;
- * the bodies are not needed to play.
- */
 class VideoSettingsChannel(
     private val readKey: ByteArray,
     private val writeKey: ByteArray,

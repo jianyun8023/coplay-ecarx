@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Tests retained from CoPlay 06c3b993f76331ce8dc0f2995ee172edafb04041.
 
 use super::*;
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, CHACHA20_POLY1305};

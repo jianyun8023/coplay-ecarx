@@ -1,16 +1,7 @@
-//! PCM gain, resampling and input-frame playback accounting for an audio renderer's output.
-//! AAudio resources and JNI live in `platform::media::aaudio`.
-//!
-//! Two things AudioTrack does and AAudio does not are done here: the focus ducking volume becomes a
-//! PCM gain, and the music clock trim (`setPlaybackRate`) becomes linear-interpolation resampling. The
-//! playback head is reported in the renderer's own (input) frames, so its buffer accounting is unchanged.
-
 use std::collections::VecDeque;
 
-/// Resamples by `in_rate / out_rate` with linear interpolation; the position carries across blocks.
 struct Resampler {
     channels: usize,
-    /// Input frames advanced per output frame: playback rate / nominal rate.
     step: f64,
     position: f64,
     last: Vec<i16>,
@@ -34,7 +25,6 @@ impl Resampler {
         self.step == 1.0 && self.position == 0.0
     }
 
-    /// Keeps the block's last frame while unresampled, so a later rate change starts without a click.
     fn remember(&mut self, input: &[i16]) {
         let frames = input.len() / self.channels;
         if frames > 0 {
@@ -43,13 +33,11 @@ impl Resampler {
         }
     }
 
-    /// Appends the resampled frames of `input` (interleaved) to `out`.
     fn process(&mut self, input: &[i16], out: &mut Vec<i16>) {
         let frames = input.len() / self.channels;
         if frames == 0 {
             return;
         }
-        // Position 0 is the last frame of the previous block; 1 is the first frame of this one.
         let sample = |frame: isize, channel: usize, last: &[i16]| -> f32 {
             if frame < 0 {
                 last[channel] as f32
@@ -78,10 +66,9 @@ impl Resampler {
     }
 }
 
-/// Immutable per-block conversion: newly queued PCM must never reinterpret old playback.
 #[derive(Default)]
 struct PlaybackHead {
-    spans: VecDeque<(i64, i64, i64, i64)>, // output start/end, input start/end
+    spans: VecDeque<(i64, i64, i64, i64)>,
     input_frames: i64,
     output_frames: i64,
     submitted_frames: i64,
@@ -89,9 +76,6 @@ struct PlaybackHead {
 }
 
 impl PlaybackHead {
-    /// Mapping segments kept before coalescing. A head that advances reclaims spans in `read`,
-    /// so steady state stays far below this; the limit only bounds a stalled head fed by
-    /// successful writes, where nothing would otherwise be reclaimed.
     const SPAN_LIMIT: usize = 1024;
 
     fn accept(&mut self, input: i64, output: i64) {
@@ -101,10 +85,6 @@ impl PlaybackHead {
             .push_back((self.output_frames, output_end, self.input_frames, input_end));
         self.input_frames = input_end;
         self.output_frames = output_end;
-        // Coalesce the newest adjacent spans into their combined range. A merged range never
-        // marks anything played — `played` still only advances through `read` — and the mapping
-        // stays exact while the merged segments are collinear; a rate change between them only
-        // smooths the played-position estimate inside this already-stalled region.
         while self.spans.len() > Self::SPAN_LIMIT {
             let Some(second) = self.spans.pop_back() else {
                 break;
@@ -119,7 +99,6 @@ impl PlaybackHead {
     }
 
     fn read(&mut self, hardware: i64) -> i64 {
-        // AAudio can advance through silence on underrun. Pending software PCM is not played.
         let read = hardware.max(0).min(self.submitted_frames);
         while let Some(&(start, end, input_start, input_end)) = self.spans.front() {
             if read < start {
@@ -128,7 +107,6 @@ impl PlaybackHead {
             let mapped = if read >= end {
                 input_end
             } else {
-                // Widen before multiplying: 48 kHz sessions can overflow i64 in under 18 hours.
                 input_start
                     + (((read - start) as i128 * (input_end - input_start) as i128)
                         / (end - start) as i128) as i64
@@ -143,8 +121,6 @@ impl PlaybackHead {
     }
 
     fn flush(&mut self) {
-        // AAudio's hardware counters survive flush. Drop the unsubmitted software tail,
-        // and begin a new input epoch at the end of all previously submitted PCM.
         self.spans.clear();
         self.input_frames = 0;
         self.output_frames = self.submitted_frames;
@@ -164,7 +140,6 @@ pub struct Output {
 }
 
 impl Output {
-    /// The host validates mono/stereo PCM16 and a positive sample rate before opening its stream.
     pub fn new(channels: usize, sample_rate: i32) -> Self {
         Self {
             channels,
@@ -199,12 +174,10 @@ impl Output {
             .set_step(rate as f64 / self.sample_rate as f64);
     }
 
-    /// Returns false on backpressure; the pending PCM and resampler state belong to this worker.
     fn drain(&mut self, write: &mut impl FnMut(&[u8], i32) -> i32) -> Result<bool, i32> {
         while self.pending_offset < self.resampled.len() {
             let remaining = (self.resampled.len() - self.pending_offset) / self.channels;
             let result = write(
-                // The initialized i16 storage is borrowed only for this synchronous write.
                 unsafe {
                     std::slice::from_raw_parts(
                         self.resampled
@@ -230,10 +203,6 @@ impl Output {
         Ok(true)
     }
 
-    /// Offers interleaved PCM16 to a synchronous writer. The slice is valid only during the
-    /// callback; return accepted frames (at most the offered count), zero for backpressure, or
-    /// a negative hardware error. The identity path borrows the original input without copying.
-    /// Transformed input is consumed once and its unsubmitted tail is retained across calls.
     pub fn write(
         &mut self,
         bytes: &[u8],
@@ -290,12 +259,10 @@ impl Output {
         }
         self.head
             .accept(frames as i64, (self.resampled.len() / self.channels) as i64);
-        // Consume the input once; a partial write retains output, never reprocesses input.
         self.drain(&mut write)?;
         Ok(bytes.len())
     }
 
-    /// Commit a successful hardware flush. A failed hardware flush must leave this state intact.
     pub fn discard_pending(&mut self) {
         self.head.flush();
         self.resampled.clear();
@@ -378,13 +345,10 @@ mod tests {
         assert!(head.spans.is_empty());
     }
 
-    /// The issue #110 probe as a persistent regression: playback started, the hardware head
-    /// pinned at zero, and every platform write succeeding. The span structure must stay bounded
-    /// without ever marking the stalled PCM played, and a recovered head must still map exactly.
     #[test]
     fn stalled_head_with_continued_writes_stays_bounded_and_never_fakes_played() {
         let mut out = renderer(2, 1.0, 1.0);
-        let block = vec![0u8; 4096]; // 1024 stereo frames, the issue's probe block
+        let block = vec![0u8; 4096];
         for _ in 0..16 {
             out.write(&block, |_, frames| frames).unwrap();
         }
@@ -457,15 +421,15 @@ mod tests {
             Ok(200)
         );
         assert_eq!(out.head.read(50), 49);
-        assert_eq!(out.head.read(1000), 49); // pending tail has not reached AAudio
+        assert_eq!(out.head.read(1000), 49);
         assert_eq!(out.write(&[], |_, frames| frames), Ok(0));
         assert_eq!(out.head.read(102), 100);
-        assert_eq!(out.head.read(50), 100); // stale platform observation is not a wrap
+        assert_eq!(out.head.read(50), 100);
         assert!(out.head.spans.is_empty());
         out.discard_pending();
         assert_eq!(out.head.read(102), 0);
         assert_eq!(out.write(&bytes, |_, _| 0), Ok(200));
-        out.discard_pending(); // all of this block was still in software
+        out.discard_pending();
         assert_eq!(out.head.read(102), 0);
         assert_eq!(out.write(&bytes, |_, frames| frames), Ok(200));
         assert_eq!(out.head.read(out.head.submitted_frames), 100);
@@ -594,9 +558,7 @@ mod tests {
         for chunk in input.chunks(100) {
             faster.process(chunk, &mut out);
         }
-        // 1000 input frames at 1.01x play as about 990 output frames.
         assert!((985..=995).contains(&out.len()), "{}", out.len());
-        // Monotone ramp stays monotone and within the input's range.
         assert!(out.windows(2).all(|w| w[0] <= w[1]));
         let _ = same.process(&input, &mut Vec::new());
     }

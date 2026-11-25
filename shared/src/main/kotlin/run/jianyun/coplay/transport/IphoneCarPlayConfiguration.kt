@@ -7,12 +7,6 @@ import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.util.Log
 
-/**
- * Descriptor-based discovery of the iPhone's CarPlay configuration.
- *
- * Configuration ids differ between iPhone models, so the configuration is identified by its
- * interfaces: Apple USB Multiplexor (USBMUX) plus the NCM/Ethernet function CarPlay uses.
- */
 object IphoneCarPlayConfiguration {
     const val TAG = "coplay-usb"
 
@@ -39,7 +33,6 @@ object IphoneCarPlayConfiguration {
         return chosen
     }
 
-    /** Only CarPlay mode adds Apple Ethernet; iOS 17+ offers USBMUX and NCM without it (#634). */
     fun isCarPlayMode(configuration: UsbConfiguration): Boolean =
         usbMuxInterface(configuration) != null && hasCdcNcm(configuration) && hasAppleEthernet(configuration)
 

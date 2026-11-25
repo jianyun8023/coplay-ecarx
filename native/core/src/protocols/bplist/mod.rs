@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
-//! The bplist00 object table, including the limits used on received control messages.
 #[cfg(test)]
 mod tests;
 
@@ -71,8 +70,6 @@ struct Writer {
 }
 
 impl Writer {
-    // Reserve the reference slots in the container body. Its children follow in
-    // object order, so their indexes become known as each one is emitted.
     fn slots(&mut self, kind: u8, count: usize, groups: usize) -> usize {
         count_marker(&mut self.bytes, kind, count);
         let start = self.bytes.len();

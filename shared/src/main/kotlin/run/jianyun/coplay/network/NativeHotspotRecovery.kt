@@ -2,7 +2,6 @@ package run.jianyun.coplay.network
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** Rust owns readiness samples and radio recovery times; Android executes polls and cancellation. */
 internal object NativeHotspotRecovery {
     init { NativeMedia.requireAvailable() }
     @JvmStatic external fun readinessCreate(now: Long, timeout: Long): LongArray

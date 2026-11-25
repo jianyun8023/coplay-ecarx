@@ -7,7 +7,6 @@ import run.jianyun.coplay.media.CarPlayNowPlaying
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
-/** Run the actual host JNI while rebuilding its publication DTO in the Android sandbox. */
 @Implements(className = "run.jianyun.coplay.media.NativePlaybackCore", isInAndroidSdk = false, callNativeMethodsByDefault = true)
 class ShadowNativePlaybackCore {
     companion object {

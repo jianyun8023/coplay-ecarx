@@ -6,14 +6,12 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import run.jianyun.coplay.orchestration.ManualHotspotSecurity
 
-/** The hotspot details saved on the car, read back from its own configuration. */
 data class CarHotspotSavedCredentials(
     val ssid: String,
     val passphrase: String,
     val security: ManualHotspotSecurity,
 )
 
-/** Reads the Android 9 vehicle hotspot directly using its platform permissions. */
 object CarHotspotConfigRead {
     enum class Reason { UNSUPPORTED_SDK, UNAVAILABLE }
 

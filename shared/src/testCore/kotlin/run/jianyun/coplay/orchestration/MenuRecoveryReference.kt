@@ -1,6 +1,5 @@
 package run.jianyun.coplay.orchestration
 
-/** The menu branches from the former host implementation, independent of Rust. */
 object MenuRecoveryReference {
     fun failure(existingManual: Boolean, incomingManual: Boolean): Pair<Boolean, Boolean> =
         (existingManual != true) to incomingManual

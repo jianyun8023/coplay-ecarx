@@ -341,7 +341,7 @@ class WirelessStartupRecoveryTest {
     @Test fun mixedRetriesCountEveryScheduledAttemptEvenWhenCancelled() {
         report()
         assertTrue(ConnectionDiagnostics.report(activity).contains("delayMs=2000"))
-        report() // An existing pending retry consumes nothing.
+        report()
         assertEquals(1, budget().retries)
         assertEquals(1, budget().attempts)
         ReflectionHelpers.setField(activity, "restartGeneration", 1)
@@ -399,7 +399,6 @@ class WirelessStartupRecoveryTest {
         assertEquals(View.VISIBLE, retry.visibility)
     }
 
-    // No further attempt can make a head unit's Bluetooth reach the phone.
     @Test fun bluetoothThatReachesNoPhoneDoesNotAutomaticallyRetry() {
         report(status = CarPlayStatus.Failed("Android Bluetooth on this head unit reports connections that are not real",
             startupFailure = WirelessStartupFailure.BLUETOOTH_UNUSABLE))
@@ -409,7 +408,6 @@ class WirelessStartupRecoveryTest {
         assertEquals(View.VISIBLE, retry.visibility)
     }
 
-    // Issue 709: every connect fails inside Android. The iPhone is not what is missing, and no retry helps.
     @Test fun bluetoothThatCannotOpenConnectionsSaysSoAndDoesNotRetry() {
         val stage = TextView(activity)
         ReflectionHelpers.setField(activity, "stageStatusView", stage)
@@ -425,7 +423,6 @@ class WirelessStartupRecoveryTest {
         assertEquals(View.VISIBLE, retry.visibility)
     }
 
-    // A head unit whose Android has no Bluetooth adapter: nothing to turn on and nothing to wait for.
     @Test fun aHeadUnitWithoutABluetoothAdapterSaysSoAndDoesNotRetry() {
         val stage = TextView(activity)
         ReflectionHelpers.setField(activity, "stageStatusView", stage)
@@ -438,7 +435,6 @@ class WirelessStartupRecoveryTest {
         assertEquals(View.VISIBLE, retry.visibility)
     }
 
-    // The driver refused Android's prompt to turn the car hotspot off: a retry would only show it again.
     @Test fun wifiDirectRefusedBesideTheCarHotspotSaysSoAndDoesNotRetry() {
         val stage = TextView(activity)
         ReflectionHelpers.setField(activity, "stageStatusView", stage)
@@ -452,7 +448,6 @@ class WirelessStartupRecoveryTest {
         assertEquals(View.VISIBLE, retry.visibility)
     }
 
-    // The real wireless classifier requires manual retry after the driver enables Bluetooth.
     @Test fun wirelessRadioOffKeepsTheProductionManualRetryDecision() {
         val stage = TextView(activity)
         ReflectionHelpers.setField(activity, "stageStatusView", stage)
@@ -468,8 +463,6 @@ class WirelessStartupRecoveryTest {
         assertEquals(0, budget().retries)
     }
 
-    // Explicitly retryable callers retain the existing wake-on-radio behavior; wireless prerequisites
-    // use the manual decision above. This synthetic input must not claim to be that production path.
     @Test fun bluetoothTurningOnRunsAnExplicitlyRetryableRadioFailure() {
         repeat(4) { budget().schedule(startup = false) }
         report(status = CarPlayStatus.Failed("无线电暂不可用", transportFailure = TransportFailureKind.BLUETOOTH_OFF))
@@ -482,7 +475,6 @@ class WirelessStartupRecoveryTest {
         bluetooth(BluetoothAdapter.STATE_ON)
         shadowOf(Looper.getMainLooper()).idle()
         assertFalse(ReflectionHelpers.getField(activity, "reconnectScheduled"))
-        // It ran once, now; the delayed copy is gone.
         assertFalse(handler.hasCallbacks(pending))
     }
 
@@ -498,7 +490,6 @@ class WirelessStartupRecoveryTest {
             Intent(BluetoothAdapter.ACTION_STATE_CHANGED).putExtra(BluetoothAdapter.EXTRA_STATE, state))
     }
 
-    /** Fails every attempt with [status] until the retries stop, checking the screen names [cause] meanwhile. */
     private fun assertNamedUntilRetriesStop(status: CarPlayStatus.Failed, cause: Int) {
         val stage = TextView(activity)
         ReflectionHelpers.setField(activity, "stageStatusView", stage)
@@ -519,7 +510,6 @@ class WirelessStartupRecoveryTest {
     private val carHotspotOff = CarPlayStatus.Failed("The car hotspot is off. Turn it on in the car settings and connect again.",
         startupFailure = WirelessStartupFailure.HOTSPOT_CONFIGURATION)
 
-    // #809: the screen said "Getting CarPlay ready…" while the car hotspot never came up, and after the retries stopped.
     @Test fun aHotspotThatIsNotReadyIsNamedAndTheStopIsSaid() =
         assertNamedUntilRetriesStop(hotspotNotReady, R.string.hotspot_network_not_ready)
 
@@ -531,7 +521,6 @@ class WirelessStartupRecoveryTest {
     @Test fun anIphoneThatDoesNotConnectInTimeIsNamedAndTheStopIsSaid() =
         assertNamedUntilRetriesStop(failure, R.string.first_tcp_timeout)
 
-    // Nothing is retried for a car hotspot CoPlay cannot use, so the screen does not say "Retrying…".
     @Test fun aHotspotCoPlayCannotUseSaysTheRetriesStopped() {
         val stage = TextView(activity)
         ReflectionHelpers.setField(activity, "stageStatusView", stage)
@@ -548,7 +537,6 @@ class WirelessStartupRecoveryTest {
         }
     }
 
-    // The stopped attempt can still report its own failure again, or its cleanup's.
     @Test fun aLaterFailureOfTheStoppedAttemptKeepsTheLineSayingTheRetriesStopped() {
         val stage = TextView(activity)
         ReflectionHelpers.setField(activity, "stageStatusView", stage)

@@ -1,10 +1,3 @@
-//! Output-identity leases shared across sessions of one media engine.
-//!
-//! The platform registers every accepted audio, microphone and screen output with a lease keyed by
-//! (engine epoch, kind, stream type, audioType) plus the holder session. Closing a stream releases
-//! its lease; only the last release of an output identity may stop that output. This owns the stream
-//! identity and output-sharing relation that used to be re-derived by scanning Kotlin session maps
-//! at every cleanup site. The epoch scopes one engine's leases so a replaced engine starts empty.
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
@@ -25,7 +18,6 @@ struct OutputKey {
 
 #[derive(Default)]
 struct Registry {
-    /// Active output identity -> holder sessions that still reference it.
     outputs: HashMap<OutputKey, HashSet<i64>>,
 }
 
@@ -34,7 +26,6 @@ fn registry() -> &'static Mutex<Registry> {
     REGISTRY.get_or_init(|| Mutex::new(Registry::default()))
 }
 
-/// Add `holder`'s lease on an output identity. Acquiring is idempotent for one holder.
 pub fn acquire(epoch: i64, holder: i64, kind: OutputKind, stream_type: i32, audio_type: String) {
     let key = OutputKey {
         epoch,
@@ -51,9 +42,6 @@ pub fn acquire(epoch: i64, holder: i64, kind: OutputKind, stream_type: i32, audi
         .insert(holder);
 }
 
-/// Release `holder`'s lease on an output identity. Returns true when no holder remains, i.e. the
-/// platform may stop the shared output. Releasing an identity that was never acquired is treated as
-/// the last release so a caller that guards on the return value never leaves a stale output running.
 pub fn release(
     epoch: i64,
     holder: i64,
@@ -90,22 +78,17 @@ mod tests {
         acquire(epoch, 11, OutputKind::Audio, 100, "media".into());
         assert!(!release(epoch, 10, OutputKind::Audio, 100, "media".into()));
         assert!(release(epoch, 11, OutputKind::Audio, 100, "media".into()));
-        // The identity is gone; a later stray release still reports "may stop".
         assert!(release(epoch, 11, OutputKind::Audio, 100, "media".into()));
     }
 
     #[test]
     fn kinds_audio_types_and_epochs_are_independent() {
         let e = 7;
-        // The same holder on several distinct output identities.
         acquire(e, 1, OutputKind::Audio, 100, "media".into());
         acquire(e, 1, OutputKind::Microphone, 100, "media".into());
         acquire(e, 1, OutputKind::Screen, 110, String::new());
         acquire(e, 1, OutputKind::Audio, 100, "telephony".into());
-        // Releasing audio "media" empties only that identity.
         assert!(release(e, 1, OutputKind::Audio, 100, "media".into()));
-        // Every other identity still holds holder 1: a second holder sees a non-empty set (false),
-        // then holder 1 is its last release.
         for (kind, stream_type, audio_type) in [
             (OutputKind::Microphone, 100, "media"),
             (OutputKind::Screen, 110, ""),
@@ -121,15 +104,12 @@ mod tests {
     fn acquiring_twice_for_one_holder_does_not_double_count_and_other_epoch_is_isolated() {
         acquire(3, 5, OutputKind::Screen, 111, String::new());
         acquire(3, 5, OutputKind::Screen, 111, String::new());
-        // A different engine epoch cannot see the first engine's holder.
         assert!(release(4, 5, OutputKind::Screen, 111, String::new()));
         assert!(release(3, 5, OutputKind::Screen, 111, String::new()));
     }
 
     #[test]
     fn releasing_a_holder_that_never_held_does_not_stop_a_shared_output() {
-        // A re-SETUP by a session that does not currently hold the identity (a co-tenant already
-        // registered it) must not be admitted as the last release and stop the shared output.
         let e = 9;
         acquire(e, 2, OutputKind::Audio, 100, "media".into());
         assert!(!release(e, 1, OutputKind::Audio, 100, "media".into()));

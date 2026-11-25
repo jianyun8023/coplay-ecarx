@@ -39,7 +39,6 @@ class UpdateHomeAvailabilityTest {
         fun shown() = descendants(activity.window.decorView).filterIsInstance<TextView>().any { it.text == text }
         assertFalse(shown())
 
-        // A release cached before checks were disabled must stay hidden on resume.
         controller.pause().stop()
         UpdateAvailability.save(application, release())
         controller.start().resume()

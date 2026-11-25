@@ -198,7 +198,7 @@ mod media {
                         ["render", "observed", "feed", "release", "release"]
                     );
                     assert_eq!(pool.outstanding(), 0);
-                    assert_eq!(counters.snapshot().rendered, 0); // Commit follows actual codec work.
+                    assert_eq!(counters.snapshot().rendered, 0);
                     let mut events = Vec::new();
                     state.commit(true, &counters, outcome, Some(765), || 1000, &mut events);
                     assert!(matches!(events[0].kind, EventKind::FrameSample));
@@ -224,7 +224,6 @@ mod media {
             use std::sync::Arc;
 
             #[test]
-            // `Cell` is a single-threaded stand-in; the test only needs `Arc` for reference counts.
             #[allow(clippy::arc_with_non_send_sync)]
             fn route_fallback_mirrors_and_disconnect_keep_reference_ownership() {
                 let pool = Pool::new();
@@ -416,7 +415,7 @@ mod media {
                     round_next(&mut state).unwrap().decoder,
                     DecoderChoice::Primary
                 );
-                assert!(round_next(&mut state).is_none()); // API 28 software is only allowed after hardware failure.
+                assert!(round_next(&mut state).is_none());
             }
 
             #[test]
@@ -1067,7 +1066,7 @@ mod media {
             fn a_mismatched_result_does_not_advance_the_input_pump() {
                 let mut pump = InputPump::new(0);
                 assert_eq!(pump.action(), InputAction::CheckRunning);
-                pump.advance(InputResult::Dequeued(3)); // wrong stage for the pending action
+                pump.advance(InputResult::Dequeued(3));
                 assert_eq!(pump.action(), InputAction::CheckRunning);
                 assert_eq!(pump.input_index(), -1);
                 pump.advance(InputResult::Running(true));
@@ -1110,7 +1109,7 @@ mod media {
                 assert_eq!(aac.feed_plan(12, -1).decoder, DecodePlan::EmptyAac);
                 let plan = aac.feed_plan(13, -1);
                 let configuration = aac.configuration().unwrap();
-                aac.output_buffer(4).copy_from_slice(&[0; 4]); // No plan/config borrow pins the owner.
+                aac.output_buffer(4).copy_from_slice(&[0; 4]);
                 assert_eq!(plan.length, 1);
                 assert_eq!(
                     plan.decoder,
@@ -1373,7 +1372,7 @@ mod media {
                 let weak = Arc::downgrade(&reference);
                 capture.rebind_echo(Some(reference));
                 assert!(capture.has_echo_reference());
-                assert!(capture.enable_echo()); // Links and runs the real Speex owner.
+                assert!(capture.enable_echo());
                 capture.record_read(320, 10_000_000, false, 0, 0);
                 assert!(capture.process_frame_echo(320));
                 assert_eq!(capture.frame().len(), 640);
@@ -1406,7 +1405,7 @@ mod media {
                 stats.event(StatsEvent::Sent, 20_000_000);
                 stats.event(StatsEvent::Sent, 50_000_000);
                 stats.event(StatsEvent::SendFailed, 0);
-                stats.level(&[0, 0, 0, 128, 255, 127, 99]); // Ignore an incomplete sample.
+                stats.level(&[0, 0, 0, 128, 255, 127, 99]);
                 let report = stats.snapshot(5_000_000_000, false).unwrap();
                 assert_eq!(
                     (

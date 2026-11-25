@@ -9,7 +9,6 @@ internal enum class MicrophoneFailureStage {
     RECORDING, READ, CAPTURE, START,
 }
 
-/** Capture-thread counters only. Never retains PCM, encoded packets, keys or endpoint metadata. */
 internal class MicrophoneCaptureStats(
     config: MicrophoneConfig,
     private val report: (String) -> Unit,
@@ -28,12 +27,10 @@ internal class MicrophoneCaptureStats(
         runCatching(onSnapshot)
     }
 
-    /** Call before the capture thread starts; [metadata] is not volatile. */
     fun selectedSource(source: Int) {
         metadata = "type=$type source=${sourceName(source)} $format"
     }
 
-    /** The recorder may disagree with the requested source; never infer this from the stream type. */
     fun recorderSource(source: Int?) {
         metadata += " actualSource=${sourceName(source)}"
     }
@@ -55,10 +52,6 @@ internal class MicrophoneCaptureStats(
         emit(failureMessage(metadata, stage, error, code))
     }
 
-    /**
-     * [silence] is asked only for a window with no sound in it, for what else might explain it: a silent source
-     * alone cannot tell a head unit that mutes it from another app holding the microphone (#987).
-     */
     fun flush(ended: Boolean = false, routeType: (() -> Int?)? = null, silence: (() -> String)? = null) {
         val now = nowNs()
         val snapshot = NativeCaptureStats.snapshot(owner, now, ended) ?: return
@@ -78,7 +71,6 @@ internal class MicrophoneCaptureStats(
     private fun emit(message: String) { runCatching { report(message) } }
 
     companion object {
-        /** Whole dBFS of a 16-bit peak; "silent" when every sample was zero. */
         internal fun peakDbfs(peak: Int): String =
             dbfs(NativeCaptureStats.peakDbfs(peak))
 
@@ -104,7 +96,6 @@ internal class MicrophoneCaptureStats(
             MediaRecorder.AudioSource.VOICE_COMMUNICATION to "VOICE_COMMUNICATION",
             MediaRecorder.AudioSource.REMOTE_SUBMIX to "REMOTE_SUBMIX",
             MediaRecorder.AudioSource.UNPROCESSED to "UNPROCESSED",
-            // Not public: the always-listening source of a car's own voice assistant.
             1999 to "HOTWORD",
         )
 

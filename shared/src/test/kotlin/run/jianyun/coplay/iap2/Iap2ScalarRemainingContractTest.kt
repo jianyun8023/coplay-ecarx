@@ -5,7 +5,6 @@ import run.jianyun.coplay.iap2.wire.Iap2WireCodec
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Existing scalar API distinguishes checked writers from bit-preserving readers. */
 class Iap2ScalarRemainingContractTest {
     @Test fun unsignedWritersRejectNegativeValuesWhileReadersPreserveAllLongBits() {
         assertThrows(IllegalArgumentException::class.java) { Iap2WireCodec.u32(-1) }

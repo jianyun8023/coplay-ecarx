@@ -5,22 +5,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Independent expectations for the Rust-owned Bluetooth-guard decisions
- * (`session::bt_profile_guard`). The expected values are written out here, not exported from Rust.
- */
 class NativeBtProfileGuardDecisionTest {
 
     @Test fun yieldModeMatrix() {
-        // skip: media-only but CarPlay audio already uses car Bluetooth
         assertEquals(0, NativeBtProfileGuard.yieldMode(mediaOnly = true, adapterEnabled = true, mediaAudioAllowed = false))
-        // skip: neither media-only nor adapter-off is enabled
         assertEquals(1, NativeBtProfileGuard.yieldMode(mediaOnly = false, adapterEnabled = false, mediaAudioAllowed = true))
-        // arm media-only
         assertEquals(2, NativeBtProfileGuard.yieldMode(mediaOnly = true, adapterEnabled = false, mediaAudioAllowed = true))
-        // arm adapter-off
         assertEquals(3, NativeBtProfileGuard.yieldMode(mediaOnly = false, adapterEnabled = true, mediaAudioAllowed = true))
-        // adapter switch ignored while media-only holds
         assertEquals(2, NativeBtProfileGuard.yieldMode(mediaOnly = true, adapterEnabled = true, mediaAudioAllowed = true))
     }
 

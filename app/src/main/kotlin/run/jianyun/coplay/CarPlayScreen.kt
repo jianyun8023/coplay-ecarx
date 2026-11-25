@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import java.lang.ref.WeakReference
 
-/** Tracks the independently tasked CarPlay host for session and launcher actions. */
 internal object CarPlayScreen {
     @Volatile private var open: WeakReference<CarPlayHostActivity>? = null
 

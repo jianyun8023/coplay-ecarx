@@ -346,24 +346,24 @@ class EcarxClusterFirstFrameTest {
         assertTrue(NavigationOutputs.diagnosticReport(app).contains("projectionWanted=true"))
 
         output.onRouteRequested(NO_ROUTE)
-        frameCallbacks.last()(replacement) // Intent changed before the queued window hide.
+        frameCallbacks.last()(replacement)
         idle()
         assertFalse(NavigationOutputs.diagnosticReport(app).contains("projectionWanted=true"))
         output.onRouteRequested(SHOWN)
         idle()
         onSurface(replacement)
-        frameCallbacks.first()(replacement) // The dismissed window cannot arm the replacement.
+        frameCallbacks.first()(replacement)
         idle()
         assertFalse(NavigationOutputs.diagnosticReport(app).contains("projectionWanted=true"))
         output.onRouteRequested(NO_ROUTE)
-        frameCallbacks.last()(replacement) // Hidden before this binding received its first frame.
+        frameCallbacks.last()(replacement)
         idle()
         assertFalse(NavigationOutputs.diagnosticReport(app).contains("projectionWanted=true"))
         output.onRouteRequested(SHOWN)
         idle()
         onSurface(replacement)
         frameCallbacks.last()(replacement)
-        output.close() // Session close wins over the queued first-frame apply.
+        output.close()
         idle()
         assertFalse(NavigationOutputs.diagnosticReport(app).contains("projectionWanted=true"))
     }

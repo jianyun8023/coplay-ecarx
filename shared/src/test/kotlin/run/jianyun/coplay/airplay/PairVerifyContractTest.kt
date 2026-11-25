@@ -4,7 +4,6 @@ import org.junit.Assert.*
 import org.junit.After
 import org.junit.Test
 
-/** Black-box contracts of the pre-migration Kotlin responder and its BC 1.79 key boundary. */
 class PairVerifyContractTest {
     private val responders = ArrayList<PairVerify>()
     @After fun closeResponders() { responders.forEach { it.close() } }
@@ -66,7 +65,6 @@ class PairVerifyContractTest {
         val fixture = Fixture(storedKeyBytes = 39)
         val raw = fixture.ephemeral.publicKey + byteArrayOf(9, 8, 7)
         val pending = fixture.begin(raw)
-        // BC's (byte[], offset) key constructors consume the first 32 bytes, including stored Ed keys.
         val prefixSignature = AirPlayCrypto.ed25519Sign(fixture.controller.privateKey,
             concatBytes(raw.copyOf(32), fixture.controllerId.toByteArray(Charsets.UTF_8), pending.serverPublic))
         assertError(4, fixture.finish(pending, signature = prefixSignature))
@@ -117,9 +115,7 @@ class PairVerifyContractTest {
         val pending = fixture.begin()
         assertError(1, fixture.responder.handle(message(1, Tlv8Item(3, ByteArray(31) { 7 }))))
         assertArrayEquals(pending.shared, fixture.responder.shared)
-        // Retained encryption still attempts to open M3 (error state 3 rather than missing-state 4).
         assertError(3, fixture.responder.handle(message(3, Tlv8Item(5, ByteArray(16)))))
-        // The old, correctly encrypted signature now has the wrong own/client public transcript.
         assertError(4, fixture.finish(pending))
     }
 
@@ -155,7 +151,6 @@ class PairVerifyContractTest {
     @Test fun lowOrderAndNoncanonicalStoredEdKeysRejectTheUniversalIdentityForgery() {
         val fixture = Fixture()
         val pending = fixture.begin()
-        // R=B, S=1 verifies for identity A in ring 0.17.14 without BC's public-key boundary check.
         val forged = ByteArray(64).apply { fill(0x66, 0, 32); this[0] = 0x58; this[32] = 1 }
         val bad = arrayListOf(ByteArray(32), ByteArray(32).apply { this[0] = 1 })
         for (hex in listOf(

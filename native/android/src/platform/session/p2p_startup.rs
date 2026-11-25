@@ -1,5 +1,3 @@
-//! Wi-Fi Direct startup JNI arrays and entry points over the core's policy and state.
-
 use carplay_core::session::p2p_startup::{
     channel_plan, frequency, remembered_request, requires_hotspot_interlock, valid_channel,
     ChannelPreference, CompatibilityEffect, PlanInput, RejectionEffect, Request, RequestMode,

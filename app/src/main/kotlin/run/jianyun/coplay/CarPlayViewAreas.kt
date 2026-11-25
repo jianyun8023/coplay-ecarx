@@ -3,7 +3,6 @@ package run.jianyun.coplay
 import run.jianyun.coplay.airplay.AirPlayInfoPlist
 import run.jianyun.coplay.airplay.AirPlayViewArea
 
-/** The two full-canvas dock positions share the same live CarPlay session. */
 class CarPlayViewAreas private constructor(val areas: List<AirPlayViewArea>, initial: Int) {
     @Volatile var current: Int = initial
         private set

@@ -2,13 +2,6 @@
 
 package run.jianyun.coplay.airplay
 
-/**
- * Minimal Apple binary property list (bplist00) codec for the CarPlay control channel.
- *
- * It covers the subset the stack emits and reads: dictionaries, arrays, ASCII and UTF-16
- * strings, raw data, non-negative integers, 32/64-bit reals, and booleans. Dictionary keys are
- * serialized in insertion order, matching the reference implementation this stack targets.
- */
 internal object KotlinBplistCodec {
     private val magic = "bplist00".toByteArray(Charsets.US_ASCII)
 
@@ -26,7 +19,6 @@ internal object KotlinBplistCodec {
         val declaredObjects = readBigEndianLong(bytes, (trailer + 8).toLong(), 8)
         val topObject = readBigEndianLong(bytes, (trailer + 16).toLong(), 8)
         val offsetTable = readBigEndianLong(bytes, (trailer + 24).toLong(), 8)
-        // The peer chooses these numbers. Each object is at least one byte of the data, so no count above its length is real.
         require(declaredObjects in 1..trailer.toLong() && topObject in 0 until declaredObjects) { "bplist: bad object count" }
         require(offsetTable in magic.size.toLong()..trailer.toLong() &&
             offsetTable + declaredObjects * offsetSize <= trailer) { "bplist: bad offset table" }
@@ -38,8 +30,6 @@ internal object KotlinBplistCodec {
             require(offset in magic.size.toLong() until offsetTable) { "bplist: object offset out of range" }
             offsets[index] = offset
         }
-        // Each object read in a plain tree uses at least one reference byte, so reads rarely exceed the size. The caps
-        // keep the memory of the result bounded however large the body is.
         val allowance = bytes.size.toLong() * WORK_PER_BYTE + WORK_BASE
         val limits = Limits(minOf(allowance, MAX_READS), minOf(allowance, MAX_PAYLOAD_BYTES))
         return readObject(bytes, offsets, refSize, topObject.toInt(), 0, limits)
@@ -148,7 +138,6 @@ internal object KotlinBplistCodec {
             require(intBytes <= 8) { "bplist: count wider than 8 bytes" }
             val count = readBigEndianLong(bytes, position.toLong(), intBytes)
             position += intBytes
-            // A count is a length of what follows it, so it cannot exceed the data that is left.
             require(count in 0..(bytes.size - position).toLong()) { "bplist: count larger than the data" }
             return count.toInt()
         }
@@ -173,7 +162,6 @@ internal object KotlinBplistCodec {
                     else -> throw IllegalArgumentException("bplist: unsupported real size $size")
                 }
             }
-            // Date: 8-byte real, seconds since 2001-01-01 UTC.
             0x3 -> java.util.Date(
                 Math.round((Double.fromBits(readBigEndianLong(bytes, position.toLong(), 8)) + APPLE_EPOCH_SECONDS) * 1000),
             )
@@ -182,7 +170,6 @@ internal object KotlinBplistCodec {
                 charge(limits, count.toLong())
                 bytes.copyOfRange(position, position + count)
             }
-            // UID (keyed archives): its integer value.
             0x8 -> {
                 require(nibble <= 7) { "bplist: uid wider than 8 bytes" }
                 readBigEndianLong(bytes, position.toLong(), nibble + 1)
@@ -201,7 +188,6 @@ internal object KotlinBplistCodec {
             0xa, 0xc -> {
                 val count = readCount()
                 require(count.toLong() * refSize <= bytes.size - position) { "bplist: array larger than the data" }
-                // Not `count`: a plist that refers to itself would allocate that much at every level before the depth limit.
                 val array = ArrayList<Any?>(minOf(count, INITIAL_CAPACITY))
                 for (i in 0 until count) {
                     val reference = readReference(bytes, position + i.toLong() * refSize, refSize)
@@ -309,9 +295,7 @@ internal object KotlinBplistCodec {
         return reference.toInt()
     }
 
-    /** Payload that is copied on every read of an object costs as much of the budget as it is long. */
     private fun charge(limits: Limits, size: Long) {
-        // A short string costs one read like any object. Equal keys are stored once, so dictionaries read them often.
         if (size <= SMALL_PAYLOAD_BYTES) return
         limits.payload -= size
         require(limits.payload >= 0) { "bplist: shared data is read more often than its size allows" }
@@ -335,15 +319,11 @@ internal object KotlinBplistCodec {
 
     private const val APPLE_EPOCH_SECONDS = 978_307_200.0
 
-    // Real CarPlay messages nest a few levels. A plist that refers to itself would otherwise recurse until the stack ends.
     private const val MAX_DEPTH = 32
-    // Also bounds cyclic application graphs before entering the native encoder's stack.
     private const val MAX_ENCODE_DEPTH = 128
     private const val WORK_PER_BYTE = 4L
     private const val WORK_BASE = 1024L
-    // Real messages hold a few hundred objects; each read costs about 30 bytes of the result.
     private const val MAX_READS = 100_000L
-    // The largest real payload is a 512 KB picture that is read once.
     private const val MAX_PAYLOAD_BYTES = 4L * 1024 * 1024
     private const val SMALL_PAYLOAD_BYTES = 64L
     private const val INITIAL_CAPACITY = 64

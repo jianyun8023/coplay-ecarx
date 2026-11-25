@@ -54,7 +54,6 @@ class NtpTimingTest {
             val response = answer(request, skews[(index / 2) % skews.size], rtt)
             original.sample(response, now + rtt)
             clock.sample(response, now + rtt)
-            // A replay has consumed its pending timestamp even when RTT was rejected.
             original.sample(response, now + rtt)
             clock.sample(response, now + rtt)
             assertEquals("sample=$index", original.synced(now + rtt), clock.synced(now + rtt))

@@ -1,6 +1,5 @@
 package run.jianyun.coplay.hud
 
-/** Only the facade owns a handle; all calls, including destroy, run under its monitor. */
 internal object NativeRouteGuidance {
     @JvmStatic external fun create(staleNs: Long, emptyNs: Long, keepAcrossNoRoute: Boolean): Long
     @JvmStatic external fun accept(handle: Long, messageId: Int, payload: ByteArray,

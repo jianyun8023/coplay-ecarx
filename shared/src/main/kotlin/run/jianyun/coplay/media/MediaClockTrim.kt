@@ -3,7 +3,6 @@ package run.jianyun.coplay.media
 import run.jianyun.coplay.airplay.NativeMedia
 import java.io.Closeable
 
-/** Worker-owned native clock controller; the calibrated Kotlin oracle lives only in test sources. */
 internal class MediaClockTrim(sampleRate: Int, targetFrames: Long, integral: Double = learnedTrim,
     measuresTarget: Boolean = false) : Closeable {
     private var handle = run {

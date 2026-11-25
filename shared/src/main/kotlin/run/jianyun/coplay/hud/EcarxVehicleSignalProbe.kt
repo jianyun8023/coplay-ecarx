@@ -8,13 +8,6 @@ import android.os.IBinder
 import android.os.Looper
 import java.lang.reflect.InvocationTargetException
 
-/**
- * Observes the ECARX usage mode and doors. Diagnostics keep the raw OEM value while consumers
- * receive a typed reading, including null when a signal becomes unavailable.
- *
- * Property ids and value types come from the head unit's `GeelyVehicleProperty` and from the apps
- * that already read them on this car (HY reads the driver door, dudu reads all doors).
- */
 class EcarxVehicleSignalProbe(
     context: Context,
     private val diagnostic: (String) -> Unit,
@@ -35,7 +28,6 @@ class EcarxVehicleSignalProbe(
     private val main = Handler(Looper.getMainLooper())
     private var release: (() -> Unit)? = null
 
-    /** Returns false when the car service cannot be reached; the reason is logged. */
     fun start(): Boolean {
         stop()
         return runCatching { connect() }.getOrElse {

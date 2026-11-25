@@ -226,7 +226,6 @@ class CoPlayLargeControlsTest {
             assertTrue(info.isCheckable)
             assertFalse(info.isChecked)
             assertTrue(info.contentDescription.startsWith("Keep the car's wireless connection available"))
-            // Both hit positions are dispatched through the same row, not to nested tap handlers.
             touch(row, (switch.left + switch.right) / 2f, row.height / 2f)
             assertEquals(listOf(true), changed)
             assertTrue(row.createAccessibilityNodeInfo().isChecked)

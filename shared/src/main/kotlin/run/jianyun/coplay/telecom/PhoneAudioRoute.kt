@@ -9,38 +9,25 @@ import java.util.concurrent.TimeUnit
 
 /** Why CoPlay wants the car in its phone audio state. */
 enum class PhoneAudioReason {
-    /** A call on the iPhone is ringing, dialing or connected over CarPlay. */
     CARPLAY_CALL,
 
-    /** Another app on the head unit holds a voice-over-IP call. */
     VOIP_APP,
 }
 
-/** Starts and ends the Telecom call that puts the car's audio into its phone state. */
 internal interface PhoneAudioBackend {
-    /** Blocks until the call is active; false when Telecom refused it. */
     fun start(): Boolean
 
     fun stop()
 
-    /** False once the system has ended the call on its own. */
     fun isActive(): Boolean
 }
 
 internal interface RouteScheduler {
     fun execute(block: () -> Unit)
 
-    /** Runs [block] after [delayMillis]; the returned function cancels it. */
     fun schedule(delayMillis: Long, block: () -> Unit): () -> Unit
 }
 
-/**
- * Holds one Telecom call open while any enabled reason wants the car's phone audio state, and ends it
- * shortly after the last reason goes away. All backend work runs in order on the scheduler.
- *
- * A refused call is not retried at once: [carPlayCallsUseCarAudio] turns false for [failureBackoffMillis], so
- * calls in that window fall back to CoPlay's own echo canceller instead of having neither.
- */
 internal class PhoneAudioRouteController(
     private val backend: PhoneAudioBackend,
     private val scheduler: RouteScheduler,
@@ -51,8 +38,8 @@ internal class PhoneAudioRouteController(
 ) {
     private val lock = Any()
     private val wanted = mutableSetOf<PhoneAudioReason>()
-    private var held = false // scheduler thread
-    private var cancelRelease: (() -> Unit)? = null // scheduler thread
+    private var held = false
+    private var cancelRelease: (() -> Unit)? = null
     @Volatile private var failedAt = NEVER
 
     fun setWanted(reason: PhoneAudioReason, value: Boolean) {
@@ -60,10 +47,8 @@ internal class PhoneAudioRouteController(
         evaluate()
     }
 
-    /** A setting changed: start or end the call to match. */
     fun settingsChanged() = evaluate()
 
-    /** True while the CarPlay call's echo is left to the car, so CoPlay's own canceller must stay out of it. */
     fun carPlayCallsUseCarAudio(): Boolean = enabled(PhoneAudioReason.CARPLAY_CALL) && !failedRecently()
 
     private fun failedRecently(): Boolean = failedAt != NEVER && now() - failedAt < failureBackoffMillis
@@ -103,21 +88,11 @@ internal class PhoneAudioRouteController(
         private const val TAG = "CoPlay-PhoneAudio"
         private const val NEVER = Long.MIN_VALUE
 
-        /** Bridges the gap between two calls, or a call and call waiting, without leaving and re-entering the state. */
         const val RELEASE_DELAY_MILLIS = 2_000L
         const val FAILURE_BACKOFF_MILLIS = 5 * 60_000L
     }
 }
 
-/**
- * Puts the car's audio into its phone state by holding a self-managed Telecom call.
- *
- * On one head unit, Telecom tells the car's audio layer about any call, and the voice processing
- * the car applies to a phone call, echo cancellation included, only runs in that state. A third-party call
- * played as media never reaches it, so the far end hears its own voice back. Any app may register a
- * self-managed call (the normal permission MANAGE_OWN_CALLS), so CoPlay holds one for as long as a call
- * needs the car's audio. Both uses are off by default, see [PhoneAudioRouteSettings].
- */
 object PhoneAudioRoute {
     private const val TAG = "CoPlay-PhoneAudio"
 
@@ -125,10 +100,9 @@ object PhoneAudioRoute {
         Executors.newSingleThreadScheduledExecutor { Thread(it, "coplay-phone-audio").apply { isDaemon = true } }
     }
     @Volatile private var controller: PhoneAudioRouteController? = null
-    private var watcher: VoipCallWatcher? = null // guarded by this
+    private var watcher: VoipCallWatcher? = null
     @Volatile private var carPlayCallActive = false
 
-    /** Safe to call often; the first call sets everything up and later ones re-read the settings. */
     @Synchronized
     fun attach(context: Context) {
         val app = context.applicationContext
@@ -155,30 +129,22 @@ object PhoneAudioRoute {
         syncWatcher(app)
     }
 
-    /** The iPhone has a call (any phase), or none any more. */
     fun carPlayCall(active: Boolean) {
         carPlayCallActive = active
         controller?.setWanted(PhoneAudioReason.CARPLAY_CALL, active)
     }
 
-    /** Whether a call on another app currently wants the car's phone audio. */
     internal fun voipApp(active: Boolean) {
         controller?.setWanted(PhoneAudioReason.VOIP_APP, active)
     }
 
-    /** One of the two settings changed. */
     fun settingsChanged(context: Context) {
         attach(context)
         controller?.settingsChanged()
     }
 
-    /**
-     * True when the car's phone audio state handles the CarPlay call's echo, so CoPlay must not also
-     * run its own canceller or the platform effects on the call microphone.
-     */
     fun carPlayCallsUseCarAudio(): Boolean = controller?.carPlayCallsUseCarAudio() == true
 
-    /** CoPlay's own call microphone shows up in the recording list; it is not another app's call. */
     internal fun ownCarPlayCallActive(): Boolean = carPlayCallActive
 
     private fun enabledFor(context: Context, reason: PhoneAudioReason): Boolean = when (reason) {
@@ -188,7 +154,6 @@ object PhoneAudioRoute {
 
     @Synchronized
     private fun syncWatcher(context: Context) {
-        // The recording and playback callbacks the watcher relies on arrive with Android 8.
         val wantWatcher = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && PhoneAudioRouteSettings.voipApps(context)
         if (wantWatcher && watcher == null) {
             watcher = VoipCallWatcher(context) { active -> voipApp(active) }.also { it.start() }

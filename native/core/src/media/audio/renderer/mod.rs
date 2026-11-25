@@ -1,4 +1,3 @@
-//! Downlink codec dispatch, PCM storage and processing. The output worker owns this state.
 use crate::media::audio::pcm::{self, VoiceFilter, DEFAULT_CUTOFF_HZ};
 use libopus_sys::{opus_decode, opus_decoder_create, opus_decoder_destroy, OpusDecoder, OPUS_OK};
 
@@ -36,9 +35,6 @@ impl InputPump {
             _ => InputAction::Done,
         }
     }
-    /// Report the result of the current action; completion is terminal. A result that does not
-    /// answer the pending action is ignored so the caller cannot skip a stage by sending a
-    /// different result type.
     pub fn advance(&mut self, result: InputResult) {
         use crate::media::video::flow::InputEvent;
         let event = match (self.action(), result) {
@@ -197,7 +193,6 @@ impl Renderer {
             _ => None,
         }
     }
-    /// Return an owned decision so no renderer borrow crosses a synchronous host callback.
     pub fn feed_plan(&self, size: i32, sample: i32) -> FeedPlan {
         let length = size.saturating_sub(12).max(0);
         let decoder = match self.backend {
@@ -234,13 +229,9 @@ impl Renderer {
         }
         audible
     }
-    /// Borrow the reusable PCM storage. End this borrow before a synchronous host callback;
-    /// any raw view made by the platform must not outlive that callback or overlap another borrow.
     pub fn pcm(&mut self) -> &mut [u8] {
         &mut self.pcm
     }
-    /// Resize the existing PCM allocation for an SDK copy; the caller releases the SDK buffer
-    /// before emitting PCM, and must end this borrow before invoking a reentrant host callback.
     pub fn output_buffer(&mut self, size: usize) -> &mut [u8] {
         self.pcm.resize(size, 0);
         &mut self.pcm

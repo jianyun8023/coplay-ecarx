@@ -3,7 +3,6 @@ package run.jianyun.coplay.airplay
 import java.util.Random
 import org.junit.Assert.*
 
-/** The old engine's resource-transition fields, without any native phase/token encoding. */
 private class KotlinBufferedEngine {
     class Transition(val hasCandidate: Boolean, var cancelled: Boolean = false)
     var transition: Transition? = null
@@ -52,7 +51,6 @@ internal object BufferedEngineContract {
         repeat(40) {
             val core = BufferedEngineCore()
             val old = KotlinBufferedEngine()
-            // Eligibility is session-scoped and lasts for this engine; it is never restored on cancel.
             val actualEligibility = mutableMapOf<Int, Long>()
             val retiredSessions = mutableSetOf<Int>()
             repeat(250) {
@@ -111,7 +109,6 @@ internal object BufferedEngineContract {
                 }
                 assertEquals(old.finishSetup(normal, hasRetiring, cleanup, true, false, false),
                     core.finishSetup(normal, hasRetiring, cleanup, true, false, core.initialEligibility))
-                // A declined retired-session request still frees a completed retirement-only barrier.
                 assertEquals(old.check(false, true, hasRetiring, cleanup), core.check(false, oldEligibility, hasRetiring, cleanup))
                 assertEquals(old.check(false, false, hasRetiring, cleanup), core.check(false, core.initialEligibility, hasRetiring, cleanup))
             }
@@ -125,7 +122,6 @@ internal object BufferedEngineContract {
         assertFalse(first.check(false, retiredInFirst, false, false).accepted)
         assertTrue(second.check(false, second.initialEligibility, false, false).accepted)
         assertTrue(second.begin(false, second.initialEligibility, false, false, false, false).accepted)
-        // A stale finish and a completed previous stream cannot clear another installing transition.
         assertEquals(BufferedEngineCore.Barrier.UNCHANGED,
             second.finishSetup(true, true, true, false, false, second.initialEligibility).barrier)
         assertFalse(second.check(false, second.initialEligibility, true, true).accepted)

@@ -1,6 +1,5 @@
 package run.jianyun.coplay.airplay
 
-/** One counter owner with separate buffers for each concurrently accepted TCP connection. */
 internal class DataStreamProtocol(private val mode: Int) : java.io.Closeable {
     private var handle = 0L
     private var closed = false

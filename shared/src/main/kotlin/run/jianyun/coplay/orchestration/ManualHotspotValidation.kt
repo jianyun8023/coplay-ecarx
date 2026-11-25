@@ -1,8 +1,6 @@
 package run.jianyun.coplay.orchestration
 
-/** Rules an existing (car) hotspot must meet before CarPlay can hand its credentials to the iPhone. */
 object ManualHotspotValidation {
-    /** Default when no security mode was selected; a password alone cannot identify WPA3. */
     fun securityFor(passphrase: String): ManualHotspotSecurity =
         if (passphrase.isEmpty()) ManualHotspotSecurity.OPEN else ManualHotspotSecurity.WPA2
 
@@ -21,13 +19,7 @@ object ManualHotspotValidation {
         else -> null
     }
 
-    /**
-     * Some head units broadcast a Chinese hotspot name in a form the iPhone does not find, and CarPlay
-     * stayed on "Getting CarPlay ready" until the hotspot was renamed in English (#303). Only a warning:
-     * other units handle such names.
-     */
     fun nameMayNotReachIphone(ssid: String): Boolean = ssid.any { it.code > 0x7e }
 
-    /** English diagnostic text retained for non-UI callers. */
     fun validate(ssid: String, passphrase: String): String? = error(ssid, passphrase)?.message
 }

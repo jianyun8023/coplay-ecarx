@@ -8,7 +8,6 @@ import android.os.Process
 import android.os.UserManager
 import android.os.SystemClock
 
-/** Only the latest boot's checkpoints and launch result; no Intent extras or device identifiers. */
 internal object StartupDiagnosticSnapshot {
     private const val PREFS = PreferenceFiles.DIAGNOSTICS
     private data class LockedBoot(
@@ -28,21 +27,15 @@ internal object StartupDiagnosticSnapshot {
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /**
-     * Whether credential-encrypted storage was already usable at this broadcast. A head unit without
-     * a lock-screen credential may unlock long before BOOT_COMPLETED; then CarPlay could start here.
-     */
     private fun userUnlocked(context: Context): String = runCatching {
         context.getSystemService(UserManager::class.java)?.isUserUnlocked?.toString()
     }.getOrNull() ?: "unknown"
 
-    /** STATE_OFF=10 … STATE_ON=12; read-only, never enables the radio. */
     private fun bluetoothState(): Int = runCatching {
         @Suppress("DEPRECATION")
         BluetoothAdapter.getDefaultAdapter()?.state
     }.getOrNull() ?: -1
 
-    /** The locked-boot checkpoint stays in the warmed process until CE storage is available. */
     fun lockedBootReceived(context: Context, launchEnabled: Boolean) {
         pendingLockedBoot = LockedBoot(
             System.currentTimeMillis(), SystemClock.elapsedRealtime(), Process.myPid(),

@@ -1,5 +1,3 @@
-//! Java owns USB effects and monitors. No native borrow spans an application callback or USB I/O.
-//! Integer/array ABI and the opaque Java terminal queue are encoded only at this boundary.
 use carplay_core::transport::usbmux::{
     control,
     framer::{Framer, Read},
@@ -32,7 +30,6 @@ fn decode_control(command: jint) -> TcpControl {
     }
 }
 fn encode_event(event: TcpEvent) -> jint {
-    // Low nibble: ACK/connect/data/FIN/reset; upper bits: notify (16), remove (32).
     match event {
         TcpEvent::None => 0,
         TcpEvent::AcknowledgeConnect => 1,
@@ -79,7 +76,6 @@ unsafe fn throw(env: *mut JNIEnv, class: &CStr, message: &str) {
     if (f.ExceptionCheck.unwrap())(env) != 0 || class.is_null() {
         return;
     }
-    // These protocol/validation messages are controlled ASCII, not peer strings.
     let message = CString::new(message).unwrap();
     (f.ThrowNew.unwrap())(env, class, message.as_ptr());
 }

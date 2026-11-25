@@ -1,5 +1,3 @@
-//! Vendor-neutral iAP2 route owner. Android supplies monotonic/wall clocks and session liveness.
-
 use crate::protocols::iap2_body::parse_parameter_list;
 use std::collections::HashMap;
 
@@ -17,7 +15,6 @@ pub enum LaneUpdate {
     Lanes { index: i32, lanes: Vec<Lane> },
 }
 
-/// Empty input alone clears the lanes; malformed nested/duplicate known fields reject the update.
 pub fn lane_update(payload: &[u8]) -> Option<LaneUpdate> {
     if payload.is_empty() {
         return Some(LaneUpdate::Clear);
@@ -98,7 +95,6 @@ pub struct Guidance<'a> {
     pub eta_raw: Option<i64>,
 }
 
-/// Read-only route facts; mutating a snapshot cannot change the route owner.
 #[derive(Debug, PartialEq, Eq)]
 pub struct RouteSnapshot<'a> {
     pub index: i32,
@@ -436,7 +432,6 @@ impl RouteGuidance {
     }
 }
 
-// Called only after the owning boundary validates all TLV lengths, before any state changes.
 fn tlvs(data: &[u8]) -> impl Iterator<Item = (u16, &[u8])> {
     let mut offset = 0;
     std::iter::from_fn(move || {
@@ -780,7 +775,6 @@ mod tests {
 
     #[test]
     fn android_utf8_replacement_nul_and_whitespace_are_preserved() {
-        // Android rejects each encoded-surrogate byte; desktop JDKs may merge the sequence.
         assert_eq!(utf8(b"a\xed\xa0\x80b"), "a\u{fffd}\u{fffd}\u{fffd}b");
         assert_eq!(utf8(b"a\xed\xa0b"), "a\u{fffd}\u{fffd}b");
         assert_eq!(utf8(b"a\xed\xa0"), "a\u{fffd}\u{fffd}");

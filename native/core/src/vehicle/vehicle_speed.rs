@@ -1,5 +1,3 @@
-//! Apple `$PASCD` layout and speed batches. The platform supplies Formatter output.
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Gear {
     Park,
@@ -44,15 +42,12 @@ pub struct SpeedSample {
     pub meters_per_second: f64,
 }
 
-/// Owned value for one gear segment. `None` is unknown gear; an empty sample list is known gear.
-/// This is the state itself, restored from platform storage without a second owner or registry.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpeedSnapshot {
     pub gear: Gear,
     pub samples: Vec<SpeedSample>,
 }
 
-/// A gear transition discards the previous segment: PASCD has one gear for its entire batch.
 pub fn speed_gear(state: Option<SpeedSnapshot>, gear: Option<Gear>) -> Option<SpeedSnapshot> {
     let gear = gear?;
     match state {
@@ -77,8 +72,6 @@ pub fn speed_sample(state: Option<SpeedSnapshot>, sample: SpeedSample) -> Option
         state.samples.clear();
         return Some(state);
     }
-    // Keep a bounded latest batch if the control consumer stalls. 512 worst-width timestamp /
-    // speed pairs still fit well below an iAP2 parameter's 65,531-byte payload budget.
     if state.samples.len() >= 512 {
         state.samples.remove(0);
     }

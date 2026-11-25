@@ -23,7 +23,6 @@ import run.jianyun.coplay.R
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import kotlin.math.roundToInt
 
-/** Static cockpit artwork and the finishes used by its native controls. */
 internal object CoPlayArtwork {
     fun headerPanorama(context: Context, palette: CoPlayPalette): Drawable =
         context.getDrawable(if (palette.systemBarIconsAreDark) R.drawable.art_home_scenic_light else R.drawable.art_home_scenic_dark)!!
@@ -44,7 +43,6 @@ internal object CoPlayArtwork {
         return material(context, palette, face, CoPlayTokens.Radius.card, grain = true)
     }
 
-    /** Kit v2 settings rows: subtle raised fill, clear selected border, no nested card shadow. */
     fun settingsRowSurface(context: Context, palette: CoPlayPalette, selected: Boolean = false): Drawable {
         val radius = CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP
         val face = CoPlaySurfaceViews.panelTileDrawable(context, palette, radius).apply {
@@ -57,7 +55,6 @@ internal object CoPlayArtwork {
             CoPlaySurfaceViews.surfaceDrawable(context, palette.primaryText, null, radius))
     }
 
-    /** The tappable tile used inside the Home vehicle card and cockpit pickers. */
     fun tileSurface(context: Context, palette: CoPlayPalette, selected: Boolean = false): Drawable {
         val radius = CoPlayTokens.Radius.tile
         val face = CoPlaySurfaceViews.panelTileDrawable(context, palette, radius)
@@ -69,7 +66,6 @@ internal object CoPlayArtwork {
             CoPlaySurfaceViews.surfaceDrawable(context, palette.primaryText, null, radius))
     }
 
-    /** Baked contact shadow, tiled grain and a narrow top reflection. No per-frame blur or mask. */
     fun material(
         context: Context,
         palette: CoPlayPalette,
@@ -82,7 +78,6 @@ internal object CoPlayArtwork {
         val light = palette.systemBarIconsAreDark
         val shadow = context.getDrawable(if (circular) R.drawable.art_home_round_shadow else R.drawable.art_home_soft_shadow)!!.mutate()
         val shadowColor = if (accentShadow) palette.accent else palette.shadow
-        // RippleDrawable changes its children's alpha during a press. Keep the contact strength in the tint.
         shadow.setTint(ColorUtils.setAlphaComponent(shadowColor, if (accentShadow) 74 else if (light) 83 else 100))
         val layers = mutableListOf(shadow, face)
         val radius = CoPlayTokens.dpf(context, radiusDp.toFloat())
@@ -145,7 +140,6 @@ internal object CoPlayArtwork {
             override fun getMinimumWidth() = 0
             override fun getMinimumHeight() = 0
 
-            // Reserve the upper right of the introduction. The action buttons are siblings below it.
             override fun onBoundsChange(bounds: Rect) {
                 super.onBoundsChange(bounds)
                 val scale = minOf(

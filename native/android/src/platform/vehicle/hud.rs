@@ -1,4 +1,3 @@
-//! Java handles, arrays and UTF-16 publication snapshots. State and policy remain in the HUD owner.
 use carplay_core::vehicle::hud::{Guidance, Hud, Lane, LanePlan, MapIntent, Refresh};
 use jni_sys::{
     jboolean, jclass, jint, jintArray, jlong, jlongArray, jobjectArray, jstring, JNIEnv,

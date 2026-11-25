@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
-//! RTSP text framing for the AirPlay control channel.
-
 #[cfg(test)]
 mod tests;
 
@@ -163,8 +161,6 @@ impl Input {
         Ok(())
     }
 
-    /// Borrow complete requests and consume their plaintext only after materialization succeeds.
-    /// Returning `None` retains the entire batch for retry; parse failures also retain input.
     pub fn deliver<T>(
         &mut self,
         materialize: impl FnOnce(&[Request<'_>]) -> Option<T>,

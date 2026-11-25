@@ -4,7 +4,6 @@ import java.io.IOException
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real host JNI calls: each rejected input is followed by a successful call in the same JVM. */
 class LockdownJniInputTest {
     @Test fun emptyShortExtraAndUnknownTreeMetadataThrowWithoutAborting() {
         for (meta in listOf(
@@ -167,7 +166,6 @@ class LockdownJniInputTest {
     }
 
     @Test fun jniArrayAccessExceptionIsPreservedSeparatelyFromCopiedVectorValidation() {
-        // This existing entry fails inside GetObjectArrayElement, before any Rust Vec exists.
         assertThrows(ArrayIndexOutOfBoundsException::class.java) {
             NativeLockdown.pairWait(emptyArray(), false, 0)
         }

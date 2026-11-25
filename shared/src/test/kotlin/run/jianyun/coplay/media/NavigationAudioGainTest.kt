@@ -39,13 +39,11 @@ class NavigationAudioGainTest {
         val untouched = pcm16(32767, -32768, 1234)
         KotlinNavigationAudioGain.scalePcm16(untouched, 0, untouched.size, 0)
         assertArrayEquals(pcm16(32767, -32768, 1234), untouched)
-        // Only the given range, and never half a sample.
         val part = pcm16(20000, 20000, 20000) + byteArrayOf(0x7f)
         KotlinNavigationAudioGain.scalePcm16(part, 2, 3, -6)
         assertArrayEquals(pcm16(20000, 10024, 20000) + byteArrayOf(0x7f), part)
     }
 
-    // #719: on one head unit every setVolume on the guidance track succeeded and the guidance stayed as loud.
     @Test fun navigationGuidanceIsScaledAsWrittenAndNeverThroughTheTrack() {
         val sink = AndroidMediaSink(navigationAttenuationDb = -12)
         val format = AudioFormat(AudioCodecKind.LPCM, 48_000, 1, 96, "default")
@@ -64,7 +62,6 @@ class NavigationAudioGainTest {
             val pcm = pcm16(10000, -10000)
             native.write(pcm)
             assertArrayEquals(pcm16(2512, -2512), pcm)
-            // A change applies to the next PCM written, on the audio worker.
             sink.setNavigationAttenuationDb(0)
             val next = pcm16(10000, -10000)
             native.write(next)
@@ -143,7 +140,6 @@ class NavigationAudioGainTest {
                 sink.setNavigationAttenuationDb(-8)
                 sink.setNavigationAttenuationDb(-15)
             }
-            // A synchronized setter would wait for the held monitor and fail here.
             updated.get(1, TimeUnit.SECONDS)
             val gain = renderer.javaClass.getDeclaredField("navigationAttenuationDb")
                 .apply { isAccessible = true }.getInt(renderer)

@@ -9,7 +9,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Every touch report is a POST /command; its TRACE text is a hex dump that nobody may want. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class AirPlayTouchTraceCostTest {

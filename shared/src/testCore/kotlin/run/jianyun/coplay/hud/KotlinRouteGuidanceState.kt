@@ -2,19 +2,12 @@
 
 package run.jianyun.coplay.hud
 
-/** Used only when libcarplay_media cannot load. */
 internal class KotlinRouteGuidanceState(
     private val nanoTime: () -> Long = System::nanoTime,
     private val wallClockSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
     private val staleRouteNs: Long = STALE_ROUTE_NS,
     private val emptyListHideNs: Long = EMPTY_LIST_HIDE_NS,
-    /**
-     * The dashboard overlay keeps the last instruction across a wireless session drop: the iPhone
-     * often sends NoRouteSet (0) while the tunnel is tearing down, which is not a real arrival.
-     * Arrived (2) still ends the route. The overlay's own stale window retires a truly ended one.
-     */
     private val keepAcrossNoRoute: Boolean = false,
-    /** ECARX retains a quiet route only while its output owner confirms the current live session. */
     private val liveSession: () -> Boolean = { false },
 ) {
     private data class Maneuver(val type: Int, val drivingSide: Int, val afterRoad: String)
@@ -66,7 +59,6 @@ internal class KotlinRouteGuidanceState(
         }
     }
 
-    /** Next maneuver as Apple sent it, or null when there is no live guidance. */
     fun current(): AppleManeuver? {
         val maneuver = activeManeuver() ?: return null
         return AppleManeuver(
@@ -75,7 +67,6 @@ internal class KotlinRouteGuidanceState(
         )
     }
 
-    /** The DIM snapshot requires a real next-turn distance; other consumers retain their fallback. */
     fun currentForDim(): AppleManeuver? = if (distanceKnown) current() else null
 
     fun clear(reason: String = "clear"): Boolean {
@@ -100,7 +91,6 @@ internal class KotlinRouteGuidanceState(
         return wasActive
     }
 
-    /** No road names or payloads; sampled only at guidance transitions and report export. */
     fun diagnosticState(): String {
         val now = nanoTime()
         val routeAge = lastRouteUpdateNs?.let { now - it }
@@ -127,12 +117,9 @@ internal class KotlinRouteGuidanceState(
         return maneuvers[activeIndex]
     }
 
-    // The road the driver turns onto is what the next instruction is about; fall back to the current one.
     private fun roadFor(maneuver: Maneuver): String = maneuver.afterRoad.ifEmpty { currentRoad }
 
     private fun parseRouteUpdate(data: ByteArray): RouteGuidanceChange {
-        // A teardown NoRouteSet is not fresh guidance. Do not let repeated teardown frames
-        // extend the retained instruction's lifetime or replace its road/arrival metadata.
         if (keepAcrossNoRoute) {
             var noRoute = false
             forEachTlv(data) { type, value, valueLength ->
@@ -152,8 +139,6 @@ internal class KotlinRouteGuidanceState(
                 type == 0x01 && valueLength >= 1 -> state = data[value].toInt() and 0xff
                 type == 0x03 -> currentRoad = utf8(data, value, valueLength)
                 type == 0x04 -> destinationName = utf8(data, value, valueLength).takeUnless { it == "未知位置" }.orEmpty()
-                // 0x05 can be an arrival epoch or seconds remaining. Anchor an arrival time once;
-                // widgets use the timestamp and the DIM output derives a countdown from it.
                 type == 0x05 && valueLength >= 8 -> {
                     etaPresent = true
                     val raw = u64(data, value).takeIf { it > 0 }
@@ -179,7 +164,6 @@ internal class KotlinRouteGuidanceState(
             }
         }
 
-        // Anchor duration-only updates once so keepalives do not move the arrival time forward.
         if (remainingPresent && (!etaPresent || arrivalEpochSeconds == null)) {
             arrivalEpochSeconds = remainingSeconds?.let { wallClockSeconds() + it }
         }
@@ -192,14 +176,9 @@ internal class KotlinRouteGuidanceState(
         diagnosticInput = "state=${state ?: "absent"} next=${distance ?: "absent"} " +
             "list=${if (!listPresent) "absent" else firstManeuver?.toString() ?: "empty"}"
 
-        // Only NoRouteSet (0) and Arrived (2) end the route. A wireless handoff often sends
-        // NoRouteSet while the session is still coming back — keep the overlay instruction then.
         if (state == 0 || state == 2) {
             return if (clear(if (state == 0) "no-route" else "arrivedCandidate")) RouteGuidanceChange.CLEAR else RouteGuidanceChange.NONE
         }
-        // The iPhone briefly sends an empty current list every few seconds and while rerouting. Keep the last
-        // maneuver (and the cached 0x5202 details, which are never resent) and hide it only if the list stays
-        // empty; the outputs' 1 s tick clears themselves once current() turns null.
         if (listPresent && firstManeuver == null) {
             if (emptyListSinceNs == null) emptyListSinceNs = nanoTime()
             return RouteGuidanceChange.NONE
@@ -267,7 +246,6 @@ internal class KotlinRouteGuidanceState(
 
     private fun u64(data: ByteArray, offset: Int): Long = (u32(data, offset) shl 32) or u32(data, offset + 4)
 
-    // iAP2 utf8 parameters are NUL-terminated.
     private fun utf8(data: ByteArray, offset: Int, length: Int): String {
         var end = offset
         while (end < offset + length && data[end] != 0.toByte()) end++
@@ -280,7 +258,6 @@ internal class KotlinRouteGuidanceState(
         private const val TLV_HEADER_BYTES = 4
         private const val STALE_ROUTE_NS = 30_000_000_000L
         private const val EMPTY_LIST_HIDE_NS = 3_000_000_000L
-        /** 2001-09-09. Anything below this in the ETA field is a duration, not a timestamp. */
         private const val EPOCH_FLOOR_SECONDS = 1_000_000_000L
     }
 }

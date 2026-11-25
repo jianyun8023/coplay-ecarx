@@ -63,7 +63,7 @@ class CarPlayVpnReleaseTest {
                 assertNull(ReflectionHelpers.getField<Any?>(service, "bridge"))
                 assertNull(ReflectionHelpers.getField<Any?>(service, "tun"))
                 calls += "media-enter"
-                service.detachWireless(oldOwner) // Reentrant close must be a no-op.
+                service.detachWireless(oldOwner)
                 entered.countDown()
                 check(release.await(5, TimeUnit.SECONDS))
                 calls += "media-return"

@@ -34,7 +34,7 @@ class MediaCenterProbeTest {
             `when`(pm.getPackageInfo("actual.coplay", PackageManager.GET_PERMISSIONS)).thenReturn(PackageInfo().apply {
                 requestedPermissions = arrayOf(MediaCenterProbe.PERMISSION)
             })
-            @Suppress("DEPRECATION") // Match the permission definition read on the API 28 head unit.
+            @Suppress("DEPRECATION")
             `when`(pm.getPermissionInfo(MediaCenterProbe.PERMISSION, 0)).thenReturn(PermissionInfo().apply { protectionLevel = 18 })
             `when`(pm.checkPermission(MediaCenterProbe.PERMISSION, "actual.coplay")).thenReturn(PackageManager.PERMISSION_GRANTED)
             `when`(pm.checkSignatures("actual.coplay", "android")).thenReturn(PackageManager.SIGNATURE_MATCH)

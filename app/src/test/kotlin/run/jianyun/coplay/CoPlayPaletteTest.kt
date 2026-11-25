@@ -59,7 +59,6 @@ class CoPlayPaletteTest {
             assertContrastAtLeast(palette.onAccent, palette.accent, 4.5)
             assertContrastAtLeast(palette.warning, palette.background, 4.5)
             assertContrastAtLeast(palette.success, palette.background, 4.5)
-            // The legacy dark danger role is used for graphical/status emphasis, not body text.
             assertContrastAtLeast(palette.danger, palette.background, 3.0)
             assertContrastAtLeast(palette.overlayPrimaryText, palette.overlayBackground, 4.5)
             assertContrastAtLeast(palette.overlaySecondaryText, palette.overlayBackground, 4.5)

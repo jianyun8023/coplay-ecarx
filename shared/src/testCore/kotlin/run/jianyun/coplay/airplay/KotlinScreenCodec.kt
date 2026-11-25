@@ -1,12 +1,6 @@
 package run.jianyun.coplay.airplay
 
-/** Extracts the avcC/hvcC codec-data record from a VideoConfig payload. */
 internal object KotlinScreenCodec {
-    /**
-     * The frame time in a screen header: bytes 8..15, a little-endian NTP 32.32 value, in nanoseconds.
-     * On this head unit with iOS 27 consecutive main-screen frames are exactly 1/60 s apart (1/30 s on the
-     * cluster stream), and skipped frames leave whole multiples.
-     */
     fun senderNanos(header: ByteArray): Long {
         if (header.size < SENDER_TIME_OFFSET + 8) return 0L
         var raw = 0L
@@ -19,12 +13,6 @@ internal object KotlinScreenCodec {
     fun decryptFrame(key: ByteArray, counter: Long, header: ByteArray, body: ByteArray, bodySize: Int = body.size): ByteArray =
         AirPlayCrypto.chachaOpen(key, AirPlayCrypto.nonce64(counter), body, header, length = bodySize)
 
-    /**
-     * Replaces each four-byte NAL length with an Annex B start code in place.
-     *
-     * The payload is left untouched unless every length-prefixed NAL is valid, so malformed
-     * input keeps its original bytes for the normal decoder error path.
-     */
     fun lengthPrefixedToAnnexB(payload: ByteArray): ByteArray {
         if (payload.size < 4 || payload.startsWithStartCode()) return payload
 

@@ -19,7 +19,6 @@ import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
 import org.robolectric.shadow.api.Shadow
 
-/** Real engine/listener/native queue; only close timing and a post-cleanup failure are controlled. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, shadows = [BufferedCloseHooks::class])
 class BufferedEngineOwnershipTest {
@@ -120,7 +119,6 @@ class BufferedEngineOwnershipTest {
             assertNull(engine.onBufferedAudio(next, setup()))
             assertTrue(failed.get())
             assertTrue(stream.outputCleanupComplete)
-            // Even a rejected old-session preflight releases a completed retirement barrier.
             assertNull(engine.onBufferedAudio(old, setup()))
             assertNotNull(engine.onBufferedAudio(next, setup()))
         } finally { clearHooks(); old.close(); next.close() }

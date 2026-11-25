@@ -1,6 +1,5 @@
 package run.jianyun.coplay.transport
 
-/** An iAP2 link packet: 9-byte header (checksum-filled), payload, then the payload checksum. */
 internal fun iap2Packet(
     control: Int,
     sequence: Int,

@@ -30,7 +30,6 @@ class MfiIdentityStoreTest {
 
     private class Identity(val key: ByteArray, val certificate: ByteArray)
 
-    // Fresh self-signed test material for each test. No stored accessory identity.
     private fun identity(): Identity {
         val generator = KeyPairGenerator.getInstance("EC")
         generator.initialize(ECGenParameterSpec("secp256r1"))

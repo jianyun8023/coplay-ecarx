@@ -4,7 +4,6 @@ import run.jianyun.coplay.airplay.NativeMedia
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Production JNI on Android; explicit monotonic times avoid sleeping through the report budget. */
 class NativeMediaHealthDeviceTest {
     @Test fun normalSamplesShareOneMinuteBudgetAcrossTheNativeBoundary() {
         NativeMedia.requireAvailable()
@@ -34,7 +33,6 @@ class NativeMediaHealthDeviceTest {
         assertNull("Repeated errors share the budget", NativeMedia.healthStep(token, previous, 1, 1_200, audio))
         val closing = checkNotNull(NativeMedia.healthStep(token, null, 3, 1_300, null))
         assertTrue(closing, closing.contains("pendingWorkers=2 closing=true final=false"))
-        // These callbacks arrive after sink close; the last worker must still publish its totals.
         assertNull(NativeMedia.healthStep(token, previous, 1, 1_400,
             longArrayOf(2, 0, 3, 0, 0, 0, 2, 1, 20, 1)))
         val final = checkNotNull(NativeMedia.healthStep(token, null, 2, 1_500, longArrayOf(5, 4, 0, 0, 0, 1)))

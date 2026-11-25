@@ -30,7 +30,7 @@ class CarPlayBlackCornerOverlayTest {
         assertFalse(overlay.isClickable)
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
             Canvas(bitmap).apply {
-                drawColor(Color.MAGENTA) // Simulates the exposed vehicle wallpaper.
+                drawColor(Color.MAGENTA)
                 overlay.draw(this)
             }
         }
@@ -39,13 +39,13 @@ class CarPlayBlackCornerOverlayTest {
     @Test fun blackCornersCoverWallpaperButNotCarPlayContentOrLetterbox() {
         val image = draw(24, RectF(20f, 10f, 180f, 90f))
         try {
-            assertEquals(Color.MAGENTA, image.getPixel(0, 0)) // outside the picture is unchanged
+            assertEquals(Color.MAGENTA, image.getPixel(0, 0))
             assertEquals(Color.BLACK, image.getPixel(20, 10))
             assertEquals(Color.BLACK, image.getPixel(179, 10))
             assertEquals(Color.BLACK, image.getPixel(20, 89))
             assertEquals(Color.BLACK, image.getPixel(179, 89))
-            assertEquals(Color.MAGENTA, image.getPixel(100, 50)) // picture center is not blacked out
-            assertEquals(Color.MAGENTA, image.getPixel(100, 10)) // straight top edge is unchanged
+            assertEquals(Color.MAGENTA, image.getPixel(100, 50))
+            assertEquals(Color.MAGENTA, image.getPixel(100, 10))
         } finally {
             image.recycle()
         }
@@ -108,7 +108,7 @@ class CarPlayBlackCornerOverlayTest {
         val mask = IphoneCornerMask.decode(syntheticMask(), displayWidth = 400)!!
         assertEquals(8, mask.size)
         val overlay = CarPlayBlackCornerOverlay(context).apply {
-            radiusDp = 48 // visibly different from the native 8px per corner
+            radiusDp = 48
             setContentBounds(RectF(0f, 0f, 200f, 100f))
             layout(0, 0, 200, 100)
             setIphoneMask(mask)
@@ -117,10 +117,9 @@ class CarPlayBlackCornerOverlayTest {
         try {
             Canvas(image).apply { drawColor(Color.MAGENTA); overlay.draw(this) }
             for ((x, y) in listOf(0 to 0, 199 to 0, 0 to 99, 199 to 99)) {
-                // The 8px reference is scaled down to 4px; bilinear sampling blends the edge.
                 assertTrue(Color.blue(image.getPixel(x, y)) < 200)
             }
-            assertEquals(Color.MAGENTA, image.getPixel(12, 0)) // outside native 4px, not 48dp
+            assertEquals(Color.MAGENTA, image.getPixel(12, 0))
             assertEquals(Color.MAGENTA, image.getPixel(100, 50))
             overlay.setIphoneMask(null)
             assertTrue(mask.blackPixels.isRecycled)

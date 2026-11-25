@@ -17,7 +17,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** Host lifecycle contract only; native backlog/overflow policy is covered by Rust and device tests. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class SlowConfigureOverflowTest {

@@ -3,7 +3,6 @@ package run.jianyun.coplay.media
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Independent old algorithms exercise the production JNI facade, rather than a second active core. */
 class VideoTimingContractTest {
     @Test fun recoveryPreservesStartupAcrossResetAndWrappedNanoTimes() {
         val reference = KotlinVideoBacklogRecovery()

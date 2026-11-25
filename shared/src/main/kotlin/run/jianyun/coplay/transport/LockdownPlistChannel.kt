@@ -4,7 +4,6 @@ import java.io.Closeable
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 
-/** The small plist value set needed by Lockdown messages. */
 sealed class LockdownPlistValue {
     data class Dictionary(val entries: Map<String, LockdownPlistValue>) : LockdownPlistValue()
     data class Text(val value: String) : LockdownPlistValue()
@@ -19,7 +18,6 @@ sealed class LockdownPlistValue {
     }
 }
 
-/** Blocking platform stream adapter for the Rust Lockdown protocol owner. */
 class LockdownPlistChannel(
     private val connection: BlockingDuplexByteStream,
     maximumMessageBytes: Int = 1024 * 1024,
@@ -60,7 +58,6 @@ class LockdownPlistChannel(
         dictionary(receiveLocked(maximum, timeoutMillis, checkCancelled))
     }
 
-    /** Workflows supply native typed trees; cancellation still precedes XML encoding. */
     internal fun requestNative(message: Array<Any?>, timeoutMillis: Long, checkCancelled: (() -> Unit)? = null): Array<Any?> =
         synchronized(ioLock) {
             NativeLockdown.validateTimeout(timeoutMillis)
@@ -82,7 +79,6 @@ class LockdownPlistChannel(
 
     override fun close() {
         val close = synchronized(stateLock) { NativeLockdown.channelState(state, 1) != 0L }
-        // Interrupt blocked I/O without taking its monitor; GC state has no destroy/use race.
         if (close) connection.close()
     }
 
@@ -122,5 +118,4 @@ class LockdownPlistChannel(
         NativeLockdown.value(tree) as LockdownPlistValue.Dictionary
 }
 
-/** Only the local human-response framing deadline, never an underlying USB transport timeout. */
 internal class LockdownResponseTimedOut : IOException("Timed out waiting for Lockdown response")

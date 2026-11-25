@@ -529,7 +529,6 @@ open class CarPlayHostActivity : ComponentActivity() {
                 })
             mainHandler.post {
                 if (preparingRequest === request) preparingRequest = null
-                // These checks precede *all* publication, platform registration and UI/persistence effects.
                 if (generation != restartGeneration || isDestroyed || isFinishing || shuttingDown.get() ||
                     menuOpen || handshakeResetInProgress || controller != null ||
                     (CarPlayBackgroundSession.hasSession() && !CarPlayBackgroundSession.isOwner(this))) {
@@ -551,7 +550,6 @@ open class CarPlayHostActivity : ComponentActivity() {
                     setConnectionStage(R.string.connection_start_check_permissions)
                     return@post
                 }
-                // Preparation no longer holds the manual-hotspot gate; re-enter it for assembly/publication.
                 if (StartupHotspot.isRunning()) acceptPreparedSession(factory, ready, generation)
                 else if (!ManualHotspotControl.runIfIdle { acceptPreparedSession(factory, ready, generation) }) {
                     ready.close()
@@ -627,7 +625,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         val saved = CarPlayBackgroundSession.snapshot() ?: return false
         val current = saved.controller
         if (current.isClosed()) { CarPlayBackgroundSession.clear(current); return false }
-        // Cancel only the pending preparation, before attaching the adopted controller's callbacks.
         if (preparingRequest != null) { restartGeneration++; preparingRequest = null }
         controller = current
         sink = saved.sink
@@ -676,8 +673,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         activeScreenStreamTypes.clear()
         noPicture = false
         setConnectionStage(reason)
-        // Retire the old owner's shared effects before invalidating its callbacks.
-        // During teardown the old session identity remains active and shutdown is false.
         endSessionPlayback()
         val generation = ++restartGeneration
         handshakeResetInProgress = true
@@ -726,7 +721,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         val previous = sink
         val log = sessionLog
         startupRetryBudget.disconnected()
-        // Restore the owner's shared effect now; pending auto-play diagnoses shutdown at its gate.
         if (old != null && CarPlayBackgroundSession.isOwner(this, old)) restoreCarBluetooth()
         restartGeneration++
         preparationExecutor.shutdown()
@@ -1317,8 +1311,6 @@ open class CarPlayHostActivity : ComponentActivity() {
             override fun onSessionEnded(session: AirPlaySession) = runOnUiThread {
                 AsyncDiagnosticLog.append(target, "Session ended generation=" + generation)
                 val expected = controllerForListener() ?: return@runOnUiThread
-                // Recheck on the UI queue: another Host may have adopted this same controller.
-                // Session/engine teardown still belongs to the old resource owner, outside this callback.
                 if (generation != restartGeneration || controller !== expected ||
                     !CarPlayBackgroundSession.isOwner(this@CarPlayHostActivity, expected)) return@runOnUiThread
                 if (activeAirPlaySession != null && activeAirPlaySession !== session) return@runOnUiThread

@@ -16,12 +16,10 @@ import org.robolectric.annotation.Config
 @Config(sdk = [33], manifest = Config.NONE)
 class PreparationLayoutTest {
     @Test fun currentHeadUnitFitsWithoutScrolling() {
-        // Attach without onCreate: avoid starting sensors, networking or CarPlay sessions.
         val activity = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
         val method = CarPlayHostActivity::class.java.getDeclaredMethod("buildContentView")
         method.isAccessible = true
         val root = method.invoke(activity) as android.widget.FrameLayout
-        // The viewport is named; a video-only overlay can be inserted before it.
         val viewport = CarPlayHostActivity::class.java.getDeclaredField("connectionPanel")
             .apply { isAccessible = true }.get(activity) as FrameLayout
         val panel = viewport.getChildAt(0) as LinearLayout
@@ -30,7 +28,6 @@ class PreparationLayoutTest {
             val width = 1920
             val height = 1080
             repeat(3) {
-                // This detached view has no ViewRoot to schedule the next traversal.
                 fun invalidateMeasurement(view: View) {
                     view.forceLayout()
                     if (view is android.view.ViewGroup) {

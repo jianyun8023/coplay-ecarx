@@ -1,5 +1,3 @@
-//! One stream's decoder degradation policy; the platform persists snapshots and executes attempts.
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct RoundCapabilities {
     pub fallback_available: bool,

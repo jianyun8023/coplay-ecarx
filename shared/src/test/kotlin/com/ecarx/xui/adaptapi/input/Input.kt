@@ -2,7 +2,6 @@ package com.ecarx.xui.adaptapi.input
 
 import android.content.Context
 
-/** Target-firmware endpoint fixture; never packaged in an APK. */
 class Input {
     var requested = intArrayOf()
     var released = intArrayOf()

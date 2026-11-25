@@ -1,13 +1,7 @@
-//! iAP2 v2 artwork transfer owner; Android retains only opaque GC buffers and the UI callback.
-//! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b iap2-link/lib.rs:
-//! its link emits raw session-12 FileTransfer events. No receiver or golden transcript is copied.
-
 use std::sync::atomic::{AtomicU64, Ordering};
 
 const MAX_PENDING: usize = 4;
 
-/// Identifies one allocation even after `clear`/`restore` reuse a slot, so a stale commit can
-/// never match a later reservation.
 static NEXT_ALLOCATION: AtomicU64 = AtomicU64::new(1);
 
 fn next_token() -> u64 {
@@ -27,7 +21,6 @@ pub struct TransferSnapshot {
     pub pending: Vec<PendingTransfer>,
 }
 
-/// A slot handed out by `accept` but not yet committed by `allocated`.
 struct Reservation {
     slot: usize,
     id: u8,
@@ -37,8 +30,6 @@ struct Reservation {
 pub struct Receiver {
     maximum: usize,
     entries: Vec<PendingTransfer>,
-    /// Slots handed out but not yet committed. They hold no buffer yet, so they stay out of the
-    /// snapshot, but they must not be handed out twice.
     pending: Vec<Reservation>,
 }
 
@@ -55,7 +46,6 @@ pub struct Append {
     pub count: usize,
 }
 
-/// A pending allocation is committed only after the platform buffer exists.
 pub struct Allocation {
     entry: PendingTransfer,
     token: u64,
@@ -103,8 +93,6 @@ impl Receiver {
         self.entries.clear();
         self.pending.clear();
     }
-    /// Commits a reserved slot; an allocation cancelled by `clear`, `restore` or `cancelled` is
-    /// dropped instead of resurrecting a stale transfer.
     pub fn allocated(&mut self, allocation: Allocation) {
         let Allocation { entry, token } = allocation;
         if let Some(index) = self.pending.iter().position(|r| r.token == token) {
@@ -113,8 +101,6 @@ impl Receiver {
         }
     }
 
-    /// Releases a reservation whose platform buffer was never created, without disturbing the
-    /// committed transfers.
     pub fn cancelled(&mut self, allocation: Allocation) {
         let token = allocation.token;
         if let Some(index) = self.pending.iter().position(|r| r.token == token) {
@@ -128,8 +114,6 @@ impl Receiver {
     }
     pub fn accept(&mut self, header: &[u8], length: usize) -> Outcome {
         let mut out = Outcome::default();
-        // `header` may be a short prefix (the adapter passes up to 12 bytes), so `length` alone
-        // does not bound the indices below.
         if length < 2 || header.len() < 2 {
             return out;
         }
@@ -141,8 +125,6 @@ impl Receiver {
                 if let Some(i) = index {
                     self.remove(i, &mut out);
                 }
-                // A previous uncommitted Setup for the same ID is replaced, mirroring the removal
-                // of a committed entry above.
                 if let Some(pos) = self.pending.iter().position(|r| r.id == id) {
                     out.retired.push(self.pending.remove(pos).slot);
                 }
@@ -175,8 +157,6 @@ impl Receiver {
                         && self.pending.iter().all(|r| r.slot != *s)
                 }) {
                     Some(slot) => slot,
-                    // Every slot is held by a live or uncommitted transfer: reject instead of
-                    // handing two transfers the same buffer.
                     None => {
                         out.replies.push([id, 2]);
                         return out;
@@ -234,8 +214,6 @@ impl Receiver {
                     self.remove(i, &mut out);
                     out.completed = Some(Completion { id, slot: None });
                 }
-                // Cancel must also drop an uncommitted reservation so a later commit of its
-                // Allocation cannot resurrect the cancelled transfer.
                 if let Some(pos) = self.pending.iter().position(|r| r.id == id) {
                     out.retired.push(self.pending.remove(pos).slot);
                 }

@@ -13,11 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * A replaced screen stream's thread may still be delivering when its successor starts. Its codec, config and
- * frames must not reach the sink, which by then belongs to the successor's decoder.
- */
-@RunWith(RobolectricTestRunner::class) // CarPlayMediaEngine.onScreen logs through android.util.Log.
+@RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
 class CurrentScreenListenerTest {
     private sealed class Event {
@@ -27,7 +23,6 @@ class CurrentScreenListenerTest {
         data class TimedFrame(val type: Int, val data: List<Byte>, val senderNanos: Long, val arrivalNanos: Long) : Event()
     }
 
-    /** Records the four video deliveries; the 4-argument frame is recorded on its own, not via the 3-argument default. */
     private class RecordingSink : MediaSink {
         val events: MutableList<Event> = Collections.synchronizedList(mutableListOf())
         override fun onVideoCodec(type: Int, codec: VideoCodec) { events += Event.Codec(type, codec) }
@@ -95,7 +90,7 @@ class CurrentScreenListenerTest {
         listener.deliverAll(VideoCodec.H264)
         assertEquals(expected(110, VideoCodec.H264), sink.take())
 
-        current.set(false) // A replacing stream for the same key has been registered.
+        current.set(false)
         listener.deliverAll(VideoCodec.H264)
 
         assertEquals(emptyList<Event>(), sink.take())
@@ -137,7 +132,6 @@ class CurrentScreenListenerTest {
             firstListener.deliverAll()
             assertEquals(expected(110), sink.take())
 
-            // The cluster stream of the same session has a different key and is not affected by the replacement.
             assertNotNull(engine.onScreen(session, 111, mapOf("streamConnectionID" to 3L)))
             val clusterListener = listenerOf(streams[CarPlayMediaEngine.StreamKey(session, 111)] as ScreenStream)
 
@@ -146,7 +140,6 @@ class CurrentScreenListenerTest {
             assertNotSame(first, second)
             val secondListener = listenerOf(second)
 
-            // The replaced stream's thread was already past its read when it was closed and still delivers.
             firstListener.deliverAll()
             assertEquals(emptyList<Event>(), sink.take())
 
@@ -183,7 +176,6 @@ class CurrentScreenListenerTest {
         try {
             withSharedSecret(session)
             engine.onScreen(session, 111, mapOf("streamConnectionID" to 1L))
-            // A cluster stream registers no session event path; its decoder cannot mark the main screen.
             assertFalse(events.containsKey(111))
             diagnostics.getValue(111)("first frame rendered")
             assertFalse(session.hasRenderedMainFrame)
@@ -196,7 +188,6 @@ class CurrentScreenListenerTest {
             assertFalse(session.hasRenderedMainFrame)
             assertTrue(rendered.isEmpty())
 
-            // Diagnostic text alone, even the historical lines, never advances the session.
             diagnostics.getValue(110)("first frame rendered")
             diagnostics.getValue(110)("frame sample 42 7 99")
             diagnostics.getValue(110)("decoder configured")
@@ -207,8 +198,6 @@ class CurrentScreenListenerTest {
             events.getValue(110)(VideoStreamEvent.FirstFrameRendered)
             assertTrue(session.hasRenderedMainFrame)
             assertEquals(listOf(session), rendered)
-            // Every first-frame fact notifies while the session is open; a decoder reports its own
-            // first frame once, so a recovery's frame reaches the listener exactly the same way.
             events.getValue(110)(VideoStreamEvent.FirstFrameRendered)
             assertEquals(listOf(session, session), rendered)
 

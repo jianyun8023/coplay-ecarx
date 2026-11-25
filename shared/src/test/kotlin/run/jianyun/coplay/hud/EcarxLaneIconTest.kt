@@ -25,7 +25,6 @@ class EcarxLaneIconTest {
     @Test fun compoundLeftUTurnKeepsEveryDirectionAndHighlightsTheSelectedBranch() {
         val leftAndUTurn = listOf(-180, -90)
         val threeDirections = listOf(0, -180, -90)
-        // Apple sent the straight branch only as the highlight on junction index 5.
         assertEquals(71, EcarxLaneIcon.forLane(LaneGuidanceLane(0, 2, leftAndUTurn, 0)))
         assertEquals(11, EcarxLaneIcon.forLane(LaneGuidanceLane(0, 0, leftAndUTurn, null)))
         assertEquals(26, EcarxLaneIcon.forLane(LaneGuidanceLane(0, 2, leftAndUTurn, null)))

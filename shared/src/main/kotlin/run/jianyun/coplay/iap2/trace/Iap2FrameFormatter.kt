@@ -14,23 +14,11 @@ enum class Iap2TraceDirection(val label: String) {
     RX("RX"),
 }
 
-/**
- * Human-readable rendering for the on-device iAP2 trace.
- *
- * Known endpoints use their field names and wire types. Unknown/medium-confidence endpoints still
- * show ordered parameter IDs and safe scalar/string/byte summaries, so no frame is invisible just
- * because it has not received a strict schema yet.
- */
 object Iap2FrameFormatter {
     private const val MAX_PARAMETERS = 80
     private const val MAX_STRING_CHARS = 240
     private const val MAX_HEX_BYTES = 24
 
-    /**
-     * @param detail when false, returns only the one-line frame summary. Parameter values and the
-     * raw body are omitted, which keeps a 1 Hz LocationInformation frame from producing three
-     * logcat lines every second. Callers enable detail only for an explicit trace session.
-     */
     fun format(
         direction: Iap2TraceDirection,
         context: String,

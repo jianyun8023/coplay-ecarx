@@ -6,7 +6,6 @@ import android.content.Context
 import android.os.SystemClock
 import run.jianyun.coplay.bluetooth.CarBluetoothProfileGuard
 
-/** Bounded decision trace, not a claim about the iPhone's radio or audio output. */
 internal object ConnectionDiagnostics {
     private const val PREFS = PreferenceFiles.DIAGNOSTICS
     private const val KEY = "connection_events"
@@ -22,7 +21,6 @@ internal object ConnectionDiagnostics {
         RETRY_BUDGET_STOPPED, RETRY_NOT_RETRYABLE, RETRY_SCHEDULED, STALE_GENERATION, ALREADY_RECOVERED, RETRY_DISPATCHED,
     }
 
-    /** Only enums, clocks and numeric counters cross the persistence boundary; never exception messages. */
     @Synchronized
     fun record(context: Context, source: Source, event: Event, generation: Int? = null, delayMillis: Long? = null) {
         runCatching {

@@ -1,5 +1,3 @@
-// ---- JNI boundary: `run.jianyun.coplay.iap2.wire.NativeIap2Body` ----
-
 use carplay_core::protocols::iap2_body::{
     encode_parameter_list, parse_parameter_list, validate_builder, Field, FieldSpec, SchemaError,
 };
@@ -22,7 +20,6 @@ pub(crate) unsafe fn throw(env: *mut JNIEnv, class: &str, message: &str) {
         (f.ThrowNew.unwrap())(env, target, message.as_ptr());
         return;
     }
-    // Kotlin's protocol exception has (String, Throwable), not ThrowNew's String-only constructor.
     let init = (f.GetMethodID.unwrap())(
         env,
         target,

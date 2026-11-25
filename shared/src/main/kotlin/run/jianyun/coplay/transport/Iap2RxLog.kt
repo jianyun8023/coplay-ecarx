@@ -1,11 +1,5 @@
 package run.jianyun.coplay.transport
 
-/**
- * The report line for each received iAP2 message. Now-playing (0x5001) and route-guidance
- * (0x5201) updates repeat every second or so: together they were over half of a 25,000-line
- * report (#473), and reports cut off by GitHub's size limits lost the lines that mattered (#536,
- * #606). Those two are logged the first [first] times, then once every [every] with a count.
- */
 internal class Iap2RxLog(private val first: Int = 5, private val every: Int = 100) {
     private val counts = HashMap<Int, Int>()
 

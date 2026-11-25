@@ -8,7 +8,6 @@ import java.net.InetAddress
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The same real JNI + loopback wire contract on JVM and ART; no recorder or Java send path. */
 open class MicrophoneCaptureContract {
     @Test fun fragmentedCaptureMatchesTheIndependentWireReferenceAndDropsOnlyTheFinalPartialFrame() {
         DatagramSocket(0, InetAddress.getByName("127.0.0.1")).use { receiver ->

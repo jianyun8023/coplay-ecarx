@@ -58,17 +58,14 @@ class AudioRebufferDiagnosticsTest {
 
             native.progress.completedWrite(TestTrack.queued, System.nanoTime())
 
-            // Trigger buffer maintenance rebuffering
             type.getDeclaredMethod("maintainPlaybackBuffer").apply { isAccessible = true }.invoke(renderer)
 
             assertTrue(reports.any { it.contains("Audio: rebuffer paused audioType=media rebufferCount=1") })
 
-            // Write PCM to recover playback
             native.write(threshold)
 
             assertTrue(reports.any { it.contains("Audio: rebuffer recovered audioType=media rebufferCount=1") })
 
-            // A real overflow sets the native warning latch. Draining the last packet re-arms it.
             val event = LongArray(3)
             native.fill()
             native.queue.push(run.jianyun.coplay.airplay.HeapPacket(ByteArray(112)), 0, System.nanoTime())
@@ -129,14 +126,12 @@ class AudioRebufferDiagnosticsTest {
 
             val bufferProgress = native.progress
 
-            // Trigger 10 rebuffer pause and recovery cycles
             repeat(10) {
                 bufferProgress.playback(true)
                 set("underrunsAtPlaybackStart", 0)
                 bufferProgress.completedWrite(threshold, System.nanoTime())
 
-                // Simulate hardware underrun (head position equals written samples)
-                bufferProgress.queuedBytes(threshold / 4) // Advance head
+                bufferProgress.queuedBytes(threshold / 4)
 
                 type.getDeclaredMethod("maintainPlaybackBuffer").apply { isAccessible = true }.invoke(renderer)
 
@@ -150,13 +145,11 @@ class AudioRebufferDiagnosticsTest {
             assertEquals(5, recoverReports.size)
             assertEquals(10, get("rebufferCount") as Int)
 
-            // Test queue full cap over 10 overflow/drain cycles
             set("started", true)
             set("running", true)
             val dummyRtp = ByteArray(112)
             repeat(10) {
                 native.fill()
-                // The actual renderer consumes the native queue event and applies its report cap.
                 type.getDeclaredMethod("submit", ByteArray::class.java, Int::class.javaPrimitiveType)
                     .apply { isAccessible = true }.invoke(renderer, dummyRtp, 0)
                 native.drain()

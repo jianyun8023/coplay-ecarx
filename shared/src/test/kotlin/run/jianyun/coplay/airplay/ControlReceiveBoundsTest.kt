@@ -65,7 +65,6 @@ class ControlReceiveBoundsTest {
             try {
                 repeat(256) { out.write(chunk) }
             } catch (_: java.io.IOException) {
-                // The server closed first, which is the wanted result.
             }
             assertClosedWithin(client)
         }
@@ -73,7 +72,7 @@ class ControlReceiveBoundsTest {
 
     @Test fun controlConnectionStaysOpenAndAnswersRealSizedRequest() {
         withControlPeer { client ->
-            client.soTimeout = 5000 // a silent server must fail the test, not hang it
+            client.soTimeout = 5000
             client.getOutputStream().apply { write(request(756, ByteArray(756))); flush() }
             val status = ByteArray(15)
             client.getInputStream().readNBytes(status, 0, status.size)
@@ -89,7 +88,6 @@ class ControlReceiveBoundsTest {
         } catch (_: SocketTimeoutException) {
             fail("control connection still open 3 s after an oversized request")
         } catch (_: java.io.IOException) {
-            // Reset by peer counts as closed.
         }
     }
 

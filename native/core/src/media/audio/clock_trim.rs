@@ -1,4 +1,3 @@
-//! The vehicle-calibrated music PI controller; same targets, sampling and limits as MediaClockTrim.
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static LEARNED_TRIM: AtomicU64 = AtomicU64::new(0.0f64.to_bits());
@@ -221,7 +220,6 @@ mod tests {
             let mut played = 0.0;
             let mut lowest = queued;
             for step in 0..30_000 {
-                // 10 ms decode/write bursts and 1024-frame hardware periods.
                 queued += 480.0;
                 let now = step * 10_000_000;
                 trim.sample(queued as i64, now, 0, true, 0.0);

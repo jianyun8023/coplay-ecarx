@@ -1,6 +1,5 @@
 package run.jianyun.coplay.airplay
 
-/** Host branches before their migration; no native policy calls. */
 internal object BufferedPolicyReference {
     data class Setup(val reason: Int, val key: ByteArray?, val bits: Long)
     data class Control(val action: Int, val timestamp: Long?, val rate: Int)

@@ -5,7 +5,6 @@ package run.jianyun.coplay.orchestration
 import run.jianyun.coplay.orchestration.WirelessRunState.Handoff
 import run.jianyun.coplay.orchestration.WirelessRunState.Lifecycle
 
-/** Independent pre-migration reference, excluded from production. */
 internal class KotlinWirelessRunState {
     @Volatile var lifecycle = Lifecycle.RUNNING
         private set
@@ -13,7 +12,6 @@ internal class KotlinWirelessRunState {
         private set
     @Volatile var tunnelReady = false
         private set
-    // Retirement during restart must not consume the first shared-service failure.
     @Volatile var failedOnce = false
         private set
 

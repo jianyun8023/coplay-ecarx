@@ -5,7 +5,6 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
-/** Bounded, private diagnostics. Each write is redacted before touching storage. */
 internal class SessionLogFile(val file: File) : Closeable {
     private val path = file.absoluteFile
     private val lock = Any()
@@ -15,7 +14,6 @@ internal class SessionLogFile(val file: File) : Closeable {
     @Volatile private var writeFailures = 0L
     @Volatile private var lastFailure = "none"
     private val rejectedAfterClose = AtomicLong()
-    // Raw lines queue here; the writer thread redacts, rotates and writes them in order.
     private val writer: BoundedDiagnosticWriter<String> = BoundedDiagnosticWriter<String>(MAX_PENDING, ::drain)
     private var reportedDrops = 0L
 
@@ -37,13 +35,11 @@ internal class SessionLogFile(val file: File) : Closeable {
         }
     }
 
-    /** Never waits for disk. Under overload the oldest queued line is discarded. */
     fun append(line: String) {
         if (DiagnosticRedactor.neverExported(line)) return
         if (closed || !writer.enqueue(line)) rejectedAfterClose.incrementAndGet()
     }
 
-    /** Queued lines survive [close] unless a new owner has reset the same file. */
     private fun drain(line: String): Unit = synchronized(lock) {
         val dropped = writer.droppedCount
         if (dropped > reportedDrops) {
@@ -53,7 +49,6 @@ internal class SessionLogFile(val file: File) : Closeable {
         write(line)
     }
 
-    /** Synchronous write for callers that are already off the hot path. */
     fun appendNow(line: String) {
         synchronized(lock) {
             if (closed) rejectedAfterClose.incrementAndGet() else write(line)
@@ -63,7 +58,6 @@ internal class SessionLogFile(val file: File) : Closeable {
     private fun write(line: String) {
         val safe = DiagnosticRedactor.redact(line) ?: return
         synchronized(storageLock) {
-            // Owner check and I/O share reset's lock: an old queue must never enter a new session file.
             val owner = current.putIfAbsent(path, this)
             if (owner != null && owner !== this) {
                 supersededWrites.incrementAndGet()
@@ -99,7 +93,6 @@ internal class SessionLogFile(val file: File) : Closeable {
         }
         file.copyTo(File(file.parentFile, ARCHIVE_NAMES.first()), overwrite = true)
     }
-    /** Refuses new lines and waits a bounded time; the writer thread keeps draining what is queued. */
     override fun close() {
         closed = true
         writer.close()
@@ -110,7 +103,6 @@ internal class SessionLogFile(val file: File) : Closeable {
         private val current = ConcurrentHashMap<File, SessionLogFile>()
         private val supersededWrites = AtomicLong()
 
-        /** Export runs off the UI/media threads; a timeout is evidence, never a reason to block playback. */
         fun exportHealth(directory: File): String {
             val asyncFlushed = AsyncDiagnosticLog.awaitIdle(CLOSE_FLUSH_MILLIS)
             val log = current[File(directory, "coplay.log").absoluteFile]

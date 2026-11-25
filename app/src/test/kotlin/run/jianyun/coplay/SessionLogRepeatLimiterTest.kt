@@ -51,7 +51,6 @@ class SessionLogRepeatLimiterTest {
         val normal = "Audio: feedback type=101 id=10 reported=1 received=2 aheadMs=-72"
         assertEquals(listOf(normal), limiter.filter(normal))
         assertEquals(listOf(late), limiter.filter(late))
-        // Another stream type keeps its own last value.
         val media = "Audio: feedback type=100 id=11 reported=1 received=2 aheadMs=-72"
         assertEquals(listOf(media), limiter.filter(media))
         assertEquals(emptyList<String>(), limiter.filter(media))
@@ -89,7 +88,6 @@ class SessionLogRepeatLimiterTest {
         written(prompt(2, 2L, 16000, -70))
         clock = 600_000L
         val third = written(prompt(3, 3L, 16000, -70))
-        // The summary goes out with the first repeat after the interval: the second prompt's lines.
         val summary = third.first()
         assertTrue(summary, summary.startsWith("Log repeats not written"))
         assertTrue(summary, summary.contains("Audio starting×1"))
@@ -112,7 +110,7 @@ class SessionLogRepeatLimiterTest {
             clock = second * 1_000L
             written += limiter.filter(burst)
         }
-        assertEquals(6, written.size) // first notice plus one repeat summary per ten minutes
+        assertEquals(6, written.size)
         val remainder = limiter.flush()!!
         val repeats = (written.drop(1) + remainder).sumOf { Regex("×(\\d+)").find(it)!!.groupValues[1].toInt() }
         assertEquals(3_599, repeats)

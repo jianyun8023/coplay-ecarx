@@ -1,5 +1,3 @@
-//! Buffered music framing/decryption and control replies; playback state lives in buffered_state.
-
 use crate::media::packet;
 use crate::protocols::bplist::Value;
 use crate::protocols::crypto::{StreamKey, TAG_LEN};
@@ -12,7 +10,6 @@ pub enum ControlPlan {
     Flush { timestamp: i64 },
 }
 
-/// Interpret control fields without encoding the host's action or presence slots.
 pub fn control_plan(
     method: &str,
     rtp: Option<i64>,
@@ -116,7 +113,6 @@ pub fn open_packet(key: &StreamKey, packet: &mut packet::Packet) -> Option<Opene
     if plain == 0 {
         return Some(OpenedFrame::Empty);
     }
-    // The frame-length check guarantees the RTP header bytes; keep the panic-free read.
     let timestamp = packet
         .bytes()
         .get(4..8)

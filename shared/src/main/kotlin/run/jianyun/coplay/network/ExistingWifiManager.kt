@@ -18,7 +18,6 @@ import java.net.NetworkInterface
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Attaches to an existing station network. Never creates an AP, joins Wi-Fi or changes routing. */
 class ExistingWifiManager(
     context: Context,
     private val ssid: String,
@@ -47,8 +46,6 @@ class ExistingWifiManager(
         }
 
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
-            // With an explicit interface the platform network may be discovered only after
-            // attaching, so track the interface name until a network is selected.
             val tracked = network == selected ||
                 (selected == null && properties.interfaceName == interfaceName)
             if (tracked && !sameLink(properties)) invalidate("interface or address changed")
@@ -68,12 +65,8 @@ class ExistingWifiManager(
         require(timeoutMillis > 0) { "timeoutMillis must be positive" }
         check(selected == null) { "ExistingWifiManager has already started" }
         val started = System.nanoTime()
-        // An explicit interface covers units whose station LAN runs on an interface Android never
-        // reports as Wi-Fi, such as a USB NIC presenting itself as eth1 (#573 family). The SSID and
-        // security checks below read WifiInfo, which such an interface cannot provide.
         val configured = preferredInterface?.trim()?.takeIf { it.isNotEmpty() }
         while (!closed) {
-            // INTERNET/VALIDATED and the default route do not identify the CarPlay LAN.
             val network: Network? = if (configured != null) {
                 connectivity.allNetworks.firstOrNull {
                     connectivity.getLinkProperties(it)?.interfaceName == configured
@@ -108,8 +101,6 @@ class ExistingWifiManager(
                 if (configured == null) {
                     val capabilities = connectivity.getNetworkCapabilities(network)
                     val networkInfo = if (Build.VERSION.SDK_INT >= 31) capabilities?.transportInfo as? WifiInfo else null
-                    // On-demand capabilities can redact SSID/BSSID even when the legacy station
-                    // snapshot can supply them. A non-null redacted object must not hide that input.
                     @Suppress("DEPRECATION")
                     val stationInfo = try { wifi.connectionInfo } catch (_: SecurityException) { null }
                     val info = listOfNotNull(networkInfo, stationInfo).firstOrNull { readableSsid(it) != null }
@@ -143,17 +134,12 @@ class ExistingWifiManager(
                     hosts = addresses
                     interfaceIndex = iface.index
                     interfaceName = name
-                    // With an explicit interface the network may lack the Wi-Fi transport (or not be
-                    // visible at all), so the request drops the transport and matches by name.
                     val request = requestWithoutDefaultCapabilities()
                     if (configured == null) request.addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                     connectivity.registerNetworkCallback(
                         request.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), callback)
                     callbackRegistered = true
                 }
-                // Close the gap between reading the link and registering the callback. With an
-                // explicit interface that the platform does not expose as a Network there is no
-                // LinkProperties to compare, so only the invalidation flag is checked.
                 val current = if (network == null) null else connectivity.getLinkProperties(network)
                 if ((current != null && !sameLink(current)) || invalidated.get()) {
                     throw IOException("Existing Wi-Fi changed during startup; connect again")
@@ -162,7 +148,6 @@ class ExistingWifiManager(
                     "networkNameReadable=$networkNameReadable channel=$channel security=${security()} " +
                     "receiverIdentity=saved" + if (configured != null) " configuredInterface=$configured" else "")
                 return WirelessHotspotInfo(ssid, passphrase, security(), channel, frequency,
-                    // The router's BSSID is not this receiver's AirPlay device identity.
                     null, name, address, when {
                         frequency == null -> "Auto"
                         frequency < 2500 -> "2.4 GHz"
@@ -224,7 +209,6 @@ class ExistingWifiManager(
         }
     }
 
-    // NetworkRequest.Builder.clearCapabilities needs API 30; before that, drop the defaults one by one.
     private fun requestWithoutDefaultCapabilities(): NetworkRequest.Builder =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             NetworkRequest.Builder().clearCapabilities()

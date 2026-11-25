@@ -1,12 +1,5 @@
 package run.jianyun.coplay.transport
 
-/**
- * Minimal NTB16 codec for the iPhone NCM data link.
- *
- * Only the 16-bit transfer-block layout used by LIVI's `iap2-usbmux/src/ntb.rs` is implemented:
- * one NTH16 header, one NDP16 table with one datagram, and the USB short-packet pad byte. There
- * is no NTB32, alignment, CRC, or NCM control-plane handling here.
- */
 object KotlinNtb16Codec {
     const val NTH16_SIG = 0x484d434e
     const val NDP16_SIG = 0x304d434e
@@ -16,10 +9,8 @@ object KotlinNtb16Codec {
     private const val DATAGRAM_INDEX = 28
     private const val USB_PACKET_SIZE = 512
 
-    // Same bound as the bridge's frame queue, which fails the session past it.
     private const val MAX_ENTRIES_PER_BLOCK = 256
 
-    /** Wraps one Ethernet frame in one NTB16 block, padding an exact 512-byte boundary. */
     fun build(frame: ByteArray, sequence: Int): ByteArray {
         require(frame.isNotEmpty()) { "frame must not be empty" }
         require(frame.size <= MAX_DATAGRAM_BYTES) { "frame exceeds the NTB16 length field" }
@@ -42,21 +33,11 @@ object KotlinNtb16Codec {
         putU16(block, 26, 0)
 
         frame.copyInto(block, DATAGRAM_INDEX)
-        // A transfer that ends exactly on a USB packet boundary is read as a short packet.
         return if (block.size % USB_PACKET_SIZE == 0) block + byteArrayOf(0) else block
     }
 
-    /**
-     * Extracts the Ethernet frames carried by one NTB16 block.
-     *
-     * Wire garbage returns an empty list instead of throwing; malformed entries are skipped where
-     * a bounds check fails. A block that repeats an NDP offset, lists more than
-     * [MAX_ENTRIES_PER_BLOCK] entries or yields more datagram bytes than its own length (entries
-     * that overlap) is dropped whole.
-     */
     fun parse(block: ByteArray): List<ByteArray> = parse(block, 0, block.size)
 
-    /** Parses one NTB16 block from [offset] without copying the containing buffer. */
     fun parse(block: ByteArray, offset: Int, length: Int): List<ByteArray> {
         require(offset >= 0 && length >= 0 && offset <= block.size - length) {
             "NTB16 range is outside the source buffer"

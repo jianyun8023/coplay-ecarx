@@ -4,7 +4,6 @@ import android.util.Log
 import java.io.IOException
 import java.security.GeneralSecurityException
 
-/** Platform effects for the Rust Lockdown pairing workflow; each call owns one connection. */
 class LockdownPairingClient internal constructor(
     private val connect: (Long) -> BlockingDuplexByteStream,
     private val createRecord: (ByteArray, String, String, String) -> LockdownPairRecord =
@@ -100,7 +99,6 @@ class LockdownPairingClient internal constructor(
     }
 }
 
-/** Successful pairing material kept in memory only. Byte-array accessors return defensive copies. */
 class PairedRecord internal constructor(
     val pairRecord: LockdownPairRecord,
     escrowBag: ByteArray?,
@@ -113,7 +111,6 @@ class PairedRecord internal constructor(
     override fun toString(): String = "PairedRecord(redacted)"
 }
 
-/** Typed pairing failures; their messages never include pairing keys, certificates, or escrow data. */
 sealed class LockdownPairingException(message: String) : IOException(message) {
     data object Cancelled : LockdownPairingException("Lockdown pairing was cancelled")
     data object TimedOut : LockdownPairingException("Lockdown pairing timed out")

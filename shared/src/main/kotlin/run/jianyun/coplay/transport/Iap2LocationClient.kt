@@ -8,7 +8,6 @@ import java.util.GregorianCalendar
 import java.util.Locale
 import java.util.TimeZone
 
-/** One Android location sample converted into the fields carried by the NMEA pair. */
 data class CarPlayLocationFix(
     val latitudeDegrees: Double,
     val longitudeDegrees: Double,
@@ -28,12 +27,9 @@ data class CarPlayLocationFix(
     }
 }
 
-/** Supplies location data only while the phone has subscribed to iAP2 LocationInformation. */
 interface Iap2LocationProvider : AutoCloseable {
-    /** The 0xFFFA parameter ids, i.e. the sentence types the iPhone asked for; called before [start]. */
     fun onRequested(components: Set<Int>) = Unit
 
-    /** Starts location updates and returns whether at least one source was subscribed. */
     fun start(): Boolean
 
     fun stop()
@@ -45,7 +41,6 @@ interface Iap2LocationProvider : AutoCloseable {
     }
 }
 
-/** LIVI-compatible $GPGGA + $GPRMC encoding used by iAP2 0xFFFB. */
 object NmeaLocationEncoder {
     fun encode(fix: CarPlayLocationFix): String {
         val timestamp = fix.timestampMillis
@@ -68,7 +63,6 @@ object NmeaLocationEncoder {
             fix.altitudeMeters ?: 0.0, fix.bearingDegrees ?: 0.0,
             fix.speedMetersPerSecond ?: 0.0, fix.accuracyMeters ?: 0.0, presence)
         val flags = plan[8].toInt()
-        // Keep Android Formatter's decimal rounding, signed zero and Infinity spelling.
         return NativeNmeaLocation.frame(arrayOf(time, date,
             format("%02d", plan[0].toInt()), format("%07.4f", plan[1]),
             format("%03d", plan[2].toInt()), format("%07.4f", plan[3]),
@@ -82,7 +76,6 @@ object NmeaLocationEncoder {
         String.format(Locale.US, format, *arguments)
 
     private class Timestamp(millis: Long) {
-        // java.time needs API 26; a proleptic Gregorian calendar in UTC gives the same fields.
         private val fields = GregorianCalendar(TimeZone.getTimeZone("UTC"), Locale.US).apply {
             gregorianChange = Date(Long.MIN_VALUE)
             timeInMillis = millis
@@ -98,11 +91,6 @@ object NmeaLocationEncoder {
 
 }
 
-/**
- * Accessory side of iAP2 LocationInformation on one link: starts on 0xFFFA, sends the latest fix
- * on every [tick] (about once a second), and stops on 0xFFFC. Subscription state belongs to this
- * iAP2 link: a request received on Bluetooth must never authorize output on the Wi-Fi tunnel.
- */
 class Iap2LocationReporter(
     private val provider: Iap2LocationProvider?,
     private val onProgress: (String) -> Unit,
@@ -110,7 +98,6 @@ class Iap2LocationReporter(
 ) {
     private val subscription = NativeIap2ReportSubscription.create(vehicleStatus = false)
 
-    /** Handles 0xFFFA/0xFFFC; returns false for any other message. */
     fun handle(frame: Iap2Frame, send: (Iap2Frame) -> Unit): Boolean = when (frame.messageId) {
         Iap2LocationMessages.START_LOCATION_INFORMATION -> {
             val components = Iap2LocationMessages.requestedComponents(frame)
@@ -128,13 +115,11 @@ class Iap2LocationReporter(
         else -> false
     }
 
-    /** Sends the latest fix once a second while this link has an active request. */
     fun tick(send: (Iap2Frame) -> Unit) {
         if (NativeIap2ReportSubscription.active(subscription) &&
             NativeIap2ReportSubscription.due(subscription, nanoTime())) sendLatest(send)
     }
 
-    /** Wakes the loop when the next requested fix is due. */
     fun pollTimeout(remainingMillis: Long): Long =
         if (NativeIap2ReportSubscription.active(subscription))
             NativeIap2ReportSubscription.timeout(subscription, remainingMillis, nanoTime())
@@ -171,10 +156,8 @@ object Iap2LocationMessages {
     const val LOCATION_INFORMATION = 0xfffb
     const val STOP_LOCATION_INFORMATION = 0xfffc
 
-    /** 0xFFFA selector for `$PASCD`; the matching IdentificationInformation flag is 20. */
     const val VEHICLE_SPEED_DATA = 4
 
-    /** The parameter ids of a 0xFFFA request (the sentence types asked for), or none if unreadable. */
     fun requestedComponents(frame: Iap2Frame): Set<Int> =
         runCatching { frame.body().asList().map { it.id }.toSortedSet() }.getOrDefault(emptySet())
 

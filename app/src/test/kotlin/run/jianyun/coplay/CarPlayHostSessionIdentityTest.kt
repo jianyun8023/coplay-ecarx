@@ -52,7 +52,7 @@ class CarPlayHostSessionIdentityTest {
         set("controller", controller)
         set("sink", sink)
         set("activeAirPlaySession", session)
-        set("menuOpen", true) // Observe cleanup without scheduling a reconnect.
+        set("menuOpen", true)
         store(controller, host)
         CarPlayBackgroundSession.active = true
         ReflectionHelpers.setField(CarPlayMediaSession, "controller", controller)
@@ -97,7 +97,6 @@ class CarPlayHostSessionIdentityTest {
 
     @Test fun queuedEndRechecksOwnerAfterSameControllerAdoption() {
         val revision = bluetoothRevision()
-        // Queue from a transport thread, then transfer ownership before the UI drains it.
         Thread { listener.onSessionEnded(session) }.apply { start(); join() }
         val newOwner = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
         val newHandler = ReflectionHelpers.getField<Handler>(newOwner, "mainHandler")
@@ -134,7 +133,7 @@ class CarPlayHostSessionIdentityTest {
         assertNull(ReflectionHelpers.getField<Runnable?>(host, "pendingPlay"))
         loop.idleFor(1, TimeUnit.SECONDS)
         assertEquals(0, played)
-        assertTrue(CarPlayBackgroundSession.active) // Retain the existing terminal-failure path.
+        assertTrue(CarPlayBackgroundSession.active)
     }
 
     @Test fun destroyedCurrentOwnerStillPerformsRequiredEndCleanup() {
@@ -167,7 +166,6 @@ class CarPlayHostSessionIdentityTest {
         verify(controller).close()
         verify(sink).close()
         assertSame(replacement, CarPlayBackgroundSession.snapshot()!!.controller)
-        // This marker checks queue retention; CarPlayAutoPlayDiagnosticTest checks the real gate.
         loop.idleFor(1, TimeUnit.SECONDS)
         assertEquals(1, played)
     }

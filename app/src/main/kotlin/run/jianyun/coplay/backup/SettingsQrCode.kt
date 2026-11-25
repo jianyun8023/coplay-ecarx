@@ -10,7 +10,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
-/** Renders backup URLs as QR codes on a rounded card. */
 object SettingsQrCode {
     fun encode(content: String, sizePx: Int): Bitmap {
         val matrix = QRCodeWriter().encode(

@@ -7,7 +7,6 @@ import android.widget.TextView
 import run.jianyun.coplay.network.CarHotspotTethering
 import run.jianyun.coplay.network.ManualHotspotControl
 
-/** Manual controls use the same startup and recovery as wireless CarPlay. Rendering never writes. */
 internal class ManualHotspotControls(
     private val activity: Activity,
     private val connectionBusy: () -> Boolean,
@@ -145,7 +144,6 @@ internal class ManualHotspotControls(
         }
     }
 
-    /** Keep busy until the old worker exits, so resuming cannot queue a second write. */
     fun cancelPending() { generation++ }
     fun close() { closed = true; cancelPending(); root = null }
     private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()

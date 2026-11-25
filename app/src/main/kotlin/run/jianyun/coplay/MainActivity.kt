@@ -19,7 +19,6 @@ import run.jianyun.coplay.transport.LinuxI2cTransport
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-/** Board I2C diagnostic page, plain views like every other screen. */
 class MainActivity : ComponentActivity() {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private var status: DiagnosticStatus = DiagnosticStatus.Idle

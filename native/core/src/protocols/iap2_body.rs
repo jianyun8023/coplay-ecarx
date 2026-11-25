@@ -1,7 +1,3 @@
-//! iAP2 CSM body parameter framing (Kotlin's old `Iap2ParameterList.encode/parse`).
-//! Parameters are `u16 total-length | u16 id | payload`; order and repeated ids are preserved.
-//! Schema rules execute here; Kotlin retains the builder/reader API and descriptive metadata.
-
 const HEADER_BYTES: usize = 4;
 const MAX_PARAM_BYTES: usize = 0xffff;
 const MAX_FRAME_BYTES: usize = 0xffff;
@@ -82,7 +78,6 @@ mod tests {
         assert!(encode_parameter_list(&too_large)
             .unwrap_err()
             .contains("CSM parameter payload exceeds"));
-        // A single max-sized payload plus another cannot fit the body limit.
         let two = vec![(1u16, vec![0; 40_000]), (2u16, vec![0; 40_000])];
         assert!(encode_parameter_list(&two)
             .unwrap_err()
@@ -90,7 +85,6 @@ mod tests {
     }
 }
 
-/// One builder entry; `kind` is the existing iAP2 wire type number.
 pub struct Field {
     pub id: i32,
     pub kind: i32,
@@ -98,7 +92,6 @@ pub struct Field {
 
 pub struct FieldSpec {
     pub id: i32,
-    /// None accepts any wire kind (the opaque descriptor).
     pub kind: Option<i32>,
     pub required: bool,
     pub repeated: bool,
@@ -112,7 +105,6 @@ pub enum SchemaError {
     MissingRequired { spec_index: usize },
 }
 
-/// The host formats its original UTF-16 field names using the named error index.
 pub fn validate_builder(fields: &[Field], specs: &[FieldSpec]) -> Option<SchemaError> {
     use std::collections::HashMap;
     let mut by_id = HashMap::new();

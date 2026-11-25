@@ -1,4 +1,3 @@
-//! A live audio receiver's queue destination and receive-clock diagnostics.
 use super::queue::{AudioPacket, QueueOwner};
 use crate::protocols::bplist::Value;
 use std::sync::{Arc, Mutex};
@@ -51,8 +50,6 @@ impl ClockProbe {
     }
 }
 
-/// Java's `Math.round` for the non-negative values both callers produce: floor(value + 0.5)
-/// with the half-up carry, unlike Rust's away-from-zero cast.
 pub(crate) fn math_round(value: f64) -> i64 {
     let bits = value.to_bits();
     let shift = 1074 - ((bits >> 52) & 0x7ff) as i32;
@@ -69,7 +66,6 @@ pub struct FeedbackEntry {
     pub anchored: bool,
 }
 
-/// Receive-clock diagnostics for one report, with durations in milliseconds.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Feedback {
     pub received: u32,
@@ -108,16 +104,10 @@ impl AudioRoute {
         })
     }
 
-    /// The first decrypted sample and its monotonic origin, committed from the platform's
-    /// start callback at the point where the old media engine stored its anchor.
     pub fn anchor(&self, first_sample: i32, origin_ns: i64) {
         self.state.lock().unwrap().anchor = Some((first_sample as u32, origin_ns));
     }
 
-    /// sampleTime counts on the stream's RTP clock. Counted at the 48 kHz Opus decode rate,
-    /// a 16 kHz call stream ran 3x ahead of the audio that had arrived, 14.5 s ahead after
-    /// 20 s, in a call whose far end the driver could not understand (#473). The playout
-    /// latency is subtracted but never pushes the position before the stream's start.
     pub fn sample_time(&self, now_ns: i64, latency_ms: i32) -> Option<i64> {
         let state = self.state.lock().unwrap();
         let (first, origin) = state.anchor?;
@@ -129,7 +119,6 @@ impl AudioRoute {
         )
     }
 
-    /// Sampled after the first-start callback, exactly where the old media-engine observer ran.
     pub fn observe(&self, sample: u32, now: i64) -> Option<i32> {
         let mut state = self.state.lock().unwrap();
         if state.closed {
@@ -168,7 +157,6 @@ impl AudioRoute {
         }
     }
 
-    /// Assemble the core reply before the platform restores the original connection/NTP objects.
     pub fn feedback_entry(&self, stream_type: i32, now: i64, latency_ms: i32) -> FeedbackEntry {
         let mut fields = vec![
             ("type".encode_utf16().collect(), Value::Int32(stream_type)),
@@ -211,9 +199,6 @@ impl AudioRoute {
         state.target = None;
     }
 
-    /// Permanently retires a replaced route. Unlike `set_queue(None)` (a recoverable detach whose
-    /// packets still fall back to the Kotlin sink for a renderer recovery), a retired receiver drops
-    /// every later packet, so an old session's still-open stream cannot deliver into a new output.
     pub fn retire(&self) {
         let mut state = self.state.lock().unwrap();
         state.retired = true;
@@ -228,7 +213,6 @@ impl AudioRoute {
         let received = state.newest?;
         let ahead = reported.wrapping_sub(received) as i32 as i64;
         let overrun = ahead as f64 > 0.1 * self.clock_rate as f64;
-        // Count every feedback sample, including those hidden by the existing diagnostic rate limit.
         state.max_ahead = state.max_ahead.max(ahead);
         if overrun {
             state.overrun_samples = state.overrun_samples.saturating_add(1);
@@ -249,7 +233,6 @@ impl AudioRoute {
         if overrun {
             state.last_overrun_ns = Some(now);
         }
-        // This is the span of observed overrun samples, not proof of a continuous fault between them.
         let span_ms = state
             .first_overrun_sample_ns
             .map_or(0, |first| now.wrapping_sub(first).max(0) / 1_000_000);
@@ -272,7 +255,6 @@ pub enum AudioEncoding {
     Pcm,
 }
 
-/// Decoder parameters and the independently negotiated RTP clock.
 #[derive(Debug, PartialEq, Eq)]
 pub struct AudioFormat {
     pub encoding: AudioEncoding,
@@ -281,7 +263,6 @@ pub struct AudioFormat {
     pub clock_rate: i32,
 }
 
-/// Negotiated audioFormat bits. Opus wins over AAC; PCM formats require an exact table key.
 pub fn negotiated_format(bits: u64) -> AudioFormat {
     if bits & 0x7000_0000 != 0 {
         let clock = if bits & 0x4000_0000 != 0 {
@@ -334,7 +315,6 @@ pub fn negotiated_format(bits: u64) -> AudioFormat {
     }
 }
 
-// Crate-private adapter for the existing SETUP caller; never part of the platform contract.
 pub(crate) fn format_bits(bits: u64) -> [i32; 4] {
     let format = negotiated_format(bits);
     let encoding = match format.encoding {
@@ -383,7 +363,6 @@ mod tests {
         assert_eq!(pool.outstanding(), 1);
         queue.close();
         assert_eq!(pool.outstanding(), 0);
-        // An already-closed target drops incoming packets, never hands them to a stale JVM sink.
         assert!(matches!(
             route.deliver(packet(&pool, 3)),
             Delivery::Queued(_)
@@ -405,15 +384,12 @@ mod tests {
     fn a_retired_route_drops_packets_instead_of_falling_back_to_the_callback() {
         let pool = Pool::new();
         let route = AudioRoute::new(48_000, true);
-        // A queue-less detach is recoverable: the packet still goes to the Kotlin callback.
         assert!(matches!(
             route.deliver(packet(&pool, 1)),
             Delivery::Callback(_)
         ));
-        // Retirement (this stream was replaced by another session) drops instead of calling back.
         route.retire();
         assert!(matches!(route.deliver(packet(&pool, 2)), Delivery::Closed));
-        // A queue present before retirement is ignored after retirement as well.
         let queued = AudioRoute::new(48_000, true);
         queued.set_queue(Some(QueueOwner::new(48_000, false)));
         assert!(matches!(
@@ -480,20 +456,16 @@ mod tests {
     #[test]
     fn sample_time_counts_on_the_rtp_clock_with_rounding_floor_and_wrap() {
         let route = AudioRoute::new(48_000, true);
-        // No anchor yet: the caller omits the position fields instead of guessing.
         assert_eq!(route.sample_time(1_000_000_000, 0), None);
         route.anchor(-1000, 0);
         assert_eq!(route.sample_time(0, 0), Some(0xffff_ffff - 999));
         assert_eq!(route.sample_time(1_000_000_000, 0), Some(47_000));
-        // The playout latency never pushes the position before the stream's start.
         assert_eq!(
             route.sample_time(500_000_000, 2_000),
             Some(0xffff_ffff - 999)
         );
-        // A late anchor commit replaces the retained origin like the old engine's fields.
         route.anchor(0, 1_000_000_000);
         assert_eq!(route.sample_time(1_000_000_000, 0), Some(0));
-        // Math.round carries the half-up boundary; the 32-bit wrap keeps the unsigned clock.
         let halves = AudioRoute::new(2, true);
         halves.anchor(0, 0);
         assert_eq!(halves.sample_time(250_000_000, 0), Some(1));
@@ -501,7 +473,6 @@ mod tests {
         let wrap = AudioRoute::new(48_000, true);
         wrap.anchor(-1, 0);
         assert_eq!(wrap.sample_time(1_000_000_000, 0), Some(47_999));
-        // A closed route keeps its anchor; the diagnostic row, not the entry, honors close().
         wrap.close();
         assert_eq!(wrap.sample_time(2_000_000_000, 0), Some(95_999));
     }
@@ -512,7 +483,7 @@ mod tests {
         assert_eq!(route.feedback(0, 0), None);
         route.observe(u32::MAX - 15, 0);
         route.observe(16, 1);
-        route.observe(u32::MAX - 15, 2); // late packet must not move the received frontier back
+        route.observe(u32::MAX - 15, 2);
         assert_eq!(
             route.feedback(16, 1_000),
             Some(Feedback {
@@ -525,7 +496,7 @@ mod tests {
                 receive_age_ms: 0
             })
         );
-        assert_eq!(route.feedback(4816, 2_000), None); // exactly 100 ms is not an overrun
+        assert_eq!(route.feedback(4816, 2_000), None);
         assert_eq!(
             route.feedback(4817, 3_000),
             Some(Feedback {
@@ -538,7 +509,7 @@ mod tests {
                 receive_age_ms: 0
             })
         );
-        assert_eq!(route.feedback(4817, 2_999), None); // clock rollback preserves rate limiting
+        assert_eq!(route.feedback(4817, 2_999), None);
         assert_eq!(route.feedback(4817, 10_000_002_999), None);
         assert_eq!(
             route.feedback(4817, 10_000_003_000),
@@ -588,7 +559,6 @@ mod tests {
                 })
             );
             assert_eq!(route.feedback(newest.wrapping_add(24_000), at(1100)), None);
-            // Late/duplicate RTP does not refresh the receive frontier, even during quiet feedback.
             route.observe(newest.wrapping_sub(1), at(2000));
             route.observe(newest, at(3000));
             assert_eq!(
@@ -606,7 +576,6 @@ mod tests {
             let recovered = newest.wrapping_add(9601);
             route.observe(recovered, at(10_200));
             assert_eq!(route.feedback(recovered, at(10_200)), None);
-            // Recovery adds no log and leaves the original ten-second anomaly limit in force.
             assert_eq!(
                 route.feedback(recovered.wrapping_add(4801), at(11_200)),
                 None

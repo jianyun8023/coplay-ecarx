@@ -35,7 +35,6 @@ import org.robolectric.shadows.ShadowUsbManager
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/** Runs the actual USB open callback, NCM open and USBMUX handshake; only Android USB is replaced. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, shadows = [
     WiredLifetimeUsbManagerShadow::class, WiredLifetimeUsbConnectionShadow::class,
@@ -257,7 +256,6 @@ class CarPlayControllerWiredResultLifetimeTest {
         lateinit var release: WiredRunExecutor.Release
         lateinit var executor: WiredRunExecutor
         atBoundary({ WiredLifetimeUsb.onPairing = it }, afterResult = {
-            // Catch/finally has finished, but only the handoff receiver may release the mux.
             assertEquals(listOf("ncm"), WiredLifetimeUsb.closes)
             repeat(3) { release.close() }
             executor.awaitResourcesReleased()
@@ -333,7 +331,6 @@ class CarPlayControllerWiredResultLifetimeTest {
             releaseThread = Thread { release.close() }.apply { start() }
             assertTrue(closing.await(5, TimeUnit.SECONDS))
             synchronized(lock) { assertNull(ReflectionHelpers.getField<Any?>(controller, "mux")) }
-            // An overlapping close must neither take the receiver's mux nor complete its I/O gate.
             executor.close()
             waiter = Thread { executor.awaitResourcesReleased(); released.countDown() }.apply { start() }
         }
@@ -347,7 +344,6 @@ class CarPlayControllerWiredResultLifetimeTest {
         val release = CountDownLatch(1)
         install {
             reached.countDown()
-            // Android USB opens need not stop when shutdownNow interrupts the worker.
             var interrupted = false
             try {
                 while (true) {

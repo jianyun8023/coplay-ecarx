@@ -16,22 +16,13 @@ import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-/** Identity of one CarPlay audio stream: the stream type plus its CarPlay audio type. */
 data class AudioStreamId(val type: Int, val audioType: String)
 
-/**
- * Named facts of a screen stream's decode loop that drive session behavior. The decoder delivers
- * them through [MediaSink.setVideoEventHandler]; diagnostic text is formatting only, and no
- * consumer reparses it for these facts.
- */
 sealed interface VideoStreamEvent {
-    /** The stream's decoder rendered its first frame onto the current surface. */
     data object FirstFrameRendered : VideoStreamEvent
-    /** A frame the session asked to sample finished rendering, with the decode loop's own fields. */
     data class FrameSampled(val sampledAt: Long, val epoch: Long, val decoderId: Int) : VideoStreamEvent
 }
 
-/** Rendering seam for the decrypted CarPlay media streams. */
 interface MediaSink {
     fun requestVideoFrameSample(): Boolean = false
     fun onVideoCodec(type: Int, codec: VideoCodec) {}
@@ -39,10 +30,8 @@ interface MediaSink {
     fun onNativeVideoRoute(type: Int, route: NativeVideoRoute) {}
     fun onVideoReceiving(type: Int) {}
     fun onVideoFrame(type: Int, naluBytes: ByteArray) {}
-    /** A frame with the iPhone's frame time and its arrival time (System.nanoTime); see [ScreenStream.Listener]. */
     fun onVideoFrame(type: Int, naluBytes: ByteArray, senderNanos: Long, arrivalNanos: Long) =
         onVideoFrame(type, naluBytes)
-    /** A frame the sink now owns and releases once done with it; see [MediaPacket]. */
     fun onVideoFrame(type: Int, frame: MediaPacket, senderNanos: Long, arrivalNanos: Long) {
         try {
             onVideoFrame(type, frame.toByteArray(), senderNanos, arrivalNanos)
@@ -52,14 +41,12 @@ interface MediaSink {
     }
     fun setVideoRecoveryHandler(type: Int, handler: () -> Unit) {}
     fun setVideoDiagnosticHandler(type: Int, handler: (String) -> Unit) {}
-    /** Named decode-loop facts of stream [type]; registered per SETUP, like the diagnostic handler. */
     fun setVideoEventHandler(type: Int, handler: (VideoStreamEvent) -> Unit) {}
     fun onScreenStreamActive(type: Int, active: Boolean) {}
     fun onNativeAudioRoute(id: AudioStreamId, format: AudioFormat, route: NativeAudioRoute) { route.disconnect() }
     fun onAudioQueueEvent(id: AudioStreamId, kind: Int, value: Long, extra: Long) {}
     fun onAudioStarted(id: AudioStreamId, format: AudioFormat, firstSample: Int) {}
     fun onAudioRtp(id: AudioStreamId, format: AudioFormat, rtp: ByteArray, sample: Int) {}
-    /** An RTP packet the sink now owns and releases once done with it; see [MediaPacket]. */
     fun onAudioPacket(id: AudioStreamId, format: AudioFormat, rtp: MediaPacket, sample: Int) {
         try {
             onAudioRtp(id, format, rtp.toByteArray(), sample)
@@ -71,7 +58,6 @@ interface MediaSink {
     fun onMicrophoneStarted(id: AudioStreamId, config: MicrophoneConfig) {}
     fun onMicrophoneStopped(id: AudioStreamId) {}
     fun onIapMessage(bytes: ByteArray) {}
-    /** The iPhone asked the car to duck its other audio for a navigation prompt (true), or to restore it. */
     fun onAudioDuck(ducked: Boolean) {}
 }
 
@@ -79,12 +65,6 @@ interface MediaSink {
  * Concrete [AirPlayMediaHandler] that binds the screen, audio and iAP2 DataStream ports,
  * decrypts their payloads, and hands decoded media to a [MediaSink]. Telephony and speech
  * streams can additionally return a PCM microphone uplink through the sink.
- */
-/**
- * Delivers a screen stream's data to [sink] only while [isCurrent]: a replaced stream's thread may still
- * be delivering when its successor starts. The check runs before each delivery, so a callback already
- * past it can still hand over one item; the successor's configuration and keyframe follow it. The iPhone
- * connects after SETUP returns the port, which is after the stream is registered as current.
  */
 internal fun currentScreenListener(type: Int, sink: MediaSink, isCurrent: () -> Boolean) = object : ScreenStream.Listener {
     override fun onNativeVideoRoute(route: NativeVideoRoute) {
@@ -118,7 +98,6 @@ class CarPlayMediaEngine(
         val format: AudioFormat,
         val connectionId: Any?,
         val playoutLatencyMs: Int,
-        /** The platform's start-callback fact: the stream reported its first decrypted sample. */
         @Volatile var started: Boolean = false,
     ) {
         @Volatile var route: NativeAudioRoute? = null
@@ -130,14 +109,7 @@ class CarPlayMediaEngine(
     )
 
     private val streams = ConcurrentHashMap<StreamKey, Closeable>()
-    /** This engine's lease namespace: a replaced engine starts with an empty sharing registry. */
     internal val leaseEpoch = LEASE_EPOCHS.incrementAndGet()
-    /**
-     * The latest stream registered for each screen type. Two sessions can hold the same type at once
-     * (their registry keys differ) while the sink's decoder, mirrors and saved configuration are shared
-     * per type, so only the type's latest stream may deliver: this is the configuration-delivery
-     * admission replaced native routes already have through their permanent Rust-side retirement.
-     */
     private val screenOwners = ConcurrentHashMap<Int, ScreenStream>()
     private val audioMeta = ConcurrentHashMap<StreamKey, AudioMeta>()
     private val pendingMicrophone = ConcurrentHashMap<StreamKey, MicrophoneConfig>()
@@ -155,11 +127,8 @@ class CarPlayMediaEngine(
 
     private class BufferedStream(val stream: BufferedAudioStream, val connectionId: Any?)
 
-    /** The session whose last duck command started a navigation prompt. */
     private val duckingSession = AtomicReference<AirPlaySession?>()
 
-    // The sink has one type-103 renderer, even while old control sessions remain connected.
-    // Never hold this lock when closing/controlling a stream: sink callbacks can reenter us.
     private val bufferedOwnershipLock = Any()
     private var bufferedOwner: AirPlaySession? = null
     private var bufferedTransition: BufferedTransition? = null
@@ -170,8 +139,6 @@ class CarPlayMediaEngine(
     }
 
     private fun mayInstallBufferedLocked(session: AirPlaySession): Boolean {
-        // A reentrant sink callback cannot wait for itself. Preserve its retirement barrier
-        // until cleanup completes; the volatile flag requires no reverse stream-lock order.
         val retiring = bufferedTransition?.retiring
         val plan = bufferedCore.check(session.isClosed, bufferedEligibility[session] ?: bufferedCore.initialEligibility,
             retiring != null, retiring?.stream?.outputCleanupComplete == true)
@@ -192,8 +159,6 @@ class CarPlayMediaEngine(
         NativeMedia.outputLeaseRelease(leaseEpoch, session.leaseHolderId, kind, type, audioType)
 
     override fun onScreen(session: AirPlaySession, type: Int, stream: Map<String, Any?>): Int? {
-        // The screen SETUP shares the data-stream key derivation: the connection decimal and
-        // label cross the boundary, the salt assembly stays in protocols::airplay.
         val parsed = NativeAirPlayProtocol.dataStreamSetupPlan(stream) ?: return null
         val shared = session.sharedSecret ?: return null
         val key = parsed.connectionIdDecimal
@@ -203,13 +168,7 @@ class CarPlayMediaEngine(
         val streamKey = StreamKey(session, type)
         Log.i(TAG, "airplay screen key connectionID=${parsed.connectionIdDecimal}")
         val screen = ScreenStream(key, peer, session::logDebug)
-        // Two sessions can hold the same type at once, but the sink's decoder, mirrors and saved
-        // configuration are shared per type. The registry check covers a same-session replacement;
-        // the owner check also covers a different session taking the type over, whose decoders stay
-        // in the sink.
         val isCurrent = { streams[streamKey] === screen && screenOwners[type] === screen }
-        // The named decode-loop facts drive this session's behavior; the diagnostic handler below
-        // only formats text (the cluster's decode lines and the session log).
         if (type == STREAM_TYPE_MAIN_SCREEN) sink.setVideoEventHandler(type) handler@{ event ->
             if (streams[streamKey] !== screen) return@handler
             when (event) {
@@ -230,12 +189,10 @@ class CarPlayMediaEngine(
                     }
                 }
             }
-            // Other screens are labeled: the report's display negotiation keeps only the main screen's lines.
             session.logDebug(if (type == STREAM_TYPE_MAIN_SCREEN) "Video: $it" else "Video stream=$type: $it")
         }
         sink.setVideoRecoveryHandler(type) {
             if (isCurrent()) {
-                // The cluster asks for a keyframe of its own screen; the plain command is the main screen's.
                 val sent = if (type == STREAM_TYPE_ALT_SCREEN) {
                     session.requestClusterKeyFrame()
                 } else {
@@ -270,18 +227,11 @@ class CarPlayMediaEngine(
 
     override fun onAudio(session: AirPlaySession, type: Int, stream: Map<String, Any?>): Map<String, Any?>? {
         val audioType = stream["audioType"]?.toString()?.lowercase() ?: "default"
-        // Concurrent streams may share a type (e.g. music, guidance and Siri can all arrive as
-        // type 100); only the same (type, audioType) pair replaces a previous stream.
         val streamKey = StreamKey(session, type, audioType)
         val streamId = AudioStreamId(type, audioType)
-        // Replacement retires this session's own previous stream for the same output identity. The
-        // shared-output stop is admitted only when this release is the last holder, so a re-SETUP by
-        // one session never stops an output another live session still shares.
         streams.remove(streamKey)?.close()
         stopAudioOutputs(streamKey)
 
-        // protocols::airplay interprets the request, derives the DataStream keys and plans the
-        // microphone; the platform binds the sockets and constructs its own MicrophoneConfig.
         val plan = NativeAirPlayProtocol.audioSetupPlan(type, audioType, stream, session.sharedSecret, microphoneEnabled)
             ?: return null
         val key = plan.outputKey ?: return null
@@ -307,7 +257,6 @@ class CarPlayMediaEngine(
                 "Audio: setup type=$type audioType=$audioType input=${stream["input"] ?: "none"} " +
                     "micPort=${if (micPort > 0) "yes" else "no"} " +
                     "microphone=${if (microphone != null) "on" else "off"} keys=${stream.keys.sorted().joinToString(",")}" +
-                    // An app call (WeChat, #718) carried vocoderInfo; the report showed only its name.
                     (stream["vocoderInfo"]?.let { " vocoderInfo=${it.toString().take(200)}" } ?: ""),
             )
         }
@@ -315,7 +264,6 @@ class CarPlayMediaEngine(
         val capture = audioCaptureDirectory?.let { AudioPacketCapture(it, type) }
         if (capture != null) audioCaptures[streamKey] = capture
         val microphoneStart = microphone?.let { config -> MicrophoneStart { sink.onMicrophoneStarted(streamId, config) } }
-        // Native wiretap keeps capture bytes while disabling direct queue delivery.
         val audio = AudioStream(key, type, session::logDebug, preferNative = capture == null, clockRate = format.rtpClockRate)
         meta.route = audio.route
         streams[streamKey] = audio
@@ -374,12 +322,9 @@ class CarPlayMediaEngine(
                 audio.close()
             }
         }
-        // The plan's wait-for-downlink flag travels with the microphone rules; telephony waits
-        // for its echo-reference audio while other streams may start after the 500 ms deadline.
         val waitsForDownlink = plan.microphone?.waitDownlink == true
         if (microphoneStart != null && !waitsForDownlink) {
             microphoneStart.scheduleSilentStart(microphoneScheduler, MicrophoneStart.SILENT_START_MILLIS) { startNow ->
-                // Atomic with TEARDOWN, which removes the pending entry before it stops the microphone.
                 var started = false
                 pendingMicrophone.computeIfPresent(streamKey) { _, pending ->
                     if (pending === microphone) started = startNow()
@@ -432,8 +377,6 @@ class CarPlayMediaEngine(
             Log.w(TAG, "buffered audio listener failed", error)
             return null
         }
-        // Validate before retiring a healthy owner. Detach its registry entries first, but
-        // keep a transition barrier until close has finished its final sink callback.
         val candidate = BufferedStream(buffered, stream["streamConnectionID"])
         val transition = BufferedTransition(session, candidate)
         var previous: BufferedStream? = null
@@ -566,10 +509,6 @@ class CarPlayMediaEngine(
         )
     }
 
-    /**
-     * Video in car: the settings channel gets its own encrypted socket; the remote control sessions that
-     * carry playback have none (controlType 1), their messages arrive as commands with X-Apple-StreamID.
-     */
     private fun videoDataStream(
         session: AirPlaySession,
         uuid: String,
@@ -628,8 +567,6 @@ class CarPlayMediaEngine(
         val buffered = bufferedStreams[session]
         if (active.isEmpty() && buffered == null) return null
         val streams = active.map { meta ->
-            // sampleTime counts on the stream's RTP clock, never the decode rate: the #473
-            // note travels with the native calculation. Clock reads keep their count and order.
             if (!meta.started) {
                 linkedMapOf<String, Any?>("type" to meta.type, "sampleRate" to meta.format.rtpClockRate)
             } else {
@@ -661,17 +598,12 @@ class CarPlayMediaEngine(
             retireBuffered(session)
             return
         }
-        // TEARDOWN carries only the stream type; release every audioType variant of it.
         val tornDown = streams.keys.filter { it.session === session && it.type == type }
-        // Detach and close each source first: a shared output must stop receiving packets before its
-        // sink is asked to stop, so a final flush lands on a still-live renderer.
         tornDown.forEach { key ->
             val removed = streams.remove(key)
             if (removed is ScreenStream) screenOwners.remove(key.type, removed)
             removed?.close()
         }
-        // Then release output leases. Only an audio stream holds an audio/microphone lease, so screen
-        // and data teardowns never emit a spurious audio stop; and only the last holder may stop it.
         tornDown.forEach { key ->
             if (!isScreenStreamType(key.type) && key.type != STREAM_TYPE_DATA) {
                 stopAudioOutputs(key)
@@ -690,7 +622,6 @@ class CarPlayMediaEngine(
     }
 
     override fun onSessionClosed(session: AirPlaySession) {
-        // A phone that disconnects during a prompt never sends unduckAudio.
         val released = duckingSession.compareAndSet(session, null)
         if (NativeAudioScheduler.duckOutputMayNotify(ducked = false, sessionClosing = true, released, duckingSession.get() != null)) {
             sink.onAudioDuck(false)
@@ -701,8 +632,6 @@ class CarPlayMediaEngine(
         val sessionStreams = streams.keys.filter {
             it.session === session && it.type != BufferedAudioStream.STREAM_TYPE
         }
-        // Detach and close every source first, then release leases, so a final flush lands on a live
-        // renderer and only the last holder stops a shared sink (same order as teardown).
         sessionStreams.forEach {
             val removed = streams.remove(it)
             if (removed is ScreenStream) screenOwners.remove(it.type, removed)
@@ -715,9 +644,6 @@ class CarPlayMediaEngine(
                     sink.onScreenStreamActive(key.type, false)
                 }
             }
-        // A session that ends without TEARDOWN (a wireless restart) must still release its renderers,
-        // or they keep their codec, track and focus until the sink closes. Renderers are keyed by stream
-        // id only, so one a newer session already uses stays.
         sessionStreams
             .filter { !isScreenStreamType(it.type) && it.type != STREAM_TYPE_DATA }
             .forEach(::stopAudioOutputs)
@@ -730,7 +656,6 @@ class CarPlayMediaEngine(
         }
     }
 
-    /** The packet source has stopped. Retire an unshared phone track before capture can block. */
     private fun stopAudioOutputs(key: StreamKey) {
         val id = AudioStreamId(key.type, key.audioType)
         val stopMicrophone = pendingMicrophone.remove(key) != null &&
@@ -750,7 +675,6 @@ class CarPlayMediaEngine(
         }
     }
 
-    /** Removes ownership before a close that may block on delivery or invoke the sink. */
     private fun detachBufferedLocked(session: AirPlaySession): BufferedStream? {
         val previous = bufferedStreams.remove(session)
         previous?.let { streams.remove(StreamKey(session, BufferedAudioStream.STREAM_TYPE, "media"), it.stream) }
@@ -764,7 +688,6 @@ class CarPlayMediaEngine(
         val previous = synchronized(bufferedOwnershipLock) {
             val plan = bufferedCore.retire(bufferedTransition?.session === session,
                 bufferedTransition?.candidate != null, bufferedStreams.containsKey(session))
-            // The SETUP thread still owns the barrier while it closes the earlier owner.
             if (plan.closeCandidate) pending = bufferedTransition?.candidate
             detachBufferedLocked(session).also {
                 if (plan.createBarrier) {
@@ -799,10 +722,6 @@ class CarPlayMediaEngine(
         pendingIapTunnels.remove(session)?.bridge?.close()
     }
 
-    /**
-     * The platform half of the Rust microphone plan: the rule, port, key and parameters already
-     * live in protocols::airplay; only the InetAddress and the DTO are built here.
-     */
     private fun microphoneConfig(
         session: AirPlaySession,
         mic: NativeAirPlayProtocol.MicrophonePlan?,
@@ -849,11 +768,6 @@ class CarPlayMediaEngine(
     }
 }
 
-/**
- * The reply-side unsigned representation for one plist connection value, kept next to the
- * feedback and buffered owners that still encode it on the platform. The SETUP interpretation
- * and reply layout live in protocols::airplay::setup.
- */
 internal fun unsignedPlistInteger(value: Any?): Any = when (value) {
     is Long -> if (value < 0) BigInteger(java.lang.Long.toUnsignedString(value)) else value
     is Int -> if (value < 0) BigInteger(Integer.toUnsignedString(value)) else value

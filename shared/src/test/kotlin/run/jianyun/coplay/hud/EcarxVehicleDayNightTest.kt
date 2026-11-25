@@ -62,7 +62,6 @@ class EcarxVehicleDayNightTest {
         callback.onDayNightChanged(1)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(listOf(true, false), values)
-        // A preference change re-reads the resolved state instead of waiting for another push.
         mode.current = 2
         callback.onDayNightModeChange(2)
         shadowOf(Looper.getMainLooper()).idle()
@@ -85,7 +84,6 @@ class EcarxVehicleDayNightTest {
     }
 
     @Test fun twilightPropertyStandsInUntilAdaptapiAnswers() {
-        // Cold start: AdaptAPI is registered but has no value yet; the car service already does.
         val mode = Mode().apply { current = 0 }.also { Device.mode = it }
         Car.available = true
         val logs = mutableListOf<String>()
@@ -102,7 +100,6 @@ class EcarxVehicleDayNightTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(listOf(false, true), values)
 
-        // AdaptAPI is authoritative once ready: it also applies a forced day or night preference.
         mode.callback!!.onDayNightChanged(1)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(listOf(false, true, false), values)
@@ -126,7 +123,6 @@ class EcarxVehicleDayNightTest {
         assertEquals(listOf(false, true), values)
         source.stop()
         assertNull(car.properties.listener)
-        // A delivery queued by the stopped start must not reach the next one.
         listener.onChangeEvent(CarPropertyValue(1))
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(listOf(false, true), values)

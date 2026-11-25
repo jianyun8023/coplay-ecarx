@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.RobolectricTestRunner
 
-@RunWith(RobolectricTestRunner::class) // Lane guidance logs through android.util.Log.
+@RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class CarPlayGlanceTest {
     private fun frame(id: Int, block: Iap2BodyBuilder.() -> Unit) = Iap2Messages.buildRaw(id, block)
@@ -36,7 +36,6 @@ class CarPlayGlanceTest {
         CarPlayGlance.listener = { seen += it }
         CarPlayGlance.setConnected(true)
 
-        // Maneuver 7 is a right turn onto Main Street; the route update makes it the next one.
         CarPlayGlance.onFrame(frame(0x5202) { u16(1, 7); u8(3, 2); string(4, "Main Street") })
         CarPlayGlance.onFrame(frame(0x5201) { u8(1, 1); u32(0x0a, 350); u16List(0x0d, listOf(7)) })
         CarPlayGlance.onFrame(frame(0x5001) {
@@ -76,7 +75,6 @@ class CarPlayGlanceTest {
         CarPlayGlance.onFrame(frame(0x5201) { u8(1, 1); u32(0x0a, 90); u16List(0x0d, listOf(1)) })
         CarPlayGlance.onFrame(frame(0x5001) { group(0) { string(1, "Podcast") } })
 
-        // Arrived: no turn any more, the song stays.
         CarPlayGlance.onFrame(frame(0x5201) { u8(1, 2) })
         assertNull(CarPlayGlance.snapshot().maneuverType)
         assertEquals("Podcast", CarPlayGlance.snapshot().song)
@@ -123,7 +121,6 @@ class CarPlayGlanceTest {
         assertNull(CarPlayGlance.snapshot().song)
     }
 
-    // Inject the route parser's monotonic clock rather than waiting 30 seconds in each test.
     private fun withRouteClock(test: ((Long) -> Unit) -> Unit) {
         val route = CarPlayGlance.javaClass.getDeclaredField("route").apply { isAccessible = true }
             .get(CarPlayGlance) as RouteGuidanceState
@@ -165,7 +162,6 @@ class CarPlayGlanceTest {
         })
         CarPlayGlance.onFrame(frame(0x5204) { u8(0, 42) })
         assertEquals(1, strips.size)
-        // The phone clears the strip with an empty payload when the overlap ends.
         CarPlayGlance.onFrame(frame(0x5204) { })
 
         assertEquals(2, strips.size)

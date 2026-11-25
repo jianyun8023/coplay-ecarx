@@ -3,7 +3,6 @@ package run.jianyun.coplay.network
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** One physical hotspot, including replacement controllers after the host's bounded teardown wait. */
 internal object WirelessHotspotHandoff {
     private var pending: Release? = null
 
@@ -30,7 +29,6 @@ internal object WirelessHotspotHandoff {
         }
     }
 
-    /** Claim only a completion dependency; the original run owns and releases every platform object. */
     @Synchronized fun claim(completed: CountDownLatch): Release =
         Release(completed, pending?.unfinishedPredecessor()).also { pending = it }
 }

@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Explicit setup of this app's permissions using the vehicle's platform grant. */
 internal object UsbPermissionSetup {
     internal val accessibilityLock = Any()
 
@@ -39,7 +38,6 @@ internal object UsbPermissionSetup {
 
     fun snapshot(context: Context): Map<Permission, Boolean> = Permission.entries.associateWith { it.granted(context) }
 
-    /** Keeps other services and the existing crash-rebind delay; writes are always read back. */
     internal fun enableAccessibility(context: Context, service: ComponentName,
         rebind: () -> Boolean = { false }, shouldContinue: () -> Boolean = { true }): Boolean = synchronized(accessibilityLock) {
         if (context.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED ||
@@ -52,7 +50,6 @@ internal object UsbPermissionSetup {
                 if (!shouldContinue()) return@synchronized false
                 if (rebind()) {
                     if (!Settings.Secure.putString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, it)) return@synchronized false
-                    // The observer must see removal before Android clears a crashed binding.
                     Thread.sleep(1_000)
                 }
             }

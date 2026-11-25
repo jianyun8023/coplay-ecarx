@@ -26,18 +26,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-/**
- * Optional media-only yield uses the head unit's A2DP_SINK role (11), keeps HFP and the radio
- * untouched, and journals the selected phone's original policy before changing it. Failed
- * restoration retains the journal for startup recovery.
- *
- * The removed fix9 experiment requested phone-side A2DP/HEADSET (2/1), timed out acquiring
- * proxies, and found no matching ServiceManager Binder. That does not establish whether the
- * car-side Sink service is available: AOSP acquires it through a bound service. The old link
- * code remains only for recovery of an older build's journal.
- *
- * The separate legacy adapter-off option must restore radio power before RFCOMM reconnect.
- */
 public object CarBluetoothProfileGuard {
 
     private const val TAG = "CoPlay-BT-Yield"
@@ -49,7 +37,6 @@ public object CarBluetoothProfileGuard {
     private const val KEY_MEDIA_CONNECTED_TARGETS = "media_connected_targets"
     private const val KEY_ADAPTER_DELAY_SECONDS = "adapter_delay_seconds"
 
-    /** The adapter-off fallback delay, in seconds. The settings stepper writes it. */
     const val ADAPTER_SECONDS_MIN = 1
     const val ADAPTER_SECONDS_MAX = 10
     const val ADAPTER_SECONDS_DEFAULT = 3
@@ -63,15 +50,12 @@ public object CarBluetoothProfileGuard {
     private const val MODE_ADAPTER = "adapter"
     private const val MODE_MEDIA = "media"
 
-    // NativeBtProfileGuard.yieldMode results.
     private const val YIELD_SKIP_MEDIA = 0
     private const val YIELD_SKIP_ADAPTER = 1
     private const val YIELD_ARM_ADAPTER = 3
-    // NativeBtProfileGuard.restorePhase results.
     private const val RESTORE_SETTLED = 0
     private const val RESTORE_INTERRUPTED = 1
 
-    // Only legacy link recovery uses both phone-side profiles.
     private const val REASSERT_PERIOD_MILLIS = 30_000L
     private const val REDROP_THROTTLE_MILLIS = 3_000L
     private const val PROFILE_TIMEOUT_SECONDS = 5L
@@ -79,14 +63,12 @@ public object CarBluetoothProfileGuard {
     private const val MEDIA_MAX_RETRIES = 2
     private const val ACTION_SINK_STATE = "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED"
 
-    /** `BluetoothProfile.CONNECTION_POLICY_*`; `setPriority`'s `PRIORITY_OFF`/`ON` share the values. */
     private const val POLICY_FORBIDDEN = 0
     private const val POLICY_ALLOWED = 100
 
     private const val A2DP = BluetoothProfile.A2DP
     private const val HEADSET = BluetoothProfile.HEADSET
 
-    /** `BluetoothProfile.ACTION_CONNECTION_STATE_CHANGED`: the generic (system API) sibling. */
     private const val ACTION_PROFILE_STATE = "android.bluetooth.profile.action.CONNECTION_STATE_CHANGED"
 
     private val logcat: (String) -> Unit = { Log.i(TAG, it) }
@@ -104,7 +86,6 @@ public object CarBluetoothProfileGuard {
     private var recoveryPending = false
     private var ownershipRevision = 0L
 
-    /** One profile service, whichever way it was reached. `profile == null` means "unreachable". */
     private class Handle(val label: String, val profileId: Int, val source: String, val profile: Any?)
 
     private class Session(
@@ -114,15 +95,13 @@ public object CarBluetoothProfileGuard {
         val log: (String) -> Unit,
         val mediaOnly: Boolean = false,
     ) {
-        var mediaSettled = false // Only a confirmed disconnect settles a media yield.
-        var mediaRetries = 0 // guarded by lock; new connection events start a fresh bounded attempt.
+        var mediaSettled = false
+        var mediaRetries = 0
         var handles: List<Handle>? = null
         var targets: List<BluetoothDevice> = emptyList()
     }
 
-    // ------------------------------------------------------------------ settings
 
-    /** Adapter-off mode. It kills the wireless handshake while it holds, so it stays opt-in. */
     fun adapterEnabled(context: Context): Boolean =
         context.getSharedPreferences(PreferenceFiles.SETTINGS, Context.MODE_PRIVATE).getBoolean(KEY_ADAPTER_ENABLED, false)
 
@@ -134,7 +113,6 @@ public object CarBluetoothProfileGuard {
 
     fun mediaOnlyEnabled(context: Context): Boolean = context.getSharedPreferences(PreferenceFiles.SETTINGS, Context.MODE_PRIVATE).getBoolean(KEY_MEDIA_ONLY, true)
 
-    /** Takes effect on the next session; never changes a running call or CarPlay session. */
     fun saveMediaOnlyEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PreferenceFiles.SETTINGS, Context.MODE_PRIVATE).edit().putBoolean(KEY_MEDIA_ONLY, enabled).apply {
             if (enabled) putBoolean(KEY_ADAPTER_ENABLED, false)
@@ -151,11 +129,6 @@ public object CarBluetoothProfileGuard {
             .apply()
     }
 
-    /**
-     * True while the head unit's Bluetooth is off because this app turned it off for a CarPlay
-     * session. Wireless startup turns it back on before the handshake, so this must not be
-     * reported to the driver as "Bluetooth is off in the head unit's settings".
-     */
     fun pausedByUs(context: Context): Boolean {
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
             ?: BluetoothAdapter.getDefaultAdapter()
@@ -166,7 +139,6 @@ public object CarBluetoothProfileGuard {
         )
     }
 
-    /** Called when a CarPlay session is live. Returns at once; the drop runs on the guard's thread. */
     fun yieldForSession(context: Context, peerAddress: String?, mediaAudioAllowed: Boolean = true,
         log: (String) -> Unit = logcat) {
         val app = context.applicationContext
@@ -199,11 +171,6 @@ public object CarBluetoothProfileGuard {
         )
     }
 
-    /**
-     * Wireless handoff completed, so the bootstrap RFCOMM channel is already closed and the
-     * adapter is no longer carrying anything this app needs: apply the yield now instead of
-     * waiting out [adapterDelaySeconds]. Cancels the fallback timer so the drop happens once.
-     */
     fun yieldNow() {
         val state = synchronized(lock) {
             val armed = session ?: return
@@ -214,7 +181,6 @@ public object CarBluetoothProfileGuard {
         worker.execute { apply(state) }
     }
 
-    /** Puts the profiles back on the way out. Safe (and silent) when nothing was applied. */
     fun restore(context: Context, log: (String) -> Unit = logcat) {
         val app = context.applicationContext
         val (state, revision) = synchronized(lock) {
@@ -242,7 +208,6 @@ public object CarBluetoothProfileGuard {
                     .apply()
             }
         }
-        // Queued on the guard's thread so the decision cannot race a drop that is still in flight.
         worker.execute {
             val mode = if (applied(app)) appliedMode(app) else "not-applied"
             var returned = false
@@ -265,7 +230,6 @@ public object CarBluetoothProfileGuard {
                             "radioState=${radioState ?: "unknown"} connectionCompletion=not-awaited " +
                             "lastMediaObservation=${store.getString(KEY_MEDIA_RESTORE_DIAGNOSTIC, "none")}"
                         store.edit().putString(KEY_RESTORE_DIAGNOSTIC, diagnostic).commit()
-                        // The Activity's session log may already be closed. Keep the final result durable.
                         Log.i(TAG, "BT restore $diagnostic")
                     }
                 }
@@ -273,20 +237,12 @@ public object CarBluetoothProfileGuard {
         }
     }
 
-    /** Journal completion does not prove that the phone has reconnected. */
     fun restorationDiagnostic(context: Context): String {
         val store = preferences(context)
         return "journalPending=${store.getBoolean(KEY_APPLIED, false)} " +
             "last=${store.getString(KEY_RESTORE_DIAGNOSTIC, "not-recorded")}"
     }
 
-    /**
-     * A previous process can die while the profiles are forbidden, and the policy persists in the
-     * head unit's Bluetooth configuration. Startup calls this so the next run puts them back.
-     *
-     * Coalesce concurrent recovery requests, but allow another attempt after a timeout or refusal.
-     * A live session still owns the state and restores it on the way out, so it is left alone.
-     */
     fun recoverIfStale(context: Context, log: (String) -> Unit = logcat) {
         val app = context.applicationContext
         if (!applied(app)) return
@@ -298,15 +254,6 @@ public object CarBluetoothProfileGuard {
         restore(app, log)
     }
 
-    /**
-     * Wireless CarPlay's iAP2 handshake and its reconnects run over an RFCOMM channel of the head
-     * unit's own adapter, so a reconnect that starts while adapter mode has it switched off cannot
-     * succeed — that is the reported "the first reconnect fails, the second one works" pattern.
-     * Called before a wireless connect (never for USB) so the adapter is asked for again instead of
-     * relying on the session-end restore having won the race.
-     *
-     * @return the line to log, or null when the adapter was already on and nothing was done.
-     */
     fun ensureAdapterOn(context: Context): String? {
         val app = context.applicationContext
         val adapter = adapter(app) ?: return "BT guard connect: no Bluetooth adapter on this head unit"
@@ -315,16 +262,10 @@ public object CarBluetoothProfileGuard {
         return "BT guard connect: head unit Bluetooth was off; switching it back on accepted=$accepted"
     }
 
-    /**
-     * Wireless worker gate. Only an adapter paused by this guard may be enabled by restore().
-     * Observe the asynchronous restore even while it is still queued and the radio remains OFF.
-     * No hotspot or RFCOMM work may continue merely because enable() was accepted.
-     */
     fun requireAdapterReadyForConnection(
         context: Context,
         isCurrent: () -> Boolean,
         log: (String) -> Unit = logcat,
-        /** How long an OFF radio may be watched for the system to turn it on; 0 rejects it at once. */
         passiveWaitMillis: Long = 0L,
     ) {
         if (!isCurrent()) throw java.io.InterruptedIOException("Bluetooth startup cancelled")
@@ -335,9 +276,6 @@ public object CarBluetoothProfileGuard {
         val ownedPause = recoveryNeeded && appliedMode(app) == MODE_ADAPTER
         if (recoveryNeeded) restore(app, log)
         val initialState = radio.state
-        // On a real cold boot, or while the car powers its radios back up after turning them off,
-        // the OEM keeps the radio OFF until its service starts. Observe it without calling
-        // enable(); otherwise an OFF radio still means the driver must enable Bluetooth manually.
         val observeBootRadio = NativeBtProfileGuard.shouldPassivelyObserveBootRadio(
             passiveWaitMillis > 0, initialState, ownedPause,
         )
@@ -351,7 +289,7 @@ public object CarBluetoothProfileGuard {
             } else {
                 BluetoothAdapterRestore.awaitOn(
                     state = { radio.state },
-                    requestEnable = null, // The guard worker alone issues any authorized enable.
+                    requestEnable = null,
                     isCurrent = isCurrent,
                     timeoutMillis = if (observeBootRadio) passiveWaitMillis else 5_000L,
                 )
@@ -374,7 +312,6 @@ public object CarBluetoothProfileGuard {
         }
     }
 
-    /** A switch moved. Re-applies inside a live session, undoes it when the switch is off. */
     fun preferenceChanged(
         context: Context,
         sessionActive: Boolean,
@@ -394,7 +331,6 @@ public object CarBluetoothProfileGuard {
         yieldForSession(app, peerAddress, log = log)
     }
 
-    // ------------------------------------------------------------------ the drop
 
     private fun apply(state: Session) {
         if (synchronized(lock) { session !== state }) return
@@ -432,7 +368,6 @@ public object CarBluetoothProfileGuard {
         armReassert(state)
     }
 
-    /** No HFP calls, adapter power changes, guessed Binder services, or other paired phones. */
     private fun applyMediaOnly(state: Session, adapter: BluetoothAdapter) {
         synchronized(lock) {
             if (session !== state || state.mediaSettled) return
@@ -468,7 +403,6 @@ public object CarBluetoothProfileGuard {
                 val ownsMedia = device.address in addresses
                 val original = access.read(device)
                 val connection = access.connectionState(device)
-                // The API 28 setter can restore only OFF/ON, not AUTO_CONNECT=1000 or unknown=-1.
                 if (original !in listOf(POLICY_FORBIDDEN, POLICY_ALLOWED) ||
                     connection !in listOf(BluetoothProfile.STATE_CONNECTED, BluetoothProfile.STATE_DISCONNECTED)) {
                     state.log("BT guard media: original policy/state not safely restorable" +
@@ -484,8 +418,6 @@ public object CarBluetoothProfileGuard {
                 val connected = mediaConnectedTargets(state.context).toMutableSet()
                 if (!ownsMedia && connection == BluetoothProfile.STATE_CONNECTED) connected.add(device.address)
                 val targets = if (ownsMedia) addresses else addresses + device.address
-                // commit() may fail after updating memory; every retry must make the journal durable before mutation.
-                // All owned targets started at ALLOWED; user-disabled/unknown policies never enter this journal.
                 if (!prefs.edit().putBoolean(KEY_APPLIED, true).putString(KEY_APPLIED_MODE, MODE_MEDIA)
                     .putString(KEY_APPLIED_TARGETS, targets.joinToString(","))
                     .putInt(KEY_MEDIA_POLICY, POLICY_ALLOWED).putStringSet(KEY_MEDIA_CONNECTED_TARGETS, connected)
@@ -540,7 +472,6 @@ public object CarBluetoothProfileGuard {
         }
         val filter = IntentFilter(ACTION_SINK_STATE).apply { addAction(BluetoothAdapter.ACTION_STATE_CHANGED) }
         runCatching {
-            // Bluetooth broadcasts may come from the privileged Bluetooth UID rather than system_server.
             registerReceiverCompat(state.context, receiver, filter, exported = true)
         }.onSuccess { watcher = receiver }
             .onFailure { state.log("BT guard media: profile broadcasts not watched ${it.javaClass.simpleName}") }
@@ -561,11 +492,6 @@ public object CarBluetoothProfileGuard {
         state.log("BT guard adapter: head unit Bluetooth off requested accepted=$accepted")
     }
 
-    /**
-     * Re-asserts the forbidden policy for [targets] and disconnects whatever is still up. Runs on
-     * the first drop, on every profile state broadcast, and once per [REASSERT_PERIOD_MILLIS] —
-     * a ROM that does not deliver the broadcasts still converges through the timer.
-     */
     private fun drop(
         state: Session,
         handles: List<Handle>,
@@ -615,7 +541,6 @@ public object CarBluetoothProfileGuard {
 
     private fun armReassert(state: Session) {
         synchronized(lock) {
-            // The session may have ended while the drop was running; restore() then owns the clean-up.
             if (session !== state) return
             if (watcher == null) {
                 val receiver = object : BroadcastReceiver() {
@@ -660,7 +585,6 @@ public object CarBluetoothProfileGuard {
         val adapter = adapter(context)
         if (adapter != null) state?.handles?.let { closeProxies(adapter, it) }
         if (!applied(context)) {
-            // A session that ended inside the arming delay never touched anything.
             log("BT guard: nothing had been applied; the head unit keeps its Bluetooth")
             return
         }
@@ -741,13 +665,11 @@ public object CarBluetoothProfileGuard {
                 log("BT guard media restore: policy API unavailable; keeping recovery pending")
                 return
             }
-            // The current phone can already have an older record from a previous session.
             val preferred = addresses.firstOrNull { it.equals(preferredAddress, ignoreCase = true) }
             val order = addresses.filter { it != preferred } + listOfNotNull(preferred)
             for (address in order.asReversed()) synchronized(lock) {
                 if (!current()) return
                 val device = remoteDevice(adapter, address) ?: return@synchronized
-                // A single-link Sink may displace another phone when policy/connect is restored.
                 val otherMedia = runCatching {
                     proxy.getDevicesMatchingConnectionStates(intArrayOf(BluetoothProfile.STATE_CONNECTED,
                         BluetoothProfile.STATE_CONNECTING, BluetoothProfile.STATE_DISCONNECTING))
@@ -764,7 +686,6 @@ public object CarBluetoothProfileGuard {
                 }
                 val accepted = policy == original || access.write(device, original)
                 val confirmed = accepted && access.read(device) == original
-                // Only restore a connection we actually interrupted, never a user-disabled media link.
                 val connect = if (confirmed && policy == POLICY_FORBIDDEN &&
                     address in mediaConnectedTargets(context) &&
                     access.connectionState(device) == BluetoothProfile.STATE_DISCONNECTED) access.connect(device) else false
@@ -804,7 +725,6 @@ public object CarBluetoothProfileGuard {
         }
     }
 
-    // ------------------------------------------------------------------ targets
 
     private fun targets(state: Session, adapter: BluetoothAdapter): List<BluetoothDevice> {
         val bonded = try {
@@ -837,7 +757,6 @@ public object CarBluetoothProfileGuard {
     private fun remoteDevice(adapter: BluetoothAdapter, address: String): BluetoothDevice? =
         runCatching { adapter.getRemoteDevice(address) }.getOrNull()
 
-    // ------------------------------------------------------------------ profile reachability
 
     private fun acquireHandles(context: Context, adapter: BluetoothAdapter, log: (String) -> Unit): List<Handle> =
         listOf(A2DP to "a2dp", HEADSET to "hfp").map { (profileId, label) ->
@@ -851,10 +770,6 @@ public object CarBluetoothProfileGuard {
             }
         }
 
-    /**
-     * Path 1. `getProfileProxy` is public API; the callbacks are dispatched by the platform, so the
-     * request has to leave from the main thread while this worker waits on the latch.
-     */
     private fun proxyFor(context: Context, adapter: BluetoothAdapter, profileId: Int,
         log: (String) -> Unit = logcat): BluetoothProfile? {
         val latch = CountDownLatch(1)
@@ -902,8 +817,6 @@ public object CarBluetoothProfileGuard {
         return holder.get()
     }
 
-    /** Legacy recovery only. A vendor might publish a global Binder; AOSP binds profile services
-     * through Context instead, so an empty ServiceManager search does not prove they are absent. */
     private fun binderFor(profileId: Int, label: String, log: (String) -> Unit): Any? {
         val interfaceName = if (profileId == A2DP) "IBluetoothA2dp" else "IBluetoothHeadset"
         return try {
@@ -912,9 +825,6 @@ public object CarBluetoothProfileGuard {
             for (entry in (manager.getMethod("listServices").invoke(null) as? Array<*>) ?: emptyArray<Any>()) {
                 if (entry is String) listed.add(entry)
             }
-            // Say what the ROM actually registers. The earlier build logged only the names it had
-            // already decided to look for, so a renamed service was indistinguishable from an absent
-            // one; both profiles are resolved from this same list, so one line answers both.
             val related = ArrayList<String>()
             for (name in listed) {
                 val lower = name.lowercase()
@@ -934,7 +844,6 @@ public object CarBluetoothProfileGuard {
                 }
                 if (match && !wanted.contains(name)) wanted.add(name)
             }
-            // The AOSP name as a backstop for a ROM that hides the profile services from listServices.
             val backstop = if (profileId == A2DP) "bluetooth_a2dp" else "bluetooth_headset"
             if (!wanted.contains(backstop)) wanted.add(backstop)
             val getService = manager.getMethod("getService", String::class.java)
@@ -965,13 +874,7 @@ public object CarBluetoothProfileGuard {
         }
     }
 
-    // ------------------------------------------------------------------ reflection into the profiles
 
-    /**
-     * The policy call, which is what keeps the profile down. `setConnectionPolicy` is the modern
-     * name and `setPriority` the pre-Android-9 one; both take the same values, and which one this
-     * ROM carries is part of what the returned token reports.
-     */
     private fun applyPolicy(handle: Handle, device: BluetoothDevice, value: Int): String {
         val modern = callOnDevice(handle.profile, "setConnectionPolicy", device, value)
         if (modern != "NoSuchMethodException") return modern
@@ -995,7 +898,6 @@ public object CarBluetoothProfileGuard {
         }
     }
 
-    // ------------------------------------------------------------------ state
 
     private fun preferences(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

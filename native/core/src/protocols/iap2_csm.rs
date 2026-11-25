@@ -1,5 +1,3 @@
-//! Bounded, incremental CSM framing; transport threads and byte-stream I/O stay with the adapter.
-
 const MAX_FRAME: usize = 65535;
 const HEADER: usize = 6;
 

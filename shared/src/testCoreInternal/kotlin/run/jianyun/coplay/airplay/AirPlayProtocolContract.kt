@@ -6,7 +6,6 @@ import run.jianyun.coplay.network.CarPlayBonjourProtocol
 import run.jianyun.coplay.network.KotlinCarPlayBonjourProtocol
 import org.junit.Assert.*
 
-/** Independent pre-migration implementations also exercise the Android JNI boundary. */
 internal object AirPlayProtocolContract {
     fun cornerMasks() {
         val first = byteArrayOf(1, 2, 3)
@@ -200,7 +199,6 @@ internal object AirPlayProtocolContract {
             assertEquals(old, new)
             assertEquals(oldSent, newSent)
         }
-        // A platform send may synchronously update the desired value; preserve outer commit ordering.
         val oldEvents = mutableListOf<Boolean>()
         val newEvents = mutableListOf<Boolean>()
         lateinit var old: KotlinVideoPlaybackAvailability

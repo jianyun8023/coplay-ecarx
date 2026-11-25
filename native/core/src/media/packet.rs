@@ -1,19 +1,12 @@
-//! Pooled, reference-counted packet buffers. A receiver fills one and hands Kotlin its handle
-//! (`NativePacket`); every owner releases its reference once, and the last release returns the
-//! buffer to its pool. Kotlin never sees the bytes on the heap unless it asks for a copy.
-
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// Buffers kept for reuse per pool, and the largest one kept; bigger ones are freed on release.
 const MAX_FREE: usize = 32;
 const MAX_KEPT_CAPACITY: usize = 1 << 20;
 
 pub struct Pool {
-    // Boxed: a handle is the address of its packet, which must not move.
     #[allow(clippy::vec_box)]
     free: Mutex<Vec<Box<Packet>>>,
-    /// Packets handed out and not yet released, reported with the stream's stats.
     outstanding: AtomicUsize,
 }
 
@@ -21,13 +14,9 @@ pub struct Packet {
     data: Vec<u8>,
     len: usize,
     refs: AtomicU32,
-    /// Cleared while the packet sits in the pool's free list so a parked packet cannot keep the
-    /// pool alive through an `Arc` cycle; restored on `take`.
     pool: Option<Arc<Pool>>,
 }
 
-/// Exclusive, bounded initialization of a pooled packet. No packet bytes or handle are
-/// available until the writer commits an initialized prefix.
 pub struct PacketWriter {
     packet: Option<Box<Packet>>,
     capacity: usize,
@@ -40,8 +29,6 @@ impl PacketWriter {
             .expect("packet writer already consumed")
     }
 
-    /// Writable storage for at most `capacity()` bytes, valid until finish/recycle/drop.
-    /// Raw writes must stay in that range and must finish before consuming the writer.
     pub fn as_mut_ptr(&mut self) -> *mut u8 {
         self.packet().data.as_mut_ptr()
     }
@@ -50,11 +37,6 @@ impl PacketWriter {
         self.capacity
     }
 
-    /// Publishes only the initialized prefix and consumes the exclusive write port.
-    ///
-    /// # Safety
-    /// The first `len` bytes must be initialized. All writes through pointers obtained
-    /// from this writer must have completed; those pointers must never be used again.
     pub unsafe fn finish(mut self, len: usize) -> Box<Packet> {
         assert!(len <= self.capacity, "packet write exceeds its capacity");
         let mut packet = self.packet.take().expect("packet writer already consumed");
@@ -71,8 +53,6 @@ impl PacketWriter {
 }
 
 impl Drop for PacketWriter {
-    /// An abandoned writer still owns an outstanding packet; returning it keeps the pool's
-    /// `outstanding` count equal to the buffers it actually holds.
     fn drop(&mut self) {
         if let Some(packet) = self.packet.take() {
             packet.recycle();
@@ -80,30 +60,19 @@ impl Drop for PacketWriter {
     }
 }
 
-/// A packet address, with the existing explicit retain/release ownership contract.
-/// Copying this value does not retain the packet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PacketHandle(pub(crate) *mut Packet);
 
 impl PacketHandle {
-    /// Restores a handle stored by the host without retaining or transferring a reference.
-    ///
-    /// # Safety
-    /// `pointer` must be null or an unchanged pointer from `as_ptr()` whose packet is
-    /// still retained. Every owned reference must be released exactly once; copying a
-    /// handle or round-tripping its pointer does not create another owned reference.
     pub unsafe fn from_ptr(pointer: *mut Packet) -> Self {
         Self(pointer)
     }
 
-    /// The opaque address for host storage; it must never be dereferenced or freed by the host.
     pub fn as_ptr(self) -> *mut Packet {
         self.0
     }
 }
 
-// SAFETY: Published packet bytes are immutable, references are atomic, and pool reuse is locked.
-// Each reader must keep a live reference until it finishes, as required by the unsafe accessors.
 unsafe impl Send for PacketHandle {}
 unsafe impl Sync for PacketHandle {}
 
@@ -115,7 +84,6 @@ impl Pool {
         })
     }
 
-    /// A packet with room for `capacity` bytes and length 0.
     pub fn take(self: &Arc<Self>, capacity: usize) -> Box<Packet> {
         let reused = self.free.lock().unwrap().pop();
         self.outstanding.fetch_add(1, Ordering::Relaxed);
@@ -129,7 +97,6 @@ impl Pool {
         });
         packet.len = 0;
         packet.refs.store(1, Ordering::Relaxed);
-        // Reused packets were detached in `put`; every handed-out packet owns its pool again.
         packet.pool = Some(self.clone());
         if packet.data.capacity() < capacity {
             packet.data = Vec::with_capacity(capacity);
@@ -141,7 +108,6 @@ impl Pool {
         self.outstanding.load(Ordering::Relaxed)
     }
 
-    /// Starts a zero-copy write with an exact bound, even when the pool reuses a larger buffer.
     pub fn writer(self: &Arc<Self>, capacity: usize) -> PacketWriter {
         PacketWriter {
             packet: Some(self.take(capacity.max(1))),
@@ -150,7 +116,6 @@ impl Pool {
     }
 
     fn put(&self, mut packet: Box<Packet>) {
-        // Detach first: `Packet::drop` must not also decrement when this Box is freed.
         packet.pool = None;
         self.outstanding.fetch_sub(1, Ordering::Relaxed);
         if packet.data.capacity() > MAX_KEPT_CAPACITY {
@@ -158,15 +123,12 @@ impl Pool {
         }
         let mut free = self.free.lock().unwrap();
         if free.len() < MAX_FREE {
-            // `Pool -> free Packet -> Arc<Pool>` would be a strong cycle, but the parked packet
-            // dropped its owner above, so the last external reference frees the pool.
             free.push(packet);
         }
     }
 }
 
 impl Packet {
-    /// Constructs test payloads with initialized bytes and safe, bounded slice writes.
     #[cfg(test)]
     pub(crate) fn initialize(&mut self, len: usize) -> &mut [u8] {
         self.data.clear();
@@ -195,12 +157,10 @@ impl Packet {
         self.len
     }
 
-    /// Gives up ownership; Kotlin releases the handle.
     pub fn into_handle(self: Box<Self>) -> PacketHandle {
         PacketHandle(Box::into_raw(self))
     }
 
-    /// Returns the packet to its pool without handing it out.
     pub fn recycle(mut self: Box<Self>) {
         let pool = self.pool.take();
         if let Some(pool) = pool {
@@ -210,9 +170,6 @@ impl Packet {
 }
 
 impl Drop for Packet {
-    /// A packet destroyed without `recycle`/`release` (e.g. a committed `Box<Packet>` dropped on
-    /// an error path) still owns one outstanding count; keep the pool's accounting honest. The
-    /// buffer itself is freed normally; this only corrects the counter.
     fn drop(&mut self) {
         if let Some(pool) = self.pool.take() {
             pool.outstanding.fetch_sub(1, Ordering::Relaxed);
@@ -224,11 +181,6 @@ unsafe fn packet<'a>(handle: PacketHandle) -> &'a Packet {
     &*handle.0
 }
 
-/// Drops one reference; the last one returns the buffer to its pool.
-///
-/// # Safety
-/// A non-null handle must carry a live owned reference. That reference must not be
-/// released again, and all borrows relying on it must have ended before this call.
 pub unsafe fn release(handle: PacketHandle) {
     if handle.0.is_null() {
         return;
@@ -241,15 +193,10 @@ pub unsafe fn release(handle: PacketHandle) {
 
 static BUFFERED_POOL: OnceLock<Arc<Pool>> = OnceLock::new();
 
-/// The pool for packets that Kotlin threads open themselves (the buffered audio stream).
 pub fn shared_pool() -> &'static Arc<Pool> {
     BUFFERED_POOL.get_or_init(Pool::new)
 }
 
-/// Acquires another owned reference; null is a no-op.
-///
-/// # Safety
-/// A non-null handle must remain retained by the caller throughout this call.
 pub unsafe fn retain(handle: PacketHandle) {
     if !handle.0.is_null() {
         packet(handle).refs.fetch_add(1, Ordering::Relaxed);
@@ -320,7 +267,6 @@ mod tests {
         packet.initialize(32);
         packet.recycle();
         let writer = pool.writer(4);
-        // All 32 bytes remain initialized, but this writer only permits publishing four.
         unsafe { writer.finish(5) };
     }
 
@@ -421,10 +367,6 @@ mod tests {
     }
 }
 
-/// Returns the initialized length, or zero for a null handle.
-///
-/// # Safety
-/// A non-null handle must remain retained for the duration of this call.
 pub unsafe fn size(handle: PacketHandle) -> usize {
     if handle.0.is_null() {
         0
@@ -433,11 +375,6 @@ pub unsafe fn size(handle: PacketHandle) -> usize {
     }
 }
 
-/// The immutable bytes behind a live handle, without copying.
-///
-/// # Safety
-/// The handle must be non-null and retained for the entire returned borrow. No writer
-/// may mutate the published packet; the last reference must not be released during it.
 pub unsafe fn bytes<'a>(handle: PacketHandle) -> &'a [u8] {
     packet(handle).bytes()
 }

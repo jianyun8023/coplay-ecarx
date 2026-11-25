@@ -7,40 +7,27 @@
     </queries>
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Optional, user-authorized startup of the car's own hotspot. -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
-    <!-- Android 9 platform grants replace local ADB permission setup. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" android:maxSdkVersion="28" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.MANAGE_APP_OPS_MODES" android:maxSdkVersion="28" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.CONTROL_VPN" android:maxSdkVersion="28" tools:ignore="ProtectedPermissions" />
-    <!-- Optional API-28 hotspot probes; only the platform can grant these signature permissions. -->
     <uses-permission android:name="android.permission.OVERRIDE_WIFI_CONFIG" android:maxSdkVersion="28" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.NETWORK_SETTINGS" android:maxSdkVersion="28" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.TETHER_PRIVILEGED" android:maxSdkVersion="28" tools:ignore="ProtectedPermissions" />
-    <!-- Optional Android 9 diagnostic read of system media-session ordering; signature grant only. -->
     <uses-permission android:name="android.permission.MEDIA_CONTENT_CONTROL" android:maxSdkVersion="28" tools:ignore="ProtectedPermissions" />
-    <!-- Observe HY's injected Siri keys without intercepting foreground input on Android 9. -->
     <uses-permission android:name="android.permission.READ_LOGS" android:maxSdkVersion="28" tools:ignore="ProtectedPermissions" />
-    <!-- MediaCenter service authorization is checked at runtime; declaring is not a grant. -->
     <uses-permission android:name="ecarx.oem.permission.OPENAPI_MEDIACENTER_PERMISSION" />
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <!-- Optional, user-authorized installation of a released update APK. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Optional: diagnostic reports in the visible Downloads/CoPlay folder on Android 9.
-         Android 10+ needs no permission for this, so it is never requested there. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
-    <!-- Previously supplied by the manifest merger for the UI library's storage declaration. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <!-- Optional: the dashboard map as a card over the home screen. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <!-- Optional, owner-enabled Usage Access for the verified cluster theme profile. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
-    <!-- The centre card also follows whichever launcher is the default home. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -55,8 +42,6 @@
             <data android:mimeType="*/*" />
         </intent>
     </queries>
-    <!-- android:persistent is honoured only when the APK is preinstalled on /system/priv-app
-         (FLAG_SYSTEM). Android clears the flag for ordinary /data/app installs. -->
     <application
         android:name="run.jianyun.coplay.CoPlayApplication"
         android:allowBackup="false"
@@ -161,7 +146,6 @@
             android:resizeableActivity="true"
             android:theme="@style/Theme.CoPlay" />
 
-        <!-- CarPlay navigation widget, for launchers that host standard widgets. -->
         <receiver
             android:name="run.jianyun.coplay.NavigationWidget"
             android:exported="false"
@@ -196,7 +180,6 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/navigation_widget_half_info" />
         </receiver>
 
-        <!-- The live dashboard map for launchers that embed it (docs/LAUNCHER_INTEGRATION.md). -->
         <service
             android:name="run.jianyun.coplay.MapEmbedService"
             android:exported="true"
@@ -206,7 +189,6 @@
             </intent-filter>
         </service>
 
-        <!-- Optional: steering-wheel keys for the dashboard map zoom. -->
         <service
             android:name="run.jianyun.coplay.WheelKeyService"
             android:exported="true"

@@ -11,12 +11,6 @@ import androidx.media3.datasource.TransferListener
 import run.jianyun.coplay.airplay.VideoInCar
 import java.io.IOException
 
-/**
- * Loads what the car can load itself (http, https, data) directly and asks the iPhone for
- * anything else, as Apple's receiver does (unhandledURL): apps can serve custom-scheme playlists and
- * AES-128 keys through their resource loader on the iPhone. FairPlay keys (skd://) are not requested:
- * they need a licensed FairPlay receiver.
- */
 @OptIn(UnstableApi::class)
 internal class IphoneResolvingDataSource(
     private val upstream: DataSource,
@@ -42,17 +36,14 @@ internal class IphoneResolvingDataSource(
         Log.i(TAG, "iPhone loaded $scheme URL status=${resolved.status} bytes=${resolved.data?.size} redirect=${resolved.location != null}")
         resolved.location?.let { location ->
             if (redirects >= MAX_REDIRECTS) throw IOException("Too many iPhone URL redirects")
-            // Reapply the policy: a resource loader's Location must not select an Android file,
-            // content provider or APK asset. Custom-scheme redirects still go through the iPhone.
             return open(dataSpec.withUri(Uri.parse(location)), redirects + 1)
         }
-        // An app's resource loader answers with data only: status 0 means no HTTP status, not a failure.
         if (resolved.status != null && resolved.status != 0 && resolved.status !in 200..299) throw IOException("iPhone status ${resolved.status}")
         return openSource(ByteArrayDataSource(resolved.data ?: throw IOException("iPhone sent no data")), dataSpec)
     }
 
     private fun openSource(source: DataSource, dataSpec: DataSpec): Long {
-        current = source // Own it before open(), which can leave a selected delegate after failing.
+        current = source
         try {
             return source.open(dataSpec)
         } catch (error: Exception) {

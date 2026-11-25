@@ -11,7 +11,6 @@ class StatusBarHiddenByAnotherWindowTest {
     )
 
     @Test fun theReversingCameraHidingTheStatusBarKeepsTheSession() {
-        // #643: 1280x660 grew to 1280x720 during reverse, CarPlay restarted at 720 and stayed scaled down at 660.
         assertTrue(statusBarHiddenByAnotherWindow(session(), 1280, 720, statusBarShown = false))
     }
 
@@ -21,7 +20,6 @@ class StatusBarHiddenByAnotherWindowTest {
     }
 
     @Test fun aDriverWhoHidesTheStatusBarGetsTheLargerCanvas() {
-        // #536: CoPlay hid the bar itself, so the larger window is the one the driver chose.
         assertFalse(statusBarHiddenByAnotherWindow(session(hideTopBar = true), 1280, 720, statusBarShown = false))
     }
 

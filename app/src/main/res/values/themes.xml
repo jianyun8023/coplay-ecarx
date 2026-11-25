@@ -6,7 +6,6 @@
         <item name="android:navigationBarColor">#081321</item>
         <item name="android:statusBarColor">#081321</item>
         <item name="android:windowBackground">@color/window_background_dark</item>
-        <!-- Without it, API 31+ draws a white splash before the dark Home screen. -->
         <item name="android:windowSplashScreenBackground" tools:targetApi="31">#081321</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
@@ -30,8 +29,6 @@
         <item name="android:windowBackground">@color/dialog_background_light</item>
     </style>
 
-    <!-- Standardized Material 3 Cockpit themes used by XML/ViewBinding chrome (settings, overlays).
-         Colour tokens mirror CoPlayPalette DARK/LIGHT so XML chrome and Kotlin-drawn views never drift. -->
     <style name="Theme.CoPlay.Home.Dark" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">#16D7C6</item>
         <item name="colorOnPrimary">#062629</item>

@@ -1,7 +1,3 @@
-//! AAC-LC SDK framing owner (ADTS, ASC and RFC3640 single-AU extraction).
-//! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b
-//! livi-audio/src/stream.rs: same ASC field layout; preserve our extra 12/11.025/8/7.35kHz
-//! indices and truncated-AU prefix behavior. No GStreamer/runtime/implementation imported.
 const HEADER_BYTES: i32 = 7;
 
 pub fn frequency_index(rate: i32) -> u8 {
@@ -25,8 +21,6 @@ pub fn frequency_index(rate: i32) -> u8 {
 pub fn header(access_unit_bytes: i32, rate: i32, channels: i32) -> [u8; 7] {
     let frequency = frequency_index(rate) as u32;
     let channels = channels.clamp(1, 7) as u32;
-    // The public Kotlin API accepted every Int, including wrapping lengths and values outside
-    // ADTS's 13-bit range. Keep its unsigned shifts/byte truncation rather than rejecting them.
     let length = access_unit_bytes.wrapping_add(HEADER_BYTES) as u32;
     [
         0xff,

@@ -10,10 +10,6 @@ import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.port.CarPlaySessionGateway
 
-/**
- * View references owned by the Home page. Extracted from CoPlayActivity (C2 refactor) so the Home
- * page's mutable view state has a single explicit owner instead of 15 loose Activity fields.
- */
 internal class HomeViewState {
     var homeCardTitle: TextView? = null
     var homeConnectionHint: TextView? = null

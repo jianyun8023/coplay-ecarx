@@ -56,7 +56,6 @@ import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 import java.util.Date
 
-/** Interactive & state-transition coverage for Home connected states (wireless, USB, live nav, rich music, disconnect). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
 class HomeConnectedStateTest {
@@ -135,7 +134,6 @@ class HomeConnectedStateTest {
             connected = true,
         )
         assertEquals(65_000L, playing.currentElapsedMillis(nowElapsedRealtimeMs = 16_000L))
-        // Clamps to track duration
         assertEquals(200_000L, playing.currentElapsedMillis(nowElapsedRealtimeMs = 500_000L))
 
         val paused = playing.copy(playing = false)
@@ -163,7 +161,6 @@ class HomeConnectedStateTest {
         val next = views(card).filterIsInstance<ImageButton>()
             .single { it.contentDescription == app.getString(R.string.home_music_next) }
 
-        // Disconnected: controls disabled and clicks ignored
         card.bind(CarPlayMediaSession.NowPlayingUiSnapshot(connected = false), CarPlayGlance.Snapshot(connected = false))
         assertFalse(prev.isEnabled)
         assertFalse(playPause.isEnabled)
@@ -172,7 +169,6 @@ class HomeConnectedStateTest {
         assertTrue(commands.isEmpty())
         assertEquals(0, returnedToCarPlay)
 
-        // Connected with full rich metadata
         card.bind(
             media = CarPlayMediaSession.NowPlayingUiSnapshot(
                 title = "晴天",
@@ -201,7 +197,6 @@ class HomeConnectedStateTest {
         assertEquals(1, returnedToCarPlay)
 
         val visibleTexts = views(card).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
-        // Source app shown once in header badge, album line stays crisp without repeating "Apple Music"
         assertEquals(1, visibleTexts.count { it == "Apple Music" })
         assertTrue("叶惠美" in visibleTexts)
         assertTrue("01:48" in visibleTexts)
@@ -241,7 +236,6 @@ class HomeConnectedStateTest {
         assertEquals(1, returns)
         val visibleTexts = views(card).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
         assertTrue("陆家嘴环路" in visibleTexts)
-        // Destination matches road name exactly -> suppress duplicate "前往 陆家嘴环路"
         assertFalse(visibleTexts.any { it.startsWith("前往 ") })
     }
 
@@ -252,7 +246,6 @@ class HomeConnectedStateTest {
             CarPlayBackgroundSession.clear()
             done()
         }
-        // The USB takeover deliberately preserves the driver's wireless preference.
         AirPlayPersistence.saveWirelessEnabled(app, true)
         CarPlayBackgroundSession.usbTakeover = true
         val controller = Robolectric.buildActivity(
@@ -332,7 +325,6 @@ class HomeConnectedStateTest {
             assertTrue("周杰伦" in visibleTexts)
             assertEquals(View.VISIBLE, activity.window.decorView.findViewById<View>(R.id.navLaneStrip).visibility)
 
-            // Empty 0x5204 clears lane guidance strip cleanly
             CarPlayGlance.onFrame(Iap2Messages.buildRaw(0x5204) { })
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(View.GONE, activity.window.decorView.findViewById<View>(R.id.navLaneStrip).visibility)

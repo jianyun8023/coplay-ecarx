@@ -21,7 +21,6 @@ class CarPlayVideoSurfaceTest {
     }
 
     @Test fun theFfmpegCodec2DecoderTheRaspberryPiPicksIsTextureUnsafe() {
-        // Emteria's Raspberry Pi 5 build lists its FFmpeg decoders before the Android software ones.
         val pi = listOf(
             VideoDecoderInfo("c2.ffmpeg.h264.decoder", listOf("video/avc")),
             VideoDecoderInfo("c2.ffmpeg.hevc.decoder", listOf("video/hevc")),
@@ -45,23 +44,17 @@ class CarPlayVideoSurfaceTest {
         )
 
         assertNull(textureUnsafeDecoder(hardwareFirst, listOf("video/avc")))
-        // Ordinary software decoders keep the TextureView and its picture adjustments.
         assertNull(textureUnsafeDecoder(softwareOnly, listOf("video/avc")))
         assertNull(textureUnsafeDecoder(emptyList(), listOf("video/avc")))
-        // Only the codecs CarPlay may use count: an FFmpeg HEVC decoder matters only with HEVC on.
         assertNull(textureUnsafeDecoder(ffmpegHevc, listOf("video/avc")))
         assertEquals("c2.ffmpeg.hevc.decoder", textureUnsafeDecoder(ffmpegHevc, listOf("video/avc", "video/hevc")))
     }
 
     @Test fun theLastPictureStaysUntilAFrameIsRenderedOrItsTimeRunsOut() {
-        // Still the count from before CoPlay left: nothing new on the screen yet.
         assertFalse(lastPictureDone(rendered = 5_000, baseline = 5_000, elapsedMillis = 400, maxMillis = 30_000))
-        // The frame count advanced on the new surface.
         assertTrue(lastPictureDone(rendered = 5_001, baseline = 5_000, elapsedMillis = 400, maxMillis = 30_000))
-        // A decoder built anew counts from 0 and has rendered nothing yet, then its first frame.
         assertFalse(lastPictureDone(rendered = 0, baseline = 5_000, elapsedMillis = 400, maxMillis = 30_000))
         assertTrue(lastPictureDone(rendered = 1, baseline = 5_000, elapsedMillis = 400, maxMillis = 30_000))
-        // No decoder at all (-1): only the time limit ends it.
         assertFalse(lastPictureDone(rendered = -1, baseline = -1, elapsedMillis = 400, maxMillis = 30_000))
         assertTrue(lastPictureDone(rendered = -1, baseline = -1, elapsedMillis = 30_001, maxMillis = 30_000))
     }
@@ -75,10 +68,10 @@ class CarPlayVideoSurfaceTest {
         owner.replace(texture, releaseOnDetach = true)
         owner.replace(holder, releaseOnDetach = false)
         assertEquals(listOf("detach" to texture, "release" to texture), events)
-        owner.clear(texture) // The old TextureView may deliver destruction after replacement.
+        owner.clear(texture)
         assertSame(holder, owner.current)
         owner.clear(holder)
-        owner.clear() // Activity destruction after surfaceDestroyed must be idempotent.
+        owner.clear()
         assertNull(owner.current)
         assertEquals(listOf("detach" to texture, "release" to texture, "detach" to holder), events)
     }

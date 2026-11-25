@@ -1,21 +1,16 @@
 package run.jianyun.coplay.network
 
-/** What one attempt to switch the framework's automatic network search reported. */
 internal enum class WifiScanSwitchResult(val reason: String, val changedNothing: Boolean) {
     DONE("done", false),
 
-    /** Pause only: automatic joining was already off, so it is someone else's to restore. */
     ALREADY_OFF("already-off", true),
     UNSUPPORTED("unsupported-firmware", true),
 
-    /** The framework refused the caller before changing anything. */
     DENIED("denied", true),
 
-    /** No usable reply: the change may or may not have happened. */
     UNKNOWN("no-reply", false),
 }
 
-/** SharedPreferences updates its memory cache even when commit fails; retain only durable state. */
 internal class WifiScanPauseJournal(initialPending: Boolean, private val commit: (Boolean) -> Boolean) {
     var pending = initialPending
         private set
@@ -25,13 +20,11 @@ internal class WifiScanPauseJournal(initialPending: Boolean, private val commit:
     }
 }
 
-/** Process-wide state used only by one serial worker; no restore can race a newer pause. */
 internal class WifiScanPauseSession(
     private val setEnabled: (Boolean) -> WifiScanSwitchResult,
     private val loadJournal: () -> Boolean,
     private val saveJournal: (Boolean) -> Boolean,
 ) {
-    /** [reason] is a [WifiScanSwitchResult.reason], or why no switch was attempted. */
     class Outcome(val paused: Boolean, val reason: String)
 
     private val owners = mutableSetOf<Any>()
@@ -46,14 +39,10 @@ internal class WifiScanPauseSession(
         try {
             val earlierPause = loadJournal()
             if (!earlierPause && !saveJournal(true)) return Outcome(false, JOURNAL_FAILED)
-            // Persist before the write: a lost system reply or process death may follow a real mutation.
             val result = setEnabled(false).also { reply = it }
-            // A pause left by an earlier process is still ours; its marker restores it later.
             pauseConfirmed = result == WifiScanSwitchResult.DONE ||
                 (result == WifiScanSwitchResult.ALREADY_OFF && earlierPause)
             acquired = pauseConfirmed && current()
-            // Nothing was switched and no older pause awaits restore: drop the marker instead of
-            // retrying a restore every 30 s for a pause that never happened.
             if (!pauseConfirmed && result.changedNothing && !earlierPause) saveJournal(false)
         } finally {
             if (!acquired) owners.remove(owner)

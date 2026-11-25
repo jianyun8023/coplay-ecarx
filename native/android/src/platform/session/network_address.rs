@@ -1,5 +1,3 @@
-//! Hotspot address JNI arrays and entry points over the core's address policy.
-
 use carplay_core::session::network_address::{
     self, AddressDeadline, AddressFacts, FlipGate, Readiness, Selection,
 };

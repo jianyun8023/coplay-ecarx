@@ -1,7 +1,3 @@
-//! The few NDK media and window calls the video pipe uses. libmediandk and libandroid exist from
-//! API 21; `AMediaCodec_setAsyncNotifyCallback` only from API 28, so it is looked up at run time and
-//! the library still loads on an older debugging phone (whose pipes then cannot start).
-
 #![allow(non_camel_case_types)]
 
 use std::ffi::{c_char, c_void, CStr};
@@ -62,7 +58,6 @@ extern "C" {
         index: usize,
         size: *mut usize,
     ) -> *mut u8;
-    // NdkMediaCodec.h's _off_t_compat is C long-sized, including 32-bit ARM.
     pub fn AMediaCodec_queueInputBuffer(
         codec: *mut AMediaCodec,
         index: usize,
@@ -123,7 +118,6 @@ type SetAsync = unsafe extern "C" fn(
     *mut c_void,
 ) -> media_status_t;
 
-/// `AMediaCodec_setAsyncNotifyCallback` (API 28), or None before it.
 pub fn set_async_notify_callback() -> Option<SetAsync> {
     static FUNCTION: OnceLock<usize> = OnceLock::new();
     let address = *FUNCTION.get_or_init(|| unsafe {

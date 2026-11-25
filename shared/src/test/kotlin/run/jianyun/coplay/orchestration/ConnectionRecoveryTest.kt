@@ -97,7 +97,7 @@ class ConnectionRecoveryTest {
             }
             val decision = CarPlayStatus.Failed("localized", startupFailure = cause).recovery
             assertEquals(expected, decision.action)
-            assertFalse(decision.requiresUserAction) // unchanged menu deferral until the host consumes the failure
+            assertFalse(decision.requiresUserAction)
         }
     }
 

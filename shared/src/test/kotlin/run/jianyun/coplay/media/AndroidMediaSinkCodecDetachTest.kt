@@ -23,21 +23,11 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
-/**
- * Surface detach against a decoder that really configures, queues and drains a MediaCodec: Robolectric's
- * ShadowMediaCodec runs the registered fake codec's process() on the decoder worker inside
- * queueInputBuffer, so a codec that blocks there stands in for a native call that hangs.
- *
- * Robolectric does not render: setOutputSurface is a no-op, no image ever reaches the parking
- * ImageReader, and releaseOutputBuffer only recycles the buffer. What a codec renders to is therefore
- * read from the worker's own record (outputSurface) and the configure-time surface the shadow reports.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
 class AndroidMediaSinkCodecDetachTest {
     private val sps = byteArrayOf(0x67, 0x42, 0xC0.toByte(), 0x1E)
     private val pps = byteArrayOf(0x68, 0xCE.toByte())
-    // AVCDecoderConfigurationRecord with one SPS and one PPS.
     private val avcC = byteArrayOf(1, 0x42, 0xC0.toByte(), 0x1E, 0xFF.toByte(), 0xE1.toByte(), 0, sps.size.toByte()) +
         sps + byteArrayOf(1, 0, pps.size.toByte()) + pps
     private val idr = byteArrayOf(0, 0, 0, 1, 0x65, 0x88.toByte(), 0x84.toByte(), 0x21)
@@ -47,14 +37,12 @@ class AndroidMediaSinkCodecDetachTest {
     private val uncaught = ConcurrentLinkedQueue<Throwable>()
     private var previousHandler: Thread.UncaughtExceptionHandler? = null
 
-    /** The fake codec: records configure surfaces and can hold the worker inside process(). */
     private class GateCodec : ShadowMediaCodec.CodecConfig.Codec {
         val configuredSurfaces = CopyOnWriteArrayList<Surface?>()
         @Volatile private var gate: CountDownLatch? = null
         @Volatile var entered = CountDownLatch(1)
             private set
 
-        /** The next process() call blocks, ignoring interrupts like a hung native call, until [release]. */
         fun blockNext() {
             entered = CountDownLatch(1)
             gate = CountDownLatch(1)
@@ -122,7 +110,6 @@ class AndroidMediaSinkCodecDetachTest {
         val sink = configuredSink(a)
         holdWorkerInCodec(sink)
 
-        // The new host's surface arrives before the old one's destroy callback, while the worker is busy.
         sink.setSurface(110, b)
         val detach = sink.beginSurfaceDetach(a)
         val waiter = AwaitOnThread(detach)
@@ -139,7 +126,7 @@ class AndroidMediaSinkCodecDetachTest {
     @Test fun aDetachWaitsForAWorkerBusyInsideTheCodecEvenWhenInterrupted() {
         val a = newSurface()
         val sink = configuredSink(a)
-        sink.detachTimeoutNanos = 30_000_000_000L // only the codec's progress decides here
+        sink.detachTimeoutNanos = 30_000_000_000L
         holdWorkerInCodec(sink)
 
         val detach = sink.beginSurfaceDetach(a)
@@ -177,7 +164,6 @@ class AndroidMediaSinkCodecDetachTest {
         assertFalse("the unconfirmed decoder was retired", decoders(sink).containsValue(stuck))
         assertTrue(diagnostics.any { "detach not confirmed" in it })
 
-        // The next frame starts a fresh decoder with the stream's configuration, not on the leaving surface.
         sink.onVideoFrame(110, idr)
         val fresh = mainDecoder(sink)
         assertNotSame(stuck, fresh)
@@ -203,7 +189,7 @@ class AndroidMediaSinkCodecDetachTest {
         holdWorkerInCodec(sink)
         val closing = mainDecoder(sink)
 
-        sink.onScreenStreamActive(110, false) // closes the busy decoder
+        sink.onScreenStreamActive(110, false)
         assertTrue(decoders(sink).isEmpty())
         val detach = sink.beginSurfaceDetach(a)
         assertTrue(detach.requests.isEmpty())
@@ -295,7 +281,6 @@ class AndroidMediaSinkCodecDetachTest {
         val sink = configuredSink(a)
         holdWorkerInCodec(sink)
         sink.close()
-        // A late accepted receive callback must not revive a closed sink after release was observed.
         sink.onVideoCodec(110, run.jianyun.coplay.airplay.VideoCodec.H264)
         sink.onVideoConfig(110, avcC)
         sink.onVideoFrame(110, idr)
@@ -308,8 +293,6 @@ class AndroidMediaSinkCodecDetachTest {
         val peerFinished = AtomicReference<Boolean>()
         sink.whenVideoReleased { throw IllegalStateException("observer failure must be isolated") }
         sink.whenVideoReleased {
-            // The fake native call restores close's interrupt. Ignore it only for this deliberate
-            // blocking lock probe; release observers do not promise an un-interrupted calling thread.
             val interrupted = Thread.interrupted()
             try {
                 val peer = CountDownLatch(1)
@@ -334,7 +317,7 @@ class AndroidMediaSinkCodecDetachTest {
         assertTrue(delivered.await(5, TimeUnit.SECONDS))
         assertTrue(sink.awaitVideoReleased(5_000))
         assertEquals(true, peerFinished.get())
-        sink.whenVideoReleased { calls.incrementAndGet() } // registration after release is immediate
+        sink.whenVideoReleased { calls.incrementAndGet() }
         assertEquals("each successful observer runs exactly once", 10, calls.get())
         assertTrue(decoders(sink).isEmpty())
         assertEquals(listOf<Surface?>(a), codec.configuredSurfaces.toList())
@@ -362,7 +345,6 @@ class AndroidMediaSinkCodecDetachTest {
             assertTrue(notifying.await(5, TimeUnit.SECONDS))
             assertTrue("cleanup finished but onExit is still notifying", decoder.field<Thread>("thread").isAlive)
             assertTrue(sink.field<Set<Any>>("closingVideoDecoders").isEmpty())
-            // settleDetach can time out, pause, and only reach retire after onExit completed cleanup.
             sink.javaClass.getDeclaredMethod("retire", Int::class.javaPrimitiveType, decoder.javaClass)
                 .apply { isAccessible = true }.invoke(sink, 110, decoder)
             val alreadyReleased = CountDownLatch(1)
@@ -375,11 +357,9 @@ class AndroidMediaSinkCodecDetachTest {
         }
     }
 
-    // --- helpers ---
 
     private fun newSurface() = Surface(SurfaceTexture(0))
 
-    /** A smooth-video sink, as the host makes it: no default surface, the main stream configured on [surface]. */
     private fun configuredSink(surface: Surface): AndroidMediaSink {
         val sink = AndroidMediaSink(surface = null)
         sinks += sink
@@ -392,17 +372,12 @@ class AndroidMediaSinkCodecDetachTest {
         return sink
     }
 
-    /** Holds the main decoder's worker inside MediaCodec.queueInputBuffer until [GateCodec.release]. */
     private fun holdWorkerInCodec(sink: AndroidMediaSink) {
         codec.blockNext()
         sink.onVideoFrame(110, idr, 16_666_668L, System.nanoTime())
         assertTrue("worker entered the codec", codec.entered.await(5, TimeUnit.SECONDS))
     }
 
-    /**
-     * Returns once every decoder has handled the jobs queued before it: a detach of a surface nobody uses
-     * is completed by each worker in queue order.
-     */
     private fun barrier(sink: AndroidMediaSink): Boolean = sink.beginSurfaceDetach(newSurface()).await()
 
     private class AwaitOnThread(detach: AndroidMediaSink.SurfaceDetach) {
@@ -430,7 +405,6 @@ class AndroidMediaSinkCodecDetachTest {
         }
     }
 
-    /** Registry hooks pause the actual mutation, not a duplicate implementation of the ownership lock. */
     private class RegistryGate {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)

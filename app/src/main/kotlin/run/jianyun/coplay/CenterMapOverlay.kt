@@ -25,12 +25,6 @@ import android.widget.FrameLayout
 import kotlin.math.abs
 import kotlin.math.hypot
 
-/**
- * The dashboard map (CarPlay stream 111) as a floating card on the centre screen while CoPlay is in
- * the background; with Usage Access only over a home screen (see [HomeScreenMonitor]). A second decoder draws the
- * stream here, so the dashboard keeps its map. Needs "display over other apps"
- * (SYSTEM_ALERT_WINDOW). A tap opens CarPlay, dragging moves the card and pinching resizes it.
- */
 internal object CenterMapOverlay {
     const val TAG = "CoPlay-CenterMap"
     private const val SHOW_DELAY_MILLIS = 600L
@@ -42,19 +36,16 @@ internal object CenterMapOverlay {
     private val main = Handler(Looper.getMainLooper())
     private var root: View? = null
 
-    /** The CarPlay screen, asked to show the card once no CoPlay screen is in front. */
     var requestShow: (() -> Unit)? = null
     private val showIfBackground = Runnable { if (!isAppInForeground()) requestShow?.invoke() }
 
     fun permitted(context: Context): Boolean = Settings.canDrawOverlays(context)
 
-    /** Shows the card shortly, unless a CoPlay screen is in front by then. */
     fun scheduleShow() {
         main.removeCallbacks(showIfBackground)
         main.postDelayed(showIfBackground, SHOW_DELAY_MILLIS)
     }
 
-    /** A CoPlay screen is in front: the card goes. */
     fun onCoPlayScreenShown() {
         main.removeCallbacks(showIfBackground)
         hide()
@@ -62,10 +53,6 @@ internal object CenterMapOverlay {
 
     val shown: Boolean get() = root != null
 
-    /**
-     * Adds the card. [onSurface] gets its surface, and null when the card goes, before the surface is
-     * released. Main thread.
-     */
     fun show(
         context: Context,
         aspect: Double,
@@ -79,7 +66,6 @@ internal object CenterMapOverlay {
         val metrics = context.resources.displayMetrics
         val screenWidth = metrics.widthPixels
         val screenHeight = metrics.heightPixels
-        // The widest card that still fits the screen height; the stream itself is 1600x600.
         if (screenWidth <= 0 || screenHeight <= 0) return false
         val maxWidth = minOf(screenWidth, (screenHeight * aspect).toInt()).coerceAtLeast(1)
         val minWidth = (screenWidth * MIN_WIDTH_FRACTION).toInt().coerceIn(1, maxWidth)
@@ -102,7 +88,7 @@ internal object CenterMapOverlay {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, // the TextureView needs it
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -124,8 +110,6 @@ internal object CenterMapOverlay {
                 override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
 
                 override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-                    // Stop the mirror first; its decoder stops on its own thread, so the old
-                    // surface stays valid a little longer.
                     onSurface(null)
                     val old = surface
                     surface = null
@@ -149,7 +133,7 @@ internal object CenterMapOverlay {
         var startX = 0
         var startY = 0
         var dragging = false
-        var pinched = false // a second finger came down: no tap or drag until all fingers are up
+        var pinched = false
         var firstPointer = -1
         var secondPointer = -1
         var initialSpan = 0f
@@ -158,10 +142,6 @@ internal object CenterMapOverlay {
         var centerX = 0
         var centerY = 0
         var scaling = false
-        // The car's ScaleGestureDetector minimum span is 32 mm, too large for a small
-        // card. Use touch slop and the two fingers' distance instead, keeping its centre
-        // and aspect ratio. A denominator floor prevents near-touching fingers from
-        // making small movements resize the whole card. It does not gate recognition.
         val minPinchReference = MIN_PINCH_REFERENCE_DP * metrics.density
         fun beginPinch(event: MotionEvent, liftedIndex: Int = -1) {
             val indices = (0 until event.pointerCount).filter { it != liftedIndex }
@@ -173,8 +153,6 @@ internal object CenterMapOverlay {
             val second = indices[1]
             firstPointer = event.getPointerId(first)
             secondPointer = event.getPointerId(second)
-            // Wait for the first MOVE: initial pointer-down coordinates can still be
-            // settling. Merely putting a second finger down must not change the size.
             initialSpan = 0f
             previousSpan = 0f
             pinchWidth = params.width.toFloat()
@@ -210,8 +188,6 @@ internal object CenterMapOverlay {
                         } else if (scaling || abs(span - initialSpan) > slop) {
                             scaling = true
                             val factor = 1f + (span - previousSpan) / maxOf(previousSpan, minPinchReference)
-                            // Rebase at every sample, including at a size limit. Reversing
-                            // direction then responds immediately, without a dead zone.
                             pinchWidth = (pinchWidth * factor).coerceIn(minWidth.toFloat(), maxWidth.toFloat())
                             previousSpan = span
                             params.width = pinchWidth.toInt()
@@ -253,7 +229,6 @@ internal object CenterMapOverlay {
         }
     }
 
-    /** Removes the card; its surface goes back through onSurface(null). Main thread. */
     fun hide() {
         val view = root ?: return
         root = null
@@ -261,7 +236,6 @@ internal object CenterMapOverlay {
         Log.i(TAG, "card hidden")
     }
 
-    // A CoPlay activity in front makes the process foreground; the session service alone does not.
     fun isAppInForeground(): Boolean {
         val state = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(state)

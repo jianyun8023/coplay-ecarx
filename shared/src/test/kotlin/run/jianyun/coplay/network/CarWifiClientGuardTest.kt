@@ -11,7 +11,6 @@ class CarWifiClientGuardTest {
     private val enabled = WifiManager.WIFI_STATE_ENABLED
 
     @Test fun turnsTheClientOffWhenItIsStoredOnOrRunning() {
-        // Stored on: the car settings app would turn it on at its next start (11-06 cold boot).
         assertTrue(CarWifiClientGuard.shouldTurnOff(28, keepOff = true, persisted = 1, clientState = disabled))
         assertTrue(CarWifiClientGuard.shouldTurnOff(28, keepOff = true, persisted = 2, clientState = disabled))
         assertTrue(CarWifiClientGuard.shouldTurnOff(28, keepOff = true, persisted = 0, clientState = enabling))

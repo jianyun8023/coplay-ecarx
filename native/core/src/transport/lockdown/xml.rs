@@ -1,7 +1,6 @@
 use super::{base64, text, unbase64, Text, Value};
 use std::collections::HashSet;
 pub enum Fault {
-    // The caller retains the original source error while the codec unwinds.
     Source,
     Protocol(Text),
 }
@@ -9,7 +8,6 @@ type Result<T> = std::result::Result<T, Fault>;
 fn fail<T>(s: &str) -> Result<T> {
     Err(Fault::Protocol(text(s)))
 }
-/// XML facts supplied by the platform lexer; no pull-parser event numbers cross the boundary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
     EndDocument,

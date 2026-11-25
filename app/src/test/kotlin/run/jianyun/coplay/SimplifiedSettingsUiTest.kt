@@ -64,17 +64,13 @@ class SimplifiedSettingsUiTest {
     @Test fun wheelKeyCardKeepsTheSiriSwitchAndDropsTheLearningList() {
         WheelZoomSettings.setMediaPlayPause(activity, true)
         val root = settings(SettingsCategory.VEHICLE)
-        // The voice key that opens Siri is the one wheel key CoPlay acts on, so its switch stays.
         assertTrue(hasTitle(root, R.string.wheel_siri_key))
-        // The learning list for every other key is not offered at all, instead of sitting there until it
-        // times out: on the car those keys never reached either channel.
         assertFalse(hasTitle(root, R.string.settings_custom_wheel_keys))
         assertFalse(hasTitle(root, R.string.settings_generic_wheel_keys))
         assertFalse(hasTitle(root, R.string.ecarx_sw_key_title))
         assertFalse(views(root).filterIsInstance<TextView>().any {
             it.contentDescription == activity.getString(R.string.wheel_media_play_pause)
         })
-        // Hiding the UI is not a reset: a mapping saved before the change survives.
         assertTrue(WheelZoomSettings.mediaPlayPause(activity))
         screenshot(root, "vehicle-wheel-keys")
     }

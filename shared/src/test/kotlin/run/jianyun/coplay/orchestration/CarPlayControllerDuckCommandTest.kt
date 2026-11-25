@@ -11,10 +11,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/**
- * duckAudio/unduckAudio reach media once, through the session's control-command plan; the
- * controller's generic command listener only forwards the raw commands (2026-11-19 边界复核第 2 项).
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class CarPlayControllerDuckCommandTest {
@@ -61,12 +57,8 @@ class CarPlayControllerDuckCommandTest {
             command("duckAudio", "durationMs" to 500L, "volume" to 0.3)
             command("modesChanged")
             command("unduckAudio")
-            // The media side observes exactly one action per duck command, from the session's plan.
             assertEquals(listOf(true, false), ducks)
-            // The generic listener still receives the three commands in their original order.
             assertEquals(listOf("duckAudio", "modesChanged", "unduckAudio"), commands.map { it.first })
-            // Removing the controller's own interpretation dropped no data: the raw params still
-            // reach the listener exactly as the iPhone sent them.
             assertEquals(500L, (commands[0].second["durationMs"] as Number).toLong())
             assertEquals(0.3, (commands[0].second["volume"] as Number).toDouble(), 1e-6)
         } finally {

@@ -12,7 +12,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** Android 9 and older have no MediaStore Downloads, so the copy goes to the app's external files. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class UpdateApkExportTest {

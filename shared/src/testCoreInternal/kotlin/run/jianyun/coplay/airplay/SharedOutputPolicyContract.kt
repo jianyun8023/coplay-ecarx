@@ -3,7 +3,6 @@ package run.jianyun.coplay.airplay
 import run.jianyun.coplay.media.NativeAudioScheduler
 import org.junit.Assert.assertEquals
 
-/** Independent reference retained from the minimal Kotlin fix before its Rust migration. */
 private object KotlinSharedOutputPolicy {
     fun audioMayStop(otherRegistration: Boolean): Boolean = !otherRegistration
     fun screenMayStop(otherRegistration: Boolean): Boolean = !otherRegistration
@@ -20,7 +19,6 @@ internal object SharedOutputPolicyContract {
         NativeMedia.requireAvailable()
         val facts = listOf(false, true)
         for (other in facts) {
-            // The last release of an output identity is the only time the platform may stop it.
             val audioEpoch = epochSource.incrementAndGet()
             NativeMedia.outputLeaseAcquire(audioEpoch, HOLDER_A, NativeMedia.LEASE_AUDIO, 100, "media")
             if (other) NativeMedia.outputLeaseAcquire(audioEpoch, HOLDER_B, NativeMedia.LEASE_AUDIO, 100, "media")

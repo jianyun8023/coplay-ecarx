@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
-//! Stateless pairing primitives and the authenticated key held by each media stream.
-
 use curve25519_dalek::{
     edwards::CompressedEdwardsY, montgomery::MontgomeryPoint, scalar::clamp_integer,
 };
@@ -17,8 +15,6 @@ mod tests;
 
 pub const TAG_LEN: usize = 16;
 
-/// Fill the entire buffer with cryptographically secure random bytes supplied by the platform.
-/// False means failure; callers must discard the buffer, which may be partially filled.
 pub type SecureRandom<'a> = &'a dyn Fn(&mut [u8]) -> bool;
 
 pub fn random32(random: SecureRandom<'_>) -> Option<[u8; 32]> {
@@ -26,7 +22,6 @@ pub fn random32(random: SecureRandom<'_>) -> Option<[u8; 32]> {
     random(&mut seed).then_some(seed)
 }
 
-/// Key material is named independently of the platform's private/public array order.
 pub struct KeyPair {
     pub private: [u8; 32],
     pub public: [u8; 32],
@@ -53,8 +48,6 @@ impl KeyPair {
     }
 }
 
-// The not-yet-migrated pair_verify owner retains its protocol-internal tuple contract.
-// Platform callers use KeyPair; this adapter is not part of the public core API.
 pub(super) fn x25519_pair(seed: [u8; 32]) -> ([u8; 32], [u8; 32]) {
     let pair = KeyPair::x25519(seed);
     (pair.private, pair.public)
@@ -65,18 +58,14 @@ pub fn x25519_shared(private: [u8; 32], peer: [u8; 32]) -> Option<[u8; 32]> {
     (agreed != MontgomeryPoint([0; 32])).then_some(agreed.to_bytes())
 }
 
-/// Pairing transcripts keep the entire wire field. The signing API consumes only its prefix.
 pub fn controller_public_key(raw: &[u8]) -> Option<&[u8; 32]> {
     let encoded = raw.first_chunk::<32>()?;
     let mut y = *encoded;
     y[31] &= 0x7f;
 
-    // In little endian p = 2^255 - 19 has low byte ed and all remaining bits set.
     if y[31] == 0x7f && y[1..31] == [0xff; 30] && y[0] >= 0xed {
         return None;
     }
-    // The two possible signs have the same order. Undecodable points are left
-    // to the signature verifier, as required by the controller key interface.
     if CompressedEdwardsY(y)
         .decompress()
         .is_some_and(|point| point.is_small_order())
@@ -100,7 +89,6 @@ pub fn ed25519_verify(public_key: &[u8; 32], message: &[u8], signed: &[u8]) -> b
         .is_ok()
 }
 
-/// Incremental hashing keeps platform array traversal and local-reference lifetime outside core.
 pub struct Sha512(Context);
 
 impl Sha512 {
@@ -176,7 +164,6 @@ impl StreamKey {
     }
 
     pub fn open(&self, nonce: [u8; 12], aad: &[u8], sealed: &mut [u8]) -> Option<usize> {
-        // ring authenticates in place and wipes the plaintext region on failure.
         self.0
             .open_in_place(Nonce::assume_unique_for_key(nonce), Aad::from(aad), sealed)
             .ok()
@@ -209,7 +196,6 @@ pub fn ecdsa_raw_to_der(raw: &[u8]) -> Result<Vec<u8>, SignatureError> {
     Ok(der)
 }
 
-/// Consume a BER length; only the outer constructed sequence may use indefinite form.
 fn length(input: &mut &[u8]) -> Result<Option<usize>, SignatureError> {
     let (&first, rest) = input.split_first().ok_or(SignatureError::Syntax)?;
     *input = rest;

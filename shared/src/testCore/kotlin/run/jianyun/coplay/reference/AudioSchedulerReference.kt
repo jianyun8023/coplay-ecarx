@@ -2,7 +2,6 @@
 
 package run.jianyun.coplay.reference
 
-/** Test-only reference from the Kotlin owner at6cd98d70; never compiled into an app variant. */
 class AudioSchedulerReference(private val frameBytes: Int) {
     private var writtenBytes = 0L
     private var playedFrames = 0L

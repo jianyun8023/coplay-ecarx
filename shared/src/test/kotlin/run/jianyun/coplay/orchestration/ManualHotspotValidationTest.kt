@@ -26,7 +26,6 @@ class ManualHotspotValidationTest {
 
     @Test
     fun chineseHotspotNamesAreFlaggedForTheIphoneWarning() {
-        // #303: renaming a Chinese car hotspot to English let CarPlay start.
         assertTrue(ManualHotspotValidation.nameMayNotReachIphone("车载热点"))
         assertTrue(ManualHotspotValidation.nameMayNotReachIphone("Car-汉"))
         assertFalse(ManualHotspotValidation.nameMayNotReachIphone("Car_Han-5G 01"))

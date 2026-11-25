@@ -3,10 +3,6 @@ package run.jianyun.coplay.iap2.session
 import run.jianyun.coplay.iap2.trace.Iap2TraceDirection
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Bounded per-session trace decisions, keyed by endpoint AND direction.
- * The operation is atomic so a heartbeat's suppressed count cannot lose concurrent frames.
- */
 internal class Iap2FrameTraceLimiter(
     private val initialFrames: Long = 3,
     private val heartbeatNanos: Long = 60_000_000_000L,
@@ -35,8 +31,6 @@ internal class Iap2FrameTraceLimiter(
             state.seen++
             val heartbeatDue = state.lastLoggedNs?.let { nowNs - it >= heartbeatNanos } == true
             if (detailed || state.seen <= initialFrames || heartbeatDue) {
-                // Carry the preceding suppressed count into the first DEBUG frame too,
-                // so enabling trace cannot silently erase unreported omissions.
                 decision = Decision(detail = detailed, suppressed = state.suppressed)
                 state.suppressed = 0
                 state.lastLoggedNs = nowNs

@@ -1,22 +1,20 @@
-//! Whole-stack recovery decisions and host-lifetime retry state.
 pub const STABLE_SESSION_MILLIS: i64 = 60_000;
 
-// ConnectionRecovery ordinals; preserve the host's existing precedence, including Wi-Fi reset.
 #[cfg(test)]
 fn action(facts: i32, startup: i32) -> i32 {
     if facts & 1 != 0 {
         return 5;
-    } // USB trust outcomes
+    }
     if facts & 2 != 0 {
         return 4;
-    } // explicit Wi-Fi reset
+    }
     if facts & (4 | 8) != 0 {
         return 3;
-    } // prerequisite or protocol rejection
+    }
     match startup {
-        0 | 1 => 1, // hotspot readiness / first TCP: consume the host's five-retry budget
-        2..=4 => 2, // configuration / unusable Bluetooth / rejected P2P prompt
-        _ => 0,     // ordinary transport loss: capped delay, no attempt limit
+        0 | 1 => 1,
+        2..=4 => 2,
+        _ => 0,
     }
 }
 
@@ -24,14 +22,11 @@ fn retry_delay(attempts: i32, tunnel: bool) -> i64 {
     if tunnel {
         return 15_000;
     }
-    // Keep the JVM shift/wrapping semantics of the former host expression.
     2_000i64
         .wrapping_mul(1i64.wrapping_shl(attempts.min(4) as u32))
         .min(30_000)
 }
 
-// Bits 0..32 hold the wrapping JVM Int, bits 32..35 the startup count;
-// bits 35..37 describe the most recent schedule result.
 #[cfg(test)]
 fn retry_transition(token: i64, event: i32) -> i64 {
     let bits = token as u64;
@@ -70,7 +65,6 @@ fn retry_query(token: i64, field: i32) -> i64 {
     }
 }
 
-// The low 32 bits are the wrapping JVM count; bit 32 marks a later loss.
 #[cfg(test)]
 fn control_transition(token: i64, event: i32) -> i64 {
     match event {
@@ -110,7 +104,6 @@ fn menu_exit(facts: i32) -> i32 {
     }
 }
 
-// 0 = visible/no retained attempt, 1 = retained, 2 = just consumed by failure.
 #[cfg(test)]
 fn background_transition(token: i64, event: i32) -> i64 {
     match event {
@@ -127,8 +120,6 @@ fn background_transition(token: i64, event: i32) -> i64 {
     }
 }
 
-// Startup generation is XOR encoded so the all-zero initial token represents -1.
-// Bit 32 is the global stop, bit 33 the most recent startup-duplicate result.
 #[cfg(test)]
 fn failure_transition(token: i64, event: i32, generation: i32) -> i64 {
     let bits = token as u64;
@@ -154,7 +145,6 @@ fn failure_query(token: i64, field: i32) -> bool {
     }
 }
 
-// USB's presence bit is separate, so every Int value including -1 is a valid generation.
 #[cfg(test)]
 fn usb_stop_transition(token: i64, event: i32, generation: i32) -> i64 {
     match event {

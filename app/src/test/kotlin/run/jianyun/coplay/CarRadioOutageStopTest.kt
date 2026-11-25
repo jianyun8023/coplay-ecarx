@@ -15,7 +15,6 @@ class CarRadioOutageStopTest {
         var stopped = false
         CarPlayBackgroundSession.stop { stopped = true }
         assertTrue(stopped)
-        // A later connect with Bluetooth off says so instead of waiting.
         assertFalse(CarRadioOutage.active(nowMillis = 2_000L))
     }
 }

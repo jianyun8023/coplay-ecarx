@@ -11,12 +11,6 @@ import run.jianyun.coplay.iap2.wire.Iap2ProtocolException
 import run.jianyun.coplay.iap2.wire.Iap2WireCodec
 import run.jianyun.coplay.iap2.wire.NativeIap2Body
 
-/**
- * Ordered, schema-aware builder for one CSM body.
- *
- * The builder preserves insertion order and repeated IDs. When [endpoint] carries a schema, known
- * IDs and wire types are validated at [build]; schema-less/opaque endpoints remain fully usable.
- */
 class Iap2BodyBuilder private constructor(
     private val endpoint: Iap2Endpoint?,
     private val explicitMessageId: Int?,
@@ -82,7 +76,6 @@ class Iap2BodyBuilder private constructor(
         return this
     }
 
-    /** Adds a group whose child TLV bytes were encoded elsewhere (Rust) without re-parsing them. */
     internal fun groupEncoded(id: Int, payload: ByteArray): Iap2BodyBuilder {
         require(payload.size <= Iap2CsmFramer.MAX_BODY_BYTES) {
             "Encoded CSM parameters exceed the ${Iap2CsmFramer.MAX_BODY_BYTES}-byte message body limit"
@@ -155,7 +148,6 @@ class Iap2BodyBuilder private constructor(
             entries.map { it.wireType.ordinal }.toIntArray(),
             rows,
         ) ?: return
-        // Keep names as platform UTF-16; Rust returns the rule and its original input index.
         if (error[0] == 3) {
             val spec = specs[error[1]]
             throw Iap2ProtocolException(

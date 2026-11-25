@@ -99,14 +99,12 @@ class CarPlayNightModeControllerTest {
     }
 
     @Test fun silentVehicleUsesTheScheduleUntilTheHeadUnitAnswers() {
-        // Android reports night (as on the target head unit), but it is midday.
         val f = VehicleFixture(initialNight = true)
         assertFalse(f.controller.night)
         assertEquals(listOf(false), f.output)
         assertEquals(listOf("Night guess setting=vehicle basis=schedule night=false"), f.diagnostics)
         f.vehicle.emit(true)
         assertTrue(f.controller.night)
-        // A known head-unit decision survives pause and resume instead of a new guess.
         f.controller.pause()
         f.time.minuteOfDay = 12 * 60 + 1
         f.controller.resume(true)
@@ -114,7 +112,6 @@ class CarPlayNightModeControllerTest {
         assertEquals(1, f.diagnostics.size)
     }
 
-    /** "Outside light" on ECARX: the body twilight sensor, no Android light sensor. */
     private class OutsideFixture(
         delaySeconds: Int = 3,
         val twilight: VehicleSource = VehicleSource(),
@@ -141,7 +138,6 @@ class CarPlayNightModeControllerTest {
 
     @Test fun outsideLightAppliesTheFirstReadingAtOnceAndLaterChangesAfterTheDelay() {
         val f = OutsideFixture()
-        // Midday guess first: Android's night (as locked on ECARX) is ignored.
         assertFalse(f.controller.night)
         assertEquals("guess-schedule", f.controller.reason)
         f.twilight.emit(true)
@@ -152,7 +148,6 @@ class CarPlayNightModeControllerTest {
         assertTrue(f.controller.night)
         f.clock.advance(1)
         assertFalse(f.controller.night)
-        // A flicker shorter than the delay is dropped.
         f.twilight.emit(true)
         f.clock.advance(1_000)
         f.twilight.emit(false)
@@ -188,7 +183,6 @@ class CarPlayNightModeControllerTest {
         assertFalse(f.controller.night)
 
         val failed = OutsideFixture(twilight = VehicleSource(succeeds = false), light = Light(available = true))
-        // The twilight sensor failed, so Android's light sensor and its threshold take over.
         assertEquals(1, failed.light.starts)
         assertTrue(failed.diagnostics.toString(), failed.diagnostics.any { it.startsWith("Outside light source=android-sensor") })
 
@@ -212,7 +206,6 @@ class CarPlayNightModeControllerTest {
         f.controller.pause()
         f.controller.configure(CarPlayNightMode.DAY, true)
         assertFalse(f.controller.night)
-        // Back to the head unit: its last decision applies before any new push arrives.
         f.controller.configure(CarPlayNightMode.VEHICLE, true)
         assertTrue(f.controller.night)
         assertEquals("vehicle", f.controller.reason)
@@ -267,7 +260,6 @@ class CarPlayNightModeControllerTest {
         val vehicle = VehicleSource()
         val clock = Clock()
         val output = mutableListOf<Boolean>()
-        // Noon: the schedule guess before the first reading is day, whenever the test runs.
         val controller = CarPlayNightModeController(Light(), clock, false, output::add, timeSource = FixedTime(), vehicle = vehicle)
         controller.configure(CarPlayNightMode.VEHICLE, false, delaySeconds = 0)
         vehicle.emit(true)
@@ -575,7 +567,7 @@ class CarPlayNightModeControllerTest {
         assertTrue(controller.night)
         controller.resume(false)
         controller.pause()
-        minute = 7 * 60 // Clock or timezone moved while the host was paused.
+        minute = 7 * 60
         clock.advance(60_000)
         assertTrue(controller.night)
         assertTrue(clock.tasks.isEmpty())
@@ -611,8 +603,8 @@ class CarPlayNightModeControllerTest {
 
     @Test fun scheduleFollowsLocalMinutesWhenDstSkipsOrRepeatsAnHour() {
         for (observations in listOf(
-            listOf(119 to true, 180 to false), // Spring forward skips the end time.
-            listOf(119 to true, 60 to false, 90 to true, 150 to false), // Fall back repeats the start.
+            listOf(119 to true, 180 to false),
+            listOf(119 to true, 60 to false, 90 to true, 150 to false),
         )) {
             val clock = Clock()
             var minute = 0

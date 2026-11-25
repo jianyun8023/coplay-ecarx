@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Tests retained from CoPlay 06c3b993f76331ce8dc0f2995ee172edafb04041.
-// Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI).
-// Pinned LIVI test references: 6ac88bab7351a39b0cffac20c5dcf92ca848319b, GPL-3.0-or-later.
 
 use super::*;
 fn golden(name: &str) -> Vec<u8> {

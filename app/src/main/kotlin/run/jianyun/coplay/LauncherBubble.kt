@@ -31,18 +31,6 @@ import androidx.core.content.ContextCompat
 import run.jianyun.coplay.glance.CarPlayGlance
 import kotlin.math.roundToInt
 
-/**
- * The app icon as a bubble over the launcher's home screen: a tap comes back to CarPlay, a drag
- * moves it. Holding it sweeps a light across the icon and locks the place; holding it again
- * unlocks. A locked bubble wears a small padlock badge in its top-right corner, and the hold shows
- * a prompt above the bubble.
- *
- * The bubble shows while no CoPlay screen is in front and goes as soon as one is, so it never
- * covers CarPlay itself. It needs "display over other apps" (SYSTEM_ALERT_WINDOW), which the
- * dashboard map card already declares. It is drawn by the app rather than added to the launcher, so
- * it also works on a head unit whose launcher hosts only its own cards and would never list an
- * installed app (see #650 and docs/LAUNCHER_INTEGRATION.md).
- */
 internal object LauncherBubble {
     const val TAG = "CoPlay-Bubble"
 
@@ -56,7 +44,6 @@ internal object LauncherBubble {
     private const val KEY_Y = "bubble_y"
     private const val KEY_LOCKED = "bubble_locked"
 
-    /** The icon the launcher would show for this app. */
     private fun appIcon(context: Context): Drawable? = runCatching {
         context.packageManager.getApplicationIcon(context.packageName)
     }.getOrNull() ?: ContextCompat.getDrawable(context, R.drawable.ic_coplay)
@@ -66,20 +53,17 @@ internal object LauncherBubble {
     private var root: View? = null
     private val showIfBackground = Runnable { if (!isAppInForeground()) show() }
 
-    /** Remembers the application context, so a stopped screen can still bring the bubble back. */
     fun attach(context: Context) {
         appContext = context.applicationContext
     }
 
     fun permitted(context: Context): Boolean = Settings.canDrawOverlays(context)
 
-    /** Shows the bubble shortly, because a CoPlay screen is going away. Main thread. */
     fun scheduleShow() {
         main.removeCallbacks(showIfBackground)
         main.postDelayed(showIfBackground, SHOW_DELAY_MILLIS)
     }
 
-    /** A CoPlay screen is in front: the bubble goes. Main thread. */
     fun onAppScreenShown() {
         main.removeCallbacks(showIfBackground)
         hide()
@@ -87,10 +71,8 @@ internal object LauncherBubble {
 
     val shown: Boolean get() = root != null
 
-    /** Adds the bubble; false when it is switched off or the permission is missing. Main thread. */
     fun show(): Boolean {
         if (root != null) return true
-        // The bubble belongs on the launcher's screen, never over CoPlay's own screens.
         if (isAppInForeground()) return false
         val context = appContext ?: return false
         if (!AirPlayPersistence.loadLauncherBubble(context)) return false
@@ -219,7 +201,6 @@ internal object LauncherBubble {
                     val dx = (event.rawX - downRawX).toInt()
                     val dy = (event.rawY - downRawY).toInt()
                     if (LauncherBubbleLayout.isDrag(dx, dy, dragSlop)) {
-                        // A move is never a long press, and a locked bubble stays where it is.
                         stopPress()
                         if (!locked) {
                             dragged = true
@@ -263,7 +244,6 @@ internal object LauncherBubble {
         }
     }
 
-    /** Removes the bubble. Main thread. */
     fun hide() {
         val view = root ?: return
         root = null
@@ -284,10 +264,6 @@ internal object LauncherBubble {
             PixelFormat.TRANSLUCENT,
         )
 
-    /**
-     * The width and height the window's place counts in. [DisplayMetrics] can still include a bar, such as
-     * a phone's status bar in landscape, so it is used only where the bars cannot be read.
-     */
     private fun overlayArea(windows: WindowManager, metrics: DisplayMetrics): Pair<Int, Int> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return metrics.widthPixels to metrics.heightPixels
         val window = windows.currentWindowMetrics
@@ -297,14 +273,12 @@ internal object LauncherBubble {
         )
     }
 
-    // A CoPlay activity in front makes the process foreground; the session service alone does not.
     private fun isAppInForeground(): Boolean {
         val state = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(state)
         return state.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 
-    /** CarPlay when a session is up, the settings screen otherwise. */
     private fun openCarPlay(context: Context) {
         val target = if (CarPlayGlance.snapshot().connected) {
             CarPlayHostActivity::class.java
@@ -317,7 +291,6 @@ internal object LauncherBubble {
             .onFailure { Log.w(TAG, "bubble open failed", it) }
     }
 
-    /** The icon, a left-to-right light sweep while holding, and a padlock badge once locked. */
     private class BubbleView(
         context: Context,
         private val logo: Drawable?,
@@ -365,7 +338,6 @@ internal object LauncherBubble {
             if (locked) drawPadlock(canvas)
         }
 
-        /** A small padlock in the top-right corner, drawn here so no extra asset is needed. */
         private fun drawPadlock(canvas: Canvas) {
             val size = bubbleHeight * 0.34f
             val inset = bubbleHeight * 0.06f
@@ -390,7 +362,6 @@ internal object LauncherBubble {
         }
     }
 
-    /** The hold prompt above the bubble; its window never takes touches. */
     private class BubbleLabel(context: Context, private val message: String, bubbleHeight: Int) : View(context) {
         private val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xe6101418.toInt() }
         private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {

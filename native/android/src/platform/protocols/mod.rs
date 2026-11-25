@@ -1,5 +1,3 @@
-//! Protocol platform bridges. Policy and state remain in `carplay_core::protocols`.
-
 mod airplay;
 mod auth_setup;
 pub(crate) mod bplist;

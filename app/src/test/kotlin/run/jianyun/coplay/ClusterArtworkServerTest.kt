@@ -27,7 +27,6 @@ class ClusterArtworkServerTest {
         val url = URL(first)
         try {
             assertEquals("127.0.0.1", url.host)
-            // Read through connection close so the server has also finished its request accounting.
             val response = Socket(url.host, url.port).use { socket ->
                 socket.soTimeout = 3_000
                 socket.getOutputStream().write("GET ${url.path} HTTP/1.1\r\n\r\n".toByteArray())

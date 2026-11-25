@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Surface
 
-/** Main-thread display lifecycle. The host retains the authoritative stream and sink state. */
 internal class CenterMapLifecycle(
     private val context: Context,
     private val available: () -> Boolean,
@@ -52,7 +51,6 @@ internal class CenterMapLifecycle(
             main.removeCallbacks(hideIdle)
             if (!CenterMapOverlay.shown) CenterMapOverlay.scheduleShow()
         } else {
-            // Preserve the card across short reconnects; navigation end hides it after 3 seconds.
             main.postDelayed(hideIdle, 3_000L)
         }
     }
@@ -66,7 +64,6 @@ internal class CenterMapLifecycle(
             log("Centre map: no permission to draw over other apps")
             return
         }
-        // Without foreground access, or with auto-hide off, retain display over any app.
         if (AirPlayPersistence.loadCenterMapAutoHide(context) && HomeScreenMonitor.hasAccess(context)) {
             val monitor = homeMonitor ?: HomeScreenMonitor(context, ::onHomeScreenVisible).also { homeMonitor = it }
             if (!monitor.running) {

@@ -4,7 +4,6 @@ import run.jianyun.coplay.iap2.wire.Iap2CsmFramer
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Public-byte contracts of the original Kotlin CSM owner, independent of its encoder. */
 class Iap2CsmRemainingContractTest {
     @Test fun garbageAndAnInvalidShortHeaderRetainTheNextMagicPrefix() {
         val framer = Iap2CsmFramer()

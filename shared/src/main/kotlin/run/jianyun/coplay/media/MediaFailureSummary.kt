@@ -1,6 +1,5 @@
 package run.jianyun.coplay.media
 
-/** Bounded failure metadata for exported reports; exception messages can contain private inputs. */
 internal object MediaFailureSummary {
     fun describe(error: Throwable): String {
         val failures = mutableListOf<Throwable>()
@@ -12,7 +11,6 @@ internal object MediaFailureSummary {
             current = next.cause
         }
         val types = failures.joinToString("/") { identifier(it.javaClass.simpleName, 64) }
-        // Keep one code location, never the complete stack, source filename or arbitrary caller.
         val frame = failures.asSequence().flatMap { it.stackTrace.asSequence() }.firstOrNull {
             it.className.startsWith("android.media.") ||
                 it.className.startsWith("run.jianyun.coplay.media.")

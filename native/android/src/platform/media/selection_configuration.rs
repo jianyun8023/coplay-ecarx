@@ -423,7 +423,7 @@ mod contracts {
         v[19] = 28;
         assert_eq!(round_next(&mut v), Some([0, 1, 60]));
         assert_eq!(round_result(&mut v, false), 0);
-        v[11] = 1; // hardware creation exhausted its retries
+        v[11] = 1;
         assert_eq!(round_next(&mut v), Some([1, 0, 0]));
         assert_eq!(round_result(&mut v, true), 1);
         assert_eq!(round_next(&mut v), None);

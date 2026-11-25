@@ -13,7 +13,6 @@ import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 
-/** Fixed settings header and category rail with independently scrolling controls. */
 internal class SettingsShell(
     context: Context,
     palette: CoPlayPalette,
@@ -99,9 +98,6 @@ internal class SettingsShell(
     }
 }
 
-/**
- * Caps inner content width so Settings cards and controls stay optically balanced on 1920px+ displays.
- */
 internal class MaxWidthSettingsContainer(
     context: Context,
     private val maxWidthDp: Int = CoPlayUiTokens.SETTINGS_MAX_CONTENT_WIDTH_DP,

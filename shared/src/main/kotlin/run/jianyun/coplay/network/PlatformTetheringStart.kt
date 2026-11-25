@@ -8,15 +8,6 @@ import android.os.ResultReceiver
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 
-/**
- * Starts the car's saved hotspot through the platform's IConnectivityManager.startTethering, which
- * WRITE_SETTINGS access authorizes on Android 8.0 to 10. Every attempt is reported, so a firmware that
- * refuses it can be told apart from a call that never reached the system.
- *
- * The binder object is a non-public IConnectivityManager.Stub.Proxy. Its own member can be unreachable
- * (non-SDK restrictions, or class access checks), so the method is looked up on the interface first,
- * then on the proxy with forced access, and finally, on Android 9 and 10, with a hidden API exemption.
- */
 internal object PlatformTetheringStart {
     class Candidate(val types: Array<Class<*>>, val arguments: (receiver: Any?, packageName: String) -> Array<Any?>)
 
@@ -29,18 +20,6 @@ internal object PlatformTetheringStart {
         },
     )
 
-    /**
-     * The switch that relies on this call is offered on Android 8.0 to 10 only.
-     *
-     * Android 7 refuses the call from every app: its isTetheringSupported() asks UserManager.isAdminUser()
-     * under the caller's identity, which needs MANAGE_USERS ("You either need MANAGE_USERS or CREATE_USERS
-     * permission to: query user"). Android 8.0 asks under the system's identity. WifiManager.setWifiApEnabled
-     * skips that check, but on Android 7 only startTethering marks the access point for tethering, so a
-     * hotspot started that way would give the iPhone no address.
-     *
-     * Android 11 moved tethering out of IConnectivityManager into the tethering module, which an app
-     * cannot reach.
-     */
     fun supported(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk in Build.VERSION_CODES.O..Build.VERSION_CODES.Q
 
     fun start(context: Context, receiver: ResultReceiver, log: (String) -> Unit) {
@@ -55,7 +34,6 @@ internal object PlatformTetheringStart {
             return invoke(service, owners, candidates, receiver, context.packageName, failures, log)
         }
         if (attempt()) return
-        // Android 9 and 10 may hide these non-SDK members from apps that target a newer SDK.
         if (Build.VERSION.SDK_INT in 28..29 && exemptHiddenApis()) {
             log("car hotspot start: retrying with the hidden API exemption")
             if (attempt()) return
@@ -64,10 +42,6 @@ internal object PlatformTetheringStart {
         throw NoSuchMethodException("startTethering unavailable: ${failures.joinToString("; ")}")
     }
 
-    /**
-     * Calls the first reachable startTethering. Returns false when none could be called; a call that
-     * reached the system and threw ([InvocationTargetException]) is reported and rethrown.
-     */
     internal fun invoke(
         service: Any,
         owners: List<Class<*>>,
@@ -109,7 +83,6 @@ internal object PlatformTetheringStart {
     }
 
     private fun connectivityService(context: Context, failures: MutableList<String>): Any? {
-        // ServiceManager is only the way around a field that cannot be read; an empty field means no service.
         val manager = context.getSystemService(ConnectivityManager::class.java)
         try {
             val service = ConnectivityManager::class.java.getDeclaredField("mService")
@@ -129,18 +102,12 @@ internal object PlatformTetheringStart {
         }.onFailure { failures += "ServiceManager connectivity: ${describe(it)}" }.getOrNull()
     }
 
-    /**
-     * Signature prefixes exempted from the hidden API checks: only the members this call uses. The
-     * first prefix also covers IConnectivityManager.Stub and its Proxy. An exemption lasts for the
-     * process's life and CoPlay's process also runs CarPlay, so nothing else may be exempted.
-     */
     internal val HIDDEN_API_EXEMPTIONS = arrayOf(
         "Landroid/net/IConnectivityManager",
         "Landroid/net/ConnectivityManager;->mService",
         "Landroid/os/ServiceManager;",
     )
 
-    /** Meta-reflection reaches VMRuntime.setHiddenApiExemptions on Android 9 and 10 only. */
     private fun exemptHiddenApis(): Boolean = runCatching {
         val forName = Class::class.java.getDeclaredMethod("forName", String::class.java)
         val getDeclaredMethod = Class::class.java.getDeclaredMethod(

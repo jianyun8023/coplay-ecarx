@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Tests extracted from CoPlay 66b338c4c774d852c188e1ae3bd6a9af4aec3658.
-// Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI).
-// The reference wire fixture is from ts_vectors.json at
-// 6ac88bab7351a39b0cffac20c5dcf92ca848319b, GPL-3.0-or-later.
 
 use super::*;
 use crate::protocols::crypto::{counter_nonce, StreamKey};
 
 #[test]
 fn reference_vectors_match_across_subsequent_calls() {
-    // LIVI ts_vectors.json at 6ac88bab7351a39b0cffac20c5dcf92ca848319b; wire fixture only.
     let mut owner = ControlCipher::new(&[1; 32], &[2; 32]);
     let first = owner
         .encrypt(&[vec![0x41; 16384], b"tail".to_vec()].concat())

@@ -38,7 +38,6 @@ class EcarxSwKeyTest {
     fun learntKeyIsAssignedAndConflictingActionIsCleared() {
         EcarxSwKey.assign(prefs, EcarxSwKey.Action.NEXT, 200087)
         assertEquals(200087, EcarxSwKey.learntKeyCode(prefs, EcarxSwKey.Action.NEXT))
-        // Assign the same key to another action; the reference app removes it from the previous one.
         EcarxSwKey.assign(prefs, EcarxSwKey.Action.PREV, 200087)
         assertEquals(-1, EcarxSwKey.learntKeyCode(prefs, EcarxSwKey.Action.NEXT))
         assertEquals(200087, EcarxSwKey.learntKeyCode(prefs, EcarxSwKey.Action.PREV))
@@ -72,7 +71,6 @@ class EcarxSwKeyTest {
 
     @Test
     fun standardCallKeysConvertOnlyWhenTheGateIsOn() {
-        // Default: call keys are left to the system (swMediaKeyCallConvert is off).
         assertNull(EcarxSwKey.resolve(prefs, KeyEvent.KEYCODE_CALL))
         EcarxSwKey.setCallKeyConvert(prefs, true)
         assertEquals(CarPlayMediaButton.ANSWER, EcarxSwKey.resolve(prefs, KeyEvent.KEYCODE_CALL)?.callIndex)
@@ -81,7 +79,6 @@ class EcarxSwKeyTest {
 
     @Test
     fun mediaKeysRespectTheMediaButtonGate() {
-        // swMediaButton defaults on.
         assertEquals(CarPlayMediaButton.NEXT, EcarxSwKey.resolve(prefs, KeyEvent.KEYCODE_MEDIA_NEXT)?.mediaIndex)
         EcarxSwKey.setMediaButtonEnabled(prefs, false)
         assertNull(EcarxSwKey.resolve(prefs, KeyEvent.KEYCODE_MEDIA_NEXT))

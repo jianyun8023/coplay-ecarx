@@ -1,6 +1,3 @@
-//! AirPlay negotiation's Java arrays, strings, exceptions and exported entry points.
-//! Session state and transitions remain in `carplay_core::session::airplay`.
-
 use carplay_core::session::airplay::{
     event_command, features, select_teardown_types, AcceptedStream, Capabilities, Event,
     NavigationEffect, NavigationEvent, Route, Session, SessionSnapshot, StreamAction,

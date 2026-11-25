@@ -1,6 +1,5 @@
 package run.jianyun.coplay.network
 
-/** onStarted can precede AP address assignment. Never fill that gap with another network. */
 internal object LocalOnlyHotspotInterfacePolicy {
     data class Candidate(val name: String, val ipv4: Set<String>, val bssid: String?)
 

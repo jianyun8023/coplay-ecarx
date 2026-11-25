@@ -4,18 +4,11 @@ import run.jianyun.coplay.storage.PreferenceFiles
 
 import android.content.Context
 
-/**
- * The two opt-in switches behind [PhoneAudioRoute]: whether a CarPlay call, and whether another
- * app's voice-over-IP call, is moved onto the head unit's own audio path. Both default off — they
- * change which device the microphone and the earpiece belong to, which is exactly the kind of
- * behaviour that has to be asked for rather than assumed.
- */
 object PhoneAudioRouteSettings {
     private const val PREFS = PreferenceFiles.SETTINGS
     private const val KEY_CALL = "carplay_call"
     private const val KEY_APPS = "voip_apps"
 
-    /** Whether a CarPlay call is routed through the car's audio. */
     fun carPlayCalls(context: Context): Boolean =
         prefs(context).getBoolean(KEY_CALL, false)
 
@@ -23,7 +16,6 @@ object PhoneAudioRouteSettings {
         prefs(context).edit().putBoolean(KEY_CALL, enabled).apply()
     }
 
-    /** Whether another app's voice-over-IP call is routed through the car's audio. */
     fun voipApps(context: Context): Boolean =
         prefs(context).getBoolean(KEY_APPS, false)
 

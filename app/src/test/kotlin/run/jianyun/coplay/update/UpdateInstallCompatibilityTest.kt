@@ -27,7 +27,6 @@ class UpdateInstallCompatibilityTest {
     private val apkType = "application/vnd.android.package-archive"
     private val publicCopy = Uri.parse("content://media/external/downloads/42")
 
-    // Robolectric gives each test a new cache dir; FileProvider keeps the first one in a static cache.
     @Before fun resetFileProviderCache() {
         val cache = FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }
         (cache.get(null) as MutableMap<*, *>).clear()
@@ -86,7 +85,6 @@ class UpdateInstallCompatibilityTest {
         assertEquals(true, started.data!!.authority!!.endsWith(".update-apks"))
     }
 
-    // Robolectric before API 29 opens unknown content URIs without error, so it cannot model a deleted row.
     @Config(sdk = [33])
     @Test fun deletedPublicCopyFallsBackToTheProviderUri() {
         val started = install(publicUriReadable = false, installers = 0)

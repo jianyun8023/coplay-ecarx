@@ -22,7 +22,6 @@ class UpdateAvailabilityTest {
     @Test fun onlyTheReleasePackageUpdatesItself() {
         assertTrue(UpdateAvailability.enabled("run.jianyun.coplay"))
         assertFalse(UpdateAvailability.enabled("run.jianyun.coplay.dev"))
-        // The test application is not the release package.
         assertFalse(UpdateAvailability.enabled(context))
     }
 
@@ -37,7 +36,6 @@ class UpdateAvailabilityTest {
         val release = release("v137")
         UpdateAvailability.save(context, release)
         assertEquals(release, UpdateAvailability.cached(context, 136))
-        // Installing it makes the cached entry stale, and it is dropped.
         assertNull(UpdateAvailability.cached(context, 137))
         assertNull(UpdateAvailability.cached(context, 136))
     }
@@ -54,7 +52,6 @@ class UpdateAvailabilityTest {
 
         UpdateAvailability.saveMirror(context, "https://mirror.example/")
         assertEquals(listOf("https://mirror.example/"), UpdateAvailability.routes(context))
-        // A custom prefix stays offered after the driver goes back to automatic.
         UpdateAvailability.saveMirror(context, UpdateMirror.AUTO)
         assertEquals("https://mirror.example/", UpdateAvailability.customMirror(context))
         assertEquals("https://mirror.example/", UpdateAvailability.routes(context).last())
@@ -92,9 +89,7 @@ class UpdateAvailabilityTest {
         assertNull(UpdateAvailability.installedNotes(context, 143))
         UpdateAvailability.saveInstalledNotes(context, release("v143").copy(notes = "• Fix reconnect"))
         assertEquals("• Fix reconnect", UpdateAvailability.installedNotes(context, 143))
-        // After the upgrade they are the old build's notes, so they are read again.
         assertNull(UpdateAvailability.installedNotes(context, 144))
-        // Clearing the offered update keeps them.
         UpdateAvailability.clear(context)
         assertEquals("• Fix reconnect", UpdateAvailability.installedNotes(context, 143))
     }

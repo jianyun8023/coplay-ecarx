@@ -1,24 +1,16 @@
 package run.jianyun.coplay.media
 
-// Independent pre-migration queue recovery reference, compiled only into tests.
 
 import java.util.concurrent.LinkedBlockingQueue
 
-/**
- * Detects a *sustained* compressed-media backlog using RTP timestamps, independently of
- * packet-count or codec frame size. A short Wi-Fi catch-up burst must not be discarded.
- */
 internal class MediaPacketLagGuard(private val clockRate: Int) {
     private var congestionSinceNs = 0L
     private var recovering = false
 
-    /** Time between first undelivered RTP packet and the latest packet, respecting 32-bit wrap. */
     fun <T> pendingFrames(queue: LinkedBlockingQueue<T>, newestSample: Int, timestampOf: (T) -> Int): Long {
         if (clockRate <= 0) return 0
         val first = queue.peek() ?: return 0
         val frames = (newestSample.toLong() - timestampOf(first).toLong()) and 0xffff_ffffL
-        // An iPhone can restart its RTP timestamp at a track/stream boundary. Do not treat the
-        // resulting huge unsigned delta as congestion.
         return if (frames <= clockRate * MAX_VALID_SPAN_SECONDS.toLong()) frames else 0
     }
 
@@ -27,7 +19,6 @@ internal class MediaPacketLagGuard(private val clockRate: Int) {
         newestSample: Int,
         timestampOf: (T) -> Int,
         nowNs: Long,
-        /** Receives each packet taken off the queue, for its owner to release. */
         onRemoved: (T) -> Unit = {},
     ): Int {
         val durationFrames = pendingFrames(queue, newestSample, timestampOf)

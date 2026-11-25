@@ -16,11 +16,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
-/**
- * iOS 27 video in car (see [VideoInCar]). The iPhone hands the car a media URL (insertPlayQueueItem)
- * and drives it (setRate, seek, stop); the car plays it in [CarPlayVideoActivity], which opens as soon
- * as the iPhone starts the item (or sends requestUI "videoplayback:") and only while the car is in P.
- */
 internal object CarPlayVideo : CarPlayVideoListener {
     private const val TAG = "CoPlay-Video"
     const val SKIP_MILLIS = 10_000
@@ -31,12 +26,10 @@ internal object CarPlayVideo : CarPlayVideoListener {
     @Volatile private var appContext: Context? = null
     @Volatile private var controller: CarPlayController? = null
 
-    // Main-thread state; CarPlayVideoActivity applies it. The stream and item are also read by loader threads.
     @Volatile private var streamId: Long? = null
     @Volatile private var itemUuid: Any? = null
     var url: String? = null
         private set
-    /** The iPhone called the item streaming (HLS) rather than a file. */
     var streaming = false
         private set
     var startMillis = 0
@@ -73,11 +66,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
         main.post { handle(streamId, message) }
     }
 
-    /**
-     * A steering-wheel media key (CarPlayMediaButton index) while the player is on screen: play and pause
-     * toggle it, next and previous skip 10 s. The iPhone is not asked: a CarPlay play/pause makes it end
-     * the video session. Returns false when no player is open. Main thread.
-     */
     fun onMediaKey(index: Int): Boolean {
         val player = activity ?: return false
         when (index) {
@@ -88,17 +76,12 @@ internal object CarPlayVideo : CarPlayVideoListener {
         return true
     }
 
-    /** Play or pause from the car (wheel or on-screen button); tells the iPhone at once. Main thread. */
     fun setPlaying(next: Boolean) {
         playing = next
         activity?.applyRate()
         streamId?.let { reply(it, VideoInCar.playbackStateNotification(next, itemUuid)) }
     }
 
-    /**
-     * The car's player cannot play the item, for example protected video: tell the iPhone as Apple's
-     * receiver does, say so on the car screen and go back to CarPlay instead of showing black. Main thread.
-     */
     fun onPlayerFailed(code: Int) {
         Log.w(TAG, "item cannot play here code=$code")
         streamId?.let { reply(it, VideoInCar.errorNotification(itemUuid, code)) }
@@ -106,7 +89,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
         stop()
     }
 
-    /** The player closed on the car (Back, or the car left P): pause, so the iPhone shows it paused. */
     fun onPlayerClosed(positionMillis: Int?) {
         positionMillis?.let { startMillis = it }
         if (playing) setPlaying(false)
@@ -117,7 +99,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
         val request = message["kind"] == "request"
         when (val type = message["type"] as? String) {
             "insertPlayQueueItem" -> {
-                // An app's own scheme is loaded through the iPhone (IphoneResolvingDataSource).
                 val item = VideoInCar.parseItem(message, iphoneLoadsAppSchemes = true)
                 if (item == null) {
                     Log.w(TAG, "queue item this player cannot play")
@@ -134,8 +115,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
             }
             "setRate" -> {
                 playing = ((message["rate"] as? Number)?.toDouble() ?: 0.0) > 0.0
-                // The iPhone starts the item at once, as Apple's receiver plays it straight
-                // away, so open the player now instead of waiting for Now Playing's video button.
                 if (playing && activity == null) show()
                 activity?.applyRate()
             }
@@ -159,17 +138,11 @@ internal object CarPlayVideo : CarPlayVideoListener {
         }
     }
 
-    /** What the iPhone answered to [resolveOnIphone]. */
     class LoadedUrl(val status: Int?, val data: ByteArray?, val location: String?)
 
     private val pendingUrls = ConcurrentHashMap<Long, CompletableFuture<Map<*, *>>>()
     private val nextUrlRequest = AtomicLong(1)
 
-    /**
-     * Asks the iPhone to load a URL the car cannot (an app's own scheme), as Apple's receiver
-     * does: unhandledURL request with FCUP_Response_URL / _IsContentKeyRequest / _RequestID, answered
-     * with FCUP_Response_Data, _StatusCode and _Headers (Location). Blocking; a loader thread.
-     */
     fun resolveOnIphone(url: String): LoadedUrl? {
         val stream = streamId ?: return null
         val id = nextUrlRequest.getAndIncrement()
@@ -210,14 +183,12 @@ internal object CarPlayVideo : CarPlayVideoListener {
         if (id != null) pendingUrls[id]?.complete(response)
     }
 
-    // While the player is closed the item stays paused where it was, so the iPhone keeps its position.
     private fun playerState(): VideoInCar.PlayerState? =
         activity?.state() ?: url?.let { VideoInCar.PlayerState(false, false, startMillis / 1000.0, 0.0, 0.0) }
 
     private fun reply(streamId: Long, message: Map<String, Any?>) {
         val target = controller ?: return
         sender.execute {
-            // A reply that cannot be sent must never take CarPlay down with it.
             val sent = runCatching { target.sendVideoMessage(streamId, message) }
                 .onFailure { Log.w(TAG, "reply ${message["type"]} failed: ${it.javaClass.simpleName}") }
                 .getOrDefault(false)

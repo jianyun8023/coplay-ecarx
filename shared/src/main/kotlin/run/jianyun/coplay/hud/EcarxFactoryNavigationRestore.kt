@@ -12,7 +12,6 @@ import android.os.HandlerThread
 import android.os.Process
 import android.util.Log
 
-/** Owns only the factory navigation package paused by CoPlay; widget bindings are not restored. */
 object EcarxFactoryNavigationRestore {
     private const val PACKAGE_NAME = "ecarx.naviservice"
     private const val SERVICE_CLASS = "ecarx.naviservice.service.NaviService"
@@ -27,7 +26,6 @@ object EcarxFactoryNavigationRestore {
         Handler(HandlerThread("coplay-factory-navigation").apply { start() }.looper)
     }
     private var pending: Runnable? = null
-    /** Fires once when the chain behind [pending] ends, is superseded, or never started. */
     private var onSettled: (() -> Unit)? = null
     private var generation = 0L
     private var lastResult = "factoryNavigation idle"
@@ -48,7 +46,6 @@ object EcarxFactoryNavigationRestore {
                 return record(context, "factoryNavigation pause=already-disabled owned=$owned setting=$before")
             }
             check(context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED) { "permission-required" }
-            // Persist before changing the package so a killed process can recover on the next open.
             if (!owned) {
                 check(store.edit().putBoolean(KEY_OWNED, true).putInt(KEY_ORIGINAL, before).commit()) { "marker-write-failed" }
             }
@@ -59,15 +56,6 @@ object EcarxFactoryNavigationRestore {
         }.getOrElse { record(context, "factoryNavigation pause=failed error=${it.message}", true) }
     }
 
-    /**
-     * Call only without active guidance; repeated calls keep the original two-second deadline.
-     *
-     * Enabling the package is synchronous. Starting and confirming the service takes up to about
-     * seven more seconds on a worker looper, so a caller whose process may not live that long (a
-     * boot broadcast with nothing else running) passes [onSettled] and keeps itself alive until it
-     * fires. It fires exactly once: at once when nothing asynchronous was started, otherwise when
-     * the chain ends with a result or is cancelled by new guidance.
-     */
     @Synchronized
     fun restoreIfPausedByUs(context: Context, onSettled: (() -> Unit)? = null): String {
         val store = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -76,7 +64,6 @@ object EcarxFactoryNavigationRestore {
             return record(context, "factoryNavigation restore=not-owned")
         }
         if (pending != null) {
-            // Another caller's chain is already running; it does not hold this caller's process.
             onSettled?.invoke()
             return lastResult
         }
@@ -108,7 +95,6 @@ object EcarxFactoryNavigationRestore {
         return "$lastResult; owned=$owned setting=$setting pending=${pending != null} async=$lastAsyncResult"
     }
 
-    /** The journal is authoritative; the timestamped operation is the last observed outcome. */
     fun restorationDiagnostic(context: Context): String {
         val store = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return "journalPending=${store.getBoolean(KEY_OWNED, false)} " +
@@ -155,7 +141,6 @@ object EcarxFactoryNavigationRestore {
         if (pending == null) settle()
     }
 
-    /** Hands the settled signal to the waiting caller once; later calls are no-ops. */
     private fun settle() {
         val callback = onSettled ?: return
         onSettled = null
@@ -166,7 +151,6 @@ object EcarxFactoryNavigationRestore {
         lastResult = message
         val diagnostic = "$message operationId=${Process.myPid()}/$generation observedAtEpochMs=${System.currentTimeMillis()}"
         val store = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        // Repeated no-op cleanup must not erase the confirmed async result.
         if (message != "factoryNavigation restore=not-owned" || !store.contains(KEY_DIAGNOSTIC)) {
             val editor = store.edit().putString(KEY_DIAGNOSTIC, diagnostic)
             if (failed || message.startsWith("factoryNavigation restore=running")) editor.commit()

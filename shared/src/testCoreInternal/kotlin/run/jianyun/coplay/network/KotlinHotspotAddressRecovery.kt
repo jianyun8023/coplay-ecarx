@@ -4,7 +4,6 @@ import java.io.InterruptedIOException
 import java.net.Inet6Address
 import java.net.InetAddress
 
-/** Addresses can appear after the framework reports a newly created group ready. */
 internal class KotlinHotspotAddressRecovery(
     private val sample: () -> List<InetAddress>,
     private val cancelled: () -> Boolean,
@@ -43,7 +42,6 @@ internal class KotlinHotspotAddressRecovery(
         }
     }
 
-    /** Re-sample at timeout; a missing alternate at group creation is not a single-family AP. */
     fun nextFamily(published: InetAddress): String? {
         if (cancelled()) return null
         val candidates = sample().filter { it !is Inet6Address || scopedLinkLocal(it) }

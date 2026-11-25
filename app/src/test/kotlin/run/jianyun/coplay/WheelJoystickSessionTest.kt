@@ -30,7 +30,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
-/** Exercise the production session supplier across primary-screen and phone lifecycles. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -193,7 +192,7 @@ class WheelJoystickSessionTest {
         val phone = newPhone()
         attachPhone(phone)
         assertEquals(true to true, press(KeyEvent.KEYCODE_F4))
-        phone.close() // The fixture listener leaves the stale activeSession pointer deliberately.
+        phone.close()
         assertNull(controller.activeAirPlaySessionToken())
         assertEquals(false to false, press(KeyEvent.KEYCODE_F5))
     }

@@ -22,24 +22,14 @@ import java.util.concurrent.TimeUnit
 data class SettingsBackupEndpoint(val port: Int, val token: String, val code: String = "") {
     fun url(address: String) = "http://$address:$port/b/$token/"
 
-    /** What someone without a camera types; a browser adds the scheme. The page it opens asks for [code]. */
     fun typedAddress(address: String) = "$address:$port"
 }
 
-/**
- * One-request-per-connection HTTP transport that serves the settings backup page.
- *
- * Each connection is read on its own thread. A browser opens spare connections before it needs
- * them and may never use them; read in turn, one of those would hold up every request behind it
- * until it timed out. The requests themselves are still answered one at a time.
- */
 class SettingsBackupServer(
     private val page: ByteArray,
     private val export: () -> ByteArray,
     private val import: (ByteArray) -> SettingsImportOutcome,
-    /** The diagnostic report as text, or null when the page has none to offer. */
     private val report: (() -> ByteArray)? = null,
-    /** The page that asks for the typed code, or null when the address cannot be typed. */
     private val codePage: ByteArray? = null,
 ) {
     private var server: ServerSocket? = null
@@ -51,17 +41,12 @@ class SettingsBackupServer(
     private var code: String = ""
     @Volatile private var wrongCodes = 0
     @Volatile private var closed = true
-    /** Where the typed code leads on the page, for example "#report". */
     @Volatile var landing = ""
-    /** False once too many wrong codes were typed. The link in the QR code keeps working. */
     val codeEntryOpen: Boolean get() = codePage != null && wrongCodes < MAX_WRONG_CODES
-    /** Called on a connection thread when the last allowed wrong code was typed. */
     var onCodeEntryClosed: (() -> Unit)? = null
     var onImported: ((SettingsImportOutcome) -> Unit)? = null
-    /** Called on the server thread when nobody used the page for [idleTimeoutMillis]. */
     var onIdle: (() -> Unit)? = null
     var idleTimeoutMillis = IDLE_TIMEOUT_MILLIS
-    /** The port asked for when the address may be typed; any free one is taken when it is busy. */
     var typedPort = TYPED_PORT
 
     private fun listen(port: Int): ServerSocket? {
@@ -69,8 +54,6 @@ class SettingsBackupServer(
         return try {
             socket.apply {
                 reuseAddress = true
-                // accept() wakes up regularly: closing a socket that another thread waits in accept() on
-                // waits for that accept() on some JVMs (a test hung for its whole idle timeout on macOS).
                 soTimeout = minOf(idleTimeoutMillis, ACCEPT_POLL_MILLIS)
                 bind(InetSocketAddress(port), BACKLOG)
             }
@@ -81,13 +64,10 @@ class SettingsBackupServer(
     }
 
     fun start(): SettingsBackupEndpoint? {
-        // A typed address is worth keeping the same: the browser remembers it, and next time only the
-        // code has to be typed. The link in the QR code does not care which port it carries.
         val bound = (if (codePage != null) listen(typedPort) else null) ?: listen(0) ?: return null
         val random = ByteArray(8)
         SecureRandom().nextBytes(random)
         token = random.joinToString("") { "%02x".format(it) }
-        // Not String.format: in some locales it writes other digits than the ones a keyboard types.
         code = SecureRandom().nextInt(CODE_SPACE).toString().padStart(CODE_DIGITS, '0')
         wrongCodes = 0
         server = bound
@@ -107,13 +87,7 @@ class SettingsBackupServer(
         thread = null
         connections?.shutdown()
         connections = null
-        // A connection still waiting for its request would otherwise outlive the page by its timeout.
-        // Walked in place: connection threads drop their own entry at any moment, and a copy taken
-        // with toList() can fail when one goes between its size check and its read.
         for (socket in open) runCatching { socket.close() }
-        // close() can leave the listener open until loop()'s accept() returns. Until then the port still
-        // takes connections and the next start() cannot have it again, so wait for loop() to end (it
-        // wakes at least every ACCEPT_POLL_MILLIS). Not from loop() itself, which stops on idle.
         if (accepting != null && accepting !== Thread.currentThread()) {
             runCatching { accepting.join(2L * ACCEPT_POLL_MILLIS) }
         }
@@ -125,7 +99,6 @@ class SettingsBackupServer(
             val socket = try {
                 server?.accept()
             } catch (_: SocketTimeoutException) {
-                // Anyone on the car's network can reach it, so it does not wait for them forever.
                 if (closed) break
                 if (System.nanoTime() - lastConnection < TimeUnit.MILLISECONDS.toNanos(idleTimeoutMillis.toLong())) continue
                 stop()
@@ -138,7 +111,6 @@ class SettingsBackupServer(
             try {
                 connections?.execute { handle(socket) } ?: socket.close()
             } catch (_: RejectedExecutionException) {
-                // Every thread is busy: refuse this one, and the browser asks again.
                 runCatching { socket.close() }
             }
         }
@@ -160,8 +132,6 @@ class SettingsBackupServer(
                 it.soTimeout = 10_000
                 it.tcpNoDelay = true
                 val request = readRequest(it.getInputStream()) ?: return
-                // A failure while preparing the answer is told to the browser; without an answer it
-                // would show a connection that opened and then gave nothing.
                 val (status, headers, body) = synchronized(answering) {
                     runCatching { respond(request) }.getOrElse { failed() }
                 }
@@ -189,8 +159,6 @@ class SettingsBackupServer(
         while (buffer.size() <= MAX_REQUEST) {
             val read = try { input.read(chunk) } catch (_: SocketTimeoutException) { break } ?: break
             if (read <= 0) break
-            // A browser that tries HTTPS first on a typed address sends a TLS hello. Closing at once
-            // lets it fall back to HTTP now, not after the read timeout.
             if (buffer.size() == 0 && chunk[0] == TLS_HANDSHAKE) return null
             buffer.write(chunk, 0, read)
             val parsed = RtspMessage.parseMessages(buffer.toByteArray())
@@ -244,10 +212,6 @@ class SettingsBackupServer(
         }
     }
 
-    /**
-     * A typed code is short enough to guess, so only a few wrong ones are allowed. After that no code
-     * is accepted, not even the right one, until the page is opened again on the head unit.
-     */
     private fun checkCode(body: ByteArray): Triple<Int, Map<String, String>, ByteArray> {
         val headers = mapOf("Content-Type" to "application/json", "Cache-Control" to "no-store")
         fun answer(status: Int, json: String) = Triple(status, headers, json.toByteArray(Charsets.UTF_8))
@@ -267,7 +231,6 @@ class SettingsBackupServer(
 
     companion object {
         private const val BACKLOG = 4
-        /** More than a browser opens to one host; the rest are refused rather than queued. */
         private const val MAX_CONNECTIONS = 16
         const val IDLE_TIMEOUT_MILLIS = 10 * 60_000
         private const val ACCEPT_POLL_MILLIS = 250
@@ -276,11 +239,9 @@ class SettingsBackupServer(
         const val REPORT_FILE = "coplay-report.txt"
         const val CODE_DIGITS = 6
         private const val CODE_SPACE = 1_000_000
-        /** Five tries in a million codes: one page opening is guessed about once in 200,000. */
         const val MAX_WRONG_CODES = 5
         private const val MAX_TYPED_BYTES = 64
         private const val TLS_HANDSHAKE: Byte = 0x16
-        /** Short, the same four keys, and no browser refuses it. Unprivileged apps cannot use 80. */
         const val TYPED_PORT = 8888
 
         fun addressCandidates(preferredPrefix: String? = null): List<String> = runCatching {

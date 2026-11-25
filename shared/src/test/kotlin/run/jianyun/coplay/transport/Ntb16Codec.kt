@@ -2,7 +2,6 @@ package run.jianyun.coplay.transport
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** NTB16 framing in the shared Rust NCM codec; Android retains bulk-transfer ownership. */
 object Ntb16Codec {
     const val NTH16_SIG = 0x484d434e
     const val NDP16_SIG = 0x304d434e

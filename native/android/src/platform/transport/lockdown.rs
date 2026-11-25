@@ -1,6 +1,3 @@
-//! Lockdown's Java arrays, callbacks and exception boundary. Protocol values and flow decisions
-//! come from `carplay_core::transport::lockdown`; Java layouts and local references stay here.
-
 use carplay_core::transport::lockdown::{
     self,
     flow::{
@@ -63,9 +60,6 @@ impl Env {
         self.ok()?;
         Ok(v)
     }
-    /// Decode the fixed five-word pairing state the `pairCreate` contract builds. Validate the
-    /// arity once here, so a caller that broke the JNI contract gets a typed Java exception
-    /// instead of a release-process abort (panic=abort).
     unsafe fn pair_words(&self, words: jlongArray) -> R<[i64; 5]> {
         let words = self.longs(words)?;
         if let [a, b, c, d, e] = words.as_slice() {
@@ -366,7 +360,6 @@ enum InputToken {
     Scalar(Value),
 }
 impl Env {
-    /// Validate the visitor's layout once, before either the value or dictionary consumer sees it.
     unsafe fn input_token(&self, source: jobject) -> R<InputToken> {
         self.frame(|| {
             let token = self.call(source, c"next", c"()[Ljava/lang/Object;", &[])?;
@@ -496,7 +489,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_c
         e.long_array(&[max as i64, 0])
     })
 }
-// Serialized by the facade's state monitor. No native allocation can outlive close/detach.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_channelState(
     env: *mut JNIEnv,
@@ -538,7 +530,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_c
         Ok(match update.result {
             ChannelResult::Maximum(maximum) => maximum,
             ChannelResult::Close(close) => i64::from(close),
-            // Preserve the facade's original terminal value, including unknown nonzero values.
             ChannelResult::Detach(_) => *old,
         })
     })();
@@ -617,7 +608,6 @@ impl Env {
         })
     }
     unsafe fn request_action(&self, value: &Value, budget: i64, human: bool) -> R<jobjectArray> {
-        // Retain the original order: cancellation/open checks precede XML encoding.
         let out = self.action(3, None, &[budget, human as i64], None, None)?;
         self.set(out, 1, self.tree(value)?)?;
         Ok(out)
@@ -688,7 +678,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_p
         let words = e.item(state, 0)?;
         let state_words = e.pair_words(words)?;
         let label = e.text(e.item(state, 1)?)?;
-        // Preserve the host-id read even though pairing requests only use label and BUID.
         let _host_id = e.text(e.item(state, 2)?)?;
         let system_buid = e.text(e.item(state, 3)?)?;
         let mut snapshot = PairSnapshot {
@@ -1027,8 +1016,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_r
         let deadline = now(e, io)?.wrapping_add(budget * 1_000_000);
         let read = (|| {
             let header = fully(e, io, 4, deadline, human != 0)?;
-            // `fully` always returns exactly four bytes; keep the conversion panic-free anyway,
-            // so a short read turns into the invalid-length error instead of a host abort.
             let n = lockdown::frame_length(*header.first_chunk::<4>().unwrap_or(&[0; 4]), max)
                 .map_err(|message| (3, message))?;
             fully(e, io, n, deadline, human != 0)

@@ -8,11 +8,9 @@ import android.os.SystemClock
 import run.jianyun.coplay.bluetooth.CarBluetoothProfileGuard
 import run.jianyun.coplay.hud.EcarxFactoryNavigationRestore
 
-/** Survives the Activity log closing before teardown and external restoration finish. */
 internal object ShutdownDiagnosticSnapshot {
     private const val PREFS = PreferenceFiles.DIAGNOSTICS
 
-    /** Called on the teardown worker, before an optional immediate process exit. */
     fun record(
         context: Context,
         reason: String,
@@ -39,7 +37,6 @@ internal object ShutdownDiagnosticSnapshot {
             "factoryNavigation=[$navigation] snapshotPersisted=${store.commit()}"
     }
 
-    /** Called only for an owner's final health line; it may arrive after a different owner exits. */
     fun recordMediaFinal(context: Context, message: String): Boolean {
         val safe = DiagnosticRedactor.redact(message) ?: return false
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -54,7 +51,6 @@ internal object ShutdownDiagnosticSnapshot {
         store.getString("media_completion", null)?.let { appendLine("Media latest completion: $it") }
         store.getString("bluetooth", null)?.let { appendLine("Bluetooth at exit: $it") }
         store.getString("navigation", null)?.let { appendLine("Factory navigation at exit: $it") }
-        // Operation IDs distinguish this exit's asynchronous completion from a later recovery.
         DiagnosticRedactor.redact(CarBluetoothProfileGuard.restorationDiagnostic(context))
             ?.let { appendLine("Bluetooth latest: $it") }
         DiagnosticRedactor.redact(EcarxFactoryNavigationRestore.restorationDiagnostic(context))

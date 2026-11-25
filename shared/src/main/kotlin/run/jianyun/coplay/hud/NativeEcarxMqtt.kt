@@ -3,7 +3,6 @@ package run.jianyun.coplay.hud
 import run.jianyun.coplay.airplay.NativeMedia
 import java.io.InputStream
 
-/** Required Rust MQTT rules. Opaque value tokens are serialized by their host's existing monitor. */
 internal object NativeEcarxMqtt {
     init { NativeMedia.requireAvailable() }
     @JvmStatic external fun connectPacket(client: ByteArray): ByteArray
@@ -29,7 +28,6 @@ internal object NativeEcarxMqtt {
     @JvmStatic external fun observerConnack(header: Int, body: ByteArray?): Boolean
     @JvmStatic external fun observerSubscribe(): ByteArray
     @JvmStatic external fun observerSuback(body: ByteArray, health: LongArray): Array<String>
-    /** 0 snapshot; 1/2/3 connect attempt/success/failure; 4/5/6 publish attempt/PUBACK/failure; 7 ACK timeout; 8 disconnect; 9 socket timeout. */
     @JvmStatic external fun health(state: LongArray, event: Int): String?
     @JvmStatic external fun observerPublication(header: Int, body: ByteArray): Array<Any?>?
     @JvmStatic external fun observerObserve(state: Array<Any?>, topic: String, json: Any?, empty: Boolean,

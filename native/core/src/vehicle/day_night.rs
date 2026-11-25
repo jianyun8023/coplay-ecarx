@@ -1,7 +1,3 @@
-//! Head-unit day/night code tables (Kotlin's old `EcarxDayNightMapping`). The push sources,
-//! broadcast receiver and ECARX AdaptAPI adapter stay Kotlin; only the pure decisions move here.
-
-/// ECARX XUI AdaptAPI `IDayNightMode`: 1 = day, 2 = night, 0/unknown invalid.
 pub fn from_adaptapi_day_night(value: i32) -> Option<bool> {
     match value {
         1 => Some(false),
@@ -10,7 +6,6 @@ pub fn from_adaptapi_day_night(value: i32) -> Option<bool> {
     }
 }
 
-/// Car AMap standard broadcast `AUTONAVI_STANDARD_BROADCAST_SEND` / KEY_TYPE 10019: 30 day, 32 night.
 pub fn from_amap_state(state: i32) -> Option<bool> {
     match state {
         30 => Some(false),
@@ -19,7 +14,6 @@ pub fn from_amap_state(state: i32) -> Option<bool> {
     }
 }
 
-/// Vehicle property `0x21400305` (TwliBriSts): 1 = day, 0 = night.
 pub fn from_twilight_property(value: i32) -> Option<bool> {
     match value {
         1 => Some(false),

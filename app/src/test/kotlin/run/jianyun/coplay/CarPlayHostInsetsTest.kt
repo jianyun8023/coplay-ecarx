@@ -32,8 +32,6 @@ class CarPlayHostInsetsTest {
             maxOf(current.bottom, imeBottom)), null,
             Rect(stable.left, stable.top, stable.right, stable.bottom), false, false, cutout) as WindowInsets
         return WindowInsetsCompat.toWindowInsetsCompat(native).also {
-            // ViewCompat provides this root context for attached views on API 28. These tests avoid
-            // starting CarPlayHostActivity (which would start a real connection) just to attach it.
             WindowInsetsCompat::class.java.getDeclaredMethod("setRootWindowInsets", WindowInsetsCompat::class.java)
                 .apply { isAccessible = true }.invoke(it, it)
         }
@@ -94,7 +92,6 @@ class CarPlayHostInsetsTest {
         val preparation = field(activity, "connectionPanel") as View
         assertEquals(0, preparation.paddingTop)
         assertEquals(0, preparation.paddingBottom)
-        // A real outer-window resize still changes the content immediately; no old viewport lock.
         layout(root, 1200, 1080)
         assertEquals(1200, video.width)
         assertEquals(880, video.height)
@@ -120,8 +117,6 @@ class CarPlayHostInsetsTest {
     }
 
     @Test fun api28NativeStableInsetsSurviveActualBarVisibilityChanges() {
-        // API 28 has no WindowInsets.Builder; use its native constructor rather than Compat's
-        // synthetic per-type overrides. ViewCompat supplies the root insets when dispatching.
         val constructor = WindowInsets::class.java.getDeclaredConstructor(Rect::class.java,
             Rect::class.java, Rect::class.java, Boolean::class.javaPrimitiveType,
             Boolean::class.javaPrimitiveType, DisplayCutout::class.java).apply { isAccessible = true }
@@ -138,7 +133,7 @@ class CarPlayHostInsetsTest {
         assertEquals(Insets.of(0, 64, 0, 136), carPlayHostContentInsets(native(0, 0), false, false))
     }
 
-    @Suppress("DEPRECATION") // API 28 implements fullscreen through these legacy flags.
+    @Suppress("DEPRECATION")
     @Test fun stableLayoutFlagsDoNotHideBarsTheDriverKeeps() {
         val activity = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
         val apply = CarPlayHostActivity::class.java.getDeclaredMethod("applyFullscreenMode")
@@ -156,7 +151,7 @@ class CarPlayHostInsetsTest {
     }
 
     @Test fun cutoutAndKeyboardUseMaxInsetsRatherThanDoubleSubtractingBars() {
-        @Suppress("DEPRECATION") // This is the DisplayCutout constructor available on API 28.
+        @Suppress("DEPRECATION")
         val source = insets(cutout = DisplayCutout(Rect(20, 80, 0, 0), emptyList()), imeBottom = 400)
         assertEquals(Insets.of(20, 80, 0, 400), carPlayHostContentInsets(source, false, false))
     }

@@ -2,7 +2,6 @@
 
 package run.jianyun.coplay.airplay
 
-/** Original slot reference, only compiled into tests. */
 internal class KotlinAirPlayTouchSlots(private val slots: Int) {
     private val pointers = arrayOfNulls<Int>(slots)
     private val held = arrayOfNulls<AirPlayContact>(slots)
@@ -29,4 +28,3 @@ internal class KotlinAirPlayTouchSlots(private val slots: Int) {
         return report.filterNotNull()
     }
 }
-

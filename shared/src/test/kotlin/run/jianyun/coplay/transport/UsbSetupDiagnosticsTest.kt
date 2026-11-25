@@ -35,7 +35,6 @@ class UsbSetupDiagnosticsTest {
             IphoneUsbHost.usbModeDiagnostic(4, mode, "15.04", listOf("1[0/0:6.1.1x3]")),
         )
         assertTrue(IphoneUsbHost.usbModeDiagnostic(-1, ByteArray(4), null, emptyList()).contains("current mode=unreadable(-1) usbVersion=unknown"))
-        // iOS 12 and 15 reply with three bytes.
         assertTrue(IphoneUsbHost.usbModeDiagnostic(3, byteArrayOf(1, 2, 3, 0), "7.01", emptyList())
             .contains("current mode=1:2:3 (short:3) usbVersion=7.01"))
     }
@@ -56,8 +55,6 @@ class UsbSetupDiagnosticsTest {
         assertNull(UsbConfigurationSelection.select(6, listOf(0, 1), { true }, { 2 }, { detached += it; true }) { fail("no reopen") })
         assertTrue(detached.isEmpty())
 
-        // The 8227L kernel's snd-usb-audio held interface 0 of configuration 2 (#518). The switch
-        // runs only after the reopen that drops the detaching claims.
         var active = 2
         var attempts = 0
         var reopened = false
@@ -81,7 +78,6 @@ class UsbSetupDiagnosticsTest {
         assertEquals("nothing detached, nothing to drop", 0, reopens)
         assertEquals("USB configuration select target=6 ok=false before=2 detached=none after=2", stuck.diagnostic())
 
-        // Same configuration number after reopening is not a fresh USB session: reset the endpoints.
         val detached = mutableListOf<Int>()
         var resets = 0
         val current = UsbConfigurationSelection.select(6, listOf(0, 3), { resets++; true }, { 6 }, { detached += it; true }) { fail("no reopen") }
@@ -91,7 +87,6 @@ class UsbSetupDiagnosticsTest {
         assertEquals("USB configuration select target=6 ok=true before=6 detached=none after=6 action=reset-active", current.diagnostic())
         assertTrue(detached.isEmpty())
 
-        // An unreadable configuration keeps the earlier claim-anyway behavior.
         assertFalse(UsbConfigurationSelection.select(6, listOf(0), { false }, { null }, { true }) {}!!.wrongConfiguration)
     }
 

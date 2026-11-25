@@ -5,7 +5,6 @@ import org.junit.Test
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-// Lint does not check this library module's translations, so Settings copy is guarded here.
 class SettingsTranslationsTest {
     private val res = File("src/main/res")
     private val placeholder = Regex("%\\d+\\$[sd]")

@@ -18,7 +18,6 @@ import org.robolectric.annotation.Config
 @Config(sdk = [29])
 class UpdateReleaseLookupTest {
     private lateinit var server: HttpServer
-    // The server stands in for a mirror: it receives the full github.com URL after its prefix.
     private lateinit var mirror: String
     private val requested = CopyOnWriteArrayList<String>()
     private var tag = "v143"

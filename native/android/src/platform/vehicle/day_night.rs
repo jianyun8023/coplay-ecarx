@@ -1,5 +1,3 @@
-// ---- JNI boundary: `run.jianyun.coplay.hud.NativeDayNight` (-1 unknown, 0 day, 1 night) ----
-
 use carplay_core::vehicle::day_night::{
     from_adaptapi_day_night, from_amap_state, from_twilight_property,
 };

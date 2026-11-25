@@ -59,7 +59,6 @@ internal object MqttBoundaryContract {
         assertNull(NativeEcarxMqtt.projectionOngoing(owner, true, "a\"\uD800\n"))
         val observations = NativeEcarxMqtt.observerCreate()
         val lanes = "ihu/info/navigation/turn-by-turn/lanesupport"
-        // optString(null) is the literal "null" on Android; preserve the original lane count.
         val laneJson = JSONObject("{\"lanes\":[{\"icon\":null},{\"icon\":\"\u00a0\"},{\"icon\":\"left\"},null]}")
         assertTrue(NativeEcarxMqtt.observerObserve(observations, lanes, laneJson, false, false, 0, false)!!.endsWith("lanes=2"))
         val ongoing = "ihu/events/navigation/ongoing"

@@ -37,7 +37,6 @@ class AppAppearanceTest {
         assertTrue(resolveAppNight(AppAppearance.AUTO, CarPlayNightMode.NIGHT, schedule, false, 12 * 60, null))
         assertTrue(resolveAppNight(AppAppearance.AUTO, CarPlayNightMode.SYSTEM, schedule, true, 12 * 60, null))
         assertFalse(resolveAppNight(AppAppearance.AUTO, CarPlayNightMode.SYSTEM, schedule, false, 23 * 60, null))
-        // Follow modes ignore Android's theme (locked to night on ECARX): recent value, else schedule.
         for (mode in listOf(CarPlayNightMode.AMBIENT, CarPlayNightMode.VEHICLE)) {
             assertFalse(resolveAppNight(AppAppearance.AUTO, mode, schedule, true, 12 * 60, null))
             assertTrue(resolveAppNight(AppAppearance.AUTO, mode, schedule, false, 23 * 60, null))

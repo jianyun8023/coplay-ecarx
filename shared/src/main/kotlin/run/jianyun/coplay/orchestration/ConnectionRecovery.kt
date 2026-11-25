@@ -62,7 +62,6 @@ internal object NativeConnectionRecovery {
     @JvmStatic external fun usbFallbackAction(menu: Boolean, savedWireless: Boolean, hasController: Boolean): Int
 }
 
-/** Host-local reenumeration state; the shared transport selection stays with Android. */
 class HostUsbRecovery {
     enum class FallbackAction { DEFER, STOP, START, RESTART }
     private var token = 0L
@@ -88,7 +87,6 @@ class HostUsbRecovery {
     }
 }
 
-/** Host-lifetime global stop and independent startup/USB generation latches. */
 class HostFailureState {
     private var failureToken = 0L
     private var usbToken = 0L
@@ -111,7 +109,6 @@ class HostFailureState {
     }
 }
 
-/** Host-lifetime marker for an attempt deliberately kept after StartSession. */
 class BackgroundAttemptState {
     private var token = 0L
     init { NativeMedia.requireAvailable() }
@@ -123,7 +120,6 @@ class BackgroundAttemptState {
     }
 }
 
-/** Host-lifetime observation of control recovery, separate from retry budgets. */
 class ControlRecoveryState {
     private var token = 0L
     init { NativeMedia.requireAvailable() }
@@ -133,7 +129,6 @@ class ControlRecoveryState {
     fun recoveredSince(snapshot: Long): Boolean = NativeConnectionRecovery.controlRecovered(token, snapshot)
 }
 
-/** Host-lifetime retry state; the token is owned and interpreted by Rust. */
 class HostRetryState {
     private var token = 0L
     init { NativeMedia.requireAvailable() }

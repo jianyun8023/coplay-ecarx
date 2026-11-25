@@ -2,7 +2,6 @@ package run.jianyun.coplay.airplay
 
 import java.math.BigInteger
 
-/** Independent original NtpClock policy, compiled into test source sets only. */
 internal class KotlinNtpTiming(monoNanos: Long, wallMillis: Long) {
     private var clockOffsetNs = wallClockNtpOffsetNs(monoNanos, wallMillis)
     private val delays = DoubleArray(8) { Double.POSITIVE_INFINITY }

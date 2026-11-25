@@ -21,7 +21,6 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
-/** What the CarPlay screen says once the permissions a wireless start needs are refused (#290). */
 @RunWith(RobolectricTestRunner::class)
 class WirelessPermissionRefusalTest {
     private val context: Application = RuntimeEnvironment.getApplication()
@@ -34,12 +33,10 @@ class WirelessPermissionRefusalTest {
     )
 
     @Before fun setUp() {
-        // A session another test left behind would be adopted instead of asking for permissions.
         CarPlayBackgroundSession.clear()
         context.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
         AirPlayPersistence.saveWirelessEnabled(context, true)
         AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.WIFI_P2P)
-        // Not the built-in identity, which needs the private assets of a real build.
         AirPlayPersistence.saveMfiTarget(context, MfiTarget.USB_CH341)
         shadowOf(context).grantPermissions(Manifest.permission.RECORD_AUDIO)
         shadowOf(context).denyPermissions(*wireless.toTypedArray())
@@ -59,13 +56,12 @@ class WirelessPermissionRefusalTest {
     private fun open(): CarPlayHostActivity =
         Robolectric.buildActivity(CarPlayHostActivity::class.java).setup().also { controller = it }.get()
 
-    /** Answers the open wireless permission request as the driver (or Android) did, granting only [granted]. */
     private fun answer(activity: CarPlayHostActivity, granted: Set<String> = emptySet()): List<String> {
         val request = shadowOf(activity).lastRequestedPermission
         val asked = request.requestedPermissions.toList()
         assertTrue(asked.toString(), asked.any { it in wireless })
         shadowOf(context).grantPermissions(*granted.toTypedArray())
-        @Suppress("DEPRECATION") // Deliver the permission callback used by the activity.
+        @Suppress("DEPRECATION")
         activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions,
             IntArray(asked.size) { if (asked[it] in granted) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED })
         shadowOf(Looper.getMainLooper()).idle()
@@ -75,14 +71,12 @@ class WirelessPermissionRefusalTest {
     private fun stage(activity: CarPlayHostActivity): String =
         ReflectionHelpers.getField<TextView>(activity, "stageStatusView").text.toString()
 
-    // Android 7.1 to 11 ask for Location only.
     @Config(sdk = [29])
     @Test fun refusedLocationIsNamedInsteadOfWaitingForTheIphone() {
         val activity = open()
         assertEquals(listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION),
             answer(activity))
         assertEquals(activity.getString(R.string.permission_precise_location_hint), stage(activity))
-        // Back on the screen without the access, it still says so.
         requireNotNull(controller).pause().resume()
         assertEquals(activity.getString(R.string.permission_precise_location_hint), stage(activity))
     }
@@ -94,8 +88,6 @@ class WirelessPermissionRefusalTest {
         assertEquals(activity.getString(R.string.permission_nearby_devices_hint), stage(activity))
     }
 
-    // Android 17's local network access alone gets the sentence that sends the driver to the app permissions,
-    // shown as it is (WirelessPermissionsTest covers which refusal gets which sentence).
     @Config(sdk = [33])
     @Test fun theCheckAppPermissionsSentenceIsShownAsItIs() {
         val activity = open()
@@ -105,7 +97,6 @@ class WirelessPermissionRefusalTest {
         assertEquals(activity.getString(R.string.connection_start_check_permissions), stage(activity))
     }
 
-    // Android 12 needs both: once Location is allowed in the app permissions, the screen names the other one.
     @Config(sdk = [32])
     @Test fun theScreenNamesWhatIsStillMissingAfterTheDriverAllowsPartOfIt() {
         val activity = open()

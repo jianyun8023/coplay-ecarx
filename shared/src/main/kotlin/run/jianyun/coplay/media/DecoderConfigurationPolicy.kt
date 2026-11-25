@@ -1,6 +1,5 @@
 package run.jianyun.coplay.media
 
-/** One stream's configure/degradation owner; SDK objects and actual codec calls stay on its worker. */
 internal class DecoderConfigurationPolicy(rate: Int, vendorRefused: Boolean) {
     private val owner = NativeVideoPolicy.configurationCreate(rate, vendorRefused)
     private fun value(field: Int): Long = NativeVideoPolicy.configurationQuery(owner, field)

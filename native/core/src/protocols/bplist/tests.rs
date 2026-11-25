@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Tests extracted from native/src/protocols/bplist/mod.rs at CoPlay revision
-// b21705f04ec5eac64d48eed5ab7d2a858d084c15.
-// Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI).
-// Golden-vector data from 6ac88bab7351a39b0cffac20c5dcf92ca848319b, GPL-3.0-or-later.
 
 use super::*;
 
@@ -57,8 +53,6 @@ fn counted(marker: u8, count: u32, payload: &[u8]) -> Vec<u8> {
 
 #[test]
 fn reference_wire_vector_matches() {
-    // LIVI ts_vectors.json at 6ac88bab7351a39b0cffac20c5dcf92ca848319b:
-    // shared wire fixture only; implementation follows this project's Kotlin contract.
     let entries = vec![
         ("type", text("hidSendReport")),
         ("uuid", text("2a2a2a2a")),

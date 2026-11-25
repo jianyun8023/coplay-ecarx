@@ -34,7 +34,6 @@ class MediaBufferPersistenceTest {
     @Test fun sharedDelayFromEarlierVersionsCarriesOverToWired() {
         prefs.edit().putInt("media_buffer_ms", 50).apply()
         assertEquals(50, AirPlayPersistence.loadMediaBufferMillis(context, wireless = false))
-        // 50 ms is not a wireless preset, so wireless falls back to the default.
         assertEquals(300, AirPlayPersistence.loadMediaBufferMillis(context, wireless = true))
     }
 

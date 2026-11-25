@@ -3,7 +3,6 @@ package run.jianyun.coplay.airplay
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Wire contracts established against the original Kotlin slot owner before native migration. */
 class AirPlayTouchSlotsRemainingContractTest {
     @Test fun theLastDuplicatePointerEntryWinsAndItsReleaseIsSentOnlyOnce() = AirPlayTouchSlots(2).use { slots ->
         assertEquals(listOf(0, 1, 188, 2, 144, 1, 1, 0, 0, 0, 0, 0),
@@ -27,7 +26,6 @@ class AirPlayTouchSlotsRemainingContractTest {
             report(slots, emptyList(), width = 2000, height = 1000))
     }
 
-    // Golden bytes were established on the original Kotlin pipeline; exercise the real facade now.
     private fun report(slots: AirPlayTouchSlots, contacts: List<AirPlayContact>, width: Int = 1000,
         height: Int = 500): List<Int> = requireNotNull(slots.report(contacts, width, height))
             .map { it.toInt() and 0xff }

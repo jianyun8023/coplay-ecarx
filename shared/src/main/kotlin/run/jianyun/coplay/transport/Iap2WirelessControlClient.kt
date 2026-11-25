@@ -7,14 +7,6 @@ import run.jianyun.coplay.iap2.session.Iap2Session
 import run.jianyun.coplay.iap2.wire.Iap2Frame
 import run.jianyun.coplay.mfi.Iap2MfiAuthenticationClient
 
-/**
- * The wireless LIVI control sequence after a CSM channel is ready:
- * Identification, MFi, the five update subscriptions, then Wi-Fi credentials and the
- * 0x4E0D/0x4E0E Wireless CarPlay transport notifications.
- *
- * The caller retains ownership of [session]. While [run] is active it is the only receiver and
- * forwards each non-control CSM frame to [onIncoming].
- */
 class Iap2WirelessControlClient(
     private val session: Iap2Session,
     private val mfi: Iap2MfiAuthenticationClient,
@@ -29,20 +21,10 @@ class Iap2WirelessControlClient(
         beforeStartSession: () -> Unit = {},
         onStartSessionSent: (Iap2StartSessionSent) -> Unit = {},
         onIncoming: (Iap2Frame) -> Unit = {},
-        // Evaluated only in the authenticated control loop when its original deadline expires.
-        // The caller must prove that the current CarPlay session is usable before keeping it alive.
         keepAliveAfterDeadline: () -> Boolean = { false },
-        // How long an authenticated iPhone may take to ask for the Wi-Fi transport. A phone that
-        // answers WirelessCarPlayUpdate available=false never does, and without this the bootstrap
-        // keeps polling for the whole control-loop budget while the screen says it is connecting.
-        // Disabled by default: the runtime tunnel loop starts after the transport already exists.
         transportWaitMillis: Long = NO_TRANSPORT_WAIT_MILLIS,
-        // Bluetooth bootstrap must not borrow the long-lived runtime control-loop budget.
-        // Null preserves the existing tunnel caller contract.
         handshakeTimeoutMillis: Long? = null,
         onProgress: (String) -> Unit = {},
-        // Structured progress checkpoints for the bootstrap watchdog. The runtime tunnel loop,
-        // which starts after the transport already exists, leaves this at the default.
         onBootstrapPhase: (Iap2BootstrapPhase) -> Unit = {},
     ): Iap2WirelessControlResult {
         require(identification.wireless != null) {
@@ -106,8 +88,6 @@ class Iap2WirelessControlClient(
                 if (remaining == 0L) {
                     return result(Iap2WirelessControlTerminal.TIMED_OUT)
                 }
-                // The iPhone authenticated but never asked for the Wi-Fi transport. Polling longer
-                // cannot change its mind, so end the attempt and let the caller name the reason.
                 if (transportWait.expired(core.starts, core.transportSeen)) {
                     onProgress(
                         "iap2 no wireless transport after ${transportWaitMillis}ms: " +
@@ -162,7 +142,6 @@ class Iap2WirelessControlClient(
                         val available = Iap2WirelessMessages.wirelessCarPlayAvailability(incoming)
                         core.availability(available)
                         onProgress("iap2 rx=0x4e0d wireless-carplay-update available=$available")
-                        // Only the positive availability is bootstrap progress; "unavailable" is an answer.
                         if (available) onBootstrapPhase(Iap2BootstrapPhase.WIRELESS_CARPLAY_AVAILABLE)
                     }
 
@@ -215,7 +194,6 @@ class Iap2WirelessControlClient(
         private const val DEFAULT_TIMEOUT_MILLIS = 60_000L
         private const val MAX_TIMEOUT_MILLIS = 24 * 60 * 60 * 1_000L
 
-        /** Malformed optional availability metadata must not change existing control behavior. */
         internal fun carPlayAvailabilityDiagnostic(frame: Iap2Frame): String = try {
             val value = Iap2CarPlayMessages.availability(frame)
             "iap2 availability wired=${value.wired?.available ?: "unknown"} " +
@@ -225,7 +203,6 @@ class Iap2WirelessControlClient(
             "iap2 availability decode=failed failureClass=${error.javaClass.simpleName}"
         }
 
-        /** Optional AP hint is independent of the AirPlay receiver identity. */
         fun accessoryWiFiConfiguration(endpoint: Iap2WirelessCarPlayEndpoint): Iap2Frame =
             Iap2WirelessMessages.accessoryWiFiConfiguration(
                 ssid = endpoint.ssid,
@@ -235,7 +212,6 @@ class Iap2WirelessControlClient(
                 bssid = endpoint.accessPointBssid,
             )
 
-        /** Wireless 0x4301 reply carrying the receiver address, port and pairing identity. */
         fun carPlayStartSession(endpoint: Iap2WirelessCarPlayEndpoint): Iap2Frame =
             Iap2CarPlayMessages.startSession(
                 wireless = Iap2WirelessSessionParameters(
@@ -263,7 +239,6 @@ enum class Iap2WirelessSecurity(val wireValue: Int) {
     WPA3_ONLY(4),
 }
 
-/** Wireless hotspot and AirPlay endpoint sent in 0x5703 and 0x4301. */
 class Iap2WirelessCarPlayEndpoint(
     val ssid: String,
     val passphrase: String,
@@ -316,11 +291,9 @@ enum class Iap2WirelessControlTerminal {
     CHANNEL_CLOSED,
     TIMED_OUT,
 
-    /** The iPhone never asked for the Wi-Fi transport, so no wireless session can start. */
     NO_WIRELESS_TRANSPORT,
 }
 
-/** End state of the control loop only; it is not evidence of a live Wi-Fi or AirPlay session. */
 data class Iap2WirelessControlResult(
     val terminal: Iap2WirelessControlTerminal,
     val stage: Iap2WirelessControlStage,
@@ -330,11 +303,9 @@ data class Iap2WirelessControlResult(
     val transportNotificationSeen: Boolean,
     val postTransportWiFiConfigurationsSent: Int,
     val wirelessCarPlayAvailableSeen: Boolean,
-    /** The iPhone answered 0x4E0D with "unavailable"; it will not start wireless CarPlay. */
     val wirelessUnavailableReported: Boolean = false,
 )
 
-/** 仅在 StartSession 发送成功后产生，不通过日志驱动超时。 */
 data class Iap2StartSessionSent(val sentAtNanos: Long)
 
 internal fun sendStartSession(
@@ -346,13 +317,6 @@ internal fun sendStartSession(
     onSent(Iap2StartSessionSent(System.nanoTime()))
 }
 
-/**
- * How long an authenticated iPhone may take to ask for the Wi-Fi transport.
- *
- * An iPhone that will start wireless CarPlay asks within about a second. One that answered
- * WirelessCarPlayUpdate with "unavailable" never asks at all, and waiting out the whole control-loop
- * budget only leaves the screen saying it is connecting.
- */
 internal class WirelessTransportWait(
     waitMillis: Long,
     private val nowNanos: () -> Long = System::nanoTime,
@@ -370,7 +334,6 @@ internal class WirelessTransportWait(
     )
 }
 
-/** A bounded bring-up deadline that a proven live session can extend for ongoing control updates. */
 internal class WirelessControlDeadline(timeoutMillis: Long, nowNanos: () -> Long = System::nanoTime) {
     private val core = Iap2HandshakeDeadline(2, timeoutMillis, nowNanos)
     fun remainingMillis(keepAlive: () -> Boolean = { false }): Long = core.remaining(keepAlive)

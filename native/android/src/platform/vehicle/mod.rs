@@ -1,5 +1,3 @@
-//! vehicle platform bridges. Policy and state remain in `carplay_core::vehicle`.
-
 mod cluster_arrow;
 mod day_night;
 mod hid;

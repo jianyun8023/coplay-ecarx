@@ -31,12 +31,6 @@ import java.net.Socket
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 
-/**
- * Hosts the AirPlay TCP listener for both NCM/VPN and local-only Wi-Fi transports.
- *
- * The wired path also owns the Android VPN tunnel and NCM IPv6 bridge. VPN consent is requested
- * with [prepare] before binding.
- */
 class CarPlayVpnService : VpnService() {
     inner class LocalBinder : Binder() {
         val service: CarPlayVpnService get() = this@CarPlayVpnService
@@ -49,10 +43,8 @@ class CarPlayVpnService : VpnService() {
         data class Failed(val message: String) : AttachResult()
     }
 
-    /** Immutable platform lease. The predicate only queries its native owner, never resource locks. */
     class WiredOwner internal constructor(val generation: Int, internal val current: () -> Boolean)
 
-    /** Lifecycle-ending cleanup still reaches its original session; progress requires a live lease. */
     private fun ownedListener(delegate: AirPlaySessionListener, current: () -> Boolean) =
         object : AirPlaySessionListener by delegate {
             override fun onTcpAccepted(event: AirPlayTcpAccepted) { if (current()) delegate.onTcpAccepted(event) }
@@ -86,7 +78,6 @@ class CarPlayVpnService : VpnService() {
     )
 
     private val binder = LocalBinder()
-    // Lazy allocation stays inside attach's platform-worker failure boundary.
     private val transportState = lazy { VpnAttachmentCore() }
     private val transport by transportState
     private val sessionsLock = Any()
@@ -98,7 +89,6 @@ class CarPlayVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     private var wiredOwner: WiredOwner? = null
 
-    /** The exception chain behind the latest [AttachResult.Failed], for the diagnostic log. */
     @Volatile var lastAttachFailure: String? = null
         private set
 
@@ -115,7 +105,6 @@ class CarPlayVpnService : VpnService() {
         listener: AirPlaySessionListener,
         media: AirPlayMediaHandler,
         owner: WiredOwner? = null,
-        // Called at the actual ownership transfer, including when later setup fails.
         onNcmTaken: () -> Unit = {},
     ): AttachResult {
         val current = owner?.current ?: { true }
@@ -142,8 +131,6 @@ class CarPlayVpnService : VpnService() {
                 .setSession(SESSION_NAME)
                 .setMtu(TUN_MTU)
                 .setBlocking(true)
-                // An empty app list routes every UID through this VPN. Scope it before establish;
-                // rejection must reach the existing attachment cleanup, never an unscoped retry.
                 .addAllowedApplication(packageName)
                 .establish()
                 ?: throw IOException("VpnService.establish returned null")
@@ -178,10 +165,6 @@ class CarPlayVpnService : VpnService() {
         }
     }
 
-    /**
-     * Starts the AirPlay listener on the local-only Wi-Fi AP address without establishing a VPN or
-     * NCM bridge.
-     */
     fun attachWireless(
         bindAddress: InetAddress,
         config: AirPlayConfig,
@@ -225,7 +208,6 @@ class CarPlayVpnService : VpnService() {
         }
     }
 
-    /** A setup owns its unpublished SDK results until publication or their actual disposal. */
     private class PreparedAttachment(
         val generation: Int, val previous: ReleasedAttachment?, val predecessor: PreparedAttachment?,
         val worker: Thread = Thread.currentThread(), val complete: CountDownLatch = CountDownLatch(1),
@@ -258,7 +240,6 @@ class CarPlayVpnService : VpnService() {
                                   listenerIdentity: AirPlayListenerIdentity? = null): PreparedAttachment? {
         val ownerCurrent = current()
         return synchronized(this) {
-            // A synchronous SDK diagnostic may reenter attach; it cannot wait for its own setup.
             if (pendingSetup?.worker === Thread.currentThread()) return@synchronized null
             val action = transport.prepareAttach(ownerCurrent)
             if (action == 0) return@synchronized null
@@ -270,7 +251,6 @@ class CarPlayVpnService : VpnService() {
         }
     }
 
-    /** Releases only the references claimed under the service monitor. */
     fun detach() {
         val resources = synchronized(this) {
             if (!transportState.isInitialized()) return
@@ -305,12 +285,10 @@ class CarPlayVpnService : VpnService() {
 
     fun isAttached(): Boolean = transportState.isInitialized() && transport.active && attachment != null
 
-    /** A retained listener may only be reused by the wireless run that attached it. */
     @Synchronized
     fun isWirelessAttached(owner: AirPlayListenerIdentity): Boolean =
         transportState.isInitialized() && transport.active && attachment?.listenerIdentity === owner && serverSocket?.isClosed == false
 
-    /** Port the AirPlay listener actually bound, which may differ from the configured port. */
     fun boundPort(): Int? = attachment?.config?.port
 
     override fun onDestroy() {
@@ -318,13 +296,6 @@ class CarPlayVpnService : VpnService() {
         super.onDestroy()
     }
 
-    /**
-     * Linux rejects bind() to a link-local IPv6 address without a scope id (EINVAL). Android 8+
-     * IoBridge.bind looks the scope up itself, but Android 7.x binds natively in
-     * PlainSocketImpl.socketBind and never derives one, so the unscoped wired listener failed with
-     * "Invalid argument". Scope it to the tunnel that owns the address on every version; when no
-     * interface owns it, keep the unscoped address and the platform's own behavior.
-     */
     private fun scopedToTunnel(address: Inet6Address, listener: AirPlaySessionListener): InetAddress {
         if (address.scopeId != 0) return address
         var interfaces = emptyList<TunnelCandidate>()
@@ -508,7 +479,6 @@ class CarPlayVpnService : VpnService() {
         }
     }
 
-    /** Caller holds the service monitor; session cleanup/callbacks never run in either monitor. */
     private fun takeReleasedAttachment(): ReleasedAttachment {
         transport.release()
         val resources = ReleasedAttachment(transport.generation, listOfNotNull(serverSocket) + additionalServers,
@@ -550,10 +520,6 @@ class CarPlayVpnService : VpnService() {
 
         internal data class TunnelCandidate(val name: String, val index: Int, val addresses: List<InetAddress>)
 
-        /**
-         * Picks the interface that owns [address]. A tun interface wins when another interface
-         * happens to carry the same link-local address.
-         */
         internal fun selectTunnelInterface(address: Inet6Address, interfaces: List<TunnelCandidate>): TunnelCandidate? {
             val owners = interfaces.filter { candidate ->
                 candidate.index > 0 && candidate.addresses.any { owned ->
@@ -563,13 +529,8 @@ class CarPlayVpnService : VpnService() {
             return owners.firstOrNull { it.name.startsWith("tun") } ?: owners.firstOrNull()
         }
 
-        /** Returns the VPN consent intent, or null when consent is already granted. */
         fun prepare(context: Context): Intent? = VpnService.prepare(context)
 
-        /**
-         * Android 7.1 reported only "Invalid argument" when establish failed (#557); name the
-         * exception chain and the frame that threw, so the rejected VPN setting can be identified.
-         */
         internal fun attachFailure(error: Throwable): String {
             val chain = generateSequence(error) { it.cause }.take(4).joinToString(" <- ") { failure ->
                 "${failure.javaClass.simpleName}: ${failure.message ?: "no message"}"

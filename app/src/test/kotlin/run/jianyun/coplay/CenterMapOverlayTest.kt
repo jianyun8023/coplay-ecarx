@@ -126,7 +126,6 @@ class CenterMapOverlayTest {
         touch(MotionEvent.ACTION_DOWN, 0 to 200f)
         touch(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 0 to 200f, 1 to 500f)
         assertEquals(640, params.width)
-        // The first MOVE can correct the initial contact coordinates on the head unit.
         touch(MotionEvent.ACTION_MOVE, 0 to 285f, 1 to 345f)
         assertEquals("Settling the second contact must not shrink the card", 640, params.width)
         touch(MotionEvent.ACTION_MOVE, 0 to 270f, 1 to 360f)

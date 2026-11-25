@@ -21,7 +21,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Exercises the new input/vehicle/output-accounting JNI owners against their Kotlin contracts. */
 class NativeVehicleConversionDeviceTest {
     @Test fun realWheelSpeedBatchContract() = run.jianyun.coplay.transport.VehicleSpeedCoreContract.verify()
     @Test fun touchSlotsKeepOneFingerPerSlotAndReleaseWhereItWas() {
@@ -29,7 +28,6 @@ class NativeVehicleConversionDeviceTest {
         val handle = NativeTouchSlots.create(2)
         assertTrue(handle != 0L)
         try {
-            // Slot 0 down at (0.5, 0.25) of 1920x1080 → x=960=0x03c0, y=270=0x010e.
             val pressed = NativeTouchSlots.assignReport(
                 handle, intArrayOf(7), doubleArrayOf(0.5), doubleArrayOf(0.25), booleanArrayOf(true), 1920, 1080,
             )

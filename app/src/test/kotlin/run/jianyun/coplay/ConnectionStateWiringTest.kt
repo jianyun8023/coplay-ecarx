@@ -19,11 +19,6 @@ import org.robolectric.util.ReflectionHelpers
 import run.jianyun.coplay.connection.ConnectionPhase
 import java.time.Duration
 
-/**
- * Activity-level wiring proof for the P5 explicit connection lifecycle: the pure [ConnectionStateMachine]
- * is actually driven by the real Activity (render observes the runtime session flags; connect/hotspot
- * begin the attempt). Starts on the settings page so setup() never renders the animated home page.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -40,9 +35,8 @@ class ConnectionStateWiringTest {
         activity = controller.get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         controller.setup()
-        // Source-only unit builds have no CarPlay auth assets; keep observe() from recording a setup failure.
         ReflectionHelpers.setField(activity, "setupError", null)
-        activity.connectionMachine.reset() // clear any Failed(SETUP_ERROR) recorded during onCreate
+        activity.connectionMachine.reset()
         activity.render()
     }
 

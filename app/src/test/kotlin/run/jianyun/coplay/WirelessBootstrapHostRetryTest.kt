@@ -52,7 +52,6 @@ class WirelessBootstrapHostRetryTest {
     }
 
     @Test fun userActionFailureStopsAutomaticRetryWithoutConsumingRetryBudget() {
-        // Neither startupFailure nor knownCause is set: the new flag alone must stop recovery.
         report(terminalFailure)
         assertTrue(activity.testFailureState().stopped)
         assertFalse(ReflectionHelpers.getField(activity, "reconnectScheduled"))

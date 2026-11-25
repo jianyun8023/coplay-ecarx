@@ -4,14 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.util.Log
 
-/**
- * Opens one of CoPlay's own screens from [Activity.startActivity] without letting a refusal close CoPlay.
- *
- * Inside a vendor launcher card (#463) Android refused such a start with IllegalArgumentException
- * "There is no running activity in rootTask" for the CarPlay screen's own task (taskAffinity `.carplay`, since
- * 0.2.12), and the uncaught exception closed CoPlay every time it opened in the card. The start is retried once
- * from the application context in a task of its own; a second refusal is logged and CoPlay stays open.
- */
 internal object OwnScreenStart {
     private const val TAG = "CoPlay"
 

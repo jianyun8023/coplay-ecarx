@@ -37,11 +37,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowMediaCodec
 
-/**
- * Host video lifecycle: retained-session adoption, how a host that rebuilds
- * its video view hands the session slot on, and which sinks a destroyed SurfaceView is detached from while
- * sessions are being torn down.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30])
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -59,7 +54,6 @@ class CarPlayHostVideoLifecycleTest {
         activity = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
         AirPlayPersistence.saveDirectVideoOutput(activity, false)
         AirPlayPersistence.saveMfiTarget(activity, MfiTarget.USB_CH341)
-        // Host startup without vendor-service workers or real transports.
         controllerConstruction = mockConstruction(CarPlayController::class.java) { controller, _ ->
             org.mockito.Mockito.`when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())
         }
@@ -132,9 +126,6 @@ class CarPlayHostVideoLifecycleTest {
             .sendMediaButton(run.jianyun.coplay.airplay.CarPlayMediaButton.PLAY)
     }
 
-    // (2) The recreate branch: the host that owns the session reconnects for a changed direct video output
-    // setting. Its restart keeps it as owner; before it recreates itself it must free the slot, or the new
-    // instance (another object) would only poll a session that no longer exists.
     @Test fun aHostRebuildingItsVideoViewReleasesTheSessionSlotFirst() {
         setField("directVideoOutput", false)
         allowStartup()
@@ -158,7 +149,6 @@ class CarPlayHostVideoLifecycleTest {
         assertFalse(CarPlayBackgroundSession.hasSession())
         assertEquals(0, stop.calls)
 
-        // So the rebuilt host starts its own session instead of waiting for one.
         val rebuilt = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
         try {
             (getField(rebuilt, "teardownExecutor") as ExecutorService).shutdownNow()
@@ -182,8 +172,6 @@ class CarPlayHostVideoLifecycleTest {
         }
     }
 
-    // (3) A shutdown while a restart's teardown is still closing must not drop the restart's sink: until
-    // its decoders release their codecs it may still render to the SurfaceView being destroyed.
     @Test fun aShutdownDuringARestartKeepsTheRestartsSinkDetachable() {
         val controller = mock(CarPlayController::class.java)
         `when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())
@@ -242,7 +230,6 @@ class CarPlayHostVideoLifecycleTest {
         verify(closing).awaitVideoReleased(25)
         assertTrue("A release timeout must not forget a decoder still using the surface", closing in retiringSinks())
 
-        // Keep the destroy callback bounded too; its false result still has to account for this sink.
         setSinkField(closing, "detachTimeoutNanos", 25_000_000L)
         setSinkField(closing, "detachGraceNanos", 25_000_000L)
         val holder = mock(SurfaceHolder::class.java)
@@ -260,7 +247,6 @@ class CarPlayHostVideoLifecycleTest {
             closing in retiringSinks())
     }
 
-    /** A fake native codec call that ignores close's interrupt until the test lets it return. */
     private class BlockingCodec : ShadowMediaCodec.CodecConfig.Codec {
         val entered = CountDownLatch(1)
         private val gate = CountDownLatch(1)
@@ -291,7 +277,6 @@ class CarPlayHostVideoLifecycleTest {
         return Surface(texture).also { surfaces += texture to it }
     }
 
-    /** A retained session's stop action that completes only when the test says the old host is done. */
     private class DeferredStop {
         var calls = 0
         private var done: (() -> Unit)? = null

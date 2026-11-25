@@ -113,7 +113,6 @@ class ControlCipherTest {
             val fragment = byteArrayOf(0, 0)
             assertSame(fragment, invalidRead.decrypt(fragment).rest)
             assertTrue(invalidRead.encrypt(byteArrayOf(1)).isNotEmpty())
-            // Provider wording varies; type and lazy direction-specific failure are the contract.
             assertThrows(IllegalArgumentException::class.java) { invalidRead.decrypt(ByteArray(18)) }
             val invalidWrite = owner(key, ByteArray(size))
             assertSame(fragment, invalidWrite.decrypt(fragment).rest)
@@ -150,7 +149,6 @@ class ControlCipherTest {
                     if (it == 0) first.countDown()
                 }
             } catch (_: IllegalStateException) {
-                // Closing wins the monitor before the next operation.
             } catch (error: Throwable) { failures.add(error) }
         }.apply { start() } }
         try {

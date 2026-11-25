@@ -2,18 +2,7 @@ package run.jianyun.coplay.orchestration
 
 import run.jianyun.coplay.transport.Iap2WiredControlClient.StartAgain
 
-/**
- * Whether CoPlay sends `carplay-start-session` again on USB.
- *
- * The iPhone tries CoPlay's AirPlay listener right after the request, for about 7 s, and does not try again on its
- * own. While it still holds the CarPlay session of a CoPlay that ended without closing it (CoPlay stopped or
- * replaced while connected), it keeps the NCM link NAKed 15–26 s after the request: every SYN-ACK is dropped and
- * the attempt fails at [WiredStartWatchdog.TIMEOUT_MILLIS] (#889, #610). Once the link opens, a second request
- * makes it connect at once. A link that was open before the request let the iPhone's own attempt through, as on head
- * units where it opens first (#888, #890), so the request is not repeated there.
- */
 internal object WiredStartAgain {
-    /** How long the iPhone may stay silent on the opened link before the request is repeated. */
     const val QUIET_MILLIS = 2_000L
 
     fun decide(

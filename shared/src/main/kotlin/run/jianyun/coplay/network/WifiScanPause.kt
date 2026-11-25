@@ -12,21 +12,6 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
-/**
- * Pauses the head unit's automatic Wi-Fi network search while a Wi-Fi Direct CarPlay session runs.
- *
- * Wi-Fi Direct needs the car's Wi-Fi client switched on. While that client is not joined to a
- * network, car firmware searches every band every 10 s. The single radio
- * leaves the CarPlay channel for each search, and the iPhone's audio packets sent meanwhile are lost,
- * so music and voice stutter on a 10 s rhythm. The built-in car hotspot runs with the client off and
- * is not affected, and Same LAN needs the search, so only Wi-Fi Direct sessions pause it.
- *
- * The Android 9 platform grant lets the app directly switch automatic joining:
- * `enableWifiConnectivityManager`. One
- * process-wide worker owns controller leases and restores the search only after the last lease
- * ends. A durable marker precedes every disable; failed restores retry and recover when the app
- * next opens, and the framework resets the setting itself when the car restarts.
- */
 internal class WifiScanPause(
     context: Context,
     private val log: (String) -> Unit,
@@ -36,14 +21,12 @@ internal class WifiScanPause(
     private val owner = Any()
     @Volatile private var closed = false
 
-    /** Asynchronously stops the periodic scans; repeated calls are harmless. */
     @Synchronized
     fun pause() {
         if (closed) return
         control.acquire(app, owner, { !closed }, log)
     }
 
-    /** Ends this lease; shared recovery remains alive after this controller has closed. */
     @Synchronized
     fun close() {
         if (closed) return
@@ -65,7 +48,6 @@ internal interface WifiScanPauseControl {
     fun release(app: Context, owner: Any, log: (String) -> Unit)
 }
 
-/** The single writer is shared across full controller rebuilds, including delayed restore retries. */
 private object ProcessWifiScanPause : WifiScanPauseControl {
     private const val PREFS = PreferenceFiles.RUNTIME
     private const val JOURNAL = "restore_pending"

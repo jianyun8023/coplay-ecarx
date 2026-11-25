@@ -21,7 +21,6 @@ import run.jianyun.coplay.R
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 
-/** Dashboard wordmark, appearance switch and host destinations. */
 internal class HomeHeader(
     context: Context,
     private val palette: CoPlayPalette,

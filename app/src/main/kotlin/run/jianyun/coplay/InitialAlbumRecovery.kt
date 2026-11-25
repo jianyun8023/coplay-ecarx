@@ -3,7 +3,6 @@ package run.jianyun.coplay
 import run.jianyun.coplay.media.CarPlayNowPlaying
 import run.jianyun.coplay.media.PlaybackMetadataCore
 
-/** Android executes the retry callback between the core's prepare and completion steps. */
 internal class InitialAlbumRecovery {
     private val owner = PlaybackMetadataCore.recoveryCreate()
     val pendingToken: Long get() = PlaybackMetadataCore.recoveryQuery(owner, 0)

@@ -1,15 +1,9 @@
-//! Receive-thread timing, the Rust twin of Kotlin's `StreamReceiveStats`: the same counters and the
-//! same `Receive:` line, so session logs and the scripts that read them do not change. Only timing,
-//! sizes and RTP sequence numbers are recorded; no payloads or addresses.
-
 pub const LONG_READ_NS: i64 = 250_000_000;
-/// Healthy-stream heartbeat for the session streams; anomalies report within [ANOMALY_MIN_INTERVAL_NS].
 pub const SESSION_REPORT_INTERVAL_NS: i64 = 300_000_000_000;
 pub const ANOMALY_MIN_INTERVAL_NS: i64 = 5_000_000_000;
 
 pub trait Clock {
     fn now_ns(&self) -> i64;
-    /// CPU time of the calling thread, or -1 when unknown.
     fn thread_cpu_ns(&self) -> i64;
 }
 
@@ -150,7 +144,6 @@ impl<C: Clock> ReceiveStats<C> {
         self.max_decrypt_ns = self.max_decrypt_ns.max(duration_ns);
     }
 
-    /// The report line, when one is due.
     pub fn processed(&mut self, extra: &dyn Fn() -> String) -> Option<String> {
         self.max_process_ns = self
             .max_process_ns
@@ -322,14 +315,12 @@ mod tests {
         );
     }
 }
-/// Per-decoder input metrics, drained with the output metrics without losing the last arrival.
 #[derive(Default)]
 pub struct VideoInputStats {
     last_arrival_ns: i64,
     snapshot: VideoInputSnapshot,
 }
 
-/// One reporting window; gap and touch durations are nanoseconds.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct VideoInputSnapshot {
     pub received: i64,

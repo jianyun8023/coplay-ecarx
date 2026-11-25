@@ -4,9 +4,7 @@ import run.jianyun.coplay.storage.PreferenceFiles
 
 import android.content.Context
 
-/** Durable metadata only. APK downloads always remain an explicit foreground action. */
 internal object UpdateAvailability {
-    /** The CI release package. The `.dev` debug package is another app, so a release APK cannot upgrade it. */
     internal const val RELEASE_PACKAGE = "run.jianyun.coplay"
     private const val PREFERENCES = PreferenceFiles.RUNTIME
     private const val TAG = "tag"
@@ -79,7 +77,6 @@ internal object UpdateAvailability {
             .apply()
     }
 
-    /** The notes of the installed build, once read; null until then and again after an upgrade. */
     fun installedNotes(context: Context, installedBuild: Long): String? {
         val values = preferences(context)
         return values.getString(INSTALLED_NOTES, null)?.takeIf { values.getString(INSTALLED_TAG, null) == "v$installedBuild" }
@@ -89,7 +86,6 @@ internal object UpdateAvailability {
         preferences(context).edit().putString(INSTALLED_TAG, release.tagName).putString(INSTALLED_NOTES, release.notes).apply()
     }
 
-    /** [UpdateMirror.AUTO], [UpdateMirror.DIRECT] or a mirror prefix. */
     fun mirror(context: Context): String = preferences(context).getString(MIRROR, null) ?: UpdateMirror.AUTO
 
     fun customMirror(context: Context): String? = preferences(context).getString(CUSTOM_MIRROR, null)
@@ -128,7 +124,6 @@ internal object UpdateAvailability {
         preferences(context).edit().putString(LAST_INSTALL, outcome).putLong(LAST_INSTALL_MILLIS, nowMillis).apply()
     }
 
-    /** One diagnostic line. Ages are relative so the report needs no clock or locale. */
     fun report(context: Context, nowMillis: Long): String {
         val values = preferences(context)
         fun age(key: String) = values.getLong(key, 0L).takeIf { it > 0L }

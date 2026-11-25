@@ -71,7 +71,6 @@ internal object DownlinkPcmContract {
         @Suppress("unused") private fun pcmInputResult(event: Int, bytes: Int, result: Int) { events += listOf(event, bytes, result) }
         @Suppress("unused") private fun writePcm(buffer: ByteBuffer, length: Int) {
             assertTrue(buffer.isDirect)
-            // Reenter the same owner for processing, as the actual AudioRenderer does.
             pcm.process(buffer, length, 0, 0, 64)
             written += ByteArray(length).also { buffer.duplicate().get(it) }
         }

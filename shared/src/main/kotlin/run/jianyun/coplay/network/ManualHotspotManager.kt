@@ -17,14 +17,6 @@ import java.net.InetAddress
 import java.net.NetworkInterface
 import java.util.Collections
 
-/**
- * Attaches to a hotspot that is already running on this device.
- *
- * The hotspot remains owned by the system. This manager only locates its interface and reads the
- * channel/security data that the public Android APIs expose. Some vendors hide the current SoftAP
- * configuration, in which case the caller-supplied credentials remain authoritative and the iAP2
- * channel is reported as zero ("auto").
- */
 class ManualHotspotManager(
     context: Context,
     ssid: String,
@@ -35,7 +27,6 @@ class ManualHotspotManager(
     private val onDiagnostic: (String) -> Unit = {},
     private val isCancelled: () -> Boolean = { false },
     private val preferredInterface: String? = null,
-    /** The AP stopped after this manager attached to it, such as when the car's Wi-Fi client came on. */
     private val onApLost: () -> Unit = {},
 ) : WirelessHotspotManager {
     private val appContext = context.applicationContext
@@ -87,13 +78,10 @@ class ManualHotspotManager(
                     "'${readConfiguration.ssid}'",
             )
         }
-        // The Android configuration describes the 2.4 GHz network, so its channel, band and
-        // frequency say nothing about the companion; only its security carries over.
         val apConfiguration = if (companion) null else readConfiguration
         if (companion) onDiagnostic("Manual hotspot uses the car's 5 GHz companion network of the configured hotspot")
         validateApConfiguration(apConfiguration)
 
-        // 只在候选证据变化时记录，避免每 250ms 重复输出。
         val selected = ManualHotspotReadiness(
             sample = {
                 interfaces.sample().also { snapshot ->
@@ -132,8 +120,6 @@ class ManualHotspotManager(
             else -> null
         }
         val security = readConfiguration?.security ?: expectedSecurity
-        // Keep the existing IPv4-first endpoint selection and also publish the selected AP's
-        // scoped IPv6 address, using the same dual-stack policy as existing Wi-Fi connections.
         val hostAddresses = network?.let {
             existingWifiHostAddresses(Collections.list(it.inetAddresses), selected.index)
         }?.takeIf { it.isNotEmpty() } ?: listOfNotNull(localInterface.hostAddress)
@@ -173,8 +159,6 @@ class ManualHotspotManager(
             },
             backend = WirelessHotspotBackend.MANUAL_HOTSPOT,
         )
-        // Android 9 exposes a read-only system Soft AP client count via a hidden callback.
-        // Register asynchronously so an OEM Wi-Fi service cannot delay the CarPlay handshake.
         if (Build.VERSION.SDK_INT == Build.VERSION_CODES.P) {
             val observer = Android9SoftApClientObserver.forWifiManager(wifiManager, onDiagnostic) {
                 if (!closed && !isCancelled()) onApLost()
@@ -198,9 +182,6 @@ class ManualHotspotManager(
         val expected = confirmed ?: throw WirelessStartupException(
             WirelessStartupFailure.HOTSPOT_NOT_READY, "Hotspot network is not ready",
         )
-        // Always re-sample so a changed ifindex/address is caught, but only print the whole
-        // candidate list when the check fails or the evidence changed. The four pre-publication
-        // re-checks would otherwise repeat the same lines on every connection.
         val messages = mutableListOf<String>()
         val current = selectHotspotInterface(interfaces.sample(), messages::add)
         val failed = closed || isCancelled() || current == null || !expected.sameAddress(current)
@@ -247,8 +228,6 @@ class ManualHotspotManager(
                     "configured band ${wifiBandLabel(if (expectedBand == ManualHotspotBand.GHZ_2_4) 1 else 2)}",
             )
         }
-        // WPA2 vs WPA3 variants are fine: the live security is what the iPhone is told (see start()).
-        // Only an open/secured mismatch means the saved password cannot be right.
         if ((configuration.security == Iap2WirelessSecurity.NONE) != (expectedSecurity == Iap2WirelessSecurity.NONE)) {
             throw detailsDiffer(
                 "Manual hotspot security ${configuration.security} does not match configured " +
@@ -425,11 +404,6 @@ class ManualHotspotManager(
         private const val TAG = "coplay-usb"
         private val FIVE_GHZ_SUFFIXES = listOf("_5G", "-5G")
 
-        /**
-         * Some head units configure one hotspot name in Android and also broadcast a 5 GHz network
-         * named after it with "_5G" and the same password (#617). Android only knows the first, so
-         * choosing the second failed as a name mismatch.
-         */
         fun isFiveGhzCompanion(apSsid: String, expectedSsid: String): Boolean =
             apSsid.isNotEmpty() && FIVE_GHZ_SUFFIXES.any { expectedSsid.equals(apSsid + it, ignoreCase = true) }
     }

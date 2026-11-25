@@ -1,5 +1,3 @@
-//! IdentificationInformation groups 20/21. Kotlin supplies the existing NUL-terminated string bytes.
-
 fn param(out: &mut Vec<u8>, id: u16, payload: &[u8]) {
     out.extend_from_slice(&((payload.len() + 4) as u16).to_be_bytes());
     out.extend_from_slice(&id.to_be_bytes());

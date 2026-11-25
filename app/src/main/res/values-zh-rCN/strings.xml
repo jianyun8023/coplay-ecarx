@@ -1036,7 +1036,6 @@
     <string name="home_badge_preparing">准备中</string>
     <string name="settings_rail_status_preparing">准备中</string>
 
-    <!-- Home quick actions (design kit 1.0.0). -->
     <string name="widget_style">桌面卡片风格</string>
     <string name="widget_style_factory">原车风格</string>
 </resources>

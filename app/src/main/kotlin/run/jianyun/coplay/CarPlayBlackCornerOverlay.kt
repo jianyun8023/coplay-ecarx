@@ -9,13 +9,6 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.view.View
 
-/**
- * Optional local black corner fill for firmware that shows a wallpaper colour through CarPlay's
- * rounded corners (#635). This is NOT an iPhone-provided corner mask: its radius is user-selected.
- *
- * Draw above either TextureView or SurfaceView output, below touch handling and in-car menus.
- * A picture fitted into a letterbox uses [content] rather than the entire Activity window.
- */
 internal class CarPlayBlackCornerOverlay(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.FILL }
     private val content = RectF()
@@ -72,7 +65,6 @@ internal class CarPlayBlackCornerOverlay(context: Context) : View(context) {
 
     companion object {
         const val MAX_RADIUS_DP = 48
-        /** Opt-in native mask mode; a local radius of 24dp is shown until iOS sends the mask. */
         const val IPHONE_MASK = -1
         val RADII_DP = listOf(0, 12, 24, 36, 48, IPHONE_MASK)
     }

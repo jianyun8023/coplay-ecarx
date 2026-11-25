@@ -58,11 +58,6 @@ class IphoneCornerMaskSessionTest {
         }
     }
 
-    /**
-     * Without a peer the event listener closed the session in the background, and the repeated
-     * SETUP passed only when that close won the race; otherwise the second timing listener threw
-     * "NtpClock is already running" (CI). A connected peer keeps the session open throughout.
-     */
     @Test fun firstNonStreamSetupReportsConnectingOnce() {
         val loopback = InetAddress.getLoopbackAddress()
         ServerSocket(0, 1, loopback).use { server ->
@@ -75,7 +70,6 @@ class IphoneCornerMaskSessionTest {
                         assertTrue(seen.isEmpty())
                         val first = ports(handle(session, "SETUP", emptyMap()))
                         assertEquals(listOf(session), seen)
-                        // A repeated SETUP reuses the open listeners instead of failing the session.
                         assertEquals(first, ports(handle(session, "SETUP", emptyMap())))
                         handle(session, "SETUP", mapOf("streams" to emptyList<Any>()))
                         assertEquals(listOf(session), seen)

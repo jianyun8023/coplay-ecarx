@@ -54,7 +54,6 @@ class WirelessStartupDiagnosticsTest {
         assertTrue(diagnostics.summary().contains("startRequestAgeMs=none firstTcpAfterStartMs=none"))
         diagnostics.controlProgress("iap2 tx=0x4301 carplay-start-session")
         clock += 20_000_000_000L
-        // A repeated request must not hide how long the original handoff has been stalled.
         diagnostics.controlProgress("iap2 tx=0x4301 carplay-start-session")
         assertTrue(diagnostics.summary().contains("startRequestAgeMs=20000 firstTcpAfterStartMs=none"))
         diagnostics.connectionAccepted()

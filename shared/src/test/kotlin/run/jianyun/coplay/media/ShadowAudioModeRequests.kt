@@ -6,12 +6,6 @@ import org.robolectric.annotation.Implements
 import org.robolectric.annotation.Resetter
 import org.robolectric.shadows.ShadowAudioManager
 
-/**
- * The audio mode as AudioService keeps it: one request per process, the most recent one in force, and
- * MODE_NORMAL withdrawing the caller's own request (`AudioService.setModeInt`). Robolectric keeps only the
- * last mode set, so it cannot show CoPlay holding a mode after the process that set it first lets go.
- * Everything this test process sets is CoPlay's request; [otherProcess] stands for Telecom or the car's phone.
- */
 @Implements(AudioManager::class)
 open class ShadowAudioModeRequests : ShadowAudioManager() {
     @Implementation override fun setMode(mode: Int) = request(COPLAY, mode)
@@ -23,7 +17,7 @@ open class ShadowAudioModeRequests : ShadowAudioManager() {
     companion object {
         private const val COPLAY = "coplay_settings"
         private const val OTHER = "other"
-        private val requests = mutableListOf<Pair<String, Int>>() // newest first
+        private val requests = mutableListOf<Pair<String, Int>>()
 
         fun otherProcess(mode: Int) = request(OTHER, mode)
 

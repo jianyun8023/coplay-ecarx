@@ -4,7 +4,6 @@ import run.jianyun.coplay.storage.PreferenceFiles
 
 import android.content.Context
 
-/** Opt-in key routing shares the existing wheel accessibility service and authorization. */
 object NavigationWheelSettings {
     private fun prefs(context: Context) = context.getSharedPreferences(PreferenceFiles.SETTINGS, Context.MODE_PRIVATE)
     fun enabled(context: Context): Boolean = prefs(context).getBoolean("enabled", false)

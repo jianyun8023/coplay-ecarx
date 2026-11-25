@@ -2,10 +2,8 @@ package run.jianyun.coplay.transport
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** A completed iAP2 v2 NowPlayingArtworkData transfer. */
 data class Iap2ArtworkTransfer(val id: Int, val bytes: ByteArray)
 
-/** Rust owns the v2 transfer state; GC-managed payload buffers have no native handle lifetime. */
 class Iap2FileTransferReceiver(private val maximumArtworkBytes: Int = DEFAULT_MAXIMUM_ARTWORK_BYTES) {
     data class Outcome(val replies: List<ByteArray> = emptyList(), val completed: Iap2ArtworkTransfer? = null)
 
@@ -13,7 +11,6 @@ class Iap2FileTransferReceiver(private val maximumArtworkBytes: Int = DEFAULT_MA
     private var state: Array<Any?>? = null
 
     @Synchronized fun accept(datagram: ByteArray): Outcome {
-        // Initialization happens on the link worker, whose failure path owns the input stream.
         val owner = state ?: NativeIap2FileTransfer.create(maximumArtworkBytes).also { state = it }
         val result = NativeIap2FileTransfer.accept(owner, datagram)
         @Suppress("UNCHECKED_CAST")
@@ -22,7 +19,6 @@ class Iap2FileTransferReceiver(private val maximumArtworkBytes: Int = DEFAULT_MA
         return Outcome(replies, if (id < 0) null else Iap2ArtworkTransfer(id, result[2] as ByteArray))
     }
 
-    /** Drops pending buffers and permits a fresh transfer, including after a link terminates. */
     @Synchronized fun clear() { state?.let(NativeIap2FileTransfer::clear) }
 
     companion object { const val DEFAULT_MAXIMUM_ARTWORK_BYTES = 2 * 1024 * 1024 }

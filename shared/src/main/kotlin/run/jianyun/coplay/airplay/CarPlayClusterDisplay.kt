@@ -1,13 +1,5 @@
 package run.jianyun.coplay.airplay
 
-/**
- * CarPlay's instrument-cluster screen (stream type 111).
- *
- * The iPhone lists the cluster content it offers in its /info request (`altScreenURLs`); without
- * an initial URL it streams a black frame. The cluster has no input. Apple Maps keeps the car
- * position inside the safe area while the map still fills the panel, so the safe area is set to
- * the part of the panel the cluster leaves uncovered.
- */
 object CarPlayClusterDisplay {
     const val MAP_URL = "maps:/car/instrumentcluster/map"
 
@@ -28,27 +20,19 @@ object CarPlayClusterDisplay {
     fun usesOfficialTurnCard(content: Content): Boolean =
         content == Content.TURN_CARD || content == Content.INSTRUMENTS
 
-    /**
-     * Centre area from the original calibration grid, also used to size the local turn card.
-     */
     val SAFE_AREA_PERCENT = AirPlayInsets(top = 16, bottom = 25, left = 35, right = 36)
 
-    // On the V3 1920×720 layout, the left ADAS panel limits the width of the centered rectangle.
     val ECARX_SAFE_AREA = AirPlayInsets(top = 273, bottom = 100, left = 494, right = 494)
 
-    /** Balanced margins for virtual full-screen/16:9 streams (e.g. desktop cards/widgets). */
     val VIRTUAL_SAFE_AREA_PERCENT = AirPlayInsets(top = 8, bottom = 8, left = 8, right = 8)
 
-    /** The driver can move the marker from that centre, in steps of 10 % of the panel. */
     const val MARKER_STEP_PERCENT = 10
-    val horizontalSteps = -4..4 // negative = left
-    val verticalSteps = -3..3 // negative = up
+    val horizontalSteps = -4..4
+    val verticalSteps = -3..3
 
-    /** Marker placement on a 1 % grid, used by the full-screen and small-window positions. */
     val markerXPercents = (5..95 step 1).toList()
     val markerYPercents = (5..95 step 1).toList()
 
-    /** Where the car marker lands, in percent of the panel (x from the left, y from the top). */
     fun markerPercent(
         horizontalStep: Int,
         verticalStep: Int,
@@ -61,18 +45,10 @@ object CarPlayClusterDisplay {
 
     private const val MARKER_MARGIN = 5.0
 
-    /**
-     * Stream size in percent of the panel. The cluster scales the stream up, so a smaller stream
-     * gives a larger map: 83 % is clearly larger and still sharp.
-     *
-     * Values above 100 ask for a larger stream than the panel: the iPhone renders more map
-     * area and the cluster scales it down, so features are smaller and finer — "smaller"
-     * in the settings means more content, not a magnified view.
-     */
     const val STREAM_SCALE_PERCENT = 83
     val scalePresets = listOf(100, STREAM_SCALE_PERCENT, 67, 125)
 
-    private const val WIDTH_PHYSICAL_MM = 292 // a 12.3-inch 8:3 cluster panel; Apple Maps ignores it here
+    private const val WIDTH_PHYSICAL_MM = 292
     private const val FPS = 30
 
     fun config(
@@ -86,8 +62,6 @@ object CarPlayClusterDisplay {
         markerYPercent: Int? = null,
         baseSafeArea: AirPlayInsets = SAFE_AREA_PERCENT,
     ): AirPlayDisplayConfig {
-        // Height rounds to a multiple of 8 and width follows it, so the panel's aspect is kept
-        // (83 % of 1920x720 gives exactly 1600x600). The cluster scales the stream to the panel.
         val scale = scalePercent.coerceIn(25, 150)
         val height = roundTo8(heightPixels * scale / 100.0)
         val width = roundTo8(height * widthPixels.toDouble() / heightPixels)
@@ -105,8 +79,6 @@ object CarPlayClusterDisplay {
         )
     }
 
-    // The safe area keeps its measured size around the marker and shrinks only where the marker
-    // comes close to a panel edge, so the marker always sits at its centre.
     private fun safeArea(
         width: Int,
         height: Int,

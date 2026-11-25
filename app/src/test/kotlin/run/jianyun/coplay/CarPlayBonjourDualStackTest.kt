@@ -55,7 +55,6 @@ class CarPlayBonjourDualStackTest {
             factory.`when`<JmDNS> { JmDNS.create(any(InetAddress::class.java), eq(hostName)) }
                 .thenAnswer { invocation ->
                     val address = invocation.getArgument<InetAddress>(0)
-                    // toString does not query DNS; check the cached name before reading hostName.
                     assertEquals("$hostName/${address.hostAddress}", address.toString())
                     assertEquals(hostName, address.hostName)
                     received.add(address)
@@ -93,12 +92,12 @@ class CarPlayBonjourDualStackTest {
         }
     }
 
-    @Suppress("DEPRECATION") // Verify that registry selection never reads the old interface API.
+    @Suppress("DEPRECATION")
     @Test fun registryAddressControlsFamilyEvenWhenDeprecatedInterfaceReturnsTheOtherFamily() {
         setup()
         val dns = mock(JmDNS::class.java)
         `when`(dns.inetAddress).thenReturn(ipv4)
-        `when`(dns.getInterface()).thenReturn(ipv6) // Android's arbitrary interface address.
+        `when`(dns.getInterface()).thenReturn(ipv6)
         val info = mock(ServiceInfo::class.java)
         `when`(info.inetAddresses).thenReturn(arrayOf(InetAddress.getByName("192.0.2.20")))
         `when`(info.port).thenReturn(7000)

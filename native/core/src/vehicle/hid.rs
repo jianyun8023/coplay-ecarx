@@ -1,6 +1,3 @@
-//! CarPlay HID wire bytes, ported from this project's AirPlayHid contract.
-//! Slot ids and low-bit coordinate wrapping intentionally differ from LIVI's positional/saturated axes.
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Contact {
     pub id: i32,
@@ -11,7 +8,6 @@ pub struct Contact {
 
 fn coordinate(value: f64) -> u16 {
     let value = if value < 0.0 { 0.0 } else { value };
-    // Math.round(double): exact half ties go up; NaN is zero and overflow saturates to Long.MAX.
     let bits = value.to_bits();
     let shift = 1074 - ((bits >> 52) & 0x7ff) as i32;
     let rounded = if (0..64).contains(&shift) {
@@ -20,7 +16,6 @@ fn coordinate(value: f64) -> u16 {
     } else {
         value as i64
     };
-    // Kotlin narrows Long to Int, then writes only its low 16 bits.
     rounded as u16
 }
 
@@ -52,7 +47,6 @@ pub fn index_report(index: i32) -> [u8; 1] {
     [index as u8]
 }
 
-/// A media/telephony key press then release: the index byte followed by the released (0) byte.
 pub fn index_press_release(index: i32) -> [u8; 2] {
     [index as u8, 0]
 }
@@ -96,10 +90,9 @@ pub fn descriptor(kind: i32, x_max: i32, y_max: i32) -> Option<Vec<u8>> {
 const KNOB_DESCRIPTOR: &[u8] = &[
     0x05, 0x01, 0x09, 0x08, 0xa1, 0x01, 0x05, 0x09, 0x09, 0x01, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01,
     0x95, 0x01, 0x81, 0x02, 0x05, 0x0c, 0x0a, 0x23, 0x02, 0x0a, 0x24, 0x02, 0x95, 0x02, 0x81, 0x02,
-    0x95, 0x05, 0x81, 0x01, 0x05, 0x01, 0x09, 0x01, 0xa1, 0x00,
-    // Preserve legacy absolute X/Y. Remote focus uses the relative wheel below.
-    0x09, 0x30, 0x09, 0x31, 0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x02, 0x81, 0x02, 0xc0, 0x09,
-    0x38, 0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06, 0xc0,
+    0x95, 0x05, 0x81, 0x01, 0x05, 0x01, 0x09, 0x01, 0xa1, 0x00, 0x09, 0x30, 0x09, 0x31, 0x15, 0x81,
+    0x25, 0x7f, 0x75, 0x08, 0x95, 0x02, 0x81, 0x02, 0xc0, 0x09, 0x38, 0x15, 0x81, 0x25, 0x7f, 0x75,
+    0x08, 0x95, 0x01, 0x81, 0x06, 0xc0,
 ];
 
 const MEDIA_DESCRIPTOR: &[u8] = &[
@@ -124,7 +117,6 @@ mod tests {
 
     #[test]
     fn compatible_touch_and_descriptor_match_the_pinned_wire_vectors() {
-        // LIVI ts_vectors.json at 6ac88bab7351a39b0cffac20c5dcf92ca848319b; wire vector only.
         assert_eq!(
             hex(&touch_report(&[
                 Contact {

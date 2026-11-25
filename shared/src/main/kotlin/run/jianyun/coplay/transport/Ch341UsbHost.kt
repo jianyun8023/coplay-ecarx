@@ -16,13 +16,6 @@ import android.util.Log
 import java.io.Closeable
 import java.util.concurrent.Executor
 
-/**
- * Android USB Host discovery and authorization for a configured CH341 identity.
- *
- * This class intentionally stops before the CH341 I2C stream protocol. [openAsync] executes the
- * potentially blocking open/claim work on the supplied executor; callers should also close the
- * returned session away from the main thread.
- */
 class Ch341UsbHost(
     context: Context,
     private val usbManager: UsbManager,
@@ -48,10 +41,6 @@ class Ch341UsbHost(
     fun discover(): List<UsbDevice> =
         usbManager.deviceList.values.filter { matcher.matches(it.vendorId, it.productId) }
 
-    /**
-     * Every USB device Android lists, as `vid:pid node`, sorted. When no configured CH341 is listed, this shows
-     * whether the adapter left the bus or came back under another identity (#792).
-     */
     fun listedDevices(): List<String> =
         usbManager.deviceList.values.map(::describe).sorted()
 
@@ -64,7 +53,6 @@ class Ch341UsbHost(
         return PermissionRequest.Requested(device)
     }
 
-    /** Returns null for unrelated broadcasts, malformed results, or devices outside the matcher. */
     fun parsePermissionResult(intent: Intent): PermissionResult? {
         if (intent.action != permissionAction) return null
         val device = intent.usbDevice() ?: return null
@@ -76,7 +64,6 @@ class Ch341UsbHost(
         }
     }
 
-    /** Register once for this host instance and close the returned handle to unregister it. */
     fun registerPermissionReceiver(onResult: (PermissionResult) -> Unit): Closeable {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -88,7 +75,6 @@ class Ch341UsbHost(
         return Closeable { appContext.unregisterReceiver(receiver) }
     }
 
-    /** Opens and claims bulk endpoints on [executor], never on the caller thread. */
     fun openAsync(device: UsbDevice, executor: Executor, callback: (OpenResult) -> Unit) {
         executor.execute {
             try {
@@ -164,13 +150,11 @@ class Ch341UsbHost(
     )
 
     companion object {
-        /** `1a86:5512 /dev/bus/usb/001/004`: the USB identity and device node only, no serial number. */
         fun describe(device: UsbDevice): String =
             "%04x:%04x %s".format(device.vendorId, device.productId, device.deviceName)
     }
 }
 
-/** Claimed CH341 USB resources. All transfer methods are blocking and must run off the main thread. */
 class Ch341UsbSession internal constructor(
     private val connection: UsbDeviceConnection,
     private val usbInterface: UsbInterface,
@@ -190,15 +174,6 @@ class Ch341UsbSession internal constructor(
         }
     }
 
-    /**
-     * Reads the controller's answer to one stream packet, stopping at whatever it sends.
-     *
-     * The number of ACK/NACK status bytes the CH341 prepends to the read data is a firmware detail,
-     * so callers pass the worst-case length and align the answer from its tail. The first packet is
-     * awaited for [firstPacketMillis]; continuation packets only wait [quietMillis], so an answer
-     * shorter than [maxLength] costs one short wait instead of the full transaction timeout.
-     * [allowEmpty] accepts a packet the controller chooses not to answer at all.
-     */
     @Synchronized
     internal fun bulkReadAtMost(
         maxLength: Int,
@@ -214,11 +189,6 @@ class Ch341UsbSession internal constructor(
             throw I2cTransportException.InvalidRequest("Bulk transfer timeout must be positive")
         }
         val data = ByteArray(maxLength)
-        // A full-size USB packet does NOT complete a bulk transfer: the read returns only
-        // once the buffer is full or a SHORT packet arrives. Asking for even one byte past
-        // the end of a whole-packet answer therefore makes bulkTransfer wait for data that
-        // never comes and time out, discarding the bytes that already arrived. The CH341
-        // answers in whole 32-byte packets, so every request stops on a packet boundary.
         val packetSize = minOf(inputEndpoint.maxPacketSize.coerceAtLeast(1), MAX_USB_PACKET_BYTES)
         var offset = 0
         while (offset < maxLength) {
@@ -228,8 +198,6 @@ class Ch341UsbSession internal constructor(
             val transferred = try {
                 transfer(inputEndpoint, packet, waitMillis, "read", clearHaltOnFailure = fatal)
             } catch (error: I2cTransportException.DeviceUnavailable) {
-                // The answer ended early: fewer status bytes than the worst case, or a packet the
-                // controller does not answer at all.
                 if (offset > 0 || allowEmpty) {
                     Log.d(
                         TAG,
@@ -248,9 +216,6 @@ class Ch341UsbSession internal constructor(
             offset += transferred
         }
         if (offset != maxLength) {
-            // The answer was shorter than the worst-case length the transport budgeted for: the
-            // controller returned fewer status bytes than it had written bytes, or the stream
-            // framing drifted off a packet boundary. Both are worth seeing in logcat.
             Log.d(TAG, "bulk read answered $offset of $maxLength bytes (allowEmpty=$allowEmpty)")
         }
         return data.copyOf(offset)
@@ -285,24 +250,12 @@ class Ch341UsbSession internal constructor(
             throw I2cTransportException.DeviceUnavailable("CH341 bulk $operation failed", error)
         }
         if (transferred < 0) {
-            // Android's bulkTransfer result does not identify whether the device timed out, NAKed,
-            // or reported another USB failure. Do not manufacture a CH341 NAK classification.
             clearEndpointHalt(endpoint, operation)
             throw I2cTransportException.DeviceUnavailable("CH341 bulk $operation failed or timed out")
         }
         return transferred
     }
 
-    /**
-     * Releases a bulk endpoint left halted by a failed transfer.
-     *
-     * A USB stall stays latched per endpoint, so once one transfer fails every later transfer on
-     * that endpoint fails the same way until something clears the halt. Re-opening the device
-     * clears it, which is why a full stack rebuild always recovers; clearing it here keeps a single
-     * stalled transfer from consuming the caller's entire retry budget.
-     *
-     * A control transfer is harmless when the endpoint was never halted, so this is a one-sided bet.
-     */
     private fun clearEndpointHalt(endpoint: UsbEndpoint, operation: String) {
         val result = try {
             connection.controlTransfer(
@@ -327,17 +280,12 @@ class Ch341UsbSession internal constructor(
     private companion object {
         const val NANOS_PER_MILLI = 1_000_000L
 
-        /** CH341A bulk endpoints report wMaxPacketSize 32; never request across a boundary. */
         const val MAX_USB_PACKET_BYTES = 32
 
         const val TAG = "Ch341UsbHost"
 
-        /** Milliseconds allowed for the halt-clear control transfer before recovery is abandoned. */
         const val RECOVERY_TIMEOUT_MILLIS = 200
 
-        // USB 2.0 standard request: CLEAR_FEATURE(ENDPOINT_HALT) on one endpoint.
-        // Android exposes USB_DIR_* and USB_TYPE_* on UsbConstants but not the USB_RECIP_*
-        // recipient codes, so the recipient value is spelled out locally.
         const val USB_REQUEST_CLEAR_FEATURE = 0x01
         const val USB_FEATURE_ENDPOINT_HALT = 0x0000
         const val USB_RECIP_ENDPOINT = 0x02

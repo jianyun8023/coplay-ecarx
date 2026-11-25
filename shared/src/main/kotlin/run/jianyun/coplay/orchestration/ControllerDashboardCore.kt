@@ -1,6 +1,5 @@
 package run.jianyun.coplay.orchestration
 
-/** Immutable native values and their platform identity are published together, never across I/O. */
 internal class ControllerDashboardCore(initialUrl: String?) {
     private data class Snapshot(val token: LongArray, val session: Any? = null, val stream: Int = 0) {
         fun matches(session: Any, stream: Int) = this.session === session && this.stream == stream

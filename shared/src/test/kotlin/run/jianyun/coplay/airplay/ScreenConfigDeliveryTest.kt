@@ -20,21 +20,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowMediaCodec
 
-/**
- * Two sessions can share one screen type: a replaced session's stream stays open under its own
- * registry key while the sink keeps one decoder, one mirror fanout and one saved configuration per
- * type. Frames are already guarded (a replaced native route is disconnected, then retired in Rust);
- * this test pins the same delivery right for codec configuration, driven through the engine's
- * production screen registration and the sink's real configuration path, never a field write.
- */
-@RunWith(RobolectricTestRunner::class) // CarPlayMediaEngine.onScreen logs through android.util.Log.
+@RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
 class ScreenConfigDeliveryTest {
-    /** Records every csd-0 the shadow SDK decoders were configured with, the decoder call record. */
     private object RecordingCodec : ShadowMediaCodec.CodecConfig.Codec {
         val configurations = CopyOnWriteArrayList<ByteArray>()
 
-        /** Guards [configurations] appends so [awaitConfigurations] wakes on the event, not a tick. */
         val lock = Object()
         override fun onConfigured(format: MediaFormat?, surface: Surface?, crypto: MediaCrypto?, flags: Int) {
             synchronized(lock) {
@@ -75,7 +66,6 @@ class ScreenConfigDeliveryTest {
             sink.setMirrorSurface(110, "dash", surface())
             val streams = streamsOf(engine)
 
-            // The first session's configuration reaches the shared type decoder and its mirror.
             engine.onScreen(first, 110, mapOf("streamConnectionID" to 1L))
             val firstListener = listenerOf(streams[CarPlayMediaEngine.StreamKey(first, 110)] as ScreenStream)
             firstListener.onCodec(VideoCodec.H264)
@@ -84,7 +74,6 @@ class ScreenConfigDeliveryTest {
             assertEquals("the decoder and the mirror each took the first configuration",
                 2, configurationsWith(MARKER_FIRST))
 
-            // The second session takes the same type over; its configuration replaces the saved one.
             engine.onScreen(second, 110, mapOf("streamConnectionID" to 2L))
             val secondListener = listenerOf(streams[CarPlayMediaEngine.StreamKey(second, 110)] as ScreenStream)
             secondListener.onCodec(VideoCodec.H264)
@@ -92,8 +81,6 @@ class ScreenConfigDeliveryTest {
             awaitConfigurations(4)
             assertEquals(config(MARKER_SECOND).toList(), lastConfig(110)!!.second.toList())
 
-            // The first session's late configuration: its own registry entry still names its stream,
-            // but the type's decoder, mirror and saved configuration now belong to the successor.
             firstListener.onConfig(config(MARKER_FIRST_LATE))
             drain()
             assertEquals("the replaced session's late configuration replaced the saved one",
@@ -121,8 +108,6 @@ class ScreenConfigDeliveryTest {
             sink.setSurface(111, surface())
             val streams = streamsOf(engine)
 
-            // The main screen (110) and the cluster (111) are different types; both start with the
-            // old session's configuration.
             engine.onScreen(old, 110, mapOf("streamConnectionID" to 1L))
             engine.onScreen(old, 111, mapOf("streamConnectionID" to 3L))
             val oldMain = listenerOf(streams[CarPlayMediaEngine.StreamKey(old, 110)] as ScreenStream)
@@ -133,7 +118,6 @@ class ScreenConfigDeliveryTest {
             oldCluster.onConfig(config(MARKER_CLUSTER_FIRST))
             awaitConfigurations(2)
 
-            // The new session takes both types over.
             engine.onScreen(current, 110, mapOf("streamConnectionID" to 2L))
             engine.onScreen(current, 111, mapOf("streamConnectionID" to 4L))
             val currentMain = listenerOf(streams[CarPlayMediaEngine.StreamKey(current, 110)] as ScreenStream)
@@ -146,7 +130,6 @@ class ScreenConfigDeliveryTest {
             assertEquals(config(MARKER_SECOND).toList(), lastConfig(110)!!.second.toList())
             assertEquals(config(MARKER_CLUSTER_SECOND).toList(), lastConfig(111)!!.second.toList())
 
-            // Late deliveries from the replaced session change neither type's saved configuration.
             oldMain.onConfig(config(MARKER_FIRST_LATE))
             oldCluster.onConfig(config(MARKER_CLUSTER_FIRST_LATE))
             drain()
@@ -155,7 +138,6 @@ class ScreenConfigDeliveryTest {
             assertEquals("a late cluster configuration replaced the successor's saved one",
                 config(MARKER_CLUSTER_SECOND).toList(), lastConfig(111)!!.second.toList())
 
-            // The old session closes; the successor keeps both types configurable (a legal delivery).
             engine.onSessionClosed(old)
             old.close()
             currentMain.onConfig(config(MARKER_SECOND_NEXT))
@@ -164,7 +146,6 @@ class ScreenConfigDeliveryTest {
             assertEquals(config(MARKER_SECOND_NEXT).toList(), lastConfig(110)!!.second.toList())
             assertEquals(config(MARKER_CLUSTER_SECOND_NEXT).toList(), lastConfig(111)!!.second.toList())
 
-            // A delivery still racing in on the closed session's listener changes nothing.
             oldMain.onConfig(config(MARKER_FIRST_LATE))
             drain()
             assertEquals(config(MARKER_SECOND_NEXT).toList(), lastConfig(110)!!.second.toList())
@@ -180,20 +161,17 @@ class ScreenConfigDeliveryTest {
         }
     }
 
-    /** An avcC record whose SPS carries [marker]; the decoder receives it as Annex B csd-0. */
     private fun config(marker: Int): ByteArray = byteArrayOf(
         1, 0x42, 0xC0.toByte(), 0x1E, 0xFF.toByte(), 0xE1.toByte(), 0, 4,
         0x67, marker.toByte(), 0xC0.toByte(), 0x1E, 1, 0, 2, 0x68, 0xCE.toByte(),
     )
 
-    /** How many decoder configurations ended in the SPS carrying [marker]. */
     private fun configurationsWith(marker: Int): Int =
         RecordingCodec.configurations.count { it.contains(intArrayOf(0, 0, 0, 1, 0x67, marker)) }
 
     private fun ByteArray.contains(bytes: IntArray): Boolean =
         (0..size - bytes.size).any { at -> bytes.indices.all { this[at + it] == bytes[it].toByte() } }
 
-    /** The saved configuration the sink replays to rebuilt decoders and late-attached mirrors. */
     @Suppress("UNCHECKED_CAST")
     private fun lastConfig(type: Int): Pair<VideoCodec, ByteArray>? =
         (AndroidMediaSink::class.java.getDeclaredField("lastVideoConfig").apply { isAccessible = true }
@@ -212,7 +190,6 @@ class ScreenConfigDeliveryTest {
         }
     }
 
-    /** Enqueues a detach behind everything the decoder workers were given and waits for all of it. */
     private fun drain() {
         assertTrue(sink.beginSurfaceDetach(surface()).await())
     }
@@ -220,8 +197,6 @@ class ScreenConfigDeliveryTest {
     private fun surface() = Surface(SurfaceTexture(0)).also { surfaces += it }
 
     private companion object {
-        // Distinct SPS marker bytes: every configuration byte set and every decoder call record
-        // below is identified by the marker byte its SPS carries.
         const val MARKER_FIRST = 0x11
         const val MARKER_SECOND = 0x22
         const val MARKER_SECOND_NEXT = 0x55

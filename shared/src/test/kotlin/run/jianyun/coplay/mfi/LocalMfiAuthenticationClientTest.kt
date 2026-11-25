@@ -27,7 +27,6 @@ class LocalMfiAuthenticationClientTest {
     @get:Rule val temporary = TemporaryFolder()
 
     private fun identity(): File = temporary.newFolder().also { directory ->
-        // Fresh self-signed test material for each test. No stored accessory identity.
         val generator = KeyPairGenerator.getInstance("EC")
         generator.initialize(ECGenParameterSpec("secp256r1"))
         val pair = generator.generateKeyPair()

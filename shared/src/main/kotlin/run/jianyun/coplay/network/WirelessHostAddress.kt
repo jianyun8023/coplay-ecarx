@@ -12,7 +12,6 @@ internal fun wirelessHostAddress(addresses: List<InetAddress>, interfaceIndex: I
     return selected
 }
 
-/** Station LAN discovery must cover IPv4 multicast as well as scoped link-local IPv6. */
 internal fun existingWifiHostAddresses(addresses: List<InetAddress>, interfaceIndex: Int): List<InetAddress> {
     val ipv4 = addresses.firstOrNull {
         it is Inet4Address && !it.isLoopbackAddress && !it.isLinkLocalAddress &&

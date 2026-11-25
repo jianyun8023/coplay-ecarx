@@ -1,6 +1,5 @@
 package run.jianyun.coplay.media
 
-/** Original host retry check, kept independent of the native token. */
 class AutoPlayRecoveryReference {
     var checks = 0
         private set

@@ -10,7 +10,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
-/** iOS 13.6.1 rejected the CarPlay pair as unknown (#556); a corrected identification is retried once. */
 class Iap2IdentificationRetryTest {
     private val wireless = Iap2WirelessIdentification("AA:BB:CC:DD:EE:FF", "CoPlay")
     private val config = Iap2IdentificationConfig(

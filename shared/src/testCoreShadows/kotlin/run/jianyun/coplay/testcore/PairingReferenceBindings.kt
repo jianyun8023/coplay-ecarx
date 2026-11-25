@@ -8,10 +8,6 @@ import java.util.concurrent.atomic.AtomicLong
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
-/**
- * SDK tests keep live PairingStore callbacks in one sandbox. Ordinary JUnit and device tests call
- * the production JNI bindings directly; these two references are never native acceptance.
- */
 @Implements(className = "run.jianyun.coplay.airplay.NativePairVerify", isInAndroidSdk = false,
     callNativeMethodsByDefault = true)
 class ShadowNativePairVerify {
@@ -24,7 +20,6 @@ class ShadowNativePairVerify {
 
         @JvmStatic @Implementation fun create(privateSeed: ByteArray, accessoryId: ByteArray): Long {
             val id = next.incrementAndGet()
-            // Pair-verify uses the signing seed and identifier, not the identity's public-key field.
             owners[id] = Owner(AirPlayIdentity(privateSeed.copyOf(), ByteArray(32), accessoryId.toString(Charsets.UTF_8)))
             return id
         }

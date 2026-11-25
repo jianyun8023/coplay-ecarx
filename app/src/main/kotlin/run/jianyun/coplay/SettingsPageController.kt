@@ -337,7 +337,6 @@ internal suspend fun CoPlayActivity.buildSettingsSearchIndex(): List<SettingsSea
     val index = linkedMapOf<String, SettingsCategory>()
     for (category in categories) index[settingsCategoryTitle(category)] = category
     for (category in categories) {
-        // Each detached page gets one main-loop turn. Restore every live binding before yielding.
         delay(1)
         val labels = mutableListOf<String>()
         val queries = mutableListOf<Job>()

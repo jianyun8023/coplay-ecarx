@@ -6,7 +6,6 @@ import run.jianyun.coplay.AirPlayPersistence
 import run.jianyun.coplay.CarPlayNightMode
 import run.jianyun.coplay.port.SettingsRepository
 
-/** Adapter: [SettingsRepository] implemented by delegating to the existing static [AirPlayPersistence]. */
 internal object AirPlaySettingsRepository : SettingsRepository {
     override fun loadCarPlayNightMode(context: Context): CarPlayNightMode =
         AirPlayPersistence.loadCarPlayNightMode(context)

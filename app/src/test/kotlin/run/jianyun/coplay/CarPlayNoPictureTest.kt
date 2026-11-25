@@ -32,10 +32,6 @@ import org.robolectric.annotation.LooperMode
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/**
- * #975, #249: the iPhone opened the CarPlay screen stream and played audio, but sent only keepalives on the
- * screen stream, never a frame, until it was restarted. The CarPlay screen stayed black and said nothing.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -123,7 +119,6 @@ class CarPlayNoPictureTest {
         frame(sink)
         idle(60_000)
         assertPictureUncovered(host)
-        // The iPhone sets the screen stream up again within the same session, and a still screen sends no frame.
         sink.onScreenStreamActive(MAIN_SCREEN, true)
         idle(60_000)
         assertPictureUncovered(host)
@@ -164,7 +159,6 @@ class CarPlayNoPictureTest {
         return host
     }
 
-    /** The sink the host builds for a new session, whose screen callbacks reach that host. */
     private fun sessionSink(host: CarPlayHostActivity): AndroidMediaSink {
         AirPlayPersistence.saveMfiTarget(host, run.jianyun.coplay.orchestration.MfiTarget.USB_CH341)
         HostStartupTestAccess.pausePreparation(host)
@@ -182,7 +176,6 @@ class CarPlayNoPictureTest {
         return sink
     }
 
-    /** A new CarPlay screen taking over a session that kept running without one. */
     private fun adoptingHost(sink: AndroidMediaSink): CarPlayHostActivity {
         val controller = mock(CarPlayController::class.java)
         `when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())

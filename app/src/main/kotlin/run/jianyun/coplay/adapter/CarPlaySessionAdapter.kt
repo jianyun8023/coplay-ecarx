@@ -6,7 +6,6 @@ import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.port.CarPlaySessionGateway
 
-/** Adapter: [CarPlaySessionGateway] delegating to the existing static session singletons. */
 internal object CarPlaySessionAdapter : CarPlaySessionGateway {
     override fun addGlanceListener(listener: (CarPlayGlance.Snapshot) -> Unit) = CarPlayGlance.addListener(listener)
     override fun removeGlanceListener(listener: (CarPlayGlance.Snapshot) -> Unit) = CarPlayGlance.removeListener(listener)

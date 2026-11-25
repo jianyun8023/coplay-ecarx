@@ -4,11 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 
-/**
- * iOS's `topLeftCornerMask` is a square 8-bit grayscale PNG: luminance is coverage
- * (0 = hide image, 255 = keep). The accessory fills the cut portions in black (#635).
- * Decode off the UI and RTSP control threads; the returned bitmap belongs to its overlay.
- */
 internal class IphoneCornerMask private constructor(
     val blackPixels: Bitmap,
     val size: Int,
@@ -31,7 +26,6 @@ internal class IphoneCornerMask private constructor(
                 if (source.height != side || side < 2 || side > MAX_SIDE) return null
                 val pixels = IntArray(side * side)
                 source.getPixels(pixels, 0, side, 0, 0, side, side)
-                // The true 8-bit grayscale image carries coverage in its luminance, not alpha.
                 if (pixels.any { Color.red(it) != Color.green(it) || Color.red(it) != Color.blue(it) }) return null
                 val tl = Color.red(pixels[0])
                 val tr = Color.red(pixels[side - 1])

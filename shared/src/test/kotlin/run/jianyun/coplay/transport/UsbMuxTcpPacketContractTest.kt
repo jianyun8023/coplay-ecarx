@@ -19,7 +19,7 @@ class UsbMuxTcpPacketContractTest {
         assertEquals(-1, packet.acknowledgement)
         assertEquals(0xabcd, packet.window)
         assertSame(payload, packet.payload)
-        fields.fill(0) // No delayed casts or array indexing when business code reads the DTO.
+        fields.fill(0)
         assertEquals(62078, packet.destination)
         assertEquals(0x19, packet.flags)
         assertEquals(Int.MIN_VALUE, packet.sequence)
@@ -28,7 +28,6 @@ class UsbMuxTcpPacketContractTest {
     }
 
     @Test fun realNativeParserMatchesAnIndependentTcpHeaderForEveryField() {
-        // Network bytes are independent of encodeTcp and the Kotlin JNI layout decoder.
         for (flags in listOf(0, 1, 4, 0x12, 0x19, 0xff)) {
             for (payload in listOf(byteArrayOf(), byteArrayOf(0, -1, 42))) {
                 val segment = ByteBuffer.allocate(20 + payload.size)

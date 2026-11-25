@@ -1,5 +1,3 @@
-//! The existing EV snapshot conversion for iAP2 0xA101. Unknown energy stays omitted.
-
 pub struct VehicleStatus {
     pub range_km: i32,
     pub range_warning: bool,
@@ -12,7 +10,6 @@ pub struct VehicleStatus {
 
 impl VehicleStatus {
     pub fn payload(&self) -> Option<Vec<u8>> {
-        // Kotlin's roundToLong rejects NaN; infinity is clamped by the existing percentage rule.
         if self.battery_percent.is_nan() {
             return None;
         }
@@ -28,7 +25,6 @@ impl VehicleStatus {
         }
         for (id, charge) in [(22, self.current_charge_wh), (23, self.max_charge_wh)] {
             if let Some(charge) = charge {
-                // The Kotlin u32 encoder rejects overflow rather than truncating high bits.
                 parameter(
                     &mut out,
                     id,

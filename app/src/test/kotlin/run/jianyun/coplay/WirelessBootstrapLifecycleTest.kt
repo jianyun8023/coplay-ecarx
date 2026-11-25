@@ -106,7 +106,7 @@ class WirelessBootstrapLifecycleTest {
 
         assertTrue(attemptIsCurrent(attempt))
         closeBootstrap()
-        closeBootstrap() // Already-cleared fields must not be closed twice.
+        closeBootstrap()
 
         assertFalse(attemptIsCurrent(attempt))
         for (name in listOf("bootstrapAttempt", "instantBluetoothLink", "csm", "bluetoothStream", "bluetoothSocket")) {
@@ -158,7 +158,6 @@ class WirelessBootstrapLifecycleTest {
         ReflectionHelpers.setField(controller.wirelessRunForTest(), "bootstrapAttempt", attempt)
         bootstrapStatus(CarPlayStatus.ConnectingBluetooth, generation, attempt)
         controller.replaceWirelessRunForTest()
-        // The attempt token stays valid; retiring its run must still reject queued progress.
         assertTrue(attemptIsCurrent(attempt))
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue("An old generation's queued bootstrap status reached the UI", statuses.isEmpty())
@@ -179,7 +178,6 @@ class WirelessBootstrapLifecycleTest {
         doAnswer {
             connectWorker.set(Thread.currentThread())
             entered.countDown()
-            // Model a vendor connect() that ignores socket.close() and returns success later.
             if (!release.await(5, TimeUnit.SECONDS)) throw IOException("Test did not release connect")
             null
         }.`when`(socket).connect()
@@ -207,7 +205,6 @@ class WirelessBootstrapLifecycleTest {
             val worker = connectWorker.get()!!
             worker.join(2_000)
             assertFalse("Late connect worker did not finish", worker.isAlive)
-            // A stale successful return must close again instead of resurrecting the socket.
             verify(socket, times(2)).close()
             assertFalse(returnedSuccessfully.get())
             assertNull(ReflectionHelpers.getField<Any?>(controller.wirelessRunForTest(), "bluetoothSocket"))
@@ -353,7 +350,6 @@ class WirelessBootstrapLifecycleTest {
         ReflectionHelpers.setField(controller.wirelessRunForTest(), "bootstrapAttempt", attempt)
         ReflectionHelpers.setField(controller.wirelessRunForTest(), "bluetoothStream", stream)
 
-        // This hook runs before 0x4301 is written; onStartSessionSent has not run yet.
         beginDispatch(attempt)
         assertTrue(controller.wirelessStateCallForTest("getBootstrapDispatched") as Boolean)
         assertTrue(attemptIsCurrent(attempt))
@@ -435,8 +431,6 @@ class WirelessBootstrapLifecycleTest {
             assertFalse(service.isWirelessAttached(anotherOwnerInSameGeneration))
             service.detachWireless(anotherOwnerInSameGeneration)
             assertTrue(service.isWirelessAttached(owner))
-            // Hold the service monitor so the accept-error cleanup cannot clear active/attachment
-            // first: this specifically exercises the closed-socket guard, not only active == false.
             synchronized(service) {
                 ReflectionHelpers.getField<ServerSocket>(service, "serverSocket").close()
                 assertTrue(service.isAttached())
@@ -449,7 +443,6 @@ class WirelessBootstrapLifecycleTest {
         }
     }
 
-    // Attempt is internal to :shared; using its JVM constructor avoids a cross-module Kotlin dependency.
     private fun newAttempt(): Any = Class.forName(
         "run.jianyun.coplay.orchestration.WirelessBootstrapRecovery\$Attempt")
         .getDeclaredConstructor(Function0::class.java, Int::class.javaPrimitiveType)

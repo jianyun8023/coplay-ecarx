@@ -8,22 +8,8 @@ enum class Ch341I2cSpeed(internal val command: Int, internal val bitsPerSecond: 
     KHZ_750(0x63, 750_000),
 }
 
-/**
- * Encodes a complete CH341 I2C transaction.
- *
- * Every byte written to the bus is emitted as its own bare `0x80` command. A bare `0x80` is the
- * only form the controller answers with an ACK/NACK status byte, which is what lets
- * [Ch341I2cTransport] see a NACKed register select; a batched `0x80|n` write is answered with no
- * status bytes at all. The number of written bytes is unchanged, so the transport's
- * "one status byte per written byte" model stays exact.
- *
- * A transaction may contain several 32-byte CH341 stream segments. Intermediate segments end
- * with `00` and padding, but deliberately omit STOP so the I2C transaction continues in the next
- * segment. The final segment contains STOP followed by `00`.
- */
 object Ch341I2cStreamEncoder {
     const val MAX_STREAM_PACKET_BYTES = 32
-    /** Matches the bounded I2C message size accepted by [LinuxI2cTransport]. */
     const val MAX_TRANSACTION_DATA_BYTES = 0xffff
     const val MAX_READ_BYTES = MAX_TRANSACTION_DATA_BYTES
 
@@ -56,7 +42,6 @@ object Ch341I2cStreamEncoder {
             bytes += value.toByte()
         }
         fun write(address: Byte, data: ByteArray) {
-            // One bare `0x80` per byte: the controller answers that form with ACK/NACK status.
             add(WRITE)
             add(address.toInt() and 0xff)
             data.forEach {
@@ -119,17 +104,9 @@ object Ch341I2cStreamEncoder {
 
         fun write(address: Byte, data: ByteArray) {
             if (data.isEmpty()) {
-                // Address-only write: the read-address setup of a segmented read. Emit it as ONE
-                // batched `0x80|1` command, which suppresses the ACK/NACK status byte. This is the
-                // form the hardware-proven reference implementation uses: mfi3.py's seg_read_packets
-                // emits `[START, OUT | 1, address]` and then requires the accumulated reply to total
-                // exactly the requested data length, with no status byte in front of it. Emitting a
-                // bare `0x80` here instead adds a status byte and shifts the whole answer.
                 command(byteArrayOf((WRITE + 1).toByte(), address))
                 return
             }
-            // Writes that carry data keep one bare `0x80` per byte so that
-            // [Ch341I2cTransport] can still check each byte's ACK/NACK status.
             command(byteArrayOf(WRITE.toByte(), address))
             data.forEach { value ->
                 command(byteArrayOf(WRITE.toByte(), value))

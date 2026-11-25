@@ -15,7 +15,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.mockito.Mockito.*
 
-/** A media key that reaches CoPlay's media session is in the diagnostic report, not only in logcat (#610). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class MediaKeyReportTest {

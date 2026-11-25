@@ -19,7 +19,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
-/** The Choose iPhone buttons name the chosen iPhone, and no iPhone before one is chosen. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
 class ChooseIphoneTitleTest {
@@ -44,7 +43,6 @@ class ChooseIphoneTitleTest {
         Intent(context, CoPlayActivity::class.java).putExtra("page", page),
     ).setup().get().also { opened += it }
 
-    /** Connection setup, the setup guide's iPhone step, and Settings → Connection: each has the button. */
     private fun pages(): List<Pair<String, CoPlayActivity>> = listOf(
         "connection setup" to open("connection"),
         "setup guide" to open("setup").also {
@@ -91,7 +89,6 @@ class ChooseIphoneTitleTest {
         }
     }
 
-    // The placeholder was English in every language: Traditional Chinese read "選擇 iPhone · Your iPhone".
     @Config(qualifiers = "zh-rTW-w1920dp-h1080dp-land-mdpi")
     @Test fun inTraditionalChineseTheButtonIsAllChinese() {
         for ((name, screen) in pages()) {

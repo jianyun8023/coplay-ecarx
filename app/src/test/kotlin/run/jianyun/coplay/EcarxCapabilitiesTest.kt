@@ -13,7 +13,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
-/** This module has no DIM fixture classes: vendor identity must not imply a usable DIM API. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class EcarxCapabilitiesTest {
@@ -41,7 +40,6 @@ class EcarxCapabilitiesTest {
     }
 
     @Test fun microphoneArbitrationDoesNotBlockRecordingWithoutVendorClasses() {
-        // The policy is internal to shared; invoke its app-owned reflection boundary.
         val type = Class.forName("run.jianyun.coplay.hud.EcarxMicPolicy")
         val policy = type.getField("INSTANCE").get(null)
         val listenerType = Class.forName("run.jianyun.coplay.hud.EcarxMicPolicy\$Listener")
@@ -68,7 +66,6 @@ class EcarxCapabilitiesTest {
     }
 
     @Test fun vendorBuildMarkerStillIdentifiesAnImageWithoutVendorPackages() {
-        // Build fields are captured once per process; Robolectric reuses that snapshot across tests.
         val markers = ReflectionHelpers.getStaticField<MutableList<String>>(EcarxCapabilities::class.java, "ecarxBuildMarkers")
         val original = markers.toList()
         try {

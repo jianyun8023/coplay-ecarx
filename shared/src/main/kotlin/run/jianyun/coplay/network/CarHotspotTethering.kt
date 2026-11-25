@@ -11,12 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 
-/** Uses the saved hotspot configuration. Normal startup keeps an active hotspot; a failed Android 9
- *  start gets one Wi-Fi recovery cycle. An automatic start may change only the saved band to 5 GHz
- *  when the AP is off and the caller asks for it ([CarHotspotBand]); credentials and a running AP
- *  are never touched. */
 object CarHotspotTethering {
-    // Shared with explicit manual control: never issue simultaneous start/stop requests.
     internal val startupLock = ReentrantLock()
     enum class Result(val diagnostic: String) {
         READY("Car hotspot is on"),
@@ -31,10 +26,8 @@ object CarHotspotTethering {
         context.checkSelfPermission("android.permission.TETHER_PRIVILEGED") == PackageManager.PERMISSION_GRANTED ||
             Settings.System.canWrite(context)
 
-    /** Whether this Android version lets an app with [permitted] access start tethering itself, without ADB. */
     fun appStartSupported(): Boolean = PlatformTetheringStart.supported()
 
-    /** Blocking; serialize startup and connection requests, checking cancellation after acquiring the lock. */
     fun enable(
         context: Context,
         isCancelled: () -> Boolean,
@@ -42,14 +35,11 @@ object CarHotspotTethering {
         log: (String) -> Unit,
         preferredBand: ManualHotspotBand? = null,
     ): Result {
-        // A client the car settings app turns on later would stop this hotspot again.
         runCatching { CarWifiClientGuard.beforeHotspotStart(context, log) }
-        // Android 9 manual and connection startup share state checks and one bounded recovery.
         if (android.os.Build.VERSION.SDK_INT == 28) {
             val control = ManualHotspotControl(context, log)
             val state = control.observe()
             if (state != ManualHotspotControl.State.UNKNOWN) {
-                // Only a saved-config rewrite while the AP is off can move the next start to 5 GHz.
                 if (state == ManualHotspotControl.State.OFF) preferFiveGhz(context, preferredBand, log)
                 val result = control.ensureHotspot(isCancelled, timeoutMillis)
                 val outcome = when (result) {
@@ -64,15 +54,12 @@ object CarHotspotTethering {
                 return outcome
             }
         }
-        // The generic start path has no platform state read before this point; an unknown report
-        // is left alone so a running 2.4 GHz AP is never rewritten behind the driver's back.
         if (CarHotspotStatus.isEnabled(context) == false) preferFiveGhz(context, preferredBand, log)
         val deadline = System.nanoTime() + timeoutMillis * 1_000_000L
         val startReflection: (ResultReceiver) -> Unit = { receiver ->
             try {
                 PlatformTetheringStart.start(context, receiver, log)
             } catch (error: Exception) {
-                // #616: the report did not say which start path failed.
                 log("car hotspot: Android start request failed ${describe(error)}")
                 throw error
             }
@@ -90,7 +77,6 @@ object CarHotspotTethering {
         }
     }
 
-    /** Writes the saved 5 GHz preference only for automatic starts that asked for it. */
     private fun preferFiveGhz(context: Context, preferredBand: ManualHotspotBand?, log: (String) -> Unit) {
         if (preferredBand == null || preferredBand == ManualHotspotBand.GHZ_2_4) return
         if (!CarHotspotBand.supported()) return

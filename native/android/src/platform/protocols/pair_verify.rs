@@ -60,8 +60,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativePairVerify_h
         return null_mut();
     };
     let jni = &**env;
-    // The store lookup performs platform UTF-8 conversion and returns a copy.
-    // PairingStore.get has no callback into this owner.
     let reply = owner.handle(&super::secure_random::fill, &body, |id| {
         let method = jni.GetStaticMethodID.unwrap()(
             env,

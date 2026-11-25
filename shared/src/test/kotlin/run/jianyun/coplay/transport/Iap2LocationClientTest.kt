@@ -58,7 +58,6 @@ class Iap2LocationClientTest {
             ),
         ).split("\r\n").single { it.startsWith("\$GPRMC") }.substringBefore('*').split(',')
 
-        // $GPRMC,time,status,lat,N/S,lon,E/W,speed,course,date,...
         assertEquals("", rmcFields(null)[8])
         assertEquals("", rmcFields(Double.NaN)[8])
         assertEquals("84.40", rmcFields(84.4)[8])

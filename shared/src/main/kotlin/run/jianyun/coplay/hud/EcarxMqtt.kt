@@ -6,17 +6,10 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
 
-/**
- * The MQTT 3.1.1 bytes the ECARX DIM stack speaks, in one place.
- *
- * `se.cevt.dimsupportservice` publishes its `ihu/…` state to a loopback broker, so anything CoPlay
- * publishes on that bus needs the same framing. Rust owns framing, acknowledgements and JSON escaping; this host executes socket operations; [EcarxProjectionChannel] owns the publisher's lifetime.
- */
 internal object EcarxMqtt {
     const val DEFAULT_HOST = "127.0.0.1"
     const val DEFAULT_PORT = 1883
 
-    /** Connect and complete the CONNACK handshake, or return null. */
     fun connect(
         clientId: String,
         host: String = DEFAULT_HOST,
@@ -37,7 +30,6 @@ internal object EcarxMqtt {
         }
     }.getOrElse { null }
 
-    /** QoS-1 publish and wait for the matching PUBACK. Returns `"ok"` or a short failure reason. */
     fun publish(socket: Socket, packetId: Int, topic: String, payload: String, health: LongArray): String {
         NativeEcarxMqtt.health(health, 4)
         var waitingForAck = false

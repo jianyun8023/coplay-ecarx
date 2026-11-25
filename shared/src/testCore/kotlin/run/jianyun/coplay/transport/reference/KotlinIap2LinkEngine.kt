@@ -1,6 +1,5 @@
 @file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
 
-// Independent pre-migration reference, captured from 6cd98d70; test sources only.
 package run.jianyun.coplay.transport.reference
 
 import run.jianyun.coplay.transport.BlockingDuplexByteStream
@@ -8,19 +7,6 @@ import run.jianyun.coplay.transport.BlockingDuplexByteStream
 import java.io.ByteArrayOutputStream
 import java.util.ArrayDeque
 
-/**
- * The iAP2 link layer, deliberately kept independent from I/O, threads, CSM, and media.
- *
- * The caller supplies a monotonic millisecond clock, writes [takeOutput] to its byte stream, and
- * feeds arbitrary receive fragments back through [feed]. It exposes control-session bytes and raw
- * payloads from other negotiated sessions. It does not open a Lockdown connection or own a
- * [BlockingDuplexByteStream].
- *
- * An inbound wire frame is limited to the largest u16 length (`65535` bytes total).  Pending
- * outbound and out-of-order packets are additionally capped by [KotlinIap2LinkConfig] (64 by default).
- * Pending output is capped at 1 MiB and pending events at 256 entries by default, so neither peer
- * input nor a caller that temporarily stops draining the engine can grow memory without bound.
- */
 class KotlinIap2LinkEngine(
     private val config: KotlinIap2LinkConfig = KotlinIap2LinkConfig(),
 ) {
@@ -170,7 +156,6 @@ class KotlinIap2LinkEngine(
         receiveAcknowledgementDeadlineMillis,
     ).minOrNull()
 
-    /** Starts a link attempt. Wired CarKit uses [wiredInitiator] = true. */
     fun start(wiredInitiator: Boolean, nowMillis: Long) {
         if (state != State.IDLE) return
         state = State.DETECTING
@@ -179,7 +164,6 @@ class KotlinIap2LinkEngine(
         if (wiredInitiator && state != State.DEAD) enterNegotiating(nowMillis)
     }
 
-    /** Supplies any received byte fragment; empty fragments are harmless. */
     fun feed(bytes: ByteArray, nowMillis: Long) {
         if (state == State.DEAD || bytes.isEmpty()) return
         var offset = 0
@@ -196,17 +180,14 @@ class KotlinIap2LinkEngine(
             receive.append(bytes, offset, count)
             offset += count
             while (parseAvailable(nowMillis) && state != State.DEAD) {
-                // Drain all complete frames before accepting more input.
             }
         }
     }
 
-    /** The byte stream ended. */
     fun feedEof() {
         die(null)
     }
 
-    /** Advances all due protocol timers with the caller's monotonic clock. */
     fun advanceTime(nowMillis: Long) {
         while (state != State.DEAD) {
             val deadline = nextDeadlineMillis() ?: return
@@ -247,12 +228,10 @@ class KotlinIap2LinkEngine(
         }
     }
 
-    /** Queues a complete raw control-session payload (session id 10). */
     fun sendControl(bytes: ByteArray, nowMillis: Long) {
         sendSession(CONTROL_SESSION_ID, bytes, nowMillis)
     }
 
-    /** Queues one raw payload on a negotiated iAP2 session. */
     fun sendSession(sessionId: Int, bytes: ByteArray, nowMillis: Long) {
         require(sessionId in 0..0xff) { "iAP2 session id must fit in one byte" }
         require(bytes.size <= MAX_PAYLOAD_BYTES) {
@@ -576,8 +555,6 @@ class KotlinIap2LinkEngine(
         events += event
     }
 
-    // A usable session-10 link must carry at least one control byte in addition to its frame
-    // header and payload checksum.  This also gives higher layers a positive chunk limit.
     private fun peerLimitsAreUsable(): Boolean = peerSynchronization.maxLength > HEADER_BYTES + CHECKSUM_BYTES
 
     private fun peerPayloadIsAcceptable(payload: ByteArray): Boolean =
@@ -702,7 +679,6 @@ class KotlinIap2LinkEngine(
     }
 }
 
-/** Configuration advertised by the local link endpoint. */
 data class KotlinIap2LinkConfig(
     val maxOutgoing: Int = 30,
     val maxOutgoingDelta: Int = 0,

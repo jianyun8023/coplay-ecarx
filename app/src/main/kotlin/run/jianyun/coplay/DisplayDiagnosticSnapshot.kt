@@ -8,7 +8,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-/** Small, redacted snapshot retained separately from the rotating session logs. */
 internal object DisplayDiagnosticSnapshot {
     private const val PREFS = PreferenceFiles.DIAGNOSTICS
     private val fields = listOf("request", "capability", "effective", "phone", "decoder", "output")

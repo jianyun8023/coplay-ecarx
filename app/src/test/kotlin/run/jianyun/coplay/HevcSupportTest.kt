@@ -10,7 +10,6 @@ class HevcSupportTest {
     private val hardware = Decoder("OMX.qcom.video.decoder.hevc", hardware = true)
 
     @Test fun onlyASoftwareDecoderFallsBackToH264() {
-        // #727: a Spreadtrum SC7731E head unit has only Android's software HEVC decoder.
         assertFalse(HevcSupport.usable(requested = true, decoders = listOf(software)))
     }
 

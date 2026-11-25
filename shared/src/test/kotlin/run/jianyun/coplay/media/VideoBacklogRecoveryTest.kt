@@ -8,12 +8,10 @@ class VideoBacklogRecoveryTest {
         observe(now * MS, (now - age) * MS, frames, (now - age + span) * MS)
 
     @Test fun aNewDecoderCatchesUpBeforeAHardBacklogRecovers() {
-        // v129 07:08:23: the hard age fired 0.63 s after the first frame of a new decoder.
         val recovery = VideoBacklogRecovery()
         recovery.decoderStarted(0)
         assertFalse(recovery.sample(630, age = 2_000, span = 500))
         assertFalse(recovery.sample(2_999, age = 2_000, span = 500))
-        // Still behind once the startup window has passed: recover as before.
         assertTrue(recovery.sample(3_000, age = 2_000, span = 500))
     }
 

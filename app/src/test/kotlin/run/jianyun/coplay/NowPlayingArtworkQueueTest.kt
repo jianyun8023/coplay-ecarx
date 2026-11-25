@@ -109,7 +109,7 @@ class NowPlayingArtworkQueueTest {
         queue.submit(owner, 1, byteArrayOf(2))
         main.runNext()
         assertTrue(published.isEmpty())
-        assertTrue(discarded.isEmpty()) // The bounded content cache still owns the stale image.
+        assertTrue(discarded.isEmpty())
         worker.runNext()
         main.runNext()
         assertEquals(listOf(1 to 2), published)

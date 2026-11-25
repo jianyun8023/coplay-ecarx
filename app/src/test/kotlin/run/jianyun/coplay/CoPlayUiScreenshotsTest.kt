@@ -76,7 +76,6 @@ import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 import java.util.Date
 
-/** Visual and interactive verification for the Lynk & Co OEM Home, Settings, and QuickControlSheet UI. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -165,7 +164,6 @@ class CoPlayUiScreenshotsTest {
 
     private fun sampleAlbumArt(): Bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).also { bmp ->
         val c = Canvas(bmp)
-        // Rich sunset coral-indigo artwork so Palette-driven dynamic ambient glow is visibly distinct from default teal
         val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(0f, 0f, 192f, 192f, 0xFFE86A42.toInt(), 0xFF4B2E83.toInt(), Shader.TileMode.CLAMP)
         }
@@ -195,7 +193,6 @@ class CoPlayUiScreenshotsTest {
             CarPlayBackgroundSession.clear()
             MfiIdentityStore.directory(app.noBackupFilesDir).deleteRecursively()
 
-            // 1. Disconnected / unconfigured Home screen (with warning banners)
             val homeController = Robolectric.buildActivity(
                 CoPlayActivity::class.java,
                 Intent(app, CoPlayActivity::class.java).putExtra("page", "home"),
@@ -212,7 +209,6 @@ class CoPlayUiScreenshotsTest {
                 assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "L" })
                 assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "400" })
                 assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "km" })
-                // Verify normal fontScale keeps numeric values + units inline even on 1920x944
                 for (tileId in listOf(R.id.vehicleTile0, R.id.vehicleTile1, R.id.vehicleTile2)) {
                     val reading = root.findViewById<View>(tileId).findViewById<LinearLayout>(R.id.tileReading)
                     assertEquals("Tile $tileId reading should stay inline on 1920x944 at fontScale=1.0", LinearLayout.HORIZONTAL, reading.orientation)
@@ -221,7 +217,6 @@ class CoPlayUiScreenshotsTest {
                 homeController.pause().stop().destroy()
             }
 
-            // 2. Full Connected Home screen: MFi ready + CarPlay connected + active navigation + playing music with artwork
             startConnectedSession()
             val sampleArtwork = sampleAlbumArt()
             val connectedController = Robolectric.buildActivity(
@@ -264,7 +259,6 @@ class CoPlayUiScreenshotsTest {
                 capture(root, File(outputDir, "home-connected-live-${appearance.key}-1920x944.png"))
 
                 val texts = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.toList()
-                // Left connected Hero Stage assertions
                 assertTrue(texts.any { it.text == activity.getString(R.string.home_badge_connected) })
                 assertTrue(texts.any { it.text == activity.getString(R.string.home_identity_ready) })
                 assertTrue(texts.any { it.text == activity.getString(R.string.home_connected_subtitle) })
@@ -278,7 +272,6 @@ class CoPlayUiScreenshotsTest {
                 assertFitsInViewport(openCarPlayBtn, 1920, 944)
                 assertFitsInViewport(disconnectBtn, 1920, 944)
 
-                // Navigation (with split distance + lane guidance) & Music rich connected assertions
                 assertTrue(texts.any { it.text == activity.getString(R.string.home_nav_guiding_badge) })
                 assertTrue(texts.any { it.text == "350" })
                 assertTrue(texts.any { it.text == "世纪大道" })
@@ -293,7 +286,6 @@ class CoPlayUiScreenshotsTest {
                 assertTrue(texts.any { it.text == "62" })
                 assertTrue(texts.any { it.text == "D" })
 
-                // 2b. Connected standby state (no active route + paused music without album art)
                 if (appearance == AppAppearance.DARK) {
                     val standbyGlance = CarPlayGlance.Snapshot(
                         connected = true,
@@ -327,7 +319,6 @@ class CoPlayUiScreenshotsTest {
                 sampleArtwork.recycle()
             }
 
-            // 3. Settings Display screen while connected (verifies emerald rail "打开 CarPlay" footer)
             shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = "com.ecarx.xui.service" })
             val settingsController = Robolectric.buildActivity(
                 CoPlayActivity::class.java,
@@ -355,7 +346,6 @@ class CoPlayUiScreenshotsTest {
                 val dialog = ShadowAlertDialog.getLatestAlertDialog()
                 val decor = dialog.window!!.decorView
                 assertEquals(activity.appDialogWidth(), decor.width)
-                // Drawing resolves the background bounds before we inspect each control's outline.
                 capture(decor, File(outputDir, "settings-night-picker-${appearance.key}.png"))
                 val choices = dialog.findViewById<android.widget.GridView>(R.id.settingsChoiceGrid)
                 assertEquals(2, choices.numColumns)
@@ -380,7 +370,6 @@ class CoPlayUiScreenshotsTest {
                 shadowOf(app.packageManager).removePackage("com.ecarx.xui.service")
             }
 
-            // 4. Quick controls, with CoPlay Home at the start of the second row.
             var homeClicked = false
             val sheet = QuickControlSheet(
                 context = app,
@@ -412,7 +401,6 @@ class CoPlayUiScreenshotsTest {
             row2Col1Tile.performClick()
             assertTrue(homeClicked)
 
-            // 5. CarPlayPicturePanel floating overlay (simulated over un-dimmed CarPlay canvas)
             CarPlayPicture.preferences(app).edit()
                 .putInt(CarPlayPicture.BRIGHTNESS, 12)
                 .putInt(CarPlayPicture.CONTRAST, 114)
@@ -475,13 +463,11 @@ class CoPlayUiScreenshotsTest {
             assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
 
             val dialogRoot = dialog.window!!.decorView
-            // Deselect DOORS -> count drops to 3 -> Save disabled
             val doorsLabel = views(dialogRoot).filterIsInstance<TextView>()
                 .first { it.text == activity.getString(R.string.home_vehicle_metric_doors) }
             (doorsLabel.parent.parent as View).performClick()
             assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
 
-            // Select TIRE_PRESSURE -> count returns to 4 -> Save enabled
             val tpmsLabel = views(dialogRoot).filterIsInstance<TextView>()
                 .first { it.text == activity.getString(R.string.home_vehicle_metric_tire_pressure) }
             (tpmsLabel.parent.parent as View).performClick()
@@ -553,7 +539,6 @@ class CoPlayUiScreenshotsTest {
         }
     }
 
-    /** P0 golden coverage: every SettingsCategory page renders in dark & light with its page title. */
     @Test fun settingsCategoryPagesRenderInDarkAndLight() {
         for (appearance in listOf(AppAppearance.DARK, AppAppearance.LIGHT)) {
             AirPlayPersistence.saveAppAppearance(app, appearance)
@@ -585,7 +570,6 @@ class CoPlayUiScreenshotsTest {
         }
     }
 
-    /** P0 golden coverage: the setup guide page renders without crashing. */
     @Test fun setupGuidePageRenders() {
         AirPlayPersistence.saveAppAppearance(app, AppAppearance.DARK)
         val controller = Robolectric.buildActivity(
@@ -827,7 +811,6 @@ class CoPlayUiScreenshotsTest {
                     hero.getGlobalVisibleRect(heroBounds)
                     vehicleCard.getGlobalVisibleRect(vehicleBounds)
                     assertEquals("Both columns finish on the same baseline", heroBounds.bottom, vehicleBounds.bottom)
-                    // Kit layout: four metric tiles share one row at every stage height.
                     assertEquals(
                         LinearLayout.HORIZONTAL,
                         root.findViewById<LinearLayout>(R.id.vehicleGrid).orientation,
@@ -885,7 +868,6 @@ class CoPlayUiScreenshotsTest {
                     nav.bind(glance, sampleLanes())
 
                     if (!shortStage) {
-                        // A dock resize must reflow the existing page and keep both columns in view.
                         layout(root, 1920, 944)
                         assertVisibleAtFullSize(hero)
                         assertVisibleAtFullSize(vehicleCard)
@@ -893,7 +875,6 @@ class CoPlayUiScreenshotsTest {
                         vehicleCard.getGlobalVisibleRect(vehicleBounds)
                         assertEquals(heroBounds.bottom, vehicleBounds.bottom)
                         layout(root, 1920, viewport.height)
-                        // Keep detail lines visible when the vehicle has no readings.
                         vehicle.bindSnapshotForTest(HomeVehicleTelemetry.Snapshot())
                         layout(root, 1920, viewport.height)
                         assertEquals(View.GONE, power.visibility)

@@ -4,13 +4,6 @@ import android.util.Log
 import java.io.Closeable
 import java.util.concurrent.atomic.AtomicInteger
 
-/**
- * USBMUX version-2 host over an already claimed iPhone bulk pipe.
- *
- * This is deliberately limited to USBMUX framing and one minimal outbound TCP connection. It
- * does not parse lockdown messages, iAP2, TLS, NCM, AirPlay, or any media protocol. All calls
- * may block and must run away from Android's main thread.
- */
 class Iap2UsbMuxHost private constructor(
     private val pipe: Iap2UsbSession,
     private val readTimeoutMillis: Long,
@@ -32,7 +25,6 @@ class Iap2UsbMuxHost private constructor(
     private var handle = NativeUsbMux.hostCreate()
     private val closed: Boolean get() = handle == 0L
 
-    /** Opens a TCP byte stream to the iPhone service on [destinationPort]. */
     fun connect(
         destinationPort: Int = LOCKDOWN_PORT,
         timeoutMillis: Long = CONNECT_TIMEOUT_MILLIS,
@@ -113,8 +105,6 @@ class Iap2UsbMuxHost private constructor(
 
     private fun begin() {
         pipe.write(NativeUsbMux.version(), HANDSHAKE_TIMEOUT_MILLIS.toInt())
-        // The phone replies with the same proto=0, length=20, version=2 packet. Protocol 1 is not
-        // a distinct "version reply" here; waiting for it discards the valid reply and times out.
         val deadline = System.nanoTime() + HANDSHAKE_TIMEOUT_MILLIS * NANOS_PER_MILLISECOND
         var reply: UsbMuxFrame
         while (true) {
@@ -135,8 +125,6 @@ class Iap2UsbMuxHost private constructor(
             Log.i("coplay-usb", "discarding stale usbmux TCP frame before version reply")
         }
         Log.i("coplay-usb", "usbmux version accepted: ${reply.word8}")
-        // Optional reply padding is handled by the incremental framer. Retain a possible
-        // fragmented/coalesced next frame instead of discarding the entire remainder.
         sendFrame(null)
         readerThread = Thread(::readerLoop, "iap2-usbmux-reader").apply {
             isDaemon = true
@@ -144,14 +132,12 @@ class Iap2UsbMuxHost private constructor(
         }
     }
 
-    /** Reads one complete USBMUX frame, keeping partial data buffered across reads. */
     private fun takeFrame(timeoutMillis: Long): UsbMuxFrame? {
         val deadline = System.nanoTime() + timeoutMillis * NANOS_PER_MILLISECOND
         while (true) {
             synchronized(stateLock) {
                 if (closed) throw IphoneUsbException.DeviceUnavailable("USBMUX host is closed")
             }
-            // Diagnostic callbacks may stop the host; neither its lock nor a Rust borrow spans them.
             receiveFrames.takeFrame()?.let { frame ->
                 if (++receivedFrames <= LOGGED_RX_FRAMES) Log.i(
                     "coplay-usb", "usbmux rx proto=${frame.protocol} length=${frame.length} word8=0x" + frame.word8.toUInt().toString(16))
@@ -177,7 +163,6 @@ class Iap2UsbMuxHost private constructor(
                 synchronized(stateLock) { if (!closed) NativeUsbMux.muxSent(handle) }
             }
         } catch (error: IphoneUsbException) {
-            // Do not hold the host write lock while retiring a different TCP writer.
             fail(error)
             throw error
         }
@@ -244,7 +229,6 @@ class Iap2UsbMuxHost private constructor(
         private const val WRITE_TIMEOUT_MILLIS = 2_000
         private const val CLOSE_JOIN_MARGIN_MILLIS = 100L
 
-        /** Performs the USBMUX v2 handshake and starts the framed reader. */
         fun open(
             pipe: Iap2UsbSession,
             readTimeoutMillis: Long = 1_000,
@@ -263,7 +247,6 @@ class Iap2UsbMuxHost private constructor(
     }
 }
 
-/** Blocking platform waits and USB effects around one native TCP owner. */
 class Iap2UsbMuxTcpConnection internal constructor(
     private val host: Iap2UsbMuxHost,
     internal val sourcePort: Int,
@@ -271,7 +254,6 @@ class Iap2UsbMuxTcpConnection internal constructor(
 ) : BlockingDuplexByteStream {
     private val stateLock = Object()
     private val writeLock = Any()
-    // The exception object is a platform I/O result; TCP flags/counters/queue remain native.
     private var failure: IphoneUsbException? = null
     private var retired = ByteArray(0)
     private var handle = NativeUsbMux.tcpCreate(sourcePort, destinationPort)
@@ -294,7 +276,6 @@ class Iap2UsbMuxTcpConnection internal constructor(
         }
     }
 
-    /** null is timeout; queued bytes still drain after FIN/local/host close, then EOF. */
     override fun recv(maxBytes: Int, timeoutMillis: Long): ByteArray? {
         require(maxBytes > 0) { "maxBytes must be positive" }
         require(timeoutMillis > 0) { "timeoutMillis must be positive" }
@@ -324,7 +305,6 @@ class Iap2UsbMuxTcpConnection internal constructor(
         }
         try {
             if (plan > 0) try { sendControl(plan) } catch (_: IphoneUsbException) {
-                // Closed pipe cannot make this terminal connection live again.
             }
         } finally {
             try { finishClose() } finally { host.removeConnection(this) }
@@ -359,7 +339,6 @@ class Iap2UsbMuxTcpConnection internal constructor(
         }
     }
 
-    /** Host closes USB before taking this write lock, so blocked bulk writes cannot retain owners. */
     internal fun finishClose() = synchronized(writeLock) {
         synchronized(stateLock) {
             if (handle != 0L) {

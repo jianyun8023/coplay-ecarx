@@ -12,9 +12,6 @@ import org.junit.Test
 class Iap2IdentificationRejectionTest {
     @Test
     fun protocolFixtureRetainsUnsupportedMessagesInsteadOfOnlyParameterIds() {
-        // carplayd's protocol fixture: empty parameter 30, BE16 [0x415a] in parameter 6,
-        // and empty parameter 20. This is a synthetic upstream vector, not an iPhone capture.
-        // https://github.com/lvalen91/carplayd/blob/4eb254499aa00f456aea91d00755cf150c7d18a4/rust/carplayd/crates/iap2-core/src/message.rs#L847
         val rejected = rejection(
             byteArrayOf(0, 4, 0, 30, 0, 6, 0, 6, 0x41, 0x5a, 0, 4, 0, 20),
         )

@@ -1,6 +1,5 @@
 package run.jianyun.coplay.orchestration
 
-/** The pre-migration host rules, retained independently for native contract tests. */
 class HostRetryReference {
     var attempts = 0
     var retries = 0
@@ -32,7 +31,6 @@ class HostRetryReference {
     fun resetStartup() { retries = 0; disconnected() }
 }
 
-/** Previous host control observations, independent of the native token representation. */
 class ControlRecoveryReference {
     private var count = 0
     private var loss = false
@@ -42,7 +40,6 @@ class ControlRecoveryReference {
     fun recoveredSince(snapshot: Int): Boolean = count != snapshot && !loss
 }
 
-/** Previous host marker, independent of the native value token. */
 class BackgroundAttemptReference {
     private var kept = false
     fun keep() { kept = true }
@@ -54,7 +51,6 @@ class BackgroundAttemptReference {
     }
 }
 
-/** Former Host failure latches; generations and the global stop are independent. */
 class HostFailureReference {
     var stopped = false
     private var startupGeneration = -1
@@ -71,7 +67,6 @@ class HostFailureReference {
     fun usbFallback() { stopped = false; usbGeneration = null }
 }
 
-/** USB takeover and fallback branches from the former Android host. */
 class HostUsbRecoveryReference {
     var reenumerating = false
     fun delay(takeover: Boolean): Long? = if (!takeover) null else if (reenumerating) 10_000 else 2_000

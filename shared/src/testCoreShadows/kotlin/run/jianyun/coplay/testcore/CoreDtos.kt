@@ -8,7 +8,6 @@ import run.jianyun.coplay.hud.AppleManeuver
 import run.jianyun.coplay.iap2.wire.Iap2Frame
 import run.jianyun.coplay.iap2.wire.Iap2Parameter
 
-/** JNI creates parent-loader DTOs; keep Android-facing DTO identity in the current sandbox. */
 internal object CoreDtos {
     fun rtsp(value: Any): RtspMessage.Parsed = RtspMessage.Parsed(
         (HostNative.component(value, 1) as List<Any>).map { request ->

@@ -353,7 +353,6 @@ pub fn build(
             format(101, "default", speech | opus, None),
             format(102, "media", aac, None),
         ];
-        // iOS 27 opens buffered music with AAC-LC, not PCM or ALAC.
         if buffered {
             formats.push(format(103, "media", aac, None));
         }

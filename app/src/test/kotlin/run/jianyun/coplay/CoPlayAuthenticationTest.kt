@@ -29,7 +29,6 @@ class CoPlayAuthenticationTest {
     private val directory get() = File(context.noBackupFilesDir, "offline-mfi")
 
     @Before fun setUp() {
-        // The JVM test host has no vehicle SOME/IP gateway.
         shadowOf(context).declareActionUnbindable("com.ts.car.someip.SomeIpServerService")
         CoPlayBootstrap::class.java.getDeclaredField("ready").apply { isAccessible = true }
             .setBoolean(null, false)
@@ -83,8 +82,6 @@ class CoPlayAuthenticationTest {
         assertFalse(statuses.contains(CarPlayStatus.WaitingForMfi))
     }
 
-    // Authentication tests do not have a real SOME/IP service. Avoid starting a periodic OEM
-    // output worker that can bind again after Robolectric replaces the application context.
     @Implements(run.jianyun.coplay.hud.NavigationOutputs::class, isInAndroidSdk = false)
     class NavigationOutputs {
         @Implementation fun start(context: Context) = Unit

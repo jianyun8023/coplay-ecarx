@@ -13,17 +13,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
-/**
- * Whether a home screen is in front (the car's own home, its map home, or whichever
- * launcher is the default home, such as a third-party car launcher), from the newest resumed
- * activity in the owner's Usage Access events or Accessibility events.
- * Overlays and panels are not activities, so they leave the answer as it is.
- */
 internal class HomeScreenMonitor(context: Context, private val onChange: (Boolean) -> Unit) {
     private val context = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private var executor: ScheduledExecutorService? = null
-    // Poller thread only.
     private var since = 0L
     private var newestTime = 0L
     private var newestPackage: String? = null
@@ -34,17 +27,14 @@ internal class HomeScreenMonitor(context: Context, private val onChange: (Boolea
 
     val running: Boolean get() = active || executor != null
 
-    /** Main thread. */
     fun start() {
         if (running) return
         active = true
         reported = null
         homePackages = queryHomePackages(context)
 
-        // Register for external foreground updates (e.g. from AccessibilityService)
         foregroundListener = listener
 
-        // UsageStatsManager poller fallback
         if (hasUsageStatsAccess(context)) {
             since = System.currentTimeMillis() - FIRST_LOOK_BACK_MILLIS
             newestTime = 0L
@@ -54,7 +44,6 @@ internal class HomeScreenMonitor(context: Context, private val onChange: (Boolea
         }
     }
 
-    /** Main thread. */
     fun stop() {
         active = false
         if (foregroundListener === listener) {
@@ -83,7 +72,6 @@ internal class HomeScreenMonitor(context: Context, private val onChange: (Boolea
         val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            // MOVE_TO_FOREGROUND is ACTIVITY_RESUMED (API 29) under its older name.
             @Suppress("DEPRECATION")
             if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND && event.timeStamp >= newestTime) {
                 val pkg = event.packageName
@@ -91,7 +79,6 @@ internal class HomeScreenMonitor(context: Context, private val onChange: (Boolea
                 newestPackage = pkg
             }
         }
-        // Overlap, because events can arrive a little late.
         since = (now - OVERLAP_MILLIS).coerceAtLeast(since)
         val currentPkg = newestPackage ?: ""
         handleForegroundPackage(currentPkg)
@@ -104,26 +91,21 @@ internal class HomeScreenMonitor(context: Context, private val onChange: (Boolea
 
         @Volatile private var foregroundListener: ((String) -> Unit)? = null
 
-        /** Notifies of a foreground package change from an accessibility or system service. */
         fun notifyForegroundPackage(pkg: String) {
             foregroundListener?.invoke(pkg)
         }
 
-        // The car's own home list: AOSP Launcher3 plus whatever the head unit reports as home.
         val HOME_PACKAGES = setOf("com.android.launcher3")
 
-        // Known third-party car launchers
         val KNOWN_CAR_LAUNCHERS = setOf(
-            "com.dudu.android.launcher",  // 嘟嘟桌面
+            "com.dudu.android.launcher",
             "com.dudu.android.launcher.mini",
-            "com.tencent.autolauncher",   // 腾讯车联
-            "com.mx.launcher",            // 喵驾桌面
+            "com.tencent.autolauncher",
+            "com.mx.launcher",
         )
 
-        // Accessibility alone is not a foreground source: this PR has no service dispatching events.
         fun hasAccess(context: Context): Boolean = hasUsageStatsAccess(context)
 
-        /** Usage Access is what the UsageStats poller below reads; without it the monitor only uses events. */
         private fun hasUsageStatsAccess(context: Context): Boolean = runCatching {
             when (usageStatsAppOpMode(context)) {
                 AppOpsManager.MODE_ALLOWED -> true
@@ -140,7 +122,6 @@ internal class HomeScreenMonitor(context: Context, private val onChange: (Boolea
             )
         }.getOrNull()
 
-        /** Query all launcher packages declared on the system. */
         fun queryHomePackages(context: Context): Set<String> {
             val set = (HOME_PACKAGES + KNOWN_CAR_LAUNCHERS).toMutableSet()
             defaultHome(context)?.let { set.add(it) }
@@ -158,7 +139,6 @@ internal class HomeScreenMonitor(context: Context, private val onChange: (Boolea
             return set
         }
 
-        /** The launcher Android uses as home now, unless that is the chooser or CoPlay itself. */
         fun defaultHome(context: Context): String? = runCatching {
             context.packageManager.resolveActivity(
                 Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),

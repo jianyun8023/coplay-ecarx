@@ -2,7 +2,6 @@ package run.jianyun.coplay.orchestration
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** Rust defines the opaque state token and transitions; the controller still orders platform resources. */
 internal class WirelessRunState {
     enum class Lifecycle { RUNNING, RETIRED, CLOSING, CLOSED }
     enum class Handoff { BOOTSTRAP, PENDING, BLUETOOTH_FALLBACK, TUNNEL_ACTIVE }

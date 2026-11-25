@@ -44,8 +44,6 @@ class CarPlayTransportRecoveryTest {
         set("awaitingWiredPermissions", true)
         set("wirelessEnabled", true)
         AirPlayPersistence.saveWirelessEnabled(host, true)
-        // Legacy cases below assume USB insert is allowed to take over; the default-off policy is
-        // exercised by the dedicated tests at the end of this class.
         AirPlayPersistence.saveUsbAutoTakeover(host, true)
         usb = mock(UsbDevice::class.java)
         `when`(usb.vendorId).thenReturn(1452)
@@ -54,7 +52,6 @@ class CarPlayTransportRecoveryTest {
 
     @After fun cleanup() {
         call("restoreCarBluetooth")
-        // Finish the guard's writes before Robolectric resets the shared-preferences work queue.
         val worker = ReflectionHelpers.getField<ExecutorService>(CarBluetoothProfileGuard, "worker")
         val end = worker.submit {}
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8)
@@ -240,7 +237,7 @@ class CarPlayTransportRecoveryTest {
         configureWireless()
         AirPlayPersistence.saveUsbAutoTakeover(host, false)
         CoPlayPreferences.saveDefaultConnectionMode(host, DefaultConnectionMode.LAST_USED)
-        attached() // A protected wireless preference still cancels the pending timer.
+        attached()
         assertFalse(fallbackPending())
         receive(UsbManager.ACTION_USB_DEVICE_DETACHED)
         loop.idleFor(2_000, TimeUnit.MILLISECONDS)
@@ -306,7 +303,6 @@ class CarPlayTransportRecoveryTest {
         verify(executor).execute(any(Runnable::class.java))
     }
 
-    // --- USB auto takeover policy (default off) ---
 
     private fun configureWireless() {
         AirPlayPersistence.saveWirelessEnabled(host, true)

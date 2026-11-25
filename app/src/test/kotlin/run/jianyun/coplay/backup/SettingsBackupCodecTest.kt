@@ -90,7 +90,6 @@ class SettingsBackupCodecTest {
         assertEquals(5, outcome.skipped)
         assertEquals(48, prefs("coplay_settings").getInt("display_fps", 0))
         assertFalse(prefs("coplay_settings").contains("manual_hotspot_passphrase"))
-        // Only listed settings travel: an imported file cannot add an iPhone pairing key or any unknown key.
         assertFalse(prefs("coplay_settings").contains("pairing.attacker"))
         assertFalse(prefs("coplay_settings").contains("brand_new_key"))
         assertFalse(prefs("coplay_settings").contains("native_wired_data_path"))
@@ -99,8 +98,6 @@ class SettingsBackupCodecTest {
         assertEquals(66, prefs("coplay_settings").getInt("brightness", 0))
     }
 
-    // Each of these is saved under a name the list did not have, so an export left it behind: the
-    // resolution percentage (the list had only its older key) and settings added after the list.
     @Test
     fun aFreshUnitGetsBackTheResolutionAndTheNewerSettings() {
         AirPlayPersistence.saveDisplayScalePercent(context, 85)
@@ -151,11 +148,10 @@ class SettingsBackupCodecTest {
 
     @Test
     fun anImportedPictureValueOfAnotherTypeNeverReachesTheReaderOfThatKey() {
-        // On a fresh install the key does not exist yet, so nothing tells the codec its type. The reader calls getInt.
         for (wrong in listOf("\"x\"", "1.5", "99999999999", "true")) {
             prefs("coplay_settings").edit().clear().commit()
             SettingsBackupCodec.import(context, """{"format": "coplay-settings", "version": 1, "settings": {"coplay_settings": {"brightness": $wrong}}}""".toByteArray())
-            CarPlayPicture.value(prefs("coplay_settings"), "brightness") // ClassCastException when a String, Float or Long was stored
+            CarPlayPicture.value(prefs("coplay_settings"), "brightness")
         }
     }
 
@@ -164,7 +160,7 @@ class SettingsBackupCodecTest {
         for (wrong in listOf("\"yes\"", "1", "1.5")) {
             prefs("coplay_settings").edit().clear().commit()
             SettingsBackupCodec.import(context, """{"format": "coplay-settings", "version": 1, "settings": {"coplay_settings": {"auto_enable": $wrong, "config_write": $wrong}}}""".toByteArray())
-            CarHotspotSettings.enabled(context) // ClassCastException when a String, Int or Float was stored
+            CarHotspotSettings.enabled(context)
             CarHotspotSettings.configWrite(context)
         }
     }
@@ -270,7 +266,6 @@ class SettingsBackupCodecTest {
         assertEquals(60, airplay.getInt("display_fps", 0))
         assertTrue(airplay.getBoolean("temporary_system_bars", false))
         assertEquals(true, airplay.getBoolean("hevc_enabled", false))
-        // The car's hotspot name is not part of a backup.
         assertEquals("changed", airplay.getString("manual_hotspot_ssid", ""))
         assertEquals(true, prefs("coplay_settings").getBoolean("auto_enable", false))
         assertFalse(airplay.contains("identity_private"))

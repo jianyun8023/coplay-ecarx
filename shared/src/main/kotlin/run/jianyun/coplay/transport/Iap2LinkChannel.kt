@@ -4,18 +4,6 @@ import java.io.IOException
 import java.util.ArrayDeque
 import kotlin.math.min
 
-/**
- * Blocking facade for an iAP2 link over a caller-supplied byte stream.
- *
- * [open] starts one worker.  That worker is the only code that drives [Iap2LinkEngine] or calls
- * [BlockingDuplexByteStream.send]/[BlockingDuplexByteStream.recv].  Callers may concurrently wait
- * for readiness, queue complete session-10 payloads, receive session-10 payloads, or close this
- * channel.  This class owns and closes [underlying].
- *
- * It deliberately does not parse CSM control messages, EA, media, UI, or Lockdown setup. The link
- * worker does handle the bounded request/reply flow for Now Playing artwork file transfers so those
- * replies cannot be delayed behind a blocking control-session consumer.
- */
 class Iap2LinkChannel private constructor(
     private val underlying: BlockingDuplexByteStream,
     private val linkConfig: Iap2LinkConfig,
@@ -42,7 +30,6 @@ class Iap2LinkChannel private constructor(
         isDaemon = true
     }
 
-    /** Waits until session 10 is writable; returns false on timeout or clean close, and throws on failure. */
     fun awaitReady(timeoutMillis: Long): Boolean {
         require(timeoutMillis >= 0) { "timeoutMillis must not be negative" }
         synchronized(lock) {
@@ -52,17 +39,8 @@ class Iap2LinkChannel private constructor(
         }
     }
 
-    /**
-     * The peer's negotiated maximum session-10 payload length, available after [awaitReady]
-     * returns true.  It excludes the nine-byte iAP2 header and one-byte payload checksum.
-     */
     fun peerMaxControlPayloadBytes(): Int? = synchronized(lock) { peerMaxControlPayloadBytes }
 
-    /**
-     * Copies and queues one raw session-10 payload.  Returns false after close/termination or when
-     * the bounded command queue is full.  A peer LSP length violation is discovered by the worker
-     * when it reaches the engine and terminates the channel.
-     */
     fun sendControl(bytes: ByteArray): Boolean {
         require(bytes.size <= Iap2LinkEngine.MAX_PAYLOAD_BYTES) {
             "iAP2 control payload exceeds ${Iap2LinkEngine.MAX_PAYLOAD_BYTES} bytes"
@@ -74,10 +52,6 @@ class Iap2LinkChannel private constructor(
         }
     }
 
-    /**
-     * Like [sendControl], but waits for command-queue capacity.  CSM uses this to queue every
-     * fragment of one frame without converting link backpressure into a partial CSM write.
-     */
     internal fun sendControlAwaitCapacity(bytes: ByteArray, timeoutMillis: Long): Boolean {
         require(bytes.size <= Iap2LinkEngine.MAX_PAYLOAD_BYTES) {
             "iAP2 control payload exceeds ${Iap2LinkEngine.MAX_PAYLOAD_BYTES} bytes"
@@ -94,7 +68,6 @@ class Iap2LinkChannel private constructor(
         }
     }
 
-    /** Returns the next control payload; returns null on timeout or clean close, and throws on failure. */
     fun recvControl(timeoutMillis: Long): ByteArray? {
         require(timeoutMillis >= 0) { "timeoutMillis must not be negative" }
         synchronized(lock) {
@@ -107,11 +80,6 @@ class Iap2LinkChannel private constructor(
         }
     }
 
-    /**
-     * Marks the channel closed, directly closes its owned stream to break a blocking recv, then
-     * waits a bounded time for the worker.  Stream or worker failures are rethrown, including
-     * [Error]s; they are never silently discarded.
-     */
     override fun close() {
         synchronized(lock) {
             if (!closing) {
@@ -199,13 +167,11 @@ class Iap2LinkChannel private constructor(
         if (bytes.isNotEmpty()) underlying.send(bytes)
     }
 
-    /** Returns false when a link terminal event has been observed. */
     private fun drainEvents(engine: Iap2LinkEngine): Boolean {
         while (true) {
             when (val event = engine.pollEvent() ?: return true) {
                 is Iap2LinkEngine.Event.Writable -> synchronized(lock) {
                     if (event.value) {
-                        // The engine only emits writable after validating this is positive.
                         peerMaxControlPayloadBytes = engine.peerSynchronization().maxLength - 10
                     }
                     ready = event.value && !terminated
@@ -241,7 +207,6 @@ class Iap2LinkChannel private constructor(
                         try {
                             onArtwork(completed)
                         } catch (_: Exception) {
-                            // A UI/consumer callback cannot terminate the control link.
                         }
                     }
                 }
@@ -285,7 +250,6 @@ class Iap2LinkChannel private constructor(
         lock.notifyAll()
     }
 
-    /** lock must already be held. */
     private fun throwTerminalFailureLocked() {
         terminalFailure?.let { throw it }
     }
@@ -305,11 +269,9 @@ class Iap2LinkChannel private constructor(
         }
     }
 
-    /** lock must already be held. */
     private fun hasCommandCapacityLocked(bytes: Int): Boolean =
         commands.size < MAX_PENDING_COMMANDS && bytes <= MAX_PENDING_COMMAND_BYTES - commandBytes
 
-    /** lock must already be held. */
     private fun enqueueCommandLocked(sessionId: Int, bytes: ByteArray): Boolean {
         if (!hasCommandCapacityLocked(bytes.size)) return false
         commands += Command(sessionId, bytes)
@@ -318,7 +280,6 @@ class Iap2LinkChannel private constructor(
         return true
     }
 
-    /** lock must already be held. */
     private fun waitFor(timeoutMillis: Long, readyPredicate: () -> Boolean): Boolean {
         if (readyPredicate()) return true
         if (timeoutMillis == 0L) return false
@@ -369,7 +330,6 @@ class Iap2LinkChannel private constructor(
             controlSessionVersion = 2,
         )
 
-        /** Opens and immediately starts a wired iAP2 link, taking ownership of the supplied stream. */
         fun open(
             underlying: BlockingDuplexByteStream,
             onArtwork: (Iap2ArtworkTransfer) -> Unit = {},
@@ -377,10 +337,6 @@ class Iap2LinkChannel private constructor(
             Iap2LinkChannel(underlying, WIRED_LINK_CONFIG, initiateNegotiation = true, onArtwork)
                 .also { it.worker.start() }
 
-        /**
-         * Opens a wireless RFCOMM link. LIVI sends the iAP2 marker but lets the phone initiate
-         * synchronization, and keeps acknowledgements enabled for Bluetooth.
-         */
         fun openWireless(
             underlying: BlockingDuplexByteStream,
             onArtwork: (Iap2ArtworkTransfer) -> Unit = {},
@@ -388,10 +344,6 @@ class Iap2LinkChannel private constructor(
             Iap2LinkChannel(underlying, WIRELESS_LINK_CONFIG, initiateNegotiation = false, onArtwork)
                 .also { it.worker.start() }
 
-        /**
-         * Opens the iAP2 link carried by an AirPlay type-130 tunnel. The accessory initiates
-         * synchronization and zero-acknowledgement mode matches the Wi-Fi transport.
-         */
         fun openTunnel(
             underlying: BlockingDuplexByteStream,
             onArtwork: (Iap2ArtworkTransfer) -> Unit = {},

@@ -6,11 +6,6 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.activity.result.contract.ActivityResultContracts
 
-/**
- * Prefer file locations; older head units may only provide a content picker. Head units without a
- * system document picker may still have an app that answers every intent, so there the content
- * picker goes first.
- */
 internal fun launchCarButtonImagePicker(
     openDocument: () -> Unit,
     getContent: () -> Unit,
@@ -26,7 +21,6 @@ internal fun launchCarButtonImagePicker(
     }
 }
 
-/** False only when apps answer the image document intent and none of them is part of the system image. */
 internal fun Context.documentPickerIsSystem(): Boolean {
     val handlers = packageManager.queryIntentActivities(
         ActivityResultContracts.OpenDocument().createIntent(this, arrayOf("image/*")),

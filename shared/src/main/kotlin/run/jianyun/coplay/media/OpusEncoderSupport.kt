@@ -2,12 +2,6 @@ package run.jianyun.coplay.media
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/**
- * Whether this head unit can encode Opus for the CarPlay microphone uplink.
- *
- * Probe the bundled encoder used by the native capture pipeline before advertising Opus,
- * without opening the microphone or changing the audio mode.
- */
 object OpusEncoderSupport {
     fun isAvailable(): Boolean {
         NativeMedia.requireAvailable()

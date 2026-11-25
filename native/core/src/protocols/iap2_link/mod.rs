@@ -1,5 +1,3 @@
-//! iAP2 link state, framing, bounded queues and retransmission timers. The host owns stream I/O.
-
 use std::collections::VecDeque;
 
 const MAX_FRAME: usize = 65535;
@@ -169,7 +167,6 @@ pub struct Engine {
     output: Vec<u8>,
     receive: VecDeque<u8>,
     awaiting_payload: Option<FrameHeader>,
-    // Marker, synchronization, delayed acknowledgement, retransmission; priority is contractual.
     deadlines: [Option<i64>; 4],
 }
 
@@ -755,7 +752,6 @@ mod tests {
         let mut engine = Engine::new(config());
         engine.start(true, 0);
         engine.output.clear();
-        // Independent peer: window 8, max frame 4096, retransmit 2000 ms, delayed ACK 500 ms.
         let peer = [1, 8, 16, 0, 7, 208, 1, 244, 4, 3, 10, 0, 2, 12, 1, 2];
         engine.feed(&wire(SYN | ACK, sequence, 99, 0, &peer), 1);
         assert_eq!(engine.state, State::Normal);

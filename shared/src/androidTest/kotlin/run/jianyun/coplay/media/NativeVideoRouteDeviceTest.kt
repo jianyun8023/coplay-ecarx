@@ -27,11 +27,9 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class NativeVideoRouteDeviceTest {
     @Test fun encryptedScreenStreamHardwareDecodesToSurfaceWithoutPacketCallbacks() {
-        // API 28 emulator CCodec stalls with both direct and Kotlin forwarding; hardware smoke needs hardware.
         assumeTrue("AVC hardware decoder required", MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any {
             !it.isEncoder && "video/avc" in it.supportedTypes && !isSoftwareDecoderName(it.name)
         })
-        // The same generated 320x240 baseline frame as NativeVideoStartupDeviceTest; exactly one IDR.
         val nals = listOf("6742c00dda0507ec0440000003004000000f23c50aa8", "68ce0fc8",
             "6588843a2628000902c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9d75d75d75d75d75d75d75d75d75d75d75d75d75d" +
                 "75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d" +
@@ -147,12 +145,11 @@ class NativeVideoRouteDeviceTest {
             awaitFrames(mirror, 1)
             val stats = LongArray(14)
             NativeMedia.pipeTakeStats(first, stats, IntArray(1024))
-            assertEquals(1L, stats[4]) // received frames
-            assertEquals(6L, stats[5]) // received bytes
-            assertEquals(1L, stats[9]) // touch-to-frame samples
-            assertTrue(stats[10] >= 1_000_000) // touch-to-frame total ns
+            assertEquals(1L, stats[4])
+            assertEquals(6L, stats[5])
+            assertEquals(1L, stats[9])
+            assertTrue(stats[10] >= 1_000_000)
 
-            // The route's Arc keeps memory valid, but the destroyed target must release new packets.
             NativeMedia.pipeDestroy(first)
             first = 0
             send(1)
@@ -225,7 +222,6 @@ class NativeVideoRouteDeviceTest {
                         assertTrue(received.await(5, TimeUnit.SECONDS))
                         assertArrayEquals(byteArrayOf(0, 0, 0, 1, 0x65, 1), plaintext)
                         assertTrue(flags and MediaPacket.FLAG_RANDOM_ACCESS_H264 != 0)
-                        // A failed authentication ends the stream instead of delivering corrupt input.
                         sender.getOutputStream().apply { write(header); write(ByteArray(frame.size + 16)); flush() }
                         assertTrue(ended.await(5, TimeUnit.SECONDS))
                     } finally { NativeMedia.stop(handle) }

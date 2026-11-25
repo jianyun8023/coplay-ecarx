@@ -11,7 +11,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import androidx.test.runner.AndroidJUnit4
 
-/** Exercises the actual native receiver through Android-owned socket descriptors. */
 @RunWith(AndroidJUnit4::class)
 class ScreenStreamPeerTest {
     @org.junit.Before fun needsIpv6Loopback() {

@@ -64,7 +64,6 @@ class BplistCodecContractTest {
     }
 
     @Test fun textUsesTheHostCharsetOracleForMalformedUtf16() {
-        // The desktop JDK may consume malformed high-surrogate + ASCII differently from Android.
         for (value in listOf("", "a\u0000b", "Bülli😀", "\ufeffA", "\ud800", "\udc00", "\ud800A", "\ud800\ud801")) {
             val encoded = BplistCodec.encode(value)
             val charset = if (value.all { it.code <= 127 }) Charsets.US_ASCII else Charsets.UTF_16BE
@@ -121,7 +120,6 @@ class BplistCodecContractTest {
     }
 
     @Test fun fixedReferenceWireVectorKeepsTheExistingOrderAndByteLayout() {
-        // LIVI fixture, pinned at 6ac88bab7351a39b0cffac20c5dcf92ca848319b; no runtime import.
         val root = linkedMapOf(
             "type" to "hidSendReport", "uuid" to "2a2a2a2a", "hidReport" to byteArrayOf(0, 1, 2, 3),
             "n0" to 0, "n255" to 255, "n256" to 256, "n65536" to 65536, "big" to (1L shl 40),

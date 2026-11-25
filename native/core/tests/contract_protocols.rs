@@ -255,7 +255,6 @@ mod protocols {
         #[test]
         fn short_headers_are_rejected_and_uncommitted_allocations_do_not_share_a_slot() {
             let mut receiver = Receiver::new(100);
-            // Truncated header: the length argument alone does not bound header indices.
             let short = receiver.accept(&[7, 4], 12);
             assert_eq!(short.replies, [[7, 2]]);
             assert!(short.allocate.is_none());
@@ -266,7 +265,6 @@ mod protocols {
             let second = receiver.accept(&setup8, 12).allocate.unwrap();
             assert_ne!(first.slot(), second.slot());
 
-            // `clear` invalidates the earlier view; a late commit must not resurrect it.
             receiver.clear();
             receiver.allocated(second);
             assert!(receiver.snapshot().pending.is_empty());
@@ -288,8 +286,8 @@ mod protocols {
             let slot = stale.slot();
             receiver.clear();
             let fresh = receiver.accept(&setup(8, 4), 12).allocate.unwrap();
-            assert_eq!(fresh.slot(), slot); // the slot number is reused
-            receiver.allocated(stale); // stale identity: ignored
+            assert_eq!(fresh.slot(), slot);
+            receiver.allocated(stale);
             assert!(receiver.snapshot().pending.is_empty());
             receiver.allocated(fresh);
             assert_eq!(receiver.snapshot().pending.len(), 1);
@@ -314,7 +312,7 @@ mod protocols {
             let allocation = receiver.accept(&setup(11, 4), 12).allocate.unwrap();
             let slot = allocation.slot();
             assert_eq!(receiver.accept(&[11, 2], 2).retired, [slot]);
-            receiver.allocated(allocation); // cancelled: must not resurrect
+            receiver.allocated(allocation);
             assert!(receiver.snapshot().pending.is_empty());
         }
 
@@ -366,7 +364,7 @@ mod protocols {
             receiver.allocated(allocation);
             let replacement = receiver.accept(&setup, 12);
             assert_eq!(replacement.retired, [0]);
-            assert!(replacement.allocate.is_some()); // uncommitted: must not resurrect the old ID
+            assert!(replacement.allocate.is_some());
             assert!(receiver.snapshot().pending.is_empty());
             receiver.clear();
             assert_eq!(receiver.snapshot().maximum, 100);
@@ -963,7 +961,6 @@ mod protocols {
             );
             assert_eq!(sap.challenge(Challenge::MfiSha1).len(), 20);
             assert_eq!(sap.challenge(Challenge::MfiSha256).len(), 32);
-            // Certificate bytes are supplied after signing, matching platform callback order.
             let signature = sap.encrypt(b"signed challenge".to_vec());
             let mfi = sap.response(
                 Certificates::Mfi {
@@ -1041,7 +1038,6 @@ mod protocols {
             assert_eq!(enrollment.controller_id, fixture["controller_id"]);
             assert_eq!(enrollment.controller_key, fixture["controller_public"]);
             assert!(!owner.complete());
-            // A reentrant M1 may replace the challenge while this request is being saved.
             assert!(matches!(
                 owner.handle(
                     &|buffer| {

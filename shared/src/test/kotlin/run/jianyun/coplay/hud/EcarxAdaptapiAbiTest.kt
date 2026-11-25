@@ -9,17 +9,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-/**
- * Checks the names and signatures the reflective adapters call against a real AdaptAPI JAR.
- *
- * The test fixtures under `com.ecarx` are written by us, so they cannot catch a misspelled method
- * or a wrong parameter type. The vendor JAR is not redistributed; pass its path with
- * `-PecarxAdaptapiJar=<path>` or `ECARX_ADAPTAPI_JAR`. Without it, this test is skipped.
- */
 class EcarxAdaptapiAbiTest {
     private val jar = System.getProperty("ecarx.adaptapi.jar").orEmpty()
 
-    /** Loads `com.ecarx.*` from the JAR first, so the same-named test fixtures do not shadow it. */
     private class VendorFirst(jar: File, parent: ClassLoader) : URLClassLoader(arrayOf(jar.toURI().toURL()), parent) {
         override fun loadClass(name: String, resolve: Boolean): Class<*> = synchronized(this) {
             if (!name.startsWith("com.ecarx.")) return super.loadClass(name, resolve)
@@ -55,7 +47,6 @@ class EcarxAdaptapiAbiTest {
                     missing += "${owner.name}.$name(${params.joinToString { it.simpleName }})"
                 }
             }
-            // EcarxDimApi
             expect(dim, "create", Context::class.java)
             expect(dim, "getNaviInteraction")
             expect(dim, "getShowPresentationOption")
@@ -76,18 +67,15 @@ class EcarxAdaptapiAbiTest {
             expect(navi, "notifyTurnByTurnStarted")
             expect(navi, "notifyTurnByTurnStopped")
             expect(navi, "notifyNavigationStatus", int)
-            // EcarxSwKeyIntercept
             expect(input, "create", Context::class.java)
             expect(input, "requestKeysInterception", IntArray::class.java, keyCallback)
             expect(input, "abandonKeysInterception", keyCallback)
-            // EcarxVehicleDayNight
             expect(device, "create", Context::class.java)
             expect(device, "getDayNightMode")
             expect(dayNight, "getDayNight")
             expect(dayNight, "getDayNightMode")
             expect(dayNight, "registerDayNightModeCallBack", dayNightCallback)
             expect(dayNight, "unregisterDayNigntModeCallBack", dayNightCallback)
-            // EcarxVehicleSpeedSource (PASCD wheel speed + selected gear)
             val car = type(EcarxCapabilities.CAR)
             val iCar = type("com.ecarx.xui.adaptapi.car.ICar")
             val sensor = type("com.ecarx.xui.adaptapi.car.sensor.ISensor")
@@ -111,13 +99,11 @@ class EcarxAdaptapiAbiTest {
             for (status in listOf("active", "notactive", "notavailable", "error")) {
                 if (runCatching { functionStatus.getField(status) }.isFailure) missing += "FunctionStatus.$status"
             }
-            // AudioDiagnosticSnapshot
             expect(audio, "create", Context::class.java)
             expect(audio, "getAudioState")
             expect(type("com.ecarx.xui.adaptapi.audio.audiofx.IAudioState"), "getSoundStageOptimizedSeat")
             assertEquals("methods missing from the vendor JAR", emptyList<String>(), missing)
 
-            // The data proxies name every getter on purpose; anything else gets an empty value.
             fun getters(name: String) = type(name).methods.map { it.name }.toSortedSet()
             assertEquals(
                 sortedSetOf(

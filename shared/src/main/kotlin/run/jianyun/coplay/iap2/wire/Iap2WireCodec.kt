@@ -2,7 +2,6 @@ package run.jianyun.coplay.iap2.wire
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** Rust owns scalar and list layout; Android retains its established UTF-8 replacement behavior. */
 object Iap2WireCodec {
     fun void(): ByteArray = ByteArray(0)
     fun u8(value: Int): ByteArray = NativeIap2Wire.encodeScalar(NativeIap2Wire.U8, value.toLong())

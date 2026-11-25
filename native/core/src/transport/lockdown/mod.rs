@@ -1,10 +1,6 @@
-//! Lockdown protocol owner. TLS, certificate material and actual stream effects stay on Android.
-//! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b iap2-wired/carkit.rs:
-//! that implementation delegates XML/session/pairing to idevice and Tokio; none is copied here.
 pub mod flow;
 pub mod xml;
 
-/// UTF-16 protocol text, preserving the platform's existing string conversion.
 pub type Text = Vec<u16>;
 pub fn text(s: &str) -> Text {
     s.encode_utf16().collect()

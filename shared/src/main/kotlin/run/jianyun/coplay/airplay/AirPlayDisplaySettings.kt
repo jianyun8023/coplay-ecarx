@@ -5,7 +5,6 @@ data class AirPlayPhysicalSizeMm(
     val heightMm: Int,
 )
 
-/** User-adjustable display values with the same stepped ranges used by the settings UI. */
 object AirPlayDisplaySettings {
     const val MIN_FPS = 30
     const val MAX_FPS = 60
@@ -14,8 +13,6 @@ object AirPlayDisplaySettings {
 
     const val MIN_WIDTH_PHYSICAL_MM = 100
     const val MAX_WIDTH_PHYSICAL_MM = 400
-    // Fine steps: iOS changes its layout at a few physical sizes, and 50 mm could jump past them (#489).
-    // 5 mm keeps every earlier 25 mm value on the grid (#913).
     const val WIDTH_PHYSICAL_MM_STEP = 5
     const val DEFAULT_WIDTH_PHYSICAL_MM = 200
     const val MIN_REPORTED_PHYSICAL_MM = 1
@@ -35,7 +32,6 @@ object AirPlayDisplaySettings {
     fun sanitizeReportedPhysicalMm(value: Int): Int =
         value.coerceIn(MIN_REPORTED_PHYSICAL_MM, MAX_REPORTED_PHYSICAL_MM)
 
-    /** Reports the calibrated width and derives height from the current canvas aspect. */
     fun resolvePhysicalSizeMm(
         currentWidthPixels: Int,
         currentHeightPixels: Int,

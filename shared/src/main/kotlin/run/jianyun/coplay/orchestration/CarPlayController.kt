@@ -113,7 +113,6 @@ internal fun isWirelessHandoffInProgress(
     sessionActive: Boolean,
 ): Boolean = ControllerLifecycleCore.handoff(handoffRequested, tunnelActive, sessionActive)
 
-/** An expected CSM EOF after an authenticated Wi-Fi tunnel is not a failed bootstrap. */
 internal fun isExpectedHandoffControlClose(
     stage: WirelessBootstrapRecovery.Stage,
     error: Throwable,
@@ -124,13 +123,6 @@ internal fun isExpectedHandoffControlClose(
         (if (error is IOException) 4 else 0) or (if (error is java.io.InterruptedIOException) 8 else 0) or
         (if (error is ConnectionFailureException) 16 else 0) or (if (error is WirelessStartupException) 32 else 0))
 
-/**
- * Wires the complete wired or wireless CarPlay path: MFi coprocessor discovery, iPhone bring-up,
- * iAP2 control, transport setup, and the AirPlay media/input sessions.
- *
- * All blocking USB/I2C work runs on one worker executor. Status callbacks are delivered on the
- * main thread. This class is the integration seam only and is not evidence of hardware operation.
- */
 class CarPlayController(
     context: Context,
     private val config: CarPlayRuntimeConfig,
@@ -155,7 +147,6 @@ class CarPlayController(
         require(!config.locationReportingEnabled || locationProvider != null) {
             "A location provider is required when location reporting is enabled"
         }
-        // Load the required core before registering any platform observers/resources.
         lifecycle = ControllerLifecycleCore(config.transport == CarPlayTransport.WIRELESS, config.locationReportingEnabled)
         WifiScanPause.restoreIfNeeded(context.applicationContext)
         NavigationOutputs.start(context.applicationContext)
@@ -212,24 +203,18 @@ class CarPlayController(
     fun nowPlayingSnapshot(): run.jianyun.coplay.media.CarPlayNowPlaying =
         synchronized(playbackStatus) { playbackStatus.nowPlaying }
 
-    /** One bounded payload, never a nearest-cover guess when a reference is absent. */
     fun matchingArtworkSnapshot(id: Int?): run.jianyun.coplay.transport.Iap2ArtworkTransfer? =
         synchronized(albumReplayLock) { initialArtworkReplay?.takeIf { id != null && it.id == id } }
 
-    /** Told when the iPhone starts or stops playing media; may run on any thread. */
     @Volatile var playbackListener: ((Boolean) -> Unit)? = null
 
-    /** Told when retained iPhone now-playing metadata changes; may run on any thread. */
     @Volatile var nowPlayingListener: ((run.jianyun.coplay.media.CarPlayNowPlaying) -> Unit)? = null
 
-    /** Told when an iAP2 Now Playing artwork transfer completes; may run on the link worker. */
     @Volatile var artworkListener: ((Int, ByteArray) -> Unit)? = null
 
-    /** Video in car; set before [start] to offer it to the iPhone (with AirPlayConfig.videoInCar). */
     @Volatile var videoListener: CarPlayVideoListener? = null
     @Volatile private var videoGate: VideoInCarGate? = null
 
-    /** Answers the iPhone on a video in car remote control session; a network write, any thread. */
     fun sendVideoMessage(streamId: Long, message: Map<String, Any?>): Boolean =
         activeSession?.sendRemoteControlMessage(streamId, message) ?: false
 
@@ -267,7 +252,6 @@ class CarPlayController(
         Thread(task, "coplay-first-tcp-timeout").apply { isDaemon = true }
     }.apply { removeOnCancelPolicy = true }
     @Volatile private var vpnService: CarPlayVpnService? = null
-    /** The next wireless run follows the car turning its hotspot off and may wait for its radios to return. */
     private val wirelessGeneration: Int get() = lifecycle.wirelessGeneration
 
     private var permissionCloseable: Closeable? = null
@@ -293,13 +277,11 @@ class CarPlayController(
     private data class SessionCornerMask(val session: AirPlaySession, val png: ByteArray, val width: Int)
     @Volatile private var currentCornerMask: SessionCornerMask? = null
 
-    /** The live session for a host adopting the running cluster stream. */
     fun activeAirPlaySession(): AirPlaySession? = activeSession?.takeIf { !closed && !it.isClosed }
 
     @Volatile private var clusterOutputStateListener: (() -> Unit)? = null
     private var clusterRenderedSession: AirPlaySession? = null
 
-    /** Session-owned output must receive events even while no Activity is attached. */
     fun setClusterOutputStateListener(listener: (() -> Unit)?) {
         clusterOutputStateListener = listener
         listener?.invoke()
@@ -309,7 +291,6 @@ class CarPlayController(
         if (clusterOutputStateListener === expected) clusterOutputStateListener = null
     }
 
-    /** The video session can outlive its Activity; the new host must be able to replay the mask. */
     fun activeIphoneCornerMask(): Triple<AirPlaySession, ByteArray, Int>? {
         val current = currentCornerMask ?: return null
         if (closed || activeSession !== current.session || current.session.isClosed) return null
@@ -319,7 +300,6 @@ class CarPlayController(
     private val commandLogLimiter = AirPlayCommandLogLimiter()
 
     private val sessionListener = object : AirPlaySessionListener {
-        // Trace lines reach logcat and the UI; build them only for `setprop log.tag.CoPlayTrace VERBOSE` or a UI that wants them.
         override val debugLogsEnabled: Boolean get() = uiListener?.debugLogsEnabled == true
         override val wantsTrace: Boolean
             get() = uiListener?.wantsTrace == true || Log.isLoggable(TRACE_LOG_TAG, Log.VERBOSE)
@@ -347,9 +327,6 @@ class CarPlayController(
             if (closed || session.isClosed) return
             lifecycle.sessionActive(true)
             wiredStartWatchdog?.sessionActive()
-            // Mark the wired enumeration only once a session actually became active. A failed
-            // attempt before AirPlay should not make the retry request another USB transition:
-            // on some iPhones that transition is unanswered and the device disappears until replug.
             if (config.transport == CarPlayTransport.WIRED) {
                 wiredDeviceName?.let(WiredSessionMemory::started)
             }
@@ -359,7 +336,6 @@ class CarPlayController(
             if (replacement) {
                 NavigationOutputs.start(appContext)
                 run.jianyun.coplay.glance.CarPlayGlance.setConnected(true)
-                // The gear may have changed since /info.
                 if (videoListener != null) {
                     val delivery = session.setVideoPlaybackAllowed(VideoInCar.allowed)
                     debugLog("video in car session allowed=${VideoInCar.allowed} delivery=$delivery")
@@ -416,8 +392,6 @@ class CarPlayController(
             uiListener?.onDeviceInfo(session, info)
         }
 
-        // The user tapped the car icon in CarPlay: show the head unit's own menu, like its Home button.
-        // The session keeps running in the background, so returning to CoPlay resumes CarPlay.
         override fun onHostUiRequested(session: AirPlaySession) {
             debugLog("CarPlay requested the car UI; opening the head-unit home screen")
             runCatching {
@@ -439,8 +413,6 @@ class CarPlayController(
         }
 
         override fun onCommand(session: AirPlaySession, type: String, params: Map<String, Any?>) {
-            // Never drop a command: suppress only repetitive diagnostic formatting.
-            // Detailed parameters are available with the explicit trace switch.
             if (CoPlayTrace.enabled) {
                 val rendered = StringBuilder()
                 for ((key, value) in params) {
@@ -456,14 +428,10 @@ class CarPlayController(
                     debugLog("AirPlay command type=" + type + " keys=" + params.keys.sorted())
                 }
             }
-            // duckAudio/unduckAudio already drove the media duck fact through the session's
-            // control-command plan (AirPlaySession reads Rust's interpretation once); this
-            // listener only forwards the raw command to the host UI.
             uiListener?.onCommand(session, type, params)
         }
 
         override fun onDebugLog(message: String) {
-            // AirPlaySession already wrote this line to logcat.
             try {
                 uiListener?.onDebugLog(message)
             } catch (error: Exception) {
@@ -485,16 +453,8 @@ class CarPlayController(
 
     fun isClosed(): Boolean = closed
 
-    /**
-     * True once the current wireless attempt has handed the iPhone a CarPlayStartSession over
-     * Bluetooth. From then on the iPhone is joining this listener; tearing it down leaves the
-     * phone waiting on an endpoint that no longer exists (07:04 car test: no AirPlay TCP for the
-     * next four attempts until the head unit restarted). False again once that attempt has failed,
-     * for example on the first-TCP timeout: a failed attempt has nothing left to keep.
-     */
     fun startSessionDispatched(): Boolean = wirelessRun?.startSessionDispatched() == true
 
-    /** Nonblocking identity for wheel controls: only an unclosed phone with an accepted primary stream. */
     fun activeAirPlaySessionToken(): Any? {
         if (closed) return null
         val session = activeSession ?: return null
@@ -536,17 +496,13 @@ class CarPlayController(
         startMfi()
     }
 
-    /** Reopens the CH341/MFi path without restarting the app. */
     fun reconnectMfi() = synchronized(lifecycleLock) {
         if (closed) return
-        // MFi discovery replaces the whole stack. Retire the live wireless run now so its callbacks
-        // and status posts stop with the session; startWireless releases its resources afterwards.
         synchronized(wirelessResourceLock) { wirelessRun?.retire() }
         closeMfiSession()
         startMfi()
     }
 
-    /** Re-runs iPhone discovery/bring-up using the already-open MFi session. */
     fun reconnectIphone() = synchronized(lifecycleLock) {
         if (closed) return
         if (mfiSession == null) {
@@ -558,17 +514,12 @@ class CarPlayController(
         }
     }
 
-    /** A queued move that a newer move of the same fingers may still overwrite. */
     private class PendingMove(val session: AirPlaySession, var contacts: List<AirPlayContact>)
 
     private val touchLock = Any()
     private var lastTouch: List<AirPlayContact>? = null
     private var pendingMove: PendingMove? = null
 
-    /**
-     * A move keeps the same fingers down. Behind a slow write it replaces the move still waiting in
-     * the queue, so only the newest position is sent. Presses and releases are never merged.
-     */
     fun sendTouch(contacts: List<AirPlayContact>): Boolean {
         if (closed) return false
         val session = activeSession ?: return false
@@ -594,7 +545,6 @@ class CarPlayController(
                         }
                         session.sendTouch(latest)
                     }
-                    // Set only after execute() accepted the task, and still under touchLock, which the task needs to start.
                     pendingMove = move
                 }
             }
@@ -604,7 +554,6 @@ class CarPlayController(
         }
     }
 
-    /** Moves CarPlay on the main screen to its declared view area [index], for example another dock edge. */
     fun showViewArea(index: Int): Boolean {
         if (closed) return false
         val session = activeSession ?: return false
@@ -621,7 +570,6 @@ class CarPlayController(
         }
     }
 
-    /** Sends a CarPlay knob/touchpad movement or button state through the AirPlay HID channel. */
     fun sendKnob(state: AirPlayKnobState, momentary: Boolean = true): Boolean {
         if (closed) return false
         val session = activeSession ?: return false
@@ -640,25 +588,20 @@ class CarPlayController(
     }
 
     /** Sends one CarPlay media-button press (an [run.jianyun.coplay.airplay.AirPlayHid] media index). */
-    /** The host reports its physical cluster surface independently of the centre-map pause policy. */
     fun setDashboardMapOutputVisible(visible: Boolean) {
         dashboard.setPhysicalVisible(visible, closed)
     }
 
-    /** Release the phone's secondary navigation view when the physical cluster is hidden. */
     fun setClusterOutputVisible(visible: Boolean) {
         val session = activeAirPlaySession() ?: return
         try {
             touchExecutor.execute { if (!closed && activeSession === session && !session.isClosed) applyClusterUi(visible) }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
-            // Closing the controller also closes the phone session.
         }
     }
 
-    /** Immutable stream geometry retained when a new host adopts this background controller. */
     fun configuredClusterSize(): Pair<Int, Int>? = airPlayConfig.cluster?.let { it.widthPixels to it.heightPixels }
 
-    /** A visible physical map and its session/stream generation; null for a paused/virtual/turn-card route. */
     fun dashboardMapRoute(): Any? {
         val session = activeSession ?: return null
         val content = session.clusterContentRoute() ?: return null
@@ -667,10 +610,8 @@ class CarPlayController(
         return Triple(session, stream, epoch to content.third)
     }
 
-    /** Whether the wheel can currently control the visible dashboard map. */
     fun dashboardMapStreaming(): Boolean = dashboardMapRoute() != null
 
-    /** One zoom step for the dashboard map, as the car's own zoom controls send it. */
     fun zoomDashboardMap(zoomIn: Boolean): Boolean {
         val route = dashboardMapRoute() ?: return false
         val session = activeSession ?: return false
@@ -684,7 +625,6 @@ class CarPlayController(
         }
     }
 
-    /** Queues navigation arbitration on the command worker; route metadata confirms completion. */
     fun requestNavigationExit(requestId: Long? = null): Boolean {
         val session = activeAirPlaySession() ?: run {
             if (requestId != null) NavigationOutputs.diagnostic("exit claim written=false reason=no-session", requestId)
@@ -702,7 +642,6 @@ class CarPlayController(
         }
     }
 
-    /** Opens Siri on the iPhone, as the car's voice button does in CarPlay. */
     fun requestSiri(): Boolean {
         if (closed) return false
         val session = activeSession ?: return false
@@ -714,13 +653,10 @@ class CarPlayController(
         }
     }
 
-    /** Answers the ringing call on the iPhone (telephony Hook Switch), as the wheel's call button does. */
     fun answerCall(): Boolean = sendTelephony(TELEPHONY_HOOK_SWITCH)
 
-    /** Ends the current call or declines the ringing one (telephony Drop). */
     fun endCall(): Boolean = sendTelephony(TELEPHONY_DROP)
 
-    /** Sends an arbitrary telephony HID report index (Hook Switch=1, Drop=3, etc.). */
     fun sendTelephonyPress(index: Int): Boolean = sendTelephony(index)
 
     private fun sendTelephony(index: Int): Boolean {
@@ -753,11 +689,9 @@ class CarPlayController(
     override fun close() {
         val wired = synchronized(wirelessResourceLock) {
             if (!lifecycle.beginClose()) return
-            // Order cancellation with address-preference commits and generation replacement.
             wirelessRun?.retire()
             lifecycle.invalidateWireless()
             dashboard.close()
-            // The executor revokes its published identities and hands off one release right.
             wiredExecutor?.handoff().also { wiredExecutor = null }
         }
         clusterRenderedSession = null
@@ -812,11 +746,6 @@ class CarPlayController(
         }
     }
 
-    /**
-     * Switches what the dashboard shows to another of the iPhone's cluster contents without reconnecting;
-     * a paused map stays paused and comes back with the new content. Completion reports delivery
-     * or a retained paused selection; the settings UI can reconnect when delivery fails.
-     */
     fun showDashboardContent(url: String, onComplete: (Boolean) -> Unit) {
         val session = activeSession
         val stream = session?.clusterStream ?: 0
@@ -830,10 +759,8 @@ class CarPlayController(
                     if (closed || activeSession !== session || session.clusterStream != stream) {
                         return@synchronized false
                     }
-                    // A cluster stream CoPlay has not paused yet starts with the map drawn.
                     val plan = dashboard.selectionPlan(session, stream)
                     val delivered = session.setClusterUrl(url, send = plan.send)
-                    // The wheel zoom follows what the dashboard shows now, so zoom mode starts over.
                     val sent = dashboard.commitSelection(url, delivered,
                         !closed && activeSession === session && session.clusterStream == stream)
                     debugLog("Dashboard content: $url sent=$sent")
@@ -846,7 +773,6 @@ class CarPlayController(
         }
     }
 
-    /** A new phone inherits the last accepted selection; all command work stays off its listener. */
     private fun restoreDashboardContent(session: AirPlaySession) {
         try {
             touchExecutor.execute {
@@ -860,11 +786,9 @@ class CarPlayController(
                 }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
-            // Closing the controller also discards the pending restore.
         }
     }
 
-    // Each new cluster stream starts with the map drawn (its initialURL); send only real changes.
     private fun applyClusterUi(shown: Boolean) = synchronized(clusterUiLock) {
         val session = activeSession ?: return@synchronized
         val stream = session.clusterStream.takeIf { it > 0 } ?: return@synchronized
@@ -876,7 +800,6 @@ class CarPlayController(
         }
     }
 
-    /** Waits for USB, iAP2, MFi and VPN teardown; intended for a non-main lifecycle thread. */
     fun awaitClosed(timeoutMillis: Long): Boolean {
         require(timeoutMillis >= 0) { "timeoutMillis must not be negative" }
         return try {
@@ -887,7 +810,6 @@ class CarPlayController(
         }
     }
 
-    // HUD (SOME/IP) and cluster (AMap broadcast) keep separate state so one failing cannot stall the other.
     private fun onRouteFrame(frame: run.jianyun.coplay.iap2.wire.Iap2Frame, source: String) {
         val receivedNs = System.nanoTime()
         NavigationOutputs.onFrame(frame, source)
@@ -897,9 +819,6 @@ class CarPlayController(
             playbackStatus.acceptUpdate(frame)?.let { update ->
                 val elapsed = update.elapsedMillis
                 val before = previous.elapsedMillis
-                // Some music apps put the current lyric line in the title, which changes every few
-                // seconds while the same track plays on (v129: 243 of 451 lines). A new item shows in
-                // the other fields or as a restart; a few hundred ms of elapsed jitter is not one.
                 val itemChanged = update.sourceApp != previous.sourceApp || update.album != previous.album ||
                     update.artist != previous.artist || update.durationMillis != previous.durationMillis
                 val restarted = elapsed != null &&
@@ -919,7 +838,6 @@ class CarPlayController(
 
     enum class InitialAlbumRefreshResult { SENT, FAILED, CLOSED, INACTIVE_SESSION, CANCELLED, CHANNEL_UNAVAILABLE }
 
-    /** Existing metadata channel and worker; the caller owns the single-send budget. */
     fun refreshInitialNowPlaying(
         stillNeeded: () -> Boolean,
         beforeSend: () -> Boolean = { true },
@@ -931,7 +849,6 @@ class CarPlayController(
                 if (closed) { result = InitialAlbumRefreshResult.CLOSED; return@run }
                 if (activeSession == null) { result = InitialAlbumRefreshResult.INACTIVE_SESSION; return@run }
                 if (!stillNeeded()) return@run
-                // The RFCOMM bootstrap is not the runtime metadata channel after wireless handoff.
                 val channel = if (config.transport == CarPlayTransport.WIRELESS) wirelessRun?.runtimeChannel() else csm
                 if (channel == null) {
                     result = InitialAlbumRefreshResult.CHANNEL_UNAVAILABLE
@@ -940,7 +857,6 @@ class CarPlayController(
                 }
                 if (closed) { result = InitialAlbumRefreshResult.CLOSED; return@run }
                 if (!stillNeeded() || !beforeSend()) return@run
-                // Claim only at the send boundary; preflight skips leave the budget intact.
                 result = InitialAlbumRefreshResult.FAILED
                 channel.send(run.jianyun.coplay.iap2.message.Iap2ControlMessages.startNowPlayingUpdates(), 250)
                 result = InitialAlbumRefreshResult.SENT
@@ -1010,7 +926,6 @@ class CarPlayController(
                 onStatus(CarPlayStatus.MfiReady)
                 startPhone()
             } catch (error: Throwable) {
-                // A broken local identity must fail closed rather than silently use the helper.
                 fail(error)
             }
         }
@@ -1052,9 +967,6 @@ class CarPlayController(
         }
     }
 
-    // "MFi coprocessor not present" said only that no configured CH341 was listed. What Android does list shows
-    // whether the adapter left the bus or came back under another identity after a session (#792). Each poll
-    // reports only a change.
     private fun reportCh341Missing(host: Ch341UsbHost) {
         val listed = runCatching { host.listedDevices().joinToString(", ") }.getOrElse { "unavailable" }
         if (listed == lastCh341Listing) return
@@ -1106,7 +1018,6 @@ class CarPlayController(
         if (closed || phase != Phase.MFI) return
         when (result) {
             is Ch341UsbHost.PermissionResult.Granted -> {
-                // The system broadcast and CarUsbHandler's direct grant can both observe success.
                 if (!lifecycle.claimPermission()) return
                 lifecycle.invalidatePermission()
                 openCh341(result.device)
@@ -1118,7 +1029,6 @@ class CarPlayController(
         }
     }
 
-    /** Some car systems grant USB access through CarUsbHandler without delivering a broadcast. */
     private fun pollCh341Permission(device: UsbDevice) {
         val generation = lifecycle.invalidatePermission()
         val deadlineNanos = ControllerLifecycleCore.permissionDeadline(System.nanoTime())
@@ -1322,8 +1232,6 @@ class CarPlayController(
     private fun startWireless(expectedGeneration: Int? = null) {
         val (previous, run) = synchronized(wirelessResourceLock) {
             if (!lifecycle.canStartWireless(expectedGeneration, wirelessRun?.hasFailed() == true)) return
-            // Retire a live predecessor here so its callbacks stop at once, but release its hotspot,
-            // sockets and listener off the lock: a slow SoftAP stop must not stall status posts.
             val previous = wirelessRun?.also { it.retire() }
             val run = WirelessRun(lifecycle.beginWireless()).also {
                 it.predecessor = previous
@@ -1332,7 +1240,6 @@ class CarPlayController(
             }
             previous to run
         }
-        // Closing the old socket must unblock its control loop before we queue more work behind it.
         Thread({
             previous?.closeWirelessStack()
             previous?.awaitResourcesReleased()
@@ -1397,9 +1304,6 @@ class CarPlayController(
         }
     }
 
-    // "iPhone USB device not present" said only that no Apple device was listed. What Android does list shows
-    // whether it sees anything on the head unit's port, a USB stick for example, or nothing at all (#763).
-    // Each poll reports only a change.
     private fun reportIphoneMissing() {
         val listed = runCatching { iphoneHost.listedDevices().joinToString(", ") }.getOrElse { "unavailable" }
         if (listed == lastIphoneListing) return
@@ -1463,7 +1367,6 @@ class CarPlayController(
             connectionDiagnostic("USB platform permission result=$result")
             mainHandler.post {
                 if (!lifecycle.platformGrantCurrent(grantPhase.ordinal, grantGeneration)) return@post
-                // A stale grant must not clear the same key owned by a newer reconnect generation.
                 lifecycle.platformGrantFinished(key)
                 if (requireUsbManager().hasPermission(device)) {
                     onIphonePermission(IphoneUsbHost.PermissionResult.Granted(device))
@@ -1477,7 +1380,6 @@ class CarPlayController(
     private fun onIphonePermission(result: IphoneUsbHost.PermissionResult) {
         when (result) {
             is IphoneUsbHost.PermissionResult.Granted -> {
-                // The system broadcast and the polling fallback can both observe the grant.
                 if (!lifecycle.claimPermission()) return
                 debugLog("wired iPhone USB permission granted")
                 lifecycle.invalidatePermission()
@@ -1525,11 +1427,8 @@ class CarPlayController(
         }
     }
 
-    /** Some Android builds grant the dialog without delivering the permission broadcast. */
     private fun pollIphonePermission(device: UsbDevice, afterMissingUiGrantFailure: Boolean = false) {
         val generation = lifecycle.invalidatePermission()
-        // A custom OEM permission page may still be visible even when the standard AOSP component
-        // is absent. Preserve the full user-response window after the platform grant fails.
         val deadlineNanos = ControllerLifecycleCore.permissionDeadline(System.nanoTime())
         val check = object : Runnable {
             override fun run() {
@@ -1559,7 +1458,6 @@ class CarPlayController(
         mainHandler.postDelayed(check, PERMISSION_POLL_INTERVAL_MILLIS)
     }
 
-    /** [fallbackAfterRejection]: the iPhone already offers USBMUX and NCM, so try that if it refuses. */
     private fun beginReenumeration(device: UsbDevice, fallbackAfterRejection: Boolean = false) {
         lifecycle.beginReenumeration()
         connectionDiagnostic("USB transition requested count=$reenumerationAttempts")
@@ -1585,18 +1483,11 @@ class CarPlayController(
         }
     }
 
-    /**
-     * Only a USB attach ended the wait for the iPhone to come back in CarPlay mode, and an iPhone that ignores
-     * the request never attaches again: after Save and reconnect an iPhone still in the mode of the ended
-     * session left wired CarPlay waiting for minutes (#335). Without an attach the iPhone is looked at again,
-     * which uses the mode it already offers, as before the request.
-     */
     private fun watchReenumeration(device: UsbDevice) {
         val attempt = reenumerationAttempts
         val generation = availabilityPollGeneration
         mainHandler.postDelayed({
             if (!lifecycle.reenumerationCurrent(attempt, generation)) return@postDelayed
-            // An iPhone that left the bus is still re-enumerating: its attach ends the wait.
             val listed = iphoneHost.discover().firstOrNull { it.deviceName == device.deviceName } ?: return@postDelayed
             connectionDiagnostic(
                 "USB transition unanswered after ${REENUMERATION_WAIT_MILLIS}ms count=$attempt; checking the iPhone again",
@@ -1671,11 +1562,6 @@ class CarPlayController(
         return NcmUsbBridge.open(connection, function)
     }
 
-    /**
-     * Wired iAP2 progress. Sending StartSession must not remember the USB enumeration yet: only a wired
-     * AirPlay session becoming active (RECORD) may. The 10 s transition retry in #335 depends on that
-     * distinction, so keep this seam callable from the regression test.
-     */
     private fun handleWiredControlProgress(
         progress: Iap2WiredControlProgress,
         startWatchdog: WiredStartWatchdog,
@@ -1755,7 +1641,6 @@ class CarPlayController(
         },
     )
 
-    // Kept across reconnects; the lease itself rejects pause after close.
     private fun pauseWifiScans(backend: WirelessHotspotBackend) {
         if (closed || !WifiScanPause.eligible(backend)) return
         if (!appContext.getSharedPreferences(PreferenceFiles.SETTINGS, android.content.Context.MODE_PRIVATE)
@@ -1770,7 +1655,6 @@ class CarPlayController(
         lease.pause()
     }
 
-    /** An RFCOMM link that came up too fast to have reached a phone, kept for [unrealBluetoothFailure]. */
     private class InstantBluetoothLink(
         val generation: Int,
         val device: BluetoothDevice,
@@ -1824,7 +1708,6 @@ class CarPlayController(
         try {
             appContext.unbindService(serviceConnection)
         } catch (_: Exception) {
-            // The service may have already been unbound.
         }
         vpnService = null
     }
@@ -1834,7 +1717,6 @@ class CarPlayController(
             try {
                 it.close()
             } catch (_: Exception) {
-                // Receiver is already unregistered.
             }
         }
         permissionCloseable = null
@@ -1850,7 +1732,6 @@ class CarPlayController(
                 try {
                     session.close()
                 } catch (_: Exception) {
-                    // Best effort.
                 }
             }
         }
@@ -1913,11 +1794,9 @@ class CarPlayController(
 
     private fun connectionDiagnostic(message: String) {
         try {
-            // The redactor reserves "PHONE " for private phone-side log captures.
             val diagnosticPhase = if (phase == Phase.IPHONE) "USB_DISCOVERY" else phase.name
             debugLog("$CONNECTION_DIAGNOSTIC_PREFIX attempt=$diagnosticAttempt run=${diagnosticRun} phase=$diagnosticPhase $message")
         } catch (_: Exception) {
-            // Optional diagnostics must not change transport or shutdown behavior.
         }
     }
 
@@ -1930,11 +1809,6 @@ class CarPlayController(
         }
     }
 
-    /**
-     * Renders a throwable and its cause chain with the top stack frame of each, so failures that
-     * are wrapped (e.g. "USBMUX read failed" hiding the real cause) are diagnosable from the session
-     * log alone, without logcat. Bounded in depth; the redactor still runs on the result.
-     */
     private fun onStatus(status: CarPlayStatus, generation: Int? = null) =
         postStatus(status, generation) { true }
 
@@ -1947,8 +1821,6 @@ class CarPlayController(
     private fun postStatus(status: CarPlayStatus, generation: Int?, isCurrent: () -> Boolean) {
         if (closed) return
         mainHandler.post {
-            // Keep a terminal phone-side outcome when cleanup reports a second error, including
-            // for a later Activity adopting this controller. Manual Retry creates a new controller.
             if ((lastReportedStatus as? CarPlayStatus.Failed)?.usbPairingFailure != null) return@post
             if (!closed && isCurrent() && lifecycle.statusCurrent(generation, current = true,
                     failed = status is CarPlayStatus.Failed, liveRun = wirelessRun?.acceptsProgress() == true,
@@ -1961,7 +1833,6 @@ class CarPlayController(
         }
     }
 
-    /** One wireless generation; the controller lock orders replacement and shared-service commits. */
     private inner class WirelessRun(val generation: Int) {
         private val state = WirelessRunState()
         private val wirelessBluetooth = WirelessBluetoothConnection(
@@ -1981,15 +1852,12 @@ class CarPlayController(
         @Volatile private var bluetoothSocket: BluetoothSocket? = null
         @Volatile private var bluetoothStream: BluetoothRfcommDuplexStream? = null
         @Volatile private var wirelessTunnelChannel: Iap2Session? = null
-        // Accepted tunnel links that have not taken the executor over yet. Guarded by the resource
-        // lock; a queued link is not the runtime channel until its task starts.
         private val pendingTunnelChannels = mutableListOf<Iap2Session>()
         @Volatile private var wirelessRuntimeIdentification: Iap2IdentificationConfig? = null
         @Volatile private var wirelessAirPlayEndpoint: Iap2WirelessCarPlayEndpoint? = null
         private val wirelessConnectionProof = WirelessConnectionProof<AirPlaySession>()
         @Volatile private var csm: Iap2Session? = null
 
-        // Physical platform work may outlive retirement and logical unpublication.
         var predecessor: WirelessRun? = null
         private var hotspotRelease: run.jianyun.coplay.network.WirelessHotspotHandoff.Release? = null
         private val resourcesReleased = CountDownLatch(1)
@@ -2009,7 +1877,6 @@ class CarPlayController(
             }
         }
 
-        /** Called only under the original controller's resource monitor. */
         private fun finishResourceRelease() {
             if (closeActionsComplete && platformWork == 0 && resourcesReleased.count != 0L) {
                 state.finishClose()
@@ -2019,17 +1886,13 @@ class CarPlayController(
 
         fun awaitResourcesReleased() {
             resourcesReleased.await()
-            // A replacement can itself be retired while still waiting for an older hotspot.
             val previous = predecessor
             previous?.awaitResourcesReleased()
             synchronized(wirelessResourceLock) { if (predecessor === previous) predecessor = null }
         }
 
         fun runWireless() {
-            // The host rebuilds the whole stack 15 s after the tunnel drops, so a new controller must
-            // still know the car turned its radios off.
             val radioReturn = lifecycle.consumeRadioReturn() or run.jianyun.coplay.network.CarRadioOutage.active()
-            // Until RFCOMM starts, a failure belongs to this bring-up even while the old session winds down.
             var bluetoothLinkStarted = false
             try {
                 sampleWirelessStart(CarPlayStartupTimeline.Stage.WIRELESS_RUN_START, generation)
@@ -2067,11 +1930,6 @@ class CarPlayController(
                 firstTcpWatchdog = watchdog
                 val mfi = mfiSession?.client
                     ?: throw IOException("MFi coprocessor client is unavailable")
-                // Only cold-start workers, and the restart after the car turned its hotspot off, may wait
-                // for an OEM radio that is still OFF. The observation never enables Bluetooth and remains
-                // cancellable. Engine off then the driver door turns hotspot and Bluetooth off together;
-                // waking the screen turns them back on, which a run that gave up at once never saw, so
-                // CarPlay stayed down until the driver reconnected (v140 car report, 2026-11-08).
                 val coldStart = android.os.SystemClock.elapsedRealtime() in
                     0 until BluetoothAdapterRestore.EARLY_BOOT_WINDOW_MILLIS
                 fun awaitBluetoothRadio() {
@@ -2087,14 +1945,7 @@ class CarPlayController(
                     )
                     sampleWirelessStart(CarPlayStartupTimeline.Stage.BLUETOOTH_READY, generation)
                 }
-                // Wireless CarPlay begins over Bluetooth: a radio that is off is found before the Wi-Fi is
-                // changed. A cold start is the exception: the boot hotspot is already up, and the head unit
-                // restarts its Bluetooth after unlock, which took 6 s while hotspot, listener and Bonjour
-                // waited behind it (car test 2026-11-07). Those need no radio, so they go first and the
-                // wait moves to just before the iPhone is chosen.
                 if (!coldStart) awaitBluetoothRadio()
-                // The car may bring Bluetooth back before its hotspot. Unless CoPlay starts the hotspot
-                // itself, wait for the car instead of failing on "hotspot off" (Mi 8 bench, 2026-11-08).
                 if (radioReturn && config.wirelessHotspotMode == WirelessHotspotMode.MANUAL &&
                     !run.jianyun.coplay.network.CarHotspotSettings.shouldEnable(appContext, true, WirelessHotspotMode.MANUAL)
                 ) {
@@ -2106,8 +1957,6 @@ class CarPlayController(
                     )
                     if (outcome == run.jianyun.coplay.network.CarHotspotReturn.Outcome.CANCELLED) return
                 }
-                // The radios go off in no fixed order either: Bluetooth may have gone off while this run
-                // waited for the hotspot. Returns at once when it is on.
                 if (radioReturn) awaitBluetoothRadio()
                 val hotspotInfo = startWirelessHotspot(generation)
                 if (!state.running) {
@@ -2174,8 +2023,6 @@ class CarPlayController(
                             (startedBonjour?.diagnosticSnapshot() ?: "bonjour=not_started") + "\n" +
                             receiveDiagnostics.snapshot()
                     },
-                    // Closing diagnostics is synchronous with the still-owned hotspot.
-                    // Keep the historical sampled line, then append its latest atomic SoftAP count.
                     finalSnapshot = {
                         startedHotspot?.connectionDiagnosticSnapshot() ?: "association=unknown"
                     },
@@ -2200,11 +2047,8 @@ class CarPlayController(
                 val adapter = wirelessBluetooth.currentBluetoothAdapter()
                     ?: throw BluetoothRadioCheck.failure(BluetoothRadioCheck.NO_ADAPTER)
                 if (!state.running) return
-                // Settings keep the local address while the radio is off, so the network side needs no radio.
                 val hostBluetoothMac = accessoryBluetoothMac(adapter)
-                /** The paired iPhone, after the radio is confirmed: the bonded list is empty while it is off. */
                 fun chooseBluetoothTarget(): BluetoothDevice {
-                    // Recheck after hotspot startup; a retained recovery marker never permits RFCOMM on OFF.
                     val radioBlocker = BluetoothRadioCheck.blockerForState(
                         adapterPresent = true,
                         state = adapter.state,
@@ -2224,12 +2068,6 @@ class CarPlayController(
                     btMac = hostBluetoothMac,
                 )
 
-                // The RFCOMM link depends only on the paired target, while the listener, Bonjour and
-                // endpoint preparation does not depend on Bluetooth: connect the socket in parallel
-                // (the v124 real-car session C waited 235ms between bt/select and the first connect)
-                // so the two waits overlap instead of adding up. Only the socket connect is
-                // speculative — the bootstrap attempt below adopts it only after validateInfrastructure()
-                // passes, so the Bonjour gate and the CSM/bootstrap sequencing are unchanged.
                 var rfcommPreconnect = device?.let { startRfcommPreconnect(generation, it) }
 
                 onStatus(CarPlayStatus.AttachingNetwork)
@@ -2284,14 +2122,9 @@ class CarPlayController(
                     config = advertisedAirPlayConfig,
                     identity = identity,
                     advertisedHost = hostAddress.hostAddress,
-                    // Bind discovery and its connect probe to the same AP/address family as AirPlay.
-                    // The car hotspot previously used system NSD, which could resolve another interface
-                    // or IPv6 while the listener/probe was bound to the AP's IPv4 address.
                     useInterfaceMdns = true,
                     onEvent = { event -> whileRunning {
                         if (event is CarPlayBonjourEvent.Discovery || event is CarPlayBonjourEvent.Resolved) {
-                            // The iPhone showed up on this address family over mDNS; remember that the
-                            // family is usable so a later first-TCP timeout can be blamed on the family.
                             state.markAddressFamilyReachable()
                         }
                         debugLog("wireless bonjour: ${event.diagnosticSummary()}")
@@ -2366,7 +2199,6 @@ class CarPlayController(
                     requireNotNull(startedHotspot).validateReady()
                 }
                 if (device == null) {
-                    // Cold start: the network side is up; now the part that needs the radio.
                     awaitBluetoothRadio()
                     if (!state.running) return
                     device = chooseBluetoothTarget()
@@ -2388,8 +2220,6 @@ class CarPlayController(
                     var bootstrapFailure: Throwable? = null
                     var stageStarted = System.nanoTime()
                     try {
-                        // Resolve the speculative connect before taking the resource lock: the wait can
-                        // last a full connect budget, and close/restart must stay responsive meanwhile.
                         val preconnected = preconnect.consume(
                             target.address,
                             RFCOMM_CONNECT_TIMEOUT_MILLIS + RFCOMM_PRECONNECT_WAIT_MARGIN_MILLIS,
@@ -2460,8 +2290,6 @@ class CarPlayController(
                                     cancel
                                 },
                                 onTimeout = { stall ->
-                                    // Never block the shared timer on a transport close. Recheck ownership
-                                    // in the cleanup thread: a new attempt or handoff may already have won.
                                     Thread({ expireBootstrapAttempt(generation, attempt, stall) },
                                         "coplay-bootstrap-attempt-timeout").apply { isDaemon = true; start() }
                                 },
@@ -2540,8 +2368,6 @@ class CarPlayController(
                             },
                             transportWaitMillis = WIRELESS_TRANSPORT_WAIT_MILLIS,
                             beforeStartSession = {
-                                // The phone may receive 0x4301 even if the write later fails. Stop
-                                // local retries before writing any of that frame, not after it succeeds.
                                 beginStartSessionDispatch(generation, attempt, ::validateInfrastructure)
                             },
                             onStartSessionSent = {
@@ -2591,9 +2417,6 @@ class CarPlayController(
                                         sessionActive = activeSession != null,
                                     )
                                     if (!handoffInProgress) {
-                                        // The link can die before the transport wait expires — the iPhone drops
-                                        // it a few seconds after answering "unavailable". That answer still names
-                                        // the reason better than a link error does.
                                         if (result.wirelessUnavailableReported) {
                                             throw ConnectionFailureException(
                                                 ConnectionFailureCause.WIRELESS_CARPLAY_UNAVAILABLE,
@@ -2616,9 +2439,6 @@ class CarPlayController(
                                     onStatus(CarPlayStatus.ControlEnded)
                                 }
                             Iap2WirelessControlTerminal.NO_WIRELESS_TRANSPORT -> {
-                                // The iPhone authenticated over Bluetooth and then never asked for the Wi-Fi
-                                // transport. Naming the reason beats waiting out the five-minute control budget:
-                                // the screen just says it is connecting, and the driver has nothing to act on.
                                 debugLog(
                                     "wireless CarPlay never started: iap2State=${result.stage} " +
                                         "wirelessCarPlayAvailable=${result.wirelessCarPlayAvailableSeen} " +
@@ -2645,8 +2465,6 @@ class CarPlayController(
                         if (isExpectedHandoffControlClose(
                                 attempt.stage, failure, state.activeReported, state.tunnelReady,
                             )) {
-                            // The owner intentionally closed RFCOMM after the Wi-Fi tunnel became active.
-                            // Treat the resulting CSM IOException as an expected handoff, not a failed attempt.
                             completed = true
                             connectionDiagnostic("wireless attempt=${attempt.number} stage=CONTROL handoff-completed " +
                                 "elapsedMs=${elapsedMillis(stageStarted)} reason=expected-csm-close")
@@ -2658,8 +2476,6 @@ class CarPlayController(
                         }
                     } finally {
                         if (!handoffStarted()) {
-                            // A control probe can take a full connect timeout: never hold the resource
-                            // lock while probing, so close/restart can invalidate and cancel this attempt.
                             val suspect = synchronized(wirelessResourceLock) {
                                 instantBluetoothLink?.takeIf {
                                     !completed && bootstrapFailure?.let(WirelessBootstrapRecovery::retryable) == true &&
@@ -2695,11 +2511,8 @@ class CarPlayController(
                             "(active=${state.activeReported} handoffInProgress=$handoffInProgress)",
                     )
                 } else {
-                    // reportFailure records the WIRELESS_FAILED checkpoint once per generation.
                     debugLog("wireless bring-up failed", error)
                     if (error is Error) throw error
-                    // A link that "connected" at once and failed without a byte may never have been
-                    // real: say so instead of retrying into the same failure.
                     val unreal = instantBluetoothLink?.takeIf { it.generation == generation }
                         ?.let { unrealBluetoothFailure(it, "failure") }
                     fail(unreal ?: classifyBootstrapFailure(error), generation)
@@ -2727,7 +2540,6 @@ class CarPlayController(
                 return false
             }
             val accepted = synchronized(wirelessResourceLock) {
-                // Publication happens only when the queued task actually takes the executor.
                 if (state.running) { pendingTunnelChannels += channel; true } else false
             }
             if (!accepted) {
@@ -2772,7 +2584,6 @@ class CarPlayController(
                                 onStatus(CarPlayStatus.ControlEnded)
                             Iap2WirelessControlTerminal.CHANNEL_CLOSED ->
                                 onStatus(CarPlayStatus.Failed("Wireless iAP2 tunnel closed"))
-                            // The tunnel only exists once the transport is up, so this cannot happen here.
                             Iap2WirelessControlTerminal.NO_WIRELESS_TRANSPORT -> Unit
                         }
                     } catch (error: Throwable) {
@@ -2799,11 +2610,6 @@ class CarPlayController(
             }
         }
 
-        /**
-         * Publishes an accepted tunnel only when its executor task starts. A run that closed while the
-         * task was queued releases the link instead of publishing it, and the task never starts control
-         * I/O. The caller holds no resource lock while the link is closed.
-         */
         private fun takeOverWirelessTunnel(channel: Iap2Session): Boolean {
             val running = synchronized(wirelessResourceLock) {
                 pendingTunnelChannels.remove(channel)
@@ -2869,8 +2675,6 @@ class CarPlayController(
                     }
                     wirelessConnectionProof.activate(generation, session)
                     sampleWirelessStart(CarPlayStartupTimeline.Stage.AIRPLAY_SESSION_ACTIVE, generation)
-                    // Keep activeReported false until maybeCompleteWirelessHandoff() closes
-                    // the Bluetooth bootstrap after the tunneled iAP2 channel is ready.
                     sessionListener.onSessionActive(session)
                 }
 
@@ -2888,7 +2692,6 @@ class CarPlayController(
                     if (!watchdog.sessionEstablished()) return@whileRunning
                     wirelessConnectionProof.rendered(generation, session)
                     sampleWirelessStart(CarPlayStartupTimeline.Stage.VIDEO_DECODER_FIRST_FRAME, generation)
-                    // The tunnel may precede decoder creation; its first output makes sampling available.
                     if (state.tunnelStartDispatched) session.requestVideoFrameSample()
                     val firstFrame = synchronized(this) {
                         if (reportedFrameSession === session) false else {
@@ -2915,7 +2718,6 @@ class CarPlayController(
                     sessionListener.onDebugLog(message)
                 }
 
-                // Passed on explicitly: without these the car's video player never opened over Wi-Fi.
                 override fun onRemoteControlMessage(session: AirPlaySession, streamId: Long, message: Map<String, Any?>) = whileRunning {
                     sessionListener.onRemoteControlMessage(session, streamId, message)
                 }
@@ -2938,7 +2740,6 @@ class CarPlayController(
             }
 
         private fun onWirelessTunnelReady(generation: Int) {
-            // The iPhone reached our address over this family, so a later verdict on it is valid.
             synchronized(wirelessResourceLock) {
                 if (!state.markTunnelReady()) return
                 state.markAddressFamilyReachable()
@@ -2949,7 +2750,6 @@ class CarPlayController(
             maybeCompleteWirelessHandoff()
         }
 
-        /** One owner releases Bluetooth, including when a rendered-video fallback gains a tunnel later. */
         private fun maybeCompleteWirelessHandoff() {
             val generation = synchronized(wirelessResourceLock) {
                 if (!state.promoteTunnel()) return
@@ -3010,7 +2810,6 @@ class CarPlayController(
                 if (decision == 1) {
                     if (!state.keepBluetoothFallback()) return
                 } else {
-                    // Preserve the timeout vs tunnel-promotion claim; only teardown leaves this lock.
                     fail(ConnectionFailureException(
                         ConnectionFailureCause.WIRELESS_TUNNEL_NOT_STARTED,
                         "Wireless CarPlay handoff timed out waiting for the tunneled iAP2 channel",
@@ -3028,11 +2827,6 @@ class CarPlayController(
             }
         }
 
-        /**
-         * Point of no return for local recovery: an incomplete 0x4301 write can still
-         * reach the iPhone. Claim it under the same owner lock as the timeout callback,
-         * and disarm the bootstrap watchdog before the first byte is sent.
-         */
         private fun beginStartSessionDispatch(
             generation: Int,
             attempt: WirelessBootstrapRecovery.Attempt,
@@ -3071,7 +2865,6 @@ class CarPlayController(
             closeBluetoothResources(resources)
         }
 
-        /** Caller claims the published bootstrap references under wirelessResourceLock. */
         private fun takeBluetoothResources(): BluetoothResources {
             val resources = BluetoothResources(bootstrapWatchdog, csm, bluetoothStream, bluetoothSocket)
             bootstrapAttempt?.invalidate()
@@ -3096,7 +2889,6 @@ class CarPlayController(
                 type.equals("disable-bluetooth", ignoreCase = true)
 
         private fun startWirelessHotspot(generation: Int): WirelessHotspotInfo {
-            // Preserve the hotspot prerequisite's cancellation contract at this boundary.
             if (!state.running) throw WirelessStartupException(WirelessStartupFailure.HOTSPOT_CONFIGURATION,
                 "Hotspot startup was cancelled. Open the car hotspot settings and connect again.")
             return withPlatformWork { createWirelessHotspot(generation) }
@@ -3117,7 +2909,6 @@ class CarPlayController(
             awaitHotspotPredecessor()
             if (run.jianyun.coplay.network.HotspotHeadStart.isRunning()) {
                 val started = System.nanoTime()
-                // Bounded by the head start's own budget; a second start meanwhile would only get BUSY.
                 val finished = run.jianyun.coplay.network.HotspotHeadStart.await(HOTSPOT_HEAD_START_WAIT_MILLIS) {
                     !state.running
                 }
@@ -3138,7 +2929,6 @@ class CarPlayController(
                     log = { debugLog("generation=$generation atNs=${System.nanoTime()} $it; awaiting hotspot interface") },
                     preferredBand = config.manualHotspotBand,
                 )
-                // Wi-Fi recovery can consume the start budget; the new interface still needs time to appear.
                 if (result == run.jianyun.coplay.network.CarHotspotTethering.Result.READY) {
                     readyDeadline = System.nanoTime() + WirelessStartupPolicy.HOTSPOT_READY_MILLIS * 1_000_000
                 }
@@ -3170,8 +2960,6 @@ class CarPlayController(
                 if (state == false) debugLog("car hotspot: Android reports it off; connecting anyway, as the driver chose")
                 pastOffReport = state == false
             }
-            // The Host may predate the car's latest settings. Use one fresh credential snapshot for
-            // this handshake; the manager's ordinary AP read does not read back the password.
             val carCredentials = if (hotspotMode == WirelessHotspotMode.MANUAL &&
                 Build.VERSION.SDK_INT == Build.VERSION_CODES.P &&
                 run.jianyun.coplay.network.CarHotspotSettings.enabled(appContext)) {
@@ -3203,7 +2991,6 @@ class CarPlayController(
                     onDiagnostic = { debugLog("generation=$generation $it") },
                     isCancelled = { !state.running },
                     preferredInterface = config.manualHotspotInterface,
-                    // Without the AP the session is gone; restart now instead of after the TCP liveness deadline.
                     onApLost = {
                         if (state.running) {
                             debugLog("generation=$generation car hotspot stopped; restarting wireless")
@@ -3249,15 +3036,6 @@ class CarPlayController(
             }
         }
 
-        /**
-         * True when there is real evidence that the current address family failed for a phone that is
-         * actually on the hotspot, so persisting the opposite family is a correction and not a guess.
-         *
-         * A first-TCP timeout on its own is ambiguous: the iPhone may simply still be away, in which
-         * case flipping the preferred family would poison the next, healthy connection. Require both an
-         * associated phone (a Bonjour `_airplay._tcp` announcement) and a reachable-address signal
-         * before persisting a flip.
-         */
         private fun shouldFlipAddressFamily(): Boolean {
             if (!state.running) return false
             val phoneOnHotspot = bonjour?.discoverySnapshot()?.sawPhone == true
@@ -3270,13 +3048,6 @@ class CarPlayController(
             return true
         }
 
-        /**
-         * Some head units answer every RFCOMM connect with success at once and then carry no byte:
-         * calls and music run on the maker's own Bluetooth module, and Android's adapter fronts
-         * nothing a phone can hear. Some of them leave the link open and silent, others drop it after
-         * a few seconds, so the link is put to the test both when it has stayed silent for a while and
-         * when the attempt fails without a byte received (see the bring-up failure handler).
-         */
         private fun watchForUnrealBluetooth(link: InstantBluetoothLink) {
             Thread({
                 try {
@@ -3295,12 +3066,6 @@ class CarPlayController(
             }, "coplay-bluetooth-link-check").apply { isDaemon = true; start() }
         }
 
-        /**
-         * The failure to report when [link] was never real, or null when it was or cannot be told.
-         * The claim is put to a service no phone offers, which a real stack cannot connect to; only
-         * when that "succeeds" at once as well is the link called unreal. A link that has delivered
-         * a single byte is not tested at all.
-         */
         private fun unrealBluetoothFailure(link: InstantBluetoothLink, trigger: String): WirelessStartupException? {
             val received = link.stream.bytesReceived
             if (!BluetoothLinkCheck.looksUnreal(link.connectMillis, received)) return null
@@ -3324,16 +3089,6 @@ class CarPlayController(
             )
         }
 
-        /**
-         * Starts the speculative RFCOMM connect right after target selection so it overlaps the
-         * listener / Bonjour / endpoint preparation. Only the socket connect is speculative:
-         *
-         * - the socket is registered in [bluetoothSocket] while it is created, so cleanup keeps
-         *   ownership exactly as for a serial connect;
-         * - no iAP2 byte flows before the bootstrap attempt validates the infrastructure;
-         * - a pre-connect failure is rethrown by the attempt after the infrastructure check and
-         *   keeps the #36 recovery classification — it is never silently retried by a second connect.
-         */
         private fun startRfcommPreconnect(generation: Int, target: BluetoothDevice): RfcommPreconnect<BluetoothSocket> {
             return RfcommPreconnect(
                 targetAddress = target.address,
@@ -3352,8 +3107,6 @@ class CarPlayController(
                     }
                 },
                 connectSocket = { socket ->
-                    // No status from here: the network preparation reports its own stages meanwhile, and
-                    // a Bluetooth stage between them would step the connection screen backwards.
                     wirelessBluetooth.logBluetoothConnectionSnapshot(target, "before-preconnect")
                     val started = System.nanoTime()
                     try {
@@ -3383,7 +3136,6 @@ class CarPlayController(
             closeBestEffort("wireless Bluetooth socket") { socket.close() }
         }
 
-        /** Unpublish once, execute the existing core plan off-lock, then commit to this run. */
         fun closeWirelessStack(service: CarPlayVpnService? = vpnService, generation: Int? = null) {
             val resources = synchronized(wirelessResourceLock) {
                 if (generation != null && generation != this.generation || !state.beginClose()) return
@@ -3425,7 +3177,7 @@ class CarPlayController(
                     WirelessCloseAction.CLOSE_BLUETOOTH -> closeBluetoothResources(resources.bluetooth)
                     WirelessCloseAction.CLOSE_HOTSPOT -> closeBestEffort("wireless hotspot") { resources.hotspot?.close() }
                     WirelessCloseAction.TAKE_BONJOUR -> closeBonjourOffLock(resources.bonjour)
-                    WirelessCloseAction.CLEAR_ENDPOINT -> Unit // Already unpublished with the snapshot.
+                    WirelessCloseAction.CLEAR_ENDPOINT -> Unit
                 }
             } finally {
                 synchronized(wirelessResourceLock) {
@@ -3435,10 +3187,6 @@ class CarPlayController(
             }
         }
 
-        /**
-         * Closes JmDNS, releases the MulticastLock and joins the Bonjour worker on a daemon thread, so a
-         * slow teardown can never hold [wirelessResourceLock] or delay the next generation's bring-up.
-         */
         private fun closeBonjourOffLock(activeBonjour: CarPlayBonjour?) {
             if (activeBonjour == null) return
             debugLog("Bonjour teardown dispatched off the wireless resource lock")
@@ -3503,11 +3251,6 @@ class CarPlayController(
             return if (scanned.isEmpty() && fallbackToSnapshot) info.hostAddresses else scanned
         }
 
-        /**
-         * Names an MFi authentication failure with the same driver-facing cause the bootstrap watchdog
-         * uses for its other stalls, so "the phone did not accept authentication" is distinguishable from
-         * "the phone went silent". Only the wireless bring-up calls this; wired keeps the generic path.
-         */
         private fun classifyBootstrapFailure(error: Throwable): Throwable {
             if (error is ConnectionFailureException) return error
             val mfi = generateSequence(error) { it.cause }
@@ -3527,9 +3270,6 @@ class CarPlayController(
         private fun onStatus(status: CarPlayStatus, generation: Int = this.generation) {
             synchronized(wirelessResourceLock) {
                 if (!state.running) return
-                // A tunnel-control failure while the AirPlay session still renders is shown but does
-                // not end the run: the session's own end and transport callbacks must keep arriving,
-                // as they did before runs owned their lifecycle.
                 if (status is CarPlayStatus.Failed && activeSession == null && !reportFailure()) return
                 this@CarPlayController.onStatus(status, generation)
             }
@@ -3544,8 +3284,6 @@ class CarPlayController(
 
         fun reportFailure(): Boolean {
             if (!state.fail()) return false
-            // One checkpoint per generation, whichever path failed it: bring-up, handoff timeout or
-            // an unreal Bluetooth link.
             sampleWirelessStart(CarPlayStartupTimeline.Stage.WIRELESS_FAILED, generation)
             firstTcpWatchdog?.terminate()
             bootstrapWatchdog?.terminate()
@@ -3573,7 +3311,6 @@ class CarPlayController(
     companion object {
         const val CONNECTION_DIAGNOSTIC_PREFIX = "CONNECTION_DIAGNOSTIC"
         private const val TRACE_LOG_TAG = "CoPlayTrace"
-        // Indices in the telephony HID report (AirPlayHid.telephonyDescriptor).
         private const val TELEPHONY_HOOK_SWITCH = 1
         private const val TELEPHONY_DROP = 3
         private val diagnosticAttempts = AtomicInteger()
@@ -3582,28 +3319,16 @@ class CarPlayController(
         private val VPN_CONNECT_TIMEOUT_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(7)
         private const val WIRELESS_PREFS = PreferenceFiles.RUNTIME
         private const val HOTSPOT_FAMILY_PREFERENCE_KEY = "hotspot_address_family"
-        // An iPhone that will start wireless CarPlay asks for the transport within about a second
-        // (0.6 s and 3 s in measured runs). A minute leaves room for a slow Wi-Fi association while
-        // still ending the attempt long before the control-loop budget runs out.
         private val WIRELESS_TRANSPORT_WAIT_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(8)
         private val PERMISSION_POLL_INTERVAL_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(1)
         private val DEVICE_AVAILABILITY_POLL_INTERVAL_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(2)
         private val WIRELESS_HANDOFF_TIMEOUT_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(3)
-        /** Above the boot hotspot start's 30 s budget. */
         private val HOTSPOT_HEAD_START_WAIT_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(9)
-        /** The driver may come back to the car any time; the wait ends early on disconnect. */
         private const val RADIO_RETURN_WAIT_MILLIS = run.jianyun.coplay.network.CarRadioOutage.BUDGET_MILLIS
-        /** Elapsed may step back by a fraction of a second between updates (130690 -> 130552 on v129). */
         private const val PLAYBACK_ELAPSED_JITTER_MILLIS = 2_000L
 
-        /**
-         * The pre-connect's connect runs inside [RFCOMM_CONNECT_TIMEOUT_MILLIS] plus its polling
-         * granularity; this margin makes the adoption wait outlive the connect instead of timing
-         * out and silently opening a second socket while the first is still connecting.
-         */
         private val RFCOMM_PRECONNECT_WAIT_MARGIN_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(10)
         private const val MAXIMUM_REENUMERATION_ATTEMPTS = 2
-        /** An iPhone answers the mode request within about a second; one took six (#335). */
         val REENUMERATION_WAIT_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(11)
         internal val IPHONE_NOT_LISTED_AFTER_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(12)
         private val EXECUTOR_CLOSE_TIMEOUT_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(13)

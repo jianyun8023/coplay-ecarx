@@ -1,6 +1,5 @@
 package run.jianyun.coplay
 
-/** Keep a consumed press paired even if guidance ends between DOWN and UP. */
 internal class NavigationWheelKeyPolicy {
     private data class Press(val device: Int, val key: Int, val downTime: Long)
     private val consumed = mutableSetOf<Press>()
@@ -17,14 +16,12 @@ internal class NavigationWheelKeyPolicy {
             if (eligible) adjust(delta)
             return true
         }
-        // Never take over a press whose initial DOWN went to the system.
         if (repeat != 0 || !eligible || !adjust(delta)) return false
         consumed.add(press)
         return true
     }
 
     companion object {
-        /** +1 or -1 for a volume key, Android's or the vendor's; null for any other key. */
         fun volumeStep(key: Int): Int? = when (key) {
             24, 291, 307 -> 1
             25, 292, 308 -> -1
@@ -33,7 +30,6 @@ internal class NavigationWheelKeyPolicy {
     }
 }
 
-/** Query the platform minimum where the API is available. */
 internal fun navigationWheelMinimum(stream: Int, sdk: Int, publicMinimum: (Int) -> Int): Int =
     if (sdk < 28) 0 else publicMinimum(stream)
 

@@ -5,11 +5,6 @@ import run.jianyun.coplay.CarPlayMediaSession
 import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 
-/**
- * Port: observe the live CarPlay session (glance, lane guidance, now-playing) without binding
- * consumers to the concrete static [CarPlayGlance] / [CarPlayMediaSession] singletons.
- * Part of the C2 refactor (P1).
- */
 internal interface CarPlaySessionGateway {
     fun addGlanceListener(listener: (CarPlayGlance.Snapshot) -> Unit)
     fun removeGlanceListener(listener: (CarPlayGlance.Snapshot) -> Unit)

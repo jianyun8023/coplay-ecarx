@@ -30,7 +30,6 @@ class NtpClockPeerTest {
         return response
     }
 
-    /** Seconds the synced clock is ahead of this host's wall clock. */
     private fun driftSeconds(ntp: NtpClock): Long {
         val synced = ntp.syncedNtp().shiftRight(32).toLong()
         return synced - (System.currentTimeMillis() / 1000 + NTP_EPOCH_OFFSET)

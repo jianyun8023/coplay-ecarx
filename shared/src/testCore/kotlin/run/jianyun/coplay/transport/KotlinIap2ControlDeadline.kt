@@ -2,7 +2,6 @@
 
 package run.jianyun.coplay.transport
 
-/** Original deadline policy, compiled only into tests. */
 internal class KotlinIap2ControlDeadline(
     private val timeoutMillis: Long,
     private val clockNanos: () -> Long,

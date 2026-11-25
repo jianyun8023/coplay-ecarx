@@ -11,12 +11,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Drives the real host core and checks every artwork event's named result against the
- * `session/playback/artwork_queue.rs` contract the former LongArray readers encoded:
- * start/clear (0/1), submit (2), next request (3), decode completion (4), next deliverable (5)
- * and currency (6).
- */
 class PlaybackMetadataArtworkFacadeTest {
     private val empty = ArtworkRetention(emptySet(), emptyList(), emptySet())
     private fun hash(vararg bytes: Byte) = PlaybackMetadataCore.artworkHash(bytes)
@@ -94,7 +88,6 @@ class PlaybackMetadataArtworkFacadeTest {
         val session = PlaybackMetadataCore.artworkStartSession(state)
         PlaybackMetadataCore.artworkSubmit(state, session.session, 8, hash(4))
         PlaybackMetadataCore.artworkNextRequest(state) as ArtworkNextRequest.Request
-        // A resubmit for the same id supersedes the in-flight version: its decode result is dropped.
         val resent = PlaybackMetadataCore.artworkSubmit(state, session.session, 8, hash(5)) as ArtworkSubmitResult.Accepted
         assertTrue(PlaybackMetadataCore.artworkDecodeComplete(state, decoded = true, version = 1L) is ArtworkDecodeResult.Dropped)
         val request = PlaybackMetadataCore.artworkNextRequest(state) as ArtworkNextRequest.Request
@@ -102,7 +95,6 @@ class PlaybackMetadataArtworkFacadeTest {
         assertEquals(8, request.id)
         val stored = PlaybackMetadataCore.artworkDecodeComplete(state, decoded = true, version = request.version) as ArtworkDecodeResult.Stored
         assertEquals(request.version, stored.imageToken)
-        // With nothing in flight any more, decode completion drops too.
         assertTrue(PlaybackMetadataCore.artworkDecodeComplete(state, decoded = true, version = request.version) is ArtworkDecodeResult.Dropped)
     }
 

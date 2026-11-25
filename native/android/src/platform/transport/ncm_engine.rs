@@ -1,8 +1,3 @@
-//! Forwards the wired link's packets: bulk IN → NTB16 → Ethernet → IPv6 →
-//! tun, and tun → Ethernet → NTB16 → bulk OUT, on two threads with synchronous usbdevfs transfers on
-//! a duplicate of the claimed `UsbDeviceConnection` fd. Kotlin keeps the interface claim, the status
-//! endpoint, the VPN and the lifecycle.
-
 use crate::platform::jvm::Env;
 use crate::platform::media::stats::clock;
 use crate::platform::stream::{self, Callbacks, Control};
@@ -24,16 +19,9 @@ struct BulkTransfer {
     data: *mut c_void,
 }
 
-/// `_IOWR('U', 2, struct usbdevfs_bulktransfer)`; the struct is 16 bytes on 32-bit and 24 on 64-bit.
 const USBDEVFS_BULK: c_ulong =
     (3 << 30) | ((std::mem::size_of::<BulkTransfer>() as c_ulong) << 16) | (0x55 << 8) | 2;
 
-/// The wrapper makes exactly one synchronous USBDEVFS_BULK ioctl: nonnegative returns are byte
-/// counts; negative returns expose only errno, with no actual_length/commit information.
-/// EINTR before submission vs after full/partial submission is 待平台确认 for the ECARX kernel;
-/// neither this wrapper nor the current device evidence proves that retrying an OUT is safe.
-/// The same missing progress information applies to timeout/WouldBlock errors. Do not infer a
-/// zero-byte transfer from Err, or replay an NTB on the strength of ErrorKind alone.
 fn bulk(fd: i32, endpoint: u32, data: *mut u8, len: usize, timeout_ms: u32) -> BulkOutcome {
     let mut transfer = BulkTransfer {
         ep: endpoint,
@@ -49,8 +37,6 @@ fn bulk(fd: i32, endpoint: u32, data: *mut u8, len: usize, timeout_ms: u32) -> B
     })
 }
 
-/// Normalize OS completion once, before either direction's core policy observes it. Preserve the
-/// raw timeout check: a synthetic TimedOut error without that OS code was previously terminal on IN.
 fn bulk_outcome(result: std::io::Result<usize>) -> BulkOutcome {
     match result {
         Ok(bytes) => BulkOutcome::Completed { bytes },
@@ -72,7 +58,6 @@ const NTB_PAD_BOUNDARY: usize = 512;
 struct Shared {
     traffic: Mutex<Traffic>,
     peer_mac: Mutex<Option<[u8; 6]>>,
-    /// CLOCK_MONOTONIC when bulk OUT first accepted a frame, 0 before.
     link_opened_ns: AtomicI64,
 }
 
@@ -86,7 +71,6 @@ unsafe fn engine<'a>(handle: i64) -> &'a Engine {
     &*(handle as *const Engine)
 }
 
-/// Duplicate borrowed JNI inputs. Partial failure drops the first duplicate, never either caller FD.
 pub(crate) fn duplicate_inputs(usb_fd: i32, tun_fd: i32) -> std::io::Result<(OwnedFd, OwnedFd)> {
     fn duplicate(fd: i32) -> std::io::Result<OwnedFd> {
         let copy = unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 0) };
@@ -101,7 +85,6 @@ pub(crate) fn duplicate_inputs(usb_fd: i32, tun_fd: i32) -> std::io::Result<(Own
     Ok((usb, tun))
 }
 
-/// Starts both directions with owned descriptors and prepared platform callbacks.
 pub(crate) unsafe fn start(
     e: Env,
     usb: (OwnedFd, OwnedFd),
@@ -145,7 +128,6 @@ pub(crate) unsafe fn start(
         },
     );
     if in_handle == 0 {
-        // spawn returns its USB FD to the caller. TUN is a captured RAII owner.
         libc::close(in_fd);
         cb_out.dispose(e);
         return 0;
@@ -274,7 +256,6 @@ fn send(
     let mut sequence: u16 = 0;
     let (mut not_ready, mut waiting_logged, mut first) = (0u32, false, true);
     let failure: Option<String> = loop {
-        // Also reached after poll/read EINTR: close must not depend on a successful poll.
         if control.closed() {
             break None;
         }
@@ -303,9 +284,7 @@ fn send(
         if length < 0 {
             let error = std::io::Error::last_os_error();
             match error.kind() {
-                // No NTB has been built/submitted; retry the TUN read via poll, not bulk OUT.
                 std::io::ErrorKind::Interrupted => continue,
-                // Readiness may have changed since poll; wait again without consuming a sequence.
                 std::io::ErrorKind::WouldBlock => continue,
                 _ => break Some(format!("NCM IPv6 tunnel read failed: {error}")),
             }
@@ -330,7 +309,6 @@ fn send(
             }
             continue;
         };
-        // As Ntb16Codec.build: the pad byte follows a 512-byte boundary whatever the endpoint's packet size.
         let Some(mut block) = ntb16_build(
             &ethernet_frame(&host_mac, &destination, ipv6),
             sequence,
@@ -407,8 +385,6 @@ pub(crate) unsafe fn stop(handle: i64) {
         return;
     }
     let engine = Box::from_raw(handle as *mut Engine);
-    // Each thread closes its own fds as it ends. Poll wakes immediately; an in-flight synchronous
-    // USB ioctl may outlive this call: Control::stop requests socket shutdown, not USB cancellation.
     engine.inbound.stop();
     engine.outbound.stop();
 }

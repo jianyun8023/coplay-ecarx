@@ -47,7 +47,6 @@ class AirPlayMediaCommandTest {
             AirPlayIdentity.generate(), PairingStore(), null, listener, object : AirPlayMediaHandler {},
         )
         session.use {
-            // A queued Play before the event channel is ready must not look like a successful write.
             session.sendMedia(CarPlayMediaButton.PLAY)
             assertTrue(messages.last().contains("downWritten=false upWritten=false"))
             var writes = 0
@@ -74,7 +73,6 @@ class AirPlayMediaCommandTest {
                 assertEquals("POST", request.method)
                 assertEquals("/command", request.path)
                 val command = BplistCodec.decode(request.body) as Map<*, *>
-                // No seek, playback position or restored elapsed time is sent by Play.
                 assertEquals(setOf("type", "uuid", "hidReport"), command.keys)
                 assertEquals("hidSendReport", command["type"])
                 assertEquals(AirPlayHid.MEDIA_HID_UID.toString(16), command["uuid"])

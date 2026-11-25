@@ -168,7 +168,6 @@ class WheelKeyLogTest {
         start.countDown()
         (writers + reader).forEach { it.join() }
         failure.get()?.let { throw it }
-        // Every fifth press writes text; of the others, every fourth is kept (multiples of 20 are both).
         val listed = threads * (each - each / 5)
         val kept = threads * (each / 4 - each / 20)
         assertTrue(WheelKeyLog.report(bound = true).first().startsWith(

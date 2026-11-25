@@ -1,8 +1,6 @@
 package run.jianyun.coplay.media
 
-/** Recover a growing input backlog, while allowing delayed bursts and static tail frames to finish. */
 internal class KotlinVideoBacklogRecovery {
-    /** Survives [reset]: only a new decoder moves it. */
     private var startupEndsNs: Long? = null
     private var episodeStartNs: Long? = null
     private var initialSpanNs = 0L
@@ -16,13 +14,6 @@ internal class KotlinVideoBacklogRecovery {
         lastObservedNs = null
     }
 
-    /**
-     * A new decoder starts behind: the frames that arrived while it was created wait in the queue.
-     * Recovery drops the reference chain and waits for a keyframe, and the iPhone does not answer
-     * keyframe requests on the transitional stream before the tunnel StartSession (v129 car test,
-     * 2026-11-07: recovery 0.63 s after the first frame froze the picture for 8.7 s). Let a new
-     * decoder catch up first; a queue overflow still resyncs at once.
-     */
     fun decoderStarted(nowNs: Long) {
         reset()
         startupEndsNs = nowNs + STARTUP_GRACE_NS

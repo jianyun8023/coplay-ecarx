@@ -1,6 +1,5 @@
 package run.jianyun.coplay.vehicle
 
-/** Original per-key decisions, without interpreting the native token. */
 class WheelPressReference {
     private val consumed = mutableMapOf<Any, Boolean>()
     fun filter(key: Any?, down: Boolean, first: Boolean, decide: () -> Boolean): Boolean {
@@ -12,7 +11,6 @@ class WheelPressReference {
     }
 }
 
-/** Original shared single/double Siri clock state. */
 class WheelSiriReference {
     private var last: Long? = null
     fun opens(now: Long): Boolean {

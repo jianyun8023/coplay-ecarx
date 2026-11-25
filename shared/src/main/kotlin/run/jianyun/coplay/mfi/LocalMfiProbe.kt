@@ -6,7 +6,6 @@ import java.security.Signature
 import java.security.cert.CertificateFactory
 import run.jianyun.coplay.airplay.NativeCrypto
 
-/** ADB/app_process probe: exercises Android's local crypto without starting a CarPlay session. */
 object LocalMfiProbe {
     @JvmStatic fun main(arguments: Array<String>) {
         require(arguments.size == 1) { "Expected private identity directory" }

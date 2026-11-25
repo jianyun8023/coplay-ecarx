@@ -15,7 +15,6 @@ class WiredConfigurationActionTest {
     }
 
     @Test fun usbmuxAndNcmWithoutAppleEthernetAskForCarPlayModeFirst() {
-        // #634: iOS 26 offered configuration 5 with USBMUX and NCM; AirPlay never opened on it.
         assertEquals(WiredConfigurationAction.REQUEST_TRANSITION, choose(found = true, carPlayMode = false, tried = 0))
         assertTrue(WiredConfigurationAction.fallbackAfterRejection(found = true, carPlayMode = false))
     }
@@ -41,14 +40,10 @@ class WiredConfigurationActionTest {
     }
 
     @Test fun theModeASessionCoPlayEndedLeftBehindIsRequestedAgainOnce() {
-        // #335: after Save and reconnect the iPhone stayed in CarPlay mode on the same device node and took no
-        // new session until it reset USB; a fresh mode request connected within seconds.
         assertEquals(WiredConfigurationAction.REQUEST_TRANSITION,
             WiredConfigurationAction.choose(true, true, 0, maximumTransitions = 2, sessionAlreadyStarted = true))
-        // The iPhone may stay in the mode after the request: then the mode is used, as before.
         assertEquals(WiredConfigurationAction.USE,
             WiredConfigurationAction.choose(true, true, 1, maximumTransitions = 2, sessionAlreadyStarted = true))
-        // A refused request also keeps the mode it offers.
         assertTrue(WiredConfigurationAction.fallbackAfterRejection(found = true, carPlayMode = true, sessionAlreadyStarted = true))
         assertFalse(WiredConfigurationAction.fallbackAfterRejection(found = true, carPlayMode = true))
     }

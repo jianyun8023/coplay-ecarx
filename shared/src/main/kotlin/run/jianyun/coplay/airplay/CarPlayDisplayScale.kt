@@ -1,11 +1,9 @@
 package run.jianyun.coplay.airplay
 
-/** Scales the negotiated canvas to the resolution percentage selected in Settings. */
 object CarPlayDisplayScale {
     const val MIN_PERCENT = 30
     const val MAX_PERCENT = 160
 
-    /** Arbitrary integer percentages retain even dimensions required by video decoders. */
     fun applyPercent(display: AirPlayDisplayConfig, percent: Int): AirPlayDisplayConfig {
         val value = percent.coerceIn(MIN_PERCENT, MAX_PERCENT)
         fun scale(pixels: Int): Int {

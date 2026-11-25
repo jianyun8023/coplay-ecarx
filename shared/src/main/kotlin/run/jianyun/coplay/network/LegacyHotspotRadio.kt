@@ -1,6 +1,5 @@
 package run.jianyun.coplay.network
 
-/** Read-only, ordinary-UID fallback for drivers with Wireless Extensions (not an AP setter). */
 internal object LegacyHotspotRadio {
     data class Reading(val frequencyMHz: Int?, val error: String?)
 
@@ -15,8 +14,6 @@ internal object LegacyHotspotRadio {
         return Reading(frequency, if (frequency == null) "unrecognized driver frequency" else null)
     }
 
-    // iw_freq uses mantissa * 10^exponent Hz; some drivers return a channel number instead.
-    // A channel alone is ambiguous, so require the reservation's explicit band in that case.
     fun decodeFrequency(mantissa: Int, exponent: Int, band: String?): Int? {
         if (mantissa <= 0 || exponent !in 0..9) return null
         if (exponent == 0 && mantissa < 1000) return when {

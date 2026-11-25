@@ -21,7 +21,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Low-latency decoding releases decoded frames from a thread of its own, which stops with the decoder. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
 class NativeVideoLoopTest {
@@ -86,7 +85,6 @@ class NativeVideoLoopTest {
             assertTrue(sink.beginSurfaceDetach(surface).await())
             assertEquals(1, samples.size)
             assertEquals("1", samples.single().split(' ')[3])
-            // The listener receives the decode loop's own fields, one per field, never reparsed text.
             val decoder = mainDecoder(sink) as VideoDecoder
             val sample = typedEvents.filterIsInstance<VideoStreamEvent.FrameSampled>().single()
             val posted = HostVideoPipe.postedFrameSamples.single()

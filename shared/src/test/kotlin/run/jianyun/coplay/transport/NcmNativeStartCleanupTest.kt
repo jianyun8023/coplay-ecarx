@@ -26,11 +26,6 @@ import org.robolectric.shadow.api.Shadow
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/**
- * Production startup keeps managed PFDs and lends their numbers to JNI. Each managed duplicate
- * is closed once on every exit, including pre-JNI OOM and native failure. Native separately owns
- * its own duplicates (tested in the Rust engine); Kotlin never detaches or adopts a raw FD.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE,
     shadows = [NcmStartMediaShadow::class, NcmStartConnectionShadow::class, NcmStartPfdShadow::class])
@@ -43,7 +38,6 @@ class NcmNativeStartCleanupTest {
                 assertTrue(ncm.startNative(tun(), ByteArray(6), {}, {}))
                 assertEquals(listOf(NcmStartReplay.created.last()), NcmStartReplay.starts.toList())
                 assertManagedCopiesClosed()
-                // A second start is rejected by state, not by a stuck flag.
                 assertFalse(ncm.startNative(tun(), ByteArray(6), {}, {}))
                 assertEquals(1, NcmStartReplay.starts.size)
             } finally { ncm.close() }
@@ -58,7 +52,6 @@ class NcmNativeStartCleanupTest {
                 assertFalse(ncm.startNative(tun(), ByteArray(6), {}, {}))
                 assertEquals(1, NcmStartReplay.starts.size)
                 assertManagedCopiesClosed()
-                // The finally still reset the flag, so the caller may try again.
                 NcmStartReplay.mode = NcmStartReplay.Mode.Success
                 assertTrue(ncm.startNative(tun(), ByteArray(6), {}, {}))
             } finally { ncm.close() }
@@ -71,7 +64,6 @@ class NcmNativeStartCleanupTest {
         try {
             assertThrows(OutOfMemoryError::class.java) { ncm.startNative(tun(), ByteArray(6), {}, {}) }
             assertManagedCopiesClosed()
-            // The failure must not wedge the bridge: the next start succeeds.
             NcmStartReplay.mode = NcmStartReplay.Mode.Success
             assertTrue(ncm.startNative(tun(), ByteArray(6), {}, {}))
         } finally { ncm.close() }
@@ -169,7 +161,7 @@ class NcmNativeStartCleanupTest {
 object NcmStartReplay {
     enum class Mode { Success, ReturnZero, ThrowAtStart, ThrowAtDup, ThrowAtGetFd, ThrowAtClose }
 
-    const val usbFd = 0x6E63_5553 // plausible descriptor numbers, never real ones
+    const val usbFd = 0x6E63_5553
     const val tunFd = 0x6E63_5455
 
     val created = mutableListOf<Int>()
@@ -188,7 +180,6 @@ object NcmStartReplay {
     }
 }
 
-/** The shadowed connection hands the bridge a fake descriptor number to duplicate. */
 @Implements(UsbDeviceConnection::class)
 class NcmStartConnectionShadow {
     @Implementation fun getFileDescriptor(): Int = NcmStartReplay.usbFd

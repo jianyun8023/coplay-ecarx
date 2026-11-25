@@ -5,7 +5,6 @@ import run.jianyun.coplay.storage.PreferenceFiles
 import android.content.Context
 import java.util.UUID
 
-/** Only radio settings are stored: never network credentials, phone identifiers or addresses. */
 internal class P2pConfigurationMemory(context: Context) {
     private val prefs = context.getSharedPreferences(PreferenceFiles.RUNTIME, Context.MODE_PRIVATE)
     data class Record(val encoded: String, val request: P2pCreationRequest, val stationMHz: Int?)
@@ -31,7 +30,6 @@ internal class P2pConfigurationMemory(context: Context) {
         return synchronized(prefs) { prefs.edit().putString("confirmed", encoded).commit() }
     }
 
-    /** A late close from an older manager must not erase a newer successful session. */
     fun forget(record: Record): Boolean = runCatching { synchronized(prefs) {
         if (prefs.getString("confirmed", null) != record.encoded) false
         else prefs.edit().remove("confirmed").commit()

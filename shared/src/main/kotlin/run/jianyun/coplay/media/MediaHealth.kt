@@ -2,7 +2,6 @@ package run.jianyun.coplay.media
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** Rust aggregates diagnostics across short prompts and decides when a bounded summary is due. */
 internal class MediaHealth(private val report: (String) -> Unit) {
     init { NativeMedia.requireAvailable() }
     private val token = NativeMedia.healthCreate()

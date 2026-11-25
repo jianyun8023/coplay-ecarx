@@ -1,5 +1,3 @@
-//! Host adapters consuming the public core contracts, without Android or Java resources.
-
 use carplay_core::media::audio::uplink::DatagramSink;
 use carplay_core::media::stats::Clock;
 use carplay_core::transport::ncm::bulk_io::BulkOutcome;
@@ -8,7 +6,6 @@ use std::io::{self, Cursor, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use std::time::{Duration, Instant};
 
-/// Monotonic nanoseconds relative to this adapter's creation, not a wall-clock epoch.
 pub struct HostClock {
     origin: Instant,
 }
@@ -27,12 +24,10 @@ impl Clock for HostClock {
     }
 
     fn thread_cpu_ns(&self) -> i64 {
-        // std has no calling-thread CPU clock; elapsed wall time is not a substitute.
         -1
     }
 }
 
-/// Both endpoints are bound to IPv4 loopback; no external destination is accepted.
 pub struct LoopbackDatagram {
     socket: UdpSocket,
     destination: SocketAddr,
@@ -64,8 +59,6 @@ impl DatagramSink for LoopbackDatagram {
     }
 }
 
-/// A finite in-memory completion source. Errors have unknown progress, just as native bulk I/O.
-/// The queue describes platform completions; retry/drop/close policy stays in the core.
 pub struct MemoryBulk {
     data: Cursor<Vec<u8>>,
     completions: VecDeque<io::Result<usize>>,
@@ -213,7 +206,6 @@ mod tests {
         let (size, peer) = receiver.recv_from(&mut packet).unwrap();
         assert!(peer.ip().is_loopback());
         assert_eq!(size, 12 + pcm.len() + 16 + 8);
-        // These are RTP wire fields, not a core state token's representation.
         assert_eq!(&packet[..2], &[0x80, 96]);
         assert_eq!(
             u16::from_be_bytes(packet[2..4].try_into().unwrap()),
@@ -254,7 +246,6 @@ mod tests {
     #[test]
     fn real_udp_failure_consumes_counters_and_replacement_resumes_nonce() {
         let (datagram, receiver) = LoopbackDatagram::pair().unwrap();
-        // An oversized IPv4 datagram fails locally on Linux/macOS, without external traffic.
         let error = datagram
             .socket
             .send_to(&[0; 65_536], datagram.destination)

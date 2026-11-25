@@ -5,9 +5,6 @@ package run.jianyun.coplay.media
 import org.concentus.OpusApplication
 import org.concentus.OpusSignal
 
-/**
- * Independent pre-migration Concentus encoder oracle, never selected or packaged by production.
- */
 internal class SoftwareOpusEncoder(
     bitrate: Int,
     complexity: Int = DEFAULT_COMPLEXITY,
@@ -42,15 +39,12 @@ internal class SoftwareOpusEncoder(
         } catch (error: Exception) {
             failed(encoder, error)
         } catch (error: AssertionError) {
-            // Concentus checks the reference library's debug assertions in every build and throws an Error,
-            // which ended the microphone thread and CoPlay with it (#865). A failed check costs this frame only.
             failed(encoder, error)
         }
     }
 
     private fun failed(encoder: org.concentus.OpusEncoder, error: Throwable): List<ByteArray> {
         if (failures++ < MAX_REPORTED_FAILURES) onError("software Opus encode failed", error)
-        // The frame stopped part way through, so the next one starts from a clean encoder state.
         runCatching { encoder.resetState() }
         return emptyList()
     }
@@ -65,7 +59,6 @@ internal class SoftwareOpusEncoder(
         const val FRAME_SAMPLES = 960
         const val FRAME_BYTES = FRAME_SAMPLES * CHANNELS * 2
 
-        /** Speech matched complexity 10 in tests at about three quarters of its CPU time. */
         const val DEFAULT_COMPLEXITY = 5
         private const val MAX_PACKET_BYTES = 1_275
         private const val MAX_REPORTED_FAILURES = 3

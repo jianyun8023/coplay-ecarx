@@ -1,6 +1,5 @@
 package run.jianyun.coplay
 
-/** A single lux threshold separates night from day; the controller debounces both directions. */
 data class AmbientLightThreshold(val lux: Int = DEFAULT_LUX) {
     init {
         require(isValid(lux)) { "Lux threshold is outside the supported range" }

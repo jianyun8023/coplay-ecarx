@@ -36,7 +36,6 @@ class CarPlayControllerUsbServiceTest {
     private val statuses = mutableListOf<CarPlayStatus>()
 
     @After fun tearDown() {
-        // Controller teardown itself allows two seconds for its executor to drain.
         controllers.forEach { it.close(); assertTrue(it.awaitClosed(3_000)) }
         NavigationOutputs.endNow()
     }
@@ -97,7 +96,6 @@ class CarPlayControllerUsbServiceTest {
     }
 
     @Test fun aMissingCh341IsReportedWithWhatAndroidListsOnce() {
-        // #792: after a session the adapter was gone, and the report said only "MFi coprocessor not present".
         val context = UsbContext(true)
         val usb = context.getSystemService(UsbManager::class.java)
         shadowOf(usb).addOrUpdateUsbDevice(usbDevice(0x05ac, 0x12a8, "/dev/bus/usb/001/002"), false)
@@ -109,7 +107,6 @@ class CarPlayControllerUsbServiceTest {
         assertEquals(listOf("mfi CH341 not listed by Android; USB devices=[05ac:12a8 /dev/bus/usb/001/002]"),
             logs.filter { it.startsWith("mfi CH341") })
 
-        // The adapter comes back: the next poll names it and asks for access.
         shadowOf(usb).addOrUpdateUsbDevice(usbDevice(0x1a86, 0x7523, "/dev/bus/usb/001/005"), false)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
         assertEquals("mfi CH341 listed 1a86:7523 /dev/bus/usb/001/005", logs.filter { it.startsWith("mfi CH341") }.last())
@@ -117,12 +114,10 @@ class CarPlayControllerUsbServiceTest {
     }
 
     @Test fun aMissingIphoneIsReportedWithWhatAndroidListsOnce() {
-        // #763: the report said only "iPhone USB device not present", whether Android saw the port or not.
         val context = UsbContext(true)
         val usb = context.getSystemService(UsbManager::class.java)
         val logs = mutableListOf<String>()
         val controller = controller(context, CarPlayTransport.WIRED, MfiTarget.LOCAL, logs)
-        // Local MFi needs the private identity of a real build, so the attempt starts at the iPhone step.
         assertTrue(controller.controllerCoreCallForTest("beginIphone"))
         ReflectionHelpers.callInstanceMethod<Unit>(controller, "checkIphoneAvailability")
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
@@ -130,23 +125,19 @@ class CarPlayControllerUsbServiceTest {
         assertEquals(listOf("wired iPhone not listed by Android; USB devices=[]"),
             logs.filter { it.startsWith("wired iPhone") })
 
-        // A USB stick in the port is listed, once.
         shadowOf(usb).addOrUpdateUsbDevice(usbDevice(0x0781, 0x5567, "/dev/bus/usb/001/003"), false)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
         assertEquals(listOf("wired iPhone not listed by Android; USB devices=[]",
             "wired iPhone not listed by Android; USB devices=[0781:5567 /dev/bus/usb/001/003]"),
             logs.filter { it.startsWith("wired iPhone") })
-        // The report keeps the lines as they are.
         logs.filter { it.startsWith("wired iPhone not listed") }.forEach { assertEquals(it, DiagnosticRedactor.redact(it)) }
 
-        // Then the iPhone: found as before.
         shadowOf(usb).addOrUpdateUsbDevice(usbDevice(0x05ac, 0x12a8, "/dev/bus/usb/001/004"), false)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
         assertEquals("wired iPhone discovered vid=0x5ac pid=0x12a8", logs.filter { it.startsWith("wired iPhone") }[2])
         assertTrue(statuses.contains(CarPlayStatus.RequestingIphonePermission))
     }
 
-    // #763, #953, #1038: "Connect your iPhone with a USB cable" stayed for minutes, whether Android listed anything or not.
     @Test fun after20SecondsWithoutAnIphoneTheWaitSaysWhetherAndroidListsAnotherDevice() {
         val context = UsbContext(true)
         val usb = context.getSystemService(UsbManager::class.java)
@@ -193,8 +184,6 @@ class CarPlayControllerUsbServiceTest {
         assertEquals(CarPlayStatus.WaitingForIphone, statuses.last())
     }
 
-    // #335: after Save and reconnect an iPhone still in CarPlay mode ignored the mode request, and only a USB
-    // attach ended the wait, so wired CarPlay sat on "waiting for the CarPlay USB configuration" for minutes.
     @Test fun anUnansweredModeRequestLooksAtTheIphoneAgainAfterTheWait() {
         val context = UsbContext(true)
         val usb = context.getSystemService(UsbManager::class.java)
@@ -221,14 +210,12 @@ class CarPlayControllerUsbServiceTest {
         val logs = mutableListOf<String>()
         val controller = waitingForReenumeration(context, logs)
 
-        // The iPhone came back on its own: its attach answered the request.
         ReflectionHelpers.callInstanceMethod<Unit>(controller, "watchReenumeration",
             ReflectionHelpers.ClassParameter.from(UsbDevice::class.java, iphone))
         controller.controllerCoreCallForTest<Int>("invalidateAvailability")
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11))
         assertTrue(logs.none { it.contains("USB transition unanswered") })
 
-        // The iPhone is off the bus while it re-enumerates: its attach will end the wait.
         shadowOf(usb).removeUsbDevice(iphone)
         ReflectionHelpers.callInstanceMethod<Unit>(controller, "watchReenumeration",
             ReflectionHelpers.ClassParameter.from(UsbDevice::class.java, iphone))
@@ -289,7 +276,6 @@ class CarPlayControllerUsbServiceTest {
             if (receiver != null) receivers[receiver] = filter
             return super.registerReceiver(receiver, filter)
         }
-        // The USB permission receiver registers with a sender permission before Android 13 and with RECEIVER_NOT_EXPORTED after.
         override fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter, broadcastPermission: String?, scheduler: android.os.Handler?): Intent? {
             if (receiver != null) receivers[receiver] = filter
             return super.registerReceiver(receiver, filter, broadcastPermission, scheduler)

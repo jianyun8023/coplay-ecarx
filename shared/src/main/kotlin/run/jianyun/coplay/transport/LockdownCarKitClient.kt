@@ -4,7 +4,6 @@ import java.io.Closeable
 import java.security.GeneralSecurityException
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Platform I/O and TLS effects for Rust-owned StartSession/StartService negotiation. */
 class LockdownCarKitClient internal constructor(
     private val connect: (Int, Long) -> BlockingDuplexByteStream,
     private val tlsOpen: (BlockingDuplexByteStream, LockdownPairRecord, Long) -> BlockingDuplexByteStream =
@@ -26,8 +25,6 @@ class LockdownCarKitClient internal constructor(
         var channel: LockdownPlistChannel? = null
         var service: BlockingDuplexByteStream? = null
         var handedOff = false
-        // use preserves the original failure if cleanup also fails. Before handoff both streams
-        // belong here, including failures before a service stream has been created.
         return Closeable {
             if (!handedOff) {
                 try { service?.close() } finally { channel?.close() }
@@ -63,7 +60,6 @@ class LockdownCarKitClient internal constructor(
         }
     }
 
-    /** Keeps the Lockdown session that created carkit alive for the service stream's lifetime. */
     private class CarkitServiceStream(
         private val service: BlockingDuplexByteStream,
         private val lockdown: Closeable,

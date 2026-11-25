@@ -18,7 +18,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Actual Android descriptor/receiver contracts; this suite must never use a host receiver substitute. */
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = 28)
 class BufferedAudioStreamPeerTest {
@@ -117,8 +116,6 @@ class BufferedAudioStreamPeerTest {
                 try {
                     assertEquals(-1, socket.getInputStream().read())
                 } catch (error: java.net.SocketException) {
-                    // Closing a listener before its worker claims an already-connected client
-                    // resets that connection rather than sending FIN. Both cancel the reader.
                     assertTrue(error.message.orEmpty().contains("reset", ignoreCase = true))
                 }
             }
@@ -156,7 +153,6 @@ class BufferedAudioStreamPeerTest {
                     out.write(body)
                 }
                 out.flush()
-                // Nothing plays before SETRATE.
                 Thread.sleep(150)
                 assertTrue(sink.rtp.isEmpty())
 
@@ -166,7 +162,6 @@ class BufferedAudioStreamPeerTest {
                 assertEquals(100L, anchor["networkTimeSecs"])
                 assertEquals(anchor, stream.anchor())
                 waitFor { sink.rtp.size == 3 }
-                // The frame before rtpTime was dropped; playback starts at it.
                 assertEquals(listOf(2_024L, 3_048L, 4_072L), sink.rtp.map { it.toLong() and 0xffff_ffffL })
                 assertEquals(1, sink.started.size)
 

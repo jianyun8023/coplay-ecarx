@@ -48,7 +48,6 @@ sealed class CarPlayStatus {
     }
 }
 
-/** One line per status for the connection debug log: `STEP <phase>/<step>: …`, or `ERROR …` for a failure. */
 internal fun CarPlayStatus.debugLogMessage(): String = when (this) {
     CarPlayStatus.DiscoveringMfi ->
         "STEP mfi/start: preparing the configured MFi authentication provider"

@@ -9,7 +9,6 @@ import android.provider.Settings
 import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.TimeUnit
 
-/** Explicit API-28 diagnostics. Does not save CoPlay preferences, grant access or retry writes. */
 class CarHotspotProbe internal constructor(private val platform: Platform) {
     constructor(context: Context) : this(AndroidPlatform(context.applicationContext))
 
@@ -43,7 +42,6 @@ class CarHotspotProbe internal constructor(private val platform: Platform) {
             if (stopped()) return result(Status.CANCELLED, "beforeCall=true")
             if (action == Action.INSPECT) return result(Status.OBSERVED, platform.inspect())
             if (platform.sdk != 28) return result(Status.UNSUPPORTED, "sdk=${platform.sdk} requiredApi=28")
-            // Platform start/stop already own this lock. Other probes share it with normal startup.
             if (action != Action.START_PLATFORM && action != Action.STOP_PLATFORM) {
                 locked = CarHotspotTethering.startupLock.tryLock(100, TimeUnit.MILLISECONDS)
                 if (!locked) return result(Status.BUSY, "hotspotOperationActive=true")
@@ -66,7 +64,6 @@ class CarHotspotProbe internal constructor(private val platform: Platform) {
                         platform.read() ?: return result(Status.FAILED, "configRead=false"))
                     if (action == Action.WRITE) {
                         val value = credentials ?: return result(Status.REJECTED, "inputMissing=true")
-                        // This panel only edits the recovered WPA2 configuration; other security modes stay intact.
                         if (!desired.allowedKeyManagement.get(WifiConfiguration.KeyMgmt.WPA2_PSK) ||
                             desired.allowedKeyManagement.cardinality() != 1) {
                             return result(Status.UNSUPPORTED, "requiresWpa2=true")
@@ -133,7 +130,6 @@ class CarHotspotProbe internal constructor(private val platform: Platform) {
                 is InterruptedException -> Status.CANCELLED
                 else -> Status.FAILED
             }
-            // Exception messages may include configuration values; record the type only.
             return result(status, "error=${cause.javaClass.simpleName}")
         } finally {
             if (locked) CarHotspotTethering.startupLock.unlock()

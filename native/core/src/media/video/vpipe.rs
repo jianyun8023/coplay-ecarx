@@ -1,6 +1,3 @@
-//! Video queue, reference-chain, pacing and codec-result state. The platform serializes this
-//! owner with its codec resources and supplies clock observations at the original call sites.
-
 use super::codec_actions::{Action, Outcome};
 use super::receiver::FrameProperties;
 use crate::media::packet::{self, PacketHandle};
@@ -33,7 +30,6 @@ pub struct FrameSample {
     pub decoder_epoch: i64,
 }
 
-/// Host events retain their order; frame observations carry typed timestamps and epochs.
 #[derive(Clone)]
 pub struct Event {
     pub kind: EventKind,
@@ -64,7 +60,6 @@ struct Frame {
     received_ns: i64,
 }
 
-/// Detached diagnostic window returned by take_stats; no mutable view into the live owner.
 #[derive(Default)]
 pub struct Stats {
     pub rendered: i64,
@@ -82,18 +77,12 @@ pub enum ReleaseReason {
     FailedConfiguration { held: usize },
 }
 
-/// Serialized by the host's pipe lock. Queues, retained frames and decoder policy remain private.
-/// The host must call destroy to release queued packets before dropping this owner.
 pub struct State {
     hevc: bool,
     configuration: ConfigurationMemory,
-    /// A surface is available: frames may wait for their configuration to finish.
     accepting: bool,
-    /// Nothing is fed: recovery asked Kotlin to release this codec. A retired codec shows nothing more.
     retired: bool,
-    /// Receiver configurations not yet completed by the Kotlin worker. Their frames wait in order.
     pending_configs: usize,
-    /// Errors from the old codec being replaced must not retire its replacement.
     codec_held: bool,
     need_decoder_sent: bool,
     reference: ReferenceChain,
@@ -149,8 +138,6 @@ pub struct Output {
     pub presentation_us: i64,
 }
 
-/// Owns the transferred Feed packet references. Execute the batch (including failure cleanup)
-/// before discarding it; codec/window identity and stale-commit admission remain with the host.
 pub struct Plan {
     pub events: Vec<Event>,
     pub actions: Vec<Action>,
@@ -174,8 +161,6 @@ impl State {
         self.waiting_since_ns = 0;
     }
 
-    /// `VideoDecoder.recover`: drop the chain and wait for a keyframe; the decoder is rebuilt unless it
-    /// is unused and [keep_unused].
     fn recover(
         &mut self,
         has_codec: bool,
@@ -239,8 +224,6 @@ impl State {
         }
     }
 
-    /// Pairs queued frames with free input buffers: the reference chain and backlog checks run here,
-    /// the copies in the feeder.
     fn plan_feeds(
         &mut self,
         has_codec: bool,
@@ -326,7 +309,6 @@ impl State {
         }
     }
 
-    /// Decides how each decoded picture is released: at once, or not shown (retired codec).
     fn plan_outputs(
         &mut self,
         has_codec: bool,
@@ -334,8 +316,6 @@ impl State {
         now: i64,
         actions: &mut Vec<Action>,
     ) {
-        // Release/start-failure cleanup clears the codec before waiting for an active batch.
-        // Queued callbacks then belong to teardown, never to a null codec on the next loop.
         if !has_codec {
             return;
         }
@@ -441,7 +421,6 @@ impl State {
         self.sample_next_frame = true;
     }
 
-    /// Commit only the batch whose codec is still current, after the platform reacquires its lock.
     pub fn commit(
         &mut self,
         has_codec: bool,
@@ -477,8 +456,6 @@ impl State {
             }
         }
         if let Some(error) = result.failure {
-            // Use the same codec-failure path as the asynchronous callback, including Kotlin's
-            // existing fallback policy. Do not report a second error if that callback won.
             if !self.retired && !self.codec_held {
                 self.retired = true;
                 self.stats.codec_errors += 1;
@@ -539,9 +516,7 @@ impl State {
         self.outputs.clear();
     }
 
-    /// Called after the feeder has returned ownership, under the receiver/configuration lock.
     pub fn released(&mut self, reason: ReleaseReason) -> bool {
-        // Check after waiting, under the same lock as receiver holds and frame submission.
         if matches!(reason, ReleaseReason::FailedConfiguration { held } if self.pending_configs <= held)
         {
             self.drop_frames();
@@ -553,7 +528,6 @@ impl State {
         self.reference.reset();
         self.codec_held = false;
         self.backlog.reset();
-        // A keyframe that arrived while the old decoder was retiring asks for the next one.
         self.need_decoder_sent =
             self.pending_configs == 0 && self.accepting && !self.frames.is_empty();
         self.need_decoder_sent
@@ -573,7 +547,6 @@ impl State {
         }
     }
 
-    /// Returns whether completing the last configuration wakes the feeder.
     pub fn hold(&mut self, hold: bool, has_codec: bool, events: &mut Events) -> bool {
         if hold {
             self.pending_configs += 1;
@@ -598,10 +571,6 @@ impl State {
         false
     }
 
-    /// Takes ownership of a native packet. Returns whether newly queued work wakes the feeder.
-    /// # Safety
-    /// `frame` owns one live packet reference and `size` is within its initialized bytes. This
-    /// call consumes that reference on every branch. The host serializes calls with codec changes.
     pub unsafe fn submit(
         &mut self,
         has_codec: bool,
@@ -628,7 +597,6 @@ impl State {
         } else if !properties.annex_b {
             packet::release(frame);
             self.recover(has_codec, "invalid video access unit", false, now, events);
-        // The pending configuration's codec type is not published yet; plan_feeds checks it later.
         } else if self.pending_configs == 0
             && self.reference.needs_keyframe()
             && self.frames.is_empty()
@@ -638,7 +606,6 @@ impl State {
                 properties.avc_random_access
             })
         {
-            // VideoReferenceChain: nothing after a lost reference until a keyframe; no decoder for it either.
             packet::release(frame);
             self.request_keyframe(now, events);
         } else {
@@ -649,7 +616,6 @@ impl State {
                 MAX_FRAMES as i32,
                 MAX_BYTES as i32,
             ) {
-                // VideoDecodeQueue's overflow: the chain is gone; an unused decoder survives it.
                 self.stats.queue_drops += self.frames.len() as i64;
                 self.drop_frames();
                 self.recover(has_codec, "video queue overflow", true, now, events);
@@ -692,8 +658,6 @@ impl State {
     }
 }
 
-/// None uses the host packet callback; an empty list disconnects a replaced/closed receiver.
-/// Targets retain their own platform lifetime; this owner only decides delivery and packet leases.
 pub struct Route<T>(Mutex<Option<Vec<Arc<T>>>>);
 
 impl<T> Route<T> {
@@ -705,11 +669,6 @@ impl<T> Route<T> {
         *self.0.lock().unwrap() = targets;
     }
 
-    /// Returns false without consuming the packet when the host must handle it.
-    /// # Safety
-    /// `frame` owns one live reference. On true, it is consumed and each target callback owns
-    /// one retained reference; on false, the caller still owns it. Callbacks must not reenter
-    /// this route (its target lock is held) and must release or transfer their reference once.
     pub unsafe fn deliver(
         &self,
         frame: PacketHandle,
@@ -875,7 +834,7 @@ mod tests {
             &mut events,
         );
         assert!(matches!(events.last().unwrap().kind, EventKind::CodecError));
-        assert!(!state.codec_error()); // The asynchronous failure cannot report this batch twice.
+        assert!(!state.codec_error());
         assert_eq!(state.take_stats().0.codec_errors, 1);
         assert_eq!(counters.snapshot().rendered, 0);
         state.output_available(Output {

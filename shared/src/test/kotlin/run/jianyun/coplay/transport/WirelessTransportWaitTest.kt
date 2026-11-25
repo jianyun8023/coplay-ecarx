@@ -5,13 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The wait that ends a wireless attempt the iPhone never advanced.
- *
- * A phone that answers WirelessCarPlayUpdate with "unavailable" authenticates over Bluetooth and
- * then asks for nothing, which used to leave the screen saying it was connecting for the whole
- * five-minute control-loop budget.
- */
 class WirelessTransportWaitTest {
     @Test
     fun disabledWaitNeverExpires() {
@@ -51,7 +44,6 @@ class WirelessTransportWaitTest {
         val clock = Clock()
         val wait = WirelessTransportWait(60_000L, clock::now)
 
-        // The control loop would otherwise block for up to five minutes in one read.
         assertEquals(60_000L, wait.boundPollTimeout(300_000L, 0, false))
 
         clock.advanceMillis(45_000L)

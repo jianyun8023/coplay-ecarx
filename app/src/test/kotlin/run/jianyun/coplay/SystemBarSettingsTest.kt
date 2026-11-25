@@ -33,12 +33,10 @@ class SystemBarSettingsTest {
         assertTrue(statusBarSwitch().isChecked)
         assertTrue(navigationBarSwitch().isChecked)
 
-        // Turning off top bar leaves bottom bar untouched.
         statusBarSwitch().performClick()
         assertFalse(AirPlayPersistence.loadHideTopBar(context))
         assertTrue(AirPlayPersistence.loadHideBottomBar(context))
 
-        // Turning off bottom bar persists independently across recreate.
         navigationBarSwitch().performClick()
         assertFalse(AirPlayPersistence.loadHideTopBar(context))
         assertFalse(AirPlayPersistence.loadHideBottomBar(context))
@@ -47,7 +45,6 @@ class SystemBarSettingsTest {
         assertFalse(statusBarSwitch().isChecked)
         assertFalse(navigationBarSwitch().isChecked)
 
-        // Turning only bottom bar back on leaves top bar off.
         navigationBarSwitch().performClick()
         assertFalse(AirPlayPersistence.loadHideTopBar(context))
         assertTrue(AirPlayPersistence.loadHideBottomBar(context))

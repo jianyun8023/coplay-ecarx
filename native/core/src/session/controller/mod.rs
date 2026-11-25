@@ -1,8 +1,5 @@
-//! Controller generations, permission/re-enumeration budgets, transport adoption and teardown plans.
-//! The JVM retains SDK objects; this value contains the only active lifecycle/decision state.
 pub mod dashboard;
 
-/// Number of leading words in the opaque token that carry scalar state.
 #[cfg(test)]
 pub(crate) const HEADER: usize = 14;
 #[cfg(test)]
@@ -18,25 +15,14 @@ const PREREQUISITE_FAILED: i64 = 16;
 #[cfg(test)]
 const WIRED_ACTIVE: i64 = 32;
 
-/// Lifecycle stage the controller is in. Replaces the raw `header[2]` code.
-///
-/// The codes match `ControllerLifecycleCore.query(1)` (phase) and the stage values
-/// passed to `decide` decisions 4/6, so they stay stable across the JNI boundary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
-    /// Newly created controller: no handshake started yet.
     Initial,
-    /// MFi authentication over the wired link (`beginMfi`).
     Mfi,
-    /// Wireless handshake (`beginWireless`).
     Wireless,
-    /// Wired iPhone identification (`beginIphone`).
     Iphone,
-    /// Wired re-enumeration after a recoverable failure (`beginReenumeration`).
     Reenumeration,
-    /// Data paths opened (`beginDataPaths`).
     DataPaths,
-    /// Wired control channel established (`beginWiredControl`).
     WiredControl,
 }
 
@@ -102,7 +88,6 @@ pub enum EventResult {
     Generation(i32),
 }
 
-/// Event codes crossing the JNI boundary (`NativeCarPlayController_event`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum EventCode {
     BeginMfi,
@@ -192,7 +177,6 @@ impl EventCode {
 }
 
 #[cfg(test)]
-/// Decision codes crossing the JNI boundary (`NativeCarPlayController_decide`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DecisionCode {
     WiredCurrent,
@@ -244,7 +228,6 @@ impl DecisionCode {
     }
 }
 
-/// Key-event codes crossing the JNI boundary (`NativeCarPlayController_key`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyEventCode {
     GrantPending,
@@ -381,12 +364,6 @@ pub struct ControlCloseFacts {
     pub startup_failure: bool,
 }
 
-/// Named replacement for the opaque 14-word `header` array plus the two grant vectors.
-///
-/// Field order mirrors the wire layout: booleans map to single bits, generation
-/// counters are `i32` values that wrap (matching the old `bump` behaviour), and
-/// the two trailing `usize` counts are derived from the grant vectors on encode.
-/// Value snapshot for platform persistence; the owner remains the only transition authority.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ControllerStateSnapshot {
     pub wireless: bool,
@@ -412,45 +389,25 @@ pub struct ControllerStateSnapshot {
 }
 
 pub struct ControllerState {
-    /// `header[0]` bit 0: wireless handshake instead of wired.
     wireless: bool,
-    /// `header[0]` bit 1: vehicle location reporting is available.
     location: bool,
-    /// `header[1]` bit 0: session has begun closing.
     closed: bool,
-    /// `header[1]` bit 1: a permission claim is outstanding.
     permission: bool,
-    /// `header[1]` bit 2: the VPN transport is attached.
     vpn_bound: bool,
-    /// `header[1]` bit 3: a radio-return wait is pending.
     radio_return: bool,
-    /// `header[1]` bit 4: a prerequisite failure has already been reported.
     prerequisite_failed: bool,
-    /// `header[1]` bit 5: wired session is currently active.
     wired_active: bool,
-    /// `header[2]`: lifecycle stage.
     phase: Phase,
-    /// `header[3]`: diagnostic run generation.
     diagnostic_run: i32,
-    /// `header[4]`: wireless generation.
     wireless_generation: i32,
-    /// `header[5]`: availability generation.
     availability_generation: i32,
-    /// `header[6]`: permission generation.
     permission_generation: i32,
-    /// `header[7]`: wired re-enumeration attempts.
     reenumeration_attempts: i32,
-    /// `header[8]`: whether a wired StartSession was sent.
     wired_start_sent: bool,
-    /// `header[9]`: monotonic time (ns) of the wired StartSession send.
     wired_start_sent_at_nanos: i64,
-    /// `header[10]`: whether a USB-discovery wait is in progress.
     reenumeration_waiting: bool,
-    /// `header[11]`: monotonic time (ms) the USB-discovery wait started.
     reenumeration_started_at: i64,
-    /// `header[12]` count and payload: keys already claimed from the platform.
     grant_attempts: Vec<Vec<u16>>,
-    /// `header[13]` count and payload: keys whose platform grant is pending.
     pending_grants: Vec<Vec<u16>>,
 }
 
@@ -530,7 +487,6 @@ impl ControllerState {
         }
     }
 
-    /// Validation ranges are unchanged from the previous raw-header contract.
     #[cfg(test)]
     fn valid_header(h: &[i64; HEADER]) -> bool {
         (0..4).contains(&h[0])
@@ -610,7 +566,6 @@ impl ControllerState {
         Self::from_header(&header, grant_attempts, pending_grants)
     }
 
-    /// Fast path for read-only gates: validates and decodes only the scalar header.
     #[cfg(test)]
     pub(crate) fn decode_header(words: &[i64]) -> Option<Self> {
         let header: [i64; HEADER] = words.get(..HEADER)?.try_into().ok()?;
@@ -664,7 +619,6 @@ impl ControllerState {
         words
     }
 
-    /// Bump an `i32` generation field with wrapping arithmetic, returning the new value.
     fn bump(field: &mut i32) -> i64 {
         *field = field.wrapping_add(1);
         i64::from(*field)
@@ -746,10 +700,6 @@ impl ControllerState {
 
     fn event(&mut self, event: EventCode, value: i64, present: bool) -> i64 {
         match event {
-            // Startup progress requires an open controller. WiredControl also keeps its
-            // current-run/DataPaths-or-WiredControl gate below; other starts allow any phase.
-            // BeginClose/BeginVpnUnbind are teardown, not startup. Invalidations and
-            // cleanup reports must still run after BeginClose, with their existing semantics.
             EventCode::BeginMfi
             | EventCode::BeginIphone
             | EventCode::BeginWireless
@@ -801,7 +751,6 @@ impl ControllerState {
                 }
             }
             EventCode::ResetIphoneDiscovery => {
-                // Discovery reset follows the phase/run commit, matching platform callback order.
                 self.grant_attempts.clear();
                 self.pending_grants.clear();
                 self.reenumeration_attempts = 0;
@@ -862,7 +811,6 @@ impl ControllerState {
                 unbind as i64
             }
             EventCode::IphoneNotListed => {
-                // First absence starts a monotonic USB-discovery wait.
                 if !self.reenumeration_waiting {
                     self.reenumeration_waiting = true;
                     self.reenumeration_started_at = value;
@@ -1049,23 +997,17 @@ pub fn timing_policy(policy: TimingPolicy) -> i64 {
         TimingPolicy::ReenumerationWait => 10_000,
         TimingPolicy::IphoneNotListed => 20_000,
         TimingPolicy::ExecutorClose => 2_000,
-        TimingPolicy::WiredStart => 30_000, // wired start watchdog: no AirPlay session after carplay-start-session
-        TimingPolicy::WiredStartHold => 45_000, // wired start watchdog held once while the second start request can still go out
+        TimingPolicy::WiredStart => 30_000,
+        TimingPolicy::WiredStartHold => 45_000,
     }
 }
 
-/// Attachment operations; integer JNI selectors belong to the platform.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VpnEvent {
-    /// Decide whether this owner needs a new attachment.
     PrepareAttach,
-    /// Commit a successful attach and advance the generation.
     BeginAttach,
-    /// Commit a released attach and advance the generation.
     Release,
-    /// Whether the stored attachment is active for this generation and owner.
     Current,
-    /// Whether the stored generation matches.
     Matches,
 }
 
@@ -1107,8 +1049,6 @@ impl VpnEvent {
     }
 }
 
-/// The service's attachment generation is independent of the controller run generation.
-/// Value snapshot for platform persistence; the owner remains the only transition authority.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VpnSnapshot {
     pub active: bool,
@@ -1142,7 +1082,6 @@ impl Vpn {
         }
     }
 
-    /// Wire token `[active, generation]`.
     #[cfg(test)]
     pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         let [active, generation] = words.get(..2)?.try_into().ok()?;
@@ -1200,24 +1139,15 @@ impl Vpn {
     }
 }
 
-/// Event codes crossing the JNI boundary (`NativeCarPlayController_proofEvent`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProofEvent {
-    /// Open a handshake epoch and reset the confirmation factors.
     Begin,
-    /// Bind a session; clears stale confirmation factors but keeps the epoch open.
     Activate,
-    /// Record the authenticated factor and confirm if both factors are present.
     Authenticated,
-    /// Record the rendered factor and confirm if both factors are present.
     Rendered,
-    /// End the session for a matching generation; keeps the epoch open.
     End,
-    /// Forget the epoch and every factor.
     Clear,
-    /// Whether a session is bound for this generation.
     HasActiveSession,
-    /// Whether a frame has rendered for a bound session of this generation.
     HasRenderedFrame,
 }
 
@@ -1252,12 +1182,6 @@ impl ProofEvent {
     }
 }
 
-/// Generation-scoped connection proof with two confirmation factors.
-///
-/// The wire token `[generation, flags]` packs four bits; they are named fields
-/// here: `opened` (bit 3), `active_session` (bit 0), `authenticated` (bit 1) and
-/// `rendered` (bit 2). Confirmation requires both factors plus an open epoch.
-/// Value snapshot for platform persistence; the owner remains the only transition authority.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProofSnapshot {
     pub generation: i32,
@@ -1269,13 +1193,9 @@ pub struct ProofSnapshot {
 
 pub struct Proof {
     generation: i32,
-    /// Handshake epoch opened by `Begin`; cleared when confirmation succeeds.
     opened: bool,
-    /// A session was bound by `Activate`; gates `Authenticated` and `HasActiveSession`.
     active_session: bool,
-    /// Authenticated report observed (one confirmation factor).
     authenticated: bool,
-    /// Rendered-frame report observed (the other confirmation factor).
     rendered: bool,
 }
 
@@ -1310,7 +1230,6 @@ impl Proof {
         }
     }
 
-    /// Wire token `[generation, flags]` with `flags` in `0..16`.
     #[cfg(test)]
     pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         let [generation, flags] = words.get(..2)?.try_into().ok()?;
@@ -1416,7 +1335,6 @@ mod tests {
 
     #[test]
     fn wired_start_watchdog_limits_come_from_the_timing_policy() {
-        // Kotlin WiredStartWatchdog reads these indices; the values are the core's single source.
         assert_eq!(timing_policy(TimingPolicy::WiredStart), 30_000);
         assert_eq!(timing_policy(TimingPolicy::WiredStartHold), 45_000);
     }
@@ -1495,7 +1413,6 @@ mod tests {
             vec!["pending".encode_utf16().collect::<Vec<_>>()]
         );
 
-        // Header-only decode must agree with the full decode for scalar gates.
         let header_only = ControllerState::decode_header(&words).expect("valid header");
         assert_eq!(header_only.phase.code(), decoded.phase.code());
         assert_eq!(header_only.query(1), decoded.query(1));
@@ -1513,7 +1430,7 @@ mod tests {
         assert_eq!(state.query(3), i64::from(i32::MIN));
 
         let mut words = ControllerState::new(false, false).encode();
-        words[2] = 7; // out of the valid 0..=6 phase range
+        words[2] = 7;
         assert!(ControllerState::decode(&words).is_none());
         assert!(ControllerState::decode_header(&words).is_none());
     }
@@ -1642,7 +1559,6 @@ mod tests {
         state.permission_generation = i32::MAX;
         state.event(EventCode::BeginClose, 0, false);
         let mut expected = state.encode();
-        // Invalidations intentionally advance on every call, including repeated teardown.
         for (event, field) in [
             (EventCode::InvalidateWireless, 4),
             (EventCode::InvalidateAvailability, 5),
@@ -1735,27 +1651,20 @@ mod tests {
 
     #[test]
     fn proof_flag_encoding_matches_the_original_bitfield() {
-        // Mirrors the previous raw flag arithmetic: bit3 opened, bit0 active,
-        // bit1 authenticated, bit2 rendered.
         let mut proof = Proof::new();
         assert_eq!(proof.encode(), [-1, 0]);
         assert!(proof.event(ProofEvent::Begin, 5, false));
         assert_eq!(proof.encode(), [5, 8]);
-        // Authenticated is rejected before a session is activated.
         assert!(!proof.event(ProofEvent::Authenticated, 5, false));
         assert_eq!(proof.encode(), [5, 8]);
-        // Activate keeps only the epoch bit and sets active_session.
         assert!(proof.event(ProofEvent::Activate, 5, false));
         assert_eq!(proof.encode(), [5, 9]);
-        // Authenticated records its factor but does not confirm until Rendered.
         assert!(!proof.event(ProofEvent::Authenticated, 5, false));
         assert_eq!(proof.encode(), [5, 11]);
-        // Rendered completes both factors and clears the epoch bit.
         assert!(proof.event(ProofEvent::Rendered, 5, true));
         assert_eq!(proof.encode(), [5, 7]);
         assert!(proof.event(ProofEvent::HasActiveSession, 5, false));
         assert!(proof.event(ProofEvent::HasRenderedFrame, 5, false));
-        // End clears the session/factor bits but keeps the epoch bit.
         assert!(proof.event(ProofEvent::End, 5, true));
         assert_eq!(proof.encode(), [5, 0]);
         assert!(proof.event(ProofEvent::Clear, 0, false));
@@ -1781,8 +1690,6 @@ mod tests {
         assert_eq!(vpn.encode(), [0, 2]);
         assert_eq!(Vpn::decode(&vpn.encode()).unwrap().encode(), vpn.encode());
 
-        // Actual release remains valid after the controller owner is no longer current.
-        // Each completion invalidates the attachment generation, even if already released.
         vpn.generation = i32::MAX - 1;
         assert_eq!(vpn.event(VpnEvent::BeginAttach, 0, true), i32::MAX);
         for generation in [i32::MIN, i32::MIN + 1] {

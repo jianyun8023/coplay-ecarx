@@ -9,7 +9,6 @@ import org.junit.Assert.assertEquals
 import run.jianyun.coplay.iap2.wire.Iap2ParameterList
 import org.junit.Test
 
-/** Native group 20/21 TLV bytes must equal the Kotlin fallback for names and every connector set. */
 class NativeVehicleIdentificationDeviceTest {
     private fun components(native: Boolean, name: String, connectors: EvChargingConnectors): ByteArray =
         Iap2BodyBuilder.opaque(0x1234).apply {

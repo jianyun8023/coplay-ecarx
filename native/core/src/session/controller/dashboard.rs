@@ -1,5 +1,3 @@
-//! Controller-lifetime accepted selection, distinct from each session's delivered content.
-
 #[derive(Clone, Debug)]
 pub enum DashboardEvent {
     CommitSelection {
@@ -32,20 +30,13 @@ pub enum DashboardDecision {
     CommitResult { sent: bool, current: bool },
 }
 
-/// Operation codes crossing the JNI boundary (`NativeControllerDashboard_transition`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DashboardTransition {
-    /// Commit an accepted selection after a send attempt.
     CommitSelection,
-    /// Commit a restore attempt for a stream.
     CommitRestore,
-    /// Begin a visibility plan without committing the shown flag yet.
     BeginVisibility,
-    /// Commit the shown flag.
     CommitVisibility,
-    /// Apply the physical/instrument visibility for a session.
     SetPhysicalVisible,
-    /// Clear the physical visibility.
     Close,
 }
 
@@ -78,14 +69,10 @@ impl DashboardTransition {
     }
 }
 
-/// Operation codes crossing the JNI boundary (`NativeControllerDashboard_query`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DashboardQuery {
-    /// Whether the accepted selection should be sent for the current snapshot.
     Selection,
-    /// Whether a visibility event needs a send.
     Visibility,
-    /// Result of a selection commit.
     CommitResult,
 }
 
@@ -112,7 +99,6 @@ impl DashboardQuery {
     }
 }
 
-/// Value snapshot for platform persistence; the owner remains the only transition authority.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DashboardSnapshot {
     pub accepted_url: Option<Vec<u16>>,

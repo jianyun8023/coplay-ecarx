@@ -1,6 +1,5 @@
 package run.jianyun.coplay.update
 
-/** This fork tags each release `v<versionCode>`, so the tag alone says whether Android accepts it as an upgrade. */
 internal object UpdateVersion {
     private val BUILD_TAG = Regex("v?(\\d{1,9})")
 

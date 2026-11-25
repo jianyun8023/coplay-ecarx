@@ -1,9 +1,5 @@
 package run.jianyun.coplay.update
 
-/**
- * Release bodies are GitHub Markdown, but the About page shows plain text. Keep the words and drop
- * the syntax: headings, emphasis, code marks and link targets. Lists become bullets.
- */
 internal object UpdateNotes {
     private val HEADING = Regex("^\\s{0,3}#{1,6}\\s+(.*?)\\s*#*\\s*$")
     private val LIST_ITEM = Regex("^(\\s*)[-*+]\\s+")

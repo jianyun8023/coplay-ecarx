@@ -2,12 +2,11 @@ package run.jianyun.coplay.transport
 
 internal data class UsbMuxFrame(val protocol: Int, val length: Int, val word8: Int, val sequence: Int, val payload: ByteArray)
 
-/** JNI owns buffering and the captured padding rules; callbacks never run while Rust is borrowed. */
 internal class UsbMuxFrameBuffer(private val diagnostic: (String) -> Unit = {}) : java.io.Closeable {
     private var handle = NativeUsbMux.framerCreate()
     val bufferedBytes: Int @Synchronized get() = if (handle == 0L) 0 else NativeUsbMux.framerBuffered(handle)
     @Synchronized fun append(transfer: ByteArray) {
-        if (handle == 0L) return // A late USB completion cannot revive a retired owner.
+        if (handle == 0L) return
         NativeUsbMux.framerAppend(handle, transfer)
     }
     fun takeFrame(): UsbMuxFrame? {

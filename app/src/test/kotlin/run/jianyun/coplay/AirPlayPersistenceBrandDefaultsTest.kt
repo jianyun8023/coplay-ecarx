@@ -24,7 +24,6 @@ class AirPlayPersistenceBrandDefaultsTest {
         assertEquals("Lynk&Co", AirPlayPersistence.loadModel(context))
         assertEquals("Lynk&Co", AirPlayPersistence.loadOemLabel(context))
 
-        // Blank entries represent missing values.
         preferences.edit()
             .putString("manufacturer", "")
             .putString("model", "")

@@ -3,11 +3,6 @@ package run.jianyun.coplay.network
 import java.io.File
 import java.io.IOException
 
-/**
- * Optional kernel receive counters sampled by the existing wireless observer, never a media thread.
- * Android/OEM policy may hide these files; an inaccessible source is tried only once per run.
- * UDP counters cover the device network namespace, not a particular interface, app or RTP stream.
- */
 internal class WirelessReceiveDiagnostics(
     interfaceName: String?,
     private val read: (String, Int) -> String = ::readBoundedDiagnosticFile,
@@ -34,7 +29,6 @@ internal class WirelessReceiveDiagnostics(
         val elapsed = previousSampleNs?.let { ((now - it).coerceAtLeast(0)) / 1_000_000 }
         previousSampleNs = now
         val prefix = "receiveCounters windowMs=${elapsed ?: "baseline"} udpScope=device "
-        // Keep every source on its own short exported line, including full-width Long deltas.
         return listOf(interfaceSource, udp4Source, udp6Source).joinToString("\n") {
             prefix + it.snapshot()
         }
@@ -54,7 +48,6 @@ internal class WirelessReceiveDiagnostics(
             val before = previous
             previous = current
             if (before == null) return "$label=baseline"
-            // Interface recreation or counter wrap must never appear as a negative loss count.
             if (current.keys != before.keys || current.any { (key, value) -> value < before.getValue(key) }) {
                 return "$label=reset"
             }
@@ -99,7 +92,6 @@ internal class WirelessReceiveDiagnostics(
             linkedMapOf<String, Long>().apply {
                 UDP_COUNTERS.forEach { key ->
                     val value = values[key]
-                    // Older kernels may omit checksum-specific accounting.
                     if (value == null && key == "InCsumErrors") return@forEach
                     put(key, counter(value ?: throw IOException()))
                 }
@@ -110,7 +102,6 @@ internal class WirelessReceiveDiagnostics(
     }
 }
 
-/** Read only a small, fixed diagnostic file; never export its content or a read exception message. */
 internal fun readBoundedDiagnosticFile(path: String, maxBytes: Int): String = File(path).inputStream().use { input ->
     val bytes = ByteArray(maxBytes + 1)
     var count = 0

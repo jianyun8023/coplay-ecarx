@@ -21,20 +21,6 @@ internal object BufferedAudioControlPolicy {
     }
 }
 
-/**
- * CarPlay's main buffered audio (WWDC23 "Enhanced buffering"). For apps that support it (Apple Music),
- * the iPhone sends music ahead of time over TCP, here up to about two minutes, so short Wi-Fi gaps do
- * not interrupt playback. The car keeps the timing: SETRATE starts playback at an RTP time and the car
- * answers with the anchor (when that sample plays on the session's network clock); GETANCHOR reads it;
- * SETRATEANCHORTIME with rate 0 pauses; FLUSHBUFFERED drops what was sent before a track change.
- *
- * Frames are length-prefixed RTP packets sealed with the stream's key (shk) like the other audio
- * streams. Rust keeps them and hands them to the [MediaSink] about one second ahead of playback, so
- * the media renderer (focus, ducking, channel settings) treats them like any music stream.
- *
- * With [NativeMedia], Rust owns receive, queues, anchors, pacing and backpressure; this adapter orders
- * platform callbacks against control/close.
- */
 internal class BufferedAudioStream(
     private val key: ByteArray,
     private val format: AudioFormat,
@@ -48,7 +34,7 @@ internal class BufferedAudioStream(
     private val id = AudioStreamId(format.payloadType, format.audioType)
     private val closed = AtomicBoolean(false)
     private val started = AtomicBoolean(false)
-    private var cleanupStarted = false // guarded by lock; permits reentrant close without recursion
+    private var cleanupStarted = false
     @Volatile internal var outputCleanupComplete = false
         private set
     private val server = ServerSocket(0)
@@ -121,7 +107,6 @@ internal class BufferedAudioStream(
         return null
     }
 
-    /** Orders native deliveries against pause, flush and close under the output lock. */
     private fun feed() {
         val step = LongArray(3)
         try {
@@ -146,26 +131,19 @@ internal class BufferedAudioStream(
         }
     }
 
-    /**
-     * SETRATE / SETRATEANCHORTIME. Rate 1 starts at [rtpTime] (frames before it are dropped) about
-     * 400 ms from [nowNtp]; rate 0 pauses where playback is. Returns the new anchor.
-     */
     fun setRate(rtpTime: Long?, newRate: Int, nowNtp: BigInteger): Map<String, Any?>? = synchronized(lock) {
         if (closed.get()) return@synchronized null
         nativeControl(1, rtpTime, newRate, nowNtp)
     }
 
-    /** GETANCHOR: the current anchor, or null before the first SETRATE. */
     fun anchor(): Map<String, Any?>? = synchronized(lock) {
         if (closed.get()) null else nativeControl(0)
     }
 
-    /** FLUSHBUFFERED: drop what was sent before [untilTimestamp] and restart the output there. */
     fun flush(untilTimestamp: Long?) = synchronized(lock) {
         if (!closed.get()) nativeControl(2, untilTimestamp)
     }
 
-    /** The /feedback entry for this stream: the sample playing now on the session clock. */
     fun feedback(nowNtp: BigInteger, connectionId: Any?): Map<String, Any?> = synchronized(lock) {
         val now = nanoTime()
         val position = if (closed.get()) -1L else {
@@ -177,7 +155,6 @@ internal class BufferedAudioStream(
             if (position >= 0) unsignedPlistInteger(connectionId) else null, nowNtp, now)
     }
 
-    // The protocol still uses plist maps; the core retains the anchor and returns a snapshot.
     private fun nativeControl(op: Int, timestamp: Long? = null, newRate: Int = 0,
         ntp: BigInteger = BigInteger.ZERO): Map<String, Any?>? {
         val values = LongArray(5)
@@ -193,8 +170,6 @@ internal class BufferedAudioStream(
         closed.set(true)
         runCatching { server.close() }
         synchronized(lock) {
-            // A second external closer must wait for the first one's sink cleanup, rather
-            // than return just because closed was set while a delivery callback was active.
             if (cleanupStarted) return
             cleanupStarted = true
             try {

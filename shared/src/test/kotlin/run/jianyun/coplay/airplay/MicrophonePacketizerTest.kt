@@ -53,8 +53,6 @@ class MicrophonePacketizerTest {
 
     @Test
     fun opusTimestampsCountInTheClockTheIphoneChose() {
-        // Siri asks for Opus 24 kHz (0x20000000) and calls for Opus 48 kHz (0x40000000); CoPlay still
-        // captures 20 ms at 48 kHz, but each packet moves the RTP clock by 20 ms of the chosen rate.
         assertEquals(24_000, MicrophoneConfig.opusClockRate(0x20000000L))
         assertEquals(48_000, MicrophoneConfig.opusClockRate(0x40000000L))
         assertEquals(16_000, MicrophoneConfig.opusClockRate(0x10000000L))
@@ -65,13 +63,11 @@ class MicrophonePacketizerTest {
         assertEquals(1920, siri.frameBytes)
         assertEquals(480, siri.rtpSamplesPerPacket)
         assertEquals(960, config(AudioCodecKind.OPUS).rtpSamplesPerPacket)
-        // PCM keeps its own rate: 20 ms at 16 kHz.
         assertEquals(320, config(AudioCodecKind.LPCM, sampleRate = 16_000).rtpSamplesPerPacket)
     }
 
     @Test
     fun theReportedMicrophoneClockIsTheOneItsTimestampsCountIn() {
-        // Wired Siri on iOS 26.6.2 asked for 24 kHz LPCM (audioFormat 0x40): 480 ticks per 20 ms, not 48 kHz.
         val wiredSiri = config(AudioCodecKind.LPCM, sampleRate = 24_000)
         assertEquals(24_000, wiredSiri.rtpClockRate)
         assertEquals(wiredSiri.rtpClockRate / 50, wiredSiri.rtpSamplesPerPacket)
@@ -103,8 +99,6 @@ class MicrophonePacketizerTest {
         assertEquals(1920, stream.frameBytes)
         val key = ByteArray(32) { (it + 1).toByte() }
         val counters = MicrophoneCounters()
-        // Synthetic encoded bytes with a one-frame, 20 ms CELT TOC; this test checks RTP sealing,
-        // not Opus encoding. Each packet must preserve the supplied encoded payload exactly.
         repeat(3) { index ->
             val payload = byteArrayOf(0xf8.toByte(), index.toByte(), 0x31, 0x42)
             val packet = MicrophonePacketizer.sealPacket(key, stream.payloadType, counters, payload,
@@ -128,7 +122,6 @@ class MicrophonePacketizerTest {
 
     @Test
     fun pcmPacketsFitOneLinkMtuWithTheirIpv6AndUdpHeaders() {
-        // #1094: 20 ms of 48 kHz mono sealed to 1,956 bytes, which leaves as IP fragments; those recordings were silent.
         assertEquals(10, MicrophoneConfig.pcmFrameMillis(48_000, 1))
         assertEquals(20, MicrophoneConfig.pcmFrameMillis(24_000, 1))
         assertEquals(20, MicrophoneConfig.pcmFrameMillis(16_000, 1))
@@ -141,7 +134,6 @@ class MicrophonePacketizerTest {
                 pcm.samplesPerPacket)
             assertTrue("$sampleRate Hz x$channels: ${packet.size} bytes", 40 + 8 + packet.size <= 1500)
         }
-        // A 24 kHz Siri packet and a 48 kHz one now carry the same 480 samples.
         assertEquals(480, config(AudioCodecKind.LPCM, sampleRate = 48_000).copy(frameMillis = 10).samplesPerPacket)
     }
 

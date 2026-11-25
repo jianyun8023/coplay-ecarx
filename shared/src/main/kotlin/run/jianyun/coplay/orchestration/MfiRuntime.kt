@@ -7,12 +7,10 @@ import run.jianyun.coplay.transport.I2cTransport
 import java.io.Closeable
 import java.io.IOException
 
-/** Signals the normal, retryable state where the MFi address probe found no chip. */
 internal class MfiCoprocessorNotFoundException(
     message: String = "No MFi authentication coprocessor responded to the device probe",
 ) : IOException(message)
 
-/** An opened MFi coprocessor client plus the handle that releases its backing transport. */
 class MfiSession(
     val client: MfiAuthenticator,
     private val closeable: Closeable?,
@@ -22,7 +20,6 @@ class MfiSession(
     }
 }
 
-/** Runs the documented address probe and wraps the first responding MFi coprocessor. */
 object MfiRuntime {
     fun scan(transport: I2cTransport): MfiAuthenticationClient {
         val discovery = MfiDeviceScanner(

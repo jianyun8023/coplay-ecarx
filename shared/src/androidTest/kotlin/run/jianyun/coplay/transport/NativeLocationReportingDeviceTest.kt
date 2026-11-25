@@ -5,7 +5,6 @@ import run.jianyun.coplay.iap2.wire.Iap2Frame
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual JNI, compared against the independent pre-migration implementation on this platform. */
 class NativeLocationReportingDeviceTest {
     @Test fun nmeaKeepsPlatformRoundingUnknownsSignedZeroAndCalendar() {
         NativeMedia.requireAvailable()
@@ -53,7 +52,7 @@ class NativeLocationReportingDeviceTest {
         fun timeout(): Long = if (native) real!!.pollTimeout(5000) else old!!.pollTimeout(5000)
         fun handle(id: Int) { if (native) real!!.handle(Iap2Frame(id, byteArrayOf()), send) else old!!.handle(Iap2Frame(id, byteArrayOf()), send) }
         trace += "inactive=${timeout()}"
-        handle(Iap2LocationMessages.START_LOCATION_INFORMATION) // null fix still consumes an attempt
+        handle(Iap2LocationMessages.START_LOCATION_INFORMATION)
         now = 999_999_999
         tick()
         trace += "poll=${timeout()}"
@@ -66,7 +65,7 @@ class NativeLocationReportingDeviceTest {
         now = 2_000_000_000
         tick()
         now = 3_000_000_000
-        tick() // first-send log is emitted once
+        tick()
         handle(Iap2LocationMessages.STOP_LOCATION_INFORMATION)
         trace += "stopped=${timeout()}"
         tick()
@@ -98,7 +97,7 @@ class NativeLocationReportingDeviceTest {
         }
         val actual = trace(true)
         assertEquals(trace(false), actual)
-        assertEquals(2, actual.count { it == "send" }) // clock's stop does not undo the already-read active
+        assertEquals(2, actual.count { it == "send" })
     }
 
     @Test fun vehicleUsesSuccessfulSendThirtySecondsAndNoPollClock() {
@@ -116,14 +115,14 @@ class NativeLocationReportingDeviceTest {
             fun handle(id: Int) { if (native) real!!.handle(Iap2Frame(id, byteArrayOf()), send) else old!!.handle(Iap2Frame(id, byteArrayOf()), send) }
             fun tick() { if (native) real!!.tick(send) else old!!.tick(send) }
             fun timeout() = if (native) real!!.pollTimeout(50_000) else old!!.pollTimeout(50_000)
-            handle(0xa100) // null snapshot: no clock and no send timestamp
+            handle(0xa100)
             events += "poll=${timeout()}"
             now = 30_000_000_000
             snapshot = VehicleStatusSnapshot(200, false, 50.0, null, null, 300)
             failSend = true
             try { tick(); fail("send failure expected") } catch (error: IllegalStateException) { events += "caught=${error.message}" }
             failSend = false
-            tick() // failed send did not advance lastSent
+            tick()
             now += 29_999_999_999
             tick()
             now++

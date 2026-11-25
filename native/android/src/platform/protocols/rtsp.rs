@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-CoPlay-Commercial
 
-//! Convert between wire values and the existing JVM DTOs on the calling thread.
-
 use crate::platform::jvm::Env;
 use carplay_core::protocols::control_cipher::{ControlCipher, Error as CipherError};
 use carplay_core::protocols::rtsp::{parse, response, Input, Request};
@@ -105,7 +103,6 @@ unsafe fn java_parsed(env: Env, requests: &[Request<'_>], rest: &[u8]) -> Option
     let f = &**env.0;
 
     for request in requests {
-        // The JVM also releases these locals when an exception returns us to the caller.
         if (f.PushLocalFrame.unwrap())(env.0, 12) < 0 {
             return None;
         }
@@ -349,7 +346,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeRtsp_inputFe
     count: jint,
     cipher: jlong,
 ) -> jobject {
-    // RtspInput.read holds the reader monitor, and ControlCipher.readRtsp holds the cipher monitor.
     feed(
         Env(raw),
         &mut *(handle as *mut Input),

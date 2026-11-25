@@ -5,7 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Original output-accounting contracts, independent of the new native scheduler implementation. */
 class AudioBufferRemainingContractTest {
     @Test fun failedRebufferPrerequisitesDoNotConsumeThePlaybackHead() {
         val buffer = AudioBufferProgress(4)

@@ -60,8 +60,6 @@ class LocalOnlyHotspotManagerTest {
             assertTrue(radio.requested.await(2, TimeUnit.SECONDS))
             if (cancel) manager.close()
             assertTrue(result.get(2, TimeUnit.SECONDS))
-            // The framework completes after cancellation/timeout. Callback delivery must not
-            // have died with a private HandlerThread, leaving the system AP running forever.
             assertSame(Looper.getMainLooper(), radio.handler.looper)
             val reservation = Shadow.newInstanceOf(WifiManager.LocalOnlyHotspotReservation::class.java)
             radio.handler.post { radio.callback.onStarted(reservation) }

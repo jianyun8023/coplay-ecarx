@@ -5,7 +5,6 @@ package run.jianyun.coplay.testcore
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
-/** SDK lexical/I/O callback objects remain in the sandbox; JNI looks up their actual classes. */
 @Implements(className = "run.jianyun.coplay.transport.NativeLockdown", isInAndroidSdk = false, callNativeMethodsByDefault = true)
 class ShadowNativeLockdown {
     companion object {

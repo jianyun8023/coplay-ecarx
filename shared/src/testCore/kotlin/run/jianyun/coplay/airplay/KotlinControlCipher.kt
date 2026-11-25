@@ -2,7 +2,6 @@
 
 package run.jianyun.coplay.airplay
 
-// Original Kotlin state owner from6cd98d70, retained only as an independent test reference.
 internal class KotlinControlCipher(private val readKey: ByteArray, private val writeKey: ByteArray) {
     private var readCounter = 0L
     private var writeCounter = 0L

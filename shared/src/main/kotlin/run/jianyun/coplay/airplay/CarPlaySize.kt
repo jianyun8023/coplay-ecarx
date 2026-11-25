@@ -13,7 +13,6 @@ enum class CarPlaySize(val label: String, val widthMillimeters: Int) {
     companion object {
         val DEFAULT = MEDIUM
 
-        /** The preset that sends exactly this width, or null for a length set in the CarPlay menu. */
         fun exact(millimeters: Int): CarPlaySize? = entries.firstOrNull { it.widthMillimeters == millimeters }
     }
 }

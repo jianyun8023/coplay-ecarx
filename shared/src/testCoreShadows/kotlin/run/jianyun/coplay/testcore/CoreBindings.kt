@@ -10,7 +10,6 @@ import java.nio.ByteBuffer
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
-/** Bootstrap-valued bindings execute the real host core; application DTOs are rebuilt locally. */
 @Implements(className = "run.jianyun.coplay.airplay.NativeAirPlayNegotiation", isInAndroidSdk = false, callNativeMethodsByDefault = true)
 class ShadowNativeAirPlayNegotiation {
     companion object {
@@ -364,11 +363,9 @@ open class ShadowNativeMedia {
 
         @JvmStatic @Implementation fun pcmProcess(handle: Long, buffer: ByteBuffer, length: Int, flags: Int, attenuationDb: Int, peak: Int): Int =
             HostNative.call("airplay.NativeMedia", "pcmProcess", handle, buffer, length, flags, attenuationDb, peak) as Int
-        // Host tests exercise the same pipe boundary through an explicit SDK-only fixture.
         @JvmStatic @Implementation fun pipeCreate(callbacks: NativeVideoCallbacks,
             trackTouches: Boolean, watchCluster: Boolean): Long =
             HostVideoPipe.create(callbacks)
-        // Synthetic host handles must never be handed to a native receiver as NDK pointers.
         @JvmStatic @Implementation fun pipeRetain(handle: Long): Long = 0L
         @JvmStatic @Implementation fun pipeConfigure(handle: Long, name: String?, mime: String, width: Int, height: Int,
             keys: Array<String>, values: IntArray, csd0: ByteArray?, csd1: ByteArray?, surface: android.view.Surface,

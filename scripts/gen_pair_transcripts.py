@@ -159,7 +159,6 @@ def build_pair_setup() -> dict:
 
     encryption = hkdf32(session_key, b"Pair-Setup-Encrypt-Salt", b"Pair-Setup-Encrypt-Info")
 
-    # Sanity: the SRP golden must reproduce B from (salt, b) using the pinned group.
     assert len(salt) == 16 and len(b_private) == 32 and len(server_proof) == 64
 
     m1_request = tlv_encode([(6, bytes([1])), (0, bytes([99]))])
@@ -213,7 +212,6 @@ def write_fixture(name, values: dict) -> str:
         handle.write(HEADER.format(name=name))
         for key, value in values.items():
             if isinstance(value, bytes):
-                # Non-UTF8-friendly fields are hex; ASCII ids are also hex for uniformity.
                 handle.write(f"{key}={hexs(value)}\n")
     return path
 

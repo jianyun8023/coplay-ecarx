@@ -16,7 +16,6 @@ import org.robolectric.shadows.ShadowMediaCodec
 import java.nio.ByteBuffer
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** The instrument cluster (111) is negotiated at its own size; its decoder must not take the main screen's. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class ClusterVideoSizeTest {

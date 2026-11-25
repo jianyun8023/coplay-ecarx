@@ -5,15 +5,7 @@ import run.jianyun.coplay.iap2.wire.Iap2Frame
 
 enum class ClusterMapIntent { NO_ROUTE, HIDDEN, SHOWN }
 
-/**
- * Nonblocking boundary between phone control messages and the head unit's instrument-cluster service.
- *
- * ECARX-only: the one cluster channel is the XUI DIM API (see [EcarxHudBridge]). The unit of work is
- * still a [NavigationOutputWorker] so that a slow or blocked platform call can never stall the iAP2
- * reader thread that feeds [onFrame].
- */
 object NavigationOutputs {
-    /** Whether identity detection selected ECARX; actual DIM handles belong to the bridge. */
     @Volatile private var useEcarx = false
     @Volatile private var currentSession: (() -> Boolean)? = null
 
@@ -83,17 +75,9 @@ object NavigationOutputs {
         }
     }
 
-    /**
-     * Boot recovery must not initialize the cluster display or interrupt active guidance.
-     * [onSettled] fires once when no asynchronous restore work remains.
-     */
     fun recoverFactoryNavigationIfIdle(context: Context, onSettled: (() -> Unit)? = null) =
         EcarxHudBridge.recoverFactoryNavigationIfIdle(context.applicationContext, onSettled)
 
-    /**
-     * Initialize the bridge before a phone connects. It clears an old projection request rather
-     * than restoring the platform mirror before the host has a CarPlay window (fix37).
-     */
     fun onAppOpened(context: Context) {
         val app = context.applicationContext
         recoverFactoryNavigationIfIdle(app)
@@ -114,10 +98,6 @@ object NavigationOutputs {
         }
     }
 
-    /**
-     * The window reports source readiness; detaching pauses retries without terminating an active
-     * navigation app. OEM callbacks own display intent. Acceptance does not prove physical display.
-     */
     fun requestPresentation(context: Context, show: Boolean, origin: String = ""): Boolean {
         EcarxHudBridge.initialize(context)
         return EcarxHudBridge.applyPresentation(show, origin).ok
@@ -133,13 +113,6 @@ object NavigationOutputs {
         if (useEcarx) ecarx.submit { EcarxHudBridge.mapModeChanged() }
     }
 
-    /**
-     * Routes the cluster bridges' own lines into the session report. Called once the session log
-     * exists — see `AndroidMediaSink`'s `onAudioDiagnostic` for the same seam on the audio side.
-     *
-     * Without it the whole cluster story ("did the call even happen, and on which channel") exists
-     * only in logcat, which a car has no way to return.
-     */
     fun attachReport(sink: (String) -> Unit) {
         synchronized(diagnosticLock) {
             diagnosticSink = sink
@@ -149,14 +122,6 @@ object NavigationOutputs {
         EcarxHudBridge.attachReport(sink)
     }
 
-    /**
-     * The retained ECARX session owns the instrument-cluster window, independently of Activities.
-     * Registration replays the current route intent; `null` unregisters.
-     *
-     * The owner is called from the DIM worker thread with the bridge's lock held, so it must take
-     * the request and return: it is "a route wants the panel", not "the panel is up now". This seam
-     * exists because [EcarxHudBridge] is internal to this module while the activity is not.
-     */
     fun setClusterPanelOwner(owner: ((ClusterMapIntent) -> Unit)?) {
         EcarxHudBridge.setClusterPanelOwner(owner)
     }
@@ -172,11 +137,10 @@ object NavigationOutputs {
         ) {
             return
         }
-        val owned = frame // Iap2Frame is immutable and defensively copies its payload.
+        val owned = frame
         if (useEcarx) ecarx.submit { EcarxHudBridge.onFrame(owned, source) }
     }
 
-    /** Route-update silence is not a disconnect; the transport owns this liveness check. */
     internal fun onSessionActive(debugLogs: () -> Boolean = { false }, requestExit: ((Long) -> Boolean)? = null, newSession: Boolean = true, replacePrevious: Boolean = false, isCurrent: () -> Boolean) {
         val clearPrevious = if (replacePrevious) scopedClear() else null
         if (newSession) synchronized(diagnosticLock) {
@@ -193,7 +157,6 @@ object NavigationOutputs {
         }
     }
 
-    /** Best effort while alive; Android does not guarantee callbacks before force-stop. */
     fun endNow() {
         diagnostic("session closing")
         requestNavigationExit = null

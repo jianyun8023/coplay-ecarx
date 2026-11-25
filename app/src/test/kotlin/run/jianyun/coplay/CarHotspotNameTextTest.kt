@@ -20,7 +20,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** What CoPlay says about the car hotspot before and after its name is saved. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
 class CarHotspotNameTextTest {
@@ -30,8 +29,7 @@ class CarHotspotNameTextTest {
     @Before fun setUp() {
         clearSettings()
         CarHotspotSettings.setEnabled(context, false)
-        // The car hotspot is off, as on a head unit that has just been switched on.
-        @Suppress("DEPRECATION") // The head unit exposes hotspot state through this sticky broadcast.
+        @Suppress("DEPRECATION")
         context.sendStickyBroadcast(Intent("android.net.wifi.WIFI_AP_STATE_CHANGED")
             .putExtra("wifi_state", 11).putExtra("wifi_ap_mode", 1))
     }
@@ -88,12 +86,10 @@ class CarHotspotNameTextTest {
             it.text == setup.getString(R.string.save_hotspot_details_and_use_this_mode)
         }
         assertTrue("Manual setup must already be expanded when details are missing", manual.isShown)
-        // Nothing is saved, so there is no hotspot to edit and nothing to call saved.
         assertFalse(shown.toString(), shown.any { it.startsWith(setup.getString(R.string.edit_saved_hotspot_prefix)) })
         assertFalse(shown.toString(), setup.getString(R.string.hotspot_details_saved) in shown)
     }
 
-    // A plain space at the end of a string resource is dropped; Traditional Chinese read "… ·Car 5G".
     @Test fun theNameIsSetApartFromTheButtonTitleInEveryLanguage() {
         for (tag in listOf("en", "ar", "es", "ja", "ru", "uk", "zh-CN", "zh-TW")) {
             val localized = context.createConfigurationContext(

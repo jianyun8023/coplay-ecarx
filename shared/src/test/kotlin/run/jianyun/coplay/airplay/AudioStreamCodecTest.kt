@@ -5,7 +5,6 @@ import org.junit.Test
 
 class AudioStreamCodecTest {
     @Test fun opusDecodesAt48kHzButKeepsTheNegotiatedRtpClock() {
-        // #473: a call on audioFormat 0x10000000 measured 16 kHz RTP timestamps.
         for ((bits, clock) in listOf(0x10000000L to 16_000, 0x20000000L to 24_000, 0x40000000L to 48_000)) {
             val format = AudioStreamCodec.fromFormatBits(bits, 100, "telephony")
             assertEquals(AudioCodecKind.OPUS, format.codec)

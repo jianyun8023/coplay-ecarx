@@ -1,6 +1,5 @@
 package run.jianyun.coplay.media
 
-/** Independent test-only AAC formulas formerly in MediaCodecSupport and AudioRenderer. */
 object KotlinAacCodecReference {
     fun writeAdtsHeader(header: ByteArray, accessUnitBytes: Int, sampleRate: Int, channels: Int) {
         val frequencyIndex = frequencyIndex(sampleRate)

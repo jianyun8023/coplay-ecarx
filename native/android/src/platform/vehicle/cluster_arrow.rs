@@ -1,5 +1,3 @@
-// ---- JNI boundary: `run.jianyun.coplay.hud.NativeClusterArrow` ----
-
 use carplay_core::vehicle::cluster_arrow::{amap_to_ecarx, apple_to_amap, arrow_id, ecarx_to_amap};
 use jni_sys::{jclass, jint, JNIEnv};
 

@@ -1,4 +1,3 @@
-//! Synchronous link adapter. The Kotlin facade serializes every call against destruction.
 use super::iap2_body::{byte_array, read_bytes, throw};
 use carplay_core::protocols::iap2_link::{Config, Engine, Event, State, Synchronization};
 use jni_sys::{jboolean, jbyteArray, jclass, jint, jintArray, jlong, jobject, jvalue, JNIEnv};
@@ -61,7 +60,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_c
         );
         return 0;
     }
-    // Values are supplied by the validated Iap2LinkConfig constructor.
     Box::into_raw(Box::new(Engine::new(Config {
         outgoing: v[0] as u8,
         outgoing_delta: v[1] as u8,

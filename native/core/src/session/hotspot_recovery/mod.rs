@@ -1,5 +1,3 @@
-//! Hotspot stable-sample confirmation, radio-return budget and process outage memory.
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ReadinessSnapshot {
     pub deadline: i64,

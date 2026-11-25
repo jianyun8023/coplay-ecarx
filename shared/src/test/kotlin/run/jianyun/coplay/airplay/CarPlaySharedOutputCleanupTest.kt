@@ -10,7 +10,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Real engine cleanup over registered resource facts, not native packet/renderer simulation. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class CarPlaySharedOutputCleanupTest {
@@ -136,7 +135,6 @@ class CarPlaySharedOutputCleanupTest {
         val currentStream = rig.streams.getValue(currentKey) as ScreenStream
         val currentListener = listenerField.get(currentStream) as ScreenStream.Listener
         rig.screens.clear()
-        // Deliver the real registered callback; no TCP receiver or native frame is faked.
         try {
             listener.onClosed(null)
             assertTrue(rig.old.isClosed)
@@ -199,8 +197,6 @@ class CarPlaySharedOutputCleanupTest {
         val key = rig.register(rig.old, 100, "media")
         rig.engine.onTeardown(rig.old, 100)
         assertEquals(listOf(key), rig.closed)
-        // The stream is detached and closed before the sink is asked to stop, so a final flush
-        // lands on a live renderer.
         assertEquals(listOf("close", "stop"), rig.events)
         assertEquals(listOf(AudioStreamId(100, "media")), rig.audioStops)
     }
@@ -216,7 +212,6 @@ class CarPlaySharedOutputCleanupTest {
 
     @Test fun dataStreamTeardownClosesTheSourceWithoutAnAudioStop() = Rig().use { rig ->
         val key = CarPlayMediaEngine.StreamKey(rig.old, 130)
-        // A data stream holds no audio/microphone lease.
         rig.streams[key] = Closeable { rig.closed += key }
         rig.engine.onTeardown(rig.old, 130)
         assertTrue("a data teardown must not emit an audio stop", rig.audioStops.isEmpty())

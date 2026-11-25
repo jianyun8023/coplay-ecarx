@@ -5,11 +5,6 @@ import android.view.View
 import android.widget.FrameLayout
 import run.jianyun.coplay.media.CarPlayVideoLayout
 
-/**
- * Measure and place the compositor surface and its retained picture together. Never change a child's
- * LayoutParams from an OnLayoutChangeListener: that requests a second layout during the first one.
- * The layout provider also drives the host's touch mapping and black-corner overlay.
- */
 internal class CarPlaySurfaceViewport(
     context: Context,
     private val content: (Int, Int) -> CarPlayVideoLayout,

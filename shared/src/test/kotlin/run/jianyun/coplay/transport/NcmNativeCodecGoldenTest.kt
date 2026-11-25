@@ -3,7 +3,6 @@ package run.jianyun.coplay.transport
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The same block and advertisement as `ncm.rs`'s golden tests, so the native wired path frames as this one does. */
 class NcmNativeCodecGoldenTest {
     private fun ByteArray.hex() = joinToString("") { "%02x".format(it.toInt() and 0xff) }
 

@@ -1,5 +1,3 @@
-//! OS clocks for receive statistics and platform media/transport timestamps.
-
 use carplay_core::media::stats::Clock;
 
 pub(crate) struct SystemClock;
@@ -13,7 +11,6 @@ impl Clock for SystemClock {
     }
 }
 
-/// `System.nanoTime()` on Android reads CLOCK_MONOTONIC, so arrival times compare with Kotlin's.
 pub(crate) fn clock(id: libc::clockid_t) -> i64 {
     let mut ts = libc::timespec {
         tv_sec: 0,

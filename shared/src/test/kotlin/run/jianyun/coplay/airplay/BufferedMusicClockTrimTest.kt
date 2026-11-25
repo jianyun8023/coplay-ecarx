@@ -33,7 +33,6 @@ import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, shadows = [BufferedMusicClockTrimTest.HeadUnitTrack::class],
-    // The renderer times its trim with System.nanoTime(); instrumented, it reads Robolectric's clock.
     instrumentedPackages = ["run.jianyun.coplay.media"])
 class BufferedMusicClockTrimTest {
     private val key = ByteArray(32) { (it + 1).toByte() }
@@ -131,7 +130,6 @@ class BufferedMusicClockTrimTest {
         init {
             field("started").set(renderer, true)
             method("createTrack").invoke(renderer)
-            // Keep this head-unit SDK replay on AudioTrack, then install the real native PCM core.
             native = RendererNativeFixture(renderer)
             packets = native.queue
             consumer = checkNotNull(packets.consumer())
@@ -272,8 +270,6 @@ class BufferedMusicClockTrimTest {
                                 "lastFed=${(fed.peekLast() as KotlinBufferedAudioStream.Frame?)?.timestamp}, receiveLog=$receiveLog",
                             remaining > 0,
                         )
-                        // Reception already notifies this monitor after enqueue. Release it while
-                        // waiting rather than competing with the receiver in a hot polling loop.
                         lock.wait(remaining / 1_000_000L, (remaining % 1_000_000L).toInt())
                     }
                 }

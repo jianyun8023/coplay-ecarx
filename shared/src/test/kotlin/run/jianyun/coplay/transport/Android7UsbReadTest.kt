@@ -13,7 +13,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/** Android 7.x has no timed requestWait or queue(ByteBuffer); USBMUX uses the older calls. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25], manifest = Config.NONE,
     shadows = [CompatibilityUsbConnectionShadow::class, CompatibilityUsbRequestShadow::class])

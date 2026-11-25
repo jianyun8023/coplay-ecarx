@@ -18,31 +18,15 @@ import java.nio.FloatBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/**
- * One decoder's pictures drawn onto several surfaces: the stream's own ([setPrimary]) and its mirrors
- * ([setMirror]). The decoder renders to [input]. Each call returns once the change is applied, so a
- * surface handed back here is no longer drawn to and its producer slot is free for a codec.
- */
 internal interface VideoFanout {
     val input: Surface
     fun setPrimary(surface: Surface?)
     fun setMirror(key: String, surface: Surface?)
-    /** Stops drawing everywhere and releases [input]; the decoder must no longer render to it. */
     fun close()
 }
 
-/**
- * Whether stream [type]'s mirrors share its decoder through a [VideoFanout]. The main screen keeps a decoder per
- * mirror: its own frames are paced by timestamp and shown without the extra GPU step.
- */
 internal fun mirrorsShareDecoder(type: Int): Boolean = type != MAIN_SCREEN_TYPE
 
-/**
- * What the fanout thread costs, as one diagnostic line per [intervalNanos] (and at close): frames drawn, the
- * thread's wall time per frame (taking the picture and drawing it onto every target, swaps included), its CPU
- * time as a share of one core, the targets drawn to and the targets dropped because their surface had gone.
- * GPU work that the driver finishes later is not in it.
- */
 internal class FanoutStats(private val intervalNanos: Long = 5 * 60 * 1_000_000_000L) {
     private var windowStart = -1L
     private var frames = 0
@@ -52,7 +36,6 @@ internal class FanoutStats(private val intervalNanos: Long = 5 * 60 * 1_000_000_
     private var cpuKnown = true
     private var dropped = 0
 
-    /** [cpuNanos] below 0 means the platform could not tell. Returns a line when a window is complete. */
     fun onFrame(nowNanos: Long, wallNanos: Long, cpuNanos: Long, targets: Int): String? {
         if (windowStart < 0) windowStart = nowNanos - wallNanos
         frames++
@@ -64,7 +47,6 @@ internal class FanoutStats(private val intervalNanos: Long = 5 * 60 * 1_000_000_
 
     fun onTargetDropped() { dropped++ }
 
-    /** The partial window, or null when nothing was drawn in it. */
     fun flush(nowNanos: Long, targets: Int): String? = if (frames == 0) null else line(nowNanos, targets)
 
     private fun line(nowNanos: Long, targets: Int): String {
@@ -87,10 +69,6 @@ internal class FanoutStats(private val intervalNanos: Long = 5 * 60 * 1_000_000_
     private fun oneDecimal(value: Double): String = String.format(java.util.Locale.ROOT, "%.1f", value)
 }
 
-/**
- * [VideoFanout] with OpenGL ES 2 on a thread of its own: each decoded picture arrives as an external texture
- * and is drawn, stretched as the decoder itself would scale it, onto every target's window surface.
- */
 internal class GlVideoFanout(width: Int, height: Int, private val report: (String) -> Unit = {}) : VideoFanout {
     private class Target(val surface: Surface, val egl: EGLSurface)
 
@@ -106,7 +84,6 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
     private val transform = FloatArray(16)
     private val quad: FloatBuffer = ByteBuffer.allocateDirect(QUAD.size * 4).order(ByteOrder.nativeOrder())
         .asFloatBuffer().apply { put(QUAD); position(0) }
-    // GL thread only.
     private var primary: Target? = null
     private val mirrors = LinkedHashMap<String, Target>()
     private var hasPicture = false
@@ -160,7 +137,6 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
         }
     }
 
-    /** Runs [block] on the GL thread and waits for it; a failure there is thrown here. */
     private fun runOnGl(block: () -> Unit) {
         if (Thread.currentThread() === thread) { block(); return }
         val done = CountDownLatch(1)
@@ -228,7 +204,6 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
             EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
             if (pbuffer != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, pbuffer)
             if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
-            // The default display is shared with the rest of the process, so it is not terminated.
             EGL14.eglReleaseThread()
         }
         pbuffer = EGL14.EGL_NO_SURFACE
@@ -236,7 +211,6 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
         display = EGL14.EGL_NO_DISPLAY
     }
 
-    /** A window surface on [surface], or null (reported) when EGL cannot take it, e.g. a surface already gone. */
     private fun target(surface: Surface): Target? {
         if (closed || !surface.isValid) return null
         val egl = runCatching {
@@ -275,7 +249,6 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
 
     private fun targetCount(): Int = mirrors.size + if (primary != null) 1 else 0
 
-    /** Draws the latest picture onto every target; a target whose surface has gone is dropped. */
     private fun drawCurrent() {
         if (closed || !hasPicture) return
         primary?.let { if (!draw(it)) { destroy(it); primary = null; stats.onTargetDropped() } }
@@ -285,7 +258,6 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
 
     private fun draw(target: Target): Boolean {
         if (!EGL14.eglMakeCurrent(display, target.egl, target.egl, context)) return false
-        // Several windows share this thread: none may wait for another's vsync.
         EGL14.eglSwapInterval(display, 0)
         val size = IntArray(2)
         EGL14.eglQuerySurface(display, target.egl, EGL14.EGL_WIDTH, size, 0)
@@ -331,7 +303,6 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
     private companion object {
         const val TAG = "coplay-usb"
         const val CALL_TIMEOUT_MS = 2_000L
-        // x, y, s, t for a full-viewport triangle strip.
         val QUAD = floatArrayOf(
             -1f, -1f, 0f, 0f,
             1f, -1f, 1f, 0f,

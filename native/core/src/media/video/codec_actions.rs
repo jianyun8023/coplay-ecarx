@@ -1,6 +1,3 @@
-//! Execution results, not planned output, determine render success. This small adapter boundary is
-//! host-testable without linking Android's codec libraries.
-
 use crate::media::packet::PacketHandle;
 
 pub enum Action {
@@ -25,10 +22,7 @@ pub enum FeedResult {
     Oversized,
 }
 
-/// The platform executes each operation synchronously; it owns codec buffer identities.
-/// feed borrows the packet; release_packet must release the transferred reference exactly once.
 pub trait CodecIo {
-    /// Oversized means the codec buffer was returned empty because the packet exceeded capacity.
     fn feed(
         &mut self,
         index: usize,
@@ -48,13 +42,9 @@ pub struct Outcome {
     pub(crate) failure: Option<String>,
 }
 
-/// Consumes the planned batch. After an error/oversize no later codec buffer is touched, but
-/// every transferred packet is released, including packets in the unexecuted tail.
 pub fn execute(codec: &mut impl CodecIo, actions: Vec<Action>) -> Outcome {
     let mut outcome = Outcome::default();
     for action in actions {
-        // Once an operation fails, buffer ownership/state is uncertain. Leave remaining codec
-        // buffers to codec teardown, but release every packet transferred into this batch.
         if outcome.failure.is_some() || outcome.oversized {
             if let Action::Feed { handle, .. } = action {
                 codec.release_packet(handle);

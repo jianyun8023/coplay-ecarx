@@ -3,7 +3,6 @@ package run.jianyun.coplay
 import android.content.Context
 import android.view.KeyEvent
 
-/** Shared by the foreground windows and the accessibility filter; media keys stay on their backend. */
 internal class HySiriKeys {
     private val presses = WheelKeyPresses()
 

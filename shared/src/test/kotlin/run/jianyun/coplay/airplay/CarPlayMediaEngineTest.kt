@@ -11,8 +11,6 @@ import org.junit.Test
 class CarPlayMediaEngineTest {
     @Test
     fun streamConnectionIdUsesUnsignedDecimalForHkdfSalt() {
-        // The SETUP interpretation carries the unsigned decimal in the Rust owner's plan; the
-        // reply-side encoding stays with the feedback/buffered owners that still use it.
         assertEquals(
             "18446744073709551615",
             connectionDecimal(-1L),
@@ -56,7 +54,6 @@ class CarPlayMediaEngineTest {
 
     @Test
     fun setupRepliesKeepFieldOrderAndUnsignedConnectionValues() {
-        // A negative connection value keeps its unsigned decimal BigInteger representation.
         val negative = NativeAirPlayProtocol.setupReply(NativeAirPlayProtocol.REPLY_AUDIO, 100, 0L, 50_000, 50_001, -1L)!!
         assertEquals(listOf("type", "dataPort", "controlPort", "streamConnectionID"), negative.keys.toList())
         assertEquals(100, negative["type"])

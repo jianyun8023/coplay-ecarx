@@ -10,7 +10,6 @@ import java.security.MessageDigest
 import java.util.UUID
 import run.jianyun.coplay.iap2.message.Iap2AuthenticationMessages
 
-/** Blocking HTTP implementation of the MFI certificate and challenge-signing operations. */
 class RemoteMfiAuthenticationClient(
     serverAddress: String,
     token: String? = null,
@@ -49,7 +48,6 @@ class RemoteMfiAuthenticationClient(
         require(maximumAttempts > 0) { "maximumAttempts must be positive" }
     }
 
-    /** Resets the remote authentication session and invalidates the cached certificate response. */
     fun reset(): Unit = synchronized(operationLock) {
         certificateInfo = null
         request(
@@ -283,12 +281,6 @@ class RemoteMfiAuthenticationClient(
         private fun hostOf(address: String): String? =
             runCatching { URL(address).host }.getOrNull()?.lowercase()?.takeIf { it.isNotEmpty() }
 
-        /**
-         * Decides from the text alone and never resolves a name. A single-label or .local name is trusted by its
-         * text, so a search domain or hosts entry can still point it at a public address.
-         * A dotted quad with a leading zero is not a literal: libc may read 010 as octal.
-         * A single label needs a letter and must not look like hex, so 134744072 and 0x08080808 are refused.
-         */
         internal fun isPrivateNetworkHost(host: String?): Boolean {
             if (host == null) return false
             val literal = host.startsWith("[") || IPV4_LITERAL.matches(host)
@@ -329,7 +321,6 @@ class RemoteMfiHttpException(
     val detail: String,
 ) : MfiException("Remote MFI request failed with HTTP $statusCode: $detail")
 
-/** Minimal flat-object JSON reader for the remote MFI wire format. */
 internal object RemoteMfiJson {
     fun string(json: String, name: String): String = optionalString(json, name)
         ?: throw MfiInvalidDataException("Remote MFI response is missing '$name'")

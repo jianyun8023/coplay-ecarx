@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
 
-/** The factory HiCar package used by the Lynk 01/05 820A head unit. */
 object EcarxHicarControl {
     const val PACKAGE_NAME = "com.ecarx.hmi"
     const val PERMISSION = "android.permission.CHANGE_COMPONENT_ENABLED_STATE"

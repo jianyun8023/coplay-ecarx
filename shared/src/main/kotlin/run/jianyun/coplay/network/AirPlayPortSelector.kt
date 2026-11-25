@@ -5,18 +5,9 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 
-/**
- * Binds the AirPlay control listener, falling back when the preferred port is already taken.
- *
- * Some head units ship a factory CarPlay daemon that permanently listens on the default AirPlay
- * port (7000) on every interface, so binding CoPlay's listener fails with EADDRINUSE. The bound
- * port is advertised to the iPhone through Bonjour and iAP2, so any free port works.
- */
 object AirPlayPortSelector {
-    /** Ports tried, in order, after the preferred port; an ephemeral port is the last resort. */
     val FALLBACK_PORTS: IntRange = 7001..7010
 
-    /** Specific per-family listeners avoid relying on a platform's IPV6_V6ONLY default. */
     fun bindAll(
         addresses: List<InetAddress>,
         preferredPort: Int,
@@ -89,7 +80,6 @@ object AirPlayPortSelector {
         onFallback(preferredPort, server.localPort)
         server
     } catch (error: Throwable) {
-        // Ownership transfers to the caller only after notification succeeds.
         closeAfterFailure(server, error)
         throw error
     }

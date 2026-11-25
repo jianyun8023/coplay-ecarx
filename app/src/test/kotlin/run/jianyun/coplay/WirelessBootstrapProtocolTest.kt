@@ -128,8 +128,6 @@ class WirelessBootstrapProtocolTest {
             if (fixture.controlRecvTimeouts.size == 1) {
                 unavailableFrame()
             } else {
-                // Model the blocking recv consuming its actual remaining budget, not a busy poll.
-                // Expire inside recv so this covers the null/TIMED_OUT return, not the loop header.
                 Thread.sleep(timeout + 10L)
                 null
             }
@@ -192,8 +190,6 @@ class WirelessBootstrapProtocolTest {
         var onSend: (Iap2Frame) -> Unit = {}
         private var identificationAccepted = false
 
-        // Default answers avoid null-valued Mockito argument matchers for Kotlin non-null parameters.
-        // Only the transport and authentication are mocked; identification and control run for real.
         val session: Iap2Session = mock(Iap2Session::class.java) { invocation ->
             when (invocation.method.name) {
                 "awaitReady" -> {
@@ -226,7 +222,7 @@ class WirelessBootstrapProtocolTest {
                 assertSame(session, invocation.getArgument<Iap2Session>(0))
                 authenticationTimeouts += invocation.getArgument<Long>(1)
                 onAuthentication()
-                null // Never invoke the actual authenticator or certificate reader.
+                null
             } else {
                 RETURNS_DEFAULTS.answer(invocation)
             }

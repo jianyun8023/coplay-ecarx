@@ -42,16 +42,6 @@ import java.util.Locale
 import androidx.media3.ui.R as Media3R
 import kotlin.math.roundToInt
 
-/**
- * The car's own player for iOS 27 video in car (see [CarPlayVideo]). Full screen over CarPlay, which
- * stays connected underneath; a tap shows Back to CarPlay, play/pause, 10 s back and forward and the
- * time bar for a few seconds.
- *
- * Media3 ExoPlayer parses media in the app: the head unit's own MP4 parser aborted on progressive
- * Safari video on the reference head unit. URLs the car cannot load (an app's own scheme, app-served AES-128
- * keys) go to the iPhone (IphoneResolvingDataSource). The HLS encryption is logged, without URLs, so a
- * protected item that cannot play here is easy to tell apart.
- */
 @OptIn(UnstableApi::class)
 class CarPlayVideoActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
@@ -100,9 +90,9 @@ class CarPlayVideoActivity : Activity() {
                 Log.w(TAG, "player error ${error.errorCodeName}: ${causes(error)}")
                 CarPlayVideo.onPlayerFailed(
                     when (error.errorCode) {
-                        in 2000..2999 -> VideoInCar.ERROR_NETWORK // IO
-                        in 4000..4999 -> VideoInCar.ERROR_DECODER // decoding
-                        else -> VideoInCar.ERROR_INCOMPATIBLE_ASSET // parsing, DRM, unsupported
+                        in 2000..2999 -> VideoInCar.ERROR_NETWORK
+                        in 4000..4999 -> VideoInCar.ERROR_DECODER
+                        else -> VideoInCar.ERROR_INCOMPATIBLE_ASSET
                     },
                 )
             }
@@ -205,7 +195,6 @@ class CarPlayVideoActivity : Activity() {
             addView(back, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START)
                 .apply { setMargins(dp(24), dp(24), dp(24), dp(24)) })
             addView(bottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
-            // A tap on the picture while the controls show hides them again.
             setOnClickListener { hideControls.run() }
         }
     }
@@ -226,7 +215,6 @@ class CarPlayVideoActivity : Activity() {
         playPause.contentDescription = getString(if (playing) R.string.video_pause else R.string.video_play)
     }
 
-    /** The time bar: position, buffered part and length; no bar while the length is unknown (live). */
     private fun updateTime() {
         val total = player.duration.takeIf { prepared && it != C.TIME_UNSET && it > 0 }
         timeBar.isEnabled = total != null
@@ -282,7 +270,6 @@ class CarPlayVideoActivity : Activity() {
         if (controls.visibility == View.VISIBLE) updatePlayPause()
     }
 
-    /** Moves the playback position by [deltaMillis], within the video. */
     fun skip(deltaMillis: Int) {
         if (!prepared) return
         val end = player.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
@@ -291,11 +278,10 @@ class CarPlayVideoActivity : Activity() {
 
     fun applySeek() {
         val target = CarPlayVideo.pendingSeekMillis ?: return
-        player.seekTo(target.toLong()) // ExoPlayer seeks to the exact position
+        player.seekTo(target.toLong())
         CarPlayVideo.pendingSeekMillis = null
     }
 
-    // Which encryption the HLS stream uses, without URLs (they carry tokens).
     private fun logEncryption() {
         if (encryptionLogged) return
         val manifest = player.currentManifest as? HlsManifest ?: return

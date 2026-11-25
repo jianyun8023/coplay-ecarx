@@ -6,15 +6,9 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Contract tests for the single JNI layout translation: every action number the pairing and
- * CarKit clients consume decodes to its named action with the fields the Rust side puts in;
- * unknown or malformed layouts fail as a recognizable contract error before any I/O starts.
- */
 class LockdownJniEffectsTest {
     private val request = arrayOf<Any?>(intArrayOf(1), "Label")
 
-    /** The layout the Rust `action()` helper builds: kind, text/request, numbers, payload, extra. */
     private fun raw(
         kind: Int,
         text: Any? = null,
@@ -26,7 +20,6 @@ class LockdownJniEffectsTest {
     @Test fun everyPairingActionKindDecodesWithItsFields() {
         assertEquals(LockdownPairAction.Check, LockdownJniEffects.pairAction(raw(1)))
         assertEquals(LockdownPairAction.Connect(7_000), LockdownJniEffects.pairAction(raw(2, numbers = longArrayOf(7_000))))
-        // Requests carry the native value tree by reference; the array identity is the contract.
         assertEquals(
             LockdownPairAction.Request(request, 5_000, waitForTrust = false),
             LockdownJniEffects.pairAction(raw(3, request, longArrayOf(5_000, 0))),
@@ -107,7 +100,6 @@ class LockdownJniEffectsTest {
             LockdownJniEffects.pairAction(raw(11, "unmapped", longArrayOf(9)))
         }
         assertTrue(unknownCode.message!!.contains("pairing error code 9"))
-        // Malformed layouts are contract errors, not raw casts or silent defaults.
         assertThrows(LockdownContractException::class.java) {
             LockdownJniEffects.pairAction(arrayOf(null, null, longArrayOf()))
         }

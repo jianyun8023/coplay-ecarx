@@ -3,7 +3,6 @@ package run.jianyun.coplay.media
 import android.media.AudioAttributes
 import android.util.Log
 
-/** ECARX navigation attributes with standard speech on ROMs that reject the vendor content type. */
 object NavigationAudioAttributes {
     private const val ECARX_CONTENT_TYPE = 20
 

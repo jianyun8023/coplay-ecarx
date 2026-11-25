@@ -3,7 +3,6 @@ package run.jianyun.coplay.testcore
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
-/** Pure bootstrap carriers forwarded to the real host JNI; no SDK receiver emulation. */
 @Implements(className = "run.jianyun.coplay.transport.NativeIap2ReportSubscription", isInAndroidSdk = false, callNativeMethodsByDefault = true)
 class ShadowNativeIap2ReportSubscription {
     companion object {

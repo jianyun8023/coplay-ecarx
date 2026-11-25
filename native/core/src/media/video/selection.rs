@@ -1,4 +1,3 @@
-//! Decoder choice and retry/probe policy. The host enumerates codecs and performs create/sleep.
 pub mod configuration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,7 +32,6 @@ pub fn probe(now: i64, interval: i64, failed: bool) -> ProbePlan {
 }
 
 pub fn software_name(units: &[u16]) -> bool {
-    // The String adapter supplies Java's one-Char upper/lower fold, including API 28 Unicode.
     units.starts_with(&(*b"omx.google.").map(u16::from))
         || units.starts_with(&(*b"c2.android.").map(u16::from))
 }
@@ -96,7 +94,6 @@ mod tests {
         assert_eq!(select_decoder(&aliases, false), -1);
         assert_eq!(select_decoder(&aliases, true), -1);
         assert_eq!(select_decoder(&[], false), -1);
-        // The preferred default keeps its existing software-alias exception.
         assert_eq!(configuration::default_decoder(&aliases, true, true), 1);
         assert_eq!(configuration::default_decoder(&decoders, false, true), -1);
         assert_eq!(configuration::default_decoder(&decoders, false, false), 2);

@@ -6,7 +6,6 @@ import run.jianyun.coplay.iap2.wire.Iap2ProtocolException
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Modifier
 
-/** JVM tests share one real host library; only bootstrap types cross the sandbox boundary. */
 internal object HostNative {
     private val hostLoader = HostNative::class.java.classLoader!!.parent
     private val loaded by lazy {
@@ -28,7 +27,6 @@ internal object HostNative {
             method.invoke(null, *arguments)
         } catch (failure: InvocationTargetException) {
             val cause = failure.targetException
-            // This one application exception is part of the wire API; preserve its sandbox identity.
             if (cause.javaClass.name == Iap2ProtocolException::class.java.name) {
                 throw Iap2ProtocolException(cause.message ?: "", cause.cause)
             }

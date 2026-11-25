@@ -36,7 +36,6 @@ class ShutdownDiagnosticSnapshotTest {
         assertTrue(line, line.contains("snapshotPersisted=true"))
         assertFalse(line, line.contains("clean=true"))
 
-        // External recovery completes after the Activity's session writer has gone away.
         bluetooth.edit().putBoolean("applied", false)
             .putString("restore_diagnostic", "operationId=12/4 phase=settled connectionCompletion=not-awaited").commit()
         navigation.edit().putBoolean("owned", false)
@@ -78,7 +77,6 @@ class ShutdownDiagnosticSnapshotTest {
         assertEquals(pending, prefs.getString("media", null))
         assertTrue(ShutdownDiagnosticSnapshot.report(app).contains("Media latest completion: $saved"))
 
-        // A new owner's teardown must not erase or relabel the previous owner's completion.
         ShutdownDiagnosticSnapshot.record(app, "next exit", false, 2L,
             SystemClock.elapsedRealtime(), true, "Media health owner=31/9 pendingWorkers=1 final=false")
         val report = ShutdownDiagnosticSnapshot.report(app)

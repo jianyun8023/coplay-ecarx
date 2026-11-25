@@ -24,7 +24,6 @@ pub enum PairStage {
     LoggingSet,
 }
 
-/// Facts reported after executing the previously returned effect.
 pub enum PairEvent {
     Continue,
     CancellationChecked { cancelled: bool },
@@ -58,7 +57,6 @@ pub enum Effect {
     Done(Option<Vec<u8>>),
     Error(PairError, Text),
 }
-/// Owned facts persisted by the caller between steps; no Java word layout crosses this boundary.
 pub struct PairSnapshot {
     pub stage: PairStage,
     pub deadline: i64,
@@ -146,8 +144,6 @@ impl Pair {
         };
         Effect::Request(value, budget, human)
     }
-    /// Resume a snapshot after its requested effect. Store response/record facts in the snapshot
-    /// before reporting Response/GeneratedRecord. Transport failures are not ResponseTimedOut.
     pub fn step(&mut self, event: PairEvent, now: i64) -> Effect {
         use PairStage::*;
         let result: Result<Effect, Effect> = (|| {
@@ -261,7 +257,6 @@ impl Pair {
                     _ => unreachable!("private Pair cancellation stage"),
                 });
             }
-            // The platform has completed the requested I/O, log, callback or sleep effect.
             Ok(match self.state.stage {
                 Connecting => {
                     self.state.stage = BeforeSetValue;
@@ -427,7 +422,6 @@ fn service_response(
             ))
         }
         Ok(Some(code)) => {
-            // Classify the Lockdown rejection here so the platform carries a structured code, not text.
             let reason = rejection_reason(&code);
             let mut t = text(&format!("Lockdown {request} failed: "));
             t.extend(code);
@@ -469,7 +463,6 @@ fn service_response(
     ))
 }
 
-/// Classify the protocol's rejection text once; numeric JNI reason codes stay on the platform.
 fn rejection_reason(code: &Text) -> ServiceRejection {
     let s = String::from_utf16_lossy(code).to_ascii_lowercase();
     if s.contains("invalidpairrecord") {

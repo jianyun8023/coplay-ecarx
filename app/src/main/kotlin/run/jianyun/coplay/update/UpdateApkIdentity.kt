@@ -6,11 +6,6 @@ import androidx.core.content.pm.PackageInfoCompat
 import java.io.File
 import java.io.IOException
 
-/**
- * A mirror serves both the APK and its checksums, so the checksums alone prove nothing about the source.
- * Android would refuse an APK with another signature anyway; checking first gives a clear message
- * instead of an installer error, and never hands such a file to the installer.
- */
 internal object UpdateApkIdentity {
     @Suppress("DEPRECATION")
     private const val SIGNATURES = PackageManager.GET_SIGNATURES

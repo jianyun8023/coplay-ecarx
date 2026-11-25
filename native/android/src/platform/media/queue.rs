@@ -1,4 +1,3 @@
-//! Queue waits, JNI handles and Java array publication; queue state stays in the audio owner.
 use crate::platform::jvm::Env;
 use carplay_core::media::audio::queue::{
     AudioPacket, QueueEvent, QueueNotification, QueueOwner, QueueStats,
@@ -64,14 +63,11 @@ fn stats_values(stats: QueueStats) -> [i64; 5] {
     ]
 }
 
-/// The caller must own a queue reference for the duration of the borrow.
 unsafe fn owner<'a>(handle: jlong) -> Option<&'a QueueHandle> {
     (handle != 0).then(|| &*(handle as *const QueueHandle))
 }
 
-/// A retained reference transferred by Kotlin's lifetime monitor (also consumed by a route).
 pub(super) unsafe fn consume_reference(handle: jlong) -> Option<Arc<QueueOwner>> {
-    // Routes retain the same core and its notification callback, without depending on the waiter.
     (handle != 0).then(|| Arc::from_raw(handle as *const QueueHandle).core.clone())
 }
 
@@ -287,8 +283,6 @@ mod tests {
             let done = done_tx.clone();
             workers.push(std::thread::spawn(move || {
                 let state = reader.core.lock();
-                // Signal while holding the predicate's lock: close cannot acquire it until
-                // this worker atomically releases it to wait, so the test cannot miss the wake.
                 ready.send(()).unwrap();
                 let (mut state, timeout) = reader
                     .ready
@@ -464,7 +458,6 @@ mod tests {
             for i in 0..198 {
                 owner(queue).unwrap().core.push(frame(&pool, i, 10_000_000));
             }
-            // A short array must not consume the pending event.
             assert_eq!(event(&mut env, class, queue, short_out), 0);
             for count in 1..=5 {
                 row.fill(-99);

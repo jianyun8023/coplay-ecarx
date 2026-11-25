@@ -16,7 +16,6 @@ class IphoneCornerMaskProtocolTest {
         val proposed = listOf("viewAreas", "iAPChannel", "cornerMasks")
         assertTrue(setupEnabledFeatures(config(), proposed).contains("cornerMasks"))
         assertFalse(setupEnabledFeatures(config(), listOf("viewAreas")).contains("cornerMasks"))
-        // Legacy square-corner mode uses /info only and must NOT advertise the new protocol.
         assertFalse(setupEnabledFeatures(config(main.copy(useIphoneCornerMask = false)), proposed)
             .contains("cornerMasks"))
         assertFalse(setupEnabledFeatures(config(main.copy(mainDisplayCornerMasks = null,

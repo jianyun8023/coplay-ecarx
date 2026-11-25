@@ -1,4 +1,3 @@
-//! Microphone JNI, source identity and synchronized native resource lifetime.
 use super::uplink::Sender;
 use crate::platform::jvm::Env;
 use carplay_core::media::audio::{
@@ -11,8 +10,6 @@ use jni_sys::{
 };
 use std::ptr::null_mut;
 
-// Field order preserves teardown: encoder, socket, capture DSP/ring. The Java source is
-// explicitly released first by close, under the existing NativeUplinkSender monitor.
 struct Capture {
     sender: Sender,
     core: CaptureState,
@@ -96,7 +93,6 @@ unsafe fn longs(env: *mut JNIEnv, values: &[i64]) -> jlongArray {
     result
 }
 
-/// Takes a source snapshot at each frame boundary. Retain succeeds before the old lease is retired.
 unsafe fn refresh(env: *mut JNIEnv, capture: &mut Capture, source: jobject) -> bool {
     let f = &**env;
     if capture.core.has_echo_reference()
@@ -334,7 +330,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_fee
         }
     }
     (f.ReleaseByteArrayElements.unwrap())(env, input, bytes, JNI_ABORT);
-    // Preserve callback failures while still committing statistics for preceding completed frames.
     let failure = (f.ExceptionOccurred.unwrap())(env);
     if !failure.is_null() {
         (f.ExceptionClear.unwrap())(env);
@@ -435,7 +430,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_upl
     handoff.commit(fp, kfp);
 }
 
-/// The current ChaCha counter of a running sender, snapshotted before it is replaced.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_uplinkNonce(
     _env: *mut JNIEnv,
@@ -696,7 +690,7 @@ mod tests {
         assert!(capture.core.process_frame_echo(0));
 
         let mut closed = Source::new(333, 16_000);
-        closed.reference = None; // producer closed between source lookup and native retain
+        closed.reference = None;
         for _ in 0..2 {
             unsafe {
                 assert!(refresh(&mut env, &mut capture, closed.object()));

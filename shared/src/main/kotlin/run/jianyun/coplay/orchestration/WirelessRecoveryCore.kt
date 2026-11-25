@@ -12,7 +12,6 @@ import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.CancellationException
 
-/** Tokens are values, never native allocations. Only the selected implementation interprets them. */
 internal object WirelessRecoveryCore {
     init { NativeMedia.requireAvailable() }
     fun budgetCreate(): Long = NativeWirelessRecovery.budgetCreate()
@@ -38,7 +37,6 @@ internal object NativeWirelessRecovery {
     @JvmStatic external fun attemptFailure(token: Long, facts: Int): Int
 }
 
-/** Java type/cause inspection produces facts; core code decides precedence and retry policy. */
 internal object WirelessFailureFacts {
     const val TOP_ERROR = 1
     const val TOP_BOOTSTRAP = 1 shl 1

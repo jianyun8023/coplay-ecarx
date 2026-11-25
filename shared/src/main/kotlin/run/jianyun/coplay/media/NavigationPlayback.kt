@@ -2,10 +2,8 @@ package run.jianyun.coplay.media
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** A null stream means usage routing, fallback, or conflicting active legacy routes. */
 data class NavigationPlaybackSnapshot(val active: Boolean, val legacyStreamType: Int?, val priorityVoiceActive: Boolean = false)
 
-/** Foreground UI can poll this snapshot; it never requests focus or changes volume itself. */
 object NavigationPlayback {
     private val tracker by lazy { NavigationPlaybackTracker() }
     fun snapshot(): NavigationPlaybackSnapshot = tracker.snapshot()
@@ -15,7 +13,6 @@ object NavigationPlayback {
     internal fun close(token: NavigationPlaybackTracker.Token) = tracker.close(token)
 }
 
-/** Rust owns per-renderer leases, activity expiry and aggregate route/priority decisions. */
 internal class NavigationPlaybackTracker(
     private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000L },
     private val quietTailMillis: Long = 900L,

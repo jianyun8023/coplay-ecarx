@@ -152,8 +152,6 @@ class UsbMuxFrameBufferTest {
     }
 
     @Test fun reportedLockdownReplyLengthsKeepAllPayloadsAcrossEveryTransferSplit() {
-        // Issue #100 reaches these declared lengths before the payload-bearing boundary fails.
-        // Give each payload distinctive bytes, including embedded header-like data.
         val lastPayload = ByteArray(918) { (it % 239).toByte() }.also {
             (capturedPadding + synAck).copyInto(it, 100)
         }
@@ -272,8 +270,6 @@ class UsbMuxFrameBufferTest {
     }
 
     @Test fun capturedProtocolOneBoundaryWorksAcrossEveryTransferSplit() {
-        // Issue #100's complete 187-byte TCP transfer and 73-byte diagnostic transfer.
-        // The declared frames are 183 and 69 bytes, each followed by four extra bytes.
         assertEquals(187, capturedTcpTransfer.size)
         assertEquals(73, capturedDiagnosticTransfer.size)
         assertEverySplitPreservesFrames(capturedTcpTransfer.copyOfRange(0, 183),
@@ -396,7 +392,6 @@ class UsbMuxFrameBufferTest {
     }
 
     @Test fun theReportedVersionTransferAfterALeftoverTrailerIsRead() {
-        // #100 (0.2.19): declaredLength=0 bufferedBytes=28 lastUsbReadBytes=24 optionalReplyPadding=true.
         val buffer = after(version)
         buffer.append(zeroPadding)
         assertNull(buffer.takeFrame())
@@ -456,8 +451,6 @@ class UsbMuxFrameBufferTest {
         val data = "private-sample payload mCon".toByteArray()
         val version = mux(0, byteArrayOf(0x49, 0x28, 0x73, 0), magic = 2)
         val synAck = tcp(flags = 0x12)
-        // Verbatim first TCP completion from issue-100-proto1.txt, lines 39–44.
-        // TLS bytes are opaque to framing; the last four bytes (38343134) are outside length 183.
         val capturedTcpTransfer = hex("""
             00000006000000b7faceface01840197e05600020005015d0000051650100200
             00000000170303008ee0f6cf38b2e09782cb37c255c64a1cc0941687c920f807

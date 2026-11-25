@@ -173,14 +173,12 @@ class PhoneAudioRouteControllerTest {
         val call = AudioAttributes.USAGE_VOICE_COMMUNICATION
         assertTrue(VoipCallWatcher.voipActive(listOf(voice), listOf(call)))
         assertTrue(VoipCallWatcher.voipActive(listOf(MediaRecorder.AudioSource.MIC, voice), listOf(AudioAttributes.USAGE_MEDIA, call)))
-        // The car's own helpers keep recording for as long as the phone state lasts, but play nothing.
         assertFalse(VoipCallWatcher.voipActive(listOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, voice), emptyList()))
         assertFalse(VoipCallWatcher.voipActive(listOf(voice), listOf(AudioAttributes.USAGE_MEDIA)))
         assertFalse(VoipCallWatcher.voipActive(emptyList(), listOf(call)))
     }
 
     @Test fun voiceNotesVideoAndAssistantsNeverCountAsAVoipCall() {
-        // They record from other sources; the phone state mutes plain MIC, so they must never be routed.
         val call = AudioAttributes.USAGE_VOICE_COMMUNICATION
         assertFalse(VoipCallWatcher.voipActive(listOf(MediaRecorder.AudioSource.MIC), listOf(call)))
         assertFalse(VoipCallWatcher.voipActive(listOf(MediaRecorder.AudioSource.CAMCORDER), listOf(call)))

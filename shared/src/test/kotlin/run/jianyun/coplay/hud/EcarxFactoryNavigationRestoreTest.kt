@@ -43,7 +43,6 @@ class EcarxFactoryNavigationRestoreTest {
         })
         shadowOf(app).grantPermissions("android.permission.CHANGE_COMPONENT_ENABLED_STATE", "android.permission.REAL_GET_TASKS")
         processManager.setProcesses(emptyList())
-        // Cancel callbacks retained by the singleton between tests without touching a running service.
         EcarxFactoryNavigationRestore.pauseForGuidance(app)
         app.packageManager.setApplicationEnabledSetting(packageName, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, 0)
         store.edit().clear().commit()
@@ -87,7 +86,6 @@ class EcarxFactoryNavigationRestoreTest {
         assertTrue(store.getBoolean("owned", false))
         shadowOf(EcarxFactoryNavigationRestore.handler.looper).idleFor(Duration.ofMillis(1_999))
         assertNull(shadowOf(app).nextStartedService)
-        // Duplicate cleanup does not postpone restart.
         EcarxFactoryNavigationRestore.restoreIfPausedByUs(app)
         shadowOf(EcarxFactoryNavigationRestore.handler.looper).idleFor(Duration.ofMillis(1))
         assertEquals(ComponentName(packageName, "ecarx.naviservice.service.NaviService"), shadowOf(app).nextStartedService.component)
@@ -130,7 +128,6 @@ class EcarxFactoryNavigationRestoreTest {
         EcarxFactoryNavigationRestore.pauseForGuidance(app)
         EcarxFactoryNavigationRestore.restoreIfPausedByUs(app) { settled++ }
         assertEquals(1, settled)
-        // New guidance cancels the delayed start; the waiting caller must not hang on it.
         EcarxFactoryNavigationRestore.pauseForGuidance(app)
         assertEquals(2, settled)
         shadowOf(EcarxFactoryNavigationRestore.handler.looper).idleFor(Duration.ofSeconds(8))
@@ -169,7 +166,6 @@ class EcarxFactoryNavigationRestoreTest {
         val oldStart = EcarxFactoryNavigationRestore::class.java.getDeclaredField("pending").apply { isAccessible = true }
             .get(EcarxFactoryNavigationRestore) as Runnable
         EcarxFactoryNavigationRestore.pauseForGuidance(app)
-        // Simulate a callback already dequeued and waiting for the controller lock.
         oldStart.run()
         shadowOf(EcarxFactoryNavigationRestore.handler.looper).idleFor(Duration.ofSeconds(8))
         assertNull(shadowOf(app).nextStartedService)

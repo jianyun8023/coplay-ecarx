@@ -22,7 +22,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 
-/** Production settings and editor on the current 1920×1080 head unit. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -43,7 +42,6 @@ class EcarxSettingsScreenshotsTest {
                 layoutDirection = configuration.layoutDirection
                 setBackgroundColor(CoPlayPalette.DARK.surface)
             }
-            // Build the actual card so its normal spacing pass is included in the screenshot.
             activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
             ReflectionHelpers.setField(activity, "settingsSectionFilter", setOf(SettingsSection.ECARX_CLUSTER_DISPLAY))
             activity.allSettingsSections(navigation)
@@ -62,8 +60,6 @@ class EcarxSettingsScreenshotsTest {
             val windowWidth = minOf(window.attributes.width, available.width())
             val windowHeight = minOf(window.attributes.height, available.height())
             assertTrue("$name: production dialog must request a bounded size", windowWidth > 0 && windowHeight > 0)
-            // Measure the complete themed window at its actual request, capped by system bounds.
-            // Its decor/content padding stays in the measurement; never enlarge the inner panel.
             decor.measure(View.MeasureSpec.makeMeasureSpec(windowWidth, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(windowHeight, View.MeasureSpec.EXACTLY))
             decor.layout(0, 0, windowWidth, windowHeight)
@@ -100,7 +96,6 @@ class EcarxSettingsScreenshotsTest {
     }
 
     private fun capture(root: ViewGroup, file: File) {
-        // Keep the failing layout available for visual inspection as well.
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         try {
             root.draw(Canvas(bitmap))

@@ -13,9 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Real Android socket FDs and production receiver/route; no Robolectric or test ingress API. */
 class NativeAudioRouteDeviceTest {
-    // Public deterministic fixture, never a stored pairing or production key.
     private val key = ByteArray(32) { (it + 1).toByte() }
 
     private fun wire(sample: Int, sequence: Int, payload: ByteArray): Pair<ByteArray, ByteArray> {
@@ -100,7 +98,6 @@ class NativeAudioRouteDeviceTest {
             send(ports.first, wire(0, 1, ByteArray(1920)).first)
             assertTrue(started.await(5, TimeUnit.SECONDS))
             val original = renderer(sink, id)
-            // Prove the first packet took the native direct route before requesting failure.
             val originalQueue = AudioRenderer::class.java.getDeclaredField("nativeQueue")
                 .apply { isAccessible = true }.get(original) as NativeAudioQueue
             val firstStats = LongArray(5)
@@ -111,8 +108,6 @@ class NativeAudioRouteDeviceTest {
                 Thread.sleep(10)
             } while (System.nanoTime() < firstDeadline)
             assertEquals(1L, firstStats[0])
-            // The callback was installed before Thread.start(); only the atomic trigger changes.
-            // Failure occurs at the ordinary five-second diagnostic tick.
             failWorker.set(true)
             worker(original).join(10_000)
             assertFalse("Configured failure must have run", failWorker.get())
@@ -125,7 +120,6 @@ class NativeAudioRouteDeviceTest {
             val replacement = renderer(sink, id)
             assertNotSame(original, replacement)
             assertTrue("Replacement must actually start", worker(replacement).isAlive)
-            // A delayed exit notification from the old worker cannot disconnect the new queue.
             original.onExit(original)
             send(ports.first, wire(960, 3, ByteArray(1920)).first)
             val queue = AudioRenderer::class.java.getDeclaredField("nativeQueue").apply { isAccessible = true }
@@ -189,7 +183,6 @@ class NativeAudioRouteDeviceTest {
             val (valid, plain) = wire(0x12345678, 1, byteArrayOf(8, 7, 6))
             val short = byteArrayOf(1, 2, 3)
             val bad = wire(0x12345679, 2, byteArrayOf(5, 4, 3)).first.also { it[12] = (it[12].toInt() xor 1).toByte() }
-            // A single sender preserves local datagram order for the capture-order assertion.
             DatagramSocket().use { sender ->
                 for (bytes in listOf(valid, short, bad)) {
                     sender.send(DatagramPacket(bytes, bytes.size, InetAddress.getLoopbackAddress(), ports.first))

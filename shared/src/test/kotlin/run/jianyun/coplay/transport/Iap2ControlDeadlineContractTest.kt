@@ -3,7 +3,6 @@ package run.jianyun.coplay.transport
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Preserve the existing JVM Long arithmetic, including unusual timeout inputs. */
 class Iap2ControlDeadlineContractTest {
     @Test fun positiveFractionalMillisecondsRoundUpUntilTheExactDeadline() {
         var now = 0L
@@ -27,7 +26,6 @@ class Iap2ControlDeadlineContractTest {
         val deadline = Iap2ControlDeadline(1) { now }
         now = Long.MIN_VALUE + 499_998; assertEquals(1L, deadline.remainingMillis())
         now++; assertEquals(0L, deadline.remainingMillis())
-        // A difference that wraps negative is treated as a clock rollback.
         now = -1
         val hugeJump = Iap2ControlDeadline(100) { now }
         now = Long.MAX_VALUE; assertEquals(100L, hugeJump.remainingMillis())

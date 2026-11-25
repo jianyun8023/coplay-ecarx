@@ -34,7 +34,6 @@ class NativeAudioStateDeviceTest {
             stream.start()
             Socket(InetAddress.getLoopbackAddress(), stream.port).use { socket ->
                 val out = DataOutputStream(socket.getOutputStream())
-                // ffmpeg AAC-LC 48 kHz stereo digital silence, with the ADTS header removed.
                 val silence = byteArrayOf(0x21, 0x10, 0x04, 0x60, 0x8c.toByte(), 0x1c)
                 repeat(150) { send(out, it, 1000L + it * 1024L, silence) }
                 val ntp = BigInteger.valueOf(3_999_999_999L).shiftLeft(32).add(BigInteger.valueOf(0xf000_0000L))

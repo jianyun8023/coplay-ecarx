@@ -3,7 +3,6 @@ package run.jianyun.coplay.airplay
 import java.util.Random
 import org.junit.Assert.*
 
-/** The pre-migration Kotlin rules, independent of native tokens and operation numbers. */
 private class KotlinClusterContent(initial: String?) {
     data class Content(val stream: Int, val requested: String?, val displayed: String?, val shown: Boolean = true)
     data class Plan(val accepted: Boolean = false, val sendUrl: String? = null,

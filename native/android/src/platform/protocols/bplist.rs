@@ -6,8 +6,6 @@ use std::cell::Cell;
 use std::ffi::CStr;
 use std::ptr::{null, null_mut};
 
-// Each name or descriptor has one slot in a conversion's binding table. The
-// declaration keeps slot indexes and JNI signatures together.
 macro_rules! bindings {
     ($kind:ident, $table:ident: $ty:ty; $($slot:ident => $entry:expr),+ $(,)?) => {
         #[derive(Clone, Copy)]
@@ -69,8 +67,6 @@ bindings!(Method, SIGNATURES: (Class, &CStr, &CStr);
     NewError => (Class::IllegalArgument, c"<init>", c"(Ljava/lang/String;)V"),
 );
 
-// Class references live on the incoming JNI thread for this conversion. All
-// collection elements and intermediate Java results have shorter Local lifetimes.
 struct Java {
     env: *mut JNIEnv,
     classes: [Cell<jclass>; NAMES.len()],
@@ -492,7 +488,6 @@ impl Java {
                     Value::Double(n)
                 });
             }
-            // A custom Number may itself implement List or Map.
             self.read_collection(object, mode, depth)
         } else if self.is(object, Class::String)? {
             Some(Value::String(self.read_text(object, mode)?))

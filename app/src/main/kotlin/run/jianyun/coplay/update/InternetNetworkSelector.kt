@@ -4,7 +4,6 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 
-/** Finds an internet route without changing the process-wide network used by CarPlay. */
 internal object InternetNetworkSelector {
     fun select(connectivity: ConnectivityManager): Network? {
         val active = connectivity.activeNetwork

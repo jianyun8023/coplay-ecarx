@@ -65,7 +65,7 @@ class Ntb16CodecTest {
         header(block, NDP_OFFSET)
         ndp(block, NDP_OFFSET, 16, second)
         putEntry(block, NDP_OFFSET + 8, second + 16, 8)
-        ndp(block, second, 16, NDP_OFFSET) // back to the first
+        ndp(block, second, 16, NDP_OFFSET)
         putEntry(block, second + 8, second + 24, 8)
 
         val parsed = Ntb16Codec.parse(block)

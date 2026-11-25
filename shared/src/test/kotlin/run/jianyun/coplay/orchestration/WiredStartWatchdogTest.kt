@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-// #889, #890: the iPhone accepted the wired start request and never opened the AirPlay session.
 class WiredStartWatchdogTest {
     private var delay: Long? = null
     private var timer: (() -> Unit)? = null
@@ -80,7 +79,6 @@ class WiredStartWatchdogTest {
         assertEquals(WiredStartWatchdog.TIMEOUT_MILLIS, delay)
         first!!()
         assertEquals(0, timeouts)
-        // A further one keeps that limit.
         val second = timer
         watch.startSessionSentAgain()
         assertEquals(second, timer)
@@ -108,7 +106,6 @@ class WiredStartWatchdogTest {
         assertEquals(1, cancelled)
         timer!!()
         assertEquals(0, timeouts)
-        // A later start request in the same attempt does not start a new limit.
         watch.startSessionSent()
         assertEquals(1, cancelled)
     }

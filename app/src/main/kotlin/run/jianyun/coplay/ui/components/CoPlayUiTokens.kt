@@ -3,10 +3,6 @@ package run.jianyun.coplay.ui.components
 import android.content.Context
 import kotlin.math.roundToInt
 
-/**
- * Automotive UI rhythm and geometry tokens shared across Home, Settings, and QuickControlSheet.
- * All values are logical dp so head-unit scaling (100%–150%) remains proportional.
- */
 internal object CoPlayUiTokens {
     const val CARD_RADIUS_DP = 20
     const val CONTROL_RADIUS_DP = 14
@@ -29,7 +25,6 @@ internal object CoPlayUiTokens {
     const val SETTINGS_CHOICE_TEXT_MIN_WIDTH_DP = 208
     const val SETTINGS_RAIL_WIDTH_DP = 280
 
-    // Driver-facing quick controls and settings. These don't resize legacy screens in Phase 1.
     const val AUTOMOTIVE_CONTROL_RADIUS_DP = 16
     const val AUTOMOTIVE_CARD_RADIUS_DP = 24
     const val HOME_TILE_RADIUS_DP = 17

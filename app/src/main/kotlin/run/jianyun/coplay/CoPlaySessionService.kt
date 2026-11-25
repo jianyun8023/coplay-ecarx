@@ -12,7 +12,6 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 
-/** Keeps an explicitly started connection alive when another car app is in the foreground. */
 class CoPlaySessionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -26,7 +25,6 @@ class CoPlaySessionService : Service() {
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "CarPlay connection", NotificationManager.IMPORTANCE_LOW))
             Notification.Builder(this, CHANNEL)
         } else {
-            // Android 7.x has no notification channels; the priority stands in for the channel importance.
             @Suppress("DEPRECATION")
             Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)
         }
@@ -43,8 +41,6 @@ class CoPlaySessionService : Service() {
             if (Build.VERSION.SDK_INT >= 30 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
             }
-            // Without it Android stops location updates while another car app (the reversing camera,
-            // the car's own map) covers CarPlay, and the iPhone gets no position until CoPlay is back.
             if (AirPlayPersistence.loadLocationReportingEnabled(this) &&
                 checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                 types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
@@ -54,7 +50,6 @@ class CoPlaySessionService : Service() {
         return START_NOT_STICKY
     }
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Recents force-stops the package shortly after removing the task: end guidance first.
         run.jianyun.coplay.hud.NavigationOutputs.endNow()
         CarPlayBackgroundSession.stop()
         stopSelf()

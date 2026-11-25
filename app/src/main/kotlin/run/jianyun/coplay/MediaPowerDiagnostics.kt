@@ -16,16 +16,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * What happened to the screen, the car's power and door signals, and CarPlay's media commands when
- * the head unit goes dark, for the diagnostic report. Opening the door after the engine is off may
- * drop CarPlay (which stops the music) or only turn the screen off (which does not); a report
- * needs both sides on one timeline to tell them apart.
- *
- * Kept in memory for the whole process, because the host activity is destroyed and recreated each
- * time the screen goes dark, and also written to the host's session log while one is attached.
- * Diagnostic only, except that the door and usage-mode readings also feed [MusicPause].
- */
 internal object MediaPowerDiagnostics {
     private const val TAG = "CoPlayMediaPower"
     internal const val ENTRIES = 160
@@ -50,14 +40,12 @@ internal object MediaPowerDiagnostics {
             if (displayId != Display.DEFAULT_DISPLAY) return
             val context = appContext ?: return
             val state = defaultDisplay(context)?.state
-            // Brightness and mode changes also arrive here; only the power state matters.
             if (state == lastDisplayState) return
             lastDisplayState = state
             note("Screen display changed ${screenState(context)}")
         }
     }
 
-    /** Once per process; later calls only refresh nothing. */
     @Synchronized
     fun start(context: Context) {
         if (appContext != null) return
@@ -85,7 +73,6 @@ internal object MediaPowerDiagnostics {
         }
     }
 
-    /** The host's session log; replaced by a newer host, cleared only by the one that set it. */
     @Synchronized
     fun attach(log: (String) -> Unit) { sink = log }
 

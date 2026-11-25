@@ -1,5 +1,3 @@
-//! USBMUX/TCP protocol owner over Android-owned USB I/O. Compared with LIVI mux.rs at
-//! 6ac88bab7351a39b0cffac20c5dcf92ca848319b; ported from our Kotlin behavior, not its Tokio runtime.
 pub mod framer;
 pub mod tcp;
 
@@ -57,7 +55,6 @@ impl Host {
         bytes[8..12].copy_from_slice(&2u32.to_be_bytes());
         bytes
     }
-    // Timeout remains an I/O concern.
     pub fn handshake(&mut self, protocol: i32, length: i32, word: i32) -> HandshakeAction {
         if protocol == 0 && length == 20 && word == 2 {
             return HandshakeAction::Accept;

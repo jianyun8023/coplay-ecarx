@@ -21,15 +21,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/**
- * A minimal "launcher" that shows CoPlay's live dashboard map in its own layout.
- *
- * 1. Find and bind CoPlay's service by its action.
- * 2. When both the service and the SurfaceView are ready, send ATTACH with the SurfaceView's host
- *    token, display and size.
- * 3. Put the SurfacePackage CoPlay sends back into the SurfaceView.
- * 4. Send RESIZE when the view changes size and DETACH when the screen goes away.
- */
 class MainActivity : Activity() {
     private lateinit var mapView: SurfaceView
     private lateinit var status: TextView
@@ -97,7 +88,6 @@ class MainActivity : Activity() {
         })
     }
 
-    // The dashboard map is 8:3; other shapes are filled and cropped by CoPlay.
     private fun mapParams() = FrameLayout.LayoutParams(mapWidth, mapWidth * 3 / 8, Gravity.START)
 
     override fun onStart() {
@@ -181,10 +171,8 @@ class MainActivity : Activity() {
     }
 
     private companion object {
-        // CoPlay's protocol (MapEmbedService); copy these into your launcher.
         const val ACTION = "run.jianyun.coplay.action.EMBED_MAP"
 
-        // Any app can declare the service and would receive the SurfaceView host token. Bind only CoPlay.
         val COPLAY_PACKAGES = setOf("run.jianyun.coplay", "run.jianyun.coplay.dev")
         const val MSG_ATTACH = 1
         const val MSG_RESIZE = 2

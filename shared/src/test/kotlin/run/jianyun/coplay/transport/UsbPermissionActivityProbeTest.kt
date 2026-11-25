@@ -38,7 +38,7 @@ class UsbPermissionActivityProbeTest {
     private fun installPermissionActivity() {
         val info = shadowOf(context.packageManager).addActivityIfNotPresent(component)
         info.enabled = true
-        info.exported = false // system_server can open it even when apps cannot.
+        info.exported = false
         info.applicationInfo.enabled = true
         shadowOf(context.packageManager).addOrUpdateActivity(info)
     }

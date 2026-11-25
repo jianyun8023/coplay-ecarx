@@ -10,21 +10,17 @@ import android.provider.MediaStore
 import java.io.File
 import java.io.IOException
 
-/** Copies a verified APK where a file manager can reach it, for head units that cannot use the system installer. */
 internal object UpdateApkExport {
     private const val APK_MIME = "application/vnd.android.package-archive"
     private val DOWNLOADS_DIRECTORY = "${Environment.DIRECTORY_DOWNLOADS}/CoPlay"
 
-    /** [path] is shown to the driver. [uri] is set only for a MediaStore copy that file managers can open. */
     class Saved(val path: String, val uri: Uri?)
 
-    /** Returns null when no public copy could be made. */
     fun copy(context: Context, apk: File): Saved? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
                 return copyToDownloads(context.contentResolver, apk)
             } catch (_: Exception) {
-                // Fall through: some head units ship without a working Downloads provider.
             }
         }
         return try {
@@ -37,13 +33,11 @@ internal object UpdateApkExport {
 
     private fun copyToDirectory(directory: File, apk: File): File {
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Update storage is unavailable")
-        // Keep only the newest APK so a long-lived head unit does not collect old releases.
         directory.listFiles()?.filter { it.isFile && it.name != apk.name }?.forEach { it.delete() }
         return apk.copyTo(File(directory, apk.name), overwrite = true)
     }
 
     private fun copyToDownloads(resolver: ContentResolver, apk: File): Saved {
-        // Only entries created by this app are visible to these queries, so other apps' files are safe.
         resolver.delete(
             MediaStore.Downloads.EXTERNAL_CONTENT_URI,
             "${MediaStore.Downloads.RELATIVE_PATH}=? AND ${MediaStore.Downloads.MIME_TYPE}=?",
@@ -64,7 +58,6 @@ internal object UpdateApkExport {
                 put(MediaStore.Downloads.IS_PENDING, 0)
             }, null, null)
             if (published != 1) throw IOException("Downloads could not publish the update")
-            // MediaStore renames on a name clash, so report the name it actually stored.
             val name = resolver.query(uri, arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)?.use {
                 if (it.moveToFirst()) it.getString(0) else null
             } ?: apk.name

@@ -23,12 +23,9 @@ class Iap2VehicleStatusTest {
     fun anElectricVehicleIsDeclaredOnlyWithABatteryReading() {
         val enabled = identification(vehicleStatusEnabled = true)
 
-        // Switch on, but no provider at all.
         assertFalse(enabled.withVehicleStatusFrom(null).vehicleStatusEnabled)
-        // ADB off, not approved, or a car without these properties: the provider has no reading.
         assertFalse(enabled.withVehicleStatusFrom { null }.vehicleStatusEnabled)
         assertTrue(enabled.withVehicleStatusFrom { reading }.vehicleStatusEnabled)
-        // Switch off: never declared, whatever the provider has.
         assertFalse(identification(vehicleStatusEnabled = false).withVehicleStatusFrom { reading }.vehicleStatusEnabled)
     }
 

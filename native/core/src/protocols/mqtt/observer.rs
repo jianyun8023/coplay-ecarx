@@ -156,7 +156,6 @@ pub fn publication(header: i32, body: &[u8]) -> Result<Option<Publication<'_>>, 
     if end > body.len() {
         return Err(Error::TopicLength);
     }
-    // Our exact ASCII subscriptions cannot match malformed UTF-8 or another topic.
     Ok(TOPICS
         .iter()
         .find(|topic| topic.name().as_bytes() == &body[2..end])

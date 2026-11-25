@@ -1,5 +1,3 @@
-//! Buffered audio JNI, receiver FD lifetime, waits and clocks; policy stays in the audio owner.
-
 use crate::platform::jvm::Env;
 use crate::platform::protocols::bplist;
 use carplay_core::media::audio::buffered::{
@@ -168,7 +166,6 @@ unsafe fn write_longs(env: *mut JNIEnv, out: jni_sys::jlongArray, values: &[i64]
     !Env(env).clear_exception()
 }
 
-/// The step's separately retained packet remains valid across a reentrant platform callback.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_bufferedNext(
     env: *mut JNIEnv,
@@ -207,7 +204,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
     (handle != 0 && owner(handle).state.lock().unwrap().commit(generation)) as u8
 }
 
-/// op 0 GETANCHOR, 1 SETRATE, 2 FLUSH, 3 feedback. All times are sampled by the caller once.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_bufferedControl(
     env: *mut JNIEnv,
@@ -385,7 +381,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
                 let length = frame_length(prefix)?;
                 let mut writer = pool.writer(length.payload);
                 let mut packet = match stream::recv_exact(fd, writer.as_mut_ptr(), length.payload) {
-                    // A successful exact read initialized the entire payload before returning.
                     Ok(true) => unsafe { writer.finish(length.payload) },
                     Ok(false) => { writer.recycle(); return Ok(()); }
                     Err(e) => { writer.recycle(); return Err(e.to_string()); }
@@ -417,8 +412,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
                     window_start = now;
                     state = owner.state.lock().unwrap();
                 }
-                // An interruptible timed wait paces intake without holding the queue lock.
-                // Spurious wakes/control changes do not turn a paced fill into a burst.
                 if delay_ms > 0 {
                     let _ = owner.changed.wait_timeout_while(state, std::time::Duration::from_millis(delay_ms as u64),
                         |state| !state.is_closed()).unwrap();
@@ -441,8 +434,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
     packet::size(PacketHandle::from_ptr(handle as *mut Packet)) as jint
 }
 
-/// A pooled packet holding a copy of `length` bytes of `bytes`, for a Kotlin receiver's packet that
-/// native code must read (Opus decoding); 0 on bad arguments.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packetWrap(
     env: *mut JNIEnv,
@@ -462,7 +453,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
         writer.recycle();
         return 0;
     }
-    // GetByteArrayRegion initialized the requested prefix without a pending exception.
     let packet = writer.finish(length);
     packet.into_handle().as_ptr() as jlong
 }
@@ -528,7 +518,6 @@ fn engine_state(state: Engine) -> i64 {
     }
 }
 
-/// Validate opaque host values once before passing named facts to the core.
 fn engine_step(state: i64, operation: i32, eligibility: i64, facts: i32) -> Option<EngineStep> {
     let state = match state {
         0 => Engine::Idle,

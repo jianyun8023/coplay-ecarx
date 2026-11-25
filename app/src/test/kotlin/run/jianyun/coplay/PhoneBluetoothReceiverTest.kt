@@ -30,8 +30,6 @@ class PhoneBluetoothReceiverTest {
         app.getSharedPreferences("coplay_runtime", Context.MODE_PRIVATE).edit().clear().commit()
         app.getSharedPreferences("coplay_diagnostics", Context.MODE_PRIVATE).edit().clear().commit()
         CarPlayBackgroundSession.clear()
-        // Saved in lowercase on purpose: the receiver must match the (always uppercase) device
-        // address case-insensitively; Robolectric refuses to build a lowercase remote device.
         CoPlayPreferences.savePhone(app, selected.lowercase(), "iPhone")
     }
 

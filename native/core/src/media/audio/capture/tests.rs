@@ -38,7 +38,6 @@ fn echo_rebinding_reads_only_the_retained_ring_and_rejects_incompatible_rates() 
     use std::sync::{Arc, Mutex};
 
     let mut capture = Capture::new(640, 16_000, 1);
-    // The fallback clock subtracts 20 ms; the echo read adds the existing 30 ms lead.
     capture.record_read(0, -10_000_000, false, 0, 0);
     for value in [111i16, 222, 444] {
         let mut ring = echo::EchoReference::new(16_000, 32_000);

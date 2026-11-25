@@ -6,7 +6,6 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Pins session::controller's real JNI plans as well as the boundary's rejected action ids. */
 class ControllerLifecyclePlanContractTest {
     private val teardown = listOf(
         1 to ControllerTeardownAction.CLOSE_WIRELESS_STACK,

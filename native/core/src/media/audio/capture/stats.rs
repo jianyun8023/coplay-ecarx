@@ -1,6 +1,3 @@
-//! Capture diagnostics and resumable counters; no PCM survives a level scan.
-/// The host persists this snapshot between calls; array slots and floating-point bit encoding
-/// belong to its adapter. `Stats` remains the sole owner of updates and report-window decisions.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StatsState {
     pub window_start_ns: i64,

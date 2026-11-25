@@ -1,8 +1,3 @@
-//! AirPlay iAP stream pending/split/termination owner. Payload slots are JVM GC arrays,
-//! addressed only by this module; no heap handle survives close while pending data drains.
-//! LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b iap_tunnel.rs hands bytes to a Tokio
-//! channel instead of this repository's 1MiB blocking stream policy; no implementation copied.
-
 const MAX_PENDING: usize = 1_048_576;
 const CLOSED: i32 = 1;
 const FAILED: i32 = 2;

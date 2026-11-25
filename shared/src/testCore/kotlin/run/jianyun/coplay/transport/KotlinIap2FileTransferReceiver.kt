@@ -2,13 +2,6 @@ package run.jianyun.coplay.transport
 
 import java.io.ByteArrayOutputStream
 
-/**
- * Bounded receiver for iAP2 file-transfer session datagrams.
- *
- * Datagram byte 0 is the transfer id. Byte 1 contains First/Last flags and a low-nibble opcode:
- * Data(0), Start(1), Cancel(2), Setup(4), or Success(5). Version-2 Setup carries an eight-byte
- * big-endian size followed by a two-byte file type. Only NowPlayingArtworkData is accepted.
- */
 class KotlinIap2FileTransferReceiver(
     private val maximumArtworkBytes: Int = DEFAULT_MAXIMUM_ARTWORK_BYTES,
 ) {
@@ -85,7 +78,6 @@ class KotlinIap2FileTransferReceiver(
         )
     }
 
-    // An empty completion clears the art, so a refused cover does not leave the previous song's.
     private fun rejected(id: Int) = Outcome(replies = listOf(cancel(id)), completed = Iap2ArtworkTransfer(id, ByteArray(0)))
 
     private fun start(id: Int) = byteArrayOf(id.toByte(), OPCODE_START.toByte())

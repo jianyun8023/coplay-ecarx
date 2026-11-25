@@ -19,17 +19,12 @@ enum class CarPlayNightMode(val key: String) {
     }
 }
 
-/**
- * The choices Settings offers, in display order. ECARX head units lock Android's own theme (the
- * target reports `ui_night_mode=2`, locked), so following Android is not offered there.
- */
 internal fun carPlayNightModeChoices(ecarx: Boolean): List<CarPlayNightMode> = buildList {
     if (!ecarx) add(CarPlayNightMode.SYSTEM)
     addAll(listOf(CarPlayNightMode.VEHICLE, CarPlayNightMode.AMBIENT, CarPlayNightMode.SCHEDULE,
         CarPlayNightMode.DAY, CarPlayNightMode.NIGHT))
 }
 
-/** On ECARX, a saved or default "follow Android" means following the head unit. */
 internal fun effectiveCarPlayNightMode(savedKey: String?, ecarx: Boolean): CarPlayNightMode {
     val mode = CarPlayNightMode.fromKey(savedKey)
     return if (ecarx && mode == CarPlayNightMode.SYSTEM) CarPlayNightMode.VEHICLE else mode
@@ -55,7 +50,6 @@ internal interface NightTimeSource {
 
 internal object SystemNightTimeSource : NightTimeSource {
     override fun snapshot(): NightTimeSnapshot = Calendar.getInstance().let {
-        // Appearance and the next tick must use the same instant across a minute boundary.
         NightTimeSnapshot(
             it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE),
             60_000L - it.get(Calendar.SECOND) * 1_000L - it.get(Calendar.MILLISECOND),
@@ -63,16 +57,6 @@ internal object SystemNightTimeSource : NightTimeSource {
     }
 }
 
-/**
- * Main-thread controller. Only its output is sent to CarPlay; Android theme is never changed.
- *
- * [CarPlayNightMode.VEHICLE] follows the head unit's resolved decision at once; the head unit has
- * already debounced it. [CarPlayNightMode.AMBIENT] ("outside light") prefers the body [twilight]
- * sensor, which ignores the head unit's forced day or night setting, and applies the driver's delay
- * to every change after the first reading of each start. Without it, Android's light sensor and the
- * lux threshold are used. Until either follow mode has an answer, [recentNight] or the schedule is
- * the guess, never Android's theme.
- */
 internal class CarPlayNightModeController(
     private val light: LightSource,
     private val scheduler: Scheduler,
@@ -82,7 +66,6 @@ internal class CarPlayNightModeController(
     private val vehicle: VehicleNightSource? = null,
     private val diagnostic: (String) -> Unit = {},
     private val twilight: VehicleNightSource? = null,
-    /** A decision of a follow mode saved by an earlier process, when still recent. */
     private val recentNight: (CarPlayNightMode) -> Boolean? = { null },
     private val rememberNight: (CarPlayNightMode, Boolean) -> Unit = { _, _ -> },
 ) {
@@ -99,7 +82,6 @@ internal class CarPlayNightModeController(
 
     var night: Boolean = initialNight
         private set
-    /** What decided the current [night], for the diagnostic report. */
     var reason: String = "initial"
         private set
     private var mode = CarPlayNightMode.SYSTEM
@@ -111,9 +93,7 @@ internal class CarPlayNightModeController(
     private var listening = false
     private var listeningVehicle = false
     private var listeningTwilight = false
-    /** True while the selected follow mode has no working source and follows Android instead. */
     private var onSystem = false
-    // Decisions seen in this process; null until the source has answered once.
     private var vehicleNight: Boolean? = null
     private var outsideNight: Boolean? = null
     private var outsideAnsweredSinceStart = false
@@ -135,7 +115,6 @@ internal class CarPlayNightModeController(
         }
     }
 
-    /** Also applies a new choice while paused, from the last known values, so Settings takes effect at once. */
     fun configure(
         mode: CarPlayNightMode,
         systemNight: Boolean,
@@ -226,7 +205,6 @@ internal class CarPlayNightModeController(
         applyNight(systemNight, "system")
     }
 
-    /** Until the source answers: a recent saved decision, else the schedule, never Android's theme. */
     private fun applyGuess(mode: CarPlayNightMode) {
         val recent = recentNight(mode)
         val basis = if (recent != null) "recent" else "schedule"
@@ -237,7 +215,6 @@ internal class CarPlayNightModeController(
         applyNight(guess, "guess-$basis")
     }
 
-    /** Vehicle deliveries arrive on the main thread and only on real head-unit decisions. */
     private fun onVehicleNight(target: Boolean) {
         if (!resumed || !listeningVehicle || mode != CarPlayNightMode.VEHICLE) return
         vehicleNight = target
@@ -245,7 +222,6 @@ internal class CarPlayNightModeController(
         applyNight(target, "vehicle")
     }
 
-    /** The first reading of a start replaces the guess at once; later changes wait for the delay. */
     private fun onOutsideNight(target: Boolean) {
         if (!resumed || !listeningTwilight || mode != CarPlayNightMode.AMBIENT) return
         outsideNight = target
@@ -275,12 +251,10 @@ internal class CarPlayNightModeController(
         requestTransition(target)
     }
 
-    /** Arms [target] behind the delay; null cancels an armed transition without applying it. */
     private fun requestTransition(target: Boolean?) {
         if (target == pending) return
         cancelPending()
         pending = target
-        // TYPE_LIGHT is commonly on-change: a stable reading need not emit again.
         if (target != null) {
             if (delaySeconds == 0) transition.run()
             else scheduler.postDelayed(transition, delaySeconds * 1_000L)

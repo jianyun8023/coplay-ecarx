@@ -5,12 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 
-/**
- * Capability-based detection for devices whose primary interaction model is a TV remote/D-pad.
- *
- * No manufacturer/model checks are used. Android TV feature flags and UI mode are preferred,
- * with a no-touchscreen fallback for other non-touch head-unit style devices.
- */
 internal object AndroidTvInputMode {
     fun isTelevision(context: Context): Boolean {
         val packageManager = context.packageManager

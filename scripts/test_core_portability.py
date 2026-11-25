@@ -89,7 +89,6 @@ class CorePortabilityTest(unittest.TestCase):
              'core-macro-definition'),
             ('#[macro_export] macro_rules! m { () => {} }', 'core-macro-definition'),
             ('#[cfg(test)] mod t { macro_rules! m { () => {} } }', 'core-macro-definition'),
-            # `macro` 2.0 parses as ERROR nodes; the gate must fail instead of passing silently.
             ('pub macro m { () => { () } }', 'core-parse-error'),
         ]
         for path in (self.source, self.contract):
@@ -105,7 +104,6 @@ class CorePortabilityTest(unittest.TestCase):
 //! jni_sys::JNIEnv libc::close crate::platform carplay_media
 /* #[cfg(target_os = "android")] */
 const NOTE: &str = r#"jni_sys libc carplay_android #[cfg(target_os = "android")]"#;
-#[cfg(test)]
 fn describe() {
     let platform = "JNIEnv";
     assert_eq!(platform, "JNIEnv");
@@ -128,7 +126,6 @@ fn describe() {
             path.write_text('''
 use jni_sys::JNIEnv;
 use carplay_media::platform;
-#[cfg(
     target_os = "android"
 )]
 unsafe fn close(fd: i32) { libc::close(fd); }

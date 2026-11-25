@@ -41,7 +41,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
 
-/** Actual media-session listeners → production engine → fake OEM endpoints. No system Binder. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -182,8 +181,6 @@ class MediaOutputRoutingTest {
         val attached = attach("Android track", 7)
         CarPlayMediaSession.onMediaAudioChanged(true)
         shadowOf(Looper.getMainLooper()).idle()
-        // Robolectric's system session Binder does not retain controller metadata; observe the
-        // actual publications at the Android MediaSession boundary instead.
         val session = spy(field(CarPlayMediaSession, "session").get(CarPlayMediaSession) as MediaSession)
         field(CarPlayMediaSession, "session").set(CarPlayMediaSession, session)
         attached.cover(7, png()); awaitArtwork(); tickEngine()
@@ -261,7 +258,6 @@ class MediaOutputRoutingTest {
         verify(attached.controller).sendMediaButton(CarPlayMediaButton.PLAY)
         assertNull(audio.lastAudioFocusRequest)
 
-        // A metadata play transition can precede audio: it must not steal radio focus yet.
         CarPlayMediaSession.javaClass.getDeclaredMethod("onIphonePlaying", CarPlayController::class.java,
             Boolean::class.javaPrimitiveType).apply { isAccessible = true }.invoke(CarPlayMediaSession, attached.controller, true)
         shadowOf(Looper.getMainLooper()).idle()
@@ -312,7 +308,7 @@ class MediaOutputRoutingTest {
         val firstPhone = activate(attached)
         val first = field(CarPlayMediaSession, "session").get(CarPlayMediaSession) as MediaSession
         val oldCallback = field(CarPlayMediaSession, "callback").get(CarPlayMediaSession) as MediaSession.Callback
-        CarPlayMediaSession.onMediaAudioChanged(true) // Queued before the real disconnect.
+        CarPlayMediaSession.onMediaAudioChanged(true)
         CarPlayMediaSession.onSessionEnded(firstPhone)
         shadowOf(Looper.getMainLooper()).idle()
         assertFalse(first.isActive)
@@ -598,7 +594,7 @@ class MediaOutputRoutingTest {
         assertTrue(CarPlayMediaSession.managesVehicleKeys())
         assertTrue(CarPlayMediaSession.isMediaCenterActive(vendor.controller))
         val directCallback = field(CarPlayMediaSession, "callback").get(CarPlayMediaSession) as MediaSession.Callback
-        callback.onPlay() // Old Android controller must not reach either connection.
+        callback.onPlay()
         verify(vendor.controller, never()).sendMediaButton(anyInt())
         directCallback.onPlay(); directCallback.onPause(); directCallback.onSkipToNext(); directCallback.onSkipToPrevious()
         verify(vendor.controller).sendMediaButton(CarPlayMediaButton.PLAY)
@@ -629,7 +625,7 @@ class MediaOutputRoutingTest {
         assertTrue((field(CarPlayMediaSession, "session").get(CarPlayMediaSession) as MediaSession).isActive)
         assertEquals(1, ecarx.size)
         assertFalse(transport.registered)
-        assertEquals(hyBeforeDirect + 2, hyUpdates().size) // Text first, cover second after reattach.
+        assertEquals(hyBeforeDirect + 2, hyUpdates().size)
     }
 
     @Test
@@ -699,7 +695,6 @@ class MediaOutputRoutingTest {
         shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS)
         val standard = field(CarPlayMediaSession, "session").get(CarPlayMediaSession) as MediaSession
         assertTrue(standard.isActive)
-        // Robolectric does not retain MediaController metadata; start() reads this retained snapshot.
         assertEquals(latest, field(CarPlayMediaSession, "nowPlaying").get(CarPlayMediaSession))
     }
 
@@ -837,7 +832,6 @@ class MediaOutputRoutingTest {
         val session = spy(field(CarPlayMediaSession, "session").get(CarPlayMediaSession) as MediaSession)
         field(CarPlayMediaSession, "session").set(CarPlayMediaSession, session)
         val published = ArgumentCaptor.forClass(MediaMetadata::class.java)
-        // Establish a position for "First" so a later restart is recognisable as a new track.
         val first = song("First", 7).copy(elapsedMillis = 30_000)
         `when`(attached.controller.nowPlayingSnapshot()).thenReturn(first)
         attached.now(first); shadowOf(Looper.getMainLooper()).idle()
@@ -847,7 +841,6 @@ class MediaOutputRoutingTest {
         val updates = { shadowOf(app).broadcastIntents.filter { it.action == "com.hyphp.hywebview.HyMediaReceiver" } }
         assertEquals(2, updates().size)
 
-        // HY polls duration and rowBytes, not bitmap content. New title arrives before its cover.
         val next = song("Second", 8).copy(playing = false, elapsedMillis = 0)
         `when`(attached.controller.nowPlayingSnapshot()).thenReturn(next)
         attached.now(next); shadowOf(Looper.getMainLooper()).idle()
@@ -881,7 +874,6 @@ class MediaOutputRoutingTest {
         }!!
         assertEquals(Color.BLUE, image.getPixel(0, 0))
 
-        // Another track with the same duration/size and a reused artwork reference must refresh too.
         val third = next.copy(title = "Third")
         `when`(attached.controller.nowPlayingSnapshot()).thenReturn(third)
         attached.now(third); shadowOf(Looper.getMainLooper()).idle()
@@ -956,7 +948,6 @@ class MediaOutputRoutingTest {
         attached.now(progress); shadowOf(Looper.getMainLooper()).idle()
         assertEquals(4, hyUpdates().size)
 
-        // The decode finishes before the main-loop metadata callback; the retained song wins.
         val third = song("Third", 9)
         `when`(attached.controller.nowPlayingSnapshot()).thenReturn(third)
         attached.cover(8, png(Color.RED)); awaitArtwork()

@@ -6,17 +6,8 @@ import androidx.core.graphics.ColorUtils
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 
-/**
- * The single source of visual truth for the CoPlay automotive UI.
- *
- * The home concept previews define the visual scale. Interactive targets also respect the automotive minimum.
- *
- * Units: `dp*` values are logical dp, `sp*` values are logical sp. Convert with [dp] / [sp] so
- * head-unit density and font scaling stay proportional.
- */
 internal object CoPlayTokens {
 
-    /** Colour tokens: one palette per appearance, no component-level theme branch. */
     object Color {
         private val nightDashboard = CoPlayPalette.DARK.copy(
             background = 0xFF09101B.toInt(),
@@ -35,7 +26,6 @@ internal object CoPlayTokens {
             accentEnd = 0xFF0073F0.toInt(),
         )
 
-        // Settings kit v2: native surfaces share Home's materials without changing Home's palette.
         private val nightSettings = nightDashboard.copy(
             background = 0xFF071321.toInt(), surface = 0xFF10243A.toInt(),
             surfaceTop = 0xFF162E49.toInt(), panel = 0xFF162E49.toInt(),
@@ -66,7 +56,6 @@ internal object CoPlayTokens {
             val base = dashboard(palette)
             val sheetAlpha = if (base.systemBarIconsAreDark) 182 else 176
             val tileAlpha = 122
-            // Tint only the material underneath the labels. The tile is composited over the sheet.
             return base.copy(
                 surfaceTop = ColorUtils.setAlphaComponent(base.surfaceTop, sheetAlpha),
                 surface = ColorUtils.setAlphaComponent(base.surface, sheetAlpha),
@@ -88,7 +77,6 @@ internal object CoPlayTokens {
         const val scrim = 0.6f
     }
 
-    /** Typography tokens (sp), calibrated against the concept preview at 1920×1080. */
     object Type {
         const val pageTitle = 28f
         const val headerBrand = 40f
@@ -125,7 +113,6 @@ internal object CoPlayTokens {
         const val heroTransport = 27f
     }
 
-    /** Spacing tokens (dp). */
     object Space {
         const val pageH = 38
         const val pageV = 16
@@ -143,7 +130,6 @@ internal object CoPlayTokens {
         const val sectionGap = 20
     }
 
-    /** Corner radius tokens (dp). */
     object Radius {
         const val card = 28
         const val tile = 20
@@ -154,13 +140,11 @@ internal object CoPlayTokens {
         const val sheet = 32
     }
 
-    /** Border tokens (dp). */
     object Border {
         const val width = 1
         const val focusWidth = 3
     }
 
-    /** Face insets leave room for the pre-rendered contact shadow within the hit target. */
     object Material {
         const val side = 3
         const val top = 1
@@ -170,7 +154,6 @@ internal object CoPlayTokens {
         const val darkCardEdgeHeight = 52
     }
 
-    /** Icon tokens (dp). */
     object Icon {
         const val inline = 22
         const val control = 26
@@ -181,7 +164,6 @@ internal object CoPlayTokens {
         const val sheet = 40
     }
 
-    /** Component geometry tokens (dp). */
     object Size {
         const val headerHeight = 88
         const val headerBrandIcon = 54
@@ -211,7 +193,6 @@ internal object CoPlayTokens {
         const val divider = 1
     }
 
-    /** Touch target tokens (dp). Driver-facing targets never go below 64dp. */
     object Touch {
         const val minimum = 64
         const val preferred = 72

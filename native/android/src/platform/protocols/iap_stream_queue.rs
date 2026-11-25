@@ -172,8 +172,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeIapStreamQue
         if n <= maximum as usize {
             return Some(chunk);
         }
-        // The old stream removes the whole chunk before allocating head/tail. Preserve that
-        // partial progress even when a JVM allocation fails; no native handle is left behind.
         let head = e.copy(chunk, 0, maximum as usize)?;
         let tail_size = n - maximum as usize;
         let tail = e.copy(chunk, maximum as usize, tail_size)?;

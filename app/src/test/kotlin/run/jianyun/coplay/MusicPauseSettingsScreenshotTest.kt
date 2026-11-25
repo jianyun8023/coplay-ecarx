@@ -22,9 +22,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 
-/** The two music pause switches in Audio on the current 1920×1080 ECARX head unit. */
 @RunWith(RobolectricTestRunner::class)
-// SDK 33 ships the platform car service, like the head unit.
 @Config(sdk = [33])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MusicPauseSettingsScreenshotTest {
@@ -108,7 +106,6 @@ class MusicPauseSettingsScreenshotTest {
         return page
     }
 
-    /** Detached views never report isShown, so walk the visibility chain instead. */
     private fun visible(view: View): Boolean {
         var current: View? = view
         while (current != null) {

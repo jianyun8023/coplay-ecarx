@@ -10,7 +10,6 @@ class WirelessControlDeadlineTest {
         assertEquals(1_000L, deadline.requireRemaining())
         now = 1_000_000_000L
         assertThrows(IphoneUsbException.TimedOut::class.java) { deadline.requireRemaining() }
-        // Identification/MFi use the no-predicate form; only the subsequent loop can opt in.
         assertEquals(300_000L, deadline.requireRemaining { true })
     }
 

@@ -17,7 +17,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-/** Transport only; its owner serializes calls, controls claims, and handles uncertain IPC timeouts. */
 internal interface MediaCenterTransport {
     val registered: Boolean
     val connected: Boolean get() = registered
@@ -31,7 +30,6 @@ internal interface MediaCenterTransport {
     fun close()
 }
 
-/** Independent implementation of observed ECARX interfaces, not copied launcher code. */
 internal class EcarxMediaCenterTransport(
     context: Context,
     private val command: (Int) -> Boolean,
@@ -80,7 +78,7 @@ internal class EcarxMediaCenterTransport(
 
     override fun connect() {
         check(!closed.get())
-        contract = platform.contract() // Permission and cleanup contract precede even binding.
+        contract = platform.contract()
         check(valid()) { "SESSION_CHANGED" }
         val arrived = CountDownLatch(1)
         val binder = AtomicReference<IBinder?>()
@@ -112,7 +110,6 @@ internal class EcarxMediaCenterTransport(
         client = Proxy.newProxyInstance(types.client.classLoader, arrayOf(types.client)) { proxy, method, args ->
             objectValue(proxy, method, args) ?: clientValue(method, args)
         }
-        // SDK wrapper constructor is package-private on the observed DCY11 image. No hidden API exemptions.
         val wireClient = contract.clientConstructor.apply { isAccessible = true }.newInstance(client)
         wirePlayback = contract.playbackConstructor.apply { isAccessible = true }.newInstance(playback)
         check(valid() && !closed.get()) { "SESSION_CHANGED" }
@@ -187,7 +184,6 @@ internal class EcarxMediaCenterTransport(
             "onPause" -> command(CarPlayMediaButton.PAUSE)
             "onSourceSelected" -> (args?.firstOrNull() as? Number)?.toInt() == SOURCE && command(SELECT_SOURCE)
             else -> {
-                // A call CoPlay does not act on, kept visible so a report shows what the car asked for.
                 if (method.name.startsWith("on")) MediaPowerDiagnostics.note("Media center call ${method.name} not handled")
                 defaultValue(method.returnType)
             }
@@ -199,7 +195,6 @@ internal class EcarxMediaCenterTransport(
     }
     private fun payloadValue(method: Method): Any? {
         val snapshot = if (valid() && !closed.get()) now else CarPlayNowPlaying()
-        // A blank state exists only for teardown; no fabricated track is ever registered.
         return when (method.name) {
             "getTitle" -> snapshot.title.orEmpty()
             "getArtist" -> snapshot.artist.orEmpty()
@@ -208,7 +203,6 @@ internal class EcarxMediaCenterTransport(
             "getPlayingItemPositionInQueue" -> numeric(method.returnType, 0L)
             "getSourceType" -> numeric(method.returnType, SOURCE.toLong())
             "getPlaybackStatus" -> numeric(method.returnType, if (snapshot.playing) 1L else 0L)
-            // Observed MusicPlaybackInfo.getArtwork():Uri; no guessed cover/URL aliases.
             "getArtwork" -> if (method.returnType == Uri::class.java && realMedia(snapshot)) artwork else null
             "getLaunchIntent", "getPlayerIntent" -> if (method.returnType == PendingIntent::class.java) platform.launchIntent() else null
             else -> defaultValue(method.returnType)

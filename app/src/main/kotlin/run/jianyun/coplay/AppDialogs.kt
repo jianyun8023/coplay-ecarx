@@ -207,7 +207,6 @@ private class DialogRows(
     }
 }
 
-/** A choice is a draft until confirmed; pairing remains a separate list entry. */
 internal fun CoPlayActivity.showDevicePicker(
     labels: List<String>,
     selected: Int,

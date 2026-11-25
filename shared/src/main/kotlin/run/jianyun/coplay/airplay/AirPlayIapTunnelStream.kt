@@ -5,12 +5,6 @@ import run.jianyun.coplay.transport.TransportFailure
 import run.jianyun.coplay.transport.TransportFailureKind
 import java.io.IOException
 
-/**
- * Full-duplex adapter for the CarPlay iAP2 DataStream.
- *
- * Inbound iAP2 bytes come from [IapTunnel]; outbound bytes are sent over the encrypted AirPlay
- * event channel using the `iAPSendMessage` command.
- */
 internal class AirPlayIapTunnelStream(
     private val session: AirPlaySession,
     private val tunnel: IapTunnel,
@@ -19,10 +13,7 @@ internal class AirPlayIapTunnelStream(
     },
 ) : BlockingDuplexByteStream {
     private val lock = Object()
-    // Rust owns layout, byte budget, splitting and termination. GC owns payload storage,
-    // allowing queued-before-close/error drain without a surviving native handle.
     private val queue = NativeIapStreamQueue.create()
-    // Platform payloads; their presence is controlled by the Rust termination flags.
     private lateinit var terminalFailure: Throwable
     private var closeLocation: String? = null
 

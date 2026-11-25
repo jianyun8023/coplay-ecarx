@@ -113,7 +113,6 @@ class ConnectionFailureGuidanceTest {
     }
 
     @Test fun aPermissionAndroidRefusesItselfIsNotOneTheDriverCanGrant() {
-        // #671: MIUI 13 refused RFCOMM with "lacks permission android.permission.BLUETOOTH".
         assertEquals(R.string.connection_help_general, guide(
             "Could not connect RFCOMM to [address] <- SecurityException: UID 10211 / PID 12347 lacks permission android.permission.BLUETOOTH"))
         assertEquals(R.string.connection_help_permissions, guide("Hotspot control permission is missing"))

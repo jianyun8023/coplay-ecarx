@@ -16,10 +16,6 @@ internal class KotlinManualHotspotReadiness(
         var previous: HotspotSelection? = null
         var stable = 0
         var last: HotspotNetworkSnapshot? = null
-        // The tier is decided from the first sample only: an AP that is already on with a tethered
-        // interface and a usable address is confirmed quickly, while a hotspot that is still coming
-        // up keeps the full confirmation. Any interface or address change observed during the wait
-        // drops a fast start back to the full check.
         var confirmedAtStart: Boolean? = null
         var changed = false
         while (true) {
@@ -33,7 +29,6 @@ internal class KotlinManualHotspotReadiness(
             if (cancelled()) throw InterruptedIOException("Hotspot readiness cancelled")
             val previousSelection = previous
             val same = selected != null && previousSelection?.sameAddress(selected) == true
-            // A vanished interface counts as a change too, so a fast start never confirms through it.
             if (previousSelection != null && (selected == null || !same)) changed = true
             if (confirmedAtStart == null) confirmedAtStart = selected != null && isConfirmed(last, selected)
             stable = if (same) stable + 1 else 1
@@ -51,12 +46,6 @@ internal class KotlinManualHotspotReadiness(
         }
     }
 
-    /**
-     * True when this sample already proves the hotspot is established: the AP is reported on and
-     * [selection] is one of its tethered interfaces carrying a usable address (which
-     * [selectHotspotInterface] requires). The ifindex and IPv6 scopeId come from this fresh sample
-     * and are never cached across hotspot on/off cycles.
-     */
     private fun isConfirmed(snapshot: HotspotNetworkSnapshot, selection: HotspotSelection): Boolean =
         snapshot.apEnabled == true && snapshot.apInterfaces?.contains(selection.name) == true
 

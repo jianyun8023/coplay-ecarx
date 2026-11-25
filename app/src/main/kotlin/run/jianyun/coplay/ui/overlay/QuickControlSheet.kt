@@ -29,7 +29,6 @@ import run.jianyun.coplay.ui.home.wrapHomeMaterialContext
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import kotlin.math.roundToInt
 
-/** Four shortcuts and a separate disconnect button in the host's safe viewport. */
 internal class QuickControlSheet(
     context: Context,
     palette: CoPlayPalette,
@@ -65,7 +64,7 @@ internal class QuickControlSheet(
         background = CoPlayArtwork.cardSurface(context, colors)
         setPadding(panelPadding, panelPadding, panelPadding, panelPadding)
         elevation = dp(Tokens.COMPACT_GAP_DP).toFloat()
-        isClickable = true // A gap on the panel must never dismiss it or reach CarPlay.
+        isClickable = true
         isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -160,7 +159,6 @@ internal class QuickControlSheet(
         addView(panel, LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
 
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-            // When the host already reserves the bars it consumes these; never apply them twice.
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             if (safe != safeInsets) {
                 safeInsets = safe
@@ -246,7 +244,6 @@ internal class QuickControlSheet(
 
     private fun dp(value: Int) = Tokens.dp(context, value)
 
-    /** Stable child/focus order, same-height tiles per row, and no fixed text height. */
     private class QuickActionGrid(context: Context) : ViewGroup(context) {
         private val gap = Tokens.dp(context, Tokens.AUTOMOTIVE_GAP_DP)
         private var columns = 2

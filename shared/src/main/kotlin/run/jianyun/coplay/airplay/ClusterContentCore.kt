@@ -1,6 +1,5 @@
 package run.jianyun.coplay.airplay
 
-/** Immutable native values; callers publish each snapshot with its platform routing identity. */
 internal object ClusterContentCore {
     class Snapshot internal constructor(internal val token: LongArray, val stream: Int)
     data class Route(val stream: Int, val displayed: String?)

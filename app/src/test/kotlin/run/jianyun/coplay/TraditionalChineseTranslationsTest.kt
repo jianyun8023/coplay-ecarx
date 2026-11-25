@@ -6,7 +6,6 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 class TraditionalChineseTranslationsTest {
-    // Do not treat prose such as "2 % steps" as a Formatter argument.
     private val argument = Regex("%(?:%|n|(?:\\d+\\$)?[-#+0,(<]*\\d*(?:\\.\\d+)?(?:[tT][a-zA-Z]|[bBhHsScCdoxXeEfgGaA]))")
 
     @Test fun everyUserFacingStringHasATraditionalChineseTranslationWithMatchingArguments() {

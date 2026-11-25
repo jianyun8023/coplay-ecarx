@@ -175,7 +175,6 @@ class CarPlayAudioStreamIsolationTest {
             for (audioType in listOf("telephony", "speechrecognition", "default")) {
                 assertNotNull(engine.onAudio(session, 100, setup(audioType) + ("dataPort" to 50_000L)))
             }
-            // No RTP is sent: only input streams allowed to start silently reach the sink.
             assertEquals(
                 setOf(AudioStreamId(100, "speechrecognition"), AudioStreamId(100, "default")),
                 setOf(started.poll(3, TimeUnit.SECONDS), started.poll(3, TimeUnit.SECONDS)),

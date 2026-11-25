@@ -1,17 +1,11 @@
 package run.jianyun.coplay.compat
 
-/**
- * RFC 4648 Base64 with the semantics of the `java.util.Base64` basic and MIME codecs, which
- * Android only provides from API 26. `android.util.Base64` is not used because plain JVM unit
- * tests cannot run it.
- */
 object Base64Compat {
     private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
     private val DECODE = IntArray(128) { -1 }.also { table ->
         ALPHABET.forEachIndexed { index, char -> table[char.code] = index }
     }
 
-    /** Same as `Base64.getEncoder().encodeToString(bytes)`. */
     fun encode(bytes: ByteArray): String {
         val out = StringBuilder((bytes.size + 2) / 3 * 4)
         var index = 0
@@ -37,16 +31,13 @@ object Base64Compat {
         return out.toString()
     }
 
-    /** Same as `Base64.getMimeEncoder(lineLength, separator).encodeToString(bytes)` for a multiple of 4. */
     fun encodeLines(bytes: ByteArray, lineLength: Int, separator: String): String {
         require(lineLength > 0 && lineLength % 4 == 0) { "Line length must be a positive multiple of 4" }
         return encode(bytes).chunked(lineLength).joinToString(separator)
     }
 
-    /** Same as `Base64.getDecoder().decode(encoded)`; throws [IllegalArgumentException] when invalid. */
     fun decode(encoded: String): ByteArray = decode(encoded.length, ignoreOtherCharacters = false) { encoded[it].code }
 
-    /** Same as `Base64.getMimeDecoder().decode(encoded)`: characters outside the alphabet are skipped. */
     fun decodeMime(encoded: ByteArray): ByteArray =
         decode(encoded.size, ignoreOtherCharacters = true) { encoded[it].toInt() and 0xff }
 
@@ -59,7 +50,6 @@ object Base64Compat {
         while (index < length) {
             val code = charAt(index++)
             if (code == '='.code) {
-                // Padding ends the data: "==" after two symbols of a unit, "=" after three.
                 val complete = count == 3 || (count == 2 && index < length && charAt(index++) == '='.code)
                 require(complete) { "Input byte array has wrong 4-byte ending unit" }
                 while (index < length) {

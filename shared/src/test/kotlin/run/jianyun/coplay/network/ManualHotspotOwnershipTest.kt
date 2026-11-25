@@ -9,10 +9,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/**
- * The AP set [ManualHotspotInterfaces] hands to readiness: a hotspot-bearing wired interface (#573) is looked
- * for only when the platform reports no tethered Wi-Fi interface, never when it cannot tell.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class ManualHotspotOwnershipTest {
@@ -21,8 +17,6 @@ class ManualHotspotOwnershipTest {
         listOf(InetAddress.getByName("192.168.1.10"), InetAddress.getByName("fe80::1")), false)
 
     @Test fun anUnobservableTetherSetStaysUnobservable() {
-        // The car of vehicleRuntimeWlanDoesNotNeedToMatchStaleFirmwareRegexes: its hotspot runs on wlan0, while the
-        // firmware's regexes name only softap0 and wigig0. Its eth0 must not become the hotspot.
         val observed = legacyHotspotInterfaces(listOf("wlan0"), listOf("softap0", "wigig0"))
         assertNull(observed)
         val ap = apInterfaces(observed, listOf(eth0, wlan0))
@@ -31,7 +25,6 @@ class ManualHotspotOwnershipTest {
     }
 
     @Test fun anEmptyTetherSetStillFindsTheVlan() {
-        // #573: getTetheredIfaces() = [] on the Lynk & Co 03, whose hotspot reaches Android on eth0.3.
         val observed = legacyHotspotInterfaces(emptyList(), listOf("wlan0", "softap0", "wigig0", "wifi_br0"))
         val vlan = HotspotInterfaceSnapshot("eth0.3", 12, true, listOf(InetAddress.getByName("198.18.34.15")), false)
         val ap = apInterfaces(observed, listOf(vlan, eth0))

@@ -88,7 +88,6 @@ class CarPlayNightModePersistenceTest {
     }
 
     @Test fun transitionDelayPersistsIncludingImmediateSwitching() {
-        // Immediate by default: the body sensor already debounces; the delay is an opt-in.
         assertEquals(0, AirPlayPersistence.loadAmbientDelaySeconds(context))
         AirPlayPersistence.saveAmbientDelaySeconds(context, 7)
         assertEquals(7, AirPlayPersistence.loadAmbientDelaySeconds(context))
@@ -127,7 +126,6 @@ class CarPlayNightModePersistenceTest {
         assertEquals(true, AirPlayPersistence.loadRecentNight(context, CarPlayNightMode.VEHICLE, saved + 30 * 60_000L))
         assertEquals(false, AirPlayPersistence.loadRecentNight(context, CarPlayNightMode.AMBIENT, saved + 1))
         assertNull(AirPlayPersistence.loadRecentNight(context, CarPlayNightMode.VEHICLE, saved + 30 * 60_000L + 1))
-        // A clock that went backwards is not trusted either.
         assertNull(AirPlayPersistence.loadRecentNight(context, CarPlayNightMode.VEHICLE, saved - 1))
     }
 

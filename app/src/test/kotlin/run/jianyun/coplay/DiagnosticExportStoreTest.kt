@@ -18,7 +18,6 @@ import org.robolectric.shadows.ShadowContentResolver
 import java.io.File
 import java.io.IOException
 
-/** Exercise the Android 10 storage path, including OEM/provider failure responses. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
 class DiagnosticExportStoreTest {

@@ -1,4 +1,3 @@
-//! Synchronous JNI: Kotlin serializes every use and destruction of its sole route handle.
 use carplay_core::vehicle::route_guidance::{lane_update, LaneUpdate, RouteGuidance};
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jlong, jobject, jstring, jvalue, JNIEnv, JNI_ABORT,

@@ -3,7 +3,6 @@ package run.jianyun.coplay.orchestration
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Contracts the Rust wired bring-up order and abort branches through the real native bridge. */
 class WiredBringUpContractTest {
     @Test
     fun orderAndAbortBranchesComeFromTheCore() {

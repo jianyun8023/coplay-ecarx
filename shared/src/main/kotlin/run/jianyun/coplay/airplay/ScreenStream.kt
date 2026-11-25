@@ -13,15 +13,6 @@ import java.util.concurrent.atomic.AtomicLong
 
 enum class VideoCodec { H264, H265 }
 
-/**
- * Receives one CarPlay screen stream on a TCP data port.
- *
- * Each message is a 128-byte AirPlayScreenHeader followed by a body: a clear VideoConfig
- * (avcC/hvcC) or a ChaCha20-Poly1305 sealed VideoFrame. The key is the DataStream output key
- * and the per-frame nonce is an 8-byte little-endian counter.
- *
- * Rust owns framing, decryption and pooled Annex B packets; this adapter owns the Android socket.
- */
 class ScreenStream(
     private val key: ByteArray,
     private val expectedPeer: InetAddress,
@@ -33,12 +24,7 @@ class ScreenStream(
         fun onNativeVideoRoute(route: NativeVideoRoute) {}
         fun onReceiving() {}
         fun onFrame(naluBytes: ByteArray) {}
-        /**
-         * A frame with the iPhone's frame time ([senderNanos], from the header) and when its body finished
-         * arriving ([arrivalNanos], System.nanoTime). Listeners that do not pace frames ignore both.
-         */
         fun onFrame(naluBytes: ByteArray, senderNanos: Long, arrivalNanos: Long) = onFrame(naluBytes)
-        /** A frame the listener now owns: it releases [frame] once done with it. */
         fun onFrame(frame: MediaPacket, senderNanos: Long, arrivalNanos: Long) {
             try {
                 onFrame(frame.toByteArray(), senderNanos, arrivalNanos)
@@ -93,7 +79,6 @@ class ScreenStream(
         }
     }
 
-    /** Transfers the duplicated descriptor only after native startup succeeds. */
     private fun runNative(sock: Socket) {
         val fd = ParcelFileDescriptor.fromSocket(sock).detachFd()
         val callbacks = object : NativeStreamCallbacks() {

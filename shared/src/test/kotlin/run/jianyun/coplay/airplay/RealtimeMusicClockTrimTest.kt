@@ -26,13 +26,8 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowSystemClock
 
-/**
- * A receiver gets the iPhone's music in Wi-Fi bursts 400 ms apart and its DAC plays 0.08 % slow.
- * Playback starts partway through a burst and the rest of the burst lands on top.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, shadows = [RealtimeMusicClockTrimTest.HeadUnitTrack::class],
-    // The renderer times its trim with System.nanoTime(); instrumented, it reads Robolectric's clock.
     instrumentedPackages = ["run.jianyun.coplay.media"])
 class RealtimeMusicClockTrimTest {
     @Before @After fun forgetLearnedTrim() { MediaClockTrim.learnedTrim = 0.0 }
@@ -43,10 +38,6 @@ class RealtimeMusicClockTrimTest {
 
     @Test fun aReceiverKeepsTheIphonesRateFromTheStartWithTheLongestBuffer() = keepsTheRate(Car(startMs = 1000))
 
-    /**
-     * #1074's head unit gets its bursts 430 ms apart, give or take 35 ms. With the longest buffer most of them find
-     * the track full, so they land while a write is blocked. The seed is the network's timing.
-     */
     @Test fun burstsThatFindTheTrackFullKeepTheIphonesRateWithTheLongestBuffer() =
         keepsTheRate(Car(startMs = 1000, burstMs = 430, jitterMs = 35, seed = 9), seconds = 240)
 
@@ -59,7 +50,6 @@ class RealtimeMusicClockTrimTest {
     @Test fun theNextStreamOnAFastHeadUnitStartsAtTheDriftTheLastOneLearned() =
         keepsTheRate(Car(startMs = 300, drift = 0.0076, burstMs = 7, jitterMs = 0, gapChancePerMs = 0.0004, learned = -0.0075))
 
-    /** #610's Humax BHCN-T3103C: 0.76 % fast, packets as they are played with a 50-150 ms gap now and then. */
     @Test fun aFastHeadUnitIsTrimmedToItsDriftWithoutRunningLow() =
         settlesAtTheDrift(Car(startMs = 300, drift = 0.0076, burstMs = 7, jitterMs = 0, gapChancePerMs = 0.0004), lowestMs = 80)
 
@@ -205,7 +195,6 @@ class RealtimeMusicClockTrimTest {
                 remaining -= now
                 if (remaining == 0L) return sizeInBytes
                 check(playing) { "a paused full track never drains" }
-                // AOSP wakes a blocked writer once the server has freed notificationFrames, frameCount / 2 by default.
                 do passOneMs() while (capacityFrames - queuedFrames < capacityFrames / 2)
             }
         }

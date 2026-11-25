@@ -23,7 +23,6 @@ import org.robolectric.annotation.RealObject
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/** Replays USB completion boundaries through the real UsbSession read and USBMUX frame parser. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], manifest = Config.NONE,
     shadows = [EvidenceUsbConnectionShadow::class, EvidenceUsbRequestShadow::class])
@@ -132,7 +131,6 @@ class UsbMuxIssue100RegressionTest {
         val replies = payloads.map(::dataReply)
         UsbEvidenceReplay.transfers.add(versionReplyWithPadding)
         UsbEvidenceReplay.transfers.add(capturedSynAckWithPadding)
-        // Reproduce the residual 40+4 -> 396+4 -> 954 byte boundaries from the follow-up.
         UsbEvidenceReplay.transfers.add(replies[0] + followUpTrailer + replies[1].copyOfRange(0, 12))
         UsbEvidenceReplay.transfers.add(replies[1].copyOfRange(12, replies[1].size) + followUpTrailer)
         UsbEvidenceReplay.transfers.add(replies[2].copyOfRange(0, 27))
@@ -210,17 +208,13 @@ class UsbMuxIssue100RegressionTest {
     private fun framePayload(frame: Any?): ByteArray = ReflectionHelpers.getField(frame!!, "payload")
 
     private companion object {
-        // Issue 100 attachment line 12: 24 received bytes, declared length 20.
         val versionReplyWithPadding = hex(
             "00 00 00 00 00 00 00 14 00 00 00 02 00 00 00 00 49 28 73 00 00 00 00 00")
-        // Attachment lines 59-61: actual_length 40, declared length 36; no invented payloads.
         val capturedSynAckWithPadding = hex(
             "00 00 00 06 00 00 00 24 fa ce fa ce 00 00 00 01 " +
                 "f2 7e 00 01 00 00 00 00 00 00 00 01 5f 12 02 00 7f 00 00 01 6d 43 6f 6e")
         val normalSynAck = capturedSynAckWithPadding.copyOf(36)
         val followUpTrailer = hex("00 00 01 68")
-        // Follow-up payload contents are not supplied; preserve synthetic bytes with its
-        // declared lengths and the real captured TCP header (including low data-offset bits).
         fun dataReply(payload: ByteArray): ByteArray = (normalSynAck + payload).also { frame ->
             val length = frame.size
             for (i in 0..3) frame[4 + i] = (length ushr (24 - i * 8)).toByte()
@@ -230,7 +224,6 @@ class UsbMuxIssue100RegressionTest {
     }
 }
 
-/** Supplies exact USB completion chunks; framing remains entirely in production code. */
 object UsbEvidenceReplay {
     val transfers = ArrayDeque<ByteArray>()
     val writes = mutableListOf<ByteArray>()

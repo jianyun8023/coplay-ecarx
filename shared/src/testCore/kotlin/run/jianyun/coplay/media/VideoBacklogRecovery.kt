@@ -1,6 +1,5 @@
 package run.jianyun.coplay.media
 
-/** Both MediaCodec adapters share the Rust backlog recovery policy, including its startup grace. */
 internal class VideoBacklogRecovery {
     private val owner = NativeVideoTiming.backlogCreate()
     fun reset() { NativeVideoTiming.backlogEvent(owner, 1, 0, 0, 0, 0, false) }

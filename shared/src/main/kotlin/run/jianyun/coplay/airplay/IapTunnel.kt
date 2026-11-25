@@ -11,12 +11,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Receive-only iAP2-over-CarPlay DataStream tunnel (stream type 130).
- *
- * The TCP stream is NetSocketChaCha20Poly1305 framed, then carries APTransportPackage records.
- * iAP2 bodies (messageType "comm") are emitted verbatim for the wired iAP2 relay.
- */
 class IapTunnel(
     private val readKey: ByteArray,
     private val expectedPeer: InetAddress,
@@ -99,7 +93,6 @@ class IapTunnel(
         protocol.close()
     }
 
-    /** Waits until the iPhone has connected to the advertised dataPort. */
     fun awaitPeerConnection(timeoutMillis: Long): Boolean {
         require(timeoutMillis >= 0) { "timeoutMillis must not be negative" }
         return try {

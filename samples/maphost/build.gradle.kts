@@ -1,4 +1,3 @@
-// Sample: how a launcher embeds CoPlay's live dashboard map. See docs/LAUNCHER_INTEGRATION.md.
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -11,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "run.jianyun.coplay.maphost"
-        minSdk = 30 // SurfaceView.getHostToken and setChildSurfacePackage
+        minSdk = 30
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"

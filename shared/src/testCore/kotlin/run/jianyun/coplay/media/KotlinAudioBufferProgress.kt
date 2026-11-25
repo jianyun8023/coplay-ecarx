@@ -1,4 +1,3 @@
-// Independent output accounting from 6cd98d70; test sources only.
 package run.jianyun.coplay.media
 
 internal class KotlinAudioBufferProgress(private val frameBytes: Int) {
@@ -29,4 +28,3 @@ internal class KotlinAudioBufferProgress(private val frameBytes: Int) {
         lastHead = 0
     }
 }
-

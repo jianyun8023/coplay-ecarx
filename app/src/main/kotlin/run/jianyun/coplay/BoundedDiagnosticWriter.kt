@@ -3,7 +3,6 @@ package run.jianyun.coplay
 import java.io.Closeable
 import java.util.ArrayDeque
 
-/** One daemon writer, with at most [maxPending] queued entries plus its active write. */
 internal class BoundedDiagnosticWriter<T : Any>(
     private val maxPending: Int = 64,
     private val write: (T) -> Unit,
@@ -22,7 +21,6 @@ internal class BoundedDiagnosticWriter<T : Any>(
         }
     }
 
-    /** Never waits for disk. Under overload, discard the oldest pending entry. */
     fun enqueue(entry: T): Boolean = synchronized(monitor) {
         if (closed) return@synchronized false
         if (pending.size == maxPending) {
@@ -45,7 +43,6 @@ internal class BoundedDiagnosticWriter<T : Any>(
                 active = true
                 pending.removeFirst()
             }
-            // Disk failures or a broken diagnostic callback must not stop later writes.
             try {
                 runCatching { write(next) }
             } finally {
@@ -57,7 +54,6 @@ internal class BoundedDiagnosticWriter<T : Any>(
         }
     }
 
-    /** For a bounded best-effort flush outside transport/UI callbacks, or deterministic tests. */
     fun awaitIdle(timeoutMillis: Long): Boolean = synchronized(monitor) {
         val deadline = System.nanoTime() + timeoutMillis.coerceAtLeast(0) * 1_000_000L
         while (active || pending.isNotEmpty()) {
@@ -68,7 +64,6 @@ internal class BoundedDiagnosticWriter<T : Any>(
         true
     }
 
-    /** Stop accepting new entries; drain pending work without waiting on the caller. */
     override fun close() = synchronized(monitor) {
         closed = true
         monitor.notifyAll()

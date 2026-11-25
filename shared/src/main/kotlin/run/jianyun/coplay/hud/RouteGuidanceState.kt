@@ -1,12 +1,5 @@
 package run.jianyun.coplay.hud
 
-/**
- * The next maneuver exactly as Apple sent it, for the CarPlay outputs that render it.
- *
- * `type` and `drivingSide` are Apple's own RouteGuidanceManeuverType / DrivingSide values, kept
- * unconverted on purpose: each output maps them to its own icon vocabulary, and a vendor that has
- * no recovered code table must not pretend otherwise.
- */
 internal data class AppleManeuver(
     val distanceMeters: Int,
     val type: Int,
@@ -15,7 +8,6 @@ internal data class AppleManeuver(
     val remainingSeconds: Long? = null,
     val remainingMeters: Long? = null,
     val arrivalEpochSeconds: Long? = null,
-    /** What 0x05 actually carried, before any epoch conversion. Reported, never displayed. */
     val etaRawSeconds: Long? = null,
 )
 
@@ -25,12 +17,6 @@ internal enum class RouteGuidanceChange {
     CLEAR,
 }
 
-/**
- * Rust owns the iAP2 route-guidance state (0x5201/0x5202); Kotlin supplies clocks/session input.
- *
- * This is vendor-neutral: it turns Apple's frames into [AppleManeuver], and it is shared by
- * the ECARX cluster output and by the widget-facing glance so both agree on what the next turn is.
- */
 internal class RouteGuidanceState(
     private val nanoTime: () -> Long = System::nanoTime,
     staleRouteNs: Long = 30_000_000_000L,
@@ -40,7 +26,6 @@ internal class RouteGuidanceState(
     private val wallClockSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
 ) : AutoCloseable {
     init { run.jianyun.coplay.airplay.NativeMedia.requireAvailable() }
-    // The two output singletons retain their owner for the process. Temporary owners call close().
     private var handle = NativeRouteGuidance.create(staleRouteNs, emptyListHideNs, keepAcrossNoRoute)
         .also { check(it != 0L) }
     private var closed = false

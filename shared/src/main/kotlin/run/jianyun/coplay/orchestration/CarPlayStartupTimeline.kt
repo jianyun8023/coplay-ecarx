@@ -8,27 +8,12 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 
-/**
- * Low-rate, privacy-safe checkpoints for car-hotspot and existing-Wi-Fi cold/warm starts.
- * elapsedRealtime includes sleep; never compare it directly with System.nanoTime timestamps.
- * The first decoded frame/callback is not proof that the physical display has presented it.
- */
 object CarPlayStartupTimeline {
     enum class Stage {
         BOOT_BROADCAST,
-        /** The boot receiver opened the CarPlay screen itself, skipping the CoPlay home screen. */
         BOOT_DIRECT_HOST,
-        /**
-         * The same, at user unlock right after LOCKED_BOOT_COMPLETED: a head unit without a lock-screen
-         * credential unlocks about 10 s before BOOT_COMPLETED reaches the app (v129: 38.4 s vs 48.4 s).
-         */
         UNLOCK_DIRECT_HOST,
-        /**
-         * ECARX: the launcher's home screen resumed and began starting the head unit's services
-         * (`EAS_LAUNCH_BAT_0ST`); the unlock launch waits for it so CarPlay does not cover it first.
-         */
         LAUNCHER_FIRST_BATCH,
-        /** The same wait ended without that broadcast, after the 5 s wait. */
         LAUNCHER_FIRST_BATCH_MISSED,
         LAUNCHER_CREATE,
         LAUNCHER_RESUME,
@@ -42,7 +27,6 @@ object CarPlayStartupTimeline {
         CONTROLLER_START,
         LOCAL_MFI_READY,
         WIRELESS_RUN_START,
-        /** The head unit's Bluetooth radio was confirmed ON; RFCOMM cannot start before this. */
         BLUETOOTH_READY,
         NETWORK_BACKEND_READY,
         ENDPOINT_READY,
@@ -56,12 +40,9 @@ object CarPlayStartupTimeline {
         AIRPLAY_SESSION_ACTIVE,
         VIDEO_FIRST_FRAME,
         VIDEO_DECODER_FIRST_FRAME,
-        /** One explicitly requested native output sample after the tunnel command; not a stability claim. */
         TUNNEL_VIDEO_FRAME,
         UI_FIRST_FRAME_CALLBACK,
-        /** CarPlayStartSession (0x4301) answered over the Wi-Fi iAP2 tunnel. */
         TUNNEL_START_SESSION_SENT,
-        /** Legacy decoder-restart marker; excluded from metrics because foreground reentry contaminated it. */
         STABLE_VIDEO_FRAME,
         WIRELESS_FAILED,
     }
@@ -74,7 +55,6 @@ object CarPlayStartupTimeline {
     fun isMeasuredMode(mode: WirelessHotspotMode): Boolean =
         mode == WirelessHotspotMode.MANUAL || mode == WirelessHotspotMode.EXISTING_WIFI
 
-    /** The boot count cannot change within a process; read it once, retrying only while unknown. */
     @Volatile private var cachedBootCount = -1
 
     private fun bootCount(context: Context): Int {
@@ -85,10 +65,6 @@ object CarPlayStartupTimeline {
         }.getOrDefault(-1).also { if (it >= 0) cachedBootCount = it }
     }
 
-    /**
-     * Enum fields and numeric IDs only. Do not add SSID, BSSID, passwords, phone addresses,
-     * private authentication material or exception messages to this persisted trace.
-     */
     @Synchronized
     fun record(
         context: Context,
@@ -137,7 +113,6 @@ object CarPlayStartupTimeline {
         data class Run(val boot: Int, val process: Int, val mode: String, val owner: Int, val generation: Int)
         data class Checkpoint(val stage: Stage, val elapsedMs: Long)
         val runs = linkedMapOf<Run, MutableList<Checkpoint>>()
-        // Old or incomplete identities cannot safely join events across boots or process restarts.
         val measuredModes = WirelessHotspotMode.values().filter(::isMeasuredMode).joinToString("|")
         val pattern = Regex("elapsedSinceBootMs=(\\d+) stage=(WIRELESS_RUN_START|VIDEO_FIRST_FRAME|VIDEO_DECODER_FIRST_FRAME|TUNNEL_START_SESSION_SENT|TUNNEL_VIDEO_FRAME|HOST_START|HOST_STOP|WIRELESS_FAILED) " +
             "mode=($measuredModes) generation=(\\d+) owner=(-?\\d+)(?: attempt=\\d+)? bootCount=(\\d+) process=(\\d+)(?: decoderId=-?\\d+ decoderEpoch=\\d+)?")

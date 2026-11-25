@@ -2,7 +2,6 @@
 
 package run.jianyun.coplay.airplay
 
-/** The existing wire encoder, instantiated only when libcarplay_media cannot load. */
 internal object KotlinAirPlayHid {
     private const val TOUCH_CONTACTS = AirPlayHid.TOUCH_CONTACTS
     private const val BYTES_PER_FINGER = 6
@@ -15,7 +14,6 @@ internal object KotlinAirPlayHid {
         else -> throw IllegalArgumentException("HID descriptor kind must be in 0..3")
     }
 
-    /** Each contact goes in the slot named by its id; a slot with none is reported up. */
     fun touchReport(contacts: List<AirPlayContact>): ByteArray {
         val report = ByteArray(BYTES_PER_FINGER * TOUCH_CONTACTS)
         for (slot in 0 until TOUCH_CONTACTS) {
@@ -69,7 +67,6 @@ internal object KotlinAirPlayHid {
         0x05, 0x0c, 0x0a, 0x23, 0x02, 0x0a, 0x24, 0x02, 0x95, 0x02, 0x81, 0x02,
         0x95, 0x05, 0x81, 0x01,
         0x05, 0x01, 0x09, 0x01, 0xa1, 0x00,
-        // Preserve legacy absolute X/Y. Remote focus uses the relative wheel below.
         0x09, 0x30, 0x09, 0x31, 0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x02, 0x81, 0x02, 0xc0,
         0x09, 0x38, 0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06, 0xc0,
     )

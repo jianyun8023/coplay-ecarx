@@ -1,8 +1,3 @@
-//! One CarPlay RTP audio stream (Kotlin's `AudioStream`): a 12-byte RTP header, ciphertext, a
-//! 16-byte tag and an 8-byte little-endian nonce per datagram; the header's timestamp and SSRC are
-//! the associated data. Datagrams arrive in batches through recvmmsg and are opened in place, so the
-//! packet Kotlin receives is the plain RTP packet.
-
 use super::{queue, route};
 use crate::platform::jvm::Env;
 use crate::platform::media::stats::{clock, SystemClock};
@@ -51,11 +46,8 @@ fn frame_flags(properties: FrameProperties) -> i32 {
 
 const DATAGRAM_BYTES: usize = 4096;
 const BATCH: usize = 8;
-/// android.os.Process.THREAD_PRIORITY_AUDIO: default-priority audio threads wait behind the head
-/// unit's 360° camera (#737).
 const THREAD_PRIORITY_AUDIO: jint = -16;
 
-/// The eight input counters occupy slots 4..12 of NativeMedia.pipeTakeStats's JNI output.
 pub(super) fn input_stats_values(input: VideoInputSnapshot) -> [i64; 8] {
     [
         input.received,
@@ -136,7 +128,6 @@ impl Batch {
         }
     }
 
-    /// Refills every slot whose packet was handed on, and points the message headers at them.
     fn arm(&mut self, pool: &std::sync::Arc<Pool>) {
         for i in 0..BATCH {
             let packet = self.packets[i].get_or_insert_with(|| pool.writer(DATAGRAM_BYTES));
@@ -243,7 +234,6 @@ fn receive(
             let error = std::io::Error::last_os_error();
             match error.kind() {
                 std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted => continue,
-                // As the Kotlin receiver did, a failed receive is skipped unless the stream is closing.
                 _ if control.closed() => break None,
                 _ => continue,
             }
@@ -254,7 +244,6 @@ fn receive(
                 stats.reading();
             }
             let length = batch.headers[i].msg_len as usize;
-            // recvmmsg initialized this prefix and has returned before the writer is consumed.
             let packet = unsafe { batch.packets[i].take().unwrap().finish(length) };
             receiver.process(packet, &mut stats, |event| match event {
                 Event::Log { level, message } => callbacks.log(
@@ -316,7 +305,6 @@ fn receive(
     }
 }
 
-// Screen receiver: the core owns framing/decryption; this adapter owns FD and callback lifetimes.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_startVideo(
     env: *mut JNIEnv,
@@ -390,7 +378,6 @@ fn receive_video(
         };
         let mut writer = pool.writer(body_size);
         let packet = match recv_exact(fd, writer.as_mut_ptr(), body_size) {
-            // recv_exact returned only after initializing the entire requested body.
             Ok(true) => unsafe { writer.finish(body_size) },
             Ok(false) => {
                 writer.recycle();

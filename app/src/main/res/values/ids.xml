@@ -1,9 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    Stable view ids for the programmatic Home screen. The XML layouts that used to declare
-    these were replaced by Kotlin custom views; ids stay here so existing viewers, tests and
-    accessibility tooling keep resolving the same nodes.
--->
 <resources>
     <item name="settingsChoiceGrid" type="id" />
     <item name="compactCarHomeButton" type="id" />

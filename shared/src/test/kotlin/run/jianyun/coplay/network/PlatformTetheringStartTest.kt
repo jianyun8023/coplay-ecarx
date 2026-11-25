@@ -81,7 +81,6 @@ class PlatformTetheringStartTest {
 
     @Test
     fun theAppTetheringCallIsOfferedFromAndroid8To10() {
-        // Android 7 refuses it from every app (MANAGE_USERS); Android 8.0 is the first that accepts it.
         assertFalse(PlatformTetheringStart.supported(24))
         assertFalse(PlatformTetheringStart.supported(25))
         assertTrue(PlatformTetheringStart.supported(26))
@@ -100,7 +99,6 @@ class PlatformTetheringStartTest {
             "Landroid/net/ConnectivityManager;->mService",
             "Landroid/os/ServiceManager;",
         ), exemptions)
-        // A bare "L" would exempt every class in the process, including CarPlay's own code paths.
         assertTrue(exemptions.all { it.startsWith("Landroid/") && it.length > "Landroid/".length })
     }
 }

@@ -1,6 +1,5 @@
 package run.jianyun.coplay.media.reference
 
-/** Independent reference of the capture clock before its Rust migration. */
 internal class KotlinCaptureClock(private val sampleRate: Int) {
     private var samplesRead = 0L
     private var lastReadSamples = 0

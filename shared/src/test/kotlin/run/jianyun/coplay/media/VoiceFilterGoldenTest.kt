@@ -3,7 +3,6 @@ package run.jianyun.coplay.media
 import org.junit.Assert.assertArrayEquals
 import org.junit.Test
 
-/** The same vector as `pcm.rs`'s golden test, so the Kotlin and Rust call filters are held to one output. */
 class VoiceFilterGoldenTest {
     @Test
     fun theHighPassMatchesTheGoldenVector() {

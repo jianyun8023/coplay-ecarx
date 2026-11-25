@@ -2,7 +2,6 @@ package run.jianyun.coplay.vehicle
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** Key identity remains with the caller; a value describes one captured press. */
 object WheelInputPolicy {
     enum class PressDecision { PASS, CONSUME, DECIDE }
     init { NativeMedia.requireAvailable() }
@@ -14,7 +13,6 @@ object WheelInputPolicy {
     val minDoublePressGapMillis: Long get() = NativeWheelInput.siriConstant(1)
 }
 
-/** Each consumer owns its own GC value token; time samples remain supplied by that consumer. */
 class WheelSiriState {
     private var token = run { NativeMedia.requireAvailable(); NativeWheelInput.siriCreate() }
     fun opens(now: Long): Boolean {

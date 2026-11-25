@@ -28,7 +28,6 @@ data class AirPlayDeviceInfo(
     val model: String,
 )
 
-/** Session lifecycle and command callbacks for the driver/UI layer. */
 interface AirPlaySessionListener {
     fun onTcpAccepted(event: AirPlayTcpAccepted) {}
     fun onSessionConnecting(session: AirPlaySession) {}
@@ -37,50 +36,33 @@ interface AirPlaySessionListener {
     fun onClusterControlReady(session: AirPlaySession) {}
     fun onVideoFrameRendered(session: AirPlaySession) {}
     fun onVideoFrameSample(session: AirPlaySession, elapsedMs: Long, decoderId: Int, epoch: Long) {}
-    /** Validated downstream; immutable copy of iPhone's top-left grayscale coverage PNG. */
     fun onCornerMask(session: AirPlaySession, png: ByteArray, displayWidth: Int) {}
     fun onTransportError(message: String, kind: TransportFailureKind = TransportFailureKind.OTHER) {}
     fun onDeviceInfo(session: AirPlaySession, info: AirPlayDeviceInfo) {}
     fun onHostUiRequested(session: AirPlaySession) {}
     fun onCommand(session: AirPlaySession, type: String, params: Map<String, Any?>) {}
-    /** Video in car: a playback message on a remote control session (X-Apple-StreamID). */
     fun onRemoteControlMessage(session: AirPlaySession, streamId: Long, message: Map<String, Any?>) {}
-    /** Video in car: requestUI "videoplayback:", the iPhone asks the car to show its video player. */
     fun onVideoPlaybackUiRequested(session: AirPlaySession) {}
-    /** False when this listener drops "TRACE " lines: the session then skips building their hex dumps. */
     val wantsTrace: Boolean get() = true
     val debugLogsEnabled: Boolean get() = false
     fun onDebugLog(message: String) {}
 }
 
-/** Stream transport seam; media decode/render is supplied by a later layer. */
 interface AirPlayMediaHandler {
     fun requestVideoFrameSample(): Boolean = false
     fun onScreen(session: AirPlaySession, type: Int, stream: Map<String, Any?>): Int? = null
     fun onAudio(session: AirPlaySession, type: Int, stream: Map<String, Any?>): Map<String, Any?>? = null
     fun onDataStream(session: AirPlaySession, stream: Map<String, Any?>): Map<String, Any?>? = null
-    /** CarPlay's main buffered audio (type 103): the SETUP response, or null to decline it. */
     fun onBufferedAudio(session: AirPlaySession, stream: Map<String, Any?>): Map<String, Any?>? = null
-    /**
-     * SETRATE, SETRATEANCHORTIME, GETANCHOR and FLUSHBUFFERED for the buffered stream: the response
-     * plist (the anchor), or null for an empty 200.
-     */
     fun onBufferedAudioControl(session: AirPlaySession, method: String, body: Map<String, Any?>): Map<String, Any?>? = null
     fun onFeedback(session: AirPlaySession): Map<String, Any?>? = null
     fun onTeardown(session: AirPlaySession, type: Int) {}
     fun onSessionClosed(session: AirPlaySession) {}
     fun setIapTunnelHandler(handler: ((BlockingDuplexByteStream) -> Boolean)?) {}
     fun onSetupResponseSent(session: AirPlaySession) {}
-    /** duckAudio (true) and unduckAudio (false): the iPhone marks the start and end of a navigation prompt. */
     fun onAudioDuck(session: AirPlaySession, ducked: Boolean) {}
 }
 
-/**
- * One CarPlay AirPlay control connection.
- *
- * It owns the RTSP framing, pairing/auth/info routing, the encrypted event channel used for HID
- * input, stream SETUP/TEARDOWN routing, the NTP timing exchange, and the keep-alive socket.
- */
 class AirPlaySession(
     private val socket: Socket,
     private val config: AirPlayConfig,
@@ -90,7 +72,6 @@ class AirPlaySession(
     private val listener: AirPlaySessionListener,
     private val media: AirPlayMediaHandler,
 ) : Closeable {
-    /** Process-unique holder identity for the media engine's output-identity leases. */
     internal val leaseHolderId: Long = nextLeaseHolderId()
     internal val pairSetup = PairSetup(identity, pairings)
     internal val pairVerify = PairVerify(identity, pairings)
@@ -101,11 +82,9 @@ class AirPlaySession(
     private val negotiation = AirPlayNegotiation(config)
     internal val activeStreams: List<Int> get() = negotiation.streams()
 
-    /** Counts the iPhone's cluster stream setups; 0 while no cluster stream is up. */
     val clusterStream: Int get() = negotiation.clusterStream
     private class MainScreenLease(val epoch: Long)
     @Volatile private var mainScreenToken: MainScreenLease? = null
-    // Activity 重建后仍可判断当前会话的中控主视频是否已经出帧。
     val hasRenderedMainFrame: Boolean get() = negotiation.hasRenderedMainFrame
 
     internal val isClosed: Boolean get() = negotiation.isClosed
@@ -114,7 +93,6 @@ class AirPlaySession(
     @Volatile private var eventCipher: ControlCipher? = null
     private val firstTouchSendLogged = AtomicBoolean(false)
     private val touchSendFailureLogged = AtomicBoolean(false)
-    // Only the controller's single touch thread calls sendTouch.
     private val touchSlots = AirPlayTouchSlots(AirPlayHid.TOUCH_CONTACTS)
     private val ntp = NtpClock()
     private var keepAliveSocket: DatagramSocket? = null
@@ -151,7 +129,6 @@ class AirPlaySession(
         if (!isClosed) listener.onVideoFrameSample(this, elapsedMs, decoderId, epoch)
     }
 
-    /** The next remote-control stream id this session hands out; session::airplay allocates. */
     internal fun nextRemoteControlStreamId(): Long = negotiation.remoteControlStream()
 
     internal fun logTrace(message: String) = trace { message }
@@ -165,7 +142,6 @@ class AirPlaySession(
 
     override fun close() {
         if (!negotiation.beginClose()) return
-        // A sender may hold eventWriteLock while blocked in write; interrupt its socket first.
         safeClose(eventSocket)
         releaseNavigationExit("session-closed")
         navigationExitTimer.shutdownNow()
@@ -188,17 +164,11 @@ class AirPlaySession(
         if (negotiation.notifyEnded()) listener.onSessionEnded(this)
     }
 
-    /** Stable identity of the usable primary screen; replaced on SETUP, absent after teardown/close. */
     internal fun mainScreenSessionToken(): Any? {
         val lease = mainScreenToken ?: return null
         return lease.takeIf { negotiation.isMainScreenCurrent(it.epoch) }
     }
 
-    /**
-     * Asks the iPhone to draw CarPlay's cluster UI on the alt screen (showUI with the display's URL,
-     * then a keyframe) or to stop drawing it (stopUI). The stream stays up either way; CarKit handles
-     * both as car-initiated commands for a screen UUID.
-     */
     fun setClusterUiShown(shown: Boolean): Boolean = synchronized(clusterCommandLock) {
         val plan = synchronized(clusterContentLock) {
             ClusterContentCore.visibility(clusterContent.snapshot, shown, negotiation.isClosed, clusterStream)
@@ -219,28 +189,20 @@ class AirPlaySession(
     private val clusterCommandLock = Any()
     @Volatile private var clusterContent = ClusterContent(ClusterContentCore.create(config.cluster?.initialUrl))
 
-    /** Called under clusterContentLock; snapshot and platform identity must publish together. */
     private fun publishClusterContent(change: ClusterContentCore.Change): ClusterContentCore.Change {
         clusterContent = ClusterContent(change.snapshot,
             if (change.rotateRouteToken) Any() else clusterContent.token)
         return change
     }
 
-    /** Last delivered content for this stream. Pending selections never grant wheel zoom eligibility. */
     fun clusterUrl(): String? = clusterContentRoute()?.second
 
-    /** One immutable snapshot keeps content and generation checks consistent without locking keys. */
     internal fun clusterContentRoute(): Triple<Int, String?, Any>? {
         val content = clusterContent
         val route = ClusterContentCore.route(content.snapshot, negotiation.isClosed, clusterStream) ?: return null
         return Triple(route.stream, route.displayed, content.token)
     }
 
-    /**
-     * Switches the dashboard to another of the iPhone's `altScreenURLs` without reconnecting: `showUI`
-     * with that URL and a keyframe (on this head unit this switches map, turn card and both at once). With [send]
-     * false (the map is paused) the URL is only kept for the next `showUI`. False without a cluster stream.
-     */
     fun setClusterUrl(url: String, send: Boolean): Boolean = synchronized(clusterCommandLock) {
         val plan = synchronized(clusterContentLock) {
             publishClusterContent(ClusterContentCore.select(clusterContent.snapshot, url, send,
@@ -249,7 +211,6 @@ class AirPlaySession(
         if (!plan.accepted) false else plan.sendUrl?.let { showClusterUrl(plan.snapshot, it) } ?: true
     }
 
-    /** Seeds a retained controller selection even when this phone has not set up its cluster yet. */
     internal fun restoreClusterUrl(url: String, send: Boolean): Boolean = synchronized(clusterCommandLock) {
         val plan = synchronized(clusterContentLock) {
             publishClusterContent(ClusterContentCore.restore(clusterContent.snapshot, url, send,
@@ -270,7 +231,6 @@ class AirPlaySession(
         }
     }
 
-    /** Sends a cluster keyframe only while the cluster stream is live and `stopUI` has not hidden it. */
     internal fun requestClusterKeyFrame(): Boolean = synchronized(clusterCommandLock) {
         val allowed = synchronized(clusterContentLock) {
             ClusterContentCore.recoveryAllowed(clusterContent.snapshot, negotiation.isClosed, clusterStream)
@@ -279,7 +239,6 @@ class AirPlaySession(
     }
 
     private fun recordAcceptedStream(type: Int): Unit = synchronized(clusterContentLock) {
-        // These Java identities are platform routing leases; Rust owns their live generations.
         when (negotiation.accepted(type)) {
             1 -> mainScreenToken = MainScreenLease(negotiation.mainScreenEpoch)
             2 -> publishClusterContent(ClusterContentCore.accepted(clusterContent.snapshot,
@@ -292,8 +251,6 @@ class AirPlaySession(
         publishClusterContent(ClusterContentCore.clear(clusterContent.snapshot))
     }
 
-    // Re-SETUP starts at initialURL. Reapply the saved live selection only after SETUP was answered,
-    // or the event channel becomes ready, without claiming it was displayed before delivery.
     private fun reapplyClusterContent() {
         synchronized(clusterCommandLock) {
             val plan = synchronized(clusterContentLock) { ClusterContentCore.reapply(clusterContent.snapshot) }
@@ -301,14 +258,8 @@ class AirPlaySession(
         }
     }
 
-    /**
-     * Zooms CarPlay's dashboard map one step, as a car's own zoom controls do: the car command
-     * changeMapZoomLevel for the cluster screen's UUID. Seen with Apple Maps on this head unit: zoomDirection 0
-     * zooms in, 1 zooms out. Sent only while the cluster stream is up.
-     */
     fun changeMapZoomLevel(zoomIn: Boolean): Boolean = clusterStream > 0 && sendCommand(AirPlayCommands.zoom(zoomIn))
 
-    /** Moves CarPlay on the main screen to one of its declared view areas, without reconnecting. */
     fun showViewArea(index: Int): Boolean =
         sendCommand(AirPlayInfoPlist.viewAreaCommand(index, config.main.viewAreas?.size ?: 1))
 
@@ -316,10 +267,6 @@ class AirPlaySession(
         sendCommandLocked(command)
     }
 
-    /**
-     * A message on a video in car remote control session, framed like the iPhone's own: POST /command
-     * with X-Apple-StreamID and {params: {data: bplist(message)}}.
-     */
     fun sendRemoteControlMessage(streamId: Long, message: Map<String, Any?>): Boolean = synchronized(eventWriteLock) {
         sendCommandLocked(
             AirPlayCommands.remoteControl(BplistCodec.encode(message)),
@@ -327,10 +274,6 @@ class AirPlaySession(
         )
     }
 
-    /**
-     * Video in car: retains whether video may play now and sends the latest value once SETUP has
-     * enabled video and the event channel is ready. An iPhone without the feature gets no command.
-     */
     internal fun setVideoPlaybackAllowed(allowed: Boolean): VideoPlaybackDelivery =
         if (negotiation.isClosed) VideoPlaybackDelivery.QUEUED else videoPlaybackAvailability.setDesired(allowed)
 
@@ -355,7 +298,6 @@ class AirPlaySession(
         }
     }
 
-    /** [contacts] carry Android pointer ids; an empty list releases every finger. */
     fun sendTouch(contacts: List<AirPlayContact>): Boolean {
         if (negotiation.isClosed) return false
         val width = config.main.widthPixels
@@ -387,7 +329,6 @@ class AirPlaySession(
 
     fun sendMedia(index: Int) {
         val startedNs = System.nanoTime()
-        // An executor accepting a key is not evidence that either HID report reached the socket.
         debugLog("Playback recovery session=${System.identityHashCode(this)} media HID begin index=$index monotonicNs=$startedNs")
         val pair = AirPlayHid.indexPressRelease(index)
         val down = sendHidReport(AirPlayHid.MEDIA_HID_UID, byteArrayOf(pair[0]))
@@ -406,10 +347,6 @@ class AirPlaySession(
         for (action in AirPlayCommands.siriSequence()) sendCommand(AirPlayCommands.siri(action))
     }
 
-    /**
-     * TurnByTurn arbitration requests that the phone yield navigation, then releases our claim.
-     * Only the phone's subsequent route metadata can confirm that its route actually ended.
-     */
     fun requestNavigationExit(requestId: Long? = null): Boolean = synchronized(eventWriteLock) {
         val action = negotiation.beginNavigationExit(requestId)
         if (action < 0) {
@@ -482,7 +419,6 @@ class AirPlaySession(
         )
         if (sent) negotiation.nightModeDelivered()
         if (sent && listener.debugLogsEnabled) {
-            // The reader uses the same lock so even an immediate response can be correlated.
             val sequence = negotiation.trackNightMode(night)
             debugLog("THEME_DIAGNOSTIC tx cseq=$sequence night=$night")
         }
@@ -582,7 +518,6 @@ class AirPlaySession(
         when (action) {
             AirPlayNegotiation.RequestAction.SETUP -> return handleSetup(request)
             AirPlayNegotiation.RequestAction.PARAMETER -> {
-                // iOS can replace the mask when the display changes; never decode PNG on RTSP.
                 val value = runCatching { BplistCodec.decode(request.body) }.getOrNull()
                 findIphoneCornerMask(value)?.let(::notifyCornerMask)
                 return RtspMessage.Response(status = 200)
@@ -826,10 +761,6 @@ class AirPlaySession(
                 if (action and 2 != 0) releaseNavigationExit("accessory-granted")
             }
         }
-        // The iPhone sends duckAudio/unduckAudio right before/after a navigation prompt. Acting on
-        // the interpreted fact directly avoids the 2-3 s lag of Android's focus callback on 820A
-        // (the prompt finished before the media ducked); the focus callback remains as a backstop.
-        // This plan is the single interpretation: the raw command still reaches the listener below.
         commandPlan.duck?.let { media.onAudioDuck(this, it) }
         when (commandPlan.ui) {
             2 -> listener.onVideoPlaybackUiRequested(this)
@@ -853,17 +784,14 @@ class AirPlaySession(
         )
         trace { "airplay TEARDOWN raw${request.body.size}Hex=${request.body.toHex()}" }
 
-        // Restore wheel input before releasing media resources, which may take time to close.
         synchronized(clusterContentLock) {
             val actions = negotiation.prepareTeardown(types)
             if (actions and 1 != 0) mainScreenToken = null
             if (actions and 2 != 0) publishClusterContent(ClusterContentCore.clear(clusterContent.snapshot))
         }
         if (types == null) {
-            // A failed callback leaves the full ordered set intact, as before.
             activeStreams.forEach { media.onTeardown(this, it) }
         } else {
-            // A partial teardown commits each removal before invoking that resource's callback.
             types.forEach { type -> if (negotiation.removeStream(type)) media.onTeardown(this, type) }
         }
         if (negotiation.finishTeardown(types == null)) clearClusterContent()
@@ -919,7 +847,6 @@ class AirPlaySession(
 
     private fun teardown() {
         safeClose(eventSocket)
-        // A failing sender may close while holding eventWriteLock; do not wait for a gear callback's monitor.
         if (!negotiation.isClosed) {
             videoPlaybackAvailability.setEventReady(false)
             videoPlaybackAvailability.setFeatureEnabled(false)
@@ -947,8 +874,6 @@ class AirPlaySession(
             val expected = peerAddress ?: throw IOException("control peer unknown")
             val socket = server.acceptFrom(expected) { debugLog("airplay event rejected sender outside the control session") }
             socket.setSoLinger(true, 0)
-            // Avoid Nagle coalescing on this interactive event connection: small HID/event writes
-            // need not wait for earlier unacknowledged data.
             socket.tcpNoDelay = true
             debugLog("airplay event connection accepted from ${socket.remoteSocketAddress} noDelay=${socket.tcpNoDelay}")
             synchronized(eventWriteLock) {
@@ -1087,31 +1012,23 @@ class AirPlaySession(
 }
 
 /** The features SETUP enables; video in car only when configured and the iPhone [proposed] it. */
-/** The session feature the iPhone proposes for main buffered audio. */
 internal const val MAIN_BUFFERED_FEATURE = "mainBuffered"
 
 internal object IPhoneCornerMaskWireLimit {
     const val MAX_PNG_BYTES = 512 * 1024
 }
 
-/** The mask may arrive inside the screen stream SETUP entry or in a runtime parameter plist. */
 internal fun findIphoneCornerMask(value: Any?, depth: Int = 0): ByteArray? = NativeAirPlayProtocol.cornerMask(value, depth)
 
 internal fun setupEnabledFeatures(config: AirPlayConfig, proposed: List<*>?): List<String> =
     AirPlayNegotiation.enabledFeatures(config, proposed)
 
-/**
- * The stream types a TEARDOWN body closes, or null when it names none (the whole session). Several
- * type-130 streams can be open, the iAP tunnel (streamID 1) and video in car's data streams; tearing
- * down one of the latter must not close the iAP tunnel.
- */
 internal fun teardownStreamTypes(body: Any?): List<Int>? = AirPlayNegotiation.teardownTypes(body)
 
 internal fun safeClose(closeable: Closeable?) {
     try {
         closeable?.close()
     } catch (_: Exception) {
-        // Best-effort close.
     }
 }
 

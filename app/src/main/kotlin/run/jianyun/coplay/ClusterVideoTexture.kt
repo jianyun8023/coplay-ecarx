@@ -6,7 +6,6 @@ import android.graphics.Matrix
 import android.view.Surface
 import android.view.TextureView
 
-/** Owns only the Surface wrapper; returning true lets TextureView release its texture. */
 internal class ClusterVideoTexture(context: Context, private val onPresented: (Surface) -> Unit = {},
     private val onSurface: (Surface?) -> Unit) :
     TextureView(context), java.io.Closeable {

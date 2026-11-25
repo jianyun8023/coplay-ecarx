@@ -1,6 +1,5 @@
 package run.jianyun.coplay.transport
 
-/** Host JNI access to the wired engine’s codecs and counters for protocol regression tests. */
 internal object NativeNcm {
     @JvmStatic external fun trafficCreate(): LongArray
     @JvmStatic external fun ntbBuild(frame: ByteArray, sequence: Int): ByteArray

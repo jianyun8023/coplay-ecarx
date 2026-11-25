@@ -28,7 +28,6 @@ class WheelJoystickTest {
         joystick.press(Role.JOYSTICK)
         assertEquals(Action.PREVIOUS, joystick.press(Role.PREVIOUS))
         assertEquals(Action.NEXT, joystick.press(Role.NEXT))
-        // The volume roller turns the knob as well: CarPlay moves its focus only with a turn.
         assertEquals(Action.PREVIOUS, joystick.press(Role.ZOOM_IN))
         assertEquals(Action.NEXT, joystick.press(Role.ZOOM_OUT))
         assertEquals(Action.SELECT, joystick.press(Role.SELECT))

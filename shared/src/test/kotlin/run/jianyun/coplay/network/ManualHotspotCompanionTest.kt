@@ -6,7 +6,6 @@ import org.junit.Test
 
 class ManualHotspotCompanionTest {
     @Test fun theCarsFiveGhzNetworkIsTheConfiguredNameWithA5gSuffix() {
-        // #617: Android knows "HOTSPOT"; the car also broadcasts "HOTSPOT_5G".
         assertTrue(ManualHotspotManager.isFiveGhzCompanion(apSsid = "HOTSPOT", expectedSsid = "HOTSPOT_5G"))
         assertTrue(ManualHotspotManager.isFiveGhzCompanion(apSsid = "Car", expectedSsid = "Car-5G"))
         assertTrue(ManualHotspotManager.isFiveGhzCompanion(apSsid = "Car", expectedSsid = "Car_5g"))

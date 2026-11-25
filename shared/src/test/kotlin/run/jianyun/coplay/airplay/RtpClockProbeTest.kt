@@ -22,7 +22,7 @@ class RtpClockProbeTest {
     @Test fun skipsTheStreamsUnevenStart() {
         val probe = RtpClockProbe(windowNs = 1_000_000_000L, warmupNs = 1_000_000_000L)
         assertNull(probe.observe(0, 0L))
-        assertNull(probe.observe(4_000, 500_000_000L)) // a slow start would read 8 kHz
+        assertNull(probe.observe(4_000, 500_000_000L))
         assertNull(probe.observe(10_000, 1_000_000_000L))
         assertEquals(16_000, probe.observe(26_000, 2_000_000_000L))
     }

@@ -1,6 +1,3 @@
-//! NativeWiredStack's integer ABI. Decode facts once here, call the named core API, then encode
-//! results for the existing Kotlin contract. No resource ownership or session policy lives here.
-
 use carplay_core::session::wired_stack::{
     self, CarKitErrorAction, CarKitRejection, CatchAction, ControlOutcome, ControlTerminal,
     FinallyAction, GateFacts, TeardownFacts, WiredAction,
@@ -63,7 +60,6 @@ pub extern "system" fn Java_run_jianyun_coplay_orchestration_NativeWiredStack_ad
         10 => WiredAction::AbortCloseMux,
         11 => WiredAction::AbortCloseCsm,
         12 => WiredAction::AbortDetachVpn,
-        // Preserve the existing inert/stop result for unknown action codes.
         _ => WiredAction::Done,
     };
     let facts = GateFacts {
@@ -117,10 +113,8 @@ pub extern "system" fn Java_run_jianyun_coplay_orchestration_NativeWiredStack_te
                 FinallyAction::CloseNcm => 7,
             })
             .collect(),
-        // Unknown phases have always produced an empty plan.
         _ => return 0,
     };
-    // Kotlin expects ordered nibbles (action + 1, zero = end). Core plans have at most four actions.
     actions
         .into_iter()
         .enumerate()
@@ -212,7 +206,6 @@ mod tests {
 
     #[test]
     fn packed_plans_preserve_all_fact_combinations_and_unknown_phases() {
-        // Golden nibble layouts from the existing Kotlin contract, in execution order (low first).
         for (facts, catch, finally) in [
             (0, 0x421, 0x5),
             (1, 0x421, 0x65),
@@ -223,7 +216,6 @@ mod tests {
             (6, 0x321, 0x875),
             (7, 0x321, 0x8765),
         ] {
-            // Bits outside the three established facts remain ignored, including the sign bit.
             for extra in [0, 8, i32::MIN, !7] {
                 for (phase, expected) in [(0, catch), (1, finally), (-1, 0), (2, 0), (i32::MAX, 0)]
                 {

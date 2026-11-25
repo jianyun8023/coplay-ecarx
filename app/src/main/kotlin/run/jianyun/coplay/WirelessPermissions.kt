@@ -5,12 +5,6 @@ import android.os.Build
 import androidx.annotation.StringRes
 import run.jianyun.coplay.orchestration.WirelessHotspotMode
 
-/**
- * Runtime permissions a wireless CarPlay start needs per Android release. Android 17 requires
- * [Manifest.permission.ACCESS_LOCAL_NETWORK] for local traffic, including the inbound AirPlay
- * listener. A ROM where link-local IPv6 happened to work without it does not establish a general
- * permission exemption for IPv6.
- */
 internal object WirelessPermissions {
     fun required(hotspotMode: WirelessHotspotMode, sdkInt: Int): List<String> = when {
         hotspotMode == WirelessHotspotMode.EXISTING_WIFI ->
@@ -36,11 +30,6 @@ internal object WirelessPermissions {
         }
     }
 
-    /**
-     * What the CarPlay screen asks for once the wireless start permissions were refused (#290): Location,
-     * or Nearby devices for Bluetooth and Nearby Wi-Fi devices. Anything else, such as Android 17's local
-     * network access, is not under Nearby devices, so the screen only says to check the app permissions.
-     */
     @StringRes
     fun refusalMessage(missing: Collection<String>): Int = when {
         Manifest.permission.ACCESS_FINE_LOCATION in missing || Manifest.permission.ACCESS_COARSE_LOCATION in missing ->

@@ -49,7 +49,6 @@ internal class EcarxVoiceTakeoverTest {
         `when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())
         `when`(controller.requestSiri()).thenReturn(true)
         CarPlayMediaSession.attach(app, controller)
-        // Higher than CoPlay's old priority of 1000, lower than HY's requested maximum.
         app.registerReceiver(factory, IntentFilter(ACTION).apply {
             priority = 1001
             addCategory(Intent.CATEGORY_DEFAULT)
@@ -117,7 +116,6 @@ internal class EcarxVoiceTakeoverTest {
         verify(controller, times(2)).requestSiri()
         MediaSessionSettings.setWheelSiriEnabled(app, true)
         MediaSessionSettings.setMode(app, MediaSessionMode.ECARX)
-        // A saved backend change applies only at the next connection.
         assertEquals(true, CarPlayMediaSession.handleHySiriKey(KeyEvent(KeyEvent.ACTION_DOWN, 156), keys))
         CarPlayMediaSession.detach(controller)
         CarPlayMediaSession.attach(app, controller)
@@ -161,12 +159,10 @@ internal class EcarxVoiceTakeoverTest {
         `when`(controller.activeAirPlaySession()).thenReturn(phone)
         CarPlayMediaSession.onSessionActive(controller, phone)
         assertTrue(CarPlayMediaSession.ecarxVoiceKeyActive())
-        // The short press is not CoPlay's any more: it is neither aborted nor turned into a Siri request.
         send(0)
         assertEquals(1, factoryPresses)
         verify(controller, never()).requestSiri()
         SystemClock.sleep(WheelSiriKey.REPEAT_GAP_MILLIS)
-        // The long press is: taken off the factory and sent to Siri.
         send(1)
         assertEquals(1, factoryPresses)
         verify(controller, times(1)).requestSiri()
@@ -176,7 +172,6 @@ internal class EcarxVoiceTakeoverTest {
         MediaSessionSettings.setVoiceKeyPress(app, VoiceKeyPress.LONG)
         `when`(controller.activeAirPlaySession()).thenReturn(phone)
         CarPlayMediaSession.onSessionActive(controller, phone)
-        // The receiver decides per press, so flipping the switch while connected takes effect at once.
         MediaSessionSettings.setVoiceKeyPress(app, VoiceKeyPress.SHORT)
         send(1)
         assertEquals(1, factoryPresses)
@@ -348,7 +343,7 @@ internal class EcarxVoiceTakeoverTest {
                 }
                 send(0)
                 if (it == 0) {
-                    send(0) // A duplicate callback is not the second physical press.
+                    send(0)
                     shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS)
                 }
                 verify(controller, never()).requestSiri()
@@ -436,8 +431,6 @@ internal class EcarxVoiceTakeoverTest {
     @Test fun everyVoiceBroadcastLeavesADiagnosticLineSayingWhoKeptIt() {
         `when`(controller.activeAirPlaySession()).thenReturn(phone)
         CarPlayMediaSession.onSessionActive(controller, phone)
-        // A taken press, HY's own marked press, and one we hand to the factory / HY after a
-        // setting change: the three outcomes a real-car log has to tell apart.
         send(0)
         send(0, marked = true)
         MediaSessionSettings.setVoiceKeyPress(app, VoiceKeyPress.LONG)

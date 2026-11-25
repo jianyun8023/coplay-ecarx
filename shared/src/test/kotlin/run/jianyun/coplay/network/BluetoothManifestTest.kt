@@ -8,7 +8,6 @@ import org.w3c.dom.Element
 
 class BluetoothManifestTest {
     @Test fun legacyBluetoothPermissionsStayRequestedOnAndroid12AndNewer() {
-        // #671: MIUI 13 (Android 12) refused the iPhone's RFCOMM connection without android.permission.BLUETOOTH.
         val document = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
             .newDocumentBuilder().parse(File("src/main/AndroidManifest.xml"))
         val permissions = document.getElementsByTagName("uses-permission")

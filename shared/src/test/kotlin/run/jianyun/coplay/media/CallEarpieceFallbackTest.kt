@@ -23,10 +23,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.AudioDeviceInfoBuilder
 import org.robolectric.shadows.ShadowAudioRecord
 
-/**
- * A Podofo SM4250 head unit (#782) routed a CarPlay call to its earpiece, so the call was silent. A call routed
- * there moves to the loudspeaker without the driver turning on **Calls on the loudspeaker**.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30], manifest = Config.NONE)
 class CallEarpieceFallbackTest {
@@ -81,7 +77,6 @@ class CallEarpieceFallbackTest {
     }
 
     @Test fun nothingMovesOutsideACall() {
-        // The call track exists, but the call's microphone never started communication mode.
         route(callRenderer(), earpiece)
         @Suppress("DEPRECATION")
         assertFalse(manager.isSpeakerphoneOn)
@@ -99,7 +94,6 @@ class CallEarpieceFallbackTest {
         key = ByteArray(32),
     ))
 
-    /** The sink's own renderer for the call's audio, as a call's downlink creates it. */
     private fun callRenderer(): Any = AndroidMediaSink::class.java
         .getDeclaredMethod("audioRenderer", AudioStreamId::class.java, AudioFormat::class.java)
         .apply { isAccessible = true }

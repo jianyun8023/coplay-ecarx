@@ -1,5 +1,3 @@
-//! Decode latency tracking and recovery from a growing input backlog.
-
 const OUTPUT_SLOTS: usize = 64;
 
 #[derive(Clone, Copy, Default)]
@@ -32,9 +30,6 @@ impl OutputTiming {
     }
 
     pub fn queued(&mut self, now: i64) -> i64 {
-        // MediaCodec requires a distinct timestamp for every input frame. The feeder samples
-        // `now` once per batch, and even separate batches can land in the same microsecond.
-        // Keep the real queue time for latency measurements; only the codec timestamp advances.
         let presentation_us = (now / 1000).max(self.last_presentation_us + 1);
         self.last_presentation_us = presentation_us;
         if self.last_queued_ns != 0 && now.wrapping_sub(self.last_queued_ns) > 500_000_000 {
@@ -81,7 +76,6 @@ const SPAN_GROWTH_NS: i64 = 100_000_000;
 const FRAME_GROWTH: i32 = 4;
 const STARTUP_GRACE_NS: i64 = 3_000_000_000;
 
-/// Persisted backlog policy facts, including absent clocks across reset/wrap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BacklogSnapshot {
     pub startup_ends_ns: Option<i64>,
@@ -126,7 +120,6 @@ impl BacklogRecovery {
         self.startup_ends_ns = Some(now_ns.wrapping_add(STARTUP_GRACE_NS));
     }
 
-    /// True when the backlog behind the current frame calls for recovery.
     pub fn observe(
         &mut self,
         now_ns: i64,
@@ -184,8 +177,6 @@ impl BacklogRecovery {
     }
 }
 
-/// `VideoRecoveryFrameAge.isObsolete`: a keyframe that waited 1.5 s with a newer frame 100 ms later
-/// behind it is not worth decoding.
 pub fn is_obsolete(
     now_ns: i64,
     received_ns: i64,
@@ -225,7 +216,6 @@ mod tests {
     #[test]
     fn batched_frames_have_distinct_codec_timestamps() {
         let mut timing = OutputTiming::new();
-        // The feeder takes one clock sample for a batch, including after an animation backs up.
         let timestamps: Vec<_> = (0..60).map(|_| timing.queued(1_000_000_000)).collect();
         assert!(timestamps.windows(2).all(|pair| pair[0] < pair[1]));
         for timestamp in timestamps {

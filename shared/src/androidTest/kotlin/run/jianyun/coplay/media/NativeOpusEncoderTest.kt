@@ -60,7 +60,6 @@ class NativeOpusEncoderTest {
         repeat(1_000) {
             NativeOpusEncoder(48_000).use { encoder -> assertTrue(encoder.available) }
         }
-        // One leaked encoder per session would retain over 30 MB; allow unrelated runtime bookkeeping.
         assertTrue("Native encoder state must be released",
             Debug.getNativeHeapAllocatedSize() - before < 2 * 1024 * 1024)
     }

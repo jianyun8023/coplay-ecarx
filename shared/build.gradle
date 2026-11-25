@@ -3,7 +3,6 @@ plugins {
     id 'org.jetbrains.kotlinx.kover'
 }
 
-// Default ships ARM64 only; request others with -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64.
 def coplayAbis = (findProperty('coplayAbis') ?: 'arm64-v8a')
     .split(',').collect { it.trim() }.findAll { it }
 
@@ -34,38 +33,25 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        // The APK sets the vehicle floor at 28. Keep legacy adapter regression fixtures runnable.
         minSdk = 24
         consumerProguardFiles 'ambient-consumer-rules.pro'
         targetSdk = 37
 
         ndk {
-            // Default ships ARM64 only; request others with -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64.
             abiFilters(*coplayAbis)
         }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    // The native sources in src/main/jni (local_hotspot_radio, coplay_i2c) are built
-    // with ndk-build. Ordinary Gradle APK builds consume the prebuilt jniLibs instead of compiling
-    // them; those libraries are rebuilt from these sources with NDK 28.2.13676358 (see
-    // src/main/jniLibs/NOTICE.md for provenance and rebuild steps). Keep the build path ASCII-only
-    // when regenerating them, because the NDK's GNU make cannot handle non-ASCII paths.
     buildFeatures {
-        // Geely/Lynk head-unit input API (com.geely.inputservice); declarations in src/main/aidl.
         aidl true
     }
     testOptions {
         unitTests.includeAndroidResources = true
-        // Optional: a head-unit AdaptAPI JAR kept outside the repository, for EcarxAdaptapiAbiTest.
         unitTests.all {
-            // A warm single fork retains Robolectric SDK/configuration sandboxes, Android resource
-            // tables and coverage data across the full suite. Live data exhausts Gradle's default
-            // 512m even after full GC; match app's 4g headroom without changing the fork count.
             maxHeapSize = System.getenv('SHARED_TEST_MAX_HEAP') ?: '4g'
             def adaptapiJar = findProperty('ecarxAdaptapiJar') ?: System.getenv('ECARX_ADAPTAPI_JAR') ?: ''
             systemProperty 'ecarx.adaptapi.jar', adaptapiJar
-            // Some vendor classes lack stack map frames; the ABI test only reads their signatures.
             if (adaptapiJar) jvmArgs '-XX:+UnlockDiagnosticVMOptions', '-XX:-BytecodeVerificationRemote'
         }
     }
@@ -73,9 +59,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    // The platform adapter intentionally touches vendor/private/inlined APIs and permission-gated
-    // calls. Baseline the existing findings so CI fails only on NEW lint regressions; regenerate
-    // with `./gradlew :shared:updateLintBaseline` after an intentional change.
     lint {
         baseline = file('lint-baseline.xml')
     }

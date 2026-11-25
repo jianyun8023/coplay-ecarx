@@ -21,9 +21,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 
-/** The CarPlay day/night controls on the current 1920×1080 ECARX head unit. */
 @RunWith(RobolectricTestRunner::class)
-// SDK 33 ships the platform car service, like the head unit; SDK 29 does not.
 @Config(sdk = [33])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NightModeSettingsScreenshotTest {
@@ -60,7 +58,6 @@ class NightModeSettingsScreenshotTest {
             })
             assertEquals("controls in one row keep the setting-row height", mode.height, delay.height)
 
-            // A 1920×1080 frame from the day/night title down, as the driver scrolls to it.
             val top = Rect(0, 0, mode.width, mode.height).also { page.offsetDescendantRectToMyCoords(mode, it) }.top
             val frameTop = (top - 48).coerceIn(0, maxOf(0, page.height - 1080))
             val bitmap = Bitmap.createBitmap(width, 1080, Bitmap.Config.ARGB_8888)
@@ -89,7 +86,6 @@ class NightModeSettingsScreenshotTest {
         it.text.startsWith("$title · ")
     }
 
-    /** Detached views never report isShown, so walk the visibility chain instead. */
     private fun visible(view: View): Boolean {
         var current: View? = view
         while (current != null) {

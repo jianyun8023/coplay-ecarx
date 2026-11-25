@@ -5,7 +5,6 @@ package run.jianyun.coplay.testcore
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
-/** Collections and scalar DTOs keep their bootstrap JVM types across the test sandbox. */
 @Implements(className = "run.jianyun.coplay.airplay.NativeAirPlayProtocol", isInAndroidSdk = false, callNativeMethodsByDefault = true)
 class ShadowNativeAirPlayProtocol {
     companion object {

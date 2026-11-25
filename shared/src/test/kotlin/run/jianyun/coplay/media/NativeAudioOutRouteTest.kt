@@ -5,10 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/**
- * Checks route-provider wiring without loading AAudio. Production resolves the actual AAudio device
- * ID through AudioManager; that SDK/native route still needs Android acceptance.
- */
 class NativeAudioOutRouteTest {
     @Test fun routedDeviceIsResolvedOnlyWhileTheHandleIsOpen() {
         var queried = 0

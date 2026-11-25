@@ -40,10 +40,6 @@ internal fun selectHotspotInterface(snapshot: HotspotNetworkSnapshot, log: (Stri
         val hotspotAddress = wirelessHostAddress(iface.addresses.filter {
             it is Inet6Address && it.isLinkLocalAddress || publishesHotspotAddress(it)
         }, iface.index)
-        // A vendor AP interface may publish a non-private subnet: the reference head unit hands out
-        // 198.18.34.x on its eth0.3 VLAN (#573), which isSiteLocalAddress() rejects. The wider rule
-        // applies only to an interface already named as the hotspot; an ordinary station interface
-        // still has to publish a private address before it may stand in for one.
         val address = if (owned) hotspotAddress else hotspotAddress?.takeIf {
             it !is Inet4Address || it.isSiteLocalAddress
         }
@@ -104,12 +100,6 @@ internal class ManualHotspotReadiness(
         }
     }
 
-    /**
-     * True when this sample already proves the hotspot is established: the AP is reported on and
-     * [selection] is one of its tethered interfaces carrying a usable address (which
-     * [selectHotspotInterface] requires). The ifindex and IPv6 scopeId come from this fresh sample
-     * and are never cached across hotspot on/off cycles.
-     */
     private fun isConfirmed(snapshot: HotspotNetworkSnapshot, selection: HotspotSelection): Boolean =
         snapshot.apEnabled == true && snapshot.apInterfaces?.contains(selection.name) == true
 

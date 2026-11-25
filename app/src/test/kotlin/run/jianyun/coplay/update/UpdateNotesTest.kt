@@ -9,7 +9,6 @@ class UpdateNotesTest {
     @Test
     fun headingsLoseTheirMarks() {
         assertEquals("主要变化\n安装与使用提醒", UpdateNotes.plain("### 主要变化\n## 安装与使用提醒 ##"))
-        // Not a heading without the space; leave it alone.
         assertEquals("#143 fixed", UpdateNotes.plain("#143 fixed"))
     }
 
@@ -50,7 +49,6 @@ class UpdateNotesTest {
 
     @Test
     fun matchesTheScriptThatWritesUpdateJson() {
-        // release-v143.txt is scripts/release_notes_plain.py run on release-v143.md. Regenerate it when either side changes.
         val body = checkNotNull(javaClass.getResource("/update/release-v143.md")).readText()
         val script = checkNotNull(javaClass.getResource("/update/release-v143.txt")).readText()
         assertEquals(script, UpdateNotes.plain(body))

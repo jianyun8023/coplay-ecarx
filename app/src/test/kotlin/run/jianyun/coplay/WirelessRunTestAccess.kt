@@ -3,7 +3,6 @@ package run.jianyun.coplay
 import run.jianyun.coplay.orchestration.CarPlayController
 import org.robolectric.util.ReflectionHelpers
 
-/** Exercise private run ownership without exporting a production test API across modules. */
 internal fun CarPlayController.wirelessRunForTest(): Any =
     ReflectionHelpers.getField<Any?>(this, "wirelessRun") ?: replaceWirelessRunForTest()
 

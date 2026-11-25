@@ -1,6 +1,5 @@
 package run.jianyun.coplay.media
 
-/** Fits the negotiated CarPlay canvas inside the current window without changing its aspect ratio. */
 data class CarPlayVideoLayout(val left: Float, val top: Float, val width: Float, val height: Float) {
     fun contains(x: Float, y: Float): Boolean =
         x >= left && x <= left + width && y >= top && y <= top + height

@@ -5,7 +5,6 @@ import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The app's picker, Android declaration and shipped translations share one supported scope. */
 class SupportedUiLanguagesTest {
     @Test fun pickerOffersOnlySystemEnglishAndTheTwoChineseScripts() {
         assertEquals(listOf("system", "en", "zh", "zh-TW"), AppLocale.ALL)

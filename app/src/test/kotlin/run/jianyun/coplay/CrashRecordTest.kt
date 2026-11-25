@@ -32,7 +32,6 @@ class CrashRecordTest {
         assertFalse(record.contains("second line"))
     }
 
-    // #463: Android's startActivity frames filled the record and hid the CoPlay call that crashed.
     @Test fun ourFramesBelowTheFirstOnesAreKept() {
         val framework = Array(14) { StackTraceElement("android.app.Activity", "startActivity$it", "Activity.java", it) }
         val ours = Array(9) { StackTraceElement("run.jianyun.coplay.CoPlayActivity", "open$it", "CoPlayActivity.kt", it) }

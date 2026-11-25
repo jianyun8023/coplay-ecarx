@@ -25,7 +25,6 @@ class NcmTrafficCounterTest {
         val counter = NcmTrafficCounter()
         counter.received(ipv6(6, tcp(7000, 0x02)))
         counter.received(ipv6(6, tcp(7000, 0x02)))
-        // SYN-ACK and plain ACK are replies, not attempts.
         counter.received(ipv6(6, tcp(7000, 0x12)))
         counter.received(ipv6(6, tcp(7000, 0x10)))
         counter.received(ipv6(17, ByteArray(8)))
@@ -43,7 +42,6 @@ class NcmTrafficCounterTest {
         assertFalse(counter.connectionAttemptSince(7000, 0))
         counter.received(ipv6(6, tcp(7000, 0x02)))
         now = 200
-        // A reply from the iPhone is not an attempt.
         counter.received(ipv6(6, tcp(7000, 0x12)))
         assertTrue(counter.connectionAttemptSince(7000, 100))
         assertFalse(counter.connectionAttemptSince(7000, 101))

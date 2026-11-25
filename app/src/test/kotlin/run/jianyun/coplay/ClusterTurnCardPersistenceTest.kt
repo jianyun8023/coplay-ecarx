@@ -54,7 +54,6 @@ class ClusterTurnCardPersistenceTest {
         assertEquals(25, AirPlayPersistence.loadClusterSmallWindowCardYPercent(context))
         assertEquals(40, AirPlayPersistence.loadClusterSmallWindowCardSizePercent(context))
 
-        // A full-screen card the driver placed keeps applying in the small window, as before.
         AirPlayPersistence.saveClusterTurnCardOverlayXPercent(context, 60)
         AirPlayPersistence.saveClusterTurnCardOverlayYPercent(context, 40)
         AirPlayPersistence.saveClusterTurnCardOverlaySizePercent(context, 70)

@@ -175,7 +175,6 @@ class DiagnosticExportFallbackTest {
     private fun registerReportProvider() {
         val authority = "${context.packageName}.diagnostic-reports"
         val info = context.packageManager.resolveContentProvider(authority, PackageManager.GET_META_DATA)!!
-        // Robolectric gives each test a new filesDir; refresh FileProvider's static path cache.
         val provider = DiagnosticReportProvider().also { it.attachInfo(context, info) }
         ShadowContentResolver.registerProviderInternal(authority, provider)
     }

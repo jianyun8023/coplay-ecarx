@@ -1,6 +1,3 @@
-//! Complete accessory MFiSAP /auth-setup protocol; certificate/signature effects are platform-owned.
-//! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b livi-cp/auth_setup.rs.
-//! This ports our existing MFI/BAA behavior, not its Tokio signer runtime or implementation.
 use super::crypto::{random32, x25519_shared, KeyPair, SecureRandom};
 use aes::cipher::{KeyIvInit, StreamCipher};
 use ring::digest::{self, SHA1_FOR_LEGACY_USE_ONLY, SHA256};
@@ -69,7 +66,6 @@ impl Sap {
     fn new(peer: [u8; 32], seed: [u8; 32]) -> Result<Self, Error> {
         let pair = KeyPair::x25519(seed);
         let shared = x25519_shared(pair.private, peer).ok_or(Error::Agreement)?;
-        // Match the existing NativeCrypto agreement failure, rather than LIVI's invalid-peer null.
         let key = hash(&SHA1_FOR_LEGACY_USE_ONLY, &[b"AES-KEY", &shared])[..16]
             .try_into()
             .unwrap();
@@ -145,7 +141,6 @@ mod tests {
     }
     #[test]
     fn aes_ctr128be_matches_nist_sp800_38a_f5_1() {
-        // NIST SP 800-38A F.5.1, first two blocks; public non-secret primitive vector.
         let key = hex("2b7e151628aed2a6abf7158809cf4f3c").try_into().unwrap();
         let iv = hex("f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff").try_into().unwrap();
         let plain = hex("6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e51");
@@ -188,7 +183,6 @@ mod tests {
         assert!(matches!(Sap::start(&random, &body), Err(Error::Agreement)));
         assert_eq!(calls.get(), 1);
 
-        // Random failure precedes agreement, even when the peer is invalid.
         let fail = |buf: &mut [u8]| {
             calls.set(calls.get() + 1);
             assert_eq!(buf.len(), 32);

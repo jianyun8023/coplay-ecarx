@@ -1,16 +1,3 @@
-//! One screen stream's decode loop (driven by Kotlin's `VideoDecoder`): frames from the receiver go
-//! into an NDK MediaCodec running in async mode, and decoded pictures are released to the surface,
-//! paced as `VideoDecoder` paces them. Nothing polls the codec.
-//!
-//! The codec's callbacks run on the same looper as the codec itself, so a codec call made from a
-//! callback waits on its own thread forever. Callbacks and the receiver therefore only queue work;
-//! one feeder thread per pipe makes every input and output call, outside the lock.
-//!
-//! Kotlin keeps the decisions: which decoder and format to try, where the codec renders, when to
-//! rebuild it. This side runs the frames: the reference chain (no frame before a keyframe), the input
-//! backlog, pacing, and the counters. It asks Kotlin for a decoder, a keyframe or a rebuild through
-//! events, which a per-pipe thread delivers, so MediaCodec's own callback thread never calls Java.
-
 use crate::platform::jvm::{Attached, Env};
 use crate::platform::media::stats::clock;
 use crate::platform::ndk::*;
@@ -34,18 +21,15 @@ struct Inner {
     state: State,
     codec: *mut AMediaCodec,
     window: *mut ANativeWindow,
-    /// The feeder is using the codec outside the lock; a release waits for it.
     busy: bool,
     report_vendor_format: bool,
     requested_size: (i32, i32),
 }
 
-// The codec and window pointers are only used under the lock or by the control thread that owns them.
 unsafe impl Send for Inner {}
 
 pub(super) struct Pipe {
     inner: Mutex<Inner>,
-    /// Wakes the feeder (work queued) and a release waiting for the feeder.
     work: Condvar,
     events: Mutex<(VecDeque<Event>, bool)>,
     wake: Condvar,
@@ -140,7 +124,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeLa
     }
 }
 
-/// The feeder: waits for queued work, plans it under the lock, and makes the codec calls outside it.
 fn run_feeder(pipe: Arc<Pipe>) {
     let mut guard = pipe.inner.lock().unwrap();
     loop {
@@ -160,7 +143,6 @@ fn run_feeder(pipe: Arc<Pipe>) {
                 guard = pipe.inner.lock().unwrap();
                 continue;
             }
-            // Woken by queued work; the timeout also checks video recovery deadlines.
             guard = pipe
                 .work
                 .wait_timeout(guard, std::time::Duration::from_millis(100))
@@ -200,7 +182,6 @@ fn run_feeder(pipe: Arc<Pipe>) {
     drop(guard);
 }
 
-/// NDK calls stay outside the pipe lock. A failed batch is retired before another is planned.
 struct NdkCodec {
     codec: *mut AMediaCodec,
     sample_requested: bool,
@@ -280,7 +261,6 @@ pub extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_videoRouteCre
     Box::into_raw(Box::new(Arc::new(Route::<Pipe>::new()))) as jlong
 }
 
-/// The caller transfers separately retained references, never the worker's original pipe handles.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_videoRouteSetTargets(
     env: *mut JNIEnv,
@@ -407,8 +387,6 @@ unsafe extern "C" fn on_format(
         f(KEY_WIDTH), f(KEY_HEIGHT), f(c"crop-left"), f(c"crop-top"), f(c"crop-right"), f(c"crop-bottom"),
         f(c"stride"), f(c"slice-height"), f(c"color-standard"), f(c"color-range"), f(c"color-transfer")))));
     pipe.post_all(events);
-    // AOSP builds this format copy specifically for the client and never frees it; the callback
-    // owns it and must release it on every path.
     AMediaFormat_delete(format);
 }
 
@@ -437,7 +415,6 @@ unsafe extern "C" fn on_error(
     );
 }
 
-/// Delivers events to Kotlin in order on an attached thread, until the pipe is destroyed.
 fn run_events(
     pipe: Arc<Pipe>,
     callbacks: jobject,
@@ -445,7 +422,6 @@ fn run_events(
     ready: std::sync::mpsc::SyncSender<bool>,
 ) {
     let Some(attached) = Attached::current("carplay-video-events") else {
-        // Creator still owns the global reference until attachment succeeds.
         let _ = ready.send(false);
         return;
     };
@@ -507,7 +483,6 @@ fn run_events(
     env.delete_global(callbacks);
 }
 
-/// A pipe for one screen stream.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeCreate(
     env: *mut JNIEnv,
@@ -528,7 +503,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeCr
     }
     let pipe = Arc::new(Pipe {
         inner: Mutex::new(Inner {
-            // Held until Kotlin has a configuration: frames before it have nothing to decode with.
             codec: std::ptr::null_mut(),
             window: std::ptr::null_mut(),
             state: State::new(track_touches != 0, watch_cluster != 0),
@@ -582,9 +556,6 @@ fn status_text(phase: &str, status: media_status_t) -> String {
     format!("{phase} failed status={status}")
 }
 
-/// Creates (by `name`, or the platform's decoder for `mime`), configures and starts a decoder that
-/// renders to `surface`. 0 on success, or -1 create / -2 configure / -3 start / -4 async, with the
-/// detail in `detail_out[0]`. Integer keys come from Kotlin's format policy.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeConfigure(
     env: *mut JNIEnv,
@@ -606,10 +577,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeCo
     let e = Env(env);
     let f = &**env;
     let pipe = pipe(handle);
-    // A create failure must still let the next keyframe retry with the configured codec's type.
     pipe.inner.lock().unwrap().state.select_codec(hevc != 0);
-    // `Ok(None)` means the caller passed no string; `Err(())` means a present string failed to
-    // convert (allocation), which must not be treated as "not specified".
     let string = |s: jstring| -> Result<Option<CString>, ()> {
         if s.is_null() {
             return Ok(None);
@@ -672,7 +640,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeCo
             Ok(Some(key_name)) => AMediaFormat_setInt32(format, key_name.as_ptr(), *value),
             Ok(None) => {}
             Err(()) => {
-                // A present key that failed to convert would silently drop a requested parameter.
                 e.delete_local(key);
                 AMediaCodec_delete(codec);
                 AMediaFormat_delete(format);
@@ -722,7 +689,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeCo
         return fail(-2, "surface has no window".into());
     }
     {
-        // Callbacks may come as soon as the codec starts; they find it under the lock.
         let mut inner = pipe.inner.lock().unwrap();
         inner.codec = codec;
         inner.report_vendor_format = report_vendor_format != 0;
@@ -741,8 +707,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeCo
             let mut inner = pipe.inner.lock().unwrap();
             inner.codec = std::ptr::null_mut();
             inner.state.start_failed();
-            // A vendor may have delivered callbacks before start returned an error.
-            // Do not delete a codec while its feeder still owns an in-flight call.
             while inner.busy {
                 inner = pipe.work.wait(inner).unwrap();
             }
@@ -767,7 +731,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeCo
     0
 }
 
-/// Stops and frees the decoder, if any. The pipe keeps its frames' policy (a keyframe is needed next).
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeRelease(
     _env: *mut JNIEnv,
@@ -780,7 +743,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeRe
         let mut inner = pipe.inner.lock().unwrap();
         let codec = std::mem::replace(&mut inner.codec, std::ptr::null_mut());
         let window = std::mem::replace(&mut inner.window, std::ptr::null_mut());
-        // The feeder may be mid-call on this codec; it rechecks the codec once it holds the lock again.
         while inner.busy {
             inner = pipe.work.wait(inner).unwrap();
         }
@@ -806,7 +768,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeRe
     }
 }
 
-/// Moves the running decoder to `surface`. 0 on success.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSetSurface(
     env: *mut JNIEnv,
@@ -838,8 +799,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSe
     0
 }
 
-/// Whether frames are kept for a decoder (a surface is available); a change resets
-/// the reference chain, as a new configuration or surface does in `VideoDecoder`.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSetAccepting(
     _env: *mut JNIEnv,
@@ -856,8 +815,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSe
         });
 }
 
-/// Begin on the receiver before its next frame; complete once on the worker for each configuration.
-/// An older configure/start must not release frames belonging to a newer, still pending configuration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeHold(
     _env: *mut JNIEnv,
@@ -877,7 +834,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeHo
     pipe.post_all(events);
 }
 
-/// Takes ownership of a frame from the receiver.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSubmit(
     _env: *mut JNIEnv,
@@ -932,7 +888,6 @@ pub(super) unsafe fn submit(
     pipe.post_all(events);
 }
 
-/// Live counters for the FPS overlay: received, rendered, decode ns, decode samples.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeLive(
     env: *mut JNIEnv,
@@ -951,8 +906,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeLi
     ((**env).SetLongArrayRegion.unwrap())(env, out, 0, 4, values.as_ptr());
 }
 
-/// Moves the five-second stats into Kotlin's `VideoStats`: `out` gets rendered, recoveries,
-/// held samples and held max; `decode` the decode times in microseconds. Returns their count.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeTakeStats(
     env: *mut JNIEnv,
@@ -997,7 +950,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSa
     pipe(handle).inner.lock().unwrap().state.sample_next_frame();
 }
 
-/// Releases the decoder and every queued frame, and ends the event thread; the handle is gone.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeDestroy(
     env: *mut JNIEnv,

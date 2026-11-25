@@ -1,5 +1,3 @@
-//! Cluster content JNI tokens and entry points over the core's content state.
-
 use carplay_core::session::airplay::cluster_content::{
     ContentSnapshot, ContentStateSnapshot, Event, State, Url,
 };

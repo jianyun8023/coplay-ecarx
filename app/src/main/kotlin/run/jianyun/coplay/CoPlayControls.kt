@@ -18,11 +18,6 @@ import android.widget.Button
 
 internal const val VALUE_SEPARATOR = " · "
 
-/**
- * Text in the "Title · Value" form opens a choice, so it reads as a setting row:
- * start-aligned, muted value, chevron. Any other text stays a centred action button.
- * The plain text is unchanged, so callers and tests keep matching "Title · Value".
- */
 @SuppressLint("AppCompatCustomView")
 internal class SettingButton(
     context: android.content.Context,
@@ -69,7 +64,6 @@ internal class SettingButton(
         }
         foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, radius)
         setPaddingRelative(inset, paddingY, inset, paddingY)
-        // Native text is retained for accessibility and for clients that update a choice in place.
         if (!header) setText(text, BufferType.NORMAL)
     }
 
@@ -93,8 +87,6 @@ internal class SettingButton(
         }
         val valueWidth = kotlin.math.ceil(Layout.getDesiredWidth(value, valuePaint).toDouble()).toInt().coerceAtLeast(1)
         val titleWidth = kotlin.math.ceil(Layout.getDesiredWidth(title, titlePaint).toDouble()).toInt()
-        // Preserve two columns at ordinary widths; stack long labels/value rather than squeeze
-        // each into a narrow column. The readable value still aligns with the trailing edge.
         stacked = (width - gap - valueWidth) < minOf(titleWidth, Tokens.dp(context, Tokens.SETTINGS_CHOICE_TEXT_MIN_WIDTH_DP)) ||
             valueWidth > width * 0.45f
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
@@ -106,8 +98,6 @@ internal class SettingButton(
 
     private fun settingTextLayout(text: CharSequence, paint: TextPaint, width: Int, alignRight: Boolean): StaticLayout =
         StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1))
-            // Absolute coordinates below mirror the start/end padding. Neutral digits/punctuation
-            // use the same base direction as the other supported English/Chinese strings.
             .setTextDirection(android.text.TextDirectionHeuristics.LTR)
             .setAlignment(if (alignRight) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL)
             .setIncludePad(true)

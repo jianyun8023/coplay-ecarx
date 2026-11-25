@@ -1,6 +1,5 @@
 package run.jianyun.coplay.airplay
 
-/** Platform DTOs cross this boundary once; Rust owns protocol declarations and control bodies. */
 internal object NativeAirPlayProtocol {
     init { NativeMedia.requireAvailable() }
     @JvmStatic external fun info(facts: Map<String, Any?>): Map<String, Any?>
@@ -36,12 +35,6 @@ internal object NativeAirPlayProtocol {
     @JvmStatic private external fun setupStreams(body: Map<String, Any?>): List<*>?
     @JvmStatic private external fun commandEnvelope(header: String?, params: Map<String, Any?>): Array<Any?>?
 
-    /**
-     * SETUP interpretation and reply layout behind `protocols::airplay::setup`. [audioSetupPlan]
-     * reads the stream fields, derives the DataStream keys and plans the microphone; a null
-     * output key aborts the SETUP. [setupReply] builds the reply dict in the protocol's field
-     * order with the unsigned connection representation.
-     */
     const val REPLY_AUDIO = 0
     const val REPLY_REMOTE_CONTROL = 1
     const val REPLY_DATA = 2
@@ -114,7 +107,6 @@ internal object NativeAirPlayProtocol {
         )
     }
 
-    // Keep the JNI wire maps private; only this boundary interprets their field layout.
     @JvmStatic private external fun audioSetup(
         type: Int,
         audioType: String,
@@ -142,7 +134,6 @@ internal object AirPlayCommands {
     fun keyFrame(uuid: String? = null) = command(3, uuid)
     fun zoom(zoomIn: Boolean) = command(4, zoomIn)
     fun siri(action: Int) = command(5, action)
-    /** The request/release action sequence Rust decides for a Siri invocation. */
     fun siriSequence(): IntArray =
         (NativeAirPlayProtocol.control(18, emptyList()) as List<*>).map { (it as Number).toInt() }.toIntArray()
     fun navigationExit(claim: Boolean) = command(6, claim)

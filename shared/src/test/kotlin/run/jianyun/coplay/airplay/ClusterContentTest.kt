@@ -10,7 +10,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Live dashboard selections must not claim delivery before their commands reach the event channel. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
 class ClusterContentTest {
@@ -55,7 +54,7 @@ class ClusterContentTest {
         val session = session(initial)
         try {
             setup(session)
-            assertFalse(session.setClusterUrl(CarPlayClusterDisplay.MAP_URL, send = true)) // No event connection.
+            assertFalse(session.setClusterUrl(CarPlayClusterDisplay.MAP_URL, send = true))
             assertEquals("No command was delivered, so map zoom must not become eligible", initial, session.clusterUrl())
         } finally { session.close() }
     }
@@ -256,7 +255,7 @@ class ClusterContentTest {
             val event = eventReady(session)
             assertTrue(session.setClusterUiShown(false))
             assertTrue(session.setClusterUrl(CarPlayClusterDisplay.Content.TURN_CARD.url, send = false))
-            readyAfterSetup(session) // A ready-channel notification must not undo a pause.
+            readyAfterSetup(session)
             assertEquals(CarPlayClusterDisplay.MAP_URL, session.clusterUrl())
             assertEquals(1, event.writes)
             assertTrue(session.setClusterUiShown(true))
@@ -299,7 +298,7 @@ class ClusterContentTest {
             eventReady(session, EventSocket { setup(session) })
             assertFalse(session.setClusterUrl(CarPlayClusterDisplay.MAP_URL, send = true))
             assertEquals(2, session.clusterStream)
-            assertNull(session.clusterUrl()) // In-flight showUI may have reached either generation.
+            assertNull(session.clusterUrl())
             readyAfterSetup(session)
             assertEquals(CarPlayClusterDisplay.MAP_URL, session.clusterUrl())
         } finally { session.close() }
@@ -325,7 +324,7 @@ class ClusterContentTest {
             assertEquals(2, session.clusterStream)
             assertNull(session.clusterUrl())
             readyAfterSetup(session)
-            assertEquals(1, event.writes) // An uncertain stop cannot be silently undone by a ready event.
+            assertEquals(1, event.writes)
             assertTrue(session.setClusterUiShown(true))
             assertEquals(CarPlayClusterDisplay.MAP_URL, session.clusterUrl())
         } finally { session.close() }

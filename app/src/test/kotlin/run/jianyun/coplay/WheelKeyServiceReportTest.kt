@@ -17,7 +17,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
-/** What the diagnostic report says about the keys the wheel key service was given. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28, 29], manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -46,7 +45,6 @@ class WheelKeyServiceReportTest {
         .getDeclaredMethod("onKeyEvent", KeyEvent::class.java).apply { isAccessible = true }
         .invoke(service, KeyEvent(downTime, downTime, action, code, repeat, 0, 7, 0)) as Boolean
 
-    /** A new press; true when CoPlay kept its first DOWN. */
     private fun press(code: Int): Boolean {
         time += 1_000
         val kept = send(code, KeyEvent.ACTION_DOWN)
@@ -57,7 +55,6 @@ class WheelKeyServiceReportTest {
 
     private fun report(): List<String> = WheelKeyLog.report(WheelKeyService.connected())
 
-    /** The report's entries without their time of day. */
     private fun entries(): List<String> = report().drop(1).map { it.substringAfter("  ") }
 
     @Test fun debugSwitchControlsPressDetailsDuringTheSession() {
@@ -171,7 +168,6 @@ class WheelKeyServiceReportTest {
         left("its setting is off")
         NavigationWheelSettings.setEnabled(service, true)
         left("no CarPlay session")
-        // The first reason that applies is the one reported: a call comes before a missing session.
         audio.mode = AudioManager.MODE_IN_CALL
         left("a call is active")
         service.session = { "phone" }
@@ -191,11 +187,8 @@ class WheelKeyServiceReportTest {
 
         assertTrue(press(KeyEvent.KEYCODE_VOLUME_UP))
         assertEquals("key 24/0 device 7 kept: navigation volume", entries().last())
-        // The press and its one repeat each moved the navigation volume a step.
         assertEquals(4, audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION))
         assertTrue(report().first(), report().first().contains(" presses=10 kept=1 leftToHeadUnit=9 "))
-        // One entry for each different outcome (the two presses during the call share one), and the
-        // redactor dropped none of them.
         assertEquals(1 + 9, entries().size)
         assertTrue(entries()[3], entries()[3].startsWith("key 24/0 device 7 left to the head unit: navigation volume not used: a call is active x2, last "))
     }

@@ -3,7 +3,6 @@ package run.jianyun.coplay.transport
 import run.jianyun.coplay.airplay.NativeMedia
 import run.jianyun.coplay.iap2.wire.Iap2Parameter
 
-/** Sole protocol state. Frame I/O, clock and listener calls never execute under this monitor. */
 internal class Iap2HandshakeCore(kind: Int) {
     private val owner = run { requireNative(); arrayOf(NativeIap2Handshake.create(kind)) }
     val stage: Int get() = query(0).toInt()
@@ -73,7 +72,6 @@ internal class Iap2HandshakeCore(kind: Int) {
     }
 }
 
-/** Distinct historical deadline arithmetic is kept by kind, including signed Long wrap behavior. */
 internal class Iap2HandshakeDeadline(kind: Int, timeout: Long, private val nowNanos: () -> Long = System::nanoTime) {
     private val state = run {
         Iap2HandshakeCore.requireNative()

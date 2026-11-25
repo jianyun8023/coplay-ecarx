@@ -2,36 +2,20 @@ package run.jianyun.coplay.media
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/**
- * Android's own software decoders. API 28 has no MediaCodecInfo.isSoftwareOnly, so they are known by
- * name there; later releases also report the flag.
- */
 internal fun isSoftwareDecoderName(name: String): Boolean =
     NativeVideoPolicy.softwareName(name.map { it.uppercaseChar().lowercaseChar() }.joinToString(""))
 
-/** One installed decoder of the stream's type, in MediaCodecList order. */
 internal data class InstalledDecoder(val name: String, val software: Boolean, val alias: Boolean = false)
 
-/**
- * The decoder MediaCodec.createDecoderByType would pick when the hardware is free: the first hardware decoder
- * that is not an alias. Creating it by name keeps a busy hardware decoder from quietly turning into Android's
- * software one: on the ECARX 753 (API 28) the Qualcomm HEVC decoder answered InsufficientResources and
- * createDecoderByType went on to OMX.google.hevc.decoder (car logs 2026-11-09 22:09:38, 2026-11-10 22:24:52).
- */
 internal fun defaultHardwareDecoder(decoders: List<InstalledDecoder>): String? =
     decoders.getOrNull(NativeVideoPolicy.select(decoderFlags(decoders), false))?.name
 
-/** The software decoder to fall back to, explicitly and reported, once the hardware one stays unavailable. */
 internal fun softwareFallbackDecoder(decoders: List<InstalledDecoder>): String? =
     decoders.getOrNull(NativeVideoPolicy.select(decoderFlags(decoders), true))?.name
 
 internal fun preferredDefaultDecoder(decoders: List<InstalledDecoder>, software: Boolean, hardwareFailed: Boolean): String? =
     decoders.getOrNull(NativeVideoPolicy.defaultDecoder(decoderFlags(decoders), software, hardwareFailed))?.name
 
-/**
- * Creates with [create], retrying after each of [delaysMillis]: Qualcomm's driver frees a released decoder's
- * session asynchronously, so a decoder created right after another was released can be refused for a moment.
- */
 internal fun <T> createWithRetries(
     delaysMillis: List<Long>,
     sleep: (Long) -> Unit,
@@ -52,11 +36,6 @@ internal fun <T> createWithRetries(
     }
 }
 
-/**
- * While a stream decodes in software because the hardware was busy, the worker checks every [intervalMillis]
- * whether the hardware decoder can be created again. Each check that fails doubles the wait, up to
- * [MAX_INTERVAL_MILLIS].
- */
 internal data class HardwareDecoderProbe(val name: String, val dueNanos: Long, val intervalMillis: Long) {
     fun failed(nowNanos: Long): HardwareDecoderProbe {
         val next = NativeVideoPolicy.probe(nowNanos, intervalMillis, true)
@@ -79,7 +58,6 @@ internal data class HardwareDecoderProbe(val name: String, val dueNanos: Long, v
 private fun decoderFlags(decoders: List<InstalledDecoder>): IntArray =
     decoders.map { (if (it.software) 1 else 0) or (if (it.alias) 2 else 0) }.toIntArray()
 
-/** Java's per-Char case fold retains API 28 codec-name matching; Rust owns the name policies. */
 internal fun videoCodecNameFlags(name: String): Int =
     NativeVideoPolicy.nameFlags(name.map { it.uppercaseChar().lowercaseChar() }.joinToString(""))
 

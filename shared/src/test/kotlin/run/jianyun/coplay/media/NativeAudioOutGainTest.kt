@@ -6,7 +6,6 @@ import org.junit.Test
 
 class NativeAudioOutGainTest {
     @Test fun focusGainNeverEntersJniOrTouchesTheNativeHandle() {
-        // An invalid handle makes the old direct JNI call fail, even without an Android device.
         val constructor = NativeAudioOut::class.java.getDeclaredConstructor(
             Long::class.javaPrimitiveType, Int::class.javaPrimitiveType, kotlin.jvm.functions.Function1::class.java,
         )

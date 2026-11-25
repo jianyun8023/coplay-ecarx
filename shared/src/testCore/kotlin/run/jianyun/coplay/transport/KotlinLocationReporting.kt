@@ -10,8 +10,6 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-// Independent pre-migration implementation (73ed555); never shipped in production.
-/** LIVI-compatible $GPGGA + $GPRMC encoding used by iAP2 0xFFFB. */
 object KotlinNmeaLocationEncoder {
     fun encode(fix: CarPlayLocationFix): String {
         val timestamp = fix.timestampMillis
@@ -44,7 +42,6 @@ object KotlinNmeaLocationEncoder {
             ?.takeIf { it.isFinite() && it >= 0 }
             ?.let { format("%.2f", it * KNOTS_PER_METER_PER_SECOND) }
             ?: "0.00"
-        // Without a GPS direction (for example while parked) the course stays empty: 0.00 would say north.
         val course = fix.bearingDegrees
             ?.takeIf { it.isFinite() }
             ?.let { format("%.2f", it) }
@@ -86,7 +83,6 @@ object KotlinNmeaLocationEncoder {
     private data class NmeaCoordinate(val value: String, val hemisphere: String)
 
     private class Timestamp(millis: Long) {
-        // java.time needs API 26; a proleptic Gregorian calendar in UTC gives the same fields.
         private val fields = GregorianCalendar(TimeZone.getTimeZone("UTC"), Locale.US).apply {
             gregorianChange = Date(Long.MIN_VALUE)
             timeInMillis = millis
@@ -105,11 +101,6 @@ object KotlinNmeaLocationEncoder {
     private const val MINUTE_ROUNDING_TOLERANCE = 0.00005
 }
 
-/**
- * Accessory side of iAP2 LocationInformation on one link: starts on 0xFFFA, sends the latest fix
- * on every [tick] (about once a second), and stops on 0xFFFC. Subscription state belongs to this
- * iAP2 link: a request received on Bluetooth must never authorize output on the Wi-Fi tunnel.
- */
 class KotlinIap2LocationReporter(
     private val provider: Iap2LocationProvider?,
     private val onProgress: (String) -> Unit,
@@ -119,7 +110,6 @@ class KotlinIap2LocationReporter(
     private var sentLogged = false
     private var lastAttemptNanos = 0L
 
-    /** Handles 0xFFFA/0xFFFC; returns false for any other message. */
     fun handle(frame: Iap2Frame, send: (Iap2Frame) -> Unit): Boolean = when (frame.messageId) {
         Iap2LocationMessages.START_LOCATION_INFORMATION -> {
             val components = Iap2LocationMessages.requestedComponents(frame)
@@ -138,12 +128,10 @@ class KotlinIap2LocationReporter(
         else -> false
     }
 
-    /** Sends the latest fix once a second while this link has an active request. */
     fun tick(send: (Iap2Frame) -> Unit) {
         if (active && sinceAttemptMillis() >= POLL_INTERVAL_MILLIS) sendLatest(send)
     }
 
-    /** Wakes the loop when the next requested fix is due. */
     fun pollTimeout(remainingMillis: Long): Long =
         if (active) min(remainingMillis, (POLL_INTERVAL_MILLIS - sinceAttemptMillis()).coerceAtLeast(1))
         else remainingMillis
@@ -180,4 +168,3 @@ class KotlinIap2LocationReporter(
         const val POLL_INTERVAL_MILLIS = 1_000L
     }
 }
-

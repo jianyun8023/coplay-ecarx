@@ -11,16 +11,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.annotation.RequiresApi
 
-/**
- * Reports whether another app holds a voice-over-IP call. Such a call records from VOICE_COMMUNICATION and
- * plays the far end with the matching usage, which is the only audio the car's phone state treats well: it
- * nulls the echo. Plain MIC recordings, the kind voice notes and video use, are muted in that state, so they
- * never count here.
- *
- * A recording alone is not enough. While a call holds the phone state, the car's own audio layer keeps
- * VOICE_RECOGNITION and VOICE_COMMUNICATION recorders open for as long as the state lasts, including the one
- * CoPlay holds, so recordings never go away on their own. Those helpers play nothing; the call does.
- */
 @RequiresApi(Build.VERSION_CODES.O)
 internal class VoipCallWatcher(context: Context, private val onChange: (Boolean) -> Unit) {
     private val audio = context.applicationContext.getSystemService(AudioManager::class.java)

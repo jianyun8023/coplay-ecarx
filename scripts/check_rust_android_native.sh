@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Builds and verifies the Rust Android libraries.
-# Usage: scripts/check_rust_android_native.sh [abi ...]
-#   no abi  -> build + verify the default ABI only (arm64-v8a)
-#   abi...  -> build + verify exactly the listed ABIs (arm64-v8a / armeabi-v7a / x86_64),
-#              requiring identical JNI exports across them
-#   ARM64 is the default production package; ARMv7 and x86_64 are opt-in.
-# Needs ANDROID_NDK_HOME (NDK 28.2.13676358), Rust 1.97.1 and the Android rust targets.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -87,8 +80,6 @@ if [[ "$OUTPUT_DIR" != /* ]]; then
 fi
 VERIFY_TMP="$(mktemp -d)"
 trap 'rm -rf "$VERIFY_TMP"' EXIT
-# Compare names against the declared contract, so independent JNI changes compose without a stale count.
-# The NCM codec fixtures export JNI entry points only for host JVM tests.
 if [[ ! -d "$SOURCE_ROOT" ]]; then
   echo "Missing Android JNI source root: $SOURCE_ROOT" >&2
   exit 1
@@ -103,12 +94,10 @@ find "$SOURCE_ROOT" ! -path "$SOURCE_ROOT/platform/transport/ncm_host_test.rs" -
 test -s "$VERIFY_TMP/expected-jni-symbols.txt"
 mkdir -p "$OUTPUT_DIR"
 SOURCE_DIGEST="$(python3 "$ROOT/scripts/rust_android_inputs.py" fingerprint)"
-# A failed rebuild must not leave a receipt that blesses an older artifact.
 for abi in "${SELECTED_ABIS[@]}"; do
   rm -f "$OUTPUT_DIR/$abi/provenance.json"
 done
 
-# build.sh is the single source of truth for linker, API-level and ARMv7 flags.
 COPLAY_JNI_LIBS_DIR="$OUTPUT_DIR" sh "$WORKSPACE_DIR/build.sh" "${BUILD_TARGETS[@]}"
 
 READELF="$BIN/llvm-readelf"
@@ -140,15 +129,12 @@ check_library() {
     echo "$abi is missing JNI_OnLoad" >&2
     exit 1
   fi
-  # Pin every produced ABI against the same fixed contract; a name and its export can be lost
-  # together, which the declaration diff and cross-ABI comparison above cannot see.
   grep -E '^(Java_|JNI_OnLoad$)' <<<"$symbols" | LC_ALL=C sort -u > "$VERIFY_TMP/$abi-jni-abi.txt"
   if ! diff -u "$ROOT/config/portability/android-jni-baseline.txt" "$VERIFY_TMP/$abi-jni-abi.txt"; then
     echo "$abi JNI ABI differs from config/portability/android-jni-baseline.txt; restore exports or review the ABI change before updating the baseline." >&2
     exit 1
   fi
   echo "$abi JNI ABI baseline matched: config/portability/android-jni-baseline.txt"
-  # Keep the export list next to the library so a downstream job can compare ABIs.
   cp "$VERIFY_TMP/$abi-jni-symbols.txt" "$OUTPUT_DIR/$abi-jni-symbols.txt"
 
   printf '%s: %s Java JNI exports + JNI_OnLoad; ELF %s / %s\n' \
@@ -162,7 +148,6 @@ for abi in "${SELECTED_ABIS[@]}"; do
 done
 
 if [[ "${#SELECTED_ABIS[@]}" -gt 1 ]]; then
-  # Every ABI must expose exactly the same Java JNI contract; compare each against the first.
   reference="${SELECTED_ABIS[0]}"
   for abi in "${SELECTED_ABIS[@]:1}"; do
     if ! cmp -s "$VERIFY_TMP/$reference-jni-symbols.txt" "$VERIFY_TMP/$abi-jni-symbols.txt"; then

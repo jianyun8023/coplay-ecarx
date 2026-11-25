@@ -101,7 +101,6 @@ class WifiDirectChannelSettingsTest {
     }
 
     @Test fun theScanPauseSwitchIsOnByDefaultAndCanBeTurnedOff() {
-        // #755: the pause also stops the car joining the phone's hotspot by itself, so drivers can turn it off.
         assertTrue(AirPlayPersistence.loadWifiDirectScanPause(activity))
         val title = activity.getString(R.string.settings_wifi_direct_scan_pause)
         val switch = findSwitch(controls(), title)!!

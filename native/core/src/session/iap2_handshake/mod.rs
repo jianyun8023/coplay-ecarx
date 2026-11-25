@@ -1,5 +1,3 @@
-//! iAP2 identification/authentication and wired/wireless control negotiation.
-//! The JVM executes frame I/O, SDK signing, clock sampling and callbacks from these decisions.
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,7 +128,6 @@ pub struct Handshake {
 }
 impl Handshake {
     pub fn new(kind: Kind) -> Self {
-        // Every Kind has one constructor; no platform selector reaches the owner.
         Self {
             state: HandshakeState::new(kind as i32).expect("known handshake kind"),
         }
@@ -1147,7 +1144,7 @@ mod tests {
         assert!(state.event(7, 0, false));
         assert!(state.event(8, 0, false));
         assert_eq!(state.query(5), 1);
-        assert_eq!(state.query(0), 3); // Reception precedes fallible metadata decoding.
+        assert_eq!(state.query(0), 3);
         assert!(state.event(9, 0, false));
         for _ in 0..2 {
             assert_eq!(state.wifi_plan(), 2);

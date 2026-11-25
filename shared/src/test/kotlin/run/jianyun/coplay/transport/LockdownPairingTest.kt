@@ -7,7 +7,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Actual pairing and plist framing, replacing only the USBMUX byte stream and key generation. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class LockdownPairingTest {
@@ -112,8 +111,6 @@ class LockdownPairingTest {
     }
 
     @Test fun corruptedPairStateLengthThrowsInsteadOfAbortingAndPairingStillWorks() {
-        // The five-word state is the JNI contract; a caller that broke it gets a typed Java
-        // exception from every state-reading entry, never a release-process abort.
         val state = NativeLockdown.pairCreate("test", "host", "buid", 10_000, System.nanoTime())
         val corrupted = state.copyOf().also { it[0] = longArrayOf(0, 0, 0) }
         val stepError = assertThrows(IllegalArgumentException::class.java) {
@@ -124,7 +121,6 @@ class LockdownPairingTest {
             LockdownJniEffects.trustWait(corrupted, false, System.nanoTime())
         }
         assertTrue(waitError.message!!.contains("5 words"))
-        // The host survived both violations: the next legal call pairs normally.
         val stream = PairingStream(listOf(null))
         client(stream).pair("test", "host", "buid", 10_000)
         assertEquals(1, stream.closes)
@@ -185,7 +181,6 @@ private class PairingStream(
     override fun close() { closes++ }
 }
 
-/** One restored pair record, shared by the pairing and CarKit service tests. */
 internal fun record() = LockdownPairRecord.restore("host", "buid", "00:11:22:33:44:55",
     byteArrayOf(1), byteArrayOf(2), byteArrayOf(3), byteArrayOf(4), byteArrayOf(5), byteArrayOf(6))
 

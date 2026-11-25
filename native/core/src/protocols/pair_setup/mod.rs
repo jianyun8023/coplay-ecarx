@@ -17,8 +17,6 @@ pub struct PairSetup {
     complete: bool,
 }
 
-// M5 suspends while the platform persists the pairing. The keys travel with the
-// request because the callback may negotiate a different session before returning.
 pub struct Enrollment {
     pub controller_id: Vec<u8>,
     pub controller_key: Vec<u8>,
@@ -36,7 +34,6 @@ fn error(state: u8) -> Vec<u8> {
 }
 
 impl Enrollment {
-    /// Finish this request when persistence failed, without marking pairing complete.
     pub fn save_failed(self) -> Vec<u8> {
         error(5)
     }

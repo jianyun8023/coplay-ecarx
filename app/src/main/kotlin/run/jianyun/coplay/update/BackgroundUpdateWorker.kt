@@ -18,7 +18,6 @@ import run.jianyun.coplay.CarPlayBackgroundSession
 import java.util.concurrent.TimeUnit
 
 internal object BackgroundUpdatePolicy {
-    /** A stored but inactive session is connecting or recovering. Active sessions are safe. */
     fun connectionBusy(hasSession: Boolean, active: Boolean): Boolean = hasSession && !active
 }
 

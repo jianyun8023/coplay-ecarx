@@ -3,7 +3,6 @@ package run.jianyun.coplay.transport
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Compares the Rust NCM codecs with independent Kotlin test vectors. */
 class NcmDefaultCoreContractTest {
     @Test fun codecsMatchTheIndependentKotlinReferenceIncludingRangesAndUnchangedPackets() {
         for (size in listOf(1, 20, 484, 996, 65_507)) {
@@ -13,7 +12,6 @@ class NcmDefaultCoreContractTest {
             val surrounding = ByteArray(11) + block + ByteArray(3)
             assertArrayEquals(frame, Ntb16Codec.parse(surrounding, 11, block.size).single())
         }
-        // A nonzero source offset historically treats an initial zero NDP differently from offset zero.
         val malformed = Ntb16Codec.build(byteArrayOf(1, 2), 12).also { it[10] = 0; it[11] = 0 }
         val surrounding = ByteArray(11) + malformed
         val expected = KotlinNtb16Codec.parse(surrounding, 11, malformed.size)

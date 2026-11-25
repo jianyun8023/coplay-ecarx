@@ -32,7 +32,6 @@ import org.robolectric.shadows.ShadowAudioRecord
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/** Siri keeps direct capture; calls acquire and release the communication path. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28, 33], manifest = Config.NONE,
     shadows = [MicrophoneCaptureLifecycleTest.CaptureAudioManager::class,
@@ -99,7 +98,6 @@ class MicrophoneCaptureLifecycleTest {
         assertEquals(AudioManager.MODE_IN_COMMUNICATION, manager.mode)
         assertEquals(2, policy.requestType)
         assertEquals(1, policy.requests)
-        // Robolectric invokes the source provider again on every read; assert through the first one.
         assertEquals(listOf("init", "getAudioPolicy", "requestMic", "mode:3", "parameter:hicar_enable=true",
             "parameter:AudioControlMode=01121001", "parameter:ASR_AEC=ON", "recorder"), policy.events.take(8))
         assertEquals(1, PolicyAPI.initCalls)
@@ -230,7 +228,6 @@ class MicrophoneCaptureLifecycleTest {
             ClassParameter.from(AudioStreamId::class.java, call), ClassParameter.from(AudioFormat::class.java, format))
         fun outputReference(): EchoReference =
             ReflectionHelpers.getField<Map<AudioStreamId, EchoReference>>(currentSink, "callEchoReferences").getValue(call)
-        // Isolate binding from actual SDK playback: neither output worker starts in this test.
         val original = renderer()
         val originalReference = outputReference()
         val lateOldWriter = requireNotNull(originalReference.retain())
@@ -241,8 +238,6 @@ class MicrophoneCaptureLifecycleTest {
             val recorder = MicrophoneSourceFallbackTest.RecorderBuilder.built.single()
             val uplink = ReflectionHelpers.getField<Map<AudioStreamId, MicrophoneUplink>>(currentSink, "microphoneUplinks").getValue(call)
             val out = ShortArray(2)
-            // The platform callback publishes the current output; capture retains/reads it in Rust.
-            // Native lease and same-source-close semantics are covered by the capture JNI contracts.
             fun read(): Boolean {
                 val current = ReflectionHelpers.callInstanceMethod<EchoReference>(uplink, "captureEchoSource")
                 return current.read(out, 1_000_000_000L)
@@ -257,7 +252,6 @@ class MicrophoneCaptureLifecycleTest {
             val replacementReference = outputReference()
             assertNotSame(originalReference, replacementReference)
             replacementReference.append(byteArrayOf(77, 0, 88, 0), 0, 4, 1, 0L, 1_000_000_000L)
-            // A retained old output can still finish a write; it must not contaminate the new ring.
             lateOldWriter.append(byteArrayOf(99, 0, 100, 0), 0, 4, 1, 0L, 1_000_000_000L)
             assertTrue(read())
             assertArrayEquals(shortArrayOf(77, 88), out)
@@ -270,7 +264,6 @@ class MicrophoneCaptureLifecycleTest {
             stop()
             assertEquals(1, policy.releases)
             assertEquals(AudioRecord.STATE_UNINITIALIZED, recorder.state)
-            // Closing capture releases only its retain, not the current output owner.
             val outputStillOwned = replacementReference.retain()
             assertNotNull(outputStillOwned)
             outputStillOwned?.close()

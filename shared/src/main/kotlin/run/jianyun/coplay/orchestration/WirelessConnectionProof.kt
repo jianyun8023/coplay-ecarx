@@ -1,6 +1,5 @@
 package run.jianyun.coplay.orchestration
 
-/** Rust owns generation/authentication/frame/once policy; Java retains only object/callback leases. */
 internal class WirelessConnectionProof<S : Any> {
     private val state = run { ControllerLifecycleCore.requireNative(); NativeCarPlayController.proofCreate() }
     private var session: S? = null

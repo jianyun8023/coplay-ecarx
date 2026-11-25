@@ -5,12 +5,6 @@ import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 
-/**
- * Finds the NCM control/data interface pair inside an active iPhone configuration.
- *
- * LIVI claims the control interface, claims the data interface, and selects data alternate
- * setting 1, the setting that carries the bulk endpoints. This class only reads descriptors.
- */
 object NcmFunctionDiscovery {
     const val CONTROL_CLASS = 0x02
     const val CONTROL_SUBCLASS = 0x0d

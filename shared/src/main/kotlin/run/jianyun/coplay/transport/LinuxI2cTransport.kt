@@ -3,13 +3,6 @@ package run.jianyun.coplay.transport
 import java.io.Closeable
 import java.io.IOException
 
-/**
- * I2C transport for a board-provided Linux `/dev/i2c-N` device node.
- *
- * The target build must grant this app access to the node. Android SELinux policy and Unix device
- * permissions are not changed or bypassed here. All methods block and must not run on the main
- * thread.
- */
 class LinuxI2cTransport private constructor(
     private val bridge: LinuxI2cBridge,
     private val handle: Int,
@@ -57,7 +50,6 @@ class LinuxI2cTransport private constructor(
         private const val MAX_MESSAGE_LENGTH = 0xffff
         private val I2C_DEVICE_PATH = Regex("/dev/i2c-[0-9]+")
 
-        /** Opens a Linux I2C device node. */
         @Throws(I2cTransportException::class)
         fun open(devicePath: String): LinuxI2cTransport = open(devicePath, NativeLinuxI2cBridge)
 

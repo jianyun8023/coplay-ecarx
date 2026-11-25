@@ -21,7 +21,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.AudioDeviceInfoBuilder
 import org.robolectric.shadows.ShadowAudioRecord
 
-/** A phone or tablet used as the head unit played CarPlay calls on its earpiece (#701). */
 @RunWith(RobolectricTestRunner::class)
 class CallSpeakerphoneTest {
     private val context get() = RuntimeEnvironment.getApplication()

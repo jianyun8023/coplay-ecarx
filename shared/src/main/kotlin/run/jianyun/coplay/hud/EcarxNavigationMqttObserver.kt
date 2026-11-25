@@ -6,7 +6,6 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
 
-/** A separate clean session subscribes at QoS 0. Observation never sends navigation commands. */
 internal class EcarxNavigationMqttObserver(
     private val report: (String) -> Unit,
     private val port: Int = EcarxMqtt.DEFAULT_PORT,

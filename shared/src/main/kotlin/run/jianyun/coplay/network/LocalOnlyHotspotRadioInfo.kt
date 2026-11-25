@@ -9,11 +9,6 @@ import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 import java.util.concurrent.Executor
 
-/**
- * Android 13 exposes LOHS radio events to the Nearby devices permission, but the method is
- * SystemApi. Use it only where available; never substitute the station's channel or use shell.
- * The observer follows the reservation and publishes no SSID/password/client information.
- */
 internal class LocalOnlyHotspotRadioInfo(private val wifi: WifiManager) : Closeable {
     data class Radio(val bssid: String?, val frequencyMHz: Int)
 
@@ -103,8 +98,6 @@ internal class LocalOnlyHotspotRadioInfo(private val wifi: WifiManager) : Closea
     }
 
     companion object {
-        // The head unit briefly reports the requested channel, then the driver moves it ~1s later.
-        // Do not send those transient channel details to the phone during its Wi-Fi handshake.
         fun settledRadio(radios: List<Radio>, bssid: String?, unchangedMillis: Long): Radio? =
             if (unchangedMillis >= 2_000) matchingRadio(radios, bssid) else null
 

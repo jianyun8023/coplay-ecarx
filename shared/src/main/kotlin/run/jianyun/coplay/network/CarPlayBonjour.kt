@@ -37,7 +37,6 @@ data class CarPlayBonjourEndpoint(
     val bluetoothId: String?,
 )
 
-/** Discovery evidence for this Bonjour instance, independent of diagnostic presentation. */
 data class CarPlayBonjourDiscoverySnapshot(val addedCount: Int, val resolvedCount: Int) {
     val sawPhone: Boolean get() = addedCount > 0 || resolvedCount > 0
 }
@@ -61,7 +60,6 @@ sealed interface CarPlayBonjourEvent {
     data class ProbeFailed(val stage: ProbeProgress.Stage, val attempt: Int, val error: IOException) : CarPlayBonjourEvent
 }
 
-/** Saved reports need discovery outcomes without phone names, addresses, or pairing identifiers. */
 fun CarPlayBonjourEvent.diagnosticSummary(): String = when (this) {
     is CarPlayBonjourEvent.Discovery -> "control discovery stage=$stage ipv4=$ipv4Count ipv6=$ipv6Count"
     is CarPlayBonjourEvent.Resolved ->
@@ -76,7 +74,6 @@ fun CarPlayBonjourEvent.diagnosticSummary(): String = when (this) {
         "control probe failed after=$stage attempt=$attempt failureClass=${error.javaClass.simpleName}"
 }
 
-/** Pure protocol values shared by the Android runtime and JVM tests. */
 object CarPlayBonjourProtocol {
     internal fun featuresTxt(features: Long): String = NativeAirPlayProtocol.bonjour(0, listOf(features)) as String
 
@@ -110,12 +107,6 @@ internal class BonjourProbeRetry {
     fun failed(closed: Boolean): Long = NativeAirPlayProtocol.probeRetry(token, 1, closed)
 }
 
-/**
- * Publishes the accessory AirPlay service and discovers the iPhone's CarPlay control service.
- *
- * The NSD callbacks only enqueue work. Resolution, probing, and [onEvent] all run on the worker
- * started by [start], so a blocking consumer callback never runs on the caller or main thread.
- */
 class CarPlayBonjour(
     context: Context,
     private val config: AirPlayConfig,
@@ -125,7 +116,6 @@ class CarPlayBonjour(
     private val onEvent: (CarPlayBonjourEvent) -> Unit = {},
     additionalAddresses: List<InetAddress> = emptyList(),
 ) : Closeable {
-    // Interface-bound mDNS does not need Android's NSD service, which may be absent on some head units.
     private val nsdManager: NsdManager by lazy {
         (context.applicationContext ?: context)
             .getSystemService(Context.NSD_SERVICE) as? NsdManager
@@ -149,7 +139,6 @@ class CarPlayBonjour(
     fun discoverySnapshot(): CarPlayBonjourDiscoverySnapshot =
         CarPlayBonjourDiscoverySnapshot(addedCount.get(), resolvedCount.get())
 
-    /** Includes zero counts so a silent discovery interval is visible in exported reports. */
     fun diagnosticSnapshot(): String =
         "bonjourAdded=${addedCount.get()} bonjourResolved=${resolvedCount.get()} " +
             "bonjourAddressMismatch=${addressMismatchCount.get()} connectProbes=${probeCount.get()} " +
@@ -185,8 +174,6 @@ class CarPlayBonjour(
         override fun serviceResolved(event: ServiceEvent) {
             if (closed) return
             val info = event.info
-            // Use the registry address, not deprecated getInterface(), which can return
-            // another address family of the same Android interface.
             val address = info.inetAddresses.firstOrNull {
                 (it is Inet4Address) == (event.dns.inetAddress is Inet4Address)
             }?.let(::applyLocalScope)
@@ -198,7 +185,6 @@ class CarPlayBonjour(
                 ))
                 return
             }
-            // A failed probe on one family must not suppress the other family's endpoint.
             if (!seenServices.add("${event.name}|${address is Inet4Address}")) return
             val endpoint = CarPlayBonjourEndpoint(
                 event.name, address.hostAddress ?: return, info.port,
@@ -251,12 +237,10 @@ class CarPlayBonjour(
         }
     }
 
-    /** Local recovery must not reuse discovery after its owner closed or its worker exited. */
     fun isRunning(): Boolean = synchronized(lifecycleLock) {
         started && !closed && worker?.isAlive == true && (!useInterfaceMdns || interfaceMdns.isNotEmpty())
     }
 
-    /** Starts publication and discovery. Calling this more than once is harmless. */
     fun start() {
         synchronized(lifecycleLock) {
             check(!closed) { "CarPlayBonjour is closed" }
@@ -268,10 +252,8 @@ class CarPlayBonjour(
                     requireNotNull(localAdvertisedAddress) {
                         "Interface mDNS requires a local advertised address"
                     }
-                    // A JmDNS instance joins only its address family's multicast group.
                     val hostName = "carplay-${config.deviceId.replace(":", "")}"
                     for (address in advertisedAddresses) {
-                        // Cache the local name to avoid reverse DNS while preserving the IPv6 scope.
                         val mdnsAddress = if (address is Inet6Address) {
                             Inet6Address.getByAddress(hostName, address.address, address.scopeId)
                         } else {

@@ -69,7 +69,6 @@ class CarPlayHostMenuGestureTest {
         assertTrue(ReflectionHelpers.getField(activity, "gestureSequenceActive"))
         assertEquals(View.GONE, originalMenu.visibility)
 
-        // The menu must only open once the fingers actually leave the screen (ACTION_UP).
         val upProps = Array(1) { MotionEvent.PointerProperties().apply { id = 0 } }
         val upCoords = Array(1) { MotionEvent.PointerCoords().apply { x = 100f; y = 400f } }
         val up = MotionEvent.obtain(0, 2, MotionEvent.ACTION_UP, 1, upProps, upCoords,

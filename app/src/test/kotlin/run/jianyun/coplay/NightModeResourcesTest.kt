@@ -38,7 +38,6 @@ class NightModeResourcesTest {
 
     @Test fun traditionalChineseHasNoPartialCustomOverride() {
         val c = context("zh-TW")
-        // Match the existing app's Chinese/English resource fallback, without custom locale rules.
         val baselineChinese = c.getString(R.string.resolution).any { it.code in 0x4e00..0x9fff }
         val customChinese = c.getString(R.string.ambient_delay_title).any { it.code in 0x4e00..0x9fff }
         assertEquals(baselineChinese, customChinese)

@@ -15,24 +15,15 @@ import java.io.Closeable
 import java.util.concurrent.atomic.AtomicBoolean
 import run.jianyun.coplay.telecom.PhoneAudioRoute
 
-/**
- * Captures one PCM microphone stream and sends it back to the phone as sealed CarPlay RTP.
- *
- * The recorder runs only while the matching audio stream is active, so callers start this after
- * the first downlink audio packet and close it on stream teardown.
- */
 internal class MicrophoneUplink(
     private val config: MicrophoneConfig,
     private val onDiagnostic: (String) -> Unit = {},
     private val speakerphoneCall: Boolean = false,
-    /** Current output owner; queried without sink locks so a recovered renderer can replace its ring. */
     private val echoReferenceSource: () -> EchoReference? = { null },
     private val nativeSenderFactory: (MicrophoneConfig, Long) -> NativeUplinkSender? = NativeUplinkSender::create,
     private val noAudioRestartMillis: Long = NO_AUDIO_RESTART_MILLIS,
     private val onCaptureState: () -> Unit = {},
-    /** Read for a report window that recorded no sound; see [silenceDetail]. */
     private val audioManager: AudioManager? = null,
-    /** Seed for an identical-key replacement sender so it resumes the ChaCha counter. */
     private val initialNonce: Long = 0L,
 ) : Closeable {
     private val running = AtomicBoolean(false)
@@ -73,8 +64,6 @@ internal class MicrophoneUplink(
                 carPhoneState = PhoneAudioRoute.carPlayCallsUseCarAudio(),
                 geelyHeadUnit = run.jianyun.coplay.network.GeelyHeadUnit.detected,
             )
-            // The Geely/Lynk head unit only opens the microphone for the voice-communication
-            // source; its voice-recognition source records silence, so Siri never hears.
             config.audioType == "speechrecognition" ->
                 if (run.jianyun.coplay.network.GeelyHeadUnit.detected) {
                     MediaRecorder.AudioSource.VOICE_COMMUNICATION
@@ -85,7 +74,6 @@ internal class MicrophoneUplink(
         }
         stats.selectedSource(source)
         val bufferSize = maxOf(minBuffer * 2, config.frameBytes * 4)
-        // Some head units throw on VOICE_RECOGNITION at build(); VOICE_COMMUNICATION works there.
         val nextRecorder = createRecorder(source, channelMask, bufferSize)
             ?: if (source == MediaRecorder.AudioSource.VOICE_RECOGNITION) {
                 stats.selectedSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
@@ -164,8 +152,6 @@ internal class MicrophoneUplink(
         return recorder
     }
 
-    // Called by the native worker at every completed frame, without the release monitor.
-    /** The running sender's ChaCha counter, snapshotted before an identical-key replacement. */
     internal fun currentNonce(): Long = nativeSender?.snapshotNonce() ?: 0L
 
     private fun captureRunning(): Boolean = running.get()
@@ -173,15 +159,11 @@ internal class MicrophoneUplink(
 
     private fun voiceEffects(sessionId: Int): List<AudioEffect> {
         if (PhoneAudioRoute.carPlayCallsUseCarAudio()) {
-            // In the car's phone audio state its own processing handles echo and noise, and was only measured
-            // with the platform effects off.
             Log.i(TAG, "microphone effects left to the car's phone audio state")
             return emptyList()
         }
         var aec: AudioEffect? = null
         if (softwareEcho) {
-            // VOICE_COMMUNICATION can enable AEC by default. Keep its controller alive and
-            // explicitly disable it while Speex runs, rather than stacking two cancellers.
             val platformAvailable = runCatching { AcousticEchoCanceler.isAvailable() }.getOrDefault(true)
             if (platformAvailable) {
                 aec = configuredEffect("AEC", false) { AcousticEchoCanceler.create(sessionId) }
@@ -198,8 +180,6 @@ internal class MicrophoneUplink(
             }
         }
         val ns = if (softwareEcho) {
-            // Noise suppression before the canceller distorts the echo it has to model; Speex
-            // denoises after cancelling instead. Keep the controller so a fallback can re-enable it.
             configuredEffect("NS", false) {
                 if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(sessionId) else null
             }
@@ -211,7 +191,6 @@ internal class MicrophoneUplink(
         return listOfNotNull(aec, ns)
     }
 
-    // Advertised effects may still fail to initialize on a vendor ROM. Keep recording without them.
     private fun enabledEffect(name: String, create: () -> AudioEffect?): AudioEffect? =
         configuredEffect(name, true, create)
 
@@ -266,9 +245,6 @@ internal class MicrophoneUplink(
                         Log.e(TAG, "microphone read failed code=$count")
                         stats.failure(MicrophoneFailureStage.READ, code = count)
                     }
-                    // The first read after a head unit enters call mode can fail with
-                    // ERROR_INVALID_OPERATION, and capture used to end there for the whole call
-                    // (#647). Restart recording a few times before giving up.
                     if (running.get() && count != AudioRecord.ERROR_DEAD_OBJECT &&
                         NativeAudioScheduler.captureRecovery(recovery, READ_ERROR, 0L, 0L) > 0 && restartRecording(recorder)
                     ) {
@@ -280,9 +256,6 @@ internal class MicrophoneUplink(
                 }
                 if (count == 0) {
                     stats.flush(routeType = routeInfo, silence = silence)
-                    // A recorder that starts with no input device routed returns 0 bytes at once, for
-                    // as long as it runs: a Leapmotor T03 (Android 7.1) did this for minutes of Siri and
-                    // call capture (#566). Restart it, and pause between empty reads instead of spinning.
                     val now = System.nanoTime()
                     val attempt = if (running.get()) NativeAudioScheduler.captureRecovery(recovery, NO_AUDIO, now, noAudioRestartMillis) else 0
                     if (attempt > 0) {
@@ -324,11 +297,6 @@ internal class MicrophoneUplink(
 
     private fun routeType(recorder: AudioRecord): Int? = runCatching { recorder.routedDevice?.type }.getOrNull()
 
-    /**
-     * The audio mode and the sources of the other recordings running now. A head unit that stays in
-     * communication mode after a call, or another app holding the microphone, can each leave this one silent.
-     * Other apps' recordings carry no package name for a normal app, only their source.
-     */
     private fun silenceDetail(manager: AudioManager, ownSession: Int): String {
         val others = manager.activeRecordingConfigurations
             .filter { it.clientAudioSessionId != ownSession }
@@ -337,10 +305,9 @@ internal class MicrophoneUplink(
             if (others.isEmpty()) "none" else others.take(MAX_LISTED_RECORDINGS).joinToString(",", "[", "]")
     }
 
-    /** Capture can continue with the same recorder if the optional native processor stops working. */
     private fun restorePlatformEchoCancellation() {
         softwareEcho = false
-        if (!running.get()) return // close/release already owns all recorder effects.
+        if (!running.get()) return
         effects.filterIsInstance<NoiseSuppressor>().forEach { ns ->
             runCatching { ns.setEnabled(true) }
                 .onFailure { Log.w(TAG, "microphone platform NS could not be restored", it) }
@@ -369,7 +336,6 @@ internal class MicrophoneUplink(
         try {
             recorder?.stop()
         } catch (_: Exception) {
-            // Best effort; release below is authoritative.
         }
         thread?.let { worker ->
             try {
@@ -397,7 +363,6 @@ internal class MicrophoneUplink(
         try {
             currentRecorder?.release()
         } catch (_: Exception) {
-            // Best effort.
         }
     }
 
@@ -417,23 +382,12 @@ internal class MicrophoneUplink(
     }
 }
 
-/**
- * The recorder source for a CarPlay call. While CoPlay holds the car's phone audio state the car's call
- * processing is on for every source, but VOICE_COMMUNICATION then clips (about a fifth of the samples on a
- * Han) and the plain microphone source is muted. VOICE_RECOGNITION, which is also what the stock CarPlay
- * service ends up with, gives a normal level with no clipping, and the car still suppresses the far end's
- * echo on it. Geely/Lynk head units record silence on VOICE_RECOGNITION, so they keep the old choice.
- */
 internal fun telephonyMicrophoneSource(speakerphoneCall: Boolean, carPhoneState: Boolean, geelyHeadUnit: Boolean): Int = when {
     carPhoneState && !geelyHeadUnit -> MediaRecorder.AudioSource.VOICE_RECOGNITION
     speakerphoneCall -> MediaRecorder.AudioSource.MIC
     else -> MediaRecorder.AudioSource.VOICE_COMMUNICATION
 }
 
-/**
- * When each captured microphone sample was heard, on System.nanoTime's clock. Uses the recorder's
- * timestamp when the platform has one, otherwise uses the core's calibrated 20 ms fallback latency.
- */
 internal class CaptureClock(private val sampleRate: Int) {
     init { require(sampleRate > 0) }
     private val timestamp = android.media.AudioTimestamp()
@@ -447,11 +401,9 @@ internal class CaptureClock(private val sampleRate: Int) {
         read(samples, now, stamped, timestamp.nanoTime, timestamp.framePosition)
     }
 
-    /** Platform reads stay outside the core; tests can replay the same timestamp facts. */
     internal fun read(samples: Int, nowNs: Long, stamped: Boolean, timestampNs: Long, framePosition: Long) =
         NativeEchoReference.captureRead(owner, sampleRate, samples, nowNs, stamped, timestampNs, framePosition)
 
-    /** The capture time of the end of the first [samplesIntoRead] samples of the latest read. */
     fun frameEndNs(samplesIntoRead: Int): Long =
         NativeEchoReference.captureEnd(owner, sampleRate, samplesIntoRead)
 }

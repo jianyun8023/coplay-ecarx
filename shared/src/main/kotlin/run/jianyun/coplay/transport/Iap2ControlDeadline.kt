@@ -2,13 +2,11 @@ package run.jianyun.coplay.transport
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** An unlimited drive still has a bounded authentication handshake and bounded I/O polls. */
 internal class Iap2ControlDeadline(
     timeoutMillis: Long,
     private val clockNanos: () -> Long = System::nanoTime,
 ) {
     init { NativeMedia.requireAvailable() }
-    // Immutable values, not native allocations. Only Rust interprets the token, including its shape.
     private var token = NativeControlDeadline.create(timeoutMillis, clockNanos())
 
     fun authenticated() {
@@ -16,7 +14,6 @@ internal class Iap2ControlDeadline(
     }
 
     fun remainingMillis(): Long {
-        // The supplied clock may reenter authenticated(); this query keeps its original mode.
         val snapshot = token
         val now = if (NativeControlDeadline.needsClock(snapshot)) clockNanos() else 0L
         return NativeControlDeadline.remainingMillis(snapshot, now)

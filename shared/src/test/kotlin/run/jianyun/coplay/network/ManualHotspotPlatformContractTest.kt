@@ -8,7 +8,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.lang.reflect.InvocationTargetException
 
-/** Invokes the production reflection adapter against a fake service, never a device or network. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class ManualHotspotPlatformContractTest {

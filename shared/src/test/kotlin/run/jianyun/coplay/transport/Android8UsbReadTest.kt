@@ -14,7 +14,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/** Android 8.0/8.1 queue(ByteBuffer) throws above 16 KiB before a false-return fallback can run. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26, 27], manifest = Config.NONE,
     shadows = [CompatibilityUsbConnectionShadow::class, CompatibilityUsbRequestShadow::class])

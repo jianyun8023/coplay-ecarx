@@ -168,7 +168,7 @@ class CarPlayAutoPlayDiagnosticTest {
             loop.idleFor(if (i == 0) 3 else 2, TimeUnit.SECONDS)
             verify(controller, never()).sendMediaButton(anyInt())
         }
-        loop.idleFor(1, TimeUnit.SECONDS) // 12 seconds: turn off before the sixth check.
+        loop.idleFor(1, TimeUnit.SECONDS)
         bluetooth.setEnabled(false)
         loop.idleFor(999, TimeUnit.MILLISECONDS)
         verify(controller, never()).sendMediaButton(anyInt())

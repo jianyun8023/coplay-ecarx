@@ -17,7 +17,6 @@ class VideoWorkerWaitTest {
     }
 
     @Test fun withoutACodecToDrainTheWorkerOnlyRunsDueChecks() {
-        // No codec yet, or an output thread drains it.
         assertEquals(VIDEO_IDLE_POLL_MS, videoWorkerWaitMillis(drainsOutput = false, lastQueuedNanos = now, nowNanos = now))
     }
 }

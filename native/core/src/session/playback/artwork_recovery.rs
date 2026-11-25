@@ -1,4 +1,3 @@
-//! Track identity and the one-attempt initial artwork recovery budget.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Metadata {
     pub(super) numbers: [Option<i64>; 3],
@@ -181,7 +180,6 @@ impl Recovery {
             _ => RecoveryEvent::Disallowed,
         })
     }
-    /// The platform acknowledges only after constructing the result successfully.
     pub fn acknowledge_events(&mut self) {
         self.events.clear();
     }

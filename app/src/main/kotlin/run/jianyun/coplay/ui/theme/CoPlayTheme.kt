@@ -7,10 +7,8 @@ import run.jianyun.coplay.AppAppearance
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.resolveAppNightNow
 
-/** Appearance uses the existing host lifecycle for persistence, night-mode updates and focus restoration. */
 internal object CoPlayTheme {
 
-    /** A self-contained component that can repaint itself for a new palette. */
     interface Aware {
         fun applyTheme(colors: CoPlayPalette)
     }

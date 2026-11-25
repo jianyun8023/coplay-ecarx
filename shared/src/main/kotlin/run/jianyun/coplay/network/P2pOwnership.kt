@@ -3,7 +3,6 @@ package run.jianyun.coplay.network
 import java.io.IOException
 import java.security.MessageDigest
 
-/** Reinstall-stable namespace; never treats a generic DIRECT-* name as ours. */
 internal object P2pOwnership {
     fun prefix(packageName: String, scopedId: String): String {
         val digest = MessageDigest.getInstance("SHA-256")

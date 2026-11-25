@@ -3,7 +3,6 @@ package run.jianyun.coplay.orchestration
 import java.util.Random
 import org.junit.Assert.assertEquals
 
-/** Independent model of the pre-migration Controller fields and their original update sites. */
 private class KotlinControllerDashboard(initialUrl: String?) {
     var accepted = initialUrl
     var shown = true

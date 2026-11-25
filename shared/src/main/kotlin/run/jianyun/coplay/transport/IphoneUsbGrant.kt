@@ -6,7 +6,6 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
 
-/** Grants only this app access to the attached Apple device whose permission UI is missing. */
 internal object IphoneUsbGrant {
     enum class Code { GRANTED, NO_DEVICE, UNSUPPORTED, DENIED, ERROR }
     fun supported(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk == 28

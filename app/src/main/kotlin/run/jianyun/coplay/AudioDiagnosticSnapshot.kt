@@ -3,7 +3,6 @@ package run.jianyun.coplay
 import android.content.Context
 import android.media.AudioManager
 
-/** Read-only OEM sound-stage evidence; device IDs and seat optimization are not per-track seat routes. */
 internal object AudioDiagnosticSnapshot {
     fun report(
         context: Context,

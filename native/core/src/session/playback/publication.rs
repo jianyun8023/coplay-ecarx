@@ -1,4 +1,3 @@
-//! Media Center acquisition and publication decisions, committed after platform success.
 use super::artwork_recovery::Metadata;
 
 #[derive(Default)]

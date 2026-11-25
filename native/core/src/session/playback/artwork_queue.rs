@@ -1,7 +1,5 @@
-//! Bounded artwork requests and content-addressed decoded-image retention.
 use ring::digest::{digest, SHA256};
 
-/// A content digest, independent of the platform's four-word JNI encoding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ContentHash([u8; 32]);
 impl ContentHash {
@@ -39,7 +37,6 @@ pub struct CachedArtwork {
     pub hash: ContentHash,
     pub image: i64,
 }
-/// Value copies for platform persistence; queue and cache mutation remain owned here.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArtworkQueueSnapshot {
     pub session: i64,
@@ -104,7 +101,6 @@ pub enum ArtworkEffect {
     },
     Current(bool),
 }
-/// Identifies platform image/request objects that must remain retained after an event.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArtworkRetention {
     pub pending_versions: Vec<i64>,

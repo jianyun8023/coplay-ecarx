@@ -69,15 +69,12 @@ class ManualHotspotReadinessTest {
     }
 
     @Test fun alreadyTetheredHotspotConfirmsInFewerSamples() {
-        // AP on and wlan0 already tethered with a usable address: one poll interval instead of two.
         val selected = await { snapshot(iface(), ap = setOf("wlan0")) }
         assertEquals("wlan0", selected.name)
         assertEquals(250L, now)
     }
 
     @Test fun hotspotStillComingUpKeepsFullStability() {
-        // The switch is on but the interface is not tethered at the first sample, so the full
-        // three-sample confirmation is kept even after the interface appears.
         val selected = await {
             if (now == 0L) snapshot(iface(), ap = emptySet()) else snapshot(iface(), ap = setOf("wlan0"))
         }
@@ -86,8 +83,6 @@ class ManualHotspotReadinessTest {
     }
 
     @Test fun interfaceChangeDuringConfirmedStartFallsBackToFullStability() {
-        // wlan0's ifindex can move between hotspot on/off cycles; a change during confirmation must
-        // restart the full check rather than confirm the first value.
         val selected = await {
             if (now == 0L) snapshot(iface(index = 13), ap = setOf("wlan0"))
             else snapshot(iface(index = 14), ap = setOf("wlan0"))
@@ -125,7 +120,6 @@ class ManualHotspotReadinessTest {
     }
 
     @Test fun vehicleRuntimeWlanDoesNotNeedToMatchStaleFirmwareRegexes() {
-        // 实车：SoftApManager 使用 wlan0，但固件 tetherableWifiRegexs 只有 softap0/wigig0。
         val ap = legacyHotspotInterfaces(listOf("wlan0"), listOf("softap0", "wigig0"))
         assertNull(ap)
         val selected = await {

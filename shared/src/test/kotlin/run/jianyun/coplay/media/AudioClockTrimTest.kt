@@ -16,7 +16,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
-/** The music renderer trims its track's playback rate from the queued level (#610). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, shadows = [AudioClockTrimTest.RateTrack::class])
 class AudioClockTrimTest {
@@ -50,7 +49,6 @@ class AudioClockTrimTest {
         native.progress.configure(57_600, 96_000, 4096)
         native.progress.playback(true)
         set("bytesPerSecond", 48_000 * 4)
-        // 300 ms of music is the target; createTrack sets this up for music only.
         set("clockTrim", MediaClockTrim(48_000, 14_400))
     }
 
@@ -65,7 +63,6 @@ class AudioClockTrimTest {
     private fun write(bytes: Int) = native.write(bytes)
 
     @Test fun aLowLevelSlowsTheTrackAndTheStatsShowTheRate() {
-        // 150 ms queued against a 300 ms target.
         write(28_800)
         assertEquals(listOf(47_280), RateTrack.rates)
         type.getDeclaredMethod("logStatsIfDue", Boolean::class.javaPrimitiveType).apply { isAccessible = true }
@@ -104,7 +101,6 @@ class AudioClockTrimTest {
         set("health", health)
         set("debugLogsEnabled", { false })
         set("mappedChannel", AudioChannel.NAVIGATION)
-        // The fixture enables native PCM; a legacy media route keeps its replacement on AudioTrack.
         set("mediaChannel", 3)
         set("inputDropped", 4)
         set("rebufferCount", 1)

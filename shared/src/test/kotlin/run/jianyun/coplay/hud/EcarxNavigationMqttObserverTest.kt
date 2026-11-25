@@ -106,7 +106,6 @@ class EcarxNavigationMqttObserverTest {
                     }
                     fun nextTurn(distance: String = "90 m") = send("ihu/info/navigation/turn-by-turn/next-turn",
                         """{"distance":"$distance","address":"Private Road","imageData":"Private Image"}""")
-                    // A changed control event is also a barrier: earlier packets have been processed.
                     fun ongoing(event: String) = send("ihu/events/navigation/ongoing", """{"naviEvent":"$event"}""")
 
                     repeat(1000) { nextTurn() }
@@ -118,8 +117,6 @@ class EcarxNavigationMqttObserverTest {
                     assertTrue(lines.isEmpty())
                     assertTrue(observer.diagnosticReport().contains("next-turn count=1000"))
 
-                    // The OEM alternates these two active-state events every second.
-                    // A different-topic report is a processing barrier for the assertions.
                     repeat(15) {
                         ongoing("firstFrameReady")
                         ongoing("ongoingNavi")

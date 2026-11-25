@@ -3,7 +3,6 @@ package run.jianyun.coplay.airplay
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The same packet as `uplink.rs`'s golden test, so the Kotlin and Rust sealers send one layout. */
 class MicrophonePacketizerGoldenTest {
     @Test
     fun aSealedPcmPacketMatchesTheGoldenBytes() {

@@ -6,12 +6,6 @@ import android.content.Context
 import android.view.Window
 import run.jianyun.coplay.CoPlayPalette
 
-/**
- * Owns the Home "vehicle basics" card: the background ECARX telemetry reader, the last snapshot, the
- * card binding, and the metric picker. Extracted from CoPlayActivity
- * (C2 refactor) so the Home page's vehicle concern has a single owner and change-detected refresh.
- * Host supplies only what it needs: palette, night flag, and dialog construction.
- */
 internal class HomeVehicleController(
     private val context: Context,
     private val palette: () -> CoPlayPalette,
@@ -54,7 +48,6 @@ internal class HomeVehicleController(
         }
     }
 
-    /** Rebind only when the telemetry snapshot actually changed. */
     fun refresh() {
         val target = card ?: return
         if (snapshot == lastBound) return
@@ -82,13 +75,11 @@ internal class HomeVehicleController(
         picker = null
     }
 
-    /** Test seam: inject a deterministic telemetry snapshot and rebind. */
     internal fun bindSnapshotForTest(next: HomeVehicleTelemetry.Snapshot) {
         snapshot = next
         lastBound = null
         refresh()
     }
 
-    /** Test seam: the currently shown picker dialog, if any. */
     internal fun pickerForTest(): AlertDialog? = picker
 }

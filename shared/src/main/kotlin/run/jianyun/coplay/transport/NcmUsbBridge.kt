@@ -12,13 +12,6 @@ import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Owns Android USB interface claims and the native NCM engine that forwards packets to the VPN.
- *
- * The caller opens the USB connection while the CarPlay configuration is already active; this
- * bridge claims only the NCM control/data interfaces and owns the connection thereafter. All
- * calls may block and must run away from the Android main thread.
- */
 class NcmUsbBridge internal constructor(
     private val connection: UsbDeviceConnection,
     private val outEndpoint: UsbEndpoint,
@@ -33,16 +26,12 @@ class NcmUsbBridge internal constructor(
     private val stateLock = Any()
     private var closed = false
 
-    /** [System.nanoTime] when the iPhone first took a frame on bulk OUT, or null while it still NAKs the pipe. */
     val linkOpenedAtNanos: Long?
         get() = synchronized(stateLock) {
             nativeEngine.takeIf { it != 0L }?.let { NativeMedia.ncmLinkOpened(it).takeIf { at -> at != 0L } }
         }
-    // The native data path ([startNative]) while it runs; it then owns every bulk transfer.
-    // Every native handle use, publication and retirement is serialized by stateLock.
     private var nativeEngine = 0L
     private var nativeStarting = false
-    // A full-speed link uses 64-byte packets; the short-packet pad follows the real packet size.
     private val usbPacketSize = inEndpoint.maxPacketSize.takeIf { it > 0 } ?: USB_PACKET_SIZE
     private val statusRunning = AtomicBoolean(statusEndpoint != null)
     private val statusThread = statusEndpoint?.let { endpoint ->
@@ -52,24 +41,19 @@ class NcmUsbBridge internal constructor(
         }
     }
 
-    /** Native frame counters for connection diagnostics. */
     fun trafficSummary(airPlayPort: Int?): String = synchronized(stateLock) {
         nativeEngine.takeIf { it != 0L }?.let { NativeMedia.ncmTraffic(it, airPlayPort ?: -1) } ?: "data path inactive"
     }
 
-    /** Whether the iPhone tried to connect to [port] at or after [sinceNanos]. */
     fun connectionAttemptSince(port: Int, sinceNanos: Long): Boolean = synchronized(stateLock) {
         nativeEngine.takeIf { it != 0L }?.let { NativeMedia.ncmAttemptSince(it, port, sinceNanos) }
             ?: false
     }
 
-    /** Starts native USB/TUN forwarding. A failed start leaves the caller responsible for cleanup. */
     fun startNative(tun: ParcelFileDescriptor, hostMac: ByteArray, onDiagnosticLine: (String) -> Unit, onError: (Throwable) -> Unit): Boolean {
         NativeMedia.requireAvailable()
         val callbackIn = nativeCallbacks("inbound", onDiagnosticLine, onError)
         val callbackOut = nativeCallbacks("outbound", onDiagnosticLine, onError)
-        // Keep managed owners throughout startup. There is no detached-FD/Pair allocation gap,
-        // and JNI only borrows these descriptors: native duplicates them for its own lifetime.
         var usb: ParcelFileDescriptor? = null
         var tunnel: ParcelFileDescriptor? = null
         var starting = false
@@ -78,7 +62,6 @@ class NcmUsbBridge internal constructor(
                 if (closed || nativeStarting || nativeEngine != 0L) return false
                 nativeStarting = true
                 starting = true
-                // Duplicate while close cannot retire the connection and recycle its FD.
                 usb = runCatching { ParcelFileDescriptor.fromFd(connection.fileDescriptor) }.getOrNull() ?: return false
                 tunnel = runCatching { tun.dup() }.getOrNull() ?: return false
             }
@@ -92,8 +75,6 @@ class NcmUsbBridge internal constructor(
             Log.i(IphoneCarPlayConfiguration.TAG, "ncm data path native in=${inEndpoint.address} out=${outEndpoint.address} packet=$usbPacketSize")
             return true
         } finally {
-            // Independent closes also cover argument evaluation/JNI entry failures and native
-            // exceptions. Native never owns these numbers, so no return-value ownership guess.
             try { usb?.close() } catch (_: Throwable) { }
             try { tunnel?.close() } catch (_: Throwable) { }
             if (starting) synchronized(stateLock) { nativeStarting = false }
@@ -133,7 +114,6 @@ class NcmUsbBridge internal constructor(
             try {
                 connection.releaseInterface(usbInterface)
             } catch (_: RuntimeException) {
-                // Best-effort release; the connection close below is authoritative.
             }
         }
         connection.close()
@@ -143,8 +123,6 @@ class NcmUsbBridge internal constructor(
         val buffer = ByteArray(endpoint.maxPacketSize.coerceAtLeast(64))
         var loggedFirst = false
         while (statusRunning.get()) {
-            // Short synchronous polls keep this thread out of JNI critical sections most of the time;
-            // notifications are rare, small interrupt packets that are only logged.
             val transferred = try {
                 connection.bulkTransfer(endpoint, buffer, buffer.size, STATUS_POLL_TIMEOUT_MILLIS)
             } catch (_: RuntimeException) {
@@ -178,10 +156,6 @@ class NcmUsbBridge internal constructor(
         private const val STATUS_POLL_TIMEOUT_MILLIS = 20
         private const val STATUS_POLL_INTERVAL_MILLIS = 500L
 
-        /**
-         * Retries a USB setup call that a vendor kernel can lose to its own cdc_ncm driver, which may
-         * rebind between Android's forced detach and the claim (#518). Returns the successful attempt.
-         */
         internal fun retryUsbSetup(
             attempts: Int = USB_SETUP_ATTEMPTS,
             pause: (Long) -> Unit = Thread::sleep,
@@ -194,7 +168,6 @@ class NcmUsbBridge internal constructor(
             return null
         }
 
-        /** Claims and activates the NCM control/data interfaces; owns the connection on success. */
         fun open(
             connection: UsbDeviceConnection,
             function: NcmFunctionDiscovery.NcmFunction,
@@ -206,8 +179,6 @@ class NcmUsbBridge internal constructor(
                     IphoneCarPlayConfiguration.TAG,
                     "ncm descriptor hostMac=${descriptorHostMac?.macString() ?: "unavailable"}",
                 )
-                // Apple's Ethernet function exposes control and data as alternate settings of the
-                // same interface id, so it must be claimed once and switched with setInterface.
                 val sameInterface = function.control.id == function.data.id
                 val first = if (sameInterface) function.data else function.control
                 val firstClaimed = retryUsbSetup { connection.claimInterface(first, true) }
@@ -266,7 +237,6 @@ class NcmUsbBridge internal constructor(
                     try {
                         connection.releaseInterface(usbInterface)
                     } catch (_: RuntimeException) {
-                        // The connection close below is authoritative.
                     }
                 }
                 connection.close()

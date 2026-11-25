@@ -8,14 +8,6 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * CarPlay timing-port clock sync.
- *
- * The accessory drives a two-way RTCP-style exchange with the phone: PT_REQUEST (210) carries our
- * transmit timestamp and PT_RESPONSE (211) echoes it while adding the phone's receive and
- * transmit stamps. The resulting offset and round-trip time steer a local monotonic clock onto
- * the phone's media-clock domain, which /feedback reports.
- */
 class NtpClock : Closeable {
     private val running = AtomicBoolean(false)
     private val socketLock = Any()
@@ -24,7 +16,6 @@ class NtpClock : Closeable {
     private var socket: DatagramSocket? = null
     private var receiver: Thread? = null
     private var sender: Thread? = null
-    // Written by the session thread, read by the receive thread.
     @Volatile private var peer: InetSocketAddress? = null
 
     private val timing = NtpTiming(System.nanoTime(), System.currentTimeMillis())
@@ -45,7 +36,6 @@ class NtpClock : Closeable {
         sender = Thread(::runSender, "airplay-ntp-tx").apply { isDaemon = true; start() }
     }
 
-    /** Now in the phone's synchronized clock domain, as an unsigned NTP64 value. */
     fun syncedNtp(): BigInteger = synchronized(clockLock) {
         timing.synced(System.nanoTime())
     }

@@ -26,7 +26,6 @@ enum class CarPlayDock(val edge: Int?) {
         fun save(context: Context, dock: CarPlayDock) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_DOCK, dock.name).apply()
 
-        /** A change between two fixed edges can move the dock live; to or from automatic needs a reconnect. */
         fun movesLive(from: CarPlayDock, to: CarPlayDock): Boolean = from.edge != null && to.edge != null
     }
 }

@@ -1,4 +1,3 @@
-//! Far-end PCM and calibrated speaker/capture clocks for the call echo canceller.
 use std::sync::{Arc, Mutex};
 
 const NOT_PLAYING: i64 = i64::MIN;
@@ -17,7 +16,6 @@ pub struct EchoReference {
 }
 
 impl EchoReference {
-    /// The host validates a positive sample rate and nonzero capacity before creating the ring.
     pub fn new(rate: i32, capacity: usize) -> Self {
         Self {
             rate: rate as i64,
@@ -33,8 +31,6 @@ impl EchoReference {
         }
     }
 
-    /// Append complete PCM16LE frames with a host-validated positive channel count.
-    /// `pending` is the queued playback frame count, or None while playback is stopped.
     pub fn append(&mut self, pcm: &[u8], channels: usize, pending: Option<i64>, now: i64) {
         for frame in pcm.chunks_exact(2 * channels) {
             let sum = frame.chunks_exact(2).fold(0i32, |sum, pair| {
@@ -121,7 +117,6 @@ impl EchoReference {
     }
 }
 
-/// Resumable capture timing, independent of native resource lifetimes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CaptureClock {
     pub total_samples: i64,

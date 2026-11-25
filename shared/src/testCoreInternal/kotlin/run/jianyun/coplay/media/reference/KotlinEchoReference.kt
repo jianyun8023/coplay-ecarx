@@ -3,13 +3,6 @@ package run.jianyun.coplay.media.reference
 import kotlin.math.abs
 import kotlin.math.sign
 
-/**
- * The far-end call audio as the car's speakers play it, for the microphone's echo canceller.
- *
- * The call renderer appends each PCM block after handing it to its AudioTrack, along with how much
- * audio is still queued ahead of the speaker. That anchors a speaker clock, so the microphone can ask
- * for the samples that were playing over the window it just captured.
- */
 internal class KotlinEchoReference(val sampleRate: Int, capacityMillis: Int = 2_000) {
     private val ring = ShortArray(sampleRate * capacityMillis / 1000)
     private var written = 0L
@@ -21,15 +14,10 @@ internal class KotlinEchoReference(val sampleRate: Int, capacityMillis: Int = 2_
     private var errorAt = 0
     private var errorCount = 0
 
-    /**
-     * [pcm] is 16-bit little-endian, interleaved over [channels]. [pendingFrames] is the audio still
-     * queued ahead of the speaker after this block, or null while the track is not playing.
-     */
     @Synchronized
     fun append(pcm: ByteArray, offset: Int, length: Int, channels: Int, pendingFrames: Long?, nowNs: Long) =
         appendFrames(length, channels, pendingFrames, nowNs) { at -> (pcm[offset + at + 1].toInt() shl 8) or (pcm[offset + at].toInt() and 0xff) }
 
-    /** As the array form, reading [length] bytes of [pcm] from [offset] without moving its position. */
     @Synchronized
     fun append(pcm: java.nio.ByteBuffer, offset: Int, length: Int, channels: Int, pendingFrames: Long?, nowNs: Long) =
         appendFrames(length, channels, pendingFrames, nowNs) { at -> (pcm.get(offset + at + 1).toInt() shl 8) or (pcm.get(offset + at).toInt() and 0xff) }
@@ -60,15 +48,6 @@ internal class KotlinEchoReference(val sampleRate: Int, capacityMillis: Int = 2_
         cursor = NOT_PLAYING
     }
 
-    /**
-     * Fills [out] with what the speaker played over the window ending at [endNs]; false when that was silence.
-     *
-     * The speaker clock estimate jitters by the playback head's update granularity (often 5-20 ms), and
-     * an adaptive echo filter cannot converge on a reference that jumps by that much. So consecutive reads
-     * continue contiguously from the previous window, and the estimate only steers that cursor: one snap
-     * once its error has averaged out, a one-sample slew when it slowly drifts apart, and a full resync
-     * when playback restarts or slips by more than [RESYNC_MILLIS].
-     */
     @Synchronized
     fun read(out: ShortArray, endNs: Long): Boolean {
         if (anchorSample == NOT_PLAYING) {

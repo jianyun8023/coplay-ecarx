@@ -20,7 +20,6 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class NativeMicrophoneCaptureDeviceTest : MicrophoneCaptureContract() {
-    /** Requires RECORD_AUDIO; captured bytes stay in this process and the loopback receiver. */
     @Test fun audioRecordFeedsNativePcmAndOpusAndCanRestart() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertEquals("Grant RECORD_AUDIO to the independent test package before this device smoke test",

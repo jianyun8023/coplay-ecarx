@@ -120,8 +120,6 @@ class CarPlayMediaFocusForwardingTest {
         val listener = start(controller, sink)
         listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
         clearInvocations(sink)
-        // Some Android car firmwares never send AUDIOFOCUS_GAIN after a Bluetooth call.
-        // The iPhone's *new* playing event is an appropriate point to retry focus.
         CarPlayMediaSession::class.java.getDeclaredMethod("onIphonePlaying",
             CarPlayController::class.java, Boolean::class.javaPrimitiveType).apply { isAccessible = true }
             .invoke(CarPlayMediaSession, controller, true)
@@ -142,7 +140,6 @@ class CarPlayMediaFocusForwardingTest {
             .invoke(CarPlayMediaSession, controller, true)
         shadowOf(Looper.getMainLooper()).idle()
         verify(sink, never()).onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
-        // A later platform gain still restores audio; a rejected retry must not fake one.
         listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
         verify(sink).onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
     }
@@ -153,10 +150,9 @@ class CarPlayMediaFocusForwardingTest {
         val listener = start(controller, sink)
         listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
         clearInvocations(sink)
-        CarPlayMediaSession.onMediaAudioChanged(true) // AudioTrack is still present during the call.
+        CarPlayMediaSession.onMediaAudioChanged(true)
         shadowOf(Looper.getMainLooper()).idle()
         verify(sink, never()).onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
-        // Android's own return notification remains sufficient without a new play event.
         listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
         verify(sink).onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
         clearInvocations(sink)
@@ -173,8 +169,6 @@ class CarPlayMediaFocusForwardingTest {
         val listener = start(controller, sink)
         listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
         clearInvocations(sink)
-        // Deliver a real loss ahead of the synthetic grant by processing it while the successful
-        // request dispatch is still pending on the main handler.
         CarPlayMediaSession::class.java.getDeclaredMethod("regainFocusLocked").apply { isAccessible = true }
             .let { method -> synchronized(CarPlayMediaSession) { method.invoke(CarPlayMediaSession) } }
         listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)

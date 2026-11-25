@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Settings
 
-/** Read-only package grants and effective access, shared by the inspection screen and report. */
 internal object PermissionDiagnosticSnapshot {
     enum class State { GRANTED, DENIED, UNAVAILABLE, UNKNOWN }
     data class Permission(val name: String, val state: State)

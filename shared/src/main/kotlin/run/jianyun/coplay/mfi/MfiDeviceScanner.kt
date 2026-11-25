@@ -3,13 +3,6 @@ package run.jianyun.coplay.mfi
 import run.jianyun.coplay.transport.I2cTransport
 import run.jianyun.coplay.transport.I2cTransportException
 
-/**
- * Finds the first responding MFi authentication coprocessor.
- *
- * LIVI probes `0x10`, then `0x11`, by selecting device-version register `0x00` with STOP and
- * issuing a separate pure read. It retries that candidate cycle for at most two seconds and
- * returns immediately on the first valid response. Call this blocking scanner off the main thread.
- */
 class MfiDeviceScanner(
     private val transport: I2cTransport,
     candidateAddresses: List<Int> = DEFAULT_CANDIDATE_ADDRESSES,
@@ -103,7 +96,6 @@ class MfiDeviceScanner(
     }
 
     companion object {
-        /** Documented MFi candidates in LIVI probe order. */
         val DEFAULT_CANDIDATE_ADDRESSES = listOf(0x10, 0x11)
 
         private const val MIN_ADDRESS_7_BIT = 0x00
@@ -112,7 +104,6 @@ class MfiDeviceScanner(
         private const val READ_BIT = 0x01
         private const val BYTE_MASK = 0xff
         private const val DEFAULT_PROBE_TIMEOUT_MILLIS = 2_000L
-        // A first NACK can merely wake a sleeping authentication coprocessor.
         private const val RETRY_DELAY_MICROS = 20_000L
         private const val MICROS_PER_MILLISECOND = 1_000L
         private const val NANOS_PER_MICROSECOND = 1_000L
@@ -120,14 +111,12 @@ class MfiDeviceScanner(
     }
 }
 
-/** Structured outcome of a first-match MFi device probe. */
 data class MfiDiscoveryResult(
     val chip: MfiDiscoveredChip?,
     val failures: List<MfiDiscoveryFailure>,
     val interrupted: Boolean = false,
 )
 
-/** The first candidate that returned a one-byte device version. */
 data class MfiDiscoveredChip(
     val address7Bit: Int,
     val writeAddress8Bit: Int,
@@ -135,13 +124,11 @@ data class MfiDiscoveredChip(
     val deviceVersion: Int,
 )
 
-/** The most recent failure retained for a probe candidate. */
 data class MfiDiscoveryFailure(
     val address7Bit: Int,
     val error: MfiDiscoveryError,
 )
 
-/** Failure categories retained for caller-side diagnostics without a logging dependency. */
 sealed class MfiDiscoveryError {
     data class InvalidCandidateAddress(val actual: Int) : MfiDiscoveryError()
 
@@ -149,7 +136,6 @@ sealed class MfiDiscoveryError {
 
     data class UnexpectedResponseLength(val expected: Int, val actual: Int) : MfiDiscoveryError()
 
-    /** CH341 returns all-zero/all-one bus data when no usable coprocessor answered. */
     data class InvalidDeviceVersion(val actual: Int) : MfiDiscoveryError()
 
 }

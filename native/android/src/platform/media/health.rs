@@ -180,7 +180,6 @@ mod tests {
             &[10, 0, 2, 0, 0, 0, 4, 1, 100, 0]
         )
         .is_some());
-        // Flush the old track's last three underruns before its replacement.
         assert!(step(
             &mut s,
             &mut previous,
@@ -191,7 +190,6 @@ mod tests {
         .is_none());
         assert!(step(&mut s, &mut previous, 5, 0, &[]).is_none());
         assert_eq!(previous, [0, 4, 1]);
-        // The new count already exceeds the old count, so a decrease cannot detect this reset.
         assert!(step(
             &mut s,
             &mut previous,

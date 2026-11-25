@@ -9,10 +9,6 @@ import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
 import org.robolectric.shadow.api.Shadow
 
-/**
- * SDK port/setup/teardown fake only. No RTP parser, crypto or queue lives here. Receiver acceptance
- * uses real Android FDs in NativeAudioRouteDeviceTest; this fake never counts as native reception.
- */
 @Implements(className = "run.jianyun.coplay.airplay.AudioStream", isInAndroidSdk = false)
 class ShadowAudioStream {
     @RealObject private lateinit var real: AudioStream

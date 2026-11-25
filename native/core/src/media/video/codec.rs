@@ -1,5 +1,3 @@
-//! Screen configuration layout and codec parameter-set parsing.
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Codec {
     Avc,
@@ -58,7 +56,6 @@ pub fn avc_parameter_sets(source: &[u8]) -> [Vec<u8>; 2] {
         return [Vec::new(), Vec::new()];
     }
     let sps = parameter_sets(source, 6, (source[5] & 31) as usize);
-    // Preserve the SDK adapter's partial-record behavior: only complete SPS entries advance this cursor.
     let cursor = 6 + sps.iter().map(|s| s.len() + 2).sum::<usize>();
     if cursor >= source.len() {
         return [Vec::new(), Vec::new()];

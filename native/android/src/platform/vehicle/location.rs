@@ -1,4 +1,3 @@
-//! Java formatting inputs and NMEA result strings. Numeric and sentence policy stays in the owner.
 use carplay_core::vehicle::location::{frame, prepare, FormattedLocation, LocationFix};
 use jni_sys::{jclass, jdouble, jdoubleArray, jint, jobjectArray, jstring, JNIEnv};
 use std::ptr::null_mut;
@@ -88,7 +87,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNmeaLocati
         if (f.ExceptionCheck.unwrap())(env) != 0 {
             return null_mut();
         }
-        // This boundary accepts only strings produced by Locale.US Formatter in its facade.
         parts.push(String::from_utf16_lossy(&chars));
     }
     let sentence = frame(FormattedLocation {

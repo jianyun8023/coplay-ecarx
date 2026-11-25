@@ -3,7 +3,6 @@ package run.jianyun.coplay.ui.components
 import androidx.annotation.DrawableRes
 import run.jianyun.coplay.R
 
-/** Apple's RouteGuidanceManeuverType, grouped as CoPlay's cluster outputs group it. */
 @DrawableRes
 internal fun maneuverIcon(type: Int, drivingSide: Int): Int = when (type) {
     1, 20 -> R.drawable.ic_maneuver_left

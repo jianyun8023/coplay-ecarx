@@ -17,10 +17,8 @@ class MusicPauseTest {
             policy.onDriverDoor(true)
             policy.onDriverDoor(false)
         }
-        // 13 → 11 is still running; 11 → 2 is the engine stopping.
         assertEquals(5, pauses)
         assertEquals("Music pause trigger=door sent=true", logs.first())
-        // A repeated open reading is not a new opening.
         policy.onDriverDoor(true)
         policy.onDriverDoor(true)
         assertEquals(6, pauses)
@@ -35,7 +33,6 @@ class MusicPauseTest {
         policy.onUsageMode(13)
         policy.onUsageMode(1)
         assertEquals(listOf("Music pause trigger=engine_off sent=true"), logs)
-        // Convenience and back, or the first reading of a start, is not the engine stopping.
         policy.onUsageMode(2)
         policy.onUsageMode(1)
         assertEquals(1, pauses)

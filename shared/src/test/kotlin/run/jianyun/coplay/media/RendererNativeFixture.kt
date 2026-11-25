@@ -5,7 +5,6 @@ import run.jianyun.coplay.airplay.AudioFormat
 import java.io.Closeable
 import java.nio.ByteBuffer
 
-/** Runs renderer-worker entry points synchronously, with the real Rust PCM/schedule/queue owners. */
 internal class RendererNativeFixture(private val renderer: Any) : Closeable {
     private val type = renderer.javaClass
     val progress = type.getDeclaredMethod("getBufferProgress").apply { isAccessible = true }
@@ -41,12 +40,10 @@ internal class RendererNativeFixture(private val renderer: Any) : Closeable {
     }
 
     fun fill() {
-        // Same RTP timestamp: test bounded capacity without triggering stale-media recovery.
         repeat(192 - queue.size) { check(queue.push(HeapPacket(ByteArray(112)), 0, System.nanoTime()) and 1 != 0) }
     }
 
     override fun close() {
-        // These fixtures never launch the worker; run its actual finally cleanup synchronously.
         (renderer as Closeable).close()
         type.getDeclaredMethod("release").apply { isAccessible = true }.invoke(renderer)
     }

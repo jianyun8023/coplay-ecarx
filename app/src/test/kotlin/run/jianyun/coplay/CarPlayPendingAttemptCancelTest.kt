@@ -37,13 +37,6 @@ import org.robolectric.annotation.LooperMode
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/**
- * Leaving the connection screen before CarPlay ever drew a frame.
- *
- * The handshake used to keep running owned by no visible screen, so the next attempt — often after
- * choosing a different iPhone — adopted that same dead handshake and appeared stuck at the stage it
- * had reached, however many times the driver retried.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -133,7 +126,7 @@ class CarPlayPendingAttemptCancelTest {
         val controller = storePendingSession(host) { completion -> stops++; completion() }
         ReflectionHelpers.setField(host, "controller", controller)
         leave(host, "home", true)
-        assertEquals(1, stops) // A real controller whose StartSession has not been sent.
+        assertEquals(1, stops)
 
         `when`(controller.startSessionDispatched()).thenReturn(true)
         leave(host, "home", true)
@@ -145,7 +138,7 @@ class CarPlayPendingAttemptCancelTest {
         verify(controller, never()).startSessionDispatched()
         assertEquals(2, stops)
         report(host, CarPlayStatus.Failed("kept remains"))
-        assertEquals(3, stops) // The earlier cancel did not clear the kept marker.
+        assertEquals(3, stops)
         assertFalse(ReflectionHelpers.getField(host, "reconnectScheduled"))
     }
 

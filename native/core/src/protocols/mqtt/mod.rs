@@ -1,4 +1,3 @@
-//! The existing DIM MQTT wire contract. Socket ownership and cancellation stay with the host.
 pub mod observer;
 pub mod projection;
 
@@ -110,7 +109,6 @@ pub fn escape(value: &[u16]) -> Vec<u16> {
     out
 }
 
-// Preserve the old reader's three-byte remaining-length limit and caller-provided body limit.
 pub fn length_digit(
     length: &mut usize,
     multiplier: &mut usize,

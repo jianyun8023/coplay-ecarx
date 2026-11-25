@@ -76,7 +76,6 @@ class VideoDecoderSelectionTest {
     }
 }
 
-/** On API 28, a busy hardware decoder must not quietly become Android's software decoder. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, shadows = [VideoHardwareDecoderTest.BusyCodec::class])
 class VideoHardwareDecoderTest {
@@ -143,13 +142,10 @@ class VideoHardwareDecoderTest {
         assertTrue(reports.any { "software decoder fallback decoder=$SOFTWARE hardware=$HARDWARE" in it })
 
         assertTrue("Hardware availability was not reported", hardwareAvailable.await(5, TimeUnit.SECONDS))
-        // The probe reports availability before releasing the software codec. Wait for that worker to finish.
         barrier()
         assertTrue("Hardware was configured before the IDR", reports.none { it.startsWith(hardwareReport) })
         sink!!.onVideoFrame(110, idr, 1L, System.nanoTime())
-        // The pipe posts the rebuild asynchronously, so a decoder-worker barrier can overtake it.
         assertTrue("Hardware was not configured after the IDR", hardwareConfigured.await(5, TimeUnit.SECONDS))
-        // Four refusals, one software fallback, one hardware probe, then the actual hardware rebuild.
         assertEquals(List(4) { HARDWARE } + listOf(SOFTWARE, HARDWARE, HARDWARE), BusyCodec.created)
         assertEquals(1, reports.count { it.startsWith(hardwareReport) })
     }

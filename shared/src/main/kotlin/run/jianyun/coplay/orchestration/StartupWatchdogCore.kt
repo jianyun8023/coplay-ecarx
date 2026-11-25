@@ -2,7 +2,6 @@ package run.jianyun.coplay.orchestration
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** Serializes the opaque Rust value only; no platform callback runs under this monitor. */
 internal class StartupWatchdogCore(kind: Int, now: Long = 0, timeout: Long = 0) {
     private val state = run {
         requireNative()

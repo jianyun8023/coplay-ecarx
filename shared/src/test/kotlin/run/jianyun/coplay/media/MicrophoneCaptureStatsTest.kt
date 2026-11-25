@@ -69,7 +69,6 @@ class MicrophoneCaptureStatsTest {
     }
 
     @Test fun reportsTheLoudestSampleSoSilentCaptureStandsOut() {
-        // #647: a silent microphone and a discarded uplink looked the same in a report.
         var now = 0L
         val reports = mutableListOf<String>()
         val stats = MicrophoneCaptureStats(config, reports::add) { now }
@@ -77,7 +76,6 @@ class MicrophoneCaptureStatsTest {
         now = 5_000_000_000
         stats.flush()
         assertTrue(reports.last().contains("peakDbfs=silent"))
-        // -16384 little-endian is half of full scale: -6 dBFS.
         stats.level(byteArrayOf(0, 0, 0x00, 0xc0.toByte(), 0x10, 0x00))
         stats.flush(ended = true)
         assertTrue(reports.last().contains("peakDbfs=-6 rmsDbfs=-11 zeroSamplePct=33 clippedSamples=0 ended=true"))
@@ -165,7 +163,7 @@ class MicrophoneCaptureStatsTest {
         val stats = MicrophoneCaptureStats(config, reports::add) { 0 }
         stats.flush(ended = true)
         assertTrue(reports.last().contains("rmsDbfs=unknown zeroSamplePct=unknown clippedSamples=0"))
-        stats.level(byteArrayOf(0, 0, 0, 0, 1)) // Ignore incomplete PCM16 sample.
+        stats.level(byteArrayOf(0, 0, 0, 0, 1))
         stats.flush(ended = true)
         assertTrue(reports.last().contains("rmsDbfs=silent zeroSamplePct=100 clippedSamples=0"))
         val pcm = byteArrayOf(0, 0x80.toByte(), 0xff.toByte(), 0x7f)

@@ -5,7 +5,6 @@ import run.jianyun.coplay.storage.PreferenceFiles
 import android.content.Context
 import android.os.SystemClock
 
-/** Settings actions also need evidence before any CarPlay session has created a session log. */
 internal object SettingsActionDiagnostics {
     private const val PREFS = PreferenceFiles.DIAGNOSTICS
     private const val LIMIT = 64

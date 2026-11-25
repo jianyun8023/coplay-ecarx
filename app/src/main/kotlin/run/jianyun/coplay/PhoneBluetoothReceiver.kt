@@ -14,13 +14,10 @@ import android.util.Log
 import run.jianyun.coplay.ConnectionDiagnostics.Event
 import run.jianyun.coplay.ConnectionDiagnostics.Source
 
-/** Optional wake-up path for the iPhone the user selected in connection setup. */
 class PhoneBluetoothReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != BluetoothDevice.ACTION_ACL_CONNECTED) return
         if (!CoPlayPreferences.connectOnPhoneBluetooth(context)) { trace(context, Event.OPT_OUT); return }
-        // The boot receiver opens the CarPlay screen before its controller exists; the home screen
-        // opened over it would only bounce back to it.
         if (CarPlayBackgroundSession.hasSession() || CarPlayScreen.current() != null) {
             trace(context, Event.OWNER_PRESENT); return
         }
@@ -40,8 +37,6 @@ class PhoneBluetoothReceiver : BroadcastReceiver() {
             ?: run { trace(context, Event.ADDRESS_UNAVAILABLE); return }
         if (!address.equals(selected, ignoreCase = true)) { trace(context, Event.OTHER_DEVICE); return }
 
-        // The car can send several ACL events during one wake-up. Commit before launching so
-        // another receiver instance cannot open a second connection from the same event burst.
         val prefs = context.getSharedPreferences(PreferenceFiles.RUNTIME, Context.MODE_PRIVATE)
         val now = SystemClock.elapsedRealtime()
         val previous = prefs.getLong("last_launch_elapsed", 0)
@@ -73,12 +68,10 @@ class PhoneBluetoothReceiver : BroadcastReceiver() {
     companion object {
         const val EXTRA_AUTO_CONNECT = "run.jianyun.coplay.AUTO_CONNECT_SELECTED_PHONE"
 
-        /** CoPlayActivity is exported. Only this process knows the token, so only its own launch can connect. */
         internal val launchToken: String = java.util.UUID.randomUUID().toString()
     }
 }
 
-/** Only a timestamp and fixed outcome; the Bluetooth address and broadcast extras stay out of reports. */
 internal object PhoneWakeDiagnostics {
     private const val PREFS = PreferenceFiles.DIAGNOSTICS
 

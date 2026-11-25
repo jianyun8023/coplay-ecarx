@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32], manifest = Config.NONE,
     shadows = [WifiP2pGroupManagerTest.P2pRadio::class, WifiP2pGroupManagerTest.P2pChannel::class])
-@Suppress("DEPRECATION") // Configure the Wi-Fi state read by the manager's legacy compatibility path.
+@Suppress("DEPRECATION")
 class WifiP2pGroupManagerTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val radio get() = shadowOf(context.getSystemService(WifiP2pManager::class.java)) as P2pRadio
@@ -40,7 +40,6 @@ class WifiP2pGroupManagerTest {
         shadowOf(context).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         val wifi = context.getSystemService(WifiManager::class.java)
         wifi.isWifiEnabled = true
-        // A station on 5180 MHz implies a 5 GHz radio; Robolectric reports none by default.
         shadowOf(wifi).setIs5GHzBandSupported(true)
         shadowOf(wifi.connectionInfo).setFrequency(5180)
         shadowOf(wifi.connectionInfo).setSupplicantState(SupplicantState.COMPLETED)
@@ -322,8 +321,6 @@ class WifiP2pGroupManagerTest {
         assertEquals(0, radio.removals)
     }
 
-    // CoPlay's process ended during a session and left its group. A Galaxy Note20 (Android 13)
-    // answered group info only about 0.6 s after removing it, past the 0.5 s poll.
     @Test fun aRetainedOwnGroupIsReclaimedWhenTheAnswerComesAfterItsRemoval() {
         retainOwnGroup()
         radio.groupInfoAfterRemovalMillis = 700
@@ -373,7 +370,6 @@ class WifiP2pGroupManagerTest {
     @Test fun staleCloseCannotRemoveANewerCoPlaySession() {
         val old = WifiP2pGroupManager(context)
         val previous = background { old.start(5000) }
-        // The framework has lost the old group; a new controller acquires a fresh one.
         radio.group = null
         val current = WifiP2pGroupManager(context)
         val next = background { current.start(5000) }
@@ -436,7 +432,6 @@ class WifiP2pGroupManagerTest {
         finally { executor.shutdownNow() }
     }
 
-    // Robolectric's manager creates a channel without the framework's AsyncChannel transport.
     @Implements(WifiP2pManager.Channel::class)
     class P2pChannel {
         @Implementation protected fun close() {}
@@ -459,7 +454,6 @@ class WifiP2pGroupManagerTest {
             listener.onP2pStateAvailable(WifiP2pManager.WIFI_P2P_STATE_ENABLED)
         }
 
-        /** After a removal, group info is answered this late, or never when null; 0 answers at once. */
         var groupInfoAfterRemovalMillis: Long? = 0
         private var removedAtNanos = 0L
 

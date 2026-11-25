@@ -5,7 +5,6 @@ use num_bigint::BigUint;
 use ring::digest::{Context, SHA512};
 use std::sync::LazyLock;
 
-// RFC 5054 Appendix A selects the 3072-bit modulus from RFC 3526 §4, with g = 5.
 const GROUP_HEX: &str = concat!(
     "FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD1",
     "29024E088A67CC74020BBEA63B139B22514A08798E3404DD",

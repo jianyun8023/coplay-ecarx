@@ -56,7 +56,7 @@ class AndroidMediaSinkDetachTest {
             val first = checkNotNull(decoders[111])
             sink.setVideoDiagnosticHandler(111) { messages += it }
             report(first, "first frame rendered")
-            assertTrue(messages.contains("first frame rendered")) // A live decoder may be reused.
+            assertTrue(messages.contains("first frame rendered"))
             messages.clear()
             sink.onScreenStreamActive(111, false)
             sink.setVideoDiagnosticHandler(111) { messages += it }
@@ -84,7 +84,7 @@ class AndroidMediaSinkDetachTest {
         val surface = Surface(SurfaceTexture(0))
         val sink = AndroidMediaSink(surface = surface)
         sink.onVideoFrame(110, predicted)
-        sink.onScreenStreamActive(110, false) // closes that stream's decoder worker
+        sink.onScreenStreamActive(110, false)
         assertTrue(sink.beginSurfaceDetach(surface).await())
         sink.close()
         assertTrue(sink.beginSurfaceDetach(surface).await())

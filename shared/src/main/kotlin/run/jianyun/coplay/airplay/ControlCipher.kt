@@ -30,7 +30,6 @@ class ControlCipher(readKey: ByteArray, writeKey: ByteArray) : Closeable {
         handle = 0L
     }
 
-    // Callers hold this instance's monitor until their native operation returns.
     private fun openHandle(): Long {
         check(handle != 0L) { "ControlCipher is closed" }
         return handle

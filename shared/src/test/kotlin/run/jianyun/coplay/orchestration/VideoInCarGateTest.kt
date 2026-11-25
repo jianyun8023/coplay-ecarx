@@ -17,11 +17,11 @@ class VideoInCarGateTest {
         val changes = mutableListOf<Boolean>()
         val gate = VideoInCarGate({ null }, onChanged = { changes += it })
 
-        gate.update(null) // no ADB: stays off
+        gate.update(null)
         gate.update(false)
         gate.update(true)
         gate.update(true)
-        gate.update(null) // unreadable while parked: off again
+        gate.update(null)
         gate.update(false)
 
         assertEquals(listOf(true, false), changes)

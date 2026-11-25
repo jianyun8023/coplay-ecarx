@@ -1,6 +1,5 @@
 package run.jianyun.coplay
 
-/** What the Settings overview tells the driver about the next connection, most urgent first. */
 internal enum class SettingsReadiness {
     SETUP_ERROR, CONNECTED, CONNECTING, CHOOSE_IPHONE, HOTSPOT_SETUP, READY_WIRELESS, READY_USB;
 

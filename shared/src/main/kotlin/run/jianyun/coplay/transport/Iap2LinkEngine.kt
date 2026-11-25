@@ -2,7 +2,6 @@ package run.jianyun.coplay.transport
 
 import run.jianyun.coplay.airplay.NativeMedia
 
-/** Rust owns framing, negotiation, sequence/window state, queues and timers; the caller owns I/O. */
 class Iap2LinkEngine(config: Iap2LinkConfig = Iap2LinkConfig()) : AutoCloseable {
     enum class State { IDLE, DETECTING, NEGOTIATING, NORMAL, DEAD }
 
@@ -135,7 +134,6 @@ internal object NativeIap2Link {
     @JvmStatic external fun decodeSynchronization(bytes: ByteArray): IntArray?
 }
 
-/** Configuration advertised by the local link endpoint. */
 data class Iap2LinkConfig(
     val maxOutgoing: Int = 30,
     val maxOutgoingDelta: Int = 0,

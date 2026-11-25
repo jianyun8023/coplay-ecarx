@@ -4,7 +4,6 @@ package run.jianyun.coplay.hud
 
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 
-/** Original OEM table, compiled only into tests. */
 internal object KotlinLaneIcon {
     fun forLane(lane: LaneGuidanceLane): Int? {
         if (lane.status !in 0..2) return null
@@ -21,7 +20,6 @@ internal object KotlinLaneIcon {
             setOf(-90, 90) -> 6
             setOf(-90, 0, 90) -> 7
             setOf(-180, -90) -> 11
-            // This OEM family has its own recommended ID (56), outside the usual +15 range.
             setOf(-180, -90, 0) -> return when (highlight) {
                 0 -> 71
                 -90 -> 72
@@ -30,7 +28,6 @@ internal object KotlinLaneIcon {
             }
             else -> return null
         }
-        // The two-tone OEM icons retain the other paths while lighting only the selected one.
         if (directions.size > 1 && highlight != null) return when (base) {
             2 -> if (highlight == 0) 30 else 31
             4 -> if (highlight == 0) 32 else 33
@@ -46,4 +43,3 @@ internal object KotlinLaneIcon {
         return base + if (highlight != null || lane.recommended) 15 else 0
     }
 }
-

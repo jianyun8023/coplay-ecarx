@@ -47,7 +47,6 @@ class AppDialogsTest {
         assertDialogColors(lightOwner.appDialogContext(), CoPlayPalette.LIGHT)
     }
 
-    /** Android 9 and older drop a literal colour here, and dialogs showed through (#640, #617). */
     @Test fun windowBackgroundsAreResourcesThatAndroid9CanLoad() {
         for (theme in listOf(
             R.style.Theme_CoPlay, R.style.Theme_CoPlay_Light,
@@ -56,7 +55,6 @@ class AppDialogsTest {
             val attributes = android.view.ContextThemeWrapper(context, theme).theme
                 .obtainStyledAttributes(intArrayOf(android.R.attr.windowBackground))
             try {
-                // PhoneWindow.generateLayout() on API 28 uses exactly this lookup.
                 assertNotEquals("theme $theme", 0, attributes.getResourceId(0, 0))
             } finally {
                 attributes.recycle()

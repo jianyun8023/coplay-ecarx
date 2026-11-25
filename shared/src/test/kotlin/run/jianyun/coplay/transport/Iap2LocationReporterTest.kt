@@ -13,7 +13,6 @@ class Iap2LocationReporterTest {
     private val progress = mutableListOf<String>()
     private var nowMillis = 0L
 
-    // What the iPhone requested in the car: GGA, RMC, PASCD and their intervals.
     private val start = Iap2Messages.buildRaw(Iap2LocationMessages.START_LOCATION_INFORMATION) {
         u16(0, 0)
         void(1)
@@ -49,7 +48,7 @@ class Iap2LocationReporterTest {
     fun aSeparateLinkDoesNotInheritAnotherLinksRequest() {
         val bluetoothProvider = FakeProvider()
         link(bluetoothProvider).handle(start) { }
-        bluetoothProvider.stop() // Bluetooth closed without 0xFFFC.
+        bluetoothProvider.stop()
 
         val wifiProvider = FakeProvider()
         val wifi = link(wifiProvider)
@@ -75,7 +74,6 @@ class Iap2LocationReporterTest {
 
     @Test
     fun aBurstOfIncomingMessagesStillSendsOneFixASecond() {
-        // The loop ticks after every incoming message; at session start the iPhone sends dozens at once.
         val link = link()
         link.handle(start) { sent += it }
         repeat(12) { link.tick { sent += it } }

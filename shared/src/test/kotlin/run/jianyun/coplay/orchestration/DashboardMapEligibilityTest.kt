@@ -12,9 +12,9 @@ class DashboardMapEligibilityTest {
 
     @Test fun requiresPhysicalOutputAndUnpausedStream() {
         assertTrue(eligible())
-        assertFalse(eligible(physical = false)) // Virtual centre map alone never owns wheel volume.
+        assertFalse(eligible(physical = false))
         assertFalse(eligible(stream = 0))
-        assertFalse(eligible(shown = false)) // stopUI retains a negotiated cluster stream.
+        assertFalse(eligible(shown = false))
         assertFalse(eligible(closed = true))
     }
 

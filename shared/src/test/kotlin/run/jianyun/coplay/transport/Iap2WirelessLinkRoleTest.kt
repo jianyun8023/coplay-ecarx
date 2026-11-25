@@ -38,7 +38,7 @@ class Iap2WirelessLinkRoleTest {
         assertFalse(Iap2LocationMessages.START_LOCATION_INFORMATION in received)
         assertFalse(Iap2VehicleStatus.VEHICLE_STATUS_UPDATE in sent)
         assertFalse(Iap2VehicleStatus.START_VEHICLE_STATUS_UPDATES in received)
-        assertTrue(0x5703 in sent) // Wi-Fi bootstrap remains advertised.
+        assertTrue(0x5703 in sent)
     }
 
     @Test

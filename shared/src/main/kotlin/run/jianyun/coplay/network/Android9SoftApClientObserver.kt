@@ -10,17 +10,6 @@ import java.lang.reflect.Proxy
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-/**
- * Read-only tethered Soft AP client count and state for Android 9 (API 28).
- *
- * The hidden callback may be unavailable on vendor builds even with NETWORK_SETTINGS. The observer
- * never changes hotspot state or credentials; it only tells its owner, through [onApLost], that
- * the AP it attached to went down. A missing
- * callback is UNKNOWN, never zero. Counts include all stations on the system AP, not necessarily
- * the CarPlay iPhone (and may include a companion SSID).
- *
- * Registration and unregistration are dispatched away from startup/teardown and media threads.
- */
 internal class Android9SoftApClientObserver(
     private val registrar: Registrar,
     private val nowNs: () -> Long = System::nanoTime,
@@ -28,7 +17,6 @@ internal class Android9SoftApClientObserver(
         Thread(action, "coplay-softap-client-observer").apply { isDaemon = true; start() }
     },
     private val log: (String) -> Unit = {},
-    /** The AP went from enabled to disabling, disabled or failed while observed; called once. */
     private val onApLost: () -> Unit = {},
 ) : Closeable {
     fun interface Registrar {
@@ -66,7 +54,6 @@ internal class Android9SoftApClientObserver(
                             true
                         }
                     }
-                    // Registration may have completed after close(); do not leak the callback.
                     if (!retained) safelyClose(handle) else report("observation=registered")
                 } catch (error: Exception) {
                     markUnavailable(error)
@@ -83,7 +70,6 @@ internal class Android9SoftApClientObserver(
         if (closed.get() || count < 0) return
         val previous = sample.getAndUpdate { it.copy(clients = count, clientsAtNs = nowNs()) }
         if (!closed.get() && previous.clients != count) {
-            // Record short-lived transitions even if the 10 s startup snapshot misses them.
             report("associatedClients=$count")
         }
     }
@@ -92,7 +78,6 @@ internal class Android9SoftApClientObserver(
         if (closed.get()) return
         val previous = sample.getAndUpdate { it.copy(apState = state) }.apState
         if (previous == state) return
-        // Logged with its time: something else stopping the AP shows up here first.
         report("state=${stateLabel(state)} previous=${stateLabel(previous)}")
         if (previous == AP_ENABLED && state in AP_DOWN && lostReported.compareAndSet(false, true)) {
             runCatching { onApLost() }
@@ -133,7 +118,6 @@ internal class Android9SoftApClientObserver(
             registration.also { registration = null }
         }
         if (handle != null) {
-            // Never hold the controller's wireless resource lock over a vendor Wi-Fi Binder call.
             try {
                 dispatch { safelyClose(handle) }
             } catch (_: Exception) {
@@ -159,11 +143,6 @@ internal class Android9SoftApClientObserver(
         private const val AP_ENABLED = 13
         private val AP_DOWN = setOf(10, 11, 14)
 
-        /**
-         * Android 9 AOSP: WifiManager.registerSoftApCallback(SoftApCallback, Handler).
-         * Android 10+ uses a different signature; callers must explicitly guard API 28.
-         * A vendor-hidden API failure is only an unavailable diagnostic, not startup failure.
-         */
         @SuppressLint("PrivateApi")
         fun forWifiManager(
             wifi: WifiManager,

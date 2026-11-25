@@ -11,7 +11,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Real JNI/UDP contracts for the capture platform boundary. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class MicrophonePlatformBoundaryTest {
@@ -25,7 +24,6 @@ class MicrophonePlatformBoundaryTest {
             val failure = IllegalStateException("capture callback failed")
             val observedNonces = mutableListOf<Long>()
             val host = Host {
-                // Reenter the same native owner before each frame; the preceding send is complete.
                 observedNonces.add(NativeMicrophone.uplinkNonce(handle))
                 if (observedNonces.size == 2) throw failure
                 true

@@ -51,8 +51,6 @@ Java_run_jianyun_coplay_transport_LinuxI2cNative_transaction(
     jbyteArray result = (*env)->NewByteArray(env, read_length);
     if (result == NULL) return NULL;
 
-    // The Kotlin transport checks both 16-bit lengths and requires at least one message.
-    // Copy into native storage so the blocking transfer does not pin managed memory.
     uint8_t *storage = malloc((size_t)write_length + (size_t)read_length);
     if (storage == NULL) {
         throw_i2c_error(env, "allocate transfer buffer", ENOMEM);

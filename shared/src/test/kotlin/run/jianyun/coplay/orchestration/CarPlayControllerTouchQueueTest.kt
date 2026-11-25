@@ -16,11 +16,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** The touch executor runs one bplist encode, one AEAD seal and one socket write per queued report. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
 class CarPlayControllerTouchQueueTest {
-    /** Counts writes; the first one blocks until [release] when [stall] is set. */
     private class Wire(stall: Boolean) : OutputStream() {
         val bytes = ByteArrayOutputStream()
         val started = CountDownLatch(1)
@@ -67,7 +65,6 @@ class CarPlayControllerTouchQueueTest {
             controller.awaitClosed(2_000)
         }
 
-        /** Reports in send order, one string per report: the slots that are down or have a position. */
         fun reports(): List<String> {
             val plain = ControlCipher(ByteArray(32) { 2 }, ByteArray(32) { 1 }).use {
                 it.decrypt(synchronized(wire.bytes) { wire.bytes.toByteArray() }).data

@@ -1,6 +1,5 @@
 package run.jianyun.coplay.airplay
 
-/** Rust owns the complete /info declaration; Kotlin supplies immutable platform facts. */
 object AirPlayInfoPlist {
     const val MAIN_UUID = "b7e6c5a0-1111-4000-8000-000000000001"
     const val ALT_UUID = "b7e6c5a0-2222-4000-8000-000000000002"

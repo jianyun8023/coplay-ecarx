@@ -3,7 +3,6 @@ package run.jianyun.coplay.airplay
 import java.math.BigInteger
 import java.security.MessageDigest
 
-/** Independent client-side SRP equations; does not call the server's verify/encoding helpers. */
 internal class PairSetupDeviceSrpClient(
     salt: ByteArray,
     publicB: ByteArray,

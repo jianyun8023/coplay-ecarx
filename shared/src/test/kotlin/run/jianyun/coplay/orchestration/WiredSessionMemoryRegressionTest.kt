@@ -23,11 +23,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
-/**
- * Regression coverage for the two conditions behind the wired reconnect fix:
- * StartSession progress without AirPlay RECORD must not remember the enumeration, and an AirPlay
- * session becoming active must.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
 class WiredSessionMemoryRegressionTest {
@@ -45,7 +40,6 @@ class WiredSessionMemoryRegressionTest {
             progress(controller, Iap2WiredControlProgress.StartSessionSent, watchdog, beginRun(controller))
 
             assertFalse(WiredSessionMemory.startedOn(deviceName))
-            // A failed first attempt must retry on the configuration the iPhone already offers.
             assertEquals(
                 WiredConfigurationAction.USE,
                 WiredConfigurationAction.choose(
@@ -86,7 +80,6 @@ class WiredSessionMemoryRegressionTest {
                 repeat(2) { log.invoke(controller, "wired $diagnostic") }
                 assertNull(lifecycle.wiredStartSentAtNanos)
                 assertTrue(timers.isEmpty())
-                // Setup milestones and diagnostics do not imply a StartSession write.
                 progress(controller, Iap2WiredControlProgress.IdentificationAccepted, watchdog, run)
                 progress(controller, Iap2WiredControlProgress.AuthenticationAccepted, watchdog, run)
                 progress(controller, Iap2WiredControlProgress.PowerSubscriptionsSent(2400), watchdog, run)
@@ -174,7 +167,6 @@ class WiredSessionMemoryRegressionTest {
         assertTrue(lifecycle.beginIphone())
         return requireNotNull(lifecycle.beginDataPaths()).also {
             assertTrue(lifecycle.beginWiredControl(it))
-            // The real RUN_CONTROL action clears these before starting the client.
             lifecycle.sessionActive(false)
             lifecycle.startSent(null)
         }
@@ -197,7 +189,6 @@ class WiredSessionMemoryRegressionTest {
             listener.onSessionActive(session)
 
             assertTrue(WiredSessionMemory.startedOn(deviceName))
-            // A genuinely active session still keeps the #335 transition behaviour.
             assertEquals(
                 WiredConfigurationAction.REQUEST_TRANSITION,
                 WiredConfigurationAction.choose(

@@ -1,6 +1,5 @@
 package run.jianyun.coplay.airplay
 
-/** The sole negotiation/stream state; callbacks and I/O execute after releasing this monitor. */
 internal class AirPlayNegotiation(config: AirPlayConfig) {
     private val state = run {
         requireNative()
@@ -42,7 +41,6 @@ internal class AirPlayNegotiation(config: AirPlayConfig) {
     }
     @Synchronized fun nightModeResponse(sequence: Int): Boolean? =
         NativeAirPlayNegotiation.nightResponse(state, sequence).let { if (it < 0) null else it != 0 }
-    /** This session's next remote-control stream id; the core allocates and advances it. */
     @Synchronized fun remoteControlStream(): Long = NativeAirPlayNegotiation.remoteControlStream(state)
     @Synchronized fun beginNavigationExit(requestId: Long?): Int =
         NativeAirPlayNegotiation.navigation(state, 1, requestId ?: 0, requestId != null)
@@ -54,11 +52,9 @@ internal class AirPlayNegotiation(config: AirPlayConfig) {
 
     @Synchronized fun route(method: String, path: String, bodyBytes: Int): RequestAction =
         RequestAction.entries[NativeAirPlayNegotiation.route(state, method, path, bodyBytes)]
-    /** Whether an incoming event-channel request is a control command (Rust owns the dispatch). */
     fun eventCommand(path: String): Boolean = NativeAirPlayNegotiation.eventCommand(path)
     @Synchronized fun streamAction(type: Int): StreamAction =
         StreamAction.entries[NativeAirPlayNegotiation.streamAction(state, type)]
-    /** After a control response is written: whether the core now wants the control cipher installed. */
     @Synchronized fun afterResponse(keysAvailable: Boolean): Boolean =
         NativeAirPlayNegotiation.afterResponse(state, keysAvailable) != 0
     @Synchronized fun accepted(type: Int): Int = NativeAirPlayNegotiation.accepted(state, type)
@@ -86,7 +82,6 @@ internal class AirPlayNegotiation(config: AirPlayConfig) {
 
         fun teardownTypes(body: Any?): List<Int>? {
             requireNative()
-            // JVM Number conversions belong at this Java-value boundary, before passing typed data.
             val entries = ((body as? Map<*, *>)?.get("streams") as? List<*>).orEmpty().mapNotNull { entry ->
                 val stream = entry as? Map<*, *> ?: return@mapNotNull null
                 val type = (stream["type"] as? Number)?.toInt() ?: return@mapNotNull null

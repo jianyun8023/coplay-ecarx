@@ -25,7 +25,6 @@ class WifiScanPauseSessionTest {
             return WifiScanSwitchResult.DONE
         }
 
-        /** A reply that reports without touching the firmware. */
         fun refuse(result: WifiScanSwitchResult): (Boolean) -> WifiScanSwitchResult = { value ->
             if (value) write(true) else {
                 assertTrue("Recovery must be durable before any firmware write", journal)
@@ -184,7 +183,7 @@ class WifiScanPauseSessionTest {
         val fixture = Fixture()
         val session = fixture.session { value ->
             fixture.write(value)
-            if (value) WifiScanSwitchResult.DONE else WifiScanSwitchResult.UNKNOWN // Reply lost after the change.
+            if (value) WifiScanSwitchResult.DONE else WifiScanSwitchResult.UNKNOWN
         }
         val outcome = session.acquire(Any()) { true }
         assertFalse(outcome.paused)
@@ -244,7 +243,7 @@ class WifiScanPauseSessionTest {
         assertFalse(session.release(old))
         assertTrue(session.acquire(current) { true }.paused)
         fixture.restoreAvailable = true
-        assertTrue(session.recover()) // A scheduled old retry runs after the replacement acquired.
+        assertTrue(session.recover())
         assertTrue(session.release(old))
         assertFalse(fixture.enabled)
         assertTrue(fixture.journal)

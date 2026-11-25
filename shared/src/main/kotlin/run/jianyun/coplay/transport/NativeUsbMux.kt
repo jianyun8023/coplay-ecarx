@@ -5,7 +5,6 @@ import run.jianyun.coplay.airplay.NativeMedia
 internal class UsbMuxContractException(message: String) :
     IllegalStateException("USBMUX JNI contract violation: $message")
 
-/** One receive result, with the JNI payload retained by reference rather than copied. */
 internal class UsbMuxTcpPacket(
     val destination: Int,
     val flags: Int,
@@ -15,12 +14,10 @@ internal class UsbMuxTcpPacket(
     val payload: ByteArray,
 )
 
-/** Native protocol values only. Bootstrap-array results also cross host-test classloaders safely. */
 internal object NativeUsbMux {
     init { NativeMedia.requireAvailable() }
     @JvmStatic external fun framerCreate(): Long
     @JvmStatic external fun framerAppend(handle: Long, bytes: ByteArray)
-    /** [intArray(kind, protocol/invalidLength, length, word8, sequence), payload?, diagnostic?]. */
     @JvmStatic external fun framerRead(handle: Long): Array<Any?>?
     @JvmStatic external fun framerBuffered(handle: Long): Int
     @JvmStatic external fun framerDestroy(handle: Long)
@@ -44,12 +41,10 @@ internal object NativeUsbMux {
         return UsbMuxTcpPacket(fields[0], fields[1], fields[2], fields[3], fields[4], payload)
     }
 
-    /** [intArray(destination, flags, sequence, ack, window), payload, unused diagnostic]. */
     @JvmStatic private external fun parseTcp(protocol: Int, frame: ByteArray): Array<Any?>?
     @JvmStatic external fun encodeTcp(source: Int, destination: Int, sequence: Int, ack: Int, flags: Int, payload: ByteArray): ByteArray
     @JvmStatic external fun tcpCreate(source: Int, destination: Int): Long
     @JvmStatic external fun tcpStatus(handle: Long, retired: ByteArray): Int
-    /** [intArray(chunkBytes, source, destination, sequence, ack), complete TCP segment], with chunk selection owned by Rust. */
     @JvmStatic external fun tcpPrepare(handle: Long, bytes: ByteArray, offset: Int): Array<Any?>
     @JvmStatic external fun tcpSent(handle: Long, bytes: Int)
     @JvmStatic external fun tcpControl(handle: Long, retired: ByteArray, command: Int): ByteArray
@@ -58,6 +53,5 @@ internal object NativeUsbMux {
     @JvmStatic external fun tcpRecv(handle: Long, retired: ByteArray, maxBytes: Int): ByteArray?
     @JvmStatic external fun tcpClosePlan(handle: Long, abort: Boolean): Int
     @JvmStatic external fun tcpHostClose(handle: Long, failed: Boolean): Boolean
-    /** Destroys the heap owner and returns its opaque terminal queue; Rust alone advances its cursor. */
     @JvmStatic external fun tcpFreeze(handle: Long): ByteArray
 }

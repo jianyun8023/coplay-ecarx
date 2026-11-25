@@ -38,7 +38,6 @@ class EcarxVehicleSignalProbeTest {
         assertEquals(EcarxVehicleSignalProbe.SIGNALS.map { it.id }, properties.listenedProperties)
         assertTrue(logs.toString(), "Vehicle signal usageMode current raw=13" in logs)
         assertTrue(logs.toString(), "Vehicle signal doorDriver current raw=08012002" in logs)
-        // An unreadable signal says why and is still listened to.
         assertTrue(logs.toString(), logs.any { it.startsWith("Vehicle signal doorPassenger current failed: IllegalStateException") })
 
         properties.listener!!.onChangeEvent(CarPropertyValue(557843202, 2))
@@ -48,12 +47,10 @@ class EcarxVehicleSignalProbeTest {
         assertTrue(logs.toString(), "Vehicle signal usageMode changed raw=2" in logs)
         assertTrue(logs.toString(), "Vehicle signal doorDriver changed raw=08012004" in logs)
         assertTrue(logs.toString(), "Vehicle signal doorPassenger error area=0" in logs)
-        // Unavailable VHAL samples and callback errors invalidate the previous reading.
         assertEquals(listOf(13, 2, null), modes)
         assertEquals(listOf(Door.DRIVER to true, Door.DRIVER_REAR to null, Door.PASSENGER to null,
             Door.PASSENGER_REAR to null, Door.TAILGATE to null, Door.DRIVER to false, Door.PASSENGER to null), doors)
 
-        // Unknown door bytes and service loss both invalidate readings.
         properties.listener!!.onChangeEvent(CarPropertyValue(560993300, byteArrayOf(8, 1, 0x20, 0)))
         assertEquals(Door.DRIVER to null, doors.last())
 

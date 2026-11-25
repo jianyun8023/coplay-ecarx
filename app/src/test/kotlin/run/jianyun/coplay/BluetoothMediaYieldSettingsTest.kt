@@ -83,7 +83,6 @@ class BluetoothMediaYieldSettingsTest {
         val name = "current-head-unit"
         val content = settings()
         val control = mediaSwitch(content)
-        // Capture the production row from the actual Audio section, without unrelated codecs.
         val row = control.parent as View
         (row.parent as ViewGroup).removeView(row)
         val root = LinearLayout(activity).apply {

@@ -1,5 +1,3 @@
-//! CarPlay metadata selects the route; Kotlin builds the Android AudioAttributes/AudioTrack.
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Channel {
     Media,
@@ -20,7 +18,6 @@ pub enum Content {
 pub struct Routing {
     pub channel: Channel,
     pub content: Content,
-    /// Platform route identity, passed through for configured navigation routes.
     pub stream: i32,
 }
 

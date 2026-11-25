@@ -26,7 +26,6 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.LooperMode
 
-/** Isolate service consent/lifecycle handling from native SurfaceControl rendering. */
 @Implements(SurfaceControlViewHost::class)
 class MapEmbedSurfaceControlHostShadow {
     @Implementation fun __constructor__(context: Context, display: Display, hostToken: IBinder) = Unit
@@ -134,15 +133,12 @@ class MapEmbedServiceTest {
             assertEquals(1, MapEmbedSurfaceControlHostShadow.releases)
             assertEquals(MapEmbedService.ERROR_DISABLED,
                 replies.last { it.what == MapEmbedService.MSG_ERROR }.data.getString(MapEmbedService.KEY_ERROR))
-            // A delayed surface callback from the revoked view cannot re-register a mirror.
             video.surfaceTextureListener!!.onSurfaceTextureAvailable(android.graphics.SurfaceTexture(0), 1200, 450)
             assertFalse(MapMirrors.launcherShowsMap)
-            // Fresh requests stay refused while consent is off.
             endpoint.send(Message.obtain(null, MapEmbedService.MSG_ATTACH).apply { replyTo = client })
             shadowOf(Looper.getMainLooper()).idle()
             assertTrue(embeds.isEmpty())
             assertEquals(MapEmbedService.ERROR_DISABLED, replies.last().data.getString(MapEmbedService.KEY_ERROR))
-            // Re-enabling does not silently reconnect the old view.
             AirPlayPersistence.saveLauncherMapSharing(service, true)
             shadowOf(Looper.getMainLooper()).idle()
             assertTrue(embeds.isEmpty())

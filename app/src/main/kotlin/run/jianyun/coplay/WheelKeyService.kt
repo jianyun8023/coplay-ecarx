@@ -26,28 +26,12 @@ import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.media.NavigationPlayback
 import run.jianyun.coplay.telecom.PhoneAudioRouteSettings
 
-/**
- * Optional: steering-wheel keys zoom CarPlay's dashboard map and work as a CarPlay joystick. The head unit's window
- * manager takes the wheel's keys (volume 291/292, the custom key 305, the media key 289) before any app
- * sees them and acts on them itself. An accessibility service that filters key events gets them earlier,
- * in the input filter, and may keep them. With the zoom setting on and the dashboard map streaming, the
- * mode key (learned in settings) switches the zoom keys (volume up/down by default) from volume
- * to map zoom until it is pressed again, or, in the timed behaviour, until a few seconds after the last
- * zoom. With the joystick setting on, the joystick key (learned in settings) turns the joystick on
- * and off; while it is on the keys drive CarPlay's main screen as a car's rotary knob would (see
- * [WheelJoystick]). A call always keeps the keys for the call. During a CarPlay call the call key answers on
- * the iPhone, and with a CarPlay session the wheel's voice keys open Siri.
- * HY owns Siri keys on ECARX head units in Android media mode; other head units retain their assignments.
- * Every other key passes on unchanged. On
- * the Tang the console's volume sends the same codes as the wheel's, so it zooms and moves too.
- */
 class WheelKeyService : AccessibilityService() {
     private val hySiriKeys = HySiriKeys()
     private val keys = WheelZoomKeys()
     private val navigationKeys = NavigationWheelKeyPolicy()
     private val joystick = WheelJoystick()
     private val siriKey = WheelSiriKey()
-    /** A remapped media key is handled by the same accessibility input filter as the Siri key. */
     internal var sendMedia: (Int) -> Boolean = { index ->
         (CarPlayBackgroundSession.snapshot()?.controller?.sendMediaButton(index) == true).also {
             MediaPowerDiagnostics.note("Media command source=wheel-service index=$index sent=$it")
@@ -75,7 +59,6 @@ class WheelKeyService : AccessibilityService() {
         refreshEligibility()
         if (keys.timeOut() && eligibleRoute() != null) announce(zoomOn = false)
     }
-    // This read is nonblocking: no ADB, input-device query or network lock in the periodic poll.
     internal var navigationPlayback: () -> run.jianyun.coplay.media.NavigationPlaybackSnapshot = { NavigationPlayback.snapshot() }
     internal var mapRoute: () -> Any? = { CarPlayBackgroundSession.snapshot()?.controller?.dashboardMapRoute() }
     internal var session: () -> Any? = { CarPlayBackgroundSession.snapshot()?.controller?.activeAirPlaySessionToken() }
@@ -83,8 +66,6 @@ class WheelKeyService : AccessibilityService() {
     internal var routeActive: () -> Boolean = { CarPlayGlance.snapshot().maneuverType != null }
     internal var requestSiri: () -> Boolean = { CarPlayBackgroundSession.snapshot()?.controller?.requestSiri() == true }
 
-    // With the auto-off setting the joystick ends a while after the last press and when a route starts,
-    // so the keys go back to music and volume without a thought.
     private val joystickIdle = Runnable { if (joystick.end()) joystickEnded() }
     private var routeSeen = false
     private val watchRoute = object : Runnable {
@@ -111,7 +92,6 @@ class WheelKeyService : AccessibilityService() {
         lastObservedDoubleSiriEvent = null
         running = this
         NavigationWheelSettings.recordAuthorization(this)
-        // Lets the watcher for other apps' calls run whenever this accessibility service does.
         PhoneAudioRoute.attach(this)
         refreshEligibility()
         handler.removeCallbacks(pollEligibility)
@@ -157,12 +137,10 @@ class WheelKeyService : AccessibilityService() {
     override fun onKeyEvent(event: KeyEvent): Boolean {
         lastObservedDoubleSiriEvent = null
         val kept = handleKey(event)
-        // A held key repeats many times a second; its first press is the evidence.
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) recordPress(event, kept)
         return kept
     }
 
-    /** One entry per press for the diagnostic report; it must never be in the way of the key itself. */
     private fun recordPress(event: KeyEvent, kept: Boolean) {
         if (!AirPlayPersistence.loadDebugLogsEnabled(this)) return
         runCatching {
@@ -205,7 +183,6 @@ class WheelKeyService : AccessibilityService() {
         val calling = inCall(this)
         if (calling) clearLearning()
         val enabled = WheelZoomSettings.enabled(this)
-        // roleOf ignores whether a role is on, so it could hand the Siri key to an inactive default role.
         val role = when {
             WheelZoomSettings.isSiriKey(this, key) -> WheelZoomSettings.Role.SIRI
             WheelZoomSettings.isMediaPlayPauseKey(this, key) -> WheelZoomSettings.Role.MEDIA_PLAY_PAUSE
@@ -312,7 +289,6 @@ class WheelKeyService : AccessibilityService() {
 
     private class NavigationGate(val closedBy: String?, val stream: Int? = null)
 
-    /** The stream the volume keys may change now, or the first reason they stay with the head unit. */
     private fun navigationGate(): NavigationGate {
         if (!NavigationWheelSettings.enabled(this)) return NavigationGate("its setting is off")
         if (running !== this) return NavigationGate("the service is not bound")
@@ -321,7 +297,6 @@ class WheelKeyService : AccessibilityService() {
         val playback = navigationPlayback()
         if (!playback.active) return NavigationGate("no guidance is speaking")
         if (playback.priorityVoiceActive) return NavigationGate("Siri or a call is speaking")
-        // Usage routing and a rejected legacy route cannot identify a safe volume stream.
         val stream = playback.legacyStreamType?.takeIf { it in 1..20 && it != AudioManager.STREAM_MUSIC }
             ?: return NavigationGate("navigation audio stream ${playback.legacyStreamType ?: "automatic"} has no volume of its own")
         return NavigationGate(null, stream)
@@ -339,7 +314,6 @@ class WheelKeyService : AccessibilityService() {
             val target = navigationWheelTarget(current, minimum, maximum, delta) ?: return false
             if (navigationStream() != stream) return false
             audio.setStreamVolume(stream, target, AudioManager.FLAG_SHOW_UI)
-            // Failed/unsupported writes leave the initial press with the head unit.
             audio.getStreamVolume(stream) == target
         } catch (error: Exception) {
             Log.w(TAG, "navigation volume unavailable for stream $stream", error)
@@ -354,11 +328,9 @@ class WheelKeyService : AccessibilityService() {
         val joystickAllowed = WheelZoomSettings.joystick(this)
         if (!WheelZoomSettings.anyEnabled(this)) clearLearning()
         if (keys.updateEligibility(eligibleRoute())) handler.removeCallbacks(endTimedMode)
-        // A new CarPlay session, or the setting turned off, ends the joystick quietly.
         if (joystick.updateSession(session()) or (!joystickAllowed && joystick.end())) stopJoystickTimers()
     }
 
-    // Without a CarPlay session, or in a call, the key keeps the car's own action.
     private fun siriPress(role: WheelZoomSettings.Role?, calling: Boolean, eventTime: Long, voiceBroadcast: Boolean): WheelZoomKeys.Action? {
         if (role != WheelZoomSettings.Role.SIRI || calling || session() == null) return null
         if (!voiceBroadcast && siriKey.opens(eventTime)) note("Siri key sent=${requestSiri()}")
@@ -371,13 +343,12 @@ class WheelKeyService : AccessibilityService() {
         return WheelZoomKeys.Action.CONSUME
     }
 
-    // The joystick's part of a first press; null leaves the key to the zoom, or to the car.
     private fun joystickPress(role: WheelZoomSettings.Role?, calling: Boolean): WheelZoomKeys.Action? {
         if (!WheelZoomSettings.joystick(this)) return null
         when (val move = joystick.onKey(role, session = session() != null, inCall = calling)) {
             WheelJoystick.Action.PASS -> return null
             WheelJoystick.Action.ON -> {
-                if (keys.timeOut()) handler.removeCallbacks(endTimedMode) // the joystick takes the volume keys
+                if (keys.timeOut()) handler.removeCallbacks(endTimedMode)
                 announceJoystick(on = true)
                 armJoystickTimers()
             }
@@ -390,7 +361,6 @@ class WheelKeyService : AccessibilityService() {
         return WheelZoomKeys.Action.CONSUME
     }
 
-    // CarPlay moves its focus only when the knob turns; x/y nudges pan a focused map instead.
     private fun knobState(move: WheelJoystick.Action): AirPlayKnobState = when (move) {
         WheelJoystick.Action.PREVIOUS -> AirPlayKnobState(wheel = -1)
         WheelJoystick.Action.NEXT -> AirPlayKnobState(wheel = 1)
@@ -421,8 +391,6 @@ class WheelKeyService : AccessibilityService() {
         handler.removeCallbacks(watchRoute)
     }
 
-    // A toast with the keys at a glance on the centre screen; on the dashboard only the state (its font
-    // is limited).
     private fun announceJoystick(on: Boolean) {
         note("joystick ${if (on) "on" else "off"}")
         val text = getString(if (on) R.string.wheel_joystick_on else R.string.wheel_joystick_off)
@@ -448,7 +416,7 @@ class WheelKeyService : AccessibilityService() {
         handler.removeCallbacks(endTimedMode)
         clearDoubleSiri()
         refreshEligibility()
-        armJoystickTimers() // the auto-off setting may have changed
+        armJoystickTimers()
     }
 
     private fun clearDoubleSiri() {
@@ -459,7 +427,6 @@ class WheelKeyService : AccessibilityService() {
         siriKey.reset()
     }
 
-    // In the timed behaviour zoom mode ends a few seconds after the last press.
     private fun rearmTimedMode() {
         handler.removeCallbacks(endTimedMode)
         if (keys.zoomMode && WheelZoomSettings.behaviour(this) == WheelZoomSettings.Behaviour.TIMED) {
@@ -467,8 +434,6 @@ class WheelKeyService : AccessibilityService() {
         }
     }
 
-    // On the centre screen, and where the song shows on the dashboard: zoom with the car's music
-    // icon (source 6), volume with the song's usual icon.
     private fun announce(zoomOn: Boolean) {
         note("zoom mode ${if (zoomOn) "on" else "off"}")
         handler.post {
@@ -492,12 +457,10 @@ class WheelKeyService : AccessibilityService() {
 
         fun connected(): Boolean = running != null
 
-        /** The window uses this to avoid duplicating an event that the bound input filter processed. */
         internal fun observedDoubleSiri(event: KeyEvent): Boolean =
             running != null && lastObservedDoubleSiriEvent == WheelKeyEventFingerprint.of(event)
 
         /** The next key pressed is assigned to [role]; [done] runs on the service's thread. */
-        /** A key that another active role uses goes to [refused] with that role, unassigned. */
         fun learn(role: WheelZoomSettings.Role, cancelled: () -> Unit = {}, refused: (WheelZoomSettings.Role) -> Unit = {},
             done: (WheelZoomSettings.Role, WheelKey) -> Unit): Boolean {
             val service = running ?: return false
@@ -522,7 +485,6 @@ class WheelKeyService : AccessibilityService() {
             return component(context).flattenToString() in list.orEmpty().split(':')
         }
 
-        /** Enables only our service with the Android 9 platform grant, preserving other services. */
         fun enable(context: Context, recordAuthorization: Boolean = true): Boolean {
             val allowed = UsbPermissionSetup.enableAccessibility(context, component(context),
                 rebind = { !connected() }, shouldContinue = { recordAuthorization || wanted(context) })
@@ -533,23 +495,10 @@ class WheelKeyService : AccessibilityService() {
 
         internal fun needsRestore(context: Context): Boolean = !connected() && wanted(context)
 
-        /**
-         * The call controls need the service too: outside the CarPlay screen the call key reaches CoPlay
-         * only through it, and without it the car's window manager opens its own phone app instead. So does the
-         * watcher for other apps' calls, which runs only while something keeps CoPlay alive.
-         */
         internal fun wanted(context: Context): Boolean = WheelZoomSettings.anyEnabled(context) ||
             NavigationWheelSettings.restoreAllowed(context) ||
             PhoneAudioRouteSettings.voipApps(context)
 
-        /**
-         * Android takes the service off the allowed list when the app is force-stopped (some systems do
-         * that), and an update or a crash can leave it unbound. With a wheel key setting or the call controls on, CoPlay
-         * puts it back using its platform permission when it is still not running a few seconds after
-         * a CoPlay screen opens or comes back to the front, so the keys work without a visit to the settings.
-         * The front check matters when the service stays unbound after the retries at startup: the keys
-         * stayed on "Allowed, starting…" until CoPlay was restarted (#606).
-         */
         fun restoreIfNeeded(context: Context) {
             val app = context.applicationContext
             if (!needsRestore(app)) return
@@ -566,7 +515,6 @@ class WheelKeyService : AccessibilityService() {
                         sleep = Thread::sleep,
                     ) { attempt, access ->
                         Log.i(TAG, "wheel key service restore attempt=$attempt applied=$access bound=${connected()}")
-                        // Without its number, a run of attempts that end the same way is one line of the report.
                         WheelKeyLog.note("wheel key service restore attempt applied=$access bound=${connected()}")
                         recordRestore(app, attempt, access)
                     }
@@ -579,7 +527,6 @@ class WheelKeyService : AccessibilityService() {
             }, "coplay-wheel-keys-restore").start()
         }
 
-        /** Retry a granted service whose binding is not ready at boot; every attempt is bounded. */
         internal fun restoreWithRetries(
             needsRestore: () -> Boolean,
             restore: () -> Boolean,
@@ -603,7 +550,6 @@ class WheelKeyService : AccessibilityService() {
                 .apply()
         }
 
-        /** One line for the diagnostic report: why the keys may still read "Allowed, starting…". */
         fun report(context: Context): String {
             val prefs = context.getSharedPreferences(RESTORE_PREFS, Context.MODE_PRIVATE)
             val at = prefs.getLong("at", 0L)
@@ -617,10 +563,6 @@ class WheelKeyService : AccessibilityService() {
                 "siriTriggerDelayMs=${WheelZoomSettings.siriTriggerDelayMillis(context)}"
         }
 
-        /**
-         * The allowed-services setting without and with [ours]: the first is null when [ours] is not listed,
-         * the second keeps every other service in its place.
-         */
         internal fun allowedServices(current: String?, ours: String): Pair<String?, String>? {
             val value = current?.trim() ?: return null
             val component = Regex("[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+")
@@ -640,18 +582,14 @@ class WheelKeyService : AccessibilityService() {
     }
 }
 
-/** Logcat and the diagnostic report: a head unit without adb has only the report. */
 private fun note(message: String) {
     Log.i(WheelKeyService.TAG, message)
     WheelKeyLog.note(message)
 }
 
-// CarPlay's iAP2 call state can be active even when the head unit leaves Android's mode normal.
-// Native Bluetooth calls also use a call/communication audio mode.
 internal fun inCall(context: Context): Boolean =
     (context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.mode.let { it != null && it != AudioManager.MODE_NORMAL }
 
-/** Use the input-device ID for a held press; saved assignments still use the stable device name. */
 private data class PhysicalWheelKey(val device: Int, val code: Int, val scan: Int)
 
 private data class PendingServiceSiriDoublePress(
@@ -685,7 +623,6 @@ private data class WheelKeyEventFingerprint(
     }
 }
 
-/** Keep the system's key stream well-formed even if settings/calls/routes change mid-press. */
 internal class WheelKeyPresses {
     private val consumed = mutableMapOf<Any, Long>()
 
@@ -703,7 +640,6 @@ internal class WheelKeyPresses {
     }
 }
 
-/** A key as the head unit reports it; code, scan code and device name tell keys apart. */
 data class WheelKey(val code: Int, val scan: Int, val device: String) {
     override fun toString(): String = "$code/$scan"
 
@@ -719,7 +655,6 @@ data class WheelKey(val code: Int, val scan: Int, val device: String) {
     }
 }
 
-/** What a key press does for the dashboard map zoom; no Android types, so it is unit-tested. */
 class WheelZoomKeys {
     enum class Action { PASS, CONSUME, MODE_ON, MODE_OFF, ZOOM_IN, ZOOM_OUT }
 
@@ -730,14 +665,12 @@ class WheelZoomKeys {
 
     internal fun hasConsumedPress(key: Any): Boolean = presses.hasConsumedPress(key)
 
-    /** A new phone/stream or a lost map never inherits the old session's zoom mode. */
     fun updateEligibility(route: Any?): Boolean {
         if (this.route == route) return false
         this.route = route
         return timeOut()
     }
 
-    /** [role] is null for keys that have no role; [firstPress] is false for auto-repeats. */
     fun onKey(role: WheelZoomSettings.Role?, down: Boolean, firstPress: Boolean, mapShown: Boolean, inCall: Boolean,
         physicalKey: Any? = role, onFirstPress: (() -> Action?)? = null): Action {
         if (!mapShown) timeOut()
@@ -756,7 +689,6 @@ class WheelZoomKeys {
         return if (role == WheelZoomSettings.Role.ZOOM_IN) Action.ZOOM_IN else Action.ZOOM_OUT
     }
 
-    /** The timed behaviour's few seconds ran out, or the joystick took the keys; true if that ended zoom mode. */
     fun timeOut(): Boolean {
         if (!zoomMode) return false
         zoomMode = false
@@ -764,13 +696,6 @@ class WheelZoomKeys {
     }
 }
 
-/**
- * What a key's first press does for the CarPlay joystick (repeats and releases follow it, see
- * [WheelKeyPresses]); no Android types, so it is unit-tested. CarPlay moves its focus only with a knob's
- * turn, so previous/next and the zoom keys (the volume roller) both turn it; play/pause selects and the
- * mode key goes back. Without a CarPlay session the joystick key keeps the car's action and the joystick
- * ends; a call keeps every key for the call.
- */
 class WheelJoystick {
     enum class Action { PASS, ON, OFF, PREVIOUS, NEXT, SELECT, BACK }
 
@@ -778,14 +703,12 @@ class WheelJoystick {
         private set
     private var session: Any? = null
 
-    /** A new CarPlay session (or none) never inherits the old one's joystick; true if that ended it. */
     fun updateSession(session: Any?): Boolean {
         if (this.session === session) return false
         this.session = session
         return end()
     }
 
-    /** [role] is null for keys that have no role. */
     fun onKey(role: WheelZoomSettings.Role?, session: Boolean, inCall: Boolean): Action {
         if (role == null || inCall) return Action.PASS
         if (!session) {
@@ -807,7 +730,6 @@ class WheelJoystick {
         }
     }
 
-    /** The joystick ends by itself (auto-off, the setting, the session); true if it was on. */
     fun end(): Boolean {
         if (!on) return false
         on = false
@@ -815,23 +737,13 @@ class WheelJoystick {
     }
 }
 
-/** When the Siri key opens Siri; no Android types, so it is unit-tested. */
 class WheelSiriKey {
     private val state = WheelSiriState()
 
     enum class DoublePressAction { FIRST, REPEAT, CONFIRMED }
 
-    /**
-     * Some head units send a held key as a new press about every 100 ms. Presses closer together than
-     * [REPEAT_GAP_MILLIS] belong to the press before them, so a hold opens Siri once.
-     */
     fun opens(eventTimeMillis: Long): Boolean = state.opens(eventTimeMillis)
 
-    /**
-     * Distinguishes the first press, held-key repeats and the second distinct press inside
-     * [maximumGapMillis]. Very close presses move the hold boundary so a long stream of repeats can
-     * never look like a double press.
-     */
     fun onDoublePress(eventTimeMillis: Long, maximumGapMillis: Long): DoublePressAction =
         DoublePressAction.entries[state.doublePress(eventTimeMillis, maximumGapMillis)]
 
@@ -844,12 +756,6 @@ class WheelSiriKey {
     }
 }
 
-/**
- * One press of some voice keys arrives as two keys: a short and a long code for the wheel key
- * service and the generic pair (304 short, 312 long) for the CarPlay window, about half a second apart.
- * Each opens Siri, and a second request ends the Siri session the first one began, so only the first of the
- * two within [WINDOW_MILLIS] is sent. No Android types, so it is unit-tested.
- */
 class VoiceKeyPair {
     private var carPlayKeyMillis: Long? = null
     private var genericKeyMillis: Long? = null
@@ -866,12 +772,10 @@ class VoiceKeyPair {
     companion object {
         const val WINDOW_MILLIS = 1_500L
 
-        /** Shared by the wheel key service and the CarPlay window, which run in the same process. */
         val shared = VoiceKeyPair()
     }
 }
 
-/** Settings for the wheel's dashboard map zoom, CarPlay joystick and Siri key. */
 object WheelZoomSettings {
     private const val PREFS = PreferenceFiles.SETTINGS
     private const val KEY_ENABLED = "enabled"
@@ -981,19 +885,11 @@ object WheelZoomSettings {
         WheelKeyService.settingsChanged()
     }
 
-    /** Whether any setting needs the key service. */
     fun anyEnabled(context: Context): Boolean =
         enabled(context) || joystick(context) || siriKey(context) || mediaPlayPause(context)
 
     fun isSiriKey(context: Context, key: WheelKey): Boolean = siriKey(context) && key(context, Role.SIRI) == key
 
-    /**
-     * The Siri role matched by key code alone.
-     *
-     * The ECARX key interception reports a bare code: no scan code and no input device, so the [WheelKey]
-     * a press from it builds can never equal the one stored here. Matching on the code is the only way a
-     * custom Siri key learnt through that channel can be found again when it is pressed.
-     */
     fun isSiriKeyCode(context: Context, keyCode: Int): Boolean =
         siriKey(context) && key(context, Role.SIRI)?.code == keyCode
 
@@ -1001,10 +897,6 @@ object WheelZoomSettings {
         mediaPlayPause(context) && !CarPlayRemoteKeys.isProtectedNavigationKey(key.code) &&
             key(context, Role.MEDIA_PLAY_PAUSE) == key
 
-    /**
-     * The active role that already has [key], when [role] would share it with the Siri key: [roleOf] gives a
-     * shared key to the earlier role, so the Siri key would never fire. Zoom and joystick keys keep their rules.
-     */
     fun conflict(context: Context, role: Role, key: WheelKey): Role? {
         val zoom = enabled(context)
         val joystick = joystick(context)
@@ -1029,7 +921,6 @@ object WheelZoomSettings {
         WheelKeyService.settingsChanged()
     }
 
-    /** The zoom or joystick role with [key]; [isSiriKey] checks the Siri role, which has its own switch. */
     fun roleOf(context: Context, key: WheelKey): Role? =
         Role.entries.firstOrNull { it != Role.SIRI && it != Role.MEDIA_PLAY_PAUSE && key(context, it) == key }
 

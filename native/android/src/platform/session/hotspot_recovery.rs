@@ -1,5 +1,3 @@
-//! Hotspot recovery JNI tokens and entry points over core readiness and outage policy.
-
 use carplay_core::session::hotspot_recovery::{
     return_wait, Outage, OutageEvent, OutageSnapshot, Readiness, ReadinessSnapshot,
 };

@@ -37,12 +37,6 @@ import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 
-/**
- * The runtime tunnel channel is a resource publication: [Iap2Session] is handed to the single-thread
- * tunnel executor, but the query [CarPlayController.WirelessRun.runtimeChannel] must only name the
- * channel whose control loop actually took the executor over. These tests drive the interleaving with
- * a manual executor and scripted streams so the facts are ordered, never timed.
- */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -92,11 +86,6 @@ class WirelessTunnelPublicationTest {
         assertTrue(controller.awaitClosed(2_000))
     }
 
-    /**
-     * The recorded baseline defect: the handler published B while the executor still served A, so the
-     * query already answered B. A single-thread executor cannot serve two loops, and the query must keep
-     * naming the loop that is actually reading and writing the tunnel.
-     */
     @Test
     fun queuedReplacementIsNotPublishedWhileTheRunningTunnelStillExecutesControlIo() {
         val executor = ManualTunnelExecutor()
@@ -120,7 +109,6 @@ class WirelessTunnelPublicationTest {
             assertTrue(startTunnel(run, streamB))
             val taskB = requireNotNull(executor.takeNext()) { "the replacement task must be queued" }
 
-            // B was accepted but its task is deliberately not running: this is the interleaving.
             val observed = runtimeChannel(run)
             val observedStream = streamOf(observed)
             val executing = streamOf(channelA)
@@ -158,7 +146,6 @@ class WirelessTunnelPublicationTest {
         }
     }
 
-    /** Accept-and-replace: the running channel is replaced only when its task takes the executor. */
     @Test
     fun takeoverPublishesTheReplacementAndTheReplacedLoopsLateReadyAndExitCannotChangeIt() {
         val executor = ManualTunnelExecutor()
@@ -169,7 +156,6 @@ class WirelessTunnelPublicationTest {
         var channelB: Iap2Session? = null
         var threadA: Thread? = null
         var threadB: Thread? = null
-        // A live AirPlay session keeps a channel-closed report from retiring the whole run.
         val airPlaySession = AirPlaySession(
             java.net.Socket(),
             AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480)),
@@ -192,7 +178,6 @@ class WirelessTunnelPublicationTest {
             assertSame("the runtime channel must be B after takeover", streamB, streamOf(channelB))
             assertNotSame("takeover must replace the published channel", channelA, channelB)
 
-            // A's late readiness arrives after B already owns the executor.
             runType.getDeclaredMethod("onWirelessTunnelReady", Int::class.javaPrimitiveType)
                 .apply { isAccessible = true }.invoke(run, 1)
             val bSends = streamB.sendCount
@@ -257,8 +242,6 @@ class WirelessTunnelPublicationTest {
             assertTrue("closing the run must sweep every queued publication", pendingTunnelChannels(run).isEmpty())
             val sendsAfterClose = stream.sendCount
 
-            // A drained executor would still run the queued task (or the real one drops it); either way
-            // the task itself must not start control I/O for a closed run.
             runTaskAndWait(requireNotNull(task))
             assertEquals("the drained task must not write the released stream", sendsAfterClose, stream.sendCount)
             assertEquals("the drained task must not release the stream twice", 1, stream.releaseCount)
@@ -270,7 +253,6 @@ class WirelessTunnelPublicationTest {
         }
     }
 
-    // --- fixture -------------------------------------------------------------------------------
 
     private fun prepareRun(executor: ManualTunnelExecutor): Any {
         field(controller, "tunnelExecutor", executor)
@@ -311,7 +293,6 @@ class WirelessTunnelPublicationTest {
     private fun field(owner: Any, name: String, value: Any) =
         owner.javaClass.getDeclaredField(name).apply { isAccessible = true }.set(owner, value)
 
-    /** The stream a session reads and writes; identity proves which channel the query names. */
     private fun streamOf(channel: Iap2Session?): BlockingDuplexByteStream? {
         if (channel == null) return null
         val csm = channel.javaClass.getDeclaredField("channel").apply { isAccessible = true }.get(channel)
@@ -341,7 +322,6 @@ class WirelessTunnelPublicationTest {
         try {
             channel.close()
         } catch (_: Exception) {
-            // The test asserts ownership/identity, not protocol teardown failures.
         }
     }
 
@@ -368,10 +348,6 @@ class WirelessTunnelPublicationTest {
         override val certificateType: MfiCertificateType = MfiCertificateType.MFI
     }
 
-    /**
-     * A tunnel executor whose tasks are only run when the test says so. The real executor is a
-     * single-thread executor; queuing without running is exactly the interleaving this test needs.
-     */
     private class ManualTunnelExecutor : AbstractExecutorService() {
         private val lock = Object()
         private val queued = ArrayDeque<Runnable>()
@@ -410,10 +386,6 @@ class WirelessTunnelPublicationTest {
         override fun awaitTermination(timeout: Long, unit: TimeUnit): Boolean = true
     }
 
-    /**
-     * The byte stream the tunnel link owns. It answers the accessory-initiated synchronization once with
-     * a canned ack, then honors the caller's receive timeout, so a control loop blocks without sleeps.
-     */
     private class ScriptedTunnelStream(private val syncAcknowledgement: ByteArray) : BlockingDuplexByteStream {
         private val lock = Object()
         private val sent = mutableListOf<ByteArray>()
@@ -487,12 +459,10 @@ class WirelessTunnelPublicationTest {
         const val SIGNAL_TIMEOUT_MILLIS = 5_000L
         const val TASK_JOIN_MILLIS = 5_000L
 
-        /** A peer synchronization ack matching the tunnel link's own negotiation. */
         fun syncAcknowledgement(): ByteArray {
             val synchronization = Iap2LinkEngine.SynchronizationPayload(
                 maxOutgoing = 8,
                 maxLength = 4096,
-                // Long timers: a parked control loop must not retransmit while the test holds it.
                 retransmissionTimeoutMillis = 60_000,
                 acknowledgementTimeoutMillis = 60_000,
                 maxRetransmissions = 4,

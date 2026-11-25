@@ -3,7 +3,6 @@ package run.jianyun.coplay
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Boot retries are bounded and stop once the native service binds. */
 class WheelKeyRestoreRetryTest {
     @Test fun temporarilyUnboundServiceIsRetriedUntilItBinds() {
         val sleeps = mutableListOf<Long>()
@@ -17,7 +16,6 @@ class WheelKeyRestoreRetryTest {
         ) { attempt, access -> results += attempt to access }
 
         assertEquals(listOf(1 to false, 2 to false, 3 to true), results)
-        // The fourth wake finds the service bound and stops.
         assertEquals(listOf(4_000L, 10_000L, 10_000L, 10_000L), sleeps)
     }
 

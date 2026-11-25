@@ -4,18 +4,12 @@ import run.jianyun.coplay.iap2.body.Iap2BodyReader
 import run.jianyun.coplay.iap2.message.Iap2ControlMessages
 import run.jianyun.coplay.iap2.wire.Iap2Frame
 
-/**
- * Retains NowPlayingUpdate (0x5001) fields requested by [Iap2ControlMessages]. Updates carry only
- * what changed, so an omitted field preserves its previous value while a present empty string
- * clears it.
- */
 class KotlinCarPlayPlaybackStatus {
     @Volatile var nowPlaying = CarPlayNowPlaying()
         private set
 
     val playing: Boolean get() = nowPlaying.playing
 
-    /** The complete new retained state when this frame changed it, otherwise null. */
     fun acceptUpdate(frame: Iap2Frame): CarPlayNowPlaying? {
         if (frame.messageId != NOW_PLAYING_UPDATE) return null
         val body = runCatching { Iap2BodyReader.of(frame) }.getOrNull() ?: return null
@@ -37,21 +31,18 @@ class KotlinCarPlayPlaybackStatus {
         return next
     }
 
-    /** The new state when [frame] changed it, otherwise null. */
     fun accept(frame: Iap2Frame): Boolean? {
         val previous = playing
         val next = acceptUpdate(frame)?.playing ?: return null
         return next.takeIf { it != previous }
     }
 
-    /** The session ended: nothing plays any more. */
     fun clear(): Boolean? {
         if (!playing) return null
         nowPlaying = nowPlaying.copy(playing = false)
         return false
     }
 
-    /** Clears all retained metadata at the end of a CarPlay session. */
     fun clearAll(): CarPlayNowPlaying? {
         if (nowPlaying == CarPlayNowPlaying()) return null
         nowPlaying = CarPlayNowPlaying()

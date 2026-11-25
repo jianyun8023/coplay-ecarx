@@ -4,17 +4,14 @@ import run.jianyun.coplay.airplay.NativeMedia
 import java.io.Closeable
 import java.nio.ByteBuffer
 
-/** The call's Rust PCM ring and speaker clock, shared by the output worker and microphone. */
 internal class EchoReference private constructor(val sampleRate: Int, private var handle: Long) : Closeable {
     constructor(sampleRate: Int, capacityMillis: Int = 2_000) : this(
         sampleRate, NativeEchoReference.create(sampleRate, capacityMillis).also { check(it != 0L) },
     )
 
-    /** Each worker releases its own reference; replacing a renderer does not retire a live microphone. */
     @Synchronized
     fun retain(): EchoReference? = if (handle == 0L) null else EchoReference(sampleRate, NativeEchoReference.retain(handle))
 
-    /** JNI transfers this independent lease to the Rust capture owner under the producer lock. */
     @Synchronized
     fun retainForNativeCapture(): Long = if (handle == 0L) 0L else NativeEchoReference.retain(handle)
 
@@ -23,7 +20,6 @@ internal class EchoReference private constructor(val sampleRate: Int, private va
         if (handle != 0L) NativeEchoReference.append(handle, pcm, offset, length, channels, pendingFrames != null, pendingFrames ?: 0L, nowNs)
     }
 
-    /** Reads without moving the SDK buffer's position. */
     @Synchronized
     fun append(pcm: ByteBuffer, offset: Int, length: Int, channels: Int, pendingFrames: Long?, nowNs: Long) {
         if (handle == 0L) return

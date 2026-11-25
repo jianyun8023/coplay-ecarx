@@ -1,5 +1,3 @@
-//! Session platform bridges. Policy and state remain in `carplay_core::session`.
-
 mod airplay;
 mod bt_profile_guard;
 mod cluster_content;

@@ -1,6 +1,3 @@
-//! Type-130 iAP tunnel / video-settings protocol owners. Actual sockets stay on Android.
-//! Compared with LIVI 6ac88bab7351a39b0cffac20c5dcf92ca848319b livi-cp/iap_tunnel.rs
-//! (c33d0c4d3993820014c5e25bf7c5dcaaa05bc915). No source/runtime or transcript is copied.
 use super::crypto::{counter_nonce, StreamKey};
 use std::collections::HashMap;
 
@@ -47,8 +44,6 @@ impl Owner {
         }
     }
     pub fn begin(&mut self) -> u64 {
-        // The receive-only tunnel resets its shared counter on each accepted connection;
-        // settings counters belong to the channel and are never reset by accepting a socket.
         if self.mode == Mode::Iap {
             self.read_counter = 0;
         }
@@ -76,8 +71,6 @@ impl Owner {
             return Ok(None);
         };
         if c.decrypt {
-            // Finish all complete AEAD frames before delivering any package callback/reply,
-            // exactly as the old two-stage decryptFrames/handlePackages loop did.
             while c.ciphertext.len() - c.cipher_at >= 2 {
                 let at = c.cipher_at;
                 let n = u16::from_le_bytes([c.ciphertext[at], c.ciphertext[at + 1]]) as usize;
@@ -120,7 +113,6 @@ impl Owner {
             }
             c.plain_at += size;
             if self.mode == Mode::Iap {
-                // iAP uses the four-byte message type at 16, not the package kind at 4.
                 if &c.plaintext[at + 16..at + 20] == b"comm" {
                     return Ok(Some(Event::Iap(c.plaintext[at + 32..at + size].to_vec())));
                 }

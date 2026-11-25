@@ -1,4 +1,3 @@
-//! SDK byte-array adapters for screen configuration and receiver wire conversions.
 use carplay_core::media::video::annexb;
 use carplay_core::media::video::codec::{avc_parameter_sets, config, hevc_csd, Codec};
 use jni_sys::{jboolean, jbyteArray, jclass, jint, jintArray, jlong, jobjectArray, JNIEnv};

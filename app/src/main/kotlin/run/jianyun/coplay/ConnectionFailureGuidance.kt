@@ -8,7 +8,6 @@ import run.jianyun.coplay.orchestration.ConnectionFailureCause
 import run.jianyun.coplay.orchestration.WirelessHotspotMode
 import java.util.Locale
 
-/** Suggested user action, never a diagnosis inferred from an arbitrary exception message. */
 internal object ConnectionFailureGuidance {
     @StringRes
     fun message(
@@ -52,7 +51,6 @@ internal object ConnectionFailureGuidance {
         }
 
         val error = failure.message.lowercase(Locale.ROOT)
-        // A permission Android itself refuses (as on MIUI 13, #671) is not one the driver can grant.
         if ("securityexception" in error || "lacks permission" in error) return R.string.connection_help_general
         if ("permission" in error || "denied" in error) return R.string.connection_help_permissions
         if (!wireless) {
@@ -101,7 +99,6 @@ internal object ConnectionFailureGuidance {
         ConnectionFailureCause.WIRELESS_TUNNEL_NOT_STARTED -> R.string.wireless_tunnel_not_started
     }
 
-    /** The network the iPhone joins: the car hotspot, a Wi-Fi Direct group, or a shared Wi-Fi. */
     @StringRes
     private fun network(mode: WirelessHotspotMode): Int = when (mode) {
         WirelessHotspotMode.MANUAL -> R.string.connection_help_hotspot
@@ -109,7 +106,6 @@ internal object ConnectionFailureGuidance {
         WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> R.string.connection_help_wifi_direct
     }
 
-    /** Only the car hotspot is a network the driver joins on the iPhone. */
     @StringRes
     private fun iphoneWifi(mode: WirelessHotspotMode): Int =
         if (mode == WirelessHotspotMode.MANUAL) R.string.connection_help_iphone_wifi else network(mode)

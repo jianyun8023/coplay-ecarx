@@ -2,7 +2,6 @@ package run.jianyun.coplay.airplay
 
 import java.net.InetAddress
 
-/** Everything one captured microphone stream needs to send samples to the phone. */
 data class MicrophoneConfig(
     val audioType: String,
     val sampleRate: Int,
@@ -14,12 +13,6 @@ data class MicrophoneConfig(
     val key: ByteArray,
     val codec: AudioCodecKind = AudioCodecKind.LPCM,
     val bitrate: Int? = null,
-    /**
-     * The CarPlay clock for an Opus stream. Capture and encoding remain at 48 kHz.
-     * Captured Siri packets for audioFormat 0x20000000 advance by 480 per 20 ms and calls
-     * (0x40000000) by 960, so the clock follows the format's rate; 0x10000000 counts at 16 kHz on that
-     * rule. The report's "Audio: rtp clock" line measures the iPhone's own clock for each stream.
-     */
     val opusClockRate: Int = OPUS_CAPTURE_RATE,
 ) {
     private val plan = NativeMicrophonePacketizer.plan(codec == AudioCodecKind.OPUS, sampleRate, channels, frameMillis, opusClockRate)
@@ -31,22 +24,13 @@ data class MicrophoneConfig(
     companion object {
         private const val OPUS_CAPTURE_RATE = 48_000
 
-        /** The negotiated Opus format's rate: 48, 24 or 16 kHz; 48 kHz when no Opus bit is set. */
         fun opusClockRate(formatBits: Long): Int = NativeMicrophonePacketizer.opusClockRate(formatBits)
 
-        /**
-         * Milliseconds of PCM per packet when the iPhone names no framesPerPacket: the longest of 20, 10 and 5 ms whose
-         * sealed packet still fits one 1,500-byte link MTU with its IPv6 and UDP headers. 20 ms of 48 kHz mono is a
-         * 1,956-byte packet that leaves as IP fragments. Over USB every 48 kHz recording in the #1094 reports came out
-         * silent while 24 kHz Siri packets (996 bytes) worked, and wireless sends small Opus packets instead (#718,
-         * #1017). 48 kHz mono therefore sends 10 ms, the 480 samples a 24 kHz Siri packet already carries.
-         */
         fun pcmFrameMillis(sampleRate: Int, channels: Int): Int =
             NativeMicrophonePacketizer.pcmFrameMillis(sampleRate, channels)
     }
 }
 
-/** Mutable RTP/ChaCha counters for one microphone uplink. */
 class MicrophoneCounters(sequence: Int = 0, timestamp: Int = 0, nonce: Long = 0) {
     internal val owner = NativeMicrophonePacketizer.counters(sequence, timestamp, nonce)
     var sequence: Int
@@ -60,7 +44,6 @@ class MicrophoneCounters(sequence: Int = 0, timestamp: Int = 0, nonce: Long = 0)
         set(value) { NativeMicrophonePacketizer.counter(owner, 2, true, value) }
 }
 
-/** RTP sealing facade; production microphone capture uses the Rust pipeline directly. */
 object MicrophonePacketizer {
     const val RTP_HEADER_LEN = 12
     const val TAG_LEN = 16

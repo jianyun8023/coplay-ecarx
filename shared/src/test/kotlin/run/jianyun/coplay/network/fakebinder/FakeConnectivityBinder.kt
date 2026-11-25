@@ -1,11 +1,9 @@
 package run.jianyun.coplay.network.fakebinder
 
-/** Shaped like IConnectivityManager: a public interface implemented by a non-public proxy class. */
 interface FakeConnectivity {
     fun startTethering(type: Int, receiver: Any?, showProvisioningUi: Boolean, callerPackage: String)
 }
 
-/** Like IConnectivityManager.Stub.Proxy, this class is not public; the JVM refuses its methods through it. */
 private class FakeProxy(private val reject: Throwable? = null) : FakeConnectivity {
     val calls = mutableListOf<List<Any?>>()
 

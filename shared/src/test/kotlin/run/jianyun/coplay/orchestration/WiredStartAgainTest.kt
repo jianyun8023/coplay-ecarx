@@ -4,8 +4,6 @@ import run.jianyun.coplay.transport.Iap2WiredControlClient.StartAgain
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-// #889, #610: an iPhone that still held an ended CoPlay's session opened the USB network 15–26 s after the
-// start request, after it had stopped trying CoPlay's AirPlay listener.
 class WiredStartAgainTest {
     private val second = 1_000_000_000L
 
@@ -25,7 +23,6 @@ class WiredStartAgainTest {
         assertEquals(StartAgain.DONE, decide(now = 22 * second, opened = 20 * second, tried = true))
     }
 
-    // #888, #890: the link was open before the request, so the iPhone's own attempt got through.
     @Test fun aLinkOpenBeforeTheRequestIsNotAskedAgain() {
         assertEquals(StartAgain.DONE, decide(now = 10 * second, opened = 3 * second, sent = 5 * second))
     }

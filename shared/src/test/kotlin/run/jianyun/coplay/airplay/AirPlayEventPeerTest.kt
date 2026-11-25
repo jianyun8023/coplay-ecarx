@@ -32,7 +32,6 @@ class AirPlayEventPeerTest {
         return method.invoke(session) as Int
     }
 
-    /** A session whose control peer is 127.0.0.1. */
     private fun withSession(block: (AirPlaySession) -> Unit) {
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { control ->
             val client = Socket(InetAddress.getByName("127.0.0.1"), control.localPort)

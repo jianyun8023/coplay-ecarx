@@ -692,7 +692,6 @@ mod policy_contract_tests {
         progress.written(4000);
         assert_eq!(progress.queued_bytes(100), 4000 - 100 * 4);
         assert_eq!(progress.queued_bytes(200), 4000 - 200 * 4);
-        // A head that jumps forward (wrap or reset) cannot report negative queued sound.
         assert_eq!(progress.queued_bytes(-4), 0);
     }
 
@@ -713,7 +712,6 @@ mod policy_contract_tests {
         for _ in 0..3 {
             progress.written(2_000_000_000);
         }
-        // Head near 0xffff_ff00, then wrapped forward to 256: 512 frames played across the wrap.
         let near_top = progress.queued_bytes(-256);
         let wrapped = progress.queued_bytes(256);
         assert_eq!(wrapped, near_top - 512);
@@ -815,13 +813,9 @@ mod policy_contract_tests {
         assert_eq!(navigation_route(true, 10, false), 3);
     }
 
-    // Decision slots: [abandon, new request, channel, gain intent, media gain, other gain, scope].
-    // Channels 1 media, 2 phone, 3 assistant; gains 0 full, 1 duck 0.2, 2 mute; scope 0 nothing,
-    // 1 the new output, 2 all outputs.
     #[test]
     fn focus_priority_asks_phone_above_assistant_above_media_with_their_gain_intents() {
         let mut state = [0; 6];
-        // Media alone asks with AUDIOFOCUS_GAIN.
         assert_eq!(
             focus_step(&mut state, 1, 1, true, true),
             [0, 1, 1, 1, 0, 0, 0]
@@ -830,7 +824,6 @@ mod policy_contract_tests {
             focus_step(&mut state, 6, 1, true, true),
             [0, 0, 0, 0, 0, 0, 2]
         );
-        // Phone outranks media: abandon the held request and ask with GAIN_TRANSIENT.
         assert_eq!(
             focus_step(&mut state, 1, 2, true, true),
             [1, 1, 2, 2, 0, 0, 0]
@@ -839,7 +832,6 @@ mod policy_contract_tests {
             focus_step(&mut state, 6, 2, true, true),
             [0, 0, 0, 0, 0, 0, 2]
         );
-        // Assistant does not outrank phone: it only joins the held request.
         assert_eq!(
             focus_step(&mut state, 1, 3, true, true),
             [0, 0, 0, 0, 0, 0, 1]
@@ -848,7 +840,6 @@ mod policy_contract_tests {
             focus_step(&mut state, 2, 3, true, true),
             [0, 0, 0, 0, 0, 0, 0]
         );
-        // Without phone, assistant outranks media with GAIN_TRANSIENT_MAY_DUCK.
         assert_eq!(
             focus_step(&mut state, 2, 2, true, true),
             [1, 1, 1, 1, 0, 0, 0]
@@ -865,7 +856,6 @@ mod policy_contract_tests {
             focus_step(&mut state, 6, 3, true, true),
             [0, 0, 0, 0, 0, 0, 2]
         );
-        // Releasing the assistant restores media with AUDIOFOCUS_GAIN, abandoning the held one.
         assert_eq!(
             focus_step(&mut state, 2, 3, true, true),
             [1, 1, 1, 1, 0, 0, 0]
@@ -874,7 +864,6 @@ mod policy_contract_tests {
             focus_step(&mut state, 6, 1, true, true),
             [0, 0, 0, 0, 0, 0, 2]
         );
-        // An output joining a channel the held request already covers asks for nothing.
         assert_eq!(
             focus_step(&mut state, 1, 1, true, true),
             [0, 0, 0, 0, 0, 0, 1]
@@ -886,7 +875,6 @@ mod policy_contract_tests {
         let mut state = [0; 6];
         focus_step(&mut state, 1, 1, true, true);
         focus_step(&mut state, 6, 1, true, true);
-        // A ducking loss lowers only the media target.
         assert_eq!(
             focus_step(&mut state, 3, 0, true, true),
             [0, 0, 0, 0, 1, 0, 2]
@@ -895,7 +883,6 @@ mod policy_contract_tests {
             focus_step(&mut state, 3, 0, true, true),
             [0, 0, 0, 0, 1, 0, 2]
         );
-        // A transient loss with the switch on mutes media only; GAIN restores full everywhere.
         assert_eq!(
             focus_step(&mut state, 4, 0, true, true),
             [0, 0, 0, 0, 2, 0, 2]
@@ -908,18 +895,14 @@ mod policy_contract_tests {
             focus_step(&mut state, 5, 0, true, true),
             [0, 0, 0, 0, 0, 0, 2]
         );
-        // With the switch off a transient loss leaves the targets alone.
         assert_eq!(
             focus_step(&mut state, 4, 0, true, false),
             [0, 0, 0, 0, 0, 0, 0]
         );
-        // A repeated gain retries any platform output that has not applied the target yet.
         assert_eq!(
             focus_step(&mut state, 5, 0, true, true),
             [0, 0, 0, 0, 0, 0, 2]
         );
-        // A rejected request silences every channel until a gain is reported; a new activity
-        // on the same channel abandons the denied request and asks again.
         let mut denied = [0; 6];
         focus_step(&mut denied, 1, 1, true, true);
         assert_eq!(
@@ -940,20 +923,17 @@ mod policy_contract_tests {
     #[test]
     fn focus_release_and_close_abandon_the_held_request() {
         let mut state = [0; 6];
-        // Closing before any activity leaves nothing to abandon.
         assert_eq!(
             focus_step(&mut state, 8, 0, true, true),
             [0, 0, 0, 0, 0, 0, 0]
         );
         focus_step(&mut state, 1, 1, true, true);
         focus_step(&mut state, 6, 1, true, true);
-        // The last release abandons the held request and resets the reported facts.
         assert_eq!(
             focus_step(&mut state, 2, 1, true, true),
             [1, 0, 0, 0, 0, 0, 0]
         );
         assert!(!focus_holds_media(&state));
-        // Close with a request still held abandons it.
         focus_step(&mut state, 1, 1, true, true);
         focus_step(&mut state, 6, 1, true, true);
         assert_eq!(
@@ -967,16 +947,13 @@ mod policy_contract_tests {
     fn focus_records_only_the_reported_grant_facts() {
         let mut state = [0; 6];
         focus_step(&mut state, 1, 1, true, true);
-        // The plan for a new request carries no gains; the result does.
         assert!(!focus_holds_media(&state));
         focus_step(&mut state, 6, 1, true, true);
         assert!(focus_holds_media(&state));
-        // A failed result keeps the request held but not granted; a reported gain restores it.
         focus_step(&mut state, 7, 1, true, true);
         assert!(!focus_holds_media(&state));
         focus_step(&mut state, 5, 0, true, true);
         assert!(focus_holds_media(&state));
-        // Phone holding the request never counts as media focus.
         let mut phone = [0; 6];
         focus_step(&mut phone, 1, 2, true, true);
         focus_step(&mut phone, 6, 2, true, true);
@@ -986,7 +963,6 @@ mod policy_contract_tests {
     #[test]
     fn focus_never_lets_navigation_or_unknown_channels_enter() {
         let mut state = [0; 6];
-        // Navigation (0) and unknown codes are ignored for activity, release and results.
         assert_eq!(
             focus_step(&mut state, 1, 0, true, true),
             [0, 0, 0, 0, 0, 0, 0]
@@ -1004,7 +980,6 @@ mod policy_contract_tests {
             [0, 0, 0, 0, 0, 0, 0]
         );
         assert_eq!(state, [0; 6]);
-        // With the setting off nothing is requested at all.
         assert_eq!(
             focus_step(&mut state, 1, 1, false, true),
             [0, 0, 0, 0, 0, 0, 0]
@@ -1024,7 +999,6 @@ mod policy_contract_tests {
         assert_eq!(focus_event(8), Some(FocusEvent::Close));
         assert_eq!(focus_event(0), None);
         assert_eq!(focus_event(99), None);
-        // An unknown event leaves the token untouched and plans nothing.
         let mut token = [0i64; 6];
         token[0] = 2;
         let before = token;

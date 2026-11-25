@@ -428,7 +428,6 @@ class BluetoothMediaYieldTest {
     }
 
     @Test fun pendingRecoveryOfOldPhoneDoesNotBlockNewPhoneAndBothRecordsSurvive() {
-        // A journal left by the old single-target format must survive adding the next phone.
         prefs.edit().putBoolean("applied", true).putString("applied_mode", "media")
             .putString("applied_targets", phone.address).putInt("media_original_policy", 100)
             .putBoolean("media_was_connected", true).commit()
@@ -436,14 +435,14 @@ class BluetoothMediaYieldTest {
         sink.states[phone] = BluetoothProfile.STATE_DISCONNECTED
         sink.states[other] = BluetoothProfile.STATE_CONNECTED
         CarBluetoothProfileGuard.recoverIfStale(context, logs::add)
-        awaitWorker() // Restoring the old phone must not displace the new one.
+        awaitWorker()
         assertEquals(0, sink.getPriority(phone))
         assertTrue(prefs.getBoolean("applied", false))
         start(other.address)
         assertEquals(listOf(other to 0), sink.writes)
         assertEquals(BluetoothProfile.STATE_DISCONNECTED, sink.getConnectionState(other))
         assertEquals(setOf(phone.address, other.address), prefs.getString("applied_targets", "")!!.split(',').toSet())
-        restore() // Prefer the session's latest phone; retain the old phone's deferred recovery.
+        restore()
         assertEquals(100, sink.getPriority(other))
         assertEquals(0, sink.getPriority(phone))
         assertEquals(phone.address, prefs.getString("applied_targets", null))
@@ -488,7 +487,7 @@ class BluetoothMediaYieldTest {
 
     @Test fun eachPhoneRetainsItsOwnOriginalConnectionState() {
         start()
-        start(other.address) // The second phone was originally disconnected.
+        start(other.address)
         restore()
         assertEquals(100, sink.getPriority(other))
         assertEquals(listOf(phone), sink.connects)
@@ -527,7 +526,7 @@ class BluetoothMediaYieldTest {
         }
         CarBluetoothProfileGuard.yieldForSession(failingContext, phone.address, log = logs::add)
         awaitWorker()
-        assertTrue(prefs.getBoolean("applied", false)) // Like Android, the failed commit already changed memory.
+        assertTrue(prefs.getBoolean("applied", false))
         CarBluetoothProfileGuard.yieldNow()
         awaitWorker()
         assertTrue(sink.writes.isEmpty())
@@ -619,7 +618,6 @@ class BluetoothMediaYieldTest {
         fun setConnectionPolicy(device: BluetoothDevice, value: Int): Boolean {
             modernWrites++
             val accepted = setPriority(device, value)
-            // Modern AOSP performs connect/disconnect as part of setting the policy itself.
             if (accepted && applyWrites) {
                 if (value == 0) disconnect(device) else connect(device)
             }

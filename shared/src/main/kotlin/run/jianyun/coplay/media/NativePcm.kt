@@ -9,7 +9,6 @@ import run.jianyun.coplay.airplay.NativePacket
 import java.io.Closeable
 import java.nio.ByteBuffer
 
-/** The output worker owns this native decoder and PCM storage; callbacks borrow PCM synchronously. */
 internal class NativePcm private constructor(private var handle: Long) : Closeable {
     data class Configuration(val mime: String, val adts: Boolean, val csd: Array<ByteArray>)
 
@@ -29,7 +28,6 @@ internal class NativePcm private constructor(private var handle: Long) : Closeab
     fun drain(codec: MediaCodec, info: MediaCodec.BufferInfo, host: Any) =
         NativeMedia.pcmDrain(owner(), codec, info, host)
 
-    /** PCM is borrowed until the current callback returns; hardware writes must finish synchronously. */
     fun process(buffer: ByteBuffer, length: Int, flags: Int, attenuationDb: Int, peak: Int): Boolean =
         NativeMedia.pcmProcess(owner(), buffer, length, flags, attenuationDb, peak) == 1
 

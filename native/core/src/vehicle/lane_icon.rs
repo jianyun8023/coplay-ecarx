@@ -1,9 +1,5 @@
-//! ECARX cluster lane-icon ids (Kotlin's old `EcarxLaneIcon`). Pure lookup; the HUD/cluster
-//! adapters stay Kotlin and keep their existing output behaviour.
-
 use std::collections::BTreeSet;
 
-/// `angles`: the lane's directions; `highlight`: the selected branch, only trusted when `status != 0`.
 pub fn for_lane(status: i32, angles: &[i32], highlight_angle: Option<i32>) -> Option<i32> {
     if !(0..=2).contains(&status) {
         return None;

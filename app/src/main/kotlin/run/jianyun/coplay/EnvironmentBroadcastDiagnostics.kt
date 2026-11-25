@@ -7,16 +7,12 @@ import android.content.IntentFilter
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 
-/** Passive global broadcasts verified in the OEM/HY dumps; no commands or broadcast takeover. */
 internal object EnvironmentBroadcastDiagnostics {
     private const val HY_MEDIA_ACTION = "com.hyphp.hywebview.HyMediaReceiver"
     private val actions = mapOf(
-        // OEM NaviNotifyHelper.sendNaviStatus; strings/addresses are never read.
         "ECARX_NAVI_SERVICE_ACTION" to listOf("NAVI_STATUS"),
-        // HY a.b publishes these map-window requests; geometry values are not collected.
         "com.autonavi.plus.showmap" to listOf("x", "y", "w", "h"),
         "com.autonavi.plus.closemap" to listOf("x", "y", "w", "h"),
-        // HY media broadcasts; only known key presence.
         HY_MEDIA_ACTION to listOf("method", "getTrackName", "getArtistName", "getAlbumName", "getArtwork", "getDuration", "appName", "pkgName", "playState"),
     )
     private var context: Context? = null

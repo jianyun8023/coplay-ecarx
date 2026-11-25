@@ -3,7 +3,6 @@ package run.jianyun.coplay.media
 import run.jianyun.coplay.airplay.NativeMedia
 import run.jianyun.coplay.iap2.wire.Iap2Frame
 
-/** Immutable publication of the Rust-owned incremental iAP2 NowPlaying state. */
 data class CarPlayNowPlaying(
     val title: String? = null,
     val album: String? = null,
@@ -15,10 +14,6 @@ data class CarPlayNowPlaying(
     val playing: Boolean = false,
 )
 
-/**
- * The Glance song-card projection built by the native playback core: raw, untrimmed text plus
- * the Glance playback flag. Composition and trimming stay with the display side.
- */
 data class CarPlayGlanceSong(
     val title: String? = null,
     val artist: String? = null,
@@ -44,7 +39,6 @@ class CarPlayPlaybackStatus {
     companion object { const val NOW_PLAYING_UPDATE = 0x5001 }
 }
 
-/** The tokens are opaque GC values: no native allocation or additional release lifetime. */
 internal object NativePlaybackCore {
     @JvmStatic external fun autoPlayDuplicate(sameSession: Boolean): Boolean
     @JvmStatic external fun autoPlayTransition(token: Long, event: Int): Long
@@ -53,14 +47,12 @@ internal object NativePlaybackCore {
     @JvmStatic external fun nowSnapshot(owner: Array<LongArray>): CarPlayNowPlaying
     @JvmStatic external fun nowAccept(owner: Array<LongArray>, id: Int, payload: ByteArray): CarPlayNowPlaying?
     @JvmStatic external fun nowClear(owner: Array<LongArray>, all: Boolean): CarPlayNowPlaying?
-    // Preserve the platform UTF-8 replacement and Kotlin whitespace behavior at the text boundary.
     @JvmStatic fun decodeText(bytes: ByteArray): String? = bytes.decodeToString().trim().ifEmpty { null }
 
     @JvmStatic external fun glanceCreate(): LongArray
     @JvmStatic external fun glanceSnapshot(owner: Array<LongArray>): CarPlayGlanceSong?
     @JvmStatic external fun glanceAccept(owner: Array<LongArray>, id: Int, payload: ByteArray): CarPlayGlanceSong?
     @JvmStatic external fun glanceClear(owner: Array<LongArray>): CarPlayGlanceSong?
-    // The Glance blank rules need the raw platform text; trimming stays with the card composition.
     @JvmStatic fun decodeRawText(bytes: ByteArray): String = bytes.decodeToString()
 
     @JvmStatic external fun navigationCreate(): LongArray
@@ -69,7 +61,6 @@ internal object NativePlaybackCore {
     @JvmStatic external fun navigationSnapshot(owner: Array<LongArray>, now: Long): LongArray
 }
 
-/** The host keeps session references and scheduling; Rust owns the check budget. */
 class AutoPlayRecovery {
     enum class Action { WAIT, SEND, GIVE_UP }
     private var token = 0L

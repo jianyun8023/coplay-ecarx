@@ -100,7 +100,7 @@ class WheelZoomKeysTest {
         keys.updateEligibility("phone-one-stream-two")
         assertEquals(Action.PASS to Action.PASS, keys.press(Role.ZOOM_IN))
         keys.press(Role.MODE)
-        assertTrue(keys.updateEligibility(null)) // No key needs to be pressed when a stream ends.
+        assertTrue(keys.updateEligibility(null))
         keys.updateEligibility("phone-two-stream-one")
         assertEquals(Action.PASS to Action.PASS, keys.press(Role.ZOOM_IN))
     }
@@ -153,7 +153,6 @@ class WheelZoomKeysTest {
     fun keysSurviveTheirStoredForm() {
         val key = WheelKey(305, 300, "simulate-keys")
         assertEquals(key, WheelKey.decode(key.encode()))
-        // Only the first two separators split; a device name may contain one.
         assertEquals(WheelKey(291, 114, "a|b"), WheelKey.decode("291|114|a|b"))
         assertNull(WheelKey.decode(null))
         assertNull(WheelKey.decode("292|115"))

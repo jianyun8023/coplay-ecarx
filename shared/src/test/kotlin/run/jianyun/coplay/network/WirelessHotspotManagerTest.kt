@@ -28,7 +28,7 @@ class WirelessHotspotManagerTest {
         assertEquals(2412, wifiChannelToFrequencyMhz(1, band = 1))
         assertEquals(5180, wifiChannelToFrequencyMhz(36, band = 2))
         assertEquals(5955, wifiChannelToFrequencyMhz(1, band = 4))
-        assertNull(wifiChannelToFrequencyMhz(1, band = 3)) // Multi-band auto is not 6 GHz.
+        assertNull(wifiChannelToFrequencyMhz(1, band = 3))
         assertNull(wifiChannelToFrequencyMhz(0, band = 2))
         assertNull(wifiChannelToFrequencyMhz(36, band = null))
     }

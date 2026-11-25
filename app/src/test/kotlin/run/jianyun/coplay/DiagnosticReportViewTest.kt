@@ -23,7 +23,6 @@ class DiagnosticReportViewTest {
 
     @After fun tearDown() { activity?.finish() }
 
-    // Same shape as the exported report: a header, then 8 logs capped at SessionLogFile.MAX_BYTES each.
     private fun maxSizeReport(): String = buildString {
         appendLine("CoPlay 1.0 · private beta diagnostic report")
         for (name in SessionLogFile.REPORT_NAMES) {
@@ -75,7 +74,6 @@ class DiagnosticReportViewTest {
         val current = "CoPlay 1.0\n--- coplay.log ---\n12:00:00.000  current session connected\n"
         val small = current + "--- previous.log ---\n11:00:00.000  old failure\n"
         assertEquals(small, tail(small))
-        // A missing previous.log must not make an older surviving archive take over the preview.
         val large = current + "--- previous-2.log ---\n" + "11:00:00.000  old failure\n".repeat(20_000)
         val shown = tail(large)
         assertTrue(shown.startsWith(current.trimEnd()))
@@ -178,7 +176,6 @@ class DiagnosticReportViewTest {
     }
 
     @Test fun aHeaderThatTheTailAlreadyReachesIsNotRepeated() {
-        // About 205,000 chars: the tail starts near 5,000, inside the 16,000-char header.
         val report = headLines(1_000) + "--- coplay.log ---\n" + "12:00:01.000  filler\n".repeat(9_000)
         assertTrue(report.length > max)
         assertEquals(report, tail(report))
