@@ -64,7 +64,7 @@ private fun CoPlayActivity.integerSetting(
         val input = EditText(appDialogContext()).apply {
             setSingleLine()
             inputType = InputType.TYPE_CLASS_NUMBER
-            setText(String.format(Locale.getDefault(), "%d", load()))
+            setText(String.format(Locale.ROOT, "%d", load()))
         }
         val fields = column().apply {
             setPadding(dp(24), dp(8), dp(24), dp(8))
@@ -75,7 +75,7 @@ private fun CoPlayActivity.integerSetting(
             .setNeutralButton(reset, null).setPositiveButton(R.string.save, null).create()
         if (reconnect) showResolutionSettingsDialog(dialog, fields) else showNightModeSettingsDialog(dialog, fields)
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-            input.setText(String.format(Locale.getDefault(), "%d", default))
+            input.setText(String.format(Locale.ROOT, "%d", default))
             input.error = null
         }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
