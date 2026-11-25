@@ -32,7 +32,6 @@ ic_dp_night                      dark_mode
 ic_dp_overview                   grid_view
 ic_dp_permissions                verified_user
 ic_dp_search                     search
-ic_turn_card_roundabout_left     roundabout_left
 ic_turn_card_roundabout_right    roundabout_right
 ic_turn_card_sports_score        sports_score
 ic_turn_card_straight            straight
