@@ -65,11 +65,11 @@ class SimplifiedSettingsUiTest {
         WheelZoomSettings.setMediaPlayPause(activity, true)
         val root = settings(SettingsCategory.VEHICLE)
         assertTrue(hasTitle(root, R.string.wheel_siri_key))
-        assertFalse(hasTitle(root, R.string.settings_custom_wheel_keys))
-        assertFalse(hasTitle(root, R.string.settings_generic_wheel_keys))
+        assertFalse(hasTitle(root, "Customize steering-wheel keys"))
+        assertFalse(hasTitle(root, "Generic key learning"))
         assertFalse(hasTitle(root, R.string.ecarx_sw_key_title))
         assertFalse(views(root).filterIsInstance<TextView>().any {
-            it.contentDescription == activity.getString(R.string.wheel_media_play_pause)
+            it.contentDescription == "Play/pause key on the wheel"
         })
         assertTrue(WheelZoomSettings.mediaPlayPause(activity))
         screenshot(root, "vehicle-wheel-keys")
@@ -106,12 +106,12 @@ class SimplifiedSettingsUiTest {
         assertTrue(hasTitle(navigation, R.string.center_map_follows_dashboard))
         assertTrue(hasTitle(navigation, R.string.ecarx_navigation_on_instrument_cluster))
         assertFalse(hasTitle(advanced, R.string.ecarx_navigation_on_instrument_cluster))
-        assertFalse(hasTitle(navigation, R.string.settings_ecarx_lane_guidance))
+        assertFalse(hasTitle(navigation, "Cluster lane guidance (experimental)"))
         assertTrue(hasTitle(navigation, R.string.settings_ecarx_cluster_safe_area))
         assertTrue(hasTitle(advanced, R.string.settings_ecarx_cluster_mirror_main))
         assertFalse(hasTitle(navigation, R.string.settings_ecarx_cluster_mirror_main))
         assertTrue(hasTitle(navigation, R.string.settings_cluster_map_mode))
-        assertFalse(hasTitle(advanced, R.string.ecarx_instrument_cluster_projection))
+        assertFalse(hasTitle(advanced, "Show cluster map when navigation starts"))
         screenshot(advanced, "advanced-cluster-mirror")
         screenshot(navigation, "navigation-output-controls")
         assertFalse(hasTitle(settings(SettingsCategory.CONNECTION), R.string.mfi_certificate_signing_target))
@@ -227,7 +227,7 @@ class SimplifiedSettingsUiTest {
         }
         assertTrue(visible(siri))
         assertTrue(views(activity.window.decorView).filterIsInstance<Button>().none {
-            it.text.startsWith(activity.getString(R.string.settings_custom_wheel_keys))
+            it.text.startsWith("Customize steering-wheel keys")
         })
     }
 
@@ -293,6 +293,10 @@ class SimplifiedSettingsUiTest {
 
     private fun hasTitle(root: View, title: Int): Boolean = views(root).filterIsInstance<TextView>().any {
         it.contentDescription == activity.getString(title) || it.text.startsWith(activity.getString(title))
+    }
+
+    private fun hasTitle(root: View, title: String): Boolean = views(root).filterIsInstance<TextView>().any {
+        it.contentDescription == title || it.text.startsWith(title)
     }
 
     private fun visible(view: View): Boolean = generateSequence(view) { it.parent as? View }

@@ -87,7 +87,7 @@ class CarHotspotNameTextTest {
         }
         assertTrue("Manual setup must already be expanded when details are missing", manual.isShown)
         assertFalse(shown.toString(), shown.any { it.startsWith(setup.getString(R.string.edit_saved_hotspot_prefix)) })
-        assertFalse(shown.toString(), setup.getString(R.string.hotspot_details_saved) in shown)
+        assertFalse(shown.toString(), "Details saved · Check that the car hotspot is on before connecting." in shown)
     }
 
     @Test fun theNameIsSetApartFromTheButtonTitleInEveryLanguage() {

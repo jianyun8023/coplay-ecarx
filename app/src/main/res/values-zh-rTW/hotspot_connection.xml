@@ -10,7 +10,4 @@
     <string name="settings_hotspot_checking">正在檢查原車熱點…</string>
     <string name="settings_hotspot_starting">正在開啟原車熱點…</string>
     <string name="settings_hotspot_waiting_network">正在等待行動網路，再重試開啟熱點…</string>
-    <string name="settings_mobile_network_ready">行動網路已就緒</string>
-    <string name="settings_mobile_network_waiting">正在等待行動網路</string>
-    <string name="settings_mobile_network_unknown">無法讀取行動網路狀態</string>
 </resources>

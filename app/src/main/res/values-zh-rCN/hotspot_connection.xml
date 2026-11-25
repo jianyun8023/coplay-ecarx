@@ -10,7 +10,4 @@
     <string name="settings_hotspot_checking">正在检查原车热点…</string>
     <string name="settings_hotspot_starting">正在开启原车热点…</string>
     <string name="settings_hotspot_waiting_network">正在等待移动网络，再重试开启热点…</string>
-    <string name="settings_mobile_network_ready">移动网络已就绪</string>
-    <string name="settings_mobile_network_waiting">正在等待移动网络</string>
-    <string name="settings_mobile_network_unknown">无法读取移动网络状态</string>
 </resources>

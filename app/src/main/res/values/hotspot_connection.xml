@@ -10,7 +10,4 @@
     <string name="settings_hotspot_checking">Checking the car hotspot…</string>
     <string name="settings_hotspot_starting">Starting the car hotspot…</string>
     <string name="settings_hotspot_waiting_network">Waiting for the mobile network before retrying the hotspot…</string>
-    <string name="settings_mobile_network_ready">Mobile network ready</string>
-    <string name="settings_mobile_network_waiting">Waiting for the mobile network</string>
-    <string name="settings_mobile_network_unknown">Mobile network status unavailable</string>
 </resources>

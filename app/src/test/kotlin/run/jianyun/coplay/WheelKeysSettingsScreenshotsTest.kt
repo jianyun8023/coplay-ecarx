@@ -36,8 +36,8 @@ class WheelKeysSettingsScreenshotsTest {
                 .toList()
             assertTrue(texts.contains(activity.getString(R.string.wheel_siri_key)))
             assertTrue(texts.any { it.startsWith(activity.getString(R.string.settings_voice_key_press)) })
-            assertFalse(texts.contains(activity.getString(R.string.wheel_media_play_pause)))
-            assertFalse(texts.any { it.startsWith(activity.getString(R.string.settings_custom_wheel_keys)) })
+            assertFalse(texts.contains("Play/pause key on the wheel"))
+            assertFalse(texts.any { it.startsWith("Customize steering-wheel keys") })
             assertFalse(texts.any { it.contains("点按以学习") })
             val width = 1920
             row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),

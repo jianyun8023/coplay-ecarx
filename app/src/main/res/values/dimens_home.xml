@@ -4,27 +4,10 @@
     <dimen name="home_inner_radius">16dp</dimen>
     <dimen name="home_button_radius">16dp</dimen>
     <dimen name="home_card_elevation">0dp</dimen>
-    <dimen name="home_tile_elevation">2dp</dimen>
     <dimen name="home_cta_elevation">4dp</dimen>
-    <dimen name="home_header_height">64dp</dimen>
-    <dimen name="home_outer_pad_h">28dp</dimen>
-    <dimen name="home_gap">16dp</dimen>
-    <dimen name="home_gap_small">12dp</dimen>
     <dimen name="home_card_padding">20dp</dimen>
     <dimen name="home_hit_target">64dp</dimen>
-    <dimen name="home_brand_badge_size">42dp</dimen>
-    <dimen name="home_brand_badge_compact_size">42dp</dimen>
-    <dimen name="home_vehicle_icon_size">26dp</dimen>
     <dimen name="home_artwork_size">92dp</dimen>
-    <dimen name="home_artwork_short_size">84dp</dimen>
-    <dimen name="home_artwork_compact_size">80dp</dimen>
     <dimen name="home_title_size">28sp</dimen>
-    <dimen name="home_section_size">23sp</dimen>
     <dimen name="home_action_size">22sp</dimen>
-    <dimen name="home_status_size">18sp</dimen>
-    <dimen name="home_phase_size">30sp</dimen>
-    <dimen name="home_unit_size">15sp</dimen>
-    <dimen name="home_detail_size">16sp</dimen>
-    <dimen name="home_value_size">43sp</dimen>
-    <dimen name="home_metric_value_size">35sp</dimen>
 </resources>

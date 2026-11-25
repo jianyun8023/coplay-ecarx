@@ -81,7 +81,7 @@ class EcarxClusterSafeAreaFlowTest {
             .putBoolean("cluster_mirror_main", true).commit()
         val controls = views(advancedSettings()).filterIsInstance<Switch>().toList()
         assertFalse(controls.any {
-            it.contentDescription.toString() == settings.getString(R.string.ecarx_instrument_cluster_projection)
+            it.contentDescription.toString() == "Show cluster map when navigation starts"
         })
         assertFalse(controls.any { it.contentDescription ==
             settings.getString(R.string.settings_ecarx_cluster_mirror_main) })

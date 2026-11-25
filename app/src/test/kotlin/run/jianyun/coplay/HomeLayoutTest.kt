@@ -44,7 +44,7 @@ class HomeLayoutTest {
                     label.getGlobalVisibleRect(bounds))
                 assertTrue(bounds.left >= 0 && bounds.top >= 0 && bounds.right <= 1920 && bounds.bottom <= 1080)
             }
-            assertTrue(labels.none { it.text == activity.getString(R.string.a_familiar_drive) })
+            assertTrue(labels.none { it.text == "A familiar drive." })
         } finally {
             try {
                 controller?.pause()?.stop()?.destroy()
