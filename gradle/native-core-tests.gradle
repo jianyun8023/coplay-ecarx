@@ -3,7 +3,11 @@ def coreDirectory = rootProject.file('native')
 def hostTarget = rootProject.layout.buildDirectory.dir('native-core-tests')
 def hostLibrary = hostTarget.map { it.file('debug/' + System.mapLibraryName('carplay_media')) }
 def prepareHostCore = rootProject.tasks.register('prepareHostCoreForTests', Exec) {
-    inputs.files(rootProject.fileTree(coreDirectory) { include 'src/**/*.rs', 'build.rs', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml' })
+    inputs.files(rootProject.fileTree(coreDirectory) {
+        include 'core/src/**/*.rs', 'android/src/**/*.rs', 'core/Cargo.toml', 'android/Cargo.toml',
+            'core/build.rs', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml',
+            '**/.cargo/config', '**/.cargo/config.toml'
+    })
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(rootProject.fileTree('shared/src/main/jni') { include 'speex_echo.c', 'speex_echo.h', 'speexdsp/**' })
         .withPathSensitivity(PathSensitivity.RELATIVE)
@@ -12,7 +16,7 @@ def prepareHostCore = rootProject.tasks.register('prepareHostCoreForTests', Exec
     outputs.file(hostLibrary)
     workingDir coreDirectory
     environment 'CARGO_TARGET_DIR', hostTarget.get().asFile.absolutePath
-    commandLine 'cargo', 'build', '--locked', '--lib'
+    commandLine 'cargo', 'build', '--locked', '-p', 'carplay-android', '--lib'
 }
 
 def configureCoreTests = { Project project ->

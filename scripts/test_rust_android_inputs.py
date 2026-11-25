@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 
@@ -13,9 +14,23 @@ class RustAndroidInputsTest(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.inputs = self.root / '.native/rust-android'
         self.output = self.root / 'generated'
-        self.source = self.root / native.CRATE / 'src/lib.rs'
-        self.source.parent.mkdir(parents=True)
-        self.source.write_text('current source')
+        self.workspace = self.root / native.CRATE
+        for name, content in {
+            'Cargo.toml': '[workspace]\nmembers = ["core", "android"]\nresolver = "2"\n',
+            'Cargo.lock': 'version = 4\n',
+            'rust-toolchain.toml': '[toolchain]\nchannel = "1.97.1"\n',
+            'core/Cargo.toml': '[package]\nname = "carplay-core"\nversion = "0.1.0"\n',
+            'core/build.rs': 'fn main() {}\n',
+            'core/src/lib.rs': '// current core source\n',
+            'android/Cargo.toml': '[package]\nname = "carplay-android"\nversion = "0.1.0"\n'
+                                  '[dependencies]\ncarplay-core = { path = "../core" }\n',
+            'android/src/lib.rs': '// current platform source\n',
+        }.items():
+            path = self.workspace / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content)
+        self.source = self.workspace / 'core/src/lib.rs'
+        self.platform_source = self.workspace / 'android/src/lib.rs'
         (self.root / 'scripts').mkdir()
         for name in ['check_rust_android_native.sh', 'rust_android_inputs.py']:
             (self.root / 'scripts' / name).write_text(name)
@@ -62,6 +77,20 @@ class RustAndroidInputsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r'Rust source inputs changed.*src/lib.rs \[changed\]'):
             native.verify(self.root, self.inputs)
 
+    def test_workspace_and_member_inputs_invalidate_receipts(self):
+        before = native.source_digest(self.root)
+        for name in ['core/src/lib.rs', 'core/Cargo.toml', 'core/build.rs',
+                     'android/src/lib.rs', 'android/Cargo.toml', 'Cargo.lock', 'Cargo.toml',
+                     'rust-toolchain.toml']:
+            with self.subTest(name=name):
+                path = self.workspace / name
+                original = path.read_text()
+                path.write_text(original + '\nchanged build input\n')
+                self.assertNotEqual(before, native.source_digest(self.root))
+                with self.assertRaisesRegex(ValueError, re.escape(f'native/{name} [changed]')):
+                    native.verify(self.root, self.inputs)
+                path.write_text(original)
+
     def test_build_script_change_invalidates_receipts(self):
         (self.root / 'scripts/check_rust_android_native.sh').write_text('changed flags')
         with self.assertRaisesRegex(ValueError, 'Rust source inputs changed.*check_rust_android_native.sh'):
@@ -83,14 +112,24 @@ class RustAndroidInputsTest(unittest.TestCase):
             native.verify(self.root, self.inputs)
 
     def test_added_source_is_identified(self):
-        (self.source.parent / 'new.rs').write_text('new source')
-        with self.assertRaisesRegex(ValueError, r'src/new.rs \[added\]'):
-            native.verify(self.root, self.inputs)
+        for source in [self.source, self.platform_source]:
+            with self.subTest(source=source):
+                added = source.parent / 'new.rs'
+                added.write_text('new source')
+                message = f'{added.relative_to(self.root).as_posix()} [added]'
+                with self.assertRaisesRegex(ValueError, re.escape(message)):
+                    native.verify(self.root, self.inputs)
+                added.unlink()
 
     def test_removed_source_is_identified(self):
-        self.source.unlink()
-        with self.assertRaisesRegex(ValueError, r'src/lib.rs \[removed\]'):
-            native.verify(self.root, self.inputs)
+        for source in [self.source, self.platform_source]:
+            with self.subTest(source=source):
+                original = source.read_text()
+                source.unlink()
+                message = f'{source.relative_to(self.root).as_posix()} [removed]'
+                with self.assertRaisesRegex(ValueError, re.escape(message)):
+                    native.verify(self.root, self.inputs)
+                source.write_text(original)
 
     def test_tampered_library_fails(self):
         with (self.inputs / 'armeabi-v7a' / native.LIB).open('ab') as out:
@@ -139,7 +178,7 @@ class RustAndroidInputsTest(unittest.TestCase):
     def test_inconsistent_file_fingerprints_fail(self):
         receipt_path = self.inputs / 'arm64-v8a/provenance.json'
         receipt = json.loads(receipt_path.read_text())
-        receipt['source_files'][f'{native.CRATE}/src/lib.rs'] = '0' * 64
+        receipt['source_files'][self.source.relative_to(self.root).as_posix()] = '0' * 64
         receipt_path.write_text(json.dumps(receipt))
         with self.assertRaisesRegex(ValueError, 'inconsistent Rust provenance metadata'):
             native.verify(self.root, self.inputs)
@@ -158,10 +197,12 @@ class RustAndroidInputsTest(unittest.TestCase):
 
     def test_generated_cargo_outputs_do_not_change_source_digest(self):
         before = native.source_digest(self.root)
-        generated = self.root / native.CRATE / 'target/debug/output'
-        generated.parent.mkdir(parents=True)
-        generated.write_text('build output')
-        self.assertEqual(before, native.source_digest(self.root))
+        for name in ['target/debug/output', 'core/target/debug/output', 'android/target/debug/output']:
+            with self.subTest(name=name):
+                generated = self.workspace / name
+                generated.parent.mkdir(parents=True)
+                generated.write_text('build output')
+                self.assertEqual(before, native.source_digest(self.root))
 
     def test_stray_files_do_not_invalidate_receipts_without_git(self):
         before = native.source_digest(self.root)
@@ -189,7 +230,7 @@ class RustAndroidInputsTest(unittest.TestCase):
         self.source.write_text('changed')
         with self.assertRaises(ValueError):
             native.stage(self.root, self.inputs, self.output)
-        self.assertTrue(marker.exists())
+        self.assertEqual(marker.read_text(), 'previous successful output')
 
 
 if __name__ == '__main__':

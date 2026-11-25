@@ -92,8 +92,16 @@ description = "Test Python build and diagnostics tooling"
 run = "python -m unittest discover -s scripts -p 'test_*.py'"
 
 [tasks."test:rust"]
-description = "Run locked Rust core unit tests"
-run = "cargo test --locked --lib --manifest-path native/Cargo.toml"
+description = "Run locked Rust core and Android library, contract and doc tests"
+run = "cargo test --locked --manifest-path native/Cargo.toml -p carplay-core -p carplay-android"
+
+[tasks."test:core"]
+description = "Run standalone Rust core library, contract and doc tests"
+run = "cargo test --locked --manifest-path native/Cargo.toml -p carplay-core"
+
+[tasks."test:platform-smoke"]
+description = "Test the independent non-Android platform adapter"
+run = "cargo test --locked --manifest-path native/platform-smoke/Cargo.toml"
 
 [tasks."test:android"]
 description = "Run shared and mobile JVM unit tests"
@@ -117,8 +125,8 @@ run = ["mise run architecture", "mise run portability", "mise run detekt", "mise
 [tasks."lint:rust"]
 description = "Check Rust formatting and bug-level clippy rules"
 run = [
-  "cargo fmt --manifest-path native/Cargo.toml --check",
-  "cargo clippy --locked --all-targets --manifest-path native/Cargo.toml -- -D clippy::correctness -D clippy::suspicious",
+  "cargo fmt --all --manifest-path native/Cargo.toml --check",
+  "cargo clippy --locked --workspace --all-targets --manifest-path native/Cargo.toml -- -D clippy::correctness -D clippy::suspicious",
 ]
 
 [tasks."lint:android"]

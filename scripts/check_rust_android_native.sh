@@ -9,7 +9,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CRATE_DIR="$ROOT/native"
+WORKSPACE_DIR="$ROOT/native"
+CRATE_DIR="$WORKSPACE_DIR/android"
+SOURCE_ROOT="$CRATE_DIR/src"
 
 : "${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME to NDK 28.2.13676358}"
 NDK_REVISION="$(sed -n 's/^Pkg.Revision = //p' "$ANDROID_NDK_HOME/source.properties" | tr -d '\r')"
@@ -27,12 +29,12 @@ for compiler in aarch64-linux-android28-clang armv7a-linux-androideabi28-clang x
   fi
 done
 
-RUST_VERSION="$(cd "$CRATE_DIR" && rustc --version)"
+RUST_VERSION="$(cd "$WORKSPACE_DIR" && rustc --version)"
 if [[ "$RUST_VERSION" != "rustc 1.97.1 "* ]]; then
   echo "Expected Rust 1.97.1, found '$RUST_VERSION'" >&2
   exit 1
 fi
-INSTALLED_TARGETS="$(cd "$CRATE_DIR" && rustup target list --installed)"
+INSTALLED_TARGETS="$(cd "$WORKSPACE_DIR" && rustup target list --installed)"
 
 abi_target() {
   case "$1" in
@@ -87,8 +89,15 @@ VERIFY_TMP="$(mktemp -d)"
 trap 'rm -rf "$VERIFY_TMP"' EXIT
 # Compare names against the declared contract, so independent JNI changes compose without a stale count.
 # The NCM codec fixtures export JNI entry points only for host JVM tests.
-find "$CRATE_DIR/src" ! -path "$CRATE_DIR/src/transport/ncm/host_test_jni.rs" \
-  ! -path "$CRATE_DIR/src/platform/transport/ncm_host_test.rs" -name '*.rs' -exec sed -n \
+if [[ ! -d "$SOURCE_ROOT" ]]; then
+  echo "Missing Android JNI source root: $SOURCE_ROOT" >&2
+  exit 1
+fi
+if [[ ! -f "$SOURCE_ROOT/platform/transport/ncm_host_test.rs" ]]; then
+  echo "Missing host-only JNI fixture: $SOURCE_ROOT/platform/transport/ncm_host_test.rs" >&2
+  exit 1
+fi
+find "$SOURCE_ROOT" ! -path "$SOURCE_ROOT/platform/transport/ncm_host_test.rs" -name '*.rs' -exec sed -n \
   's/^pub .*fn \(Java_[[:alnum:]_]*\)(.*/\1/p' {} + \
   | LC_ALL=C sort > "$VERIFY_TMP/expected-jni-symbols.txt"
 test -s "$VERIFY_TMP/expected-jni-symbols.txt"
@@ -100,7 +109,7 @@ for abi in "${SELECTED_ABIS[@]}"; do
 done
 
 # build.sh is the single source of truth for linker, API-level and ARMv7 flags.
-COPLAY_JNI_LIBS_DIR="$OUTPUT_DIR" sh "$CRATE_DIR/build.sh" "${BUILD_TARGETS[@]}"
+COPLAY_JNI_LIBS_DIR="$OUTPUT_DIR" sh "$WORKSPACE_DIR/build.sh" "${BUILD_TARGETS[@]}"
 
 READELF="$BIN/llvm-readelf"
 NM="$BIN/llvm-nm"
