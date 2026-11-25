@@ -234,6 +234,11 @@ impl Receiver {
                     self.remove(i, &mut out);
                     out.completed = Some(Completion { id, slot: None });
                 }
+                // Cancel must also drop an uncommitted reservation so a later commit of its
+                // Allocation cannot resurrect the cancelled transfer.
+                if let Some(pos) = self.pending.iter().position(|r| r.id == id) {
+                    out.retired.push(self.pending.remove(pos).slot);
+                }
             }
             _ => {}
         }

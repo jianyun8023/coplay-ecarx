@@ -13,10 +13,4 @@ rule:
             kind: attribute
             has: { kind: identifier, regex: ^cfg_attr$ }
             stopBy: end
-    # Macro bodies are unexpanded token trees; anchor on the `[ path =` token shape so an ordinary
-    # `let path` inside a macro is not a false positive.
-    - all:
-        - inside: { kind: macro_definition, stopBy: end }
-        - follows: { regex: '^\[$' }
-        - precedes: { regex: '^=$' }
 message: 'Rust 模块路径标明代码归属。将文件放在所属模块目录并使用 mod 声明，移除 #[path] 别名。'

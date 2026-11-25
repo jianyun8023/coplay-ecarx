@@ -72,9 +72,9 @@ message: Dependencies must point from the platform crate to carplay_core, never 
 id: core-target-os
 language: Rust
 severity: error
-# A cfg attribute, a multiline cfg!, and a literal inside an unexpanded `macro_rules!` body all
-# leave the core non-portable. The macro clause must anchor on the token shape `cfg( target_os =`
-# so an ordinary `let target_os` (in real code or a macro body) is not a false positive.
+# Only a cfg attribute or a cfg! macro selects an OS; anchored on the `( target_os =` shape so a
+# plain `let target_os` is not a false positive. Macro definitions are rejected separately, so a
+# cfg hidden in an unexpanded macro body cannot exist in the core.
 rule:
   kind: identifier
   regex: '^target_os$'
@@ -86,17 +86,19 @@ rule:
           - kind: macro_invocation
             has: { field: macro, regex: '(^|::)cfg$' }
         stopBy: end
-    - all:
-        - inside: { kind: macro_definition, stopBy: end }
-        - follows: { regex: '^\($' }
-        - precedes: { regex: '^=$' }
-    # A value forwarded through any macro call, e.g. os!(target_os = "android"), still selects an
-    # OS; anchor on the `( target_os =` shape so a plain `let target_os` in real code is allowed.
+    # Named arguments only exist inside a macro call, so this cannot match ordinary code.
     - all:
         - inside: { kind: macro_invocation, stopBy: end }
         - follows: { regex: '^\($' }
         - precedes: { regex: '^=$' }
 message: Move target_os selection into the platform crate.
+---
+id: core-macro-definition
+language: Rust
+severity: error
+rule:
+  kind: macro_definition
+message: Do not define macros in the portable core; write a function or put the macro in native/android. Token-tree bodies cannot be checked for cfg or #[path].
 '''
 
 # Explicit files also cover ignored/hidden Rust sources; scan failures are never treated as clean.

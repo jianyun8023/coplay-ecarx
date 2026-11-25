@@ -6,5 +6,4 @@ valid:
   - "const NOTE: &str = \"#[path]\";"
 invalid:
   - "#[path = \"../old.rs\"] mod codec;"
-  - "macro_rules! m { () => { #[path = \"../old.rs\"] mod old; } }"
   - "#[cfg_attr(target_os = \"android\", path = \"old.rs\")] mod codec;"

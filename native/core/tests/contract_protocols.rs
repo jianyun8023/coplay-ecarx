@@ -309,6 +309,16 @@ mod protocols {
         }
 
         #[test]
+        fn a_cancel_drops_an_uncommitted_reservation() {
+            let mut receiver = Receiver::new(100);
+            let allocation = receiver.accept(&setup(11, 4), 12).allocate.unwrap();
+            let slot = allocation.slot();
+            assert_eq!(receiver.accept(&[11, 2], 2).retired, [slot]);
+            receiver.allocated(allocation); // cancelled: must not resurrect
+            assert!(receiver.snapshot().pending.is_empty());
+        }
+
+        #[test]
         fn an_exhausted_slot_pool_returns_only_a_rejection() {
             let mut receiver = Receiver::new(100);
             let mut held = Vec::new();

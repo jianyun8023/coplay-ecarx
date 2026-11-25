@@ -73,7 +73,6 @@ class CorePortabilityTest(unittest.TestCase):
             '#[cfg(any(test, all(\n target_os = "linux", feature = "host")))] fn os() {}',
             '#[cfg_attr(\n all(test, target_os = "android"), allow(dead_code)\n)] fn os() {}',
             'fn os() -> bool { cfg!(\n any(test, target_os = "android")\n) }',
-            'macro_rules! only { () => { #[cfg(target_os = "android")] fn os() {} }; }',
             'fn forward() { select!(target_os = "android"); }',
         ]
         for path in (self.source, self.contract):
@@ -83,6 +82,16 @@ class CorePortabilityTest(unittest.TestCase):
                     path.write_text(source)
                     self.check_gate(1, '[core-target-os]')
             path.write_text(original)
+
+    def test_macro_definitions_are_rejected(self):
+        cases = [
+            'macro_rules! only { () => { #[cfg(target_os = "android")] fn os() {} }; }',
+            'macro_rules! m { () => { let path = "x"; } }',
+        ]
+        for source in cases:
+            with self.subTest(source=source):
+                self.source.write_text(source)
+                self.check_gate(1, '[core-macro-definition]')
 
     def test_comments_strings_and_platform_values_are_allowed(self):
         self.source.write_text('''
@@ -100,7 +109,8 @@ fn describe() {
     def test_ordinary_names_are_not_target_os_selection(self):
         self.source.write_text(
             'fn ordinary() { let target_os = "metadata"; let _ = target_os; }\n'
-            'macro_rules! m { () => { let target_os = 1; let _ = target_os; } }\n'
+            'struct S { target_os: u32 }\n'
+            'fn takes(target_os: i32) -> i32 { target_os }\n'
         )
         self.check_gate(0, 'portability ratchet ok')
 
