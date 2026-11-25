@@ -99,6 +99,15 @@ severity: error
 rule:
   kind: macro_definition
 message: Do not define macros in the portable core; write a function or put the macro in native/android. Token-tree bodies cannot be checked for cfg or #[path].
+---
+id: core-parse-error
+language: Rust
+severity: error
+# An unparsable file hides its contents from every other rule (e.g. `macro` 2.0 items become ERROR
+# nodes). Fail instead of silently passing.
+rule:
+  kind: ERROR
+message: The core source is not valid Rust this gate can analyze; fix the syntax or extend the gate.
 '''
 
 # Explicit files also cover ignored/hidden Rust sources; scan failures are never treated as clean.

@@ -6,11 +6,13 @@ rule:
   kind: identifier
   regex: ^path$
   any:
-    - inside: { kind: attribute }
+    # Any `path` token inside an attribute is the module-path key; comments and cfg_attr nesting can
+    # put tokens between it and the attribute node, so do not require the direct parent.
+    - inside: { kind: attribute, stopBy: end }
+    # Macro bodies are unexpanded token trees. Anchor on the `[, path =` token shape so an ordinary
+    # `let path` inside a macro stays valid while #[path] / cfg_attr(..., path=) are still caught.
     - all:
+        - inside: { kind: macro_definition, stopBy: end }
+        - follows: { regex: '^(\[|,)$' }
         - precedes: { regex: '^=$' }
-        - inside:
-            kind: attribute
-            has: { kind: identifier, regex: ^cfg_attr$ }
-            stopBy: end
 message: 'Rust 模块路径标明代码归属。将文件放在所属模块目录并使用 mod 声明，移除 #[path] 别名。'

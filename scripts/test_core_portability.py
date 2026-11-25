@@ -83,15 +83,22 @@ class CorePortabilityTest(unittest.TestCase):
                     self.check_gate(1, '[core-target-os]')
             path.write_text(original)
 
-    def test_macro_definitions_are_rejected(self):
+    def test_macro_definitions_and_unparsable_sources_are_rejected(self):
         cases = [
-            'macro_rules! only { () => { #[cfg(target_os = "android")] fn os() {} }; }',
-            'macro_rules! m { () => { let path = "x"; } }',
+            ('macro_rules! only { () => { #[cfg(target_os = "android")] fn os() {} }; }',
+             'core-macro-definition'),
+            ('#[macro_export] macro_rules! m { () => {} }', 'core-macro-definition'),
+            ('#[cfg(test)] mod t { macro_rules! m { () => {} } }', 'core-macro-definition'),
+            # `macro` 2.0 parses as ERROR nodes; the gate must fail instead of passing silently.
+            ('pub macro m { () => { () } }', 'core-parse-error'),
         ]
-        for source in cases:
-            with self.subTest(source=source):
-                self.source.write_text(source)
-                self.check_gate(1, '[core-macro-definition]')
+        for path in (self.source, self.contract):
+            original = path.read_text()
+            for source, rule in cases:
+                with self.subTest(path=path.relative_to(self.root), source=source):
+                    path.write_text(source)
+                    self.check_gate(1, f'[{rule}]')
+            path.write_text(original)
 
     def test_comments_strings_and_platform_values_are_allowed(self):
         self.source.write_text('''
