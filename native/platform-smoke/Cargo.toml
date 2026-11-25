@@ -1,0 +1,17 @@
+[package]
+name = "carplay-platform-smoke"
+version = "0.1.0"
+edition = "2021"
+publish = false
+build = false
+
+[lib]
+name = "carplay_platform_smoke"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[dependencies]
+carplay-core = { path = "../core" }
+
+[workspace]
+resolver = "2"
