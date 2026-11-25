@@ -140,15 +140,14 @@ check_library() {
     echo "$abi is missing JNI_OnLoad" >&2
     exit 1
   fi
-  if [[ "$abi" == arm64-v8a ]]; then
-    # Pin the shipped ABI independently of declarations, which can change alongside exports.
-    grep -E '^(Java_|JNI_OnLoad$)' <<<"$symbols" | LC_ALL=C sort -u > "$VERIFY_TMP/$abi-jni-abi.txt"
-    if ! diff -u "$ROOT/config/portability/android-jni-baseline.txt" "$VERIFY_TMP/$abi-jni-abi.txt"; then
-      echo "$abi JNI ABI differs from config/portability/android-jni-baseline.txt; restore exports or review the ABI change before updating the baseline." >&2
-      exit 1
-    fi
-    echo "$abi JNI ABI baseline matched: config/portability/android-jni-baseline.txt"
+  # Pin every produced ABI against the same fixed contract; a name and its export can be lost
+  # together, which the declaration diff and cross-ABI comparison above cannot see.
+  grep -E '^(Java_|JNI_OnLoad$)' <<<"$symbols" | LC_ALL=C sort -u > "$VERIFY_TMP/$abi-jni-abi.txt"
+  if ! diff -u "$ROOT/config/portability/android-jni-baseline.txt" "$VERIFY_TMP/$abi-jni-abi.txt"; then
+    echo "$abi JNI ABI differs from config/portability/android-jni-baseline.txt; restore exports or review the ABI change before updating the baseline." >&2
+    exit 1
   fi
+  echo "$abi JNI ABI baseline matched: config/portability/android-jni-baseline.txt"
   # Keep the export list next to the library so a downstream job can compare ABIs.
   cp "$VERIFY_TMP/$abi-jni-symbols.txt" "$OUTPUT_DIR/$abi-jni-symbols.txt"
 

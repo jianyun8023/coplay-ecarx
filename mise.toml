@@ -152,4 +152,4 @@ run = "python scripts/check_public_tree.py"
 
 [tasks.check]
 description = "Run the full local checks and Android packaging checks"
-run = ["mise run architecture", "mise run detekt", "mise run lint:rust", "mise run check:public", "mise run test", "mise run native:prebuilt", "mise run build:check"]
+run = ["mise run architecture", "mise run portability", "mise run test:platform-smoke", "mise run detekt", "mise run lint:rust", "mise run check:public", "mise run test", "mise run native:prebuilt", "mise run build:check"]

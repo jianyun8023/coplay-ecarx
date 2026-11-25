@@ -13,4 +13,6 @@ rule:
             kind: attribute
             has: { kind: identifier, regex: ^cfg_attr$ }
             stopBy: end
+    # Macro bodies are unexpanded token trees; a literal #[path] there never becomes an attribute.
+    - inside: { kind: macro_definition, stopBy: end }
 message: 'Rust 模块路径标明代码归属。将文件放在所属模块目录并使用 mod 声明，移除 #[path] 别名。'

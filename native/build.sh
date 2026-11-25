@@ -19,7 +19,7 @@ build() { # rust target, clang prefix, ABI directory
         "CARGO_TARGET_${upper}_LINKER=$BIN/${2}28-clang" \
         "CMAKE_TOOLCHAIN_FILE=$TOOLCHAIN" "ANDROID_NDK=$ANDROID_NDK_HOME" \
         "OPUS_ANDROID_ABI=$3" "OPUS_ANDROID_PLATFORM=android-28" \
-        cargo build --release --locked --manifest-path "$PWD/Cargo.toml" -p carplay-android --lib --target "$1"
+        cargo build --release --locked --manifest-path "$PWD/Cargo.toml" -p carplay-android --lib --target "$1" --target-dir "$TARGET_DIR"
     mkdir -p "$OUT/$3"
     cp "$TARGET_DIR/$1/release/libcarplay_media.so" "$OUT/$3/"
 }

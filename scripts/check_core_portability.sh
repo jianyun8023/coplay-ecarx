@@ -72,16 +72,12 @@ message: Dependencies must point from the platform crate to carplay_core, never 
 id: core-target-os
 language: Rust
 severity: error
+# Match the name anywhere: a cfg attribute, a multiline cfg!, a value forwarded through a macro
+# (`os!(target_os = "android")`) and a literal inside an unexpanded `macro_rules!` body all leave
+# the core non-portable, and comments/strings are not identifier nodes.
 rule:
   kind: identifier
   regex: '^target_os$'
-  inside:
-    any:
-      - kind: attribute
-        has: { kind: identifier, regex: '^(cfg|cfg_attr)$' }
-      - kind: macro_invocation
-        has: { field: macro, regex: '(^|::)cfg$' }
-    stopBy: end
 message: Move target_os selection into the platform crate.
 '''
 
@@ -102,5 +98,47 @@ if offenders:
     sys.exit(1)
 if scan.returncode:
     sys.exit(f'portability: ast-grep failed without findings:\n{scan.stderr}')
+
+# The source scan cannot see Cargo renames or transitive crates, so also walk the resolved
+# dependency graph of carplay-core. Transitive libc (ring/getrandom) is allowed by policy; a JNI
+# or platform-crate dependency is not.
+if not Path('native/Cargo.toml').is_file():
+    print('portability: dependency closure skipped (no native/Cargo.toml)')
+    print('portability ratchet ok')
+    sys.exit(0)
+metadata = subprocess.run(
+    ['cargo', 'metadata', '--format-version', '1', '--locked',
+     '--manifest-path', 'native/Cargo.toml'],
+    text=True, capture_output=True,
+)
+if metadata.returncode != 0:
+    sys.exit(f'portability: cargo metadata failed ({metadata.returncode}):\n{metadata.stderr}')
+data = json.loads(metadata.stdout)
+names = {package['id']: package['name'] for package in data['packages']}
+nodes = {node['id']: node for node in data['resolve']['nodes']}
+core = next((id_ for id_, name in names.items() if name == 'carplay-core'), None)
+if core is None:
+    sys.exit('portability: carplay-core is missing from the workspace metadata')
+banned = {'jni', 'jni-sys', 'carplay-android'}
+seen, hits, stack = set(), set(), [core]
+while stack:
+    current = stack.pop()
+    if current in seen:
+        continue
+    seen.add(current)
+    for dep in nodes[current]['deps']:
+        kinds = dep.get('dep_kinds') or [{'kind': None}]
+        if all(kind.get('kind') in ('dev', 'build') for kind in kinds):
+            continue
+        name = names[dep['pkg']]
+        if name in banned:
+            hits.add(f'{names[current]} -> {name}')
+        stack.append(dep['pkg'])
+if hits:
+    print('FAIL: the carplay-core dependency closure reaches JNI or the platform crate:')
+    for hit in sorted(hits):
+        print(f'  {hit}')
+    sys.exit(1)
+print(f'portability: carplay-core dependency closure clean ({len(seen)} packages)')
 print('portability ratchet ok')
 PY

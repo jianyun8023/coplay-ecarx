@@ -73,6 +73,8 @@ class CorePortabilityTest(unittest.TestCase):
             '#[cfg(any(test, all(\n target_os = "linux", feature = "host")))] fn os() {}',
             '#[cfg_attr(\n all(test, target_os = "android"), allow(dead_code)\n)] fn os() {}',
             'fn os() -> bool { cfg!(\n any(test, target_os = "android")\n) }',
+            'macro_rules! only { () => { #[cfg(target_os = "android")] fn os() {} }; }',
+            'fn forward() { select!(target_os = "android"); }',
         ]
         for path in (self.source, self.contract):
             original = path.read_text()
