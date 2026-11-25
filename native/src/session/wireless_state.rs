@@ -3,7 +3,7 @@
 
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 #[repr(u8)]
-pub(crate) enum Lifecycle {
+pub enum Lifecycle {
     #[default]
     Running,
     Retired,
@@ -13,7 +13,7 @@ pub(crate) enum Lifecycle {
 
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 #[repr(u8)]
-pub(crate) enum Handoff {
+pub enum Handoff {
     #[default]
     Bootstrap,
     Pending,
@@ -21,16 +21,29 @@ pub(crate) enum Handoff {
     TunnelActive,
 }
 
-#[derive(Default)]
-pub(crate) struct RunState {
-    pub(crate) lifecycle: Lifecycle,
-    pub(crate) handoff: Handoff,
-    pub(crate) tunnel_ready: bool,
-    pub(crate) failed_once: bool,
-    pub(crate) signals: u16,
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RunSnapshot {
+    pub lifecycle: Lifecycle,
+    pub handoff: Handoff,
+    pub tunnel_ready: bool,
+    pub failed_once: bool,
+    pub bootstrap_dispatched: bool,
+    pub tunnel_start: bool,
+    pub stable_frame: bool,
+    pub reachable: bool,
+    pub first_tcp_sample: bool,
 }
 
-pub(crate) enum Event {
+#[derive(Default)]
+pub struct RunState {
+    lifecycle: Lifecycle,
+    handoff: Handoff,
+    tunnel_ready: bool,
+    failed_once: bool,
+    signals: u16,
+}
+
+pub enum Event {
     Request,
     TunnelReady,
     Promote,
@@ -47,7 +60,83 @@ pub(crate) enum Event {
 }
 
 impl RunState {
-    pub(crate) fn transition(&mut self, event: Event) -> bool {
+    pub fn snapshot(&self) -> RunSnapshot {
+        RunSnapshot {
+            lifecycle: self.lifecycle,
+            handoff: self.handoff,
+            tunnel_ready: self.tunnel_ready,
+            failed_once: self.failed_once,
+            bootstrap_dispatched: self.signals & 0x40 != 0,
+            tunnel_start: self.signals & 0x80 != 0,
+            stable_frame: self.signals & 0x200 != 0,
+            reachable: self.signals & 0x400 != 0,
+            first_tcp_sample: self.signals & 0x800 != 0,
+        }
+    }
+
+    pub fn from_snapshot(snapshot: RunSnapshot) -> Self {
+        Self {
+            lifecycle: snapshot.lifecycle,
+            handoff: snapshot.handoff,
+            tunnel_ready: snapshot.tunnel_ready,
+            failed_once: snapshot.failed_once,
+            signals: ((snapshot.bootstrap_dispatched as u16) * 0x40)
+                | ((snapshot.tunnel_start as u16) * 0x80)
+                | ((snapshot.stable_frame as u16) * 0x200)
+                | ((snapshot.reachable as u16) * 0x400)
+                | ((snapshot.first_tcp_sample as u16) * 0x800),
+        }
+    }
+
+    pub fn decide(&self, decision: Decision) -> DecisionResult {
+        let running = self.lifecycle == Lifecycle::Running;
+        let requested = self.handoff != Handoff::Bootstrap;
+        let active = matches!(
+            self.handoff,
+            Handoff::BluetoothFallback | Handoff::TunnelActive
+        );
+        DecisionResult::Allowed(match decision {
+            Decision::HandoffTimerDue => running && requested && !active,
+            Decision::HandoffTimeout {
+                has_session,
+                rendered,
+            } => {
+                return DecisionResult::HandoffTimeout(
+                    if !running || !requested || active || self.tunnel_ready {
+                        HandoffTimeout::None
+                    } else if has_session && rendered {
+                        HandoffTimeout::KeepBluetooth
+                    } else {
+                        HandoffTimeout::Fail
+                    },
+                )
+            }
+            Decision::CanExpireBootstrap {
+                same_attempt,
+                has_tunnel,
+                has_session,
+            } => {
+                running
+                    && self.signals & 0x40 == 0
+                    && !active
+                    && !requested
+                    && same_attempt
+                    && !has_tunnel
+                    && !has_session
+            }
+            Decision::KeepBluetoothControl {
+                has_session,
+                rendered,
+            } => running && has_session && rendered,
+            Decision::CanDispatchStartSession { same_attempt } => running && same_attempt,
+            Decision::HandoffStarted {
+                has_tunnel,
+                has_session,
+            } => self.signals & 0x40 != 0 || active || requested || has_tunnel || has_session,
+        })
+    }
+
+    pub fn transition(&mut self, event: Event) -> bool {
         let running = self.lifecycle == Lifecycle::Running;
         match event {
             Event::Request if running && self.handoff == Handoff::Bootstrap => {
@@ -95,7 +184,8 @@ impl RunState {
         true
     }
 
-    pub(crate) fn encode(&self, accepted: bool) -> i64 {
+    #[cfg(test)]
+    fn encode(&self, accepted: bool) -> i64 {
         self.lifecycle as i64
             | ((self.handoff as i64) << 2)
             | ((self.tunnel_ready as i64) << 4)
@@ -104,7 +194,8 @@ impl RunState {
             | ((accepted as i64) << 8)
     }
 
-    pub(crate) fn decode(token: i64) -> Option<Self> {
+    #[cfg(test)]
+    fn decode(token: i64) -> Option<Self> {
         if token < 0 || token & !0xfff != 0 {
             return None;
         }
@@ -128,36 +219,40 @@ impl RunState {
     }
 }
 
-/// Cross-owner platform facts are typed by Controller's JVM adapter; lifecycle stays in this token.
-pub(crate) fn decision(token: i64, operation: i32, facts: i32) -> i32 {
-    let Some(state) = RunState::decode(token) else {
-        return -1;
-    };
-    let running = state.lifecycle == Lifecycle::Running;
-    let requested = state.handoff != Handoff::Bootstrap;
-    let active = matches!(
-        state.handoff,
-        Handoff::BluetoothFallback | Handoff::TunnelActive
-    );
-    match operation {
-        0 => (running && requested && !active) as i32,
-        1 => {
-            if !running || !requested || active || state.tunnel_ready {
-                0
-            } else if facts & 3 == 3 {
-                1
-            } else {
-                2
-            }
-        }
-        2 => {
-            (running && state.signals & 0x40 == 0 && !active && !requested && facts & 7 == 1) as i32
-        }
-        3 => (running && facts & 3 == 3) as i32,
-        4 => (running && facts & 1 != 0) as i32,
-        5 => (state.signals & 0x40 != 0 || active || requested || facts & 3 != 0) as i32,
-        _ => -1,
-    }
+#[derive(Clone, Copy, Debug)]
+pub enum Decision {
+    HandoffTimerDue,
+    HandoffTimeout {
+        has_session: bool,
+        rendered: bool,
+    },
+    CanExpireBootstrap {
+        same_attempt: bool,
+        has_tunnel: bool,
+        has_session: bool,
+    },
+    KeepBluetoothControl {
+        has_session: bool,
+        rendered: bool,
+    },
+    CanDispatchStartSession {
+        same_attempt: bool,
+    },
+    HandoffStarted {
+        has_tunnel: bool,
+        has_session: bool,
+    },
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HandoffTimeout {
+    None,
+    KeepBluetooth,
+    Fail,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DecisionResult {
+    Allowed(bool),
+    HandoffTimeout(HandoffTimeout),
 }
 
 #[cfg(test)]

@@ -1,13 +1,115 @@
 //! Bounded artwork requests and content-addressed decoded-image retention.
 use ring::digest::{digest, SHA256};
 
-pub(crate) fn content_hash(bytes: &[u8]) -> [i64; 4] {
-    let digest = digest(&SHA256, bytes);
-    let mut hash = [0; 4];
-    for (i, part) in digest.as_ref().chunks_exact(8).enumerate() {
-        hash[i] = i64::from_be_bytes(part.try_into().unwrap());
+/// A content digest, independent of the platform's four-word JNI encoding.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ContentHash([u8; 32]);
+impl ContentHash {
+    pub fn from_bytes(bytes: [u8; 32]) -> Self {
+        Self(bytes)
     }
-    hash
+    pub fn bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
+}
+pub fn content_hash(bytes: &[u8]) -> ContentHash {
+    ContentHash(digest(&SHA256, bytes).as_ref().try_into().unwrap())
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TransferVersion {
+    pub transfer_id: u8,
+    pub version: i64,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DecodeRequest {
+    pub session: i64,
+    pub transfer_id: u8,
+    pub version: i64,
+    pub hash: ContentHash,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReadyArtwork {
+    pub session: i64,
+    pub transfer_id: u8,
+    pub version: i64,
+    pub image: Option<i64>,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CachedArtwork {
+    pub hash: ContentHash,
+    pub image: i64,
+}
+/// Value copies for platform persistence; queue and cache mutation remain owned here.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ArtworkQueueSnapshot {
+    pub session: i64,
+    pub active: bool,
+    pub version: i64,
+    pub latest: Vec<TransferVersion>,
+    pub pending: Vec<DecodeRequest>,
+    pub in_flight: Option<DecodeRequest>,
+    pub ready: Vec<ReadyArtwork>,
+    pub cached: Vec<CachedArtwork>,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum ArtworkEvent {
+    Activate,
+    Deactivate,
+    Enqueue {
+        session: i64,
+        transfer_id: u8,
+        hash: ContentHash,
+    },
+    TakeRequest,
+    Complete {
+        version: i64,
+        decoded: bool,
+    },
+    TakeReady,
+    Current {
+        session: i64,
+        transfer_id: u8,
+        version: i64,
+    },
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Completion {
+    Failed,
+    Stored,
+    Reused,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArtworkEffect {
+    None,
+    Activated {
+        session: i64,
+    },
+    Queued {
+        version: i64,
+    },
+    CacheHit,
+    Decode {
+        session: i64,
+        transfer_id: u8,
+        version: i64,
+    },
+    Completed {
+        disposition: Completion,
+        image: Option<i64>,
+    },
+    Ready {
+        transfer_id: u8,
+        version: i64,
+        image: Option<i64>,
+    },
+    Current(bool),
+}
+/// Identifies platform image/request objects that must remain retained after an event.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ArtworkRetention {
+    pub pending_versions: Vec<i64>,
+    pub ready: Vec<ReadyArtwork>,
+    pub cached_images: Vec<i64>,
 }
 
 #[derive(Clone)]
@@ -15,7 +117,7 @@ struct Request {
     session: i64,
     id: i64,
     version: i64,
-    hash: [i64; 4],
+    hash: ContentHash,
 }
 #[derive(Clone)]
 struct Ready {
@@ -24,7 +126,7 @@ struct Ready {
     version: i64,
     image: i64,
 }
-pub(crate) struct ArtworkQueue {
+pub struct ArtworkQueue {
     session: i64,
     active: bool,
     version: i64,
@@ -32,7 +134,7 @@ pub(crate) struct ArtworkQueue {
     pending: Vec<Request>,
     inflight: Option<Request>,
     ready: Vec<Ready>,
-    cache: Vec<([i64; 4], i64)>,
+    cache: Vec<(ContentHash, i64)>,
 }
 impl Default for ArtworkQueue {
     fn default() -> Self {
@@ -49,107 +151,79 @@ impl Default for ArtworkQueue {
     }
 }
 impl ArtworkQueue {
-    pub fn encode(&self) -> Vec<i64> {
-        let mut out = vec![self.session, self.active as i64, self.version];
-        out.extend(self.latest);
-        out.push(self.pending.len() as i64);
-        for r in &self.pending {
-            Self::put_request(&mut out, r);
-        }
-        out.push(self.inflight.is_some() as i64);
-        if let Some(r) = &self.inflight {
-            Self::put_request(&mut out, r);
-        }
-        out.push(self.ready.len() as i64);
-        for r in &self.ready {
-            out.extend([r.session, r.id, r.version, r.image]);
-        }
-        out.push(self.cache.len() as i64);
-        for (hash, image) in &self.cache {
-            out.extend(hash);
-            out.push(*image);
-        }
-        out
-    }
-    fn put_request(out: &mut Vec<i64>, r: &Request) {
-        out.extend([r.session, r.id, r.version]);
-        out.extend(r.hash);
-    }
-    pub fn decode(words: &[i64]) -> Option<Self> {
-        struct Reader<'a> {
-            words: &'a [i64],
-            at: usize,
-        }
-        impl Reader<'_> {
-            fn take(&mut self) -> Option<i64> {
-                let n = *self.words.get(self.at)?;
-                self.at += 1;
-                Some(n)
-            }
-            fn request(&mut self) -> Option<Request> {
-                let r = Request {
-                    session: self.take()?,
-                    id: self.take()?,
-                    version: self.take()?,
-                    hash: [self.take()?, self.take()?, self.take()?, self.take()?],
-                };
-                (0..=255).contains(&r.id).then_some(r)
-            }
-            fn count(&mut self, max: i64) -> Option<usize> {
-                let n = self.take()?;
-                (0..=max).contains(&n).then_some(n as usize)
-            }
-        }
-        let mut r = Reader { words, at: 0 };
-        let session = r.take()?;
-        let active = r.take()?;
-        let version = r.take()?;
-        if !(0..=1).contains(&active) {
-            return None;
-        }
-        let mut latest = [0; 256];
-        for v in &mut latest {
-            *v = r.take()?;
-        }
-        let mut pending = Vec::new();
-        for _ in 0..r.count(4)? {
-            pending.push(r.request()?);
-        }
-        let inflight = if r.count(1)? == 1 {
-            Some(r.request()?)
-        } else {
-            None
+    pub fn state_snapshot(&self) -> ArtworkQueueSnapshot {
+        let request = |r: &Request| DecodeRequest {
+            session: r.session,
+            transfer_id: r.id as u8,
+            version: r.version,
+            hash: r.hash,
         };
-        let mut ready = Vec::new();
-        for _ in 0..r.count(4)? {
-            let entry = Ready {
-                session: r.take()?,
-                id: r.take()?,
-                version: r.take()?,
-                image: r.take()?,
-            };
-            if !(0..=255).contains(&entry.id) {
-                return None;
-            }
-            ready.push(entry);
+        ArtworkQueueSnapshot {
+            session: self.session,
+            active: self.active,
+            version: self.version,
+            latest: self
+                .latest
+                .iter()
+                .enumerate()
+                .map(|(id, &version)| TransferVersion {
+                    transfer_id: id as u8,
+                    version,
+                })
+                .collect(),
+            pending: self.pending.iter().map(request).collect(),
+            in_flight: self.inflight.as_ref().map(request),
+            ready: self
+                .ready
+                .iter()
+                .map(|r| ReadyArtwork {
+                    session: r.session,
+                    transfer_id: r.id as u8,
+                    version: r.version,
+                    image: (r.image != -1).then_some(r.image),
+                })
+                .collect(),
+            cached: self
+                .cache
+                .iter()
+                .map(|&(hash, image)| CachedArtwork { hash, image })
+                .collect(),
         }
-        let mut cache = Vec::new();
-        for _ in 0..r.count(4)? {
-            cache.push(([r.take()?, r.take()?, r.take()?, r.take()?], r.take()?));
+    }
+    pub fn from_snapshot(snapshot: ArtworkQueueSnapshot) -> Self {
+        let request = |r: DecodeRequest| Request {
+            session: r.session,
+            id: i64::from(r.transfer_id),
+            version: r.version,
+            hash: r.hash,
+        };
+        let mut latest = [0; 256];
+        for value in snapshot.latest {
+            latest[usize::from(value.transfer_id)] = value.version;
         }
-        if r.at != words.len() {
-            return None;
-        }
-        Some(Self {
-            session,
-            active: active != 0,
-            version,
+        Self {
+            session: snapshot.session,
+            active: snapshot.active,
+            version: snapshot.version,
             latest,
-            pending,
-            inflight,
-            ready,
-            cache,
-        })
+            pending: snapshot.pending.into_iter().map(request).collect(),
+            inflight: snapshot.in_flight.map(request),
+            ready: snapshot
+                .ready
+                .into_iter()
+                .map(|r| Ready {
+                    session: r.session,
+                    id: i64::from(r.transfer_id),
+                    version: r.version,
+                    image: r.image.unwrap_or(-1),
+                })
+                .collect(),
+            cache: snapshot
+                .cached
+                .into_iter()
+                .map(|r| (r.hash, r.image))
+                .collect(),
+        }
     }
     fn current(&self, session: i64, id: i64, version: i64) -> bool {
         self.active
@@ -157,7 +231,7 @@ impl ArtworkQueue {
             && (0..=255).contains(&id)
             && self.latest[id as usize] == version
     }
-    fn cached(&mut self, hash: [i64; 4]) -> Option<i64> {
+    fn cached(&mut self, hash: ContentHash) -> Option<i64> {
         let pos = self.cache.iter().position(|(key, _)| *key == hash)?;
         let entry = self.cache.remove(pos);
         let image = entry.1;
@@ -176,38 +250,34 @@ impl ArtworkQueue {
             self.ready.remove(0);
         }
     }
-    pub fn event(
-        &mut self,
-        event: i32,
-        session: i64,
-        id: i64,
-        version: i64,
-        hash: &[i64],
-    ) -> [i64; 3] {
+    pub fn apply(&mut self, event: ArtworkEvent) -> ArtworkEffect {
         match event {
-            0 => {
+            ArtworkEvent::Activate => {
                 self.session = self.session.wrapping_add(1);
                 self.active = true;
                 self.pending.clear();
                 self.ready.clear();
                 self.cache.clear();
-                [self.session, 0, 0]
+                ArtworkEffect::Activated {
+                    session: self.session,
+                }
             }
-            1 => {
+            ArtworkEvent::Deactivate => {
                 self.active = false;
                 self.pending.clear();
                 self.ready.clear();
                 self.cache.clear();
-                [0, 0, 0]
+                ArtworkEffect::None
             }
-            2 if self.active
-                && session == self.session
-                && (0..=255).contains(&id)
-                && hash.len() == 4 =>
-            {
+            ArtworkEvent::Enqueue {
+                session,
+                transfer_id,
+                hash,
+            } if self.active && session == self.session => {
+                let id = i64::from(transfer_id);
                 self.version = self.version.wrapping_add(1);
                 self.latest[id as usize] = self.version;
-                let hash: [i64; 4] = hash.try_into().unwrap();
+                let hash: ContentHash = hash.try_into().unwrap();
                 let r = Request {
                     session,
                     id,
@@ -224,9 +294,11 @@ impl ArtworkQueue {
                         self.pending.remove(0);
                     }
                 }
-                [self.version, 0, 0]
+                ArtworkEffect::Queued {
+                    version: self.version,
+                }
             }
-            3 => {
+            ArtworkEvent::TakeRequest => {
                 while !self.pending.is_empty() {
                     let r = self.pending.remove(0);
                     if !self.current(r.session, r.id, r.version) {
@@ -234,22 +306,26 @@ impl ArtworkQueue {
                     }
                     if let Some(image) = self.cached(r.hash) {
                         self.enqueue(&r, image);
-                        return [-1, 0, 0];
+                        return ArtworkEffect::CacheHit;
                     }
-                    let result = [r.version, r.id, r.session];
+                    let result = ArtworkEffect::Decode {
+                        version: r.version,
+                        transfer_id: r.id as u8,
+                        session: r.session,
+                    };
                     self.inflight = Some(r);
                     return result;
                 }
-                [0, 0, 0]
+                ArtworkEffect::None
             }
-            4 => {
+            ArtworkEvent::Complete { version, decoded } => {
                 let Some(r) = self.inflight.take() else {
-                    return [0, 0, 0];
+                    return ArtworkEffect::None;
                 };
                 if r.version != version || !self.current(r.session, r.id, r.version) {
-                    return [0, 0, 0];
+                    return ArtworkEffect::None;
                 }
-                let image = if id == 0 {
+                let image = if !decoded {
                     -1
                 } else if let Some(existing) = self.cached(r.hash) {
                     existing
@@ -261,44 +337,51 @@ impl ArtworkQueue {
                     r.version
                 };
                 self.enqueue(&r, image);
-                [
-                    if image == -1 {
-                        1
+                ArtworkEffect::Completed {
+                    disposition: if image == -1 {
+                        Completion::Failed
                     } else if image == r.version {
-                        2
+                        Completion::Stored
                     } else {
-                        3
+                        Completion::Reused
                     },
-                    image,
-                    0,
-                ]
+                    image: (image != -1).then_some(image),
+                }
             }
-            5 => {
+            ArtworkEvent::TakeReady => {
                 if self.ready.is_empty() {
-                    return [0, 0, 0];
+                    return ArtworkEffect::None;
                 }
                 let r = self.ready.remove(0);
-                [r.version, r.id, r.image]
+                ArtworkEffect::Ready {
+                    version: r.version,
+                    transfer_id: r.id as u8,
+                    image: (r.image != -1).then_some(r.image),
+                }
             }
-            6 => [self.current(session, id, version) as i64, 0, 0],
-            _ => [0, 0, 0],
+            ArtworkEvent::Current {
+                session,
+                transfer_id,
+                version,
+            } => ArtworkEffect::Current(self.current(session, i64::from(transfer_id), version)),
+            _ => ArtworkEffect::None,
         }
     }
-    pub fn snapshot(&self, result: [i64; 3]) -> Vec<i64> {
-        let mut out = result.to_vec();
-        out.push(self.pending.len() as i64);
-        for r in &self.pending {
-            out.push(r.version);
+    pub fn retention(&self) -> ArtworkRetention {
+        ArtworkRetention {
+            pending_versions: self.pending.iter().map(|r| r.version).collect(),
+            ready: self
+                .ready
+                .iter()
+                .map(|r| ReadyArtwork {
+                    session: r.session,
+                    transfer_id: r.id as u8,
+                    version: r.version,
+                    image: (r.image != -1).then_some(r.image),
+                })
+                .collect(),
+            cached_images: self.cache.iter().map(|&(_, image)| image).collect(),
         }
-        out.push(self.ready.len() as i64);
-        for r in &self.ready {
-            out.extend([r.version, r.id, r.image]);
-        }
-        out.push(self.cache.len() as i64);
-        for (_, image) in &self.cache {
-            out.push(*image);
-        }
-        out
     }
 }
 #[cfg(test)]
@@ -307,24 +390,57 @@ mod tests {
     #[test]
     fn bounded_dedup_and_session_invalidation() {
         let mut q = ArtworkQueue::default();
-        let session = q.event(0, 0, 0, 0, &[])[0];
-        for id in 0..5 {
-            q.event(2, session, id, 0, &content_hash(&[id as u8]));
+        let ArtworkEffect::Activated { session } = q.apply(ArtworkEvent::Activate) else {
+            panic!("activation");
+        };
+        for transfer_id in 0..5 {
+            q.apply(ArtworkEvent::Enqueue {
+                session,
+                transfer_id,
+                hash: content_hash(&[transfer_id]),
+            });
         }
         assert_eq!(q.pending.len(), 4);
-        let req = q.event(3, 0, 0, 0, &[]);
-        assert_eq!(req[1], 1);
-        assert_eq!(q.event(4, 0, 1, req[0], &[])[0], 2);
-        q.event(2, session, 7, 0, &content_hash(&[1]));
+        let ArtworkEffect::Decode {
+            version,
+            transfer_id,
+            ..
+        } = q.apply(ArtworkEvent::TakeRequest)
+        else {
+            panic!("decode");
+        };
+        assert_eq!(transfer_id, 1);
+        assert_eq!(
+            q.apply(ArtworkEvent::Complete {
+                version,
+                decoded: true
+            }),
+            ArtworkEffect::Completed {
+                disposition: Completion::Stored,
+                image: Some(version)
+            }
+        );
+        q.apply(ArtworkEvent::Enqueue {
+            session,
+            transfer_id: 7,
+            hash: content_hash(&[1]),
+        });
         assert_eq!(q.ready.len(), 2);
         assert_eq!(q.ready[0].image, q.ready[1].image);
-        let req = q.event(3, 0, 0, 0, &[]);
-        assert_ne!(req[0], 0);
-        q.event(0, 0, 0, 0, &[]);
-        assert_eq!(q.event(4, 0, 1, req[0], &[])[0], 0);
+        let ArtworkEffect::Decode { version, .. } = q.apply(ArtworkEvent::TakeRequest) else {
+            panic!("decode");
+        };
+        q.apply(ArtworkEvent::Activate);
         assert_eq!(
-            ArtworkQueue::decode(&q.encode()).unwrap().encode(),
-            q.encode()
+            q.apply(ArtworkEvent::Complete {
+                version,
+                decoded: true
+            }),
+            ArtworkEffect::None
+        );
+        assert_eq!(
+            ArtworkQueue::from_snapshot(q.state_snapshot()).state_snapshot(),
+            q.state_snapshot()
         );
     }
 }

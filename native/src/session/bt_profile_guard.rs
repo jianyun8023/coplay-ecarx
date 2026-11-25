@@ -8,10 +8,13 @@
 
 const ADAPTER_SECONDS_MIN: i32 = 1;
 const ADAPTER_SECONDS_MAX: i32 = 10;
-// android.bluetooth.BluetoothAdapter state values.
-const STATE_OFF: i32 = 10;
-const STATE_TURNING_ON: i32 = 11;
-const STATE_ON: i32 = 12;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AdapterState {
+    Off,
+    TurningOn,
+    On,
+    Other,
+}
 
 /// Yield decision, encoded as the same integers the Kotlin facade switches on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,10 +81,10 @@ pub fn restore_phase(ownership_matches: bool, returned: bool) -> RestorePhase {
 /// Observe an OEM-enabled radio from OFF only during the early boot window and not our own pause.
 pub fn should_passively_observe_boot_radio(
     early_boot: bool,
-    initial_state: i32,
+    initial_state: AdapterState,
     owned_pause: bool,
 ) -> bool {
-    early_boot && !owned_pause && initial_state == STATE_OFF
+    early_boot && !owned_pause && initial_state == AdapterState::Off
 }
 
 /// Startup recovery gate: a journal exists, no live session owns it, and no attempt is in flight.
@@ -92,12 +95,12 @@ pub fn should_attempt_recovery(applied: bool, has_session: bool, recovery_pendin
 /// A radio that is not ON/TURNING_ON and not being passively observed must be rejected at once.
 pub fn reject_adapter_ready(
     owned_pause: bool,
-    initial_state: i32,
+    initial_state: AdapterState,
     observe_boot_radio: bool,
 ) -> bool {
     !owned_pause
-        && initial_state != STATE_ON
-        && initial_state != STATE_TURNING_ON
+        && initial_state != AdapterState::On
+        && initial_state != AdapterState::TurningOn
         && !observe_boot_radio
 }
 
@@ -151,15 +154,29 @@ mod tests {
 
     #[test]
     fn boot_radio_observation_needs_early_boot_off_radio_and_not_our_pause() {
-        assert!(should_passively_observe_boot_radio(true, STATE_OFF, false));
-        assert!(!should_passively_observe_boot_radio(
-            false, STATE_OFF, false
+        assert!(should_passively_observe_boot_radio(
+            true,
+            AdapterState::Off,
+            false
         ));
-        assert!(!should_passively_observe_boot_radio(true, STATE_OFF, true));
-        assert!(!should_passively_observe_boot_radio(true, STATE_ON, false));
+        assert!(!should_passively_observe_boot_radio(
+            false,
+            AdapterState::Off,
+            false
+        ));
         assert!(!should_passively_observe_boot_radio(
             true,
-            STATE_TURNING_ON,
+            AdapterState::Off,
+            true
+        ));
+        assert!(!should_passively_observe_boot_radio(
+            true,
+            AdapterState::On,
+            false
+        ));
+        assert!(!should_passively_observe_boot_radio(
+            true,
+            AdapterState::TurningOn,
             false
         ));
     }
@@ -174,11 +191,11 @@ mod tests {
 
     #[test]
     fn adapter_ready_rejects_only_when_not_ours_not_on_and_not_observed() {
-        assert!(reject_adapter_ready(false, STATE_OFF, false));
-        assert!(!reject_adapter_ready(true, STATE_OFF, false)); // owned pause may enable
-        assert!(!reject_adapter_ready(false, STATE_ON, false));
-        assert!(!reject_adapter_ready(false, STATE_TURNING_ON, false));
-        assert!(!reject_adapter_ready(false, STATE_OFF, true)); // passively observed
-        assert!(reject_adapter_ready(false, 13, false)); // TURNING_OFF
+        assert!(reject_adapter_ready(false, AdapterState::Off, false));
+        assert!(!reject_adapter_ready(true, AdapterState::Off, false)); // owned pause may enable
+        assert!(!reject_adapter_ready(false, AdapterState::On, false));
+        assert!(!reject_adapter_ready(false, AdapterState::TurningOn, false));
+        assert!(!reject_adapter_ready(false, AdapterState::Off, true)); // passively observed
+        assert!(reject_adapter_ready(false, AdapterState::Other, false)); // TURNING_OFF
     }
 }

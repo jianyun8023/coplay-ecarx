@@ -1,7 +1,17 @@
-use crate::session::report_subscription::{Subscription, WORDS};
+use crate::session::report_subscription::{ReportKind, Subscription, SubscriptionSnapshot};
 use jni_sys::{jboolean, jclass, jlong, jlongArray, JNIEnv};
 use std::ptr::null_mut;
 
+const WORDS: usize = 4;
+fn encode(state: Subscription) -> [i64; WORDS] {
+    let snapshot = state.snapshot();
+    [
+        (snapshot.kind == ReportKind::Vehicle) as i64,
+        snapshot.active as i64,
+        snapshot.last_report_at_nanos,
+        snapshot.logged as i64,
+    ]
+}
 unsafe fn invalid(env: *mut JNIEnv) {
     let f = &**env;
     if (f.ExceptionCheck.unwrap())(env) != 0 {
@@ -24,14 +34,27 @@ unsafe fn read(env: *mut JNIEnv, array: jlongArray) -> Option<Subscription> {
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         return None;
     }
-    let state = Subscription::from_words(words);
+    let state =
+        ((0..=1).contains(&words[0]) && (0..=1).contains(&words[1]) && (0..=1).contains(&words[3]))
+            .then(|| {
+                Subscription::from_snapshot(SubscriptionSnapshot {
+                    kind: if words[0] != 0 {
+                        ReportKind::Vehicle
+                    } else {
+                        ReportKind::Location
+                    },
+                    active: words[1] != 0,
+                    last_report_at_nanos: words[2],
+                    logged: words[3] != 0,
+                })
+            });
     if state.is_none() {
         invalid(env);
     }
     state
 }
 unsafe fn save(env: *mut JNIEnv, array: jlongArray, state: Subscription) {
-    ((**env).SetLongArrayRegion.unwrap())(env, array, 0, WORDS as i32, state.words().as_ptr());
+    ((**env).SetLongArrayRegion.unwrap())(env, array, 0, WORDS as i32, encode(state).as_ptr());
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2ReportSubscription_create(
@@ -43,7 +66,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Report
     if array.is_null() {
         return null_mut();
     }
-    save(env, array, Subscription::new(vehicle != 0));
+    save(
+        env,
+        array,
+        Subscription::new(if vehicle != 0 {
+            ReportKind::Vehicle
+        } else {
+            ReportKind::Location
+        }),
+    );
     if ((**env).ExceptionCheck.unwrap())(env) != 0 {
         null_mut()
     } else {
@@ -79,7 +110,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Report
     _class: jclass,
     array: jlongArray,
 ) -> jboolean {
-    read(env, array).is_some_and(|s| s.active) as jboolean
+    read(env, array).is_some_and(|s| s.active()) as jboolean
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2ReportSubscription_due(
@@ -110,7 +141,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Report
     now: jlong,
 ) {
     if let Some(mut state) = read(env, array) {
-        state.last = now;
+        state.mark(now);
         save(env, array, state);
     }
 }

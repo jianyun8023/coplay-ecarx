@@ -1,7 +1,7 @@
 //! Incremental NowPlaying metadata and renderer activity/route deadlines. JVM owns clocks and text decoding.
-pub(crate) mod artwork_queue;
-pub(crate) mod artwork_recovery;
-pub(crate) mod publication;
+pub mod artwork_queue;
+pub mod artwork_recovery;
+pub mod publication;
 use crate::protocols::iap2_body::parse_parameter_list;
 
 const AUTO_PLAY_MAX_CHECKS: i32 = 5;
@@ -9,7 +9,8 @@ const AUTO_PLAY_INITIAL_MILLIS: i64 = 3_000;
 const AUTO_PLAY_RETRY_MILLIS: i64 = 2_000;
 
 // The low 32 bits preserve Kotlin's wrapping Int count; bits 32..34 hold the last action.
-pub(crate) fn auto_play_transition(token: i64, event: i32) -> i64 {
+#[cfg(test)]
+fn auto_play_transition(token: i64, event: i32) -> i64 {
     let checks = token as u32 as i32;
     let (checks, action) = match event {
         0 => (0, 0),
@@ -23,7 +24,8 @@ pub(crate) fn auto_play_transition(token: i64, event: i32) -> i64 {
     (u64::from(checks as u32) | ((action as u64) << 32)) as i64
 }
 
-pub(crate) fn auto_play_query(token: i64, field: i32) -> i64 {
+#[cfg(test)]
+fn auto_play_query(token: i64, field: i32) -> i64 {
     match field {
         0 => token as u32 as i32 as i64,
         1 => ((token as u64 >> 32) & 3) as i64,
@@ -60,14 +62,148 @@ mod auto_play_tests {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AutoPlayAction {
+    Wait,
+    Send,
+    GiveUp,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum AutoPlayEvent {
+    Reset,
+    BluetoothOn,
+    BluetoothOff,
+    Cancel,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AutoPlaySnapshot {
+    pub checks: i32,
+    pub action: AutoPlayAction,
+}
+pub struct AutoPlay {
+    snapshot: AutoPlaySnapshot,
+}
+impl AutoPlay {
+    pub fn from_snapshot(snapshot: AutoPlaySnapshot) -> Self {
+        Self { snapshot }
+    }
+    pub fn snapshot(&self) -> AutoPlaySnapshot {
+        self.snapshot
+    }
+    pub fn apply(&mut self, event: AutoPlayEvent) {
+        self.snapshot.action = match event {
+            AutoPlayEvent::Reset => {
+                self.snapshot.checks = 0;
+                AutoPlayAction::Wait
+            }
+            AutoPlayEvent::BluetoothOn => {
+                self.snapshot.checks = self.snapshot.checks.wrapping_add(1);
+                if self.snapshot.checks <= AUTO_PLAY_MAX_CHECKS {
+                    AutoPlayAction::Wait
+                } else {
+                    AutoPlayAction::GiveUp
+                }
+            }
+            AutoPlayEvent::BluetoothOff => AutoPlayAction::Send,
+            AutoPlayEvent::Cancel => AutoPlayAction::GiveUp,
+        };
+    }
+}
+pub struct AutoPlayPolicy {
+    pub maximum_checks: i32,
+    pub initial_millis: i64,
+    pub retry_millis: i64,
+}
+pub fn auto_play_policy() -> AutoPlayPolicy {
+    AutoPlayPolicy {
+        maximum_checks: AUTO_PLAY_MAX_CHECKS,
+        initial_millis: AUTO_PLAY_INITIAL_MILLIS,
+        retry_millis: AUTO_PLAY_RETRY_MILLIS,
+    }
+}
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct NowPlaying {
-    pub(crate) text: [Option<Vec<u16>>; 4],
+pub struct NowPlayingSnapshot {
+    pub title: Option<Vec<u16>>,
+    pub album: Option<Vec<u16>>,
+    pub artist: Option<Vec<u16>>,
+    pub source_app: Option<Vec<u16>>,
+    pub artwork_transfer_id: Option<i64>,
+    pub duration_millis: Option<i64>,
+    pub elapsed_millis: Option<i64>,
+    pub playing: bool,
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GlanceSongSnapshot {
+    pub title: Option<Vec<u16>>,
+    pub artist: Option<Vec<u16>>,
+    pub playing: bool,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct RendererSnapshot {
+    pub id: i64,
+    pub stream: Option<i32>,
+    pub until: i64,
+    pub priority: bool,
+    pub played: bool,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct NavigationSnapshot {
+    pub next: i64,
+    pub renderers: Vec<RendererSnapshot>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NavigationActivity {
+    pub active: bool,
+    pub route: Option<i32>,
+    pub priority: bool,
+}
+pub struct RendererPlayback {
+    pub id: i64,
+    pub stream: Option<i32>,
+    pub now: i64,
+    pub buffered: i64,
+    pub tail: i64,
+    pub priority: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NowPlaying {
+    text: [Option<Vec<u16>>; 4],
     // Artwork ID, duration ms, elapsed ms; -1 means absent on the wire.
-    pub(crate) numbers: [Option<i64>; 3],
-    pub(crate) playing: bool,
+    numbers: [Option<i64>; 3],
+    playing: bool,
 }
 impl NowPlaying {
+    pub fn snapshot(&self) -> NowPlayingSnapshot {
+        NowPlayingSnapshot {
+            title: self.text[0].clone(),
+            album: self.text[1].clone(),
+            artist: self.text[2].clone(),
+            source_app: self.text[3].clone(),
+            artwork_transfer_id: self.numbers[0],
+            duration_millis: self.numbers[1],
+            elapsed_millis: self.numbers[2],
+            playing: self.playing,
+        }
+    }
+    pub fn from_snapshot(snapshot: NowPlayingSnapshot) -> Self {
+        Self {
+            text: [
+                snapshot.title,
+                snapshot.album,
+                snapshot.artist,
+                snapshot.source_app,
+            ],
+            numbers: [
+                snapshot.artwork_transfer_id,
+                snapshot.duration_millis,
+                snapshot.elapsed_millis,
+            ],
+            playing: snapshot.playing,
+        }
+    }
+
+    #[cfg(test)]
     pub(crate) fn encode(&self) -> Vec<i64> {
         let mut out: Vec<i64> = self.numbers.iter().map(|v| v.unwrap_or(-1)).collect();
         out.push(self.playing as i64);
@@ -79,6 +215,7 @@ impl NowPlaying {
         }
         out
     }
+    #[cfg(test)]
     pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         if words.len() < 8
             || !(-1..=255).contains(&words[0])
@@ -118,7 +255,7 @@ impl NowPlaying {
         }
         (cursor == words.len()).then_some(state)
     }
-    pub(crate) fn accept(
+    pub fn accept(
         &mut self,
         id: i32,
         payload: &[u8],
@@ -170,7 +307,7 @@ impl NowPlaying {
         }
         *self != previous
     }
-    pub(crate) fn clear(&mut self, all: bool) -> bool {
+    pub fn clear(&mut self, all: bool) -> bool {
         let previous = self.clone();
         if all {
             *self = Self::default();
@@ -186,12 +323,28 @@ impl NowPlaying {
 /// (playing for status 1/3/4, an explicitly blank title also forgets the artist) and its own
 /// state so the two consumers never share a lifecycle.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct GlanceSong {
-    pub(crate) title: Option<Vec<u16>>,
-    pub(crate) artist: Option<Vec<u16>>,
-    pub(crate) playing: bool,
+pub struct GlanceSong {
+    title: Option<Vec<u16>>,
+    artist: Option<Vec<u16>>,
+    playing: bool,
 }
 impl GlanceSong {
+    pub fn snapshot(&self) -> GlanceSongSnapshot {
+        GlanceSongSnapshot {
+            title: self.title.clone(),
+            artist: self.artist.clone(),
+            playing: self.playing,
+        }
+    }
+    pub fn from_snapshot(snapshot: GlanceSongSnapshot) -> Self {
+        Self {
+            title: snapshot.title,
+            artist: snapshot.artist,
+            playing: snapshot.playing,
+        }
+    }
+
+    #[cfg(test)]
     pub(crate) fn encode(&self) -> Vec<i64> {
         let mut out = Vec::new();
         for value in [&self.title, &self.artist] {
@@ -206,6 +359,7 @@ impl GlanceSong {
         out.push(self.playing as i64);
         out
     }
+    #[cfg(test)]
     pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         let mut cursor = 0;
         let mut parts = [None, None];
@@ -238,7 +392,7 @@ impl GlanceSong {
             playing: playing != 0,
         })
     }
-    pub(crate) fn accept(
+    pub fn accept(
         &mut self,
         id: i32,
         payload: &[u8],
@@ -286,7 +440,7 @@ impl GlanceSong {
         }
         *self != previous
     }
-    pub(crate) fn clear(&mut self) -> bool {
+    pub fn clear(&mut self) -> bool {
         let previous = self.clone();
         *self = Self::default();
         *self != previous
@@ -302,18 +456,76 @@ fn is_blank(units: &[u16]) -> bool {
     })
 }
 
-pub(crate) struct Entry {
+struct Entry {
     id: i64,
     stream: Option<i32>,
     until: i64,
     priority: bool,
     played: bool,
 }
-pub(crate) struct Navigation {
-    pub(crate) next: i64,
-    pub(crate) entries: Vec<Entry>,
+pub struct Navigation {
+    next: i64,
+    entries: Vec<Entry>,
 }
 impl Navigation {
+    pub fn new() -> Self {
+        Self {
+            next: 1,
+            entries: Vec::new(),
+        }
+    }
+    pub fn state_snapshot(&self) -> NavigationSnapshot {
+        NavigationSnapshot {
+            next: self.next,
+            renderers: self
+                .entries
+                .iter()
+                .map(|entry| RendererSnapshot {
+                    id: entry.id,
+                    stream: entry.stream,
+                    until: entry.until,
+                    priority: entry.priority,
+                    played: entry.played,
+                })
+                .collect(),
+        }
+    }
+    pub fn from_snapshot(snapshot: NavigationSnapshot) -> Self {
+        Self {
+            next: snapshot.next,
+            entries: snapshot
+                .renderers
+                .into_iter()
+                .map(|entry| Entry {
+                    id: entry.id,
+                    stream: entry.stream,
+                    until: entry.until,
+                    priority: entry.priority,
+                    played: entry.played,
+                })
+                .collect(),
+        }
+    }
+    pub fn activity(&mut self, now: i64) -> NavigationActivity {
+        let result = self.snapshot(now);
+        NavigationActivity {
+            active: result[0] != 0,
+            route: (result[1] != 0).then_some(result[2] as i32),
+            priority: result[3] != 0,
+        }
+    }
+    pub fn report_playback(&mut self, playback: RendererPlayback) {
+        self.played(
+            playback.id,
+            playback.stream,
+            playback.now,
+            playback.buffered,
+            playback.tail,
+            playback.priority,
+        );
+    }
+
+    #[cfg(test)]
     pub(crate) fn encode(&self) -> Vec<i64> {
         let mut words = vec![self.next];
         for entry in &self.entries {
@@ -327,6 +539,7 @@ impl Navigation {
         }
         words
     }
+    #[cfg(test)]
     pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         if words.is_empty() || (words.len() - 1) % 5 != 0 {
             return None;
@@ -352,7 +565,7 @@ impl Navigation {
             entries,
         })
     }
-    pub(crate) fn open(&mut self) -> i64 {
+    pub fn open(&mut self) -> i64 {
         let id = self.next;
         self.next = self.next.wrapping_add(1);
         self.entries.push(Entry {
@@ -364,7 +577,7 @@ impl Navigation {
         });
         id
     }
-    pub(crate) fn contains(&self, id: i64) -> bool {
+    pub fn contains(&self, id: i64) -> bool {
         self.entries.iter().any(|entry| entry.id == id)
     }
     pub(crate) fn played(
@@ -383,7 +596,7 @@ impl Navigation {
             entry.played = true;
         }
     }
-    pub(crate) fn close(&mut self, id: i64) {
+    pub fn close(&mut self, id: i64) {
         self.entries.retain(|entry| entry.id != id);
     }
     pub(crate) fn snapshot(&mut self, now: i64) -> [i64; 4] {

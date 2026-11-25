@@ -1,14 +1,27 @@
 //! Hotspot address JNI arrays and entry points over the core's address policy.
 
-use crate::session::network_address;
+use crate::session::network_address::{
+    self, AddressDeadline, AddressFacts, FlipGate, Readiness, Selection,
+};
 use jni_sys::{jboolean, jclass, jint, jintArray, jlong, jlongArray, JNIEnv};
 use std::ptr::null_mut;
-unsafe fn facts(env: *mut JNIEnv, array: jintArray) -> Option<Vec<i32>> {
+unsafe fn facts(env: *mut JNIEnv, array: jintArray) -> Option<Vec<AddressFacts>> {
     let f = &**env;
     let length = (f.GetArrayLength.unwrap())(env, array);
     let mut values = vec![0; length as usize];
     (f.GetIntArrayRegion.unwrap())(env, array, 0, length, values.as_mut_ptr());
-    ((f.ExceptionCheck.unwrap())(env) == 0).then_some(values)
+    ((f.ExceptionCheck.unwrap())(env) == 0).then(|| {
+        values
+            .into_iter()
+            .map(|bits| AddressFacts {
+                ipv4_usable: bits & 1 != 0,
+                ipv6_link_local: bits & 2 != 0,
+                ipv6_scoped: bits & 4 != 0,
+                ipv6: bits & 8 != 0,
+                ipv4: bits & 16 != 0,
+            })
+            .collect()
+    })
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddress_select(
@@ -19,7 +32,19 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddre
     strict: jboolean,
 ) -> jint {
     facts(env, input).map_or(-1, |facts| {
-        network_address::select(&facts, operation, strict != 0)
+        network_address::select_address(
+            &facts,
+            match operation {
+                1 => Selection::PreferIpv6,
+                2 => Selection::OnlyIpv6,
+                3 => Selection::OnlyIpv4,
+                4 => Selection::Bonjour,
+                _ => Selection::Default,
+            },
+            strict != 0,
+        )
+        .map(|index| index as i32)
+        .unwrap_or(-1)
     })
 }
 #[no_mangle]
@@ -30,7 +55,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddre
     input: jintArray,
 ) -> jint {
     facts(env, input).map_or(0, |facts| {
-        network_address::readiness(prefer_ipv6 != 0, &facts)
+        match network_address::address_readiness(prefer_ipv6 != 0, &facts) {
+            Readiness::NotRequested => 0,
+            Readiness::Ready => 1,
+            Readiness::WaitForScopedIpv6 => 2,
+        }
     })
 }
 #[no_mangle]
@@ -45,7 +74,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddre
     let indices: Vec<i32> = facts
         .iter()
         .enumerate()
-        .filter(|(_, value)| network_address::permitted(**value, false))
+        .filter(|(_, value)| network_address::address_permitted(**value, false))
         .map(|(index, _)| index as i32)
         .collect();
     let f = &**env;
@@ -62,7 +91,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddre
     phone: jboolean,
     reachable: jboolean,
 ) -> jint {
-    network_address::flip_gate(phone != 0, reachable != 0)
+    match network_address::family_flip(phone != 0, reachable != 0) {
+        FlipGate::Allowed => 0,
+        FlipGate::PhoneNotOnHotspot => 1,
+        FlipGate::FamilyNotReachable => 2,
+    }
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddress_deadline(
@@ -105,5 +138,13 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotAddre
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         return 0;
     }
-    network_address::time(words, elapsed != 0, now)
+    let deadline = AddressDeadline {
+        started: words[0],
+        deadline: words[1],
+    };
+    if elapsed != 0 {
+        deadline.elapsed(now)
+    } else {
+        deadline.poll(now)
+    }
 }

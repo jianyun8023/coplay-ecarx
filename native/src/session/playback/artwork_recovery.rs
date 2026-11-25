@@ -1,12 +1,78 @@
 //! Track identity and the one-attempt initial artwork recovery budget.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct Metadata {
-    pub numbers: [Option<i64>; 3],
+pub struct Metadata {
+    pub(super) numbers: [Option<i64>; 3],
+    pub(super) playing: bool,
+    pub(super) text: [Option<Vec<u16>>; 4],
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MetadataSnapshot {
+    pub artwork_transfer_id: Option<i64>,
+    pub duration_millis: Option<i64>,
+    pub elapsed_millis: Option<i64>,
     pub playing: bool,
-    pub text: [Option<Vec<u16>>; 4],
+    pub title: Option<Vec<u16>>,
+    pub album: Option<Vec<u16>>,
+    pub artist: Option<Vec<u16>>,
+    pub source_app: Option<Vec<u16>>,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum RecoveryPhase {
+    Schedule,
+    Begin,
+    Validate,
+    Send,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecoveryEvent {
+    TrackChanged,
+    Paused,
+    ColorAvailable,
+    Disallowed,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct RecoverySnapshot {
+    pub observed: Option<MetadataSnapshot>,
+    pub bound: bool,
+    pub color: bool,
+    pub attempted: bool,
+    pub scheduled: bool,
+    pub in_flight: bool,
+    pub generation: i64,
+    pub events: Vec<RecoveryEvent>,
 }
 impl Metadata {
-    pub fn decode(words: &[i64]) -> Option<Self> {
+    pub fn snapshot(&self) -> MetadataSnapshot {
+        MetadataSnapshot {
+            artwork_transfer_id: self.numbers[0],
+            duration_millis: self.numbers[1],
+            elapsed_millis: self.numbers[2],
+            playing: self.playing,
+            title: self.text[0].clone(),
+            album: self.text[1].clone(),
+            artist: self.text[2].clone(),
+            source_app: self.text[3].clone(),
+        }
+    }
+    pub fn from_snapshot(snapshot: MetadataSnapshot) -> Self {
+        Self {
+            numbers: [
+                snapshot.artwork_transfer_id,
+                snapshot.duration_millis,
+                snapshot.elapsed_millis,
+            ],
+            playing: snapshot.playing,
+            text: [
+                snapshot.title,
+                snapshot.album,
+                snapshot.artist,
+                snapshot.source_app,
+            ],
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn decode(words: &[i64]) -> Option<Self> {
         if words.len() < 11 {
             return None;
         }
@@ -40,7 +106,8 @@ impl Metadata {
         }
         (at == words.len()).then_some(value)
     }
-    pub fn encode(&self) -> Vec<i64> {
+    #[cfg(test)]
+    pub(super) fn encode(&self) -> Vec<i64> {
         let mut out = Vec::new();
         for value in self.numbers {
             out.extend([value.is_some() as i64, value.unwrap_or(0)]);
@@ -64,18 +131,84 @@ impl Metadata {
 }
 
 #[derive(Default)]
-pub(crate) struct Recovery {
+pub struct Recovery {
     observed: Option<Metadata>,
     bound: bool,
     color: bool,
     attempted: bool,
     scheduled: bool,
     in_flight: bool,
-    pub generation: i64,
-    pub events: Vec<i64>,
+    generation: i64,
+    events: Vec<i64>,
 }
 impl Recovery {
-    pub fn encode(&self) -> Vec<i64> {
+    pub fn snapshot(&self) -> RecoverySnapshot {
+        RecoverySnapshot {
+            observed: self.observed.as_ref().map(Metadata::snapshot),
+            bound: self.bound,
+            color: self.color,
+            attempted: self.attempted,
+            scheduled: self.scheduled,
+            in_flight: self.in_flight,
+            generation: self.generation,
+            events: self.events().collect(),
+        }
+    }
+    pub fn from_snapshot(snapshot: RecoverySnapshot) -> Self {
+        Self {
+            observed: snapshot.observed.map(Metadata::from_snapshot),
+            bound: snapshot.bound,
+            color: snapshot.color,
+            attempted: snapshot.attempted,
+            scheduled: snapshot.scheduled,
+            in_flight: snapshot.in_flight,
+            generation: snapshot.generation,
+            events: snapshot
+                .events
+                .into_iter()
+                .map(|event| event as i64 + 1)
+                .collect(),
+        }
+    }
+    pub fn generation(&self) -> i64 {
+        self.generation
+    }
+    pub fn events(&self) -> impl Iterator<Item = RecoveryEvent> + '_ {
+        self.events.iter().map(|event| match event {
+            1 => RecoveryEvent::TrackChanged,
+            2 => RecoveryEvent::Paused,
+            3 => RecoveryEvent::ColorAvailable,
+            _ => RecoveryEvent::Disallowed,
+        })
+    }
+    /// The platform acknowledges only after constructing the result successfully.
+    pub fn acknowledge_events(&mut self) {
+        self.events.clear();
+    }
+    pub fn prepare_phase(
+        &mut self,
+        phase: RecoveryPhase,
+        token: i64,
+        info: Metadata,
+        color: bool,
+    ) -> bool {
+        self.prepare(phase as i32, token, info, color)
+    }
+    pub fn complete_phase(
+        &mut self,
+        phase: Option<RecoveryPhase>,
+        token: i64,
+        allowed: bool,
+    ) -> bool {
+        self.complete(
+            phase.map(|phase| phase as i32).unwrap_or(-1),
+            token,
+            allowed,
+        )
+    }
+
+    #[cfg(test)]
+    fn encode(&self) -> Vec<i64> {
         let metadata = self
             .observed
             .as_ref()
@@ -94,7 +227,8 @@ impl Recovery {
         out.extend(&self.events);
         out
     }
-    pub fn decode(words: &[i64]) -> Option<Self> {
+    #[cfg(test)]
+    fn decode(words: &[i64]) -> Option<Self> {
         if words.len() < 7 || words[1..6].iter().any(|v| !(0..=1).contains(v)) {
             return None;
         }
@@ -133,7 +267,7 @@ impl Recovery {
         self.scheduled = false;
         self.in_flight = false;
     }
-    pub fn prepare(&mut self, action: i32, token: i64, info: Metadata, color: bool) -> bool {
+    fn prepare(&mut self, action: i32, token: i64, info: Metadata, color: bool) -> bool {
         match action {
             0 => (),
             1 if token == self.generation && self.scheduled => (),
@@ -174,7 +308,7 @@ impl Recovery {
         }
         !self.color
     }
-    pub fn complete(&mut self, action: i32, token: i64, allowed: bool) -> bool {
+    fn complete(&mut self, action: i32, token: i64, allowed: bool) -> bool {
         if !allowed {
             self.cancel(4, false);
             return false;

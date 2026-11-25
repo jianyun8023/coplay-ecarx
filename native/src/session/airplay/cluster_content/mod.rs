@@ -1,37 +1,207 @@
 //! Requested and delivered cluster content, independent of platform route identities and I/O.
 
-pub(crate) type Url = Vec<u16>;
+pub type Url = Vec<u16>;
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Content {
-    pub(crate) stream: i32,
+struct Content {
+    stream: i32,
     requested: Option<Url>,
-    pub(crate) displayed: Option<Url>,
+    displayed: Option<Url>,
     shown: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct State {
+pub struct State {
     retained: Option<Url>,
-    pub(crate) content: Option<Content>,
+    content: Option<Content>,
 }
 
-pub(crate) struct Change {
-    pub(crate) state: State,
-    pub(crate) accepted: bool,
-    pub(crate) send_url: Option<Url>,
-    pub(crate) need_key_frame: bool,
-    pub(crate) rotate_route_token: bool,
+pub struct Change {
+    pub state: State,
+    pub accepted: bool,
+    pub send_url: Option<Url>,
+    pub need_key_frame: bool,
+    pub rotate_route_token: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ContentSnapshot {
+    pub stream: i32,
+    pub requested: Option<Url>,
+    pub displayed: Option<Url>,
+    pub shown: bool,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct ContentStateSnapshot {
+    pub retained: Option<Url>,
+    pub content: Option<ContentSnapshot>,
+}
+#[derive(Clone, Debug)]
+pub enum Event {
+    Accepted {
+        stream: i32,
+        initial: Option<Url>,
+    },
+    Clear,
+    Select {
+        stream: i32,
+        url: Option<Url>,
+        closed: bool,
+        configured: bool,
+        send: bool,
+    },
+    Restore {
+        url: Option<Url>,
+        closed: bool,
+        configured: bool,
+        send: bool,
+    },
+    Visibility {
+        stream: i32,
+        shown: bool,
+        closed: bool,
+    },
+    Reapply,
+    ShowAllowed {
+        stream: i32,
+        closed: bool,
+    },
+    KeyFrame {
+        stream: i32,
+        closed: bool,
+        ui_sent: bool,
+    },
+    CommitShow {
+        stream: i32,
+        expected: i32,
+        url: Option<Url>,
+        closed: bool,
+        ui_sent: bool,
+        frame_sent: bool,
+    },
+    CommitStop {
+        expected: i32,
+        closed: bool,
+        sent: bool,
+    },
+    RecoveryAllowed {
+        stream: i32,
+        closed: bool,
+    },
+}
+pub struct ContentRoute<'a> {
+    pub stream: i32,
+    pub displayed: Option<&'a [u16]>,
 }
 
 impl State {
-    pub(crate) fn new(initial: Option<Url>) -> Self {
+    pub fn snapshot(&self) -> ContentStateSnapshot {
+        ContentStateSnapshot {
+            retained: self.retained.clone(),
+            content: self.content.as_ref().map(|content| ContentSnapshot {
+                stream: content.stream,
+                requested: content.requested.clone(),
+                displayed: content.displayed.clone(),
+                shown: content.shown,
+            }),
+        }
+    }
+    pub fn from_snapshot(snapshot: ContentStateSnapshot) -> Self {
+        Self {
+            retained: snapshot.retained,
+            content: snapshot.content.map(|content| Content {
+                stream: content.stream,
+                requested: content.requested,
+                displayed: content.displayed,
+                shown: content.shown,
+            }),
+        }
+    }
+    pub fn stream(&self) -> Option<i32> {
+        self.content.as_ref().map(|content| content.stream)
+    }
+    pub fn route(&self, closed: bool, stream: i32) -> Option<ContentRoute<'_>> {
+        self.content
+            .as_ref()
+            .filter(|content| !closed && content.stream == stream)
+            .map(|content| ContentRoute {
+                stream: content.stream,
+                displayed: content.displayed.as_deref(),
+            })
+    }
+    pub fn apply(self, event: Event) -> Change {
+        let (event, stream, url, flags, expected) = match event {
+            Event::Accepted { stream, initial } => (1, stream, initial, 0, 0),
+            Event::Clear => (2, 0, None, 0, 0),
+            Event::Select {
+                stream,
+                url,
+                closed,
+                configured,
+                send,
+            } => (
+                3,
+                stream,
+                url,
+                closed as i32 | ((configured as i32) << 1) | ((send as i32) << 2),
+                0,
+            ),
+            Event::Restore {
+                url,
+                closed,
+                configured,
+                send,
+            } => (
+                4,
+                0,
+                url,
+                closed as i32 | ((configured as i32) << 1) | ((send as i32) << 2),
+                0,
+            ),
+            Event::Visibility {
+                stream,
+                shown,
+                closed,
+            } => (if shown { 5 } else { 6 }, stream, None, closed as i32, 0),
+            Event::Reapply => (7, 0, None, 0, 0),
+            Event::ShowAllowed { stream, closed } => (8, stream, None, closed as i32, 0),
+            Event::KeyFrame {
+                stream,
+                closed,
+                ui_sent,
+            } => (9, stream, None, closed as i32 | ((ui_sent as i32) << 3), 0),
+            Event::CommitShow {
+                stream,
+                expected,
+                url,
+                closed,
+                ui_sent,
+                frame_sent,
+            } => (
+                10,
+                stream,
+                url,
+                closed as i32 | ((ui_sent as i32) << 3) | ((frame_sent as i32) << 4),
+                expected,
+            ),
+            Event::CommitStop {
+                expected,
+                closed,
+                sent,
+            } => (11, 0, None, closed as i32 | ((sent as i32) << 3), expected),
+            Event::RecoveryAllowed { stream, closed } => (12, stream, None, closed as i32, 0),
+        };
+        self.change(event, stream, url, flags, expected)
+    }
+
+    pub fn new(initial: Option<Url>) -> Self {
         Self {
             retained: initial,
             content: None,
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn token(&self) -> Vec<i64> {
         let mut words = vec![
             1,
@@ -52,6 +222,7 @@ impl State {
         words
     }
 
+    #[cfg(test)]
     pub(crate) fn from_token(words: &[i64]) -> Option<Self> {
         let [1, present @ 0..=1, stream, shown @ 0..=1, rest @ ..] = words else {
             return None;
@@ -102,7 +273,7 @@ impl State {
         Some(Self { retained, content })
     }
 
-    pub(crate) fn change(
+    fn change(
         mut self,
         event: i32,
         stream: i32,

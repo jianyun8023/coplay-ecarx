@@ -1,14 +1,21 @@
 //! Controller generations, permission/re-enumeration budgets, transport adoption and teardown plans.
 //! The JVM retains SDK objects; this value contains the only active lifecycle/decision state.
-pub(crate) mod dashboard;
+pub mod dashboard;
 
 /// Number of leading words in the opaque token that carry scalar state.
+#[cfg(test)]
 pub(crate) const HEADER: usize = 14;
+#[cfg(test)]
 const CLOSED: i64 = 1;
+#[cfg(test)]
 const PERMISSION: i64 = 2;
+#[cfg(test)]
 const VPN_BOUND: i64 = 4;
+#[cfg(test)]
 const RADIO_RETURN: i64 = 8;
+#[cfg(test)]
 const PREREQUISITE_FAILED: i64 = 16;
+#[cfg(test)]
 const WIRED_ACTIVE: i64 = 32;
 
 /// Lifecycle stage the controller is in. Replaces the raw `header[2]` code.
@@ -16,7 +23,7 @@ const WIRED_ACTIVE: i64 = 32;
 /// The codes match `ControllerLifecycleCore.query(1)` (phase) and the stage values
 /// passed to `decide` decisions 4/6, so they stay stable across the JNI boundary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Phase {
+pub enum Phase {
     /// Newly created controller: no handshake started yet.
     Initial,
     /// MFi authentication over the wired link (`beginMfi`).
@@ -33,6 +40,7 @@ enum Phase {
     WiredControl,
 }
 
+#[cfg(test)]
 impl Phase {
     fn code(self) -> i64 {
         match self {
@@ -58,6 +66,40 @@ impl Phase {
             _ => return None,
         })
     }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Event {
+    BeginMfi,
+    BeginIphone,
+    BeginWireless,
+    BeginClose,
+    BeginReenumeration,
+    BeginDataPaths,
+    BeginWiredControl { run: i64 },
+    ResetIphoneDiscovery,
+    ResetPermissionClaim,
+    ClaimPermission,
+    PermissionDenied,
+    InvalidateAvailability,
+    InvalidatePermission,
+    InvalidateWireless,
+    AwaitRadioReturn,
+    ConsumeRadioReturn,
+    ReportPrerequisiteFailure,
+    SessionActive { active: bool },
+    StartSent { at_nanos: i64, sent: bool },
+    BeginVpnBind,
+    VpnBindFailed,
+    BeginVpnUnbind,
+    IphoneNotListed { now_millis: i64 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EventResult {
+    Completed,
+    Accepted(bool),
+    Generation(i32),
 }
 
 /// Event codes crossing the JNI boundary (`NativeCarPlayController_event`).
@@ -88,6 +130,7 @@ pub(crate) enum EventCode {
     IphoneNotListed,
 }
 
+#[cfg(test)]
 impl EventCode {
     const ALL: [EventCode; 23] = [
         EventCode::BeginMfi,
@@ -148,6 +191,7 @@ impl EventCode {
     }
 }
 
+#[cfg(test)]
 /// Decision codes crossing the JNI boundary (`NativeCarPlayController_decide`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DecisionCode {
@@ -163,6 +207,7 @@ pub(crate) enum DecisionCode {
     ControlLoopTimeout,
 }
 
+#[cfg(test)]
 impl DecisionCode {
     const ALL: [DecisionCode; 10] = [
         DecisionCode::WiredCurrent,
@@ -201,13 +246,14 @@ impl DecisionCode {
 
 /// Key-event codes crossing the JNI boundary (`NativeCarPlayController_key`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum KeyEventCode {
+pub enum KeyEventCode {
     GrantPending,
     ClaimPlatformGrant,
     PlatformGrantStarted,
     PlatformGrantFinished,
 }
 
+#[cfg(test)]
 impl KeyEventCode {
     const ALL: [KeyEventCode; 4] = [
         KeyEventCode::GrantPending,
@@ -230,12 +276,142 @@ impl KeyEventCode {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub enum Decision {
+    WiredCurrent {
+        run: i64,
+    },
+    CanStartWireless {
+        expected: Option<i64>,
+        previous_failed: bool,
+    },
+    CanRestartWireless {
+        same: bool,
+        running: bool,
+    },
+    PermissionPollCurrent {
+        generation: i64,
+        mfi: bool,
+    },
+    AvailabilityPollCurrent {
+        phase: Option<Phase>,
+        generation: i64,
+    },
+    ReenumerationCurrent {
+        attempt: i64,
+        generation: i64,
+    },
+    PlatformGrantCurrent {
+        phase: Option<Phase>,
+        generation: i64,
+    },
+    FailureCurrent {
+        generation: Option<i64>,
+    },
+    StatusCurrent {
+        generation: Option<i64>,
+        current: bool,
+        failed: bool,
+        live_run: bool,
+        same: bool,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TeardownAction {
+    CloseWirelessStack,
+    CloseWifiScanPause,
+    CloseCsm,
+    CloseMux,
+    DetachVpn,
+    CloseMfi,
+    CloseLocation,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WirelessCloseAction {
+    TerminateWatchdogs,
+    CloseDiagnostics,
+    ClearConnectionProof,
+    ClearIapTunnelHandler,
+    DetachAirplayService,
+    CloseTunnels,
+    CloseBluetooth,
+    CloseHotspot,
+    TakeBonjour,
+    ClearEndpoint,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConfigurationAction {
+    Use,
+    UseWithoutAppleEthernet,
+    RequestTransition,
+    Reject,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum TimingPolicy {
+    PermissionTimeout,
+    PermissionPoll,
+    AvailabilityPoll,
+    WirelessHandoff,
+    HotspotStart,
+    P2pStart,
+    WirelessControl,
+    VpnConnect,
+    WirelessTransport,
+    HotspotHeadStart,
+    RfcommPreconnectMargin,
+    ReenumerationWait,
+    IphoneNotListed,
+    ExecutorClose,
+    WiredStart,
+    WiredStartHold,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ControlCloseFacts {
+    pub authentication_complete: bool,
+    pub wireless_active: bool,
+    pub tunnel_ready: bool,
+    pub io_error: bool,
+    pub interrupted_io: bool,
+    pub connection_failure: bool,
+    pub startup_failure: bool,
+}
+
 /// Named replacement for the opaque 14-word `header` array plus the two grant vectors.
 ///
 /// Field order mirrors the wire layout: booleans map to single bits, generation
 /// counters are `i32` values that wrap (matching the old `bump` behaviour), and
 /// the two trailing `usize` counts are derived from the grant vectors on encode.
-pub(crate) struct ControllerState {
+/// Value snapshot for platform persistence; the owner remains the only transition authority.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ControllerStateSnapshot {
+    pub wireless: bool,
+    pub location: bool,
+    pub closed: bool,
+    pub permission: bool,
+    pub vpn_bound: bool,
+    pub radio_return: bool,
+    pub prerequisite_failed: bool,
+    pub wired_active: bool,
+    pub phase: Phase,
+    pub diagnostic_run: i32,
+    pub wireless_generation: i32,
+    pub availability_generation: i32,
+    pub permission_generation: i32,
+    pub reenumeration_attempts: i32,
+    pub wired_start_sent: bool,
+    pub wired_start_sent_at_nanos: i64,
+    pub reenumeration_waiting: bool,
+    pub reenumeration_started_at: i64,
+    pub grant_attempts: Vec<Vec<u16>>,
+    pub pending_grants: Vec<Vec<u16>>,
+}
+
+pub struct ControllerState {
     /// `header[0]` bit 0: wireless handshake instead of wired.
     wireless: bool,
     /// `header[0]` bit 1: vehicle location reporting is available.
@@ -279,7 +455,57 @@ pub(crate) struct ControllerState {
 }
 
 impl ControllerState {
-    pub(crate) fn new(wireless: bool, location: bool) -> Self {
+    pub fn from_snapshot(snapshot: ControllerStateSnapshot) -> Self {
+        Self {
+            wireless: snapshot.wireless,
+            location: snapshot.location,
+            closed: snapshot.closed,
+            permission: snapshot.permission,
+            vpn_bound: snapshot.vpn_bound,
+            radio_return: snapshot.radio_return,
+            prerequisite_failed: snapshot.prerequisite_failed,
+            wired_active: snapshot.wired_active,
+            phase: snapshot.phase,
+            diagnostic_run: snapshot.diagnostic_run,
+            wireless_generation: snapshot.wireless_generation,
+            availability_generation: snapshot.availability_generation,
+            permission_generation: snapshot.permission_generation,
+            reenumeration_attempts: snapshot.reenumeration_attempts,
+            wired_start_sent: snapshot.wired_start_sent,
+            wired_start_sent_at_nanos: snapshot.wired_start_sent_at_nanos,
+            reenumeration_waiting: snapshot.reenumeration_waiting,
+            reenumeration_started_at: snapshot.reenumeration_started_at,
+            grant_attempts: snapshot.grant_attempts,
+            pending_grants: snapshot.pending_grants,
+        }
+    }
+
+    pub fn snapshot(&self) -> ControllerStateSnapshot {
+        ControllerStateSnapshot {
+            wireless: self.wireless,
+            location: self.location,
+            closed: self.closed,
+            permission: self.permission,
+            vpn_bound: self.vpn_bound,
+            radio_return: self.radio_return,
+            prerequisite_failed: self.prerequisite_failed,
+            wired_active: self.wired_active,
+            phase: self.phase,
+            diagnostic_run: self.diagnostic_run,
+            wireless_generation: self.wireless_generation,
+            availability_generation: self.availability_generation,
+            permission_generation: self.permission_generation,
+            reenumeration_attempts: self.reenumeration_attempts,
+            wired_start_sent: self.wired_start_sent,
+            wired_start_sent_at_nanos: self.wired_start_sent_at_nanos,
+            reenumeration_waiting: self.reenumeration_waiting,
+            reenumeration_started_at: self.reenumeration_started_at,
+            grant_attempts: self.grant_attempts.clone(),
+            pending_grants: self.pending_grants.clone(),
+        }
+    }
+
+    pub fn new(wireless: bool, location: bool) -> Self {
         Self {
             wireless,
             location,
@@ -305,6 +531,7 @@ impl ControllerState {
     }
 
     /// Validation ranges are unchanged from the previous raw-header contract.
+    #[cfg(test)]
     fn valid_header(h: &[i64; HEADER]) -> bool {
         (0..4).contains(&h[0])
             && (0..64).contains(&h[1])
@@ -316,6 +543,7 @@ impl ControllerState {
             && h[13] >= 0
     }
 
+    #[cfg(test)]
     fn from_header(
         header: &[i64; HEADER],
         grant_attempts: Vec<Vec<u16>>,
@@ -345,6 +573,7 @@ impl ControllerState {
         })
     }
 
+    #[cfg(test)]
     pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         let header: [i64; HEADER] = words.get(..HEADER)?.try_into().ok()?;
         if !Self::valid_header(&header) {
@@ -382,6 +611,7 @@ impl ControllerState {
     }
 
     /// Fast path for read-only gates: validates and decodes only the scalar header.
+    #[cfg(test)]
     pub(crate) fn decode_header(words: &[i64]) -> Option<Self> {
         let header: [i64; HEADER] = words.get(..HEADER)?.try_into().ok()?;
         if !Self::valid_header(&header) {
@@ -390,6 +620,7 @@ impl ControllerState {
         Self::from_header(&header, Vec::new(), Vec::new())
     }
 
+    #[cfg(test)]
     pub(crate) fn encode(&self) -> Vec<i64> {
         let mut header = [0; HEADER];
         header[0] = self.wireless as i64 | ((self.location as i64) << 1);
@@ -445,6 +676,7 @@ impl ControllerState {
             && matches!(self.phase, Phase::DataPaths | Phase::WiredControl)
     }
 
+    #[cfg(test)]
     pub(crate) fn query(&self, field: i32) -> i64 {
         match field {
             0 => self.closed as i64,
@@ -462,7 +694,57 @@ impl ControllerState {
         }
     }
 
-    pub(crate) fn event(&mut self, event: EventCode, value: i64, present: bool) -> i64 {
+    pub fn apply(&mut self, event: Event) -> EventResult {
+        let (code, value, present) = match event {
+            Event::BeginMfi => (EventCode::BeginMfi, 0, false),
+            Event::BeginIphone => (EventCode::BeginIphone, 0, false),
+            Event::BeginWireless => (EventCode::BeginWireless, 0, false),
+            Event::BeginClose => (EventCode::BeginClose, 0, false),
+            Event::BeginReenumeration => (EventCode::BeginReenumeration, 0, false),
+            Event::BeginDataPaths => (EventCode::BeginDataPaths, 0, false),
+            Event::BeginWiredControl { run } => (EventCode::BeginWiredControl, run, false),
+            Event::ResetIphoneDiscovery => (EventCode::ResetIphoneDiscovery, 0, false),
+            Event::ResetPermissionClaim => (EventCode::ResetPermissionClaim, 0, false),
+            Event::ClaimPermission => (EventCode::ClaimPermission, 0, false),
+            Event::PermissionDenied => (EventCode::PermissionDenied, 0, false),
+            Event::InvalidateAvailability => (EventCode::InvalidateAvailability, 0, false),
+            Event::InvalidatePermission => (EventCode::InvalidatePermission, 0, false),
+            Event::InvalidateWireless => (EventCode::InvalidateWireless, 0, false),
+            Event::AwaitRadioReturn => (EventCode::AwaitRadioReturn, 0, false),
+            Event::ConsumeRadioReturn => (EventCode::ConsumeRadioReturn, 0, false),
+            Event::ReportPrerequisiteFailure => (EventCode::ReportPrerequisiteFailure, 0, false),
+            Event::SessionActive { active } => (EventCode::SessionActive, 0, active),
+            Event::StartSent { at_nanos, sent } => (EventCode::StartSent, at_nanos, sent),
+            Event::BeginVpnBind => (EventCode::BeginVpnBind, 0, false),
+            Event::VpnBindFailed => (EventCode::VpnBindFailed, 0, false),
+            Event::BeginVpnUnbind => (EventCode::BeginVpnUnbind, 0, false),
+            Event::IphoneNotListed { now_millis } => {
+                (EventCode::IphoneNotListed, now_millis, false)
+            }
+        };
+        let result = self.event(code, value, present);
+        match code {
+            EventCode::BeginWireless
+            | EventCode::BeginReenumeration
+            | EventCode::InvalidateAvailability
+            | EventCode::InvalidatePermission
+            | EventCode::InvalidateWireless => EventResult::Generation(result as i32),
+            EventCode::BeginMfi
+            | EventCode::BeginIphone
+            | EventCode::BeginClose
+            | EventCode::BeginDataPaths
+            | EventCode::BeginWiredControl
+            | EventCode::ClaimPermission
+            | EventCode::ConsumeRadioReturn
+            | EventCode::ReportPrerequisiteFailure
+            | EventCode::BeginVpnBind
+            | EventCode::BeginVpnUnbind
+            | EventCode::IphoneNotListed => EventResult::Accepted(result != 0),
+            _ => EventResult::Completed,
+        }
+    }
+
+    fn event(&mut self, event: EventCode, value: i64, present: bool) -> i64 {
         match event {
             // Startup progress requires an open controller. WiredControl also keeps its
             // current-run/DataPaths-or-WiredControl gate below; other starts allow any phase.
@@ -585,66 +867,82 @@ impl ControllerState {
                     self.reenumeration_waiting = true;
                     self.reenumeration_started_at = value;
                 }
-                (value.wrapping_sub(self.reenumeration_started_at) >= timing_policy(12)) as i64
+                (value.wrapping_sub(self.reenumeration_started_at)
+                    >= timing_policy(TimingPolicy::IphoneNotListed)) as i64
             }
         }
     }
 
-    pub(crate) fn decide(&self, decision: DecisionCode, value: i64, other: i64, facts: i64) -> i64 {
+    pub fn permits(&self, decision: Decision) -> bool {
         match decision {
-            DecisionCode::WiredCurrent => self.wired_current(value) as i64,
-            DecisionCode::CanStartWireless => {
-                (!self.closed
-                    && (!matches!(facts & 1, 1) || value == i64::from(self.wireless_generation))
-                    && facts & 2 == 0) as i64
+            Decision::WiredCurrent { run } => self.wired_current(run),
+            Decision::CanStartWireless {
+                expected,
+                previous_failed,
+            } => {
+                !self.closed
+                    && expected
+                        .is_none_or(|generation| generation == i64::from(self.wireless_generation))
+                    && !previous_failed
             }
-            DecisionCode::CanRestartWireless => (!self.closed && facts & 3 == 3) as i64,
-            DecisionCode::PermissionPollCurrent => {
-                (!self.closed
-                    && value == i64::from(self.permission_generation)
-                    && (facts & 1 == 0 || self.phase == Phase::Mfi)) as i64
+            Decision::CanRestartWireless { same, running } => !self.closed && same && running,
+            Decision::PermissionPollCurrent { generation, mfi } => {
+                !self.closed
+                    && generation == i64::from(self.permission_generation)
+                    && (!mfi || self.phase == Phase::Mfi)
             }
-            DecisionCode::AvailabilityPollCurrent => {
-                (!self.closed
-                    && Phase::from_code(value) == Some(self.phase)
-                    && other == i64::from(self.availability_generation)) as i64
+            Decision::AvailabilityPollCurrent { phase, generation } => {
+                !self.closed
+                    && phase == Some(self.phase)
+                    && generation == i64::from(self.availability_generation)
             }
-            DecisionCode::ReenumerationCurrent => {
-                (!self.closed
+            Decision::ReenumerationCurrent {
+                attempt,
+                generation,
+            } => {
+                !self.closed
                     && self.phase == Phase::Reenumeration
-                    && value == i64::from(self.reenumeration_attempts)
-                    && other == i64::from(self.availability_generation)) as i64
+                    && attempt == i64::from(self.reenumeration_attempts)
+                    && generation == i64::from(self.availability_generation)
             }
-            DecisionCode::PlatformGrantCurrent => {
-                (!self.closed
-                    && Phase::from_code(value) == Some(self.phase)
-                    && other == i64::from(self.permission_generation)) as i64
+            Decision::PlatformGrantCurrent { phase, generation } => {
+                !self.closed
+                    && phase == Some(self.phase)
+                    && generation == i64::from(self.permission_generation)
             }
-            DecisionCode::FailureCurrent => {
-                (!self.closed && (facts & 1 == 0 || value == i64::from(self.wireless_generation)))
-                    as i64
+            Decision::FailureCurrent { generation } => {
+                !self.closed
+                    && generation
+                        .is_none_or(|generation| generation == i64::from(self.wireless_generation))
             }
-            DecisionCode::StatusCurrent => {
-                // Failure may still post after retirement; progress may only post for the live run.
-                (!self.closed
-                    && facts & 1 != 0
-                    && (facts & 2 == 0
-                        || value == i64::from(self.wireless_generation) && facts & 12 != 0)
-                    && facts & 16 == 0) as i64
-            }
-            DecisionCode::ControlLoopTimeout => {
-                if !self.wireless {
-                    i64::MAX
-                } else if self.location {
-                    24 * 60 * 60 * 1000
-                } else {
-                    5 * 60 * 1000
-                }
+            Decision::StatusCurrent {
+                generation,
+                current,
+                failed,
+                live_run,
+                same,
+            } => {
+                !self.closed
+                    && current
+                    && generation.is_none_or(|generation| {
+                        generation == i64::from(self.wireless_generation) && (failed || live_run)
+                    })
+                    && !same
             }
         }
     }
 
-    pub(crate) fn key(&mut self, event: KeyEventCode, key: Vec<u16>) -> bool {
+    pub fn control_loop_timeout(&self) -> i64 {
+        if !self.wireless {
+            i64::MAX
+        } else if self.location {
+            24 * 60 * 60 * 1000
+        } else {
+            5 * 60 * 1000
+        }
+    }
+
+    pub fn key(&mut self, event: KeyEventCode, key: Vec<u16>) -> bool {
         match event {
             KeyEventCode::GrantPending => self.pending_grants.contains(&key),
             KeyEventCode::ClaimPlatformGrant => {
@@ -670,76 +968,96 @@ impl ControllerState {
         }
     }
 
-    pub(crate) fn teardown_plan(&self) -> Vec<i32> {
+    pub fn teardown_plan(&self) -> Vec<TeardownAction> {
+        use TeardownAction::*;
         if self.wireless {
-            vec![1, 2, 4, 6, 7]
+            vec![
+                CloseWirelessStack,
+                CloseWifiScanPause,
+                CloseMux,
+                CloseMfi,
+                CloseLocation,
+            ]
         } else {
-            vec![3, 4, 5, 6, 7]
+            vec![CloseCsm, CloseMux, DetachVpn, CloseMfi, CloseLocation]
         }
     }
 }
 
-pub(crate) fn wireless_close_plan(current: bool) -> Vec<i32> {
-    let mut actions = vec![1, 2, 3];
+pub fn wireless_close_plan(current: bool) -> Vec<WirelessCloseAction> {
+    use WirelessCloseAction::*;
+    let mut actions = vec![TerminateWatchdogs, CloseDiagnostics, ClearConnectionProof];
     if current {
-        actions.push(4);
+        actions.push(ClearIapTunnelHandler);
     }
-    actions.extend([5, 6, 7, 8, 9, 10]);
+    actions.extend([
+        DetachAirplayService,
+        CloseTunnels,
+        CloseBluetooth,
+        CloseHotspot,
+        TakeBonjour,
+        ClearEndpoint,
+    ]);
     actions
 }
 
-pub(crate) fn handoff_in_progress(requested: bool, tunnel: bool, session: bool) -> bool {
+pub fn handoff_in_progress(requested: bool, tunnel: bool, session: bool) -> bool {
     requested || tunnel || session
 }
-pub(crate) fn expected_control_close(stage: i32, facts: i32) -> bool {
-    stage == 3 && facts & 7 == 7 && facts & 56 == 0
+pub fn expected_control_close(facts: ControlCloseFacts) -> bool {
+    facts.authentication_complete
+        && facts.wireless_active
+        && facts.tunnel_ready
+        && facts.io_error
+        && !facts.interrupted_io
+        && !facts.connection_failure
+        && !facts.startup_failure
 }
-pub(crate) fn configuration(
+pub fn configuration(
     found: bool,
     mode: bool,
     started: bool,
     tried: i32,
     maximum: i32,
-) -> i32 {
+) -> ConfigurationAction {
     if found && mode && started && tried == 0 {
-        2
+        ConfigurationAction::RequestTransition
     } else if found && mode {
-        0
+        ConfigurationAction::Use
     } else if found && tried > 0 {
-        1
+        ConfigurationAction::UseWithoutAppleEthernet
     } else if tried < maximum {
-        2
+        ConfigurationAction::RequestTransition
     } else {
-        3
+        ConfigurationAction::Reject
     }
 }
 
-pub(crate) fn timing_policy(field: i32) -> i64 {
-    match field {
-        0 => 120_000,
-        1 => 500,
-        2 => 2_000,
-        3 => 45_000,
-        4 => 60_000,
-        5 => 20_000,
-        6 => 300_000,
-        7 => 10_000,
-        8 => 60_000,
-        9 => 35_000,
-        10 => 2_000,
-        11 => 10_000,
-        12 => 20_000,
-        13 => 2_000,
-        14 => 30_000, // wired start watchdog: no AirPlay session after carplay-start-session
-        15 => 45_000, // wired start watchdog held once while the second start request can still go out
-        _ => 0,
+pub fn timing_policy(policy: TimingPolicy) -> i64 {
+    match policy {
+        TimingPolicy::PermissionTimeout => 120_000,
+        TimingPolicy::PermissionPoll => 500,
+        TimingPolicy::AvailabilityPoll => 2_000,
+        TimingPolicy::WirelessHandoff => 45_000,
+        TimingPolicy::HotspotStart => 60_000,
+        TimingPolicy::P2pStart => 20_000,
+        TimingPolicy::WirelessControl => 300_000,
+        TimingPolicy::VpnConnect => 10_000,
+        TimingPolicy::WirelessTransport => 60_000,
+        TimingPolicy::HotspotHeadStart => 35_000,
+        TimingPolicy::RfcommPreconnectMargin => 2_000,
+        TimingPolicy::ReenumerationWait => 10_000,
+        TimingPolicy::IphoneNotListed => 20_000,
+        TimingPolicy::ExecutorClose => 2_000,
+        TimingPolicy::WiredStart => 30_000, // wired start watchdog: no AirPlay session after carplay-start-session
+        TimingPolicy::WiredStartHold => 45_000, // wired start watchdog held once while the second start request can still go out
     }
 }
 
-/// Event codes crossing the JNI boundary (`NativeCarPlayController_vpnEvent`).
+/// Attachment operations; integer JNI selectors belong to the platform.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum VpnEvent {
-    /// Report whether an attach is already resolved (`0`, `1` or `2`).
+pub enum VpnEvent {
+    /// Decide whether this owner needs a new attachment.
     PrepareAttach,
     /// Commit a successful attach and advance the generation.
     BeginAttach,
@@ -751,6 +1069,20 @@ pub(crate) enum VpnEvent {
     Matches,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VpnAttach {
+    StaleOwner,
+    Attach,
+    AlreadyAttached,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VpnEffect {
+    Prepare(VpnAttach),
+    Generation(i32),
+    Matches(bool),
+}
+
+#[cfg(test)]
 impl VpnEvent {
     const ALL: [VpnEvent; 5] = [
         VpnEvent::PrepareAttach,
@@ -776,13 +1108,34 @@ impl VpnEvent {
 }
 
 /// The service's attachment generation is independent of the controller run generation.
-pub(crate) struct Vpn {
-    pub(crate) active: bool,
-    pub(crate) generation: i32,
+/// Value snapshot for platform persistence; the owner remains the only transition authority.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VpnSnapshot {
+    pub active: bool,
+    pub generation: i32,
+}
+
+pub struct Vpn {
+    active: bool,
+    generation: i32,
 }
 
 impl Vpn {
-    pub(crate) fn new() -> Self {
+    pub fn from_snapshot(snapshot: VpnSnapshot) -> Self {
+        Self {
+            active: snapshot.active,
+            generation: snapshot.generation,
+        }
+    }
+
+    pub fn snapshot(&self) -> VpnSnapshot {
+        VpnSnapshot {
+            active: self.active,
+            generation: self.generation,
+        }
+    }
+
+    pub fn new() -> Self {
         Self {
             active: false,
             generation: 0,
@@ -790,6 +1143,7 @@ impl Vpn {
     }
 
     /// Wire token `[active, generation]`.
+    #[cfg(test)]
     pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         let [active, generation] = words.get(..2)?.try_into().ok()?;
         if !(0..=1).contains(&active) || generation != generation as i32 as i64 {
@@ -801,11 +1155,25 @@ impl Vpn {
         })
     }
 
+    #[cfg(test)]
     pub(crate) fn encode(&self) -> [i64; 2] {
         [self.active as i64, i64::from(self.generation)]
     }
 
-    pub(crate) fn event(&mut self, event: VpnEvent, generation: i32, current: bool) -> i32 {
+    pub fn apply(&mut self, event: VpnEvent, generation: i32, current: bool) -> VpnEffect {
+        let result = self.event(event, generation, current);
+        match event {
+            VpnEvent::PrepareAttach => VpnEffect::Prepare(match result {
+                0 => VpnAttach::StaleOwner,
+                1 => VpnAttach::Attach,
+                _ => VpnAttach::AlreadyAttached,
+            }),
+            VpnEvent::BeginAttach | VpnEvent::Release => VpnEffect::Generation(result),
+            VpnEvent::Current | VpnEvent::Matches => VpnEffect::Matches(result != 0),
+        }
+    }
+
+    fn event(&mut self, event: VpnEvent, generation: i32, current: bool) -> i32 {
         match event {
             VpnEvent::PrepareAttach => {
                 if !current {
@@ -834,7 +1202,7 @@ impl Vpn {
 
 /// Event codes crossing the JNI boundary (`NativeCarPlayController_proofEvent`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ProofEvent {
+pub enum ProofEvent {
     /// Open a handshake epoch and reset the confirmation factors.
     Begin,
     /// Bind a session; clears stale confirmation factors but keeps the epoch open.
@@ -853,6 +1221,7 @@ pub(crate) enum ProofEvent {
     HasRenderedFrame,
 }
 
+#[cfg(test)]
 impl ProofEvent {
     const ALL: [ProofEvent; 8] = [
         ProofEvent::Begin,
@@ -888,7 +1257,17 @@ impl ProofEvent {
 /// The wire token `[generation, flags]` packs four bits; they are named fields
 /// here: `opened` (bit 3), `active_session` (bit 0), `authenticated` (bit 1) and
 /// `rendered` (bit 2). Confirmation requires both factors plus an open epoch.
-pub(crate) struct Proof {
+/// Value snapshot for platform persistence; the owner remains the only transition authority.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProofSnapshot {
+    pub generation: i32,
+    pub opened: bool,
+    pub active_session: bool,
+    pub authenticated: bool,
+    pub rendered: bool,
+}
+
+pub struct Proof {
     generation: i32,
     /// Handshake epoch opened by `Begin`; cleared when confirmation succeeds.
     opened: bool,
@@ -901,7 +1280,27 @@ pub(crate) struct Proof {
 }
 
 impl Proof {
-    pub(crate) fn new() -> Self {
+    pub fn from_snapshot(snapshot: ProofSnapshot) -> Self {
+        Self {
+            generation: snapshot.generation,
+            opened: snapshot.opened,
+            active_session: snapshot.active_session,
+            authenticated: snapshot.authenticated,
+            rendered: snapshot.rendered,
+        }
+    }
+
+    pub fn snapshot(&self) -> ProofSnapshot {
+        ProofSnapshot {
+            generation: self.generation,
+            opened: self.opened,
+            active_session: self.active_session,
+            authenticated: self.authenticated,
+            rendered: self.rendered,
+        }
+    }
+
+    pub fn new() -> Self {
         Self {
             generation: -1,
             opened: false,
@@ -912,6 +1311,7 @@ impl Proof {
     }
 
     /// Wire token `[generation, flags]` with `flags` in `0..16`.
+    #[cfg(test)]
     pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         let [generation, flags] = words.get(..2)?.try_into().ok()?;
         if generation != generation as i32 as i64 || !(0..16).contains(&flags) {
@@ -926,6 +1326,7 @@ impl Proof {
         })
     }
 
+    #[cfg(test)]
     pub(crate) fn encode(&self) -> [i64; 2] {
         let mut flags = 0;
         if self.opened {
@@ -943,7 +1344,7 @@ impl Proof {
         [i64::from(self.generation), flags]
     }
 
-    pub(crate) fn event(&mut self, event: ProofEvent, generation: i32, same_session: bool) -> bool {
+    pub fn event(&mut self, event: ProofEvent, generation: i32, same_session: bool) -> bool {
         match event {
             ProofEvent::Begin => {
                 self.generation = generation;
@@ -1016,8 +1417,8 @@ mod tests {
     #[test]
     fn wired_start_watchdog_limits_come_from_the_timing_policy() {
         // Kotlin WiredStartWatchdog reads these indices; the values are the core's single source.
-        assert_eq!(timing_policy(14), 30_000);
-        assert_eq!(timing_policy(15), 45_000);
+        assert_eq!(timing_policy(TimingPolicy::WiredStart), 30_000);
+        assert_eq!(timing_policy(TimingPolicy::WiredStartHold), 45_000);
     }
 
     #[test]

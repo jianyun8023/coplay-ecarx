@@ -1,5 +1,37 @@
 //! Controller-lifetime accepted selection, distinct from each session's delivered content.
 
+#[derive(Clone, Debug)]
+pub enum DashboardEvent {
+    CommitSelection {
+        url: Option<Vec<u16>>,
+        sent: bool,
+        current: bool,
+    },
+    CommitRestore {
+        sent: bool,
+        current: bool,
+        stream: i32,
+    },
+    BeginVisibility {
+        same_stream: bool,
+    },
+    CommitVisibility {
+        shown: bool,
+    },
+    SetPhysicalVisible {
+        visible: bool,
+        closed: bool,
+    },
+    Close,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum DashboardDecision {
+    Selection { same_stream: bool },
+    Visibility { shown: bool, same_stream: bool },
+    CommitResult { sent: bool, current: bool },
+}
+
 /// Operation codes crossing the JNI boundary (`NativeControllerDashboard_transition`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DashboardTransition {
@@ -17,6 +49,7 @@ pub(crate) enum DashboardTransition {
     Close,
 }
 
+#[cfg(test)]
 impl DashboardTransition {
     const ALL: [DashboardTransition; 6] = [
         DashboardTransition::CommitSelection,
@@ -56,6 +89,7 @@ pub(crate) enum DashboardQuery {
     CommitResult,
 }
 
+#[cfg(test)]
 impl DashboardQuery {
     const ALL: [DashboardQuery; 3] = [
         DashboardQuery::Selection,
@@ -78,7 +112,16 @@ impl DashboardQuery {
     }
 }
 
-pub(crate) struct Dashboard {
+/// Value snapshot for platform persistence; the owner remains the only transition authority.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DashboardSnapshot {
+    pub accepted_url: Option<Vec<u16>>,
+    pub shown: bool,
+    pub physical: bool,
+    pub epoch: i32,
+}
+
+pub struct Dashboard {
     accepted_url: Option<Vec<u16>>,
     shown: bool,
     physical: bool,
@@ -86,7 +129,78 @@ pub(crate) struct Dashboard {
 }
 
 impl Dashboard {
-    pub(crate) fn new(accepted_url: Option<Vec<u16>>) -> Self {
+    pub fn apply(&mut self, event: DashboardEvent) {
+        match event {
+            DashboardEvent::CommitSelection { url, sent, current } => {
+                self.transition(DashboardTransition::CommitSelection, url, sent, current, 0)
+            }
+            DashboardEvent::CommitRestore {
+                sent,
+                current,
+                stream,
+            } => self.transition(
+                DashboardTransition::CommitRestore,
+                None,
+                sent,
+                current,
+                stream,
+            ),
+            DashboardEvent::BeginVisibility { same_stream } => self.transition(
+                DashboardTransition::BeginVisibility,
+                None,
+                same_stream,
+                false,
+                0,
+            ),
+            DashboardEvent::CommitVisibility { shown } => {
+                self.transition(DashboardTransition::CommitVisibility, None, shown, false, 0)
+            }
+            DashboardEvent::SetPhysicalVisible { visible, closed } => self.transition(
+                DashboardTransition::SetPhysicalVisible,
+                None,
+                visible,
+                closed,
+                0,
+            ),
+            DashboardEvent::Close => {
+                self.transition(DashboardTransition::Close, None, false, false, 0)
+            }
+        }
+    }
+
+    pub fn permits(&self, decision: DashboardDecision) -> bool {
+        match decision {
+            DashboardDecision::Selection { same_stream } => {
+                self.query(DashboardQuery::Selection, same_stream, false) != 0
+            }
+            DashboardDecision::Visibility { shown, same_stream } => {
+                self.query(DashboardQuery::Visibility, shown, same_stream) != 0
+            }
+            DashboardDecision::CommitResult { sent, current } => {
+                self.query(DashboardQuery::CommitResult, sent, current) != 0
+            }
+        }
+    }
+
+    pub fn from_snapshot(snapshot: DashboardSnapshot) -> Self {
+        Self {
+            accepted_url: snapshot.accepted_url,
+            shown: snapshot.shown,
+            physical: snapshot.physical,
+            epoch: snapshot.epoch,
+        }
+    }
+
+    pub fn snapshot(&self) -> DashboardSnapshot {
+        DashboardSnapshot {
+            accepted_url: self.accepted_url.clone(),
+            shown: self.shown,
+            physical: self.physical,
+            epoch: self.epoch,
+        }
+    }
+
+    pub fn new(accepted_url: Option<Vec<u16>>) -> Self {
         Self {
             accepted_url,
             shown: true,
@@ -95,6 +209,7 @@ impl Dashboard {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn encode(&self) -> Vec<i64> {
         let mut words = vec![
             self.epoch as i64,
@@ -108,6 +223,7 @@ impl Dashboard {
         words
     }
 
+    #[cfg(test)]
     pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         if words.len() < 4
             || words[0] != words[0] as i32 as i64
@@ -125,11 +241,11 @@ impl Dashboard {
         })
     }
 
-    pub(crate) fn accepted_url(&self) -> Option<&[u16]> {
+    pub fn accepted_url(&self) -> Option<&[u16]> {
         self.accepted_url.as_deref()
     }
 
-    pub(crate) fn transition(
+    fn transition(
         &mut self,
         operation: DashboardTransition,
         url: Option<Vec<u16>>,
@@ -162,7 +278,7 @@ impl Dashboard {
         }
     }
 
-    pub(crate) fn query(&self, operation: DashboardQuery, first: bool, second: bool) -> i64 {
+    fn query(&self, operation: DashboardQuery, first: bool, second: bool) -> i64 {
         match operation {
             DashboardQuery::Selection => (self.shown || !first) as i64,
             DashboardQuery::Visibility => (!(first == self.shown && (!first || second))) as i64,
@@ -170,13 +286,13 @@ impl Dashboard {
         }
     }
 
-    pub(crate) fn route(
+    pub fn route(
         &self,
         same_stream: bool,
         stream: i32,
         url: Option<&[u16]>,
         closed: bool,
-    ) -> i64 {
+    ) -> Option<i32> {
         if permits(
             url,
             self.physical,
@@ -184,14 +300,14 @@ impl Dashboard {
             self.shown || !same_stream,
             closed,
         ) {
-            self.epoch as i64
+            Some(self.epoch)
         } else {
-            0x1_0000_0000
+            None
         }
     }
 }
 
-pub(crate) fn permits(
+pub fn permits(
     url: Option<&[u16]>,
     physical: bool,
     stream: i32,

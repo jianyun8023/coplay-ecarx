@@ -1,5 +1,91 @@
-use crate::session::wireless_state::{Event, Handoff, Lifecycle, RunState};
+use crate::session::wireless_state::{
+    Decision, DecisionResult, Event, Handoff, HandoffTimeout, Lifecycle, RunSnapshot, RunState,
+};
 use jni_sys::{jclass, jint, jlong, JNIEnv};
+
+trait RunToken: Sized {
+    fn decode(token: i64) -> Option<Self>;
+    fn encode(&self, accepted: bool) -> i64;
+}
+impl RunToken for RunState {
+    fn decode(token: i64) -> Option<Self> {
+        if token < 0 || token & !0xfff != 0 {
+            return None;
+        }
+        Some(Self::from_snapshot(RunSnapshot {
+            lifecycle: match token & 3 {
+                0 => Lifecycle::Running,
+                1 => Lifecycle::Retired,
+                2 => Lifecycle::Closing,
+                _ => Lifecycle::Closed,
+            },
+            handoff: match (token >> 2) & 3 {
+                0 => Handoff::Bootstrap,
+                1 => Handoff::Pending,
+                2 => Handoff::BluetoothFallback,
+                _ => Handoff::TunnelActive,
+            },
+            tunnel_ready: token & 0x10 != 0,
+            failed_once: token & 0x20 != 0,
+            bootstrap_dispatched: token & 0x40 != 0,
+            tunnel_start: token & 0x80 != 0,
+            stable_frame: token & 0x200 != 0,
+            reachable: token & 0x400 != 0,
+            first_tcp_sample: token & 0x800 != 0,
+        }))
+    }
+    fn encode(&self, accepted: bool) -> i64 {
+        let snapshot = self.snapshot();
+        snapshot.lifecycle as i64
+            | ((snapshot.handoff as i64) << 2)
+            | ((snapshot.tunnel_ready as i64) << 4)
+            | ((snapshot.failed_once as i64) << 5)
+            | ((accepted as i64) << 8)
+            | ((snapshot.bootstrap_dispatched as i64) * 0x40)
+            | ((snapshot.tunnel_start as i64) * 0x80)
+            | ((snapshot.stable_frame as i64) * 0x200)
+            | ((snapshot.reachable as i64) * 0x400)
+            | ((snapshot.first_tcp_sample as i64) * 0x800)
+    }
+}
+
+pub(super) fn decision(token: i64, operation: i32, facts: i32) -> i32 {
+    let Some(state) = RunState::decode(token) else {
+        return -1;
+    };
+    let decision = match operation {
+        0 => Decision::HandoffTimerDue,
+        1 => Decision::HandoffTimeout {
+            has_session: facts & 1 != 0,
+            rendered: facts & 2 != 0,
+        },
+        2 => Decision::CanExpireBootstrap {
+            same_attempt: facts & 1 != 0,
+            has_tunnel: facts & 2 != 0,
+            has_session: facts & 4 != 0,
+        },
+        3 => Decision::KeepBluetoothControl {
+            has_session: facts & 1 != 0,
+            rendered: facts & 2 != 0,
+        },
+        4 => Decision::CanDispatchStartSession {
+            same_attempt: facts & 1 != 0,
+        },
+        5 => Decision::HandoffStarted {
+            has_tunnel: facts & 1 != 0,
+            has_session: facts & 2 != 0,
+        },
+        _ => return -1,
+    };
+    match state.decide(decision) {
+        DecisionResult::Allowed(allowed) => allowed as i32,
+        DecisionResult::HandoffTimeout(timeout) => match timeout {
+            HandoffTimeout::None => 0,
+            HandoffTimeout::KeepBluetooth => 1,
+            HandoffTimeout::Fail => 2,
+        },
+    }
+}
 
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_wirelessRunCreate(
@@ -19,6 +105,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_wirele
     let Some(state) = RunState::decode(token) else {
         return -1;
     };
+    let state = state.snapshot();
     match field {
         0 => state.lifecycle as i32,
         1 => state.handoff as i32,
@@ -31,11 +118,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_wirele
             Handoff::BluetoothFallback | Handoff::TunnelActive
         ) as i32,
         7 => (token & 0x100 != 0) as i32,
-        8 => (state.signals & 0x40 != 0) as i32,
-        9 => (state.signals & 0x80 != 0) as i32,
-        10 => (state.signals & 0x200 != 0) as i32,
-        11 => (state.signals & 0x400 != 0) as i32,
-        12 => (state.signals & 0x800 != 0) as i32,
+        8 => state.bootstrap_dispatched as i32,
+        9 => state.tunnel_start as i32,
+        10 => state.stable_frame as i32,
+        11 => state.reachable as i32,
+        12 => state.first_tcp_sample as i32,
         _ => -1,
     }
 }

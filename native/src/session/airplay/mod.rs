@@ -1,6 +1,6 @@
 //! One AirPlay session's negotiation, stream ownership and close transitions.
 //! Platform callbacks run between transitions, never while a Rust state borrow is alive.
-pub(crate) mod cluster_content;
+pub mod cluster_content;
 
 /// Whether an incoming event-channel request is a control command the session must answer.
 pub fn event_command(path: &str) -> bool {
@@ -19,6 +19,7 @@ mod event_command_tests {
     }
 }
 
+#[cfg(test)]
 pub(crate) const WORDS: usize = 54;
 /// The first remote-control data stream id a session hands out.
 const FIRST_REMOTE_CONTROL_STREAM_ID: i64 = 3;
@@ -31,7 +32,127 @@ const MAIN_LIVE: u32 = 32;
 const NAVIGATION_EXIT: u32 = 64;
 const CIPHER_ENABLED: u32 = 128;
 
-pub(crate) struct Session {
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Capabilities {
+    pub hevc: bool,
+    pub alt_screen: bool,
+    pub corner_masks: bool,
+    pub video_playback: bool,
+    pub main_buffered: bool,
+}
+impl Capabilities {
+    fn bits(self) -> u32 {
+        ((self.hevc as u32) << 0)
+            | ((self.alt_screen as u32) << 1)
+            | ((self.corner_masks as u32) << 2)
+            | ((self.video_playback as u32) << 3)
+            | ((self.main_buffered as u32) << 4)
+    }
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SessionSnapshot {
+    pub closed: bool,
+    pub notified: bool,
+    pub connecting: bool,
+    pub rendered: bool,
+    pub timing_peer: bool,
+    pub main_live: bool,
+    pub navigation_exit: bool,
+    pub cipher_enabled: bool,
+    pub capabilities: Capabilities,
+    pub cluster_setups: i32,
+    pub cluster_stream: i32,
+    pub timing_port: i32,
+    pub main_epoch: i64,
+    pub streams: Vec<i32>,
+    pub event_cseq: i32,
+    pub pending_night: Option<bool>,
+    pub night_requests: Vec<(i32, bool)>,
+    pub navigation_request: Option<i64>,
+    pub navigation_entity: Option<i32>,
+    pub next_remote_control_stream_id: i64,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum Event {
+    Close,
+    Notify,
+    Connecting,
+    Rendered,
+    ClearCluster,
+    TimingPort(i32),
+    TimingPeer,
+    ClearTiming,
+    RemoveStream(i32),
+    PendingNight(bool),
+    NextEventSequence,
+    ClearPendingNight,
+    NightRequest(bool),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StreamAction {
+    Ignore,
+    Screen,
+    Audio,
+    BufferedAudio,
+    Data,
+    RejectBuffered,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AcceptedStream {
+    None,
+    MainLease,
+    ClusterGeneration,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TeardownPlan {
+    pub main: bool,
+    pub cluster: bool,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TimingPlan {
+    pub start: bool,
+    pub peer: bool,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Route {
+    Ignore,
+    Setup,
+    SetParameter,
+    Record,
+    Teardown,
+    BufferedControl,
+    GetAnchor,
+    PairSetup,
+    PairVerify,
+    AuthSetup,
+    Info,
+    Command,
+    Feedback,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum NavigationEvent {
+    Begin { request: Option<i64> },
+    Release,
+    SetExit(bool),
+    Entity(i32),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NavigationEffect {
+    Closed,
+    Coalesced,
+    Claimed,
+    Absent,
+    Released { write: bool },
+    Updated,
+    Entity { changed: bool, accessory: bool },
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TeardownStream {
+    pub stream_type: i32,
+    pub id: Option<i64>,
+}
+
+pub struct Session {
     flags: u32,
     capabilities: u32,
     cluster_setups: i32,
@@ -48,10 +169,175 @@ pub(crate) struct Session {
 }
 
 impl Session {
-    pub(crate) fn new(capabilities: u32) -> Self {
+    pub fn snapshot(&self) -> SessionSnapshot {
+        SessionSnapshot {
+            closed: self.flags & (1 << 0) != 0,
+            notified: self.flags & (1 << 1) != 0,
+            connecting: self.flags & (1 << 2) != 0,
+            rendered: self.flags & (1 << 3) != 0,
+            timing_peer: self.flags & (1 << 4) != 0,
+            main_live: self.flags & (1 << 5) != 0,
+            navigation_exit: self.flags & (1 << 6) != 0,
+            cipher_enabled: self.flags & (1 << 7) != 0,
+            capabilities: Capabilities {
+                hevc: self.capabilities & (1 << 0) != 0,
+                alt_screen: self.capabilities & (1 << 1) != 0,
+                corner_masks: self.capabilities & (1 << 2) != 0,
+                video_playback: self.capabilities & (1 << 3) != 0,
+                main_buffered: self.capabilities & (1 << 4) != 0,
+            },
+            cluster_setups: self.cluster_setups,
+            cluster_stream: self.cluster_stream,
+            timing_port: self.timing_port,
+            main_epoch: self.main_epoch,
+            streams: self.streams.clone(),
+            event_cseq: self.event_cseq,
+            pending_night: self.pending_night,
+            night_requests: self.night_requests.clone(),
+            navigation_request: self.navigation_request,
+            navigation_entity: self.navigation_entity,
+            next_remote_control_stream_id: self.next_remote_control_stream_id,
+        }
+    }
+    pub fn from_snapshot(snapshot: SessionSnapshot) -> Self {
+        Self {
+            flags: ((snapshot.closed as u32) << 0)
+                | ((snapshot.notified as u32) << 1)
+                | ((snapshot.connecting as u32) << 2)
+                | ((snapshot.rendered as u32) << 3)
+                | ((snapshot.timing_peer as u32) << 4)
+                | ((snapshot.main_live as u32) << 5)
+                | ((snapshot.navigation_exit as u32) << 6)
+                | ((snapshot.cipher_enabled as u32) << 7),
+            capabilities: snapshot.capabilities.bits(),
+            cluster_setups: snapshot.cluster_setups,
+            cluster_stream: snapshot.cluster_stream,
+            timing_port: snapshot.timing_port,
+            main_epoch: snapshot.main_epoch,
+            streams: snapshot.streams,
+            event_cseq: snapshot.event_cseq,
+            pending_night: snapshot.pending_night,
+            night_requests: snapshot.night_requests,
+            navigation_request: snapshot.navigation_request,
+            navigation_entity: snapshot.navigation_entity,
+            next_remote_control_stream_id: snapshot.next_remote_control_stream_id,
+        }
+    }
+    pub fn apply(&mut self, event: Event) -> bool {
+        let (event, value) = match event {
+            Event::Close => (1, 0),
+            Event::Notify => (2, 0),
+            Event::Connecting => (3, 0),
+            Event::Rendered => (4, 0),
+            Event::ClearCluster => (6, 0),
+            Event::TimingPort(port) => (7, port),
+            Event::TimingPeer => (8, 0),
+            Event::ClearTiming => (9, 0),
+            Event::RemoveStream(stream) => (10, stream),
+            Event::PendingNight(night) => (12, night as i32),
+            Event::NextEventSequence => (13, 0),
+            Event::ClearPendingNight => (14, 0),
+            Event::NightRequest(night) => (15, night as i32),
+        };
+        self.event(event, value)
+    }
+    pub fn rendered(&self) -> bool {
+        self.query(1) != 0
+    }
+    pub fn main_live(&self) -> bool {
+        self.query(5) != 0
+    }
+    pub fn navigation_timeout_millis(&self) -> i64 {
+        self.query(11)
+    }
+    pub fn take_night_response(&mut self, sequence: i32) -> Option<bool> {
+        match self.night_response(sequence) {
+            -1 => None,
+            value => Some(value != 0),
+        }
+    }
+    pub fn enable_cipher_after_response(&mut self, keys_available: bool) -> bool {
+        self.after_response(keys_available) != 0
+    }
+    pub fn accept_stream(&mut self, stream: i32) -> AcceptedStream {
+        match self.accepted(stream) {
+            1 => AcceptedStream::MainLease,
+            2 => AcceptedStream::ClusterGeneration,
+            _ => AcceptedStream::None,
+        }
+    }
+    pub fn plan_stream(&self, stream: i32) -> StreamAction {
+        match self.stream_action(stream) {
+            1 => StreamAction::Screen,
+            2 => StreamAction::Audio,
+            3 => StreamAction::BufferedAudio,
+            4 => StreamAction::Data,
+            5 => StreamAction::RejectBuffered,
+            _ => StreamAction::Ignore,
+        }
+    }
+    pub fn plan_teardown(&mut self, types: Option<&[i32]>) -> TeardownPlan {
+        let actions = self.prepare_teardown(types);
+        TeardownPlan {
+            main: actions & 1 != 0,
+            cluster: actions & 2 != 0,
+        }
+    }
+    pub fn plan_timing(&self, port: i32, has_peer: bool) -> TimingPlan {
+        let actions = self.timing_action(port, has_peer);
+        TimingPlan {
+            start: actions & 1 != 0,
+            peer: actions & 2 != 0,
+        }
+    }
+    pub fn request_route(&self, method: &str, path: &str, body_bytes: i32) -> Route {
+        match self.route(method, path, body_bytes) {
+            1 => Route::Setup,
+            2 => Route::SetParameter,
+            3 => Route::Record,
+            4 => Route::Teardown,
+            5 => Route::BufferedControl,
+            6 => Route::GetAnchor,
+            7 => Route::PairSetup,
+            8 => Route::PairVerify,
+            9 => Route::AuthSetup,
+            10 => Route::Info,
+            11 => Route::Command,
+            12 => Route::Feedback,
+            _ => Route::Ignore,
+        }
+    }
+    pub fn navigate(&mut self, event: NavigationEvent) -> NavigationEffect {
+        match event {
+            NavigationEvent::Begin { request } => {
+                match self.navigation(1, request.unwrap_or(0), request.is_some()) {
+                    -1 => NavigationEffect::Closed,
+                    0 => NavigationEffect::Coalesced,
+                    _ => NavigationEffect::Claimed,
+                }
+            }
+            NavigationEvent::Release => match self.navigation(2, 0, false) {
+                -1 => NavigationEffect::Absent,
+                value => NavigationEffect::Released { write: value != 0 },
+            },
+            NavigationEvent::SetExit(exit) => {
+                self.navigation(3, 0, exit);
+                NavigationEffect::Updated
+            }
+            NavigationEvent::Entity(entity) => {
+                let result = self.navigation(4, i64::from(entity), false);
+                NavigationEffect::Entity {
+                    changed: result & 1 != 0,
+                    accessory: result & 2 != 0,
+                }
+            }
+        }
+    }
+
+    pub fn new(capabilities: Capabilities) -> Self {
         Self {
             flags: 0,
-            capabilities,
+            capabilities: capabilities.bits(),
             cluster_setups: 0,
             cluster_stream: 0,
             timing_port: 0,
@@ -66,6 +352,7 @@ impl Session {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn token(&self) -> [i64; WORDS] {
         let mut words = [0; WORDS];
         words[..7].copy_from_slice(&[
@@ -94,6 +381,7 @@ impl Session {
         words
     }
 
+    #[cfg(test)]
     pub(crate) fn from_token(words: [i64; WORDS]) -> Option<Self> {
         if !(0..256).contains(&words[0])
             || !(0..32).contains(&words[1])
@@ -146,7 +434,7 @@ impl Session {
         })
     }
 
-    pub(crate) fn streams(&self) -> &[i32] {
+    pub fn streams(&self) -> &[i32] {
         &self.streams
     }
 
@@ -255,7 +543,7 @@ impl Session {
 
     /// Hands out this session's next remote-control data stream id and advances the counter:
     /// the iPhone tears a stream down by the streamID the SETUP reply carried.
-    pub(crate) fn remote_control_stream(&mut self) -> i64 {
+    pub fn remote_control_stream(&mut self) -> i64 {
         let id = self.next_remote_control_stream_id;
         self.next_remote_control_stream_id = self.next_remote_control_stream_id.wrapping_add(1);
         id
@@ -355,7 +643,7 @@ impl Session {
         actions
     }
 
-    pub(crate) fn finish_teardown(&mut self, all: bool) -> bool {
+    pub fn finish_teardown(&mut self, all: bool) -> bool {
         if all {
             self.streams.clear();
         }
@@ -423,7 +711,7 @@ fn kind(stream: i32) -> i32 {
     }
 }
 
-pub(crate) fn features(capabilities: u32, proposed: &[String]) -> Vec<&'static str> {
+fn feature_bits(capabilities: u32, proposed: &[String]) -> Vec<&'static str> {
     let mut result = Vec::new();
     if capabilities & 1 != 0 {
         result.push("hevc");
@@ -444,17 +732,20 @@ pub(crate) fn features(capabilities: u32, proposed: &[String]) -> Vec<&'static s
     result
 }
 
-pub(crate) fn teardown_types(types: &[i32], ids: &[i64], present: &[u8]) -> Option<Vec<i32>> {
-    if types.is_empty() {
+pub fn features(capabilities: Capabilities, proposed: &[String]) -> Vec<&'static str> {
+    feature_bits(capabilities.bits(), proposed)
+}
+
+pub fn select_teardown_types(streams: &[TeardownStream]) -> Option<Vec<i32>> {
+    if streams.is_empty() {
         return None;
     }
     Some(
-        types
+        streams
             .iter()
-            .zip(ids)
-            .zip(present)
-            .filter_map(|((&kind, &id), &has_id)| {
-                (!(kind == 130 && has_id != 0 && id != 1)).then_some(kind)
+            .filter_map(|stream| {
+                (!(stream.stream_type == 130 && stream.id.is_some_and(|id| id != 1)))
+                    .then_some(stream.stream_type)
             })
             .collect(),
     )
@@ -466,13 +757,13 @@ mod tests {
 
     #[test]
     fn remote_control_stream_ids_start_at_three_and_survive_the_token() {
-        let mut session = Session::new(0);
+        let mut session = Session::new(Capabilities::default());
         assert_eq!(session.remote_control_stream(), 3);
         assert_eq!(session.remote_control_stream(), 4);
         let mut restored = Session::from_token(session.token()).unwrap();
         assert_eq!(restored.remote_control_stream(), 5);
         // A session whose token carries a later counter continues from there.
-        let mut later = Session::new(0);
+        let mut later = Session::new(Capabilities::default());
         for _ in 0..9 {
             later.remote_control_stream();
         }
@@ -486,11 +777,11 @@ mod tests {
 
     #[test]
     fn after_response_enables_the_control_cipher_once_when_keys_exist_and_session_is_open() {
-        let mut session = Session::new(0);
+        let mut session = Session::new(Capabilities::default());
         assert_eq!(session.after_response(false), 0);
         assert_eq!(session.after_response(true), 1);
         assert_eq!(session.after_response(true), 0);
-        let mut closed = Session::new(0);
+        let mut closed = Session::new(Capabilities::default());
         closed.event(1, 0);
         assert_eq!(closed.after_response(true), 0);
         // The cipher bit survives the token round-trip without disturbing the other flags.
@@ -500,7 +791,7 @@ mod tests {
 
     #[test]
     fn from_token_rejects_stream_id_counters_below_the_first_id() {
-        let mut words = Session::new(0).token();
+        let mut words = Session::new(Capabilities::default()).token();
         words[53] = 2;
         assert!(Session::from_token(words).is_none());
         words[53] = 3;

@@ -1,30 +1,79 @@
 //! Hotspot stable-sample confirmation, radio-return budget and process outage memory.
 
-pub(crate) struct Readiness {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReadinessSnapshot {
+    pub deadline: i64,
+    pub stable_samples: i32,
+    pub initially_confirmed: Option<bool>,
+    pub changed: bool,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum OutageEvent {
+    Mark,
+    Clear,
+    WithinBudget,
+}
+#[derive(Clone, Copy, Debug)]
+pub struct OutageSnapshot {
+    pub marked_at: i64,
+}
+pub struct Outage {
+    marked: i64,
+}
+impl Outage {
+    pub fn from_snapshot(snapshot: OutageSnapshot) -> Self {
+        Self {
+            marked: snapshot.marked_at,
+        }
+    }
+    pub fn snapshot(&self) -> OutageSnapshot {
+        OutageSnapshot {
+            marked_at: self.marked,
+        }
+    }
+    pub fn apply(&mut self, event: OutageEvent, now: i64, budget: i64) -> bool {
+        outage_event(&mut self.marked, event as i32, now, budget)
+    }
+}
+pub struct Readiness {
     words: [i64; 4],
 }
 impl Readiness {
-    pub(crate) fn new(now: i64, timeout: i64) -> Self {
+    pub fn from_snapshot(snapshot: ReadinessSnapshot) -> Self {
+        Self {
+            words: [
+                snapshot.deadline,
+                snapshot.stable_samples as i64,
+                snapshot
+                    .initially_confirmed
+                    .map(|confirmed| confirmed as i64)
+                    .unwrap_or(-1),
+                snapshot.changed as i64,
+            ],
+        }
+    }
+    pub fn snapshot(&self) -> ReadinessSnapshot {
+        ReadinessSnapshot {
+            deadline: self.words[0],
+            stable_samples: self.words[1] as i32,
+            initially_confirmed: (self.words[2] >= 0).then_some(self.words[2] != 0),
+            changed: self.words[3] != 0,
+        }
+    }
+    pub fn expired(&self, now: i64) -> bool {
+        self.time(true, now) != 0
+    }
+    pub fn poll_millis(&self, now: i64) -> i64 {
+        self.time(false, now)
+    }
+
+    pub fn new(now: i64, timeout: i64) -> Self {
         Self {
             words: [now.wrapping_add(timeout), 0, -1, 0],
         }
     }
 
-    pub(crate) fn from_token(words: [i64; 4]) -> Option<Self> {
-        if words[1] != words[1] as i32 as i64
-            || !(-1..=1).contains(&words[2])
-            || !(0..=1).contains(&words[3])
-        {
-            return None;
-        }
-        Some(Self { words })
-    }
-
-    pub(crate) fn token(&self) -> &[i64; 4] {
-        &self.words
-    }
-
-    pub(crate) fn sample(
+    pub fn sample(
         &mut self,
         selected: bool,
         had_previous: bool,
@@ -57,7 +106,7 @@ impl Readiness {
         }
     }
 }
-pub(crate) fn return_wait(start: i64, timeout: i64, now: i64) -> i64 {
+pub fn return_wait(start: i64, timeout: i64, now: i64) -> i64 {
     timeout.wrapping_sub(now.wrapping_sub(start)).clamp(0, 500)
 }
 pub(crate) fn outage_event(marked: &mut i64, operation: i32, now: i64, budget: i64) -> bool {

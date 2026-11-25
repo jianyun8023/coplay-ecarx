@@ -1,7 +1,21 @@
 //! Hotspot recovery JNI tokens and entry points over core readiness and outage policy.
 
-use crate::session::hotspot_recovery::{outage_event, return_wait, Readiness};
+use crate::session::hotspot_recovery::{
+    return_wait, Outage, OutageEvent, OutageSnapshot, Readiness, ReadinessSnapshot,
+};
 use jni_sys::{jboolean, jclass, jint, jlong, jlongArray, JNIEnv};
+fn encode(state: &Readiness) -> [i64; 4] {
+    let snapshot = state.snapshot();
+    [
+        snapshot.deadline,
+        snapshot.stable_samples as i64,
+        snapshot
+            .initially_confirmed
+            .map(|confirmed| confirmed as i64)
+            .unwrap_or(-1),
+        snapshot.changed as i64,
+    ]
+}
 unsafe fn invalid(env: *mut JNIEnv) {
     let f = &**env;
     if (f.ExceptionCheck.unwrap())(env) != 0 {
@@ -31,8 +45,18 @@ unsafe fn array(env: *mut JNIEnv, values: &[i64]) -> jlongArray {
     token
 }
 unsafe fn readiness(env: *mut JNIEnv, token: jlongArray) -> Option<Readiness> {
-    let words = read(env, token)?;
-    let state = Readiness::from_token(words);
+    let words: [i64; 4] = read(env, token)?;
+    let state = (words[1] == words[1] as i32 as i64
+        && (-1..=1).contains(&words[2])
+        && (0..=1).contains(&words[3]))
+    .then(|| {
+        Readiness::from_snapshot(ReadinessSnapshot {
+            deadline: words[0],
+            stable_samples: words[1] as i32,
+            initially_confirmed: (words[2] >= 0).then_some(words[2] != 0),
+            changed: words[3] != 0,
+        })
+    });
     if state.is_none() {
         invalid(env);
     }
@@ -45,7 +69,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotRecov
     now: jlong,
     timeout: jlong,
 ) -> jlongArray {
-    array(env, Readiness::new(now, timeout).token())
+    array(env, &encode(&Readiness::new(now, timeout)))
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotRecovery_readinessSample(
@@ -61,7 +85,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotRecov
         return 0;
     };
     let result = state.sample(selected != 0, had_previous != 0, same != 0, confirmed != 0);
-    ((**env).SetLongArrayRegion.unwrap())(env, token, 0, 4, state.token().as_ptr());
+    ((**env).SetLongArrayRegion.unwrap())(env, token, 0, 4, encode(&state).as_ptr());
     result as jboolean
 }
 #[no_mangle]
@@ -72,7 +96,13 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotRecov
     expired: jboolean,
     now: jlong,
 ) -> jlong {
-    readiness(env, token).map_or(0, |state| state.time(expired != 0, now))
+    readiness(env, token).map_or(0, |state| {
+        if expired != 0 {
+            state.expired(now) as i64
+        } else {
+            state.poll_millis(now)
+        }
+    })
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotRecovery_returnWait(
@@ -103,7 +133,17 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_network_NativeHotspotRecov
     let Some(mut words): Option<[i64; 1]> = read(env, token) else {
         return 0;
     };
-    let result = outage_event(&mut words[0], operation, now, budget);
+    let mut state = Outage::from_snapshot(OutageSnapshot {
+        marked_at: words[0],
+    });
+    let event = match operation {
+        0 => Some(OutageEvent::Mark),
+        1 => Some(OutageEvent::Clear),
+        2 => Some(OutageEvent::WithinBudget),
+        _ => None,
+    };
+    let result = event.is_some_and(|event| state.apply(event, now, budget));
+    words[0] = state.snapshot().marked_at;
     ((**env).SetLongArrayRegion.unwrap())(env, token, 0, 1, words.as_ptr());
     result as jboolean
 }

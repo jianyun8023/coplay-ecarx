@@ -1,23 +1,65 @@
 //! Per-link LocationInformation/VehicleStatus subscription state. Android owns provider and I/O.
 
-pub(crate) const WORDS: usize = 4;
+#[cfg(test)]
+const WORDS: usize = 4;
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Subscription {
+pub struct Subscription {
     vehicle: bool,
-    pub(crate) active: bool,
-    pub(crate) last: i64,
+    active: bool,
+    last: i64,
     logged: bool,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReportKind {
+    Location,
+    Vehicle,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SubscriptionSnapshot {
+    pub kind: ReportKind,
+    pub active: bool,
+    pub last_report_at_nanos: i64,
+    pub logged: bool,
+}
 impl Subscription {
-    pub(crate) fn new(vehicle: bool) -> Self {
+    pub fn from_snapshot(snapshot: SubscriptionSnapshot) -> Self {
         Self {
-            vehicle,
+            vehicle: snapshot.kind == ReportKind::Vehicle,
+            active: snapshot.active,
+            last: snapshot.last_report_at_nanos,
+            logged: snapshot.logged,
+        }
+    }
+    pub fn snapshot(self) -> SubscriptionSnapshot {
+        SubscriptionSnapshot {
+            kind: if self.vehicle {
+                ReportKind::Vehicle
+            } else {
+                ReportKind::Location
+            },
+            active: self.active,
+            last_report_at_nanos: self.last,
+            logged: self.logged,
+        }
+    }
+    pub fn active(self) -> bool {
+        self.active
+    }
+    /// Called at the existing location-attempt or successful-vehicle-send commit point.
+    pub fn mark(&mut self, now: i64) {
+        self.last = now;
+    }
+
+    pub fn new(kind: ReportKind) -> Self {
+        Self {
+            vehicle: kind == ReportKind::Vehicle,
             active: false,
             last: 0,
             logged: false,
         }
     }
-    pub(crate) fn from_words(words: [i64; WORDS]) -> Option<Self> {
+    #[cfg(test)]
+    fn from_words(words: [i64; WORDS]) -> Option<Self> {
         if !(0..=1).contains(&words[0])
             || !(0..=1).contains(&words[1])
             || !(0..=1).contains(&words[3])
@@ -31,7 +73,8 @@ impl Subscription {
             logged: words[3] != 0,
         })
     }
-    pub(crate) fn words(self) -> [i64; WORDS] {
+    #[cfg(test)]
+    fn words(self) -> [i64; WORDS] {
         [
             self.vehicle as i64,
             self.active as i64,
@@ -39,18 +82,18 @@ impl Subscription {
             self.logged as i64,
         ]
     }
-    pub(crate) fn start(&mut self, active: bool) {
+    pub fn start(&mut self, active: bool) {
         self.active = active;
         if !self.vehicle {
             self.logged = false;
         }
     }
-    pub(crate) fn stop(&mut self) {
+    pub fn stop(&mut self) {
         self.start(false);
     }
     // Active was sampled by the caller before its reentrant clock callback. Read the current last
     // timestamp here, just as the original Kotlin subtraction did after that callback returned.
-    pub(crate) fn due(self, now: i64) -> bool {
+    pub fn due(self, now: i64) -> bool {
         let elapsed = now.wrapping_sub(self.last);
         if self.vehicle {
             elapsed >= 30_000_000_000
@@ -58,7 +101,7 @@ impl Subscription {
             elapsed / 1_000_000 >= 1_000
         }
     }
-    pub(crate) fn timeout(self, remaining: i64, now: i64) -> i64 {
+    pub fn timeout(self, remaining: i64, now: i64) -> i64 {
         let interval = if self.vehicle {
             30_000
         } else {
@@ -68,7 +111,7 @@ impl Subscription {
         };
         remaining.min(interval)
     }
-    pub(crate) fn first_sent(&mut self) -> bool {
+    pub fn first_sent(&mut self) -> bool {
         let first = !self.logged;
         self.logged = true;
         first
@@ -80,7 +123,7 @@ mod tests {
     use super::*;
     #[test]
     fn location_attempts_and_vehicle_successes_have_distinct_deadlines() {
-        let mut gps = Subscription::new(false);
+        let mut gps = Subscription::new(ReportKind::Location);
         gps.start(true);
         gps.last = 123;
         assert!(!gps.due(1_000_000_122));
@@ -94,7 +137,7 @@ mod tests {
         assert!(!gps.active);
         assert!(!gps.logged);
         assert_eq!(gps.last, 123);
-        let mut ev = Subscription::new(true);
+        let mut ev = Subscription::new(ReportKind::Vehicle);
         ev.start(true);
         ev.last = 123;
         assert!(!ev.due(30_000_000_122));
@@ -105,11 +148,11 @@ mod tests {
     #[test]
     fn timestamps_keep_all_long_bits_and_original_signed_wrapping() {
         for last in [i64::MIN, -1, 0, i64::MAX] {
-            let mut state = Subscription::new(false);
+            let mut state = Subscription::new(ReportKind::Location);
             state.last = last;
             assert_eq!(Subscription::from_words(state.words()).unwrap().last, last);
         }
-        let mut state = Subscription::new(false);
+        let mut state = Subscription::new(ReportKind::Location);
         state.last = i64::MAX - 500_000_000;
         assert!(state.due(i64::MIN + 500_000_000));
         assert_eq!(

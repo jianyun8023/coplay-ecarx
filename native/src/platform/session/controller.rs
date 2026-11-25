@@ -1,12 +1,632 @@
+use crate::session::controller::dashboard::{
+    Dashboard, DashboardDecision, DashboardEvent, DashboardSnapshot,
+};
 use crate::session::controller::{
     configuration, dashboard, expected_control_close, handoff_in_progress, timing_policy,
-    wireless_close_plan, ControllerState, DecisionCode, EventCode, KeyEventCode, Proof, ProofEvent,
-    Vpn, VpnEvent, HEADER,
+    wireless_close_plan, ConfigurationAction, ControlCloseFacts, ControllerState,
+    ControllerStateSnapshot, Decision, Event, EventResult, KeyEventCode, Phase, Proof, ProofEvent,
+    ProofSnapshot, TeardownAction, TimingPolicy, Vpn, VpnAttach, VpnEffect, VpnEvent, VpnSnapshot,
+    WirelessCloseAction,
 };
+
 use jni_sys::{
     jboolean, jclass, jint, jintArray, jlong, jlongArray, jobjectArray, jstring, JNIEnv,
 };
 use std::ptr::null_mut;
+
+const HEADER: usize = 14;
+const CLOSED: i64 = 1;
+const PERMISSION: i64 = 2;
+const VPN_BOUND: i64 = 4;
+const RADIO_RETURN: i64 = 8;
+const PREREQUISITE_FAILED: i64 = 16;
+const WIRED_ACTIVE: i64 = 32;
+
+trait ControllerStateToken: Sized {
+    fn valid_header(h: &[i64; HEADER]) -> bool;
+    fn from_header(
+        header: &[i64; HEADER],
+        grant_attempts: Vec<Vec<u16>>,
+        pending_grants: Vec<Vec<u16>>,
+    ) -> Option<Self>;
+    fn decode(words: &[i64]) -> Option<Self>;
+    fn decode_header(words: &[i64]) -> Option<Self>;
+    fn encode(&self) -> Vec<i64>;
+}
+
+impl ControllerStateToken for ControllerState {
+    fn valid_header(h: &[i64; HEADER]) -> bool {
+        (0..4).contains(&h[0])
+            && (0..64).contains(&h[1])
+            && (0..=6).contains(&h[2])
+            && h[3..8].iter().all(|&v| v == v as i32 as i64)
+            && (0..=1).contains(&h[8])
+            && (0..=1).contains(&h[10])
+            && h[12] >= 0
+            && h[13] >= 0
+    }
+
+    fn from_header(
+        header: &[i64; HEADER],
+        grant_attempts: Vec<Vec<u16>>,
+        pending_grants: Vec<Vec<u16>>,
+    ) -> Option<Self> {
+        Some(Self::from_snapshot(ControllerStateSnapshot {
+            wireless: header[0] & 1 != 0,
+            location: header[0] & 2 != 0,
+            closed: header[1] & CLOSED != 0,
+            permission: header[1] & PERMISSION != 0,
+            vpn_bound: header[1] & VPN_BOUND != 0,
+            radio_return: header[1] & RADIO_RETURN != 0,
+            prerequisite_failed: header[1] & PREREQUISITE_FAILED != 0,
+            wired_active: header[1] & WIRED_ACTIVE != 0,
+            phase: Phase::from_code(header[2])?,
+            diagnostic_run: header[3] as i32,
+            wireless_generation: header[4] as i32,
+            availability_generation: header[5] as i32,
+            permission_generation: header[6] as i32,
+            reenumeration_attempts: header[7] as i32,
+            wired_start_sent: header[8] != 0,
+            wired_start_sent_at_nanos: header[9],
+            reenumeration_waiting: header[10] != 0,
+            reenumeration_started_at: header[11],
+            grant_attempts,
+            pending_grants,
+        }))
+    }
+
+    fn decode(words: &[i64]) -> Option<Self> {
+        let header: [i64; HEADER] = words.get(..HEADER)?.try_into().ok()?;
+        if !Self::valid_header(&header) {
+            return None;
+        }
+        let mut cursor = HEADER;
+        let mut sets = [Vec::new(), Vec::new()];
+        for (set, &count) in sets.iter_mut().zip(&header[12..14]) {
+            if count as u64 > words.len().saturating_sub(cursor) as u64 {
+                return None;
+            }
+            for _ in 0..count {
+                let length = *words.get(cursor)?;
+                cursor += 1;
+                if length < 0 || length as u64 > words.len().saturating_sub(cursor) as u64 {
+                    return None;
+                }
+                let end = cursor + length as usize;
+                let mut key = Vec::new();
+                for &unit in &words[cursor..end] {
+                    key.push(u16::try_from(unit).ok()?);
+                }
+                if set.contains(&key) {
+                    return None;
+                }
+                set.push(key);
+                cursor = end;
+            }
+        }
+        if cursor != words.len() {
+            return None;
+        }
+        let [grant_attempts, pending_grants] = sets;
+        Self::from_header(&header, grant_attempts, pending_grants)
+    }
+
+    fn decode_header(words: &[i64]) -> Option<Self> {
+        let header: [i64; HEADER] = words.get(..HEADER)?.try_into().ok()?;
+        if !Self::valid_header(&header) {
+            return None;
+        }
+        Self::from_header(&header, Vec::new(), Vec::new())
+    }
+
+    fn encode(&self) -> Vec<i64> {
+        let state = self.snapshot();
+        let mut header = [0; HEADER];
+        header[0] = state.wireless as i64 | ((state.location as i64) << 1);
+        let mut flags = 0;
+        if state.closed {
+            flags |= CLOSED;
+        }
+        if state.permission {
+            flags |= PERMISSION;
+        }
+        if state.vpn_bound {
+            flags |= VPN_BOUND;
+        }
+        if state.radio_return {
+            flags |= RADIO_RETURN;
+        }
+        if state.prerequisite_failed {
+            flags |= PREREQUISITE_FAILED;
+        }
+        if state.wired_active {
+            flags |= WIRED_ACTIVE;
+        }
+        header[1] = flags;
+        header[2] = state.phase.code();
+        header[3] = i64::from(state.diagnostic_run);
+        header[4] = i64::from(state.wireless_generation);
+        header[5] = i64::from(state.availability_generation);
+        header[6] = i64::from(state.permission_generation);
+        header[7] = i64::from(state.reenumeration_attempts);
+        header[8] = state.wired_start_sent as i64;
+        header[9] = state.wired_start_sent_at_nanos;
+        header[10] = state.reenumeration_waiting as i64;
+        header[11] = state.reenumeration_started_at;
+        header[12] = state.grant_attempts.len() as i64;
+        header[13] = state.pending_grants.len() as i64;
+        let mut words = header.to_vec();
+        for key in state.grant_attempts.iter().chain(&state.pending_grants) {
+            words.push(key.len() as i64);
+            words.extend(key.iter().map(|&unit| unit as i64));
+        }
+        words
+    }
+}
+
+trait VpnToken: Sized {
+    fn decode(words: &[i64]) -> Option<Self>;
+    fn encode(&self) -> [i64; 2];
+}
+
+impl VpnToken for Vpn {
+    fn decode(words: &[i64]) -> Option<Self> {
+        let [active, generation] = words.get(..2)?.try_into().ok()?;
+        if !(0..=1).contains(&active) || generation != generation as i32 as i64 {
+            return None;
+        }
+        Some(Self::from_snapshot(VpnSnapshot {
+            active: active != 0,
+            generation: generation as i32,
+        }))
+    }
+
+    fn encode(&self) -> [i64; 2] {
+        let state = self.snapshot();
+        [state.active as i64, i64::from(state.generation)]
+    }
+}
+
+trait ProofToken: Sized {
+    fn decode(words: &[i64]) -> Option<Self>;
+    fn encode(&self) -> [i64; 2];
+}
+
+impl ProofToken for Proof {
+    fn decode(words: &[i64]) -> Option<Self> {
+        let [generation, flags] = words.get(..2)?.try_into().ok()?;
+        if generation != generation as i32 as i64 || !(0..16).contains(&flags) {
+            return None;
+        }
+        Some(Self::from_snapshot(ProofSnapshot {
+            generation: generation as i32,
+            opened: flags & 8 != 0,
+            active_session: flags & 1 != 0,
+            authenticated: flags & 2 != 0,
+            rendered: flags & 4 != 0,
+        }))
+    }
+
+    fn encode(&self) -> [i64; 2] {
+        let state = self.snapshot();
+        let mut flags = 0;
+        if state.opened {
+            flags |= 8;
+        }
+        if state.active_session {
+            flags |= 1;
+        }
+        if state.authenticated {
+            flags |= 2;
+        }
+        if state.rendered {
+            flags |= 4;
+        }
+        [i64::from(state.generation), flags]
+    }
+}
+
+trait DashboardToken: Sized {
+    fn decode(words: &[i64]) -> Option<Self>;
+    fn encode(&self) -> Vec<i64>;
+}
+
+impl DashboardToken for Dashboard {
+    fn decode(words: &[i64]) -> Option<Self> {
+        if words.len() < 4
+            || words[0] != words[0] as i32 as i64
+            || !words[1..4].iter().all(|v| (0..=1).contains(v))
+            || (words[3] == 0 && words.len() != 4)
+            || !words[4..].iter().all(|v| (0..=65535).contains(v))
+        {
+            return None;
+        }
+        Some(Self::from_snapshot(DashboardSnapshot {
+            epoch: words[0] as i32,
+            shown: words[1] != 0,
+            physical: words[2] != 0,
+            accepted_url: (words[3] != 0).then(|| words[4..].iter().map(|&v| v as u16).collect()),
+        }))
+    }
+
+    fn encode(&self) -> Vec<i64> {
+        let state = self.snapshot();
+        let mut words = vec![
+            state.epoch as i64,
+            state.shown as i64,
+            state.physical as i64,
+            state.accepted_url.is_some() as i64,
+        ];
+        if let Some(url) = &state.accepted_url {
+            words.extend(url.iter().map(|&unit| unit as i64));
+        }
+        words
+    }
+}
+
+trait PhaseCode: Sized {
+    fn code(self) -> i64;
+    fn from_code(code: i64) -> Option<Self>;
+}
+
+impl PhaseCode for Phase {
+    fn code(self) -> i64 {
+        match self {
+            Phase::Initial => 0,
+            Phase::Mfi => 1,
+            Phase::Wireless => 2,
+            Phase::Iphone => 3,
+            Phase::Reenumeration => 4,
+            Phase::DataPaths => 5,
+            Phase::WiredControl => 6,
+        }
+    }
+
+    fn from_code(code: i64) -> Option<Self> {
+        Some(match code {
+            0 => Phase::Initial,
+            1 => Phase::Mfi,
+            2 => Phase::Wireless,
+            3 => Phase::Iphone,
+            4 => Phase::Reenumeration,
+            5 => Phase::DataPaths,
+            6 => Phase::WiredControl,
+            _ => return None,
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
+enum EventCode {
+    BeginMfi,
+    BeginIphone,
+    BeginWireless,
+    BeginClose,
+    BeginReenumeration,
+    BeginDataPaths,
+    BeginWiredControl,
+    ResetIphoneDiscovery,
+    ResetPermissionClaim,
+    ClaimPermission,
+    PermissionDenied,
+    InvalidateAvailability,
+    InvalidatePermission,
+    InvalidateWireless,
+    AwaitRadioReturn,
+    ConsumeRadioReturn,
+    ReportPrerequisiteFailure,
+    SessionActive,
+    StartSent,
+    BeginVpnBind,
+    VpnBindFailed,
+    BeginVpnUnbind,
+    IphoneNotListed,
+}
+
+trait EventCodeCode: Sized {
+    const ALL: [EventCode; 23];
+    fn code(self) -> i64;
+    fn from_code(code: i64) -> Option<Self>;
+}
+
+impl EventCodeCode for EventCode {
+    const ALL: [EventCode; 23] = [
+        EventCode::BeginMfi,
+        EventCode::BeginIphone,
+        EventCode::BeginWireless,
+        EventCode::BeginClose,
+        EventCode::BeginReenumeration,
+        EventCode::BeginDataPaths,
+        EventCode::BeginWiredControl,
+        EventCode::ResetIphoneDiscovery,
+        EventCode::ResetPermissionClaim,
+        EventCode::ClaimPermission,
+        EventCode::PermissionDenied,
+        EventCode::InvalidateAvailability,
+        EventCode::InvalidatePermission,
+        EventCode::InvalidateWireless,
+        EventCode::AwaitRadioReturn,
+        EventCode::ConsumeRadioReturn,
+        EventCode::ReportPrerequisiteFailure,
+        EventCode::SessionActive,
+        EventCode::StartSent,
+        EventCode::BeginVpnBind,
+        EventCode::VpnBindFailed,
+        EventCode::BeginVpnUnbind,
+        EventCode::IphoneNotListed,
+    ];
+
+    fn code(self) -> i64 {
+        match self {
+            EventCode::BeginMfi => 1,
+            EventCode::BeginIphone => 2,
+            EventCode::BeginWireless => 3,
+            EventCode::BeginClose => 4,
+            EventCode::BeginReenumeration => 5,
+            EventCode::BeginDataPaths => 6,
+            EventCode::BeginWiredControl => 7,
+            EventCode::ResetIphoneDiscovery => 8,
+            EventCode::ResetPermissionClaim => 9,
+            EventCode::ClaimPermission => 10,
+            EventCode::PermissionDenied => 11,
+            EventCode::InvalidateAvailability => 12,
+            EventCode::InvalidatePermission => 13,
+            EventCode::InvalidateWireless => 14,
+            EventCode::AwaitRadioReturn => 15,
+            EventCode::ConsumeRadioReturn => 16,
+            EventCode::ReportPrerequisiteFailure => 17,
+            EventCode::SessionActive => 18,
+            EventCode::StartSent => 19,
+            EventCode::BeginVpnBind => 20,
+            EventCode::VpnBindFailed => 21,
+            EventCode::BeginVpnUnbind => 22,
+            EventCode::IphoneNotListed => 23,
+        }
+    }
+
+    fn from_code(code: i64) -> Option<Self> {
+        Self::ALL.into_iter().find(|&event| event.code() == code)
+    }
+}
+
+/// Decision codes crossing the JNI boundary (`NativeCarPlayController_decide`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DecisionCode {
+    WiredCurrent,
+    CanStartWireless,
+    CanRestartWireless,
+    PermissionPollCurrent,
+    AvailabilityPollCurrent,
+    ReenumerationCurrent,
+    PlatformGrantCurrent,
+    FailureCurrent,
+    StatusCurrent,
+    ControlLoopTimeout,
+}
+
+trait DecisionCodeCode: Sized {
+    const ALL: [DecisionCode; 10];
+    fn code(self) -> i64;
+    fn from_code(code: i64) -> Option<Self>;
+}
+
+impl DecisionCodeCode for DecisionCode {
+    const ALL: [DecisionCode; 10] = [
+        DecisionCode::WiredCurrent,
+        DecisionCode::CanStartWireless,
+        DecisionCode::CanRestartWireless,
+        DecisionCode::PermissionPollCurrent,
+        DecisionCode::AvailabilityPollCurrent,
+        DecisionCode::ReenumerationCurrent,
+        DecisionCode::PlatformGrantCurrent,
+        DecisionCode::FailureCurrent,
+        DecisionCode::StatusCurrent,
+        DecisionCode::ControlLoopTimeout,
+    ];
+
+    fn code(self) -> i64 {
+        match self {
+            DecisionCode::WiredCurrent => 0,
+            DecisionCode::CanStartWireless => 1,
+            DecisionCode::CanRestartWireless => 2,
+            DecisionCode::PermissionPollCurrent => 3,
+            DecisionCode::AvailabilityPollCurrent => 4,
+            DecisionCode::ReenumerationCurrent => 5,
+            DecisionCode::PlatformGrantCurrent => 6,
+            DecisionCode::FailureCurrent => 7,
+            DecisionCode::StatusCurrent => 8,
+            DecisionCode::ControlLoopTimeout => 9,
+        }
+    }
+
+    fn from_code(code: i64) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|&decision| decision.code() == code)
+    }
+}
+
+trait KeyEventCodeCode: Sized {
+    const ALL: [KeyEventCode; 4];
+    fn code(self) -> i64;
+    fn from_code(code: i64) -> Option<Self>;
+}
+
+impl KeyEventCodeCode for KeyEventCode {
+    const ALL: [KeyEventCode; 4] = [
+        KeyEventCode::GrantPending,
+        KeyEventCode::ClaimPlatformGrant,
+        KeyEventCode::PlatformGrantStarted,
+        KeyEventCode::PlatformGrantFinished,
+    ];
+
+    fn code(self) -> i64 {
+        match self {
+            KeyEventCode::GrantPending => 0,
+            KeyEventCode::ClaimPlatformGrant => 1,
+            KeyEventCode::PlatformGrantStarted => 2,
+            KeyEventCode::PlatformGrantFinished => 3,
+        }
+    }
+
+    fn from_code(code: i64) -> Option<Self> {
+        Self::ALL.into_iter().find(|&event| event.code() == code)
+    }
+}
+
+trait VpnEventCode: Sized {
+    const ALL: [VpnEvent; 5];
+    fn code(self) -> i64;
+    fn from_code(code: i64) -> Option<Self>;
+}
+
+impl VpnEventCode for VpnEvent {
+    const ALL: [VpnEvent; 5] = [
+        VpnEvent::PrepareAttach,
+        VpnEvent::BeginAttach,
+        VpnEvent::Release,
+        VpnEvent::Current,
+        VpnEvent::Matches,
+    ];
+
+    fn code(self) -> i64 {
+        match self {
+            VpnEvent::PrepareAttach => 0,
+            VpnEvent::BeginAttach => 1,
+            VpnEvent::Release => 2,
+            VpnEvent::Current => 3,
+            VpnEvent::Matches => 4,
+        }
+    }
+
+    fn from_code(code: i64) -> Option<Self> {
+        Self::ALL.into_iter().find(|&event| event.code() == code)
+    }
+}
+
+trait ProofEventCode: Sized {
+    const ALL: [ProofEvent; 8];
+    fn code(self) -> i64;
+    fn from_code(code: i64) -> Option<Self>;
+}
+
+impl ProofEventCode for ProofEvent {
+    const ALL: [ProofEvent; 8] = [
+        ProofEvent::Begin,
+        ProofEvent::Activate,
+        ProofEvent::Authenticated,
+        ProofEvent::Rendered,
+        ProofEvent::End,
+        ProofEvent::Clear,
+        ProofEvent::HasActiveSession,
+        ProofEvent::HasRenderedFrame,
+    ];
+
+    fn code(self) -> i64 {
+        match self {
+            ProofEvent::Begin => 0,
+            ProofEvent::Activate => 1,
+            ProofEvent::Authenticated => 2,
+            ProofEvent::Rendered => 3,
+            ProofEvent::End => 4,
+            ProofEvent::Clear => 5,
+            ProofEvent::HasActiveSession => 6,
+            ProofEvent::HasRenderedFrame => 7,
+        }
+    }
+
+    fn from_code(code: i64) -> Option<Self> {
+        Self::ALL.into_iter().find(|&event| event.code() == code)
+    }
+}
+
+#[derive(Clone, Copy)]
+enum DashboardTransition {
+    /// Commit an accepted selection after a send attempt.
+    CommitSelection,
+    /// Commit a restore attempt for a stream.
+    CommitRestore,
+    /// Begin a visibility plan without committing the shown flag yet.
+    BeginVisibility,
+    /// Commit the shown flag.
+    CommitVisibility,
+    /// Apply the physical/instrument visibility for a session.
+    SetPhysicalVisible,
+    /// Clear the physical visibility.
+    Close,
+}
+
+trait DashboardTransitionCode: Sized {
+    const ALL: [DashboardTransition; 6];
+    fn code(self) -> i64;
+    fn from_code(code: i64) -> Option<Self>;
+}
+
+impl DashboardTransitionCode for DashboardTransition {
+    const ALL: [DashboardTransition; 6] = [
+        DashboardTransition::CommitSelection,
+        DashboardTransition::CommitRestore,
+        DashboardTransition::BeginVisibility,
+        DashboardTransition::CommitVisibility,
+        DashboardTransition::SetPhysicalVisible,
+        DashboardTransition::Close,
+    ];
+
+    fn code(self) -> i64 {
+        match self {
+            DashboardTransition::CommitSelection => 0,
+            DashboardTransition::CommitRestore => 1,
+            DashboardTransition::BeginVisibility => 2,
+            DashboardTransition::CommitVisibility => 3,
+            DashboardTransition::SetPhysicalVisible => 4,
+            DashboardTransition::Close => 5,
+        }
+    }
+
+    fn from_code(code: i64) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|&operation| operation.code() == code)
+    }
+}
+
+#[derive(Clone, Copy)]
+enum DashboardQuery {
+    /// Whether the accepted selection should be sent for the current snapshot.
+    Selection,
+    /// Whether a visibility event needs a send.
+    Visibility,
+    /// Result of a selection commit.
+    CommitResult,
+}
+
+trait DashboardQueryCode: Sized {
+    const ALL: [DashboardQuery; 3];
+    fn code(self) -> i64;
+    fn from_code(code: i64) -> Option<Self>;
+}
+
+impl DashboardQueryCode for DashboardQuery {
+    const ALL: [DashboardQuery; 3] = [
+        DashboardQuery::Selection,
+        DashboardQuery::Visibility,
+        DashboardQuery::CommitResult,
+    ];
+
+    fn code(self) -> i64 {
+        match self {
+            DashboardQuery::Selection => 0,
+            DashboardQuery::Visibility => 1,
+            DashboardQuery::CommitResult => 3,
+        }
+    }
+
+    fn from_code(code: i64) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|&operation| operation.code() == code)
+    }
+}
 
 unsafe fn invalid(env: *mut JNIEnv) {
     let f = &**env;
@@ -130,7 +750,23 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
 ) -> jlong {
     // Hot read-only gates need no allocation or decoding of unrelated USB device keys.
     read_header(env, owner)
-        .map(|state| state.query(field))
+        .map(|state| {
+            let snapshot = state.snapshot();
+            match field {
+                0 => snapshot.closed as i64,
+                1 => snapshot.phase.code(),
+                2 => snapshot.diagnostic_run as i64,
+                3 => snapshot.wireless_generation as i64,
+                4 => snapshot.availability_generation as i64,
+                5 => snapshot.permission_generation as i64,
+                6 => snapshot.reenumeration_attempts as i64,
+                7 => snapshot.wired_active as i64,
+                8 => snapshot.wired_start_sent as i64,
+                9 => snapshot.wired_start_sent_at_nanos,
+                10 => snapshot.vpn_bound as i64,
+                _ => 0,
+            }
+        })
         .unwrap_or(0)
 }
 #[no_mangle]
@@ -146,7 +782,43 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
         return 0;
     };
     let result = match EventCode::from_code(event as i64) {
-        Some(code) => state.event(code, value, present != 0),
+        Some(code) => {
+            let event = match code {
+                EventCode::BeginMfi => Event::BeginMfi,
+                EventCode::BeginIphone => Event::BeginIphone,
+                EventCode::BeginWireless => Event::BeginWireless,
+                EventCode::BeginClose => Event::BeginClose,
+                EventCode::BeginReenumeration => Event::BeginReenumeration,
+                EventCode::BeginDataPaths => Event::BeginDataPaths,
+                EventCode::BeginWiredControl => Event::BeginWiredControl { run: value },
+                EventCode::ResetIphoneDiscovery => Event::ResetIphoneDiscovery,
+                EventCode::ResetPermissionClaim => Event::ResetPermissionClaim,
+                EventCode::ClaimPermission => Event::ClaimPermission,
+                EventCode::PermissionDenied => Event::PermissionDenied,
+                EventCode::InvalidateAvailability => Event::InvalidateAvailability,
+                EventCode::InvalidatePermission => Event::InvalidatePermission,
+                EventCode::InvalidateWireless => Event::InvalidateWireless,
+                EventCode::AwaitRadioReturn => Event::AwaitRadioReturn,
+                EventCode::ConsumeRadioReturn => Event::ConsumeRadioReturn,
+                EventCode::ReportPrerequisiteFailure => Event::ReportPrerequisiteFailure,
+                EventCode::SessionActive => Event::SessionActive {
+                    active: present != 0,
+                },
+                EventCode::StartSent => Event::StartSent {
+                    at_nanos: value,
+                    sent: present != 0,
+                },
+                EventCode::BeginVpnBind => Event::BeginVpnBind,
+                EventCode::VpnBindFailed => Event::VpnBindFailed,
+                EventCode::BeginVpnUnbind => Event::BeginVpnUnbind,
+                EventCode::IphoneNotListed => Event::IphoneNotListed { now_millis: value },
+            };
+            match state.apply(event) {
+                EventResult::Completed => 0,
+                EventResult::Accepted(accepted) => accepted as i64,
+                EventResult::Generation(generation) => i64::from(generation),
+            }
+        }
         None => 0,
     };
     save(env, owner, &state);
@@ -168,7 +840,45 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
     let Some(decision) = DecisionCode::from_code(decision as i64) else {
         return 0;
     };
-    state.decide(decision, value, other, facts)
+    let decision = match decision {
+        DecisionCode::WiredCurrent => Decision::WiredCurrent { run: value },
+        DecisionCode::CanStartWireless => Decision::CanStartWireless {
+            expected: (facts & 1 != 0).then_some(value),
+            previous_failed: facts & 2 != 0,
+        },
+        DecisionCode::CanRestartWireless => Decision::CanRestartWireless {
+            same: facts & 1 != 0,
+            running: facts & 2 != 0,
+        },
+        DecisionCode::PermissionPollCurrent => Decision::PermissionPollCurrent {
+            generation: value,
+            mfi: facts & 1 != 0,
+        },
+        DecisionCode::AvailabilityPollCurrent => Decision::AvailabilityPollCurrent {
+            phase: Phase::from_code(value),
+            generation: other,
+        },
+        DecisionCode::ReenumerationCurrent => Decision::ReenumerationCurrent {
+            attempt: value,
+            generation: other,
+        },
+        DecisionCode::PlatformGrantCurrent => Decision::PlatformGrantCurrent {
+            phase: Phase::from_code(value),
+            generation: other,
+        },
+        DecisionCode::FailureCurrent => Decision::FailureCurrent {
+            generation: (facts & 1 != 0).then_some(value),
+        },
+        DecisionCode::StatusCurrent => Decision::StatusCurrent {
+            generation: (facts & 2 != 0).then_some(value),
+            current: facts & 1 != 0,
+            failed: facts & 4 != 0,
+            live_run: facts & 8 != 0,
+            same: facts & 16 != 0,
+        },
+        DecisionCode::ControlLoopTimeout => return state.control_loop_timeout(),
+    };
+    state.permits(decision) as i64
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPlayController_key(
@@ -207,7 +917,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
     operation: jint,
     facts: jint,
 ) -> jint {
-    crate::session::wireless_state::decision(token, operation, facts)
+    super::wireless_state::decision(token, operation, facts)
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPlayController_timingPolicy(
@@ -215,7 +925,26 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
     _class: jclass,
     field: jint,
 ) -> jlong {
-    timing_policy(field)
+    let policy = match field {
+        0 => TimingPolicy::PermissionTimeout,
+        1 => TimingPolicy::PermissionPoll,
+        2 => TimingPolicy::AvailabilityPoll,
+        3 => TimingPolicy::WirelessHandoff,
+        4 => TimingPolicy::HotspotStart,
+        5 => TimingPolicy::P2pStart,
+        6 => TimingPolicy::WirelessControl,
+        7 => TimingPolicy::VpnConnect,
+        8 => TimingPolicy::WirelessTransport,
+        9 => TimingPolicy::HotspotHeadStart,
+        10 => TimingPolicy::RfcommPreconnectMargin,
+        11 => TimingPolicy::ReenumerationWait,
+        12 => TimingPolicy::IphoneNotListed,
+        13 => TimingPolicy::ExecutorClose,
+        14 => TimingPolicy::WiredStart,
+        15 => TimingPolicy::WiredStartHold,
+        _ => return 0,
+    };
+    timing_policy(policy)
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPlayController_permissionDeadline(
@@ -223,7 +952,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
     _class: jclass,
     now: jlong,
 ) -> jlong {
-    now.wrapping_add(timing_policy(0).wrapping_mul(1_000_000))
+    now.wrapping_add(timing_policy(TimingPolicy::PermissionTimeout).wrapping_mul(1_000_000))
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPlayController_permissionExpired(
@@ -243,7 +972,22 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
     let Some(state) = read(env, owner) else {
         return null_mut();
     };
-    int_array(env, &state.teardown_plan())
+    int_array(
+        env,
+        &state
+            .teardown_plan()
+            .into_iter()
+            .map(|action| match action {
+                TeardownAction::CloseWirelessStack => 1,
+                TeardownAction::CloseWifiScanPause => 2,
+                TeardownAction::CloseCsm => 3,
+                TeardownAction::CloseMux => 4,
+                TeardownAction::DetachVpn => 5,
+                TeardownAction::CloseMfi => 6,
+                TeardownAction::CloseLocation => 7,
+            })
+            .collect::<Vec<_>>(),
+    )
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPlayController_wirelessClosePlan(
@@ -251,7 +995,24 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
     _class: jclass,
     current: jboolean,
 ) -> jintArray {
-    int_array(env, &wireless_close_plan(current != 0))
+    int_array(
+        env,
+        &wireless_close_plan(current != 0)
+            .into_iter()
+            .map(|action| match action {
+                WirelessCloseAction::TerminateWatchdogs => 1,
+                WirelessCloseAction::CloseDiagnostics => 2,
+                WirelessCloseAction::ClearConnectionProof => 3,
+                WirelessCloseAction::ClearIapTunnelHandler => 4,
+                WirelessCloseAction::DetachAirplayService => 5,
+                WirelessCloseAction::CloseTunnels => 6,
+                WirelessCloseAction::CloseBluetooth => 7,
+                WirelessCloseAction::CloseHotspot => 8,
+                WirelessCloseAction::TakeBonjour => 9,
+                WirelessCloseAction::ClearEndpoint => 10,
+            })
+            .collect::<Vec<_>>(),
+    )
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPlayController_handoff(
@@ -270,7 +1031,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
     stage: jint,
     facts: jint,
 ) -> jboolean {
-    expected_control_close(stage, facts) as jboolean
+    expected_control_close(ControlCloseFacts {
+        authentication_complete: stage == 3,
+        wireless_active: facts & 1 != 0,
+        tunnel_ready: facts & 2 != 0,
+        io_error: facts & 4 != 0,
+        interrupted_io: facts & 8 != 0,
+        connection_failure: facts & 16 != 0,
+        startup_failure: facts & 32 != 0,
+    }) as jboolean
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPlayController_configuration(
@@ -282,7 +1051,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
     tried: jint,
     maximum: jint,
 ) -> jint {
-    configuration(found != 0, mode != 0, started != 0, tried, maximum)
+    match configuration(found != 0, mode != 0, started != 0, tried, maximum) {
+        ConfigurationAction::Use => 0,
+        ConfigurationAction::UseWithoutAppleEthernet => 1,
+        ConfigurationAction::RequestTransition => 2,
+        ConfigurationAction::Reject => 3,
+    }
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPlayController_configurationFallback(
@@ -316,9 +1090,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
         return 0;
     };
     if field == 0 {
-        state.active as jint
+        state.snapshot().active as jint
     } else {
-        state.generation
+        state.snapshot().generation
     }
 }
 #[no_mangle]
@@ -338,7 +1112,13 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
         return 0;
     };
     let result = match VpnEvent::from_code(event as i64) {
-        Some(code) => state.event(code, generation, current != 0),
+        Some(code) => match state.apply(code, generation, current != 0) {
+            VpnEffect::Prepare(VpnAttach::StaleOwner) => 0,
+            VpnEffect::Prepare(VpnAttach::Attach) => 1,
+            VpnEffect::Prepare(VpnAttach::AlreadyAttached) => 2,
+            VpnEffect::Generation(generation) => generation,
+            VpnEffect::Matches(matches) => matches as jint,
+        },
         None => 0,
     };
     ((**env).SetLongArrayRegion.unwrap())(env, token, 0, 2, state.encode().as_ptr());
@@ -431,14 +1211,31 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeContro
     let Some(mut state) = dashboard_read(env, token) else {
         return null_mut();
     };
-    if let Some(operation) = dashboard::DashboardTransition::from_code(operation as i64) {
-        state.transition(
-            operation,
-            dashboard_url(env, url),
-            first != 0,
-            second != 0,
-            stream,
-        );
+    if let Some(operation) = DashboardTransition::from_code(operation as i64) {
+        let url = dashboard_url(env, url);
+        state.apply(match operation {
+            DashboardTransition::CommitSelection => DashboardEvent::CommitSelection {
+                url,
+                sent: first != 0,
+                current: second != 0,
+            },
+            DashboardTransition::CommitRestore => DashboardEvent::CommitRestore {
+                sent: first != 0,
+                current: second != 0,
+                stream,
+            },
+            DashboardTransition::BeginVisibility => DashboardEvent::BeginVisibility {
+                same_stream: first != 0,
+            },
+            DashboardTransition::CommitVisibility => {
+                DashboardEvent::CommitVisibility { shown: first != 0 }
+            }
+            DashboardTransition::SetPhysicalVisible => DashboardEvent::SetPhysicalVisible {
+                visible: first != 0,
+                closed: second != 0,
+            },
+            DashboardTransition::Close => DashboardEvent::Close,
+        });
     }
     long_array(env, &state.encode())
 }
@@ -455,8 +1252,20 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeContro
     let Some(state) = dashboard_read(env, token) else {
         return 0;
     };
-    match dashboard::DashboardQuery::from_code(operation as i64) {
-        Some(operation) => state.query(operation, first != 0, second != 0),
+    match DashboardQuery::from_code(operation as i64) {
+        Some(operation) => state.permits(match operation {
+            DashboardQuery::Selection => DashboardDecision::Selection {
+                same_stream: first != 0,
+            },
+            DashboardQuery::Visibility => DashboardDecision::Visibility {
+                shown: first != 0,
+                same_stream: second != 0,
+            },
+            DashboardQuery::CommitResult => DashboardDecision::CommitResult {
+                sent: first != 0,
+                current: second != 0,
+            },
+        }) as i64,
         None => 0,
     }
 }
@@ -488,12 +1297,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeContro
 ) -> jlong {
     dashboard_read(env, token)
         .map(|state| {
-            state.route(
-                same_stream != 0,
-                stream,
-                dashboard_url(env, url).as_deref(),
-                closed != 0,
-            )
+            state
+                .route(
+                    same_stream != 0,
+                    stream,
+                    dashboard_url(env, url).as_deref(),
+                    closed != 0,
+                )
+                .map(i64::from)
+                .unwrap_or(0x1_0000_0000)
         })
         .unwrap_or(0x1_0000_0000)
 }

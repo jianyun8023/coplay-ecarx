@@ -2,13 +2,14 @@
 //! The JVM executes frame I/O, SDK signing, clock sampling and callbacks from these decisions.
 use std::collections::HashSet;
 
-#[derive(Clone, Copy)]
-pub(crate) enum Setup {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Setup {
     Complete = 0,
     Authenticate = 1,
     Power = 2,
     Subscribe = 3,
 }
+#[cfg(test)]
 impl Setup {
     fn decode(value: i64) -> Option<Self> {
         Some(match value {
@@ -21,7 +22,313 @@ impl Setup {
     }
 }
 
-pub(crate) enum Handshake {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Identification,
+    Authentication,
+    Wired,
+    Wireless,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WiredStage {
+    Initial,
+    Authenticated,
+    Subscribed,
+    StartSent,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WirelessStage {
+    Initial,
+    Authenticated,
+    Subscribed,
+    PreTransportWifi,
+    StartSent,
+    TransportIdentified,
+    PostTransportWifi,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HandshakeSnapshot {
+    Identification {
+        ready: bool,
+        accepted: bool,
+        retried: bool,
+        omitted: Vec<i32>,
+    },
+    Authentication {
+        accepted: bool,
+    },
+    Wired {
+        stage: WiredStage,
+        setup: Setup,
+        forwarded: i32,
+        starts: i32,
+        again_decided: bool,
+        again_pending: bool,
+    },
+    Wireless {
+        stage: WirelessStage,
+        setup: Setup,
+        forwarded: i32,
+        wifi: i32,
+        starts: i32,
+        pre_wifi: i32,
+        post_wifi: i32,
+        transport_seen: bool,
+        available_seen: bool,
+        unavailable_seen: bool,
+    },
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WifiPlan {
+    None,
+    BeforeTransport,
+    AfterTransport,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum StartAgain {
+    Wait,
+    Send,
+    Stop,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum Event {
+    LinkReady,
+    Authenticated,
+    Subscribed,
+    StartSent,
+    Forwarded,
+    WifiSent(WifiPlan),
+    Availability(bool),
+    TransportReceived,
+    TransportParsed,
+    BeginIteration,
+    PowerSent,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MessageAction {
+    IdentificationInfo,
+    IdentificationAccepted,
+    IdentificationRejected,
+    IdentificationUnexpected,
+    MfiCertificate,
+    MfiChallenge,
+    MfiAccepted,
+    MfiRejected,
+    MfiUnexpected,
+    CarplayAvailable,
+    WifiRequest,
+    WirelessAvailability,
+    Transport,
+    Location,
+    Vehicle,
+    Forward,
+    ControlNotReady,
+}
+
+pub struct Handshake {
+    state: HandshakeState,
+}
+impl Handshake {
+    pub fn new(kind: Kind) -> Self {
+        // Every Kind has one constructor; no platform selector reaches the owner.
+        Self {
+            state: HandshakeState::new(kind as i32).expect("known handshake kind"),
+        }
+    }
+    pub fn snapshot(&self) -> HandshakeSnapshot {
+        match &self.state {
+            HandshakeState::Identification {
+                ready,
+                accepted,
+                retried,
+                omitted,
+            } => HandshakeSnapshot::Identification {
+                ready: *ready,
+                accepted: *accepted,
+                retried: *retried,
+                omitted: omitted.clone(),
+            },
+            HandshakeState::Authentication { accepted } => HandshakeSnapshot::Authentication {
+                accepted: *accepted,
+            },
+            HandshakeState::Wired {
+                stage,
+                setup,
+                forwarded,
+                starts,
+                again_decided,
+                again_pending,
+            } => HandshakeSnapshot::Wired {
+                stage: match stage {
+                    1 => WiredStage::Authenticated,
+                    2 => WiredStage::Subscribed,
+                    3 => WiredStage::StartSent,
+                    _ => WiredStage::Initial,
+                },
+                setup: *setup,
+                forwarded: *forwarded,
+                starts: *starts,
+                again_decided: *again_decided,
+                again_pending: *again_pending,
+            },
+            HandshakeState::Wireless {
+                stage,
+                setup,
+                forwarded,
+                wifi,
+                starts,
+                pre_wifi,
+                post_wifi,
+                flags,
+            } => HandshakeSnapshot::Wireless {
+                stage: match stage {
+                    1 => WirelessStage::Authenticated,
+                    2 => WirelessStage::Subscribed,
+                    3 => WirelessStage::PreTransportWifi,
+                    4 => WirelessStage::StartSent,
+                    5 => WirelessStage::TransportIdentified,
+                    6 => WirelessStage::PostTransportWifi,
+                    _ => WirelessStage::Initial,
+                },
+                setup: *setup,
+                forwarded: *forwarded,
+                wifi: *wifi,
+                starts: *starts,
+                pre_wifi: *pre_wifi,
+                post_wifi: *post_wifi,
+                transport_seen: flags & 1 != 0,
+                available_seen: flags & 2 != 0,
+                unavailable_seen: flags & 4 != 0,
+            },
+        }
+    }
+    pub fn from_snapshot(snapshot: HandshakeSnapshot) -> Self {
+        Self {
+            state: match snapshot {
+                HandshakeSnapshot::Identification {
+                    ready,
+                    accepted,
+                    retried,
+                    omitted,
+                } => HandshakeState::Identification {
+                    ready,
+                    accepted,
+                    retried,
+                    omitted,
+                },
+                HandshakeSnapshot::Authentication { accepted } => {
+                    HandshakeState::Authentication { accepted }
+                }
+                HandshakeSnapshot::Wired {
+                    stage,
+                    setup,
+                    forwarded,
+                    starts,
+                    again_decided,
+                    again_pending,
+                } => HandshakeState::Wired {
+                    stage: stage as u8,
+                    setup,
+                    forwarded,
+                    starts,
+                    again_decided,
+                    again_pending,
+                },
+                HandshakeSnapshot::Wireless {
+                    stage,
+                    setup,
+                    forwarded,
+                    wifi,
+                    starts,
+                    pre_wifi,
+                    post_wifi,
+                    transport_seen,
+                    available_seen,
+                    unavailable_seen,
+                } => HandshakeState::Wireless {
+                    stage: stage as u8,
+                    setup,
+                    forwarded,
+                    wifi,
+                    starts,
+                    pre_wifi,
+                    post_wifi,
+                    flags: transport_seen as u8
+                        | ((available_seen as u8) << 1)
+                        | ((unavailable_seen as u8) << 2),
+                },
+            },
+        }
+    }
+    pub fn apply(&mut self, event: Event) -> bool {
+        let (event, value, condition) = match event {
+            Event::LinkReady => (0, 0, false),
+            Event::Authenticated => (1, 0, false),
+            Event::Subscribed => (2, 0, false),
+            Event::StartSent => (3, 0, false),
+            Event::Forwarded => (4, 0, false),
+            Event::WifiSent(plan) => (6, plan as i32, false),
+            Event::Availability(available) => (7, 0, available),
+            Event::TransportReceived => (8, 0, false),
+            Event::TransportParsed => (9, 0, false),
+            Event::BeginIteration => (10, 0, false),
+            Event::PowerSent => (11, 0, false),
+        };
+        self.state.event(event, value, condition)
+    }
+    pub fn on_message(&mut self, id: i32) -> MessageAction {
+        match self.state.message(id) {
+            1 => MessageAction::IdentificationInfo,
+            2 => MessageAction::IdentificationAccepted,
+            3 => MessageAction::IdentificationRejected,
+            4 => MessageAction::IdentificationUnexpected,
+            5 => MessageAction::MfiCertificate,
+            6 => MessageAction::MfiChallenge,
+            7 => MessageAction::MfiAccepted,
+            8 => MessageAction::MfiRejected,
+            9 => MessageAction::MfiUnexpected,
+            10 => MessageAction::CarplayAvailable,
+            11 => MessageAction::WifiRequest,
+            12 => MessageAction::WirelessAvailability,
+            13 => MessageAction::Transport,
+            14 => MessageAction::Location,
+            15 => MessageAction::Vehicle,
+            16 => MessageAction::Forward,
+            _ => MessageAction::ControlNotReady,
+        }
+    }
+    pub fn omitted(&self) -> Option<&[i32]> {
+        match &self.state {
+            HandshakeState::Identification { omitted, .. } => Some(omitted),
+            _ => None,
+        }
+    }
+    pub fn rejected(&mut self, ids: Option<Vec<i32>>) -> bool {
+        self.state.rejected(ids)
+    }
+    pub fn wifi_plan(&self) -> WifiPlan {
+        match self.state.wifi_plan() {
+            1 => WifiPlan::BeforeTransport,
+            2 => WifiPlan::AfterTransport,
+            _ => WifiPlan::None,
+        }
+    }
+    pub fn start_again(&mut self, decision: StartAgain) -> bool {
+        self.state.start_again(decision as i32)
+    }
+    pub fn needs_start_again(&self) -> bool {
+        self.state.query(9) != 0
+    }
+    pub fn bound_poll(&self, requested: i64) -> i64 {
+        if self.state.query(12) != 0 {
+            requested.min(500)
+        } else {
+            requested
+        }
+    }
+}
+
+enum HandshakeState {
     Identification {
         ready: bool,
         accepted: bool,
@@ -51,7 +358,7 @@ pub(crate) enum Handshake {
     },
 }
 
-impl Handshake {
+impl HandshakeState {
     pub(crate) fn new(kind: i32) -> Option<Self> {
         Some(match kind {
             0 => Self::Identification {
@@ -82,6 +389,7 @@ impl Handshake {
             _ => return None,
         })
     }
+    #[cfg(test)]
     pub(crate) fn encode(&self) -> Vec<i64> {
         match self {
             Self::Identification {
@@ -133,6 +441,7 @@ impl Handshake {
             ],
         }
     }
+    #[cfg(test)]
     pub(crate) fn decode(words: &[i64]) -> Option<Self> {
         Some(match *words.first()? {
             0 if words.len() >= 4 && words[1..4].iter().all(|v| (0..=1).contains(v)) => {
@@ -428,7 +737,8 @@ impl Handshake {
     }
 }
 
-pub(crate) fn rejection_metadata(ids: &[i32], payloads: &[Vec<u8>]) -> [Option<Vec<i32>>; 3] {
+#[cfg(test)]
+fn rejection_metadata(ids: &[i32], payloads: &[Vec<u8>]) -> [Option<Vec<i32>>; 3] {
     let mut seen = HashSet::new();
     let parameters = ids.iter().copied().filter(|&id| seen.insert(id)).collect();
     let mut result = [Some(parameters), None, None];
@@ -479,13 +789,193 @@ pub(crate) fn omittable(parameters: &[i32], ids: &[i32], counts: &[i32]) -> Opti
     }
 }
 
-pub(crate) struct Deadline {
-    pub(crate) kind: i32,
-    pub(crate) flags: u8,
-    pub(crate) value: i64,
+pub struct RejectionParameter<'a> {
+    pub id: i32,
+    pub payload: &'a [u8],
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RejectedMessages {
+    pub occurrences: i32,
+    pub empty_payloads: i32,
+    pub malformed_payloads: i32,
+    pub omitted_messages: i32,
+    pub messages: Vec<i32>,
+}
+pub struct RejectionMetadata {
+    pub parameters: Vec<i32>,
+    pub sent: Option<RejectedMessages>,
+    pub received: Option<RejectedMessages>,
+}
+#[derive(Clone, Copy, Debug, Default)]
+pub struct OmissionFacts {
+    pub malformed_payloads: bool,
+    pub omitted_messages: bool,
+}
+pub fn omittable_messages(
+    parameters: &[i32],
+    ids: &[i32],
+    facts: OmissionFacts,
+) -> Option<Vec<i32>> {
+    omittable(
+        parameters,
+        ids,
+        &[
+            facts.malformed_payloads as i32,
+            facts.omitted_messages as i32,
+        ],
+    )
+}
+pub fn inspect_rejection(parameters: &[RejectionParameter<'_>]) -> RejectionMetadata {
+    let mut seen = HashSet::new();
+    let ids = parameters
+        .iter()
+        .map(|parameter| parameter.id)
+        .filter(|id| seen.insert(*id))
+        .collect();
+    let mut result = RejectionMetadata {
+        parameters: ids,
+        sent: None,
+        received: None,
+    };
+    for (slot, target) in [(&mut result.sent, 6), (&mut result.received, 7)] {
+        let mut list = RejectedMessages {
+            occurrences: 0,
+            empty_payloads: 0,
+            malformed_payloads: 0,
+            omitted_messages: 0,
+            messages: Vec::new(),
+        };
+        for parameter in parameters.iter().filter(|parameter| parameter.id == target) {
+            list.occurrences = list.occurrences.wrapping_add(1);
+            if parameter.payload.is_empty() {
+                list.empty_payloads = list.empty_payloads.wrapping_add(1);
+            } else if parameter.payload.len() % 2 != 0 {
+                list.malformed_payloads = list.malformed_payloads.wrapping_add(1);
+            } else {
+                for pair in parameter.payload.chunks_exact(2) {
+                    if list.messages.len() < 32 {
+                        list.messages
+                            .push(u16::from_be_bytes([pair[0], pair[1]]) as i32);
+                    } else {
+                        list.omitted_messages = list.omitted_messages.wrapping_add(1);
+                    }
+                }
+            }
+        }
+        if list.occurrences != 0 {
+            *slot = Some(list);
+        }
+    }
+    result
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeadlineKind {
+    Identification,
+    Authentication,
+    Wireless,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeadlineClock {
+    Pending { timeout_millis: i64 },
+    Started { deadline_nanos: i64 },
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DeadlineSnapshot {
+    pub kind: DeadlineKind,
+    pub clock: DeadlineClock,
+    pub extended: bool,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeepAlivePlan {
+    Extended,
+    Expired,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeadlineEffect {
+    Remaining(i64),
+    ReadClock,
+    KeepAlive(KeepAlivePlan),
+}
+
+pub struct Deadline {
+    kind: i32,
+    flags: u8,
+    value: i64,
 }
 impl Deadline {
-    pub(crate) fn prepare(kind: i32, timeout: i64) -> Option<Self> {
+    pub fn new(kind: DeadlineKind, timeout: i64) -> Self {
+        Self {
+            kind: kind as i32,
+            flags: if kind == DeadlineKind::Wireless && timeout == i64::MAX {
+                0
+            } else {
+                1
+            },
+            value: timeout,
+        }
+    }
+    pub fn from_snapshot(snapshot: DeadlineSnapshot) -> Self {
+        let (value, pending) = match snapshot.clock {
+            DeadlineClock::Pending { timeout_millis } => (timeout_millis, true),
+            DeadlineClock::Started { deadline_nanos } => (deadline_nanos, false),
+        };
+        Self {
+            kind: snapshot.kind as i32,
+            flags: pending as u8 | ((snapshot.extended as u8) << 1),
+            value,
+        }
+    }
+    pub fn snapshot(&self) -> DeadlineSnapshot {
+        DeadlineSnapshot {
+            kind: match self.kind {
+                0 => DeadlineKind::Identification,
+                1 => DeadlineKind::Authentication,
+                _ => DeadlineKind::Wireless,
+            },
+            clock: if self.needs_start() {
+                DeadlineClock::Pending {
+                    timeout_millis: self.value,
+                }
+            } else {
+                DeadlineClock::Started {
+                    deadline_nanos: self.value,
+                }
+            },
+            extended: self.flags & 2 != 0,
+        }
+    }
+    pub fn needs_start(&self) -> bool {
+        self.flags & 1 != 0
+    }
+    pub fn next(&self) -> DeadlineEffect {
+        let plan = self.plan();
+        match plan[0] {
+            1 => DeadlineEffect::ReadClock,
+            2 => DeadlineEffect::KeepAlive(KeepAlivePlan::Extended),
+            _ => DeadlineEffect::Remaining(plan[1]),
+        }
+    }
+    pub fn remaining_at(&self, now: i64) -> DeadlineEffect {
+        let plan = self.at(now);
+        if plan[0] == 3 {
+            DeadlineEffect::KeepAlive(KeepAlivePlan::Expired)
+        } else {
+            DeadlineEffect::Remaining(plan[1])
+        }
+    }
+    pub fn keep(&mut self, plan: KeepAlivePlan, alive: bool) -> i64 {
+        self.keep_alive(
+            match plan {
+                KeepAlivePlan::Extended => 2,
+                KeepAlivePlan::Expired => 3,
+            },
+            alive,
+        )
+    }
+
+    #[cfg(test)]
+    fn prepare(kind: i32, timeout: i64) -> Option<Self> {
         if !(0..=2).contains(&kind) {
             return None;
         }
@@ -499,7 +989,7 @@ impl Deadline {
             value: timeout,
         })
     }
-    pub(crate) fn start(&mut self, now: i64) {
+    pub fn start(&mut self, now: i64) {
         let delta = self.value.wrapping_mul(1_000_000);
         self.value = match self.kind {
             0 => now.wrapping_add(delta),
@@ -553,19 +1043,22 @@ impl Deadline {
     }
 }
 
-pub(crate) struct TransportWait {
-    pub(crate) wait: i64,
-    pub(crate) start: i64,
+pub struct TransportWait {
+    wait: i64,
+    start: i64,
 }
 impl TransportWait {
-    pub(crate) fn needs_clock(&self, sent: i32, notified: bool) -> bool {
+    pub fn new(wait: i64, start: i64) -> Self {
+        Self { wait, start }
+    }
+    pub fn needs_clock(&self, sent: i32, notified: bool) -> bool {
         self.wait != i64::MAX && sent <= 0 && !notified
     }
-    pub(crate) fn expired(&self, sent: i32, notified: bool, now: i64) -> bool {
+    pub fn expired(&self, sent: i32, notified: bool, now: i64) -> bool {
         self.needs_clock(sent, notified)
             && now.wrapping_sub(self.start) >= self.wait.wrapping_mul(1_000_000)
     }
-    pub(crate) fn bound(&self, requested: i64, sent: i32, notified: bool, now: i64) -> i64 {
+    pub fn bound(&self, requested: i64, sent: i32, notified: bool, now: i64) -> i64 {
         if !self.needs_clock(sent, notified) {
             return requested;
         }
@@ -587,7 +1080,7 @@ mod tests {
 
     #[test]
     fn wired_setup_gates_control_and_start_again_is_once() {
-        let mut state = Handshake::new(2).unwrap();
+        let mut state = HandshakeState::new(2).unwrap();
         assert_eq!(state.query(8), 1);
         assert_eq!(state.message(0x4300), 17);
         assert!(state.event(1, 0, false));
@@ -611,7 +1104,7 @@ mod tests {
 
     #[test]
     fn identification_retries_only_one_safe_rejection_and_retains_omissions() {
-        let mut state = Handshake::new(0).unwrap();
+        let mut state = HandshakeState::new(0).unwrap();
         assert_eq!(state.message(0x1d00), 4);
         assert!(state.event(0, 0, false));
         assert_eq!(state.message(0x1d00), 1);
@@ -620,7 +1113,7 @@ mod tests {
         assert!(!state.rejected(omittable(&[6], &[0x4154], &[0, 0])));
         let words = state.encode();
         assert_eq!(&words[4..], &[0x4300, 0x4301]);
-        let mut restored = Handshake::decode(&words).unwrap();
+        let mut restored = HandshakeState::decode(&words).unwrap();
         assert_eq!(restored.message(0x1d00), 1);
         assert_eq!(restored.encode(), words);
         assert_eq!(restored.message(0x1d02), 2);
@@ -629,19 +1122,19 @@ mod tests {
 
     #[test]
     fn authentication_keeps_existing_success_without_added_request_order() {
-        let mut state = Handshake::new(1).unwrap();
+        let mut state = HandshakeState::new(1).unwrap();
         assert_eq!(state.message(0xaa00), 5);
         assert_eq!(state.message(0xaa02), 6);
         assert_eq!(state.message(0xaa04), 8);
         assert_eq!(state.message(0xaa01), 9);
         assert_eq!(state.message(0xaa05), 7);
         assert_eq!(state.query(10), 1);
-        assert_eq!(Handshake::new(1).unwrap().message(0xaa05), 7);
+        assert_eq!(HandshakeState::new(1).unwrap().message(0xaa05), 7);
     }
 
     #[test]
     fn wireless_budgets_split_at_transport_and_stage_never_regresses() {
-        let mut state = Handshake::new(3).unwrap();
+        let mut state = HandshakeState::new(3).unwrap();
         assert!(state.event(1, 0, false));
         assert_eq!(state.query(8), 3);
         assert!(state.event(2, 0, false));
@@ -668,7 +1161,7 @@ mod tests {
         assert_eq!(state.query(4), 2);
         assert_eq!(state.query(6), 1);
         assert_eq!(state.query(7), 1);
-        assert!(Handshake::decode(&state.encode()).is_some());
+        assert!(HandshakeState::decode(&state.encode()).is_some());
     }
 
     #[test]

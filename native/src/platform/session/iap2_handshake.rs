@@ -1,10 +1,205 @@
 use crate::session::iap2_handshake::{
-    omittable, rejection_metadata, Deadline, Handshake, TransportWait,
+    inspect_rejection, omittable_messages, Deadline, DeadlineClock, DeadlineEffect, DeadlineKind,
+    DeadlineSnapshot, Event, Handshake, HandshakeSnapshot, KeepAlivePlan, Kind, MessageAction,
+    OmissionFacts, RejectionParameter, Setup, StartAgain, TransportWait, WifiPlan, WiredStage,
+    WirelessStage,
 };
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jobjectArray, JNIEnv,
 };
 use std::ptr::null_mut;
+
+use std::collections::HashSet;
+
+fn decode_setup(value: i64) -> Option<Setup> {
+    match value {
+        0 => Some(Setup::Complete),
+        1 => Some(Setup::Authenticate),
+        2 => Some(Setup::Power),
+        3 => Some(Setup::Subscribe),
+        _ => None,
+    }
+}
+fn decode_wired_stage(value: i64) -> Option<WiredStage> {
+    match value {
+        0 => Some(WiredStage::Initial),
+        1 => Some(WiredStage::Authenticated),
+        2 => Some(WiredStage::Subscribed),
+        3 => Some(WiredStage::StartSent),
+        _ => None,
+    }
+}
+fn decode_wireless_stage(value: i64) -> Option<WirelessStage> {
+    match value {
+        0 => Some(WirelessStage::Initial),
+        1 => Some(WirelessStage::Authenticated),
+        2 => Some(WirelessStage::Subscribed),
+        3 => Some(WirelessStage::PreTransportWifi),
+        4 => Some(WirelessStage::StartSent),
+        5 => Some(WirelessStage::TransportIdentified),
+        6 => Some(WirelessStage::PostTransportWifi),
+        _ => None,
+    }
+}
+fn decode_kind(value: i64) -> Option<Kind> {
+    match value {
+        0 => Some(Kind::Identification),
+        1 => Some(Kind::Authentication),
+        2 => Some(Kind::Wired),
+        3 => Some(Kind::Wireless),
+        _ => None,
+    }
+}
+trait HandshakeToken: Sized {
+    fn encode(&self) -> Vec<i64>;
+    fn decode(words: &[i64]) -> Option<Self>;
+}
+impl HandshakeToken for Handshake {
+    fn encode(&self) -> Vec<i64> {
+        match &self.snapshot() {
+            HandshakeSnapshot::Identification {
+                ready,
+                accepted,
+                retried,
+                omitted,
+            } => {
+                let mut words = vec![0, *ready as i64, *accepted as i64, *retried as i64];
+                words.extend(omitted.iter().map(|&id| id as i64));
+                words
+            }
+            HandshakeSnapshot::Authentication { accepted } => vec![1, *accepted as i64],
+            HandshakeSnapshot::Wired {
+                stage,
+                setup,
+                forwarded,
+                starts,
+                again_decided,
+                again_pending,
+            } => vec![
+                2,
+                *stage as i64,
+                *setup as i64,
+                *forwarded as i64,
+                *starts as i64,
+                *again_decided as i64,
+                *again_pending as i64,
+            ],
+            HandshakeSnapshot::Wireless {
+                stage,
+                setup,
+                forwarded,
+                wifi,
+                starts,
+                pre_wifi,
+                post_wifi,
+                transport_seen,
+                available_seen,
+                unavailable_seen,
+            } => vec![
+                3,
+                *stage as i64,
+                *setup as i64,
+                *forwarded as i64,
+                *wifi as i64,
+                *starts as i64,
+                *pre_wifi as i64,
+                *post_wifi as i64,
+                *transport_seen as i64
+                    | ((*available_seen as i64) << 1)
+                    | ((*unavailable_seen as i64) << 2),
+            ],
+        }
+    }
+    fn decode(words: &[i64]) -> Option<Self> {
+        Some(Self::from_snapshot(match *words.first()? {
+            0 if words.len() >= 4 && words[1..4].iter().all(|v| (0..=1).contains(v)) => {
+                let mut seen = HashSet::new();
+                let mut omitted = Vec::new();
+                for &id in &words[4..] {
+                    let id = i32::try_from(id).ok()?;
+                    if !seen.insert(id) {
+                        return None;
+                    }
+                    omitted.push(id);
+                }
+                HandshakeSnapshot::Identification {
+                    ready: words[1] != 0,
+                    accepted: words[2] != 0,
+                    retried: words[3] != 0,
+                    omitted,
+                }
+            }
+            1 if words.len() == 2 && (0..=1).contains(&words[1]) => {
+                HandshakeSnapshot::Authentication {
+                    accepted: words[1] != 0,
+                }
+            }
+            2 if words.len() == 7
+                && (0..=3).contains(&words[1])
+                && words[5..7].iter().all(|v| (0..=1).contains(v)) =>
+            {
+                HandshakeSnapshot::Wired {
+                    stage: decode_wired_stage(words[1])?,
+                    setup: decode_setup(words[2])?,
+                    forwarded: i32::try_from(words[3]).ok()?,
+                    starts: i32::try_from(words[4]).ok()?,
+                    again_decided: words[5] != 0,
+                    again_pending: words[6] != 0,
+                }
+            }
+            3 if words.len() == 9 && (0..=6).contains(&words[1]) && (0..8).contains(&words[8]) => {
+                HandshakeSnapshot::Wireless {
+                    stage: decode_wireless_stage(words[1])?,
+                    setup: decode_setup(words[2])?,
+                    forwarded: i32::try_from(words[3]).ok()?,
+                    wifi: i32::try_from(words[4]).ok()?,
+                    starts: i32::try_from(words[5]).ok()?,
+                    pre_wifi: i32::try_from(words[6]).ok()?,
+                    post_wifi: i32::try_from(words[7]).ok()?,
+                    transport_seen: words[8] & 1 != 0,
+                    available_seen: words[8] & 2 != 0,
+                    unavailable_seen: words[8] & 4 != 0,
+                }
+            }
+            _ => return None,
+        }))
+    }
+}
+
+fn omission_facts(counts: &[i32]) -> OmissionFacts {
+    OmissionFacts {
+        malformed_payloads: counts.iter().step_by(2).any(|&count| count > 0),
+        omitted_messages: counts.iter().skip(1).step_by(2).any(|&count| count > 0),
+    }
+}
+fn deadline_kind(kind: i64) -> Option<DeadlineKind> {
+    match kind {
+        0 => Some(DeadlineKind::Identification),
+        1 => Some(DeadlineKind::Authentication),
+        2 => Some(DeadlineKind::Wireless),
+        _ => None,
+    }
+}
+fn deadline_words(value: &Deadline) -> [i64; 3] {
+    let snapshot = value.snapshot();
+    let (clock, pending) = match snapshot.clock {
+        DeadlineClock::Pending { timeout_millis } => (timeout_millis, true),
+        DeadlineClock::Started { deadline_nanos } => (deadline_nanos, false),
+    };
+    [
+        snapshot.kind as i64,
+        pending as i64 | ((snapshot.extended as i64) << 1),
+        clock,
+    ]
+}
+fn deadline_effect(effect: DeadlineEffect) -> [i64; 2] {
+    match effect {
+        DeadlineEffect::Remaining(millis) => [0, millis],
+        DeadlineEffect::ReadClock => [1, 0],
+        DeadlineEffect::KeepAlive(KeepAlivePlan::Extended) => [2, 0],
+        DeadlineEffect::KeepAlive(KeepAlivePlan::Expired) => [3, 0],
+    }
+}
 
 unsafe fn invalid(env: *mut JNIEnv) {
     let f = &**env;
@@ -91,20 +286,22 @@ unsafe fn deadline(env: *mut JNIEnv, token: jlongArray) -> Option<Deadline> {
         invalid(env);
         return None;
     }
-    Some(Deadline {
-        kind: words[0] as i32,
-        flags: words[1] as u8,
-        value: words[2],
-    })
+    Some(Deadline::from_snapshot(DeadlineSnapshot {
+        kind: deadline_kind(words[0])?,
+        clock: if words[1] & 1 != 0 {
+            DeadlineClock::Pending {
+                timeout_millis: words[2],
+            }
+        } else {
+            DeadlineClock::Started {
+                deadline_nanos: words[2],
+            }
+        },
+        extended: words[1] & 2 != 0,
+    }))
 }
 unsafe fn save_deadline(env: *mut JNIEnv, token: jlongArray, value: &Deadline) {
-    ((**env).SetLongArrayRegion.unwrap())(
-        env,
-        token,
-        0,
-        3,
-        [value.kind as i64, value.flags as i64, value.value].as_ptr(),
-    );
+    ((**env).SetLongArrayRegion.unwrap())(env, token, 0, 3, deadline_words(value).as_ptr());
 }
 unsafe fn wait(env: *mut JNIEnv, token: jlongArray) -> Option<TransportWait> {
     let words = longs(env, token)?;
@@ -112,10 +309,7 @@ unsafe fn wait(env: *mut JNIEnv, token: jlongArray) -> Option<TransportWait> {
         invalid(env);
         return None;
     }
-    Some(TransportWait {
-        wait: words[0],
-        start: words[1],
-    })
+    Some(TransportWait::new(words[0], words[1]))
 }
 
 #[no_mangle]
@@ -124,11 +318,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     _class: jclass,
     kind: jint,
 ) -> jlongArray {
-    let Some(state) = Handshake::new(kind) else {
+    let Some(kind) = decode_kind(kind as i64) else {
         invalid(env);
         return null_mut();
     };
-    long_array(env, &state.encode())
+    long_array(env, &Handshake::new(kind).encode())
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handshake_query(
@@ -137,7 +331,58 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     owner: jobjectArray,
     field: jint,
 ) -> jlong {
-    read(env, owner).map(|s| s.query(field)).unwrap_or(0)
+    read(env, owner)
+        .map(|state| match state.snapshot() {
+            HandshakeSnapshot::Identification { accepted, .. }
+            | HandshakeSnapshot::Authentication { accepted } => {
+                if field == 10 {
+                    accepted as i64
+                } else {
+                    0
+                }
+            }
+            HandshakeSnapshot::Wired {
+                stage,
+                setup,
+                forwarded,
+                starts,
+                again_pending,
+                ..
+            } => match field {
+                0 => stage as i64,
+                1 => forwarded as i64,
+                2 => starts as i64,
+                8 => setup as i64,
+                9 => state.needs_start_again() as i64,
+                12 => again_pending as i64,
+                _ => 0,
+            },
+            HandshakeSnapshot::Wireless {
+                stage,
+                setup,
+                forwarded,
+                wifi,
+                starts,
+                pre_wifi,
+                post_wifi,
+                transport_seen,
+                available_seen,
+                unavailable_seen,
+            } => match field {
+                0 => stage as i64,
+                1 => forwarded as i64,
+                2 => starts as i64,
+                3 => wifi as i64,
+                4 => post_wifi as i64,
+                5 => transport_seen as i64,
+                6 => available_seen as i64,
+                7 => unavailable_seen as i64,
+                8 => setup as i64,
+                11 => pre_wifi as i64,
+                _ => 0,
+            },
+        })
+        .unwrap_or(0)
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handshake_event(
@@ -151,7 +396,22 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     let Some(mut state) = read(env, owner) else {
         return;
     };
-    if !state.event(event, value, condition != 0) {
+    let event = match event {
+        0 => Some(Event::LinkReady),
+        1 => Some(Event::Authenticated),
+        2 => Some(Event::Subscribed),
+        3 => Some(Event::StartSent),
+        4 => Some(Event::Forwarded),
+        6 if value == 1 => Some(Event::WifiSent(WifiPlan::BeforeTransport)),
+        6 if value == 2 => Some(Event::WifiSent(WifiPlan::AfterTransport)),
+        7 => Some(Event::Availability(condition != 0)),
+        8 => Some(Event::TransportReceived),
+        9 => Some(Event::TransportParsed),
+        10 => Some(Event::BeginIteration),
+        11 => Some(Event::PowerSent),
+        _ => None,
+    };
+    if !event.is_some_and(|event| state.apply(event)) {
         invalid(env);
         return;
     }
@@ -167,7 +427,25 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     let Some(mut state) = read(env, owner) else {
         return 0;
     };
-    let action = state.message(id);
+    let action = match state.on_message(id) {
+        MessageAction::IdentificationInfo => 1,
+        MessageAction::IdentificationAccepted => 2,
+        MessageAction::IdentificationRejected => 3,
+        MessageAction::IdentificationUnexpected => 4,
+        MessageAction::MfiCertificate => 5,
+        MessageAction::MfiChallenge => 6,
+        MessageAction::MfiAccepted => 7,
+        MessageAction::MfiRejected => 8,
+        MessageAction::MfiUnexpected => 9,
+        MessageAction::CarplayAvailable => 10,
+        MessageAction::WifiRequest => 11,
+        MessageAction::WirelessAvailability => 12,
+        MessageAction::Transport => 13,
+        MessageAction::Location => 14,
+        MessageAction::Vehicle => 15,
+        MessageAction::Forward => 16,
+        MessageAction::ControlNotReady => 17,
+    };
     save(env, owner, &state);
     action
 }
@@ -177,11 +455,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     _class: jclass,
     owner: jobjectArray,
 ) -> jintArray {
-    let Some(Handshake::Identification { omitted, .. }) = read(env, owner) else {
+    let Some(state) = read(env, owner) else {
         invalid(env);
         return null_mut();
     };
-    int_array(env, &omitted)
+    let Some(omitted) = state.omitted() else {
+        invalid(env);
+        return null_mut();
+    };
+    int_array(env, omitted)
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handshake_rejected(
@@ -204,7 +486,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     let Some(counts) = ints(env, counts) else {
         return 0;
     };
-    let accepted = state.rejected(omittable(&parameters, &ids, &counts));
+    let accepted = state.rejected(omittable_messages(
+        &parameters,
+        &ids,
+        omission_facts(&counts),
+    ));
     save(env, owner, &state);
     accepted as jboolean
 }
@@ -214,7 +500,13 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     _class: jclass,
     owner: jobjectArray,
 ) -> jint {
-    read(env, owner).map(|s| s.wifi_plan()).unwrap_or(0)
+    read(env, owner)
+        .map(|s| match s.wifi_plan() {
+            WifiPlan::None => 0,
+            WifiPlan::BeforeTransport => 1,
+            WifiPlan::AfterTransport => 2,
+        })
+        .unwrap_or(0)
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handshake_startAgain(
@@ -230,6 +522,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
         invalid(env);
         return 0;
     }
+    let decision = match decision {
+        0 => StartAgain::Wait,
+        1 => StartAgain::Send,
+        _ => StartAgain::Stop,
+    };
     let send = state.start_again(decision);
     save(env, owner, &state);
     send as jboolean
@@ -242,13 +539,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     requested: jlong,
 ) -> jlong {
     read(env, owner)
-        .map(|s| {
-            if s.query(12) != 0 {
-                requested.min(500)
-            } else {
-                requested
-            }
-        })
+        .map(|s| s.bound_poll(requested))
         .unwrap_or(0)
 }
 #[no_mangle]
@@ -293,7 +584,25 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
         }
         payloads.push(bytes);
     }
-    let metadata = rejection_metadata(&ids, &payloads);
+    let parameters: Vec<_> = ids
+        .into_iter()
+        .zip(&payloads)
+        .map(|(id, payload)| RejectionParameter { id, payload })
+        .collect();
+    let metadata = inspect_rejection(&parameters);
+    let mut rows = vec![Some(metadata.parameters)];
+    for list in [metadata.sent, metadata.received] {
+        rows.push(list.map(|list| {
+            let mut row = vec![
+                list.occurrences,
+                list.empty_payloads,
+                list.malformed_payloads,
+                list.omitted_messages,
+            ];
+            row.extend(list.messages);
+            row
+        }));
+    }
     let class = (f.FindClass.unwrap())(env, c"[I".as_ptr());
     if class.is_null() {
         return null_mut();
@@ -302,7 +611,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     if array.is_null() {
         return null_mut();
     }
-    for (index, value) in metadata.iter().enumerate() {
+    for (index, value) in rows.iter().enumerate() {
         if let Some(values) = value {
             let row = int_array(env, values);
             if row.is_null() {
@@ -334,7 +643,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     let Some(counts) = ints(env, counts) else {
         return null_mut();
     };
-    omittable(&parameters, &ids, &counts)
+    omittable_messages(&parameters, &ids, omission_facts(&counts))
         .map(|ids| int_array(env, &ids))
         .unwrap_or(null_mut())
 }
@@ -345,11 +654,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     kind: jint,
     timeout: jlong,
 ) -> jlongArray {
-    let Some(value) = Deadline::prepare(kind, timeout) else {
+    let Some(kind) = deadline_kind(kind as i64) else {
         invalid(env);
         return null_mut();
     };
-    long_array(env, &[value.kind as i64, value.flags as i64, value.value])
+    long_array(env, &deadline_words(&Deadline::new(kind, timeout)))
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handshake_deadlineNeedsStart(
@@ -358,7 +667,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     token: jlongArray,
 ) -> jboolean {
     deadline(env, token)
-        .map(|s| s.flags & 1 != 0)
+        .map(|s| s.needs_start())
         .unwrap_or(false) as jboolean
 }
 #[no_mangle]
@@ -371,7 +680,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     let Some(mut value) = deadline(env, token) else {
         return;
     };
-    if value.flags & 1 == 0 {
+    if !value.needs_start() {
         invalid(env);
         return;
     }
@@ -387,11 +696,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     let Some(value) = deadline(env, token) else {
         return null_mut();
     };
-    if value.flags & 1 != 0 {
+    if value.needs_start() {
         invalid(env);
         return null_mut();
     }
-    long_array(env, &value.plan())
+    long_array(env, &deadline_effect(value.next()))
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handshake_deadlineAt(
@@ -403,11 +712,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     let Some(value) = deadline(env, token) else {
         return null_mut();
     };
-    if value.flags & 1 != 0 {
+    if value.needs_start() {
         invalid(env);
         return null_mut();
     }
-    long_array(env, &value.at(now))
+    long_array(env, &deadline_effect(value.remaining_at(now)))
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handshake_deadlineKeepAlive(
@@ -420,11 +729,19 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Handsh
     let Some(mut value) = deadline(env, token) else {
         return 0;
     };
-    if value.kind != 2 || value.flags & 1 != 0 || !matches!(plan, 2 | 3) {
+    if value.snapshot().kind != DeadlineKind::Wireless
+        || value.needs_start()
+        || !matches!(plan, 2 | 3)
+    {
         invalid(env);
         return 0;
     }
-    let remaining = value.keep_alive(plan, alive != 0);
+    let plan = if plan == 2 {
+        KeepAlivePlan::Extended
+    } else {
+        KeepAlivePlan::Expired
+    };
+    let remaining = value.keep(plan, alive != 0);
     save_deadline(env, token, &value);
     remaining
 }

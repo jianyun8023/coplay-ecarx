@@ -1,8 +1,126 @@
 //! One wireless bootstrap run's retry budgets and its attempts. Tokens are values, not handles.
 //! Android supplies cause-chain type facts and executes validation, sockets, logging and sleeps.
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    Connect,
+    Csm,
+    Bootstrap,
+    Control,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RetryAction {
+    None,
+    RetryConnect,
+    Fallback,
+    RetryBootstrap,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum BudgetEvent {
+    BeginAttempt,
+    BackoffElapsed,
+    Failed(Stage),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BudgetSnapshot {
+    pub connect_retried: bool,
+    pub bootstrap_retried: bool,
+    pub fallback_used: bool,
+    pub attempt: u8,
+    pub action: RetryAction,
+    pub remaining_millis: u16,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AttemptSnapshot {
+    pub valid: bool,
+    pub stage: Stage,
+    pub timed_out: bool,
+    pub timeout_link: bool,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum AttemptEvent {
+    Invalidate,
+    TimedOut { link: bool },
+    Enter(Stage),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FailureClass {
+    Ordinary,
+    UserAction,
+    Retryable,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AttemptFailure {
+    Original,
+    BootstrapTimeout,
+    Csm,
+    Bootstrap,
+    LinkTimeout,
+}
+#[derive(Clone, Copy, Debug, Default)]
+pub struct FailureFacts {
+    pub top_error: bool,
+    pub top_bootstrap: bool,
+    pub top_cancel: bool,
+    pub top_io: bool,
+    pub security: bool,
+    pub mfi_rejected: bool,
+    pub radio_off: bool,
+    pub identification: bool,
+    pub mfi_terminal: bool,
+    pub no_paired: bool,
+    pub any_error: bool,
+    pub argument: bool,
+    pub state: bool,
+    pub interrupted: bool,
+    pub interrupted_io: bool,
+    pub cancel: bool,
+    pub startup: bool,
+    pub connection: bool,
+    pub mfi_retry: bool,
+    pub mfi: bool,
+    pub chosen_unpaired: bool,
+    pub not_chosen: bool,
+    pub unavailable: bool,
+}
+impl FailureFacts {
+    fn bits(self) -> i32 {
+        ((self.top_error as i32) << 0)
+            | ((self.top_bootstrap as i32) << 1)
+            | ((self.top_cancel as i32) << 2)
+            | ((self.top_io as i32) << 3)
+            | ((self.security as i32) << 4)
+            | ((self.mfi_rejected as i32) << 5)
+            | ((self.radio_off as i32) << 6)
+            | ((self.identification as i32) << 7)
+            | ((self.mfi_terminal as i32) << 8)
+            | ((self.no_paired as i32) << 9)
+            | ((self.any_error as i32) << 10)
+            | ((self.argument as i32) << 11)
+            | ((self.state as i32) << 12)
+            | ((self.interrupted as i32) << 13)
+            | ((self.interrupted_io as i32) << 14)
+            | ((self.cancel as i32) << 15)
+            | ((self.startup as i32) << 16)
+            | ((self.connection as i32) << 17)
+            | ((self.mfi_retry as i32) << 18)
+            | ((self.mfi as i32) << 19)
+            | ((self.chosen_unpaired as i32) << 20)
+            | ((self.not_chosen as i32) << 21)
+            | ((self.unavailable as i32) << 22)
+    }
+}
+
+pub fn classify_failure(facts: FailureFacts) -> FailureClass {
+    match classify(facts.bits()) {
+        1 => FailureClass::UserAction,
+        2 => FailureClass::Retryable,
+        _ => FailureClass::Ordinary,
+    }
+}
+
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
-pub(crate) struct Budget {
+pub struct Budget {
     flags: u8,
     number: u8,
     action: u8,
@@ -10,6 +128,56 @@ pub(crate) struct Budget {
 }
 
 impl Budget {
+    pub fn snapshot(self) -> BudgetSnapshot {
+        BudgetSnapshot {
+            connect_retried: self.flags & 1 != 0,
+            bootstrap_retried: self.flags & 2 != 0,
+            fallback_used: self.flags & 4 != 0,
+            attempt: self.number,
+            action: match self.action {
+                1 => RetryAction::RetryConnect,
+                2 => RetryAction::Fallback,
+                3 => RetryAction::RetryBootstrap,
+                _ => RetryAction::None,
+            },
+            remaining_millis: self.remaining,
+        }
+    }
+    pub fn from_snapshot(snapshot: BudgetSnapshot) -> Self {
+        Self {
+            flags: snapshot.connect_retried as u8
+                | ((snapshot.bootstrap_retried as u8) << 1)
+                | ((snapshot.fallback_used as u8) << 2),
+            number: snapshot.attempt,
+            action: match snapshot.action {
+                RetryAction::None => 0,
+                RetryAction::RetryConnect => 1,
+                RetryAction::Fallback => 2,
+                RetryAction::RetryBootstrap => 3,
+            },
+            remaining: snapshot.remaining_millis,
+        }
+    }
+    pub fn apply(&mut self, event: BudgetEvent) -> bool {
+        self.advance(match event {
+            BudgetEvent::BeginAttempt => -1,
+            BudgetEvent::BackoffElapsed => -2,
+            BudgetEvent::Failed(stage) => match stage {
+                Stage::Connect => 0,
+                Stage::Csm => 1,
+                Stage::Bootstrap => 2,
+                Stage::Control => 3,
+            },
+        })
+    }
+    pub fn delay_millis(self) -> i32 {
+        self.query(3)
+    }
+    pub fn poll_millis(self) -> i32 {
+        self.query(4)
+    }
+
+    #[cfg(test)]
     pub(crate) fn decode(token: i64) -> Option<Self> {
         if token < 0 || token & !0x3ff737 != 0 || ((token >> 8) & 7) > 4 || token >> 12 > 800 {
             return None;
@@ -21,6 +189,7 @@ impl Budget {
             remaining: (token >> 12) as u16,
         })
     }
+    #[cfg(test)]
     pub(crate) fn encode(self) -> i64 {
         self.flags as i64
             | ((self.action as i64) << 4)
@@ -74,13 +243,79 @@ impl Budget {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Attempt {
-    pub(crate) valid: bool,
-    pub(crate) stage: u8,
-    pub(crate) timed_out: bool,
-    pub(crate) timeout_link: bool,
+pub struct Attempt {
+    valid: bool,
+    stage: u8,
+    timed_out: bool,
+    timeout_link: bool,
 }
 impl Attempt {
+    pub fn new() -> Self {
+        Self {
+            valid: true,
+            stage: 0,
+            timed_out: false,
+            timeout_link: false,
+        }
+    }
+    pub fn snapshot(self) -> AttemptSnapshot {
+        AttemptSnapshot {
+            valid: self.valid,
+            stage: match self.stage {
+                1 => Stage::Csm,
+                2 => Stage::Bootstrap,
+                3 => Stage::Control,
+                _ => Stage::Connect,
+            },
+            timed_out: self.timed_out,
+            timeout_link: self.timeout_link,
+        }
+    }
+    pub fn from_snapshot(snapshot: AttemptSnapshot) -> Self {
+        Self {
+            valid: snapshot.valid,
+            stage: match snapshot.stage {
+                Stage::Connect => 0,
+                Stage::Csm => 1,
+                Stage::Bootstrap => 2,
+                Stage::Control => 3,
+            },
+            timed_out: snapshot.timed_out,
+            timeout_link: snapshot.timeout_link,
+        }
+    }
+    pub fn apply(&mut self, event: AttemptEvent) {
+        match event {
+            AttemptEvent::Invalidate => {
+                self.update(0, 0);
+            }
+            AttemptEvent::TimedOut { link } => {
+                self.update(1, if link { 0 } else { 1 });
+            }
+            AttemptEvent::Enter(stage) => {
+                self.update(
+                    match stage {
+                        Stage::Connect => 2,
+                        Stage::Csm => 3,
+                        Stage::Bootstrap => 4,
+                        Stage::Control => 5,
+                    },
+                    0,
+                );
+            }
+        }
+    }
+    pub fn failure_reason(self, facts: FailureFacts) -> AttemptFailure {
+        match self.failure(facts.bits()) {
+            1 => AttemptFailure::BootstrapTimeout,
+            2 => AttemptFailure::Csm,
+            3 => AttemptFailure::Bootstrap,
+            4 => AttemptFailure::LinkTimeout,
+            _ => AttemptFailure::Original,
+        }
+    }
+
+    #[cfg(test)]
     pub(crate) fn decode(token: i64) -> Option<Self> {
         if !(0..=31).contains(&token) {
             return None;
@@ -92,6 +327,7 @@ impl Attempt {
             timeout_link: token & 16 != 0,
         })
     }
+    #[cfg(test)]
     pub(crate) fn encode(self) -> i64 {
         self.valid as i64
             | ((self.stage as i64) << 1)
@@ -113,6 +349,7 @@ impl Attempt {
         }
         true
     }
+    #[cfg(test)]
     pub(crate) fn query(self, field: i32) -> i32 {
         match field {
             0 => self.valid as i32,

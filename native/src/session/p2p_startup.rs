@@ -2,14 +2,14 @@
 
 const FIVE_CHANNELS: [i32; 9] = [36, 40, 44, 48, 149, 153, 157, 161, 165];
 const FIVE_FREQUENCIES: [i32; 9] = [5180, 5200, 5220, 5240, 5745, 5765, 5785, 5805, 5825];
-type Request = (i32, i32);
+type RawRequest = (i32, i32);
 
-pub(crate) fn valid_channel(channel: i32) -> bool {
+pub fn valid_channel(channel: i32) -> bool {
     matches!(channel, 0 | -5 | -2)
         || (1..=11).contains(&channel)
         || FIVE_CHANNELS.contains(&channel)
 }
-pub(crate) fn frequency(channel: i32) -> i32 {
+pub fn frequency(channel: i32) -> i32 {
     if channel <= 0 {
         0
     } else if channel <= 11 {
@@ -18,7 +18,7 @@ pub(crate) fn frequency(channel: i32) -> i32 {
         5000 + channel * 5
     }
 }
-pub(crate) fn remembered(value: i32) -> Option<Request> {
+pub(crate) fn remembered(value: i32) -> Option<RawRequest> {
     if (2412..=2462).contains(&value) && (value - 2412) % 5 == 0 {
         Some((3, value))
     } else if FIVE_FREQUENCIES.contains(&value) {
@@ -27,7 +27,7 @@ pub(crate) fn remembered(value: i32) -> Option<Request> {
         None
     }
 }
-fn push_channel(plan: &mut Vec<Request>, request: Request) {
+fn push_channel(plan: &mut Vec<RawRequest>, request: RawRequest) {
     if !plan.iter().any(|(_, frequency)| *frequency == request.1) {
         plan.push(request);
     }
@@ -41,7 +41,7 @@ pub(crate) fn plan(
     channel: i32,
     band_requests: bool,
     five_ghz: bool,
-) -> Vec<Request> {
+) -> Vec<RawRequest> {
     if channel > 0 {
         return vec![(5, frequency(channel))];
     }
@@ -116,7 +116,8 @@ pub(crate) fn plan(
     result
 }
 
-pub(crate) fn current(owner: &[i32]) -> Option<Request> {
+#[cfg(test)]
+fn current(owner: &[i32]) -> Option<RawRequest> {
     if owner[0] == -1 {
         return Some((4, 0));
     }
@@ -125,7 +126,8 @@ pub(crate) fn current(owner: &[i32]) -> Option<Request> {
 }
 
 // 0 preserves the platform failure, 1 adds the selected-channel context, 2 executes the guard/retry.
-pub(crate) fn rejected(owner: &mut [i32], busy: bool, terminal: bool) -> i32 {
+#[cfg(test)]
+fn rejected(owner: &mut [i32], busy: bool, terminal: bool) -> i32 {
     if terminal {
         return 0;
     }
@@ -140,7 +142,8 @@ pub(crate) fn rejected(owner: &mut [i32], busy: bool, terminal: bool) -> i32 {
     }
     owner[2]
 }
-pub(crate) fn compatibility(owner: &mut [i32]) -> i32 {
+#[cfg(test)]
+fn compatibility(owner: &mut [i32]) -> i32 {
     if owner[2] != 0 {
         return 1;
     }
@@ -151,11 +154,13 @@ pub(crate) fn compatibility(owner: &mut [i32]) -> i32 {
     2
 }
 
-pub(crate) fn hotspot_conflict(sdk: i32, hotspot: bool, busy: bool, reply: i64) -> bool {
+#[cfg(test)]
+fn hotspot_conflict(sdk: i32, hotspot: bool, busy: bool, reply: i64) -> bool {
     sdk >= 33 && hotspot && busy && reply >= 1000
 }
 
-pub(crate) fn start(
+#[cfg(test)]
+fn start(
     station: i32,
     preferred_mode: i32,
     preferred_frequency: i32,
@@ -179,6 +184,169 @@ pub(crate) fn start(
         .flat_map(|(mode, frequency)| [mode, frequency]),
     );
     values
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RequestMode {
+    AlignedFiveGhz,
+    AlignedTwoGhz,
+    FixedFiveGhz,
+    FixedTwoGhz,
+    Compatible,
+    Manual,
+    BandFiveGhz,
+    BandTwoGhz,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Request {
+    pub mode: RequestMode,
+    pub frequency_mhz: i32,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum ChannelPreference {
+    Automatic,
+    FiveGhz,
+    TwoGhz,
+    Fixed(i32),
+    Other,
+}
+#[derive(Clone, Copy, Debug)]
+pub struct PlanInput {
+    pub station_frequency_mhz: i32,
+    pub prefer_compatible: bool,
+    pub preferred_frequency_mhz: Option<i32>,
+    pub channel: ChannelPreference,
+    pub band_requests: bool,
+    pub five_ghz: bool,
+}
+fn named_request((mode, frequency_mhz): RawRequest) -> Request {
+    Request {
+        mode: match mode {
+            0 => RequestMode::AlignedFiveGhz,
+            1 => RequestMode::AlignedTwoGhz,
+            2 => RequestMode::FixedFiveGhz,
+            3 => RequestMode::FixedTwoGhz,
+            5 => RequestMode::Manual,
+            6 => RequestMode::BandFiveGhz,
+            7 => RequestMode::BandTwoGhz,
+            _ => RequestMode::Compatible,
+        },
+        frequency_mhz,
+    }
+}
+pub fn remembered_request(frequency_mhz: i32) -> Option<Request> {
+    remembered(frequency_mhz).map(named_request)
+}
+pub fn channel_plan(input: PlanInput) -> Vec<Request> {
+    plan(
+        input.station_frequency_mhz,
+        if input.prefer_compatible { 4 } else { -1 },
+        input.preferred_frequency_mhz.unwrap_or(0),
+        input.preferred_frequency_mhz.is_some(),
+        match input.channel {
+            ChannelPreference::Automatic => 0,
+            ChannelPreference::FiveGhz => -5,
+            ChannelPreference::TwoGhz => -2,
+            ChannelPreference::Fixed(channel) => channel,
+            ChannelPreference::Other => -1,
+        },
+        input.band_requests,
+        input.five_ghz,
+    )
+    .into_iter()
+    .map(named_request)
+    .collect()
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StartupSnapshot {
+    pub cursor: Option<usize>,
+    pub busy_retried: bool,
+    pub manual: bool,
+    pub plan: Vec<Request>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RejectionEffect {
+    PreserveFailure,
+    AddChannelContext,
+    Retry,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CompatibilityEffect {
+    PreserveFailure,
+    RejectManual,
+    RetryCompatible,
+}
+pub struct Startup {
+    snapshot: StartupSnapshot,
+}
+impl Startup {
+    pub fn new(input: PlanInput) -> Self {
+        Self {
+            snapshot: StartupSnapshot {
+                cursor: Some(0),
+                busy_retried: false,
+                manual: !matches!(input.channel, ChannelPreference::Automatic),
+                plan: channel_plan(input),
+            },
+        }
+    }
+    pub fn from_snapshot(snapshot: StartupSnapshot) -> Self {
+        Self { snapshot }
+    }
+    pub fn snapshot(&self) -> StartupSnapshot {
+        self.snapshot.clone()
+    }
+    pub fn current(&self) -> Option<Request> {
+        match self.snapshot.cursor {
+            None => Some(Request {
+                mode: RequestMode::Compatible,
+                frequency_mhz: 0,
+            }),
+            Some(index) => self.snapshot.plan.get(index).copied(),
+        }
+    }
+    pub fn rejected(&mut self, busy: bool, terminal: bool) -> RejectionEffect {
+        if terminal {
+            return RejectionEffect::PreserveFailure;
+        }
+        if busy && !self.snapshot.busy_retried {
+            self.snapshot.busy_retried = true;
+            return RejectionEffect::Retry;
+        }
+        if let Some(index) = self.snapshot.cursor {
+            if index + 1 < self.snapshot.plan.len() {
+                self.snapshot.cursor = Some(index + 1);
+                self.snapshot.busy_retried = false;
+                return RejectionEffect::Retry;
+            }
+        }
+        if self.snapshot.manual {
+            RejectionEffect::AddChannelContext
+        } else {
+            RejectionEffect::PreserveFailure
+        }
+    }
+    pub fn compatibility(&mut self) -> CompatibilityEffect {
+        if self.snapshot.manual {
+            return CompatibilityEffect::RejectManual;
+        }
+        if self
+            .current()
+            .is_some_and(|request| request.mode == RequestMode::Compatible)
+        {
+            return CompatibilityEffect::PreserveFailure;
+        }
+        self.snapshot.cursor = None;
+        CompatibilityEffect::RetryCompatible
+    }
+}
+pub fn requires_hotspot_interlock(
+    supported: bool,
+    hotspot: bool,
+    busy: bool,
+    reply_millis: i64,
+) -> bool {
+    supported && hotspot && busy && reply_millis >= 1000
 }
 
 #[cfg(test)]

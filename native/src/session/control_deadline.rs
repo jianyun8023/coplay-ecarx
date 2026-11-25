@@ -6,13 +6,13 @@ const HANDSHAKE_MILLIS: i64 = 60_000;
 const MAX_POLL_MILLIS: i64 = 30_000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Deadline {
+pub enum Deadline {
     Budgeted { started: i64, timeout: i64 },
     AuthenticatedUnlimited,
 }
 
 impl Deadline {
-    pub(crate) fn authenticated(self) -> Self {
+    pub fn authenticated(self) -> Self {
         match self {
             Self::Budgeted {
                 timeout: i64::MAX, ..
@@ -21,11 +21,11 @@ impl Deadline {
         }
     }
 
-    pub(crate) fn needs_clock(self) -> bool {
+    pub fn needs_clock(self) -> bool {
         matches!(self, Self::Budgeted { .. })
     }
 
-    pub(crate) fn remaining(self, now: i64) -> i64 {
+    pub fn remaining(self, now: i64) -> i64 {
         let Self::Budgeted { started, timeout } = self else {
             return MAX_POLL_MILLIS;
         };

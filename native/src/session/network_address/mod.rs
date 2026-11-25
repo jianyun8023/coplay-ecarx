@@ -1,5 +1,81 @@
 //! Hotspot address selection, preferred-family deadline and evidence required to persist a flip.
 //! Android supplies InetAddress capability facts; addresses, clocks, waits and preferences stay there.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct AddressFacts {
+    pub ipv4_usable: bool,
+    pub ipv6_link_local: bool,
+    pub ipv6_scoped: bool,
+    pub ipv6: bool,
+    pub ipv4: bool,
+}
+impl AddressFacts {
+    fn bits(self) -> i32 {
+        self.ipv4_usable as i32
+            | ((self.ipv6_link_local as i32) << 1)
+            | ((self.ipv6_scoped as i32) << 2)
+            | ((self.ipv6 as i32) << 3)
+            | ((self.ipv4 as i32) << 4)
+    }
+}
+#[derive(Clone, Copy, Debug)]
+pub enum Selection {
+    Default,
+    PreferIpv6,
+    OnlyIpv6,
+    OnlyIpv4,
+    Bonjour,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Readiness {
+    NotRequested,
+    Ready,
+    WaitForScopedIpv6,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlipGate {
+    Allowed,
+    PhoneNotOnHotspot,
+    FamilyNotReachable,
+}
+#[derive(Clone, Copy, Debug)]
+pub struct AddressDeadline {
+    pub started: i64,
+    pub deadline: i64,
+}
+impl AddressDeadline {
+    pub fn elapsed(self, now: i64) -> i64 {
+        now.wrapping_sub(self.started)
+    }
+    pub fn poll(self, now: i64) -> i64 {
+        self.deadline.wrapping_sub(now).clamp(0, 250)
+    }
+}
+pub fn address_permitted(facts: AddressFacts, strict: bool) -> bool {
+    permitted(facts.bits(), strict)
+}
+pub fn select_address(facts: &[AddressFacts], selection: Selection, strict: bool) -> Option<usize> {
+    let bits: Vec<_> = facts.iter().map(|facts| facts.bits()).collect();
+    usize::try_from(select(&bits, selection as i32, strict)).ok()
+}
+pub fn address_readiness(prefer_ipv6: bool, facts: &[AddressFacts]) -> Readiness {
+    if !prefer_ipv6 {
+        Readiness::NotRequested
+    } else if facts.iter().any(|facts| facts.ipv6_scoped) {
+        Readiness::Ready
+    } else {
+        Readiness::WaitForScopedIpv6
+    }
+}
+pub fn family_flip(phone_on_hotspot: bool, family_reachable: bool) -> FlipGate {
+    if !phone_on_hotspot {
+        FlipGate::PhoneNotOnHotspot
+    } else if !family_reachable {
+        FlipGate::FamilyNotReachable
+    } else {
+        FlipGate::Allowed
+    }
+}
+
 const IPV4_USABLE: i32 = 1;
 const IPV6_LINK_LOCAL: i32 = 2;
 const IPV6_SCOPED: i32 = 4;
@@ -42,7 +118,8 @@ pub(crate) fn select(facts: &[i32], operation: i32, strict: bool) -> i32 {
     }
     link_local
 }
-pub(crate) fn readiness(prefer_ipv6: bool, facts: &[i32]) -> i32 {
+#[cfg(test)]
+fn readiness(prefer_ipv6: bool, facts: &[i32]) -> i32 {
     if !prefer_ipv6 {
         0
     } else if facts.iter().any(|value| value & IPV6_SCOPED != 0) {
@@ -51,7 +128,8 @@ pub(crate) fn readiness(prefer_ipv6: bool, facts: &[i32]) -> i32 {
         2
     }
 }
-pub(crate) fn flip_gate(phone_on_hotspot: bool, family_reachable: bool) -> i32 {
+#[cfg(test)]
+fn flip_gate(phone_on_hotspot: bool, family_reachable: bool) -> i32 {
     if !phone_on_hotspot {
         1
     } else if !family_reachable {
@@ -60,7 +138,8 @@ pub(crate) fn flip_gate(phone_on_hotspot: bool, family_reachable: bool) -> i32 {
         0
     }
 }
-pub(crate) fn time(token: [i64; 2], elapsed: bool, now: i64) -> i64 {
+#[cfg(test)]
+fn time(token: [i64; 2], elapsed: bool, now: i64) -> i64 {
     if elapsed {
         now.wrapping_sub(token[0])
     } else {

@@ -1,8 +1,17 @@
 use crate::session::bt_profile_guard::{
     arm_delay_ms, paused_by_us, reject_adapter_ready, restore_phase, should_attempt_recovery,
-    should_passively_observe_boot_radio, yield_mode, YieldMode,
+    should_passively_observe_boot_radio, yield_mode, AdapterState, YieldMode,
 };
 use jni_sys::{jboolean, jclass, jint, jlong, JNIEnv};
+
+fn adapter_state(value: i32) -> AdapterState {
+    match value {
+        10 => AdapterState::Off,
+        11 => AdapterState::TurningOn,
+        12 => AdapterState::On,
+        _ => AdapterState::Other,
+    }
+}
 
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_bluetooth_NativeBtProfileGuard_yieldMode(
@@ -64,8 +73,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_bluetooth_NativeBtProfileG
     initial_state: jint,
     owned_pause: jboolean,
 ) -> jboolean {
-    should_passively_observe_boot_radio(early_boot != 0, initial_state, owned_pause != 0)
-        as jboolean
+    should_passively_observe_boot_radio(
+        early_boot != 0,
+        adapter_state(initial_state),
+        owned_pause != 0,
+    ) as jboolean
 }
 
 #[no_mangle]
@@ -87,5 +99,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_bluetooth_NativeBtProfileG
     initial_state: jint,
     observe_boot_radio: jboolean,
 ) -> jboolean {
-    reject_adapter_ready(owned_pause != 0, initial_state, observe_boot_radio != 0) as jboolean
+    reject_adapter_ready(
+        owned_pause != 0,
+        adapter_state(initial_state),
+        observe_boot_radio != 0,
+    ) as jboolean
 }
