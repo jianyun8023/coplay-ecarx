@@ -178,6 +178,7 @@
     <TextView
         android:id="@+id/widget_entry"
         style="@style/WidgetLargeValue"
+        tools:ignore="UseCompatTextViewDrawableXml"
         android:layout_marginTop="@dimen/widget_large_gap"
         android:background="?attr/coplayPrimaryCtaBackground"
         android:drawableStart="@drawable/ic_cp_link"
