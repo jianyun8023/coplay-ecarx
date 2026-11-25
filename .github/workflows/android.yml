@@ -260,16 +260,9 @@ jobs:
         run: >
           mise run --skip-deps build:check
           --parallel --max-workers=4 --build-cache --configuration-cache --stacktrace
-      - name: Compare Android Lint baselines
+      - name: Summarize Android Lint reports
         if: always()
-        run: |
-          for report in {app,shared}/build/reports/lint-results-{debug,release}.xml; do
-            if [ ! -f "$report" ]; then
-              echo "Lint comparison unavailable: missing $report"
-              exit 0
-            fi
-          done
-          mise run quality:lint-report
+        run: mise run quality:lint-report
       - name: Verify the Debug APK
         run: |
           set -euo pipefail
@@ -286,8 +279,11 @@ jobs:
             app/build/reports/lint-results-release.html
             shared/build/reports/lint-results-debug.html
             shared/build/reports/lint-results-release.html
+            app/build/reports/lint-results-*.xml
+            shared/build/reports/lint-results-*.xml
             build/reports/hermes/*-android-lint.md
             samples/maphost/build/reports/lint-results-debug.html
+            samples/maphost/build/reports/lint-results-debug.xml
 
   # Single required status: green when every job succeeded or was skipped for a
   # docs-only change; red if any job failed.

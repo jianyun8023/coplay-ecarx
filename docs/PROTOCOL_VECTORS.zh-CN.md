@@ -70,4 +70,4 @@ crypto/配对独立替换后，原 17 项 Rust 测试分别保留在 `crypto/tes
 2. 把原始字节以十六进制字面量或资源文件加入测试，不从生产实现导出。
 3. Kotlin 与 Rust 各写独立断言；增加设备 parity 时，对比 native 与测试源码中的独立参考或固定字节，不恢复生产 Kotlin 算法回退。
 4. 若桌面与 Android 行为不同，新增平台专属黄金值并注明原因。
-5. 完整握手 transcript 用 `mise run test:pair-vectors` 生成到 `shared/src/test/resources/`（固定输入写在脚本内，不读生产实现输出）；修改握手常量后须重跑并对 diff 逐字节复核。固定秘密由 `#[cfg(test)]` 测试模块通过私有熵供应入口注入（PairVerify 的 `handle_with_rng`、PairSetup 的 `respond`）；生产不保存测试秘密字段，仍使用 `SystemRandom`。
+5. 完整握手 transcript 用 `mise run test:pair-vectors` 只读校验；明确需要更新时，用 `mise run generate:pair-vectors` 生成到 `shared/src/test/resources/`（固定输入写在生成器内，不读生产实现输出），并对 diff 逐字节复核。固定秘密由 `#[cfg(test)]` 测试模块通过私有熵供应入口注入（PairVerify 的 `handle_with_rng`、PairSetup 的 `respond`）；生产不保存测试秘密字段，仍使用 `SystemRandom`。

@@ -6,6 +6,9 @@ fn needs_build(path: &str) -> bool {
         path,
         "LICENSE" | "NOTICE.md" | "docs/THIRD_PARTY_NOTICES.md"
     ) || path.starts_with("docs/licenses/")
+        || ["app/", "shared/", "samples/", "native/"]
+            .iter()
+            .any(|prefix| path.starts_with(prefix))
     {
         return true;
     }
@@ -66,6 +69,10 @@ mod tests {
             (&["docs/TESTING.md", "app/build.gradle.kts"][..], true),
             (&["docs/licenses/SOURCE.txt"][..], true),
             (&["NOTICE.md"][..], true),
+            (&["shared/src/main/jniLibs/NOTICE.md"][..], true),
+            (&["app/src/test/resources/update/release-v143.md"][..], true),
+            (&["app/src/main/assets/help.md"][..], true),
+            (&["tools/hermes/README.md"][..], false),
             (&[".github/workflows/android.yml"][..], true),
         ] {
             assert_eq!(

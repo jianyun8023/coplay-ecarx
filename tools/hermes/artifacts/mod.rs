@@ -2,6 +2,7 @@ pub(super) mod native_inputs;
 
 use crate::{source::packaged_credential, Result};
 use std::{
+    collections::BTreeMap,
     fs::{self, File},
     io::{Read, Seek},
     path::Path,
@@ -17,6 +18,15 @@ const LICENSES: &[(&str, &str)] = &[
     (
         "CoPlay-Commercial.txt",
         "docs/licenses/CoPlay-Commercial.txt",
+    ),
+    ("NATIVE-NOTICE.md", "shared/src/main/jniLibs/NOTICE.md"),
+    (
+        "SpeexDSP-COPYING.txt",
+        "shared/src/main/jni/speexdsp/COPYING",
+    ),
+    (
+        "Concentus-LICENSE.txt",
+        "shared/src/testCore/java/org/concentus/LICENSE",
     ),
 ];
 
@@ -69,6 +79,43 @@ fn abi_elf(abi: &str) -> Result<(u8, u16)> {
     })
 }
 
+fn verify_licenses<R: Read + Seek>(archive: &mut ZipArchive<R>, root: &Path) -> Result<()> {
+    let mut sources: BTreeMap<_, _> = LICENSES
+        .iter()
+        .map(|(entry, source)| ((*entry).to_owned(), root.join(source)))
+        .collect();
+    let dependencies = root.join("docs/licenses/dependencies");
+    let mut directories = vec![dependencies.clone()];
+    while let Some(directory) = directories.pop() {
+        for item in fs::read_dir(directory)? {
+            let path = item?.path();
+            if path.is_dir() {
+                directories.push(path);
+            } else if path.is_file() {
+                sources.insert(
+                    path.strip_prefix(&dependencies)?
+                        .to_string_lossy()
+                        .into_owned(),
+                    path,
+                );
+            }
+        }
+    }
+    for (entry, source) in sources {
+        let mut bytes = Vec::new();
+        archive
+            .by_name(&format!("assets/licenses/{entry}"))
+            .map_err(|error| format!("license asset {entry}: {error}"))?
+            .read_to_end(&mut bytes)?;
+        let expected =
+            fs::read(&source).map_err(|error| format!("{}: {error}", source.display()))?;
+        if bytes != expected {
+            return Err(format!("license asset differs from {}: {entry}", source.display()).into());
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn check_apk(profile: &str, abi: &str, apk: &Path) -> Result<()> {
     let (class, machine) = abi_elf(abi)?;
     let public = match profile {
@@ -80,19 +127,8 @@ pub(super) fn check_apk(profile: &str, abi: &str, apk: &Path) -> Result<()> {
     verify_archive(&mut archive, abi, class, machine, public)
         .map_err(|error| format!("{}: {error}", apk.display()))?;
     if public {
-        for (entry, source) in LICENSES {
-            let mut bytes = Vec::new();
-            archive
-                .by_name(&format!("assets/licenses/{entry}"))?
-                .read_to_end(&mut bytes)?;
-            if bytes != fs::read(source)? {
-                return Err(format!(
-                    "{}: license asset differs from {source}: {entry}",
-                    apk.display()
-                )
-                .into());
-            }
-        }
+        verify_licenses(&mut archive, Path::new("."))
+            .map_err(|error| format!("{}: {error}", apk.display()))?;
     }
     println!("verified {} ({profile}, {abi})", apk.display());
     Ok(())
@@ -103,6 +139,68 @@ mod tests {
     use super::*;
     use std::io::{Cursor, Write};
     use zip::{write::SimpleFileOptions, ZipWriter};
+
+    #[test]
+    fn public_apk_requires_current_native_and_dependency_license_assets() {
+        let root = tempfile::tempdir().unwrap();
+        let mut entries: Vec<_> = LICENSES
+            .iter()
+            .map(|(entry, source)| (*entry, *source))
+            .collect();
+        entries.extend([
+            (
+                "dependency.txt",
+                "docs/licenses/dependencies/dependency.txt",
+            ),
+            ("nested/NOTICE", "docs/licenses/dependencies/nested/NOTICE"),
+        ]);
+        for (_, source) in &entries {
+            let path = root.path().join(source);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, source).unwrap();
+        }
+        for changed in [
+            "",
+            "GPL-3.0.txt",
+            "NATIVE-NOTICE.md",
+            "SpeexDSP-COPYING.txt",
+            "Concentus-LICENSE.txt",
+            "dependency.txt",
+            "nested/NOTICE",
+        ] {
+            for missing in [false, true] {
+                let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+                for (entry, source) in &entries {
+                    if *entry == changed && missing {
+                        continue;
+                    }
+                    writer
+                        .start_file(
+                            format!("assets/licenses/{entry}"),
+                            SimpleFileOptions::default(),
+                        )
+                        .unwrap();
+                    writer
+                        .write_all(if *entry == changed {
+                            b"stale"
+                        } else {
+                            source.as_bytes()
+                        })
+                        .unwrap();
+                }
+                let mut archive = ZipArchive::new(writer.finish().unwrap()).unwrap();
+                let result = verify_licenses(&mut archive, root.path());
+                assert_eq!(
+                    result.is_ok(),
+                    changed.is_empty(),
+                    "{changed}, missing={missing}: {result:?}"
+                );
+                if let Err(error) = result {
+                    assert!(error.to_string().contains(changed), "{error}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn checks_abi_elf_and_public_credentials() {

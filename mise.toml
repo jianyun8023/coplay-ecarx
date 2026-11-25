@@ -147,6 +147,10 @@ depends = ["native"]
 run = "./gradlew :app:lintDebug :maphost:lintDebug :shared:lintDebug"
 
 [tasks."test:pair-vectors"]
+description = "Verify independent pairing vectors without rewriting fixtures"
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml --example pair-transcripts -- --check"
+
+[tasks."generate:pair-vectors"]
 description = "Regenerate independent pairing vectors"
 run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml --example pair-transcripts --"
 
@@ -184,11 +188,8 @@ depends = ["sdk"]
 run = "./gradlew hermesProductionDependencies"
 
 [tasks."quality:lint-report"]
-description = "Compare app and shared Debug and Release Android Lint reports"
-run = [
-  "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- lint-report app/build/reports/lint-results-debug.xml app/build/reports/lint-results-release.xml build/reports/hermes/app-android-lint.md",
-  "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- lint-report shared/build/reports/lint-results-debug.xml shared/build/reports/lint-results-release.xml build/reports/hermes/shared-android-lint.md",
-]
+description = "Summarize Android Lint reports for all modules, including missing inputs"
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- lint-reports"
 
 [tasks.check]
 description = "Run the full local checks and Android packaging checks"

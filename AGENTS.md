@@ -46,7 +46,7 @@ CoPlay 编码代理的全局约束与任务入口。
 
 **强制使用 mise。** 工具版本与任务见 [mise.toml](mise.toml)；任务用 `mise run <task>`，Gradle 用 `mise run gradle <tasks/options>`，单独工具用 `mise exec -- <command>`。不要用系统或全局安装版本替代 mise 固定的工具。环境准备、构建、任务表与 sandbox 路径见 [BUILD](docs/BUILD.md#mise-tasks)。
 
-仓库检查、诊断与发布工具优先复用 [Hermes](tools/hermes/README.md) 的 Rust 实现和现有 mise 入口。
+优先复用 [Hermes](tools/hermes/README.md) 与 mise；未经用户明确要求，禁止修改 harness（检查工具、规则、基线、豁免及检查接线）。核查或运行检查不构成修改授权。
 
 按改动选择检查；加跑项仅针对代码或构建变化：
 

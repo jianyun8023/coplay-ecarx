@@ -241,32 +241,43 @@ fn collect(
     let result = (|| -> Result<()> {
         while !stopped.load(Ordering::Relaxed) {
             state.attempt += 1;
+            state.connect_result = None;
             record(directory, &mut state, "connecting")?;
-            let online = match adb_call(adb, &["connect", serial], stopped)? {
-                Some((success, stdout, stderr)) => {
-                    state.connect_result = Some(
-                        format!("{stdout}{stderr}")
-                            .trim()
-                            .chars()
-                            .take(300)
-                            .collect(),
-                    );
-                    if success {
-                        match adb_call(adb, &["-s", serial, "get-state"], stopped)? {
-                            Some((_, output, _)) => output.trim() == "device",
-                            None => {
-                                state.connect_result = Some("timeout".into());
-                                false
-                            }
-                        }
-                    } else {
+            let connected = if serial.contains(':') {
+                match adb_call(adb, &["connect", serial], stopped)? {
+                    Some((success, stdout, stderr)) => {
+                        state.connect_result = Some(
+                            format!("{stdout}{stderr}")
+                                .trim()
+                                .chars()
+                                .take(300)
+                                .collect(),
+                        );
+                        success
+                    }
+                    None => {
+                        state.connect_result = Some("timeout".into());
                         false
                     }
                 }
-                None => {
-                    state.connect_result = Some("timeout".into());
-                    false
+            } else {
+                true
+            };
+            let online = if connected {
+                match adb_call(adb, &["-s", serial, "get-state"], stopped)? {
+                    Some((success, output, error)) => {
+                        if !success {
+                            state.connect_result = Some(error.trim().chars().take(300).collect());
+                        }
+                        success && output.trim() == "device"
+                    }
+                    None => {
+                        state.connect_result = Some("timeout".into());
+                        false
+                    }
                 }
+            } else {
+                false
             };
             if stopped.load(Ordering::Relaxed) {
                 break;
@@ -319,6 +330,41 @@ mod tests {
     use super::*;
     use serde_json::Value;
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn usb_serial_skips_network_connect_and_requires_successful_device_state() {
+        for exit_code in [0, 1] {
+            let root = tempfile::tempdir().unwrap();
+            let adb = root.path().join("adb");
+            let state = adb.with_extension("state");
+            fs::write(&state, exit_code.to_string()).unwrap();
+            fs::write(&adb, "#!/bin/sh\nif [ \"$1\" = connect ]; then touch \"$0.connect\"; exit 9; fi\nif [ \"$3\" = get-state ]; then echo device; code=$(cat \"$0.state\"); if [ \"$code\" != 0 ]; then echo unavailable >&2; fi; exit \"$code\"; fi\necho '11-15 14:00:00.123  123  123 I App: sample'\n").unwrap();
+            fs::set_permissions(&adb, fs::Permissions::from_mode(0o700)).unwrap();
+            let output = root.path().join("logs");
+            let stop = AtomicBool::new(false);
+            let mut retries = 0;
+            collect(adb.to_str().unwrap(), "USB123", &output, &stop, || {
+                retries += 1;
+                fs::write(&state, "0").unwrap();
+                if retries == 2 {
+                    stop.store(true, Ordering::Relaxed);
+                }
+            })
+            .unwrap();
+            let captured = fs::read_dir(&output)
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .filter(|path| path.extension().is_some_and(|ext| ext == "txt"))
+                .count();
+            assert_eq!(captured, if exit_code == 0 { 2 } else { 1 });
+            assert!(!adb.with_extension("connect").exists());
+            let status: Value =
+                serde_json::from_slice(&fs::read(output.join("capture-status.json")).unwrap())
+                    .unwrap();
+            assert_eq!(status["status"], "stopped");
+            assert!(status["connectResult"].is_null());
+        }
+    }
 
     #[test]
     fn reconnects_and_preserves_capture_coverage_without_copying_device_messages_into_state() {

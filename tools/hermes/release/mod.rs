@@ -115,6 +115,14 @@ mod tests {
     }
 
     #[test]
+    fn release_notes_match_the_app_update_contract() {
+        let markdown = include_str!("../../../app/src/test/resources/update/release-v143.md");
+        let expected = include_str!("../../../app/src/test/resources/update/release-v143.txt");
+        assert_eq!(plain(markdown), expected);
+        assert_eq!(plain(expected), expected);
+    }
+
+    #[test]
     fn preserves_the_public_update_manifest_fields_and_per_abi_names() {
         let value = serde_json::to_value(
             manifest("v155", "arm64-v8a", "arm64-v8a x86_64", "# 说明").unwrap(),

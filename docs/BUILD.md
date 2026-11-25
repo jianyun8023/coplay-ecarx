@@ -56,7 +56,8 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run test:platform-smoke` | Test the independent non-Android adapter in `native/platform-smoke` |
 | `mise run test:watchdog <Gradle tasks/options>` | Run selected tests with timeout diagnostics |
 | `mise run collect:logcat --output <path>` | Collect Android logcat with reconnect and capture status |
-| `mise run test:pair-vectors` | Regenerate independent pairing fixtures |
+| `mise run test:pair-vectors` | Verify independent pairing fixtures without rewriting files |
+| `mise run generate:pair-vectors [directory]` | Explicitly regenerate independent pairing fixtures |
 | `mise run architecture` / `detekt` / `lint:rust` / `lint:android` | Run one static check |
 | `mise run portability` | Check core source, Rust platform API references and the all-features Cargo dependency graph |
 | `mise run hermes` | Run host-side [repository governance checks](../tools/hermes/README.md) |
@@ -66,7 +67,7 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run check:ci` / `check:licenses` | Validate workflows and governance fixtures, or compare commercial scope paths and SPDX headers |
 | `mise run check:android-deps` | Verify Debug and Release compile and runtime dependencies for all Android modules |
 | `mise run check:apk <debug\|public> <abi> <apk>` | Verify packaged ABI and ELF, plus credentials and license assets for public APKs |
-| `mise run quality:lint-report` | Compare app and shared Debug and Release lint XML after `build:check` |
+| `mise run quality:lint-report` | Summarize app/shared Debug and Release and maphost Debug lint XML, including missing reports |
 | `mise run check` | Run the full local checks and Android packaging checks |
 | `mise run gradle <tasks/options>` | Prepare the SDK and run the Gradle Wrapper |
 
@@ -374,6 +375,10 @@ cross-compiles and verifies the ARM64 Rust Android ABI, builds Debug APKs,
 and checks Release R8 optimization on `coplay`, `dev` and `main` pushes and pull requests. It verifies that the
 debug APK contains only its own Rust ABI. Documentation-only changes skip the heavy jobs
 and still report the aggregate `check` result.
+
+The build job summarizes available Android Lint XML even when the build step fails.
+Its `build-reports` artifact includes the original XML, HTML and Hermes Markdown reports;
+missing XML remains explicitly unverified rather than appearing as zero findings.
 
 The separate [Release workflow](../.github/workflows/release.yml) runs on a published GitHub Release
 or manual dispatch. It rebuilds and verifies the native library, runs main-app Release lint,

@@ -238,11 +238,14 @@ fn run_inner(command: &str, args: &[&str]) -> Result<()> {
     let mut options = BTreeMap::new();
     let mut pairs = args.chunks_exact(2);
     for pair in &mut pairs {
-        if !matches!(
-            pair[0],
-            "--root" | "--inputs" | "--output" | "--abi" | "--abis" | "--source"
-        ) || options.insert(pair[0], pair[1]).is_some()
-        {
+        let allowed = pair[0] == "--root"
+            || match command {
+                "stamp" => matches!(pair[0], "--inputs" | "--abi" | "--source"),
+                "verify" => matches!(pair[0], "--inputs" | "--abis"),
+                "stage" => matches!(pair[0], "--inputs" | "--abis" | "--output"),
+                _ => false,
+            };
+        if !allowed || options.insert(pair[0], pair[1]).is_some() {
             return Err(format!("invalid option {}", pair[0]).into());
         }
     }

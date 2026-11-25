@@ -4,7 +4,9 @@ use hkdf::Hkdf;
 use sha2::Sha512;
 use std::{
     collections::BTreeMap,
-    env, fs,
+    env,
+    ffi::OsString,
+    fs, io,
     path::{Path, PathBuf},
 };
 use x25519_dalek::{PublicKey, StaticSecret};
@@ -201,26 +203,79 @@ fn render(name: &str, fixture: Fixture) -> String {
     output
 }
 
-fn main() -> std::io::Result<()> {
-    let output = env::args_os().nth(1).map(PathBuf::from).unwrap_or_else(|| {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
+fn run(args: &[OsString]) -> io::Result<()> {
+    let usage = "Usage: pair-transcripts [--check] [DIRECTORY]";
+    if args == ["--help"] || args == ["-h"] {
+        println!("{usage}");
+        return Ok(());
+    }
+    let check = args.first().is_some_and(|arg| arg == "--check");
+    let args = &args[usize::from(check)..];
+    let output = match args {
+        [] => Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("fixtures")
-            .join(RESOURCES)
-    });
+            .join(RESOURCES),
+        [path] if !path.to_string_lossy().starts_with('-') => PathBuf::from(path),
+        _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, usage)),
+    };
+    if !check {
+        fs::create_dir_all(&output)?;
+    }
     for (name, fixture) in [
         ("pair-verify-transcript.properties", verify()),
         ("pair-setup-transcript.properties", setup()),
     ] {
         let path = output.join(name);
-        fs::write(&path, render(name, fixture))?;
-        println!("wrote {}", path.display());
+        let expected = render(name, fixture);
+        if check {
+            let actual = fs::read_to_string(&path).map_err(|error| {
+                io::Error::new(error.kind(), format!("{}: {error}", path.display()))
+            })?;
+            if actual != expected {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "{}: pairing fixture differs from the independent generator",
+                        path.display()
+                    ),
+                ));
+            }
+            println!("verified {}", path.display());
+        } else {
+            fs::write(&path, expected)?;
+            println!("wrote {}", path.display());
+        }
     }
     Ok(())
+}
+
+fn main() -> io::Result<()> {
+    run(&env::args_os().skip(1).collect::<Vec<_>>())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn check_mode_reports_missing_or_changed_fixtures_without_rewriting_them() {
+        let root = tempfile::tempdir().unwrap();
+        let output = root.path().join("vectors");
+        let check_args = [OsString::from("--check"), output.clone().into_os_string()];
+        assert!(run(&check_args).is_err());
+        assert!(!output.exists());
+        run(&[output.clone().into_os_string()]).unwrap();
+        run(&check_args).unwrap();
+        let path = output.join("pair-verify-transcript.properties");
+        fs::write(&path, "changed fixture").unwrap();
+        assert!(run(&check_args)
+            .unwrap_err()
+            .to_string()
+            .contains("pair-verify-transcript.properties"));
+        assert_eq!(fs::read_to_string(path).unwrap(), "changed fixture");
+        assert!(run(&["--unknown".into()]).is_err());
+        assert!(run(&[output.into_os_string(), "extra".into()]).is_err());
+    }
 
     #[test]
     fn independent_generator_reproduces_both_pairing_transcripts() {

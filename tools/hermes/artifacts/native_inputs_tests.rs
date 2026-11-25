@@ -70,6 +70,28 @@ impl Fixture {
 }
 
 #[test]
+fn rejects_options_that_would_be_ignored_by_the_selected_command() {
+    let f = Fixture::new();
+    for (command, ignored) in [("verify", "--abi"), ("fingerprint", "--inputs")] {
+        let error = run_inner(
+            command,
+            &[
+                "--root",
+                f.root.path().to_str().unwrap(),
+                ignored,
+                "arm64-v8a",
+            ],
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains(&format!("invalid option {ignored}")),
+            "{error}"
+        );
+    }
+}
+
+#[test]
 fn stages_verified_libraries_and_keeps_previous_stage_when_a_receipt_or_library_is_missing() {
     let f = Fixture::new();
     for abi in ABIS {
