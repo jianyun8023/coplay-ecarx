@@ -16,6 +16,10 @@ SurfaceView 和恢复占位图现在在同一个受控 measure/layout 阶段获�
 - SurfaceView 布局：视频与占位图一致、无需第二遍布局、真实大小变化以及会话画布改变时正常重排。
 - 1920×1080、正常字体的合成画面截图：`app/build/reports/foreground-layout-ui/`。截图由 Robolectric 渲染，并非车机拍摄；四角标记用于检查完整画面，不能替代实车验收。
 
+## OP3car 四角遮罩样本
+
+2026-11-26 在 OP3car 台架上使用 `1c7a0e7f` 车测包截图。1920×1080 的横屏截图中，CarPlay 视频从左上角开始，占 1920×968，底部 112 像素为车机栏。示例 PNG 按截图拟合出约 51 像素的圆角，四角为黑色，视频区其余位置透明。[四角遮罩 PNG](verification/foreground-video/op3car-corner-mask-1920x968.png)
+
 ## 停车实车验收
 
 记录 APK 提交号，先用“状态栏显示、导航栏显示”连接 CarPlay，再重复后台/前台切换。检查：
