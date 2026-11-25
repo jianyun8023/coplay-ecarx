@@ -63,6 +63,7 @@
 | DIM 总线（MQTT） | `se.cevt.dimsupportservice` 在回环 broker 上的 `ihu/…` 主题：`ihu/info/phoneprojection`、`ihu/events/navigation/ongoing`、`…/distance`、`…/ETA`、`…/fullscreenmap`、`ihu/info/navigation/turn-by-turn/{next-turn,icon,lanesupport}`、`ihu/heartbeat/navigation` | 自实现 MQTT 3.1.1 帧；只发布投屏状态两个主题，其余只订阅观测（QoS 0，独立 clean session） | `EcarxMqtt`、`EcarxProjectionChannel`、`EcarxNavigationMqttObserver` | 实车抓包、原厂服务反编译 |
 | 日夜 | `Device.create(context)` → `IDayNightMode.registerDayNightModeCallBack`；车身光线属性 `0x21400305`（`TwliBriSts`，1 日 0 夜）；高德广播 `AUTONAVI_STANDARD_BROADCAST_SEND` `KEY_TYPE=10019`，`EXTRA_STATE` 30 日 32 夜 | 反射推送 + `Car` 属性订阅 + 广播 | `EcarxDayNight` | 实车：属性变化后数毫秒内 AdaptAPI 推送相同结论 |
 | 车身信号（只读诊断） | `GeelyVehicleProperty` 的 usageMode（11/13 为上电态）与五个车门 | `Car` 属性订阅 | `EcarxVehicleSignalProbe` | HY 读主驾门、嘟嘟读全部车门 |
+| 首页车速与挡位 | 车速通过 AdaptAPI `ISensor` 1048832 读取 `PA_NAVI_VehSpeed`（`0x21701359`），SDK 返回 m/s，卡片换算为 km/h。挡位读取 `GEAR_SELECTION` 289408000（`0x11400400`） | 车速使用 `CAR_VENDOR_EXTENSION`。挡位使用 `CAR_POWERTRAIN`，通过 `CarPropertyManager` 读 area 0 初值并订阅变化 | `HomeVehicleTelemetry` | 同源 AdaptAPI 有 DiPlay 实车非零回调，挡位探针读到 P。CoPlay 首页动态显示待实车复核 |
 | PASCD 真实车速 | `Car.create(context)`／`ICar.getSensorManager()` → `ISensor` 的 1048832（`SENSOR_TYPE_CAR_SPEED`），`isSensorSupported` 为 active 后读取／订阅 `getSensorLatestValue`／`registerListener(..., 3)`，单位 m/s | 只读 AdaptAPI；不使用 GPS 速度替代。`SensorPaUtil` 将 `PaNaviVehSpeed` 原始值除以 100，0–125 m/s | `EcarxVehicleSpeedSource` → `VehicleSpeedLocationProvider` → 既有 Rust PASCD | 2026-11-13 复核：Ultra `exp/carplay-ultra-bench` 与 origin 同为 `eee320468c154e43420b255409a6453edb5543fa`，参考 worktree clean；2026-11-11 分支实车反馈取得车速；旧系统日志另有 0.17–0.37 非零回调。真实 753 SDK 转换及默认订阅、HY 客户端 m/s→km/h 与当前实现相符；[11 月 14 日复核](benchmarks/vehicle-speed-2026-11-14.md) |
 | PASCD 挡位 | `CarPropertyManager` 的 `GEAR_SELECTION=289408000`（0x11400400），global area 0、Integer、on-change；只接受 `CarPropertyValue.getStatus()==0`。`CarSensorEvent` 的 P=4／R=2／N=1／D=8；未知值不替代成 P／D | 只读 `android.car.Car.createCar(context, ServiceConnection, Handler)`／property manager，读初值及注册回调；声明并检查 `android.car.permission.CAR_POWERTRAIN`，权限／接口缺失则保留 Android 位置而不声明 wheel-speed | `EcarxVehicleSpeedSource` | 2026-11-13 注册：实车 `logs/v141-cartest-20261108/env/car_service.txt` 列出该属性；真实固件 `PropertyHalServiceIds` 将其绑定 CAR_POWERTRAIN，SDK `VehiclePropertyIds`／`CarSensorEvent` 确认枚举。AdaptAPI 的 gear 常量 2097664 在本固件 `SensorImpl`／`SensorListener` 未实现，不作为备用来源；2026-11-14 补核 HY DCYTools 1.13：同样通过 `CarPropertyManager` 订阅 289408000 并透传整数值，支持当前接口选择，不替代实际换挡验收 |
 | 方向盘键（拦截 API） | `com.ecarx.xui.adaptapi.input.Input.requestKeysInterception(int[], IKeyCallback)`；键码在 200000 偏移空间，普通 `dispatchKeyEvent` 收不到 | 反射 | `EcarxSwKeyIntercept`、`EcarxSwKey` | 参考应用 `SWKeyActivity` |
@@ -88,6 +89,8 @@
 ## 4. 固件与第三方行为（已确认的坑）
 
 本节只记录复现过的平台事实；对应方案取舍见[连接与传输决策](decisions/connection.zh-CN.md)、[媒体与车辆决策](decisions/media.zh-CN.md)与[App 模块决策](decisions/app.zh-CN.md)，不在此重复理由。
+
+**实车车速和挡位补证。** 2026-11-15 的 DiPlay v151（`c16beb57`）应用进程日志在 14:21:26–14:21:37 记录了 40 次 `ISensor` 1048832 非零回调，最高 5.30 m/s。应用导出在 14:21:53 记录最近一分钟有 536 个轮速样本进入定位提供器；该实现只有解析出有效挡位枚举才积累样本，汇总未记录行驶中的具体挡位。2026-11-21 的独立实车探针两次读取 `GEAR_SELECTION=4`、`status=0`。标准 `PERF_VEHICLE_SPEED` 的实车动态值和 D／R／N 的逐挡回读仍待验。
 
 **启动与网络**
 
