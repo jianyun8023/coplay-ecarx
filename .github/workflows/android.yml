@@ -59,12 +59,35 @@ jobs:
           key: ${{ runner.os }}-carplay-media-host
       - name: Python tooling regression tests
         run: mise run test:python
-      - name: Rust core unit tests
-        run: mise run test:rust
+      - name: Standalone Rust core tests without Android SDK or NDK
+        # Clear variables after mise prepares its environment; use a fresh host target directory.
+        run: >
+          mise exec -- env -u ANDROID_HOME -u ANDROID_SDK_ROOT
+          -u ANDROID_NDK_HOME -u ANDROID_NDK -u NDK_HOME -u NDK_ROOT
+          -u CMAKE_TOOLCHAIN_FILE -u CARGO_BUILD_TARGET -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS
+          -u OPUS_ANDROID_ABI -u OPUS_ANDROID_PLATFORM
+          CARGO_TARGET_DIR="$RUNNER_TEMP/carplay-core-host"
+          cargo test --locked --manifest-path native/Cargo.toml -p carplay-core
+      - name: Rust workspace tests including Linux NCM and receiver adapters
+        run: >
+          mise exec -- env -u ANDROID_HOME -u ANDROID_SDK_ROOT
+          -u ANDROID_NDK_HOME -u ANDROID_NDK -u NDK_HOME -u NDK_ROOT
+          -u CMAKE_TOOLCHAIN_FILE -u CARGO_BUILD_TARGET -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS
+          -u OPUS_ANDROID_ABI -u OPUS_ANDROID_PLATFORM
+          cargo test --locked --manifest-path native/Cargo.toml --workspace
       # Bug-level lints only (correctness/suspicious). The crate still carries style/complexity
       # warnings kept as tracked backlog; tighten to `-D warnings` after that cleanup lands.
       - name: Rust formatting and clippy (bug-level lints)
         run: mise run lint:rust
+      - name: Independent non-Android platform adapter tests
+        # The adapter has its own workspace, lockfile and fresh host target directory.
+        run: >
+          mise exec -- env -u ANDROID_HOME -u ANDROID_SDK_ROOT
+          -u ANDROID_NDK_HOME -u ANDROID_NDK -u NDK_HOME -u NDK_ROOT
+          -u CMAKE_TOOLCHAIN_FILE -u CARGO_BUILD_TARGET -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS
+          -u OPUS_ANDROID_ABI -u OPUS_ANDROID_PLATFORM
+          CARGO_TARGET_DIR="$RUNNER_TEMP/carplay-platform-smoke-host"
+          cargo test --locked --manifest-path native/platform-smoke/Cargo.toml
 
   kotlin_static:
     needs: changes

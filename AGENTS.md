@@ -22,7 +22,7 @@ mise run gradle :shared:testDebugUnitTest :mobile:testDebugUnitTest \
   :mobile:assembleDebug :maphost:assembleDebug
 ```
 
-mise exports `ANDROID_HOME` and `ANDROID_NDK_HOME`. If using `local.properties`, keep `sdk.dir` pointed at the same SDK as `mise where android-sdk`.
+`mise run test:core` needs only host Rust/C/CMake, without SDK/NDK. `mise run test:rust` tests both workspace packages. mise exports Android paths; keep any `local.properties` `sdk.dir` aligned with `mise where android-sdk`.
 
 Run `mise run architecture` for Rust/Kotlin ownership changes; it runs the required CI rule fixtures and source scan. Findings name the owner and repair; see [architecture rules](docs/ARCHITECTURE.zh-CN.md#可执行的架构规则).
 
@@ -56,4 +56,4 @@ License work targets this repository and its actual dependencies while retaining
 
 Migrated production core facades require native, including protocols, pairing, NTP, session state, media queues/clocks/DSP, navigation/HUD and vehicle conversion. Keep independent Kotlin test references and an explicit required-core load failure at startup. Bouncy Castle and Concentus are test-only; hardware/SDK capability fallbacks have separate platform requirements. Source implementation and necessary compilation do not establish combined device acceptance.
 
-Rust sources live under `native/src/`: `protocols` (wire codecs/crypto/pairing/timing), `session` (lifecycle/recovery/deadlines/subscriptions), `media/audio` and `media/video` (media owners), `vehicle` (HID/vehicle/navigation/location), `platform` (JVM/NDK/shared stream lifetime), and `transport` (USBMUX/Lockdown/NCM). `lib.rs` only assembles these six namespaces. Within the current crate, keep private JNI beside its owner until that owner's split begins; then move JNI to the matching domain module under `native/src/platform/`, out of business files. Follow the [portability invariants](docs/ARCHITECTURE.zh-CN.md#rust-核心可移植性不变量). Do not add root compatibility re-exports, `#[path]` aliases, a catch-all utilities layer or split private state merely to relocate FFI. Preserve target-specific behavior, JNI/C ABI and public/private boundaries when moving code.
+`native/` is a workspace with default member `native/core` (`carplay-core`, rlib). Its `src/lib.rs` only assembles `protocols`, `session`, `media`, `vehicle` and `transport`. `native/android` (`carplay-android`, lib `carplay_media`, cdylib + rlib) depends on core; its entry only declares `platform`. JNI/NDK/OS adapters live under `native/android/src/platform/`; core never depends on platform. Android still ships one `libcarplay_media.so`. Follow the [portability invariants](docs/ARCHITECTURE.zh-CN.md#rust-核心可移植性不变量). Do not add root compatibility re-exports, `#[path]` aliases, a catch-all utilities layer or split private state merely to relocate FFI. Preserve target-specific behavior, JNI/C ABI and encapsulation.

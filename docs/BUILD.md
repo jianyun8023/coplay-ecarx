@@ -13,7 +13,7 @@ Select `mobile` to build the main CoPlay app.
 | `:mobile` | Main CoPlay app for Android head units | `mobile/build/outputs/apk/debug/CoPlay-v<versionCode>-<abi>-debug.apk` |
 | `:maphost` | Sample application that displays a map from CoPlay | `samples/maphost/build/outputs/apk/debug/maphost-debug.apk` |
 
-The main app owns the Android UI and depends on `:shared` for the platform adapters and the Rust core in `native/`. The map host is a separate sample APK.
+The main app owns the Android UI and depends on `:shared` for the platform adapters and the Rust workspace in `native/`. Its default member `native/core` is `carplay-core` (rlib); `native/android` is `carplay-android` (library name `carplay_media`, cdylib + rlib) and depends on core. Android still ships one `libcarplay_media.so`. The map host is a separate sample APK.
 
 If the installed app is **CoPlay map host**, you selected `:maphost` or its APK.
 Build `:mobile` and select its `arm64-v8a` APK for the production target.
@@ -49,9 +49,11 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run native:all` | Install extra Rust targets and verify all three ABIs (opt-in) |
 | `mise run test` | Run Python tooling, Rust and JVM suites sequentially |
 | `mise run test:python` / `test:rust` / `test:android` | Run one suite |
+| `mise run test:core` | Test only core, including contracts and doctests, without SDK/NDK |
+| `mise run test:platform-smoke` | Test the independent non-Android adapter in `native/platform-smoke` |
 | `mise run test:watchdog <Gradle tasks/options>` | Run selected tests with timeout diagnostics |
 | `mise run architecture` / `detekt` / `lint:rust` / `lint:android` | Run one static check |
-| `mise run portability` | Reject new Rust core portability debt and stale allowlist entries |
+| `mise run portability` | Scan `native/core/src` and `native/core/tests`; reject JNI, direct libc, platform references and target OS selection; require an empty allowlist |
 | `mise run lint` | Run all static checks sequentially |
 | `mise run coverage` | Generate shared/mobile Kover XML and HTML reports |
 | `mise run check:public` | Check tracked source for credential containers |
@@ -147,6 +149,8 @@ Before building an APK or AAR, build and verify the current Rust sources for the
 mise run native
 ```
 
+`native/build.sh` explicitly builds `-p carplay-android --lib` from the workspace; the default core member alone does not produce JNI libraries. The verification script scans `native/android/src`, excluding `platform/transport/ncm_host_test.rs` from the Android contract.
+
 The script retains `libcarplay_media.so` and a `provenance.json` receipt for each built ABI in
 `.native/rust-android/`. It checks ELF architecture and shared-library type, the Java JNI
 exports and `JNI_OnLoad`. To also build ARMv7/x86_64 (opt-in), run `mise run native:all`.
@@ -161,8 +165,9 @@ intentional ABI changes require review before updating the baseline.
 Gradle verifies these receipts before staging its generated JNI directory. It copies the existing
 C prebuilts from `shared/src/main/jniLibs/`, but never packages the historical Rust libraries there.
 
-Receipts bind the library bytes to the current crate inputs (including `Cargo.lock` and toolchain
-configuration), build/verification scripts, and Gradle staging script. They include per-file hashes
+Receipts bind the library bytes to the current `native/` workspace inputs (both members' sources/manifests,
+`core/build.rs`, root `Cargo.lock` and toolchain configuration), build/verification scripts,
+and Gradle staging script. They include per-file hashes
 so a source mismatch names the first changed, added or removed path; a library-byte mismatch has
 a separate error. The fingerprint does not require Git, so uncommitted edits and source archives
 are checked too. Cargo output and common OS/editor/Python cache files are excluded, but real
@@ -170,7 +175,7 @@ hidden inputs such as `.cargo/config.toml` remain included.
 
 Missing ABIs or receipts, outdated receipt formats, changed sources and mismatched library bytes
 stop packaging with a rebuild command. Run `mise run native` again; calling
-the crate's `build.sh` alone does not produce verified receipts. A default ARM64 build requires the ARM64 receipt. For a multi-ABI package, every requested ABI must have a matching receipt. Receipts
+`native/build.sh` alone does not produce verified receipts. A default ARM64 build requires the ARM64 receipt. For a multi-ABI package, every requested ABI must have a matching receipt. Receipts
 detect accidental stale or mixed artifacts, not malicious forgery.
 
 To use another output directory, set `COPLAY_JNI_LIBS_DIR` to the same absolute path for both
@@ -215,7 +220,38 @@ Select the APK from the `mobile` output directory.
 
 ## Check the source build
 
-Run the Rust core unit tests, then the Android/JVM tests, lint checks, and main debug build:
+For standalone core tests, install only host Rust/CMake and provide a host C/C++ compiler:
+
+```sh
+mise install rust cmake
+MISE_TASK_RUN_AUTO_INSTALL=false mise run test:core
+```
+
+This task has no SDK/NDK or Gradle dependency. Core owns bundled/static libopus and the sole
+Speex build in [`native/core/build.rs`](../native/core/build.rs); the C sources and pairing
+test vectors remain in the repository's shared directories. Run from a repository checkout.
+To explicitly remove Android settings after mise has prepared the environment:
+
+```sh
+mise exec -- env -u ANDROID_HOME -u ANDROID_SDK_ROOT -u ANDROID_NDK_HOME -u ANDROID_NDK \
+  -u NDK_HOME -u NDK_ROOT -u CMAKE_TOOLCHAIN_FILE -u CARGO_BUILD_TARGET \
+  -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS -u OPUS_ANDROID_ABI -u OPUS_ANDROID_PLATFORM \
+  cargo test --locked --manifest-path native/Cargo.toml -p carplay-core
+```
+
+The workspace defaults to core. Use `mise run test:rust` or the following command to also run
+the Android adapter's host unit tests, including Linux NCM/receiver tests, plus contracts and doctests:
+
+```sh
+mise exec -- cargo test --locked --manifest-path native/Cargo.toml --workspace
+```
+
+macOS tests do not execute Linux-only cases; host tests do not establish Android-only vpipe acceptance.
+The independent adapter task uses `native/platform-smoke/Cargo.toml`, a separate workspace excluded
+from the production workspace; `cargo test --workspace` does not include it. See the
+[acceptance matrix](RUST_CORE_REMAINING.zh-CN.md) for validation boundaries.
+
+Run both Rust packages' tests, then the Android/JVM tests, lint checks, and main debug build:
 
 ```sh
 mise run test
@@ -223,8 +259,9 @@ mise run build:check
 ```
 
 Check that Gradle reports `BUILD SUCCESSFUL`.
-JVM test tasks build and load the host Rust JNI library with `cargo build --locked`; the separate
-`cargo test` command executes Rust's own unit tests. Prepare the current Android native inputs
+JVM test tasks build and load the host Rust JNI library with `cargo build --locked -p carplay-android --lib`
+from `native/`, using `build/native-core-tests` as the target directory; the separate
+`cargo test --workspace` command executes both packages' Rust tests. Prepare the current Android native inputs
 as described above before running tasks that package an APK/AAR. To run the Python tooling suite
 without installing the Android toolchain (also works from a source archive):
 
@@ -317,7 +354,12 @@ That opt-in embeds the runtime identity in the APK, where recipients can extract
 
 ### GitHub Release automation
 
-The [Android checks workflow](../.github/workflows/android.yml) runs locked Rust core and JVM tests,
+The [Android checks workflow](../.github/workflows/android.yml) runs standalone core, both Rust packages,
+the independent non-Android adapter and JVM tests with locked Rust dependencies.
+Its `rust_tests` job installs only Rust/CMake/Python and clears Android variables after mise prepares
+the Rust test environment. Core and adapter checks use separate fresh host target directories;
+the workspace cache remains `native -> target`, and Linux NCM/receiver tests stay in the full workspace suite.
+The workflow
 cross-compiles and verifies the ARM64 Rust Android ABI, builds Debug APKs,
 and checks Release R8 optimization on `coplay`, `dev` and `main` pushes and pull requests. It verifies that the
 debug APK contains only its own Rust ABI. Documentation-only changes skip the heavy jobs

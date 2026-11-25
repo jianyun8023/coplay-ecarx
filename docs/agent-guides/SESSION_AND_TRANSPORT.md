@@ -1,10 +1,12 @@
 # Session and transport ownership
 
-Read for connection lifecycle, recovery, Bluetooth/hotspot, USB/VPN, wired handshakes or dashboard content. For wire formats also read [Protocols](PROTOCOLS.md); for stream lifetimes read [Media](MEDIA.md); for host views read [UI and settings](UI_AND_SETTINGS.md#host-components).
+Read for connection lifecycle, recovery, Bluetooth/hotspot, USB/VPN, wired handshakes or dashboard content. For wire formats also read [Protocols](PROTOCOLS.md); for stream lifetimes read [Media](MEDIA.md); for host views read [UI and settings](UI_AND_SETTINGS.md#ownership).
 
 These rules are part of [AGENTS.md](../../AGENTS.md). Apply its global ownership and validation rules as well. Paths in code spans are relative to the repository root.
 
 For core/platform changes, follow the [Rust core portability invariants](../ARCHITECTURE.zh-CN.md#rust-核心可移植性不变量) and run `bash scripts/check_core_portability.sh` from the repository root.
+
+Core session/transport owners live in `native/core/src/` (`carplay-core`); JNI/OS adapters live in `native/android/src/platform/` (`carplay-android`) and consume `carplay_core` contracts. Core has no platform dependency.
 
 ## Controller and wireless resources
 
@@ -25,7 +27,7 @@ For core/platform changes, follow the [Rust core portability invariants](../ARCH
 
 ## Handshakes, wired transport and deadlines
 
-- Rust `transport::ncm::engine` forwards every wired session between USB bulk endpoints and TUN. Android claims USB interfaces, establishes the VPN, and releases both if native startup fails.
+- Rust `platform::transport::ncm_engine` forwards every wired session between USB bulk endpoints and TUN. Core `transport::ncm` owns wire codecs and `bulk_io` policies; the platform normalizes OS results before calling them. Android claims USB interfaces, establishes the VPN, and releases both if native startup fails. Keep Linux NCM/receiver tests in the two-package host suite (`mise run test:rust`); core-only tests do not cover those adapters.
 
 - Rust `session::{controller, watchdog, airplay, iap2_handshake}` own controller/run/VPN generations and leases, lifecycle/teardown decisions, watchdog deadlines, RTSP negotiation/stream claims, event-channel command dispatch, per-session remote-control stream id allocation and identification/MFi/wired/wireless handshake actions, retries and counters. Kotlin serializes opaque GC value tokens and executes SDK/I/O/clock/cancellation/callback actions. Keep existing deadlines, wrapping, callback order, late-result disposal and SDK work outside core/resource locks. `transport::usbmux` owns framing, mux/TCP sequence/window/queues and send-success commits; `transport::lockdown` owns XML/plist framing and Pair/StartSession/StartService flows. The pairing and CarKit clients consume named actions decoded in one place (`LockdownJniEffects`): their loops read typed fields only, never JNI action indices, metadata casts or raw action numbers, and an unknown or malformed layout fails as a contract error before any I/O starts. StartService rejections carry a structured reason code (invalid pair record / invalid host id) from Rust, so the platform never classifies the CarKit retry by message text. Kotlin retains I/O, waits, exception references and PKIX identity/storage adapters. Simple SDK thread handoff mailboxes remain platform I/O adapters. Rust `session::wired_stack` owns the wired saved-pair-record/CarKit retry classification, the control-loop terminal outcome, the bring-up order (`advance(action, approved)` emits the next USBMUX/pair/CSM/VPN/endpoint/control stage and its abort branch), and the teardown release plan (`teardownPlan(phase, facts)` returns the ordered release actions and the NCM-close vs VPN-detach branch for the exception/finally paths). Kotlin executes each stage's I/O, reports the gate fact, and calls the existing close/detach statements verbatim.
 

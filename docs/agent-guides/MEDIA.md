@@ -6,13 +6,15 @@ These rules are part of [AGENTS.md](../../AGENTS.md). Apply its global ownership
 
 For core/platform changes, follow the [Rust core portability invariants](../ARCHITECTURE.zh-CN.md#rust-核心可移植性不变量) and run `bash scripts/check_core_portability.sh` from the repository root.
 
+Core `media` and `session::playback` live in `native/core/src/` (`carplay-core`); their JNI/NDK/OS adapters live in `native/android/src/platform/` (`carplay-android`). Platform code consumes `carplay_core` contracts; core has no platform dependency.
+
 ## Routing and renderer lifetimes
 
 - `AndroidMediaSink` owns stream routing and renderer lifetimes. It updates native receiver destinations under the video ownership lock and disconnects old routes before retiring a stream. Rust receiver routes retain decoder references; video packets and mirror references stay in Rust until fed or dropped. `VideoDecoder`, `AudioRenderer` and `AudioFocusCoordinator` own decoding, playback and focus respectively. Keep codec worker ownership and release ordering with those implementations.
 
 - `media::stats` owns the `Clock` contract, receive counters and report formatting. `platform::media::stats` owns `SystemClock` and OS clock reads used by media and NCM adapters. Preserve MONOTONIC / THREAD_CPUTIME / BOOTTIME selection, clock-read points and the -1 failure result.
 
-- `media::packet::PacketWriter` is the crate-only zero-copy initialization port: it owns the packet, bounds writes to the requested capacity and consumes itself when an initialized prefix is committed. Receivers recycle incomplete writes; they cannot publish a handle before committing. `Packet` exposes neither a raw write pointer nor an unsafe length setter. Video input counters drain as `VideoInputSnapshot`; `platform::media::receiver` encodes its eight fields for the existing `pipeTakeStats` slots 4–11, and `platform::media::vpipe` assembles the full JNI row. Audio `BufferPlan` and video `DecoderCapabilities` / `ProbePlan` carry named values; only the corresponding platform selection/scheduler adapters interpret capability bits or encode these JNI arrays.
+- `media::packet::PacketWriter` is the public core zero-copy initialization port: it owns the packet, bounds writes to the requested capacity and consumes itself when an initialized prefix is committed. Receivers recycle incomplete writes; they cannot publish a handle before committing. `Packet` exposes neither a raw write pointer nor an unsafe length setter. Video input counters drain as `VideoInputSnapshot`; `platform::media::receiver` encodes its eight fields for the existing `pipeTakeStats` slots 4–11, and `platform::media::vpipe` assembles the full JNI row. Audio `BufferPlan` and video `DecoderCapabilities` / `ProbePlan` carry named values; only the corresponding platform selection/scheduler adapters interpret capability bits or encode these JNI arrays.
 
 ## Buffered audio, scheduling and focus
 
@@ -25,6 +27,8 @@ For core/platform changes, follow the [Rust core portability invariants](../ARCH
 - Rust `media::audio::scheduler` owns the audio-focus policy: channel priority (phone above assistant above media), request intents and per-channel target gains, including the transient-loss mute setting's effect and the rejection mute. Kotlin reports channel activity, the requestAudioFocus result and listener gains as facts, and retains AudioFocusRequest identity, the active output table, focus callback guards and applied-volume accounting with the platform objects. Rust `media::audio::{uplink, scheduler}` own microphone read-error/no-audio recovery budgets and navigation-prompt duck/audible/release decisions, including the existing release delays. Kotlin retains AudioRecord restart/sleep/cancellation, AudioFocusRequest identity and actual grant results, pending Runnable identity and clocks. Read-error restart counts commit only after success; no-audio counts consume each attempt.
 
 ## Microphone and echo
+
+`carplay-core` owns the bundled/static `libopus_sys` dependency and the sole Speex build in `native/core/build.rs`. The shared C sources stay in `shared/src/main/jni/`; Android links these native objects through core into the same `libcarplay_media.so`.
 
 - The Speex C adapter has one opaque stream owner for its AEC state, bound preprocessor and reusable input/output scratch. Return a handle only after all initialization and configuration succeeds; partial initialization and normal close share cleanup, releasing the preprocessor before its AEC. Reject missing pointers or incomplete frames before advancing DSP state, preserve bytes after the first frame, and do not allocate on the processing path. Rust's existing private `Speex`/`Drop` owns that handle; Kotlin's existing sender synchronization serializes use and close. Keep this narrow adapter rather than adding a second lifetime registry or a factory/strategy layer for the single backend.
 
