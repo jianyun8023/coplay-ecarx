@@ -305,7 +305,7 @@ mod protocols {
             receiver.allocated(allocation);
             let replacement = receiver.accept(&setup, 12);
             assert_eq!(replacement.retired, [0]);
-            drop(replacement.allocate); // failed platform allocation must not resurrect the old ID
+            assert!(replacement.allocate.is_some()); // uncommitted: must not resurrect the old ID
             assert!(receiver.snapshot().pending.is_empty());
             receiver.clear();
             assert_eq!(receiver.snapshot().maximum, 100);

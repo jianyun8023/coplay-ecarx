@@ -224,6 +224,8 @@ mod media {
             use std::sync::Arc;
 
             #[test]
+            // `Cell` is a single-threaded stand-in; the test only needs `Arc` for reference counts.
+            #[allow(clippy::arc_with_non_send_sync)]
             fn route_fallback_mirrors_and_disconnect_keep_reference_ownership() {
                 let pool = Pool::new();
                 let route = Route::new();
