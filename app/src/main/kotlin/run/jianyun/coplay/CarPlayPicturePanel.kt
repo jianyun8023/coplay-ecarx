@@ -5,13 +5,12 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
-import android.os.Build
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.widget.FrameLayout
 import android.widget.SeekBar
-import android.widget.Switch
 import android.widget.TextView
+import androidx.appcompat.widget.SwitchCompat
 import androidx.core.graphics.ColorUtils
 import run.jianyun.coplay.databinding.OverlayPicturePanelBinding
 import run.jianyun.coplay.databinding.OverlayPictureSliderRowBinding
@@ -33,7 +32,7 @@ internal class CarPlayPicturePanel(
     private val prefs = CarPlayPicture.preferences(context)
     private val binding: OverlayPicturePanelBinding
     private val sliderRows = linkedMapOf<String, SliderRowHolder>()
-    private val originalSwitch: Switch
+    private val originalSwitch: SwitchCompat
 
     private data class SliderRowHolder(
         val key: String,
@@ -134,10 +133,8 @@ internal class CarPlayPicturePanel(
         currentPalette = palette
         val isDark = ColorUtils.calculateLuminance(palette.overlayBackground) < 0.5
 
-        if (Build.VERSION.SDK_INT >= 28) {
-            binding.picturePanelCard.outlineSpotShadowColor = if (isDark) 0xDD000000.toInt() else 0x36101C2A
-            binding.picturePanelCard.outlineAmbientShadowColor = if (isDark) 0x88000000.toInt() else 0x1E101C2A
-        }
+        binding.picturePanelCard.outlineSpotShadowColor = if (isDark) 0xDD000000.toInt() else 0x36101C2A
+        binding.picturePanelCard.outlineAmbientShadowColor = if (isDark) 0x88000000.toInt() else 0x1E101C2A
         binding.picturePanelSurface.setBackgroundResource(
             if (isDark) R.drawable.bg_cockpit_card_dark else R.drawable.bg_cockpit_card_light,
         )

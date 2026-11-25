@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
 package run.jianyun.coplay.ui.overlay
 
+import android.annotation.SuppressLint
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import run.jianyun.coplay.CoPlayViewBuilders
 
+@SuppressLint("ViewConstructor")
 internal class OverlaySliderRow(
     owner: CoPlayViewBuilders,
     title: String,

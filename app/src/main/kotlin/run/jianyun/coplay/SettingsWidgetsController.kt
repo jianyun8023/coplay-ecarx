@@ -179,7 +179,7 @@ internal fun CoPlayActivity.normalizeSpacing(container: LinearLayout, isCard: Bo
         val group = child as? LinearLayout
         val nested = group?.orientation == LinearLayout.VERTICAL
         val next = items.getOrNull(index + 1)
-        val control = child is Button || (group != null && group.children.any { it is android.widget.Switch })
+        val control = child is Button || (group != null && group.children.any { it is androidx.appcompat.widget.SwitchCompat })
         when {
             nested -> normalizeSpacing(requireNotNull(group), false)
             child is SettingButton -> {

@@ -21,6 +21,7 @@ import android.os.Build
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.LinearInterpolator
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import run.jianyun.coplay.CoPlayPalette
@@ -158,6 +159,7 @@ internal class CockpitHeroMedallionView @JvmOverloads constructor(
         strokeCap = Paint.Cap.ROUND
     }
     private val highlightRect = RectF()
+    private var shaderKey: Long = Long.MIN_VALUE
 
     fun applyPalette(palette: CoPlayPalette) {
         this.palette = palette
@@ -183,18 +185,56 @@ internal class CockpitHeroMedallionView @JvmOverloads constructor(
         val maxRadius = size * 0.50f
         val centerAlpha = if (isDark) (if (connected) 92 else 66) else (if (connected) 58 else 42)
         val midAlpha = (centerAlpha * 0.34f).toInt()
-        glowPaint.shader = RadialGradient(
-            cx,
-            cy,
-            maxRadius,
-            intArrayOf(
-                ColorUtils.setAlphaComponent(glowColor, centerAlpha),
-                ColorUtils.setAlphaComponent(glowColor, midAlpha),
-                Color.TRANSPARENT,
-            ),
-            floatArrayOf(0f, 0.54f, 1f),
-            Shader.TileMode.CLAMP,
-        )
+        val bezelRadius = size * 0.236f
+        val collarRadius = bezelRadius + 2.4f * d
+        val topBezel = if (isDark) 0xFF30353F.toInt() else Color.WHITE
+        val bottomBezel = if (isDark) 0xFF17191E.toInt() else 0xFFEBF0F6.toInt()
+        val shaderSignature = (width.toLong() shl 33) xor (height.toLong() shl 1) xor
+            (glowColor.toLong() and 0xffffffffL) xor (if (isDark) 1L else 0L) xor (if (connected) 2L else 0L)
+        if (shaderSignature != shaderKey) {
+            shaderKey = shaderSignature
+            glowPaint.shader = RadialGradient(
+                cx,
+                cy,
+                maxRadius,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(glowColor, centerAlpha),
+                    ColorUtils.setAlphaComponent(glowColor, midAlpha),
+                    Color.TRANSPARENT,
+                ),
+                floatArrayOf(0f, 0.54f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            shadowPaint.shader = RadialGradient(
+                cx,
+                cy + bezelRadius * 0.16f,
+                bezelRadius * 1.24f,
+                intArrayOf(
+                    if (isDark) 0x8A000000.toInt() else 0x26101B28,
+                    Color.TRANSPARENT,
+                ),
+                floatArrayOf(0.58f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            collarPaint.shader = LinearGradient(
+                cx - collarRadius,
+                cy - collarRadius,
+                cx + collarRadius,
+                cy + collarRadius,
+                if (isDark) 0xFF424752.toInt() else 0xFFFFFFFF.toInt(),
+                if (isDark) 0xFF1A1C21.toInt() else 0xFFD5DCE6.toInt(),
+                Shader.TileMode.CLAMP,
+            )
+            bezelFillPaint.shader = LinearGradient(
+                cx,
+                cy - bezelRadius,
+                cx,
+                cy + bezelRadius,
+                topBezel,
+                bottomBezel,
+                Shader.TileMode.CLAMP,
+            )
+        }
         canvas.drawCircle(cx, cy, maxRadius, glowPaint)
 
         ringPaint.strokeWidth = (1.15f * d).coerceAtLeast(1f)
@@ -227,43 +267,10 @@ internal class CockpitHeroMedallionView @JvmOverloads constructor(
             }
         }
 
-        val bezelRadius = size * 0.236f
-        shadowPaint.shader = RadialGradient(
-            cx,
-            cy + bezelRadius * 0.16f,
-            bezelRadius * 1.24f,
-            intArrayOf(
-                if (isDark) 0x8A000000.toInt() else 0x26101B28,
-                Color.TRANSPARENT,
-            ),
-            floatArrayOf(0.58f, 1f),
-            Shader.TileMode.CLAMP,
-        )
         canvas.drawCircle(cx, cy + bezelRadius * 0.14f, bezelRadius * 1.22f, shadowPaint)
 
-        val collarRadius = bezelRadius + 2.4f * d
-        collarPaint.shader = LinearGradient(
-            cx - collarRadius,
-            cy - collarRadius,
-            cx + collarRadius,
-            cy + collarRadius,
-            if (isDark) 0xFF424752.toInt() else 0xFFFFFFFF.toInt(),
-            if (isDark) 0xFF1A1C21.toInt() else 0xFFD5DCE6.toInt(),
-            Shader.TileMode.CLAMP,
-        )
         canvas.drawCircle(cx, cy, collarRadius, collarPaint)
 
-        val topBezel = if (isDark) 0xFF30353F.toInt() else Color.WHITE
-        val bottomBezel = if (isDark) 0xFF17191E.toInt() else 0xFFEBF0F6.toInt()
-        bezelFillPaint.shader = LinearGradient(
-            cx,
-            cy - bezelRadius,
-            cx,
-            cy + bezelRadius,
-            topBezel,
-            bottomBezel,
-            Shader.TileMode.CLAMP,
-        )
         canvas.drawCircle(cx, cy, bezelRadius, bezelFillPaint)
 
         bezelStrokePaint.strokeWidth = (1.4f * d).coerceAtLeast(1f)
@@ -308,6 +315,10 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
         strokeJoin = Paint.Join.ROUND
     }
     private val pillRect = RectF()
+    private val dividerDash = DashPathEffect(
+        floatArrayOf(3f * resources.displayMetrics.density, 3f * resources.displayMetrics.density),
+        0f,
+    )
 
     fun applyPalette(palette: CoPlayPalette) {
         this.palette = palette
@@ -341,7 +352,7 @@ internal class LaneGuidanceStripView @JvmOverloads constructor(
 
         dividerPaint.strokeWidth = (1f * d).coerceAtLeast(1f)
         dividerPaint.color = if (isDark) 0x30FFFFFF else 0x24000000
-        dividerPaint.pathEffect = DashPathEffect(floatArrayOf(3f * d, 3f * d), 0f)
+        dividerPaint.pathEffect = dividerDash
 
         val contentLeft = startX + 7f * d
         val cy = height / 2f
@@ -633,7 +644,7 @@ internal class AlbumArtworkView @JvmOverloads constructor(
     private var isDark = !palette.systemBarIconsAreDark
     private var artworkBitmap: Bitmap? = null
     private var active: Boolean = false
-    private var placeholder = context.getDrawable(if (isDark) R.drawable.art_home_album_dark else R.drawable.art_home_album_light)!!
+    private var placeholder = AppCompatResources.getDrawable(context, if (isDark) R.drawable.art_home_album_dark else R.drawable.art_home_album_light)!!
 
     private val clipPath = Path()
     private val shadowRect = RectF()
@@ -644,13 +655,14 @@ internal class AlbumArtworkView @JvmOverloads constructor(
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private var sheenShaderKey: Long = Long.MIN_VALUE
 
     fun applyPalette(palette: CoPlayPalette) {
         this.palette = palette
         val dark = !palette.systemBarIconsAreDark
         if (isDark != dark) {
             isDark = dark
-            placeholder = context.getDrawable(if (isDark) R.drawable.art_home_album_dark else R.drawable.art_home_album_light)!!
+            placeholder = AppCompatResources.getDrawable(context, if (isDark) R.drawable.art_home_album_dark else R.drawable.art_home_album_light)!!
         }
         invalidate()
     }
@@ -672,6 +684,14 @@ internal class AlbumArtworkView @JvmOverloads constructor(
         val pad = 3f * d
         val radius = 16f * d
         boundsF.set(pad, pad * 0.5f, w - pad, h - pad * 1.5f)
+        val sheenSignature = (width.toLong() shl 33) xor height.toLong()
+        if (sheenSignature != sheenShaderKey) {
+            sheenShaderKey = sheenSignature
+            sheenPaint.shader = LinearGradient(
+                boundsF.left, boundsF.top, boundsF.left, boundsF.top + boundsF.height() * 0.34f,
+                0x2AFFFFFF, Color.TRANSPARENT, Shader.TileMode.CLAMP,
+            )
+        }
 
         shadowRect.set(boundsF.left + 1f * d, boundsF.top + 4f * d, boundsF.right - 1f * d, boundsF.bottom + 4.5f * d)
         shadowPaint.color = if (isDark) 0x70000000 else 0x22101A28
@@ -693,10 +713,6 @@ internal class AlbumArtworkView @JvmOverloads constructor(
             dstRect.set(boundsF.left.toInt(), boundsF.top.toInt(), boundsF.right.toInt(), boundsF.bottom.toInt())
             canvas.drawBitmap(bmp, srcRect, dstRect, bitmapPaint)
 
-            sheenPaint.shader = LinearGradient(
-                boundsF.left, boundsF.top, boundsF.left, boundsF.top + boundsF.height() * 0.34f,
-                0x2AFFFFFF, Color.TRANSPARENT, Shader.TileMode.CLAMP,
-            )
             canvas.drawRect(boundsF.left, boundsF.top, boundsF.right, boundsF.top + boundsF.height() * 0.34f, sheenPaint)
         } else {
             placeholder.setBounds(boundsF.left.toInt(), boundsF.top.toInt(), boundsF.right.toInt(), boundsF.bottom.toInt())
@@ -814,6 +830,7 @@ internal class MediaProgressBarView @JvmOverloads constructor(
     private val thumbHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val thumbCorePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
+    private var fillShaderKey: Long = Long.MIN_VALUE
 
     fun applyPalette(palette: CoPlayPalette) {
         this.palette = palette
@@ -855,7 +872,13 @@ internal class MediaProgressBarView @JvmOverloads constructor(
             val fillEnd = padX + usableW * progress
             val startColor = ColorUtils.blendARGB(baseAccent, if (isDark) Color.BLACK else baseAccent, 0.24f)
             val endColor = ColorUtils.blendARGB(baseAccent, Color.WHITE, if (isDark) 0.22f else 0.08f)
-            fillPaint.shader = LinearGradient(padX, 0f, fillEnd.coerceAtLeast(padX + 1f), 0f, startColor, endColor, Shader.TileMode.CLAMP)
+            val fillSignature = (width.toLong() shl 33) xor (height.toLong() shl 1) xor
+                (baseAccent.toLong() and 0xffffffffL) xor ((progress.toRawBits().toLong()) shl 3) xor
+                (if (isDark) 1L else 0L)
+            if (fillSignature != fillShaderKey) {
+                fillShaderKey = fillSignature
+                fillPaint.shader = LinearGradient(padX, 0f, fillEnd.coerceAtLeast(padX + 1f), 0f, startColor, endColor, Shader.TileMode.CLAMP)
+            }
             rect.set(padX, barTop, fillEnd, barBottom)
             canvas.drawRoundRect(rect, barRadius, barRadius, fillPaint)
 

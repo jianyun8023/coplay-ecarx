@@ -75,7 +75,6 @@ class MapEmbedService : Service() {
     }
 
     private fun attach(client: Messenger, caller: String, uid: Int, data: Bundle) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return refuse(client, caller, ERROR_UNSUPPORTED)
         if (!AirPlayPersistence.loadLauncherMapSharing(this)) return refuse(client, caller, ERROR_DISABLED)
         val hostToken = data.getBinder(KEY_HOST_TOKEN)
         @Suppress("DEPRECATION")

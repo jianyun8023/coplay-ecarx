@@ -1,7 +1,6 @@
 package run.jianyun.coplay.ui.components
 
 import android.graphics.Typeface
-import android.os.Build
 import android.util.TypedValue
 import android.widget.TextView
 
@@ -24,6 +23,6 @@ internal fun TextView.applyAutomotiveText(role: AutomotiveText) {
         role.weight >= 500 -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
         else -> Typeface.create("sans-serif", Typeface.NORMAL)
     }
-    if (Build.VERSION.SDK_INT >= 28) isFallbackLineSpacing = true
+    isFallbackLineSpacing = true
     setLineSpacing((textSize * role.lineHeight - paint.fontSpacing).coerceAtLeast(0f), 1f)
 }

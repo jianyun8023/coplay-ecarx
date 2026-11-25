@@ -274,10 +274,8 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         languageAtCreation = AppLocale.preference(this)
         PhoneAudioRoute.attach(applicationContext)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         applyWindowAppearance()
         setupError = authenticationSetupError(AirPlayPersistence.loadMfiTarget(this))

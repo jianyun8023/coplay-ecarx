@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
 package run.jianyun.coplay.ui.components
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.content.res.AppCompatResources
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.ui.theme.CoPlayTheme
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 
+@SuppressLint("ViewConstructor")
 internal class StatusChip @JvmOverloads constructor(
     context: Context,
     private var palette: CoPlayPalette,
@@ -92,6 +95,7 @@ internal class StatusChip @JvmOverloads constructor(
     }
 }
 
+@SuppressLint("ViewConstructor")
 internal class ActionButton @JvmOverloads constructor(
     context: Context,
     private var palette: CoPlayPalette,
@@ -126,7 +130,7 @@ internal class ActionButton @JvmOverloads constructor(
     fun bind(label: CharSequence, iconRes: Int?, kind: Kind = this.kind, onClick: (() -> Unit)? = null) {
         this.kind = kind
         text = label
-        icon = iconRes?.let { context.getDrawable(it)?.mutate() }
+        icon = iconRes?.let { AppCompatResources.getDrawable(context, it)?.mutate() }
         if (onClick != null) setOnClickListener { onClick() }
         paint()
     }

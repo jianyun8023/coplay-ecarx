@@ -3,7 +3,7 @@ package run.jianyun.coplay
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.Switch
+import androidx.appcompat.widget.SwitchCompat
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,7 +24,7 @@ class AudioFocusSettingsTest {
         val page = LinearLayout(activity)
         activity.audioFocusControls(page)
         activity.setContentView(page)
-        val switches = views(page).filterIsInstance<Switch>().toList()
+        val switches = views(page).filterIsInstance<SwitchCompat>().toList()
         assertEquals(4, switches.size)
         val disableMediaKeyFocus = switches.single {
             it.contentDescription == activity.getString(R.string.settings_disable_media_key_audio_focus)
@@ -60,7 +60,7 @@ class AudioFocusSettingsTest {
         val page = LinearLayout(activity)
         activity.audioFocusControls(page)
         activity.setContentView(page)
-        val switches = views(page).filterIsInstance<Switch>().toList()
+        val switches = views(page).filterIsInstance<SwitchCompat>().toList()
         val focus = switches.single { it.contentDescription == activity.getString(R.string.contrib_audio_home_toggle_audio_focus) }
         val prompts = switches.single {
             it.contentDescription == activity.getString(R.string.settings_navigation_prompt_audio_focus)

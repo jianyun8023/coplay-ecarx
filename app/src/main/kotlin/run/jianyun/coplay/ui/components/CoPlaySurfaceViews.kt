@@ -10,12 +10,15 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
+import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.isNotEmpty
 import run.jianyun.coplay.CoPlayButton
 import run.jianyun.coplay.CoPlayButtonKind
 import run.jianyun.coplay.CoPlayPalette
@@ -89,7 +92,16 @@ internal object CoPlaySurfaceViews {
         setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), palette.accent)
     }
 
-    class ProgressStripView(context: Context, private val showPosition: Boolean = false) : View(context) {
+    class ProgressStripView @JvmOverloads constructor(
+        context: Context,
+        attrs: AttributeSet? = null,
+        defStyleAttr: Int = 0,
+    ) : View(context, attrs, defStyleAttr) {
+        constructor(context: Context, showPosition: Boolean) : this(context, null, 0) {
+            this.showPosition = showPosition
+        }
+
+        private var showPosition = false
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         private val trackPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         private var fraction = 0f
@@ -285,7 +297,7 @@ internal object CoPlaySurfaceViews {
                     btn.setTextColor(if (active) palette.accent else palette.primaryText)
                     btn.background = CoPlayArtwork.settingsRowSurface(context, palette, selected = active)
                     val iconRes = if (active) run.jianyun.coplay.R.drawable.ic_cp_check else icons.getOrNull(idx)
-                    val icon = iconRes?.let { context.getDrawable(it)?.mutate() }?.apply {
+                    val icon = iconRes?.let { AppCompatResources.getDrawable(context, it)?.mutate() }?.apply {
                         val size = CoPlayUiTokens.dp(context, CoPlayUiTokens.INLINE_ICON_DP)
                         setBounds(0, 0, size, size)
                         setTint(if (active) palette.accent else palette.primaryText)
@@ -344,7 +356,7 @@ internal object CoPlaySurfaceViews {
         private val minimum = CoPlayUiTokens.dp(context, CoPlayUiTokens.HIT_TARGET_DP)
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            if (childCount > 0) {
+            if (isNotEmpty()) {
                 val available = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
                 val itemWidth = (available - (childCount - 1) * gap) / childCount
                 val fitsInline = itemWidth >= minimum && (0 until childCount).all { index ->

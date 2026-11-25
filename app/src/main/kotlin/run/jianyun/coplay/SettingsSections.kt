@@ -5,7 +5,6 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
@@ -14,6 +13,8 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.ImageView
 import android.widget.LinearLayout
+import androidx.core.net.toUri
+import androidx.core.view.isNotEmpty
 import kotlin.concurrent.thread
 import run.jianyun.coplay.R.drawable as Icon
 import run.jianyun.coplay.R.string as StringId
@@ -250,7 +251,7 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
         }
         card.addView(button(getString(StringId.settings_hotspot_probe_title), false, ::openHotspotProbe),
             matchButton(CoPlayActivity.SETTINGS_BLOCK_GAP_DP, CoPlayActivity.CONTROL_HEIGHT_DP))
-        if (Build.VERSION.SDK_INT >= 28) card.switch(StringId.launcher_map_sharing, StringId.launcher_map_sharing_description,
+        card.switch(StringId.launcher_map_sharing, StringId.launcher_map_sharing_description,
             prefs.loadLauncherMapSharing(this)) {
             prefs.saveLauncherMapSharing(this, it)
             if (!ecarx && !it) markReconnectNeeded()
@@ -399,11 +400,11 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
         val actions = row()
         fun action(id: Int, click: () -> Unit) {
             val layout = LinearLayout.LayoutParams(0, dp(52), 1f)
-            if (actions.childCount > 0) layout.marginStart = dp(10)
+            if (actions.isNotEmpty()) layout.marginStart = dp(10)
             actions.addView(button(getString(id), false, click).apply { textSize = 15f }, layout)
         }
         action(StringId.app_permissions) {
-            openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))
         }
         action(StringId.bluetooth_settings, ::openBluetoothSettings)
         action(StringId.wireless_connection_help, ::wirelessHelp)

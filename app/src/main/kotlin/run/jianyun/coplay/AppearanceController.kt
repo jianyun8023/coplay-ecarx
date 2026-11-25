@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
 package run.jianyun.coplay
 
-import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Looper
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowInsetsControllerCompat
 import run.jianyun.coplay.ui.theme.CoPlayTheme
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
@@ -60,7 +60,7 @@ internal fun CoPlayActivity.rememberLaunchAppearance() {
 }
 
 internal fun CoPlayActivity.applyWindowAppearance() {
-    window.setBackgroundDrawable(ColorDrawable(palette.background))
+    window.setBackgroundDrawable(palette.background.toDrawable())
     window.statusBarColor = palette.systemBar
     window.navigationBarColor = palette.systemBar
     WindowInsetsControllerCompat(window, window.decorView).apply {

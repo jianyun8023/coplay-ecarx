@@ -18,8 +18,10 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.ViewCompat
 import androidx.core.view.children
+import androidx.core.view.isGone
 import androidx.core.view.doOnLayout
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
@@ -427,7 +429,7 @@ internal fun CoPlayActivity.openSearchResult(result: SettingsSearchResult) {
         val target = matches.firstOrNull { it.isClickable }
             ?: matches.firstOrNull() ?: return@launch
         for (ancestor in generateSequence(target) { it.parent as? View }) {
-            if (ancestor.visibility == View.GONE) (ancestor.tag as? SettingButton)?.performClick()
+            if (ancestor.isGone) (ancestor.tag as? SettingButton)?.performClick()
         }
         val button = generateSequence(target) { it.parent as? View }.takeWhile { it !== scroll }
             .firstOrNull { it.isClickable } ?: target
@@ -460,7 +462,7 @@ internal fun CoPlayActivity.settingsSearchField(compact: Boolean): EditText {
         val inset = dp(if (compact) Ui.CONTROL_GAP_DP else Ui.AUTOMOTIVE_INSET_DP)
         setPaddingRelative(inset, 0, inset, 0)
         val iconSize = dp(Ui.INLINE_ICON_DP)
-        val icon = getDrawable(R.drawable.ic_dp_search)?.mutate()?.apply {
+        val icon = AppCompatResources.getDrawable(context, R.drawable.ic_dp_search)?.mutate()?.apply {
             setBounds(0, 0, iconSize, iconSize)
             setTint(palette.automotiveSecondaryText)
         }

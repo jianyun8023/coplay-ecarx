@@ -4,7 +4,7 @@ import android.content.Intent
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Switch
+import androidx.appcompat.widget.SwitchCompat
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -82,12 +82,12 @@ class SystemBarSettingsTest {
             .performClick()
     }
 
-    private fun statusBarSwitch(): Switch = descendants(activity.window.decorView)
-        .filterIsInstance<Switch>()
+    private fun statusBarSwitch(): SwitchCompat = descendants(activity.window.decorView)
+        .filterIsInstance<SwitchCompat>()
         .single { it.contentDescription == activity.getString(R.string.hide_the_status_bar) }
 
-    private fun navigationBarSwitch(): Switch = descendants(activity.window.decorView)
-        .filterIsInstance<Switch>()
+    private fun navigationBarSwitch(): SwitchCompat = descendants(activity.window.decorView)
+        .filterIsInstance<SwitchCompat>()
         .single { it.contentDescription == activity.getString(R.string.hide_the_navigation_bar) }
 
     private fun descendants(view: View): Sequence<View> = sequence {

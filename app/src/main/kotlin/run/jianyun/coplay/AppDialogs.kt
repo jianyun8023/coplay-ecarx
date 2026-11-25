@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.ContextThemeWrapper
 import android.view.Gravity
@@ -25,7 +24,10 @@ import android.widget.GridView
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
 import run.jianyun.coplay.ui.components.ActionButton
 import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
@@ -128,7 +130,7 @@ private class CockpitDialogBuilder(themed: Context) : AlertDialog.Builder(themed
         val grid = dialog.findViewById<GridView>(R.id.settingsChoiceGrid)
         val list = dialog.listView
         list?.apply {
-            divider = ColorDrawable(Color.TRANSPARENT)
+            divider = Color.TRANSPARENT.toDrawable()
             dividerHeight = gap
             setPadding(inset, gap, inset, gap)
             clipToPadding = false
@@ -141,7 +143,7 @@ private class CockpitDialogBuilder(themed: Context) : AlertDialog.Builder(themed
         val positive = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
         val negative = dialog.getButton(DialogInterface.BUTTON_NEGATIVE)
         val neutral = dialog.getButton(DialogInterface.BUTTON_NEUTRAL)
-        val visible = listOf(positive, negative, neutral).filterNotNull().filter { it.visibility == View.VISIBLE }
+        val visible = listOf(positive, negative, neutral).filterNotNull().filter { it.isVisible }
         (visible.firstOrNull()?.parent as? View)?.setPadding(inset, gap, inset, inset)
         if (positive in visible && negative in visible) {
             (positive.layoutParams as ViewGroup.MarginLayoutParams).apply { marginStart = gap }
@@ -197,7 +199,7 @@ private class DialogRows(
             } else surface
         }) as TextView
         row.text = getItem(position)
-        val icon = icons.getOrNull(position)?.takeIf { it != 0 }?.let { context.getDrawable(it)?.mutate() }
+        val icon = icons.getOrNull(position)?.takeIf { it != 0 }?.let { AppCompatResources.getDrawable(context, it)?.mutate() }
         icon?.let {
             val size = Tokens.dp(context, Tokens.Icon.cardHeader)
             it.setBounds(0, 0, size, size)
@@ -276,7 +278,7 @@ internal fun CoPlayActivity.showDevicePicker(
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         background = CoPlayArtwork.settingsRowSurface(themed, colors)
         minHeight = Tokens.dp(themed, CoPlayUiTokens.SETTINGS_ROW_MIN_HEIGHT_DP)
-        val icon = themed.getDrawable(R.drawable.ic_settings_plus)!!.mutate().apply {
+        val icon = AppCompatResources.getDrawable(themed, R.drawable.ic_settings_plus)!!.mutate().apply {
             val size = Tokens.dp(themed, Tokens.Icon.cardHeader)
             setBounds(0, 0, size, size)
             setTint(colors.accent)

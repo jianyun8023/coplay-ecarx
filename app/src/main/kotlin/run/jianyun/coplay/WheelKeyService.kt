@@ -307,7 +307,7 @@ class WheelKeyService : AccessibilityService() {
         val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
         return try {
             val minimum = navigationWheelMinimum(stream, android.os.Build.VERSION.SDK_INT) {
-                if (android.os.Build.VERSION.SDK_INT >= 28) audio.getStreamMinVolume(it) else 0
+                audio.getStreamMinVolume(it)
             }
             val current = audio.getStreamVolume(stream)
             val maximum = audio.getStreamMaxVolume(stream)

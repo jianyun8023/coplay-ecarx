@@ -18,6 +18,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.isVisible
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.R
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
@@ -27,11 +28,7 @@ import kotlin.math.ceil
 
 internal object HomeKit {
 
-    val semibold: Typeface = if (android.os.Build.VERSION.SDK_INT >= 28) {
-        Typeface.create(Typeface.DEFAULT, 600, false)
-    } else {
-        Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    }
+    val semibold: Typeface = Typeface.create(Typeface.DEFAULT, 600, false)
 
     fun dp(context: Context, value: Int): Int = CoPlayUiTokens.dp(context, value)
 
@@ -263,7 +260,7 @@ internal class InlineMetricReadingLayout @JvmOverloads constructor(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val valueView = getChildAt(0) as? TextView
         val unitView = getChildAt(1) as? TextView
-        if (valueView != null && unitView != null && unitView.visibility == View.VISIBLE) {
+        if (valueView != null && unitView != null && unitView.isVisible) {
             val available = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
             val mode = MeasureSpec.getMode(widthMeasureSpec)
             val needed = ceil(android.text.Layout.getDesiredWidth(valueView.text, valueView.paint)).toInt() +

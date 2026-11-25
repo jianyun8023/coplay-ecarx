@@ -18,6 +18,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.GlanceText
 import run.jianyun.coplay.ui.components.maneuverIcon
@@ -550,7 +551,7 @@ internal class NavigationCard @JvmOverloads constructor(
         val unit = primaryUnit.text?.toString()?.trim().orEmpty()
         val reading = listOfNotNull(
             primaryText.text?.toString()?.trim()?.takeIf { it.isNotEmpty() },
-            unit.takeIf { primaryUnit.visibility == View.VISIBLE && unit.isNotEmpty() },
+            unit.takeIf { primaryUnit.isVisible && unit.isNotEmpty() },
         ).joinToString(" ")
         val detail = secondaryText.text?.toString()?.trim().orEmpty()
         contentDescription = listOf(statusText.text.toString().trim(), reading, detail)

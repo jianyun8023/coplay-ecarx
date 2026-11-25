@@ -16,6 +16,7 @@ import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.ColorUtils
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.EcarxVehicleModel
@@ -25,7 +26,7 @@ import kotlin.math.roundToInt
 
 internal object CoPlayArtwork {
     fun headerPanorama(context: Context, palette: CoPlayPalette): Drawable =
-        context.getDrawable(if (palette.systemBarIconsAreDark) R.drawable.art_home_scenic_light else R.drawable.art_home_scenic_dark)!!
+        AppCompatResources.getDrawable(context, if (palette.systemBarIconsAreDark) R.drawable.art_home_scenic_light else R.drawable.art_home_scenic_dark)!!
 
     fun pageBackground(context: Context, palette: CoPlayPalette): Drawable {
         return LayerDrawable(arrayOf(CoPlaySurfaceViews.canvasDrawable(palette), headerPanorama(context, palette))).apply {
@@ -76,19 +77,19 @@ internal object CoPlayArtwork {
         circular: Boolean = false,
     ): Drawable {
         val light = palette.systemBarIconsAreDark
-        val shadow = context.getDrawable(if (circular) R.drawable.art_home_round_shadow else R.drawable.art_home_soft_shadow)!!.mutate()
+        val shadow = AppCompatResources.getDrawable(context, if (circular) R.drawable.art_home_round_shadow else R.drawable.art_home_soft_shadow)!!.mutate()
         val shadowColor = if (accentShadow) palette.accent else palette.shadow
         shadow.setTint(ColorUtils.setAlphaComponent(shadowColor, if (accentShadow) 74 else if (light) 83 else 100))
         val layers = mutableListOf(shadow, face)
         val radius = CoPlayTokens.dpf(context, radiusDp.toFloat())
         if (grain) {
-            val texture = context.getDrawable(if (light) R.drawable.art_home_grain_light else R.drawable.art_home_grain_dark) as BitmapDrawable
+            val texture = AppCompatResources.getDrawable(context, if (light) R.drawable.art_home_grain_light else R.drawable.art_home_grain_dark) as BitmapDrawable
             layers += PaintDrawable().apply {
                 setCornerRadius(radius)
                 paint.shader = BitmapShader(texture.bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
             }
         }
-        layers += context.getDrawable(if (light) R.drawable.art_home_edge_light else R.drawable.art_home_edge_dark)!!
+        layers += AppCompatResources.getDrawable(context, if (light) R.drawable.art_home_edge_light else R.drawable.art_home_edge_dark)!!
         val side = CoPlayTokens.dp(context, CoPlayTokens.Material.side)
         val top = CoPlayTokens.dp(context, CoPlayTokens.Material.top)
         val bottom = CoPlayTokens.dp(context, CoPlayTokens.Material.bottom)
@@ -112,7 +113,7 @@ internal object CoPlayArtwork {
     }
 
     fun connectionSurface(context: Context, palette: CoPlayPalette): Drawable {
-        val glow = context.getDrawable(if (palette.systemBarIconsAreDark) R.drawable.art_home_ambient_light else R.drawable.art_home_ambient_dark)!!
+        val glow = AppCompatResources.getDrawable(context, if (palette.systemBarIconsAreDark) R.drawable.art_home_ambient_light else R.drawable.art_home_ambient_dark)!!
         glow.alpha = if (palette.systemBarIconsAreDark) 148 else 92
         return object : LayerDrawable(arrayOf(cardSurface(context, palette), glow)) {
             override fun getMinimumWidth() = 0
@@ -134,8 +135,8 @@ internal object CoPlayArtwork {
             EcarxVehicleModel.LYNK_CO_05 -> if (light) R.drawable.art_home_car_05_light else R.drawable.art_home_car_05_dark
             EcarxVehicleModel.UNKNOWN -> if (light) R.drawable.art_home_car_light else R.drawable.art_home_car_dark
         }
-        val image = context.getDrawable(car)!!
-        val lighting = context.getDrawable(if (light) R.drawable.art_home_car_lighting_light else R.drawable.art_home_car_lighting_dark)!!
+        val image = AppCompatResources.getDrawable(context, car)!!
+        val lighting = AppCompatResources.getDrawable(context, if (light) R.drawable.art_home_car_lighting_light else R.drawable.art_home_car_lighting_dark)!!
         return object : LayerDrawable(arrayOf(lighting, image)) {
             override fun getMinimumWidth() = 0
             override fun getMinimumHeight() = 0

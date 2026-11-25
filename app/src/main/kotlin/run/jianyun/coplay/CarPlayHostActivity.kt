@@ -194,8 +194,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         wirelessHotspotMode = AirPlayPersistence.loadWirelessHotspotMode(this)
         if (AirPlayPersistence.loadWirelessEnabled(this)) timeline(CarPlayStartupTimeline.Stage.HOST_CREATE)
         fun registerSystemReceiver(receiver: BroadcastReceiver, filter: IntentFilter) {
-            if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, RECEIVER_NOT_EXPORTED)
-            else registerReceiver(receiver, filter)
+            ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         }
         registerSystemReceiver(bluetoothOnReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
         NavigationWidgetUpdater.attach(applicationContext)

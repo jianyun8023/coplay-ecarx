@@ -7,7 +7,7 @@ import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.Switch
+import androidx.appcompat.widget.SwitchCompat
 import android.widget.TextView
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -38,7 +38,7 @@ class MusicPauseSettingsScreenshotTest {
                 .single { it.text == activity.getString(R.string.settings_music_pause_door) }
             assertTrue(visible(title))
             for ((trigger, name) in TITLES) {
-                val switch = views(page).filterIsInstance<Switch>()
+                val switch = views(page).filterIsInstance<SwitchCompat>()
                     .single { it.contentDescription == activity.getString(name) }
                 assertFalse("$trigger off by default", switch.isChecked)
                 switch.performClick()

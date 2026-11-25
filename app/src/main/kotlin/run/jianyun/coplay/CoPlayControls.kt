@@ -2,13 +2,13 @@
 package run.jianyun.coplay
 
 import android.annotation.SuppressLint
-import android.os.Build
 import android.graphics.Canvas
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.content.res.ColorStateList
 import android.util.TypedValue
+import androidx.appcompat.content.res.AppCompatResources
 import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
@@ -32,6 +32,8 @@ internal class SettingButton(
     private var automotivePalette: CoPlayPalette? = null
     private var titleLayout: StaticLayout? = null
     private var valueLayout: StaticLayout? = null
+    private val titleTextPaint = TextPaint()
+    private val valueTextPaint = TextPaint()
     private var stacked = false
     val automotiveStyled: Boolean get() = automotivePalette != null
 
@@ -80,8 +82,12 @@ internal class SettingButton(
         val value = text.subSequence(split + VALUE_SEPARATOR.length, text.length)
         val gap = Tokens.dp(context, Tokens.AUTOMOTIVE_GAP_DP)
         val width = (measuredWidth - paddingStart - paddingEnd).coerceAtLeast(1)
-        val titlePaint = TextPaint(paint).apply { color = currentTextColor }
-        val valuePaint = TextPaint(paint).apply {
+        val titlePaint = titleTextPaint.apply {
+            set(paint)
+            color = currentTextColor
+        }
+        val valuePaint = valueTextPaint.apply {
+            set(paint)
             textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, AutomotiveText.CURRENT_VALUE.sp, resources.displayMetrics)
             color = palette.automotiveSecondaryText
         }
@@ -102,7 +108,7 @@ internal class SettingButton(
             .setAlignment(if (alignRight) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL)
             .setIncludePad(true)
             .setLineSpacing(lineSpacingExtra, 1f)
-            .apply { if (Build.VERSION.SDK_INT >= 28) setUseLineSpacingFromFallbacks(true) }
+            .apply { setUseLineSpacingFromFallbacks(true) }
             .build()
 
     private fun choiceHeight(): Int {
@@ -164,7 +170,7 @@ internal class SettingButton(
             android.text.style.ForegroundColorSpan(muted), divider, formatted.length,
             android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
         )
-        val arrow = context.getDrawable(R.drawable.ic_dp_chevron)?.mutate()?.apply { setTint(accent) }
+        val arrow = AppCompatResources.getDrawable(context, R.drawable.ic_dp_chevron)?.mutate()?.apply { setTint(accent) }
         gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
         setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, arrow, null)
         super.setText(formatted, type)

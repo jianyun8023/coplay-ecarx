@@ -7,7 +7,6 @@ import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
-import android.os.Build
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
@@ -17,6 +16,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.isVisible
 import run.jianyun.coplay.CarPlayMediaSession
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.ui.components.CoPlayArtwork
@@ -59,7 +59,7 @@ internal class MediaCard @JvmOverloads constructor(
         HomeKit.label(context, context.getString(R.string.home_music_title), CoPlayTokens.Type.cardTitle, palette.primaryText, medium = true).apply {
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             id = R.id.musicHeaderTitle
-            if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+            isAccessibilityHeading = true
         }
 
     private val statusBadge: LinearLayout =
@@ -273,7 +273,7 @@ internal class MediaCard @JvmOverloads constructor(
     }
 
     fun refreshProgress(media: CarPlayMediaSession.NowPlayingUiSnapshot) {
-        val hasTrack = elapsedView.visibility == View.VISIBLE
+        val hasTrack = elapsedView.isVisible
         val connected = currentlyConnected
         val durationMs = media.durationMillis?.takeIf { connected && it > 0L }
         val elapsedMs = if (connected && hasTrack) media.currentElapsedMillis() else null

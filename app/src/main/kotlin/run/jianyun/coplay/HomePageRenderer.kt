@@ -10,6 +10,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.children
+import androidx.core.view.isVisible
 import run.jianyun.coplay.network.CarHotspotSettings
 import run.jianyun.coplay.network.CarHotspotStatus
 import run.jianyun.coplay.network.CarHotspotTethering
@@ -247,6 +248,6 @@ internal fun CoPlayActivity.renderHomeTransport() {
 
 internal fun CoPlayActivity.syncHomeBannersVisibility() {
     homeState.homeBannersContainer?.apply {
-        visibility = if (children.any { it.visibility == View.VISIBLE }) View.VISIBLE else View.GONE
+        visibility = if (children.any { it.isVisible }) View.VISIBLE else View.GONE
     }
 }

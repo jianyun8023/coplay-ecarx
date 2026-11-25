@@ -1,5 +1,6 @@
 package run.jianyun.coplay.ui.overlay
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.RippleDrawable
@@ -29,6 +30,7 @@ import run.jianyun.coplay.ui.home.wrapHomeMaterialContext
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import kotlin.math.roundToInt
 
+@SuppressLint("ViewConstructor")
 internal class QuickControlSheet(
     context: Context,
     palette: CoPlayPalette,

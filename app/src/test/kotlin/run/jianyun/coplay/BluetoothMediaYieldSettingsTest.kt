@@ -6,7 +6,7 @@ import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.Switch
+import androidx.appcompat.widget.SwitchCompat
 import android.widget.TextView
 import run.jianyun.coplay.bluetooth.CarBluetoothProfileGuard
 import java.io.File
@@ -47,7 +47,7 @@ class BluetoothMediaYieldSettingsTest {
         activity.allSettingsSections(this)
     }
 
-    private fun mediaSwitch(root: View): Switch = views(root).filterIsInstance<Switch>().single {
+    private fun mediaSwitch(root: View): SwitchCompat = views(root).filterIsInstance<SwitchCompat>().single {
         it.contentDescription == activity.getString(R.string.settings_bluetooth_media_yield)
     }
 
@@ -69,7 +69,7 @@ class BluetoothMediaYieldSettingsTest {
         assertFalse(control.isEnabled)
         (control.parent as View).performClick()
         assertTrue(CarBluetoothProfileGuard.mediaOnlyEnabled(activity))
-        val bluetoothAudio = views(root).filterIsInstance<Switch>().single {
+        val bluetoothAudio = views(root).filterIsInstance<SwitchCompat>().single {
             it.contentDescription == activity.getString(R.string.settings_car_bluetooth_audio)
         }
         bluetoothAudio.toggle()

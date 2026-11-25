@@ -16,6 +16,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
+import androidx.core.content.edit
 import run.jianyun.coplay.ConnectionDiagnostics.Event as ConnectionTraceEvent
 import run.jianyun.coplay.ConnectionDiagnostics.Source as ConnectionTraceSource
 import run.jianyun.coplay.app.AppServices
@@ -162,7 +163,7 @@ internal fun CoPlayActivity.connectPreparedWithSource(wireless: Boolean, source:
     if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
         val prefs = getSharedPreferences(PreferenceFiles.SETTINGS, Context.MODE_PRIVATE)
         if (!prefs.getBoolean("notification_asked", false)) {
-            prefs.edit().putBoolean("notification_asked", true).apply()
+            prefs.edit { putBoolean("notification_asked", true) }
             sessionState.notificationTransport = wireless
             record(ConnectionTraceEvent.NOTIFICATION_PERMISSION)
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)

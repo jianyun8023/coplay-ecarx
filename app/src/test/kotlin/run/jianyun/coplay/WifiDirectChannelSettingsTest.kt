@@ -116,8 +116,8 @@ class WifiDirectChannelSettingsTest {
         assertNull(findSwitch(controls(), activity.getString(R.string.settings_wifi_direct_scan_pause)))
     }
 
-    private fun findSwitch(view: View, title: String): android.widget.Switch? {
-        if (view is android.widget.Switch && view.contentDescription == title) return view
+    private fun findSwitch(view: View, title: String): androidx.appcompat.widget.SwitchCompat? {
+        if (view is androidx.appcompat.widget.SwitchCompat && view.contentDescription == title) return view
         if (view is ViewGroup) for (index in 0 until view.childCount) {
             findSwitch(view.getChildAt(index), title)?.let { return it }
         }

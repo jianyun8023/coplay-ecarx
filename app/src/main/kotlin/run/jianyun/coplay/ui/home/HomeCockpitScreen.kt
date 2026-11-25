@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
 package run.jianyun.coplay.ui.home
 
+import android.annotation.SuppressLint
 import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import android.content.Context
@@ -11,6 +12,7 @@ import android.widget.ScrollView
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.R
 
+@SuppressLint("ViewConstructor")
 internal class HomeCockpitScreen(
     context: Context,
     palette: CoPlayPalette,

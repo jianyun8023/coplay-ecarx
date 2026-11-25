@@ -10,6 +10,7 @@ import android.text.StaticLayout
 import android.view.Gravity
 import android.widget.EditText
 import android.widget.TextView
+import androidx.core.graphics.withTranslation
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -36,18 +37,17 @@ internal inline fun TextView.drawAlignedContent(
         draw()
         return
     }
-    val checkpoint = canvas.save()
-    canvas.translate(0f, shift)
     val icons = if (compensateIcons) compoundDrawablesRelative else null
     val start = icons?.get(0)
     val end = icons?.get(2)
     val undo = -shift.roundToInt()
-    start?.bounds?.offset(0, undo)
-    if (end !== start) end?.bounds?.offset(0, undo)
-    draw()
-    start?.bounds?.offset(0, -undo)
-    if (end !== start) end?.bounds?.offset(0, -undo)
-    canvas.restoreToCount(checkpoint)
+    canvas.withTranslation(0f, shift) {
+        start?.bounds?.offset(0, undo)
+        if (end !== start) end?.bounds?.offset(0, undo)
+        draw()
+        start?.bounds?.offset(0, -undo)
+        if (end !== start) end?.bounds?.offset(0, -undo)
+    }
 }
 
 @SuppressLint("AppCompatCustomView")

@@ -1,6 +1,8 @@
 package run.jianyun.coplay.ui.settings
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -13,6 +15,7 @@ import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 
+@SuppressLint("ViewConstructor")
 internal class SettingsShell(
     context: Context,
     palette: CoPlayPalette,
@@ -98,10 +101,13 @@ internal class SettingsShell(
     }
 }
 
-internal class MaxWidthSettingsContainer(
+internal class MaxWidthSettingsContainer @JvmOverloads constructor(
     context: Context,
-    private val maxWidthDp: Int = CoPlayUiTokens.SETTINGS_MAX_CONTENT_WIDTH_DP,
-) : LinearLayout(context) {
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0,
+) : LinearLayout(context, attrs, defStyleAttr) {
+    private val maxWidthDp: Int = CoPlayUiTokens.SETTINGS_MAX_CONTENT_WIDTH_DP
+
     init {
         orientation = VERTICAL
     }

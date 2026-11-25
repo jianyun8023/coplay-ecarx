@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
 package run.jianyun.coplay.ui.home
 
+import android.annotation.SuppressLint
 import run.jianyun.coplay.ui.components.CoPlayArtwork
 import android.content.Context
 import android.content.res.ColorStateList
@@ -18,6 +19,7 @@ import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import run.jianyun.coplay.ui.components.CoPlayUiTokens
 
+@SuppressLint("ViewConstructor")
 internal class ConnectionCard(
     baseContext: Context,
     private val palette: CoPlayPalette,
