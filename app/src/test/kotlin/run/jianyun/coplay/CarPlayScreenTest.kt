@@ -23,6 +23,14 @@ class CarPlayScreenTest {
         assertEquals(ActivityInfo.LAUNCH_SINGLE_TASK, activity.launchMode)
         assertTrue(activity.exported)
         assertTrue(activity.metaData.getInt(UsbManager.ACTION_USB_DEVICE_ATTACHED) != 0)
+        val theme = app.resources.newTheme().apply { applyStyle(activity.theme, true) }
+        val attributes = theme.obtainStyledAttributes(intArrayOf(android.R.attr.windowIsTranslucent, android.R.attr.windowDisablePreview))
+        try {
+            assertTrue(attributes.getBoolean(0, false))
+            assertTrue(attributes.getBoolean(1, false))
+        } finally {
+            attributes.recycle()
+        }
     }
 
     @Test fun destroyingAnOlderHostKeepsTheCurrentHost() {

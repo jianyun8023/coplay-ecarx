@@ -51,6 +51,13 @@ open class CarPlayHostActivity : ComponentActivity() {
     private val preparationExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "coplay-host-prepare") }
     internal var sessionFactory = CarPlayHostSessionFactory()
     private var preparingRequest: HostStartupRequest? = null
+    internal var waitingForFirstFrame = false
+        private set
+    internal val pendingConnectionStage: CharSequence?
+        get() = stageStatusView?.text.takeIf { waitingForFirstFrame }
+    internal val canRetryPendingConnection: Boolean
+        get() = waitingForFirstFrame &&
+            (startupRetryButton?.visibility == View.VISIBLE || wifiRecoveryButton?.visibility == View.VISIBLE)
     private val teardownExecutor = Executors.newSingleThreadExecutor()
     private val airPlayCommandExecutor = Executors.newSingleThreadExecutor()
 
@@ -189,6 +196,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLocale.wrap(newBase))
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        updateProjectionWindow(intent?.getBooleanExtra(CarPlayScreen.WAIT_FOR_FIRST_FRAME, false) == true)
         Thread({ NavigationOutputs.onAppOpened(applicationContext) }, "coplay-navigation-open").start()
         CarPlayScreen.opened(this)
         wirelessHotspotMode = AirPlayPersistence.loadWirelessHotspotMode(this)
@@ -648,6 +656,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             runOnUiThread { onScreenStreamStateChanged(generation, type, active) }
         }
         output.current?.let(::attachSurface)
+        if (waitingForFirstFrame && activeAirPlaySession != null && (saved.sink.liveVideoCounters()?.rendered ?: 0) > 0)
+            updateProjectionWindow(false)
         setConnectionStage(if (current.hasActiveAirPlayAttachment()) R.string.carplay_service_already_running else R.string.carplay_session_already_running)
         updateOverlays()
         return true
@@ -1149,6 +1159,9 @@ open class CarPlayHostActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.hasExtra(CarPlayScreen.WAIT_FOR_FIRST_FRAME))
+            updateProjectionWindow(intent.getBooleanExtra(CarPlayScreen.WAIT_FOR_FIRST_FRAME, false) &&
+                (activeAirPlaySession == null || (sink?.liveVideoCounters()?.rendered ?: 0) == 0L))
         if (intent.action != UsbManager.ACTION_USB_DEVICE_ATTACHED || !apple(intent)) return
         mainHandler.removeCallbacks(usbWirelessFallback)
         if (!shouldTakeOverUsb()) return
@@ -1294,6 +1307,10 @@ open class CarPlayHostActivity : ComponentActivity() {
             }
             override fun onVideoFrameRendered(session: AirPlaySession) = runOnUiThread {
                 if (generation != restartGeneration || activeAirPlaySession !== session || shuttingDown.get()) return@runOnUiThread
+                if (waitingForFirstFrame && CarPlayBackgroundSession.isOwner(this@CarPlayHostActivity)) {
+                    connectionPanel?.visibility = View.GONE
+                    updateProjectionWindow(false)
+                }
                 if (startupRetryBudget.firstFrame(session, SystemClock.elapsedRealtime())) {
                     appendLog("First CarPlay video frame rendered")
                     if (useWirelessTransport) timeline(CarPlayStartupTimeline.Stage.UI_FIRST_FRAME_CALLBACK)
@@ -1753,6 +1770,23 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var temporaryBars = false
     private val restoreBars = Runnable { cancelTemporaryBars() }
     private val menuCheck = Runnable { checkMenu() }
+
+    private fun updateProjectionWindow(waitForFrame: Boolean) {
+        waitingForFirstFrame = waitForFrame
+        window.attributes = window.attributes.apply {
+            alpha = if (waitForFrame) 0f else 1f
+            val passthrough = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            flags = if (waitForFrame) flags or passthrough else flags and passthrough.inv()
+        }
+    }
+
+    internal fun retryPendingConnection() {
+        if (!waitingForFirstFrame) return
+        when {
+            wifiRecoveryButton?.visibility == View.VISIBLE -> wifiRecoveryButton?.performClick()
+            startupRetryButton?.visibility == View.VISIBLE -> startupRetryButton?.performClick()
+        }
+    }
 
     private val safeArea = CarPlaySafeAreaEditor(this, { CoPlayPalette.of(appNight) },
         { activeDisplaySize }, {}, { visible -> settingsMenu?.visibility = if (visible) View.VISIBLE else View.GONE },

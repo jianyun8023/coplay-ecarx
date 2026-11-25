@@ -149,6 +149,10 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     }
     private val statusPoll: Runnable = object : Runnable {
         override fun run() {
+            if (!appearanceState.resumed && CarPlayScreen.current()?.waitingForFirstFrame != true) {
+                stopHomeUpdates()
+                return
+            }
             refreshStatus()
             val screen = coordinator.screen
             if ((screen == Screen.Home || screen == Screen.Connection || screen == Screen.Setup) && CarHotspotSettings.enabled(this@CoPlayActivity)) {
@@ -393,6 +397,9 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
 
     override fun onResume() {
         super.onResume()
+        homeHostStarted = true
+        homeVehicle.setHostStarted(true)
+        syncHomeSessionSubscription()
         val mode = AirPlayPersistence.loadWirelessHotspotMode(this)
         CarPlayStartupTimeline.record(this, CarPlayStartupTimeline.Stage.LAUNCHER_RESUME, mode)
         WheelKeyService.restoreIfNeeded(this)
@@ -490,11 +497,15 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     override fun onPause() {
         stopAppearanceUpdates()
         cancelKeyLearning()
-        handler.removeCallbacks(statusPoll)
+        if (!projectionRequested && CarPlayScreen.current()?.waitingForFirstFrame != true) {
+            handler.removeCallbacks(statusPoll)
+            stopHomeUpdates()
+        }
         super.onPause()
     }
 
     override fun onStop() {
+        handler.removeCallbacks(statusPoll)
         stopHomeUpdates()
         cancelUsbPermissionSetup()
         clusterSafeAreaDialog?.dismiss()

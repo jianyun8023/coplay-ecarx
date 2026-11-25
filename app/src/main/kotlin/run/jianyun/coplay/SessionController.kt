@@ -190,10 +190,14 @@ internal fun CoPlayActivity.openProjection() {
         return
     }
     val wasStarting = page == "carplay-starting"
-    if (wasStarting) page = "home"
+    if (wasStarting) {
+        page = "home"
+        render()
+    }
     projectionRequested = true
-    if (OwnScreenStart.start(this, CarPlayScreen.intent(this).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))) {
+    if (OwnScreenStart.start(this, CarPlayScreen.intent(this, waitForFirstFrame = true).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))) {
         connectionMachine.waiting()
+        refreshStatus()
     } else {
         projectionRequested = false
         if (wasStarting) render()
@@ -316,12 +320,19 @@ internal fun CoPlayActivity.resetWirelessGroup() {
 
 internal fun CoPlayActivity.refreshStatus() {
     val running = CarPlayBackgroundSession.hasSession()
-    val active = CarPlayBackgroundSession.active
+    val pendingHost = CarPlayScreen.current()?.takeIf { it.waitingForFirstFrame }
+    val active = CarPlayBackgroundSession.active && pendingHost == null
     val phase = connectionMachine.phase
     val preparing = phase == ConnectionPhase.Preparing
     val connecting = running || phase == ConnectionPhase.Waiting
 
     renderHomeTransport()
+    pendingHost?.pendingConnectionStage?.let { stage ->
+        homeState.homeConnectionHint?.apply {
+            setTextIfChanged(stage.toString())
+            visibility = View.VISIBLE
+        }
+    }
     homeState.homeConnectedHint?.visibility = if (active) View.VISIBLE else View.GONE
     val phone = CoPlayPreferences.phoneAddress(this)?.let { CoPlayPreferences.phoneName(this) }
     val deviceName = phone ?: getString(R.string.home_device_unselected)
@@ -378,14 +389,21 @@ internal fun CoPlayActivity.refreshStatus() {
     }
     syncHomeBannersVisibility()
     if (sessionState.lastRunning != running) {
-        sessionState.connectButton?.setText(if (running) R.string.open_carplay else R.string.connect_phone)
         sessionState.disconnectButton?.apply {
             visibility = if (running) View.VISIBLE else View.GONE
             isEnabled = true
         }
         sessionState.lastRunning = running
     }
-    sessionState.connectButton?.isEnabled = setupError == null
+    sessionState.connectButton?.apply {
+        setTextIfChanged(getString(when {
+            pendingHost?.canRetryPendingConnection == true -> R.string.retry_carplay_connection
+            pendingHost != null -> R.string.getting_carplay_ready
+            running -> R.string.open_carplay
+            else -> R.string.connect_phone
+        }))
+        isEnabled = setupError == null && (pendingHost == null || pendingHost.canRetryPendingConnection)
+    }
     homeState.refreshLiveCards(AppServices.carPlaySession)
     homeVehicle.refresh()
     refreshReconnectBar()

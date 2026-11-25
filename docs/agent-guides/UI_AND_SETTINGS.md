@@ -6,6 +6,7 @@ These rules apply with [AGENTS.md](../../AGENTS.md). For recovery and reconnect 
 
 - `CoPlayActivity` coordinates the settings screen, Android permissions, update and backup flows. `HomeCockpitScreen` lays out the Home page (see below). `CoPlayTheme` + `CoPlayTokens` own appearance and style.
 - `CarPlayHostActivity` owns the foreground session and window lifecycle. `QuickControlSheet` renders four shortcuts and a separate disconnect button from host callbacks. `CarPlayBackgroundSession` hands a running session between hosts.
+- Home projection requests keep the host window transparent and pass input through until the current session's main-video first-frame callback. Keep the video views attached and visible while decoding. Home reads pending progress and invokes the host's existing retry/reset actions; it keeps polling while visible beneath the waiting host and stops live updates after the reveal. Already-rendered sessions can reopen without another first-frame callback. See [the window decision](../decisions/app.zh-CN.md#从首页连接时首帧后才显示投屏窗口).
 - `EcarxClusterSession` owns the retained cluster window and one-second update tick. `EcarxClusterPresentation` hosts the texture and `ClusterGuidanceStripView`. `ClusterGuidanceStrip` renders the `CarPlayGlance` snapshot and uses `GlanceText` for distance and duration. Keep route state in its existing owner.
 - `CoPlayUpdates` owns update checks, downloads, verification and installation for the Activity lifetime. `CoPlayDiagnosticReport` builds the report with the application context.
 

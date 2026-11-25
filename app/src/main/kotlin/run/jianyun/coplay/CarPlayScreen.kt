@@ -5,9 +5,11 @@ import android.content.Intent
 import java.lang.ref.WeakReference
 
 internal object CarPlayScreen {
+    const val WAIT_FOR_FIRST_FRAME = "wait_for_first_frame"
     @Volatile private var open: WeakReference<CarPlayHostActivity>? = null
 
-    fun intent(context: Context): Intent = Intent(context, CarPlayHostActivity::class.java)
+    fun intent(context: Context, waitForFirstFrame: Boolean = false): Intent =
+        Intent(context, CarPlayHostActivity::class.java).putExtra(WAIT_FOR_FIRST_FRAME, waitForFirstFrame)
 
     fun current(): CarPlayHostActivity? = open?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
 

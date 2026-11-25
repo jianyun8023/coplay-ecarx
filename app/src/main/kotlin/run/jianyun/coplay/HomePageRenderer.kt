@@ -202,7 +202,14 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
     hero.homeDeviceCell.setOnClickListener { choosePhone() }
     hero.homeLinkCell.setOnClickListener { openSettingsCategory(SettingsCategory.CONNECTION) }
     sessionState.connectButton = hero.homePrimaryButton.apply {
-        setOnClickListener { if (CarPlayBackgroundSession.hasSession()) openProjection() else connect(true) }
+        setOnClickListener {
+            val pendingHost = CarPlayScreen.current()?.takeIf { it.waitingForFirstFrame }
+            when {
+                pendingHost != null -> pendingHost.retryPendingConnection()
+                CarPlayBackgroundSession.hasSession() -> openProjection()
+                else -> connect(true)
+            }
+        }
     }
     hero.homeUsbButton.setOnClickListener { connect(false) }
     sessionState.disconnectButton = hero.homeDisconnectButton.apply {

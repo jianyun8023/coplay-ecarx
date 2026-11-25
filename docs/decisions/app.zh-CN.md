@@ -56,6 +56,12 @@
 
 ## 二、启动与连接时序
 
+### 从首页连接时首帧后才显示投屏窗口
+- 决策：首页启动宿主时传入等待首帧标记。宿主使用透明主题并关闭启动预览；等待期间只把整个窗口设为透明、透传输入，保留视频视图和 Surface 的创建与解码。当前会话的主屏首帧回调通过原有代次、会话与 owner 检查后显示窗口；已渲染的会话重新打开时无需再等一次只报一次的回调。
+- 原因：直接隐藏视图或延迟创建宿主会阻止视频输出准备，无法得到用于显示窗口的首帧。连接进度与原有重试、Wi-Fi 重置动作由首页承接，恢复策略仍由既有 owner 决定。透明宿主可能让底层首页保持 started，首页在窗口显现后主动停止轮询和实时卡片订阅。
+- 适用：`CarPlayHostActivity.kt`、`CarPlayScreen.kt`、`SessionController.kt`、`CoPlayActivity.kt`、`HomePageRenderer.kt`、`themes.xml`。
+- 关联：[界面与设置指南](../agent-guides/UI_AND_SETTINGS.md)、[用户连接流程](../USER-GUIDE.zh-CN.md#连接)。Android 9 车机的透明合成与首帧观感仍需实机验收。
+
 ### 冷启动满足条件时直接进 CarPlay，不经 Home
 - 决策：`BOOT_COMPLETED` 时只在“已完整配置的无线自动连接”条件下直接打开 CarPlay 屏；任何需要询问驾驶员的情况回退到 Home。
 - 原因：冷启动走 Home、它的热点检查与投影请求，CarPlay 屏创建前就要花掉 5.5 s（v129 车测 2026-11-07）。快路径只取无需询问的部分，其余保持原样。

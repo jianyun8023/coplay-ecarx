@@ -9,6 +9,13 @@
         <item name="android:windowSplashScreenBackground" tools:targetApi="31">#081321</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+    <style name="Theme.CoPlay.CarPlay">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
     <style name="Theme.CoPlay.Light">
         <item name="android:colorAccent">#0068C9</item>
         <item name="android:windowLightStatusBar">true</item>
