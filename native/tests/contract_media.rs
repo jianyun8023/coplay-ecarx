@@ -1,5 +1,1052 @@
 mod media {
+    struct TestClock;
+    impl carplay_media::media::stats::Clock for TestClock {
+        fn now_ns(&self) -> i64 {
+            100
+        }
+        fn thread_cpu_ns(&self) -> i64 {
+            -1
+        }
+    }
+
+    fn packet_from(
+        pool: &std::sync::Arc<carplay_media::media::packet::Pool>,
+        bytes: &[u8],
+    ) -> Box<carplay_media::media::packet::Packet> {
+        let mut writer = pool.writer(bytes.len());
+        unsafe {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), writer.as_mut_ptr(), bytes.len());
+            writer.finish(bytes.len())
+        }
+    }
+
+    mod video {
+        mod receiver {
+            use crate::media::{packet_from, TestClock};
+            use carplay_media::media::packet::{self, Pool};
+            use carplay_media::media::stats::{ReceiveStats, SESSION_REPORT_INTERVAL_NS};
+            use carplay_media::media::video::receiver::{
+                body_size, Event, FrameProperties, ReceiveError, Receiver, HEADER_LEN,
+            };
+            use carplay_media::protocols::crypto::{counter_nonce, StreamKey};
+
+            #[test]
+            fn configuration_borrows_and_authenticated_frames_transfer_one_reference() {
+                let key = StreamKey::new(&[7; 32]).unwrap();
+                let mut receiver = Receiver::new(StreamKey::new(&[7; 32]).unwrap());
+                let pool = Pool::new();
+                let mut stats =
+                    ReceiveStats::new("video".into(), SESSION_REPORT_INTERVAL_NS, TestClock);
+                let mut events = Vec::new();
+                for (opcode, counter, corrupt) in [
+                    (1, 0, false),
+                    (0, 0, false),
+                    (1, 1, false),
+                    (0, 1, true),
+                    (0, 1, false),
+                ] {
+                    let plain = if opcode == 1 {
+                        vec![1, 2]
+                    } else {
+                        vec![0, 0, 0, 2, 0x65, 1]
+                    };
+                    let mut header = [0; HEADER_LEN];
+                    header[4] = opcode;
+                    header[..4].copy_from_slice(
+                        &((plain.len() + if opcode == 0 { 16 } else { 0 }) as u32).to_le_bytes(),
+                    );
+                    let mut wire = if opcode == 1 {
+                        plain
+                    } else {
+                        key.seal(counter_nonce(counter), &header, &plain).unwrap()
+                    };
+                    if corrupt {
+                        wire[0] ^= 1;
+                    }
+                    assert_eq!(body_size(&header), Some(wire.len()));
+                    let packet = packet_from(&pool, &wire);
+                    let address = packet.bytes().as_ptr();
+                    let result =
+                        receiver.process(&header, packet, &mut stats, |event| match event {
+                            Event::Receiving => events.push("receiving"),
+                            Event::Log { .. } => events.push("log"),
+                            Event::Configuration(bytes) => {
+                                assert_eq!(bytes.as_ptr(), address);
+                                assert_eq!(bytes, [1, 2]);
+                                assert_eq!(pool.outstanding(), 1);
+                                events.push("config");
+                            }
+                            Event::Frame {
+                                handle,
+                                size,
+                                properties,
+                                ..
+                            } => {
+                                assert_eq!(size, 6);
+                                assert_eq!(
+                                    properties,
+                                    FrameProperties {
+                                        annex_b: true,
+                                        avc_random_access: true,
+                                        hevc_random_access: false
+                                    }
+                                );
+                                unsafe {
+                                    assert_eq!(packet::bytes(handle).as_ptr(), address);
+                                    assert_eq!(packet::bytes(handle), [0, 0, 0, 1, 0x65, 1]);
+                                    packet::release(handle);
+                                }
+                                events.push("frame");
+                            }
+                        });
+                    assert_eq!(
+                        result,
+                        if corrupt {
+                            Err(ReceiveError::Authentication)
+                        } else {
+                            Ok(())
+                        }
+                    );
+                    assert_eq!(pool.outstanding(), 0);
+                }
+                assert_eq!(
+                    events,
+                    ["config", "receiving", "log", "frame", "config", "frame"]
+                );
+                let mut oversized = [0; HEADER_LEN];
+                oversized[..4].copy_from_slice(&(8 * 1024 * 1024u32 + 1).to_le_bytes());
+                assert!(body_size(&oversized).is_none());
+            }
+        }
+
+        mod codec_actions {
+            use crate::media::packet_from;
+            use carplay_media::media::packet::{self, PacketHandle, Pool};
+            use carplay_media::media::video::codec_actions::{
+                execute, Action, CodecIo, FeedResult,
+            };
+            use carplay_media::media::video::vpipe::{Counters, EventKind, State};
+
+            struct Codec {
+                oversized: bool,
+                calls: Vec<&'static str>,
+            }
+            impl CodecIo for Codec {
+                fn feed(
+                    &mut self,
+                    _: usize,
+                    handle: PacketHandle,
+                    size: usize,
+                    _: i64,
+                ) -> Result<FeedResult, String> {
+                    assert_eq!(unsafe { packet::bytes(handle) }.len(), size);
+                    self.calls.push("feed");
+                    if self.oversized {
+                        Ok(FeedResult::Oversized)
+                    } else {
+                        Err("queue failed".into())
+                    }
+                }
+                fn output(&mut self, _: usize, render: bool) -> Result<(), String> {
+                    assert!(render);
+                    self.calls.push("render");
+                    Ok(())
+                }
+                fn rendered(&mut self) {
+                    self.calls.push("observed");
+                }
+                fn release_packet(&mut self, handle: PacketHandle) {
+                    self.calls.push("release");
+                    unsafe {
+                        packet::release(handle);
+                    }
+                }
+            }
+
+            #[test]
+            fn actual_render_precedes_failure_and_all_transferred_packets_are_released() {
+                for oversized in [false, true] {
+                    let pool = Pool::new();
+                    let counters = Counters::default();
+                    let mut state = State::new(false, false);
+                    state.decoder_started(|| 100);
+                    state.sample_next_frame();
+                    let mut codec = Codec {
+                        oversized,
+                        calls: Vec::new(),
+                    };
+                    let actions = vec![
+                        Action::Render {
+                            index: 1,
+                            bytes: 42,
+                        },
+                        Action::Feed {
+                            index: 2,
+                            handle: packet_from(&pool, &[1, 2]).into_handle(),
+                            size: 2,
+                            presentation_us: 1,
+                        },
+                        Action::Feed {
+                            index: 3,
+                            handle: packet_from(&pool, &[3, 4]).into_handle(),
+                            size: 2,
+                            presentation_us: 2,
+                        },
+                        Action::Drop { index: 4 },
+                    ];
+                    let outcome = execute(&mut codec, actions);
+                    assert_eq!(
+                        codec.calls,
+                        ["render", "observed", "feed", "release", "release"]
+                    );
+                    assert_eq!(pool.outstanding(), 0);
+                    assert_eq!(counters.snapshot().rendered, 0); // Commit follows actual codec work.
+                    let mut events = Vec::new();
+                    state.commit(true, &counters, outcome, Some(765), || 1000, &mut events);
+                    assert!(matches!(events[0].kind, EventKind::FrameSample));
+                    let sample = events[0].sample.as_ref().unwrap();
+                    assert_eq!((sample.sampled_at, sample.decoder_epoch), (765, 1));
+                    assert!(matches!(events[1].kind, EventKind::FirstFrame));
+                    assert_eq!(counters.snapshot().rendered, 1);
+                    let stats = state.take_stats().0;
+                    assert_eq!(stats.rendered, 1);
+                    assert_eq!(stats.codec_errors, if oversized { 0 } else { 1 });
+                    assert_eq!(stats.recoveries, if oversized { 1 } else { 0 });
+                }
+            }
+        }
+
+        mod vpipe {
+            use crate::media::packet_from;
+            use carplay_media::media::packet::{self, PacketHandle, Pool};
+            use carplay_media::media::video::codec_actions::{
+                execute, Action, CodecIo, FeedResult,
+            };
+            use carplay_media::media::video::receiver::FrameProperties;
+            use carplay_media::media::video::vpipe::{Counters, ReleaseReason, Route, State};
+            use std::cell::Cell;
+            use std::sync::Arc;
+
+            #[test]
+            fn route_fallback_mirrors_and_disconnect_keep_reference_ownership() {
+                let pool = Pool::new();
+                let route = Route::new();
+                let target = Arc::new(Cell::new(0));
+                let handle = packet_from(&pool, &[1, 2]).into_handle();
+                assert!(!unsafe { route.deliver(handle, |_: &Cell<i32>, _| panic!("fallback")) });
+                route.set_targets(Some(vec![target.clone(), target.clone()]));
+                assert_eq!(Arc::strong_count(&target), 3);
+                assert!(unsafe {
+                    route.deliver(handle, |target, packet| {
+                        target.set(target.get() + 1);
+                        packet::release(packet);
+                    })
+                });
+                assert_eq!(target.get(), 2);
+                assert_eq!(pool.outstanding(), 0);
+                route.set_targets(Some(Vec::new()));
+                assert_eq!(Arc::strong_count(&target), 1);
+                assert!(unsafe {
+                    route.deliver(packet_from(&pool, &[1]).into_handle(), |_, _| {
+                        panic!("disconnected")
+                    })
+                });
+                assert_eq!(pool.outstanding(), 0);
+            }
+
+            #[test]
+            fn newer_configuration_survives_old_failure_and_batch_pts_stay_distinct() {
+                struct Codec(Vec<i64>);
+                impl CodecIo for Codec {
+                    fn feed(
+                        &mut self,
+                        _: usize,
+                        _: PacketHandle,
+                        _: usize,
+                        pts: i64,
+                    ) -> Result<FeedResult, String> {
+                        self.0.push(pts);
+                        Ok(FeedResult::Queued)
+                    }
+                    fn output(&mut self, _: usize, _: bool) -> Result<(), String> {
+                        panic!("input only")
+                    }
+                    fn release_packet(&mut self, handle: PacketHandle) {
+                        unsafe {
+                            packet::release(handle);
+                        }
+                    }
+                }
+                let pool = Pool::new();
+                let counters = Counters::default();
+                let mut state = State::new(false, false);
+                let mut events = Vec::new();
+                state.set_accepting(true, false, || 100);
+                state.hold(true, false, &mut events);
+                state.hold(true, false, &mut events);
+                unsafe {
+                    state.submit(
+                        false,
+                        &counters,
+                        packet_from(&pool, &[0, 0, 0, 1, 0x26, 1]).into_handle(),
+                        6,
+                        FrameProperties {
+                            annex_b: true,
+                            hevc_random_access: true,
+                            ..FrameProperties::default()
+                        },
+                        100,
+                        &mut events,
+                    );
+                }
+                state.start_failed();
+                assert!(!state.released(ReleaseReason::FailedConfiguration { held: 1 }));
+                assert_eq!(pool.outstanding(), 1);
+                assert!(!state.hold(false, false, &mut events));
+                state.select_codec(true);
+                state.decoder_started(|| 200);
+                assert!(state.hold(false, true, &mut events));
+                unsafe {
+                    state.submit(
+                        true,
+                        &counters,
+                        packet_from(&pool, &[0, 0, 0, 1, 0x26, 1]).into_handle(),
+                        6,
+                        FrameProperties {
+                            annex_b: true,
+                            hevc_random_access: true,
+                            ..FrameProperties::default()
+                        },
+                        200,
+                        &mut events,
+                    );
+                }
+                state.input_available(3);
+                state.input_available(4);
+                let plan = state.plan(true, &counters, 1000);
+                assert!(plan
+                    .actions
+                    .iter()
+                    .all(|action| matches!(action, Action::Feed { .. })));
+                let mut codec = Codec(Vec::new());
+                let result = execute(&mut codec, plan.actions);
+                assert_eq!(codec.0.len(), 2);
+                assert!(codec.0[1] > codec.0[0]);
+                state.commit(
+                    true,
+                    &counters,
+                    result,
+                    None,
+                    || panic!("no recovery"),
+                    &mut events,
+                );
+                assert_eq!(pool.outstanding(), 0);
+                state.destroy();
+                assert!(state.destroyed());
+                assert!(!unsafe {
+                    state.submit(
+                        false,
+                        &counters,
+                        packet_from(&pool, &[1]).into_handle(),
+                        1,
+                        FrameProperties::default(),
+                        300,
+                        &mut events,
+                    )
+                });
+                assert_eq!(pool.outstanding(), 0);
+            }
+        }
+
+        mod selection {
+            use carplay_media::media::video::selection::configuration::*;
+            use carplay_media::media::video::selection::{
+                probe, probe_due, retry_attempt, retry_commit, select_decoder, software_name,
+                DecoderCapabilities,
+            };
+
+            #[test]
+            fn round_skips_exhausted_hardware_and_commits_only_successful_attempts() {
+                let mut state = configuration_create(60, false);
+                configuration_begin(
+                    &mut state,
+                    60,
+                    RoundCapabilities {
+                        fallback_available: true,
+                        fallback_software: true,
+                    },
+                    28,
+                );
+                assert_eq!(
+                    round_next(&mut state),
+                    Some(Attempt {
+                        decoder: DecoderChoice::Primary,
+                        tuned: true,
+                        operating_rate: 60
+                    })
+                );
+                assert_eq!(round_result(&mut state, false), RoundResult::Failed);
+                assert!(!state.succeeded);
+                configure_event(&mut state, ConfigurationEvent::HardwareFailed(true));
+                assert_eq!(
+                    round_next(&mut state),
+                    Some(Attempt {
+                        decoder: DecoderChoice::Fallback,
+                        tuned: false,
+                        operating_rate: 0
+                    })
+                );
+                assert_eq!(
+                    round_result(&mut state, true),
+                    RoundResult::OperatingRateRemoved
+                );
+                assert!(round_next(&mut state).is_none());
+                configuration_begin(
+                    &mut state,
+                    0,
+                    RoundCapabilities {
+                        fallback_available: true,
+                        fallback_software: true,
+                    },
+                    28,
+                );
+                assert_eq!(
+                    round_next(&mut state).unwrap().decoder,
+                    DecoderChoice::Primary
+                );
+                assert_eq!(
+                    round_next(&mut state).unwrap().decoder,
+                    DecoderChoice::Primary
+                );
+                assert!(round_next(&mut state).is_none()); // API 28 software is only allowed after hardware failure.
+            }
+
+            #[test]
+            fn vendor_rejection_render_fact_and_probe_backoff_remain_independent() {
+                let mut state = configuration_create(60, false);
+                let name = name_capabilities(
+                    &"omx.qcom.video.decoder.avc"
+                        .encode_utf16()
+                        .collect::<Vec<_>>(),
+                );
+                assert_eq!(
+                    format_options(&state, true, true, 30, true, name),
+                    FormatOptions {
+                        low_latency: true,
+                        vendor_parameters: true
+                    }
+                );
+                configure_event(&mut state, ConfigurationEvent::VendorAccepted(true));
+                assert_eq!(
+                    configure_event(&mut state, ConfigurationEvent::RuntimeVendorRejected),
+                    ConfigurationEffect::VendorRejected
+                );
+                assert_eq!(
+                    configure_event(&mut state, ConfigurationEvent::RuntimeVendorRejected),
+                    ConfigurationEffect::None
+                );
+                assert!(!format_options(&state, true, true, 30, true, name).vendor_parameters);
+                assert_eq!(
+                    configure_event(&mut state, ConfigurationEvent::DisableOperatingRate),
+                    ConfigurationEffect::DisabledOperatingRate { previous: 60 }
+                );
+                configure_event(&mut state, ConfigurationEvent::ActiveRate(30));
+                assert_eq!(
+                    configure_event(
+                        &mut state,
+                        ConfigurationEvent::FailureBeforeFirstFrame { codec_failed: true }
+                    ),
+                    ConfigurationEffect::RetryWithoutOperatingRate
+                );
+                configure_event(&mut state, ConfigurationEvent::Rendered);
+                assert_eq!(
+                    configure_event(
+                        &mut state,
+                        ConfigurationEvent::FailureBeforeFirstFrame { codec_failed: true }
+                    ),
+                    ConfigurationEffect::None
+                );
+                for expected in [4000, 8000, 16000, 30000, 30000] {
+                    configure_event(&mut state, ConfigurationEvent::ProbeFailed);
+                    assert_eq!(state.probe_interval_ms, expected);
+                }
+                assert!(matches!(
+                    software_outcome(&mut state, true, false, false, true),
+                    SoftwareOutcome::ResetProbeInterval
+                ));
+                assert_eq!(state.probe_interval_ms, 2000);
+                assert!(matches!(
+                    software_outcome(&mut state, true, true, false, false),
+                    SoftwareOutcome::ProbeHardware
+                ));
+            }
+
+            #[test]
+            fn decoder_capabilities_alias_exception_and_retry_commit_are_public() {
+                let aliases = [
+                    DecoderCapabilities {
+                        software: false,
+                        alias: true,
+                    },
+                    DecoderCapabilities {
+                        software: true,
+                        alias: true,
+                    },
+                ];
+                assert_eq!(select_decoder(&aliases, true), -1);
+                assert_eq!(default_decoder(&aliases, true, true), 1);
+                assert!(software_name(
+                    &"c2.android.avc.decoder".encode_utf16().collect::<Vec<_>>()
+                ));
+                assert_eq!(probe(i64::MAX, 1, false).deadline_ns, i64::MIN + 999_999);
+                assert!(probe_due(5, 5));
+                let mut token = 0;
+                assert_eq!(retry_attempt(token, 3), 1);
+                assert_eq!(retry_attempt(token, 3), 1);
+                assert_eq!(retry_commit(&mut token), 0);
+                assert_eq!(retry_attempt(token, 3), 2);
+                assert_eq!(worker_wait(true, i64::MAX - 100, i64::MIN + 100), 5);
+                assert_eq!(operating_rate(110, false, 30), 30);
+                assert!(!prefers_software(28, true, true));
+            }
+        }
+
+        mod codec {
+            use carplay_media::media::video::codec::{
+                avc_parameter_sets, config, hevc_csd, Codec, ConfigurationLayout,
+            };
+
+            #[test]
+            fn configuration_layout_and_parameter_sets_preserve_protocol_prefixes() {
+                assert_eq!(
+                    config(b"1234hvcCdataavcC"),
+                    ConfigurationLayout {
+                        codec: Codec::Hevc,
+                        offset: 8
+                    }
+                );
+                assert_eq!(
+                    config(&[1, 100, 0, 31, 255, 225, 0, 1, 103]),
+                    ConfigurationLayout {
+                        codec: Codec::Avc,
+                        offset: 0
+                    }
+                );
+                assert_eq!(config(b"avcC").codec, Codec::Hevc);
+                assert_eq!(
+                    avc_parameter_sets(&[1, 0, 0, 0, 0, 1, 0, 2, 0x67, 1, 1, 0, 1, 0x68]),
+                    [vec![0x67, 1], vec![0x68]]
+                );
+                assert_eq!(
+                    avc_parameter_sets(&[1, 0, 0, 0, 0, 1, 0, 2, 0x67, 1]),
+                    [vec![], vec![]]
+                );
+                let mut h = vec![0; 23];
+                h[0] = 1;
+                h[22] = 1;
+                h.extend([32, 0, 2, 0, 2, 0x40, 1, 0, 0]);
+                assert_eq!(hevc_csd(&h), [0, 0, 0, 1, 0x40, 1, 0, 0, 0, 1]);
+                h.pop();
+                assert!(hevc_csd(&h).is_empty());
+            }
+        }
+
+        mod flow {
+            use carplay_media::media::video::codec::Codec;
+            use carplay_media::media::video::flow::{
+                input_step, InputAction, InputEvent, InputSnapshot, ReferenceChain, RememberResult,
+            };
+
+            #[test]
+            fn remembered_configuration_moves_original_bytes_and_reports_duplicates_once() {
+                let mut memory = carplay_media::media::video::vpipe::State::new(false, false);
+                assert!(memory.last_configuration().is_none());
+                let bytes = vec![1, 2, 3];
+                let address = bytes.as_ptr();
+                assert_eq!(
+                    memory.remember_configuration(Codec::Avc, bytes, false),
+                    RememberResult::Changed
+                );
+                assert_eq!(memory.last_configuration().unwrap().data.as_ptr(), address);
+                assert_eq!(
+                    memory.remember_configuration(Codec::Avc, vec![1, 2, 3], true),
+                    RememberResult::Duplicate
+                );
+                assert_eq!(
+                    memory.remember_configuration(Codec::Avc, vec![1, 2, 3], true),
+                    RememberResult::AlreadyReported
+                );
+                assert_eq!(memory.last_configuration().unwrap().data.as_ptr(), address);
+                assert_eq!(
+                    memory.remember_configuration(Codec::Hevc, vec![1, 2, 3], true),
+                    RememberResult::Changed
+                );
+                assert_eq!(memory.last_configuration().unwrap().codec, Codec::Hevc);
+            }
+
+            #[test]
+            fn input_policy_preserves_order_late_success_and_wrapping_timeout() {
+                let mut state = InputSnapshot {
+                    action: InputAction::CheckRunning,
+                    index: -1,
+                    start_ns: i64::MAX - 2,
+                    timeout_ns: 5,
+                };
+                assert_eq!(
+                    input_step(&mut state, InputEvent::Poll),
+                    InputAction::CheckRunning
+                );
+                assert_eq!(
+                    input_step(&mut state, InputEvent::Running(true)),
+                    InputAction::Drain
+                );
+                assert_eq!(
+                    input_step(&mut state, InputEvent::Drained),
+                    InputAction::Dequeue
+                );
+                assert_eq!(
+                    input_step(&mut state, InputEvent::Dequeued(-1)),
+                    InputAction::ReadClock
+                );
+                assert_eq!(
+                    input_step(&mut state, InputEvent::Clock(i64::MIN + 2)),
+                    InputAction::Done
+                );
+                assert_eq!(state.index, -1);
+                assert_eq!(
+                    input_step(&mut state, InputEvent::Dequeued(4)),
+                    InputAction::Done
+                );
+                assert_eq!(state.index, 4);
+                let mut chain = ReferenceChain::default();
+                assert!(!chain.accepts(false));
+                assert!(chain.accepts(true));
+                assert!(chain.needs_keyframe());
+                chain.queued();
+                assert!(chain.accepts(false));
+                chain.reset();
+                assert!(!chain.accepts(false));
+            }
+        }
+
+        mod pacing {
+            use carplay_media::media::video::pacing::{BacklogRecovery, BacklogSnapshot};
+
+            #[test]
+            fn snapshot_restores_episode_growth_and_preserves_startup_on_reset() {
+                let mut owner = BacklogRecovery::default();
+                assert!(!owner.observe(1_000_000_000, 700_000_000, 5, Some(850_000_000)));
+                let snapshot = owner.snapshot();
+                let mut restored = BacklogRecovery::from_snapshot(snapshot);
+                assert!(restored.observe(1_800_000_000, 1_500_000_000, 10, Some(1_700_000_000)));
+                assert_eq!(restored.snapshot(), BacklogSnapshot::default());
+                owner.decoder_started(i64::MAX);
+                let mut restored = BacklogRecovery::from_snapshot(owner.snapshot());
+                restored.reset();
+                assert_eq!(
+                    restored.snapshot().startup_ends_ns,
+                    Some(i64::MIN + 2_999_999_999)
+                );
+                restored.decoder_started(2_000_000_000);
+                assert!(!restored.observe(2_100_000_000, 0, 50, Some(2_000_000_000)));
+            }
+        }
+    }
+
+    mod health {
+        use carplay_media::media::health::{
+            step, AudioPrevious, AudioSample, HealthEvent, HealthSnapshot, Phase, VideoSample,
+        };
+
+        #[test]
+        fn cumulative_audio_track_reset_and_final_worker_preserve_report_budget() {
+            let mut state = HealthSnapshot::default();
+            let mut previous = AudioPrevious::default();
+            step(&mut state, &mut previous, HealthEvent::WorkerStarted, 100);
+            step(&mut state, &mut previous, HealthEvent::WorkerStarted, 100);
+            let sample = AudioSample {
+                audio_rx: 10,
+                underruns: 5,
+                decoder_drops: 4,
+                rebuffers: 1,
+                ..AudioSample::default()
+            };
+            assert!(step(&mut state, &mut previous, HealthEvent::Audio(sample), 200).is_some());
+            assert!(step(&mut state, &mut previous, HealthEvent::Audio(sample), 300).is_none());
+            step(&mut state, &mut previous, HealthEvent::TrackChanged, 0);
+            assert_eq!(
+                previous,
+                AudioPrevious {
+                    underruns: 0,
+                    decoder_drops: 4,
+                    rebuffers: 1
+                }
+            );
+            assert!(step(
+                &mut state,
+                &mut previous,
+                HealthEvent::Audio(AudioSample {
+                    underruns: 8,
+                    ended: true,
+                    ..sample
+                }),
+                400
+            )
+            .is_none());
+            assert_eq!(
+                (state.underruns, state.decoder_drops, state.audio_ended),
+                (13, 4, 1)
+            );
+            assert!(step(&mut state, &mut previous, HealthEvent::Close, 500)
+                .unwrap()
+                .contains("final=false"));
+            let line = step(
+                &mut state,
+                &mut previous,
+                HealthEvent::Video(VideoSample {
+                    rx: 2,
+                    rendered: 1,
+                    ended: true,
+                    ..VideoSample::default()
+                }),
+                501,
+            )
+            .unwrap();
+            assert!(line.contains("videoRx=2 videoRendered=1"));
+            assert_eq!(state.phase, Phase::Final);
+            let snapshot = state;
+            assert!(step(&mut state, &mut previous, HealthEvent::WorkerStarted, 600).is_none());
+            assert!(step(&mut state, &mut previous, HealthEvent::Summary, 600)
+                .unwrap()
+                .contains("final=true"));
+            assert_eq!(state, snapshot);
+        }
+    }
+
+    mod output_lease {
+        use carplay_media::media::output_lease::{acquire, release, OutputKind};
+
+        #[test]
+        fn shared_identity_is_idempotent_isolated_and_only_last_holder_can_stop() {
+            let epoch = 9001;
+            for kind in [
+                OutputKind::Audio,
+                OutputKind::Microphone,
+                OutputKind::Screen,
+            ] {
+                acquire(epoch, 1, kind, 100, "media".into());
+                acquire(epoch, 1, kind, 100, "media".into());
+                acquire(epoch, 2, kind, 100, "media".into());
+                assert!(release(epoch + 1, 1, kind, 100, "media".into()));
+                assert!(release(epoch, 1, kind, 100, "telephony".into()));
+                assert!(!release(epoch, 3, kind, 100, "media".into()));
+                assert!(!release(epoch, 1, kind, 100, "media".into()));
+                assert!(release(epoch, 2, kind, 100, "media".into()));
+                assert!(release(epoch, 2, kind, 100, "media".into()));
+            }
+        }
+    }
+
     mod audio {
+        mod receiver {
+            use crate::media::{packet_from, TestClock};
+            use carplay_media::media::audio::receiver::{Event, LogLevel, Receiver, WireStatus};
+            use carplay_media::media::audio::route::AudioRoute;
+            use carplay_media::media::packet::{self, Pool};
+            use carplay_media::media::stats::{ReceiveStats, SESSION_REPORT_INTERVAL_NS};
+            use carplay_media::protocols::crypto::StreamKey;
+
+            #[test]
+            fn authenticated_delivery_is_in_place_and_started_callback_can_retire_route() {
+                let key = StreamKey::new(&[7; 32]).unwrap();
+                let pool = Pool::new();
+                let mut header = [0u8; 12];
+                header[4..8].copy_from_slice(&123u32.to_be_bytes());
+                let mut wire = header.to_vec();
+                wire.extend(key.seal([0; 12], &header[4..], &[1, 2, 3]).unwrap());
+                wire.extend([0; 8]);
+                for retire in [false, true] {
+                    let route = AudioRoute::new(48_000, false);
+                    let mut receiver = Receiver::new(&key, 100, &route, true);
+                    let mut stats =
+                        ReceiveStats::new("audio".into(), SESSION_REPORT_INTERVAL_NS, TestClock);
+                    let packet = packet_from(&pool, &wire);
+                    let address = packet.bytes().as_ptr();
+                    let mut events = Vec::new();
+                    receiver.process(packet, &mut stats, |event| match event {
+                        Event::Log { level, .. } => {
+                            assert_eq!(level, LogLevel::Info);
+                            events.push("log");
+                        }
+                        Event::Wire {
+                            wire: captured,
+                            plain,
+                            sample,
+                            status,
+                        } => {
+                            assert_eq!(captured, wire);
+                            assert_eq!(status, WireStatus::Opened);
+                            assert_eq!(sample, 123);
+                            assert_eq!(plain.unwrap().as_ptr(), address);
+                            assert_eq!(&plain.unwrap()[12..], &[1, 2, 3]);
+                            events.push("wire");
+                        }
+                        Event::Started(sample) => {
+                            route.anchor(sample, 100);
+                            if retire {
+                                route.retire();
+                            }
+                            events.push("start");
+                        }
+                        Event::Packet(packet) => {
+                            assert_eq!(packet.size(), 15);
+                            let handle = packet.into_handle();
+                            unsafe {
+                                assert_eq!(packet::bytes(handle).as_ptr(), address);
+                                packet::release(handle);
+                            }
+                            events.push("packet");
+                        }
+                        _ => panic!("unexpected receiver event"),
+                    });
+                    assert_eq!(
+                        events,
+                        if retire {
+                            vec!["log", "wire", "start"]
+                        } else {
+                            vec!["log", "wire", "start", "packet"]
+                        }
+                    );
+                    assert_eq!(pool.outstanding(), 0);
+                }
+            }
+
+            #[test]
+            fn invalid_datagrams_report_named_status_and_release_without_delivery() {
+                let key = StreamKey::new(&[7; 32]).unwrap();
+                let pool = Pool::new();
+                let route = AudioRoute::new(48_000, false);
+                let mut receiver = Receiver::new(&key, 100, &route, true);
+                let mut stats =
+                    ReceiveStats::new("audio".into(), SESSION_REPORT_INTERVAL_NS, TestClock);
+                for (length, status) in [
+                    (4, WireStatus::Short),
+                    (36, WireStatus::AuthenticationFailed),
+                ] {
+                    let mut captured = false;
+                    receiver.process(packet_from(&pool, &vec![0; length]), &mut stats, |event| {
+                        match event {
+                            Event::Wire {
+                                status: actual,
+                                plain,
+                                ..
+                            } => {
+                                assert_eq!(actual, status);
+                                assert!(plain.is_none());
+                                captured = true;
+                            }
+                            Event::Log { level, .. } => assert_eq!(level, LogLevel::Warning),
+                            _ => panic!("must not deliver unauthenticated audio"),
+                        }
+                    });
+                    assert!(captured);
+                    assert_eq!(pool.outstanding(), 0);
+                }
+            }
+        }
+
+        mod scheduler {
+            use carplay_media::media::audio::scheduler::*;
+
+            #[test]
+            fn focus_requests_commit_grants_and_apply_channel_priority() {
+                let mut state = FocusSnapshot::default();
+                let plan = focus_step(
+                    &mut state,
+                    FocusEvent::Acquire,
+                    FocusChannel::Media,
+                    true,
+                    true,
+                );
+                assert!(plan.new_request);
+                assert_eq!(plan.gain_intent, FocusIntent::Gain);
+                assert!(!state.holds_media());
+                let denied = focus_step(
+                    &mut state,
+                    FocusEvent::RequestDenied,
+                    FocusChannel::Media,
+                    true,
+                    true,
+                );
+                assert_eq!(
+                    (denied.media_gain, denied.other_gain),
+                    (MediaGain::Mute, MediaGain::Mute)
+                );
+                focus_step(&mut state, FocusEvent::Gain, FocusChannel::None, true, true);
+                assert!(state.holds_media());
+                let phone = focus_step(
+                    &mut state,
+                    FocusEvent::Acquire,
+                    FocusChannel::Phone,
+                    true,
+                    true,
+                );
+                assert!(phone.abandon && phone.new_request);
+                assert_eq!(phone.gain_intent, FocusIntent::Transient);
+                focus_step(
+                    &mut state,
+                    FocusEvent::RequestGranted,
+                    FocusChannel::Phone,
+                    true,
+                    true,
+                );
+                let assistant = focus_step(
+                    &mut state,
+                    FocusEvent::Acquire,
+                    FocusChannel::Assistant,
+                    true,
+                    true,
+                );
+                assert_eq!(assistant.scope, FocusScope::NewOutput);
+                let duck = focus_step(
+                    &mut state,
+                    FocusEvent::DuckingLoss,
+                    FocusChannel::None,
+                    true,
+                    true,
+                );
+                assert_eq!(
+                    (duck.media_gain, duck.other_gain),
+                    (MediaGain::Duck, MediaGain::Full)
+                );
+                let next = focus_step(
+                    &mut state,
+                    FocusEvent::Release,
+                    FocusChannel::Phone,
+                    true,
+                    true,
+                );
+                assert_eq!(
+                    (next.channel, next.gain_intent),
+                    (FocusChannel::Assistant, FocusIntent::MayDuck)
+                );
+                assert!(
+                    focus_step(
+                        &mut state,
+                        FocusEvent::Close,
+                        FocusChannel::None,
+                        true,
+                        true
+                    )
+                    .abandon
+                );
+                assert!(!state.holds_media());
+            }
+
+            #[test]
+            fn prompt_overlap_wrap_tail_and_diagnostic_saturation_are_named() {
+                let mut prompt = PromptSnapshot {
+                    audible: i32::MAX,
+                    ..PromptSnapshot::default()
+                };
+                assert_eq!(
+                    prompt_focus(&mut prompt, PromptEvent::Audible, true, true),
+                    PromptEffect::Acquire
+                );
+                assert_eq!(prompt.audible, 0);
+                prompt_focus(&mut prompt, PromptEvent::Duck, true, true);
+                assert_eq!(
+                    prompt_focus(&mut prompt, PromptEvent::Unduck, true, true),
+                    PromptEffect::Delay { millis: 1000 }
+                );
+                prompt_focus(&mut prompt, PromptEvent::Audible, true, true);
+                assert_eq!(
+                    prompt_focus(&mut prompt, PromptEvent::Silent, true, true),
+                    PromptEffect::Delay { millis: 400 }
+                );
+                assert_eq!(
+                    prompt_focus(&mut prompt, PromptEvent::Close, true, true),
+                    PromptEffect::Close
+                );
+                assert_eq!(
+                    prompt_focus(&mut prompt, PromptEvent::Duck, true, true),
+                    PromptEffect::None
+                );
+                let mut stats = FocusDiagnostics::default();
+                stats.requests.calls = i64::MAX;
+                for result in [
+                    FocusOutcome::Accepted,
+                    FocusOutcome::Rejected,
+                    FocusOutcome::Error,
+                    FocusOutcome::Other,
+                ] {
+                    assert!(
+                        focus_diagnostics(&mut stats, DiagnosticEvent::Request(result)).is_none()
+                    );
+                }
+                assert_eq!(stats.requests.calls, i64::MAX);
+                let before = stats;
+                assert!(focus_diagnostics(&mut stats, DiagnosticEvent::Snapshot)
+                    .unwrap()
+                    .contains("granted=1 rejected=1 requestErrors=1 requestOther=1"));
+                assert_eq!(stats, before);
+            }
+
+            #[test]
+            fn output_snapshot_preserves_prebuffer_wrap_and_successful_play_commit() {
+                let mut owner = AudioBufferProgress::new(4);
+                owner.configure(8192, 4096, 2048);
+                assert_eq!(owner.write_limit(9000, 2048), 2048);
+                assert!(owner.completed_write(2048, i64::MAX - 2));
+                assert!(!owner.output_snapshot().playing);
+                owner.playback(true);
+                assert_eq!(owner.write_limit(9000, 2048), 9000);
+                owner.playback(false);
+                owner.retain_after_pause(100, i64::MAX - 2);
+                assert_eq!(owner.output_snapshot().prebuffer_bytes, 1648);
+                assert!(owner.tail_ready(i64::MIN + 2, 5));
+                assert!(!owner.tail_ready(i64::MIN + 2, 6));
+                assert_eq!(write_disposition(-1, true), WriteDisposition::Fail);
+                assert_eq!(write_disposition(0, true), WriteDisposition::Retry);
+                assert_eq!(
+                    buffer_plan(false, 48000, 2, 536_870_912, 100).capacity_bytes,
+                    16384
+                );
+                assert!(duck_output_may_notify(false, false, false, false));
+                assert!(!duck_output_may_notify(false, true, false, false));
+            }
+        }
+
+        mod routing {
+            use carplay_media::media::audio::routing::{
+                channel, speaker, Channel, Content, Routing,
+            };
+
+            #[test]
+            fn metadata_and_speaker_fallback_preserve_configured_route_identity() {
+                let text: Vec<_> = "telephony".encode_utf16().collect();
+                let phone = channel(&text, 102, false, 14);
+                assert_eq!(
+                    phone,
+                    Routing {
+                        channel: Channel::Phone,
+                        content: Content::Speech,
+                        stream: 3
+                    }
+                );
+                assert_eq!(speaker(phone).channel, Channel::Media);
+                let compatibility: Vec<_> = "compatibility".encode_utf16().collect();
+                assert_eq!(
+                    channel(&compatibility, 100, true, 14).channel,
+                    Channel::Media
+                );
+                let navigation = channel(&compatibility, 102, false, 14);
+                assert_eq!(navigation.stream, 14);
+                assert_eq!(speaker(navigation), navigation);
+                assert_eq!(channel(&[], 102, false, 7).content, Content::Music);
+            }
+        }
+
         use carplay_media::media::audio::queue::AudioPacket;
         use carplay_media::media::packet::Pool;
         use std::sync::Arc;

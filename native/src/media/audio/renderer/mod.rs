@@ -6,7 +6,7 @@ const OPUS_PRE_SKIP: usize = 312;
 pub const INPUT_TIMEOUT_US: i64 = 10_000;
 
 pub struct InputPump {
-    state: [i64; 4],
+    state: crate::media::video::flow::InputSnapshot,
 }
 #[derive(Debug, PartialEq)]
 pub enum InputAction {
@@ -19,15 +19,20 @@ pub enum InputAction {
 impl InputPump {
     pub fn new(start: i64) -> Self {
         Self {
-            state: [0, -1, start, 100_000_000],
+            state: crate::media::video::flow::InputSnapshot {
+                action: crate::media::video::flow::InputAction::CheckRunning,
+                index: -1,
+                start_ns: start,
+                timeout_ns: 100_000_000,
+            },
         }
     }
     pub fn action(&self) -> InputAction {
-        match self.state[0] {
-            0 => InputAction::CheckRunning,
-            1 => InputAction::Drain,
-            2 => InputAction::Dequeue,
-            3 => InputAction::ReadClock,
+        match self.state.action {
+            crate::media::video::flow::InputAction::CheckRunning => InputAction::CheckRunning,
+            crate::media::video::flow::InputAction::Drain => InputAction::Drain,
+            crate::media::video::flow::InputAction::Dequeue => InputAction::Dequeue,
+            crate::media::video::flow::InputAction::ReadClock => InputAction::ReadClock,
             _ => InputAction::Done,
         }
     }
@@ -36,16 +41,20 @@ impl InputPump {
         if self.action() == InputAction::Done {
             return;
         }
-        let (event, value) = match result {
-            InputResult::Running(running) => (1, running as i64),
-            InputResult::Drained => (2, 0),
-            InputResult::Dequeued(index) => (3, index as i64),
-            InputResult::Clock(now) => (4, now),
+        let event = match result {
+            InputResult::Running(running) => {
+                crate::media::video::flow::InputEvent::Running(running)
+            }
+            InputResult::Drained => crate::media::video::flow::InputEvent::Drained,
+            InputResult::Dequeued(index) => {
+                crate::media::video::flow::InputEvent::Dequeued(index as i64)
+            }
+            InputResult::Clock(now) => crate::media::video::flow::InputEvent::Clock(now),
         };
-        crate::media::video::flow::input_step(&mut self.state, event, value);
+        crate::media::video::flow::input_step(&mut self.state, event);
     }
     pub fn input_index(&self) -> i32 {
-        self.state[1] as i32
+        self.state.index as i32
     }
 }
 

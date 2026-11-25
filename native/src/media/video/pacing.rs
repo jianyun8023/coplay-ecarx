@@ -81,30 +81,35 @@ const SPAN_GROWTH_NS: i64 = 100_000_000;
 const FRAME_GROWTH: i32 = 4;
 const STARTUP_GRACE_NS: i64 = 3_000_000_000;
 
+/// Persisted backlog policy facts, including absent clocks across reset/wrap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct BacklogSnapshot {
+    pub startup_ends_ns: Option<i64>,
+    pub episode_start_ns: Option<i64>,
+    pub initial_span_ns: i64,
+    pub initial_pending_frames: i32,
+    pub last_observed_ns: Option<i64>,
+}
+
 impl BacklogRecovery {
-    pub(crate) fn values(&self) -> [i64; 6] {
-        [
-            (self.startup_ends_ns.is_some() as i64)
-                | ((self.episode_start_ns.is_some() as i64) << 1)
-                | ((self.last_observed_ns.is_some() as i64) << 2),
-            self.startup_ends_ns.unwrap_or(0),
-            self.episode_start_ns.unwrap_or(0),
-            self.initial_span_ns,
-            self.initial_pending_frames as i64,
-            self.last_observed_ns.unwrap_or(0),
-        ]
-    }
-    pub(crate) fn from_values(v: &[i64]) -> Option<Self> {
-        if v.len() != 6 {
-            return None;
+    pub fn snapshot(&self) -> BacklogSnapshot {
+        BacklogSnapshot {
+            startup_ends_ns: self.startup_ends_ns,
+            episode_start_ns: self.episode_start_ns,
+            initial_span_ns: self.initial_span_ns,
+            initial_pending_frames: self.initial_pending_frames,
+            last_observed_ns: self.last_observed_ns,
         }
-        Some(Self {
-            startup_ends_ns: (v[0] & 1 != 0).then_some(v[1]),
-            episode_start_ns: (v[0] & 2 != 0).then_some(v[2]),
-            initial_span_ns: v[3],
-            initial_pending_frames: v[4] as i32,
-            last_observed_ns: (v[0] & 4 != 0).then_some(v[5]),
-        })
+    }
+
+    pub fn from_snapshot(snapshot: BacklogSnapshot) -> Self {
+        Self {
+            startup_ends_ns: snapshot.startup_ends_ns,
+            episode_start_ns: snapshot.episode_start_ns,
+            initial_span_ns: snapshot.initial_span_ns,
+            initial_pending_frames: snapshot.initial_pending_frames,
+            last_observed_ns: snapshot.last_observed_ns,
+        }
     }
 }
 
@@ -273,10 +278,10 @@ mod contracts {
     fn backlog_state_preserves_the_wrapping_clock() {
         let mut recovery = BacklogRecovery::default();
         recovery.decoder_started(i64::MAX);
-        let mut restored = BacklogRecovery::from_values(&recovery.values()).unwrap();
+        let mut restored = BacklogRecovery::from_snapshot(recovery.snapshot());
         recovery.reset();
         restored.reset();
-        assert_eq!(recovery.values(), restored.values());
+        assert_eq!(recovery.snapshot(), restored.snapshot());
         assert_eq!(recovery.startup_ends_ns, Some(i64::MIN + 2_999_999_999));
     }
 }

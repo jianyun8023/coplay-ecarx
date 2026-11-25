@@ -1,213 +1,205 @@
-//! Session-level diagnostics only: no playback decisions, per-packet JNI or retained resources.
+//! Session diagnostics; no playback decisions or retained platform resources.
 
-pub(crate) const SIZE: usize = 24;
-const LAST_REPORT: usize = 16;
-const LAST_ANOMALY: usize = 17;
-const PHASE: usize = 18; // running, closing, final
-const ACTIVE: usize = 19;
-const DIRTY: usize = 20;
-const ANOMALY_SEEN: usize = 21;
-const INITIALIZED: usize = 22;
-const INTERVAL_MS: i64 = 60_000;
-
-fn summary(s: &[i64; SIZE]) -> String {
-    format!("Media health totals audioRx={} audioQueueDrops={} underruns={} writeErrors={} zeroWrites={} partialWrites={} decoderDrops={} rebuffers={} videoRx={} videoRendered={} videoRecoveries={} videoCodecErrors={} videoQueueDrops={} audioEnded={} videoEnded={} writtenFrames={} pendingWorkers={} closing={} final={}",
-        s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], s[9], s[10], s[11], s[12], s[13], s[14], s[15],
-        s[ACTIVE], s[PHASE] != 0, s[PHASE] == 2)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Phase {
+    #[default]
+    Running,
+    Closing,
+    Final,
 }
 
-pub(crate) fn step(
-    s: &mut [i64; SIZE],
-    previous: &mut [i64; 3],
-    event: i32,
+/// Named persistence snapshot. The platform alone owns its serialized representation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct HealthSnapshot {
+    pub audio_rx: i64,
+    pub audio_queue_drops: i64,
+    pub underruns: i64,
+    pub write_errors: i64,
+    pub zero_writes: i64,
+    pub partial_writes: i64,
+    pub decoder_drops: i64,
+    pub rebuffers: i64,
+    pub video_rx: i64,
+    pub video_rendered: i64,
+    pub video_recoveries: i64,
+    pub video_codec_errors: i64,
+    pub video_queue_drops: i64,
+    pub audio_ended: i64,
+    pub video_ended: i64,
+    pub written_frames: i64,
+    pub last_report: i64,
+    pub last_anomaly: i64,
+    pub phase: Phase,
+    pub active: i64,
+    pub dirty: bool,
+    pub anomaly_seen: bool,
+    pub initialized: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AudioPrevious {
+    pub underruns: i64,
+    pub decoder_drops: i64,
+    pub rebuffers: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AudioSample {
+    pub audio_rx: i64,
+    pub audio_queue_drops: i64,
+    pub underruns: i64,
+    pub write_errors: i64,
+    pub zero_writes: i64,
+    pub partial_writes: i64,
+    pub decoder_drops: i64,
+    pub rebuffers: i64,
+    pub written_frames: i64,
+    pub ended: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct VideoSample {
+    pub rx: i64,
+    pub rendered: i64,
+    pub recoveries: i64,
+    pub codec_errors: i64,
+    pub queue_drops: i64,
+    pub ended: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HealthEvent {
+    WorkerStarted,
+    Audio(AudioSample),
+    Video(VideoSample),
+    Close,
+    Summary,
+    TrackChanged,
+}
+
+const INTERVAL_MS: i64 = 60_000;
+
+fn summary(s: &HealthSnapshot) -> String {
+    format!("Media health totals audioRx={} audioQueueDrops={} underruns={} writeErrors={} zeroWrites={} partialWrites={} decoderDrops={} rebuffers={} videoRx={} videoRendered={} videoRecoveries={} videoCodecErrors={} videoQueueDrops={} audioEnded={} videoEnded={} writtenFrames={} pendingWorkers={} closing={} final={}",
+        s.audio_rx, s.audio_queue_drops, s.underruns, s.write_errors, s.zero_writes, s.partial_writes, s.decoder_drops, s.rebuffers, s.video_rx, s.video_rendered, s.video_recoveries, s.video_codec_errors, s.video_queue_drops, s.audio_ended, s.video_ended, s.written_frames,
+        s.active, s.phase != Phase::Running, s.phase == Phase::Final)
+}
+
+pub fn step(
+    s: &mut HealthSnapshot,
+    previous: &mut AudioPrevious,
+    event: HealthEvent,
     now: i64,
-    v: &[i64],
 ) -> Option<String> {
-    if event == 4 {
+    if event == HealthEvent::Summary {
         return Some(summary(s));
     }
-    if s[PHASE] == 2 {
+    if s.phase == Phase::Final {
         return None;
     }
     // The output track has its own underrun origin; decoder drops/rebuffers belong to the renderer.
-    if event == 5 {
-        previous[0] = 0;
+    if event == HealthEvent::TrackChanged {
+        previous.underruns = 0;
         return None;
     }
-    if s[INITIALIZED] == 0 {
-        s[INITIALIZED] = 1;
-        s[LAST_REPORT] = now;
+    if !s.initialized {
+        s.initialized = true;
+        s.last_report = now;
     }
     let mut delta = [0i64; 16];
     let mut ended = false;
     match event {
-        0 => {
-            s[ACTIVE] += 1;
+        HealthEvent::WorkerStarted => {
+            s.active += 1;
             return None;
         }
-        1 => {
-            delta[..6].copy_from_slice(&v[..6]);
-            // Android underruns and the renderer's existing decoder/rebuffer facts are cumulative.
-            for (index, (slot, current)) in [(2, v[2]), (6, v[6]), (7, v[7])].iter().enumerate() {
-                delta[*slot] = if *current >= previous[index] {
-                    *current - previous[index]
-                } else {
-                    *current
-                };
-                previous[index] = *current;
-            }
-            delta[15] = v[8];
-            ended = v[9] != 0;
+        HealthEvent::Audio(v) => {
+            delta[0] = v.audio_rx;
+            delta[1] = v.audio_queue_drops;
+            delta[2] = v.underruns;
+            delta[3] = v.write_errors;
+            delta[4] = v.zero_writes;
+            delta[5] = v.partial_writes;
+            delta[2] = if v.underruns >= previous.underruns {
+                v.underruns - previous.underruns
+            } else {
+                v.underruns
+            };
+            previous.underruns = v.underruns;
+            delta[6] = if v.decoder_drops >= previous.decoder_drops {
+                v.decoder_drops - previous.decoder_drops
+            } else {
+                v.decoder_drops
+            };
+            previous.decoder_drops = v.decoder_drops;
+            delta[7] = if v.rebuffers >= previous.rebuffers {
+                v.rebuffers - previous.rebuffers
+            } else {
+                v.rebuffers
+            };
+            previous.rebuffers = v.rebuffers;
+            delta[15] = v.written_frames;
+            ended = v.ended;
             delta[13] = ended as i64;
         }
-        2 => {
-            delta[8..13].copy_from_slice(&v[..5]);
-            ended = v[5] != 0;
+        HealthEvent::Video(v) => {
+            delta[8] = v.rx;
+            delta[9] = v.rendered;
+            delta[10] = v.recoveries;
+            delta[11] = v.codec_errors;
+            delta[12] = v.queue_drops;
+            ended = v.ended;
             delta[14] = ended as i64;
         }
-        3 => {
-            if s[PHASE] != 0 {
+        HealthEvent::Close => {
+            if s.phase != Phase::Running {
                 return None;
             }
-            s[PHASE] = 1;
+            s.phase = Phase::Closing;
         }
-        _ => return None,
+        HealthEvent::Summary | HealthEvent::TrackChanged => unreachable!(),
     }
     if ended {
-        s[ACTIVE] = (s[ACTIVE] - 1).max(0);
+        s.active = (s.active - 1).max(0);
     }
-    for i in 0..16 {
-        s[i] = s[i].saturating_add(delta[i].max(0));
-    }
+    s.audio_rx = s.audio_rx.saturating_add(delta[0].max(0));
+    s.audio_queue_drops = s.audio_queue_drops.saturating_add(delta[1].max(0));
+    s.underruns = s.underruns.saturating_add(delta[2].max(0));
+    s.write_errors = s.write_errors.saturating_add(delta[3].max(0));
+    s.zero_writes = s.zero_writes.saturating_add(delta[4].max(0));
+    s.partial_writes = s.partial_writes.saturating_add(delta[5].max(0));
+    s.decoder_drops = s.decoder_drops.saturating_add(delta[6].max(0));
+    s.rebuffers = s.rebuffers.saturating_add(delta[7].max(0));
+    s.video_rx = s.video_rx.saturating_add(delta[8].max(0));
+    s.video_rendered = s.video_rendered.saturating_add(delta[9].max(0));
+    s.video_recoveries = s.video_recoveries.saturating_add(delta[10].max(0));
+    s.video_codec_errors = s.video_codec_errors.saturating_add(delta[11].max(0));
+    s.video_queue_drops = s.video_queue_drops.saturating_add(delta[12].max(0));
+    s.audio_ended = s.audio_ended.saturating_add(delta[13].max(0));
+    s.video_ended = s.video_ended.saturating_add(delta[14].max(0));
+    s.written_frames = s.written_frames.saturating_add(delta[15].max(0));
     let anomaly = [1, 2, 3, 4, 6, 7, 10, 11, 12].iter().any(|&i| delta[i] > 0);
-    let first_anomaly = anomaly && s[ANOMALY_SEEN] == 0;
+    let first_anomaly = anomaly && !s.anomaly_seen;
     if delta.iter().any(|&v| v > 0) {
-        s[DIRTY] = 1;
+        s.dirty = true;
     }
-    let final_sample = s[PHASE] == 1 && s[ACTIVE] == 0;
+    let final_sample = s.phase == Phase::Closing && s.active == 0;
     if final_sample {
-        s[PHASE] = 2;
+        s.phase = Phase::Final;
     }
     // Normal and repeated-anomaly output share a one-minute budget. The first anomaly is immediate.
-    if event == 3
+    if event == HealthEvent::Close
         || final_sample
         || first_anomaly
-        || (s[DIRTY] != 0 && now - s[LAST_REPORT] >= INTERVAL_MS)
+        || (s.dirty && now - s.last_report >= INTERVAL_MS)
     {
         if anomaly {
-            s[ANOMALY_SEEN] = 1;
-            s[LAST_ANOMALY] = now;
+            s.anomaly_seen = true;
+            s.last_anomaly = now;
         }
-        s[LAST_REPORT] = now;
-        s[DIRTY] = 0;
+        s.last_report = now;
+        s.dirty = false;
         return Some(summary(s));
     }
     None
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn track_change_only_resets_underruns_without_ending_or_extra_reports() {
-        let mut s = [0; SIZE];
-        let mut previous = [0; 3];
-        step(&mut s, &mut previous, 0, 100, &[]);
-        assert!(step(
-            &mut s,
-            &mut previous,
-            1,
-            200,
-            &[10, 0, 2, 0, 0, 0, 4, 1, 100, 0]
-        )
-        .is_some());
-        // Flush the old track's last three underruns before its replacement.
-        assert!(step(
-            &mut s,
-            &mut previous,
-            1,
-            300,
-            &[2, 0, 5, 0, 0, 0, 4, 1, 20, 0]
-        )
-        .is_none());
-        assert!(step(&mut s, &mut previous, 5, 0, &[]).is_none());
-        assert_eq!(previous, [0, 4, 1]);
-        // The new count already exceeds the old count, so a decrease cannot detect this reset.
-        assert!(step(
-            &mut s,
-            &mut previous,
-            1,
-            400,
-            &[1, 0, 8, 0, 0, 0, 4, 1, 10, 0]
-        )
-        .is_none());
-        assert_eq!(s[2], 13);
-        assert_eq!(s[6], 4);
-        assert_eq!(s[7], 1);
-        assert_eq!(s[13], 0);
-        assert_eq!(s[ACTIVE], 1);
-    }
-    #[test]
-    fn one_hour_of_short_prompts_is_at_most_one_normal_line_per_minute() {
-        let mut s = [0; SIZE];
-        let mut lines = 0;
-        for second in 0..3600 {
-            let mut previous = [0; 3];
-            step(&mut s, &mut previous, 0, second * 1000, &[]);
-            if step(
-                &mut s,
-                &mut previous,
-                1,
-                second * 1000,
-                &[100, 0, 0, 0, 0, 0, 0, 0, 4800, 1],
-            )
-            .is_some()
-            {
-                lines += 1;
-            }
-        }
-        assert_eq!(lines, 59);
-        let end = step(&mut s, &mut [0; 3], 3, 3_600_000, &[]).unwrap();
-        assert!(end.contains("audioEnded=3600"));
-        assert!(end.contains("final=true"));
-    }
-
-    #[test]
-    fn repeated_errors_and_late_worker_exit_are_counted_without_flooding() {
-        let mut s = [0; SIZE];
-        let mut previous = [0; 3];
-        step(&mut s, &mut previous, 0, 0, &[]);
-        let mut lines = 0;
-        for i in 0..600 {
-            if step(
-                &mut s,
-                &mut previous,
-                1,
-                i * 100,
-                &[1, 1, i + 1, 1, 0, 0, i + 1, 0, 1, 0],
-            )
-            .is_some()
-            {
-                lines += 1;
-            }
-        }
-        assert_eq!(lines, 1);
-        assert_eq!(s[1], 600);
-        assert_eq!(s[2], 600);
-        assert_eq!(s[6], 600);
-        assert!(step(&mut s, &mut previous, 3, 60_000, &[])
-            .unwrap()
-            .contains("final=false"));
-        assert!(step(
-            &mut s,
-            &mut previous,
-            1,
-            60_001,
-            &[0, 0, 600, 0, 0, 0, 600, 0, 0, 1]
-        )
-        .unwrap()
-        .contains("final=true"));
-        assert!(step(&mut s, &mut previous, 3, 60_002, &[]).is_none());
-    }
 }

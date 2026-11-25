@@ -1,3 +1,12 @@
+fn output_kind(code: i32) -> Option<OutputKind> {
+    match code {
+        0 => Some(OutputKind::Audio),
+        1 => Some(OutputKind::Microphone),
+        2 => Some(OutputKind::Screen),
+        _ => None,
+    }
+}
+
 use crate::media::output_lease::{acquire, release, OutputKind};
 use jni_sys::{jboolean, jclass, jint, jlong, jstring, JNIEnv};
 
@@ -30,7 +39,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_output
     stream_type: jint,
     audio_type: jstring,
 ) {
-    let Some(kind) = OutputKind::from_code(kind) else {
+    let Some(kind) = output_kind(kind) else {
         return;
     };
     let Some(audio_type) = read_utf16(env, audio_type) else {
@@ -49,7 +58,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_output
     stream_type: jint,
     audio_type: jstring,
 ) -> jboolean {
-    let Some(kind) = OutputKind::from_code(kind) else {
+    let Some(kind) = output_kind(kind) else {
         return 0;
     };
     let Some(audio_type) = read_utf16(env, audio_type) else {

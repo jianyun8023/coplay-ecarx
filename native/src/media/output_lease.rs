@@ -8,32 +8,17 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum OutputKind {
-    Audio = 0,
-    Microphone = 1,
-    Screen = 2,
-}
-
-impl OutputKind {
-    pub(crate) fn from_code(code: i32) -> Option<Self> {
-        match code {
-            0 => Some(Self::Audio),
-            1 => Some(Self::Microphone),
-            2 => Some(Self::Screen),
-            _ => None,
-        }
-    }
-
-    fn code(self) -> i32 {
-        self as i32
-    }
+    Audio,
+    Microphone,
+    Screen,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct OutputKey {
     epoch: i64,
-    kind: i32,
+    kind: OutputKind,
     stream_type: i32,
     audio_type: String,
 }
@@ -53,7 +38,7 @@ fn registry() -> &'static Mutex<Registry> {
 pub fn acquire(epoch: i64, holder: i64, kind: OutputKind, stream_type: i32, audio_type: String) {
     let key = OutputKey {
         epoch,
-        kind: kind.code(),
+        kind,
         stream_type,
         audio_type,
     };
@@ -78,7 +63,7 @@ pub fn release(
 ) -> bool {
     let key = OutputKey {
         epoch,
-        kind: kind.code(),
+        kind,
         stream_type,
         audio_type,
     };

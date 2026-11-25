@@ -5,13 +5,14 @@
 
 use super::{queue, route};
 use crate::media::audio::{
-    receiver::{Event, Receiver},
+    receiver::{Event, LogLevel as AudioLogLevel, Receiver, WireStatus},
     route::AudioRoute,
 };
 use crate::media::packet::{PacketWriter, Pool};
 use crate::media::stats::{ReceiveStats, VideoInputSnapshot, SESSION_REPORT_INTERVAL_NS};
 use crate::media::video::receiver::{
-    self as video, Event as VideoEvent, ReceiveError, Receiver as VideoReceiver, HEADER_LEN,
+    self as video, Event as VideoEvent, FrameProperties, LogLevel as VideoLogLevel, ReceiveError,
+    Receiver as VideoReceiver, HEADER_LEN,
 };
 use crate::platform::jvm::Env;
 use crate::platform::media::stats::{clock, SystemClock};
@@ -19,6 +20,34 @@ use crate::platform::stream::{self, recv_exact, Callbacks, Control};
 use crate::protocols::crypto::StreamKey;
 use jni_sys::{jbyteArray, jclass, jint, jlong, jobject, JNIEnv};
 use std::sync::Arc;
+
+pub(super) fn frame_properties(flags: i32) -> FrameProperties {
+    use crate::media::video::annexb::{
+        FLAG_ANNEX_B, FLAG_RANDOM_ACCESS_H264, FLAG_RANDOM_ACCESS_H265,
+    };
+    FrameProperties {
+        annex_b: flags & FLAG_ANNEX_B != 0,
+        avc_random_access: flags & FLAG_RANDOM_ACCESS_H264 != 0,
+        hevc_random_access: flags & FLAG_RANDOM_ACCESS_H265 != 0,
+    }
+}
+
+fn frame_flags(properties: FrameProperties) -> i32 {
+    use crate::media::video::annexb::{
+        FLAG_ANNEX_B, FLAG_RANDOM_ACCESS_H264, FLAG_RANDOM_ACCESS_H265,
+    };
+    (if properties.annex_b { FLAG_ANNEX_B } else { 0 })
+        | (if properties.avc_random_access {
+            FLAG_RANDOM_ACCESS_H264
+        } else {
+            0
+        })
+        | (if properties.hevc_random_access {
+            FLAG_RANDOM_ACCESS_H265
+        } else {
+            0
+        })
+}
 
 const DATAGRAM_BYTES: usize = 4096;
 const BATCH: usize = 8;
@@ -228,14 +257,31 @@ fn receive(
             // recvmmsg initialized this prefix and has returned before the writer is consumed.
             let packet = unsafe { batch.packets[i].take().unwrap().finish(length) };
             receiver.process(packet, &mut stats, |event| match event {
-                Event::Log { level, message } => callbacks.log(env, level, message),
+                Event::Log { level, message } => callbacks.log(
+                    env,
+                    match level {
+                        AudioLogLevel::Info => 0,
+                        AudioLogLevel::Warning => 1,
+                    },
+                    message,
+                ),
                 Event::Wire {
                     wire,
                     plain,
                     sample,
                     status,
                 } => {
-                    callbacks.audio_wire(env, wire, plain, sample, status);
+                    callbacks.audio_wire(
+                        env,
+                        wire,
+                        plain,
+                        sample,
+                        match status {
+                            WireStatus::Opened => 0,
+                            WireStatus::Short => 1,
+                            WireStatus::AuthenticationFailed => 2,
+                        },
+                    );
                 }
                 Event::Started(sample) => callbacks.audio_started(env, sample),
                 Event::Clock(hz) => callbacks.audio_clock(env, hz),
@@ -358,23 +404,36 @@ fn receive_video(
         let arrival = clock(libc::CLOCK_MONOTONIC);
         if let Err(error) = receiver.process(&header, packet, &mut stats, |event| match event {
             VideoEvent::Receiving => callbacks.receiving(env),
-            VideoEvent::Log { level, message } => callbacks.log(env, level, message),
+            VideoEvent::Log { level, message } => callbacks.log(
+                env,
+                match level {
+                    VideoLogLevel::Info => 0,
+                },
+                message,
+            ),
             VideoEvent::Frame {
                 handle,
                 size,
-                flags,
+                properties,
                 sender,
             } => {
                 #[cfg(target_os = "android")]
                 let delivered = route.as_ref().is_some_and(|route| unsafe {
                     route.deliver(handle, |target, handle| {
-                        super::vpipe::submit(target, handle, size, flags, sender, arrival);
+                        super::vpipe::submit(target, handle, size, properties, sender, arrival);
                     })
                 });
                 #[cfg(not(target_os = "android"))]
                 let delivered = false;
                 if !delivered {
-                    callbacks.packet(env, handle.as_ptr() as jlong, size, flags, sender, arrival);
+                    callbacks.packet(
+                        env,
+                        handle.as_ptr() as jlong,
+                        size,
+                        frame_flags(properties),
+                        sender,
+                        arrival,
+                    );
                 }
             }
             VideoEvent::Configuration(bytes) => callbacks.config(env, bytes),
@@ -394,5 +453,79 @@ fn receive_video(
     }
     if !control.closed() {
         callbacks.ended(env, failure.as_deref());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::media::packet;
+    use std::net::UdpSocket;
+    use std::os::fd::IntoRawFd;
+
+    #[test]
+    fn udp_batch_delivers_initialized_prefix_in_place_and_stop_recycles_unused_slots() {
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let sender = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let address = socket.local_addr().unwrap();
+        let control = Control::new(socket.into_raw_fd());
+        let fd = control.socket().unwrap();
+        let key = StreamKey::new(&[7; 32]).unwrap();
+        let mut header = [0u8; 12];
+        header[4..8].copy_from_slice(&123u32.to_be_bytes());
+        let mut wire = header.to_vec();
+        wire.extend(key.seal([0; 12], &header[4..], &[1, 2, 3]).unwrap());
+        wire.extend([0; 8]);
+        sender.send_to(&wire, address).unwrap();
+        assert!(matches!(wait(fd, &control), Wait::Readable));
+        let pool = Pool::new();
+        let mut batch = Batch::new();
+        batch.arm(&pool);
+        assert_eq!(pool.outstanding(), BATCH);
+        let address = batch.iovecs[0].iov_base.cast::<u8>();
+        let count = unsafe {
+            libc::recvmmsg(
+                fd,
+                batch.headers.as_mut_ptr(),
+                BATCH as _,
+                libc::MSG_DONTWAIT,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(count, 1);
+        let length = batch.headers[0].msg_len as usize;
+        assert_eq!(length, wire.len());
+        let packet = unsafe { batch.packets[0].take().unwrap().finish(length) };
+        let route = AudioRoute::new(48_000, false);
+        let mut receiver = Receiver::new(&key, 100, &route, false);
+        let mut stats = ReceiveStats::new("audio".into(), SESSION_REPORT_INTERVAL_NS, SystemClock);
+        let mut events = Vec::new();
+        receiver.process(packet, &mut stats, |event| match event {
+            Event::Log { level, .. } => assert_eq!(level, AudioLogLevel::Info),
+            Event::Started(sample) => {
+                assert_eq!(sample, 123);
+                events.push("start");
+            }
+            Event::Packet(packet) => {
+                assert_eq!(packet.size(), 15);
+                let handle = packet.into_handle();
+                unsafe {
+                    assert_eq!(packet::bytes(handle).as_ptr(), address);
+                    assert_eq!(&packet::bytes(handle)[12..], &[1, 2, 3]);
+                    packet::release(handle);
+                }
+                events.push("packet");
+            }
+            _ => panic!("unexpected callback"),
+        });
+        assert_eq!(events, ["start", "packet"]);
+        assert_eq!(pool.outstanding(), BATCH - 1);
+        control.stop();
+        assert!(matches!(wait(fd, &control), Wait::Stopped));
+        batch.recycle();
+        assert_eq!(pool.outstanding(), 0);
+        for flags in 0..8 {
+            assert_eq!(frame_flags(frame_properties(flags | 0x8000)), flags);
+        }
     }
 }

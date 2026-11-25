@@ -1,5 +1,6 @@
 //! Decode-chain policy shared with the Android SDK adapter. The media queue, its backlog and
 //! reference chains live in the native vpipe; Kotlin only carries control jobs in a mailbox.
+use super::codec::Codec;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 static PENDING_TOUCH_NS: AtomicI64 = AtomicI64::new(0);
@@ -102,18 +103,31 @@ pub fn keyframe_request(last: &mut i64, now: i64, force: bool) -> bool {
 }
 
 #[derive(Default)]
-pub struct ConfigurationMemory {
-    value: Option<(u8, Vec<u8>)>,
+pub(crate) struct ConfigurationMemory {
+    value: Option<(Codec, Vec<u8>)>,
     duplicate_logged: bool,
 }
 
-pub(crate) struct Configuration<'a> {
-    pub(crate) codec: u8,
-    pub(crate) data: &'a [u8],
+#[derive(Debug, PartialEq, Eq)]
+pub struct Configuration<'a> {
+    pub codec: Codec,
+    pub data: &'a [u8],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RememberResult {
+    Changed,
+    Duplicate,
+    AlreadyReported,
 }
 
 impl ConfigurationMemory {
-    pub fn remember(&mut self, codec: u8, data: Vec<u8>, has_codec: bool) -> i32 {
+    pub(crate) fn remember(
+        &mut self,
+        codec: Codec,
+        data: Vec<u8>,
+        has_codec: bool,
+    ) -> RememberResult {
         if has_codec
             && self
                 .value
@@ -121,14 +135,14 @@ impl ConfigurationMemory {
                 .is_some_and(|(previous, bytes)| *previous == codec && *bytes == data)
         {
             if self.duplicate_logged {
-                return 2;
+                return RememberResult::AlreadyReported;
             }
             self.duplicate_logged = true;
-            return 1;
+            return RememberResult::Duplicate;
         }
         self.value = Some((codec, data));
         self.duplicate_logged = false;
-        0
+        RememberResult::Changed
     }
     pub(crate) fn current(&self) -> Option<Configuration<'_>> {
         self.value.as_ref().map(|(codec, data)| Configuration {
@@ -136,41 +150,63 @@ impl ConfigurationMemory {
             data,
         })
     }
-
-    pub fn encoded(&self) -> Option<Vec<u8>> {
-        self.value.as_ref().map(|(codec, data)| {
-            let mut encoded = Vec::with_capacity(data.len() + 1);
-            encoded.push(*codec);
-            encoded.extend(data);
-            encoded
-        })
-    }
 }
 
-// The SDK adapter executes one running/drain/dequeue/clock action at a time; no I/O lives here.
-pub(crate) fn input_step(v: &mut [i64; 4], event: i32, value: i64) -> i32 {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputAction {
+    CheckRunning,
+    Drain,
+    Dequeue,
+    ReadClock,
+    Done,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputEvent {
+    Poll,
+    Running(bool),
+    Drained,
+    Dequeued(i64),
+    Clock(i64),
+}
+
+/// The platform persists this snapshot; InputPump retains the same policy for audio.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InputSnapshot {
+    pub action: InputAction,
+    pub index: i64,
+    pub start_ns: i64,
+    pub timeout_ns: i64,
+}
+
+pub fn input_step(state: &mut InputSnapshot, event: InputEvent) -> InputAction {
     match event {
-        0 => {}
-        1 => v[0] = if value != 0 { 1 } else { 4 },
-        2 => v[0] = 2,
-        3 => {
-            if value >= 0 {
-                v[1] = value;
-                v[0] = 4;
+        InputEvent::Poll => {}
+        InputEvent::Running(running) => {
+            state.action = if running {
+                InputAction::Drain
             } else {
-                v[0] = 3;
+                InputAction::Done
             }
         }
-        4 => {
-            v[0] = if value.wrapping_sub(v[2]) >= v[3] {
-                4
+        InputEvent::Drained => state.action = InputAction::Dequeue,
+        InputEvent::Dequeued(index) => {
+            if index >= 0 {
+                state.index = index;
+                state.action = InputAction::Done;
             } else {
-                0
+                state.action = InputAction::ReadClock;
             }
         }
-        _ => unreachable!(),
+        InputEvent::Clock(now) => {
+            state.action = if now.wrapping_sub(state.start_ns) >= state.timeout_ns {
+                InputAction::Done
+            } else {
+                InputAction::CheckRunning
+            };
+        }
     }
-    v[0] as i32
+    state.action
 }
 
 pub fn frame_overflow(
@@ -224,17 +260,42 @@ mod contracts {
     }
     #[test]
     fn sdk_input_budget_keeps_drain_dequeue_clock_order_and_accepts_late_success() {
-        let mut v = [0, -1, 0, 100];
-        assert_eq!(input_step(&mut v, 1, 1), 1);
-        assert_eq!(input_step(&mut v, 2, 0), 2);
-        assert_eq!(input_step(&mut v, 3, -1), 3);
-        assert_eq!(input_step(&mut v, 4, 260), 4);
-        assert_eq!(v[1], -1);
-        let mut v = [0, -1, 0, 100];
-        input_step(&mut v, 1, 1);
-        input_step(&mut v, 2, 0);
-        assert_eq!(input_step(&mut v, 3, 4), 4);
-        assert_eq!(v[1], 4);
+        let mut v = InputSnapshot {
+            action: InputAction::CheckRunning,
+            index: -1,
+            start_ns: 0,
+            timeout_ns: 100,
+        };
+        assert_eq!(
+            input_step(&mut v, InputEvent::Running(true)),
+            InputAction::Drain
+        );
+        assert_eq!(
+            input_step(&mut v, InputEvent::Drained),
+            InputAction::Dequeue
+        );
+        assert_eq!(
+            input_step(&mut v, InputEvent::Dequeued(-1)),
+            InputAction::ReadClock
+        );
+        assert_eq!(
+            input_step(&mut v, InputEvent::Clock(260)),
+            InputAction::Done
+        );
+        assert_eq!(v.index, -1);
+        let mut v = InputSnapshot {
+            action: InputAction::CheckRunning,
+            index: -1,
+            start_ns: 0,
+            timeout_ns: 100,
+        };
+        input_step(&mut v, InputEvent::Running(true));
+        input_step(&mut v, InputEvent::Drained);
+        assert_eq!(
+            input_step(&mut v, InputEvent::Dequeued(4)),
+            InputAction::Done
+        );
+        assert_eq!(v.index, 4);
         assert!(!keyframe_due(i64::MAX - 100, i64::MIN + 100));
         assert!(keyframe_due(i64::MAX - 100, i64::MIN + 1_000_000_000));
     }
@@ -258,13 +319,34 @@ mod contracts {
     #[test]
     fn remembered_configuration_keeps_duplicate_diagnostic_once_per_change() {
         let mut memory = ConfigurationMemory::default();
-        assert!(memory.encoded().is_none());
-        assert_eq!(memory.remember(0, vec![1, 2], false), 0);
-        assert_eq!(memory.remember(0, vec![1, 2], true), 1);
-        assert_eq!(memory.remember(0, vec![1, 2], true), 2);
-        assert_eq!(memory.remember(0, vec![1, 2], false), 0);
-        assert_eq!(memory.remember(1, vec![1, 2], true), 0);
-        assert_eq!(memory.encoded(), Some(vec![1, 1, 2]));
+        assert!(memory.current().is_none());
+        assert_eq!(
+            memory.remember(Codec::Avc, vec![1, 2], false),
+            RememberResult::Changed
+        );
+        assert_eq!(
+            memory.remember(Codec::Avc, vec![1, 2], true),
+            RememberResult::Duplicate
+        );
+        assert_eq!(
+            memory.remember(Codec::Avc, vec![1, 2], true),
+            RememberResult::AlreadyReported
+        );
+        assert_eq!(
+            memory.remember(Codec::Avc, vec![1, 2], false),
+            RememberResult::Changed
+        );
+        assert_eq!(
+            memory.remember(Codec::Hevc, vec![1, 2], true),
+            RememberResult::Changed
+        );
+        assert_eq!(
+            memory.current(),
+            Some(Configuration {
+                codec: Codec::Hevc,
+                data: &[1, 2]
+            })
+        );
     }
     #[test]
     fn stalled_touch_fires_once_after_timeout_and_is_cleared_by_a_frame() {

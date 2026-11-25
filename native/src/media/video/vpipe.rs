@@ -2,9 +2,9 @@
 //! owner with its codec resources and supplies clock observations at the original call sites.
 
 use super::codec_actions::{Action, Outcome};
+use super::receiver::FrameProperties;
 use crate::media::packet::{self, PacketHandle};
 use crate::media::stats::{VideoInputSnapshot, VideoInputStats};
-use crate::media::video::annexb::{FLAG_ANNEX_B, FLAG_RANDOM_ACCESS_H264, FLAG_RANDOM_ACCESS_H265};
 use crate::media::video::flow::{
     frame_overflow, keeps_unused_decoder, keyframe_due, keyframe_request, take_stalled_touch,
     touch_latency, ClusterKeyframeWatch, Configuration, ConfigurationMemory, ReferenceChain,
@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone)]
-pub(crate) enum EventKind {
+pub enum EventKind {
     RequestKeyframe,
     Report,
     NeedDecoder,
@@ -28,21 +28,21 @@ pub(crate) enum EventKind {
 }
 
 #[derive(Clone)]
-pub(crate) struct FrameSample {
-    pub(crate) sampled_at: i64,
-    pub(crate) decoder_epoch: i64,
+pub struct FrameSample {
+    pub sampled_at: i64,
+    pub decoder_epoch: i64,
 }
 
 /// Host events retain their order; frame observations carry typed timestamps and epochs.
 #[derive(Clone)]
-pub(crate) struct Event {
-    pub(crate) kind: EventKind,
-    pub(crate) detail: Option<String>,
-    pub(crate) sample: Option<FrameSample>,
+pub struct Event {
+    pub kind: EventKind,
+    pub detail: Option<String>,
+    pub sample: Option<FrameSample>,
 }
 
 impl Event {
-    pub(crate) fn text(kind: EventKind, detail: Option<String>) -> Event {
+    pub fn text(kind: EventKind, detail: Option<String>) -> Event {
         Event {
             kind,
             detail,
@@ -60,22 +60,31 @@ const DECODE_SAMPLES: usize = 1024;
 struct Frame {
     handle: PacketHandle,
     size: usize,
-    flags: i32,
+    properties: FrameProperties,
     received_ns: i64,
 }
 
+/// Detached diagnostic window returned by take_stats; no mutable view into the live owner.
 #[derive(Default)]
-pub(crate) struct Stats {
-    pub(crate) rendered: i64,
-    pub(crate) recoveries: i64,
-    pub(crate) held_samples: i64,
-    pub(crate) held_max_ns: i64,
-    pub(crate) codec_errors: i64,
-    pub(crate) queue_drops: i64,
-    pub(crate) decode_micros: Vec<i32>,
+pub struct Stats {
+    pub rendered: i64,
+    pub recoveries: i64,
+    pub held_samples: i64,
+    pub held_max_ns: i64,
+    pub codec_errors: i64,
+    pub queue_drops: i64,
+    pub decode_micros: Vec<i32>,
 }
 
-pub(crate) struct State {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReleaseReason {
+    Normal,
+    FailedConfiguration { held: usize },
+}
+
+/// Serialized by the host's pipe lock. Queues, retained frames and decoder policy remain private.
+/// The host must call destroy to release queued packets before dropping this owner.
+pub struct State {
     hevc: bool,
     configuration: ConfigurationMemory,
     /// A surface is available: frames may wait for their configuration to finish.
@@ -109,22 +118,22 @@ pub(crate) struct State {
 }
 
 #[derive(Default)]
-pub(crate) struct Counters {
+pub struct Counters {
     live_received: AtomicI64,
     live_rendered: AtomicI64,
     live_decode_ns: AtomicI64,
     live_decode_samples: AtomicI64,
 }
 
-pub(crate) struct Live {
-    pub(crate) received: i64,
-    pub(crate) rendered: i64,
-    pub(crate) decode_ns: i64,
-    pub(crate) decode_samples: i64,
+pub struct Live {
+    pub received: i64,
+    pub rendered: i64,
+    pub decode_ns: i64,
+    pub decode_samples: i64,
 }
 
 impl Counters {
-    pub(crate) fn snapshot(&self) -> Live {
+    pub fn snapshot(&self) -> Live {
         Live {
             received: self.live_received.load(Ordering::Relaxed),
             rendered: self.live_rendered.load(Ordering::Relaxed),
@@ -134,15 +143,17 @@ impl Counters {
     }
 }
 
-pub(crate) struct Output {
-    pub(crate) index: i32,
-    pub(crate) bytes: i32,
-    pub(crate) presentation_us: i64,
+pub struct Output {
+    pub index: i32,
+    pub bytes: i32,
+    pub presentation_us: i64,
 }
 
-pub(crate) struct Plan {
-    pub(crate) events: Vec<Event>,
-    pub(crate) actions: Vec<Action>,
+/// Owns the transferred Feed packet references. Execute the batch (including failure cleanup)
+/// before discarding it; codec/window identity and stale-commit admission remain with the host.
+pub struct Plan {
+    pub events: Vec<Event>,
+    pub actions: Vec<Action>,
 }
 
 type Events = Vec<Event>;
@@ -221,13 +232,11 @@ impl State {
     }
 
     fn random_access(&self, frame: &Frame) -> bool {
-        frame.flags
-            & (if self.hevc {
-                FLAG_RANDOM_ACCESS_H265
-            } else {
-                FLAG_RANDOM_ACCESS_H264
-            })
-            != 0
+        if self.hevc {
+            frame.properties.hevc_random_access
+        } else {
+            frame.properties.avc_random_access
+        }
     }
 
     /// Pairs queued frames with free input buffers: the reference chain and backlog checks run here,
@@ -361,7 +370,7 @@ impl State {
 }
 
 impl State {
-    pub(crate) fn new(track_touches: bool, watch_cluster: bool) -> Self {
+    pub fn new(track_touches: bool, watch_cluster: bool) -> Self {
         Self {
             hevc: false,
             configuration: ConfigurationMemory::default(),
@@ -392,28 +401,28 @@ impl State {
         }
     }
 
-    pub(crate) fn destroyed(&self) -> bool {
+    pub fn destroyed(&self) -> bool {
         self.destroyed
     }
 
-    pub(crate) fn keyframe_requested(&mut self, now: i64, force: bool) -> bool {
+    pub fn keyframe_requested(&mut self, now: i64, force: bool) -> bool {
         keyframe_request(&mut self.last_keyframe_request_ns, now, force)
     }
 
-    pub(crate) fn remember_configuration(
+    pub fn remember_configuration(
         &mut self,
-        codec: u8,
+        codec: super::codec::Codec,
         bytes: Vec<u8>,
         has_codec: bool,
-    ) -> i32 {
+    ) -> super::flow::RememberResult {
         self.configuration.remember(codec, bytes, has_codec)
     }
 
-    pub(crate) fn last_configuration(&self) -> Option<Configuration<'_>> {
+    pub fn last_configuration(&self) -> Option<Configuration<'_>> {
         self.configuration.current()
     }
 
-    pub(crate) fn plan(&mut self, has_codec: bool, counters: &Counters, now: i64) -> Plan {
+    pub fn plan(&mut self, has_codec: bool, counters: &Counters, now: i64) -> Plan {
         let mut events = Vec::new();
         let mut actions = Vec::new();
         self.plan_outputs(has_codec, counters, now, &mut actions);
@@ -424,16 +433,16 @@ impl State {
         Plan { events, actions }
     }
 
-    pub(crate) fn sample_requested(&self) -> bool {
+    pub fn sample_requested(&self) -> bool {
         self.sample_next_frame
     }
 
-    pub(crate) fn sample_next_frame(&mut self) {
+    pub fn sample_next_frame(&mut self) {
         self.sample_next_frame = true;
     }
 
     /// Commit only the batch whose codec is still current, after the platform reacquires its lock.
-    pub(crate) fn commit(
+    pub fn commit(
         &mut self,
         has_codec: bool,
         counters: &Counters,
@@ -486,15 +495,15 @@ impl State {
         }
     }
 
-    pub(crate) fn input_available(&mut self, index: i32) {
+    pub fn input_available(&mut self, index: i32) {
         self.inputs.push_back(index);
     }
 
-    pub(crate) fn output_available(&mut self, output: Output) {
+    pub fn output_available(&mut self, output: Output) {
         self.outputs.push_back(output);
     }
 
-    pub(crate) fn codec_error(&mut self) -> bool {
+    pub fn codec_error(&mut self) -> bool {
         if self.retired || self.codec_held {
             return false;
         }
@@ -503,11 +512,11 @@ impl State {
         true
     }
 
-    pub(crate) fn select_codec(&mut self, hevc: bool) {
+    pub fn select_codec(&mut self, hevc: bool) {
         self.hevc = hevc;
     }
 
-    pub(crate) fn decoder_started(&mut self, now: impl FnOnce() -> i64) {
+    pub fn decoder_started(&mut self, now: impl FnOnce() -> i64) {
         self.retired = false;
         self.codec_held = false;
         self.inputs.clear();
@@ -521,20 +530,20 @@ impl State {
         self.backlog.decoder_started(now());
     }
 
-    pub(crate) fn start_failed(&mut self) {
+    pub fn start_failed(&mut self) {
         self.retired = true;
     }
 
-    pub(crate) fn discard_codec_buffers(&mut self) {
+    pub fn discard_codec_buffers(&mut self) {
         self.inputs.clear();
         self.outputs.clear();
     }
 
     /// Called after the feeder has returned ownership, under the receiver/configuration lock.
-    pub(crate) fn released(&mut self, failed_config_holds: i32) -> bool {
-        // -1 is an ordinary release; a failed Config owns one hold, a pipe/surface rebuild none.
+    pub fn released(&mut self, reason: ReleaseReason) -> bool {
         // Check after waiting, under the same lock as receiver holds and frame submission.
-        if failed_config_holds >= 0 && self.pending_configs <= failed_config_holds as usize {
+        if matches!(reason, ReleaseReason::FailedConfiguration { held } if self.pending_configs <= held)
+        {
             self.drop_frames();
         }
         self.inputs.clear();
@@ -550,12 +559,7 @@ impl State {
         self.need_decoder_sent
     }
 
-    pub(crate) fn set_accepting(
-        &mut self,
-        accepting: bool,
-        reset_chain: bool,
-        now: impl FnOnce() -> i64,
-    ) {
+    pub fn set_accepting(&mut self, accepting: bool, reset_chain: bool, now: impl FnOnce() -> i64) {
         let was_accepting = self.accepting;
         self.accepting = accepting;
         if self.accepting && !was_accepting {
@@ -570,7 +574,7 @@ impl State {
     }
 
     /// Returns whether completing the last configuration wakes the feeder.
-    pub(crate) fn hold(&mut self, hold: bool, has_codec: bool, events: &mut Events) -> bool {
+    pub fn hold(&mut self, hold: bool, has_codec: bool, events: &mut Events) -> bool {
         if hold {
             self.pending_configs += 1;
             self.codec_held = true;
@@ -595,13 +599,16 @@ impl State {
     }
 
     /// Takes ownership of a native packet. Returns whether newly queued work wakes the feeder.
-    pub(crate) unsafe fn submit(
+    /// # Safety
+    /// `frame` owns one live packet reference and `size` is within its initialized bytes. This
+    /// call consumes that reference on every branch. The host serializes calls with codec changes.
+    pub unsafe fn submit(
         &mut self,
         has_codec: bool,
         counters: &Counters,
         frame: PacketHandle,
         size: usize,
-        flags: i32,
+        properties: FrameProperties,
         now: i64,
         events: &mut Events,
     ) -> bool {
@@ -618,20 +625,18 @@ impl State {
         self.input_stats.received(size, now, touch);
         if !self.accepting {
             packet::release(frame);
-        } else if flags & FLAG_ANNEX_B == 0 {
+        } else if !properties.annex_b {
             packet::release(frame);
             self.recover(has_codec, "invalid video access unit", false, now, events);
         // The pending configuration's codec type is not published yet; plan_feeds checks it later.
         } else if self.pending_configs == 0
             && self.reference.needs_keyframe()
             && self.frames.is_empty()
-            && flags
-                & (if self.hevc {
-                    FLAG_RANDOM_ACCESS_H265
-                } else {
-                    FLAG_RANDOM_ACCESS_H264
-                })
-                == 0
+            && !(if self.hevc {
+                properties.hevc_random_access
+            } else {
+                properties.avc_random_access
+            })
         {
             // VideoReferenceChain: nothing after a lost reference until a keyframe; no decoder for it either.
             packet::release(frame);
@@ -655,7 +660,7 @@ impl State {
                 self.frames.push_back(Frame {
                     handle: frame,
                     size,
-                    flags,
+                    properties,
                     received_ns: now,
                 });
                 self.frame_bytes += size;
@@ -676,12 +681,12 @@ impl State {
         false
     }
 
-    pub(crate) fn take_stats(&mut self) -> (Stats, VideoInputSnapshot) {
+    pub fn take_stats(&mut self) -> (Stats, VideoInputSnapshot) {
         let stats = std::mem::take(&mut self.stats);
         (stats, self.input_stats.take())
     }
 
-    pub(crate) fn destroy(&mut self) {
+    pub fn destroy(&mut self) {
         self.drop_frames();
         self.destroyed = true;
     }
@@ -689,19 +694,23 @@ impl State {
 
 /// None uses the host packet callback; an empty list disconnects a replaced/closed receiver.
 /// Targets retain their own platform lifetime; this owner only decides delivery and packet leases.
-pub(crate) struct Route<T>(Mutex<Option<Vec<Arc<T>>>>);
+pub struct Route<T>(Mutex<Option<Vec<Arc<T>>>>);
 
 impl<T> Route<T> {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self(Mutex::new(None))
     }
 
-    pub(crate) fn set_targets(&self, targets: Option<Vec<Arc<T>>>) {
+    pub fn set_targets(&self, targets: Option<Vec<Arc<T>>>) {
         *self.0.lock().unwrap() = targets;
     }
 
     /// Returns false without consuming the packet when the host must handle it.
-    pub(crate) unsafe fn deliver(
+    /// # Safety
+    /// `frame` owns one live reference. On true, it is consumed and each target callback owns
+    /// one retained reference; on false, the caller still owns it. Callbacks must not reenter
+    /// this route (its target lock is held) and must release or transfer their reference once.
+    pub unsafe fn deliver(
         &self,
         frame: PacketHandle,
         mut submit: impl FnMut(&T, PacketHandle),
@@ -723,7 +732,7 @@ impl<T> Route<T> {
 mod tests {
     use super::*;
     use crate::media::packet::Pool;
-    use crate::media::video::codec_actions::{execute, CodecIo};
+    use crate::media::video::codec_actions::{execute, CodecIo, FeedResult};
 
     #[derive(Default)]
     struct Codec {
@@ -739,12 +748,12 @@ mod tests {
             _: PacketHandle,
             _: usize,
             presentation_us: i64,
-        ) -> Result<bool, String> {
+        ) -> Result<FeedResult, String> {
             self.inputs.push((index, presentation_us));
             if self.fail_input {
                 Err("queueInputBuffer failed status=-10000".into())
             } else {
-                Ok(false)
+                Ok(FeedResult::Queued)
             }
         }
 
@@ -782,13 +791,17 @@ mod tests {
                     &counters,
                     frame(&pool),
                     6,
-                    FLAG_ANNEX_B | FLAG_RANDOM_ACCESS_H265,
+                    FrameProperties {
+                        annex_b: true,
+                        hevc_random_access: true,
+                        ..FrameProperties::default()
+                    },
                     100,
                     &mut events,
                 );
             }
             state.start_failed();
-            assert!(!state.released(failed_holds));
+            assert!(!state.released(ReleaseReason::FailedConfiguration { held: failed_holds }));
             assert_eq!(pool.outstanding(), 1);
             if failed_holds == 1 {
                 assert!(!state.hold(false, false, &mut events));
@@ -822,7 +835,11 @@ mod tests {
                     &counters,
                     frame(&pool),
                     6,
-                    FLAG_ANNEX_B | FLAG_RANDOM_ACCESS_H264,
+                    FrameProperties {
+                        annex_b: true,
+                        avc_random_access: true,
+                        ..FrameProperties::default()
+                    },
                     200,
                     &mut events,
                 );
@@ -936,7 +953,11 @@ mod tests {
                 &counters,
                 frame(&pool),
                 6,
-                FLAG_ANNEX_B | FLAG_RANDOM_ACCESS_H264,
+                FrameProperties {
+                    annex_b: true,
+                    avc_random_access: true,
+                    ..FrameProperties::default()
+                },
                 100,
                 &mut events,
             )

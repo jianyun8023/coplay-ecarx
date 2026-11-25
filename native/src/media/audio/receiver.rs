@@ -13,17 +13,30 @@ const RTP_HEADER_LEN: usize = 12;
 const NONCE_LEN: usize = 8;
 const TAIL_LEN: usize = TAG_LEN + NONCE_LEN;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogLevel {
+    Info,
+    Warning,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WireStatus {
+    Opened,
+    Short,
+    AuthenticationFailed,
+}
+
 /// Events are consumed synchronously; borrowed wire/plain bytes do not outlive the callback.
-pub(crate) enum Event<'a> {
+pub enum Event<'a> {
     Log {
-        level: i32,
+        level: LogLevel,
         message: &'a str,
     },
     Wire {
         wire: &'a [u8],
         plain: Option<&'a [u8]>,
         sample: u32,
-        status: i32,
+        status: WireStatus,
     },
     Started(i32),
     Clock(i32),
@@ -31,7 +44,7 @@ pub(crate) enum Event<'a> {
     Queue(QueueEvent),
 }
 
-pub(crate) struct Receiver<'a> {
+pub struct Receiver<'a> {
     key: &'a StreamKey,
     stream_type: i32,
     route: &'a AudioRoute,
@@ -42,7 +55,7 @@ pub(crate) struct Receiver<'a> {
 }
 
 impl<'a> Receiver<'a> {
-    pub(crate) fn new(
+    pub fn new(
         key: &'a StreamKey,
         stream_type: i32,
         route: &'a AudioRoute,
@@ -59,7 +72,7 @@ impl<'a> Receiver<'a> {
         }
     }
 
-    pub(crate) fn process<C: Clock>(
+    pub fn process<C: Clock>(
         &mut self,
         mut packet: Box<Packet>,
         stats: &mut ReceiveStats<C>,
@@ -82,7 +95,7 @@ impl<'a> Receiver<'a> {
         if length < RTP_HEADER_LEN + TAIL_LEN {
             if self.received == 1 {
                 emit(Event::Log {
-                    level: 1,
+                    level: LogLevel::Warning,
                     message: &format!(
                         "audio stream type={stream_type} short packet bytes={length}"
                     ),
@@ -93,7 +106,7 @@ impl<'a> Receiver<'a> {
                     wire,
                     plain: None,
                     sample: 0,
-                    status: 1,
+                    status: WireStatus::Short,
                 });
             }
             packet.recycle();
@@ -116,7 +129,7 @@ impl<'a> Receiver<'a> {
                     self.decrypted += 1;
                     if self.decrypted == 1 {
                         emit(Event::Log {
-                            level: 0,
+                            level: LogLevel::Info,
                             message: &format!(
                                 "audio stream type={stream_type} packet=1 sample={} wireBytes={length} payloadBytes={plain} impl=rust",
                                 sample as i32),
@@ -127,7 +140,7 @@ impl<'a> Receiver<'a> {
                             wire,
                             plain: Some(packet.bytes()),
                             sample,
-                            status: 0,
+                            status: WireStatus::Opened,
                         });
                     }
                     if route.closed() {
@@ -159,7 +172,7 @@ impl<'a> Receiver<'a> {
                     self.failures += 1;
                     if self.failures == 1 {
                         emit(Event::Log {
-                            level: 1,
+                            level: LogLevel::Warning,
                             message: &format!(
                                 "audio stream type={stream_type} first decrypt failure bytes={length} (tag mismatch)"),
                         });
@@ -169,7 +182,7 @@ impl<'a> Receiver<'a> {
                             wire,
                             plain: None,
                             sample,
-                            status: 2,
+                            status: WireStatus::AuthenticationFailed,
                         });
                     }
                     packet.recycle();
@@ -224,7 +237,7 @@ mod tests {
             let mut events = Vec::new();
             receiver.process(packet, &mut stats, |event| match event {
                 Event::Log { level, .. } => {
-                    assert_eq!(level, 0);
+                    assert_eq!(level, LogLevel::Info);
                     events.push("log");
                 }
                 Event::Wire {
@@ -235,7 +248,7 @@ mod tests {
                 } => {
                     assert_eq!(captured, wire);
                     assert_eq!(actual, sample);
-                    assert_eq!(status, 0);
+                    assert_eq!(status, WireStatus::Opened);
                     assert_eq!(&plain.unwrap()[RTP_HEADER_LEN..], &[1, 2, 3]);
                     events.push("wire");
                 }
@@ -280,14 +293,18 @@ mod tests {
             SESSION_REPORT_INTERVAL_NS,
             TestClock(Cell::new(100)),
         );
-        for (length, expected_status, logs) in [(4, 1, 1), (36, 2, 1), (36, 2, 0)] {
+        for (length, expected_status, logs) in [
+            (4, WireStatus::Short, 1),
+            (36, WireStatus::AuthenticationFailed, 1),
+            (36, WireStatus::AuthenticationFailed, 0),
+        ] {
             let mut packet = pool.take(length);
             packet.initialize(length);
             let mut logged = 0;
             let mut captured = 0;
             receiver.process(packet, &mut stats, |event| match event {
                 Event::Log { level, .. } => {
-                    assert_eq!(level, 1);
+                    assert_eq!(level, LogLevel::Warning);
                     logged += 1;
                 }
                 Event::Wire {

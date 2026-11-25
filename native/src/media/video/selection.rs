@@ -1,26 +1,26 @@
 //! Decoder choice and retry/probe policy. The host enumerates codecs and performs create/sleep.
-pub(crate) mod configuration;
+pub mod configuration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct DecoderCapabilities {
-    pub(crate) software: bool,
-    pub(crate) alias: bool,
+pub struct DecoderCapabilities {
+    pub software: bool,
+    pub alias: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct ProbePlan {
-    pub(crate) deadline_ns: i64,
-    pub(crate) interval_ms: i64,
+pub struct ProbePlan {
+    pub deadline_ns: i64,
+    pub interval_ms: i64,
 }
 
-pub(crate) fn select_decoder(decoders: &[DecoderCapabilities], software: bool) -> i32 {
+pub fn select_decoder(decoders: &[DecoderCapabilities], software: bool) -> i32 {
     decoders
         .iter()
         .position(|decoder| !decoder.alias && decoder.software == software)
         .map_or(-1, |index| index as i32)
 }
 
-pub(crate) fn probe(now: i64, interval: i64, failed: bool) -> ProbePlan {
+pub fn probe(now: i64, interval: i64, failed: bool) -> ProbePlan {
     let next = if failed {
         interval.wrapping_mul(2).min(30_000)
     } else {
@@ -32,17 +32,17 @@ pub(crate) fn probe(now: i64, interval: i64, failed: bool) -> ProbePlan {
     }
 }
 
-pub(crate) fn software_name(units: &[u16]) -> bool {
+pub fn software_name(units: &[u16]) -> bool {
     // The String adapter supplies Java's one-Char upper/lower fold, including API 28 Unicode.
     units.starts_with(&(*b"omx.google.").map(u16::from))
         || units.starts_with(&(*b"c2.android.").map(u16::from))
 }
 
-pub(crate) fn probe_due(due: i64, now: i64) -> bool {
+pub fn probe_due(due: i64, now: i64) -> bool {
     now >= due
 }
 
-pub(crate) fn retry_attempt(value: i64, count: i32) -> i32 {
+pub fn retry_attempt(value: i64, count: i32) -> i32 {
     let attempt = value as i32;
     if attempt >= count {
         0
@@ -51,7 +51,7 @@ pub(crate) fn retry_attempt(value: i64, count: i32) -> i32 {
     }
 }
 
-pub(crate) fn retry_commit(value: &mut i64) -> i32 {
+pub fn retry_commit(value: &mut i64) -> i32 {
     let attempt = *value as i32;
     *value = attempt.wrapping_add(1) as i64;
     attempt

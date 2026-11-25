@@ -1,5 +1,32 @@
 //! GC-managed opaque timing values. No platform decoder, JNI global reference, or native heap lease.
-use crate::media::video::pacing::BacklogRecovery;
+use crate::media::video::pacing::{BacklogRecovery, BacklogSnapshot};
+
+fn encode(owner: &BacklogRecovery) -> [i64; 6] {
+    let s = owner.snapshot();
+    [
+        (s.startup_ends_ns.is_some() as i64)
+            | ((s.episode_start_ns.is_some() as i64) << 1)
+            | ((s.last_observed_ns.is_some() as i64) << 2),
+        s.startup_ends_ns.unwrap_or(0),
+        s.episode_start_ns.unwrap_or(0),
+        s.initial_span_ns,
+        s.initial_pending_frames as i64,
+        s.last_observed_ns.unwrap_or(0),
+    ]
+}
+
+fn decode(v: &[i64]) -> Option<BacklogRecovery> {
+    if v.len() != 6 {
+        return None;
+    }
+    Some(BacklogRecovery::from_snapshot(BacklogSnapshot {
+        startup_ends_ns: (v[0] & 1 != 0).then_some(v[1]),
+        episode_start_ns: (v[0] & 2 != 0).then_some(v[2]),
+        initial_span_ns: v[3],
+        initial_pending_frames: v[4] as i32,
+        last_observed_ns: (v[0] & 4 != 0).then_some(v[5]),
+    }))
+}
 use jni_sys::{jboolean, jclass, jint, jlong, jlongArray, JNIEnv};
 
 unsafe fn invalid(env: *mut JNIEnv) {
@@ -45,7 +72,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeVideoTiming_ba
     env: *mut JNIEnv,
     _: jclass,
 ) -> jlongArray {
-    array(env, &BacklogRecovery::default().values())
+    array(env, &encode(&BacklogRecovery::default()))
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeVideoTiming_backlogEvent(
@@ -62,7 +89,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeVideoTiming_ba
     let Some(v) = read(env, state) else {
         return 0;
     };
-    let Some(mut owner) = BacklogRecovery::from_values(&v) else {
+    let Some(mut owner) = decode(&v) else {
         invalid(env);
         return 0;
     };
@@ -86,6 +113,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeVideoTiming_ba
             return 0;
         }
     };
-    write(env, state, &owner.values());
+    write(env, state, &encode(&owner));
     result as jboolean
 }

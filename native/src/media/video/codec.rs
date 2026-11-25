@@ -1,21 +1,40 @@
 //! Screen configuration layout and codec parameter-set parsing.
 
-pub(crate) fn config(payload: &[u8]) -> [i32; 2] {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Codec {
+    Avc,
+    Hevc,
+    Other(u8),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConfigurationLayout {
+    pub codec: Codec,
+    pub offset: usize,
+}
+
+pub fn config(payload: &[u8]) -> ConfigurationLayout {
     if payload.len() >= 8 {
         for index in 4..=payload.len() - 4 {
             let codec = match &payload[index..index + 4] {
-                b"avcC" => 0,
-                b"hvcC" => 1,
+                b"avcC" => Codec::Avc,
+                b"hvcC" => Codec::Hevc,
                 _ => continue,
             };
-            return [codec, (index + 4) as i32];
+            return ConfigurationLayout {
+                codec,
+                offset: index + 4,
+            };
         }
     }
     let avc = payload.len() >= 9
         && payload[5] & 0x1f != 0
         && 8 + u16::from_be_bytes([payload[6], payload[7]]) as usize <= payload.len()
         && payload[8] & 0x1f == 7;
-    [if avc { 0 } else { 1 }, 0]
+    ConfigurationLayout {
+        codec: if avc { Codec::Avc } else { Codec::Hevc },
+        offset: 0,
+    }
 }
 
 fn parameter_sets(source: &[u8], mut cursor: usize, count: usize) -> Vec<Vec<u8>> {
@@ -34,7 +53,7 @@ fn parameter_sets(source: &[u8], mut cursor: usize, count: usize) -> Vec<Vec<u8>
     }
     sets
 }
-pub(crate) fn avc_parameter_sets(source: &[u8]) -> [Vec<u8>; 2] {
+pub fn avc_parameter_sets(source: &[u8]) -> [Vec<u8>; 2] {
     if source.len() < 7 {
         return [Vec::new(), Vec::new()];
     }
@@ -50,7 +69,7 @@ pub(crate) fn avc_parameter_sets(source: &[u8]) -> [Vec<u8>; 2] {
         pps.into_iter().next().unwrap_or_default(),
     ]
 }
-pub(crate) fn hevc_csd(source: &[u8]) -> Vec<u8> {
+pub fn hevc_csd(source: &[u8]) -> Vec<u8> {
     if source.len() < 23 || source[0] != 1 {
         return Vec::new();
     }
@@ -85,12 +104,48 @@ mod tests {
 
     #[test]
     fn config_offsets_keep_raw_identity_and_first_fourcc_order() {
-        assert_eq!(config(&[]), [1, 0]);
-        assert_eq!(config(&[1, 100, 0, 31, 255, 225, 0, 1, 103]), [0, 0]);
-        assert_eq!(config(b"1234avcC"), [0, 8]);
-        assert_eq!(config(b"1234hvcCdataavcC"), [1, 8]);
-        assert_eq!(config(b"avcC"), [1, 0]);
-        assert_eq!(config(&[1, 100, 0, 31, 255, 225, 1, 0, 103]), [1, 0]);
+        assert_eq!(
+            config(&[]),
+            ConfigurationLayout {
+                codec: Codec::Hevc,
+                offset: 0
+            }
+        );
+        assert_eq!(
+            config(&[1, 100, 0, 31, 255, 225, 0, 1, 103]),
+            ConfigurationLayout {
+                codec: Codec::Avc,
+                offset: 0
+            }
+        );
+        assert_eq!(
+            config(b"1234avcC"),
+            ConfigurationLayout {
+                codec: Codec::Avc,
+                offset: 8
+            }
+        );
+        assert_eq!(
+            config(b"1234hvcCdataavcC"),
+            ConfigurationLayout {
+                codec: Codec::Hevc,
+                offset: 8
+            }
+        );
+        assert_eq!(
+            config(b"avcC"),
+            ConfigurationLayout {
+                codec: Codec::Hevc,
+                offset: 0
+            }
+        );
+        assert_eq!(
+            config(&[1, 100, 0, 31, 255, 225, 1, 0, 103]),
+            ConfigurationLayout {
+                codec: Codec::Hevc,
+                offset: 0
+            }
+        );
     }
     #[test]
     fn avcc_preserves_complete_prefix_and_hevcc_rejects_partial_arrays() {

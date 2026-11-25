@@ -1,3 +1,5 @@
+最后续批已按顺序完成 **P-M9 → P-M10 → P-M11 → P-M12**，本轮无未完成批次。逐批契约和门禁见文末「最后续批」。仍是单 crate 公开契约准备，不是 C1 PASS；以下 P-M1–P-M8 和其中的待办表均为前轮历史记录。
+
 本次续批已完成 **P-M6–P-M8**，具体契约、文件与门禁见文末「续批」；P-M9–P-M12 尚未实施。下列 P-M1–P-M5 段落是前轮记录。
 
 本记录对应 2026-11-25、`coplay` 分支上的 C1 media 准备阶段。**本轮完成 P-M1 → P-M5；P-M6–P-M12 未开始，不是完整 media 准备验收，也不是 C1 PASS。** 按任务允许的分批交付方式停在 P-M5 绿树，没有把后续批次认定为技术阻塞。
@@ -172,3 +174,74 @@ P-M8 额外 shared JVM：AacCodecContractTest、AacDecoderInputTest、DownlinkPc
 | P-M12 | audio/video receiver、codec plan/commit、通用 Route 和 vpipe 窄契约尚未实施；保持在 P-M11 后推进，仍需目标平台编译/运行证据。 |
 
 没有移动目录，未修改 manifest/锁文件、`config/portability/*` 或 `docs/TESTING.md`，未执行 Git 写命令、cargo fmt 或 rustfmt。`docs/TESTING.md` 原有 3 行新增/1 行删除仍在工作区。
+
+## 最后续批：P-M9 起（2026-11-25）
+
+仍在单 crate 内准备公开契约；不代表 C1 PASS。沿用 C/P/T/R 缩写。原有 docs/TESTING.md 修改保持原样。
+
+| 批次 | 改动路径 | 数量 |
+| --- | --- | ---: |
+| P-M9 | C/media/audio/{mod,scheduler,routing}.rs、C/media/{mod,health,output_lease}.rs、P/media/{scheduler,routing,health,output_lease}.rs、T、R | 12 |
+
+P-M9 公开 `OutputSnapshot`/`AudioBufferProgress::output_snapshot`、`BufferPlan/buffer_plan`、`WriteDisposition/write_disposition`、`duck_output_may_notify`；Focus 的 `FocusSnapshot/FocusChannel/FocusIntent/MediaGain/FocusScope/FocusEvent/FocusDecision/focus_step` 和 `holds_media`；prompt 的 `PromptSnapshot/PromptEvent/PromptEffect/prompt_focus`；诊断的 `FocusOutcomes/FocusDiagnostics/FocusOutcome/DiagnosticEvent/focus_diagnostics`。`sanitize_delay` 改用 wireless 事实。routing 提供 `Channel/Content/Routing/channel/speaker`。health 提供 `HealthSnapshot/Phase/AudioPrevious/AudioSample/VideoSample/HealthEvent/step`。OutputKind 的数字转换留平台，registry/key/holder set 继续私有；既有 acquire/release 不增加状态公开面。
+
+平台持久化的具名快照不是第二个状态机；Focus 六槽、prompt 三槽、诊断十槽、health 24 槽与 previous 三槽的编码仅在平台。health 保留未使用的末槽。JNI 签名、读写顺序、未知 focus event 的无动作、signed wrapping、报告预算和成功 grant 后提交保持。原依赖数字布局的单测随编码移到平台，新增外部测试只调用真实具名 API。
+
+T 新增 6 项：audio::scheduler 3（请求/授予/优先级、prompt 回绕及诊断饱和、缓冲与尾音），audio::routing 1，health 1（累积差分、换轨、最后 worker 和终态），output_lease 1（身份/epoch 隔离、幂等及最后释放）。累计 39 项。
+
+| 批次 | media:: lib | 外部契约 | build | architecture | portability | diff --check |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| P-M9 | 152 通过 | 39 通过 | 通过 | 10 组规则及路径/source scan 通过 | JNI/cfg debt 0 | 通过 |
+
+日志目录 `/tmp/coplay-c1-media-final/`，命令与前轮六项相同。首次编译发现具名替换的字段误配，修正后通过；diff 首次发现 health 文件末尾多余空行，删除后复查通过。没有运行格式化工具。
+
+P-M9 对应 shared JVM：AudioFocusAutoYieldTest、NavigationPromptFocusTest、MediaHealthTest、AudioBufferProgressTest、SiriAudioRoutingTest、SharedOutputPolicyContractTest 通过。
+
+P-M10 路径：C/media/video/{mod,codec,flow,pacing,vpipe}.rs、C/media/audio/renderer/mod.rs、P/media/{codec,flow,pacing,vpipe}.rs、T、R，共 12。额外接线是实际调用方：audio InputPump 共用 video input policy；vpipe 消费 remembered configuration，因此同批调整，未复制算法。
+
+公开 `codec::{Codec,ConfigurationLayout,config,avc_parameter_sets,hevc_csd}`；`flow::{Configuration,RememberResult,ConfigurationMemory::current,InputSnapshot,InputAction,InputEvent,input_step}`；`pacing::{BacklogSnapshot,BacklogRecovery::snapshot,BacklogRecovery::from_snapshot}`。ConfigurationMemory::remember 改为具名 codec/result，移除无生产调用的 encoded；平台拼接原 JNI bytes。NAL bytes、SPS/PPS 数组、原 Vec 分配和 move/borrow 保留，configuration duplicate 不替换已有 Vec，OutputTiming slots/BacklogRecovery 字段保持私有。
+
+T 新增 video::codec 1、flow 2、pacing 1，累计 43：fourcc/截断参数集、configuration 原地址/duplicate、input 顺序与 clock wrap、backlog episode 恢复/startup wrap。六项门禁全部通过：media lib 152、外部契约 43、build、architecture 10 组规则及路径/source scan、portability JNI/cfg debt 0、diff --check。
+
+P-M10 对应 shared JVM：ScreenCodecTest、VideoTimingContractTest、VideoBacklogRecoveryTest、AacDecoderInputTest 通过。额外 ARM64 `mise run native` 通过，598 Java JNI exports + JNI_OnLoad 基线匹配。首次 ARM64 检查发现新增 import 位于模块内文档注释之前，调整 import 位置后重跑通过；这也说明 host 编译不能替代 Android 分支验证。
+
+P-M11 路径：C/media/video/selection.rs、C/media/video/selection/configuration.rs、P/media/selection_configuration.rs、T、R，共 5；P/media/selection.rs 已仅消费具名 Capabilities/ProbePlan，复核未改。
+
+公开既有 `DecoderCapabilities/ProbePlan/select_decoder/probe/software_name/probe_due/retry_attempt/retry_commit`；configuration 提供 `ConfigurationSnapshot/RoundCapabilities/DecoderChoice/Attempt/RoundResult/ConfigurationEvent/ConfigurationEffect/NameCapabilities/FormatOptions/SoftwareOutcome`，以及 configuration_create/configuration_begin/round_next/round_result/configure_event/name_capabilities/format_options/software_outcome/operating_rate/worker_wait/prefers_software/default_decoder。26 槽和 flags/query field 编码只在平台；保留 reserved slots 与 begin 时原清零区间。内部 attempts 列表和构建策略继续私有，保留原每轮 Vec 分配和候选顺序。
+
+T 新增 video::selection 3：API 28 fallback 条件/失败推进/成功 commit、vendor 拒绝/首帧事实/probe 退避、alias 例外/时钟回绕/retry 显式提交。累计 46 项。六项门禁全部通过：media lib 152、外部契约 46、build、architecture 10 组及路径/source scan、portability JNI/cfg debt 0、diff --check。对应 shared JVM：VideoHardwareDecoderTest、VideoCodecContractTest、VideoOperatingRateTest、VideoWorkerWaitTest、MediaCodecStartupTest 通过。
+
+P-M12 路径：C/media/audio/{mod,receiver}.rs、C/media/video/{mod,receiver,codec_actions,vpipe,flow}.rs、P/media/{receiver,vpipe}.rs、T、R，共 11。父模块开放可达性；末次复核把 flow 的 `ConfigurationMemory` 及 remember/current 收回 crate-private，外部测试改经平台真正使用的 State::remember_configuration/last_configuration。P-M10 曾对外开放 current 的过渡公开面到此收紧，唯一配置 owner 及其容器仍在核心。
+
+| P-M12 新公开契约 | 用途及边界 |
+| --- | --- |
+| audio::receiver 的 Receiver::{new,process}、Event、LogLevel、WireStatus | RTP 验证/原地解密/同步回调；wire/plain 只在回调内借用，Packet 事件转交引用；状态计数及 key/route 字段私有。 |
+| video::receiver 的 HEADER_LEN/body_size、Receiver::{new,process}、Event/ReceiveError/LogLevel/FrameProperties | screen framing、认证计数、Annex B 事实及帧引用转移；协议 header/NAL bytes 保留。 |
+| codec_actions::{Action,CodecIo,FeedResult,Outcome,execute} | 具名 Feed/Render/Drop 与 Queued/Oversized 结果；Outcome 仅作为执行结果交给 commit，其字段仍 crate-private。保留失败后不再操作剩余 codec buffers、却释放所有已转入批次 packet 的顺序。 |
+| vpipe::{State,Counters,Live,Output,Plan,Event,EventKind,FrameSample,Stats,ReleaseReason,Route} | 平台执行计划、回报实际 codec 结果、输出采样/诊断窗口及通用镜像目标；State/Route/Counters 的内部容器、原子计数、queues/frames/timing/configuration 全部私有。Stats 是 take_stats 转移出的报告窗口，不是活动状态的可变视图。 |
+| State 的 new/destroyed/destroy、keyframe_requested、remember_configuration/last_configuration、plan/commit、sample_requested/sample_next_frame、input_available/output_available、codec_error/select_codec/decoder_started/start_failed/discard_codec_buffers/released/set_accepting/hold/submit；Counters::snapshot；Event::text；Route::{new,set_targets,deliver} | 全部对应实际平台调用。submit 消费一次引用，size 必须在初始化长度内；Route 的 None 为宿主回调、空列表为断开、每个目标独立 retain。Route 回调期间持目标锁，不能重入同一路由；plan 必须执行并清理 transferred packet，宿主保持现有 codec identity 检查后才 commit。 |
+
+JNI 的日志等级、wire status、frame flags 和 failed-config-holds sentinel 均由平台转换；平台旧 PacketHandle 元组构造改用公开 from_ptr。没有增加帧缓冲分配/复制，保留 capture_wire 原有可选复制、NDK input copy、codec 批次列表和镜像 retain/release。目标 cfg 仍仅平台。
+
+T 新增 6 项：audio::receiver 2（真实加解密、原地址、回调 retire、短包/auth 失败）；video::receiver 1（config 借用、nonce 不推进、认证失败不消费计数、NAL 原地转换及唯一引用）；video::codec_actions 1（真实 execute→commit，render 后失败/oversize 的短路和全部 packet 释放）；video::vpipe 2（fallback/mirror/disconnect 引用、新配置跨旧失败、同批单调 PTS 和 destroyed 拒收）。外部契约累计 **52 项**，没有源码引入、JNI 或 OS 依赖。
+
+P-M12 六项门禁复跑全部通过（含收紧 ConfigurationMemory 后）：media lib **152**、外部契约 **52**、cargo build、architecture **10 组规则 + 路径 fixture/source scan**、portability **JNI/cfg debt 0**、diff --check。对应 shared JVM：AudioStreamCodecTest、NativeVideoLoopTest、VideoSurfaceHandoffTest、AndroidMediaSinkCodecDetachTest 通过。首次 lib 编译发现旧 receiver 测试仍比较数字 flags，改为 FrameProperties 后通过。
+
+### 最后续批汇总与最终门禁
+
+以下每批六项命令均按前文原命令执行；cargo build 也经 `mise exec --` 使用 native/Cargo.toml。路径预算计入 T/R；最大 12，没有超预算子批或未完成批次。
+
+| 批次 | 路径数 | macOS media lib | 外部契约累计 | build | architecture | portability | diff --check |
+| --- | ---: | ---: | ---: | --- | --- | --- | --- |
+| P-M9 | 12 | 152 | 39 | 通过 | 通过 | 通过 | 通过 |
+| P-M10 | 12 | 152 | 43 | 通过 | 通过 | 通过 | 通过 |
+| P-M11 | 5 | 152 | 46 | 通过 | 通过 | 通过 | 通过 |
+| P-M12 | 11 | 152 | 52 | 通过 | 通过 | 通过 | 通过 |
+
+- 最终 `mise exec -- cargo test --lib --manifest-path native/Cargo.toml`：**409 passed，0 failed**。原先数值布局测试随编码移到平台，核心具名测试及外部测试验证同一实现；macOS 全量数不因这次移动而变化。
+- 最终 `mise run native`：ARM64/API 28 release 构建通过，**598 Java JNI exports + JNI_OnLoad**，与现有 baseline 完全一致。产物 SHA-256：`465c2707b5dcdcc2f4123a1b434efbe3cfee9a0c87b726d0b7f7d51b7993bd26`。
+- Linux 补充验证：本轮 Docker 可用，使用官方 `rust:1.97.1`（与仓库 Rust 版本一致）、容器 CMake，只读挂载源码和已有 registry，`--offline --locked` 编译。首次 receiver filter 为 0 项，发现该平台文件原无测试，没有将 0 项认定为通过；在同一 P/media/receiver.rs 补充实际 UDP/recvmmsg→PacketWriter→Receiver 交付测试后重跑，**platform::media::receiver:: 1 passed**、**media:: 153 passed**、**contract_media media:: 52 passed**。断言 initialized prefix、原地址、start-before-packet、未用批槽释放、stop 唤醒和 frame flag 往返。容器自动删除，未修改仓库 manifest/锁/工具配置。
+- Linux 命令为 `cargo test --offline --locked --lib --manifest-path /source/native/Cargo.toml platform::media::receiver::`、同命令 media::、`cargo test --offline --locked --manifest-path /source/native/Cargo.toml --test contract_media media::`。Linux 首轮 0 项不计验收；最终日志为实际 1 项。没有宣称运行全量 Linux suite 或 NCM 专项。
+- 日志：`/tmp/coplay-c1-media-final/P-M9-*` 至 `P-M12-*`、`final-lib.log`、`final-native.log`。前期编译/测试失败修正后均重新运行相应门禁。未执行 cargo fmt/rustfmt 或 Git 写命令。
+
+本轮未完成批次：**无**。设备上的真实 AAudio/MediaCodec/Surface 运行、ARMv7/x86_64 和未来独立核心依赖闭包仍不在这些测试证明范围内；没有将本轮单 crate 准备记为 C1 PASS。`native/Cargo.toml`、锁文件、`config/portability/*` 没有 diff；原有 `docs/TESTING.md` 3 行新增/1 行删除保持原样，目录未搬动。

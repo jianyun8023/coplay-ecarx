@@ -11,10 +11,14 @@
 //! backlog, pacing, and the counters. It asks Kotlin for a decoder, a keyframe or a rebuild through
 //! events, which a per-pipe thread delivers, so MediaCodec's own callback thread never calls Java.
 
-use crate::media::packet::{self, Packet, PacketHandle};
-use crate::media::video::codec_actions::{execute, CodecIo};
+use crate::media::packet::{self, PacketHandle};
+use crate::media::video::codec::Codec;
+use crate::media::video::codec_actions::{execute, CodecIo, FeedResult};
 use crate::media::video::flow::touch_latency;
-use crate::media::video::vpipe::{Counters, Event, EventKind, Output, Plan, Route, State};
+use crate::media::video::flow::RememberResult;
+use crate::media::video::vpipe::{
+    Counters, Event, EventKind, Output, Plan, ReleaseReason, Route, State,
+};
 use crate::platform::jvm::{Attached, Env};
 use crate::platform::media::stats::clock;
 use crate::platform::ndk::*;
@@ -91,12 +95,22 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeRe
     let e = Env(env);
     let mut bytes = vec![0; e.array_len(data)];
     e.read_array(data, 0, &mut bytes);
-    pipe(handle)
+    let codec = match codec as u8 {
+        0 => Codec::Avc,
+        1 => Codec::Hevc,
+        other => Codec::Other(other),
+    };
+    match pipe(handle)
         .inner
         .lock()
         .unwrap()
         .state
-        .remember_configuration(codec as u8, bytes, has_codec != 0)
+        .remember_configuration(codec, bytes, has_codec != 0)
+    {
+        RememberResult::Changed => 0,
+        RememberResult::Duplicate => 1,
+        RememberResult::AlreadyReported => 2,
+    }
 }
 
 #[no_mangle]
@@ -114,7 +128,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeLa
     {
         Some(configuration) => {
             let mut bytes = Vec::with_capacity(configuration.data.len() + 1);
-            bytes.push(configuration.codec);
+            bytes.push(match configuration.codec {
+                Codec::Avc => 0,
+                Codec::Hevc => 1,
+                Codec::Other(other) => other,
+            });
             bytes.extend(configuration.data);
             Env(env).byte_array(&bytes)
         }
@@ -196,7 +214,7 @@ impl CodecIo for NdkCodec {
         handle: PacketHandle,
         size: usize,
         presentation_us: i64,
-    ) -> Result<bool, String> {
+    ) -> Result<FeedResult, String> {
         unsafe {
             let mut capacity = 0;
             let input = AMediaCodec_getInputBuffer(self.codec, index, &mut capacity);
@@ -218,7 +236,11 @@ impl CodecIo for NdkCodec {
             if status != AMEDIA_OK {
                 return Err(status_text("queueInputBuffer", status));
             }
-            Ok(oversized)
+            Ok(if oversized {
+                FeedResult::Oversized
+            } else {
+                FeedResult::Queued
+            })
         }
     }
 
@@ -731,7 +753,13 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeRe
         while inner.busy {
             inner = pipe.work.wait(inner).unwrap();
         }
-        let ask = inner.state.released(failed_config_holds);
+        let ask = inner.state.released(if failed_config_holds < 0 {
+            ReleaseReason::Normal
+        } else {
+            ReleaseReason::FailedConfiguration {
+                held: failed_config_holds as usize,
+            }
+        });
         (codec, window, ask)
     };
     let (codec, window, ask) = (codec.0, codec.1, codec.2);
@@ -830,7 +858,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSu
     sender_nanos: jlong,
     arrival_nanos: jlong,
 ) {
-    let frame = PacketHandle(frame as *mut Packet);
+    let frame = PacketHandle::from_ptr(frame as *mut _);
     if size < 0 || size as usize > packet::size(frame) {
         packet::release(frame);
         return;
@@ -839,7 +867,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSu
         pipe(handle),
         frame,
         size as usize,
-        flags,
+        super::receiver::frame_properties(flags),
         sender_nanos,
         arrival_nanos,
     );
@@ -849,7 +877,7 @@ pub(super) unsafe fn submit(
     pipe: &Pipe,
     frame: PacketHandle,
     size: usize,
-    flags: i32,
+    properties: crate::media::video::receiver::FrameProperties,
     _sender_nanos: i64,
     _arrival_nanos: i64,
 ) {
@@ -863,7 +891,7 @@ pub(super) unsafe fn submit(
             &pipe.counters,
             frame,
             size,
-            flags,
+            properties,
             now,
             &mut events,
         ) {

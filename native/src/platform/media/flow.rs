@@ -63,7 +63,38 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeVideoFlow_inpu
     if ok(env).is_none() {
         return 4;
     }
-    let action = flow::input_step(&mut v, event, value);
+    let mut snapshot = flow::InputSnapshot {
+        action: match v[0] {
+            0 => flow::InputAction::CheckRunning,
+            1 => flow::InputAction::Drain,
+            2 => flow::InputAction::Dequeue,
+            3 => flow::InputAction::ReadClock,
+            _ => flow::InputAction::Done,
+        },
+        index: v[1],
+        start_ns: v[2],
+        timeout_ns: v[3],
+    };
+    let event = match event {
+        0 => flow::InputEvent::Poll,
+        1 => flow::InputEvent::Running(value != 0),
+        2 => flow::InputEvent::Drained,
+        3 => flow::InputEvent::Dequeued(value),
+        _ => flow::InputEvent::Clock(value),
+    };
+    let action = match flow::input_step(&mut snapshot, event) {
+        flow::InputAction::CheckRunning => 0,
+        flow::InputAction::Drain => 1,
+        flow::InputAction::Dequeue => 2,
+        flow::InputAction::ReadClock => 3,
+        flow::InputAction::Done => 4,
+    };
+    v = [
+        action as i64,
+        snapshot.index,
+        snapshot.start_ns,
+        snapshot.timeout_ns,
+    ];
     ((**env).SetLongArrayRegion.unwrap())(env, state, 0, 4, v.as_ptr());
     action
 }

@@ -6,44 +6,60 @@ use crate::media::stats::{Clock, ReceiveStats};
 use crate::media::video::annexb;
 use crate::protocols::crypto::{counter_nonce, StreamKey, TAG_LEN};
 
-pub(crate) const HEADER_LEN: usize = 128;
+pub const HEADER_LEN: usize = 128;
 const OPCODE_OFFSET: usize = 4;
 const OP_VIDEO_FRAME: u8 = 0;
 const OP_VIDEO_CONFIG: u8 = 1;
 const MAX_BODY: usize = 8 * 1024 * 1024;
 
-pub(crate) fn body_size(header: &[u8; HEADER_LEN]) -> Option<usize> {
+pub fn body_size(header: &[u8; HEADER_LEN]) -> Option<usize> {
     let size = u32::from_le_bytes(header[0..4].try_into().unwrap()) as usize;
     (size <= MAX_BODY).then_some(size)
 }
 
-pub(crate) enum Event<'a> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogLevel {
+    Info,
+}
+
+/// Parsing facts carried independently of the platform callback's bit encoding.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FrameProperties {
+    pub annex_b: bool,
+    pub avc_random_access: bool,
+    pub hevc_random_access: bool,
+}
+
+/// Frame transfers one packet reference to the synchronous consumer, which must release or
+/// transfer it exactly once. Configuration and log bytes are borrowed only for the callback.
+pub enum Event<'a> {
     Receiving,
     Log {
-        level: i32,
+        level: LogLevel,
         message: &'a str,
     },
     Frame {
         handle: PacketHandle,
         size: usize,
-        flags: i32,
+        properties: FrameProperties,
         sender: i64,
     },
     Configuration(&'a [u8]),
 }
 
-pub(crate) enum ReceiveError {
+#[derive(Debug, PartialEq, Eq)]
+pub enum ReceiveError {
     Authentication,
 }
 
-pub(crate) struct Receiver {
+pub struct Receiver {
     key: StreamKey,
     counter: u64,
     first_frame: bool,
 }
 
 impl Receiver {
-    pub(crate) fn new(key: StreamKey) -> Self {
+    pub fn new(key: StreamKey) -> Self {
         Self {
             key,
             counter: 0,
@@ -51,7 +67,7 @@ impl Receiver {
         }
     }
 
-    pub(crate) fn process<C: Clock>(
+    pub fn process<C: Clock>(
         &mut self,
         header: &[u8; HEADER_LEN],
         mut packet: Box<Packet>,
@@ -73,9 +89,14 @@ impl Receiver {
                 };
                 self.counter += 1;
                 packet.truncate(plain);
-                let mut flags = 0;
+                let mut properties = FrameProperties::default();
                 if annexb::to_annex_b_in_place(packet.bytes_mut()) {
-                    flags = annexb::FLAG_ANNEX_B | annexb::random_access_flags(packet.bytes());
+                    let flags = annexb::random_access_flags(packet.bytes());
+                    properties = FrameProperties {
+                        annex_b: true,
+                        avc_random_access: flags & annexb::FLAG_RANDOM_ACCESS_H264 != 0,
+                        hevc_random_access: flags & annexb::FLAG_RANDOM_ACCESS_H265 != 0,
+                    };
                 }
                 if self.first_frame {
                     self.first_frame = false;
@@ -86,7 +107,7 @@ impl Receiver {
                         .take(16)
                         .map(|b| format!("{b:02x}"))
                         .collect();
-                    emit(Event::Log { level: 0, message: &format!(
+                    emit(Event::Log { level: LogLevel::Info, message: &format!(
                         "video first decrypted frame sealed={body_size} plain={plain} head={head} chacha=ring impl=rust") });
                 }
                 let size = packet.len();
@@ -95,7 +116,7 @@ impl Receiver {
                 emit(Event::Frame {
                     handle,
                     size,
-                    flags,
+                    properties,
                     sender,
                 });
             }
@@ -164,7 +185,7 @@ mod tests {
             let result = receiver.process(&header, packet, &mut stats, |event| match event {
                 Event::Receiving => events.push("receiving"),
                 Event::Log { level, message } => {
-                    assert_eq!(level, 0);
+                    assert_eq!(level, LogLevel::Info);
                     assert!(message.contains("head=000000016501"));
                     events.push("log");
                 }
@@ -176,13 +197,17 @@ mod tests {
                 Event::Frame {
                     handle,
                     size,
-                    flags,
+                    properties,
                     ..
                 } => {
                     assert_eq!(size, 6);
                     assert_eq!(
-                        flags,
-                        annexb::FLAG_ANNEX_B | annexb::FLAG_RANDOM_ACCESS_H264
+                        properties,
+                        FrameProperties {
+                            annex_b: true,
+                            avc_random_access: true,
+                            hevc_random_access: false
+                        }
                     );
                     unsafe {
                         assert_eq!(packet::bytes(handle), [0, 0, 0, 1, 0x65, 1]);

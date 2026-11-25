@@ -1,8 +1,157 @@
-use crate::media::video::selection::configuration::{
-    configuration_begin, configuration_create, configuration_query, configure_event,
-    default_decoder, format_flags, name_flags, operating_rate, prefers_software, round_next,
-    round_result, software_outcome, worker_wait, SoftwareOutcome,
-};
+use crate::media::video::selection::configuration::{self, *};
+
+fn snapshot(v: &[i64; 26]) -> ConfigurationSnapshot {
+    ConfigurationSnapshot {
+        requested_rate: v[0] as i32,
+        active_rate: v[1] as i32,
+        vendor_active: v[5] != 0,
+        vendor_refused: v[7] != 0,
+        hardware_failed: v[11] != 0,
+        probe_interval_ms: v[12],
+        attempt_index: v[15],
+        round_rate: v[16] as i32,
+        sdk: v[19] as i32,
+        candidate_rate: v[22] as i32,
+        succeeded: v[24] != 0,
+        rendered: v[25] != 0,
+        capabilities: RoundCapabilities {
+            fallback_available: v[17] & 1 != 0,
+            fallback_software: v[17] & 2 != 0,
+        },
+    }
+}
+
+fn store(v: &mut [i64; 26], state: ConfigurationSnapshot) {
+    v[0] = state.requested_rate as i64;
+    v[1] = state.active_rate as i64;
+    v[5] = state.vendor_active as i64;
+    v[7] = state.vendor_refused as i64;
+    v[11] = state.hardware_failed as i64;
+    v[12] = state.probe_interval_ms as i64;
+    v[15] = state.attempt_index as i64;
+    v[16] = state.round_rate as i64;
+    v[19] = state.sdk as i64;
+    v[22] = state.candidate_rate as i64;
+    v[24] = state.succeeded as i64;
+    v[25] = state.rendered as i64;
+}
+
+fn configuration_create(rate: i32, refused: bool) -> [i64; 26] {
+    let mut v = [0; 26];
+    store(&mut v, configuration::configuration_create(rate, refused));
+    v
+}
+
+fn configuration_begin(v: &mut [i64; 26], rate: i32, flags: i32, sdk: i32) {
+    let mut state = snapshot(v);
+    configuration::configuration_begin(
+        &mut state,
+        rate,
+        RoundCapabilities {
+            fallback_available: flags & 1 != 0,
+            fallback_software: flags & 2 != 0,
+        },
+        sdk,
+    );
+    v[15..25].fill(0);
+    v[17] = flags as i64;
+    store(v, state);
+}
+
+fn round_next(v: &mut [i64; 26]) -> Option<[i32; 3]> {
+    let mut state = snapshot(v);
+    let attempt = configuration::round_next(&mut state);
+    store(v, state);
+    attempt.map(|attempt| {
+        [
+            match attempt.decoder {
+                DecoderChoice::Primary => 0,
+                DecoderChoice::Fallback => 1,
+            },
+            attempt.tuned as i32,
+            attempt.operating_rate,
+        ]
+    })
+}
+
+fn round_result(v: &mut [i64; 26], success: bool) -> i32 {
+    let mut state = snapshot(v);
+    let result = configuration::round_result(&mut state, success);
+    store(v, state);
+    match result {
+        RoundResult::Failed | RoundResult::Configured => 0,
+        RoundResult::OperatingRateRemoved => 1,
+    }
+}
+
+fn name_flags(name: &[u16]) -> i32 {
+    configuration::name_capabilities(name).vendor_parameters as i32
+}
+
+fn configure_event(v: &mut [i64; 26], event: i32, a: i32, flags: i32) -> i32 {
+    let event = match event {
+        0 => ConfigurationEvent::BeginPass,
+        1 => ConfigurationEvent::ActiveRate(a),
+        2 => ConfigurationEvent::RuntimeVendorRejected,
+        3 => ConfigurationEvent::DisableOperatingRate,
+        7 => ConfigurationEvent::HardwareFailed(a != 0),
+        8 => ConfigurationEvent::VendorAccepted(flags & 1 != 0),
+        9 => ConfigurationEvent::ProbeFailed,
+        12 => ConfigurationEvent::FailureBeforeFirstFrame {
+            codec_failed: flags & 1 != 0,
+        },
+        13 => ConfigurationEvent::Released,
+        17 => ConfigurationEvent::Rendered,
+        18 => ConfigurationEvent::ResetRendered,
+        19 => ConfigurationEvent::VendorRejected {
+            attempted: flags & 1 != 0,
+        },
+        _ => unreachable!(),
+    };
+    let mut state = snapshot(v);
+    let effect = configuration::configure_event(&mut state, event);
+    store(v, state);
+    match effect {
+        ConfigurationEffect::None => 0,
+        ConfigurationEffect::VendorRejected | ConfigurationEffect::RetryWithoutOperatingRate => 1,
+        ConfigurationEffect::DisabledOperatingRate { previous } => previous,
+    }
+}
+
+fn software_outcome(
+    v: &mut [i64; 26],
+    hardware: bool,
+    software: bool,
+    preferred: bool,
+    same: bool,
+) -> SoftwareOutcome {
+    let mut state = snapshot(v);
+    let outcome = configuration::software_outcome(&mut state, hardware, software, preferred, same);
+    store(v, state);
+    outcome
+}
+
+fn configuration_query(v: &[i64; 26], field: i32) -> Option<i64> {
+    match field {
+        0 | 1 | 5 | 7 | 11 | 12 | 22 => Some(v[field as usize]),
+        _ => None,
+    }
+}
+
+fn format_flags(v: &[i64; 26], tuned: bool, vendor: bool, sdk: i32, low: bool, flags: i32) -> i32 {
+    let options = configuration::format_options(
+        &snapshot(v),
+        tuned,
+        vendor,
+        sdk,
+        low,
+        NameCapabilities {
+            vendor_parameters: flags & 1 != 0,
+        },
+    );
+    options.low_latency as i32 | ((options.vendor_parameters as i32) << 1)
+}
+
 use jni_sys::{jboolean, jclass, jint, jintArray, jlong, jlongArray, jstring, JNIEnv};
 use std::ptr::null_mut;
 
@@ -260,4 +409,55 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeVideoPolicy_fo
         advertised_low_latency != 0,
         name_flags,
     )
+}
+
+#[cfg(test)]
+mod contracts {
+    use super::*;
+
+    #[test]
+    fn round_advances_after_failures_and_commits_only_success() {
+        let mut v = [0; 26];
+        v[16] = 60;
+        v[17] = 3;
+        v[19] = 28;
+        assert_eq!(round_next(&mut v), Some([0, 1, 60]));
+        assert_eq!(round_result(&mut v, false), 0);
+        v[11] = 1; // hardware creation exhausted its retries
+        assert_eq!(round_next(&mut v), Some([1, 0, 0]));
+        assert_eq!(round_result(&mut v, true), 1);
+        assert_eq!(round_next(&mut v), None);
+    }
+
+    #[test]
+    fn active_degradation_notifies_vendor_rejection_once() {
+        let mut v = [0; 26];
+        v[0] = 60;
+        v[12] = 2_000;
+        configure_event(&mut v, 8, 0, 1);
+        assert_eq!(configure_event(&mut v, 2, 0, 0), 1);
+        assert_eq!(configure_event(&mut v, 2, 0, 0), 0);
+        assert_eq!(configure_event(&mut v, 3, 0, 0), 60);
+        assert_eq!(v[0], 0);
+        configure_event(&mut v, 1, 30, 0);
+        assert_eq!(configure_event(&mut v, 12, 0, 1), 1);
+        configure_event(&mut v, 17, 0, 0);
+        assert_eq!(configure_event(&mut v, 12, 0, 1), 0);
+        configure_event(&mut v, 18, 0, 0);
+        assert_eq!(configure_event(&mut v, 12, 0, 1), 1);
+        assert_eq!(configure_event(&mut v, 19, 0, 0), 0);
+        assert_eq!(configure_event(&mut v, 19, 0, 1), 1);
+        for expected in [4_000, 8_000, 16_000, 30_000, 30_000] {
+            configure_event(&mut v, 9, 0, 0);
+            assert_eq!(v[12], expected);
+        }
+        assert_eq!(
+            name_flags(
+                &"omx.qcom.video.decoder.avc"
+                    .encode_utf16()
+                    .collect::<Vec<_>>()
+            ),
+            1
+        );
+    }
 }

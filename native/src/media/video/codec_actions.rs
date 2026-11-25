@@ -3,7 +3,7 @@
 
 use crate::media::packet::PacketHandle;
 
-pub(crate) enum Action {
+pub enum Action {
     Feed {
         index: usize,
         handle: PacketHandle,
@@ -19,28 +19,38 @@ pub(crate) enum Action {
     },
 }
 
-pub(crate) trait CodecIo {
-    /// True means the buffer was returned empty because the packet exceeded its capacity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FeedResult {
+    Queued,
+    Oversized,
+}
+
+/// The platform executes each operation synchronously; it owns codec buffer identities.
+/// feed borrows the packet; release_packet must release the transferred reference exactly once.
+pub trait CodecIo {
+    /// Oversized means the codec buffer was returned empty because the packet exceeded capacity.
     fn feed(
         &mut self,
         index: usize,
         handle: PacketHandle,
         size: usize,
         presentation_us: i64,
-    ) -> Result<bool, String>;
+    ) -> Result<FeedResult, String>;
     fn output(&mut self, index: usize, render: bool) -> Result<(), String>;
     fn rendered(&mut self) {}
     fn release_packet(&mut self, handle: PacketHandle);
 }
 
 #[derive(Default)]
-pub(crate) struct Outcome {
+pub struct Outcome {
     pub(crate) rendered: Vec<i32>,
     pub(crate) oversized: bool,
     pub(crate) failure: Option<String>,
 }
 
-pub(crate) fn execute(codec: &mut impl CodecIo, actions: Vec<Action>) -> Outcome {
+/// Consumes the planned batch. After an error/oversize no later codec buffer is touched, but
+/// every transferred packet is released, including packets in the unexecuted tail.
+pub fn execute(codec: &mut impl CodecIo, actions: Vec<Action>) -> Outcome {
     let mut outcome = Outcome::default();
     for action in actions {
         // Once an operation fails, buffer ownership/state is uncertain. Leave remaining codec
@@ -60,7 +70,7 @@ pub(crate) fn execute(codec: &mut impl CodecIo, actions: Vec<Action>) -> Outcome
             } => {
                 let result = codec.feed(index, handle, size, presentation_us);
                 codec.release_packet(handle);
-                result.map(|oversized| outcome.oversized = oversized)
+                result.map(|result| outcome.oversized = result == FeedResult::Oversized)
             }
             Action::Render { index, bytes } => codec.output(index, true).map(|()| {
                 codec.rendered();
@@ -104,9 +114,13 @@ mod tests {
             _: PacketHandle,
             _: usize,
             _: i64,
-        ) -> Result<bool, String> {
+        ) -> Result<FeedResult, String> {
             self.call(format!("feed:{index}"))?;
-            Ok(self.oversized)
+            Ok(if self.oversized {
+                FeedResult::Oversized
+            } else {
+                FeedResult::Queued
+            })
         }
         fn output(&mut self, index: usize, render: bool) -> Result<(), String> {
             self.call(format!("output:{index}:{render}"))

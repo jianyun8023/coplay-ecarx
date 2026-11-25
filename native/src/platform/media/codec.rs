@@ -1,6 +1,6 @@
 //! SDK byte-array adapters for screen configuration and receiver wire conversions.
 use crate::media::video::annexb;
-use crate::media::video::codec::{avc_parameter_sets, config, hevc_csd};
+use crate::media::video::codec::{avc_parameter_sets, config, hevc_csd, Codec};
 use jni_sys::{jboolean, jbyteArray, jclass, jint, jintArray, jlong, jobjectArray, JNIEnv};
 use std::ptr::null_mut;
 
@@ -156,7 +156,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeScreenCodec_
     let f = &**env;
     let result = (f.NewIntArray.unwrap())(env, 2);
     if !result.is_null() {
-        (f.SetIntArrayRegion.unwrap())(env, result, 0, 2, config(&bytes).as_ptr());
+        let layout = config(&bytes);
+        let values = [
+            match layout.codec {
+                Codec::Avc => 0,
+                Codec::Hevc => 1,
+                Codec::Other(value) => value as i32,
+            },
+            layout.offset as i32,
+        ];
+        (f.SetIntArrayRegion.unwrap())(env, result, 0, 2, values.as_ptr());
     }
     result
 }
