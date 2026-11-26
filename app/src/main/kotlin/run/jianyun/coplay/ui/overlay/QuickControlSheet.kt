@@ -65,7 +65,7 @@ internal class QuickControlSheet(
         orientation = LinearLayout.VERTICAL
         background = CoPlayArtwork.cardSurface(context, colors)
         setPadding(panelPadding, panelPadding, panelPadding, panelPadding)
-        elevation = dp(Tokens.COMPACT_GAP_DP).toFloat()
+        if (colors.systemBarIconsAreDark) elevation = dp(Tokens.COMPACT_GAP_DP).toFloat()
         isClickable = true
         isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO

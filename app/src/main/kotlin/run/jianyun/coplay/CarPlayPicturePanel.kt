@@ -133,8 +133,8 @@ internal class CarPlayPicturePanel(
         currentPalette = palette
         val isDark = ColorUtils.calculateLuminance(palette.overlayBackground) < 0.5
 
-        binding.picturePanelCard.outlineSpotShadowColor = if (isDark) 0xDD000000.toInt() else 0x36101C2A
-        binding.picturePanelCard.outlineAmbientShadowColor = if (isDark) 0x88000000.toInt() else 0x1E101C2A
+        binding.picturePanelCard.outlineSpotShadowColor = if (isDark) Color.TRANSPARENT else 0x36101C2A
+        binding.picturePanelCard.outlineAmbientShadowColor = if (isDark) Color.TRANSPARENT else 0x1E101C2A
         binding.picturePanelSurface.setBackgroundResource(
             if (isDark) R.drawable.bg_cockpit_card_dark else R.drawable.bg_cockpit_card_light,
         )
@@ -146,7 +146,7 @@ internal class CarPlayPicturePanel(
             radiusFraction = 0.76f,
             peakAlphaDark = 44,
             peakAlphaLight = 22,
-            active = adjustmentsAvailable,
+            active = adjustmentsAvailable && !isDark,
         )
 
         binding.pictureHeaderIconPod.background = CoPlaySurfaceViews.surfaceDrawable(

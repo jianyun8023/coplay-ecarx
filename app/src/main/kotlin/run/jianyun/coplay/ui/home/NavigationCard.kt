@@ -3,6 +3,8 @@ package run.jianyun.coplay.ui.home
 
 import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
+import run.jianyun.coplay.ui.tokens.CoPlayTokens.DarkMaterial
+import run.jianyun.coplay.ui.tokens.CoPlayTokens.HomeDesign
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
@@ -40,6 +42,7 @@ internal class NavigationCard @JvmOverloads constructor(
     private var onReturnToCarPlay: () -> Unit = {}
     private var currentlyConnected = false
     private var compactMode = false
+    private val matte get() = !palette.systemBarIconsAreDark
     private val largeText = resources.configuration.fontScale >= 1.25f
 
     private val card: LinearLayout
@@ -370,6 +373,22 @@ internal class NavigationCard @JvmOverloads constructor(
         this.palette = palette
         this.compactMode = compact
         this.onReturnToCarPlay = onReturnToCarPlay
+        if (matte) {
+            heroStage.removeView(mapArt)
+            if (!compact && !largeText) {
+                addView(mapArt, 0, FrameLayout.LayoutParams(
+                    dp(HomeDesign.navigationTextureWidth),
+                    dp(HomeDesign.navigationTextureHeight),
+                    Gravity.END or Gravity.BOTTOM,
+                ).apply { bottomMargin = dp(CoPlayTokens.Space.cardPaddingCompact) })
+                mapArt.scaleType = ImageView.ScaleType.FIT_XY
+                mapArt.setImageResource(R.drawable.art_cockpit_road_texture)
+                mapArt.visibility = VISIBLE
+            } else {
+                mapArt.visibility = GONE
+                addView(mapArt, 0)
+            }
+        }
         applyPaletteStyles()
         applyLayoutMetrics()
     }
@@ -384,15 +403,15 @@ internal class NavigationCard @JvmOverloads constructor(
 
         val maneuver = snapshot.maneuverType
         val guiding = snapshot.connected && maneuver != null
-        mapArt.visibility = if (guiding && !compactMode && !largeText) VISIBLE else GONE
+        if (!matte) mapArt.visibility = if (guiding && !compactMode && !largeText) VISIBLE else GONE
 
         val badgeColor = when {
-            guiding -> palette.success
+            guiding || (snapshot.connected && matte) -> palette.success
             snapshot.connected -> palette.accent
             else -> palette.secondaryText
         }
         val badgeFill = when {
-            guiding -> palette.successSoft
+            guiding || (snapshot.connected && matte) -> palette.successSoft
             snapshot.connected -> palette.accentSoft
             else -> palette.button
         }
@@ -485,12 +504,21 @@ internal class NavigationCard @JvmOverloads constructor(
     }
 
     private fun applyPaletteStyles() {
-        card.background = CoPlayArtwork.cardSurface(context, palette)
-        mapArt.setImageResource(if (palette.systemBarIconsAreDark) R.drawable.art_home_map_light else R.drawable.art_home_map_dark)
+        if (matte) {
+            background = CoPlayArtwork.cardSurface(context, palette)
+            card.background = null
+            CoPlayArtwork.clipToOutline(this)
+        } else {
+            background = null
+            clipToOutline = false
+            card.background = CoPlayArtwork.cardSurface(context, palette)
+            mapArt.setImageResource(R.drawable.art_home_map_light)
+            CoPlayArtwork.clipToOutline(card)
+        }
         val horizontal = dp(CoPlayTokens.Space.cardPaddingV)
         val vertical = dp(if (largeText) CoPlayTokens.Space.gapHairline else CoPlayTokens.Space.gapSmall)
         card.setPadding(horizontal, vertical, horizontal, vertical)
-        CoPlayArtwork.clipToOutline(card)
+        headerIcon.setImageResource(if (matte) R.drawable.ic_dp_navigation else R.drawable.ic_cp_nav_turn)
         headerIcon.imageTintList = ColorStateList.valueOf(palette.accent)
         headerTitle.setTextColor(palette.primaryText)
         primaryText.setTextColor(palette.primaryText)
@@ -505,15 +533,14 @@ internal class NavigationCard @JvmOverloads constructor(
         timeValue.setTextColor(palette.primaryText)
         for (caption in metricCaptions) caption.setTextColor(palette.secondaryText)
         for (divider in metricDividers) divider.setBackgroundColor(palette.divider)
-        footerHintBar.background = CoPlaySurfaceViews.surfaceDrawable(
-            context,
-            palette.accentSoft,
-            stroke = null,
-            radiusDp = FOOTER_RADIUS_DP,
-        )
-        footerHintText.setTextColor(palette.accent)
-        footerHintIcon.imageTintList = ColorStateList.valueOf(palette.accent)
-        HomeKit.applyFocus(this, palette, CoPlayUiTokens.HOME_HERO_RADIUS_DP)
+        footerHintBar.background = if (matte) {
+            CoPlaySurfaceViews.secondaryActionDrawable(context, palette, DarkMaterial.controlRadius)
+        } else {
+            CoPlaySurfaceViews.surfaceDrawable(context, palette.accentSoft, null, FOOTER_RADIUS_DP)
+        }
+        footerHintBar.minimumHeight = if (matte) dp(HomeDesign.navigationFooterHeight) else 0
+        footerHintText.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (matte) HomeDesign.navigationFooterText else FOOTER_SP)
+        HomeKit.applyFocus(this, palette, if (matte) DarkMaterial.cardRadius else CoPlayUiTokens.HOME_HERO_RADIUS_DP)
     }
 
     private fun applyLayoutMetrics() {
@@ -523,7 +550,7 @@ internal class NavigationCard @JvmOverloads constructor(
 
     private fun setHeadline(text: CharSequence) {
         primaryText.text = text
-        primaryText.setTextSize(TypedValue.COMPLEX_UNIT_SP, HEADLINE_SP)
+        primaryText.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (matte) HomeDesign.navigationHeadline else HEADLINE_SP)
         primaryText.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         primaryText.fontFeatureSettings = null
         primaryText.setTextColor(palette.primaryText)
@@ -542,9 +569,9 @@ internal class NavigationCard @JvmOverloads constructor(
 
     private fun showFooterHint() {
         footerHintBar.visibility = View.VISIBLE
-        footerHintIcon.imageTintList = ColorStateList.valueOf(palette.accent)
+        footerHintIcon.imageTintList = ColorStateList.valueOf(if (matte) palette.primaryText else palette.accent)
         footerHintText.text = context.getString(R.string.home_nav_footer_connected)
-        footerHintText.setTextColor(palette.accent)
+        footerHintText.setTextColor(if (matte) palette.secondaryText else palette.accent)
     }
 
     private fun updateContentDescription() {

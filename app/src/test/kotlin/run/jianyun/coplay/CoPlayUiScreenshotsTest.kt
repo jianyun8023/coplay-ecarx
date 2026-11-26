@@ -35,6 +35,7 @@ import org.bouncycastle.asn1.x9.X9ObjectIdentifiers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -219,6 +220,7 @@ class CoPlayUiScreenshotsTest {
             }
 
             startConnectedSession()
+            if (appearance == AppAppearance.DARK) ShadowSystemProperties.override("persist.device.car.config.01.cache", "128")
             val sampleArtwork = sampleAlbumArt()
             val connectedController = Robolectric.buildActivity(
                 CoPlayActivity::class.java,
@@ -314,8 +316,19 @@ class CoPlayUiScreenshotsTest {
                     assertTrue("夜曲" in standbyTexts)
                     assertTrue("周杰伦" in standbyTexts)
                     assertTrue(activity.getString(R.string.home_glance_paused) in standbyTexts)
+
+                    val metrics = HomeVehicleMetric.loadSelected(AppServices.settings, activity)
+                    HomeVehicleMetric.saveSelected(AppServices.settings, activity, listOf(
+                        HomeVehicleMetric.FUEL_LEVEL, HomeVehicleMetric.RANGE, HomeVehicleMetric.TIRE_PRESSURE, HomeVehicleMetric.DAY_NIGHT,
+                    ))
+                    activity.homeVehicle.bindSnapshotForTest(sampleVehicle)
+                    activity.homeState.homeMusicCard!!.bind(standbyMedia.copy(artwork = sampleArtwork, sourceApp = "Music"), standbyGlance)
+                    layout(root, 1920, 1080)
+                    capture(root, File(outputDir, "home-connected-standby-dark-1920x1080.png"))
+                    HomeVehicleMetric.saveSelected(AppServices.settings, activity, metrics)
                 }
             } finally {
+                ShadowSystemProperties.override("persist.device.car.config.01.cache", "")
                 connectedController.pause().stop().destroy()
                 sampleArtwork.recycle()
             }
@@ -353,7 +366,10 @@ class CoPlayUiScreenshotsTest {
                 assertEquals(5, choices.count)
                 assertTrue(choices.getChildAt(0).height >= activity.dp(88))
                 val cardOutline = Outline().also { decor.background.getOutline(it) }
-                assertEquals(activity.dp(CoPlayTokens.Radius.card).toFloat(), cardOutline.radius, 0.1f)
+                val dark = appearance == AppAppearance.DARK
+                val dialogRadius = if (dark) CoPlayTokens.DarkMaterial.cardRadius else CoPlayTokens.Radius.card
+                val buttonRadius = if (dark) CoPlayTokens.DarkMaterial.controlRadius else CoPlayTokens.Radius.control
+                assertEquals(activity.dp(dialogRadius).toFloat(), cardOutline.radius, 0.1f)
                 val save = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 val cancel = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
                 val footer = save.parent as ViewGroup
@@ -363,7 +379,7 @@ class CoPlayUiScreenshotsTest {
                 for (button in listOf(cancel, save)) {
                     assertTrue(button.height >= activity.dp(CoPlayTokens.Size.secondaryAction))
                     val outline = Outline().also { button.background.getOutline(it) }
-                    assertEquals(activity.dp(CoPlayTokens.Radius.control).toFloat(), outline.radius, 0.1f)
+                    assertEquals(activity.dp(buttonRadius).toFloat(), outline.radius, 0.1f)
                 }
                 dialog.dismiss()
             } finally {
@@ -610,9 +626,9 @@ class CoPlayUiScreenshotsTest {
         for (appearance in listOf(AppAppearance.LIGHT, AppAppearance.DARK)) {
             val day = appearance == AppAppearance.LIGHT
             val cases = listOf(
-                Triple("128", "01", if (day) R.drawable.art_home_car_01_light else R.drawable.art_home_car_01_dark),
-                Triple("133", "05", if (day) R.drawable.art_home_car_05_light else R.drawable.art_home_car_05_dark),
-                Triple("", "unknown", if (day) R.drawable.art_home_car_light else R.drawable.art_home_car_dark),
+                Triple("128", "01", if (day) R.drawable.art_home_car_01_light else R.drawable.art_home_car_01_matte),
+                Triple("133", "05", if (day) R.drawable.art_home_car_05_light else R.drawable.art_home_car_05_matte),
+                Triple("", "unknown", if (day) R.drawable.art_home_car_light else null),
             )
             val viewport = HomeViewport("zh-rCN", appearance, 944, 1f)
             for ((config, model, resource) in cases) {
@@ -622,14 +638,18 @@ class CoPlayUiScreenshotsTest {
                     val card = root.findViewById<LinearLayout>(R.id.heroCard)
                     capture(card, File(phase2Output, viewport.captureName("vehicle-$model")))
                     val introduction = card.getChildAt(0)
-                    val art = introduction.background as LayerDrawable
-                    val lighting = art.getDrawable(0)
-                    assertEquals(if (day) R.drawable.art_home_car_lighting_light else R.drawable.art_home_car_lighting_dark, shadowOf(lighting).createdFromResId)
-                    val car = art.getDrawable(1)
-                    assertTrue(lighting.bounds.left < car.bounds.left)
-                    assertEquals(resource, shadowOf(car).createdFromResId)
-                    assertEquals(introduction.height, car.bounds.bottom)
-                    assertEquals(introduction.width, car.bounds.right)
+                    if (resource == null) {
+                        assertNull(introduction.background)
+                    } else {
+                        val art = introduction.background as LayerDrawable
+                        val lighting = art.getDrawable(0)
+                        assertEquals(if (day) R.drawable.art_home_car_lighting_light else R.drawable.art_home_car_matte_shadow, shadowOf(lighting).createdFromResId)
+                        val car = art.getDrawable(1)
+                        assertTrue(lighting.bounds.left < car.bounds.left)
+                        assertEquals(resource, shadowOf(car).createdFromResId)
+                        assertEquals(introduction.height, car.bounds.bottom)
+                        assertEquals(introduction.width, car.bounds.right)
+                    }
                     assertHitTarget(root.findViewById(R.id.homePrimaryButton))
                 }
             }
@@ -690,7 +710,7 @@ class CoPlayUiScreenshotsTest {
             ))
             machine.fail(FailureReason.TIMEOUT)
             activity.refreshStatus()
-            assertPhase(R.string.home_badge_attention, R.drawable.art_home_connection_brand)
+            assertPhase(R.string.home_badge_attention, if (viewport.appearance == AppAppearance.DARK) R.drawable.art_home_connection_brand_matte else R.drawable.art_home_connection_brand)
             val reason = activity.homeState.homeLastProblem!!
             assertTrue(reason.text.contains(activity.getString(R.string.first_tcp_timeout)))
             assertFullyVisibleText(reason)
@@ -745,7 +765,9 @@ class CoPlayUiScreenshotsTest {
                     vehicle.bindSnapshotForTest(sampleVehicleSnapshot())
                     layout(root, 1920, viewport.height)
                     capture(root, File(phase2Output, viewport.captureName("connected-artwork")))
-                    assertHomeBadgesFit(root, R.drawable.art_home_connection_brand)
+                    val matte = viewport.appearance == AppAppearance.DARK
+                    val referenceLayout = matte && viewport.fontScale < 1.25f
+                    assertHomeBadgesFit(root, if (matte) R.drawable.art_home_connection_brand_matte else R.drawable.art_home_connection_brand)
                     assertIcon(root.findViewById(R.id.homeDeviceIcon), R.drawable.ic_cp_phone)
                     assertIcon(root.findViewById(R.id.homeLinkIcon), R.drawable.ic_cp_wifi)
                     assertIcon(root.findViewById(R.id.musicStatusIcon), R.drawable.ic_dp_audio)
@@ -756,9 +778,16 @@ class CoPlayUiScreenshotsTest {
                     assertEquals(2, rightColumn.childCount)
                     val vehiclePanel = root.findViewById<View>(R.id.homeVehicleCard)
                     assertTrue(rightColumn.getChildAt(1) === vehiclePanel)
-                    assertEquals(CoPlayTokens.dp(activity, CoPlayTokens.Space.sectionGap),
-                        vehiclePanel.top - guidanceRow.bottom)
-                    assertTrue(guidanceRow.height.toFloat() / (guidanceRow.height + vehiclePanel.height) in 0.59f..0.61f)
+                    if (referenceLayout) {
+                        val scale = minOf(1f, viewport.height.toFloat() / CoPlayTokens.HomeDesign.height)
+                        val gap = vehiclePanel.top - guidanceRow.bottom
+                        assertEquals(CoPlayTokens.HomeDesign.rowGap * scale, gap.toFloat(), 1f)
+                        assertEquals(CoPlayTokens.HomeDesign.topRowHeight * scale, guidanceRow.height.toFloat(), 1f)
+                        assertEquals(CoPlayTokens.HomeDesign.vehicleHeight * scale, vehiclePanel.height.toFloat(), 1f)
+                    } else {
+                        assertEquals(CoPlayTokens.dp(activity, CoPlayTokens.Space.sectionGap), vehiclePanel.top - guidanceRow.bottom)
+                        assertTrue(guidanceRow.height.toFloat() / (guidanceRow.height + vehiclePanel.height) in 0.59f..0.61f)
+                    }
                     val power = root.findViewById<TextView>(R.id.vehiclePowerState)
                     assertEquals(activity.getString(R.string.home_vehicle_power_state,
                         activity.getString(R.string.home_vehicle_power_driving)), power.text)
@@ -778,6 +807,12 @@ class CoPlayUiScreenshotsTest {
 
                     val hero = root.findViewById<View>(R.id.heroCard)
                     val stage = root.findViewById<View>(R.id.homeStageContainer)
+                    if (referenceLayout && viewport.height == 1080) {
+                        assertEquals(41, hero.left)
+                        assertEquals(714, hero.width)
+                        assertEquals(513, navigation.width)
+                        assertEquals(565, root.findViewById<View>(R.id.homeMusicCard).width)
+                    }
                     val ratio = hero.width.toFloat() / (stage.width - stage.paddingLeft - stage.paddingRight)
                     assertTrue("Connection width share $ratio (concept 39.5%)", ratio in 0.37f..0.41f)
                     val distance = root.findViewById<TextView>(R.id.navPrimaryText)
@@ -803,8 +838,13 @@ class CoPlayUiScreenshotsTest {
                         assertEquals(View.GONE, mapArt.visibility)
                     } else {
                         assertVisibleAtFullSize(mapArt)
-                        assertDisjoint(mapArt, roadView)
-                        assertDisjoint(mapArt, root.findViewById(R.id.navTripDetails))
+                        if (matte) {
+                            assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, mapArt.importantForAccessibility)
+                            assertEquals(0, (mapArt.parent as ViewGroup).indexOfChild(mapArt))
+                        } else {
+                            assertDisjoint(mapArt, roadView)
+                            assertDisjoint(mapArt, root.findViewById(R.id.navTripDetails))
+                        }
                     }
                     assertVisibleAtFullSize(vehicleCard)
                     val heroBounds = Rect()

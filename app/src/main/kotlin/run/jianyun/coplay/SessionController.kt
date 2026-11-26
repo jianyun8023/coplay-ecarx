@@ -338,10 +338,12 @@ internal fun CoPlayActivity.refreshStatus() {
     val deviceName = phone ?: getString(R.string.home_device_unselected)
     homeState.homeDeviceValue?.setTextIfChanged(deviceName)
     homeState.homeDeviceSummary?.setTextIfChanged(deviceName)
+    val connectionBrand = if (palette.systemBarIconsAreDark) R.drawable.art_home_connection_brand else R.drawable.art_home_connection_brand_matte
+    val failureColor = if (palette.systemBarIconsAreDark) WARNING else palette.danger
     val (caption, icon, color) = when {
-        setupError != null -> Triple(R.string.home_badge_attention, R.drawable.art_home_connection_mfi_required, WARNING)
-        active -> Triple(R.string.home_badge_connected, R.drawable.art_home_connection_brand, READY)
-        phase is ConnectionPhase.Failed -> Triple(R.string.home_badge_attention, R.drawable.art_home_connection_brand, WARNING)
+        setupError != null -> Triple(R.string.home_badge_attention, R.drawable.art_home_connection_mfi_required, failureColor)
+        active -> Triple(R.string.home_badge_connected, connectionBrand, READY)
+        phase is ConnectionPhase.Failed -> Triple(R.string.home_badge_attention, connectionBrand, failureColor)
         preparing -> Triple(R.string.home_badge_preparing, R.drawable.art_home_connection_connecting, ACCENT)
         connecting -> Triple(R.string.home_badge_connecting, R.drawable.art_home_connection_connecting, ACCENT)
         else -> Triple(R.string.home_badge_ready, R.drawable.art_home_connection_waiting, ACCENT)
@@ -352,7 +354,7 @@ internal fun CoPlayActivity.refreshStatus() {
     }
     homeState.homeStatusBadgeText?.apply {
         setTextIfChanged(getString(caption))
-        setTextColor(color)
+        setTextColor(if (active && !palette.systemBarIconsAreDark) palette.primaryText else color)
     }
     val railColor = when {
         active -> READY

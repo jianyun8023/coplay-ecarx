@@ -3,25 +3,29 @@ version: alpha
 name: CoPlay
 description: "领克 01 ECARX 753 横屏车机界面设计规范；大字、低密度、一眼可辨。"
 colors:
-  primary: "#18D9C4"
+  primary: "#E0BF8E"
   dark:
-    background: "#071321"
-    surface: "#10243A"
-    surface-top: "#162E49"
-    panel: "#162E49"
-    panel-top: "#203D59"
-    selected: "#103D49"
-    text: "#F2F7FC"
-    secondary-text: "#A9BACB"
-    outline: "#294762"
-    primary: "#18D9C4"
-    primary-end: "#35E6D3"
-    on-primary: "#052A31"
-    focus: "#8BEDE4"
-    success: "#20D58B"
-    warning: "#F3B34F"
-    danger: "#FF7B86"
-    danger-surface: "#49242D"
+    background: "#0D0E11"
+    header: "#101115"
+    surface: "#17181C"
+    surface-top: "#212226"
+    panel: "#1C1D21"
+    panel-top: "#2C2D31"
+    secondary-action: "#292A2E"
+    secondary-action-top: "#35363A"
+    selected: "#3A3228"
+    text: "#F8F9FA"
+    secondary-text: "#A1A2A6"
+    outline: "#303136"
+    accent: "#E0BF8E"
+    primary: "#D0B187"
+    primary-end: "#C09F70"
+    on-primary: "#100B06"
+    focus: "#E0BF8E"
+    success: "#8AF35A"
+    warning: "#E8BE7A"
+    danger: "#CE9290"
+    danger-surface: "#352629"
   light:
     background: "#F0F5FB"
     surface: "#FFFFFF"
@@ -69,21 +73,24 @@ spacing:
 rounded:
   control: 16px
   card: 28px
+  dark-control: 20px
+  dark-card: 23px
+  dark-tile: 19px
   overlay: 28px
   pill: 999px
 motion:
   press: {duration: 100ms, timingFunction: ease-out}
   panel: {duration: 160ms, timingFunction: ease-out}
 components:
-  button-primary-dark: {backgroundColor: "{colors.dark.primary}", textColor: "{colors.dark.on-primary}", typography: "{typography.action}", rounded: "{rounded.control}", padding: "{spacing.sm}", height: "{spacing.hit-target}"}
+  button-primary-dark: {backgroundColor: "{colors.dark.primary}", textColor: "{colors.dark.on-primary}", typography: "{typography.action}", rounded: "{rounded.dark-control}", padding: "{spacing.sm}", height: "{spacing.hit-target}"}
   button-primary-light: {backgroundColor: "{colors.light.primary}", textColor: "{colors.light.on-primary}", typography: "{typography.action}", rounded: "{rounded.control}", padding: "{spacing.sm}", height: "{spacing.hit-target}"}
-  button-secondary-dark: {backgroundColor: "{colors.dark.panel}", textColor: "{colors.dark.text}", typography: "{typography.action}", rounded: "{rounded.control}", padding: "{spacing.sm}", height: "{spacing.hit-target}"}
+  button-secondary-dark: {backgroundColor: "{colors.dark.secondary-action}", textColor: "{colors.dark.text}", typography: "{typography.action}", rounded: "{rounded.dark-control}", padding: "{spacing.sm}", height: "{spacing.hit-target}"}
   button-secondary-light: {backgroundColor: "{colors.light.panel}", textColor: "{colors.light.text}", typography: "{typography.action}", rounded: "{rounded.control}", padding: "{spacing.sm}", height: "{spacing.hit-target}"}
-  button-danger-dark: {backgroundColor: "{colors.dark.danger-surface}", textColor: "{colors.dark.danger}", typography: "{typography.action}", rounded: "{rounded.control}", padding: "{spacing.sm}", height: "{spacing.hit-target}"}
+  button-danger-dark: {backgroundColor: "{colors.dark.panel}", textColor: "{colors.dark.danger}", typography: "{typography.action}", rounded: "{rounded.dark-control}", padding: "{spacing.sm}", height: "{spacing.hit-target}"}
   button-danger-light: {backgroundColor: "{colors.light.danger-surface}", textColor: "{colors.light.danger}", typography: "{typography.action}", rounded: "{rounded.control}", padding: "{spacing.sm}", height: "{spacing.hit-target}"}
   settings-row-dark: {backgroundColor: "{colors.dark.surface}", textColor: "{colors.dark.text}", typography: "{typography.row-title}", padding: "{spacing.lg}", height: "{spacing.row-min-height}"}
   settings-row-light: {backgroundColor: "{colors.light.surface}", textColor: "{colors.light.text}", typography: "{typography.row-title}", padding: "{spacing.lg}", height: "{spacing.row-min-height}"}
-  quick-tile-dark: {backgroundColor: "{colors.dark.panel}", textColor: "{colors.dark.text}", typography: "{typography.action}", rounded: "{rounded.card}", padding: "{spacing.lg}", height: "{spacing.quick-tile-height}"}
+  quick-tile-dark: {backgroundColor: "{colors.dark.panel}", textColor: "{colors.dark.text}", typography: "{typography.action}", rounded: "{rounded.dark-card}", padding: "{spacing.lg}", height: "{spacing.quick-tile-height}"}
   quick-tile-light: {backgroundColor: "{colors.light.panel}", textColor: "{colors.light.text}", typography: "{typography.action}", rounded: "{rounded.card}", padding: "{spacing.lg}", height: "{spacing.quick-tile-height}"}
 ---
 
@@ -93,18 +100,18 @@ components:
 
 CoPlay 是 Android 9 / API 28、ECARX 753 / 高通 820A 上的 CarPlay 连接与控制应用。本规范覆盖 CoPlay 自绘的首页、设置、快捷控制、画面调节、连接引导、对话框和 App 标识；不改投屏内容、仪表屏安全区、原车按键语义或连接协议。保持原生 Android Views / XML / ViewBinding，不为设计迁移 UI 框架。
 
-**首要目标：坐在正常驾驶位置，第一眼知道当前状态、下一步怎么操作。** 品牌是克制的青绿、清楚的图形和稳定的布局，不靠光效或小字解释。原车蓝牙设置的参考价值在于大字、整行可点和固定的右侧状态，不是其灰色皮肤。
+**首要目标：坐在正常驾驶位置，第一眼知道当前状态、下一步怎么操作。** 暗色主题采用低反光炭灰表面、香槟金主动作和清晰的状态图标。
 
 实拍暴露出三个问题：快捷弹层和六张卡挤在地图中央；首页连接卡的大面积装饰压缩了导航、媒体和车辆数据字号；设置页留白多，但小卡、开关和长说明堆叠。本文件保留全应用的大字与低密度目标，并在「设置页与设备弹窗 v2」中记录本次已落地的规范。**实现、自动化布局检查和一加 3 模拟环境验证均不代表已通过 ECARX 753 实车验收。**
 
 ## Colors
 
-设置页与通用弹窗采用上方 YAML 的 v2 颜色基线，对应 `CoPlayTokens.Color.settings`：深色为海军蓝表面与青绿主动作，浅色为冷白表面与蓝色主动作。浅色主动作沿用参考板及现有主页的蓝色方案，未直接套用素材 JSON 的浅青绿。首页与快捷控制继续由各自的调色板管理；共享材质，不将本次设置配色覆盖到首页。字号与触区沿用车机大字规范，不照搬素材包的 16–18sp 正文建议。
+暗色主页、设置、引导、通用弹窗、快捷控制和画面调节使用同一套炭灰材质。卡片、二级面板和按钮采用低对比度的垂直渐变。日间继续使用冷白表面和蓝色主动作。
 
 - 背景、卡片、交互填充分三层。亮色不靠纯白大面积炫光，暗色不把说明文字压到低对比；照片上的反光不当作颜色取样。
 - 正常文字与背景目标至少 **4.5:1**，控件状态、焦点等必要边界至少 **3:1**；车上仍以可读性实测为准，渐变和叠加层须检查最差位置。
 - 主题强调色用于主动作、选中与连接相关强调；已连接、警告、错误分别带文字和形状提示，绝不只靠颜色。危险色只用于会中断会话的动作和需要处理的失败。
-- 通用对话框使用实色面板与遮罩，不让底图纹理穿透文字；快捷控制按下方布局规范采用独立的半透明材质。遮罩不改变投屏内容。
+- 通用对话框使用实色面板与遮罩，不让底图纹理穿透文字；快捷控制使用半透明渐变面板，保留投屏画面作为背景。遮罩不改变投屏内容。
 - YAML 的 `outline` 表示装饰性表面边界，不作为焦点或选中态的唯一信号。交互状态使用主题强调描边、勾选、文字与 3dp 焦点环；对比度目标仍需在实际渐变背景上核查。
 
 ## Typography
@@ -122,9 +129,9 @@ YAML 中的 `px` 是规范格式认可的设计标尺：在 **160 dpi、字体�
 
 | 页面 | 布局原则 |
 |---|---|
-| 首页 | 连接区约 40–45%，其余给导航、媒体和关键车况。首屏一条状态和一个主动作；已连接强调「打开 CarPlay」，未连接显示明确下一步。最多 4 个车况指标，每项一标签、一数值、一单位；不挤字，必要时从 4 减到 2。 |
+| 首页 | 暗色宽屏以 1920 × 953 为内容区设计坐标。连接卡宽约 39%，右侧上方并排显示导航和媒体，下方为车况。布局随可用窗口缩放，窄屏和大字模式使用原有布局。首屏一条状态和一个主动作；已连接强调「打开 CarPlay」，未连接显示明确下一步。最多 4 个车况指标，每项一标签、一数值、一单位；不挤字，必要时从 4 减到 2。 |
 | 设置 | 左栏目标 280dp，图标+文字；右侧靠前对齐，目标宽度上限 1360dp，按可用空间流式布局。设置行至少 88dp；标签左、值/开关右，分组而非卡片套卡片。首屏优先高频项目，详细解释展开或进独立页。 |
-| 快捷控制 | 四张卡片按 2×2 排列，面板最大宽度 1000dp，卡片至少 144dp 高、间距至少 16dp。半透明底板让投屏画面隐约可见，卡片叠加一层底色，沿用主页车况卡片的渐变、上缘高光和底部阴影。窄屏可排成单列，高度不足可滚动。右上角 × 的触区为 64dp，读屏名称为「关闭」。右下角的「断开并退出」随文字宽度伸缩，左右各留 28dp，与卡片共用 20dp 圆角。 |
+| 快捷控制 | 四张卡片按 2×2 排列，面板最大宽度 1000dp，卡片至少 144dp 高、间距至少 16dp。暗色卡片沿用主页车况卡片的哑光渐变。窄屏可排成单列，高度不足可滚动。右上角 × 的触区为 64dp，读屏名称为「关闭」。右下角的「断开并退出」随文字宽度伸缩，左右各留 28dp，与卡片共用 20dp 圆角。 |
 | 引导、画面调节、诊断 | 逐步或逐组呈现；一屏一个主任务，底部动作不被系统栏与键盘盖住。诊断的原始日志和技术参数只放详情，保留复制/导出能力。 |
 
 交互目标最小 **64 × 64dp**，设置整行可点，控件的视觉尺寸不等于触区。相邻动作间隔至少 12dp；不能放大的场景减少同屏动作或换行。保留真实触摸、键盘和方向键的焦点顺序，不以长按作为唯一入口。4 项车况是布局上限；快捷控制为四个入口和独立的「断开并退出」动作，不补占位格。
@@ -135,7 +142,7 @@ YAML 中的 `px` 是规范格式认可的设计标尺：在 **160 dpi、字体�
 
 ## Shapes
 
-设置行与分段选项圆角 16dp，设置卡片和通用弹窗沿用共享材质的 28dp 圆角。弹窗底部按钮为 28dp；页头返回、搜索等短动作可用药丸，整行设置保留矩形轮廓。开关与焦点环保留清楚外轮廓；推荐 **3dp 焦点描边**，同时用背景/形状变化区别「获得焦点」与「已选中」。
+暗色一级卡片圆角 23dp，二级卡片 19dp，主按钮 20dp。亮色设置行与分段选项圆角 16dp，设置卡片、通用弹窗和底部按钮圆角 28dp。页头返回、搜索等短动作可用药丸，整行设置保留矩形轮廓。开关与焦点环保留清楚外轮廓；推荐 **3dp 焦点描边**，同时用背景/形状变化区别「获得焦点」与「已选中」。
 
 ## Motion & Micro-interaction
 
@@ -172,11 +179,15 @@ YAML 中的 `px` 是规范格式认可的设计标尺：在 **160 dpi、字体�
 - 快捷卡第一行放「日夜切换」和「CoPlay 设置」，第二行放「返回 CoPlay 主页」和「返回车机桌面」。每张卡使用一个图标和一个标题，日夜卡额外显示当前模式。「断开并退出」单列为底部按钮。画面调节位于显示设置。
 - 对话框标题说明任务，底部按钮保持稳定；车机长文可滚动，确认按钮与取消不挤成手机式小按钮。与底层页面视觉隔离；关闭后把焦点还给触发控件。
 
+### 暗色首页素材
+
+连接卡按已识别车型加载透明车辆图层。领克 01 与 05 的暗色车图由 ImageGen 根据主页参考和对应车型特征生成，使用同一视角和哑光照明。暗色下，车型未知时省略车图。导航卡的浅灰道路纹理与顶栏切面使用独立 VectorDrawable。专辑封面由 Now Playing 提供，空态显示音符。
+
 ### 设置页与设备弹窗 v2（2026-11-24）
 
 素材来源为用户提供的 `CoPlay_设置页与弹窗_独立素材包_v2`。它用于表面、状态与图标参考；示例设备、连接状态、时间和文字不作为生产数据。已将 `smartphone`、`wifi`、`hotspot`、`network`、`plus` 五个 SVG 转为 `ic_settings_*` VectorDrawable，保留 24 单位网格、1.8 单位圆角描边，由主题着色。所有文案保持原生可本地化文本。
 
-**设置页：**页头固定；左栏保留六个分类与底部连接状态，右侧分类内容独立滚动。左栏基准宽 280dp，随字体缩放扩宽；右侧最大 1360dp、靠起始边对齐，避免栏间额外留白。沿用主页全景页头与卡片材质，设置行使用无独立阴影的轻渐变。实际外边距与栏间距来自 `CoPlayTokens.Space`（横向 38dp、栏间 28dp），常规行至少 88dp。
+**设置页：**页头固定；左栏保留六个分类与底部连接状态，右侧分类内容独立滚动。左栏基准宽 280dp，随字体缩放扩宽；右侧最大 1360dp、靠起始边对齐，避免栏间额外留白。沿用共享页头与卡片材质，设置行使用无独立阴影的轻渐变。实际外边距与栏间距来自 `CoPlayTokens.Space`（横向 38dp、栏间 28dp），常规行至少 88dp。
 
 - 连接方式显示图标、标题及选中勾选与描边；文字放不下时改为纵向列表，不省略选项。
 - 热点信息与读取入口在同一行，窄屏时读取入口下移；自动热点开关保留短说明，完整说明放入「更多热点设置」。保存热点信息为本区主动作，权限缺失等真实提示仍保留在操作附近。

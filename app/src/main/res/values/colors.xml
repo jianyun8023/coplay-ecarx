@@ -1,7 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="window_background_dark">#081321</color>
+    <color name="window_background_dark">#0D0E11</color>
     <color name="window_background_light">#EAF1F9</color>
-    <color name="dialog_background_dark">#12243A</color>
+    <color name="dialog_background_dark">#17181C</color>
     <color name="dialog_background_light">#F8FBFF</color>
+    <color name="cockpit_dark_header">#101115</color>
+    <color name="cockpit_dark_card_top">#212226</color>
+    <color name="cockpit_dark_tile">#1C1D21</color>
+    <color name="cockpit_dark_tile_top">#2C2D31</color>
+    <color name="cockpit_dark_control">#292A2E</color>
+    <color name="cockpit_dark_outline">#303136</color>
+    <color name="cockpit_dark_tile_outline">#66303136</color>
+    <color name="cockpit_dark_text">#F8F9FA</color>
+    <color name="cockpit_dark_secondary_text">#A1A2A6</color>
+    <color name="cockpit_dark_accent">#E0BF8E</color>
+    <color name="cockpit_dark_accent_soft">#3A3228</color>
+    <color name="cockpit_dark_action_top">#D0B187</color>
+    <color name="cockpit_dark_action_end">#C09F70</color>
+    <color name="cockpit_dark_on_action">#100B06</color>
+    <color name="cockpit_dark_danger">#CE9290</color>
+    <color name="cockpit_dark_danger_soft">#352629</color>
 </resources>

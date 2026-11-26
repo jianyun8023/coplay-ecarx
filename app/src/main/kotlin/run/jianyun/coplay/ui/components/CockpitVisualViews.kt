@@ -644,7 +644,7 @@ internal class AlbumArtworkView @JvmOverloads constructor(
     private var isDark = !palette.systemBarIconsAreDark
     private var artworkBitmap: Bitmap? = null
     private var active: Boolean = false
-    private var placeholder = AppCompatResources.getDrawable(context, if (isDark) R.drawable.art_home_album_dark else R.drawable.art_home_album_light)!!
+    private var placeholder = AppCompatResources.getDrawable(context, if (isDark) R.drawable.art_cockpit_album_placeholder else R.drawable.art_home_album_light)!!
 
     private val clipPath = Path()
     private val shadowRect = RectF()
@@ -662,7 +662,7 @@ internal class AlbumArtworkView @JvmOverloads constructor(
         val dark = !palette.systemBarIconsAreDark
         if (isDark != dark) {
             isDark = dark
-            placeholder = AppCompatResources.getDrawable(context, if (isDark) R.drawable.art_home_album_dark else R.drawable.art_home_album_light)!!
+            placeholder = AppCompatResources.getDrawable(context, if (isDark) R.drawable.art_cockpit_album_placeholder else R.drawable.art_home_album_light)!!
         }
         invalidate()
     }
@@ -685,7 +685,7 @@ internal class AlbumArtworkView @JvmOverloads constructor(
         val radius = 16f * d
         boundsF.set(pad, pad * 0.5f, w - pad, h - pad * 1.5f)
         val sheenSignature = (width.toLong() shl 33) xor height.toLong()
-        if (sheenSignature != sheenShaderKey) {
+        if (!isDark && sheenSignature != sheenShaderKey) {
             sheenShaderKey = sheenSignature
             sheenPaint.shader = LinearGradient(
                 boundsF.left, boundsF.top, boundsF.left, boundsF.top + boundsF.height() * 0.34f,
@@ -693,9 +693,11 @@ internal class AlbumArtworkView @JvmOverloads constructor(
             )
         }
 
-        shadowRect.set(boundsF.left + 1f * d, boundsF.top + 4f * d, boundsF.right - 1f * d, boundsF.bottom + 4.5f * d)
-        shadowPaint.color = if (isDark) 0x70000000 else 0x22101A28
-        canvas.drawRoundRect(shadowRect, radius, radius, shadowPaint)
+        if (!isDark) {
+            shadowRect.set(boundsF.left + 1f * d, boundsF.top + 4f * d, boundsF.right - 1f * d, boundsF.bottom + 4.5f * d)
+            shadowPaint.color = 0x22101A28
+            canvas.drawRoundRect(shadowRect, radius, radius, shadowPaint)
+        }
 
         val saveCount = canvas.save()
         clipPath.reset()
@@ -713,7 +715,7 @@ internal class AlbumArtworkView @JvmOverloads constructor(
             dstRect.set(boundsF.left.toInt(), boundsF.top.toInt(), boundsF.right.toInt(), boundsF.bottom.toInt())
             canvas.drawBitmap(bmp, srcRect, dstRect, bitmapPaint)
 
-            canvas.drawRect(boundsF.left, boundsF.top, boundsF.right, boundsF.top + boundsF.height() * 0.34f, sheenPaint)
+            if (!isDark) canvas.drawRect(boundsF.left, boundsF.top, boundsF.right, boundsF.top + boundsF.height() * 0.34f, sheenPaint)
         } else {
             placeholder.setBounds(boundsF.left.toInt(), boundsF.top.toInt(), boundsF.right.toInt(), boundsF.bottom.toInt())
             placeholder.draw(canvas)
@@ -724,8 +726,8 @@ internal class AlbumArtworkView @JvmOverloads constructor(
         rimPaint.strokeWidth = stroke
         rimPaint.color = when {
             bmp != null -> if (isDark) 0x3CFFFFFF else 0x24000000
-            active -> ColorUtils.setAlphaComponent(palette.accent, if (isDark) 0x77 else 0x5A)
-            isDark -> 0x22FFFFFF
+            isDark -> palette.border
+            active -> ColorUtils.setAlphaComponent(palette.accent, 0x5A)
             else -> 0x18000000
         }
         boundsF.inset(stroke / 2f, stroke / 2f)

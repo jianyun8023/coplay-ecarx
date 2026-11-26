@@ -2,6 +2,7 @@
 package run.jianyun.coplay.ui.home
 
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
+import run.jianyun.coplay.ui.tokens.CoPlayTokens.DarkMaterial
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
@@ -43,6 +44,7 @@ internal class MediaCard @JvmOverloads constructor(
 ) : LinearLayout(context, attrs, defStyleAttr) {
 
     private var palette: CoPlayPalette = resolvePaletteFromContext(context)
+    private val matte get() = !palette.systemBarIconsAreDark
     private var onReturnToCarPlay: () -> Unit = {}
     private var onMediaCommand: (Int) -> Unit = {}
     private var currentlyConnected = false
@@ -268,7 +270,7 @@ internal class MediaCard @JvmOverloads constructor(
         )
         val stageParams = stage.layoutParams as? LayoutParams
             ?: LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        stageParams.topMargin = HomeKit.dp(context, if (compact) 10 else 12)
+        stageParams.topMargin = HomeKit.dp(context, if (compact) CoPlayTokens.Space.gapTiny else CoPlayTokens.Space.tilePaddingV)
         stage.layoutParams = stageParams
     }
 
@@ -380,7 +382,17 @@ internal class MediaCard @JvmOverloads constructor(
 
     private fun applyPalette() {
         surface.background = CoPlayArtwork.cardSurface(context, palette)
-        HomeKit.applyFocus(this, palette, CoPlayUiTokens.HOME_HERO_RADIUS_DP)
+        val x = HomeKit.dp(context, if (matte) CoPlayTokens.Space.cardPaddingH - CoPlayTokens.Material.side else CoPlayTokens.Space.cardPaddingH)
+        val top = HomeKit.dp(context, if (matte) CoPlayTokens.Space.gapSmall else CoPlayTokens.Space.cardPaddingV)
+        val bottom = HomeKit.dp(context, if (matte) CoPlayTokens.Space.cardPaddingCompact + CoPlayTokens.Space.gapHairline else CoPlayTokens.Space.cardPaddingV)
+        surface.setPadding(x, top, x, bottom)
+        durationView.layoutParams = if (matte) {
+            LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        } else {
+            LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END }
+        }
+        durationView.gravity = if (matte) Gravity.END or Gravity.CENTER_VERTICAL else Gravity.CENTER_VERTICAL
+        HomeKit.applyFocus(this, palette, if (matte) DarkMaterial.cardRadius else CoPlayUiTokens.HOME_HERO_RADIUS_DP)
 
         headerIcon.imageTintList = ColorStateList.valueOf(palette.accent)
         headerTitle.setTextColor(palette.primaryText)
@@ -414,9 +426,14 @@ internal class MediaCard @JvmOverloads constructor(
 
     private fun styleTransportButton(button: ImageButton, fill: Int, stroke: Int?): Drawable? {
         val radius = CoPlayUiTokens.PILL_RADIUS_DP
-        val face = CoPlaySurfaceViews.surfaceDrawable(context, fill, stroke, radius)
-        face.orientation = GradientDrawable.Orientation.TOP_BOTTOM
-        face.colors = intArrayOf(ColorUtils.blendARGB(fill, palette.surfaceTop, 0.09f), fill)
+        val face = when {
+            matte && fill == palette.accent -> CoPlaySurfaceViews.primaryActionDrawable(context, palette, radius)
+            matte -> CoPlaySurfaceViews.secondaryActionDrawable(context, palette, radius)
+            else -> CoPlaySurfaceViews.surfaceDrawable(context, fill, stroke, radius).apply {
+                orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                colors = intArrayOf(ColorUtils.blendARGB(fill, palette.surfaceTop, 0.09f), fill)
+            }
+        }
         button.background = RippleDrawable(
             ColorStateList.valueOf(palette.ripple),
             CoPlayArtwork.material(context, palette, face, radius, accentShadow = fill == palette.accent, circular = true),

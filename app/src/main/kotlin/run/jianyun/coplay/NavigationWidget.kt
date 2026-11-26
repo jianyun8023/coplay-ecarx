@@ -154,8 +154,9 @@ internal object NavigationWidgetUpdater {
             val destination = route?.destination?.trim()?.takeIf { it.isNotEmpty() && !it.equals(road.trim(), ignoreCase = true) }
             views.setViewVisibility(R.id.widget_destination, if (destination == null) View.GONE else View.VISIBLE)
             views.setTextViewText(R.id.widget_destination, destination?.let { context.getString(R.string.home_nav_destination_prefix, it) })
+            val night = nightModeOrNull(configuration.uiMode) == true
             val illustration = when {
-                turn == null -> CoPlayArtwork.vehicleIllustrationResource(light = nightModeOrNull(configuration.uiMode) != true)
+                turn == null -> CoPlayArtwork.vehicleIllustrationResource(light = !night, matte = night && !factory)
                 factory -> R.drawable.widget_factory_map
                 else -> R.drawable.widget_large_map
             }

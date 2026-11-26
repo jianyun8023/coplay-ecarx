@@ -22,6 +22,7 @@ import androidx.core.view.isNotEmpty
 import run.jianyun.coplay.CoPlayButton
 import run.jianyun.coplay.CoPlayButtonKind
 import run.jianyun.coplay.CoPlayPalette
+import run.jianyun.coplay.ui.tokens.CoPlayTokens.DarkMaterial
 import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 
 internal object CoPlaySurfaceViews {
@@ -54,7 +55,7 @@ internal object CoPlaySurfaceViews {
     fun canvasDrawable(palette: CoPlayPalette): GradientDrawable =
         GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(palette.backgroundTop, palette.background),
+            intArrayOf(if (palette.systemBarIconsAreDark) palette.backgroundTop else palette.background, palette.background),
         )
 
     fun cockpitCardDrawable(
@@ -78,20 +79,25 @@ internal object CoPlaySurfaceViews {
         intArrayOf(palette.panelTop, palette.panel),
     ).apply {
         cornerRadius = CoPlayUiTokens.dp(context, radiusDp).toFloat()
-        setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), palette.border)
+        setStroke(
+            CoPlayUiTokens.dp(context, 1).coerceAtLeast(1),
+            if (palette.systemBarIconsAreDark) palette.border else ColorUtils.setAlphaComponent(palette.border, DarkMaterial.insetBorderAlpha),
+        )
     }
+
+    fun secondaryActionDrawable(context: Context, palette: CoPlayPalette, radiusDp: Int): GradientDrawable =
+        surfaceDrawable(context, palette.button, palette.border, radiusDp).apply {
+            if (!palette.systemBarIconsAreDark) {
+                orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                colors = intArrayOf(DarkMaterial.secondaryTop, palette.button)
+            }
+        }
 
     fun primaryActionDrawable(
         context: Context,
         palette: CoPlayPalette,
         radiusDp: Int = CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP,
-    ): GradientDrawable = GradientDrawable(
-        GradientDrawable.Orientation.LEFT_RIGHT,
-        intArrayOf(palette.accent, palette.accentEnd),
-    ).apply {
-        cornerRadius = CoPlayUiTokens.dp(context, radiusDp).toFloat()
-        setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), palette.accent)
-    }
+    ): GradientDrawable = primaryGradientDrawable(context, palette, CoPlayUiTokens.dpf(context, radiusDp.toFloat()))
 
     class ProgressStripView @JvmOverloads constructor(
         context: Context,
@@ -211,11 +217,11 @@ internal object CoPlaySurfaceViews {
         palette: CoPlayPalette,
         radiusPx: Float,
     ): GradientDrawable = GradientDrawable(
-        GradientDrawable.Orientation.LEFT_RIGHT,
-        intArrayOf(palette.accent, palette.accentEnd),
+        if (palette.systemBarIconsAreDark) GradientDrawable.Orientation.LEFT_RIGHT else GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(if (palette.systemBarIconsAreDark) palette.accent else DarkMaterial.primaryTop, palette.accentEnd),
     ).apply {
         cornerRadius = radiusPx
-        setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), palette.accent)
+        setStroke(CoPlayUiTokens.dp(context, 1).coerceAtLeast(1), if (palette.systemBarIconsAreDark) palette.accent else palette.accentEnd)
     }
 
     fun stateSurface(

@@ -222,9 +222,10 @@ class HomeConnectedStateTest {
         card.performClick()
         assertEquals(0, returns)
         val mapArt = card.findViewById<ImageView>(R.id.navMapArt)
-        assertEquals(View.GONE, mapArt.visibility)
+        assertEquals(View.VISIBLE, mapArt.visibility)
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, mapArt.importantForAccessibility)
         card.bind(CarPlayGlance.Snapshot(connected = true))
-        assertEquals(View.GONE, mapArt.visibility)
+        assertEquals(View.VISIBLE, mapArt.visibility)
 
         card.bind(
             CarPlayGlance.Snapshot(

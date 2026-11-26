@@ -12,6 +12,7 @@ import androidx.appcompat.content.res.AppCompatResources
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.ui.theme.CoPlayTheme
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
+import run.jianyun.coplay.ui.tokens.CoPlayTokens.DarkMaterial
 
 @SuppressLint("ViewConstructor")
 internal class StatusChip @JvmOverloads constructor(
@@ -151,6 +152,7 @@ internal fun android.widget.Button.applyCockpitAction(
     kind: ActionButton.Kind,
     radiusDp: Int = CoPlayTokens.Radius.control,
 ) {
+    val radius = if (palette.systemBarIconsAreDark || radiusDp != CoPlayTokens.Radius.control) radiusDp else DarkMaterial.controlRadius
     val textColor: Int
     val fill: android.graphics.drawable.GradientDrawable
     when (kind) {
@@ -159,39 +161,33 @@ internal fun android.widget.Button.applyCockpitAction(
             fill = CoPlaySurfaceViews.primaryGradientDrawable(
                 context,
                 palette,
-                CoPlayTokens.dpf(context, radiusDp.toFloat()),
+                CoPlayTokens.dpf(context, radius.toFloat()),
             )
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, CoPlayTokens.Type.action)
         }
         ActionButton.Kind.SECONDARY -> {
             textColor = palette.primaryText
-            fill = CoPlaySurfaceViews.surfaceDrawable(
-                context,
-                palette.button,
-                palette.border,
-                radiusDp,
-            )
+            fill = CoPlaySurfaceViews.secondaryActionDrawable(context, palette, radius)
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (resources.configuration.fontScale >= 1.25f) CoPlayTokens.Type.actionCompact else CoPlayTokens.Type.actionSecondary)
         }
         ActionButton.Kind.DANGER -> {
             textColor = palette.automotiveDanger
-            fill = CoPlaySurfaceViews.surfaceDrawable(
-                context,
-                palette.automotiveDangerSurface,
-                palette.automotiveDanger,
-                radiusDp,
-            )
+            fill = if (palette.systemBarIconsAreDark) {
+                CoPlaySurfaceViews.surfaceDrawable(context, palette.automotiveDangerSurface, palette.automotiveDanger, radius)
+            } else {
+                CoPlaySurfaceViews.panelTileDrawable(context, palette, radius)
+            }
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (resources.configuration.fontScale >= 1.25f) CoPlayTokens.Type.actionCompact else CoPlayTokens.Type.actionSecondary)
         }
     }
     setTextColor(textColor)
     background = object : android.graphics.drawable.RippleDrawable(
         android.content.res.ColorStateList.valueOf(palette.ripple),
-        CoPlayArtwork.material(context, palette, fill, radiusDp, accentShadow = kind == ActionButton.Kind.PRIMARY),
-        CoPlaySurfaceViews.surfaceDrawable(context, Color.WHITE, null, radiusDp),
+        CoPlayArtwork.material(context, palette, fill, radius, accentShadow = kind == ActionButton.Kind.PRIMARY),
+        CoPlaySurfaceViews.surfaceDrawable(context, Color.WHITE, null, radius),
     ) {
         override fun getIntrinsicWidth() = -1
         override fun getIntrinsicHeight() = -1
     }
-    setForeground(CoPlaySurfaceViews.focusRingDrawable(context, palette, radiusDp))
+    setForeground(CoPlaySurfaceViews.focusRingDrawable(context, palette, radius))
 }

@@ -2,8 +2,10 @@
 package run.jianyun.coplay.ui.home
 
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
+import run.jianyun.coplay.ui.tokens.CoPlayTokens.DarkMaterial
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
@@ -302,9 +304,15 @@ internal class VehicleCard @JvmOverloads constructor(
 
     private fun styleCard() {
         surface.background = CoPlayArtwork.cardSurface(context, palette)
-        val padH = dp(if (compactMode) CoPlayTokens.Space.gapSmall else CoPlayTokens.Space.sectionGap + CoPlayTokens.Space.gapHairline)
-        val padV = dp(if (compactMode || resources.configuration.fontScale >= 1.25f) CoPlayTokens.Space.gapTiny else CoPlayTokens.Space.gapSmall)
-        surface.setPaddingRelative(padH, padV, padH, padV)
+        val matte = !palette.systemBarIconsAreDark
+        val padH = dp(when {
+            compactMode -> CoPlayTokens.Space.gapSmall
+            matte -> CoPlayTokens.Space.vehicleTileInset
+            else -> CoPlayTokens.Space.sectionGap + CoPlayTokens.Space.gapHairline
+        })
+        val padV = dp(if (compactMode || matte || resources.configuration.fontScale >= 1.25f) CoPlayTokens.Space.gapTiny else CoPlayTokens.Space.gapSmall)
+        val bottom = dp(if (matte && !compactMode) CoPlayTokens.Space.cardPaddingV else CoPlayTokens.Space.gapTiny)
+        surface.setPaddingRelative(padH, padV, padH, if (matte) bottom else padV)
 
         val ink = CoPlayTokens.Color.instrumentText(palette)
         powerState.setTextColor(CoPlayTokens.Color.instrumentUnit(palette))
@@ -312,9 +320,11 @@ internal class VehicleCard @JvmOverloads constructor(
         titleView.setTextColor(ink)
         customizeChipLabel.setTextColor(ink)
         customizeChipChevron.imageTintList = ColorStateList.valueOf(ink)
-        val chipFill = CoPlaySurfaceViews.surfaceDrawable(
-            context, ColorUtils.blendARGB(palette.panel, palette.panelTop, 0.28f), null, CoPlayTokens.Radius.pill,
-        )
+        val chipFill = if (matte) {
+            CoPlaySurfaceViews.secondaryActionDrawable(context, palette, CoPlayTokens.Radius.pill)
+        } else {
+            CoPlaySurfaceViews.surfaceDrawable(context, ColorUtils.blendARGB(palette.panel, palette.panelTop, 0.28f), null, CoPlayTokens.Radius.pill)
+        }
         customizeChip.background = RippleDrawable(
             ColorStateList.valueOf(palette.ripple),
             InsetDrawable(chipFill, 0, dp(CoPlayTokens.Space.gapHairline), 0, dp(CoPlayTokens.Space.gapHairline)),
@@ -327,12 +337,13 @@ internal class VehicleCard @JvmOverloads constructor(
     }
 
     private fun styleTile(tile: VehicleMetricCard) {
-        val radiusDp = CoPlayTokens.Radius.tile
+        val radiusDp = if (palette.systemBarIconsAreDark) CoPlayTokens.Radius.tile else DarkMaterial.tileRadius
         tile.root.background = CoPlayArtwork.tileSurface(context, palette)
         tile.root.foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, radiusDp)
         val ink = CoPlayTokens.Color.instrumentText(palette)
         tile.label.setTextColor(if (HomeKit.isDark(palette)) ColorUtils.blendARGB(ink, CoPlayTokens.Color.instrumentUnit(palette), 0.52f) else ink)
         tile.value.setTextColor(ink)
+        tile.value.typeface = if (palette.systemBarIconsAreDark) Typeface.DEFAULT_BOLD else HomeKit.semibold
         tile.unit.setTextColor(CoPlayTokens.Color.instrumentUnit(palette))
         tile.tireUnit.setTextColor(CoPlayTokens.Color.instrumentUnit(palette))
         tile.detail.setTextColor(CoPlayTokens.Color.instrumentUnit(palette))

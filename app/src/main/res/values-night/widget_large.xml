@@ -1,15 +1,13 @@
 <resources>
     <style name="WidgetCoPlayAppearance" parent="@style/Theme.CoPlay.Home.Dark">
-        <item name="widgetCardFace">@drawable/widget_navigation_large_hero</item>
+        <item name="widgetCardFace">@drawable/bg_cockpit_card_dark</item>
         <item name="widgetBadgeFace">@drawable/widget_large_guiding_pill</item>
         <item name="widgetBrandStyle">@style/WidgetLargeBrand</item>
         <item name="widgetHeaderColor">?attr/coplayTextPrimary</item>
     </style>
-    <style name="WidgetLargeBrand" />
-    <item type="drawable" name="widget_large_map">@drawable/art_home_map_dark</item>
+    <item type="drawable" name="widget_large_map">@drawable/art_cockpit_road_texture</item>
     <item type="drawable" name="widget_factory_map">@drawable/widget_factory_map_dark</item>
     <item type="drawable" name="widget_large_car">@drawable/art_home_car_dark</item>
-    <item type="drawable" name="widget_large_edge">@drawable/art_home_edge_dark</item>
     <color name="widget_factory_surface">#171717</color>
     <color name="widget_factory_ink">#FFFFFF</color>
     <color name="widget_factory_header">#4CFFFFFF</color>

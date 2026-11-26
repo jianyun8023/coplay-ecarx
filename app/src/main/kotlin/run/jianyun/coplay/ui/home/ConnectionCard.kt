@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import run.jianyun.coplay.ui.components.CoPlayArtwork
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -17,6 +18,8 @@ import run.jianyun.coplay.R
 import run.jianyun.coplay.ui.components.ActionButton
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
+import run.jianyun.coplay.ui.tokens.CoPlayTokens.HomeDesign
+import run.jianyun.coplay.ui.tokens.CoPlayTokens.DarkMaterial
 import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 import run.jianyun.coplay.ui.theme.wrapHomeMaterialContext
 
@@ -25,7 +28,9 @@ internal class ConnectionCard(
     baseContext: Context,
     private val palette: CoPlayPalette,
     compact: Boolean = false,
+    private val referenceLayout: Boolean = false,
 ) : LinearLayout(wrapHomeMaterialContext(baseContext, palette)) {
+    private val matte = !palette.systemBarIconsAreDark
     val homeStatusIcon: ImageView
     val homeTransportChip: TextView
     val homeIdentityReadyBadge: LinearLayout
@@ -57,20 +62,30 @@ internal class ConnectionCard(
         clipToPadding = false
         background = CoPlayArtwork.connectionSurface(context, palette)
         CoPlayArtwork.clipToOutline(this)
-        setPadding(dp(CoPlayTokens.Space.cardPaddingV), dp(CoPlayTokens.Space.cardPaddingV), dp(CoPlayTokens.Space.cardPaddingV), dp(CoPlayTokens.Space.cardPaddingV))
+        if (referenceLayout) {
+            setPadding(dp(HomeDesign.connectionStart), dp(HomeDesign.connectionTop), dp(HomeDesign.connectionEnd), dp(HomeDesign.connectionBottom))
+        } else {
+            val inset = dp(CoPlayTokens.Space.cardPaddingV)
+            setPadding(inset, inset, inset, inset)
+        }
         introduction = HomeKit.column(context).apply {
             clipChildren = true
-            setPadding(dp(CoPlayTokens.Space.gapTiny), dp(CoPlayTokens.Space.gapSmall), 0, 0)
+            setPadding(if (referenceLayout) 0 else dp(CoPlayTokens.Space.gapTiny), dp(if (referenceLayout) HomeDesign.connectionIntroTop else CoPlayTokens.Space.gapSmall), 0, 0)
         }
         val carWidthFraction = when {
             compact -> 0f
             resources.configuration.fontScale >= 1.25f -> 0.34f
+            referenceLayout -> 0.46f
             else -> 0.44f
         }
         if (!compact) introduction.background = CoPlayArtwork.connectionIllustration(context, palette, carWidthFraction)
-        addView(introduction, LinearLayout.LayoutParams(-1, -2, 0.85f).apply { marginEnd = dp(CoPlayTokens.Material.side) - paddingRight })
+        addView(introduction, LinearLayout.LayoutParams(-1, -2, if (referenceLayout) 1f else 0.85f).apply { marginEnd = dp(CoPlayTokens.Material.side) - paddingRight })
 
-        val badgeSize = dp(if (compact) CoPlayTokens.Touch.minimum else CoPlayTokens.Size.brandBadge)
+        val badgeSize = dp(when {
+            compact -> CoPlayTokens.Touch.minimum
+            referenceLayout -> HomeDesign.connectionBadge
+            else -> CoPlayTokens.Size.brandBadge
+        })
         homeStatusIcon = ImageView(context).apply {
             id = R.id.homeBrandBadge
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -89,7 +104,7 @@ internal class ConnectionCard(
             context,
             context.getString(R.string.home_identity_ready),
             CoPlayTokens.Type.chip,
-            palette.success,
+            if (matte) palette.accent else palette.success,
             medium = true,
         ).apply { id = R.id.homeIdentityReadyText }
         homeIdentityReadyBadge = LinearLayout(context).apply {
@@ -99,12 +114,12 @@ internal class ConnectionCard(
             setPadding(dp(12), dp(6), dp(12), dp(6))
             background = CoPlaySurfaceViews.surfaceDrawable(
                 context,
-                palette.successSoft,
+                if (matte) palette.accentSoft else palette.successSoft,
                 null,
                 CoPlayUiTokens.PILL_RADIUS_DP,
             )
             addView(
-                homeIdentityReadyDot,
+                homeIdentityReadyDot.apply { if (matte) visibility = GONE },
                 LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(7) },
             )
             addView(homeIdentityReadyText)
@@ -127,7 +142,7 @@ internal class ConnectionCard(
         homeStatusBadgeText = HomeKit.label(context, "", CoPlayTokens.Type.status, palette.success, medium = true).apply {
             id = R.id.homeStatusBadgeText
             text = context.getString(R.string.home_badge_ready)
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            typeface = if (matte) HomeKit.semibold else Typeface.DEFAULT_BOLD
         }
         homeStatusBadge = LinearLayout(context).apply {
             id = R.id.homeStatusBadge
@@ -148,12 +163,12 @@ internal class ConnectionCard(
         homeDeviceSummary = HomeKit.label(
             context,
             context.getString(R.string.home_device_unselected),
-            19f,
+            if (referenceLayout) HomeDesign.connectionSummary else 19f,
             palette.primaryText,
             medium = true,
         ).apply { id = R.id.homeDeviceSummary }
         val deviceRow = HomeKit.row(context).apply {
-            addView(HomeKit.icon(context, R.drawable.ic_cp_phone, CoPlayTokens.Icon.phone, palette.accent))
+            addView(HomeKit.icon(context, R.drawable.ic_cp_phone, CoPlayTokens.Icon.phone, if (matte) palette.primaryText else palette.accent))
             addView(
                 homeDeviceSummary,
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, -2).apply { marginStart = dp(10) },
@@ -165,14 +180,14 @@ internal class ConnectionCard(
         }
         introduction.addView(deviceRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
-        homeConnectionHint = HomeKit.label(context, "", 18f, palette.secondaryText, maxLines = 2).apply {
+        homeConnectionHint = HomeKit.label(context, "", if (referenceLayout) HomeDesign.connectionHint else CoPlayTokens.Type.meta, palette.secondaryText, maxLines = 2).apply {
             id = R.id.homeConnectionHint
             setLineSpacing(dp(2).toFloat(), 1f)
         }
         homeConnectedHint = HomeKit.label(
             context,
             context.getString(R.string.home_connected_subtitle),
-            18f,
+            if (referenceLayout) HomeDesign.connectionHint else CoPlayTokens.Type.meta,
             palette.secondaryText,
             maxLines = 2,
         ).apply {
@@ -185,7 +200,7 @@ internal class ConnectionCard(
             addView(homeConnectedHint)
         }
         introduction.addView(HomeKit.row(context).apply {
-            weightSum = 1f / (1f - carWidthFraction)
+            weightSum = if (introduction.background == null) 1f else 1f / (1f - carWidthFraction)
             addView(hints, LinearLayout.LayoutParams(0, -2, 1f))
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CoPlayTokens.Space.cardPaddingV) })
 
@@ -217,7 +232,7 @@ internal class ConnectionCard(
         }
         addView(
             primaryStage,
-            LinearLayout.LayoutParams(-1, dp(CoPlayTokens.Size.primaryAction)).apply {
+            LinearLayout.LayoutParams(-1, dp(if (referenceLayout) HomeDesign.connectionPrimary else CoPlayTokens.Size.primaryAction)).apply {
                 topMargin = dp(CoPlayTokens.Space.gapSmall)
             },
         )
@@ -233,36 +248,45 @@ internal class ConnectionCard(
         }
         secondaryRow = HomeKit.row(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(homeUsbButton, LinearLayout.LayoutParams(0, dp(CoPlayTokens.Size.secondaryAction), 1f))
+            val actionHeight = dp(if (referenceLayout) HomeDesign.connectionSecondary else CoPlayTokens.Size.secondaryAction)
+            addView(homeUsbButton, LinearLayout.LayoutParams(0, actionHeight, if (referenceLayout) 1.1f else 1f))
             addView(
                 homeDisconnectButton,
-                LinearLayout.LayoutParams(0, dp(CoPlayTokens.Size.secondaryAction), 1f).apply { marginStart = dp(CoPlayTokens.Space.gapSmall) },
+                LinearLayout.LayoutParams(0, actionHeight, 1f).apply {
+                    marginStart = dp(if (referenceLayout) HomeDesign.connectionSecondaryGap else CoPlayTokens.Space.gapSmall)
+                },
             )
         }
-        addView(secondaryRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        addView(secondaryRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(if (referenceLayout) HomeDesign.connectionActionsGap else 12) })
 
         heroBottomSpacer = View(context).apply {
             id = R.id.heroBottomSpacer
             minimumHeight = dp(16)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        addView(heroBottomSpacer, LinearLayout.LayoutParams(1, 0, 1f))
+        addView(heroBottomSpacer, if (referenceLayout) {
+            LinearLayout.LayoutParams(1, dp(HomeDesign.connectionDetailsGap))
+        } else {
+            LinearLayout.LayoutParams(1, 0, 1f)
+        })
 
         homeDeviceCell = connectionCell(R.id.homeDeviceCell, R.id.homeDeviceIcon, R.drawable.ic_cp_phone, R.string.home_detail_device)
         homeDeviceValue = homeDeviceCell.findViewWithTag(TAG_CELL_VALUE) as TextView
         homeLinkCell = connectionCell(R.id.homeLinkCell, R.id.homeLinkIcon, R.drawable.ic_cp_wifi, R.string.home_detail_link)
         homeLinkValue = homeLinkCell.findViewWithTag(TAG_CELL_VALUE) as TextView
         homeLinkIcon = homeLinkCell.findViewWithTag(TAG_CELL_ICON) as ImageView
-        addView(homeDeviceCell, LinearLayout.LayoutParams(-1, -2))
-        addView(homeLinkCell, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        for (cell in listOf(homeDeviceCell, homeLinkCell)) {
+            if (matte) addView(CoPlaySurfaceViews.dividerView(context, palette))
+            addView(cell, LinearLayout.LayoutParams(-1, if (referenceLayout) dp(HomeDesign.connectionDetails) else -2).apply {
+                if (cell === homeLinkCell && !matte) topMargin = dp(CoPlayTokens.Space.gapTiny)
+            })
+        }
 
         homeTransportChip.setTextColor(palette.secondaryText)
         homeConnectionHint.setTextColor(palette.secondaryText)
         homeConnectedHint.setTextColor(palette.secondaryText)
         homeDeviceValue.setTextColor(palette.primaryText)
         homeLinkValue.setTextColor(palette.primaryText)
-        styleConnectionCell(homeDeviceCell, palette)
-        styleConnectionCell(homeLinkCell, palette)
         if (compact) {
             heroBottomSpacer.visibility = GONE
             homeConnectionHint.visibility = GONE
@@ -270,6 +294,13 @@ internal class ConnectionCard(
         homePrimaryButton.applyTheme(palette)
         homeUsbButton.applyTheme(palette)
         homeDisconnectButton.applyTheme(palette)
+        if (matte) {
+            val medium = Typeface.create(Typeface.DEFAULT, 500, false)
+            homePrimaryButton.typeface = HomeKit.semibold
+            homeUsbButton.typeface = medium
+            homeUsbButton.iconTint = ColorStateList.valueOf(palette.accent)
+            homeDisconnectButton.typeface = medium
+        }
     }
 
     private fun connectionCell(
@@ -282,10 +313,10 @@ internal class ConnectionCard(
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(CoPlayTokens.Touch.minimum)
-        setPadding(dp(16), dp(10), dp(14), dp(10))
+        setPadding(dp(if (matte) 4 else 16), dp(10), dp(if (matte) 0 else 14), dp(10))
         isClickable = true
         isFocusable = true
-        val icon = HomeKit.icon(context, iconRes, CoPlayTokens.Icon.cardHeader, palette.accent).apply {
+        val icon = HomeKit.icon(context, iconRes, CoPlayTokens.Icon.cardHeader, if (matte) palette.primaryText else palette.accent).apply {
             id = iconId
             tag = TAG_CELL_ICON
         }
@@ -298,18 +329,14 @@ internal class ConnectionCard(
         addView(title, LinearLayout.LayoutParams(-2, -2))
         addView(value, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(CoPlayTokens.Space.gapTiny) })
         addView(HomeKit.chevron(context, palette), LinearLayout.LayoutParams(dp(CoPlayTokens.Icon.inline), dp(CoPlayTokens.Icon.inline)).apply { marginStart = dp(4) })
-        styleConnectionCell(this, palette)
-    }
-
-    private fun styleConnectionCell(cell: LinearLayout, palette: CoPlayPalette) {
-        cell.background = CoPlaySurfaceViews.surfaceDrawable(
-            context,
-            palette.panel,
-            HomeKit.blendBorder(palette),
-            CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP,
-        )
-        cell.foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
-        (cell.findViewWithTag<ImageView>(TAG_CELL_ICON))?.imageTintList = ColorStateList.valueOf(palette.accent)
+        if (matte) {
+            HomeKit.applyRipple(this, palette, android.graphics.Color.TRANSPARENT, null, DarkMaterial.controlRadius)
+        } else {
+            background = CoPlaySurfaceViews.surfaceDrawable(
+                context, palette.panel, HomeKit.blendBorder(palette), CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP,
+            )
+        }
+        foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
     }
 
     private fun dp(value: Int): Int = HomeKit.dp(context, value)

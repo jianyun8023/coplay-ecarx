@@ -17,7 +17,7 @@ Why the live map is not a widget: Android widgets are drawn by the launcher from
 
 Choose **CarPlay navigation** for the wide widget or **CoPlay** for the ECARX home card. On the DCY11 launcher, long-press the home screen and tap the arrows in the card’s upper-right corner to switch between 1×2 and 1×1. Expanding needs a free slot above or below. The 1920×1080 mdpi bench gives the card 610×830 or 610×415 px.
 
-Under **Settings → System & about → App appearance → Home screen widget style**, choose **CoPlay** (default) or **Factory style**. The latter uses the original navigation widget’s day and night card backgrounds when installed, with a neutral fallback on other launchers. Both styles use the same CoPlay content. The half-height card puts the trip values on one line.
+Under **Settings → System & about → App appearance → Home screen widget style**, choose **CoPlay** (default) or **Factory style**. The CoPlay widget follows Android day and night mode and uses the corresponding CoPlay surfaces, icon colours, and navigation artwork. Factory style uses the original navigation widget’s day and night card backgrounds when installed, with a neutral fallback on other launchers. Both styles use the same CoPlay content. The half-height card puts the trip values on one line.
 
 Both widgets show:
 

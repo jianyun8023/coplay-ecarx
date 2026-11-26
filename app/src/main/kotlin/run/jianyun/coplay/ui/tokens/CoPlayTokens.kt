@@ -8,16 +8,6 @@ import run.jianyun.coplay.CoPlayPalette
 internal object CoPlayTokens {
 
     object Color {
-        private val nightDashboard = CoPlayPalette.DARK.copy(
-            background = 0xFF09101B.toInt(),
-            surface = 0xFF0F1B2B.toInt(),
-            surfaceTop = 0xFF16273C.toInt(),
-            accentEnd = 0xFF53DFCF.toInt(),
-            button = 0xFF18293D.toInt(),
-            panel = 0xFF18293D.toInt(),
-            border = 0xFF24384C.toInt(),
-        )
-
         private val dayDashboard = CoPlayPalette.LIGHT.copy(
             backgroundTop = 0xFFE1EAF7.toInt(),
             background = 0xFFE8EFF8.toInt(),
@@ -25,15 +15,6 @@ internal object CoPlayTokens {
             accentEnd = 0xFF0073F0.toInt(),
         )
 
-        private val nightSettings = nightDashboard.copy(
-            background = 0xFF071321.toInt(), surface = 0xFF10243A.toInt(),
-            surfaceTop = 0xFF162E49.toInt(), panel = 0xFF162E49.toInt(),
-            panelTop = 0xFF203D59.toInt(), border = 0xFF294762.toInt(),
-            primaryText = 0xFFF2F7FC.toInt(), secondaryText = 0xFFA9BACB.toInt(),
-            accent = 0xFF18D9C4.toInt(), accentEnd = 0xFF35E6D3.toInt(),
-            onAccent = 0xFF052A31.toInt(), accentSoft = 0xFF103D49.toInt(),
-            railSelected = 0xFF103D49.toInt(), railSelectedOutline = 0xFF18D9C4.toInt(),
-        )
         private val daySettings = dayDashboard.copy(
             background = 0xFFF0F5FB.toInt(), surface = 0xFFFFFFFF.toInt(),
             surfaceTop = 0xFFF7FAFE.toInt(), panel = 0xFFE8F0F9.toInt(),
@@ -42,31 +23,81 @@ internal object CoPlayTokens {
         )
 
         fun settings(palette: CoPlayPalette): CoPlayPalette =
-            if (palette.systemBarIconsAreDark) daySettings else nightSettings
+            if (palette.systemBarIconsAreDark) daySettings else CoPlayPalette.DARK
 
-        fun instrumentText(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF0B1425.toInt() else 0xFFF4F7FD.toInt()
-        fun instrumentUnit(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF465572.toInt() else 0xFFCFD9E6.toInt()
-        fun instrumentSuccess(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF008A52.toInt() else 0xFF28E587.toInt()
+        fun instrumentText(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF0B1425.toInt() else palette.primaryText
+        fun instrumentUnit(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF465572.toInt() else palette.secondaryText
+        fun instrumentSuccess(palette: CoPlayPalette) = if (palette.systemBarIconsAreDark) 0xFF008A52.toInt() else palette.success
 
         fun dashboard(palette: CoPlayPalette): CoPlayPalette =
-            if (palette.systemBarIconsAreDark) dayDashboard else nightDashboard
+            if (palette.systemBarIconsAreDark) dayDashboard else CoPlayPalette.DARK
 
         fun quickControls(palette: CoPlayPalette): CoPlayPalette {
             val base = dashboard(palette)
-            val sheetAlpha = if (base.systemBarIconsAreDark) 182 else 176
+            val light = base.systemBarIconsAreDark
+            val sheetAlpha = if (light) 182 else 236
             val tileAlpha = 122
             return base.copy(
                 surfaceTop = ColorUtils.setAlphaComponent(base.surfaceTop, sheetAlpha),
                 surface = ColorUtils.setAlphaComponent(base.surface, sheetAlpha),
                 panelTop = ColorUtils.setAlphaComponent(base.panelTop, tileAlpha),
                 panel = ColorUtils.setAlphaComponent(base.panel, tileAlpha),
-                secondaryText = ColorUtils.blendARGB(base.secondaryText, base.primaryText, 0.6f),
-                accent = if (base.systemBarIconsAreDark) ColorUtils.blendARGB(base.focusRing, base.primaryText, 0.3f) else base.accent,
+                secondaryText = if (light) ColorUtils.blendARGB(base.secondaryText, base.primaryText, 0.6f) else base.secondaryText,
+                accent = if (light) ColorUtils.blendARGB(base.focusRing, base.primaryText, 0.3f) else base.accent,
             )
         }
 
         fun quickControlsScrim(palette: CoPlayPalette): Int =
             if (palette.systemBarIconsAreDark) 0x38101824 else 0x5406080B
+    }
+
+    object DarkMaterial {
+        const val primaryTop = 0xFFD0B187.toInt()
+        const val secondaryTop = 0xFF35363A.toInt()
+        const val insetBorderAlpha = 0x66
+        const val cardRadius = 23
+        const val tileRadius = 19
+        const val controlRadius = 20
+    }
+
+    object HomeDesign {
+        const val width = 1920
+        const val height = 953
+        const val header = 91
+        const val stageTop = 31
+        const val start = 41
+        const val end = 37
+        const val columnGap = 25
+        const val rowGap = 23
+        const val connectionWidth = 714
+        const val navigationWidth = 513
+        const val topRowHeight = 443
+        const val vehicleHeight = 322
+        const val stageHeight = topRowHeight + rowGap + vehicleHeight
+        const val connectionStart = 41
+        const val connectionEnd = 32
+        const val connectionTop = 39
+        const val connectionBottom = 15
+        const val connectionIntroTop = 10
+        const val connectionBadge = 116
+        const val connectionSummary = 23f
+        const val connectionHint = 21f
+        const val connectionPrimary = 81
+        const val connectionSecondary = 74
+        const val connectionDetails = 80
+        const val connectionDetailsGap = 34
+        const val connectionActionsGap = 24
+        const val connectionSecondaryGap = 21
+        const val navigationTextureWidth = 303
+        const val navigationTextureHeight = 242
+        const val navigationFooterHeight = 54
+        const val navigationHeadline = 36f
+        const val navigationFooterText = 21f
+        const val headerStart = 55
+        const val headerBrandIcon = 64
+        const val headerBrandGap = 24
+        const val headerClock = 31f
+        const val headerAction = 25f
     }
 
     object Dialog {
@@ -150,7 +181,6 @@ internal object CoPlayTokens {
         const val bottom = 6
         const val edgeWidthInset = 18
         const val edgeHeight = 18
-        const val darkCardEdgeHeight = 52
     }
 
     object Icon {

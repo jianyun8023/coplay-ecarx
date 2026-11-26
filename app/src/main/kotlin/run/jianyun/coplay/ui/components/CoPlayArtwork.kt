@@ -4,15 +4,19 @@ package run.jianyun.coplay.ui.components
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.BitmapShader
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Outline
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.PaintDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
@@ -22,14 +26,22 @@ import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.EcarxVehicleModel
 import run.jianyun.coplay.R
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
+import run.jianyun.coplay.ui.tokens.CoPlayTokens.DarkMaterial
 import kotlin.math.roundToInt
 import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 
 internal object CoPlayArtwork {
-    fun headerPanorama(context: Context, palette: CoPlayPalette): Drawable =
-        AppCompatResources.getDrawable(context, if (palette.systemBarIconsAreDark) R.drawable.art_home_scenic_light else R.drawable.art_home_scenic_dark)!!
+    fun headerPanorama(context: Context, palette: CoPlayPalette): Drawable {
+        if (palette.systemBarIconsAreDark) return AppCompatResources.getDrawable(context, R.drawable.art_home_scenic_light)!!
+        val facet = AppCompatResources.getDrawable(context, R.drawable.art_cockpit_header_facet)!!
+        return LayerDrawable(arrayOf(ColorDrawable(palette.backgroundTop), facet)).apply {
+            setLayerWidth(1, facet.intrinsicWidth)
+            setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
+        }
+    }
 
     fun pageBackground(context: Context, palette: CoPlayPalette): Drawable {
+        if (!palette.systemBarIconsAreDark) return ColorDrawable(palette.background)
         return LayerDrawable(arrayOf(CoPlaySurfaceViews.canvasDrawable(palette), headerPanorama(context, palette))).apply {
             setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL)
             setLayerHeight(1, CoPlayTokens.dp(context, CoPlayTokens.Size.headerHeight))
@@ -37,6 +49,7 @@ internal object CoPlayArtwork {
     }
 
     fun cardSurface(context: Context, palette: CoPlayPalette): Drawable {
+        if (!palette.systemBarIconsAreDark) return CoPlaySurfaceViews.cockpitCardDrawable(context, palette, DarkMaterial.cardRadius)
         val face = CoPlaySurfaceViews.cockpitCardDrawable(context, palette, CoPlayTokens.Radius.card).apply {
             orientation = GradientDrawable.Orientation.TL_BR
             colors = intArrayOf(palette.surfaceTop, palette.surface, ColorUtils.blendARGB(palette.surface, palette.blue, 0.035f))
@@ -46,7 +59,7 @@ internal object CoPlayArtwork {
     }
 
     fun settingsRowSurface(context: Context, palette: CoPlayPalette, selected: Boolean = false): Drawable {
-        val radius = CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP
+        val radius = if (palette.systemBarIconsAreDark) CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP else DarkMaterial.controlRadius
         val face = CoPlaySurfaceViews.panelTileDrawable(context, palette, radius).apply {
             if (selected) {
                 colors = intArrayOf(ColorUtils.blendARGB(palette.panelTop, palette.accentSoft, 0.65f), palette.accentSoft)
@@ -58,7 +71,7 @@ internal object CoPlayArtwork {
     }
 
     fun tileSurface(context: Context, palette: CoPlayPalette, selected: Boolean = false): Drawable {
-        val radius = CoPlayTokens.Radius.tile
+        val radius = if (palette.systemBarIconsAreDark) CoPlayTokens.Radius.tile else DarkMaterial.tileRadius
         val face = CoPlaySurfaceViews.panelTileDrawable(context, palette, radius)
         if (selected) {
             face.colors = intArrayOf(ColorUtils.blendARGB(palette.panelTop, palette.accentSoft, 0.65f), palette.accentSoft)
@@ -77,20 +90,20 @@ internal object CoPlayArtwork {
         grain: Boolean = false,
         circular: Boolean = false,
     ): Drawable {
-        val light = palette.systemBarIconsAreDark
+        if (!palette.systemBarIconsAreDark) return face
         val shadow = AppCompatResources.getDrawable(context, if (circular) R.drawable.art_home_round_shadow else R.drawable.art_home_soft_shadow)!!.mutate()
         val shadowColor = if (accentShadow) palette.accent else palette.shadow
-        shadow.setTint(ColorUtils.setAlphaComponent(shadowColor, if (accentShadow) 74 else if (light) 83 else 100))
+        shadow.setTint(ColorUtils.setAlphaComponent(shadowColor, if (accentShadow) 74 else 83))
         val layers = mutableListOf(shadow, face)
         val radius = CoPlayTokens.dpf(context, radiusDp.toFloat())
         if (grain) {
-            val texture = AppCompatResources.getDrawable(context, if (light) R.drawable.art_home_grain_light else R.drawable.art_home_grain_dark) as BitmapDrawable
+            val texture = AppCompatResources.getDrawable(context, R.drawable.art_home_grain_light) as BitmapDrawable
             layers += PaintDrawable().apply {
                 setCornerRadius(radius)
                 paint.shader = BitmapShader(texture.bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
             }
         }
-        layers += AppCompatResources.getDrawable(context, if (light) R.drawable.art_home_edge_light else R.drawable.art_home_edge_dark)!!
+        layers += AppCompatResources.getDrawable(context, R.drawable.art_home_edge_light)!!
         val side = CoPlayTokens.dp(context, CoPlayTokens.Material.side)
         val top = CoPlayTokens.dp(context, CoPlayTokens.Material.top)
         val bottom = CoPlayTokens.dp(context, CoPlayTokens.Material.bottom)
@@ -107,15 +120,15 @@ internal object CoPlayArtwork {
             for (index in 1 until layers.lastIndex) setLayerInset(index, side, top, side, bottom)
             val rim = side + CoPlayTokens.dp(context, CoPlayTokens.Material.edgeWidthInset)
             setLayerInset(layers.lastIndex, rim, top, rim, 0)
-            val edgeHeight = if (grain && !light) CoPlayTokens.Material.darkCardEdgeHeight else CoPlayTokens.Material.edgeHeight
-            setLayerHeight(layers.lastIndex, CoPlayTokens.dp(context, edgeHeight))
+            setLayerHeight(layers.lastIndex, CoPlayTokens.dp(context, CoPlayTokens.Material.edgeHeight))
             setLayerGravity(layers.lastIndex, Gravity.TOP or Gravity.FILL_HORIZONTAL)
         }
     }
 
     fun connectionSurface(context: Context, palette: CoPlayPalette): Drawable {
-        val glow = AppCompatResources.getDrawable(context, if (palette.systemBarIconsAreDark) R.drawable.art_home_ambient_light else R.drawable.art_home_ambient_dark)!!
-        glow.alpha = if (palette.systemBarIconsAreDark) 148 else 92
+        if (!palette.systemBarIconsAreDark) return cardSurface(context, palette)
+        val glow = AppCompatResources.getDrawable(context, R.drawable.art_home_ambient_light)!!
+        glow.alpha = 148
         return object : LayerDrawable(arrayOf(cardSurface(context, palette), glow)) {
             override fun getMinimumWidth() = 0
             override fun getMinimumHeight() = 0
@@ -129,17 +142,38 @@ internal object CoPlayArtwork {
         }
     }
 
-    fun vehicleIllustrationResource(light: Boolean): Int =
-        when (EcarxVehicleModel.read()) {
-            EcarxVehicleModel.LYNK_CO_01 -> if (light) R.drawable.art_home_car_01_light else R.drawable.art_home_car_01_dark
-            EcarxVehicleModel.LYNK_CO_05 -> if (light) R.drawable.art_home_car_05_light else R.drawable.art_home_car_05_dark
-            EcarxVehicleModel.UNKNOWN -> if (light) R.drawable.art_home_car_light else R.drawable.art_home_car_dark
+    fun vehicleIllustrationResource(light: Boolean, matte: Boolean): Int {
+        val model = EcarxVehicleModel.read().let {
+            if (it == EcarxVehicleModel.UNKNOWN && Build.MODEL.equals("Lynkco 01 DCY11", ignoreCase = true)) {
+                EcarxVehicleModel.LYNK_CO_01
+            } else it
         }
+        return when (model) {
+            EcarxVehicleModel.LYNK_CO_01 -> when {
+                light -> R.drawable.art_home_car_01_light
+                matte -> R.drawable.art_home_car_01_matte
+                else -> R.drawable.art_home_car_01_dark
+            }
+            EcarxVehicleModel.LYNK_CO_05 -> when {
+                light -> R.drawable.art_home_car_05_light
+                matte -> R.drawable.art_home_car_05_matte
+                else -> R.drawable.art_home_car_05_dark
+            }
+            EcarxVehicleModel.UNKNOWN -> when {
+                light -> R.drawable.art_home_car_light
+                matte -> 0
+                else -> R.drawable.art_home_car_dark
+            }
+        }
+    }
 
-    fun connectionIllustration(context: Context, palette: CoPlayPalette, widthFraction: Float): Drawable {
+    fun connectionIllustration(context: Context, palette: CoPlayPalette, widthFraction: Float): Drawable? {
         val light = palette.systemBarIconsAreDark
-        val image = AppCompatResources.getDrawable(context, vehicleIllustrationResource(light))!!
-        val lighting = AppCompatResources.getDrawable(context, if (light) R.drawable.art_home_car_lighting_light else R.drawable.art_home_car_lighting_dark)!!
+        val imageResource = vehicleIllustrationResource(light, matte = !light)
+        if (imageResource == 0) return null
+        val image = AppCompatResources.getDrawable(context, imageResource)!!.mutate()
+        if (!light) image.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0.45f) })
+        val lighting = AppCompatResources.getDrawable(context, if (light) R.drawable.art_home_car_lighting_light else R.drawable.art_home_car_matte_shadow)!!
         return object : LayerDrawable(arrayOf(lighting, image)) {
             override fun getMinimumWidth() = 0
             override fun getMinimumHeight() = 0

@@ -153,15 +153,16 @@ private class CockpitDialogBuilder(themed: Context) : AlertDialog.Builder(themed
                 negative.minWidth = buttonWidth
             }
         }
+        val controlRadius = if (palette.systemBarIconsAreDark) Tokens.Radius.control else Tokens.DarkMaterial.controlRadius
         for (button in visible) {
             val kind = if (button == positive) ActionButton.Kind.PRIMARY else ActionButton.Kind.SECONDARY
-            button.applyCockpitAction(palette, kind)
+            button.applyCockpitAction(palette, kind, controlRadius)
             val enabledBackground = button.background
             button.background = CoPlaySurfaceViews.stateSurface(
                 context,
-                CoPlaySurfaceViews.surfaceDrawable(context, palette.panel, palette.border, Tokens.Radius.control),
+                CoPlaySurfaceViews.surfaceDrawable(context, palette.panel, palette.border, controlRadius),
                 enabledBackground,
-                Tokens.Radius.control,
+                controlRadius,
             )
             button.setTextColor(ColorStateList(
                 arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),

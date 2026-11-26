@@ -11,6 +11,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.R
+import run.jianyun.coplay.ui.tokens.CoPlayTokens.HomeDesign
+import kotlin.math.roundToInt
 
 @SuppressLint("ViewConstructor")
 internal class HomeCockpitScreen(
@@ -31,8 +33,56 @@ internal class HomeCockpitScreen(
     val homeNavigationCard: NavigationCard
     val homeMusicCard: MediaCard
     val homeVehicleCard: VehicleCard
+    private val referenceLayout = !palette.systemBarIconsAreDark && !compact &&
+        resources.configuration.screenWidthDp >= 1440 && resources.configuration.fontScale < 1.25f
+    private val stage: LinearLayout
+    private var guidanceRow: LinearLayout? = null
+    private val divider: View
+
     var visibleToUser = false
         private set
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (referenceLayout && MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
+            val width = MeasureSpec.getSize(widthMeasureSpec)
+            val height = MeasureSpec.getSize(heightMeasureSpec)
+            val horizontal = width.toFloat() / HomeDesign.width
+            val vertical = minOf(horizontal, height.toFloat() / HomeDesign.height)
+            val headerHeight = (HomeDesign.header * vertical).roundToInt().coerceAtLeast(HomeKit.dp(context, CoPlayTokens.Touch.minimum))
+            val dividerHeight = divider.layoutParams.height
+            val top = (HomeDesign.stageTop * vertical).roundToInt() - dividerHeight
+            val cardHeight = (HomeDesign.stageHeight * vertical).roundToInt()
+            val topRowHeight = (HomeDesign.topRowHeight * vertical).roundToInt()
+            val rowGap = (HomeDesign.rowGap * vertical).roundToInt()
+            val start = (HomeDesign.start * horizontal).roundToInt()
+            val end = (HomeDesign.end * horizontal).roundToInt()
+            val bottom = (height - headerHeight - dividerHeight - top - cardHeight).coerceAtLeast(0)
+            if (stage.paddingStart != start || stage.paddingEnd != end || stage.paddingTop != top || stage.paddingBottom != bottom) {
+                stage.setPaddingRelative(start, top, end, bottom)
+            }
+            val gap = (HomeDesign.columnGap * horizontal).roundToInt()
+            val gapLeft = if (layoutDirection == LAYOUT_DIRECTION_RTL) gap else 0
+            val gapRight = gap - gapLeft
+            header.layoutParams.height = headerHeight
+            (heroCard.layoutParams as LayoutParams).apply {
+                this.width = (HomeDesign.connectionWidth * horizontal).roundToInt()
+                this.height = cardHeight
+                weight = 0f
+                setMargins(gapLeft, 0, gapRight, 0)
+            }
+            (homeNavigationCard.layoutParams as LayoutParams).apply {
+                this.width = (HomeDesign.navigationWidth * horizontal).roundToInt()
+                weight = 0f
+                setMargins(gapLeft, 0, gapRight, 0)
+            }
+            guidanceRow?.layoutParams?.height = topRowHeight
+            (homeVehicleCard.layoutParams as LayoutParams).apply {
+                this.height = cardHeight - topRowHeight - rowGap
+                topMargin = rowGap
+            }
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -63,9 +113,9 @@ internal class HomeCockpitScreen(
 
         header = HomeHeader(context, dashboardPalette, compact, onTheme, onSettings, onCarHome)
         addView(header, LinearLayout.LayoutParams(-1, HomeKit.dp(context, CoPlayTokens.Size.headerHeight)))
-        val divider = View(context).apply {
+        divider = View(context).apply {
             id = R.id.homeHeaderDivider
-            setBackgroundColor(palette.divider)
+            setBackgroundColor(dashboardPalette.divider)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         addView(divider, LinearLayout.LayoutParams(-1, HomeKit.dp(context, CoPlayTokens.Size.divider)))
@@ -75,7 +125,7 @@ internal class HomeCockpitScreen(
             isFillViewport = true
             isVerticalScrollBarEnabled = false
         }
-        val homeStageContainer = LinearLayout(context).apply {
+        stage = LinearLayout(context).apply {
             id = R.id.homeStageContainer
             orientation = if (compact) VERTICAL else HORIZONTAL
             isBaselineAligned = false
@@ -87,12 +137,12 @@ internal class HomeCockpitScreen(
             )
         }
         homeStageScroll.addView(
-            homeStageContainer,
+            stage,
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
         addView(homeStageScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        heroCard = ConnectionCard(context, dashboardPalette, compact).apply { id = R.id.heroCard }
+        heroCard = ConnectionCard(context, dashboardPalette, compact, referenceLayout).apply { id = R.id.heroCard }
         homeNavigationCard = NavigationCard(context, dashboardPalette, compact, onReturnToCarPlay).apply {
             id = R.id.homeNavigationCard
         }
@@ -105,45 +155,46 @@ internal class HomeCockpitScreen(
 
         homeVehicleCard.useSingleRow(!compact)
         if (compact) {
-            homeStageContainer.addView(heroCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            homeStageContainer.addView(
+            stage.addView(heroCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            stage.addView(
                 homeNavigationCard,
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     topMargin = HomeKit.dp(context, 12)
                 },
             )
-            homeStageContainer.addView(
+            stage.addView(
                 homeMusicCard,
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     topMargin = HomeKit.dp(context, 12)
                 },
             )
-            homeStageContainer.addView(
+            stage.addView(
                 homeVehicleCard,
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     topMargin = HomeKit.dp(context, 12)
                 },
             )
         } else {
-            val guidanceRow = LinearLayout(context).apply {
+            val topRow = LinearLayout(context).apply {
                 orientation = HORIZONTAL
                 isBaselineAligned = false
                 addView(
                     homeNavigationCard,
                     LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
-                        marginEnd = HomeKit.dp(context, CoPlayTokens.Space.gap)
+                        if (!referenceLayout) marginEnd = HomeKit.dp(context, CoPlayTokens.Space.gap)
                     },
                 )
                 addView(homeMusicCard, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
             }
+            guidanceRow = topRow
             val rightColumn = LinearLayout(context).apply {
                 orientation = VERTICAL
                 addView(
-                    guidanceRow,
+                    topRow,
                     LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         HomeKit.dp(context, CoPlayTokens.Size.navRow),
-                        CoPlayTokens.Size.navRow.toFloat(),
+                        if (referenceLayout) 0f else CoPlayTokens.Size.navRow.toFloat(),
                     ),
                 )
                 addView(
@@ -151,17 +202,17 @@ internal class HomeCockpitScreen(
                     LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         HomeKit.dp(context, CoPlayTokens.Size.vehicleBand),
-                        CoPlayTokens.Size.vehicleBand.toFloat(),
+                        if (referenceLayout) 0f else CoPlayTokens.Size.vehicleBand.toFloat(),
                     ).apply { topMargin = HomeKit.dp(context, CoPlayTokens.Space.sectionGap) },
                 )
             }
-            homeStageContainer.addView(
+            stage.addView(
                 heroCard,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 79f).apply {
-                    marginEnd = HomeKit.dp(context, CoPlayTokens.Space.gap)
+                    if (!referenceLayout) marginEnd = HomeKit.dp(context, CoPlayTokens.Space.gap)
                 },
             )
-            homeStageContainer.addView(
+            stage.addView(
                 rightColumn,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 121f),
             )

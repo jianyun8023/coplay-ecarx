@@ -33,19 +33,33 @@ class LargeNavigationWidgetTest {
             RuntimeEnvironment.setQualifiers("+$mode")
             val app = RuntimeEnvironment.getApplication()
             val day = mode == "notnight"
-            val cases = listOf(
-                Triple("128", "01", if (day) R.drawable.art_home_car_01_light else R.drawable.art_home_car_01_dark),
-                Triple("133", "05", if (day) R.drawable.art_home_car_05_light else R.drawable.art_home_car_05_dark),
-                Triple("", "unknown", if (day) R.drawable.art_home_car_light else R.drawable.art_home_car_dark),
-            )
-            for ((config, model, resource) in cases) {
+            val cases = listOf("128" to "01", "133" to "05", "" to "unknown")
+            for ((config, model) in cases) {
                 ShadowSystemProperties.override("persist.device.car.config.01.cache", config)
                 for (factory in listOf(false, true)) {
                     AirPlayPersistence.saveFactoryWidgetStyle(app, factory)
+                    val resource = when (model) {
+                        "01" -> when {
+                            day -> R.drawable.art_home_car_01_light
+                            factory -> R.drawable.art_home_car_01_dark
+                            else -> R.drawable.art_home_car_01_matte
+                        }
+                        "05" -> when {
+                            day -> R.drawable.art_home_car_05_light
+                            factory -> R.drawable.art_home_car_05_dark
+                            else -> R.drawable.art_home_car_05_matte
+                        }
+                        else -> when {
+                            day -> R.drawable.art_home_car_light
+                            factory -> R.drawable.art_home_car_dark
+                            else -> 0
+                        }
+                    }
                     for ((provider, height) in listOf(LargeNavigationWidget::class.java to 830, LargeNavigationWidget1x1::class.java to 415)) {
                         val card = NavigationWidgetUpdater.views(app, idle, provider).apply(app, FrameLayout(app))
                         val illustration = card.findViewById<ImageView>(R.id.widget_illustration)
-                        assertEquals(resource, shadowOf(illustration.drawable).createdFromResId)
+                        val idleArt = resource.takeUnless { it == 0 }
+                        assertEquals(idleArt, illustration.drawable?.let { shadowOf(it).createdFromResId })
                         if (!factory && model != "unknown") captureMediaSlot(card, "widget-idle-$model-$height-$mode", height)
 
                         NavigationWidgetUpdater.views(app, route, provider).reapply(app, card)
@@ -53,7 +67,7 @@ class LargeNavigationWidgetTest {
                         assertEquals(map, shadowOf(illustration.drawable).createdFromResId)
 
                         NavigationWidgetUpdater.views(app, idle.copy(connected = true), provider).reapply(app, card)
-                        assertEquals(resource, shadowOf(illustration.drawable).createdFromResId)
+                        assertEquals(idleArt, illustration.drawable?.let { shadowOf(it).createdFromResId })
                     }
                 }
             }
@@ -153,16 +167,23 @@ class LargeNavigationWidgetTest {
     }
 
     @Test fun wideCardStillShowsTheCombinedTripAndPlaybackLines() {
-        val app = RuntimeEnvironment.getApplication()
         val route = CarPlayGlance.Snapshot(
-            connected = true, maneuverType = 1, road = "G15", remainingSeconds = 780, song = "Night Drive",
+            connected = true, maneuverType = 1, distanceMeters = 350, road = "G15", remainingSeconds = 780, song = "Night Drive",
         )
-        val view = NavigationWidgetUpdater.views(app, route, NavigationWidget::class.java).apply(app, FrameLayout(app))
-        assertEquals("13 分钟", view.findViewById<TextView>(R.id.widget_eta).text)
-        assertEquals("❚❚ Night Drive", view.findViewById<TextView>(R.id.widget_song).text)
-        NavigationWidgetUpdater.views(app, CarPlayGlance.Snapshot(), NavigationWidget::class.java).reapply(app, view)
-        assertEquals(View.GONE, view.findViewById<View>(R.id.widget_eta).visibility)
-        assertEquals(View.GONE, view.findViewById<View>(R.id.widget_song).visibility)
+        for (night in listOf(false, true)) {
+            RuntimeEnvironment.setQualifiers(if (night) "+night" else "+notnight")
+            val app = RuntimeEnvironment.getApplication()
+            val view = NavigationWidgetUpdater.views(app, route, NavigationWidget::class.java).apply(app, FrameLayout(app))
+            assertEquals("13 分钟", view.findViewById<TextView>(R.id.widget_eta).text)
+            assertEquals("❚❚ Night Drive", view.findViewById<TextView>(R.id.widget_song).text)
+            val palette = CoPlayPalette.of(night)
+            assertEquals(palette.primaryText, view.findViewById<TextView>(R.id.widget_distance).currentTextColor)
+            assertEquals(palette.secondaryText, view.findViewById<TextView>(R.id.widget_eta).currentTextColor)
+            captureMediaSlot(view, "widget-wide-${if (night) "night" else "day"}", 245)
+            NavigationWidgetUpdater.views(app, CarPlayGlance.Snapshot(), NavigationWidget::class.java).reapply(app, view)
+            assertEquals(View.GONE, view.findViewById<View>(R.id.widget_eta).visibility)
+            assertEquals(View.GONE, view.findViewById<View>(R.id.widget_song).visibility)
+        }
     }
 
     @Test fun factoryStyleKeepsCoPlayContentWhenEitherProviderIsResized() {
