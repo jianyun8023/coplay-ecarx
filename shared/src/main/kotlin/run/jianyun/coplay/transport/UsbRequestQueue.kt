@@ -14,7 +14,8 @@ internal class UsbRequestQueue(private val connection: UsbDeviceConnection, thre
     }
 
     fun queue(request: UsbRequest, buffer: ByteBuffer): Boolean {
-        val legacyReaper = reaper ?: return request.queue(buffer)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) return request.queue(buffer)
+        val legacyReaper = checkNotNull(reaper)
         require(buffer.position() == 0) { "Android 7 USB reads must start at buffer position 0" }
         @Suppress("DEPRECATION")
         val queued = request.queue(buffer, buffer.remaining())
@@ -23,10 +24,9 @@ internal class UsbRequestQueue(private val connection: UsbDeviceConnection, thre
     }
 
     @Throws(TimeoutException::class)
-    fun await(timeoutMillis: Long): UsbRequest? {
-        val legacyReaper = reaper
-        return if (legacyReaper == null) connection.requestWait(timeoutMillis) else legacyReaper.await(timeoutMillis)
-    }
+    fun await(timeoutMillis: Long): UsbRequest? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) connection.requestWait(timeoutMillis)
+        else checkNotNull(reaper).await(timeoutMillis)
 
     override fun close() {
         reaper?.close()

@@ -1,6 +1,6 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="600dp" android:height="450dp"
+    android:width="160dp" android:height="120dp"
     android:viewportWidth="600" android:viewportHeight="450">
     <group android:scaleY="0.13" android:pivotY="425">
         <path android:pathData="M0,145H600V637H0Z">

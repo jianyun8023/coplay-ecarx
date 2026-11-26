@@ -35,7 +35,7 @@ internal object CoPlayArtwork {
         if (palette.systemBarIconsAreDark) return AppCompatResources.getDrawable(context, R.drawable.art_home_scenic_light)!!
         val facet = AppCompatResources.getDrawable(context, R.drawable.art_cockpit_header_facet)!!
         return LayerDrawable(arrayOf(ColorDrawable(palette.backgroundTop), facet)).apply {
-            setLayerWidth(1, facet.intrinsicWidth)
+            setLayerWidth(1, CoPlayTokens.dp(context, CoPlayTokens.HomeDesign.headerFacetWidth))
             setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
         }
     }

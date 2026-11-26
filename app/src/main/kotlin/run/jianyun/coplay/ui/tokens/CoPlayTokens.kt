@@ -94,6 +94,7 @@ internal object CoPlayTokens {
         const val navigationHeadline = 36f
         const val navigationFooterText = 21f
         const val headerStart = 55
+        const val headerFacetWidth = 410
         const val headerBrandIcon = 64
         const val headerBrandGap = 24
         const val headerClock = 31f
