@@ -50,7 +50,7 @@ harness 的修改授权遵循 [AGENTS.md](../../AGENTS.md#检查)。核查报告
 | `dp-app-settings-composition` | `ui/settings` 直接引用 `AppServices` | 宿主把所需的值、回调或端口传给设置页。 |
 | `dp-app-update-host` | `update` 引用主 Activity 或 `AppServices` | 更新协调器接收 Android context 与更新回调，宿主负责导航。 |
 | `dp-shared-network-orchestration` | `:shared` 的 `network` 引用 `orchestration` | 网络适配负责执行 Android 动作，通过事件或窄契约与编排交换状态。 |
-| `dp-shared-platform-orchestration` | `:shared` 的 `transport`、`media` 或 `storage` 引用 `orchestration` | 由编排提供平台适配器需要的值或窄契约。 |
+| `dp-shared-platform-orchestration` | `:shared` 中编排包之外的生产代码引用 `orchestration`，其中网络包由专门规则检查 | 由编排提供下层需要的值或窄契约。这样经由第三个包的依赖也会在进入编排包时被拦截。 |
 | `dp-kotlin-shared-internal-fixture` | `:app` 测试或共享 fixture 引用 `testCoreInternal` 的声明 | 可复用契约放在 `testCore`，`testCoreInternal` 由 `:shared` 测试使用。 |
 | `dp-rust-protocol-media` | Rust core 的 `protocols` 引用 `media` | 调用方把有类型的媒体能力传给协议层。媒体可以复用 plist 和加密原语。 |
 | `dp-rust-protocol-session` | Rust core 的 `protocols` 引用 `session` | 调用方把协议输入传给协议层。 |

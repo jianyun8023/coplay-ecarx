@@ -131,9 +131,10 @@ impl Batch {
     fn arm(&mut self, pool: &std::sync::Arc<Pool>) {
         for i in 0..BATCH {
             let packet = self.packets[i].get_or_insert_with(|| pool.writer(DATAGRAM_BYTES));
+            let spare = packet.spare_capacity_mut();
             self.iovecs[i] = libc::iovec {
-                iov_base: packet.spare_capacity_mut().as_mut_ptr().cast(),
-                iov_len: packet.spare_capacity_mut().len(),
+                iov_len: spare.len(),
+                iov_base: spare.as_mut_ptr().cast(),
             };
             let header = &mut self.headers[i];
             *header = unsafe { std::mem::zeroed() };

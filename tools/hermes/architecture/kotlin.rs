@@ -357,9 +357,8 @@ fn matches_layer(from: &str, to: &str, module: &str) -> impl Iterator<Item = &'s
         ),
         (
             module == "shared"
-                && ["transport", "media", "storage"]
-                    .iter()
-                    .any(|layer| under(from, layer))
+                && !under(from, "network")
+                && !under(from, "orchestration")
                 && under(to, "orchestration"),
             "dp-shared-platform-orchestration",
         ),
