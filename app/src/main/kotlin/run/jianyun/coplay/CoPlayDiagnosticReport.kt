@@ -18,6 +18,7 @@ import run.jianyun.coplay.network.CarHotspotTethering
 import run.jianyun.coplay.network.CarWifiClientGuard
 import run.jianyun.coplay.network.ManualHotspotControl
 import run.jianyun.coplay.orchestration.CarPlayStartupTimeline
+import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
 import run.jianyun.coplay.update.UpdateAvailability
 import java.io.File
 
@@ -103,6 +104,7 @@ internal fun diagnosticReportText(
         appendLine(CarPlayMediaSession.artworkDiagnosticReport())
         if (ecarx.identified) {
             appendLine(NavigationOutputs.diagnosticReport(appContext))
+            appendLine(HomeVehicleTelemetry.gearDiagnosticReport())
         }
         appendLine()
 

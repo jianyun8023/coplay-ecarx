@@ -1,6 +1,10 @@
 package run.jianyun.coplay
 
 import android.content.Context
+import android.content.ServiceConnection
+import android.content.pm.PackageInfo
+import android.os.Handler
+import android.os.Looper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -8,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import run.jianyun.coplay.backup.SettingsBackupCodec
 import run.jianyun.coplay.transport.VehicleGear
@@ -79,6 +84,116 @@ class HomeVehicleTelemetryTest {
         assertEquals(VehicleGear.NEUTRAL, HomeVehicleTelemetry.decodeGear(1))
         assertEquals(VehicleGear.DRIVE, HomeVehicleTelemetry.decodeGear(8))
         assertNull(HomeVehicleTelemetry.decodeGear(0))
+    }
+
+    @Test fun recordsBothGearPropertiesAndOnlyUsesSelectorChangesForTheCard() {
+        val properties = GearProperties()
+        val snapshots = mutableListOf<HomeVehicleTelemetry.Snapshot>()
+        val telemetry = startGearTelemetry(properties, snapshots)
+        try {
+            assertEquals(VehicleGear.PARK, snapshots.last().gear)
+            properties.listeners.getValue(CURRENT_GEAR).onChangeEvent(GearEvent(CURRENT_GEAR, 16, 30))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(VehicleGear.PARK, snapshots.last().gear)
+
+            properties.listeners.getValue(GEAR_SELECTION).onChangeEvent(GearEvent(GEAR_SELECTION, 2, 42))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(VehicleGear.REVERSE, snapshots.last().gear)
+
+            properties.listeners.getValue(GEAR_SELECTION).onChangeEvent(GearEvent(GEAR_SELECTION, 8, 58, status = 1))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertNull(snapshots.last().gear)
+
+            val report = HomeVehicleTelemetry.gearDiagnosticReport()
+            assertTrue(report.contains("initial property=GEAR_SELECTION(0x11400400) area=0 status=0 raw=4 timestampNs=0 display=P"))
+            assertTrue(report.contains("initial property=CURRENT_GEAR(0x11400401) area=0 status=0 raw=4 timestampNs=0"))
+            assertTrue(report.contains("callback property=CURRENT_GEAR(0x11400401) area=0 status=0 raw=16 timestampNs=30"))
+            assertTrue(report.contains("callback property=GEAR_SELECTION(0x11400400) area=0 status=1 raw=8 timestampNs=58 display=unavailable"))
+        } finally {
+            telemetry.stop()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        assertTrue(properties.listeners.isEmpty())
+    }
+
+    @Test fun selectorRegistrationRejectionLeavesTheCardEmptyAndKeepsTheComparison() {
+        val properties = GearProperties(rejectedProperty = GEAR_SELECTION)
+        val snapshots = mutableListOf<HomeVehicleTelemetry.Snapshot>()
+        val telemetry = startGearTelemetry(properties, snapshots)
+        try {
+            assertTrue(snapshots.isEmpty())
+            assertEquals(setOf(CURRENT_GEAR), properties.listeners.keys)
+            val report = HomeVehicleTelemetry.gearDiagnosticReport()
+            assertTrue(report.contains("listen property=GEAR_SELECTION(0x11400400) rate=0 registered=false"))
+            assertTrue(report.contains("initial property=GEAR_SELECTION(0x11400400) area=0 status=0 raw=4 timestampNs=0 display=unavailable"))
+            assertTrue(report.contains("listen property=CURRENT_GEAR(0x11400401) rate=0 registered=true"))
+        } finally {
+            telemetry.stop()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
+
+    private fun startGearTelemetry(
+        properties: GearProperties,
+        snapshots: MutableList<HomeVehicleTelemetry.Snapshot>,
+    ): HomeVehicleTelemetry {
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = "ecarx.naviservice" })
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions("android.car.permission.CAR_POWERTRAIN")
+        GearCar.properties = properties
+        return HomeVehicleTelemetry(context, loadGearClass = { name ->
+            if (name == "android.car.Car") GearCar::class.java else GearListener::class.java
+        }) { snapshots.add(it) }.apply {
+            newWorker = { HomeVehicleTelemetry.Worker(Handler(Looper.getMainLooper())) {} }
+            start()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
+
+    interface GearListener {
+        fun onChangeEvent(event: GearEvent)
+    }
+
+    data class GearEvent(val propertyId: Int, val value: Int, val timestamp: Long, val status: Int = 0) {
+        val areaId = 0
+    }
+
+    class GearProperties(private val rejectedProperty: Int? = null) {
+        val listeners = mutableMapOf<Int, GearListener>()
+
+        fun registerListener(listener: GearListener, id: Int, rate: Float): Boolean {
+            check(rate == 0f)
+            if (id == rejectedProperty) return false
+            listeners[id] = listener
+            return true
+        }
+
+        fun getProperty(type: Class<*>, id: Int, area: Int): GearEvent {
+            check(type == Int::class.javaObjectType && area == 0)
+            return GearEvent(id, 4, 0)
+        }
+
+        fun unregisterListener(listener: GearListener) {
+            listeners.values.removeAll { it === listener }
+        }
+    }
+
+    class GearCar(private val manager: GearProperties) {
+        fun connect() = Unit
+        fun isConnected() = true
+        fun getCarManager(name: String) = manager.takeIf { name == "property" }
+        fun disconnect() = Unit
+
+        companion object {
+            lateinit var properties: GearProperties
+
+            @JvmStatic
+            fun createCar(context: Context, connection: ServiceConnection, handler: Handler) = GearCar(properties)
+        }
+    }
+
+    private companion object {
+        const val GEAR_SELECTION = 0x11400400
+        const val CURRENT_GEAR = 0x11400401
     }
 
     @Test fun formatTileRendersVerifiedReadingsAndGracefulFallbacks() {

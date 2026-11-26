@@ -100,6 +100,7 @@ class DiagnosticExportUiTest {
             assertTrue(report.contains("Report createdAtEpochMs="))
             assertTrue(report.contains("Media integration savedMode="))
             assertTrue(report.contains("Wheel Siri enabled="))
+            assertTrue(report.contains("--- Home gear (CarPropertyManager, area 0) ---"))
             assertTrue(report.contains("Android media session:"))
             assertTrue(report.contains("CarPlay media dispatch since process start:"))
             assertTrue(report.contains("Cluster artwork:"))

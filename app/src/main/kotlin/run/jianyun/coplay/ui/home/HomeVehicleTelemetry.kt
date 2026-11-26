@@ -25,6 +25,7 @@ import kotlin.math.roundToInt
 
 internal class HomeVehicleTelemetry(
     context: Context,
+    private val loadGearClass: (String) -> Class<*> = { Class.forName(it) },
     private val onSnapshot: (Snapshot) -> Unit,
 ) {
     internal enum class Tone { NEUTRAL, ACCENT, SUCCESS, WARNING, DANGER }
@@ -78,6 +79,13 @@ internal class HomeVehicleTelemetry(
 
     internal class Worker(val handler: Handler, val quit: () -> Unit)
 
+    private enum class GearProperty(val id: Int) {
+        GEAR_SELECTION(0x11400400),
+        CURRENT_GEAR(0x11400401);
+
+        val label = "$name(0x${id.toString(16)})"
+    }
+
     internal var newWorker: (String) -> Worker = { name ->
         val thread = HandlerThread(name).apply { start() }
         Worker(Handler(thread.looper), thread::quitSafely)
@@ -100,6 +108,7 @@ internal class HomeVehicleTelemetry(
         var propertyCar: Any? = null
         var properties: Any? = null
         var propertyListener: Any? = null
+        var gearListenerRegistered = false
         var signalProbe: EcarxVehicleSignalProbe? = null
         var snapshot = Snapshot()
     }
@@ -299,16 +308,26 @@ internal class HomeVehicleTelemetry(
     }
 
     private fun openGearProperty(active: Run) {
-        if (appContext.checkSelfPermission(POWERTRAIN_PERMISSION) != PackageManager.PERMISSION_GRANTED) return
+        if (appContext.checkSelfPermission(POWERTRAIN_PERMISSION) != PackageManager.PERMISSION_GRANTED) {
+            recordGearDiagnostic("observer skipped permission=$POWERTRAIN_PERMISSION")
+            return
+        }
         runCatching {
-            val listenerType = Class.forName(PROPERTY_LISTENER)
+            val listenerType = loadGearClass(PROPERTY_LISTENER)
             active.propertyListener = proxy(listenerType, "CoPlayHomeGear") { method, args ->
                 when (method) {
                     "onChangeEvent" -> args?.firstOrNull()?.let { event ->
-                        post(active) { parseGearEvent(active, event) }
+                        post(active) {
+                            if (active.properties != null) parseGearEvent(active, event, "callback")
+                        }
                     }
-                    "onErrorEvent" -> if (args?.firstOrNull() == GEAR_PROPERTY) {
-                        post(active) { publish(active) { it.copy(gear = null) } }
+                    "onErrorEvent" -> args?.let { values ->
+                        GearProperty.entries.firstOrNull { it.id == values.firstOrNull() }?.let { property ->
+                            post(active) {
+                                recordGearDiagnostic("callback property=${property.label} error area=${values.getOrNull(1)}")
+                                if (property == GearProperty.GEAR_SELECTION) publish(active) { it.copy(gear = null) }
+                            }
+                        }
                     }
                 }
                 null
@@ -316,48 +335,92 @@ internal class HomeVehicleTelemetry(
             fun attach() {
                 if (!isCurrent(active) || active.properties != null) return
                 val car = active.propertyCar ?: return
-                val properties = car.javaClass.getMethod("getCarManager", String::class.java)
-                    .invoke(car, "property") ?: return
+                val properties = runCatching {
+                    car.javaClass.getMethod("getCarManager", String::class.java)
+                        .invoke(car, "property")
+                }.getOrElse {
+                    recordGearDiagnostic("property manager failed=${(it.cause ?: it).javaClass.simpleName}")
+                    return
+                }
+                if (properties == null) {
+                    recordGearDiagnostic("property manager unavailable")
+                    return
+                }
                 active.properties = properties
-                runCatching {
-                    properties.javaClass.getMethod("getProperty", Class::class.java, INT, INT)
-                        .invoke(properties, Int::class.javaObjectType, GEAR_PROPERTY, 0)
-                }.getOrNull()?.let { parseGearEvent(active, it) }
-                runCatching {
-                    properties.javaClass.getMethod("registerListener", listenerType, INT, Float::class.javaPrimitiveType)
-                        .invoke(properties, active.propertyListener, GEAR_PROPERTY, 0f)
+                for (property in GearProperty.entries) {
+                    val registered = runCatching {
+                        properties.javaClass.getMethod("registerListener", listenerType, INT, Float::class.javaPrimitiveType)
+                            .invoke(properties, active.propertyListener, property.id, 0f) == true
+                    }.fold(
+                        {
+                            recordGearDiagnostic("listen property=${property.label} rate=0 registered=$it")
+                            it
+                        },
+                        {
+                            recordGearDiagnostic("listen property=${property.label} failed=${(it.cause ?: it).javaClass.simpleName}")
+                            false
+                        },
+                    )
+                    if (property == GearProperty.GEAR_SELECTION) active.gearListenerRegistered = registered
+                    runCatching {
+                        properties.javaClass.getMethod("getProperty", Class::class.java, INT, INT)
+                            .invoke(properties, Int::class.javaObjectType, property.id, 0)
+                    }.fold(
+                        { event ->
+                            if (event == null) recordGearDiagnostic("initial property=${property.label} area=0 unavailable")
+                            else parseGearEvent(active, event, "initial")
+                        },
+                        { recordGearDiagnostic("initial property=${property.label} failed=${(it.cause ?: it).javaClass.simpleName}") },
+                    )
                 }
             }
             val connection = object : ServiceConnection {
                 override fun onServiceConnected(name: ComponentName?, service: IBinder?) =
-                    post(active) { runCatching { attach() } }
+                    post(active) { attach() }
 
                 override fun onServiceDisconnected(name: ComponentName?) =
                     post(active) {
                         active.properties = null
+                        active.gearListenerRegistered = false
+                        recordGearDiagnostic("property service disconnected")
                         publish(active) { it.copy(gear = null) }
                     }
             }
-            val propertyCar = Class.forName(ANDROID_CAR)
+            val propertyCar = loadGearClass(ANDROID_CAR)
                 .getMethod("createCar", Context::class.java, ServiceConnection::class.java, Handler::class.java)
-                .invoke(null, appContext, connection, active.handler) ?: return
+                .invoke(null, appContext, connection, active.handler)
+            if (propertyCar == null) {
+                recordGearDiagnostic("property service unavailable")
+                return
+            }
             active.propertyCar = propertyCar
+            recordGearDiagnostic("observer connecting")
             propertyCar.javaClass.getMethod("connect").invoke(propertyCar)
             if (propertyCar.javaClass.getMethod("isConnected").invoke(propertyCar) == true) attach()
         }.onFailure {
-            Log.i(TAG, "VHAL gear unavailable: ${it.cause?.message ?: it.message}")
+            recordGearDiagnostic("property service failed=${(it.cause ?: it).javaClass.simpleName}")
         }
     }
 
-    private fun parseGearEvent(active: Run, event: Any) {
-        val gear = runCatching {
-            val type = event.javaClass
-            if (type.getMethod("getPropertyId").invoke(event) != GEAR_PROPERTY) return
-            val status = type.getMethod("getStatus").invoke(event) as? Int
-            val raw = if (status == 0) type.getMethod("getValue").invoke(event) as? Int else null
+    private fun parseGearEvent(active: Run, event: Any, source: String) {
+        val type = event.javaClass
+        val propertyId = runCatching { type.getMethod("getPropertyId").invoke(event) }.getOrElse {
+            recordGearDiagnostic("$source property id failed=${(it.cause ?: it).javaClass.simpleName}")
+            return
+        }
+        val property = GearProperty.entries.firstOrNull { it.id == propertyId } ?: return
+        val status = runCatching { type.getMethod("getStatus").invoke(event) as? Int }.getOrNull()
+        val raw = runCatching { type.getMethod("getValue").invoke(event) as? Int }.getOrNull()
+        val area = runCatching { type.getMethod("getAreaId").invoke(event) as? Int }.getOrNull()
+        val timestamp = runCatching { type.getMethod("getTimestamp").invoke(event) as? Long }.getOrNull()
+        val displayGear = if (property == GearProperty.GEAR_SELECTION && active.gearListenerRegistered && status == 0) {
             decodeGear(raw)
-        }.getOrNull()
-        publish(active) { it.copy(gear = gear) }
+        } else null
+        recordGearDiagnostic(
+            "$source property=${property.label} area=$area status=$status raw=$raw timestampNs=$timestamp" +
+                if (property == GearProperty.GEAR_SELECTION) " display=${displayGear?.letter ?: "unavailable"}" else "",
+        )
+        if (property == GearProperty.GEAR_SELECTION) publish(active) { it.copy(gear = displayGear) }
     }
 
     private fun openDoorsAndPower(active: Run) {
@@ -392,13 +455,14 @@ internal class HomeVehicleTelemetry(
         active.propertyListener?.let { listener ->
             active.properties?.let { props ->
                 runCatching {
-                    props.javaClass.getMethod("unregisterListener", Class.forName(PROPERTY_LISTENER))
+                    props.javaClass.getMethod("unregisterListener", loadGearClass(PROPERTY_LISTENER))
                         .invoke(props, listener)
                 }
             }
         }
         active.propertyCar?.let { car ->
             runCatching { car.javaClass.getMethod("disconnect").invoke(car) }
+            recordGearDiagnostic("observer stopped")
         }
         active.tpmsMonitor?.let { monitor ->
             active.tpms?.let { tpms ->
@@ -427,6 +491,21 @@ internal class HomeVehicleTelemetry(
     }
 
     companion object {
+        private val gearDiagnosticEntries = ArrayDeque<String>()
+
+        private fun recordGearDiagnostic(message: String) {
+            Log.i(TAG, "Home gear $message")
+            synchronized(gearDiagnosticEntries) {
+                if (gearDiagnosticEntries.size == 64) gearDiagnosticEntries.removeFirst()
+                gearDiagnosticEntries.addLast("atEpochMs=${System.currentTimeMillis()} $message")
+            }
+        }
+
+        internal fun gearDiagnosticReport(): String = synchronized(gearDiagnosticEntries) {
+            "--- Home gear (CarPropertyManager, area 0) ---\n" +
+                gearDiagnosticEntries.joinToString("\n").ifEmpty { "No readings or subscription results recorded." }
+        }
+
         private fun proxy(
             type: Class<*>,
             label: String,
@@ -460,8 +539,6 @@ internal class HomeVehicleTelemetry(
         private const val SENSOR_TYPE_WARN_FUEL_RED = 3145984
         private const val WARNING_ON = 3145729
         private const val TYPE_MAINTENANCE_MILEAGE = 4206592
-        private const val GEAR_PROPERTY = 289408000
-
         internal const val TPMS_MODE_DTPMS = 1
         internal const val TIRE_WARN_NONE = 0
         internal const val TIRE_WARN_SOFT = 1

@@ -224,6 +224,7 @@
 - 决策：ECARX 的 usage mode 与车门属性 id、值类型取自车机的 `GeelyVehicleProperty` 以及已经在这辆车上读它们的 app；753 车速与档位只读 SDK（无 GPS、无模拟替代），换挡后立刻重读当前档位的车速。ECARX 身份识别只作为证据，运行时适配器各自解析句柄并报告拒绝。
 - 原因：这些属性 id 是 ECARX 私有的，没有文档可依，只能以固件用的名字和已在此车运行的 app 为准；诊断保留原始 OEM 值，而消费者拿到的是有类型的读数（信号不可用时为 null）。给旧档采集的样本换成新档的标签，会让换挡期间的车速是错的。DIM 类在车机系统镜像里、从不打包进 APK，所以每个探针都必须是 `Class.forName` 且每个调用点都要容忍缺失；Build 与包名匹配只让 ECARX 控件和校准过的显示参数保持启用，不证明任何接口存在。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSignalProbe.kt`、`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSpeedSource.kt`、`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxCapabilities.kt`
+- 首页挡位显示选挡杆位置。Android 9 的 `CURRENT_GEAR` 表示变速器当前挡位，因此仅在首页车辆诊断中与 `GEAR_SELECTION` 同时取证。两路独立注册、读取，缺失的选挡信号按不可用显示。
 - 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`
 
 ## 测试参考实现与生产 Rust 实现的分工
