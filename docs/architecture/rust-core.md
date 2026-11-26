@@ -80,7 +80,7 @@
 
 `mise run lint:rust` 在主 workspace、platform-smoke 和 Hermes 拒绝 rustc 与默认 Clippy 告警。core 和 Android 的 `jvm`、`ndk`、`stream`、`media::packet` 以及已迁移的车辆模块启用 `unsafe_op_in_unsafe_fn`，把指针解引用、FFI 及所有权转换限制在显式 `unsafe` 块内。其余 Android 模块按职责逐步接入该规则。
 
-`mise run portability` 拦截核心公开契约里的裸指针和固定 `[i64; N]` 布局。媒体包写入以有长度的未初始化字节切片表示，超出写入范围时回收该包。Android 适配器负责裸指针和 JNI 数值句柄的转换。Kotlin 包持有者同步 retain、读取与释放，并为跨 JNI 回调保留独立的短期引用。
+`mise run portability` 拦截核心公开契约里的裸指针和固定 `[i64; N]` 布局，检查范围包括公开枚举的变体字段、公开常量和静态变量。媒体包写入以有长度的未初始化字节切片表示，超出写入范围时回收该包。Android 适配器负责裸指针和 JNI 数值句柄的转换。Kotlin 包持有者同步 retain、读取与释放，并为跨 JNI 回调保留独立的短期引用。
 
 核心通过具名公开契约供平台调用，私有状态和 JNI 模块保持封装。Android／Linux receiver、stream、NCM engine 与 Android-only NDK／vpipe 的目标 cfg 位于 `native/android/src/platform/`，保留各自目标行为；纯算法和 AAudio 状态可独立 host 编译。NCM engine 沿用媒体 stats 的 clock，不新增通用时间层。
 

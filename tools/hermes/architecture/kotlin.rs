@@ -139,13 +139,13 @@ fn visit<'source>(
                             .strip_prefix('"')?
                             .strip_suffix('"')
                     })
+                    .map(|value| value.replace("\\$", "."))
                     .filter(|value| {
                         value.starts_with(PACKAGE)
                             && value
                                 .chars()
                                 .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_'))
                     })
-                    .map(str::to_owned)
             } else {
                 callee
                     .filter(|callee| callee.kind() == "identifier")
@@ -991,5 +991,49 @@ mod tests {
             ];
         scan_variant(&sources, "debug", &mut findings);
         assert_eq!(findings.len(), 2, "{findings:?}");
+    }
+
+    #[test]
+    fn reflection_normalizes_nested_classes_without_following_interpolation() {
+        let mut findings = Findings::new();
+        let sources = [
+            fixture(
+                "app",
+                "main",
+                "update/NestedLookup.kt",
+                r#"package run.jianyun.coplay.update
+val host = Class.forName("run.jianyun.coplay.CoPlayActivity\$Companion")
+val dynamicHost = Class.forName("run.jianyun.coplay.CoPlayActivity$suffix")
+val external = Class.forName("com.ecarx.api.Service\$Bridge")
+val label = "run.jianyun.coplay.CoPlayActivity\$Companion"
+"#,
+                &mut findings,
+            ),
+            fixture(
+                "shared",
+                "main",
+                "transport/NestedLookup.kt",
+                r#"package run.jianyun.coplay.transport
+val host = loader.loadClass("run.jianyun.coplay.orchestration.Controller\$Nested\$Child")
+val allowed = loader.loadClass("run.jianyun.coplay.transport.Adapter\$Nested")
+"#,
+                &mut findings,
+            ),
+        ];
+        scan_variant(&sources, "debug", &mut findings);
+        let actual: Vec<_> = findings
+            .iter()
+            .map(|(edge, line)| (edge.target.as_str(), *line))
+            .collect();
+        assert_eq!(
+            actual,
+            [
+                ("run.jianyun.coplay.CoPlayActivity.Companion", 2),
+                (
+                    "run.jianyun.coplay.orchestration.Controller.Nested.Child",
+                    2
+                ),
+            ]
+        );
     }
 }

@@ -58,6 +58,6 @@ harness 的修改授权遵循 [AGENTS.md](../../AGENTS.md#检查)。核查报告
 | `dp-gradle-project-layer` | Android Debug 或 Release 的编译或运行时类路径解析到未允许的工程模块，含传递依赖和 `compileOnly` | `:app` 可依赖 `:shared`。 `:shared` 和 `:maphost` 独立于其他仓库内 Android 模块。运行 `mise run check:android-deps`。 |
 | `dp-gradle-runtime-notice` | `:app` 的 Debug 或 Release 外部运行时组件与 NOTICE 的坐标不一致或存在重复 | 核对 Gradle 锁及实际归档许可证。更新 NOTICE 后运行 `mise run check:android-deps`。 |
 
-Kotlin 分层规则按变体检查三个模块的 `main`、`debug`、`release`，识别显式引用、导入、构造器引用、顶层 `typealias` 链及反射调用里的项目类名常量。测试扫描覆盖 `test`、`androidTest`、`testCore`、`testCoreInternal` 和 `testCoreShadows`，其中 `testCoreInternal` 仅索引供可见性检查使用的顶层声明。Rust AST 覆盖分组导入、相对路径和能按表达式解析的宏参数。运行时服务绑定与跨函数行为由对应契约测试验证。新增规则应同时添加违规样例与合法近似写法。 [规则与测试](../../tools/hermes/architecture/)
+Kotlin 分层规则按变体检查三个模块的 `main`、`debug`、`release`，识别显式引用、导入、构造器引用、顶层 `typealias` 链及反射调用里的项目类名常量。反射检查将内部类二进制名中的 `$` 归一化为点号。测试扫描覆盖 `test`、`androidTest`、`testCore`、`testCoreInternal` 和 `testCoreShadows`，其中 `testCoreInternal` 仅索引供可见性检查使用的顶层声明。Rust AST 覆盖分组导入、相对路径和能按表达式解析的宏参数。运行时服务绑定与跨函数行为由对应契约测试验证。新增规则应同时添加违规样例与合法近似写法。 [规则与测试](../../tools/hermes/architecture/)
 
 `CarPlayController` 在服务连接成功时为 `CarPlayVpnService` 绑定网络层的 `VpnAttachmentState` 契约。同一服务实例首次执行 attach 时创建代际状态，重绑沿用该实例的状态。Rust 代际管理继续通过 `orchestration.NativeCarPlayController` 的 JNI 导出访问。

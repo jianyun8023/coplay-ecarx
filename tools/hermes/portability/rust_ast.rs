@@ -121,6 +121,39 @@ impl<'ast> Visit<'ast> for PlatformReferences {
         visit::visit_field(self, field);
     }
 
+    fn visit_item_enum(&mut self, item: &'ast syn::ItemEnum) {
+        if matches!(item.vis, Visibility::Public(_)) {
+            let mut types = PublicTypes(&mut self.findings);
+            for variant in &item.variants {
+                for field in &variant.fields {
+                    types.visit_type(&field.ty);
+                }
+            }
+        }
+        visit::visit_item_enum(self, item);
+    }
+
+    fn visit_item_const(&mut self, item: &'ast syn::ItemConst) {
+        if matches!(item.vis, Visibility::Public(_)) {
+            PublicTypes(&mut self.findings).visit_type(&item.ty);
+        }
+        visit::visit_item_const(self, item);
+    }
+
+    fn visit_impl_item_const(&mut self, item: &'ast syn::ImplItemConst) {
+        if matches!(item.vis, Visibility::Public(_)) {
+            PublicTypes(&mut self.findings).visit_type(&item.ty);
+        }
+        visit::visit_impl_item_const(self, item);
+    }
+
+    fn visit_item_static(&mut self, item: &'ast syn::ItemStatic) {
+        if matches!(item.vis, Visibility::Public(_)) {
+            PublicTypes(&mut self.findings).visit_type(&item.ty);
+        }
+        visit::visit_item_static(self, item);
+    }
+
     fn visit_item_type(&mut self, item: &'ast syn::ItemType) {
         if matches!(item.vis, Visibility::Public(_)) {
             PublicTypes(&mut self.findings).visit_type(&item.ty);
@@ -191,6 +224,14 @@ mod tests {
             pub struct State { pub words: [i64; 3], local: *const u8 }
             pub trait Codec { fn read(&self, pointer: *const u8); }
             impl State { pub fn packet(&self) -> &[u8] { &[] } }
+            pub enum Event { Raw(*mut u8), Words { values: [i64; 4] }, Text(String), End }
+            pub const WORDS: [i64; 3] = [0; 3];
+            pub static mut POINTER: *const u8 = core::ptr::null();
+            impl State { pub const DATA: [i64; 2] = [0; 2]; }
+            pub(crate) enum Local { Raw(*mut u8), Words([i64; 4]) }
+            const LOCAL_WORDS: [i64; 3] = [0; 3];
+            static mut LOCAL_POINTER: *const u8 = core::ptr::null();
+            impl State { pub(crate) const LOCAL_DATA: [i64; 2] = [0; 2]; }
             pub(crate) fn encode(_: [i64; 2]) {}
         "#,
         )
@@ -207,7 +248,12 @@ mod tests {
                 "core-public-raw-pointer",
                 "core-public-i64-layout",
                 "core-public-i64-layout",
-                "core-public-raw-pointer"
+                "core-public-raw-pointer",
+                "core-public-raw-pointer",
+                "core-public-i64-layout",
+                "core-public-i64-layout",
+                "core-public-raw-pointer",
+                "core-public-i64-layout",
             ]
         );
     }
