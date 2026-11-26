@@ -1,5 +1,10 @@
 package run.jianyun.coplay.orchestration
 
+import run.jianyun.coplay.network.ManualHotspotBand
+import run.jianyun.coplay.network.ManualHotspotSecurity
+import run.jianyun.coplay.network.ManualHotspotValidation
+import run.jianyun.coplay.network.WirelessHotspotMode
+import run.jianyun.coplay.network.isManualHotspotChannelCompatible
 import run.jianyun.coplay.transport.Iap2IdentificationConfig
 import run.jianyun.coplay.transport.UsbDeviceId
 import run.jianyun.coplay.network.WifiP2pChannels
@@ -16,26 +21,6 @@ enum class MfiTarget {
     USB_CH341,
     I2C,
     REMOTE,
-}
-
-enum class WirelessHotspotMode {
-    WIFI_P2P,
-    LOCAL_ONLY_HOTSPOT,
-    MANUAL,
-    EXISTING_WIFI,
-}
-
-enum class ManualHotspotBand {
-    AUTO,
-    GHZ_2_4,
-    GHZ_5,
-}
-
-enum class ManualHotspotSecurity {
-    OPEN,
-    WPA2,
-    WPA3_TRANSITION,
-    WPA3,
 }
 
 class CarPlayRuntimeConfig(
@@ -158,10 +143,4 @@ class CarPlayRuntimeConfig(
             }
         }
     }
-}
-
-fun isManualHotspotChannelCompatible(band: ManualHotspotBand, channel: Int): Boolean = when (band) {
-    ManualHotspotBand.AUTO -> channel in 1..196
-    ManualHotspotBand.GHZ_2_4 -> channel in 1..14
-    ManualHotspotBand.GHZ_5 -> channel in 32..177
 }

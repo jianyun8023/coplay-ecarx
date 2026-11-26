@@ -12,7 +12,7 @@ import androidx.appcompat.content.res.AppCompatResources
 import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
-import run.jianyun.coplay.ui.components.CoPlayUiTokens as Tokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens as Tokens
 import run.jianyun.coplay.ui.components.applyAutomotiveText
 import android.widget.Button
 

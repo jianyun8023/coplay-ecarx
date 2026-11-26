@@ -13,6 +13,8 @@ import run.jianyun.coplay.iap2.session.Iap2Session
 import run.jianyun.coplay.mfi.Iap2MfiAuthenticationException
 import run.jianyun.coplay.network.*
 import run.jianyun.coplay.orchestration.*
+import run.jianyun.coplay.transport.ConnectionFailureCause
+import run.jianyun.coplay.transport.ConnectionFailureException
 import run.jianyun.coplay.transport.BluetoothRadioCheck
 import run.jianyun.coplay.transport.TransportFailure
 import run.jianyun.coplay.transport.TransportFailureKind

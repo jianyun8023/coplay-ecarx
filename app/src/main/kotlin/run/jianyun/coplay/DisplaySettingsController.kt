@@ -14,7 +14,7 @@ import android.widget.LinearLayout
 import java.util.Locale
 import run.jianyun.coplay.airplay.AirPlayDisplaySettings
 import run.jianyun.coplay.ui.components.AutomotiveText
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 
 internal fun CoPlayActivity.textInput(title: String, current: String, secret: Boolean, save: (String) -> Unit) {
     val field = EditText(appDialogContext()).apply {

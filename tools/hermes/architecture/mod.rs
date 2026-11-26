@@ -91,6 +91,7 @@ fn repair(rule: &str) -> &str {
         "dp-app-ui-token-layer" => "Keep style values and density conversions in tokens so components can consume them.",
         "dp-app-overlay-home" => "Use shared UI or pass a host action into the overlay.",
         "dp-app-home-composition" => "Pass the required values, callbacks or ports from the host into Home.",
+        "dp-app-settings-composition" => "Pass the required values, callbacks or ports from the host into Settings.",
         "dp-shared-network-orchestration" => "Keep Android network actions in network and pass facts or use a narrow contract with the orchestrator.",
         "dp-rust-protocol-media" => "Pass typed media capabilities into protocol code from its caller.",
         _ => unreachable!("unknown architecture rule {rule}"),
@@ -133,6 +134,7 @@ pub(super) fn check() -> Result<()> {
         let incomplete = rule == "dp-kotlin-parse-incomplete";
         let status = if incomplete {
             report.status = "incomplete".into();
+            violations += 1;
             "analysis incomplete"
         } else if known.remove(&edge) {
             known_count += 1;

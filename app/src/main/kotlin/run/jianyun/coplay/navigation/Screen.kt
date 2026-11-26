@@ -6,13 +6,27 @@ import run.jianyun.coplay.SettingsCategory
 internal sealed interface Screen {
     val id: String
 
-    data object Home : Screen { override val id get() = "home" }
-    data object Connection : Screen { override val id get() = "connection" }
-    data object Setup : Screen { override val id get() = "setup" }
-    data object Backup : Screen { override val id get() = "backup" }
-    data object CarPlayStarting : Screen { override val id get() = "carplay-starting" }
-    data object WirelessRecovery : Screen { override val id get() = "wireless-recovery" }
-    data class Settings(val category: SettingsCategory) : Screen { override val id get() = "settings" }
+    data object Home : Screen {
+        override val id get() = "home"
+    }
+    data object Connection : Screen {
+        override val id get() = "connection"
+    }
+    data object Setup : Screen {
+        override val id get() = "setup"
+    }
+    data object Backup : Screen {
+        override val id get() = "backup"
+    }
+    data object CarPlayStarting : Screen {
+        override val id get() = "carplay-starting"
+    }
+    data object WirelessRecovery : Screen {
+        override val id get() = "wireless-recovery"
+    }
+    data class Settings(val category: SettingsCategory) : Screen {
+        override val id get() = "settings"
+    }
 
     companion object {
         val intentIds: Set<String> = setOf("home", "settings", "connection", "setup", "wireless-recovery")

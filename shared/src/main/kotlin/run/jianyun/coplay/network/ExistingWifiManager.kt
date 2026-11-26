@@ -10,7 +10,6 @@ import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Looper
-import run.jianyun.coplay.orchestration.ManualHotspotValidation
 import run.jianyun.coplay.transport.Iap2WirelessSecurity
 import java.io.IOException
 import java.net.InetAddress

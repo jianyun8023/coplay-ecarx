@@ -6,8 +6,8 @@ import run.jianyun.coplay.media.CarPlayNowPlaying
 import run.jianyun.coplay.network.ManualHotspotControl
 import run.jianyun.coplay.orchestration.CarPlayController
 import run.jianyun.coplay.orchestration.MfiTarget
-import run.jianyun.coplay.orchestration.ManualHotspotSecurity
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.ManualHotspotSecurity
+import run.jianyun.coplay.network.WirelessHotspotMode
 import java.lang.reflect.Proxy
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService

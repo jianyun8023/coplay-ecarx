@@ -1,5 +1,8 @@
 package run.jianyun.coplay.orchestration
 
+import run.jianyun.coplay.network.WirelessHotspotMode
+import run.jianyun.coplay.transport.ConnectionFailureCause
+import run.jianyun.coplay.transport.ConnectionFailureException
 import run.jianyun.coplay.storage.PreferenceFiles
 
 import run.jianyun.coplay.transport.TransportFailureKind

@@ -55,7 +55,7 @@ class EcarxVehicleSpeedSource(
         diagnostic = "starting"
         next.handler.post {
             if (!current(next)) return@post
-            runCatching { open(next) }.onFailure {
+            runCatching { openVehicle(next) }.onFailure {
                 log("Vehicle wheel speed unavailable: ${it.cause ?: it}")
                 synchronized(this) { if (run === next) { run = null; state = longArrayOf(); diagnostic = "SDK unavailable" } }
                 release(next)
@@ -88,7 +88,7 @@ class EcarxVehicleSpeedSource(
         candidate.handler.post { if (current(candidate)) action() }
     }
 
-    private fun open(active: Run) {
+    private fun openVehicle(active: Run) {
         val carType = Class.forName(ADAPT_CAR)
         val vehicle = requireNotNull(carType.getMethod("create", Context::class.java).invoke(null, context))
         active.car = vehicle

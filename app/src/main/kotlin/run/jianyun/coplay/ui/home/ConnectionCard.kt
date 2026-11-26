@@ -17,7 +17,8 @@ import run.jianyun.coplay.R
 import run.jianyun.coplay.ui.components.ActionButton
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
+import run.jianyun.coplay.ui.theme.wrapHomeMaterialContext
 
 @SuppressLint("ViewConstructor")
 internal class ConnectionCard(

@@ -223,7 +223,14 @@ fn release_command_writes_the_update_contract_and_rejects_a_missing_default_abi(
 fn jni_contract_checks_real_compiled_descriptors_and_reports_unused_exports() {
     let root = tempfile::tempdir().unwrap();
     let root = root.path();
-    write(root, "example/Native.java", "package example; public class Native { public static native long read(int n, byte[] bytes); }");
+    write(root, "example/Native.java", "package example; public class Native { public static native long read(int n, byte[] bytes); public static native void cProbe(); }");
+    let c_source = "shared/src/main/jni/linux_i2c_jni.c";
+    write(
+        root,
+        c_source,
+        "JNIEXPORT void JNICALL\nJava_example_Native_cProbe(JNIEnv *env, jclass type) {}",
+    );
+    write(root, "shared/src/main/jni/local_hotspot_radio.c", "");
     let javac = Command::new("javac")
         .current_dir(root)
         .args(["example/Native.java"])
@@ -255,6 +262,10 @@ fn jni_contract_checks_real_compiled_descriptors_and_reports_unused_exports() {
             .any(|f| f["priority"] == "P2" && f["rule"] == "dp-jni-unbound-export"));
         assert_eq!(findings.iter().any(|f| f["priority"] == "P1"), !valid);
     }
+    write(root, c_source, "");
+    let result = hermes(root, &["jni-contract", "classes.jar"]);
+    assert!(!result.status.success(), "{result:?}");
+    assert!(String::from_utf8_lossy(&result.stderr).contains("Java_example_Native_cProbe__"));
 }
 
 #[test]

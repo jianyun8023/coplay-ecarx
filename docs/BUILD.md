@@ -65,13 +65,13 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run quality:detekt-typed` | Report type-aware Kotlin findings for all production variants using Gradle compiler inputs |
 | `mise run quality:baseline-audit` | Compare unchanged app/shared baselines with unfiltered Debug/Release Lint evidence |
 | `mise run quality:diff <before.json> <after.json> <out.json>` | Compare compatible complete Hermes finding reports |
-| `mise run check:jni` | Compare compiled shared Debug/Release JVM descriptors with Rust JNI signatures |
+| `mise run check:jni` | Compare compiled shared Debug/Release and test fixture JVM descriptors with Rust JNI signatures |
 | `mise run release:preflight <tag> <directory>` | Verify prepared release APKs, update manifest, attachments and SHA256SUMS without publishing |
 | `mise run lint` | Run all static checks sequentially |
 | `mise run coverage` | Generate shared/app Kover XML and HTML reports |
 | `mise run check:public` | Check tracked source for credential containers |
-| `mise run check:ci` / `check:licenses` | Validate workflows and governance fixtures, or compare commercial scope paths and SPDX headers |
-| `mise run check:android-deps` | Verify Debug and Release compile and runtime dependencies for all Android modules |
+| `mise run check:ci` / `check:licenses` | Validate workflows, governance fixtures and pairing vectors, or compare commercial scope paths and SPDX headers |
+| `mise run check:android-deps` | Verify production classpaths, app runtime dependency locks and the runtime notice |
 | `mise run check:apk <debug\|public> <abi> <apk>` | Verify packaged ABI and ELF, plus credentials and license assets for public APKs |
 | `mise run quality:lint-report` | Summarize app/shared Debug and Release and maphost Debug lint XML, including missing reports |
 | `mise run check` | Run the full local checks and Android packaging checks |
@@ -381,15 +381,16 @@ cross-compiles and verifies the ARM64 Rust Android ABI, builds Debug APKs,
 and checks Release R8 optimization on `coplay`, `dev` and `main` pushes and pull requests. It verifies that the
 debug APK contains only its own Rust ABI. Documentation-only changes skip the heavy jobs
 and still report the aggregate `check` result.
+Manual dispatch with `all_abis` also builds and checks ARMv7 and x86_64 JNI exports.
 
 The build job summarizes available Android Lint XML even when the build step fails.
 Its `build-reports` artifact includes the original XML, HTML and Hermes Markdown reports;
 missing XML remains explicitly unverified rather than appearing as zero findings.
 
-The separate [Release workflow](../.github/workflows/release.yml) runs on a published GitHub Release
-or manual dispatch. It rebuilds and verifies the native library, runs main-app Release lint,
-then signs the ARM64 Release APK. It does not rerun Rust/JVM tests or wait for the separate
-Android checks workflow. A published Release receives
+The [Release workflow](../.github/workflows/release.yml) runs on a published GitHub Release
+or manual dispatch. It runs Hermes, the Rust and JVM tests, dependency checks and compiled JNI
+signature checks on the selected ref before signing. It rebuilds and verifies the native library,
+runs app Release lint and signs the ARM64 Release APK. A published Release receives
 `CoPlay-v<versionCode>-arm64-v8a-release.apk`, `CoPlay-v<versionCode>-mapping.txt` and `SHA256SUMS.txt`.
 `coplay-update.json` carries an `apks` map so each device downloads the package built for its own ABI; the
 top-level `apk` remains the ARM64 default.

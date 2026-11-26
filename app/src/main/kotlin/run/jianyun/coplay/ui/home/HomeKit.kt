@@ -10,7 +10,6 @@ import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.util.TypedValue
-import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -24,7 +23,7 @@ import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.R
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 import kotlin.math.ceil
 
 internal fun TextView.setTextIfChanged(value: String) {
@@ -226,18 +225,6 @@ internal object HomeKit {
         CoPlaySurfaceViews.surfaceDrawable(context, palette.dangerSoft, palette.danger, radiusDp)
 
     fun isDark(palette: CoPlayPalette): Boolean = ColorUtils.calculateLuminance(palette.surface) < 0.5
-}
-
-internal fun wrapHomeMaterialContext(context: Context, palette: CoPlayPalette): Context {
-    val ta = context.obtainStyledAttributes(intArrayOf(R.attr.coplayCardBackground))
-    val hasTheme = try {
-        ta.hasValue(0)
-    } finally {
-        ta.recycle()
-    }
-    if (hasTheme) return context
-    val styleRes = if (HomeKit.isDark(palette)) R.style.Theme_CoPlay_Home_Dark else R.style.Theme_CoPlay_Home_Light
-    return ContextThemeWrapper(context, styleRes)
 }
 
 internal fun resolvePaletteFromContext(context: Context): CoPlayPalette {

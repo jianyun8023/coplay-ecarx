@@ -1,6 +1,4 @@
 use super::Value;
-use crate::media::audio::packetizer::{microphone_frame_millis, opus_bitrate, opus_clock};
-use crate::media::audio::route::format_bits;
 use crate::protocols::crypto::hkdf32;
 
 const STREAM_TYPE_MAIN_AUDIO: i32 = 100;
@@ -21,21 +19,17 @@ pub fn envelope(streams_is_list: bool) -> Envelope {
     }
 }
 
-pub fn buffered_format_supported(bits: i64) -> bool {
-    format_bits(bits as u64)[0] == 0
-}
-
 pub fn buffered_optional_int_valid(present: bool, value: Option<i32>, expected: i32) -> bool {
     !present || value == Some(expected)
 }
 
-pub fn buffered_reply(data_port: i32) -> Value {
+pub fn buffered_reply(data_port: i32, buffer_bytes: i32) -> Value {
     Value::Dict(vec![
         ("type".encode_utf16().collect(), Value::Int32(103)),
         ("dataPort".encode_utf16().collect(), Value::Int32(data_port)),
         (
             "audioBufferSize".encode_utf16().collect(),
-            Value::Int32(crate::media::audio::buffered_state::BUFFER_BYTES as i32),
+            Value::Int32(buffer_bytes),
         ),
     ])
 }
@@ -59,23 +53,18 @@ pub(super) fn wait_downlink(audio_type: &str) -> bool {
     audio_type == "telephony"
 }
 
-pub struct MicrophonePlan {
+pub struct MicrophoneRoute {
     pub port: i32,
-    pub frame_millis: i32,
-    pub bitrate: Option<i32>,
-    pub opus_clock_rate: i32,
     pub wait_downlink: bool,
 }
 
-pub fn microphone_plan(
+pub fn microphone_route(
     audio_type: &str,
     stream_type: i32,
     enabled: bool,
-    format_bits_value: i64,
-    frames_per_packet: i32,
     data_port: Option<i32>,
     input: Option<bool>,
-) -> Option<MicrophonePlan> {
+) -> Option<MicrophoneRoute> {
     if !enabled
         || stream_type != STREAM_TYPE_MAIN_AUDIO
         || !wants_microphone(audio_type, input, data_port)
@@ -86,13 +75,8 @@ pub fn microphone_plan(
     if !(1..=65535).contains(&port) {
         return None;
     }
-    let row = format_bits(format_bits_value as u64);
-    let opus = row[0] == 1;
-    Some(MicrophonePlan {
+    Some(MicrophoneRoute {
         port,
-        frame_millis: microphone_frame_millis(opus, frames_per_packet, row[1], row[2]),
-        bitrate: opus.then(|| opus_bitrate(format_bits_value)),
-        opus_clock_rate: opus_clock(format_bits_value),
         wait_downlink: wait_downlink(audio_type),
     })
 }
@@ -185,10 +169,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn buffered_setup_format_and_optional_values_preserve_existing_rules() {
-        assert!(buffered_format_supported(0x800000));
-        assert!(!buffered_format_supported(0));
-        assert!(!buffered_format_supported(0x70800000));
+    fn buffered_setup_optional_values_preserve_existing_rules() {
         assert!(buffered_optional_int_valid(false, None, 4));
         assert!(buffered_optional_int_valid(true, Some(4), 4));
         assert!(!buffered_optional_int_valid(true, None, 4));
@@ -223,69 +204,15 @@ mod tests {
     }
 
     #[test]
-    fn microphone_parameters_follow_the_codec_and_packet_shape() {
-        let call =
-            microphone_plan("telephony", 100, true, 0x4000_0000, 0, Some(50_000), None).unwrap();
-        assert_eq!(call.frame_millis, 20);
-        assert_eq!(call.bitrate, Some(96_000));
-        assert_eq!(call.opus_clock_rate, 48_000);
-        assert!(call.wait_downlink);
-        let siri = microphone_plan(
-            "default",
-            100,
-            true,
-            0x2000_0000,
-            0,
-            Some(50_000),
-            Some(true),
-        )
-        .unwrap();
-        assert_eq!(siri.bitrate, Some(64_000));
-        assert_eq!(siri.opus_clock_rate, 24_000);
-        let quiet =
-            microphone_plan("default", 100, true, 0x1000_0000, 0, Some(50_000), None).unwrap();
-        assert_eq!(quiet.bitrate, Some(48_000));
-        assert_eq!(quiet.opus_clock_rate, 16_000);
-        let pcm = microphone_plan("telephony", 100, true, 0x10, 160, Some(50_000), None).unwrap();
-        assert_eq!(pcm.frame_millis, 10);
-        assert_eq!(pcm.bitrate, None);
-        assert_eq!(pcm.opus_clock_rate, 48_000);
-        assert_eq!(
-            microphone_plan("telephony", 100, true, 0x10, 1, Some(50_000), None)
-                .unwrap()
-                .frame_millis,
-            5
-        );
-        assert_eq!(
-            microphone_plan("telephony", 100, true, 0x10, 2_000_000, Some(50_000), None)
-                .unwrap()
-                .frame_millis,
-            60
-        );
-        assert_eq!(
-            microphone_plan("telephony", 100, true, 0x10, 0, Some(50_000), None)
-                .unwrap()
-                .frame_millis,
-            20
-        );
-        assert_eq!(
-            microphone_plan("telephony", 100, true, 0x4000, 0, Some(50_000), None)
-                .unwrap()
-                .frame_millis,
-            10
-        );
-    }
-
-    #[test]
-    fn microphone_plans_refuse_disabled_or_out_of_range_setups() {
-        assert!(microphone_plan("telephony", 100, false, 0, 0, Some(50_000), None).is_none());
-        assert!(microphone_plan("telephony", 102, true, 0, 0, Some(50_000), None).is_none());
-        assert!(microphone_plan("media", 100, true, 0, 0, Some(50_000), Some(true)).is_none());
-        assert!(microphone_plan("telephony", 100, true, 0, 0, None, None).is_none());
-        assert!(microphone_plan("telephony", 100, true, 0, 0, Some(0), None).is_none());
-        assert!(microphone_plan("telephony", 100, true, 0, 0, Some(65_536), None).is_none());
-        assert!(microphone_plan("telephony", 100, true, 0, 0, Some(1), None).is_some());
-        assert!(microphone_plan("telephony", 100, true, 0, 0, Some(65_535), None).is_some());
+    fn microphone_routes_refuse_disabled_or_out_of_range_setups() {
+        assert!(microphone_route("telephony", 100, false, Some(50_000), None).is_none());
+        assert!(microphone_route("telephony", 102, true, Some(50_000), None).is_none());
+        assert!(microphone_route("media", 100, true, Some(50_000), Some(true)).is_none());
+        assert!(microphone_route("telephony", 100, true, None, None).is_none());
+        assert!(microphone_route("telephony", 100, true, Some(0), None).is_none());
+        assert!(microphone_route("telephony", 100, true, Some(65_536), None).is_none());
+        assert!(microphone_route("telephony", 100, true, Some(1), None).is_some());
+        assert!(microphone_route("telephony", 100, true, Some(65_535), None).is_some());
     }
 
     #[test]

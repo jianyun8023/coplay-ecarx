@@ -80,7 +80,7 @@ class SimplifiedSettingsUiTest {
         activity.connectionSettings(LinearLayout(activity))
         val phone = views(activity.settingsState.readinessCard!!).filterIsInstance<SettingButton>()
             .single { it.text.toString() == activity.chooseIphoneTitle() }
-        assertTrue(phone.minimumHeight >= activity.dp(run.jianyun.coplay.ui.components.CoPlayUiTokens.SETTINGS_ROW_MIN_HEIGHT_DP))
+        assertTrue(phone.minimumHeight >= activity.dp(run.jianyun.coplay.ui.tokens.CoPlayUiTokens.SETTINGS_ROW_MIN_HEIGHT_DP))
         assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, phone.layoutParams.height)
     }
 
@@ -182,7 +182,7 @@ class SimplifiedSettingsUiTest {
     }
 
     @Test @Config(sdk = [28]) fun carHotspotBootSwitchSavesWithoutAdb() {
-        AirPlayPersistence.saveWirelessHotspotMode(activity, run.jianyun.coplay.orchestration.WirelessHotspotMode.MANUAL)
+        AirPlayPersistence.saveWirelessHotspotMode(activity, run.jianyun.coplay.network.WirelessHotspotMode.MANUAL)
         run.jianyun.coplay.network.CarHotspotSettings.setEnabled(activity, true)
         AirPlayPersistence.saveAutoStartOnBoot(activity, false)
         val switch = views(settings(SettingsCategory.CONNECTION)).filterIsInstance<androidx.appcompat.widget.SwitchCompat>()
@@ -234,7 +234,7 @@ class SimplifiedSettingsUiTest {
     @Test @Config(sdk = [28], shadows = [HotspotWritePermissionShadow::class])
     fun carHotspotKeepsReadAndStartTogetherAndModificationUnderMore() {
         HotspotWritePermissionShadow.allowed = false
-        AirPlayPersistence.saveWirelessHotspotMode(activity, run.jianyun.coplay.orchestration.WirelessHotspotMode.MANUAL)
+        AirPlayPersistence.saveWirelessHotspotMode(activity, run.jianyun.coplay.network.WirelessHotspotMode.MANUAL)
         AirPlayPersistence.saveManualHotspotSsid(activity, "Lynk 01")
         AirPlayPersistence.saveManualHotspotPassphrase(activity, "private-password")
         val root = LinearLayout(activity).apply {
@@ -270,7 +270,7 @@ class SimplifiedSettingsUiTest {
     }
 
     @Test @Config(sdk = [28, 33]) fun carHotspotOffersStandardControlsWithoutExperimentalRepair() {
-        AirPlayPersistence.saveWirelessHotspotMode(activity, run.jianyun.coplay.orchestration.WirelessHotspotMode.MANUAL)
+        AirPlayPersistence.saveWirelessHotspotMode(activity, run.jianyun.coplay.network.WirelessHotspotMode.MANUAL)
         val root = LinearLayout(activity)
         activity.wirelessLinkControls(root)
         assertEquals(android.os.Build.VERSION.SDK_INT == 28, hasTitle(root, R.string.settings_car_hotspot_config_title))

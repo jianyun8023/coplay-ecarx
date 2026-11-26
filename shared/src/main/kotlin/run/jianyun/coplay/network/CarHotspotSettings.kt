@@ -3,7 +3,6 @@ package run.jianyun.coplay.network
 import run.jianyun.coplay.storage.PreferenceFiles
 
 import android.content.Context
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
 
 object CarHotspotSettings {
     private fun prefs(context: Context) = context.getSharedPreferences(PreferenceFiles.SETTINGS, Context.MODE_PRIVATE)

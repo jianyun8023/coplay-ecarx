@@ -7,7 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import org.junit.Assert.*
 import org.junit.After
 import org.junit.Before

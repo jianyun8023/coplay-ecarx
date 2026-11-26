@@ -1,4 +1,8 @@
 use super::bplist::{read_value, replace_map_value, write_value};
+use carplay_core::media::audio::{
+    buffered_state::{supports_format as supports_buffered_format, BUFFER_BYTES},
+    packetizer::microphone_capture,
+};
 use carplay_core::protocols::airplay::{bonjour, control, info, setup, video};
 use carplay_core::protocols::bplist::Value;
 use jni_sys::{
@@ -851,10 +855,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
         Err(message) => {
             let class = (f.FindClass.unwrap())(env, c"java/io/IOException".as_ptr());
             if !class.is_null() {
+                let message = CString::new(message);
                 (f.ThrowNew.unwrap())(
                     env,
                     class,
-                    std::ffi::CString::new(message).unwrap().as_ptr(),
+                    message
+                        .as_deref()
+                        .unwrap_or(c"Invalid probe response")
+                        .as_ptr(),
                 );
             }
             null_mut()
@@ -1298,26 +1306,25 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
                 .zip(connection_decimal.as_ref())
                 .map(|(secret, decimal)| setup::data_stream_key(secret, decimal, label).to_vec())
         };
-        let plan = setup::microphone_plan(
+        let route = setup::microphone_route(
             &audio_type,
             stream_type,
             microphone_enabled != 0,
-            format_bits_value,
-            frames_per_packet,
             data_port,
             input,
         );
-        let mic = plan
-            .map(|plan| {
+        let mic = route
+            .map(|route| {
+                let capture = microphone_capture(format_bits_value, frames_per_packet);
                 dict([
-                    ("port", Value::Int32(plan.port)),
-                    ("frameMillis", Value::Int32(plan.frame_millis)),
+                    ("port", Value::Int32(route.port)),
+                    ("frameMillis", Value::Int32(capture.frame_millis)),
                     (
                         "bitrate",
-                        plan.bitrate.map(Value::Int32).unwrap_or(Value::Null),
+                        capture.bitrate.map(Value::Int32).unwrap_or(Value::Null),
                     ),
-                    ("opusClockRate", Value::Int32(plan.opus_clock_rate)),
-                    ("waitDownlink", Value::Bool(plan.wait_downlink)),
+                    ("opusClockRate", Value::Int32(capture.opus_clock_rate)),
+                    ("waitDownlink", Value::Bool(route.wait_downlink)),
                     (
                         "inputKey",
                         derive(setup::INPUT_KEY_LABEL)
@@ -1373,7 +1380,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
             if (f.ExceptionCheck.unwrap())(env) != 0 {
                 return None;
             }
-            if !setup::buffered_format_supported(bits) {
+            if !supports_buffered_format(bits) {
                 reason = 2;
             } else {
                 for (name, expected) in [("ct", 4), ("spf", 1024)] {
@@ -1490,7 +1497,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     }
     let result = (|| -> Option<jobject> {
         if operation == REPLY_BUFFERED {
-            return write_value(env, &setup::buffered_reply(data_port));
+            return write_value(env, &setup::buffered_reply(data_port, BUFFER_BYTES as i32));
         }
         let (slot, external) = connection_field(env, connection, operation == REPLY_AUDIO)?;
         let value = match operation {

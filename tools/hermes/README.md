@@ -4,7 +4,7 @@
 
 | 目录 | 职责 | 入口 |
 | --- | --- | --- |
-| [architecture](architecture/) | Rust/Kotlin 职责与 JNI 规则、生产包与模块分层、Gradle 编译和运行时依赖图 | `mise run architecture`、`mise run check:android-deps` |
+| [architecture](architecture/) | Rust/Kotlin 职责与 JNI 规则、生产分层、Gradle 依赖图与运行时 NOTICE | `mise run architecture`、`mise run check:android-deps` |
 | [portability](portability/) | Rust core 的 AST、Cargo 依赖闭包、Android JNI 导出基线 | `mise run portability`、`mise run native` |
 | [quality](quality/) | Detekt 与 Android Lint 变体比较。Rustfmt 和 Clippy 覆盖主 workspace、platform-smoke 和 Hermes | `mise run detekt`、`mise run lint:rust`、`mise run quality:lint-report` |
 | [source](source/) | Git 跟踪文件中的凭据和制品，以及商业范围清单与 SPDX 标记的一致性 | `mise run check:public`、`mise run check:licenses` |
@@ -18,7 +18,7 @@ Hermes 的命令通过一个 Rust 工具分派到各自的职责模块。固定�
 
 分层检查用 Tree-sitter 解析 Kotlin 的包、导入、限定名和类型别名，用 syn 检查 Rust 协议代码对媒体模块的引用。基线按规则、文件和依赖记录已有耦合，扫描仍逐条报告。修复依赖时在同一次改动删除相应基线行。新依赖和失效的基线行都会使 CI 失败。 [分层基线](architecture/layer-baseline.tsv) · [规则说明](../../docs/architecture/rules.md#可执行的架构规则)
 
-常规 PR 始终运行工作流、公开源码和许可证清单检查。纯文档改动跳过 Android 构建；`app/`、`shared/`、`samples/`、`native/` 中的 Markdown 仍视为模块输入，覆盖打包声明、测试资源和原生回执输入。仓库根目录的许可证、NOTICE 与 `docs/licenses/`、第三方声明变动也会触发构建。PR 使用 merge base，push 使用两端差异；无法读取差异时执行构建。许可证检查列出历史例外供复核，新增范围差异会失败。
+常规 PR 始终运行工作流、配对向量、公开源码和许可证清单检查。纯文档改动跳过 Android 构建；`app/`、`shared/`、`samples/`、`native/` 中的 Markdown 仍视为模块输入，覆盖打包声明、测试资源和原生回执输入。仓库根目录的许可证、NOTICE 与 `docs/licenses/`、第三方声明变动也会触发构建。PR 使用 merge base，push 使用两端差异；无法读取差异时执行构建。许可证检查列出历史例外供复核，新增范围差异会失败。
 
 公开 APK 校验除 ABI、ELF 和凭据外，还逐字节核对 `shared/build.gradle` 中的许可证打包来源：9 份固定材料与 `docs/licenses/dependencies/` 的全部文件。缺失和内容不一致均报出具体资产。`native-inputs` 的 `fingerprint` 接受 `--root`，`stamp` 接受 `--root/--inputs/--abi/--source`，`verify` 接受 `--root/--inputs/--abis`，`stage` 另接受 `--output`；错误子命令参数会被拒绝，`--abis` 使用逗号分隔。
 
@@ -36,13 +36,13 @@ Logcat 的 `--serial` 支持 USB/模拟器序列号和 `host:port`；网络端�
 
 报告记录生成时间、当时的 workspace commit/dirty 状态和输入哈希；导入旧 XML 时，这不是原始扫描的提交证明。Lint 输入损坏会重写 Markdown 和 JSON 为失败状态，缺失输入为未完成，避免复用旧成功报告。`mise run quality:diff <旧.json> <新.json> <差异.json>` 仅在完整性、范围、工具版本和已记录配置一致时输出 `new-in-report`、`existing` 与缺席指纹；不兼容时写出 unverified 并返回失败。行号移动不改变指纹，相同发现的数量仍参与比较。报告新增或缺席不等于缺陷引入或修复。
 
-分层扫描覆盖 `::Constructor` 经通配导入和 typealias 的引用。Tree-sitter 的 ERROR/missing 节点会产生 P2 `dp-kotlin-parse-incomplete`，整体 JSON 标记 incomplete；继续保留可识别的边界违规。解析不完整本身暂不阻断，避免把语法库覆盖限制误认为源码编译错误，也不允许据此报告完整架构合规。
+分层扫描覆盖 `::Constructor` 经通配导入和 typealias 的引用。捕获到 Tree-sitter 的 ERROR 或 missing 节点时，架构门禁返回失败，JSON 标记 incomplete 并保留已识别的边界违规。修复时一并核对语法库覆盖与 Kotlin 编译结果。
 
 `mise run quality:baseline-audit` 使用 build 目录中的空基线运行 app/shared 的 Debug/Release Lint，生成 `lint-full-*.xml` 和 `*-lint-baseline.json`，不修改签入基线。每条基线按规则、消息和路径与各变体完整报告作精确比较，标记 observed-exact、not-observed-exact 或 unverified。Lint 自身还有模糊匹配，因此 not-observed-exact 仅是复核候选；两个变体均完整后才讨论清理。该任务编译和扫描 Android 输入；发现存量告警不阻断，执行或输入失败仍返回失败。
 
-`mise run quality:detekt-typed` 从实际 Kotlin 编译任务取得三个模块 Debug/Release 的源码、解析类路径与 JVM target，使用固定 Detekt 1.23.8 CLI 分析，输出 `detekt-typed.json`、逐变体 XML/SARIF 和日志。这是报告任务：规则发现不阻断，编译、工具执行或报告解析失败会失败；需人工复核再决定是否晋升门禁。常规 `mise run detekt` 门禁保持原范围。
+`mise run quality:detekt-typed` 从实际 Kotlin 编译任务取得三个模块 Debug/Release 的源码、类路径与 JVM target，用固定的 Detekt 2.0.0-alpha.6 K2 分析，输出 `detekt-typed.json`、逐变体 Checkstyle XML、SARIF 和日志。规则发现供复核，编译、工具执行或报告解析失败会失败。`mise run detekt` 使用同版轻量分析，阻断生产源集中的缺陷级规则告警。
 
-`mise run check:jni` 编译 shared Debug/Release 类，再用 JDK `javap` 描述符对比 Rust JNI 参数、返回值和 static/instance 接收者，分别输出 `jni-debug.json`、`jni-release.json`。primitive、primitive array、string 和 object array 的不一致阻断；泛型 jobject 只能确认引用 ABI，不能证明具体对象语义。没有当前 JVM 声明的 Rust 导出作为 P2 报告，既有导出基线仍独立约束删除。宿主专用 ncm fixture 不参与 Android 契约。
+`mise run check:jni` 编译 shared Debug/Release 和 `testCore` 的 `NativeVideoTiming`，用 JDK `javap` 描述符双向核对 JVM 声明与 Rust 导出，分别输出 `jni-debug.json`、`jni-release.json`。C JNI 的 JVM 方法通过现有 C 声明确认归属，ABI 另由 `native:prebuilt` 验证。泛型 jobject 检查引用 ABI，具体对象语义和反射签名由契约测试核对。无 JVM 声明的 Rust 导出作为 P2 报告，导出基线独立约束删除。宿主专用 ncm fixture 不参与 Android 契约。
 
 APK 检查验证包中每个 `.so` 的 ELF class、machine 和共享库类型，并要求存在 `libcarplay_media.so`。`mise run release:preflight <v版本号> <发布目录>` 复用 CI 的签名（API 28）、applicationId、版本/文件名、ABI、公开资产及许可证字节检查，并校验更新清单、mapping/source/licenses 等附件与 SHA256SUMS；同时运行源码、许可证和预编译 JNI 检查。该任务只验证已准备的目录，不签名、不发布。更新清单拒绝不支持/重复的 ABI 与非 `v<versionCode>` 标签。
 

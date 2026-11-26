@@ -9,6 +9,7 @@ import run.jianyun.coplay.airplay.*
 import run.jianyun.coplay.hud.*
 import run.jianyun.coplay.location.AndroidCarPlayLocationProvider
 import run.jianyun.coplay.media.*
+import run.jianyun.coplay.network.WirelessHotspotMode
 import run.jianyun.coplay.orchestration.*
 import run.jianyun.coplay.transport.*
 import java.io.File

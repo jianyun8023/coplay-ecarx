@@ -10,8 +10,8 @@ import run.jianyun.coplay.network.CarHotspotSettings
 import run.jianyun.coplay.network.CarHotspotStatus
 import run.jianyun.coplay.network.CarHotspotTethering
 import run.jianyun.coplay.orchestration.CarPlayStartupTimeline
-import run.jianyun.coplay.orchestration.ManualHotspotValidation
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.ManualHotspotValidation
+import run.jianyun.coplay.network.WirelessHotspotMode
 import run.jianyun.coplay.setup.SetupGuide
 
 internal object BootCarPlayLaunch {

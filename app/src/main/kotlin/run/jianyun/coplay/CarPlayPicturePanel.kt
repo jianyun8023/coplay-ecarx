@@ -16,7 +16,7 @@ import run.jianyun.coplay.databinding.OverlayPicturePanelBinding
 import run.jianyun.coplay.databinding.OverlayPictureSliderRowBinding
 import run.jianyun.coplay.settings.SettingsWidgets
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 import kotlin.math.roundToInt
 
 internal class CarPlayPicturePanel(

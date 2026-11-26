@@ -1,5 +1,7 @@
 package run.jianyun.coplay.orchestration
 
+import run.jianyun.coplay.network.ManualHotspotSecurity
+import run.jianyun.coplay.network.ManualHotspotValidation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

@@ -11,7 +11,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.util.Log
 import run.jianyun.coplay.CarPlayNightMode
-import run.jianyun.coplay.app.AppServices
+import run.jianyun.coplay.port.SettingsRepository
 import run.jianyun.coplay.R
 import run.jianyun.coplay.hud.EcarxCapabilities
 import run.jianyun.coplay.hud.EcarxVehicleSignalProbe
@@ -576,6 +576,7 @@ internal class HomeVehicleTelemetry(
         }
 
         internal fun formatTile(
+            settings: SettingsRepository,
             context: Context,
             metric: HomeVehicleMetric,
             snapshot: Snapshot,
@@ -663,7 +664,7 @@ internal class HomeVehicleTelemetry(
             HomeVehicleMetric.TIRE_PRESSURE -> formatTireTile(context, metric, snapshot.tires)
 
             HomeVehicleMetric.DAY_NIGHT -> {
-                val mode = AppServices.settings.loadCarPlayNightMode(context)
+                val mode = settings.loadCarPlayNightMode(context)
                 val value = context.getString(
                     if (nightNow) R.string.home_vehicle_night_active else R.string.home_vehicle_day_active,
                 )
@@ -681,7 +682,7 @@ internal class HomeVehicleTelemetry(
             }
 
             HomeVehicleMetric.LOCATION_SOURCE -> {
-                val enabled = AppServices.settings.loadLocationReportingEnabled(context)
+                val enabled = settings.loadLocationReportingEnabled(context)
                 val hasFine = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
                     PackageManager.PERMISSION_GRANTED
                 val hasSpeed = EcarxVehicleSpeedSource.supported(context)

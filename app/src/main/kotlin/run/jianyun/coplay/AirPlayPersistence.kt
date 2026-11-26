@@ -13,10 +13,10 @@ import run.jianyun.coplay.airplay.AirPlayIdentity
 import run.jianyun.coplay.airplay.PairingStore
 import run.jianyun.coplay.airplay.SafeAreaCodec
 import run.jianyun.coplay.airplay.SafeAreaRect
-import run.jianyun.coplay.orchestration.ManualHotspotBand
-import run.jianyun.coplay.orchestration.ManualHotspotSecurity
+import run.jianyun.coplay.network.ManualHotspotBand
+import run.jianyun.coplay.network.ManualHotspotSecurity
 import run.jianyun.coplay.orchestration.MfiTarget
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import run.jianyun.coplay.network.WifiP2pChannels
 import run.jianyun.coplay.transport.LockdownPairRecord
 import java.io.File

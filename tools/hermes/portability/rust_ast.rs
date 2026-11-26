@@ -14,6 +14,19 @@ impl PlatformReferences {
         let rule = match segments {
             [root, ..] if *root == "libc" && (import || segments.len() > 1) => "core-libc",
             [root, module, ..] if *root == "std" && *module == "os" => "core-os-api",
+            [root, sync, condvar, ..]
+                if *root == "std" && *sync == "sync" && *condvar == "Condvar" =>
+            {
+                "core-os-wait"
+            }
+            [root, rand, system_random, ..]
+                if *root == "ring" && *rand == "rand" && *system_random == "SystemRandom" =>
+            {
+                "core-os-entropy"
+            }
+            [root, ..] if *root == "getrandom" && (import || segments.len() > 1) => {
+                "core-os-entropy"
+            }
             [root, env, constants, os]
                 if *root == "std" && *env == "env" && *constants == "consts" && *os == "OS" =>
             {
@@ -116,6 +129,17 @@ mod tests {
             ("use std::os::unix::fs::*;", "core-os-api"),
             ("use std::env::consts::OS as SYSTEM;", "core-os-api"),
             ("const S: &str = ::std::env::consts::OS;", "core-os-api"),
+            ("use std::sync::{Condvar as Signal, Mutex};", "core-os-wait"),
+            ("fn f() { std::sync::Condvar::new(); }", "core-os-wait"),
+            (
+                "use ring::{rand::{SystemRandom as Entropy, SecureRandom}};",
+                "core-os-entropy",
+            ),
+            (
+                "fn f() { ::ring::rand::SystemRandom::new(); }",
+                "core-os-entropy",
+            ),
+            ("use getrandom::fill as entropy;", "core-os-entropy"),
         ] {
             let mut references = PlatformReferences::default();
             references.visit_file(&syn::parse_file(source).unwrap());
@@ -135,6 +159,9 @@ mod tests {
             fn f(libc: i32) -> i32 { let _ = libc; libc }
             fn g(path: std::path::PathBuf) -> usize { path.as_os_str().len() }
             use std::env::consts::{ARCH, DLL_EXTENSION};
+            use std::sync::{Mutex, Arc};
+            use ring::rand::SecureRandom;
+            type SystemRandom = fn(&mut [u8]) -> bool;
         "#;
         let mut references = PlatformReferences::default();
         references.visit_file(&syn::parse_file(source).unwrap());

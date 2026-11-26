@@ -15,10 +15,18 @@ rule:
     - pattern: $RESULT.expect_err($MSG)
     - all:
         - pattern: $RESULT.unwrap()
+        - not:
+            any:
+              - pattern: $MUTEX.lock().unwrap()
+              - pattern: $CONDVAR.wait($GUARD).unwrap()
+              - pattern: $CONDVAR.wait_timeout($GUARD, $TIMEOUT).unwrap()
+              - pattern: $CONDVAR.wait_while($GUARD, $PREDICATE).unwrap()
+              - pattern: $CONDVAR.wait_timeout_while($GUARD, $TIMEOUT, $PREDICATE).unwrap()
         - has:
             field: function
-            has: { field: value, kind: identifier }
-    - pattern: $RESULT.try_into().unwrap()
-    - pattern: $VALUES.get($INDEX).unwrap()
-    - pattern: $VALUES.get_mut($INDEX).unwrap()
+            has:
+              field: value
+              any:
+                - kind: identifier
+                - kind: call_expression
 message: JNI 入口显式 panic 会终止宿主进程。校验输入，并使用该入口约定的错误返回值或 Java 异常。

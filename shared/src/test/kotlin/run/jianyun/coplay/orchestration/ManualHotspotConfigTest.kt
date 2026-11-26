@@ -1,5 +1,8 @@
 package run.jianyun.coplay.orchestration
 
+import run.jianyun.coplay.network.ManualHotspotBand
+import run.jianyun.coplay.network.WirelessHotspotMode
+import run.jianyun.coplay.network.isManualHotspotChannelCompatible
 import run.jianyun.coplay.transport.Iap2IdentificationConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
-import run.jianyun.coplay.orchestration.ManualHotspotSecurity
 
 data class CarHotspotSavedCredentials(
     val ssid: String,

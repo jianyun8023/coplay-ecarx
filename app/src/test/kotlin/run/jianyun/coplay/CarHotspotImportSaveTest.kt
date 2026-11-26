@@ -8,8 +8,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import run.jianyun.coplay.network.CarHotspotSettings
-import run.jianyun.coplay.orchestration.ManualHotspotSecurity
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.ManualHotspotSecurity
+import run.jianyun.coplay.network.WirelessHotspotMode
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test

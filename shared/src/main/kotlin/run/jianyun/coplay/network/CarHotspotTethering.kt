@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.ResultReceiver
 import android.provider.Settings
-import run.jianyun.coplay.orchestration.ManualHotspotBand
 import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.TimeUnit

@@ -1,5 +1,7 @@
 package run.jianyun.coplay.orchestration
 
+import run.jianyun.coplay.transport.ConnectionFailureCause
+import run.jianyun.coplay.transport.ConnectionFailureException
 import java.util.concurrent.CancellationException
 
 internal class WirelessBootstrapRecovery(
@@ -17,9 +19,11 @@ internal class WirelessBootstrapRecovery(
     class Attempt(private val current: () -> Boolean, val number: Int) {
         private var token = WirelessRecoveryCore.attemptCreate()
         private var stall: Iap2BootstrapStall? = null
+        @get:Synchronized
+        @set:Synchronized
         var stage: Stage
-            @Synchronized get() = Stage.entries[WirelessRecoveryCore.attemptQuery(token, 1)]
-            @Synchronized set(value) { token = WirelessRecoveryCore.attemptUpdate(token, value.ordinal + 2) }
+            get() = Stage.entries[WirelessRecoveryCore.attemptQuery(token, 1)]
+            set(value) { token = WirelessRecoveryCore.attemptUpdate(token, value.ordinal + 2) }
         val isCurrent: Boolean get() = synchronized(this) {
             WirelessRecoveryCore.attemptQuery(token, 0) != 0
         } && current()

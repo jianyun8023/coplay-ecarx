@@ -1,5 +1,6 @@
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.dsl.LockMode
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.gradle.api.artifacts.result.UnresolvedDependencyResult
 
@@ -8,20 +9,32 @@ def productionLayers = [
     ':shared': [],
     ':maphost': [],
 ]
+def runtimeClasspaths = ['debugRuntimeClasspath', 'releaseRuntimeClasspath']
+def notices = layout.projectDirectory.file('docs/licenses/dependencies/JVM-runtime-NOTICES.txt')
 
 subprojects { module ->
     def owner = module.path
     def allowedProjects = productionLayers[owner]
+    def publishesNotices = owner == ':app'
     def registerCheck = {
+        if (publishesNotices) {
+            module.dependencyLocking.lockMode.set(LockMode.STRICT)
+            module.configurations.matching { it.name in runtimeClasspaths }.configureEach {
+                resolutionStrategy.activateDependencyLocking()
+            }
+        }
         module.tasks.register('hermesProductionDependencies') {
             group = 'verification'
-            description = 'Check project boundaries and test-only libraries on production classpaths'
-            ['debugCompileClasspath', 'debugRuntimeClasspath', 'releaseCompileClasspath', 'releaseRuntimeClasspath'].each { classpath ->
+            description = 'Check production project boundaries, test-only libraries and runtime notices'
+            if (publishesNotices) inputs.file(notices)
+            (['debugCompileClasspath', 'releaseCompileClasspath'] + runtimeClasspaths).each { classpath ->
+                def checkNotices = publishesNotices && (classpath in runtimeClasspaths)
                 def root = module.configurations.named(classpath).flatMap {
                     it.incoming.resolutionResult.rootComponent
                 }
                 inputs.property(classpath, root.map { component ->
                     def findings = new TreeSet<String>()
+                    def resolved = new TreeSet<String>()
                     def visited = new HashSet()
                     def pending = [component]
                     while (!pending.isEmpty()) {
@@ -31,10 +44,12 @@ subprojects { module ->
                             current.id != component.id && !allowedProjects.contains(current.id.projectPath)) {
                             findings.add("dp-gradle-project-layer: ${owner} may depend on ${allowedProjects ?: 'no project modules'}, found ${current.id.displayName}")
                         }
-                        if (current.id instanceof ModuleComponentIdentifier &&
-                            (current.id.group in ['org.bouncycastle', 'org.concentus'] ||
-                                current.id.module.equalsIgnoreCase('concentus'))) {
-                            findings.add("Move test-only libraries out of production source sets: ${current.id.displayName}")
+                        if (current.id instanceof ModuleComponentIdentifier) {
+                            if (current.id.group in ['org.bouncycastle', 'org.concentus'] ||
+                                current.id.module.equalsIgnoreCase('concentus')) {
+                                findings.add("Move test-only libraries out of production source sets: ${current.id.displayName}")
+                            }
+                            if (checkNotices) resolved.add(current.id.displayName)
                         }
                         current.dependencies.each { dependency ->
                             if (dependency instanceof ResolvedDependencyResult) pending.add(dependency.selected)
@@ -43,12 +58,30 @@ subprojects { module ->
                             }
                         }
                     }
-                    findings.toList()
+                    [violations: findings.toList(), modules: resolved.toList()]
                 })
             }
             doLast {
-                def violations = inputs.properties.collectMany { classpath, findings ->
-                    findings.collect { "${path} ${classpath}: ${it}" }
+                def violations = inputs.properties.collectMany { classpath, result ->
+                    result.violations.collect { "${path} ${classpath}: ${it}" }
+                }
+                if (publishesNotices) {
+                    def declared = new TreeSet<String>()
+                    inputs.files.singleFile.eachLine('UTF-8') { line ->
+                        def entry = line =~ /^(\S+:\S+:\S+) — (\S+)$/
+                        if (entry.matches() && !declared.add(entry[0][1])) {
+                            violations.add("dp-gradle-runtime-notice: Duplicate notice for ${entry[0][1]}")
+                        }
+                    }
+                    runtimeClasspaths.each { classpath ->
+                        def resolved = inputs.properties[classpath].modules
+                        (resolved - declared).each {
+                            violations.add("dp-gradle-runtime-notice: ${path} ${classpath}: Missing notice for ${it}")
+                        }
+                        (declared - resolved).each {
+                            violations.add("dp-gradle-runtime-notice: ${path} ${classpath}: Stale notice for ${it}")
+                        }
+                    }
                 }
                 if (!violations.isEmpty()) {
                     throw new GradleException(violations.join('\n'))

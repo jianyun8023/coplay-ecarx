@@ -1,5 +1,6 @@
 package run.jianyun.coplay
 
+import run.jianyun.coplay.app.AppServices
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageInfo
@@ -58,7 +59,7 @@ import run.jianyun.coplay.network.WirelessStartupFailure
 import run.jianyun.coplay.orchestration.CarPlayController
 import run.jianyun.coplay.orchestration.CarPlayTransport
 import run.jianyun.coplay.orchestration.CarPlayStatus
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import run.jianyun.coplay.transport.VehicleGear
 import run.jianyun.coplay.ui.home.MediaCard
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
@@ -447,7 +448,7 @@ class CoPlayUiScreenshotsTest {
     }
 
     @Test fun homeVehicleCustomizeDialogUpdatesSelectedFourMetrics() {
-        HomeVehicleMetric.saveSelected(app, HomeVehicleMetric.DEFAULTS)
+        HomeVehicleMetric.saveSelected(AppServices.settings, app, HomeVehicleMetric.DEFAULTS)
         val controller = Robolectric.buildActivity(
             CoPlayActivity::class.java,
             Intent(app, CoPlayActivity::class.java).putExtra("page", "home"),
@@ -486,7 +487,7 @@ class CoPlayUiScreenshotsTest {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
             val ordered = listOf(HomeVehicleMetric.FUEL_LEVEL, tire, HomeVehicleMetric.RANGE, HomeVehicleMetric.SPEED_GEAR)
-            assertEquals(ordered, HomeVehicleMetric.loadSelected(app))
+            assertEquals(ordered, HomeVehicleMetric.loadSelected(AppServices.settings, app))
             val secondSlot = activity.findViewById<View>(R.id.vehicleTile1)
             assertEquals(activity.getString(tire.labelRes), secondSlot.findViewById<TextView>(R.id.tileLabel).text)
 
@@ -499,14 +500,14 @@ class CoPlayUiScreenshotsTest {
             reopened.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
             reopened.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
-            assertEquals(ordered, HomeVehicleMetric.loadSelected(app))
+            assertEquals(ordered, HomeVehicleMetric.loadSelected(AppServices.settings, app))
             customize.performClick()
             shadowOf(Looper.getMainLooper()).idle()
             val reset = activity.homeVehicle.pickerForTest()!!
             reset.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
             reset.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
-            assertEquals(HomeVehicleMetric.DEFAULTS, HomeVehicleMetric.loadSelected(app))
+            assertEquals(HomeVehicleMetric.DEFAULTS, HomeVehicleMetric.loadSelected(AppServices.settings, app))
         } finally {
             controller.pause().stop().destroy()
         }
@@ -533,7 +534,7 @@ class CoPlayUiScreenshotsTest {
             capture(root, File(outputDir, "vehicle-card-order-compact.png"))
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
-            assertEquals(HomeVehicleMetric.RANGE, HomeVehicleMetric.loadSelected(app).first())
+            assertEquals(HomeVehicleMetric.RANGE, HomeVehicleMetric.loadSelected(AppServices.settings, app).first())
         } finally {
             controller.pause().stop().destroy()
         }
@@ -721,7 +722,7 @@ class CoPlayUiScreenshotsTest {
         )
         for (viewport in cases) {
             startConnectedSession(phoneName = "Demo iPhone", hotspotName = "Demo Wi-Fi")
-            HomeVehicleMetric.saveSelected(app, HomeVehicleMetric.DEFAULTS)
+            HomeVehicleMetric.saveSelected(AppServices.settings, app, HomeVehicleMetric.DEFAULTS)
             val albumArt = sampleAlbumArt()
             try {
                 withHomeViewport(viewport) { activity, root ->
@@ -886,7 +887,7 @@ class CoPlayUiScreenshotsTest {
                         vehicle.bindSnapshotForTest(sampleVehicleSnapshot())
                         layout(root, 1920, viewport.height)
                     }
-                    HomeVehicleMetric.saveSelected(activity, listOf(
+                    HomeVehicleMetric.saveSelected(AppServices.settings, activity, listOf(
                         HomeVehicleMetric.LOCATION_SOURCE, HomeVehicleMetric.ODOMETER,
                         HomeVehicleMetric.DAY_NIGHT, HomeVehicleMetric.TIRE_PRESSURE,
                     ))
@@ -935,7 +936,7 @@ class CoPlayUiScreenshotsTest {
             assertFullyVisibleText(root.findViewById(R.id.vehicleCardTitle))
             assertFullyVisibleText(root.findViewById(R.id.vehiclePowerState))
 
-            HomeVehicleMetric.saveSelected(activity, HomeVehicleMetric.DEFAULTS.dropLast(1) + HomeVehicleMetric.TIRE_PRESSURE)
+            HomeVehicleMetric.saveSelected(AppServices.settings, activity, HomeVehicleMetric.DEFAULTS.dropLast(1) + HomeVehicleMetric.TIRE_PRESSURE)
             val tires = mapOf(
                 1 to HomeVehicleTelemetry.TireReading(238f, 0, false),
                 2 to HomeVehicleTelemetry.TireReading(null, HomeVehicleTelemetry.TIRE_WARN_FAULT, false),
@@ -956,7 +957,7 @@ class CoPlayUiScreenshotsTest {
             assertWheelDiagram(tile, List(4) { "--" })
             assertEquals(activity.getString(R.string.home_vehicle_tires_unavailable), tile.findViewById<TextView>(R.id.tileDetail).text)
             capture(tile, File(phase2Output, "api28-compact-no-tire-data.png"))
-            HomeVehicleMetric.saveSelected(activity, HomeVehicleMetric.DEFAULTS)
+            HomeVehicleMetric.saveSelected(AppServices.settings, activity, HomeVehicleMetric.DEFAULTS)
             activity.homeVehicle.bindSnapshotForTest(sampleVehicleSnapshot())
             layout(root, viewport.width, viewport.height)
             scroll.scrollTo(0, stage.height)

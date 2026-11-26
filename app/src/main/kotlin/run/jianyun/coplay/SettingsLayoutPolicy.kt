@@ -1,6 +1,6 @@
 package run.jianyun.coplay
 
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 
 internal object SettingsLayoutPolicy {
     const val EXPANDED_MIN_WIDTH_DP = 840

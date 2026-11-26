@@ -3,7 +3,12 @@ use crate::{
     Result,
 };
 use regex::Regex;
-use std::{collections::BTreeMap, fs, path::Path, process::Command};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+    process::Command,
+};
 use syn::{visit::Visit, FnArg, ReturnType, Type};
 
 fn mangle(value: &str) -> String {
@@ -170,6 +175,10 @@ fn java_methods(output: &str) -> Result<BTreeMap<String, (String, bool)>> {
 }
 
 pub(crate) fn check(jar: &Path, report_path: &Path) -> Result<()> {
+    check_with_fixture(jar, report_path, None)
+}
+
+fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) -> Result<()> {
     let mut report = Report::new("jni-contract", Path::new("."));
     report.status = "incomplete".into();
     report.write(report_path)?;
@@ -207,9 +216,46 @@ pub(crate) fn check(jar: &Path, report_path: &Path) -> Result<()> {
         return Err(format!("javap failed: {}", String::from_utf8_lossy(&output.stderr)).into());
     }
     let methods = java_methods(&String::from_utf8(output.stdout)?)?;
+    let c_export = Regex::new(r"\bJNICALL\s+(Java_\w+)\s*\(")?;
+    let mut c_exports = BTreeSet::new();
+    for source_path in [
+        "shared/src/main/jni/linux_i2c_jni.c",
+        "shared/src/main/jni/local_hotspot_radio.c",
+    ] {
+        let path = Path::new(source_path);
+        let source = fs::read_to_string(path)?;
+        report.input(path, Some(source.as_bytes()), "available");
+        c_exports.extend(
+            c_export
+                .captures_iter(&source)
+                .map(|capture| capture[1].to_owned()),
+        );
+    }
+    let test_methods = if let Some(fixture) = fixture {
+        let bytes = fs::read(fixture)?;
+        report.input(fixture, Some(&bytes), "available");
+        let output = Command::new("javap")
+            .args(["-p", "-s"])
+            .arg(fixture)
+            .output()?;
+        if !output.status.success() {
+            return Err(format!(
+                "javap could not read {}: {}",
+                fixture.display(),
+                String::from_utf8_lossy(&output.stderr)
+            )
+            .into());
+        }
+        java_methods(&String::from_utf8(output.stdout)?)?
+    } else {
+        BTreeMap::new()
+    };
     let mut pending = vec![Path::new("native/android/src").to_owned()];
     let mut total = 0;
     let mut mismatches = 0;
+    let mut fixture_count = 0;
+    let mut production_matched = BTreeSet::new();
+    let mut fixture_matched = BTreeSet::new();
     while let Some(path) = pending.pop() {
         if path.is_dir() {
             for entry in fs::read_dir(path)? {
@@ -230,15 +276,27 @@ pub(crate) fn check(jar: &Path, report_path: &Path) -> Result<()> {
         }
         for (name, signature) in exports.signatures {
             total += 1;
-            let candidates: Vec<_> = methods
+            let is_candidate = |method: &str| {
+                method == name
+                    || method
+                        .strip_prefix(&name)
+                        .is_some_and(|suffix| suffix.starts_with("__"))
+            };
+            let mut candidates: Vec<_> = methods
                 .iter()
-                .filter(|(method, _)| {
-                    *method == &name
-                        || method
-                            .strip_prefix(&name)
-                            .is_some_and(|suffix| suffix.starts_with("__"))
-                })
+                .filter(|(method, _)| is_candidate(method))
                 .collect();
+            let fixture_only = candidates.is_empty();
+            if fixture_only {
+                candidates.extend(
+                    test_methods
+                        .iter()
+                        .filter(|(method, _)| is_candidate(method)),
+                );
+                fixture_matched.extend(candidates.iter().map(|(method, _)| *method));
+            } else {
+                production_matched.extend(candidates.iter().map(|(method, _)| *method));
+            }
             let result = match candidates.as_slice() {
                 [(method, (descriptor, is_static))] => {
                     let types = descriptors(descriptor)?;
@@ -250,6 +308,7 @@ pub(crate) fn check(jar: &Path, report_path: &Path) -> Result<()> {
                             .all(|(rust, jvm)| matches_type(rust, jvm))
                         && signature.receiver == if *is_static { "jclass" } else { "jobject" };
                     if valid {
+                        fixture_count += usize::from(fixture_only);
                         None
                     } else {
                         Some(format!(
@@ -285,13 +344,40 @@ pub(crate) fn check(jar: &Path, report_path: &Path) -> Result<()> {
     if total == 0 {
         return Err("no Rust JNI declarations found".into());
     }
+    production_matched.extend(methods.keys().filter(|name| {
+        c_exports.contains(*name)
+            || name
+                .split_once("__")
+                .is_some_and(|(short, _)| c_exports.contains(short))
+    }));
+    for (source, declarations, matched) in [
+        (jar, &methods, production_matched),
+        (fixture.unwrap_or(jar), &test_methods, fixture_matched),
+    ] {
+        for name in declarations.keys().filter(|name| !matched.contains(*name)) {
+            mismatches += 1;
+            report.findings.push(Finding::new(
+                "dp-jni-signature",
+                "Error",
+                "P1",
+                "A compiled native JVM declaration has no matching Rust export.",
+                "current",
+                name,
+                vec![Location {
+                    file: source.to_string_lossy().into_owned(),
+                    line: None,
+                    column: None,
+                }],
+            ));
+        }
+    }
     report.status = "complete".into();
     report.gate_status = if mismatches > 0 { "failed" } else { "passed" }.into();
     report.write(report_path)?;
     for finding in &report.findings {
         eprintln!("{}: {}", finding.rule, finding.message);
     }
-    println!("JNI contract: {total} Rust exports, {mismatches} signature mismatches, {} unbound exports; jobject checks reference ABI only, not concrete object semantics", report.findings.len() - mismatches);
+    println!("JNI contract: {total} Rust exports ({fixture_count} verified test-fixture exports), {mismatches} signature mismatches, {} unbound exports; jobject checks reference ABI only, not concrete object semantics", report.findings.len() - mismatches);
     if mismatches > 0 {
         return Err("JNI signature contract failed".into());
     }
@@ -310,6 +396,7 @@ pub(crate) fn check_variants() -> Result<()> {
         .args([
             ":shared:bundleLibCompileToJarDebug",
             ":shared:bundleLibCompileToJarRelease",
+            ":shared:compileDebugUnitTestKotlin",
         ])
         .status()?;
     if !result.success() {
@@ -325,11 +412,13 @@ pub(crate) fn check_variants() -> Result<()> {
         return Err("Gradle could not compile JNI classes".into());
     }
     let mut failures = Vec::new();
+    let fixture = Path::new("shared/build/intermediates/built_in_kotlinc/debugUnitTest/compileDebugUnitTestKotlin/classes/run/jianyun/coplay/media/NativeVideoTiming.class");
     for (variant, task) in [("debug", "Debug"), ("release", "Release")] {
         let jar = format!("shared/build/intermediates/compile_library_classes_jar/{variant}/bundleLibCompileToJar{task}/classes.jar");
-        if let Err(error) = check(
+        if let Err(error) = check_with_fixture(
             Path::new(&jar),
             Path::new(&format!("build/reports/hermes/jni-{variant}.json")),
+            Some(fixture),
         ) {
             failures.push(format!("{variant}: {error}"));
         }

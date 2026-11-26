@@ -4,8 +4,8 @@ import androidx.annotation.StringRes
 import run.jianyun.coplay.network.WirelessStartupFailure
 import run.jianyun.coplay.orchestration.UsbPairingFailure
 import run.jianyun.coplay.orchestration.CarPlayStatus
-import run.jianyun.coplay.orchestration.ConnectionFailureCause
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.transport.ConnectionFailureCause
+import run.jianyun.coplay.network.WirelessHotspotMode
 import java.util.Locale
 
 internal object ConnectionFailureGuidance {

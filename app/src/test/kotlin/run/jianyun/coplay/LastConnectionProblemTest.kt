@@ -10,7 +10,7 @@ import run.jianyun.coplay.backup.SettingsBackupCodec
 import run.jianyun.coplay.network.WirelessStartupFailure
 import run.jianyun.coplay.orchestration.UsbPairingFailure
 import run.jianyun.coplay.orchestration.CarPlayStatus
-import run.jianyun.coplay.orchestration.ConnectionFailureCause
+import run.jianyun.coplay.transport.ConnectionFailureCause
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After

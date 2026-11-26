@@ -27,7 +27,7 @@ class HotspotProvisioningLogTest {
 
     @Test fun openingConnectionSettingsDoesNotGenerateHotspotCredentials() {
         val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()
-        AirPlayPersistence.saveWirelessHotspotMode(app, run.jianyun.coplay.orchestration.WirelessHotspotMode.MANUAL)
+        AirPlayPersistence.saveWirelessHotspotMode(app, run.jianyun.coplay.network.WirelessHotspotMode.MANUAL)
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         activity.wirelessLinkControls(LinearLayout(activity))
         val ssid = AirPlayPersistence.loadManualHotspotSsid(app)
@@ -40,7 +40,7 @@ class HotspotProvisioningLogTest {
         AirPlayPersistence.saveManualHotspotSsid(app, "Car hotspot")
         AirPlayPersistence.saveManualHotspotPassphrase(app, "12345678")
         val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()
-        AirPlayPersistence.saveWirelessHotspotMode(app, run.jianyun.coplay.orchestration.WirelessHotspotMode.MANUAL)
+        AirPlayPersistence.saveWirelessHotspotMode(app, run.jianyun.coplay.network.WirelessHotspotMode.MANUAL)
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         activity.wirelessLinkControls(LinearLayout(activity))
         assertEquals("Car hotspot", AirPlayPersistence.loadManualHotspotSsid(app))

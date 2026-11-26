@@ -1,5 +1,6 @@
 package run.jianyun.coplay.orchestration
 
+import run.jianyun.coplay.transport.ConnectionFailureCause
 import run.jianyun.coplay.airplay.NativeMedia
 
 /** Rust owns recovery policy and retry budgets; the host retains callbacks and platform resources. */

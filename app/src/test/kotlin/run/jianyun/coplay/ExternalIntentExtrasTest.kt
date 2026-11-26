@@ -7,7 +7,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Looper
 import run.jianyun.coplay.orchestration.MfiTarget
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

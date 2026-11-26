@@ -59,6 +59,7 @@ pub(crate) fn run() -> Result<()> {
         "mise.toml",
         "gradle/libs.versions.toml",
         "app/build.gradle.kts",
+        "app/gradle.lockfile",
         "shared/build.gradle",
         "samples/maphost/build.gradle.kts",
     ] {
@@ -91,13 +92,17 @@ pub(crate) fn run() -> Result<()> {
                         "--config",
                         "tools/hermes/quality/detekt.yml",
                         "--input",
-                        &inputs.input.join(","),
+                        &std::env::join_paths(&inputs.input)?.to_string_lossy(),
+                        "--analysis-mode",
+                        "full",
+                        "--fail-on-severity",
+                        "Never",
                         "--classpath",
                         &std::env::join_paths(&inputs.classpath)?.to_string_lossy(),
                         "--jvm-target",
                         &inputs.jvm_target,
                         "--report",
-                        &format!("xml:{}", xml.display()),
+                        &format!("checkstyle:{}", xml.display()),
                         "--report",
                         &format!(
                             "sarif:{}",
@@ -109,7 +114,7 @@ pub(crate) fn run() -> Result<()> {
                     directory.join(format!("{name}.log")),
                     [&result.stdout[..], &result.stderr[..]].concat(),
                 )?;
-                if !matches!(result.status.code(), Some(0 | 2)) {
+                if !result.status.success() {
                     return Err(
                         format!("{name}: Detekt execution failed ({})", result.status).into(),
                     );

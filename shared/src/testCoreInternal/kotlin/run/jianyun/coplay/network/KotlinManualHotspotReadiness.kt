@@ -1,6 +1,6 @@
 package run.jianyun.coplay.network
 
-import run.jianyun.coplay.orchestration.ConnectionFailureCause
+import run.jianyun.coplay.transport.ConnectionFailureCause
 import java.io.InterruptedIOException
 
 internal class KotlinManualHotspotReadiness(

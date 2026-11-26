@@ -2,9 +2,7 @@ package run.jianyun.coplay.network
 
 import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
-import run.jianyun.coplay.orchestration.ConnectionFailureCause
-import run.jianyun.coplay.orchestration.ManualHotspotBand
-import run.jianyun.coplay.orchestration.ManualHotspotSecurity
+import run.jianyun.coplay.transport.ConnectionFailureCause
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Test

@@ -31,11 +31,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
-import run.jianyun.coplay.ui.components.CoPlayUiTokens as Ui
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens as Ui
 import run.jianyun.coplay.ui.components.applyAutomotiveText
 import run.jianyun.coplay.ui.home.HomeKit
 import run.jianyun.coplay.ui.settings.SettingsShell
@@ -516,7 +516,9 @@ internal fun CoPlayActivity.showSettingsSearchResults() {
         val inset = dp(Ui.AUTOMOTIVE_INSET_DP)
         empty.setPadding(inset, inset, inset, inset)
         list.addView(empty)
-    } else for (result in results) list.addView(settingsSearchRow(result))
+    } else {
+        for (result in results) list.addView(settingsSearchRow(result))
+    }
     val scroller = ScrollView(this).apply { addView(list) }
     val popup = PopupWindow(scroller, anchor.width, WRAP_CONTENT, false).apply {
         setBackgroundDrawable(CoPlayArtwork.cardSurface(this@showSettingsSearchResults, palette))

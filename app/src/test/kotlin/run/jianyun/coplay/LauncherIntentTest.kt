@@ -8,7 +8,7 @@ import android.view.ViewGroup
 import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.orchestration.CarPlayController
 import org.mockito.Mockito.*
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.After

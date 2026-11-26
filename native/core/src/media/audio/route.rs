@@ -315,21 +315,6 @@ pub fn negotiated_format(bits: u64) -> AudioFormat {
     }
 }
 
-pub(crate) fn format_bits(bits: u64) -> [i32; 4] {
-    let format = negotiated_format(bits);
-    let encoding = match format.encoding {
-        AudioEncoding::Aac => 0,
-        AudioEncoding::Opus => 1,
-        AudioEncoding::Pcm => 2,
-    };
-    [
-        encoding,
-        format.sample_rate,
-        format.channels,
-        format.clock_rate,
-    ]
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -597,12 +582,27 @@ mod tests {
 
     #[test]
     fn format_priority_and_exact_pcm_keys_match_the_original_public_contract() {
-        assert_eq!(format_bits(0x1080_0000), [1, 48_000, 1, 16_000]);
-        assert_eq!(format_bits(0x7000_0000), [1, 48_000, 1, 48_000]);
-        assert_eq!(format_bits(0x00c0_0000), [0, 48_000, 2, 48_000]);
-        assert_eq!(format_bits(0xc), [2, 44_100, 2, 44_100]);
-        assert_eq!(format_bits((1u64 << 63) | 4), [2, 44_100, 2, 44_100]);
-        assert_eq!(format_bits(u64::MAX), [1, 48_000, 1, 48_000]);
+        for (bits, encoding, sample_rate, channels, clock_rate) in [
+            (0x1080_0000, AudioEncoding::Opus, 48_000, 1, 16_000),
+            (0x7000_0000, AudioEncoding::Opus, 48_000, 1, 48_000),
+            (0x00c0_0000, AudioEncoding::Aac, 48_000, 2, 48_000),
+            (0x0080_0000, AudioEncoding::Aac, 48_000, 2, 48_000),
+            (0, AudioEncoding::Pcm, 44_100, 2, 44_100),
+            (0x7080_0000, AudioEncoding::Opus, 48_000, 1, 48_000),
+            (0xc, AudioEncoding::Pcm, 44_100, 2, 44_100),
+            ((1u64 << 63) | 4, AudioEncoding::Pcm, 44_100, 2, 44_100),
+            (u64::MAX, AudioEncoding::Opus, 48_000, 1, 48_000),
+        ] {
+            assert_eq!(
+                negotiated_format(bits),
+                AudioFormat {
+                    encoding,
+                    sample_rate,
+                    channels,
+                    clock_rate
+                }
+            );
+        }
     }
 
     #[test]

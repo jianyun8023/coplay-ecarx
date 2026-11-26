@@ -9,7 +9,7 @@ import androidx.annotation.StringRes
 import run.jianyun.coplay.network.WirelessStartupFailure
 import run.jianyun.coplay.orchestration.UsbPairingFailure
 import run.jianyun.coplay.orchestration.CarPlayStatus
-import run.jianyun.coplay.orchestration.ConnectionFailureCause
+import run.jianyun.coplay.transport.ConnectionFailureCause
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date

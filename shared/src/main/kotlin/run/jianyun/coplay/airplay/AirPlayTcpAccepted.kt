@@ -21,10 +21,15 @@ internal fun isInternalAirPlayPeer(peer: InetAddress, local: InetAddress): Boole
     peer.isLoopbackAddress || peer == local ||
         runCatching { NetworkInterface.getByInetAddress(peer) != null }.getOrDefault(true)
 
-internal fun ServerSocket.acceptFrom(expected: InetAddress, onRejected: (InetAddress?) -> Unit = {}): Socket {
+internal fun ServerSocket.acceptFrom(
+    expected: InetAddress,
+    onRejected: (InetAddress?) -> Unit = {},
+): Socket {
     while (true) {
         val socket = accept()
-        if (socket.inetAddress == expected) return socket
+        if (socket.inetAddress == expected) {
+            return socket
+        }
         onRejected(socket.inetAddress)
         runCatching { socket.close() }
     }

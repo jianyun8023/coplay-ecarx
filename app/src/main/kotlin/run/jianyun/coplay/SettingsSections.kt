@@ -30,7 +30,7 @@ import run.jianyun.coplay.telecom.PhoneAudioRoute
 import run.jianyun.coplay.telecom.PhoneAudioRouteSettings
 import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
-import run.jianyun.coplay.ui.components.CoPlayUiTokens as Ui
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens as Ui
 
 internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
     val prefs = AirPlayPersistence

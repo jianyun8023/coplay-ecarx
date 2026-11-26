@@ -1,6 +1,6 @@
 package run.jianyun.coplay
 
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import org.junit.Assert.*
 import org.junit.Test
 

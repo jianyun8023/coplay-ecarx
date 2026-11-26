@@ -22,7 +22,7 @@ import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.appDialogWidth
 import run.jianyun.coplay.R
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 
 internal object HomeVehicleMetricPickerDialog {
     private data class ChoiceTile(

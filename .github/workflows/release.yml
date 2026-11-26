@@ -13,26 +13,36 @@ env:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v3
         with:
-          install_args: java rust android-sdk cmake
-      - name: Reject credential files in public source
-        run: mise run check:public
+          install_args: java rust android-sdk cmake ast-grep actionlint github:detekt/detekt
       - name: Cache Rust build (ARM64 Android target)
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: native -> target
           key: ${{ runner.os }}-carplay-media-release
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify repository policy and host tests
+        run: |
+          mise run hermes
+          mise run test:rust
+          mise run test:platform-smoke
+      - name: Verify Android dependencies, JVM tests and compiled JNI signatures
+        env:
+          COPLAY_AUTH_ASSETS_DIR: ''
+          TEST_FORKS: '2'
+        run: |
+          mise run gradle hermesProductionDependencies :app:testDebugUnitTest :shared:testDebugUnitTest --no-parallel --max-workers=2 --build-cache --stacktrace
+          mise run check:jni
       - name: Build and verify Rust Android shared libraries
         env:
           COPLAY_JNI_LIBS_DIR: ${{ runner.temp }}/rust-android-libs
         run: mise run native
       - name: Select verified Rust Android inputs for Gradle
         run: echo "COPLAY_JNI_LIBS_DIR=$RUNNER_TEMP/rust-android-libs" >> "$GITHUB_ENV"
-      - uses: gradle/actions/setup-gradle@v4
       - name: Restore Android signing keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

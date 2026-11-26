@@ -11,7 +11,7 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.ui.components.AutomotiveText
-import run.jianyun.coplay.ui.components.CoPlayUiTokens as Tokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens as Tokens
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.applyAutomotiveText
 import android.view.View

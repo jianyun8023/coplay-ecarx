@@ -1,5 +1,6 @@
 package run.jianyun.coplay.orchestration
 
+import run.jianyun.coplay.transport.ConnectionFailureCause
 import run.jianyun.coplay.transport.Iap2BootstrapPhase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

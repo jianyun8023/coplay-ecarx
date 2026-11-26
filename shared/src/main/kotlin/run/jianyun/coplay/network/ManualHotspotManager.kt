@@ -8,9 +8,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Looper
 import android.util.Log
-import run.jianyun.coplay.orchestration.ConnectionFailureCause
-import run.jianyun.coplay.orchestration.ManualHotspotBand
-import run.jianyun.coplay.orchestration.ManualHotspotSecurity
+import run.jianyun.coplay.transport.ConnectionFailureCause
 import run.jianyun.coplay.transport.Iap2WirelessSecurity
 import java.net.Inet6Address
 import java.net.InetAddress

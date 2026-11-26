@@ -1,7 +1,7 @@
 package run.jianyun.coplay
 
 import run.jianyun.coplay.BootCarPlayLaunch.Decision
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

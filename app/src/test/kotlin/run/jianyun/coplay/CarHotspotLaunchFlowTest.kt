@@ -7,7 +7,7 @@ import android.os.ResultReceiver
 import run.jianyun.coplay.network.ManualHotspotControl
 import run.jianyun.coplay.network.CarHotspotSettings
 import run.jianyun.coplay.network.CarHotspotTethering
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.*

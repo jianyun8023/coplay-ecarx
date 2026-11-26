@@ -257,17 +257,6 @@
     <issue
         id="ApplySharedPref"
         message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
-        errorLine1="                editor.putBoolean(MIGRATED, true).commit()"
-        errorLine2="                                                  ~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/storage/LegacyPreferences.kt"
-            line="115"
-            column="51"/>
-    </issue>
-
-    <issue
-        id="ApplySharedPref"
-        message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
         errorLine1="        else prefs.edit().remove(&quot;confirmed&quot;).commit()"
         errorLine2="                                              ~~~~~~~~">
         <location

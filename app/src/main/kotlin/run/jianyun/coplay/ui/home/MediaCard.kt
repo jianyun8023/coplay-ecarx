@@ -25,7 +25,7 @@ import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.R
 import run.jianyun.coplay.ui.components.AlbumArtworkView
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 import java.util.Locale
 
 private const val IDLE_TIME = "--:--"

@@ -11,7 +11,7 @@ android-sdk = "17.0"
 cmake = "4.4.0"
 ast-grep = "0.51.2"
 actionlint = "1.7.7"
-"github:detekt/detekt" = { version = "1.23.8", asset_pattern = "detekt-cli-*.zip", strip_components = 1, bin_path = "bin" }
+"github:detekt/detekt" = { version = "2.0.0-alpha.6", asset_pattern = "detekt-cli-*.zip", strip_components = 1, bin_path = "bin" }
 
 [env]
 COPLAY_NDK_VERSION = "28.2.13676358"
@@ -65,13 +65,13 @@ run = "./gradlew :app:assembleDebug"
 [tasks."build:release"]
 description = "Lint and build the ARM64 release APK (uses local signing inputs)"
 depends = ["native"]
-run = "./gradlew :app:lintRelease :app:assembleRelease"
+run = "./gradlew hermesProductionDependencies :app:lintRelease :app:assembleRelease"
 
 [tasks."build:source"]
 description = "Test, lint and build the source debug APK"
 depends = ["native", "check:public"]
 env = { COPLAY_AUTH_ASSETS_DIR = "" }
-run = "./gradlew :shared:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
+run = "./gradlew hermesProductionDependencies :shared:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
 
 [tasks."build:check"]
 description = "Run Android lint, debug packaging and release R8 checks"
@@ -175,15 +175,15 @@ description = "Check commercial scope paths and SPDX headers for drift"
 run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- licenses"
 
 [tasks."check:ci"]
-description = "Validate GitHub Actions and run Hermes rule fixtures"
-run = ["actionlint", "mise run test:tooling"]
+description = "Validate GitHub Actions, Hermes rule fixtures and pairing vectors"
+run = ["actionlint", "mise run test:tooling", "mise run test:pair-vectors"]
 
 [tasks."check:apk"]
 description = "Verify APK ABI and public package contents"
 run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- apk"
 
 [tasks."check:android-deps"]
-description = "Check Android production project layers and test-only dependencies"
+description = "Check Android production project layers, test-only dependencies and app runtime notices"
 depends = ["sdk"]
 run = "./gradlew hermesProductionDependencies"
 

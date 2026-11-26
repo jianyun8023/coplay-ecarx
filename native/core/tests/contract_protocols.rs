@@ -737,22 +737,17 @@ mod protocols {
             assert!(matches!(setup::envelope(true), setup::Envelope::Streams));
             assert!(matches!(setup::envelope(false), setup::Envelope::Peer));
             assert!(
-                setup::microphone_plan("default", 100, true, 0, 0, Some(123), Some(false))
-                    .is_none()
+                setup::microphone_route("default", 100, true, Some(123), Some(false)).is_none()
             );
-            let plan = setup::microphone_plan(
-                "telephony",
-                100,
-                true,
-                0x10000000,
-                960,
-                Some(123),
-                Some(false),
-            )
-            .unwrap();
-            assert_eq!(plan.port, 123);
-            assert!(plan.wait_downlink);
-            assert!(plan.bitrate.is_some());
+            let route =
+                setup::microphone_route("telephony", 100, true, Some(123), Some(false)).unwrap();
+            assert_eq!(route.port, 123);
+            assert!(route.wait_downlink);
+            let capture =
+                carplay_core::media::audio::packetizer::microphone_capture(0x10000000, 960);
+            assert_eq!(capture.frame_millis, 20);
+            assert!(capture.bitrate.is_some());
+            assert_eq!(capture.opus_clock_rate, 16_000);
             assert_eq!(
                 setup::long_connection(-1),
                 setup::ConnectionSlot::UnsignedDecimal(u64::MAX)
@@ -769,10 +764,11 @@ mod protocols {
                 setup::data_stream_key(&[1; 32], "2", setup::INPUT_KEY_LABEL),
                 setup::data_stream_key(&[1; 32], "2", setup::OUTPUT_KEY_LABEL)
             );
-            let Value::Dict(fields) = setup::buffered_reply(1000) else {
+            let Value::Dict(fields) = setup::buffered_reply(1000, 8 * 1024 * 1024) else {
                 panic!("reply dict")
             };
             assert_eq!(fields[1].1, Value::Int32(1000));
+            assert_eq!(fields[2].1, Value::Int32(8 * 1024 * 1024));
             assert!(setup::buffered_optional_int_valid(false, None, 4));
             assert!(!setup::buffered_optional_int_valid(true, None, 4));
         }

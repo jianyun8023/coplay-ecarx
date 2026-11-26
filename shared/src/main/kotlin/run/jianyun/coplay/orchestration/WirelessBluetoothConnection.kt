@@ -1,5 +1,7 @@
 package run.jianyun.coplay.orchestration
 
+import run.jianyun.coplay.transport.ConnectionFailureCause
+import run.jianyun.coplay.transport.ConnectionFailureException
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothA2dp

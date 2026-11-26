@@ -4,7 +4,7 @@ import run.jianyun.coplay.orchestration.CarPlayStatus
 import run.jianyun.coplay.orchestration.ConnectionRecovery
 
 import android.net.wifi.p2p.WifiP2pManager
-import run.jianyun.coplay.orchestration.ConnectionFailureCause
+import run.jianyun.coplay.transport.ConnectionFailureCause
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.IOException

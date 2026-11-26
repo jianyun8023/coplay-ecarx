@@ -31,11 +31,11 @@ import androidx.core.view.isVisible
 import run.jianyun.coplay.ui.components.ActionButton
 import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 import run.jianyun.coplay.ui.components.applyCockpitAction
 import run.jianyun.coplay.ui.home.HomeKit
 import run.jianyun.coplay.ui.home.resolvePaletteFromContext
-import run.jianyun.coplay.ui.home.wrapHomeMaterialContext
+import run.jianyun.coplay.ui.theme.wrapHomeMaterialContext
 import run.jianyun.coplay.ui.tokens.CoPlayTokens as Tokens
 
 internal interface AppAppearanceOwner { val currentAppNight: Boolean }

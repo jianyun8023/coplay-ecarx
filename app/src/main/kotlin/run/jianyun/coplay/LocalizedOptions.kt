@@ -2,7 +2,7 @@ package run.jianyun.coplay
 
 import android.content.Context
 import run.jianyun.coplay.airplay.CarPlaySize
-import run.jianyun.coplay.orchestration.ManualHotspotValidation
+import run.jianyun.coplay.network.ManualHotspotValidation
 import run.jianyun.coplay.transport.EvChargingConnectors
 
 internal fun CarPlaySize.localizedLabel(context: Context): String = context.getString(when (this) {

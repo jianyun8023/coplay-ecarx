@@ -1,4 +1,4 @@
-package run.jianyun.coplay.orchestration
+package run.jianyun.coplay.network
 
 object ManualHotspotValidation {
     fun securityFor(passphrase: String): ManualHotspotSecurity =

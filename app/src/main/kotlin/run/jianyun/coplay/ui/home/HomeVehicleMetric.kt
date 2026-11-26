@@ -1,7 +1,7 @@
 package run.jianyun.coplay.ui.home
 
 import android.content.Context
-import run.jianyun.coplay.app.AppServices
+import run.jianyun.coplay.port.SettingsRepository
 import run.jianyun.coplay.R
 
 internal enum class HomeVehicleMetric(
@@ -87,11 +87,11 @@ internal enum class HomeVehicleMetric(
             return result
         }
 
-        fun loadSelected(context: Context): List<HomeVehicleMetric> =
-            decode(AppServices.settings.loadHomeVehicleMetrics(context))
+        fun loadSelected(settings: SettingsRepository, context: Context): List<HomeVehicleMetric> =
+            decode(settings.loadHomeVehicleMetrics(context))
 
-        fun saveSelected(context: Context, metrics: List<HomeVehicleMetric>) {
-            AppServices.settings.saveHomeVehicleMetrics(context, encode(metrics))
+        fun saveSelected(settings: SettingsRepository, context: Context, metrics: List<HomeVehicleMetric>) {
+            settings.saveHomeVehicleMetrics(context, encode(metrics))
         }
     }
 }

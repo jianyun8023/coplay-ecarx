@@ -91,7 +91,7 @@ internal class CarPlaySafeAreaEditor(
             CoPlayButton(context).apply {
                 text = context.getString(R.string.set)
                 style(CoPlayButtonKind.PRIMARY, palette, overlay = true)
-                setOnClickListener { open() }
+                setOnClickListener { openEditor() }
             },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
@@ -248,7 +248,7 @@ internal class CarPlaySafeAreaEditor(
         summaryView?.text = summary()
     }
 
-    private fun open() {
+    private fun openEditor() {
         val size = currentActivitySize()
         if (size == null) {
             appendLog("Safe area editor is unavailable before display layout")

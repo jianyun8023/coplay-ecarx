@@ -17,7 +17,7 @@ import run.jianyun.coplay.network.WirelessStartupException
 import run.jianyun.coplay.network.WirelessStartupFailure
 import run.jianyun.coplay.orchestration.UsbPairingFailure
 import run.jianyun.coplay.orchestration.CarPlayStatus
-import run.jianyun.coplay.orchestration.ConnectionFailureCause
+import run.jianyun.coplay.transport.ConnectionFailureCause
 import run.jianyun.coplay.transport.BluetoothLinkCheck
 import run.jianyun.coplay.transport.TransportFailureKind
 import run.jianyun.coplay.transport.BluetoothRadioCheck

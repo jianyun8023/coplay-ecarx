@@ -11,6 +11,8 @@ import android.os.Looper
 import run.jianyun.coplay.airplay.*
 import run.jianyun.coplay.network.*
 import run.jianyun.coplay.orchestration.*
+import run.jianyun.coplay.transport.ConnectionFailureCause
+import run.jianyun.coplay.transport.ConnectionFailureException
 import run.jianyun.coplay.transport.LockdownPairingException
 import run.jianyun.coplay.transport.Iap2IdentificationConfig
 import org.junit.Assert.*

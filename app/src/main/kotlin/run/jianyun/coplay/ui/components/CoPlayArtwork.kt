@@ -23,6 +23,7 @@ import run.jianyun.coplay.EcarxVehicleModel
 import run.jianyun.coplay.R
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import kotlin.math.roundToInt
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 
 internal object CoPlayArtwork {
     fun headerPanorama(context: Context, palette: CoPlayPalette): Drawable =

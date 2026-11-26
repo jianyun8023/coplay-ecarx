@@ -14,7 +14,7 @@ import run.jianyun.coplay.media.MediaAudioBuffer
 import run.jianyun.coplay.settings.SettingsWidgets
 import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
-import run.jianyun.coplay.ui.components.CoPlayUiTokens as Ui
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens as Ui
 import run.jianyun.coplay.ui.components.applyAutomotiveText
 import run.jianyun.coplay.ui.home.HomeKit
 

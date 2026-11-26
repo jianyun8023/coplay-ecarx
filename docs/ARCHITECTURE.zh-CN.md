@@ -58,15 +58,15 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 | `:shared` | `shared/` | Android 平台适配、连接与媒体 I/O、JNI 绑定；打包来自 `native/` 的已验证原生库。 |
 | `:maphost` | `samples/maphost/` | 仪表地图宿主示例。 |
 
-应用内部由 `app/AppServices` 选择 `adapter` 的实现。适配器依赖 `port` 契约及 `:shared` 提供的 Android 能力。宿主把装配后的接口交给首页，页面组合公共 UI 并传入所需的值和回调。Gradle 门禁检查解析后的编译及运行时依赖图。 [Hermes 架构入口](../tools/hermes/README.md)
+应用内部由 `app/AppServices` 选择 `adapter` 的实现。适配器依赖 `port` 契约及 `:shared` 提供的 Android 能力。首页和设置宿主向页面提供所需的值、回调和端口。Gradle 门禁检查解析后的编译及运行时依赖图。 [Hermes 架构入口](../tools/hermes/README.md)
 
 `shared` 的包分层：
 
 | 包 | 内容 |
 | --- | --- |
 | `orchestration` | `CarPlayController`／`WirelessRun`：执行 Rust 会话／恢复／watchdog owner 返回的动作，持有 SDK 资源、回调及线程交接；保留状态发布契约。 |
-| `bluetooth`、`transport`、`iap2`、`mfi` | 蓝牙 RFCOMM、iAP2 链路与消息、USB（usbmux / NCM）、MFi 认证。 |
-| `network` | 车机热点、本地热点、Wi-Fi Direct、现有 Wi-Fi、Bonjour、有线用的 `CarPlayVpnService` 与 IPv6 NCM 桥。 |
+| `bluetooth`、`transport`、`iap2`、`mfi` | 蓝牙 RFCOMM、iAP2 链路与消息、USB（usbmux / NCM）、MFi 认证和连接失败契约。 |
+| `network` | 热点配置及校验、车机热点、本地热点、Wi-Fi Direct、现有 Wi-Fi、Bonjour、有线用的 `CarPlayVpnService` 与 IPv6 NCM 桥。 |
 | `airplay` | AirPlay 控制会话（RTSP、配对、加密控制通道、bplist）与各媒体流的接收端（`ScreenStream`、`AudioStream`、`BufferedAudioStream`）。 |
 | `media` | 渲染与采集：`AndroidMediaSink`、`VideoDecoder`、`AudioRenderer`、`MicrophoneUplink`、音频焦点与路由。 |
 | `hud`、`location`、`glance` | 仪表 / HUD 导航输出、车辆信号、定位上送。 |

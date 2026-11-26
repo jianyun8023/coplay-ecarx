@@ -5,9 +5,11 @@ import android.app.AlertDialog
 import android.content.Context
 import android.view.Window
 import run.jianyun.coplay.CoPlayPalette
+import run.jianyun.coplay.port.SettingsRepository
 
 internal class HomeVehicleController(
     private val context: Context,
+    private val settings: () -> SettingsRepository,
     private val palette: () -> CoPlayPalette,
     private val night: () -> Boolean,
     private val dialogContext: () -> Context,
@@ -53,7 +55,8 @@ internal class HomeVehicleController(
         val target = card ?: return
         if (!canRender() || snapshot == lastBound) return
         lastBound = snapshot
-        target.bind(HomeVehicleMetric.loadSelected(context), snapshot, night())
+        val repository = settings()
+        target.bind(repository, HomeVehicleMetric.loadSelected(repository, context), snapshot, night())
     }
 
     fun openPicker(applySystemBars: (Window) -> Unit) {
@@ -62,10 +65,10 @@ internal class HomeVehicleController(
             context = dialogContext(),
             dialogBuilder = dialogBuilder(),
             palette = palette(),
-            currentSelection = HomeVehicleMetric.loadSelected(context),
+            currentSelection = HomeVehicleMetric.loadSelected(settings(), context),
             applySystemBars = applySystemBars,
         ) { chosen ->
-            HomeVehicleMetric.saveSelected(context, chosen)
+            HomeVehicleMetric.saveSelected(settings(), context, chosen)
             lastBound = null
             refresh()
         }

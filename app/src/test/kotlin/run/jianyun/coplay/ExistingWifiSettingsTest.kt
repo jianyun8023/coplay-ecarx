@@ -10,7 +10,7 @@ import android.view.ViewGroup
 import run.jianyun.coplay.network.CarHotspotSettings
 import run.jianyun.coplay.orchestration.CarPlayRuntimeConfig
 import run.jianyun.coplay.orchestration.CarPlayTransport
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test

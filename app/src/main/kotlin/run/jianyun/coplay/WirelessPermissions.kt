@@ -3,7 +3,7 @@ package run.jianyun.coplay
 import android.Manifest
 import android.os.Build
 import androidx.annotation.StringRes
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 
 internal object WirelessPermissions {
     fun required(hotspotMode: WirelessHotspotMode, sdkInt: Int): List<String> = when {

@@ -291,6 +291,10 @@ fn matches_layer(from: &str, to: &str, module: &str) -> impl Iterator<Item = &'s
             "dp-app-home-composition",
         ),
         (
+            app && under(from, "ui.settings") && under(to, "app.AppServices"),
+            "dp-app-settings-composition",
+        ),
+        (
             module == "shared" && under(from, "network") && under(to, "orchestration"),
             "dp-shared-network-orchestration",
         ),
@@ -393,7 +397,10 @@ fn scan_variant(files: &[KotlinFile], variant: &str, findings: &mut Findings) {
         for file in visible_sources.filter(|file| file.module == module) {
             let mut check = |target: &str, line| {
                 for rule in matches_layer(&file.package, target, module) {
-                    let target = if rule == "dp-app-home-composition" {
+                    let target = if matches!(
+                        rule,
+                        "dp-app-home-composition" | "dp-app-settings-composition"
+                    ) {
                         "run.jianyun.coplay.app.AppServices"
                     } else {
                         target
@@ -734,6 +741,20 @@ mod tests {
                 "ui.home",
                 "import run.jianyun.coplay.app.*\nval prefs = AppServices.settings",
                 "dp-app-home-composition",
+            ),
+            (
+                "app",
+                "ui/settings/Panel.kt",
+                "ui.settings",
+                "import run.jianyun.coplay.app.*\nval settings = AppServices.settings",
+                "dp-app-settings-composition",
+            ),
+            (
+                "app",
+                "ui/settings/Setting.kt",
+                "ui.settings",
+                "import run.jianyun.coplay.port.SettingsRepository",
+                "",
             ),
             (
                 "shared",

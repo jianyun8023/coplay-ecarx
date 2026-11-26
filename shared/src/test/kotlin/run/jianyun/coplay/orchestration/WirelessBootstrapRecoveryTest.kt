@@ -1,5 +1,7 @@
 package run.jianyun.coplay.orchestration
 
+import run.jianyun.coplay.transport.ConnectionFailureCause
+import run.jianyun.coplay.transport.ConnectionFailureException
 import run.jianyun.coplay.mfi.Iap2MfiAuthenticationException
 import run.jianyun.coplay.mfi.MfiAuthenticationFailedException
 import run.jianyun.coplay.network.WirelessStartupException

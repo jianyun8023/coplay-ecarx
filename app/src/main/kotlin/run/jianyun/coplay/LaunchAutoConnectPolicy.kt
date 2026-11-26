@@ -1,6 +1,6 @@
 package run.jianyun.coplay
 
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 
 internal object LaunchAutoConnectPolicy {
     const val LEGACY_DELAY_MILLIS = 5_000L

@@ -9,7 +9,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import run.jianyun.coplay.network.WifiP2pChannels
 import run.jianyun.coplay.orchestration.CarPlayRuntimeConfig
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test

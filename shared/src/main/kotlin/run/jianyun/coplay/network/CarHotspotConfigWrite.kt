@@ -4,8 +4,6 @@ import android.content.Context
 import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
-import run.jianyun.coplay.orchestration.ManualHotspotBand
-import run.jianyun.coplay.orchestration.ManualHotspotSecurity
 
 data class HotspotCredentials(
     val ssid: String,

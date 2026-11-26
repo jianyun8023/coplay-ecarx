@@ -1,11 +1,16 @@
+use super::route::{negotiated_format, AudioEncoding};
 use crate::media::audio::queue::AudioPacket;
 use crate::media::packet::PacketHandle;
 use std::collections::VecDeque;
 pub mod engine;
 
-pub(crate) const BUFFER_BYTES: usize = 8 * 1024 * 1024;
+pub const BUFFER_BYTES: usize = 8 * 1024 * 1024;
 pub(crate) const SAMPLES_PER_FRAME: i64 = 1024;
 pub(crate) const START_LATENCY_MS: i64 = 400;
+
+pub fn supports_format(bits: i64) -> bool {
+    negotiated_format(bits as u64).encoding == AudioEncoding::Aac
+}
 
 pub struct BufferedAudio {
     sample_rate: i64,
@@ -252,6 +257,13 @@ impl BufferedAudio {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn buffered_audio_accepts_only_aac() {
+        assert!(supports_format(0x80_0000));
+        assert!(!supports_format(0));
+        assert!(!supports_format(0x7080_0000));
+    }
     use crate::media::packet::Pool;
     use std::sync::Arc;
 

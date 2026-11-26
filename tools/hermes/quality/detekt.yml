@@ -10,9 +10,6 @@
 # Style/formatting is tracked separately via .editorconfig. Enforcing detekt-formatting
 # (ktlint rules) or the style group would first need a whole-tree normalization PR, the same
 # way `cargo fmt` does for the Rust core, so it is deliberately not gated here yet.
-build:
-  maxIssues: 0
-
 style:
   active: false
 

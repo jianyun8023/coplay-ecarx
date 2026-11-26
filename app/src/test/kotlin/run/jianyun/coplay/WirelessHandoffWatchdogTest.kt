@@ -10,6 +10,7 @@ import run.jianyun.coplay.airplay.*
 import run.jianyun.coplay.network.WirelessHotspotInfo
 import run.jianyun.coplay.network.WirelessHotspotManager
 import run.jianyun.coplay.orchestration.*
+import run.jianyun.coplay.network.WirelessHotspotMode
 import run.jianyun.coplay.transport.Iap2IdentificationConfig
 import java.net.Socket
 import java.util.concurrent.CountDownLatch

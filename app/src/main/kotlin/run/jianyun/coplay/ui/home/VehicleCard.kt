@@ -19,9 +19,11 @@ import androidx.core.graphics.ColorUtils
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.R
+import run.jianyun.coplay.port.SettingsRepository
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 import kotlin.math.roundToInt
+import run.jianyun.coplay.ui.theme.wrapHomeMaterialContext
 
 private const val ROW_GAP_DP = 12
 private const val GRID_TOP_GAP_DP = 6
@@ -208,6 +210,7 @@ internal class VehicleCard @JvmOverloads constructor(
     }
 
     fun bind(
+        settings: SettingsRepository,
         selectedMetrics: List<HomeVehicleMetric>,
         snapshot: HomeVehicleTelemetry.Snapshot,
         nightNow: Boolean,
@@ -219,7 +222,7 @@ internal class VehicleCard @JvmOverloads constructor(
         normalized.forEachIndexed { index, metric ->
             val tile = tiles.getOrNull(index) ?: return@forEachIndexed
             boundMetrics[index] = metric
-            val display = HomeVehicleTelemetry.formatTile(context, metric, snapshot, nightNow)
+            val display = HomeVehicleTelemetry.formatTile(settings, context, metric, snapshot, nightNow)
             val tone = display.tone
 
             tile.icon.setImageResource(metricIconRes(metric, nightNow))

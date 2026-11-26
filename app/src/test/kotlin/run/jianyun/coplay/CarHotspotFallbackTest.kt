@@ -18,7 +18,7 @@ import run.jianyun.coplay.orchestration.CarPlayController
 import run.jianyun.coplay.orchestration.CarPlayRuntimeConfig
 import run.jianyun.coplay.orchestration.CarPlayTransport
 import run.jianyun.coplay.orchestration.MfiTarget
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import run.jianyun.coplay.transport.Iap2IdentificationConfig
 import run.jianyun.coplay.transport.Iap2WirelessSecurity
 import java.io.IOException

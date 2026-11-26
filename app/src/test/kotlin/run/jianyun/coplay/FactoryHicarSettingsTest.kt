@@ -15,7 +15,7 @@ import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import run.jianyun.coplay.hud.EcarxHicarControl
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 import java.io.File
 import org.junit.After
 import org.junit.Assert.*

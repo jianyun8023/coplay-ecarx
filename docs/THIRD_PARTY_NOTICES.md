@@ -146,9 +146,9 @@ Their provenance and rights should be evaluated as such, separately from firmwar
 - Kotlin standard library — JetBrains; Apache License 2.0.
 - Material Components, Media3 and WorkManager — Google / Android Open Source Project; Apache License 2.0.
 - Guava (including failureaccess and the empty listenablefuture conflict-avoidance artifact), Error Prone annotations, JetBrains annotations and JSpecify — Apache License 2.0.
-- JmDNS 3.6.3 — JmDNS contributors; Apache License 2.0.
+- JmDNS — JmDNS contributors; Apache License 2.0.
 - SLF4J — QOS.ch; MIT license.
-- ZXing Core 3.5.3 — ZXing authors; Apache License 2.0. See [the upstream project](https://github.com/zxing/zxing).
+- ZXing Core — ZXing authors; Apache License 2.0. See [the upstream project](https://github.com/zxing/zxing).
 
 Bouncy Castle 1.79 (The Legion of the Bouncy Castle Inc.; MIT-style license) is retained only for independent tests, not the production runtime.
 
@@ -156,6 +156,9 @@ Gradle dependency declarations and version catalog accompany the source. License
 
 The resolved Android component versions and verbatim embedded notices are recorded
 in [JVM-runtime-NOTICES.txt](licenses/dependencies/JVM-runtime-NOTICES.txt).
+After changing app runtime dependencies, regenerate the Debug and Release locks with
+`mise run gradle :app:dependencies --write-locks`. Review the resolved POMs and archive notices,
+update the notice, then run `mise run check:android-deps` to verify both classpaths.
 This is a dependency-resolution snapshot, including metadata-only modules, not a
 claim that every component survives R8 into a particular APK. Bouncy Castle,
 Concentus and LIVI test fixtures must be assessed in their actual source sets;

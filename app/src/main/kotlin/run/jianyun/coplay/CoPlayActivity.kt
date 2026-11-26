@@ -65,7 +65,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
     override val currentAppNight get() = appNight
     override var palette = CoPlayPalette.DARK
     internal val homeVehicle = HomeVehicleController(
-        this, { palette }, { appNight }, { appDialogContext() }, { appDialogBuilder() },
+        this, { AppServices.settings }, { palette }, { appNight }, { appDialogContext() }, { appDialogBuilder() },
         canRender = { homeHostStarted && homeState.isVisible },
     )
     internal val updates = CoPlayUpdates(this) { aboutOnly ->

@@ -50,7 +50,7 @@ import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.network.CarHotspotSettings
 import run.jianyun.coplay.orchestration.CarPlayController
 import run.jianyun.coplay.orchestration.CarPlayTransport
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import run.jianyun.coplay.ui.home.MediaCard
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
 import run.jianyun.coplay.ui.home.NavigationCard

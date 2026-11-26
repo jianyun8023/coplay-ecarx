@@ -20,7 +20,7 @@ import run.jianyun.coplay.backup.SettingsBackupServer
 import run.jianyun.coplay.backup.SettingsQrCode
 import run.jianyun.coplay.connection.reportLabel
 import run.jianyun.coplay.orchestration.MfiTarget
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.home.HomeKit
 import run.jianyun.coplay.ui.tokens.CoPlayTokens as Tokens

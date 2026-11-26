@@ -4,7 +4,6 @@ package run.jianyun.coplay.ui.tokens
 import android.content.Context
 import androidx.core.graphics.ColorUtils
 import run.jianyun.coplay.CoPlayPalette
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
 
 internal object CoPlayTokens {
 

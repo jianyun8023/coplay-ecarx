@@ -26,7 +26,7 @@ import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.R
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 import run.jianyun.coplay.ui.components.LaneGuidanceStripView
 import java.util.Date
 

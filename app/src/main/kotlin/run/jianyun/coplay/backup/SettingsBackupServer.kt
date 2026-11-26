@@ -28,14 +28,14 @@ data class SettingsBackupEndpoint(val port: Int, val token: String, val code: St
 class SettingsBackupServer(
     private val page: ByteArray,
     private val export: () -> ByteArray,
-    private val import: (ByteArray) -> SettingsImportOutcome,
+    private val `import`: (ByteArray) -> SettingsImportOutcome,
     private val report: (() -> ByteArray)? = null,
     private val codePage: ByteArray? = null,
 ) {
     private var server: ServerSocket? = null
     private var thread: Thread? = null
     private var connections: ExecutorService? = null
-    private val open: MutableSet<Socket> = Collections.newSetFromMap(ConcurrentHashMap())
+    private val openSockets: MutableSet<Socket> = Collections.newSetFromMap(ConcurrentHashMap())
     private val answering = Any()
     private var token: String = ""
     private var code: String = ""
@@ -87,7 +87,7 @@ class SettingsBackupServer(
         thread = null
         connections?.shutdown()
         connections = null
-        for (socket in open) runCatching { socket.close() }
+        for (socket in openSockets) runCatching { socket.close() }
         if (accepting != null && accepting !== Thread.currentThread()) {
             runCatching { accepting.join(2L * ACCEPT_POLL_MILLIS) }
         }
@@ -117,12 +117,12 @@ class SettingsBackupServer(
     }
 
     private fun handle(socket: Socket) {
-        open.add(socket)
+        openSockets.add(socket)
         if (closed) runCatching { socket.close() }
         try {
             serve(socket)
         } finally {
-            open.remove(socket)
+            openSockets.remove(socket)
         }
     }
 
@@ -199,7 +199,7 @@ class SettingsBackupServer(
                 report(),
             )
             route == "import" && request.method == "POST" -> {
-                val outcome = import(request.body)
+                val outcome = `import`(request.body)
                 onImported?.invoke(outcome)
                 Triple(
                     200,

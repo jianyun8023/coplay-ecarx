@@ -1,5 +1,6 @@
 package run.jianyun.coplay.orchestration
 
+import run.jianyun.coplay.transport.ConnectionFailureCause
 import run.jianyun.coplay.network.WirelessStartupFailure
 import run.jianyun.coplay.transport.TransportFailureKind
 

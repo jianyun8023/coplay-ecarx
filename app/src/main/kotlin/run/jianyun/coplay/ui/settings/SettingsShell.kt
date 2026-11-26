@@ -13,7 +13,7 @@ import run.jianyun.coplay.SettingsLayoutPolicy
 import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 
 @SuppressLint("ViewConstructor")
 internal class SettingsShell(

@@ -1,7 +1,7 @@
 package run.jianyun.coplay.network
 
-import run.jianyun.coplay.orchestration.ConnectionFailureCause
-import run.jianyun.coplay.orchestration.ConnectionFailureException
+import run.jianyun.coplay.transport.ConnectionFailureCause
+import run.jianyun.coplay.transport.ConnectionFailureException
 
 /** A Wi-Fi Direct band choice: the car picks the channel, but only inside [frequenciesMHz]. */
 enum class WifiP2pBand(val label: String, val frequenciesMHz: IntRange) {

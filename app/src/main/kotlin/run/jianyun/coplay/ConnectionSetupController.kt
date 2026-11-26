@@ -10,7 +10,7 @@ import android.text.InputType
 import android.view.View
 import android.view.Gravity
 import run.jianyun.coplay.ui.components.CoPlayArtwork
-import run.jianyun.coplay.ui.components.CoPlayUiTokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 import run.jianyun.coplay.ui.home.HomeKit
 import android.widget.Button
 import android.widget.CheckBox
@@ -30,9 +30,9 @@ import run.jianyun.coplay.network.CarWifiClientGuard
 import run.jianyun.coplay.network.HotspotCredentials
 import run.jianyun.coplay.network.WifiP2pChannels
 import run.jianyun.coplay.orchestration.CarPlayStartupTimeline
-import run.jianyun.coplay.orchestration.ManualHotspotSecurity
-import run.jianyun.coplay.orchestration.ManualHotspotValidation
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.ManualHotspotSecurity
+import run.jianyun.coplay.network.ManualHotspotValidation
+import run.jianyun.coplay.network.WirelessHotspotMode
 import run.jianyun.coplay.setup.SetupGuide
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.AutomotiveText

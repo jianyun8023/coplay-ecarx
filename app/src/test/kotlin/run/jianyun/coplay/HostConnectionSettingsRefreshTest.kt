@@ -3,7 +3,7 @@ package run.jianyun.coplay
 import android.content.Context
 import run.jianyun.coplay.airplay.AirPlayIdentity
 import run.jianyun.coplay.orchestration.CarPlayRuntimeConfig
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.WirelessHotspotMode
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test

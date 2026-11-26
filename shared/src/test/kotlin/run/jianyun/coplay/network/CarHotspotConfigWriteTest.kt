@@ -1,8 +1,6 @@
 package run.jianyun.coplay.network
 
 import android.net.wifi.WifiConfiguration
-import run.jianyun.coplay.orchestration.ManualHotspotBand
-import run.jianyun.coplay.orchestration.ManualHotspotSecurity
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith

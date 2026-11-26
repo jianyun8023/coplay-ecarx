@@ -23,7 +23,7 @@ import run.jianyun.coplay.ui.components.ActionButton
 import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.components.applyAutomotiveText
-import run.jianyun.coplay.ui.home.wrapHomeMaterialContext
+import run.jianyun.coplay.ui.theme.wrapHomeMaterialContext
 import run.jianyun.coplay.ui.theme.CoPlayTheme
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import java.io.ByteArrayOutputStream

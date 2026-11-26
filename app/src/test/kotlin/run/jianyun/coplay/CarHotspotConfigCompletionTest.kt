@@ -5,8 +5,8 @@ import android.net.wifi.WifiManager
 import android.os.Looper
 import run.jianyun.coplay.network.CarHotspotSettings
 import run.jianyun.coplay.network.HotspotCredentials
-import run.jianyun.coplay.orchestration.ManualHotspotSecurity
-import run.jianyun.coplay.orchestration.WirelessHotspotMode
+import run.jianyun.coplay.network.ManualHotspotSecurity
+import run.jianyun.coplay.network.WirelessHotspotMode
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger

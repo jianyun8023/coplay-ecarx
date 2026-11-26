@@ -4,6 +4,11 @@ on:
     branches: [coplay, main, dev]
   pull_request:
   workflow_dispatch:
+    inputs:
+      all_abis:
+        description: Verify ARMv7 and x86_64 native libraries alongside ARM64
+        type: boolean
+        default: false
 concurrency:
   group: android-checks-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -112,17 +117,13 @@ jobs:
             build/reports/hermes/architecture.json
           if-no-files-found: ignore
 
-  # Default builds a single ARM64 leg and uploads its library + JNI export list.
-  # ARMv7 and x86_64 are opt-in: run scripts/check_rust_android_native.sh <abi> locally.
   native:
     needs: changes
     if: needs.changes.outputs.core == 'true'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - abi: arm64-v8a
-            target: aarch64-linux-android
+        abi: ${{ fromJSON(inputs.all_abis && '["arm64-v8a","armeabi-v7a","x86_64"]' || '["arm64-v8a"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -134,7 +135,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: native -> target
-          key: ${{ runner.os }}-carplay-media-${{ matrix.target }}
+          key: ${{ runner.os }}-carplay-media-${{ matrix.abi }}
       - name: Build and verify ${{ matrix.abi }} runtime library
         env:
           COPLAY_JNI_LIBS_DIR: ${{ runner.temp }}/rust-android-libs
@@ -245,9 +246,8 @@ jobs:
           install_args: java rust android-sdk
       - uses: actions/download-artifact@v4
         with:
-          pattern: rust-lib-*
+          name: rust-lib-arm64-v8a
           path: ${{ runner.temp }}/rust-android-libs
-          merge-multiple: true
       - name: Verify the ARM64 JNI contract artifact
         run: |
           set -euo pipefail
