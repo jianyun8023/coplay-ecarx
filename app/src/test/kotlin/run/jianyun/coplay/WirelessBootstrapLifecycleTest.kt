@@ -35,7 +35,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.*
-import org.robolectric.Robolectric
+import run.jianyun.coplay.testcore.buildBoundVpnService
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -420,7 +420,7 @@ class WirelessBootstrapLifecycleTest {
     }
 
     @Test fun retainedWirelessAttachmentRequiresExactOwnerAndAnOpenListenerSocket() {
-        val serviceController = Robolectric.buildService(CarPlayVpnService::class.java).create()
+        val serviceController = buildBoundVpnService()
         val service = serviceController.get()
         val owner = AirPlayListenerIdentity(generation)
         val anotherOwnerInSameGeneration = AirPlayListenerIdentity(generation)

@@ -52,4 +52,4 @@ harness 的修改授权遵循 [AGENTS.md](../../AGENTS.md#检查)。核查报告
 
 Kotlin 分层规则覆盖三个模块的 `main`、`debug`、`release` 下的 `kotlin` 和 `java` 目录中的 Kotlin 文件。AST 归一化反引号和注释、覆盖构造器引用，按变体追踪源码中的显式引用、导入及顶层 `typealias` 链。Rust AST 覆盖分组导入、相对路径和能按表达式解析的宏参数。反射、任意宏展开及跨函数行为由相应的编译器或契约测试验证。新增规则应同时添加违规样例与合法近似写法。 [规则与测试](../../tools/hermes/architecture/)
 
-分层基线只允许 `CarPlayVpnService` 到 `VpnAttachmentCore` 的依赖。VPN 服务通过该桥调用 Rust 的代际管理，现有 JNI 导出绑定到 `orchestration.NativeCarPlayController`。门禁按规则 ID、源文件路径和目标类型精确匹配，重复条目及同规则下的其他依赖均会失败。移除这条依赖时一并删除基线记录和门禁中的匹配项。 [分层基线](../../tools/hermes/architecture/layer-baseline.tsv)
+`CarPlayController` 在服务连接成功时为 `CarPlayVpnService` 绑定网络层的 `VpnAttachmentState` 契约。同一服务实例首次执行 attach 时创建代际状态，重绑沿用该实例的状态。Rust 代际管理继续通过 `orchestration.NativeCarPlayController` 的 JNI 导出访问。

@@ -17,7 +17,7 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
+import run.jianyun.coplay.testcore.buildBoundVpnService
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
@@ -143,7 +143,7 @@ class WiredRunExecutorTest {
     }
 
     private fun withRun(check: (WiredRunExecutor, Published, ScheduledThreadPoolExecutor, () -> Unit) -> Unit) {
-        val serviceHost = Robolectric.buildService(CarPlayVpnService::class.java).create()
+        val serviceHost = buildBoundVpnService()
         val service = serviceHost.get()
         val lifecycle = ControllerLifecycleCore(false, false)
         assertTrue(lifecycle.beginIphone())

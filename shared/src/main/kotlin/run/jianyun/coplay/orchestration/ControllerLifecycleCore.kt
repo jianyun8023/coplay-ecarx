@@ -1,6 +1,7 @@
 package run.jianyun.coplay.orchestration
 
 import run.jianyun.coplay.airplay.NativeMedia
+import run.jianyun.coplay.network.VpnAttachmentState
 
 internal class ControllerLifecycleContractException(message: String) :
     IllegalStateException("Controller lifecycle JNI contract violation: $message")
@@ -136,15 +137,15 @@ internal class ControllerLifecycleCore(wireless: Boolean, location: Boolean) {
     }
 }
 
-internal class VpnAttachmentCore {
+internal class VpnAttachmentCore : VpnAttachmentState {
     private val state = run { ControllerLifecycleCore.requireNative(); NativeCarPlayController.vpnCreate() }
-    @get:Synchronized val active: Boolean get() = NativeCarPlayController.vpnQuery(state, 0) != 0
-    @get:Synchronized val generation: Int get() = NativeCarPlayController.vpnQuery(state, 1)
-    @Synchronized fun prepareAttach(current: Boolean): Int = NativeCarPlayController.vpnEvent(state, 0, 0, current)
-    @Synchronized fun beginAttach(): Int = NativeCarPlayController.vpnEvent(state, 1, 0, true)
-    @Synchronized fun release(): Int = NativeCarPlayController.vpnEvent(state, 2, 0, true)
-    @Synchronized fun current(generation: Int, ownerCurrent: Boolean = true): Boolean = NativeCarPlayController.vpnEvent(state, 3, generation, ownerCurrent) != 0
-    @Synchronized fun matches(generation: Int): Boolean = NativeCarPlayController.vpnEvent(state, 4, generation, true) != 0
+    @get:Synchronized override val active: Boolean get() = NativeCarPlayController.vpnQuery(state, 0) != 0
+    @get:Synchronized override val generation: Int get() = NativeCarPlayController.vpnQuery(state, 1)
+    @Synchronized override fun prepareAttach(current: Boolean): Int = NativeCarPlayController.vpnEvent(state, 0, 0, current)
+    @Synchronized override fun beginAttach(): Int = NativeCarPlayController.vpnEvent(state, 1, 0, true)
+    @Synchronized override fun release(): Int = NativeCarPlayController.vpnEvent(state, 2, 0, true)
+    @Synchronized override fun current(generation: Int, ownerCurrent: Boolean): Boolean = NativeCarPlayController.vpnEvent(state, 3, generation, ownerCurrent) != 0
+    @Synchronized override fun matches(generation: Int): Boolean = NativeCarPlayController.vpnEvent(state, 4, generation, true) != 0
 }
 
 internal object NativeCarPlayController {

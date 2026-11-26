@@ -21,7 +21,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.*
-import org.robolectric.Robolectric
+import run.jianyun.coplay.testcore.buildBoundVpnService
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 import org.robolectric.RobolectricTestRunner
@@ -116,7 +116,7 @@ class CarPlayBonjourDualStackTest {
     }
 
     @Test fun dualLanThenSingleP2pThenDualLanServesAirPlayInfo() {
-        val controller = Robolectric.buildService(CarPlayVpnService::class.java).create()
+        val controller = buildBoundVpnService()
         val events = java.util.concurrent.CopyOnWriteArrayList<String>()
         var activeSessions = 0
         try {
@@ -185,7 +185,7 @@ class CarPlayBonjourDualStackTest {
     }
 
     @Test fun serviceDetachesBothSamePortListenersOnAndroid10() {
-        val controller = Robolectric.buildService(CarPlayVpnService::class.java).create()
+        val controller = buildBoundVpnService()
         try {
             val service = controller.get()
             assertEquals(CarPlayVpnService.AttachResult.Started, service.attachWireless(

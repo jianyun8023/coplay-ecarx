@@ -4,7 +4,7 @@ import run.jianyun.coplay.airplay.*
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
+import run.jianyun.coplay.testcore.buildBoundVpnService
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.net.InetAddress
@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 @Config(sdk = [29], manifest = Config.NONE)
 class AirPlayTcpAcceptTest {
     @Test fun bothAddressFamiliesReportOwnerAndOldCleanupPreservesNewListener() {
-        val service = Robolectric.buildService(CarPlayVpnService::class.java).create().get()
+        val service = buildBoundVpnService().get()
         val received = LinkedBlockingQueue<AirPlayTcpAccepted>()
         val address = InetAddress.getByName("127.0.0.1")
         val addresses = listOf(address, InetAddress.getByName("::1"))

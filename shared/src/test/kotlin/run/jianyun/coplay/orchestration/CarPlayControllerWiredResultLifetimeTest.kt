@@ -10,7 +10,7 @@ import run.jianyun.coplay.transport.BlockingDuplexByteStream
 import run.jianyun.coplay.iap2.session.Iap2Session
 import run.jianyun.coplay.network.CarPlayVpnService
 import java.net.InetAddress
-import org.robolectric.Robolectric
+import run.jianyun.coplay.testcore.buildBoundVpnService
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.IdentityHashMap
@@ -116,7 +116,7 @@ class CarPlayControllerWiredResultLifetimeTest {
         val release = CountDownLatch(1)
         WiredLifetimeUsb.onPairing = { reached.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
         withController { controller ->
-            val serviceHost = Robolectric.buildService(CarPlayVpnService::class.java).create()
+            val serviceHost = buildBoundVpnService()
             val service = serviceHost.get()
             var oldMux: Iap2UsbMuxHost? = null
             var oldRelease: WiredRunExecutor.Release? = null

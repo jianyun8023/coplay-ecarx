@@ -20,7 +20,6 @@ import run.jianyun.coplay.airplay.AirPlaySession
 import run.jianyun.coplay.airplay.AirPlaySessionListener
 import run.jianyun.coplay.airplay.PairingStore
 import run.jianyun.coplay.mfi.MfiAuthenticator
-import run.jianyun.coplay.orchestration.VpnAttachmentCore
 import run.jianyun.coplay.transport.NcmUsbBridge
 import java.io.IOException
 import java.net.Inet6Address
@@ -31,9 +30,25 @@ import java.net.Socket
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 
+internal interface VpnAttachmentState {
+    val active: Boolean
+    val generation: Int
+    fun prepareAttach(current: Boolean): Int
+    fun beginAttach(): Int
+    fun release(): Int
+    fun current(generation: Int, ownerCurrent: Boolean = true): Boolean
+    fun matches(generation: Int): Boolean
+}
+
 class CarPlayVpnService : VpnService() {
     inner class LocalBinder : Binder() {
-        val service: CarPlayVpnService get() = this@CarPlayVpnService
+        internal fun bindAttachmentState(createState: () -> VpnAttachmentState): CarPlayVpnService {
+            val service = this@CarPlayVpnService
+            synchronized(service) {
+                if (transportState == null) transportState = lazy(createState)
+            }
+            return service
+        }
     }
 
     sealed class AttachResult {
@@ -78,8 +93,8 @@ class CarPlayVpnService : VpnService() {
     )
 
     private val binder = LocalBinder()
-    private val transportState = lazy { VpnAttachmentCore() }
-    private val transport by transportState
+    @Volatile private var transportState: Lazy<VpnAttachmentState>? = null
+    private val transport: VpnAttachmentState get() = checkNotNull(transportState).value
     private val sessionsLock = Any()
     private val sessions = mutableSetOf<AirPlaySession>()
     @Volatile private var attachment: AirPlayAttachment? = null
@@ -253,7 +268,7 @@ class CarPlayVpnService : VpnService() {
 
     fun detach() {
         val resources = synchronized(this) {
-            if (!transportState.isInitialized()) return
+            if (transportState?.isInitialized() != true) return
             takeReleasedAttachment()
         }
         releaseResources(resources)
@@ -283,11 +298,11 @@ class CarPlayVpnService : VpnService() {
         releaseResources(resources)
     }
 
-    fun isAttached(): Boolean = transportState.isInitialized() && transport.active && attachment != null
+    fun isAttached(): Boolean = transportState?.isInitialized() == true && transport.active && attachment != null
 
     @Synchronized
     fun isWirelessAttached(owner: AirPlayListenerIdentity): Boolean =
-        transportState.isInitialized() && transport.active && attachment?.listenerIdentity === owner && serverSocket?.isClosed == false
+        transportState?.isInitialized() == true && transport.active && attachment?.listenerIdentity === owner && serverSocket?.isClosed == false
 
     fun boundPort(): Int? = attachment?.config?.port
 

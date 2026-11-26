@@ -1,4 +1,0 @@
-# Existing VPN attachment bridge. The gate pins this exact edge in mod.rs.
-# Rule<TAB>source file<TAB>normalized dependency.
-
-dp-shared-network-orchestration	shared/src/main/kotlin/run/jianyun/coplay/network/CarPlayVpnService.kt	run.jianyun.coplay.orchestration.VpnAttachmentCore

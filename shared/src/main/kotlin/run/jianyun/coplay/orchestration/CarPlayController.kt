@@ -268,7 +268,7 @@ class CarPlayController(
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-            vpnService = (binder as CarPlayVpnService.LocalBinder).service
+            vpnService = (binder as CarPlayVpnService.LocalBinder).bindAttachmentState(::VpnAttachmentCore)
             vpnLatch.countDown()
         }
 

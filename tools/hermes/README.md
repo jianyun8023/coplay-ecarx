@@ -16,7 +16,7 @@
 
 Hermes 的命令通过一个 Rust 工具分派到各自的职责模块。固定语法保留 ast-grep，依赖关系用 Cargo 或 Gradle 的解析结果，APK 规则直接检查文件。Rust AST 能区分常见的导入和局部变量，名称遮蔽、间接别名、宏展开和跨函数行为需要编译器语义或契约测试。 [架构验收条件](../../docs/architecture/rust-core.md#rust-核心可移植性不变量)
 
-分层检查用 Tree-sitter 解析 Kotlin 的包、导入、限定名和类型别名，用 syn 检查 Rust 协议代码对媒体模块的引用。唯一的 VPN 桥接依赖仍在报告中列出。新增违规、未获准的基线条目和失效的基线条目均会使 CI 失败。 [分层基线](architecture/layer-baseline.tsv) · [规则说明](../../docs/architecture/rules.md#可执行的架构规则)
+分层检查用 Tree-sitter 解析 Kotlin 的包、导入、限定名和类型别名，用 syn 检查 Rust 协议代码对媒体模块的引用。发现分层违规即使 CI 失败。 [规则说明](../../docs/architecture/rules.md#可执行的架构规则)
 
 常规 PR 始终运行工作流、配对向量、公开源码和许可证清单检查。纯文档改动跳过 Android 构建；`app/`、`shared/`、`samples/`、`native/` 中的 Markdown 仍视为模块输入，覆盖打包声明、测试资源和原生回执输入。仓库根目录的许可证、NOTICE 与 `docs/licenses/`、第三方声明变动也会触发构建。PR 使用 merge base，push 使用两端差异；无法读取差异时执行构建。许可证检查列出历史例外供复核，新增范围差异会失败。
 

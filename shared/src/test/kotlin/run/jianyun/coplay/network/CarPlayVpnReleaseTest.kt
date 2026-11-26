@@ -20,6 +20,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import run.jianyun.coplay.testcore.buildBoundVpnService
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
@@ -40,8 +41,29 @@ class CarPlayVpnReleaseTest {
         VpnReleaseBoundary.closeNcm = {}
     }
 
-    @Test fun detachUnpublishesThenClosesAndNotifiesOutsideBothMonitorsWithoutTouchingReplacement() {
+    @Test fun bindingKeepsTheSameLazyAttachmentStateAcrossRebind() {
         val host = Robolectric.buildService(CarPlayVpnService::class.java).create()
+        val service = host.get()
+        val binder = service.onBind(null) as CarPlayVpnService.LocalBinder
+        val owner = AirPlayListenerIdentity(1)
+        var creations = 0
+        try {
+            assertSame(service, binder.bindAttachmentState { creations++; VpnAttachmentCore() })
+            service.detach()
+            assertFalse(service.isAttached())
+            assertEquals(0, creations)
+            assertSame(service, binder.bindAttachmentState { error("rebind replaced the factory") })
+            assertEquals(CarPlayVpnService.AttachResult.Started, attach(service, owner))
+            assertEquals(1, creations)
+            assertSame(service, binder.bindAttachmentState { error("rebind replaced the state") })
+            assertTrue(service.isWirelessAttached(owner))
+        } finally {
+            host.destroy()
+        }
+    }
+
+    @Test fun detachUnpublishesThenClosesAndNotifiesOutsideBothMonitorsWithoutTouchingReplacement() {
+        val host = buildBoundVpnService()
         val service = host.get()
         val oldOwner = AirPlayListenerIdentity(1)
         val newOwner = AirPlayListenerIdentity(2)
@@ -119,7 +141,7 @@ class CarPlayVpnReleaseTest {
     }
 
     @Test fun blockedBindDoesNotHoldServiceMonitorAndItsLateResultCannotReplaceANewerListener() {
-        val host = Robolectric.buildService(CarPlayVpnService::class.java).create()
+        val host = buildBoundVpnService()
         val service = host.get()
         val oldOwner = AirPlayListenerIdentity(1)
         val newOwner = AirPlayListenerIdentity(2)
@@ -156,7 +178,7 @@ class CarPlayVpnReleaseTest {
     }
 
     @Test fun transportFailureStillNotifiesItsOwnerAfterReleaseAndCanAttachFromTheCallback() {
-        val host = Robolectric.buildService(CarPlayVpnService::class.java).create()
+        val host = buildBoundVpnService()
         val service = host.get()
         val completed = java.util.concurrent.CompletableFuture<Unit>()
         val replacementOwner = AirPlayListenerIdentity(2)
