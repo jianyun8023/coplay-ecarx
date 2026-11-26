@@ -1,5 +1,6 @@
 package run.jianyun.coplay.hud
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
@@ -56,6 +57,8 @@ class EcarxVehicleSignalProbe(
         onDoor(door, open)
     }
 
+    // The optional 753 vehicle property source is disabled by the caller if connection fails.
+    @SuppressLint("PrivateApi")
     private fun connect(): Boolean {
         val listenerType = Class.forName(PROPERTY_LISTENER)
         val intType = Int::class.javaPrimitiveType!!

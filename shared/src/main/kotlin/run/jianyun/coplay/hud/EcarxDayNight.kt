@@ -1,5 +1,6 @@
 package run.jianyun.coplay.hud
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -165,6 +166,8 @@ class EcarxVehicleDayNight(
         return "${cause.javaClass.simpleName}: ${cause.message}"
     }
 
+    // The Amap app is the external sender. The legacy overload is used only before API 33.
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     private fun startAmapBroadcast(deliver: (String, Boolean) -> Unit): Boolean = runCatching {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -236,6 +239,8 @@ class EcarxTwilightSensor(
         release = null
     }
 
+    // The 753 firmware supplies the vehicle property API. The caller disables this source if connection fails.
+    @SuppressLint("PrivateApi")
     private fun connect(session: Int, onNight: (Boolean) -> Unit): Boolean {
         val carType = Class.forName(CAR_CLASS)
         val listenerType = Class.forName(PROPERTY_LISTENER)

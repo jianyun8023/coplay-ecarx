@@ -1,5 +1,6 @@
 package run.jianyun.coplay.hud
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
@@ -88,6 +89,8 @@ class EcarxVehicleSpeedSource(
         candidate.handler.post { if (current(candidate)) action() }
     }
 
+    // The 753 property API is gated by capability and the powertrain permission.
+    @SuppressLint("PrivateApi")
     private fun openVehicle(active: Run) {
         val carType = Class.forName(ADAPT_CAR)
         val vehicle = requireNotNull(carType.getMethod("create", Context::class.java).invoke(null, context))
@@ -196,6 +199,8 @@ class EcarxVehicleSpeedSource(
         }
     }
 
+    // Release uses the same firmware listener contract as registration and tolerates an unavailable service.
+    @SuppressLint("PrivateApi")
     private fun release(active: Run) {
         active.propertyListener?.let { listener -> active.properties?.let { properties ->
             runCatching { properties.javaClass.getMethod("unregisterListener", Class.forName(PROPERTY_LISTENER)).invoke(properties, listener) }

@@ -5,14 +5,35 @@ plugins {
 
 apply(from = "gradle/native-core-tests.gradle")
 apply(from = "tools/hermes/architecture/production-dependencies.gradle")
+
+val productionLint: com.android.build.api.dsl.Lint.() -> Unit = {
+    error += setOf(
+        "StringFormatInvalid",
+        "StringFormatMatches",
+        "StringFormatCount",
+        "MissingTranslation",
+        "ExtraTranslation",
+        "VectorRaster",
+        "UnspecifiedRegisterReceiverFlag",
+        "UnusedResources",
+    )
+    disable += "UseKtx"
+}
+
 subprojects {
     plugins.withId("com.android.application") {
         extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
+            lint(productionLint)
             buildTypes.named("release") {
                 optimization {
                     enable = true
                 }
             }
+        }
+    }
+    plugins.withId("com.android.library") {
+        extensions.configure<com.android.build.api.dsl.LibraryExtension> {
+            lint(productionLint)
         }
     }
 }

@@ -26,7 +26,7 @@ Logcat 的 `--serial` 支持 USB/模拟器序列号和 `host:port`；网络端�
 
 `test:pair-vectors` 对独立生成结果与已签入文件进行字节比较，缺失或不同即失败，不改写文件。需要更新向量时显式运行 `generate:pair-vectors [目录]` 并审核差异。`mise run test:tooling` 覆盖所有 Rust 工具模块、命令行退出码、临时 Git 仓库、模拟 APK/ADB/Gradle 与配对向量；设备行为、实际 APK、Gradle 解析依赖和远端 workflow 仍需对应入口验证。
 
-`mise run quality:lint-report` 通过一次 Hermes 调用为 app、shared、maphost 分别生成 `build/reports/hermes/*-android-lint.md`。报告保留 XML 路径、Lint 版本、基线提示和原始 severity，汇总未过滤告警并提示版本差异。缺失输入显示为未验证，不计为零；其它模块仍会生成报告。XML 损坏或读取失败会带输入路径报错。自定义双变体比较仍可使用 `lint-report <debug.xml> <release.xml> <report.md>`，该入口要求两份输入完整。
+`mise run quality:lint-report` 为 app、shared、maphost 分别比较 Debug 和 Release，生成 `build/reports/hermes/*-android-lint.md`。报告保留 XML 路径、Lint 版本、基线提示和原始 severity，汇总未过滤告警并提示版本差异。缺失输入显示为未验证，不计为零；其它模块仍会生成报告。XML 损坏或读取失败会带输入路径报错。自定义双变体比较仍可使用 `lint-report <debug.xml> <release.xml> <report.md>`，该入口要求两份输入完整。 [Android Lint 门禁](../../docs/decisions/native-build.zh-CN.md#android-lint-门禁与基线)
 
 报告不修改基线，也不替代 Lint 门禁。变体覆盖和 CI 产物见 [BUILD](../../docs/BUILD.md#mise-tasks)；核查结论和优先级遵循[问题分级](../../docs/architecture/rules.md#问题分级)。
 

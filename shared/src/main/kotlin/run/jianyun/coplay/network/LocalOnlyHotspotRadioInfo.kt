@@ -1,5 +1,6 @@
 package run.jianyun.coplay.network
 
+import android.annotation.SuppressLint
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
@@ -23,6 +24,8 @@ internal class LocalOnlyHotspotRadioInfo(private val wifi: WifiManager) : Closea
     var unavailableReason: String? = null
         private set
 
+    // This optional radio observer probes the Android 13 hotspot callback and reports an unavailable hook.
+    @SuppressLint("PrivateApi")
     fun start() {
         if (Build.VERSION.SDK_INT < 33) {
             unavailableReason = "live hotspot channel requires Android 13 or later"

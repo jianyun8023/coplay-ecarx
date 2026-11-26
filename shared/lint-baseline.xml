@@ -69,17 +69,6 @@
 
     <issue
         id="MissingPermission"
-        message="Missing permissions required by BluetoothAdapter.getAddress: android.permission.LOCAL_MAC_ADDRESS"
-        errorLine1="                adapter.address"
-        errorLine2="                ~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/orchestration/CarPlayController.kt"
-            line="3669"
-            column="17"/>
-    </issue>
-
-    <issue
-        id="MissingPermission"
         message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
         errorLine1="        wifiManager.startLocalOnlyHotspot(callback, main)"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
@@ -609,105 +598,6 @@
     <issue
         id="PrivateApi"
         message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="        val carType = Class.forName(CAR_CLASS)"
-        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxDayNight.kt"
-            line="297"
-            column="23"/>
-    </issue>
-
-    <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="        val listenerType = Class.forName(PROPERTY_LISTENER)"
-        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxDayNight.kt"
-            line="298"
-            column="28"/>
-    </issue>
-
-    <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="            Class.forName(&quot;android.cevt.dimsupportservice.DimSupportManager&quot;)"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxDimApi.kt"
-            line="152"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="        val listenerType = Class.forName(PROPERTY_LISTENER)"
-        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSignalProbe.kt"
-            line="46"
-            column="28"/>
-    </issue>
-
-    <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="        val created = Class.forName(CAR_CLASS)"
-        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSignalProbe.kt"
-            line="90"
-            column="23"/>
-    </issue>
-
-    <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="        val listenerType = Class.forName(PROPERTY_LISTENER)"
-        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSpeedSource.kt"
-            line="132"
-            column="28"/>
-    </issue>
-
-    <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="        val propertyCar = requireNotNull(Class.forName(CAR).getMethod(&quot;createCar&quot;, Context::class.java,"
-        errorLine2="                                         ~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSpeedSource.kt"
-            line="164"
-            column="42"/>
-    </issue>
-
-    <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="            runCatching { properties.javaClass.getMethod(&quot;unregisterListener&quot;, Class.forName(PROPERTY_LISTENER)).invoke(properties, listener) }"
-        errorLine2="                                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSpeedSource.kt"
-            line="208"
-            column="80"/>
-    </issue>
-
-    <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="            val type = Class.forName(&quot;android.net.wifi.WifiManager\$SoftApCallback&quot;)"
-        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotRadioInfo.kt"
-            line="37"
-            column="24"/>
-    </issue>
-
-    <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
         errorLine1="            invokePlatform(service, Class.forName(&quot;android.net.IConnectivityManager&quot;), context.packageName, enabled, response)"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -835,72 +725,6 @@
             file="src/main/AndroidManifest.xml"
             line="55"
             column="22"/>
-    </issue>
-
-    <issue
-        id="UnspecifiedRegisterReceiverFlag"
-        message="`receiver` is missing `RECEIVER_EXPORTED` or `RECEIVER_NOT_EXPORTED` flag for unprotected broadcasts registered for AUTONAVI_STANDARD_BROADCAST_SEND"
-        errorLine1="        else appContext.registerReceiver(receiver, IntentFilter(AMAP_ACTION))"
-        errorLine2="             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxDayNight.kt"
-            line="230"
-            column="14"/>
-    </issue>
-
-    <issue
-        id="UnspecifiedRegisterReceiverFlag"
-        message="`receiver` is missing `RECEIVER_EXPORTED` or `RECEIVER_NOT_EXPORTED` flag for unprotected broadcasts registered for ecarx.intent.action.ECARX_KEY_RVOICEASSIST_EVENT"
-        errorLine1="        else context.registerReceiver(receiver, filter)"
-        errorLine2="             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxKeyBroadcasts.kt"
-            line="73"
-            column="14"/>
-    </issue>
-
-    <issue
-        id="UnspecifiedRegisterReceiverFlag"
-        message="`receiver` is missing `RECEIVER_EXPORTED` or `RECEIVER_NOT_EXPORTED` flag for unprotected broadcasts registered for ecarx.intent.action.ECARX_KEY_RCALL_EVENT"
-        errorLine1="        else context.registerReceiver(receiver, filter)"
-        errorLine2="             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxKeyBroadcasts.kt"
-            line="91"
-            column="14"/>
-    </issue>
-
-    <issue
-        id="UnspecifiedRegisterReceiverFlag"
-        message="`receiver` is missing `RECEIVER_EXPORTED` or `RECEIVER_NOT_EXPORTED` flag for unprotected broadcasts registered for com.ecarx.input.action.ACTION_INPUT_KEY_SERVICE_READY"
-        errorLine1="                else app.registerReceiver(receiver, IntentFilter(READY))"
-        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/hud/EcarxSwKeyIntercept.kt"
-            line="126"
-            column="22"/>
-    </issue>
-
-    <issue
-        id="UnspecifiedRegisterReceiverFlag"
-        message="`receiver` is missing `RECEIVER_EXPORTED` or `RECEIVER_NOT_EXPORTED` flag for unprotected broadcasts registered for an IntentFilter that cannot be inspected by lint"
-        errorLine1="            appContext.registerReceiver(receiver, filter)"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/transport/IphoneUsbHost.kt"
-            line="388"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnspecifiedRegisterReceiverFlag"
-        message="`receiver` is missing `RECEIVER_EXPORTED` or `RECEIVER_NOT_EXPORTED` flag for unprotected broadcasts registered for an IntentFilter that cannot be inspected by lint"
-        errorLine1="            context.registerReceiver(receiver, filter, senderPermission(context), null)"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/transport/UsbPermissionBroadcast.kt"
-            line="21"
-            column="13"/>
     </issue>
 
     <issue

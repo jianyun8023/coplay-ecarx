@@ -1,5 +1,6 @@
 package run.jianyun.coplay.hud
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,8 @@ object EcarxKeyBroadcasts {
         else -> "unknown($type)"
     }
 
+    // The voice event comes from the ECARX key service. The legacy overload is used only before API 33.
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     fun registerVoice(context: Context, takesPress: (Int) -> Boolean = { it == 0 },
         shouldHandle: () -> Boolean, onPress: (ordered: Boolean) -> Unit): BroadcastReceiver {
         val receiver = object : BroadcastReceiver() {
@@ -52,6 +55,8 @@ object EcarxKeyBroadcasts {
         return receiver
     }
 
+    // The call event comes from the ECARX key service. The legacy overload is used only before API 33.
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     fun registerCall(context: Context, onPress: () -> Unit): BroadcastReceiver {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {

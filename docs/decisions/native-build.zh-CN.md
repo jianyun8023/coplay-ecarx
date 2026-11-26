@@ -233,12 +233,11 @@
 
 ## 八、测试与脚本护栏
 
-### 静态检查只拦新增回归：lint baseline 与 detekt 零基线
+### Android Lint 门禁与基线
 
-- 决策：shared/app 的 lint 保留 baseline 文件，既有 vendor/private/inlined API 告警不阻塞 CI；detekt 只启用 potential-bugs/coroutines/performance（去掉 SpreadOperator），以当前树零告警为门。
-- 原因：平台适配必须触碰 vendor/private/inlined API 和受权限保护的调用，要求清零会迫使遍地 `@Suppress` 或删功能。style/complexity/naming 规则只会制造噪音和无意义改写；只有“当前树零问题”的 bug 级规则，失败才恰好代表新引入的疑似 bug。有意修改后用 `updateLintBaseline` 显式更新。
-- 适用：`shared/build.gradle`、`shared/lint-baseline.xml`、`tools/hermes/quality/run_detekt.sh`、`tools/hermes/quality/detekt.yml`
-- 关联：`docs/BUILD.md`
+- app、shared 和 maphost 的 Debug 与 Release 采用同一组 Lint 错误规则，覆盖格式参数、缺失和多余的翻译、向量栅格化开销、动态广播接收器标志和未使用资源。规则 ID 由根 `build.gradle.kts` 声明。向量限制控制绘制成本，API 版本兼容仍由 `NewApi` 等检查覆盖。
+- `UseKtx` 关闭以保留平台适配代码现有写法。app 和 shared 基线保留仍命中的历史条目。已确认的车机反射及低版本广播适配应就近解释并抑制具体规则，便于核对固件能力和权限边界。
+- `mise run lint:android` 验证三个模块的两个变体。签名发布检查三个模块的 Release。用 [Hermes 基线审计](../../tools/hermes/README.md) 复核两种变体的存量条目。
 
 ### 测试 JVM 默认单 fork + 4g heap，CI 才提高 fork 数
 

@@ -75,7 +75,7 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run check:ci` / `check:licenses` | Validate workflows, governance fixtures and pairing vectors, or compare commercial scope paths and SPDX headers |
 | `mise run check:android-deps` | Verify production classpaths, app runtime dependency locks and the runtime notice |
 | `mise run check:apk <debug\|public> <abi> <apk>` | Verify packaged ABI and ELF, plus credentials and license assets for public APKs |
-| `mise run quality:lint-report` | Summarize app/shared Debug and Release and maphost Debug lint XML, including missing reports |
+| `mise run quality:lint-report` | Summarize Debug and Release lint XML for app, shared and maphost, including missing reports |
 | `mise run check` | Run the full local checks and Android packaging checks |
 | `mise run gradle <tasks/options>` | Prepare the SDK and run the Gradle Wrapper |
 

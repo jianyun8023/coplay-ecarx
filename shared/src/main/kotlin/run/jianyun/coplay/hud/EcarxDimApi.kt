@@ -1,5 +1,6 @@
 package run.jianyun.coplay.hud
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
@@ -136,6 +137,8 @@ internal object EcarxDimApi {
         call(navi.api, "updateTurnByTurnArrow", arrayOf(Int::class.javaPrimitiveType!!), arrow)
     }
 
+    // The DIM manager is provided by 753 firmware. An unavailable manager returns an explicit failure.
+    @SuppressLint("PrivateApi")
     fun refreshNavigation(guidance: Guidance, destination: String): EcarxResult {
         val manager = runCatching {
             Class.forName("android.cevt.dimsupportservice.DimSupportManager")

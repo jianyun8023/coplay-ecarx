@@ -1,5 +1,6 @@
 package run.jianyun.coplay.hud
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -86,6 +87,8 @@ object EcarxSwKeyIntercept {
             }
         }
 
+        // The ECARX input service sends READY from another package. The legacy overload is used only before API 33.
+        @SuppressLint("UnspecifiedRegisterReceiverFlag")
         internal fun start() {
             synchronized(EcarxSwKeyIntercept) {
                 recentLabel = label

@@ -1,5 +1,6 @@
 package run.jianyun.coplay.orchestration
 
+import android.annotation.SuppressLint
 import run.jianyun.coplay.network.WirelessHotspotMode
 import run.jianyun.coplay.transport.ConnectionFailureCause
 import run.jianyun.coplay.transport.ConnectionFailureException
@@ -3203,6 +3204,8 @@ class CarPlayController(
         }
 
         @Suppress("DEPRECATION")
+        // The platform-signed build can read the local MAC. Permission denial takes the existing fallback.
+        @SuppressLint("MissingPermission")
         private fun accessoryBluetoothMac(adapter: BluetoothAdapter): String {
             val address = try {
                 adapter.address

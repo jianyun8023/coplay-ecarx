@@ -1,5 +1,6 @@
 package run.jianyun.coplay
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ContextWrapper
@@ -272,10 +273,14 @@ class CarPlayControllerUsbServiceTest {
         override fun bindService(service: Intent, conn: ServiceConnection, flags: Int): Boolean = false
         override fun getSystemService(name: String): Any? =
             if (name == USB_SERVICE && !hasUsb) null else super.getSystemService(name)
+        // This fixture forwards the legacy Android 9 overload so the test can record it.
+        @SuppressLint("UnspecifiedRegisterReceiverFlag")
         override fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter): Intent? {
             if (receiver != null) receivers[receiver] = filter
             return super.registerReceiver(receiver, filter)
         }
+        // This fixture forwards the permission and legacy overload unchanged.
+        @SuppressLint("UnspecifiedRegisterReceiverFlag")
         override fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter, broadcastPermission: String?, scheduler: android.os.Handler?): Intent? {
             if (receiver != null) receivers[receiver] = filter
             return super.registerReceiver(receiver, filter, broadcastPermission, scheduler)

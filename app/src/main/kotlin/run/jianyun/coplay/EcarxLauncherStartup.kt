@@ -1,5 +1,6 @@
 package run.jianyun.coplay
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -16,6 +17,8 @@ internal object EcarxLauncherStartup {
     private const val ACTION_FIRST_BATCH = "com.ecarx.intent.action.EAS_LAUNCH_BAT_0ST"
     const val WAIT_MILLIS = 5_000L
 
+    // ECARX sends this broadcast from another package. The legacy overload is used only before API 33.
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     fun afterFirstBatch(context: Context, action: (waitedMs: Long, seen: Boolean) -> Unit) {
         val app = context.applicationContext
         val started = SystemClock.elapsedRealtime()

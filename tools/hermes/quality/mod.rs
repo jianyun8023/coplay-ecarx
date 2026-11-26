@@ -89,16 +89,16 @@ pub(super) fn lint_report(debug: &Path, release: &Path, output: &Path) -> Result
 
 pub(super) fn lint_reports(root: &Path) -> Result<()> {
     let mut failures = Vec::new();
-    for (module, directory, release) in [
-        ("app", "app", true),
-        ("shared", "shared", true),
-        ("maphost", "samples/maphost", false),
+    for (module, directory) in [
+        ("app", "app"),
+        ("shared", "shared"),
+        ("maphost", "samples/maphost"),
     ] {
         let directory = root.join(directory).join("build/reports");
-        let mut variants = vec![("Debug", directory.join("lint-results-debug.xml"))];
-        if release {
-            variants.push(("Release", directory.join("lint-results-release.xml")));
-        }
+        let variants = [
+            ("Debug", directory.join("lint-results-debug.xml")),
+            ("Release", directory.join("lint-results-release.xml")),
+        ];
         let output = root.join(format!("build/reports/hermes/{module}-android-lint.md"));
         if let Err(error) = write_report(&variants, &output, true) {
             failures.push(format!("{module}: {error}"));
@@ -334,7 +334,7 @@ mod tests {
     }
 
     #[test]
-    fn repository_reports_distinguish_missing_empty_and_unrequested_variants() {
+    fn repository_reports_distinguish_missing_and_empty_variants() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
         for (path, xml) in [
@@ -368,8 +368,8 @@ mod tests {
         assert!(shared.contains("No unfiltered findings in the available reports."));
         let maphost =
             fs::read_to_string(root.join("build/reports/hermes/maphost-android-lint.md")).unwrap();
-        assert!(maphost.contains("| MissingApplicationIcon | Warning | 1 |"));
-        assert!(!maphost.contains("Release"));
+        assert!(maphost.contains("| MissingApplicationIcon | Warning | 1 | — |"));
+        assert!(maphost.contains("| Release | Missing report | — | — | — |"));
     }
 
     #[test]
