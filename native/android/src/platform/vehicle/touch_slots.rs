@@ -22,7 +22,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeTouchSlots_d
     handle: jlong,
 ) {
     if handle != 0 {
-        drop(Box::from_raw(handle as *mut TouchSlots));
+        drop(unsafe { Box::from_raw(handle as *mut TouchSlots) });
     }
 }
 
@@ -41,22 +41,26 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeTouchSlots_a
     if handle == 0 || ids.is_null() || xs.is_null() || ys.is_null() || down.is_null() {
         return std::ptr::null_mut();
     }
-    let f = &**env;
-    let count = (f.GetArrayLength.unwrap())(env, ids) as usize;
-    if (f.GetArrayLength.unwrap())(env, xs) as usize != count
-        || (f.GetArrayLength.unwrap())(env, ys) as usize != count
-        || (f.GetArrayLength.unwrap())(env, down) as usize != count
-    {
+    let f = unsafe { &**env };
+    let count = unsafe { (f.GetArrayLength.unwrap())(env, ids) } as usize;
+    let size_mismatch = unsafe {
+        (f.GetArrayLength.unwrap())(env, xs) as usize != count
+            || (f.GetArrayLength.unwrap())(env, ys) as usize != count
+            || (f.GetArrayLength.unwrap())(env, down) as usize != count
+    };
+    if size_mismatch {
         return std::ptr::null_mut();
     }
     let mut id_data = vec![0i32; count];
     let mut x_data = vec![0f64; count];
     let mut y_data = vec![0f64; count];
     let mut down_data = vec![0u8; count];
-    (f.GetIntArrayRegion.unwrap())(env, ids, 0, count as jint, id_data.as_mut_ptr());
-    (f.GetDoubleArrayRegion.unwrap())(env, xs, 0, count as jint, x_data.as_mut_ptr());
-    (f.GetDoubleArrayRegion.unwrap())(env, ys, 0, count as jint, y_data.as_mut_ptr());
-    (f.GetBooleanArrayRegion.unwrap())(env, down, 0, count as jint, down_data.as_mut_ptr());
+    unsafe {
+        (f.GetIntArrayRegion.unwrap())(env, ids, 0, count as jint, id_data.as_mut_ptr());
+        (f.GetDoubleArrayRegion.unwrap())(env, xs, 0, count as jint, x_data.as_mut_ptr());
+        (f.GetDoubleArrayRegion.unwrap())(env, ys, 0, count as jint, y_data.as_mut_ptr());
+        (f.GetBooleanArrayRegion.unwrap())(env, down, 0, count as jint, down_data.as_mut_ptr());
+    }
     if Env(env).clear_exception() {
         return std::ptr::null_mut();
     }
@@ -68,11 +72,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeTouchSlots_a
             down: down_data[i] != 0,
         })
         .collect();
-    let report = assign_report(
-        &mut *(handle as *mut TouchSlots),
-        &contacts,
-        width as f64,
-        height as f64,
-    );
+    let slots = unsafe { &mut *(handle as *mut TouchSlots) };
+    let report = assign_report(slots, &contacts, width as f64, height as f64);
     Env(env).byte_array(&report)
 }

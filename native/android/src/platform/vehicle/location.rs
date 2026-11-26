@@ -3,14 +3,17 @@ use jni_sys::{jclass, jdouble, jdoubleArray, jint, jobjectArray, jstring, JNIEnv
 use std::ptr::null_mut;
 
 unsafe fn invalid(env: *mut JNIEnv) {
-    let f = &**env;
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
+    let f = unsafe { &**env };
+    if unsafe { (f.ExceptionCheck.unwrap())(env) } != 0 {
         return;
     }
-    let class = (f.FindClass.unwrap())(env, c"java/lang/IllegalArgumentException".as_ptr());
+    let class =
+        unsafe { (f.FindClass.unwrap())(env, c"java/lang/IllegalArgumentException".as_ptr()) };
     if !class.is_null() {
-        (f.ThrowNew.unwrap())(env, class, c"Invalid formatted NMEA fields".as_ptr());
-        (f.DeleteLocalRef.unwrap())(env, class);
+        unsafe {
+            (f.ThrowNew.unwrap())(env, class, c"Invalid formatted NMEA fields".as_ptr());
+            (f.DeleteLocalRef.unwrap())(env, class);
+        }
     }
 }
 #[no_mangle]
@@ -45,13 +48,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNmeaLocati
         plan.course.unwrap_or(0.0),
         f64::from(flags),
     ];
-    let f = &**env;
-    let array = (f.NewDoubleArray.unwrap())(env, values.len() as jint);
+    let f = unsafe { &**env };
+    let array = unsafe { (f.NewDoubleArray.unwrap())(env, values.len() as jint) };
     if array.is_null() {
         return null_mut();
     }
-    (f.SetDoubleArrayRegion.unwrap())(env, array, 0, values.len() as jint, values.as_ptr());
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
+    let failed = unsafe {
+        (f.SetDoubleArrayRegion.unwrap())(env, array, 0, values.len() as jint, values.as_ptr());
+        (f.ExceptionCheck.unwrap())(env) != 0
+    };
+    if failed {
         null_mut()
     } else {
         array
@@ -64,27 +70,32 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNmeaLocati
     array: jobjectArray,
     flags: jint,
 ) -> jstring {
-    let f = &**env;
-    if array.is_null() || (f.GetArrayLength.unwrap())(env, array) != 10 || !(0..8).contains(&flags)
+    let f = unsafe { &**env };
+    if array.is_null()
+        || unsafe { (f.GetArrayLength.unwrap())(env, array) } != 10
+        || !(0..8).contains(&flags)
     {
-        invalid(env);
+        unsafe { invalid(env) };
         return null_mut();
     }
     let mut parts = Vec::with_capacity(10);
     for index in 0..10 {
-        let value = (f.GetObjectArrayElement.unwrap())(env, array, index) as jstring;
-        if (f.ExceptionCheck.unwrap())(env) != 0 {
+        let value = unsafe { (f.GetObjectArrayElement.unwrap())(env, array, index) } as jstring;
+        if unsafe { (f.ExceptionCheck.unwrap())(env) } != 0 {
             return null_mut();
         }
         if value.is_null() {
-            invalid(env);
+            unsafe { invalid(env) };
             return null_mut();
         }
-        let length = (f.GetStringLength.unwrap())(env, value);
+        let length = unsafe { (f.GetStringLength.unwrap())(env, value) };
         let mut chars = vec![0u16; length as usize];
-        (f.GetStringRegion.unwrap())(env, value, 0, length, chars.as_mut_ptr());
-        (f.DeleteLocalRef.unwrap())(env, value);
-        if (f.ExceptionCheck.unwrap())(env) != 0 {
+        let failed = unsafe {
+            (f.GetStringRegion.unwrap())(env, value, 0, length, chars.as_mut_ptr());
+            (f.DeleteLocalRef.unwrap())(env, value);
+            (f.ExceptionCheck.unwrap())(env) != 0
+        };
+        if failed {
             return null_mut();
         }
         parts.push(String::from_utf16_lossy(&chars));
@@ -104,5 +115,5 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeNmeaLocati
         east: flags & 2 != 0,
     });
     let chars: Vec<u16> = sentence.encode_utf16().collect();
-    (f.NewString.unwrap())(env, chars.as_ptr(), chars.len() as jint)
+    unsafe { (f.NewString.unwrap())(env, chars.as_ptr(), chars.len() as jint) }
 }

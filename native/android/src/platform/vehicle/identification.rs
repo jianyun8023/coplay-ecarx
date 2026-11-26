@@ -18,16 +18,18 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeVehicleIde
     name_payload: jbyteArray,
     connectors: jintArray,
 ) -> jbyteArray {
-    let Some(name) = read_name(env, name_payload) else {
+    let Some(name) = (unsafe { read_name(env, name_payload) }) else {
         return std::ptr::null_mut();
     };
     if connectors.is_null() {
         return std::ptr::null_mut();
     }
-    let f = &**env;
-    let count = (f.GetArrayLength.unwrap())(env, connectors) as usize;
+    let f = unsafe { &**env };
+    let count = unsafe { (f.GetArrayLength.unwrap())(env, connectors) } as usize;
     let mut values = vec![0i32; count];
-    (f.GetIntArrayRegion.unwrap())(env, connectors, 0, count as jint, values.as_mut_ptr());
+    unsafe {
+        (f.GetIntArrayRegion.unwrap())(env, connectors, 0, count as jint, values.as_mut_ptr())
+    };
     if Env(env).clear_exception() || values.iter().any(|value| !(0..=255).contains(value)) {
         return std::ptr::null_mut();
     }
@@ -40,7 +42,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeVehicleIde
     _class: jclass,
     name_payload: jbyteArray,
 ) -> jbyteArray {
-    let Some(name) = read_name(env, name_payload) else {
+    let Some(name) = (unsafe { read_name(env, name_payload) }) else {
         return std::ptr::null_mut();
     };
     Env(env).byte_array(&group21(&name))
