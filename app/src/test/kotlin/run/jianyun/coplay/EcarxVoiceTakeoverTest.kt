@@ -1,6 +1,5 @@
 package run.jianyun.coplay
 
-import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -43,8 +42,6 @@ internal class EcarxVoiceTakeoverTest {
         override fun onReceive(context: Context, intent: Intent) { factoryPresses++ }
     }
 
-    // This Android 9 fixture installs the simulated factory receiver for the test broadcast.
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     @Before fun setup() {
         MediaSessionSettings.setWheelSiriEnabled(app, true)
         MediaSessionSettings.setMode(app, MediaSessionMode.ECARX)
@@ -52,6 +49,7 @@ internal class EcarxVoiceTakeoverTest {
         `when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())
         `when`(controller.requestSiri()).thenReturn(true)
         CarPlayMediaSession.attach(app, controller)
+        @Suppress("UnspecifiedRegisterReceiverFlag")
         app.registerReceiver(factory, IntentFilter(ACTION).apply {
             priority = 1001
             addCategory(Intent.CATEGORY_DEFAULT)

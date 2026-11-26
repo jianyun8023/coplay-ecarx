@@ -57,9 +57,8 @@ class EcarxVehicleSignalProbe(
         onDoor(door, open)
     }
 
-    // The optional 753 vehicle property source is disabled by the caller if connection fails.
-    @SuppressLint("PrivateApi")
     private fun connect(): Boolean {
+        @SuppressLint("PrivateApi")
         val listenerType = Class.forName(PROPERTY_LISTENER)
         val intType = Int::class.javaPrimitiveType!!
         var car: Any? = null
@@ -111,7 +110,9 @@ class EcarxVehicleSignalProbe(
                 diagnostic("Vehicle signal probe: car service disconnected")
             }
         }
-        val created = Class.forName(CAR_CLASS)
+        @SuppressLint("PrivateApi")
+        val carType = Class.forName(CAR_CLASS)
+        val created = carType
             .getMethod("createCar", Context::class.java, ServiceConnection::class.java, Handler::class.java)
             .invoke(null, appContext, connection, main) ?: return false
         car = created

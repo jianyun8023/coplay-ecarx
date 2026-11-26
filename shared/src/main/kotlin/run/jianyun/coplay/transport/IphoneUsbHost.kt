@@ -1,6 +1,5 @@
 package run.jianyun.coplay.transport
 
-import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -334,8 +333,6 @@ class IphoneUsbHost(
         )
     }
 
-    // The legacy system USB attach action is protected. Permission results use UsbPermissionBroadcast.
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     private fun registerReceiver(filter: IntentFilter, guarded: Boolean = false, onReceive: (Intent) -> Unit): Closeable {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = onReceive(intent)
@@ -345,6 +342,7 @@ class IphoneUsbHost(
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             appContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
             appContext.registerReceiver(receiver, filter)
         }
         val registered = AtomicBoolean(true)

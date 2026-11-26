@@ -236,8 +236,17 @@
 ### Android Lint 门禁与基线
 
 - app、shared 和 maphost 的 Debug 与 Release 采用同一组 Lint 错误规则，覆盖格式参数、缺失和多余的翻译、向量栅格化开销、动态广播接收器标志和未使用资源。规则 ID 由根 `build.gradle.kts` 声明。向量限制控制绘制成本，API 版本兼容仍由 `NewApi` 等检查覆盖。
-- `UseKtx` 关闭以保留平台适配代码现有写法。app 和 shared 基线保留仍命中的历史条目。已确认的车机反射及低版本广播适配应就近解释并抑制具体规则，便于核对固件能力和权限边界。
-- `mise run lint:android` 验证三个模块的两个变体。签名发布检查三个模块的 Release。用 [Hermes 基线审计](../../tools/hermes/README.md) 复核两种变体的存量条目。
+- `UseKtx` 关闭以保留平台适配代码现有写法。app 和 shared 基线保留仍命中的历史条目。确认需要抑制时，只对对应表达式、局部声明或最小封装抑制具体规则，依据记录在决策文档或平台笔记。 [注释策略](../DECISIONS.zh-CN.md#注释策略)
+- `mise run lint:android` 验证三个模块的两个变体。源码 APK 构建检查 app 和 shared 的 Debug，签名发布检查三个模块的 Release。用 [Hermes 基线审计](../../tools/hermes/README.md) 复核两种变体的存量条目。
+
+| 规则 | 适用位置与依据 |
+| --- | --- |
+| `UnspecifiedRegisterReceiverFlag` | `EcarxLauncherStartup`、`EcarxDayNight`、`EcarxKeyBroadcasts` 和 `EcarxSwKeyIntercept` 接收 ECARX 或车机高德应用发出的广播，Android 13 起明确使用 `RECEIVER_EXPORTED`，先前版本调用旧重载。 [753 广播接口](../ECARX_753_PLATFORM_NOTES.zh-CN.md#3-使用的厂商接口与系统面) |
+| `UnspecifiedRegisterReceiverFlag` | `IphoneUsbHost` 的 USB 连接通知来自系统。USB 权限结果由 `UsbPermissionBroadcast` 单独注册，Android 13 起使用 `RECEIVER_NOT_EXPORTED`，旧重载验证发送方的签名权限，结果 Intent 限定到本应用包。 |
+| `UnspecifiedRegisterReceiverFlag` | `CarPlayControllerUsbServiceTest` 在 Android 9 测试环境原样转发旧重载，保留对接收器及签名权限路径的测试。`EcarxVoiceTakeoverTest` 在同一 API 级别注册模拟车机语音键的接收器。 |
+| `PrivateApi` | `EcarxDayNight` 和 `EcarxVehicleSignalProbe` 使用 753 固件提供的车辆属性接口，连接失败时跳过该数据源。`EcarxVehicleSpeedSource` 在能力和 `CAR_POWERTRAIN` 权限满足时读取车机属性，释放时按原接口注销监听并容错。`EcarxDimApi` 的仪表导航管理器也由 753 固件提供，接口缺失时返回明确失败。 [753 固件接口与权限](../ECARX_753_PLATFORM_NOTES.zh-CN.md#3-使用的厂商接口与系统面) |
+| `PrivateApi` | `LocalOnlyHotspotRadioInfo` 在 Android 13 起探测可选热点回调，反射失败会记录信道观测不可用。 |
+| `MissingPermission` | `CarPlayController.accessoryBluetoothMac` 的本机 MAC 读取依赖平台签名权限。拒绝访问或返回占位地址时，按现有顺序从安全设置或 AirPlay 配置选取地址。 [平台权限](../ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md#2-平台签名与-adb-权限不能排成同一条大小关系) |
 
 ### 测试 JVM 默认单 fork + 4g heap，CI 才提高 fork 数
 

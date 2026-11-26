@@ -24,14 +24,13 @@ internal class LocalOnlyHotspotRadioInfo(private val wifi: WifiManager) : Closea
     var unavailableReason: String? = null
         private set
 
-    // This optional radio observer probes the Android 13 hotspot callback and reports an unavailable hook.
-    @SuppressLint("PrivateApi")
     fun start() {
         if (Build.VERSION.SDK_INT < 33) {
             unavailableReason = "live hotspot channel requires Android 13 or later"
             return
         }
         try {
+            @SuppressLint("PrivateApi")
             val type = Class.forName("android.net.wifi.WifiManager\$SoftApCallback")
             val remove = WifiManager::class.java.getMethod("unregisterLocalOnlyHotspotSoftApCallback", type)
             val add = WifiManager::class.java.getMethod("registerLocalOnlyHotspotSoftApCallback", Executor::class.java, type)

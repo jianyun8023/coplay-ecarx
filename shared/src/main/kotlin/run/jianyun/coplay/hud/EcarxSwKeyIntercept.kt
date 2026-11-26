@@ -1,6 +1,5 @@
 package run.jianyun.coplay.hud
 
-import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -87,16 +86,18 @@ object EcarxSwKeyIntercept {
             }
         }
 
-        // The ECARX input service sends READY from another package. The legacy overload is used only before API 33.
-        @SuppressLint("UnspecifiedRegisterReceiverFlag")
         internal fun start() {
             synchronized(EcarxSwKeyIntercept) {
                 recentLabel = label
                 activeLabels[label] = (activeLabels[label] ?: 0) + 1
             }
             receiverRegistered = runCatching {
-                if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(receiver, IntentFilter(READY), Context.RECEIVER_EXPORTED)
-                else app.registerReceiver(receiver, IntentFilter(READY))
+                if (Build.VERSION.SDK_INT >= 33) {
+                    app.registerReceiver(receiver, IntentFilter(READY), Context.RECEIVER_EXPORTED)
+                } else {
+                    @Suppress("UnspecifiedRegisterReceiverFlag")
+                    app.registerReceiver(receiver, IntentFilter(READY))
+                }
             }.onFailure { Log.i(TAG, "READY receiver failed: ${describe(it)}") }.isSuccess
             synchronized(EcarxSwKeyIntercept) { receiverResult = if (receiverRegistered) "registered" else "register-failed" }
             rebind(ready = false)

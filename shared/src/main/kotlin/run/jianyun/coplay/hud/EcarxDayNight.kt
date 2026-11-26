@@ -166,8 +166,6 @@ class EcarxVehicleDayNight(
         return "${cause.javaClass.simpleName}: ${cause.message}"
     }
 
-    // The Amap app is the external sender. The legacy overload is used only before API 33.
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     private fun startAmapBroadcast(deliver: (String, Boolean) -> Unit): Boolean = runCatching {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -179,8 +177,12 @@ class EcarxVehicleDayNight(
                 deliver(SOURCE_AMAP, night)
             }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) appContext.registerReceiver(receiver, IntentFilter(AMAP_ACTION), Context.RECEIVER_EXPORTED)
-        else appContext.registerReceiver(receiver, IntentFilter(AMAP_ACTION))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            appContext.registerReceiver(receiver, IntentFilter(AMAP_ACTION), Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            appContext.registerReceiver(receiver, IntentFilter(AMAP_ACTION))
+        }
         this.receiver = receiver
         log("Vehicle day/night backend=amap waiting for the map app")
         true
@@ -239,10 +241,10 @@ class EcarxTwilightSensor(
         release = null
     }
 
-    // The 753 firmware supplies the vehicle property API. The caller disables this source if connection fails.
-    @SuppressLint("PrivateApi")
     private fun connect(session: Int, onNight: (Boolean) -> Unit): Boolean {
+        @SuppressLint("PrivateApi")
         val carType = Class.forName(CAR_CLASS)
+        @SuppressLint("PrivateApi")
         val listenerType = Class.forName(PROPERTY_LISTENER)
         val intType = Int::class.javaPrimitiveType!!
         var car: Any? = null

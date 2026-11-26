@@ -89,8 +89,6 @@ class EcarxVehicleSpeedSource(
         candidate.handler.post { if (current(candidate)) action() }
     }
 
-    // The 753 property API is gated by capability and the powertrain permission.
-    @SuppressLint("PrivateApi")
     private fun openVehicle(active: Run) {
         val carType = Class.forName(ADAPT_CAR)
         val vehicle = requireNotNull(carType.getMethod("create", Context::class.java).invoke(null, context))
@@ -126,6 +124,7 @@ class EcarxVehicleSpeedSource(
         }
         connectType.getMethod("registerConnectWatcher", watcherType).invoke(vehicle, watcher)
 
+        @SuppressLint("PrivateApi")
         val listenerType = Class.forName(PROPERTY_LISTENER)
         active.propertyListener = EcarxDimApi.proxy(listenerType, "CoPlayWheelGear") { method, args ->
             when (method) {
@@ -158,7 +157,9 @@ class EcarxVehicleSpeedSource(
                 updateGear(active, null)
             }
         }
-        val propertyCar = requireNotNull(Class.forName(CAR).getMethod("createCar", Context::class.java,
+        @SuppressLint("PrivateApi")
+        val propertyCarType = Class.forName(CAR)
+        val propertyCar = requireNotNull(propertyCarType.getMethod("createCar", Context::class.java,
             ServiceConnection::class.java, Handler::class.java).invoke(null, context, connection, active.handler))
         active.propertyCar = propertyCar
         propertyCar.javaClass.getMethod("connect").invoke(propertyCar)
@@ -199,11 +200,13 @@ class EcarxVehicleSpeedSource(
         }
     }
 
-    // Release uses the same firmware listener contract as registration and tolerates an unavailable service.
-    @SuppressLint("PrivateApi")
     private fun release(active: Run) {
         active.propertyListener?.let { listener -> active.properties?.let { properties ->
-            runCatching { properties.javaClass.getMethod("unregisterListener", Class.forName(PROPERTY_LISTENER)).invoke(properties, listener) }
+            runCatching {
+                @SuppressLint("PrivateApi")
+                val listenerType = Class.forName(PROPERTY_LISTENER)
+                properties.javaClass.getMethod("unregisterListener", listenerType).invoke(properties, listener)
+            }
         } }
         active.propertyCar?.let { car -> runCatching { car.javaClass.getMethod("disconnect").invoke(car) } }
         active.sensorListener?.let { listener -> active.sensors?.let { sensors ->

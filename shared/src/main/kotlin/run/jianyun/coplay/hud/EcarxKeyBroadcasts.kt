@@ -1,6 +1,5 @@
 package run.jianyun.coplay.hud
 
-import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -21,8 +20,6 @@ object EcarxKeyBroadcasts {
         else -> "unknown($type)"
     }
 
-    // The voice event comes from the ECARX key service. The legacy overload is used only before API 33.
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     fun registerVoice(context: Context, takesPress: (Int) -> Boolean = { it == 0 },
         shouldHandle: () -> Boolean, onPress: (ordered: Boolean) -> Unit): BroadcastReceiver {
         val receiver = object : BroadcastReceiver() {
@@ -49,14 +46,16 @@ object EcarxKeyBroadcasts {
             priority = Int.MAX_VALUE
             addCategory(Intent.CATEGORY_DEFAULT)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
-        else context.registerReceiver(receiver, filter)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            context.registerReceiver(receiver, filter)
+        }
         Log.i(TAG, "voice broadcast receiver registered priority=MAX")
         return receiver
     }
 
-    // The call event comes from the ECARX key service. The legacy overload is used only before API 33.
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     fun registerCall(context: Context, onPress: () -> Unit): BroadcastReceiver {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
@@ -67,8 +66,12 @@ object EcarxKeyBroadcasts {
             }
         }
         val filter = IntentFilter(ACTION_CALL).apply { priority = IntentFilter.SYSTEM_HIGH_PRIORITY }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
-        else context.registerReceiver(receiver, filter)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            context.registerReceiver(receiver, filter)
+        }
         Log.i(TAG, "call key receiver registered priority=${filter.priority}")
         return receiver
     }

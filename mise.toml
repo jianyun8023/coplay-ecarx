@@ -71,7 +71,7 @@ run = "./gradlew hermesProductionDependencies :app:lintRelease :shared:lintRelea
 description = "Test, lint and build the source debug APK"
 depends = ["native", "check:public"]
 env = { COPLAY_AUTH_ASSETS_DIR = "" }
-run = "./gradlew hermesProductionDependencies :shared:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
+run = "./gradlew hermesProductionDependencies :shared:testDebugUnitTest :app:testDebugUnitTest :shared:lintDebug :app:lintDebug :app:assembleDebug"
 
 [tasks."build:check"]
 description = "Run Android lint, debug packaging and release R8 checks"

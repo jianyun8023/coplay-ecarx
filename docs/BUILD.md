@@ -46,7 +46,7 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run sdk` / `mise run ndk` | Install missing Android packages only |
 | `mise run build` | Verify native inputs and build the ARM64 debug APK |
 | `mise run build:release` | Verify native inputs, lint and assemble the release APK using your signing inputs |
-| `mise run build:source` | Verify native inputs, check tracked source, run JVM tests, lint and build debug |
+| `mise run build:source` | Verify native inputs, check tracked source, run JVM tests and Debug lint for app and shared, then build the Debug APK |
 | `mise run build:check` | Verify native inputs and production dependencies, run lint, build debug APKs and check Release R8 |
 | `mise run native` / `mise run native:prebuilt` | Build and verify Rust ARM64 / verify checked-in C JNI libraries |
 | `mise run native:all` | Install extra Rust targets and verify all three ABIs (opt-in) |

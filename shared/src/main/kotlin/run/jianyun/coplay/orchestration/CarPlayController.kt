@@ -3203,10 +3203,9 @@ class CarPlayController(
             }
         }
 
-        @Suppress("DEPRECATION")
-        // The platform-signed build can read the local MAC. Permission denial takes the existing fallback.
-        @SuppressLint("MissingPermission")
         private fun accessoryBluetoothMac(adapter: BluetoothAdapter): String {
+            @SuppressLint("MissingPermission")
+            @Suppress("DEPRECATION")
             val address = try {
                 adapter.address
             } catch (_: SecurityException) {

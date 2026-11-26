@@ -137,12 +137,11 @@ internal object EcarxDimApi {
         call(navi.api, "updateTurnByTurnArrow", arrayOf(Int::class.javaPrimitiveType!!), arrow)
     }
 
-    // The DIM manager is provided by 753 firmware. An unavailable manager returns an explicit failure.
-    @SuppressLint("PrivateApi")
     fun refreshNavigation(guidance: Guidance, destination: String): EcarxResult {
         val manager = runCatching {
-            Class.forName("android.cevt.dimsupportservice.DimSupportManager")
-                .getMethod("getNavigationManager").invoke(null)
+            @SuppressLint("PrivateApi")
+            val managerType = Class.forName("android.cevt.dimsupportservice.DimSupportManager")
+            managerType.getMethod("getNavigationManager").invoke(null)
         }.getOrElse { return EcarxResult.failed("manager=${describe(it)}") }
             ?: return EcarxResult.failed("manager=unavailable")
         val type = manager.javaClass
