@@ -90,7 +90,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_s
     _: jclass,
     handle: jlong,
 ) -> jint {
-    match (*(handle as *const Engine)).state() {
+    let Some(engine) = (handle as *const Engine).as_ref() else {
+        return 4;
+    };
+    match engine.state() {
         State::Idle => 0,
         State::Detecting => 1,
         State::Negotiating => 2,
@@ -105,7 +108,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_w
     _: jclass,
     handle: jlong,
 ) -> jboolean {
-    (*(handle as *const Engine)).writable() as jboolean
+    let Some(engine) = (handle as *const Engine).as_ref() else {
+        return 0;
+    };
+    engine.writable() as jboolean
 }
 
 #[no_mangle]
@@ -114,10 +120,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_s
     _: jclass,
     handle: jlong,
 ) -> jintArray {
-    int_array(
-        env,
-        &sync_values((*(handle as *const Engine)).synchronization()),
-    )
+    let Some(engine) = (handle as *const Engine).as_ref() else {
+        crate::platform::jvm::Env(env).throw_illegal_state("Native handle is closed");
+        return null_mut();
+    };
+    int_array(env, &sync_values(engine.synchronization()))
 }
 
 #[no_mangle]
@@ -126,7 +133,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_t
     _: jclass,
     handle: jlong,
 ) -> jbyteArray {
-    byte_array(env, &(*(handle as *mut Engine)).take_output())
+    let Some(engine) = (handle as *mut Engine).as_mut() else {
+        crate::platform::jvm::Env(env).throw_illegal_state("Native handle is closed");
+        return null_mut();
+    };
+    byte_array(env, &engine.take_output())
 }
 
 #[no_mangle]
@@ -135,7 +146,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_p
     _: jclass,
     handle: jlong,
 ) -> jbyteArray {
-    let Some(event) = (*(handle as *mut Engine)).poll_event() else {
+    let Some(engine) = (handle as *mut Engine).as_mut() else {
+        return null_mut();
+    };
+    let Some(event) = engine.poll_event() else {
         return null_mut();
     };
     let (mut prefix, payload) = match event {
@@ -155,7 +169,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_n
     _: jclass,
     handle: jlong,
 ) -> jobject {
-    let Some(deadline) = (*(handle as *const Engine)).next_deadline() else {
+    let Some(engine) = (handle as *const Engine).as_ref() else {
+        return null_mut();
+    };
+    let Some(deadline) = engine.next_deadline() else {
         return null_mut();
     };
     let f = &**env;
@@ -186,7 +203,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_s
     wired: jboolean,
     now: jlong,
 ) {
-    (*(handle as *mut Engine)).start(wired != 0, now);
+    let Some(engine) = (handle as *mut Engine).as_mut() else {
+        return;
+    };
+    engine.start(wired != 0, now);
 }
 
 #[no_mangle]
@@ -197,8 +217,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_f
     bytes: jbyteArray,
     now: jlong,
 ) {
+    let Some(engine) = (handle as *mut Engine).as_mut() else {
+        return;
+    };
     if let Some(bytes) = read_bytes(env, bytes) {
-        (*(handle as *mut Engine)).feed(&bytes, now);
+        engine.feed(&bytes, now);
     }
 }
 
@@ -208,7 +231,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_f
     _: jclass,
     handle: jlong,
 ) {
-    (*(handle as *mut Engine)).end();
+    let Some(engine) = (handle as *mut Engine).as_mut() else {
+        return;
+    };
+    engine.end();
 }
 
 #[no_mangle]
@@ -218,7 +244,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_a
     handle: jlong,
     now: jlong,
 ) {
-    (*(handle as *mut Engine)).advance(now);
+    let Some(engine) = (handle as *mut Engine).as_mut() else {
+        return;
+    };
+    engine.advance(now);
 }
 
 #[no_mangle]
@@ -230,10 +259,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_s
     bytes: jbyteArray,
     now: jlong,
 ) {
+    let Some(engine) = (handle as *mut Engine).as_mut() else {
+        crate::platform::jvm::Env(env).throw_illegal_state("Native handle is closed");
+        return;
+    };
     let Some(bytes) = read_bytes(env, bytes) else {
         return;
     };
-    if let Err(message) = (*(handle as *mut Engine)).send_session(session, &bytes, now) {
+    if let Err(message) = engine.send_session(session, &bytes, now) {
         throw(
             env,
             "java/lang/IllegalArgumentException",

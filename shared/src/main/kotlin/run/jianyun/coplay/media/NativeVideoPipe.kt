@@ -6,7 +6,7 @@ import run.jianyun.coplay.airplay.NativeMedia
 import run.jianyun.coplay.airplay.NativePacket
 import run.jianyun.coplay.airplay.NativeVideoCallbacks
 
-internal class NativeVideoPipe private constructor(private val handle: Long) {
+internal class NativeVideoPipe private constructor(@Volatile private var handle: Long) {
     fun retainTarget(): Long = NativeMedia.pipeRetain(handle)
     fun submit(frame: MediaPacket, senderNanos: Long, arrivalNanos: Long) {
         val native = frame as? NativePacket ?: run {
@@ -66,7 +66,11 @@ internal class NativeVideoPipe private constructor(private val handle: Long) {
         health?.video(longArrayOf(values[4], values[0], values[1], values[12], values[13], if (ended) 1L else 0L))
     }
 
-    fun destroy() = NativeMedia.pipeDestroy(handle)
+    fun destroy() {
+        val closing = handle
+        handle = 0L
+        NativeMedia.pipeDestroy(closing)
+    }
 
     companion object {
         const val EVENT_REQUEST_KEYFRAME = 1

@@ -244,6 +244,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
     enabled: jint,
 ) -> jintArray {
     let Some(target) = (handle as *mut Hud).as_mut() else {
+        crate::platform::jvm::Env(env).throw_illegal_state("Native handle is closed");
         return std::ptr::null_mut();
     };
     let plan = target.lanes(

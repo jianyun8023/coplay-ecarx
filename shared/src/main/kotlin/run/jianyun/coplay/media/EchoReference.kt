@@ -10,7 +10,11 @@ internal class EchoReference private constructor(val sampleRate: Int, private va
     )
 
     @Synchronized
-    fun retain(): EchoReference? = if (handle == 0L) null else EchoReference(sampleRate, NativeEchoReference.retain(handle))
+    fun retain(): EchoReference? {
+        if (handle == 0L) return null
+        val retained = NativeEchoReference.retain(handle)
+        return if (retained == 0L) null else EchoReference(sampleRate, retained)
+    }
 
     @Synchronized
     fun retainForNativeCapture(): Long = if (handle == 0L) 0L else NativeEchoReference.retain(handle)

@@ -62,6 +62,7 @@ internal class VideoDecoder(
     }.apply { setAccepting(surface != null, resetChain = false) }
     private val pipeLock = Any()
     private var pipeAlive = true
+    private var started = false
     @Volatile private var nativeCodecName: String? = null
     private var pipeAccepting = surface != null
     @Volatile private var running = true
@@ -96,6 +97,7 @@ internal class VideoDecoder(
 
     fun start() {
         health?.started()
+        synchronized(pipeLock) { started = true }
         thread.start()
     }
 
@@ -154,6 +156,12 @@ internal class VideoDecoder(
     override fun close() {
         running = false
         thread.interrupt()
+        synchronized(pipeLock) {
+            if (!started && pipeAlive) {
+                pipe.destroy()
+                pipeAlive = false
+            }
+        }
     }
 
     private fun run() {
@@ -196,9 +204,11 @@ internal class VideoDecoder(
         } finally {
             running = false
             releaseDecoder()
-            runCatching { pipe.drainStats(null, health, ended = true) }
             synchronized(pipeLock) {
-                if (pipeAlive) pipe.destroy()
+                if (pipeAlive) {
+                    runCatching { pipe.drainStats(null, health, ended = true) }
+                    pipe.destroy()
+                }
                 pipeAlive = false
             }
             fanout?.let { runCatching(it::close) }

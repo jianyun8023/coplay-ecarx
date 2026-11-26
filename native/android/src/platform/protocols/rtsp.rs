@@ -356,6 +356,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeRtsp_inputFe
     cipher: jlong,
 ) -> jobject {
     let Some(target) = (handle as *mut Input).as_mut() else {
+        crate::platform::jvm::Env(raw).throw_illegal_state("Native handle is closed");
         return std::ptr::null_mut();
     };
     feed(

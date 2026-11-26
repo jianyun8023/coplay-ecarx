@@ -142,7 +142,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_qu
     field: jint,
 ) -> jlong {
     let Some(target) = (handle as *const RouteGuidance).as_ref() else {
-        return 0;
+        return match field {
+            0 | 1 | 6 | 8 => 0,
+            _ => -1,
+        };
     };
     let state = target.snapshot();
     match field {
@@ -196,6 +199,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_te
     live: jboolean,
 ) -> jstring {
     let Some(state) = (handle as *const RouteGuidance).as_ref() else {
+        crate::platform::jvm::Env(env).throw_illegal_state("Native handle is closed");
         return std::ptr::null_mut();
     };
     let snapshot = state.snapshot();

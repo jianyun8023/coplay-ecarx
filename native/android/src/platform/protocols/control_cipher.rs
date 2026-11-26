@@ -113,6 +113,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeControlCiphe
     handle: jlong,
     plaintext: jbyteArray,
 ) -> jbyteArray {
+    if handle == 0 {
+        crate::platform::jvm::Env(env).throw_illegal_state("Native handle is closed");
+        return null_mut();
+    }
     let jni = Jni(env);
     let result = || {
         let plain = unsafe { jni.read_bytes(plaintext) }?;
@@ -130,6 +134,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeControlCiphe
     handle: jlong,
     buffer: jbyteArray,
 ) -> jobject {
+    if handle == 0 {
+        crate::platform::jvm::Env(env).throw_illegal_state("Native handle is closed");
+        return null_mut();
+    }
     let jni = Jni(env);
     let result = || {
         let wire = unsafe { jni.read_bytes(buffer) }?;

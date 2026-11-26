@@ -38,6 +38,22 @@ impl Env {
         }
     }
 
+    pub fn throw_illegal_state(&self, message: &str) {
+        unsafe {
+            let f = self.f();
+            if (f.ExceptionCheck.unwrap())(self.0) != 0 {
+                return;
+            }
+            let class = (f.FindClass.unwrap())(self.0, c"java/lang/IllegalStateException".as_ptr());
+            if class.is_null() {
+                return;
+            }
+            let message = CString::new(message).unwrap();
+            (f.ThrowNew.unwrap())(self.0, class, message.as_ptr());
+            (f.DeleteLocalRef.unwrap())(self.0, class);
+        }
+    }
+
     pub fn object_class(&self, obj: jobject) -> jclass {
         unsafe { (self.f().GetObjectClass.unwrap())(self.0, obj) }
     }

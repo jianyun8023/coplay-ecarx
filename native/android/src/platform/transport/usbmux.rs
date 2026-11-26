@@ -284,7 +284,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_han
     word: jint,
 ) -> jint {
     let Some(target) = (handle as *mut Host).as_mut() else {
-        return 0;
+        return 2;
     };
     match target.handshake(protocol, len, word) {
         HandshakeAction::Accept => 0,
@@ -300,6 +300,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_mux
     payload: jbyteArray,
 ) -> jbyteArray {
     let Some(target) = (handle as *const Host).as_ref() else {
+        crate::platform::jvm::Env(env).throw_illegal_state("Native handle is closed");
         return std::ptr::null_mut();
     };
     let frame = if payload.is_null() {
@@ -467,6 +468,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
     offset: jint,
 ) -> jobjectArray {
     let Some(target) = (handle as *const Tcp).as_ref() else {
+        crate::platform::jvm::Env(env).throw_illegal_state("Native handle is closed");
         return std::ptr::null_mut();
     };
     let Some(len) = length(env, array) else {
@@ -661,6 +663,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
     _class: jclass,
     handle: jlong,
 ) -> jbyteArray {
+    if handle == 0 {
+        crate::platform::jvm::Env(env).throw_illegal_state("Native handle is closed");
+        return std::ptr::null_mut();
+    }
     let tcp = Box::from_raw(handle as *mut Tcp);
     let value = encode_retired(tcp.retire());
     bytes(env, &value)

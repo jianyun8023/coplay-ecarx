@@ -59,8 +59,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeRe
     now: jlong,
     force: jboolean,
 ) -> jboolean {
-    pipe(handle)
-        .inner
+    let Some(pipe) = pipe(handle) else {
+        return 0;
+    };
+    pipe.inner
         .lock()
         .unwrap()
         .state
@@ -76,6 +78,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeRe
     data: jbyteArray,
     has_codec: jboolean,
 ) -> jint {
+    let Some(pipe) = pipe(handle) else {
+        return 1;
+    };
     let e = Env(env);
     let mut bytes = vec![0; e.array_len(data)];
     e.read_array(data, 0, &mut bytes);
@@ -84,7 +89,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeRe
         1 => Codec::Hevc,
         other => Codec::Other(other),
     };
-    match pipe(handle)
+    match pipe
         .inner
         .lock()
         .unwrap()
@@ -103,13 +108,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeLa
     _class: jclass,
     handle: jlong,
 ) -> jbyteArray {
-    match pipe(handle)
-        .inner
-        .lock()
-        .unwrap()
-        .state
-        .last_configuration()
-    {
+    let Some(pipe) = pipe(handle) else {
+        return std::ptr::null_mut();
+    };
+    match pipe.inner.lock().unwrap().state.last_configuration() {
         Some(configuration) => {
             let mut bytes = Vec::with_capacity(configuration.data.len() + 1);
             bytes.push(match configuration.codec {
@@ -245,12 +247,12 @@ impl CodecIo for NdkCodec {
     }
 }
 
-unsafe fn pipe<'a>(handle: jlong) -> &'a Arc<Pipe> {
-    &*(handle as *const Arc<Pipe>)
+unsafe fn pipe<'a>(handle: jlong) -> Option<&'a Arc<Pipe>> {
+    (handle as *const Arc<Pipe>).as_ref()
 }
 
 pub(super) unsafe fn retain_route(handle: jlong) -> Option<Arc<Route<Pipe>>> {
-    (handle != 0).then(|| (&*(handle as *const Arc<Route<Pipe>>)).clone())
+    (handle as *const Arc<Route<Pipe>>).as_ref().cloned()
 }
 
 #[no_mangle]
@@ -277,7 +279,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_videoR
         .filter(|h| *h != 0)
         .map(|h| *Box::from_raw(h as *mut Arc<Pipe>))
         .collect();
-    (&*(handle as *const Arc<Route<Pipe>>)).set_targets(if fallback { None } else { Some(pipes) });
+    let Some(route) = (handle as *const Arc<Route<Pipe>>).as_ref() else {
+        return;
+    };
+    route.set_targets(if fallback { None } else { Some(pipes) });
 }
 
 #[no_mangle]
@@ -286,6 +291,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_videoR
     _class: jclass,
     handle: jlong,
 ) {
+    if handle == 0 {
+        return;
+    }
     let route = Box::from_raw(handle as *mut Arc<Route<Pipe>>);
     route.set_targets(Some(Vec::new()));
 }
@@ -296,7 +304,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeRe
     _class: jclass,
     handle: jlong,
 ) -> jlong {
-    Box::into_raw(Box::new(pipe(handle).clone())) as jlong
+    let Some(pipe) = pipe(handle) else {
+        return 0;
+    };
+    Box::into_raw(Box::new(pipe.clone())) as jlong
 }
 
 #[no_mangle]
@@ -592,7 +603,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeCo
 ) -> jint {
     let e = Env(env);
     let f = &**env;
-    let pipe = pipe(handle);
+    let Some(pipe) = pipe(handle) else {
+        return -1;
+    };
     pipe.inner.lock().unwrap().state.select_codec(hevc != 0);
     let string = |s: jstring| -> Result<Option<CString>, ()> {
         if s.is_null() {
@@ -754,7 +767,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeRe
     handle: jlong,
     failed_config_holds: jint,
 ) {
-    let pipe = pipe(handle);
+    let Some(pipe) = pipe(handle) else {
+        return;
+    };
     let codec = {
         let mut inner = pipe.inner.lock().unwrap();
         let codec = std::mem::replace(&mut inner.codec, std::ptr::null_mut());
@@ -791,7 +806,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSe
     handle: jlong,
     surface: jobject,
 ) -> jint {
-    let pipe = pipe(handle);
+    let Some(pipe) = pipe(handle) else {
+        return -1;
+    };
     let codec = pipe.inner.lock().unwrap().codec;
     if codec.is_null() {
         return 0;
@@ -823,7 +840,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSe
     accepting: jboolean,
     reset_chain: jboolean,
 ) {
-    let mut inner = pipe(handle).inner.lock().unwrap();
+    let Some(pipe) = pipe(handle) else {
+        return;
+    };
+    let mut inner = pipe.inner.lock().unwrap();
     inner
         .state
         .set_accepting(accepting != 0, reset_chain != 0, || {
@@ -838,7 +858,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeHo
     handle: jlong,
     hold: jboolean,
 ) {
-    let pipe = pipe(handle);
+    let Some(pipe) = pipe(handle) else {
+        return;
+    };
     let mut events = Vec::new();
     {
         let mut inner = pipe.inner.lock().unwrap();
@@ -866,8 +888,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSu
         packet::release(frame);
         return;
     }
+    let Some(pipe) = pipe(handle) else {
+        packet::release(frame);
+        return;
+    };
     submit(
-        pipe(handle),
+        pipe,
         frame,
         size as usize,
         super::receiver::frame_properties(flags),
@@ -913,7 +939,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeLi
     handle: jlong,
     out: jlongArray,
 ) {
-    let pipe = pipe(handle);
+    let Some(pipe) = pipe(handle) else {
+        return;
+    };
     let live = pipe.counters.snapshot();
     let values = [
         live.received,
@@ -932,8 +960,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeTa
     out: jlongArray,
     decode: jintArray,
 ) -> jint {
+    let Some(pipe) = pipe(handle) else {
+        return 0;
+    };
     let (stats, input) = {
-        let mut inner = pipe(handle).inner.lock().unwrap();
+        let mut inner = pipe.inner.lock().unwrap();
         inner.state.take_stats()
     };
     let mut values = vec![
@@ -965,7 +996,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSa
     _: jclass,
     handle: jlong,
 ) {
-    pipe(handle).inner.lock().unwrap().state.sample_next_frame();
+    let Some(pipe) = pipe(handle) else {
+        return;
+    };
+    pipe.inner.lock().unwrap().state.sample_next_frame();
 }
 
 #[no_mangle]
