@@ -5,12 +5,17 @@ mod rust;
 
 use crate::Result;
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
 };
 
 const BASELINE: &str = "tools/hermes/architecture/layer-baseline.tsv";
+const VPN_ATTACHMENT_EDGE: [&str; 3] = [
+    "dp-shared-network-orchestration",
+    "shared/src/main/kotlin/run/jianyun/coplay/network/CarPlayVpnService.kt",
+    "run.jianyun.coplay.orchestration.VpnAttachmentCore",
+];
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct Edge {
@@ -46,39 +51,30 @@ fn record(findings: &mut Findings, file: &Path, rule: &str, target: &str, line: 
         .or_insert(line);
 }
 
-fn baseline(source: &str) -> Result<BTreeSet<Edge>> {
-    let mut entries = BTreeSet::new();
+fn baseline(source: &str) -> Result<Option<Edge>> {
+    let mut entry = None;
     for (index, line) in source.lines().enumerate() {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let fields: Vec<_> = line.split('\t').collect();
-        let [rule, file, target] = fields.as_slice() else {
+        if !line.split('\t').eq(VPN_ATTACHMENT_EDGE) {
             return Err(format!(
-                "{BASELINE}:{}: expected rule, file and dependency",
+                "{BASELINE}:{}: only the existing CarPlayVpnService → VpnAttachmentCore dependency can be listed",
                 index + 1
             )
             .into());
-        };
-        if !matches!(
-            *rule,
-            "dp-app-ui-token-layer"
-                | "dp-app-overlay-home"
-                | "dp-app-home-composition"
-                | "dp-shared-network-orchestration"
-                | "dp-rust-protocol-media"
-        ) || file.is_empty()
-            || target.is_empty()
-            || !entries.insert(Edge {
-                file: (*file).into(),
-                rule: (*rule).into(),
-                target: (*target).into(),
-            })
-        {
-            return Err(format!("{BASELINE}:{}: invalid or duplicate entry", index + 1).into());
         }
+        if entry.is_some() {
+            return Err(format!("{BASELINE}:{}: duplicate baseline entry", index + 1).into());
+        }
+        let [rule, file, target] = VPN_ATTACHMENT_EDGE;
+        entry = Some(Edge {
+            file: file.into(),
+            rule: rule.into(),
+            target: target.into(),
+        });
     }
-    Ok(entries)
+    Ok(entry)
 }
 
 fn repair(rule: &str) -> &str {
@@ -99,9 +95,10 @@ fn repair(rule: &str) -> &str {
 }
 
 pub(super) fn check() -> Result<()> {
+    let report_path = Path::new("build/reports/hermes/architecture.json");
     let mut report = crate::report::Report::new("architecture", Path::new("."));
     report.status = "incomplete".into();
-    report.write(Path::new("build/reports/hermes/architecture.json"))?;
+    report.write(report_path)?;
     report.tools.insert(
         "hermes".into(),
         crate::report::hash(include_bytes!("../Cargo.lock")),
@@ -117,16 +114,27 @@ pub(super) fn check() -> Result<()> {
             .as_bytes(),
         ),
     );
+    let baseline_result = fs::read_to_string(BASELINE)
+        .map_err(|error| format!("{BASELINE}: {error}").into())
+        .and_then(|source| {
+            report
+                .configuration
+                .insert("baseline".into(), crate::report::hash(source.as_bytes()));
+            baseline(&source)
+        });
+    let mut known = match baseline_result {
+        Ok(known) => known,
+        Err(error) => {
+            report.gate_status = "failed".into();
+            report.errors.push(error.to_string());
+            report.write(report_path)?;
+            return Err(error);
+        }
+    };
     let mut findings = Findings::new();
     let kotlin_count = kotlin::scan(&mut findings)?;
     let rust_count = rust::scan(&mut findings)?;
     report.status = "complete".into();
-    let baseline_source = fs::read_to_string(BASELINE)?;
-    report.configuration.insert(
-        "baseline".into(),
-        crate::report::hash(baseline_source.as_bytes()),
-    );
-    let mut known = baseline(&baseline_source)?;
     let mut violations = 0;
     let mut known_count = 0;
     for (edge, line) in findings {
@@ -136,7 +144,8 @@ pub(super) fn check() -> Result<()> {
             report.status = "incomplete".into();
             violations += 1;
             "analysis incomplete"
-        } else if known.remove(&edge) {
+        } else if known.as_ref() == Some(&edge) {
+            known = None;
             known_count += 1;
             "existing dependency"
         } else {
@@ -161,7 +170,7 @@ pub(super) fn check() -> Result<()> {
             }],
         ));
     }
-    for Edge { file, rule, target } in known {
+    if let Some(Edge { file, rule, target }) = known {
         violations += 1;
         eprintln!("{BASELINE}: remove stale entry [{rule}] {file} → {target}");
         report.findings.push(crate::report::Finding::new(
@@ -182,7 +191,7 @@ pub(super) fn check() -> Result<()> {
         "architecture: {kotlin_count} Kotlin files, {rust_count} Rust protocol files, {known_count} existing dependencies"
     );
     report.gate_status = if violations > 0 { "failed" } else { "passed" }.into();
-    report.write(Path::new("build/reports/hermes/architecture.json"))?;
+    report.write(report_path)?;
     if violations > 0 {
         return Err(format!("{violations} architecture violations").into());
     }
@@ -195,26 +204,35 @@ mod tests {
 
     #[test]
     fn baseline_requires_the_exact_file_rule_and_target() {
-        let old = "dp-app-overlay-home\tapp/QuickControl.kt\trun.jianyun.coplay.ui.home.wrap";
-        let mut entries = baseline(old).unwrap();
-        let mut findings = Findings::new();
-        record(
-            &mut findings,
-            Path::new("app/Other.kt"),
-            "dp-app-overlay-home",
-            "run.jianyun.coplay.ui.home.wrap",
-            1,
+        let [rule, file, target] = VPN_ATTACHMENT_EDGE;
+        let vpn = VPN_ATTACHMENT_EDGE.join("\t");
+        assert_eq!(baseline("# No remaining dependencies\n\n").unwrap(), None);
+        assert_eq!(
+            baseline(&format!("# Existing dependency\n\n{vpn}\n")).unwrap(),
+            Some(Edge {
+                file: file.into(),
+                rule: rule.into(),
+                target: target.into(),
+            })
         );
-        record(
-            &mut findings,
-            Path::new("app/QuickControl.kt"),
+        assert!(baseline(&format!("{vpn}\n{vpn}")).is_err());
+        assert!(baseline(&format!("{rule}\tshared/OtherVpnService.kt\t{target}")).is_err());
+        assert!(baseline(&format!(
+            "{rule}\t{file}\trun.jianyun.coplay.orchestration.CarPlayController"
+        ))
+        .is_err());
+        assert!(baseline(&format!("{vpn}\textra field")).is_err());
+        for other_rule in [
+            "dp-app-ui-token-layer",
             "dp-app-overlay-home",
-            "run.jianyun.coplay.ui.home.newApi",
-            2,
-        );
-        assert!(findings.keys().all(|edge| !entries.remove(edge)));
-        assert_eq!(entries.len(), 1);
-        assert!(baseline(&format!("{old}\n{old}")).is_err());
-        assert!(baseline("dp-kotlin-package-path\tapp/Other.kt\tanything").is_err());
+            "dp-app-home-composition",
+            "dp-rust-protocol-media",
+            "dp-kotlin-package-path",
+        ] {
+            assert!(
+                baseline(&format!("{other_rule}\t{file}\t{target}")).is_err(),
+                "{other_rule}"
+            );
+        }
     }
 }

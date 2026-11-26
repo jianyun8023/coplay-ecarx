@@ -48,4 +48,6 @@ harness 的修改授权遵循 [AGENTS.md](../../AGENTS.md#检查)。核查报告
 | `dp-gradle-project-layer` | Android Debug 或 Release 的编译或运行时类路径解析到未允许的工程模块，含传递依赖和 `compileOnly` | `:app` 可依赖 `:shared`。 `:shared` 和 `:maphost` 独立于其他仓库内 Android 模块。运行 `mise run check:android-deps`。 |
 | `dp-gradle-runtime-notice` | `:app` 的 Debug 或 Release 外部运行时组件与 NOTICE 的坐标不一致或存在重复 | 核对 Gradle 锁及实际归档许可证。更新 NOTICE 后运行 `mise run check:android-deps`。 |
 
-Kotlin 分层规则覆盖三个模块的 `main`、`debug`、`release` 下的 `kotlin` 和 `java` 目录中的 Kotlin 文件。AST 归一化反引号和注释、覆盖构造器引用，按变体追踪源码中的显式引用、导入及顶层 `typealias` 链。Rust AST 覆盖分组导入、相对路径和能按表达式解析的宏参数。反射、任意宏展开及跨函数行为由相应的编译器或契约测试验证。新增规则应同时添加违规样例与合法近似写法。 [规则与测试](../../tools/hermes/architecture/) · [存量依赖](../../tools/hermes/architecture/layer-baseline.tsv)
+Kotlin 分层规则覆盖三个模块的 `main`、`debug`、`release` 下的 `kotlin` 和 `java` 目录中的 Kotlin 文件。AST 归一化反引号和注释、覆盖构造器引用，按变体追踪源码中的显式引用、导入及顶层 `typealias` 链。Rust AST 覆盖分组导入、相对路径和能按表达式解析的宏参数。反射、任意宏展开及跨函数行为由相应的编译器或契约测试验证。新增规则应同时添加违规样例与合法近似写法。 [规则与测试](../../tools/hermes/architecture/)
+
+分层基线只允许 `CarPlayVpnService` 到 `VpnAttachmentCore` 的依赖。VPN 服务通过该桥调用 Rust 的代际管理，现有 JNI 导出绑定到 `orchestration.NativeCarPlayController`。门禁按规则 ID、源文件路径和目标类型精确匹配，重复条目及同规则下的其他依赖均会失败。移除这条依赖时一并删除基线记录和门禁中的匹配项。 [分层基线](../../tools/hermes/architecture/layer-baseline.tsv)
