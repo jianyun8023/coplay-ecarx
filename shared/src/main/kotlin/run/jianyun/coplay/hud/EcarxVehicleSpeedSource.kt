@@ -225,7 +225,7 @@ class EcarxVehicleSpeedSource(
         internal const val POWERTRAIN_PERMISSION = "android.car.permission.CAR_POWERTRAIN"
         internal const val SPEED = 1048832
         internal const val GEAR = 289408000
-        private val INT = Int::class.javaPrimitiveType!!
+        private val INT = Int::class.java
 
         fun supported(context: Context): Boolean =
             EcarxCapabilities.detect(context).identified && context.checkSelfPermission(POWERTRAIN_PERMISSION) == PackageManager.PERMISSION_GRANTED &&

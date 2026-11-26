@@ -85,9 +85,9 @@ internal object MediaCenterProbe {
                 return Contract(types, types.wrapper.getDeclaredConstructor(types.client),
                     types.playbackWrapper.getDeclaredConstructor(types.playback), register, unregister,
                     method("updateMediaSourceTypeList", token, IntArray::class.java),
-                    method("updateCurrentSourceType", token, Int::class.javaPrimitiveType!!),
-                    method("updatePlaylist", token, Int::class.javaPrimitiveType!!, List::class.java),
-                    playback, method("updateCurrentProgress", token, Long::class.javaPrimitiveType!!), request, list, iface)
+                    method("updateCurrentSourceType", token, Int::class.java),
+                    method("updatePlaylist", token, Int::class.java, List::class.java),
+                    playback, method("updateCurrentProgress", token, Long::class.java), request, list, iface)
             }
         }
     }

@@ -171,13 +171,13 @@ class ManualHotspotControl @JvmOverloads internal constructor(
         fun isBusy(): Boolean = busy.get()
         internal fun invokePlatform(service: Any, api: Class<*>, packageName: String,
             enabled: Boolean, response: (Int) -> Unit) {
-            val intType = Int::class.javaPrimitiveType!!
+            val intType = Int::class.java
             if (enabled) {
                 val receiver = object : ResultReceiver(null) {
                     override fun onReceiveResult(resultCode: Int, resultData: android.os.Bundle?) = response(resultCode)
                 }
                 api.getMethod("startTethering", intType, ResultReceiver::class.java,
-                    Boolean::class.javaPrimitiveType!!, String::class.java)
+                    Boolean::class.java, String::class.java)
                     .invoke(service, 0, receiver, false, packageName)
             } else {
                 api.getMethod("stopTethering", intType, String::class.java)

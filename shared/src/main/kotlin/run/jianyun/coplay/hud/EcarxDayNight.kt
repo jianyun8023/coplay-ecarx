@@ -246,7 +246,7 @@ class EcarxTwilightSensor(
         val carType = Class.forName(CAR_CLASS)
         @SuppressLint("PrivateApi")
         val listenerType = Class.forName(PROPERTY_LISTENER)
-        val intType = Int::class.javaPrimitiveType!!
+        val intType = Int::class.java
         var car: Any? = null
         var manager: Any? = null
         fun report(raw: Int?, what: String) {

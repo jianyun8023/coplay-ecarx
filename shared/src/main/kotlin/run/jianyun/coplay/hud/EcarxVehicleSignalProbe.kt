@@ -60,7 +60,7 @@ class EcarxVehicleSignalProbe(
     private fun connect(): Boolean {
         @SuppressLint("PrivateApi")
         val listenerType = Class.forName(PROPERTY_LISTENER)
-        val intType = Int::class.javaPrimitiveType!!
+        val intType = Int::class.java
         var car: Any? = null
         var manager: Any? = null
         fun availableValue(event: Any): Any? = if (event.javaClass.getMethod("getStatus").invoke(event) == 0) {

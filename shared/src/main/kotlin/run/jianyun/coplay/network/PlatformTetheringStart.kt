@@ -12,10 +12,10 @@ internal object PlatformTetheringStart {
     class Candidate(val types: Array<Class<*>>, val arguments: (receiver: Any?, packageName: String) -> Array<Any?>)
 
     private val candidates = listOf(
-        Candidate(arrayOf(Int::class.javaPrimitiveType!!, ResultReceiver::class.java, Boolean::class.javaPrimitiveType!!, String::class.java)) {
+        Candidate(arrayOf(Int::class.java, ResultReceiver::class.java, Boolean::class.java, String::class.java)) {
             receiver, packageName -> arrayOf(TETHERING_WIFI, receiver, false, packageName)
         },
-        Candidate(arrayOf(Int::class.javaPrimitiveType!!, ResultReceiver::class.java, Boolean::class.javaPrimitiveType!!)) {
+        Candidate(arrayOf(Int::class.java, ResultReceiver::class.java, Boolean::class.java)) {
             receiver, _ -> arrayOf(TETHERING_WIFI, receiver, false)
         },
     )

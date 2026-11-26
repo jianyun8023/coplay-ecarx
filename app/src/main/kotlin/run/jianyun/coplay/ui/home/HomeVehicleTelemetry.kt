@@ -530,7 +530,7 @@ internal class HomeVehicleTelemetry(
             "android.car.hardware.property.CarPropertyManager\$CarPropertyEventListener"
         private const val POWERTRAIN_PERMISSION = "android.car.permission.CAR_POWERTRAIN"
         private const val VENDOR_EXTENSION_PERMISSION = "android.car.permission.CAR_VENDOR_EXTENSION"
-        private val INT = Int::class.javaPrimitiveType!!
+        private val INT = Int::class.java
 
         internal const val SENSOR_TYPE_CAR_SPEED = 1048832
         internal const val SENSOR_TYPE_FUEL_LEVEL = 1050112

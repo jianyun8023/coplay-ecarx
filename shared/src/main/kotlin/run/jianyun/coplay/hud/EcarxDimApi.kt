@@ -69,7 +69,7 @@ internal object EcarxDimApi {
         packageName: String = "",
     ): EcarxResult = dispatch("setPresentationToDimSwitch($screenId,\"$packageName\",\"$packageName\",$show)") {
         call(dim.api, "setPresentationToDimSwitch",
-            arrayOf(Int::class.javaPrimitiveType!!, String::class.java, String::class.java, Boolean::class.javaPrimitiveType!!),
+            arrayOf(Int::class.java, String::class.java, String::class.java, Boolean::class.java),
             screenId, packageName, packageName, show)
     }
 
@@ -134,7 +134,7 @@ internal object EcarxDimApi {
     }
 
     fun updateTurnByTurnArrow(navi: NaviHandle, arrow: Int): EcarxResult = dispatch("updateTurnByTurnArrow($arrow)") {
-        call(navi.api, "updateTurnByTurnArrow", arrayOf(Int::class.javaPrimitiveType!!), arrow)
+        call(navi.api, "updateTurnByTurnArrow", arrayOf(Int::class.java), arrow)
     }
 
     fun refreshNavigation(guidance: Guidance, destination: String): EcarxResult {
@@ -145,8 +145,8 @@ internal object EcarxDimApi {
         }.getOrElse { return EcarxResult.failed("manager=${describe(it)}") }
             ?: return EcarxResult.failed("manager=unavailable")
         val type = manager.javaClass
-        val intType = Int::class.javaPrimitiveType!!
-        val boolType = Boolean::class.javaPrimitiveType!!
+        val intType = Int::class.java
+        val boolType = Boolean::class.java
         val details = mutableListOf<String>()
         var accepted = true
         fun send(label: String, method: String, types: Array<Class<*>>, vararg args: Any) {
@@ -184,22 +184,22 @@ internal object EcarxDimApi {
     fun arrowOverloads(target: NaviHandle?): String {
         if (target == null) return "none"
         val names = arrayOf("int", "string", "bitmap")
-        val types = arrayOf<Class<*>>(Int::class.javaPrimitiveType!!, String::class.java, Bitmap::class.java)
+        val types = arrayOf<Class<*>>(Int::class.java, String::class.java, Bitmap::class.java)
         return types.indices.filter { index ->
             runCatching { target.api.javaClass.getMethod("updateTurnByTurnArrow", types[index]) }.isSuccess
         }.joinToString("/") { names[it] }.ifEmpty { "none" }
     }
 
     fun updateDistanceToNextGuidancePoint(navi: NaviHandle, meters: Long): EcarxResult = dispatch("updateDistanceToNextGuidancePoint(${meters.toInt()})") {
-        call(navi.api, "updateDistanceToNextGuidancePoint", arrayOf(Int::class.javaPrimitiveType!!), meters.toInt())
+        call(navi.api, "updateDistanceToNextGuidancePoint", arrayOf(Int::class.java), meters.toInt())
     }
 
     fun updateDistanceToDestination(navi: NaviHandle, meters: Long): EcarxResult = dispatch("updateDistanceToDestination(${meters.toInt()})") {
-        call(navi.api, "updateDistanceToDestination", arrayOf(Int::class.javaPrimitiveType!!), meters.toInt())
+        call(navi.api, "updateDistanceToDestination", arrayOf(Int::class.java), meters.toInt())
     }
 
     fun updateEta(navi: NaviHandle, remainingSeconds: Int): EcarxResult = dispatch("updateETA($remainingSeconds)") {
-        call(navi.api, "updateETA", arrayOf(Int::class.javaPrimitiveType!!), remainingSeconds)
+        call(navi.api, "updateETA", arrayOf(Int::class.java), remainingSeconds)
     }
 
     fun updateNextGuidancePointName(navi: NaviHandle, name: String): EcarxResult = dispatch("updateNextGuidancePointName") {
@@ -219,7 +219,7 @@ internal object EcarxDimApi {
                 }
             })
         }
-        call(navi.api, "updateAddresses", arrayOf(Int::class.javaPrimitiveType!!, List::class.java), 3, addresses)
+        call(navi.api, "updateAddresses", arrayOf(Int::class.java, List::class.java), 3, addresses)
     }
 
     fun updateLaneInfo(navi: NaviHandle, lanes: List<Lane>): EcarxResult = dispatch("updateLaneInfo(${lanes.size})") {
@@ -252,11 +252,11 @@ internal object EcarxDimApi {
     fun notifyNavigationEnded(navi: NaviHandle): EcarxResult = notifyNavigationStatus(navi, 3)
 
     fun updateMuteState(navi: NaviHandle, state: Int): EcarxResult = dispatch("updateMuteState($state)") {
-        call(navi.api, "updateMuteState", arrayOf(Int::class.javaPrimitiveType!!), state)
+        call(navi.api, "updateMuteState", arrayOf(Int::class.java), state)
     }
 
     fun notifyNavigationStatus(navi: NaviHandle, status: Int): EcarxResult {
-        val method = runCatching { navi.api.javaClass.getMethod("notifyNavigationStatus", Int::class.javaPrimitiveType!!) }
+        val method = runCatching { navi.api.javaClass.getMethod("notifyNavigationStatus", Int::class.java) }
             .getOrNull() ?: return EcarxResult.failed("notifyNavigationStatus($status): method not found")
         return dispatch("notifyNavigationStatus($status)") { method.invoke(navi.api, status) }
     }
