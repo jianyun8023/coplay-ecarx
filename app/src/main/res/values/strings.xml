@@ -635,6 +635,8 @@
     <string name="settings_mfi_identity_title">MFi identity</string>
     <string name="settings_hide_status_bar_description">Hide the top notification bar in CoPlay and CarPlay.</string>
     <string name="settings_hide_navigation_bar_description">Hide the bottom system bar where the head unit allows it.</string>
+    <string name="settings_carplay_corner_mask">CarPlay corner mask</string>
+    <string name="settings_carplay_corner_mask_description">Cover the background showing at the four corners of the CarPlay picture.</string>
     <string name="settings_rail_status_connected">Connected</string>
     <string name="settings_rail_status_connecting">Connecting</string>
     <string name="settings_rail_status_standby">Standby</string>

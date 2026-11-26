@@ -610,6 +610,8 @@
     <string name="settings_mfi_identity_title">MFi 認證身分</string>
     <string name="settings_hide_status_bar_description">在 CoPlay 與 CarPlay 介面隱藏頂部狀態與通知列。</string>
     <string name="settings_hide_navigation_bar_description">在車機允許時隱藏底部系統列（原車固定 Dock 除外）。</string>
+    <string name="settings_carplay_corner_mask">CarPlay 四角遮罩</string>
+    <string name="settings_carplay_corner_mask_description">用黑色遮住 CarPlay 畫面四角露出的背景。</string>
     <string name="settings_rail_status_connected">CarPlay 已連線</string>
     <string name="settings_rail_status_connecting">正在連線</string>
     <string name="settings_rail_status_standby">待連線</string>

@@ -210,6 +210,10 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(edge, edge).apply { marginStart = gap })
         })
+        card.switch(StringId.settings_carplay_corner_mask, StringId.settings_carplay_corner_mask_description,
+            prefs.loadBlackCornerRadiusDp(this) != 0) { enabled ->
+            prefs.saveBlackCornerRadiusDp(this, if (enabled) CarPlayBlackCornerOverlay.OP3CAR_MASK else 0)
+        }
         carPlaySizeControl(card)
         resolutionSettingControl(card, StringId.resolution, StringId.custom_resolution_hint,
             CarPlayDisplayScale.MIN_PERCENT..CarPlayDisplayScale.MAX_PERCENT, 100, StringId.custom_resolution_summary,

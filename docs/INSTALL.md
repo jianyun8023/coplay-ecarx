@@ -39,7 +39,7 @@ Under **System & about**, choose the system language, English, Simplified Chines
 
 ## Connection recovery and reports
 
-If the head unit's wallpaper shows through CarPlay's rounded picture corners (#635), open the in-CarPlay settings menu and choose **Safe area → Black rounded corners**. The default is **Off**. A manual 12–48 dp radius previews immediately; pick the smallest radius that covers the wallpaper. **iPhone mask (experimental)** instead negotiates CarPlay's `cornerMasks` feature at the **next connection**, accepts the iPhone's `topLeftCornerMask` grayscale PNG, and mirrors its per-pixel coverage to all four corners. This is intended to reproduce the iPhone's actual contour rather than guess a circular radius. This mode depends on iOS offering a mask and still needs verification on the target head unit. It drops the main display's safe-area declaration (required by iOS for this feature), which may change UI placement. If the mask is absent or invalid, the app retains a local 24 dp approximation instead. Both modes fill the corners black above TextureView or SurfaceView output without intercepting touches. Save the setting and reconnect to apply the native mode; turn it Off if the picture or layout is wrong. **Square corners, no safe area** remains the established alternative for a rectangular picture.
+If the head unit's wallpaper shows through CarPlay's rounded picture corners, see **CarPlay corner mask** in the [owner's display settings guide](USER-GUIDE.zh-CN.md#行车设置).
 
 If reinstalling left an old group, close other projection apps, then use **Settings → Connection → Wireless connection help → Reset CarPlay Wi-Fi**. CoPlay asks before removing an unrecognized Wi-Fi Direct group. Updating in place is preferable to uninstalling.
 

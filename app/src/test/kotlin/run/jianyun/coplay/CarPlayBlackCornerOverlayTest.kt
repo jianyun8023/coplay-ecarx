@@ -1,17 +1,22 @@
 package run.jianyun.coplay
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.RectF
+import android.os.Looper
+import androidx.appcompat.widget.SwitchCompat
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -21,9 +26,9 @@ import org.robolectric.annotation.GraphicsMode
 class CarPlayBlackCornerOverlayTest {
     private val context get() = RuntimeEnvironment.getApplication()
 
-    private fun draw(radiusDp: Int, bounds: RectF, width: Int = 200, height: Int = 100): Bitmap {
+    private fun draw(mode: Int, bounds: RectF, width: Int = 200, height: Int = 100): Bitmap {
         val overlay = CarPlayBlackCornerOverlay(context).apply {
-            this.radiusDp = radiusDp
+            cornerMode = mode
             setContentBounds(bounds)
             layout(0, 0, width, height)
         }
@@ -73,8 +78,57 @@ class CarPlayBlackCornerOverlayTest {
         }
     }
 
-    @Test fun persistenceIsDisabledByDefaultAndRejectsUnknownRadius() {
-        assertEquals(0, AirPlayPersistence.loadBlackCornerRadiusDp(context))
+    @Test fun op3carMaskTracksTheVideoWidthAndCoversAllFourCorners() {
+        for (scale in listOf(1, 2)) {
+            val width = 960 * scale
+            val height = 484 * scale
+            val image = draw(CarPlayBlackCornerOverlay.OP3CAR_MASK, RectF(20f, 10f, 20f + width, 10f + height),
+                width + 40, height + 20)
+            try {
+                for (x in listOf(20, 19 + width)) for (y in listOf(10, 9 + height)) {
+                    assertEquals(Color.BLACK, image.getPixel(x, y))
+                }
+                assertEquals(Color.BLACK, image.getPixel(20 + 5 * scale, 10 + 5 * scale))
+                assertEquals(Color.MAGENTA, image.getPixel(20 + 10 * scale, 10 + 10 * scale))
+                assertEquals(Color.MAGENTA, image.getPixel(20 + width / 2, 10))
+                assertEquals(Color.MAGENTA, image.getPixel(19, 10))
+            } finally {
+                image.recycle()
+            }
+        }
+    }
+
+    @Test fun displaySwitchPersistsAndUpdatesTheExistingHostOverlay() {
+        val host = Robolectric.buildActivity(CarPlayHostActivity::class.java).create()
+        val settings = Robolectric.buildActivity(CoPlayActivity::class.java,
+            Intent(context, CoPlayActivity::class.java).putExtra("page", "settings")).setup()
+        try {
+            val activity = settings.get()
+            val overlay = activity.descendants(host.get().window.decorView).filterIsInstance<CarPlayBlackCornerOverlay>().single()
+            activity.descendants(activity.window.decorView).single {
+                it.contentDescription == activity.getString(R.string.settings_open_category, activity.getString(R.string.settings_display))
+            }.performClick()
+            val toggle = activity.descendants(activity.window.decorView).filterIsInstance<SwitchCompat>().single {
+                it.contentDescription == activity.getString(R.string.settings_carplay_corner_mask)
+            }
+            assertTrue(toggle.isChecked)
+            assertEquals(CarPlayBlackCornerOverlay.OP3CAR_MASK, overlay.cornerMode)
+            toggle.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(0, AirPlayPersistence.loadBlackCornerRadiusDp(context))
+            assertEquals(0, overlay.cornerMode)
+            toggle.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(CarPlayBlackCornerOverlay.OP3CAR_MASK, AirPlayPersistence.loadBlackCornerRadiusDp(context))
+            assertEquals(CarPlayBlackCornerOverlay.OP3CAR_MASK, overlay.cornerMode)
+        } finally {
+            settings.pause().stop().destroy()
+            host.destroy()
+        }
+    }
+
+    @Test fun persistenceDefaultsToOp3carAndRejectsUnknownRadius() {
+        assertEquals(CarPlayBlackCornerOverlay.OP3CAR_MASK, AirPlayPersistence.loadBlackCornerRadiusDp(context))
         AirPlayPersistence.saveBlackCornerRadiusDp(context, 36)
         assertEquals(36, AirPlayPersistence.loadBlackCornerRadiusDp(context))
         context.getSharedPreferences("coplay_settings", 0).edit()
@@ -108,7 +162,7 @@ class CarPlayBlackCornerOverlayTest {
         val mask = IphoneCornerMask.decode(syntheticMask(), displayWidth = 400)!!
         assertEquals(8, mask.size)
         val overlay = CarPlayBlackCornerOverlay(context).apply {
-            radiusDp = 48
+            cornerMode = CarPlayBlackCornerOverlay.IPHONE_MASK
             setContentBounds(RectF(0f, 0f, 200f, 100f))
             layout(0, 0, 200, 100)
             setIphoneMask(mask)

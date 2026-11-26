@@ -16,9 +16,9 @@ internal class CarPlayBlackCornerOverlay(context: Context) : View(context) {
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private var iphoneMask: IphoneCornerMask? = null
 
-    var radiusDp: Int = 0
+    var cornerMode: Int = 0
         set(value) {
-            field = value.coerceIn(0, MAX_RADIUS_DP)
+            field = value
             invalidate()
         }
 
@@ -52,9 +52,12 @@ internal class CarPlayBlackCornerOverlay(context: Context) : View(context) {
             }
             return
         }
-        if (radiusDp == 0 || content.isEmpty) return
-        val radius = (radiusDp * resources.displayMetrics.density)
-            .coerceAtMost(minOf(content.width(), content.height()) / 2f)
+        if (cornerMode == 0 || content.isEmpty) return
+        val radius = when (cornerMode) {
+            OP3CAR_MASK -> content.width() * OP3CAR_RADIUS_RATIO
+            IPHONE_MASK -> 24 * resources.displayMetrics.density
+            else -> cornerMode * resources.displayMetrics.density
+        }.coerceAtMost(minOf(content.width(), content.height()) / 2f)
         if (radius <= 0f) return
         ring.reset()
         ring.fillType = Path.FillType.EVEN_ODD
@@ -64,8 +67,9 @@ internal class CarPlayBlackCornerOverlay(context: Context) : View(context) {
     }
 
     companion object {
-        const val MAX_RADIUS_DP = 48
+        private const val OP3CAR_RADIUS_RATIO = 51f / 1920f
+        const val OP3CAR_MASK = -2
         const val IPHONE_MASK = -1
-        val RADII_DP = listOf(0, 12, 24, 36, 48, IPHONE_MASK)
+        val MODES = listOf(0, 12, 24, 36, 48, IPHONE_MASK, OP3CAR_MASK)
     }
 }

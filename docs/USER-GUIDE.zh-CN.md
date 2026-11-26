@@ -40,6 +40,8 @@
 
 画面调节位于「CoPlay 设置 → 显示」。使用默认的直接视频输出时，先在「系统与关于 → 工程实验室 → 视频与音频」关闭「直接视频输出（实验性）」，重新连接后再调节。
 
+「CarPlay 四角遮罩」默认开启，用黑色遮住投屏画面四角露出的背景。可在「CoPlay 设置 → 显示 → 显示与性能」切换，返回投屏即可看到效果，无需重连。
+
 ## 安装、MFi 与备份
 
 CoPlay 包名为 `run.jianyun.coplay`，可以与原有 DiPlay 并排安装。首次连接前，在 **系统与关于**导入同一组 `identity.pk8` 与 `certificate.p7b`。构建与平台权限要求见[构建说明](../BUILD.md)和[权限清单](ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md)。

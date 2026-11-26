@@ -79,8 +79,11 @@ open class CarPlayHostActivity : ComponentActivity() {
             recentNight = { AirPlayPersistence.loadRecentNight(this, it, System.currentTimeMillis()) },
             rememberNight = { mode, value -> AirPlayPersistence.saveRecentNight(this, mode, value, System.currentTimeMillis()) })
     }
-    private val nightSettingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (AirPlayPersistence.isCarPlayNightSettingKey(key)) reloadNightSettings()
+    private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when {
+            key == AirPlayPersistence.KEY_BLACK_CORNER_RADIUS -> reloadBlackCornerSettings()
+            AirPlayPersistence.isCarPlayNightSettingKey(key) -> reloadNightSettings()
+        }
     }
     private val pollConfiguration = object : Runnable {
         override fun run() {
@@ -221,7 +224,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         appNight = resolveAppNightNow(darkMode)
         loadPersistedSettings()
         directVideoOutput = AirPlayPersistence.loadDirectVideoOutput(this)
-        AirPlayPersistence.preferences(this).registerOnSharedPreferenceChangeListener(nightSettingsListener)
+        AirPlayPersistence.preferences(this).registerOnSharedPreferenceChangeListener(settingsListener)
         preferencesRegistered = true
         MediaPowerDiagnostics.attach(powerLog)
         MediaPowerDiagnostics.start(applicationContext)
@@ -356,7 +359,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (!CarPlayBackgroundSession.active) restoreCarBluetooth()
         AppAppearanceRuntime.clearHost(this)
         nightModeController.pause()
-        if (preferencesRegistered) AirPlayPersistence.preferences(this).unregisterOnSharedPreferenceChangeListener(nightSettingsListener)
+        if (preferencesRegistered) AirPlayPersistence.preferences(this).unregisterOnSharedPreferenceChangeListener(settingsListener)
         MediaPowerDiagnostics.detach(powerLog)
         closePicture()
         pictureBinding?.close()
@@ -434,15 +437,21 @@ open class CarPlayHostActivity : ComponentActivity() {
         hevcEnabled = p.loadHevcEnabled(this)
         hideTopBar = p.loadHideTopBar(this)
         hideBottomBar = p.loadHideBottomBar(this)
-        blackCornerRadiusDp = p.loadBlackCornerRadiusDp(this)
-        blackCornerOverlay?.radiusDp = if (blackCornerRadiusDp == CarPlayBlackCornerOverlay.IPHONE_MASK) 24 else blackCornerRadiusDp
-        if (blackCornerRadiusDp != CarPlayBlackCornerOverlay.IPHONE_MASK) clearMask()
+        reloadBlackCornerSettings()
         safeArea.drawOutside = p.loadSafeAreaDrawOutside(this)
         safeArea.mainDisplayDisableSafeArea = p.loadMainDisplayDisableSafeArea(this)
         gestureFingerCount = p.loadSettingsGestureFingers(this)
         carPlayNightMode = p.loadCarPlayNightMode(this)
         advancedMapping = resources.getBoolean(R.bool.config_advanced_audio_channel_mapping) && p.loadAdvancedAudioChannelMapping(this)
         debugLogs = p.loadDebugLogsEnabled(this)
+    }
+
+    private fun reloadBlackCornerSettings() {
+        val next = AirPlayPersistence.loadBlackCornerRadiusDp(this)
+        if (next == blackCornerRadiusDp) return
+        blackCornerRadiusDp = next
+        blackCornerOverlay?.cornerMode = next
+        if (next != CarPlayBlackCornerOverlay.IPHONE_MASK) clearMask()
     }
 
     private val carBluetoothAudioProbe = Runnable {
@@ -1815,7 +1824,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         pictureBinding = CarPlayPicture.Binding(texture)
         observeVideoWindow(texture)
         blackCornerOverlay = CarPlayBlackCornerOverlay(this).also {
-            it.radiusDp = if (blackCornerRadiusDp == CarPlayBlackCornerOverlay.IPHONE_MASK) 24 else blackCornerRadiusDp
+            it.cornerMode = blackCornerRadiusDp
             root.addView(it)
         }
         gestureOverlay = View(this).also {

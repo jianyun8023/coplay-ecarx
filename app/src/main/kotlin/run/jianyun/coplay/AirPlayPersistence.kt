@@ -103,7 +103,7 @@ object AirPlayPersistence {
     private const val KEY_TEMPORARY_SYSTEM_BARS = "temporary_system_bars"
     private const val KEY_SAFE_AREA_DRAW_OUTSIDE = "safe_area_draw_outside"
     private const val KEY_MAIN_DISPLAY_DISABLE_SAFE_AREA = "main_display_disable_safe_area"
-    private const val KEY_BLACK_CORNER_RADIUS = "black_corner_radius_dp"
+    internal const val KEY_BLACK_CORNER_RADIUS = "black_corner_radius_dp"
     private const val KEY_AUTO_START_ON_BOOT = "auto_start_on_boot"
     private const val KEY_LOCATION_REPORTING_ENABLED = "location_reporting_enabled"
     private const val KEY_MFI_TARGET = "mfi_target"
@@ -1168,11 +1168,11 @@ object AirPlayPersistence {
 
     fun loadBlackCornerRadiusDp(context: Context): Int =
         preferences(context)
-            .getInt(KEY_BLACK_CORNER_RADIUS, 0)
-            .takeIf { it in CarPlayBlackCornerOverlay.RADII_DP } ?: 0
+            .getInt(KEY_BLACK_CORNER_RADIUS, CarPlayBlackCornerOverlay.OP3CAR_MASK)
+            .takeIf { it in CarPlayBlackCornerOverlay.MODES } ?: 0
 
     fun saveBlackCornerRadiusDp(context: Context, value: Int) {
-        require(value in CarPlayBlackCornerOverlay.RADII_DP)
+        require(value in CarPlayBlackCornerOverlay.MODES)
         preferences(context).edit()
             .putInt(KEY_BLACK_CORNER_RADIUS, value).apply()
     }

@@ -90,7 +90,7 @@ class CarPlayHostThemeDiagnosticsTest {
         val session = mock(AirPlaySession::class.java)
         setField("activeAirPlaySession", session)
         AirPlayPersistence.saveCarPlayNightMode(activity, CarPlayNightMode.DAY)
-        (getField("nightSettingsListener") as android.content.SharedPreferences.OnSharedPreferenceChangeListener)
+        (getField("settingsListener") as android.content.SharedPreferences.OnSharedPreferenceChangeListener)
             .onSharedPreferenceChanged(AirPlayPersistence.preferences(activity), "carplay_night_mode")
         commands.runAll()
         assertEquals(false, getField("darkMode"))

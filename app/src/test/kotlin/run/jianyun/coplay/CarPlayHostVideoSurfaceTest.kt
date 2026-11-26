@@ -41,7 +41,7 @@ class CarPlayHostVideoSurfaceTest {
     @Test fun softwareWindowReplacesTextureWithoutShrinkingTheNegotiatedViewport() {
         val activity = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
         val texture = AttachedTexture(activity, false)
-        val overlay = CarPlayBlackCornerOverlay(activity).apply { radiusDp = 24 }
+        val overlay = CarPlayBlackCornerOverlay(activity).apply { cornerMode = CarPlayBlackCornerOverlay.OP3CAR_MASK }
         val root = FrameLayout(activity).apply {
             addView(texture, FrameLayout.LayoutParams(-1, -1))
             addView(overlay, FrameLayout.LayoutParams(-1, -1))
@@ -58,7 +58,7 @@ class CarPlayHostVideoSurfaceTest {
         assertNull(texture.parent)
         assertSame(viewport, root.getChildAt(0))
         assertSame(overlay, root.getChildAt(1))
-        assertEquals(24, overlay.radiusDp)
+        assertEquals(CarPlayBlackCornerOverlay.OP3CAR_MASK, overlay.cornerMode)
         assertSame(fallback, viewport.getChildAt(0))
         viewport.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(942, View.MeasureSpec.EXACTLY))
