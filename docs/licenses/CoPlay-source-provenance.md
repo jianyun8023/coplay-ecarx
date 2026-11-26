@@ -121,4 +121,11 @@ PairVerify 分离本次协商材料与保留的验证结果，保持失败握手
 
 完整清单现为 101 个路径：77 个 Kotlin 文件、14 个 Rust 文件、2 个 HTML 页面、3 个 C 文件、1 个 C 头文件、2 个 NDK 构建文件及 2 个本地品牌矢量。该数量只覆盖已逐项处理的清单，不能用于推导整个 UI 或 APK 已脱离上游许可。其他未列入清单的 Kotlin/JNI 调用方、会话 owner、Rust 接收核心和协议移植、厂商声明及其他素材仍需按各自来源处理。不能通过查找不到 AGPL 文件头来认定这些问题消失。
 
+以下两个路径已有双许可 SPDX 头，仍在 [Hermes 例外清单](../../tools/hermes/source/commercial-header-exceptions.txt) 中等待权利复核。
+
+| 路径 | Git 来源 |
+| --- | --- |
+| `app/src/main/kotlin/run/jianyun/coplay/CarPlayHostSessionFactory.kt` | `a6387cd4` 从投屏宿主的启动流程拆出准备和装配逻辑，当时位于 `mobile` 模块。复核范围包括该提交父版本中的 `CarPlayHostActivity.kt` 对应代码。 |
+| `native/android/src/platform/protocols/secure_random.rs` | `ae8b175d` 在原生平台层加入调用 ring `SystemRandom` 的适配器，`96f3595e` 将其移到 Android crate。 |
+
 保留 GPL/AGPL 全文、原项目归属和现有源码交付说明；先前授予的开源使用权不被撤销。商业选项不向第三方自动授予许可，亦不向任何上游贡献者主张权利。
