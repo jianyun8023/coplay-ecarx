@@ -1,4 +1,5 @@
 use crate::platform::jvm::{Attached, Env};
+use carplay_core::media::packet::{Packet, PacketWriter};
 use jni_sys::{jlong, jmethodID, jobject, jvalue};
 use std::os::raw::c_int;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -390,7 +391,23 @@ pub unsafe fn stop(handle: jlong) {
     control.stop();
 }
 
-pub fn recv_exact(fd: c_int, out: *mut u8, len: usize) -> Result<bool, std::io::Error> {
+pub(crate) fn recv_exact(fd: c_int, out: &mut [u8]) -> Result<bool, std::io::Error> {
+    unsafe { recv_exact_raw(fd, out.as_mut_ptr(), out.len()) }
+}
+
+pub(crate) fn recv_packet(
+    fd: c_int,
+    mut writer: PacketWriter,
+) -> Result<Option<Box<Packet>>, std::io::Error> {
+    let spare = writer.spare_capacity_mut();
+    let len = spare.len();
+    if !unsafe { recv_exact_raw(fd, spare.as_mut_ptr().cast(), len) }? {
+        return Ok(None);
+    }
+    Ok(unsafe { writer.finish(len) })
+}
+
+unsafe fn recv_exact_raw(fd: c_int, out: *mut u8, len: usize) -> Result<bool, std::io::Error> {
     let mut done = 0usize;
     while done < len {
         let n = unsafe { libc::recv(fd, out.add(done) as *mut _, len - done, libc::MSG_WAITALL) };

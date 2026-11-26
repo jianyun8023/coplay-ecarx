@@ -387,14 +387,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
             loop {
                 if control.closed() { return Ok(()); }
                 let mut prefix = [0u8; 2];
-                if !stream::recv_exact(fd, prefix.as_mut_ptr(), 2).map_err(|e| e.to_string())? { return Ok(()); }
+                if !stream::recv_exact(fd, &mut prefix).map_err(|e| e.to_string())? { return Ok(()); }
                 let length = frame_length(prefix)?;
-                let mut writer = pool.writer(length.payload);
-                let mut packet = match stream::recv_exact(fd, writer.spare_capacity_mut().as_mut_ptr().cast::<u8>(), length.payload) {
-                    Ok(true) => unsafe { writer.finish(length.payload) }
-                        .ok_or("buffered audio frame exceeds its packet capacity")?,
-                    Ok(false) => { writer.recycle(); return Ok(()); }
-                    Err(e) => { writer.recycle(); return Err(e.to_string()); }
+                let Some(mut packet) = stream::recv_packet(fd, pool.writer(length.payload)).map_err(|e| e.to_string())? else {
+                    return Ok(());
                 };
                 let Some(opened) = open_packet(&key, &mut packet) else {
                     packet.recycle();

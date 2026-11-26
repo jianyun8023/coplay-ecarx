@@ -374,7 +374,7 @@ fn receive_video(
             break None;
         }
         stats.reading();
-        match recv_exact(fd, header.as_mut_ptr(), HEADER_LEN) {
+        match recv_exact(fd, &mut header) {
             Ok(true) => {}
             Ok(false) => break None,
             Err(error) => break Some(format!("IOException: {error}")),
@@ -382,26 +382,10 @@ fn receive_video(
         let Some(body_size) = video::body_size(&header) else {
             break None;
         };
-        let mut writer = pool.writer(body_size);
-        let packet = match recv_exact(
-            fd,
-            writer.spare_capacity_mut().as_mut_ptr().cast::<u8>(),
-            body_size,
-        ) {
-            Ok(true) => {
-                let Some(packet) = (unsafe { writer.finish(body_size) }) else {
-                    break Some("video frame exceeds its packet capacity".into());
-                };
-                packet
-            }
-            Ok(false) => {
-                writer.recycle();
-                break None;
-            }
-            Err(error) => {
-                writer.recycle();
-                break Some(format!("IOException: {error}"));
-            }
+        let packet = match stream::recv_packet(fd, pool.writer(body_size)) {
+            Ok(Some(packet)) => packet,
+            Ok(None) => break None,
+            Err(error) => break Some(format!("IOException: {error}")),
         };
         let arrival = clock(libc::CLOCK_MONOTONIC);
         if let Err(error) = receiver.process(&header, packet, &mut stats, |event| match event {

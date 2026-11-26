@@ -95,8 +95,8 @@ struct Output {
     core: aaudio::Output,
 }
 
-unsafe fn output<'a>(handle: jlong) -> &'a mut Output {
-    &mut *(handle as *mut Output)
+unsafe fn with_output<T>(handle: jlong, action: impl FnOnce(&mut Output) -> T) -> Option<T> {
+    unsafe { (handle as *mut Output).as_mut() }.map(action)
 }
 
 #[no_mangle]
@@ -153,23 +153,25 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outWri
     length: jint,
 ) -> jint {
     let Some(api) = api() else { return -1 };
-    let out = output(handle);
     let Some((address, capacity)) = Env(env).direct_buffer(buffer) else {
         return -1;
     };
-    let frame_bytes = out.core.frame_bytes();
-    let length = (length.max(0) as usize / frame_bytes) * frame_bytes;
-    if offset < 0 || offset as usize + length > capacity {
-        return -1;
-    }
-    let bytes = std::slice::from_raw_parts(address.add(offset as usize), length);
-    let stream = out.stream;
-    out.core
-        .write(bytes, |data, frames| {
-            (api.stream_write)(stream, data.as_ptr().cast(), frames, WRITE_TIMEOUT_NS)
-        })
-        .map(|count| count as jint)
-        .unwrap_or_else(|error| error)
+    with_output(handle, |out| {
+        let frame_bytes = out.core.frame_bytes();
+        let length = (length.max(0) as usize / frame_bytes) * frame_bytes;
+        if offset < 0 || offset as usize + length > capacity {
+            return -1;
+        }
+        let bytes = std::slice::from_raw_parts(address.add(offset as usize), length);
+        let stream = out.stream;
+        out.core
+            .write(bytes, |data, frames| {
+                (api.stream_write)(stream, data.as_ptr().cast(), frames, WRITE_TIMEOUT_NS)
+            })
+            .map(|count| count as jint)
+            .unwrap_or_else(|error| error)
+    })
+    .unwrap_or(-1)
 }
 
 #[no_mangle]
@@ -179,9 +181,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outFra
     handle: jlong,
 ) -> jint {
     let Some(api) = api() else { return 0 };
-    let out = output(handle);
-    let read = (api.stream_getFramesRead)(out.stream).max(0);
-    out.core.frames_read(read) as jint
+    with_output(handle, |out| {
+        let read = (api.stream_getFramesRead)(out.stream).max(0);
+        out.core.frames_read(read) as jint
+    })
+    .unwrap_or(0)
 }
 
 #[no_mangle]
@@ -192,15 +196,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outQue
     what: jint,
 ) -> jint {
     let Some(api) = api() else { return -1 };
-    let out = output(handle);
-    match what {
+    with_output(handle, |out| match what {
         0 => (api.stream_getXRunCount)(out.stream),
         1 => (api.stream_getBufferSizeInFrames)(out.stream),
         2 => (api.stream_getState)(out.stream),
         3 => out.core.sample_rate(),
         4 => (api.stream_getDeviceId)(out.stream),
         _ => -1,
-    }
+    })
+    .unwrap_or(-1)
 }
 
 #[no_mangle]
@@ -211,8 +215,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outCon
     what: jint,
 ) -> jint {
     let Some(api) = api() else { return -1 };
-    let out = output(handle);
-    match what {
+    with_output(handle, |out| match what {
         0 => (api.stream_requestStart)(out.stream),
         1 => (api.stream_requestPause)(out.stream),
         2 => {
@@ -223,7 +226,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outCon
             result
         }
         _ => -1,
-    }
+    })
+    .unwrap_or(-1)
 }
 
 #[no_mangle]
@@ -233,7 +237,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outSet
     handle: jlong,
     gain: jfloat,
 ) {
-    output(handle).core.set_gain(gain);
+    with_output(handle, |out| out.core.set_gain(gain));
 }
 
 #[no_mangle]
@@ -243,12 +247,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outSet
     handle: jlong,
     rate: jint,
 ) -> jint {
-    let out = output(handle);
     if rate <= 0 {
         return -1;
     }
-    out.core.set_rate(rate);
-    0
+    with_output(handle, |out| out.core.set_rate(rate)).map_or(-1, |()| 0)
 }
 
 #[no_mangle]

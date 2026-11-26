@@ -100,4 +100,17 @@ class NativeAudioOutDeviceTest {
         assertTrue(out.setVolume(1f))
         out.release()
     }
+
+    @Test fun closedOutputRejectsPcmAndRateChanges() {
+        val out = requireNotNull(NativeAudioOut.open(48_000, 2,
+            AudioAttributes.USAGE_MEDIA, AudioAttributes.CONTENT_TYPE_MUSIC, 960))
+        out.release()
+        val pcm = ByteBuffer.allocateDirect(4)
+        assertTrue(out.setVolume(0.2f))
+        assertTrue(out.write(pcm, 0, pcm.capacity()) < 0)
+        assertTrue(out.drain() < 0)
+        assertEquals(AudioTrack.ERROR, out.setPlaybackRate(48_000))
+        assertEquals(0, out.playbackHeadPosition)
+        assertTrue(out.bufferSizeInFrames < 0)
+    }
 }
