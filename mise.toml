@@ -193,7 +193,7 @@ run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- lin
 
 [tasks.check]
 description = "Run the full local checks and Android packaging checks"
-run = ["mise run hermes", "mise run test:platform-smoke", "mise run test", "mise run native:prebuilt", "mise run build:check", "mise run quality:lint-report", "mise run check:detekt-typed", "mise run check:jni", "mise run check:jni-r8"]
+run = ["mise run hermes", "mise run test:platform-smoke", "mise run test", "mise run native:prebuilt", "mise run build:check", "mise run quality:lint-report", "mise run check:detekt-typed", "mise run check:jni", "mise run check:jni-r8 --existing"]
 
 [tasks."hermes:audit"]
 description = "Collect independent Hermes checks and their logs without stopping at the first failure"

@@ -269,8 +269,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_fee
         class
     );
     let system = (f.FindClass.unwrap())(env, c"java/lang/System".as_ptr());
-    let nano_time =
-        (f.GetStaticMethodID.unwrap())(env, system, c"nanoTime".as_ptr(), c"()J".as_ptr());
+    let nano_time = (jni_platform_lookup!("java/lang/System", f.GetStaticMethodID.unwrap()))(
+        env,
+        system,
+        c"nanoTime".as_ptr(),
+        c"()J".as_ptr(),
+    );
     if running.is_null() || source.is_null() || restore.is_null() || nano_time.is_null() {
         return -1;
     }
@@ -655,9 +659,11 @@ mod tests {
         unsafe extern "system" fn ok(_: *mut JNIEnv) -> jboolean {
             0
         }
-        let mut functions: jni_sys::JNINativeInterface_ = unsafe { std::mem::zeroed() };
+        let mut functions = jni_sys::JNINativeInterface_ {
+            GetMethodID: Some(method),
+            ..unsafe { std::mem::zeroed() }
+        };
         functions.GetObjectClass = Some(class);
-        functions.GetMethodID = Some(method);
         functions.CallLongMethodA = Some(retain);
         functions.IsSameObject = Some(same);
         functions.NewGlobalRef = Some(global);

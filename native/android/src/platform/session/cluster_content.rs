@@ -155,8 +155,12 @@ unsafe fn boxed(env: *mut JNIEnv, value: i32, boolean: bool) -> jobject {
     if class.is_null() {
         return null_mut();
     }
-    let method =
-        (f.GetStaticMethodID.unwrap())(env, class, c"valueOf".as_ptr(), signature.as_ptr());
+    let method = (jni_platform_lookup!("java/lang/", f.GetStaticMethodID.unwrap()))(
+        env,
+        class,
+        c"valueOf".as_ptr(),
+        signature.as_ptr(),
+    );
     let object = if method.is_null() {
         null_mut()
     } else {

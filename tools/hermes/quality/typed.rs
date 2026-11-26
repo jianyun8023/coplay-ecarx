@@ -26,7 +26,7 @@ struct Inputs {
     jvm_target: String,
 }
 
-pub(crate) fn run(enforce: bool) -> Result<()> {
+pub(crate) fn run(enforce: bool, gradle_args: &[&str]) -> Result<()> {
     let directory = Path::new("build/reports/hermes/detekt-typed");
     fs::create_dir_all(directory)?;
     let mut report = Report::new("detekt-typed", Path::new("."));
@@ -43,8 +43,9 @@ pub(crate) fn run(enforce: bool) -> Result<()> {
             ":shared:hermesDetektRelease",
             ":maphost:hermesDetektDebug",
             ":maphost:hermesDetektRelease",
-            "--no-configuration-cache",
         ])
+        .args(gradle_args)
+        .arg("--no-configuration-cache")
         .status()?;
     if !compile.success() {
         report.status = "failed".into();

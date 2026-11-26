@@ -17,7 +17,7 @@ const USAGE: &str = "Usage: hermes <command>
   report-diff <before.json> <after.json> <out> Compare compatible report snapshots
   jni-contracts                              Compile and check Debug/Release JNI signatures
   jni-contract <classes.jar> [report.json]    Check compiled JVM/Rust JNI signatures
-  jni-r8                                     Check native callbacks in the optimized Release DEX
+  jni-r8 [--existing | Gradle options...]    Check native callbacks in the optimized Release DEX
   detekt-typed                                Analyze Gradle-exported compiler inputs (report-only)
   detekt-typed-gate                           Reject selected type-aware Detekt findings
   lint-baselines                              Audit baselines against unfiltered variant XML
@@ -49,8 +49,9 @@ fn run(args: &[String]) -> Result<()> {
         ["audit", tasks @ ..] => ci::audit::run(tasks),
         ["licenses"] => source::check_licenses(),
         ["portability"] => portability::check(),
-        ["jni-contracts"] => portability::jni::check_variants(),
-        ["jni-r8"] => portability::jni::check_r8(),
+        ["jni-contracts", options @ ..] => portability::jni::check_variants(options),
+        ["jni-r8", "--existing"] => portability::jni::check_r8(true, &[]),
+        ["jni-r8", options @ ..] => portability::jni::check_r8(false, options),
         ["jni-contract", jar] => portability::jni::check(
             jar.as_ref(),
             "build/reports/hermes/jni-contract.json".as_ref(),
@@ -69,8 +70,8 @@ fn run(args: &[String]) -> Result<()> {
         }
         ["lint-reports"] => quality::lint_reports(".".as_ref()),
         ["lint-baselines"] => quality::lint_baselines(".".as_ref()),
-        ["detekt-typed"] => quality::typed::run(false),
-        ["detekt-typed-gate"] => quality::typed::run(true),
+        ["detekt-typed", options @ ..] => quality::typed::run(false, options),
+        ["detekt-typed-gate", options @ ..] => quality::typed::run(true, options),
         ["report-diff", before, after, output] => {
             report::diff(before.as_ref(), after.as_ref(), output.as_ref())
         }

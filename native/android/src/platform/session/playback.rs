@@ -315,7 +315,7 @@ unsafe fn snapshot(env: *mut JNIEnv, state: &NowPlaying) -> jobject {
                 let signature = if index == 0 { c"(I)Ljava/lang/Integer;" } else { c"(J)Ljava/lang/Long;" };
                 let class = (f.FindClass.unwrap())(env, class_name.as_ptr());
                 if class.is_null() { return None; }
-                let method = (f.GetStaticMethodID.unwrap())(env, class, c"valueOf".as_ptr(), signature.as_ptr());
+                let method = (jni_platform_lookup!("java/lang/", f.GetStaticMethodID.unwrap()))(env, class, c"valueOf".as_ptr(), signature.as_ptr());
                 if method.is_null() { return None; }
                 let arg = if index == 0 { jvalue { i: *value as jint } } else { jvalue { j: *value } };
                 numbers[index] = (f.CallStaticObjectMethodA.unwrap())(env, class, method, [arg].as_ptr());

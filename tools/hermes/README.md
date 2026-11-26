@@ -42,9 +42,11 @@ Logcat 的 `--serial` 支持 USB/模拟器序列号和 `host:port`；网络端�
 
 `mise run quality:detekt-typed` 从实际 Kotlin 编译任务取得三个模块 Debug/Release 的源码、类路径与 JVM target，用固定的 Detekt 2.0.0-alpha.6 K2 分析，输出 `detekt-typed.json`、逐变体 Checkstyle XML、SARIF 和日志。`mise run check:detekt-typed` 在同一报告上拦截 [8 条已清理的规则](quality/typed.rs)，Android 与 Release CI 均执行此门禁。`UnsafeCallOnNullableType` 继续随报告复核。`mise run detekt` 使用同版轻量分析，阻断生产源集中的缺陷级规则告警。
 
-`mise run check:jni` 编译 shared Debug/Release 和 `testCore` 的 `NativeVideoTiming`，用 JDK `javap` 描述符双向核对 JVM 声明与 Rust 导出，分别输出 `jni-debug.json`、`jni-release.json`。检查同时核对 Rust 字面量引用的项目类名、`jni_member!` 声明的构造器、方法和字段，以及 `jni_throw_class!` 的异常构造器。C JNI 的 JVM 方法通过现有 C 声明确认归属，ABI 另由 `native:prebuilt` 验证。无 JVM 声明的 Rust 导出作为 P2 报告，导出基线独立约束删除。宿主专用 ncm fixture 不参与 Android 契约。
+`mise run check:jni` 编译 shared Debug/Release 和 `testCore` 的 `NativeVideoTiming`，用 JDK `javap` 描述符双向核对 JVM 声明与 Rust 导出，分别输出 `jni-debug.json`、`jni-release.json`。检查同时核对 Rust 字面量引用的项目类名、`jni_member!` 声明的构造器、方法和字段，以及 `jni_throw_class!` 的异常类名和构造器。C JNI 的 JVM 方法通过现有 C 声明确认归属，ABI 另由 `native:prebuilt` 验证。无 JVM 声明的 Rust 导出作为 P2 报告，导出基线独立约束删除。宿主专用 ncm fixture 不参与 Android 契约。
 
-`mise run check:jni-r8` 验证 `:app:minifyReleaseWithR8` 的 DEX，使用同次 R8 mapping 定位通过接收对象获取的类，并核对实际保留的名称、描述符和静态性。`FindClass` 使用的项目类及描述符里的项目类型须保留原始二进制名称。`virtual_method` 同时检查优化后每个具体子类的可解析方法。结果写入 `jni-r8.json`。新增原生查找时把项目成员的名称和描述符一起写入 `jni_member!`，运行时对象语义继续由对应契约测试验证。
+`mise run check:jni-r8` 构建并验证 Release DEX，使用同次 R8 mapping 定位从接收对象获取的类。直接按名查找的项目类和描述符里的项目类型必须保留原始二进制名称。抽象类和接口的实例方法须声明为 `virtual_method`，检查会跟踪 DEX 中的继承与接口实现，并验证每个具体接收者可以解析的方法。结果写入 `jni-r8.json`。同一工作区刚完成 Release 构建时，使用 `mise run check:jni-r8 --existing` 直接检查产物。构建模式、`check:jni` 和类型版 Detekt 任务均接收追加的 Gradle 参数。
+
+Rust 中的应用和 Android SDK 成员查找须经 `jni_member!` 声明名称和描述符。Java 标准库查找使用 `jni_platform_lookup!`，已登记的底层分发器可访问原始 JNI 函数表。两条 JNI 检查都会扫描这一约束。运行时对象语义由对应契约测试验证。
 
 APK 检查验证包中每个 `.so` 的 ELF class、machine 和共享库类型，并要求存在 `libcarplay_media.so`。`mise run release:preflight <v版本号> <发布目录>` 复用 CI 的签名（API 28）、applicationId、版本/文件名、ABI、公开资产及许可证字节检查，并校验更新清单、mapping/source/licenses 等附件与 SHA256SUMS；同时运行源码、许可证和预编译 JNI 检查。该任务只验证已准备的目录，不签名、不发布。更新清单拒绝不支持/重复的 ABI 与非 `v<versionCode>` 标签。
 

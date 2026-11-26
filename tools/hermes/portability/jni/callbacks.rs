@@ -32,6 +32,7 @@ struct Lookup {
     owner: String,
     member: Member,
     virtual_: bool,
+    arguments: Option<[Expr; 3]>,
 }
 
 impl Parse for Lookup {
@@ -68,36 +69,26 @@ impl Parse for Lookup {
                 ));
             }
         }
+        let mut arguments = None;
         if input.peek(Token![,]) {
             input.parse::<Token![,]>()?;
             if !input.is_empty() {
                 let lookup = input.parse::<Expr>()?;
-                let member = match &lookup {
-                    Expr::MethodCall(call) if call.method == "unwrap" => match &*call.receiver {
-                        Expr::Field(field) => match &field.member {
-                            syn::Member::Named(name) => name.to_string(),
-                            _ => String::new(),
-                        },
-                        _ => String::new(),
-                    },
-                    _ => String::new(),
-                };
                 let expected = match (method, static_) {
                     (true, true) => "GetStaticMethodID",
                     (true, false) => "GetMethodID",
                     (false, true) => "GetStaticFieldID",
                     (false, false) => "GetFieldID",
                 };
-                if member != expected {
-                    return Err(syn::Error::new(
-                        kind.span(),
-                        format!("JNI lookup kind requires {expected}"),
-                    ));
-                }
+                let (_, table) = lookup_parts(lookup)
+                    .filter(|(name, _)| *name == expected)
+                    .ok_or_else(|| {
+                        syn::Error::new(kind.span(), format!("JNI lookup kind requires {expected}"))
+                    })?;
                 input.parse::<Token![,]>()?;
-                input.parse::<Expr>()?;
+                let env = input.parse::<Expr>()?;
                 input.parse::<Token![,]>()?;
-                input.parse::<Expr>()?;
+                arguments = Some([table, env, input.parse()?]);
                 if input.peek(Token![,]) {
                     input.parse::<Token![,]>()?;
                 }
@@ -111,7 +102,52 @@ impl Parse for Lookup {
                 static_,
             },
             virtual_,
+            arguments,
         })
+    }
+}
+
+fn is_lookup_field(name: &Ident) -> bool {
+    [
+        "GetMethodID",
+        "GetStaticMethodID",
+        "GetFieldID",
+        "GetStaticFieldID",
+    ]
+    .iter()
+    .any(|kind| name == *kind)
+}
+
+fn lookup_parts(lookup: Expr) -> Option<(Ident, Expr)> {
+    let Expr::MethodCall(call) = lookup else {
+        return None;
+    };
+    let Expr::Field(field) = *call.receiver else {
+        return None;
+    };
+    let syn::Member::Named(name) = field.member else {
+        return None;
+    };
+    if call.method == "unwrap" && call.args.is_empty() && is_lookup_field(&name) {
+        return Some((name, *field.base));
+    }
+    None
+}
+
+struct PlatformLookup {
+    owner: LitStr,
+    lookup: Expr,
+}
+
+impl Parse for PlatformLookup {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
+        let owner = input.parse()?;
+        input.parse::<Token![,]>()?;
+        let lookup = input.parse()?;
+        if input.peek(Token![,]) {
+            input.parse::<Token![,]>()?;
+        }
+        Ok(Self { owner, lookup })
     }
 }
 
@@ -121,6 +157,10 @@ fn literal(lit: &Lit) -> Option<String> {
         Lit::CStr(value) => value.value().to_str().ok().map(str::to_owned),
         _ => None,
     }
+}
+
+fn sdk_owner(owner: &str) -> bool {
+    owner.starts_with("android/") || owner.starts_with("org/json/")
 }
 
 #[derive(Default)]
@@ -136,6 +176,7 @@ impl Contracts {
             path: &'a Path,
             found: bool,
             error: Option<syn::Error>,
+            raw_dispatch: bool,
         }
         impl Collector<'_> {
             fn location(&self, line: usize) -> Location {
@@ -161,6 +202,29 @@ impl Contracts {
                     }
                 }
             }
+
+            fn dispatch(&mut self, name: &Ident, visit: impl FnOnce(&mut Self)) {
+                let previous = self.raw_dispatch;
+                self.raw_dispatch = [
+                    ("jvm.rs", "method"),
+                    ("media/renderer.rs", "method"),
+                    ("protocols/auth_setup.rs", "method"),
+                    ("protocols/bplist.rs", "method"),
+                    ("protocols/rtsp.rs", "method"),
+                    ("session/playback.rs", "text_decoder"),
+                    ("transport/lockdown.rs", "method"),
+                ]
+                .iter()
+                .any(|(file, method)| {
+                    name == *method
+                        && self
+                            .path
+                            .strip_prefix("native/android/src/platform")
+                            .is_ok_and(|path| path == Path::new(file))
+                });
+                visit(self);
+                self.raw_dispatch = previous;
+            }
         }
         impl<'ast> Visit<'ast> for Collector<'_> {
             fn visit_expr_lit(&mut self, expression: &'ast syn::ExprLit) {
@@ -169,12 +233,37 @@ impl Contracts {
                 }
             }
 
+            fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
+                self.dispatch(&function.sig.ident, |this| {
+                    syn::visit::visit_item_fn(this, function)
+                });
+            }
+
+            fn visit_impl_item_fn(&mut self, function: &'ast syn::ImplItemFn) {
+                self.dispatch(&function.sig.ident, |this| {
+                    syn::visit::visit_impl_item_fn(this, function)
+                });
+            }
+
+            fn visit_expr_field(&mut self, field: &'ast syn::ExprField) {
+                if let syn::Member::Named(name) = &field.member {
+                    if !self.raw_dispatch && is_lookup_field(name) {
+                        self.error.get_or_insert_with(|| syn::Error::new(
+                            name.span(),
+                            "dp-jni-raw-lookup: use jni_member! for JVM members or jni_platform_lookup! for standard platform classes",
+                        ));
+                    }
+                }
+                syn::visit::visit_expr_field(self, field);
+            }
+
             fn visit_macro(&mut self, macro_: &'ast syn::Macro) {
                 let span = macro_.path.segments[0].ident.span();
                 let line = span.start().line;
+                let exception = macro_.path.is_ident("jni_throw_class");
                 let result = if macro_.path.is_ident("jni_member") {
                     macro_.parse_body::<Lookup>()
-                } else if macro_.path.is_ident("jni_throw_class") {
+                } else if exception {
                     macro_.parse_body::<Lit>().and_then(|owner| {
                         literal(&owner)
                             .map(|owner| Lookup {
@@ -185,6 +274,7 @@ impl Contracts {
                                     static_: false,
                                 },
                                 virtual_: false,
+                                arguments: None,
                             })
                             .ok_or_else(|| {
                                 syn::Error::new(
@@ -193,7 +283,34 @@ impl Contracts {
                                 )
                             })
                     })
+                } else if macro_.path.is_ident("jni_platform_lookup") {
+                    match macro_.parse_body::<PlatformLookup>() {
+                        Ok(PlatformLookup { owner, lookup }) => {
+                            let owner = owner.value();
+                            let lookup = lookup_parts(lookup).filter(|_| {
+                                owner.starts_with("java/") || owner.starts_with("javax/")
+                            });
+                            if let Some((_, table)) = lookup {
+                                self.visit_expr(&table);
+                            } else {
+                                self.error.get_or_insert_with(|| syn::Error::new(
+                                    span, "jni_platform_lookup! requires a java/ or javax/ owner and a JNI lookup pointer",
+                                ));
+                            }
+                        }
+                        Err(error) => {
+                            self.error.get_or_insert(error);
+                        }
+                    }
+                    return;
                 } else {
+                    if let Ok(arguments) = macro_.parse_body_with(
+                        syn::punctuated::Punctuated::<Expr, Token![,]>::parse_terminated,
+                    ) {
+                        for argument in &arguments {
+                            self.visit_expr(argument);
+                        }
+                    }
                     return;
                 };
                 match result {
@@ -201,15 +318,26 @@ impl Contracts {
                         owner,
                         member,
                         virtual_,
+                        arguments,
                     }) => {
-                        if !owner.starts_with(PROJECT_PACKAGE) && !owner.starts_with("android/") {
-                            self.error = Some(syn::Error::new(
-                                span,
-                                "expected an application or Android JNI owner",
-                            ));
+                        if !owner.starts_with(PROJECT_PACKAGE) && !sdk_owner(&owner) {
+                            self.error.get_or_insert_with(|| {
+                                syn::Error::new(
+                                    span,
+                                    "expected an application or Android JNI owner",
+                                )
+                            });
                             return;
                         }
                         self.found = true;
+                        if exception {
+                            self.class_literals(&owner, line);
+                        }
+                        if let Some(arguments) = arguments {
+                            for argument in &arguments {
+                                self.visit_expr(argument);
+                            }
+                        }
                         self.class_literals(&member.descriptor, line);
                         let location = self.location(line);
                         self.contracts
@@ -218,7 +346,7 @@ impl Contracts {
                             .or_insert(location);
                     }
                     Err(error) => {
-                        self.error = Some(error);
+                        self.error.get_or_insert(error);
                     }
                 }
             }
@@ -229,6 +357,7 @@ impl Contracts {
             path,
             found: false,
             error: None,
+            raw_dispatch: false,
         };
         collector.visit_file(source);
         if let Some(error) = collector.error {
@@ -245,7 +374,7 @@ impl Contracts {
         let android_owners: BTreeSet<_> = self
             .lookups
             .keys()
-            .filter(|(owner, _, _)| owner.starts_with("android/"))
+            .filter(|(owner, _, _)| sdk_owner(owner))
             .map(|(owner, _, _)| owner.replace('/', "."))
             .collect();
         let android = if android_owners.is_empty() {
@@ -278,11 +407,7 @@ impl Contracts {
             }
         }
         for ((owner, member, _), location) in &self.lookups {
-            let classes = if owner.starts_with("android/") {
-                &android
-            } else {
-                &classes
-            };
+            let classes = if sdk_owner(owner) { &android } else { &classes };
             if !classes
                 .get(owner)
                 .is_some_and(|members| members.contains(member))
@@ -315,14 +440,14 @@ impl Contracts {
             }
         }
         for ((owner, member, virtual_), location) in &self.lookups {
-            if owner.starts_with("android/") {
+            if sdk_owner(owner) {
                 continue;
             }
             let actual = names.get(owner).map_or(owner.as_str(), String::as_str);
             if *virtual_ {
                 let mut receivers = classes
                     .iter()
-                    .filter(|(class, data)| !data.abstract_ && extends(classes, class, actual))
+                    .filter(|(class, data)| !data.abstract_ && inherits(classes, class, actual))
                     .peekable();
                 if receivers.peek().is_none() {
                     push(
@@ -333,7 +458,7 @@ impl Contracts {
                     );
                 }
                 for (receiver, _) in receivers {
-                    if !has_member(classes, receiver, member, true) {
+                    if !has_virtual_method(classes, receiver, member) {
                         push(
                             report,
                             "dp-jni-r8",
@@ -345,7 +470,24 @@ impl Contracts {
                         );
                     }
                 }
-            } else if !has_member(classes, actual, member, false) {
+            } else if !member.static_
+                && member.name != "<init>"
+                && member.descriptor.starts_with('(')
+                && classes.get(actual).is_some_and(|class| class.abstract_)
+            {
+                push(
+                    report,
+                    "dp-jni-r8",
+                    &format!(
+                        "use virtual_method for abstract or interface owner {}",
+                        display(owner, member)
+                    ),
+                    location,
+                );
+            } else if !classes
+                .get(actual)
+                .is_some_and(|class| class.members.contains_key(member))
+            {
                 push(
                     report,
                     "dp-jni-r8",
@@ -429,8 +571,9 @@ fn javap_classes(dump: &str) -> Result<BTreeMap<String, BTreeSet<Member>>> {
 #[derive(Default)]
 pub(super) struct DexClass {
     parent: Option<String>,
+    interfaces: Vec<String>,
     abstract_: bool,
-    members: BTreeSet<Member>,
+    members: BTreeMap<Member, bool>,
 }
 
 fn dex_classes(dump: impl BufRead, classes: &mut BTreeMap<String, DexClass>) -> Result<()> {
@@ -438,8 +581,12 @@ fn dex_classes(dump: impl BufRead, classes: &mut BTreeMap<String, DexClass>) -> 
     let mut pending = DexClass::default();
     let mut name = String::new();
     let mut descriptor = String::new();
+    let mut interfaces = false;
     for line in dump.lines() {
         let line = line?;
+        if line.starts_with("  ") && !line.starts_with("    ") {
+            interfaces = line.trim_start().starts_with("Interfaces ");
+        }
         let Some((label, value)) = line.trim().split_once(':') else {
             continue;
         };
@@ -472,6 +619,13 @@ fn dex_classes(dump: impl BufRead, classes: &mut BTreeMap<String, DexClass>) -> 
             }
             "Access flags" => pending.abstract_ = flags("ABSTRACT") || flags("INTERFACE"),
             "Superclass" => pending.parent = class_descriptor().map(str::to_owned),
+            label if interfaces && label.starts_with('#') => {
+                pending.interfaces.push(
+                    class_descriptor()
+                        .ok_or("invalid DEX interface descriptor")?
+                        .to_owned(),
+                );
+            }
             "name" if line.starts_with("      name ") => {
                 name = quoted().ok_or("invalid DEX member name")?.into();
                 descriptor.clear();
@@ -480,11 +634,14 @@ fn dex_classes(dump: impl BufRead, classes: &mut BTreeMap<String, DexClass>) -> 
                 descriptor = quoted().ok_or("invalid DEX member descriptor")?.into()
             }
             "access" if !name.is_empty() && !descriptor.is_empty() => {
-                pending.members.insert(Member {
-                    name: std::mem::take(&mut name),
-                    descriptor: std::mem::take(&mut descriptor),
-                    static_: flags("STATIC"),
-                });
+                pending.members.insert(
+                    Member {
+                        name: std::mem::take(&mut name),
+                        descriptor: std::mem::take(&mut descriptor),
+                        static_: flags("STATIC"),
+                    },
+                    flags("ABSTRACT"),
+                );
             }
             _ => {}
         }
@@ -498,38 +655,60 @@ fn dex_classes(dump: impl BufRead, classes: &mut BTreeMap<String, DexClass>) -> 
     Ok(())
 }
 
-fn extends<'a>(classes: &'a BTreeMap<String, DexClass>, mut class: &'a str, owner: &str) -> bool {
-    for _ in 0..classes.len() {
+fn inherits(classes: &BTreeMap<String, DexClass>, class: &str, owner: &str) -> bool {
+    let mut pending = vec![class];
+    let mut seen = BTreeSet::new();
+    while let Some(class) = pending.pop() {
         if class == owner {
             return true;
         }
-        let Some(parent) = classes.get(class).and_then(|class| class.parent.as_deref()) else {
-            return false;
-        };
-        class = parent;
+        if !seen.insert(class) {
+            continue;
+        }
+        if let Some(data) = classes.get(class) {
+            pending.extend(data.parent.as_deref());
+            pending.extend(data.interfaces.iter().map(String::as_str));
+        }
     }
     false
 }
 
-fn has_member<'a>(
-    classes: &'a BTreeMap<String, DexClass>,
-    mut owner: &'a str,
+fn has_virtual_method(
+    classes: &BTreeMap<String, DexClass>,
+    receiver: &str,
     member: &Member,
-    inherit: bool,
 ) -> bool {
+    let mut class = Some(receiver);
+    let mut interfaces = Vec::new();
     for _ in 0..classes.len() {
-        let Some(class) = classes.get(owner) else {
-            return false;
+        let Some(data) = class.and_then(|name| classes.get(name)) else {
+            break;
         };
-        if class.members.contains(member) {
-            return true;
+        if let Some(abstract_) = data.members.get(member) {
+            return !abstract_;
         }
-        let Some(parent) = class.parent.as_deref().filter(|_| inherit) else {
-            return false;
-        };
-        owner = parent;
+        interfaces.extend(data.interfaces.iter());
+        class = data.parent.as_deref();
     }
-    false
+    let mut seen = BTreeSet::new();
+    let mut declarations = Vec::new();
+    while let Some(interface) = interfaces.pop() {
+        if !seen.insert(interface) {
+            continue;
+        }
+        if let Some(data) = classes.get(interface) {
+            if let Some(abstract_) = data.members.get(member) {
+                declarations.push((interface, *abstract_));
+            }
+            interfaces.extend(data.interfaces.iter());
+        }
+    }
+    declarations.iter().any(|(interface, abstract_)| {
+        !abstract_
+            && !declarations
+                .iter()
+                .any(|(other, _)| other != interface && inherits(classes, other, interface))
+    })
 }
 
 fn android_tool(directory: &str, version: &str, file: &str) -> Result<PathBuf> {
@@ -541,17 +720,22 @@ fn android_tool(directory: &str, version: &str, file: &str) -> Result<PathBuf> {
     .join(file))
 }
 
-pub(crate) fn check_r8() -> Result<()> {
+pub(crate) fn check_r8(reuse: bool, gradle_args: &[&str]) -> Result<()> {
     let output = Path::new(R8_REPORT);
     let mut report = Report::new("jni-r8", Path::new("."));
     report.status = "incomplete".into();
     report.write(output)?;
     let result = (|| -> Result<()> {
-        let build = Command::new("./gradlew")
-            .arg(":app:minifyReleaseWithR8")
-            .status()?;
-        if !build.success() {
-            return Err(format!("Gradle could not produce Release R8 outputs ({build})").into());
+        if !reuse {
+            let build = Command::new("./gradlew")
+                .arg(":app:minifyReleaseWithR8")
+                .args(gradle_args)
+                .status()?;
+            if !build.success() {
+                return Err(
+                    format!("Gradle could not produce Release R8 outputs ({build})").into(),
+                );
+            }
         }
         let dexdump = android_tool("build-tools", "COPLAY_BUILD_TOOLS_VERSION", "dexdump")?;
         report.tools.insert(
@@ -562,7 +746,8 @@ pub(crate) fn check_r8() -> Result<()> {
             "matcher".into(),
             report::hash(include_bytes!("callbacks.rs")),
         );
-        let mapping = fs::read_to_string(MAPPING)?;
+        let mapping = fs::read_to_string(MAPPING)
+            .map_err(|error| format!("could not read Release R8 mapping {MAPPING}: {error}"))?;
         report.input(Path::new(MAPPING), Some(mapping.as_bytes()), "available");
         let names: BTreeMap<_, _> = mapping
             .lines()
@@ -576,7 +761,7 @@ pub(crate) fn check_r8() -> Result<()> {
         let mut paths = Vec::new();
         crate::architecture::files(Path::new(R8_DIR), "dex", &mut paths)?;
         if paths.is_empty() {
-            return Err("R8 produced no DEX files".into());
+            return Err(format!("no Release R8 DEX files in {R8_DIR}").into());
         }
         paths.sort();
         let mut classes = BTreeMap::new();
@@ -613,7 +798,7 @@ pub(crate) fn check_r8() -> Result<()> {
             contracts
                 .lookups
                 .keys()
-                .filter(|(owner, _, _)| !owner.starts_with("android/"))
+                .filter(|(owner, _, _)| !sdk_owner(owner))
                 .count(),
             contracts.classes.len(),
             report.findings.len()
@@ -703,5 +888,142 @@ mod tests {
         assert!(report.findings[0]
             .message
             .contains("DEX receiver a/Receiver"));
+    }
+
+    #[test]
+    fn release_requires_original_names_from_throw_and_lookup_arguments() {
+        let source = syn::parse_file(
+            r#"
+            fn bindings() {
+                let exception = jni_throw_class!(c"run/jianyun/coplay/UsbError$Protocol");
+                jni_member!(method, "run/jianyun/coplay/Target", c"read", c"()V",
+                    f.GetMethodID.unwrap(), env,
+                    find_class(c"run/jianyun/coplay/Target"));
+            }
+        "#,
+        )
+        .unwrap();
+        let mut contracts = Contracts::default();
+        contracts.scan(Path::new("native.rs"), &source).unwrap();
+        let names = BTreeMap::from([
+            (
+                "run/jianyun/coplay/UsbError$Protocol".into(),
+                "a/Error".into(),
+            ),
+            ("run/jianyun/coplay/Target".into(), "a/Target".into()),
+        ]);
+        let dump = "Class descriptor  : 'La/Error;'\n      name          : '<init>'\n      type          : '(Ljava/lang/String;)V'\n      access        : 0x0001 (PUBLIC)\nClass descriptor  : 'La/Target;'\n      name          : 'read'\n      type          : '()V'\n      access        : 0x0001 (PUBLIC)\n";
+        let mut classes = BTreeMap::new();
+        dex_classes(dump.as_bytes(), &mut classes).unwrap();
+        let mut report = Report::new("test", Path::new("."));
+        contracts.check_release(&mut report, &classes, &names);
+        assert_eq!(report.findings.len(), 2);
+        assert!(report
+            .findings
+            .iter()
+            .all(|finding| finding.message.contains("renamed named class")));
+    }
+
+    #[test]
+    fn raw_lookup_gate_checks_aliases_and_macro_arguments() {
+        let mut contracts = Contracts::default();
+        let path = Path::new("native.rs");
+        for expression in [
+            "f.GetMethodID.unwrap()",
+            "(f.GetStaticMethodID.unwrap())(env, class, name, sig)",
+            "Some(f.GetFieldID)",
+            "assert!(f.GetStaticFieldID.is_some())",
+            r#"jni_member!(method, "run/jianyun/coplay/Target", c"read", c"()V",
+                f.GetMethodID.unwrap(), env, nested(f.GetFieldID))"#,
+        ] {
+            let source = syn::parse_file(&format!("fn binding() {{ {expression}; }}")).unwrap();
+            let error = contracts.scan(path, &source).unwrap_err();
+            assert!(error.to_string().contains("dp-jni-raw-lookup"), "{error}");
+        }
+        let platform = syn::parse_file(
+            r#"fn binding() {
+            jni_platform_lookup!("java/lang/Long", f.GetStaticMethodID.unwrap());
+        }"#,
+        )
+        .unwrap();
+        assert!(!contracts.scan(path, &platform).unwrap());
+        let wrong_owner = syn::parse_file(
+            r#"fn binding() {
+            jni_platform_lookup!("run/jianyun/coplay/Target", f.GetMethodID.unwrap());
+        }"#,
+        )
+        .unwrap();
+        assert!(contracts.scan(path, &wrong_owner).is_err());
+
+        let dispatcher =
+            syn::parse_file("impl Env { fn method(&self) { f.GetMethodID.unwrap(); } }").unwrap();
+        assert!(!contracts
+            .scan(Path::new("native/android/src/platform/jvm.rs"), &dispatcher)
+            .unwrap());
+        assert!(contracts.scan(path, &dispatcher).is_err());
+    }
+
+    #[test]
+    fn release_follows_interface_inheritance_and_rejects_abstract_receivers() {
+        let dump = "Class descriptor  : 'La/Callback;'
+  Access flags      : 0x0601 (PUBLIC INTERFACE ABSTRACT)
+  Superclass        : 'Ljava/lang/Object;'
+  Interfaces        -
+  Virtual methods   -
+    #0              : (in La/Callback;)
+      name          : 'onEvent'
+      type          : '()V'
+      access        : 0x0401 (PUBLIC ABSTRACT)
+Class descriptor  : 'La/Child;'
+  Access flags      : 0x0601 (PUBLIC INTERFACE ABSTRACT)
+  Superclass        : 'Ljava/lang/Object;'
+  Interfaces        -
+    #0              : 'La/Callback;'
+  Virtual methods   -
+Class descriptor  : 'La/Receiver;'
+  Access flags      : 0x0001 (PUBLIC)
+  Superclass        : 'Ljava/lang/Object;'
+  Interfaces        -
+    #0              : 'La/Child;'
+  Virtual methods   -
+    #0              : (in La/Receiver;)
+      name          : 'onEvent'
+      type          : '()V'
+      access        : 0x0001 (PUBLIC)
+Class descriptor  : 'La/Subclass;'
+  Access flags      : 0x0001 (PUBLIC)
+  Superclass        : 'La/Receiver;'
+  Interfaces        -
+  Virtual methods   -
+";
+        let names = BTreeMap::from([("run/jianyun/coplay/Callback".into(), "a/Callback".into())]);
+        let mut classes = BTreeMap::new();
+        dex_classes(dump.as_bytes(), &mut classes).unwrap();
+        let source = r#"fn bindings() {
+            jni_member!(virtual_method, "run/jianyun/coplay/Callback", "onEvent", "()V");
+        }"#;
+        let mut contracts = Contracts::default();
+        contracts
+            .scan(Path::new("native.rs"), &syn::parse_file(source).unwrap())
+            .unwrap();
+        let mut report = Report::new("test", Path::new("."));
+        contracts.check_release(&mut report, &classes, &names);
+        assert!(report.findings.is_empty());
+
+        classes.get_mut("a/Receiver").unwrap().members.clear();
+        contracts.check_release(&mut report, &classes, &names);
+        assert_eq!(report.findings.len(), 2);
+        assert!(report
+            .findings
+            .iter()
+            .all(|finding| finding.message.contains("on DEX receiver")));
+
+        let source = syn::parse_file(&source.replace("virtual_method", "method")).unwrap();
+        let mut contracts = Contracts::default();
+        contracts.scan(Path::new("native.rs"), &source).unwrap();
+        report.findings.clear();
+        contracts.check_release(&mut report, &classes, &names);
+        assert_eq!(report.findings.len(), 1);
+        assert!(report.findings[0].message.contains("use virtual_method"));
     }
 }

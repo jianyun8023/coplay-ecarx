@@ -36,8 +36,8 @@ jobs:
           TEST_FORKS: '2'
         run: |
           mise run gradle hermesProductionDependencies :app:testDebugUnitTest :shared:testDebugUnitTest --no-parallel --max-workers=2 --build-cache --stacktrace
-          mise run check:detekt-typed
-          mise run check:jni
+          mise run check:detekt-typed --no-parallel --max-workers=2 --build-cache --stacktrace
+          mise run check:jni --no-parallel --max-workers=2 --build-cache --stacktrace
       - name: Build and verify Rust Android shared libraries
         env:
           COPLAY_JNI_LIBS_DIR: ${{ runner.temp }}/rust-android-libs
@@ -63,7 +63,7 @@ jobs:
           test -n "$ANDROID_KEY_PASSWORD"
           export COPLAY_AUTH_ASSETS_DIR=""
           mise run --skip-deps build:release --no-parallel --max-workers=1 --build-cache --stacktrace
-          mise run check:jni-r8
+          mise run check:jni-r8 --existing
       - name: Verify APKs and prepare licenses, source and R8 mapping
         env:
           # Through env, not ${{ }} in the script: the body is free text.

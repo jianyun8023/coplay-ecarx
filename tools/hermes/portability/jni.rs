@@ -404,7 +404,7 @@ fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) ->
     Ok(())
 }
 
-pub(crate) fn check_variants() -> Result<()> {
+pub(crate) fn check_variants(gradle_args: &[&str]) -> Result<()> {
     let mut preparing = Report::new("jni-contract", Path::new("."));
     preparing.status = "incomplete".into();
     for variant in ["debug", "release"] {
@@ -418,6 +418,7 @@ pub(crate) fn check_variants() -> Result<()> {
             ":shared:bundleLibCompileToJarRelease",
             ":shared:compileDebugUnitTestKotlin",
         ])
+        .args(gradle_args)
         .status()?;
     if !result.success() {
         preparing.status = "failed".into();

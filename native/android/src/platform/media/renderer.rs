@@ -257,8 +257,12 @@ unsafe fn feed_decoder(
         let queue = e.method(codec_class, (c"queueInputBuffer", c"(IIIJI)V"))?;
         let system = (f.FindClass.unwrap())(env, c"java/lang/System".as_ptr());
         e.ok()?;
-        let nano_time =
-            (f.GetStaticMethodID.unwrap())(env, system, c"nanoTime".as_ptr(), c"()J".as_ptr());
+        let nano_time = (jni_platform_lookup!("java/lang/System", f.GetStaticMethodID.unwrap()))(
+            env,
+            system,
+            c"nanoTime".as_ptr(),
+            c"()J".as_ptr(),
+        );
         e.ok()?;
         let start = (f.CallStaticLongMethodA.unwrap())(env, system, nano_time, std::ptr::null());
         e.ok()?;
@@ -456,7 +460,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmCon
         e.ok()?;
         let boolean = (f.FindClass.unwrap())(env, c"java/lang/Boolean".as_ptr());
         e.ok()?;
-        let value_of = (f.GetStaticMethodID.unwrap())(
+        let value_of = (jni_platform_lookup!("java/lang/Boolean", f.GetStaticMethodID.unwrap()))(
             env,
             boolean,
             c"valueOf".as_ptr(),

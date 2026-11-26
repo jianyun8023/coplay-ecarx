@@ -216,8 +216,18 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_readPa
 ) -> jobjectArray {
     let f = &**env;
     let class = (f.GetObjectClass.unwrap())(env, input);
-    let read = (f.GetMethodID.unwrap())(env, class, c"read".as_ptr(), c"()I".as_ptr());
-    let read_bytes = (f.GetMethodID.unwrap())(env, class, c"read".as_ptr(), c"([BII)I".as_ptr());
+    let read = (jni_platform_lookup!("java/io/InputStream", f.GetMethodID.unwrap()))(
+        env,
+        class,
+        c"read".as_ptr(),
+        c"()I".as_ptr(),
+    );
+    let read_bytes = (jni_platform_lookup!("java/io/InputStream", f.GetMethodID.unwrap()))(
+        env,
+        class,
+        c"read".as_ptr(),
+        c"([BII)I".as_ptr(),
+    );
     if read.is_null() || read_bytes.is_null() {
         return null_mut();
     }
@@ -274,7 +284,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_readPa
     if object.is_null() || integer.is_null() {
         return null_mut();
     }
-    let init = (f.GetMethodID.unwrap())(env, integer, c"<init>".as_ptr(), c"(I)V".as_ptr());
+    let init = (jni_platform_lookup!("java/lang/Integer", f.GetMethodID.unwrap()))(
+        env,
+        integer,
+        c"<init>".as_ptr(),
+        c"(I)V".as_ptr(),
+    );
     if init.is_null() {
         return null_mut();
     }
@@ -638,7 +653,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
     if result.is_null() || topic.is_null() || payload.is_null() || class.is_null() {
         return null_mut();
     }
-    let init = (f.GetMethodID.unwrap())(env, class, c"<init>".as_ptr(), c"(Z)V".as_ptr());
+    let init = (jni_platform_lookup!("java/lang/Boolean", f.GetMethodID.unwrap()))(
+        env,
+        class,
+        c"<init>".as_ptr(),
+        c"(Z)V".as_ptr(),
+    );
     if init.is_null() {
         return null_mut();
     }
@@ -671,17 +691,23 @@ unsafe fn json_value(
         return None;
     }
     let class = (f.GetObjectClass.unwrap())(env, json);
-    let is_null = (f.GetMethodID.unwrap())(
+    let is_null = jni_member!(
+        method,
+        "org/json/JSONObject",
+        c"isNull",
+        c"(Ljava/lang/String;)Z",
+        f.GetMethodID.unwrap(),
         env,
-        class,
-        c"isNull".as_ptr(),
-        c"(Ljava/lang/String;)Z".as_ptr(),
+        class
     );
-    let get = (f.GetMethodID.unwrap())(
+    let get = jni_member!(
+        method,
+        "org/json/JSONObject",
+        c"optString",
+        c"(Ljava/lang/String;)Ljava/lang/String;",
+        f.GetMethodID.unwrap(),
         env,
-        class,
-        c"optString".as_ptr(),
-        c"(Ljava/lang/String;)Ljava/lang/String;".as_ptr(),
+        class
     );
     if is_null.is_null() || get.is_null() {
         return None;
@@ -737,11 +763,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
         let mut lanes = 0;
         let class = (f.GetObjectClass.unwrap())(env, json);
         if index == 9 {
-            let get = (f.GetMethodID.unwrap())(
+            let get = jni_member!(
+                method,
+                "org/json/JSONObject",
+                c"optInt",
+                c"(Ljava/lang/String;I)I",
+                f.GetMethodID.unwrap(),
                 env,
-                class,
-                c"optInt".as_ptr(),
-                c"(Ljava/lang/String;I)I".as_ptr(),
+                class
             );
             if get.is_null() {
                 return null_mut();
@@ -757,11 +786,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
                 [jvalue { l: key }, jvalue { i: -1 }].as_ptr(),
             );
         } else if index == 7 {
-            let get = (f.GetMethodID.unwrap())(
+            let get = jni_member!(
+                method,
+                "org/json/JSONObject",
+                c"optJSONArray",
+                c"(Ljava/lang/String;)Lorg/json/JSONArray;",
+                f.GetMethodID.unwrap(),
                 env,
-                class,
-                c"optJSONArray".as_ptr(),
-                c"(Ljava/lang/String;)Lorg/json/JSONArray;".as_ptr(),
+                class
             );
             if get.is_null() {
                 return null_mut();
@@ -774,13 +806,23 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_observ
                 (f.CallObjectMethodA.unwrap())(env, json, get, [jvalue { l: key }].as_ptr());
             if !items.is_null() {
                 let class = (f.GetObjectClass.unwrap())(env, items);
-                let length =
-                    (f.GetMethodID.unwrap())(env, class, c"length".as_ptr(), c"()I".as_ptr());
-                let item = (f.GetMethodID.unwrap())(
+                let length = jni_member!(
+                    method,
+                    "org/json/JSONArray",
+                    c"length",
+                    c"()I",
+                    f.GetMethodID.unwrap(),
                     env,
-                    class,
-                    c"optJSONObject".as_ptr(),
-                    c"(I)Lorg/json/JSONObject;".as_ptr(),
+                    class
+                );
+                let item = jni_member!(
+                    method,
+                    "org/json/JSONArray",
+                    c"optJSONObject",
+                    c"(I)Lorg/json/JSONObject;",
+                    f.GetMethodID.unwrap(),
+                    env,
+                    class
                 );
                 if length.is_null() || item.is_null() {
                     return null_mut();

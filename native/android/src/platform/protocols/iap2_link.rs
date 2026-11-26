@@ -163,7 +163,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeIap2Link_n
     if class.is_null() {
         return null_mut();
     }
-    let constructor = (f.GetMethodID.unwrap())(env, class, c"<init>".as_ptr(), c"(J)V".as_ptr());
+    let constructor = (jni_platform_lookup!("java/lang/Long", f.GetMethodID.unwrap()))(
+        env,
+        class,
+        c"<init>".as_ptr(),
+        c"(J)V".as_ptr(),
+    );
     let result = if constructor.is_null() {
         null_mut()
     } else {

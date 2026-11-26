@@ -261,11 +261,11 @@ jobs:
           mise run --skip-deps build:check
           --parallel --max-workers=4 --build-cache --configuration-cache --stacktrace
       - name: Verify type-aware Kotlin rules
-        run: mise run check:detekt-typed
+        run: mise run check:detekt-typed --parallel --max-workers=4 --build-cache --stacktrace
       - name: Verify JNI contracts before and after R8
         run: |
-          mise run check:jni
-          mise run check:jni-r8
+          mise run check:jni --parallel --max-workers=4 --build-cache --configuration-cache --stacktrace
+          mise run check:jni-r8 --existing
       - name: Summarize Android Lint reports
         if: always()
         run: mise run quality:lint-report

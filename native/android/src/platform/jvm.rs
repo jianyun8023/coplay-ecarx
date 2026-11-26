@@ -141,12 +141,15 @@ impl Env {
             if self.clear_exception() || class.is_null() {
                 return;
             }
-            let (m, s) = (
-                CString::new("setThreadPriority").unwrap(),
-                CString::new("(I)V").unwrap(),
+            let method = jni_member!(
+                static_method,
+                "android/os/Process",
+                c"setThreadPriority",
+                c"(I)V",
+                self.f().GetStaticMethodID.unwrap(),
+                self.0,
+                class,
             );
-            let method =
-                (self.f().GetStaticMethodID.unwrap())(self.0, class, m.as_ptr(), s.as_ptr());
             if !self.clear_exception() && !method.is_null() {
                 let args = [jvalue { i: priority }];
                 (self.f().CallStaticVoidMethodA.unwrap())(self.0, class, method, args.as_ptr());

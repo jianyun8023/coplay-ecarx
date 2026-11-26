@@ -391,7 +391,12 @@ unsafe fn corner_mask(env: *mut JNIEnv, value: jobject, depth: i32) -> jobject {
             (!class.is_null()).then_some(class)
         };
         let method = |class, name: &std::ffi::CStr, signature: &std::ffi::CStr| {
-            let method = (f.GetMethodID.unwrap())(env, class, name.as_ptr(), signature.as_ptr());
+            let method = (jni_platform_lookup!("java/util/", f.GetMethodID.unwrap()))(
+                env,
+                class,
+                name.as_ptr(),
+                signature.as_ptr(),
+            );
             (!method.is_null()).then_some(method)
         };
         let map = class(c"java/util/Map")?;
@@ -489,7 +494,7 @@ unsafe fn platform_features(env: *mut JNIEnv, legacy: i64) -> Result<Value> {
         if class.is_null() {
             return None;
         }
-        let value_of = (f.GetStaticMethodID.unwrap())(
+        let value_of = (jni_platform_lookup!("java/math/BigInteger", f.GetStaticMethodID.unwrap()))(
             env,
             class,
             c"valueOf".as_ptr(),
@@ -498,7 +503,7 @@ unsafe fn platform_features(env: *mut JNIEnv, legacy: i64) -> Result<Value> {
         if value_of.is_null() {
             return None;
         }
-        let set_bit = (f.GetMethodID.unwrap())(
+        let set_bit = (jni_platform_lookup!("java/math/BigInteger", f.GetMethodID.unwrap()))(
             env,
             class,
             c"setBit".as_ptr(),
@@ -507,8 +512,12 @@ unsafe fn platform_features(env: *mut JNIEnv, legacy: i64) -> Result<Value> {
         if set_bit.is_null() {
             return None;
         }
-        let to_bytes =
-            (f.GetMethodID.unwrap())(env, class, c"toByteArray".as_ptr(), c"()[B".as_ptr());
+        let to_bytes = (jni_platform_lookup!("java/math/BigInteger", f.GetMethodID.unwrap()))(
+            env,
+            class,
+            c"toByteArray".as_ptr(),
+            c"()[B".as_ptr(),
+        );
         if to_bytes.is_null() {
             return None;
         }
@@ -556,16 +565,17 @@ unsafe fn platform_status(env: *mut JNIEnv, line: &[u16]) -> Result<Value> {
         if pattern.is_null() {
             return None;
         }
-        let compile = (f.GetStaticMethodID.unwrap())(
-            env,
-            pattern,
-            c"compile".as_ptr(),
-            c"(Ljava/lang/String;)Ljava/util/regex/Pattern;".as_ptr(),
-        );
+        let compile =
+            (jni_platform_lookup!("java/util/regex/Pattern", f.GetStaticMethodID.unwrap()))(
+                env,
+                pattern,
+                c"compile".as_ptr(),
+                c"(Ljava/lang/String;)Ljava/util/regex/Pattern;".as_ptr(),
+            );
         if compile.is_null() {
             return None;
         }
-        let matcher = (f.GetMethodID.unwrap())(
+        let matcher = (jni_platform_lookup!("java/util/regex/Pattern", f.GetMethodID.unwrap()))(
             env,
             pattern,
             c"matcher".as_ptr(),
@@ -600,11 +610,16 @@ unsafe fn platform_status(env: *mut JNIEnv, line: &[u16]) -> Result<Value> {
         if class.is_null() {
             return None;
         }
-        let find = (f.GetMethodID.unwrap())(env, class, c"find".as_ptr(), c"()Z".as_ptr());
+        let find = (jni_platform_lookup!("java/util/regex/Matcher", f.GetMethodID.unwrap()))(
+            env,
+            class,
+            c"find".as_ptr(),
+            c"()Z".as_ptr(),
+        );
         if find.is_null() {
             return None;
         }
-        let group = (f.GetMethodID.unwrap())(
+        let group = (jni_platform_lookup!("java/util/regex/Matcher", f.GetMethodID.unwrap()))(
             env,
             class,
             c"group".as_ptr(),
@@ -959,7 +974,7 @@ unsafe fn string(env: *mut JNIEnv, value: jstring) -> Option<String> {
 unsafe fn map_get(env: *mut JNIEnv, map: jobject, key: &str) -> Option<jobject> {
     let f = &**env;
     let class = (f.GetObjectClass.unwrap())(env, map);
-    let get = (f.GetMethodID.unwrap())(
+    let get = (jni_platform_lookup!("java/util/Map", f.GetMethodID.unwrap()))(
         env,
         class,
         c"get".as_ptr(),
@@ -1016,7 +1031,7 @@ unsafe fn stream_header(env: *mut JNIEnv, header: jstring) -> Option<i64> {
     if class.is_null() || malformed.is_null() {
         return None;
     }
-    let parse = (f.GetStaticMethodID.unwrap())(
+    let parse = (jni_platform_lookup!("java/lang/Long", f.GetStaticMethodID.unwrap()))(
         env,
         class,
         c"parseLong".as_ptr(),
@@ -1083,7 +1098,12 @@ unsafe fn number_long(env: *mut JNIEnv, value: jobject) -> Option<i64> {
     if value.is_null() || number.is_null() || (f.IsInstanceOf.unwrap())(env, value, number) == 0 {
         return None;
     }
-    let method = (f.GetMethodID.unwrap())(env, number, c"longValue".as_ptr(), c"()J".as_ptr());
+    let method = (jni_platform_lookup!("java/lang/Number", f.GetMethodID.unwrap()))(
+        env,
+        number,
+        c"longValue".as_ptr(),
+        c"()J".as_ptr(),
+    );
     if method.is_null() {
         return None;
     }
@@ -1100,7 +1120,12 @@ unsafe fn number_int(env: *mut JNIEnv, value: jobject) -> Option<i32> {
     if value.is_null() || number.is_null() || (f.IsInstanceOf.unwrap())(env, value, number) == 0 {
         return None;
     }
-    let method = (f.GetMethodID.unwrap())(env, number, c"intValue".as_ptr(), c"()I".as_ptr());
+    let method = (jni_platform_lookup!("java/lang/Number", f.GetMethodID.unwrap()))(
+        env,
+        number,
+        c"intValue".as_ptr(),
+        c"()I".as_ptr(),
+    );
     if method.is_null() {
         return None;
     }
@@ -1118,8 +1143,12 @@ unsafe fn input_flag(env: *mut JNIEnv, value: jobject) -> Option<bool> {
     }
     let boolean = (f.FindClass.unwrap())(env, c"java/lang/Boolean".as_ptr());
     if !boolean.is_null() && (f.IsInstanceOf.unwrap())(env, value, boolean) != 0 {
-        let method =
-            (f.GetMethodID.unwrap())(env, boolean, c"booleanValue".as_ptr(), c"()Z".as_ptr());
+        let method = (jni_platform_lookup!("java/lang/Boolean", f.GetMethodID.unwrap()))(
+            env,
+            boolean,
+            c"booleanValue".as_ptr(),
+            c"()Z".as_ptr(),
+        );
         if method.is_null() {
             return None;
         }
@@ -1145,8 +1174,13 @@ unsafe fn unsigned_decimal(env: *mut JNIEnv, value: jobject) -> Option<String> {
     let is = |value: jobject, class: jclass| (f.IsInstanceOf.unwrap())(env, value, class) != 0;
     if class(c"java/math/BigInteger").is_some_and(|class| is(value, class)) {
         let big = (f.FindClass.unwrap())(env, c"java/math/BigInteger".as_ptr());
-        let signum = (f.GetMethodID.unwrap())(env, big, c"signum".as_ptr(), c"()I".as_ptr());
-        let to_string = (f.GetMethodID.unwrap())(
+        let signum = (jni_platform_lookup!("java/math/BigInteger", f.GetMethodID.unwrap()))(
+            env,
+            big,
+            c"signum".as_ptr(),
+            c"()I".as_ptr(),
+        );
+        let to_string = (jni_platform_lookup!("java/math/BigInteger", f.GetMethodID.unwrap()))(
             env,
             big,
             c"toString".as_ptr(),
@@ -1227,7 +1261,7 @@ unsafe fn big_integer(env: *mut JNIEnv, decimal: &str) -> Option<jobject> {
     if class.is_null() {
         return None;
     }
-    let ctor = (f.GetMethodID.unwrap())(
+    let ctor = (jni_platform_lookup!("java/math/BigInteger", f.GetMethodID.unwrap()))(
         env,
         class,
         c"<init>".as_ptr(),

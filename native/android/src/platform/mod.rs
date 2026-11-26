@@ -13,6 +13,12 @@ macro_rules! jni_throw_class {
     };
 }
 
+macro_rules! jni_platform_lookup {
+    ($owner:literal, $lookup:expr $(,)?) => {
+        $lookup
+    };
+}
+
 #[deny(unsafe_op_in_unsafe_fn)]
 pub mod jvm;
 mod media;

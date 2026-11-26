@@ -19,7 +19,7 @@ unsafe fn boxed(env: *mut JNIEnv, value: Option<i64>) -> Option<jobject> {
     if class.is_null() {
         return None;
     }
-    let method = (f.GetStaticMethodID.unwrap())(
+    let method = (jni_platform_lookup!("java/lang/Long", f.GetStaticMethodID.unwrap()))(
         env,
         class,
         c"valueOf".as_ptr(),

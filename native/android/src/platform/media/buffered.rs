@@ -30,7 +30,7 @@ unsafe fn control_field(env: *mut JNIEnv, map: jobject, name: &std::ffi::CStr) -
     if class.is_null() {
         return None;
     }
-    let method = (f.GetMethodID.unwrap())(
+    let method = (jni_platform_lookup!("java/util/Map", f.GetMethodID.unwrap()))(
         env,
         class,
         c"get".as_ptr(),
@@ -60,7 +60,12 @@ unsafe fn control_number_long(env: *mut JNIEnv, value: jobject) -> Option<Option
     if value.is_null() || (f.IsInstanceOf.unwrap())(env, value, number) == 0 {
         return Some(None);
     }
-    let method = (f.GetMethodID.unwrap())(env, number, c"longValue".as_ptr(), c"()J".as_ptr());
+    let method = (jni_platform_lookup!("java/lang/Number", f.GetMethodID.unwrap()))(
+        env,
+        number,
+        c"longValue".as_ptr(),
+        c"()J".as_ptr(),
+    );
     if method.is_null() {
         return None;
     }
@@ -81,7 +86,12 @@ unsafe fn control_number_double(env: *mut JNIEnv, value: jobject) -> Option<Opti
     if value.is_null() || (f.IsInstanceOf.unwrap())(env, value, number) == 0 {
         return Some(None);
     }
-    let method = (f.GetMethodID.unwrap())(env, number, c"doubleValue".as_ptr(), c"()D".as_ptr());
+    let method = (jni_platform_lookup!("java/lang/Number", f.GetMethodID.unwrap()))(
+        env,
+        number,
+        c"doubleValue".as_ptr(),
+        c"()D".as_ptr(),
+    );
     if method.is_null() {
         return None;
     }
@@ -272,7 +282,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
     if class.is_null() {
         return std::ptr::null_mut();
     }
-    let ctor = (f.GetMethodID.unwrap())(
+    let ctor = (jni_platform_lookup!("java/math/BigInteger", f.GetMethodID.unwrap()))(
         env,
         class,
         c"<init>".as_ptr(),
