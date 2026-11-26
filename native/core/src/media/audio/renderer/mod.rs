@@ -232,9 +232,8 @@ impl Renderer {
     pub fn pcm(&mut self) -> &mut [u8] {
         &mut self.pcm
     }
-    pub fn output_buffer(&mut self, size: usize) -> &mut [u8] {
-        self.pcm.resize(size, 0);
-        &mut self.pcm
+    pub fn swap_pcm(&mut self, buffer: &mut Vec<u8>) {
+        std::mem::swap(&mut self.pcm, buffer);
     }
     pub fn decode(&mut self, source: &[u8]) -> Result<usize, DecodeError> {
         if self.backend == Backend::Lpcm {

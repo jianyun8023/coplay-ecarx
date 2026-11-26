@@ -65,13 +65,29 @@ internal object DownlinkPcmContract {
         assertThrows(IllegalStateException::class.java) { closed.configuration() }
     }
 
-    private class Host(val pcm: NativePcm) {
+    fun nestedFeedAndCloseKeepTheOuterPcmValid() {
+        NativePcm.create(48_000, 2, false, AudioCodecKind.LPCM).use { pcm ->
+            val inner = Host(pcm)
+            val outer = Host(pcm) {
+                pcm.feed(HeapPacket(ByteArray(12) + byteArrayOf(0x56, 0x78)), 0, null, inner)
+                pcm.close()
+                pcm.close()
+                assertThrows(IllegalStateException::class.java) { pcm.configuration() }
+            }
+            pcm.feed(HeapPacket(ByteArray(12) + byteArrayOf(0x12, 0x34)), 0, null, outer)
+            assertArrayEquals(byteArrayOf(0x78, 0x56), inner.written.single())
+            assertArrayEquals(byteArrayOf(0x34, 0x12), outer.written.single())
+        }
+    }
+
+    private class Host(val pcm: NativePcm, val beforeCopy: () -> Unit = {}) {
         val events = mutableListOf<List<Int>>()
         val written = mutableListOf<ByteArray>()
         @Suppress("unused") private fun pcmInputResult(event: Int, bytes: Int, result: Int) { events += listOf(event, bytes, result) }
         @Suppress("unused") private fun writePcm(buffer: ByteBuffer, length: Int) {
             assertTrue(buffer.isDirect)
             pcm.process(buffer, length, 0, 0, 64)
+            beforeCopy()
             written += ByteArray(length).also { buffer.duplicate().get(it) }
         }
     }

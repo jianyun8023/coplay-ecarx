@@ -1123,7 +1123,8 @@ mod media {
                 assert_eq!(aac.feed_plan(12, -1).decoder, DecodePlan::EmptyAac);
                 let plan = aac.feed_plan(13, -1);
                 let configuration = aac.configuration().unwrap();
-                aac.output_buffer(4).copy_from_slice(&[0; 4]);
+                let mut pcm = vec![0; 4];
+                aac.swap_pcm(&mut pcm);
                 assert_eq!(plan.length, 1);
                 assert_eq!(
                     plan.decoder,

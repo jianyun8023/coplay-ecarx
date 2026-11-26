@@ -7,13 +7,16 @@ use jni_sys::*;
 use std::ffi::CStr;
 use std::ptr::{null, null_mut};
 
-unsafe fn renderer<'a>(handle: jlong) -> &'a mut Renderer {
-    &mut *(handle as *mut Renderer)
+unsafe fn with_renderer<T>(handle: jlong, action: impl FnOnce(&mut Renderer) -> T) -> T {
+    action(unsafe { &mut *(handle as *mut Renderer) })
 }
-fn direct(env: *mut JNIEnv, buffer: jobject) -> Option<&'static mut [u8]> {
-    crate::platform::jvm::Env(env)
-        .direct_buffer(buffer)
-        .map(|(address, capacity)| unsafe { std::slice::from_raw_parts_mut(address, capacity) })
+
+unsafe fn with_pcm_buffer<T>(handle: jlong, action: impl FnOnce(&mut Vec<u8>) -> T) -> T {
+    let mut pcm = Vec::new();
+    unsafe { with_renderer(handle, |renderer| renderer.swap_pcm(&mut pcm)) };
+    let result = action(&mut pcm);
+    unsafe { with_renderer(handle, |renderer| renderer.swap_pcm(&mut pcm)) };
+    result
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmCreate(
@@ -35,16 +38,18 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmCre
         .unwrap_or(0)
 }
 #[no_mangle]
+#[deny(unsafe_op_in_unsafe_fn)]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDestroy(
     _: *mut JNIEnv,
     _: jclass,
     handle: jlong,
 ) {
     if handle != 0 {
-        drop(Box::from_raw(handle as *mut Renderer));
+        drop(unsafe { Box::from_raw(handle as *mut Renderer) });
     }
 }
 #[no_mangle]
+#[deny(unsafe_op_in_unsafe_fn)]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmProcess(
     env: *mut JNIEnv,
     _class: jclass,
@@ -58,24 +63,27 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmPro
     if handle == 0 || length < 0 {
         return -1;
     }
-    let state = renderer(handle);
-    let Some(buffer) = direct(env, buffer) else {
+    let Some((address, capacity)) = crate::platform::jvm::Env(env).direct_buffer(buffer) else {
         return -1;
     };
-    if length as usize > buffer.len() {
+    if length as usize > capacity {
         return -1;
     }
-    let data = &mut buffer[..length as usize];
-    state.process(
-        data,
-        Processing {
-            detect_audible: flags & 1 != 0,
-            attenuate: flags & 2 != 0,
-            fade_in: flags & 4 != 0,
-        },
-        attenuation_db,
-        peak,
-    ) as jint
+    let data = unsafe { std::slice::from_raw_parts_mut(address, length as usize) };
+    unsafe {
+        with_renderer(handle, |renderer| {
+            renderer.process(
+                data,
+                Processing {
+                    detect_audible: flags & 1 != 0,
+                    attenuate: flags & 2 != 0,
+                    fade_in: flags & 4 != 0,
+                },
+                attenuation_db,
+                peak,
+            ) as jint
+        })
+    }
 }
 
 struct SdkEnv(*mut JNIEnv);
@@ -493,11 +501,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmCon
     _: jclass,
     handle: jlong,
 ) -> jobjectArray {
+    if handle == 0 {
+        return null_mut();
+    }
     let Some(DecoderConfiguration {
         mime,
         adts,
         codec_specific_data: csd,
-    }) = renderer(handle).configuration()
+    }) = with_renderer(handle, |renderer| renderer.configuration())
     else {
         return null_mut();
     };
@@ -552,26 +563,30 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmCon
     (f.PopLocalFrame.unwrap())(env, result)
 }
 
+#[deny(unsafe_op_in_unsafe_fn)]
 unsafe fn emit_pcm(
     env: *mut JNIEnv,
-    handle: jlong,
     host: jobject,
     write: jmethodID,
-    length: i32,
+    pcm: &mut [u8],
 ) -> Option<()> {
-    let address = renderer(handle).pcm().as_mut_ptr();
-    let f = &**env;
-    let buffer = (f.NewDirectByteBuffer.unwrap())(env, address.cast(), length as i64);
+    let length = i32::try_from(pcm.len()).ok()?;
+    let f = unsafe { &**env };
+    let buffer = unsafe {
+        (f.NewDirectByteBuffer.unwrap())(env, pcm.as_mut_ptr().cast(), i64::from(length))
+    };
     if buffer.is_null() {
         return None;
     }
-    (f.CallVoidMethodA.unwrap())(
-        env,
-        host,
-        write,
-        [jvalue { l: buffer }, jvalue { i: length }].as_ptr(),
-    );
-    SdkEnv(env).ok()
+    unsafe {
+        (f.CallVoidMethodA.unwrap())(
+            env,
+            host,
+            write,
+            [jvalue { l: buffer }, jvalue { i: length }].as_ptr(),
+        );
+        SdkEnv(env).ok()
+    }
 }
 
 #[no_mangle]
@@ -594,7 +609,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmFee
         return;
     }
     let feed = || -> Option<()> {
-        let plan = renderer(handle).feed_plan(size, sample);
+        let plan = with_renderer(handle, |renderer| renderer.feed_plan(size, sample));
         let class = (f.GetObjectClass.unwrap())(env, host);
         e.ok()?;
         let result = e.method(
@@ -675,18 +690,20 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmFee
         let Some(payload) = packet::bytes(&packet).get(12..12 + length as usize) else {
             return Some(());
         };
-        let bytes = match renderer(handle).decode(payload) {
+        let bytes = match with_renderer(handle, |renderer| renderer.decode(payload)) {
             Ok(bytes) => bytes as i32,
             Err(DecodeError::InvalidPacket) => -1,
             Err(DecodeError::SdkDecoderRequired) => -100,
         };
-        if matches!(plan.decoder, DecodePlan::Native { opus: true }) {
-            event(4, bytes)?;
-        }
-        if bytes > 0 {
-            emit_pcm(env, handle, host, write, bytes)?;
-        }
-        Some(())
+        with_pcm_buffer(handle, |pcm| {
+            if matches!(plan.decoder, DecodePlan::Native { opus: true }) {
+                event(4, bytes)?;
+            }
+            if bytes > 0 {
+                emit_pcm(env, host, write, pcm.get_mut(..bytes as usize)?)?;
+            }
+            Some(())
+        })
     };
     feed();
     (f.PopLocalFrame.unwrap())(env, null_mut());
@@ -844,116 +861,129 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDra
                     );
                     e.ok()?;
                 }
-                let copy = || -> Option<bool> {
-                    if size <= 0 {
-                        return Some(false);
-                    }
-                    let buffer = (f.CallObjectMethodA.unwrap())(
-                        env,
-                        codec,
-                        output,
-                        [jvalue { i: index }].as_ptr(),
-                    );
-                    e.ok()?;
-                    if buffer.is_null() {
-                        return Some(false);
-                    }
-                    let class = (f.GetObjectClass.unwrap())(env, buffer);
-                    e.ok()?;
-                    let position = e.method(
-                        class,
-                        jni_member!(
-                            method,
-                            "java/nio/Buffer",
-                            c"position",
-                            c"(I)Ljava/nio/Buffer;"
-                        ),
-                    )?;
-                    let limit = e.method(
-                        class,
-                        jni_member!(method, "java/nio/Buffer", c"limit", c"(I)Ljava/nio/Buffer;"),
-                    )?;
-                    let offset = (f.GetIntField.unwrap())(env, info, offset_field);
-                    let Some(end) = offset.checked_add(size).filter(|_| offset >= 0) else {
-                        return Some(false);
-                    };
-                    (f.CallObjectMethodA.unwrap())(
-                        env,
-                        buffer,
-                        position,
-                        [jvalue { i: offset }].as_ptr(),
-                    );
-                    e.ok()?;
-                    (f.CallObjectMethodA.unwrap())(
-                        env,
-                        buffer,
-                        limit,
-                        [jvalue { i: end }].as_ptr(),
-                    );
-                    e.ok()?;
-                    let address = renderer(handle).output_buffer(size as usize).as_mut_ptr();
-                    if let Some((source, capacity)) =
-                        crate::platform::jvm::Env(env).direct_buffer(buffer)
-                    {
-                        if end as usize > capacity {
+                with_pcm_buffer(handle, |pcm| {
+                    let copied = (|| -> Option<bool> {
+                        if size <= 0 {
                             return Some(false);
                         }
-                        std::ptr::copy_nonoverlapping(
-                            source.add(offset as usize),
-                            address,
-                            size as usize,
+                        let buffer = (f.CallObjectMethodA.unwrap())(
+                            env,
+                            codec,
+                            output,
+                            [jvalue { i: index }].as_ptr(),
                         );
+                        e.ok()?;
+                        if buffer.is_null() {
+                            return Some(false);
+                        }
+                        let class = (f.GetObjectClass.unwrap())(env, buffer);
+                        e.ok()?;
+                        let position = e.method(
+                            class,
+                            jni_member!(
+                                method,
+                                "java/nio/Buffer",
+                                c"position",
+                                c"(I)Ljava/nio/Buffer;"
+                            ),
+                        )?;
+                        let limit = e.method(
+                            class,
+                            jni_member!(
+                                method,
+                                "java/nio/Buffer",
+                                c"limit",
+                                c"(I)Ljava/nio/Buffer;"
+                            ),
+                        )?;
+                        let offset = (f.GetIntField.unwrap())(env, info, offset_field);
+                        let Some(end) = offset.checked_add(size).filter(|_| offset >= 0) else {
+                            return Some(false);
+                        };
                         (f.CallObjectMethodA.unwrap())(
                             env,
                             buffer,
                             position,
-                            [jvalue { i: end }].as_ptr(),
+                            [jvalue { i: offset }].as_ptr(),
                         );
                         e.ok()?;
-                    } else {
-                        let bytes = (f.NewByteArray.unwrap())(env, size);
-                        e.ok()?;
-                        let get = e.method(
-                            class,
-                            jni_member!(
-                                method,
-                                "java/nio/ByteBuffer",
-                                c"get",
-                                c"([B)Ljava/nio/ByteBuffer;"
-                            ),
-                        )?;
                         (f.CallObjectMethodA.unwrap())(
                             env,
                             buffer,
-                            get,
-                            [jvalue { l: bytes }].as_ptr(),
+                            limit,
+                            [jvalue { i: end }].as_ptr(),
                         );
                         e.ok()?;
-                        (f.GetByteArrayRegion.unwrap())(env, bytes, 0, size, address.cast());
-                        e.ok()?;
+                        if let Some((source, capacity)) =
+                            crate::platform::jvm::Env(env).direct_buffer(buffer)
+                        {
+                            if end as usize > capacity {
+                                return Some(false);
+                            }
+                            pcm.resize(size as usize, 0);
+                            std::ptr::copy_nonoverlapping(
+                                source.add(offset as usize),
+                                pcm.as_mut_ptr(),
+                                size as usize,
+                            );
+                            (f.CallObjectMethodA.unwrap())(
+                                env,
+                                buffer,
+                                position,
+                                [jvalue { i: end }].as_ptr(),
+                            );
+                            e.ok()?;
+                        } else {
+                            let bytes = (f.NewByteArray.unwrap())(env, size);
+                            e.ok()?;
+                            let get = e.method(
+                                class,
+                                jni_member!(
+                                    method,
+                                    "java/nio/ByteBuffer",
+                                    c"get",
+                                    c"([B)Ljava/nio/ByteBuffer;"
+                                ),
+                            )?;
+                            (f.CallObjectMethodA.unwrap())(
+                                env,
+                                buffer,
+                                get,
+                                [jvalue { l: bytes }].as_ptr(),
+                            );
+                            e.ok()?;
+                            pcm.resize(size as usize, 0);
+                            (f.GetByteArrayRegion.unwrap())(
+                                env,
+                                bytes,
+                                0,
+                                size,
+                                pcm.as_mut_ptr().cast(),
+                            );
+                            e.ok()?;
+                        }
+                        Some(true)
+                    })();
+                    let failure = (f.ExceptionOccurred.unwrap())(env);
+                    if !failure.is_null() {
+                        (f.ExceptionClear.unwrap())(env);
                     }
-                    Some(true)
-                };
-                let copied = copy();
-                let failure = (f.ExceptionOccurred.unwrap())(env);
-                if !failure.is_null() {
-                    (f.ExceptionClear.unwrap())(env);
-                }
-                (f.CallVoidMethodA.unwrap())(
-                    env,
-                    codec,
-                    release,
-                    [jvalue { i: index }, jvalue { z: 0 }].as_ptr(),
-                );
-                e.ok()?;
-                if !failure.is_null() {
-                    (f.Throw.unwrap())(env, failure);
-                    return None;
-                }
-                if copied? {
-                    emit_pcm(env, handle, host, write, size)?;
-                }
-                Some((f.GetIntField.unwrap())(env, info, flags_field) & 4 == 0)
+                    (f.CallVoidMethodA.unwrap())(
+                        env,
+                        codec,
+                        release,
+                        [jvalue { i: index }, jvalue { z: 0 }].as_ptr(),
+                    );
+                    e.ok()?;
+                    if !failure.is_null() {
+                        (f.Throw.unwrap())(env, failure);
+                        return None;
+                    }
+                    if copied? {
+                        emit_pcm(env, host, write, pcm)?;
+                    }
+                    Some((f.GetIntField.unwrap())(env, info, flags_field) & 4 == 0)
+                })
             };
             let next = step();
             (f.PopLocalFrame.unwrap())(env, null_mut());

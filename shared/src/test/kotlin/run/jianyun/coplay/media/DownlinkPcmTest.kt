@@ -8,4 +8,5 @@ import org.robolectric.annotation.Config
 class DownlinkPcmTest {
     @Test fun ownedBuffer() = DownlinkPcmContract.lpcmBufferAndSynchronousBorrow()
     @Test fun codecs() = DownlinkPcmContract.codecPlansAndOpusPreSkip()
+    @Test fun reentrantFeedAndClose() = DownlinkPcmContract.nestedFeedAndCloseKeepTheOuterPcmValid()
 }

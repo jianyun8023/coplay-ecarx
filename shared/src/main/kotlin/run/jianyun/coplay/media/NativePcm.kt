@@ -9,36 +9,53 @@ import run.jianyun.coplay.airplay.NativePacket
 import java.io.Closeable
 import java.nio.ByteBuffer
 
-internal class NativePcm private constructor(private var handle: Long) : Closeable {
+internal class NativePcm private constructor(private val handle: Long) : Closeable {
     data class Configuration(val mime: String, val adts: Boolean, val csd: Array<ByteArray>)
 
-    fun configuration(): Configuration? = NativeMedia.pcmConfiguration(owner())?.let {
-        Configuration(it[0] as String, it[1] as Boolean, it[2] as Array<ByteArray>)
+    private var calls = 0
+    private var closed = false
+
+    fun configuration(): Configuration? = withOwner { owner ->
+        NativeMedia.pcmConfiguration(owner)?.let {
+            Configuration(it[0] as String, it[1] as Boolean, it[2] as Array<ByteArray>)
+        }
     }
 
-    fun feed(packet: MediaPacket, sample: Int, codec: MediaCodec?, host: Any) {
-        val owner = owner()
+    fun feed(packet: MediaPacket, sample: Int, codec: MediaCodec?, host: Any) = withOwner { owner ->
         if (packet is NativePacket) {
             packet.withNativeHandle { NativeMedia.pcmFeed(owner, it, packet.size, sample, codec, host) }
-            return
+            return@withOwner
         }
         val nativePacket = NativeMedia.packetWrap(packet.toByteArray(), packet.size)
-        if (nativePacket == 0L) return
+        if (nativePacket == 0L) return@withOwner
         try { NativeMedia.pcmFeed(owner, nativePacket, packet.size, sample, codec, host) }
         finally { NativeMedia.packetRelease(nativePacket) }
     }
 
-    fun drain(codec: MediaCodec, info: MediaCodec.BufferInfo, host: Any) =
-        NativeMedia.pcmDrain(owner(), codec, info, host)
+    fun drain(codec: MediaCodec, info: MediaCodec.BufferInfo, host: Any) = withOwner { owner ->
+        NativeMedia.pcmDrain(owner, codec, info, host)
+    }
 
-    fun process(buffer: ByteBuffer, length: Int, flags: Int, attenuationDb: Int, peak: Int): Boolean =
-        NativeMedia.pcmProcess(owner(), buffer, length, flags, attenuationDb, peak) == 1
+    fun process(buffer: ByteBuffer, length: Int, flags: Int, attenuationDb: Int, peak: Int): Boolean = withOwner { owner ->
+        !buffer.isReadOnly && NativeMedia.pcmProcess(owner, buffer, length, flags, attenuationDb, peak) == 1
+    }
 
-    private fun owner(): Long = handle.also { check(it != 0L) { "Native PCM processor is closed" } }
+    private inline fun <T> withOwner(action: (Long) -> T): T = synchronized(this) {
+        check(!closed) { "Native PCM processor is closed" }
+        calls++
+        try {
+            action(handle)
+        } finally {
+            calls--
+            if (closed && calls == 0) NativeMedia.pcmDestroy(handle)
+        }
+    }
 
+    @Synchronized
     override fun close() {
-        if (handle != 0L) NativeMedia.pcmDestroy(handle)
-        handle = 0L
+        if (closed) return
+        closed = true
+        if (calls == 0) NativeMedia.pcmDestroy(handle)
     }
 
     companion object {
