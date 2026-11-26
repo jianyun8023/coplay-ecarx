@@ -226,7 +226,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_c
     turn: jint,
     cursor: jint,
 ) {
-    (&mut *(handle as *mut Hud)).cache(index, self::lanes(env, lanes), turn, cursor);
+    let Some(target) = (handle as *mut Hud).as_mut() else {
+        return;
+    };
+    target.cache(index, self::lanes(env, lanes), turn, cursor);
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_lanePlan(
@@ -240,7 +243,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
     turn: jint,
     enabled: jint,
 ) -> jintArray {
-    let plan = (&mut *(handle as *mut Hud)).lanes(
+    let Some(target) = (handle as *mut Hud).as_mut() else {
+        return std::ptr::null_mut();
+    };
+    let plan = target.lanes(
         force != 0,
         (cursor >= 0).then_some(cursor),
         (showing >= 0).then_some(showing != 0),
@@ -263,7 +269,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
     handle: jlong,
     field: jint,
 ) -> jintArray {
-    let h = &*(handle as *const Hud);
+    let Some(h) = (handle as *const Hud).as_ref() else {
+        return std::ptr::null_mut();
+    };
     if field == 1 {
         return array(env, Some(&h.cached_lane_indices()));
     }
@@ -287,7 +295,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
     handle: jlong,
     lanes: jintArray,
 ) {
-    (&mut *(handle as *mut Hud)).commit_lanes(self::lanes(env, lanes));
+    let Some(target) = (handle as *mut Hud).as_mut() else {
+        return;
+    };
+    target.commit_lanes(self::lanes(env, lanes));
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_guidanceChanged(
@@ -298,9 +309,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_g
     road: jstring,
     force: jboolean,
 ) -> jboolean {
-    (force != 0
-        || (&*(handle as *const Hud)).applied_guidance() != guidance(env, fields, road).as_ref())
-        as jboolean
+    let Some(target) = (handle as *const Hud).as_ref() else {
+        return 0;
+    };
+    (force != 0 || target.applied_guidance() != guidance(env, fields, road).as_ref()) as jboolean
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_guidanceCommit(
@@ -310,7 +322,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_g
     fields: jlongArray,
     road: jstring,
 ) {
-    (&mut *(handle as *mut Hud)).commit_guidance(guidance(env, fields, road));
+    let Some(target) = (handle as *mut Hud).as_mut() else {
+        return;
+    };
+    target.commit_guidance(guidance(env, fields, road));
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_guidanceSnapshot(
@@ -318,7 +333,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_g
     _: jclass,
     handle: jlong,
 ) -> jobjectArray {
-    let Some(guidance) = (&*(handle as *const Hud)).applied_guidance() else {
+    let Some(target) = (handle as *const Hud).as_ref() else {
+        return std::ptr::null_mut();
+    };
+    let Some(guidance) = target.applied_guidance() else {
         return null_mut();
     };
     let f = &**env;
@@ -353,7 +371,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_d
     _: jclass,
     handle: jlong,
 ) -> jstring {
-    string(env, (&*(handle as *const Hud)).destination())
+    let Some(target) = (handle as *const Hud).as_ref() else {
+        return std::ptr::null_mut();
+    };
+    string(env, target.destination())
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_destinationCommit(
@@ -362,7 +383,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_d
     handle: jlong,
     value: jstring,
 ) {
-    (&mut *(handle as *mut Hud)).commit_destination(text(env, value));
+    let Some(target) = (handle as *mut Hud).as_mut() else {
+        return;
+    };
+    target.commit_destination(text(env, value));
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_destinationChanged(
@@ -371,5 +395,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_d
     handle: jlong,
     value: jstring,
 ) -> jboolean {
-    ((&*(handle as *const Hud)).destination() != text(env, value).as_deref()) as jboolean
+    let Some(target) = (handle as *const Hud).as_ref() else {
+        return 0;
+    };
+    (target.destination() != text(env, value).as_deref()) as jboolean
 }

@@ -58,13 +58,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_ac
     wall: jlong,
     live: jboolean,
 ) -> jint {
+    let Some(target) = (handle as *mut RouteGuidance).as_mut() else {
+        return 0;
+    };
     let f = &**env;
     let len = (f.GetArrayLength.unwrap())(env, payload) as usize;
     let data = (f.GetByteArrayElements.unwrap())(env, payload, null_mut());
     if data.is_null() {
         return 0;
     }
-    let result = (&mut *(handle as *mut RouteGuidance)).accept(
+    let result = target.accept(
         id,
         std::slice::from_raw_parts(data as *const u8, len),
         now,
@@ -84,7 +87,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_cu
     live: jboolean,
     dim: jboolean,
 ) -> jobject {
-    let state = &*(handle as *const RouteGuidance);
+    let Some(state) = (handle as *const RouteGuidance).as_ref() else {
+        return std::ptr::null_mut();
+    };
     let Some(current) = state.current(now, live != 0, dim != 0) else {
         return null_mut();
     };
@@ -136,7 +141,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_qu
     handle: jlong,
     field: jint,
 ) -> jlong {
-    let state = (&*(handle as *const RouteGuidance)).snapshot();
+    let Some(target) = (handle as *const RouteGuidance).as_ref() else {
+        return 0;
+    };
+    let state = target.snapshot();
     match field {
         0 => state.index as i64,
         1 => state.announced as i64,
@@ -158,7 +166,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_ph
     handle: jlong,
     now: jlong,
 ) -> jlong {
-    (&*(handle as *const RouteGuidance)).phone_age_ms(now)
+    let Some(target) = (handle as *const RouteGuidance).as_ref() else {
+        return 0;
+    };
+    target.phone_age_ms(now)
 }
 
 #[no_mangle]
@@ -169,7 +180,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_ex
     now: jlong,
     live: jboolean,
 ) -> jboolean {
-    (&*(handle as *const RouteGuidance)).expired(now, live != 0) as jboolean
+    let Some(target) = (handle as *const RouteGuidance).as_ref() else {
+        return 0;
+    };
+    target.expired(now, live != 0) as jboolean
 }
 
 #[no_mangle]
@@ -181,7 +195,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_te
     now: jlong,
     live: jboolean,
 ) -> jstring {
-    let state = &*(handle as *const RouteGuidance);
+    let Some(state) = (handle as *const RouteGuidance).as_ref() else {
+        return std::ptr::null_mut();
+    };
     let snapshot = state.snapshot();
     let value = match field {
         0 => snapshot.destination,
@@ -198,6 +214,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_cl
     handle: jlong,
     reason: jstring,
 ) -> jboolean {
+    let Some(target) = (handle as *mut RouteGuidance).as_mut() else {
+        return 0;
+    };
     let f = &**env;
     let chars = (f.GetStringChars.unwrap())(env, reason, null_mut());
     if chars.is_null() {
@@ -206,7 +225,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_cl
     let len = (f.GetStringLength.unwrap())(env, reason) as usize;
     let reason_text = String::from_utf16_lossy(std::slice::from_raw_parts(chars, len));
     (f.ReleaseStringChars.unwrap())(env, reason, chars);
-    (&mut *(handle as *mut RouteGuidance)).clear(&reason_text) as jboolean
+    target.clear(&reason_text) as jboolean
 }
 
 #[no_mangle]

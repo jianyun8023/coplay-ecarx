@@ -39,8 +39,8 @@ unsafe fn throw(env: *mut JNIEnv, class: &CStr, message: &str) {
     let message = CString::new(message).unwrap();
     ((**env).ThrowNew.unwrap())(env, c, message.as_ptr());
 }
-unsafe fn owner<'a>(handle: jlong) -> &'a mut Owner {
-    &mut *(handle as *mut Owner)
+unsafe fn owner<'a>(handle: jlong) -> Option<&'a mut Owner> {
+    (handle as *mut Owner).as_mut()
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeDataStream_create(
@@ -60,7 +60,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeDataStream_b
     _: jclass,
     handle: jlong,
 ) -> jlong {
-    owner(handle).begin() as i64
+    owner(handle).map_or(0, |owner| owner.begin() as i64)
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeDataStream_append(
@@ -71,7 +71,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeDataStream_a
     chunk: jbyteArray,
 ) {
     if let Some(bytes) = read(env, chunk) {
-        owner(handle).append(id as u64, &bytes)
+        if let Some(owner) = owner(handle) {
+            owner.append(id as u64, &bytes)
+        }
     }
 }
 #[no_mangle]
@@ -90,7 +92,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeDataStream_n
     let result = (|| {
         let read_key = read(env, read_key)?;
         let write_key = read(env, write_key)?;
-        let event = match owner(handle).next(id as u64, &read_key, &write_key) {
+        let event = match owner(handle)?.next(id as u64, &read_key, &write_key) {
             Ok(Some(event)) => event,
             Ok(None) => return None,
             Err(Error::Key) => {
@@ -147,7 +149,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeDataStream_e
     handle: jlong,
     id: jlong,
 ) {
-    owner(handle).end(id as u64);
+    if let Some(owner) = owner(handle) {
+        owner.end(id as u64);
+    }
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeDataStream_destroy(

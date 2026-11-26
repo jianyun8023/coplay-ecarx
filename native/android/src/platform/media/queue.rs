@@ -63,7 +63,7 @@ fn stats_values(stats: QueueStats) -> [i64; 5] {
 }
 
 unsafe fn owner<'a>(handle: jlong) -> Option<&'a QueueHandle> {
-    (handle != 0).then(|| &*(handle as *const QueueHandle))
+    (handle as *const QueueHandle).as_ref()
 }
 
 pub(super) unsafe fn consume_reference(handle: jlong) -> Option<Arc<QueueOwner>> {

@@ -318,7 +318,9 @@ pub extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_videoTouchFra
 }
 
 unsafe extern "C" fn on_input(codec: *mut AMediaCodec, user: *mut c_void, index: i32) {
-    let pipe = &*(user as *const Pipe);
+    let Some(pipe) = (user as *const Pipe).as_ref() else {
+        return;
+    };
     let mut inner = pipe.inner.lock().unwrap();
     if inner.codec != codec {
         return;
@@ -333,7 +335,9 @@ unsafe extern "C" fn on_output(
     index: i32,
     info: *mut AMediaCodecBufferInfo,
 ) {
-    let pipe = &*(user as *const Pipe);
+    let Some(pipe) = (user as *const Pipe).as_ref() else {
+        return;
+    };
     let mut inner = pipe.inner.lock().unwrap();
     if inner.codec != codec {
         return;
@@ -360,7 +364,9 @@ unsafe extern "C" fn on_format(
     user: *mut c_void,
     format: *mut AMediaFormat,
 ) {
-    let pipe = &*(user as *const Pipe);
+    let Some(pipe) = (user as *const Pipe).as_ref() else {
+        return;
+    };
     if format.is_null() {
         return;
     }
@@ -397,7 +403,9 @@ unsafe extern "C" fn on_error(
     action: i32,
     detail: *const c_char,
 ) {
-    let pipe = &*(user as *const Pipe);
+    let Some(pipe) = (user as *const Pipe).as_ref() else {
+        return;
+    };
     {
         let mut inner = pipe.inner.lock().unwrap();
         if inner.codec != codec || !inner.state.codec_error() {

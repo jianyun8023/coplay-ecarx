@@ -30,7 +30,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_
     _: jclass,
     handle: jlong,
 ) -> jlong {
-    Box::into_raw(Box::new((&*(handle as *const SharedReference)).clone())) as jlong
+    let Some(target) = (handle as *const SharedReference).as_ref() else {
+        return 0;
+    };
+    Box::into_raw(Box::new(target.clone())) as jlong
 }
 
 #[no_mangle]
@@ -126,10 +129,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_
     _: jclass,
     handle: jlong,
 ) {
-    (&*(handle as *const SharedReference))
-        .lock()
-        .unwrap()
-        .reset();
+    let Some(target) = (handle as *const SharedReference).as_ref() else {
+        return;
+    };
+    target.lock().unwrap().reset();
 }
 
 #[no_mangle]
@@ -140,13 +143,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeEchoReference_
     out: jshortArray,
     end: jlong,
 ) -> jboolean {
+    let Some(target) = (handle as *const SharedReference).as_ref() else {
+        return 0;
+    };
     let f = &**env;
     let size = (f.GetArrayLength.unwrap())(env, out) as usize;
     let values = (f.GetShortArrayElements.unwrap())(env, out, std::ptr::null_mut());
     if values.is_null() {
         return 0;
     }
-    let heard = (&*(handle as *const SharedReference))
+    let heard = target
         .lock()
         .unwrap()
         .read(std::slice::from_raw_parts_mut(values, size), end);

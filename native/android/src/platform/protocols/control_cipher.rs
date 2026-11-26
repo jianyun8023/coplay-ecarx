@@ -116,7 +116,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeControlCiphe
     let jni = Jni(env);
     let result = || {
         let plain = unsafe { jni.read_bytes(plaintext) }?;
-        let cipher = unsafe { &mut *(handle as *mut ControlCipher) };
+        let cipher = unsafe { (handle as *mut ControlCipher).as_mut() }?;
         let wire = jni.cipher_result(cipher.encrypt(&plain))?;
         jni.write_bytes(&wire.wire)
     };
@@ -133,7 +133,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeControlCiphe
     let jni = Jni(env);
     let result = || {
         let wire = unsafe { jni.read_bytes(buffer) }?;
-        let cipher = unsafe { &mut *(handle as *mut ControlCipher) };
+        let cipher = unsafe { (handle as *mut ControlCipher).as_mut() }?;
         let decrypted = jni.cipher_result(cipher.decrypt(&wire))?;
 
         let calls = jni.functions();

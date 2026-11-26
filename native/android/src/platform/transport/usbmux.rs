@@ -204,8 +204,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_fra
     handle: jlong,
     array: jbyteArray,
 ) {
+    let Some(target) = (handle as *mut Framer).as_mut() else {
+        return;
+    };
     if let Some(value) = read(env, array) {
-        (&mut *(handle as *mut Framer)).append(&value);
+        target.append(&value);
     }
 }
 #[no_mangle]
@@ -214,7 +217,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_fra
     _class: jclass,
     handle: jlong,
 ) -> jint {
-    (&*(handle as *const Framer)).buffered() as jint
+    let Some(target) = (handle as *const Framer).as_ref() else {
+        return 0;
+    };
+    target.buffered() as jint
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_framerRead(
@@ -222,7 +228,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_fra
     _class: jclass,
     handle: jlong,
 ) -> jobjectArray {
-    let next = (&mut *(handle as *mut Framer)).take();
+    let Some(target) = (handle as *mut Framer).as_mut() else {
+        return std::ptr::null_mut();
+    };
+    let next = target.take();
     match next {
         Read::More => null_mut(),
         Read::Report(text) => result(env, &[1, 0, 0, 0, 0], None, Some(&text)),
@@ -274,7 +283,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_han
     len: jint,
     word: jint,
 ) -> jint {
-    match (&mut *(handle as *mut Host)).handshake(protocol, len, word) {
+    let Some(target) = (handle as *mut Host).as_mut() else {
+        return 0;
+    };
+    match target.handshake(protocol, len, word) {
         HandshakeAction::Accept => 0,
         HandshakeAction::DiscardStaleTcp => 1,
         HandshakeAction::Reject => 2,
@@ -287,13 +299,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_mux
     handle: jlong,
     payload: jbyteArray,
 ) -> jbyteArray {
+    let Some(target) = (handle as *const Host).as_ref() else {
+        return std::ptr::null_mut();
+    };
     let frame = if payload.is_null() {
-        (&*(handle as *const Host)).frame(2, &[7])
+        target.frame(2, &[7])
     } else {
         let Some(payload) = read(env, payload) else {
             return null_mut();
         };
-        (&*(handle as *const Host)).frame(6, &payload)
+        target.frame(6, &payload)
     };
     bytes(env, &frame)
 }
@@ -303,7 +318,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_mux
     _class: jclass,
     handle: jlong,
 ) {
-    (&mut *(handle as *mut Host)).sent();
+    let Some(target) = (handle as *mut Host).as_mut() else {
+        return;
+    };
+    target.sent();
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_muxReceived(
@@ -312,7 +330,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_mux
     handle: jlong,
     sequence: jint,
 ) {
-    (&mut *(handle as *mut Host)).received(sequence as u16);
+    let Some(target) = (handle as *mut Host).as_mut() else {
+        return;
+    };
+    target.received(sequence as u16);
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_sourcePort(
@@ -321,6 +342,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_sou
     handle: jlong,
     active: jintArray,
 ) -> jint {
+    let Some(target) = (handle as *mut Host).as_mut() else {
+        return 0;
+    };
     let Some(count) = length(env, active) else {
         return 0;
     };
@@ -330,7 +354,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_sou
     if (f.ExceptionCheck.unwrap())(env) != 0 {
         return 0;
     }
-    (&mut *(handle as *mut Host)).port(&values).unwrap_or(0) as jint
+    target.port(&values).unwrap_or(0) as jint
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_hostDestroy(
@@ -442,6 +466,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
     array: jbyteArray,
     offset: jint,
 ) -> jobjectArray {
+    let Some(target) = (handle as *const Tcp).as_ref() else {
+        return std::ptr::null_mut();
+    };
     let Some(len) = length(env, array) else {
         return null_mut();
     };
@@ -458,7 +485,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
     if !region(env, array, offset as usize, &mut payload) {
         return null_mut();
     }
-    let packet = (&*(handle as *const Tcp)).prepare(&payload);
+    let packet = target.prepare(&payload);
     let meta = [
         count as i32,
         packet.source as i32,
@@ -475,7 +502,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
     handle: jlong,
     count: jint,
 ) {
-    (&mut *(handle as *mut Tcp)).sent(count as u32);
+    let Some(target) = (handle as *mut Tcp).as_mut() else {
+        return;
+    };
+    target.sent(count as u32);
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcpControl(
@@ -604,7 +634,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
     handle: jlong,
     abort: jboolean,
 ) -> jint {
-    match (&mut *(handle as *mut Tcp)).close_plan(abort != 0) {
+    let Some(target) = (handle as *mut Tcp).as_mut() else {
+        return 0;
+    };
+    match target.close_plan(abort != 0) {
         CloseAction::Finalize => 0,
         CloseAction::Finish => 2,
         CloseAction::Reset => 3,
@@ -617,7 +650,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcp
     handle: jlong,
     failed: jboolean,
 ) -> jboolean {
-    (&mut *(handle as *mut Tcp)).host_close(failed != 0) as jboolean
+    let Some(target) = (handle as *mut Tcp).as_mut() else {
+        return 0;
+    };
+    target.host_close(failed != 0) as jboolean
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_tcpFreeze(

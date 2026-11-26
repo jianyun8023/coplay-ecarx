@@ -340,7 +340,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeRtsp_inputEn
     _: jclass,
     handle: jlong,
 ) -> jint {
-    let input = &*(handle as *const Input);
+    let Some(input) = (handle as *const Input).as_ref() else {
+        return 0;
+    };
     input.pending_encrypted_len() as jint
 }
 
@@ -353,9 +355,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeRtsp_inputFe
     count: jint,
     cipher: jlong,
 ) -> jobject {
+    let Some(target) = (handle as *mut Input).as_mut() else {
+        return std::ptr::null_mut();
+    };
     feed(
         Env(raw),
-        &mut *(handle as *mut Input),
+        target,
         buffer,
         count,
         (cipher as *mut ControlCipher).as_mut(),

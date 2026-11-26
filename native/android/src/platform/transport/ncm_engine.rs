@@ -67,8 +67,8 @@ struct Engine {
     shared: Arc<Shared>,
 }
 
-unsafe fn engine<'a>(handle: i64) -> &'a Engine {
-    &*(handle as *const Engine)
+unsafe fn engine<'a>(handle: i64) -> Option<&'a Engine> {
+    (handle as *const Engine).as_ref()
 }
 
 pub(crate) fn duplicate_inputs(usb_fd: i32, tun_fd: i32) -> std::io::Result<(OwnedFd, OwnedFd)> {
@@ -359,16 +359,17 @@ fn send(
 }
 
 pub(crate) unsafe fn traffic(handle: i64, airplay_port: Option<u16>) -> String {
-    engine(handle)
-        .shared
-        .traffic
-        .lock()
-        .unwrap()
-        .summary(airplay_port)
+    let Some(engine) = engine(handle) else {
+        return String::new();
+    };
+    engine.shared.traffic.lock().unwrap().summary(airplay_port)
 }
 
 pub(crate) unsafe fn attempt_since(handle: i64, port: u16, since_nanos: i64) -> bool {
-    engine(handle)
+    let Some(engine) = engine(handle) else {
+        return false;
+    };
+    engine
         .shared
         .traffic
         .lock()
@@ -377,7 +378,9 @@ pub(crate) unsafe fn attempt_since(handle: i64, port: u16, since_nanos: i64) -> 
 }
 
 pub(crate) unsafe fn link_opened(handle: i64) -> i64 {
-    engine(handle).shared.link_opened_ns.load(Ordering::Relaxed)
+    engine(handle).map_or(0, |engine| {
+        engine.shared.link_opened_ns.load(Ordering::Relaxed)
+    })
 }
 
 pub(crate) unsafe fn stop(handle: i64) {
