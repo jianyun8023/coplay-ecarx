@@ -57,19 +57,16 @@ object EcarxSwKey {
         if (keyCode == CarPlayMediaButton.ECARX_VOICE_200231) return Press(Action.VOICE, siri = true)
         val learnt = actionFor(prefs, keyCode)
         if (learnt != null) return pressFor(learnt, prefs) ?: return null
-        return when {
-            CarPlayMediaButton.opensSiri(keyCode) -> Press(Action.VOICE, siri = true)
-            CarPlayMediaButton.forCallKeyCode(keyCode) != null ->
-                if (callKeyConvert(prefs)) {
-                    val index = CarPlayMediaButton.forCallKeyCode(keyCode)!!
-                    Press(if (index == CarPlayMediaButton.ANSWER) Action.ANSWER else Action.HANGUP,
-                        callIndex = index)
-                } else null
-            mediaButtonEnabled(prefs) && CarPlayMediaButton.forKeyCode(keyCode) != null ->
-                Press(actionForMedia(CarPlayMediaButton.forKeyCode(keyCode)!!),
-                    mediaIndex = CarPlayMediaButton.forKeyCode(keyCode)!!)
-            else -> null
+        if (CarPlayMediaButton.opensSiri(keyCode)) return Press(Action.VOICE, siri = true)
+        val callIndex = CarPlayMediaButton.forCallKeyCode(keyCode)
+        if (callIndex != null) {
+            if (!callKeyConvert(prefs)) return null
+            val action = if (callIndex == CarPlayMediaButton.ANSWER) Action.ANSWER else Action.HANGUP
+            return Press(action, callIndex = callIndex)
         }
+        if (!mediaButtonEnabled(prefs)) return null
+        val mediaIndex = CarPlayMediaButton.forKeyCode(keyCode) ?: return null
+        return Press(actionForMedia(mediaIndex), mediaIndex = mediaIndex)
     }
 
     private fun pressFor(action: Action, prefs: SharedPreferences): Press? = when (action) {

@@ -120,16 +120,18 @@ object EcarxSwKeyIntercept {
                 else -> {
                     val handler = CallbackHandler(current, label)
                     val proxy = Proxy.newProxyInstance(callbackClass.classLoader, arrayOf(callbackClass), handler)
-                    val answer = runCatching { method.invoke(fresh, oneOsKey, proxy) as? IntArray }
-                    if (answer.isSuccess) {
-                        input = fresh; callback = proxy; callbackHandler = handler
-                        registered = answer.getOrNull()?.copyOf()
-                        "registered"
-                    } else {
-                        handler.deactivate()
-                        abandon(fresh, proxy)
-                        "request-failed:${describe(answer.exceptionOrNull()!!)}"
-                    }
+                    runCatching { method.invoke(fresh, oneOsKey, proxy) as? IntArray }.fold(
+                        onSuccess = { keys ->
+                            input = fresh; callback = proxy; callbackHandler = handler
+                            registered = keys?.copyOf()
+                            "registered"
+                        },
+                        onFailure = { error ->
+                            handler.deactivate()
+                            abandon(fresh, proxy)
+                            "request-failed:${describe(error)}"
+                        },
+                    )
                 }
             }
             state = result

@@ -61,18 +61,21 @@ object CarHotspotConfigWrite {
     ): WriteOutcome {
         return try {
             val current = readBack()
-            if (sdk == 28 && (current == null ||
-                !current.allowedKeyManagement.get(WifiConfiguration.KeyMgmt.WPA2_PSK) ||
-                current.allowedKeyManagement.cardinality() != 1)) {
-                log("car hotspot config: the saved WPA2 configuration could not be read")
-                return WriteOutcome(Result.SKIPPED)
-            }
+            val savedAndroid9Config = if (sdk == 28) {
+                if (current == null ||
+                    !current.allowedKeyManagement.get(WifiConfiguration.KeyMgmt.WPA2_PSK) ||
+                    current.allowedKeyManagement.cardinality() != 1) {
+                    log("car hotspot config: the saved WPA2 configuration could not be read")
+                    return WriteOutcome(Result.SKIPPED)
+                }
+                current
+            } else null
             if (credentials.security == ManualHotspotSecurity.OPEN && isSecured(current)) {
                 log("car hotspot config: an open hotspot does not overwrite the car's password")
                 return WriteOutcome(Result.OPEN_REJECTED)
             }
             val effective = if (sdk != 28 && current?.SSID?.isNotBlank() == true) credentials.copy(ssid = current.SSID) else credentials
-            val config = if (sdk == 28) WifiConfiguration(current!!).apply {
+            val config = if (savedAndroid9Config != null) WifiConfiguration(savedAndroid9Config).apply {
                 SSID = credentials.ssid
                 preSharedKey = credentials.passphrase
             } else newConfig().apply {
