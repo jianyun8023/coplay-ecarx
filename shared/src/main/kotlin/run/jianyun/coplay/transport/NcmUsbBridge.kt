@@ -59,14 +59,18 @@ class NcmUsbBridge internal constructor(
         var tunnel: ParcelFileDescriptor? = null
         var starting = false
         try {
+            val nativeUsb: ParcelFileDescriptor
+            val nativeTunnel: ParcelFileDescriptor
             synchronized(stateLock) {
                 if (closed || nativeStarting || nativeEngine != 0L) return false
                 nativeStarting = true
                 starting = true
-                usb = runCatching { ParcelFileDescriptor.fromFd(connection.fileDescriptor) }.getOrNull() ?: return false
-                tunnel = runCatching { tun.dup() }.getOrNull() ?: return false
+                nativeUsb = runCatching { ParcelFileDescriptor.fromFd(connection.fileDescriptor) }.getOrNull() ?: return false
+                usb = nativeUsb
+                nativeTunnel = runCatching { tun.dup() }.getOrNull() ?: return false
+                tunnel = nativeTunnel
             }
-            val handle = NativeMedia.ncmStart(usb!!.fd, inEndpoint.address, outEndpoint.address, usbPacketSize, tunnel!!.fd, hostMac,
+            val handle = NativeMedia.ncmStart(nativeUsb.fd, inEndpoint.address, outEndpoint.address, usbPacketSize, nativeTunnel.fd, hostMac,
                 callbackIn, callbackOut)
             if (handle == 0L) return false
             val accepted = synchronized(stateLock) {

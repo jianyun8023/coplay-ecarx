@@ -6,7 +6,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 
 internal object UsbPermissionActivityProbe {
-    internal const val COMPONENT = "com.android.systemui/com.android.systemui.usb.UsbPermissionActivity"
+    private const val SYSTEM_UI = "com.android.systemui"
+    private const val PERMISSION_ACTIVITY = "$SYSTEM_UI.usb.UsbPermissionActivity"
+    internal const val COMPONENT = "$SYSTEM_UI/$PERMISSION_ACTIVITY"
 
     enum class State { AVAILABLE, UNAVAILABLE, UNKNOWN }
 
@@ -23,7 +25,7 @@ internal object UsbPermissionActivityProbe {
         sdk in Build.VERSION_CODES.N_MR1..Build.VERSION_CODES.P
 
     internal fun probe(manager: PackageManager): State = try {
-        val component = ComponentName.unflattenFromString(COMPONENT)!!
+        val component = ComponentName(SYSTEM_UI, PERMISSION_ACTIVITY)
         val info = manager.getActivityInfo(component, PackageManager.MATCH_DISABLED_COMPONENTS)
         val activityEnabled = enabled(manager.getComponentEnabledSetting(component), info.enabled)
         val appEnabled = enabled(
