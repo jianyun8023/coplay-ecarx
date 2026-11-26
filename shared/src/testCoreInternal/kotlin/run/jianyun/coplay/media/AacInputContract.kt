@@ -9,6 +9,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 open class AacInputContract {
+    @Test fun inFlightNativeReadKeepsOwnershipAfterRelease() {
+        val raw = byteArrayOf(7, 11)
+        val packet = NativePacket(NativeMedia.packetWrap(raw, raw.size), raw.size)
+        try {
+            val readOnly = ByteBuffer.allocateDirect(raw.size).asReadOnlyBuffer()
+            assertThrows(ReadOnlyBufferException::class.java) { packet.copyInto(readOnly) }
+            packet.withNativeHandle { retained ->
+                packet.release()
+                val bytes = ByteArray(raw.size)
+                assertTrue(NativeMedia.packetRead(retained, 0, raw.size, bytes, 0))
+                assertArrayEquals(raw, bytes)
+            }
+            assertThrows(IllegalStateException::class.java) { packet.share() }
+        } finally { packet.release() }
+    }
+
     @Test fun decoderInputMatchesTheOldCompositionWithoutChangingPacketOrBufferMargins() {
         for (native in listOf(false, true)) for (direct in listOf(false, true)) {
             for (size in listOf(0, 2, 1024, 8192)) for (rate in listOf(44100, 48000, -1)) {
@@ -60,8 +76,10 @@ open class AacInputContract {
                 assertArrayEquals(ByteArray(32) { 0x6d }, ByteArray(32).also { target.get(it) })
             }
             val target = ByteBuffer.allocateDirect(16)
-            assertEquals(-1, NativeAac.writeDecoderInputNative(packet.nativeHandle(), 12, 9, target, 0, 48000, 2))
-            assertEquals(-1, NativeAac.writeDecoderInputNative(packet.nativeHandle(), 12, 8, target, 2, 48000, 2))
+            packet.withNativeHandle { handle ->
+                assertEquals(-1, NativeAac.writeDecoderInputNative(handle, 12, 9, target, 0, 48000, 2))
+                assertEquals(-1, NativeAac.writeDecoderInputNative(handle, 12, 8, target, 2, 48000, 2))
+            }
             assertEquals(-1, NativeAac.writeDecoderInputNative(0, 12, 8, target, 0, 48000, 2))
             assertArrayEquals(ByteArray(16), ByteArray(16).also { target.get(it) })
         } finally { packet.release() }

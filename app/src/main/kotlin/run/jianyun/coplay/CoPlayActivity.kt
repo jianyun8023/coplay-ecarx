@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
 package run.jianyun.coplay
 
+import run.jianyun.coplay.update.CoPlayUpdates
+import run.jianyun.coplay.update.appBuildNumber
 import android.app.Dialog
 import android.content.Context
 import android.content.Intent

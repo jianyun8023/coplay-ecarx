@@ -204,7 +204,7 @@ mod tests {
                         }
                     );
                     unsafe {
-                        assert_eq!(packet::bytes(handle), [0, 0, 0, 1, 0x65, 1]);
+                        assert_eq!(packet::bytes(&handle), [0, 0, 0, 1, 0x65, 1]);
                         packet::release(handle);
                     }
                     events.push("frame");

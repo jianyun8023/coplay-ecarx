@@ -92,6 +92,68 @@ struct Exports {
     signatures: BTreeMap<String, Signature>,
 }
 
+fn c_signatures(source: &str) -> Result<BTreeMap<String, Signature>> {
+    let declarations =
+        Regex::new(r"(?m)^\s*JNIEXPORT\s+(\w+)\s+JNICALL\s+(Java_\w+)\s*\(([^)]*)\)\s*\{")?;
+    let exports = Regex::new(r"(?m)^\s*JNIEXPORT\b")?;
+    let first = Regex::new(r"^\s*JNIEnv\s*\*\s*\w+\s*$")?;
+    let parameter = Regex::new(r"^\s*(\w+)\s+\w+\s*$")?;
+    let mut signatures = BTreeMap::new();
+    for declaration in declarations.captures_iter(source) {
+        let line = source[..declaration.get(2).unwrap().start()]
+            .bytes()
+            .filter(|&byte| byte == b'\n')
+            .count()
+            + 1;
+        let name = &declaration[2];
+        let invalid = || format!("unsupported C JNI signature for {name} at line {line}");
+        let mut arguments = declaration[3].split(',');
+        if !arguments
+            .next()
+            .is_some_and(|argument| first.is_match(argument))
+        {
+            return Err(invalid().into());
+        }
+        let mut types = arguments.map(|argument| {
+            parameter
+                .captures(argument)
+                .map(|capture| capture[1].to_owned())
+                .ok_or_else(invalid)
+        });
+        let receiver = types.next().ok_or_else(invalid)??;
+        let mut types = types.collect::<std::result::Result<Vec<_>, _>>()?;
+        types.push(declaration[1].into());
+        if signatures
+            .insert(
+                name.into(),
+                Signature {
+                    types,
+                    receiver,
+                    line,
+                },
+            )
+            .is_some()
+        {
+            return Err(format!("duplicate C JNI export {name} at line {line}").into());
+        }
+    }
+    if signatures.len() != exports.find_iter(source).count() {
+        return Err("expected all JNIEXPORT C definitions to have explicit JNI signatures".into());
+    }
+    Ok(signatures)
+}
+
+fn matches_signature(signature: &Signature, descriptor: &str, is_static: bool) -> Result<bool> {
+    let types = descriptors(descriptor)?;
+    Ok(types.len() == signature.types.len()
+        && signature
+            .types
+            .iter()
+            .zip(types)
+            .all(|(native, jvm)| matches_type(native, jvm))
+        && signature.receiver == if is_static { "jclass" } else { "jobject" })
+}
+
 fn rust_type(ty: &Type) -> String {
     match ty {
         Type::Path(path) => path.path.segments.last().unwrap().ident.to_string(),
@@ -233,21 +295,6 @@ fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) ->
     }
     let javap = String::from_utf8(output.stdout)?;
     let methods = java_methods(&javap)?;
-    let c_export = Regex::new(r"\bJNICALL\s+(Java_\w+)\s*\(")?;
-    let mut c_exports = BTreeSet::new();
-    for source_path in [
-        "shared/src/main/jni/linux_i2c_jni.c",
-        "shared/src/main/jni/local_hotspot_radio.c",
-    ] {
-        let path = Path::new(source_path);
-        let source = fs::read_to_string(path)?;
-        report.input(path, Some(source.as_bytes()), "available");
-        c_exports.extend(
-            c_export
-                .captures_iter(&source)
-                .map(|capture| capture[1].to_owned()),
-        );
-    }
     let test_methods = if let Some(fixture) = fixture {
         let bytes = fs::read(fixture)?;
         report.input(fixture, Some(&bytes), "available");
@@ -269,20 +316,35 @@ fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) ->
     };
     let mut contracts = callbacks::Contracts::default();
     let mut total = 0;
+    let mut c_total = 0;
     let mut mismatches = 0;
     let mut fixture_count = 0;
     let mut production_matched = BTreeSet::new();
     let mut fixture_matched = BTreeSet::new();
-    for path in rust_sources()? {
+    let sources = rust_sources()?.into_iter().chain([
+        PathBuf::from("shared/src/main/jni/linux_i2c_jni.c"),
+        PathBuf::from("shared/src/main/jni/local_hotspot_radio.c"),
+    ]);
+    for path in sources {
         let source = fs::read_to_string(&path)?;
-        let syntax = syn::parse_file(&source)?;
-        let mut exports = Exports::default();
-        exports.visit_file(&syntax);
-        if contracts.scan(&path, &syntax)? || !exports.signatures.is_empty() {
+        let c = path.extension().is_some_and(|extension| extension == "c");
+        let (signatures, callbacks) = if c {
+            (
+                c_signatures(&source).map_err(|error| format!("{}: {error}", path.display()))?,
+                false,
+            )
+        } else {
+            let syntax = syn::parse_file(&source)?;
+            let mut exports = Exports::default();
+            exports.visit_file(&syntax);
+            (exports.signatures, contracts.scan(&path, &syntax)?)
+        };
+        if callbacks || !signatures.is_empty() {
             report.input(&path, Some(source.as_bytes()), "available");
         }
-        for (name, signature) in exports.signatures {
-            total += 1;
+        for (name, signature) in signatures {
+            total += usize::from(!c);
+            c_total += usize::from(c);
             let is_candidate = |method: &str| {
                 method == name
                     || method
@@ -293,7 +355,7 @@ fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) ->
                 .iter()
                 .filter(|(method, _)| is_candidate(method))
                 .collect();
-            let fixture_only = candidates.is_empty();
+            let fixture_only = candidates.is_empty() && !c;
             if fixture_only {
                 candidates.extend(
                     test_methods
@@ -306,21 +368,13 @@ fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) ->
             }
             let result = match candidates.as_slice() {
                 [(method, (descriptor, is_static))] => {
-                    let types = descriptors(descriptor)?;
-                    let valid = types.len() == signature.types.len()
-                        && signature
-                            .types
-                            .iter()
-                            .zip(types)
-                            .all(|(rust, jvm)| matches_type(rust, jvm))
-                        && signature.receiver == if *is_static { "jclass" } else { "jobject" };
-                    if valid {
+                    if matches_signature(&signature, descriptor, *is_static)? {
                         fixture_count += usize::from(fixture_only);
                         None
                     } else {
                         Some(format!(
-                            "{method} {descriptor}: Rust {:?}, receiver {}",
-                            signature.types, signature.receiver
+                            "{method} {descriptor}: native {:?}, receiver {}",
+                            signature.types, signature.receiver,
                         ))
                     }
                 }
@@ -330,13 +384,13 @@ fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) ->
                 )),
             };
             if let Some(message) = result {
-                let unbound = candidates.is_empty();
+                let unbound = candidates.is_empty() && !c;
                 mismatches += usize::from(!unbound);
                 report.findings.push(Finding::new(
                     if unbound { "dp-jni-unbound-export" } else { "dp-jni-signature" },
                     if unbound { "Warning" } else { "Error" },
                     if unbound { "P2" } else { "P1" },
-                    if unbound { "No JVM caller in this compiled variant; review retained exports separately from callable signature mismatches." } else { "Compiled JVM descriptor differs from the Rust JNI declaration." },
+                    if unbound { "No JVM caller in this compiled variant; review retained exports separately from callable signature mismatches." } else { "Compiled JVM descriptor differs from the native JNI declaration." },
                     if unbound { "unreviewed" } else { "current" },
                     &message,
                     vec![Location {
@@ -351,12 +405,6 @@ fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) ->
     if total == 0 {
         return Err("no Rust JNI declarations found".into());
     }
-    production_matched.extend(methods.keys().filter(|name| {
-        c_exports.contains(*name)
-            || name
-                .split_once("__")
-                .is_some_and(|(short, _)| c_exports.contains(short))
-    }));
     for (source, declarations, matched) in [
         (jar, &methods, production_matched),
         (fixture.unwrap_or(jar), &test_methods, fixture_matched),
@@ -367,7 +415,7 @@ fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) ->
                 "dp-jni-signature",
                 "Error",
                 "P1",
-                "A compiled native JVM declaration has no matching Rust export.",
+                "A compiled native JVM declaration has no matching JNI export.",
                 "current",
                 name,
                 vec![Location {
@@ -397,7 +445,7 @@ fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) ->
             finding.message
         );
     }
-    println!("JNI contract: {total} Rust exports ({fixture_count} verified test-fixture exports), {mismatches} signature mismatches, {unbound} unbound exports, {callback_mismatches} callback mismatches");
+    println!("JNI contract: {total} Rust exports ({fixture_count} verified test-fixture exports), {c_total} C exports, {mismatches} signature mismatches, {unbound} unbound exports, {callback_mismatches} callback mismatches");
     if mismatches > 0 || callback_mismatches > 0 {
         return Err("JNI signature contract failed".into());
     }
@@ -453,6 +501,24 @@ pub(crate) fn check_variants(gradle_args: &[&str]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checks_c_export_return_arguments_and_receiver() {
+        let exports = c_signatures(
+            "JNIEXPORT jbyteArray JNICALL\nJava_example_Native_get(JNIEnv * env, jobject self, jint fd) { }",
+        )
+        .unwrap();
+        let signature = &exports["Java_example_Native_get"];
+        assert_eq!(signature.line, 2);
+        assert!(matches_signature(signature, "(I)[B", false).unwrap());
+        assert!(!matches_signature(signature, "(I)[I", false).unwrap());
+        assert!(!matches_signature(signature, "(J)[B", false).unwrap());
+        assert!(!matches_signature(signature, "(I)[B", true).unwrap());
+        assert!(c_signatures(
+            "JNIEXPORT jint JNICALL Java_example_Native_get(void *env, jobject self) { }",
+        )
+        .is_err());
+    }
     #[test]
     fn detects_primitive_array_return_and_receiver_changes() {
         let java = java_methods("public final class example.Native {\n public static native long read(int, byte[]);\n descriptor: (I[B)J\n}").unwrap();

@@ -11,7 +11,7 @@ use carplay_core::media::audio::buffered_state::engine::{
 use carplay_core::media::audio::buffered_state::{BufferedAudio, Control};
 #[cfg(any(target_os = "android", target_os = "linux"))]
 use carplay_core::media::audio::queue::AudioPacket;
-use carplay_core::media::packet::{self, shared_pool, Packet, PacketHandle};
+use carplay_core::media::packet::{self, shared_pool};
 #[cfg(any(target_os = "android", target_os = "linux"))]
 use carplay_core::protocols::crypto::StreamKey;
 use jni_sys::{
@@ -201,7 +201,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
         packet::release(step.packet);
         return 0;
     }
-    step.packet.as_ptr() as jlong
+    super::packet::into_jni(step.packet)
 }
 
 #[no_mangle]
@@ -390,8 +390,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_buffer
                 if !stream::recv_exact(fd, prefix.as_mut_ptr(), 2).map_err(|e| e.to_string())? { return Ok(()); }
                 let length = frame_length(prefix)?;
                 let mut writer = pool.writer(length.payload);
-                let mut packet = match stream::recv_exact(fd, writer.as_mut_ptr(), length.payload) {
-                    Ok(true) => unsafe { writer.finish(length.payload) },
+                let mut packet = match stream::recv_exact(fd, writer.spare_capacity_mut().as_mut_ptr().cast::<u8>(), length.payload) {
+                    Ok(true) => unsafe { writer.finish(length.payload) }
+                        .ok_or("buffered audio frame exceeds its packet capacity")?,
                     Ok(false) => { writer.recycle(); return Ok(()); }
                     Err(e) => { writer.recycle(); return Err(e.to_string()); }
                 };
@@ -441,7 +442,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
     _class: jclass,
     handle: jlong,
 ) -> jint {
-    packet::size(PacketHandle::from_ptr(handle as *mut Packet)) as jint
+    packet::size(super::packet::from_jni(handle)) as jint
 }
 
 #[no_mangle]
@@ -452,19 +453,26 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_packet
     length: jint,
 ) -> jlong {
     let e = Env(env);
-    if length < 0 || length as usize > e.array_len(bytes) {
+    if bytes.is_null() || length < 0 || length as usize > e.array_len(bytes) {
         return 0;
     }
     let length = length as usize;
     let mut writer = shared_pool().writer(length);
     let f = &**env;
-    (f.GetByteArrayRegion.unwrap())(env, bytes, 0, length as jint, writer.as_mut_ptr().cast());
+    (f.GetByteArrayRegion.unwrap())(
+        env,
+        bytes,
+        0,
+        length as jint,
+        writer.spare_capacity_mut().as_mut_ptr().cast::<u8>().cast(),
+    );
     if e.clear_exception() {
         writer.recycle();
         return 0;
     }
-    let packet = writer.finish(length);
-    packet.into_handle().as_ptr() as jlong
+    writer
+        .finish(length)
+        .map_or(0, |packet| super::packet::into_jni(packet.into_handle()))
 }
 
 #[no_mangle]

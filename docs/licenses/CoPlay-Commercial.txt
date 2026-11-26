@@ -34,7 +34,7 @@ CoPlayActivity.kt
 CoPlayBackPolicy.kt
 CoPlayControls.kt
 CoPlayDiagnosticReport.kt
-CoPlayUpdates.kt
+update/CoPlayUpdates.kt
 CoPlayViewBuilders.kt
 ConnectionSetupController.kt
 DiagnosticsController.kt

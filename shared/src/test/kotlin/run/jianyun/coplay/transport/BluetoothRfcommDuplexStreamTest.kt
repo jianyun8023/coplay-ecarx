@@ -115,7 +115,9 @@ class BluetoothRfcommDuplexStreamTest {
     }
 
     @Test fun earlyEofIsDistinguishedFromReadFailureAndTimeout() {
-        val socket = FakeSocket(object : InputStream() { override fun read() = -1 })
+        val socket = FakeSocket(object : InputStream() {
+            override fun read() = -1
+        })
         val lines = CopyOnWriteArrayList<String>()
         val stream = BluetoothRfcommDuplexStream(socket, lines::add)
 

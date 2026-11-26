@@ -15,8 +15,12 @@ mod media {
     ) -> Box<carplay_core::media::packet::Packet> {
         let mut writer = pool.writer(bytes.len());
         unsafe {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), writer.as_mut_ptr(), bytes.len());
-            writer.finish(bytes.len())
+            std::ptr::copy_nonoverlapping(
+                bytes.as_ptr(),
+                writer.spare_capacity_mut().as_mut_ptr().cast::<u8>(),
+                bytes.len(),
+            );
+            writer.finish(bytes.len()).unwrap()
         }
     }
 
@@ -92,8 +96,8 @@ mod media {
                                     }
                                 );
                                 unsafe {
-                                    assert_eq!(packet::bytes(handle).as_ptr(), address);
-                                    assert_eq!(packet::bytes(handle), [0, 0, 0, 1, 0x65, 1]);
+                                    assert_eq!(packet::bytes(&handle).as_ptr(), address);
+                                    assert_eq!(packet::bytes(&handle), [0, 0, 0, 1, 0x65, 1]);
                                     packet::release(handle);
                                 }
                                 events.push("frame");
@@ -137,7 +141,7 @@ mod media {
                     size: usize,
                     _: i64,
                 ) -> Result<FeedResult, String> {
-                    assert_eq!(unsafe { packet::bytes(handle) }.len(), size);
+                    assert_eq!(unsafe { packet::bytes(&handle) }.len(), size);
                     self.calls.push("feed");
                     if self.oversized {
                         Ok(FeedResult::Oversized)
@@ -805,7 +809,7 @@ mod media {
                             assert_eq!(packet.size(), 15);
                             let handle = packet.into_handle();
                             unsafe {
-                                assert_eq!(packet::bytes(handle).as_ptr(), address);
+                                assert_eq!(packet::bytes(&handle).as_ptr(), address);
                                 packet::release(handle);
                             }
                             events.push("packet");
@@ -1057,8 +1061,12 @@ mod media {
         fn frame(pool: &Arc<Pool>, sample: u32, arrived_ns: i64) -> AudioPacket {
             let mut writer = pool.writer(13);
             unsafe {
-                std::ptr::write_bytes(writer.as_mut_ptr(), 0, 13);
-                AudioPacket::from_handle(writer.finish(13).into_handle(), sample, arrived_ns)
+                std::ptr::write_bytes(writer.spare_capacity_mut().as_mut_ptr().cast::<u8>(), 0, 13);
+                AudioPacket::from_handle(
+                    writer.finish(13).unwrap().into_handle(),
+                    sample,
+                    arrived_ns,
+                )
             }
         }
 
@@ -2038,10 +2046,10 @@ mod media {
                         let mut packet = unsafe {
                             std::ptr::copy_nonoverlapping(
                                 wire.as_ptr(),
-                                writer.as_mut_ptr(),
+                                writer.spare_capacity_mut().as_mut_ptr().cast::<u8>(),
                                 wire.len(),
                             );
-                            writer.finish(wire.len())
+                            writer.finish(wire.len()).unwrap()
                         };
                         let address = packet.bytes().as_ptr();
                         let result = open_packet(&key, &mut packet);
@@ -2302,11 +2310,11 @@ mod media {
         fn initialized_prefix_survives_host_roundtrip_and_last_release_reuses_storage() {
             let pool = Pool::new();
             let mut writer = pool.writer(64);
-            let address = writer.as_mut_ptr();
-            assert_eq!(writer.capacity(), 64);
+            let address = writer.spare_capacity_mut().as_mut_ptr().cast::<u8>();
+            assert_eq!(writer.spare_capacity_mut().len(), 64);
             let mut packet = unsafe {
                 std::ptr::copy_nonoverlapping([1, 2, 3, 4].as_ptr(), address, 4);
-                writer.finish(4)
+                writer.finish(4).unwrap()
             };
             packet.bytes_mut()[0] = 9;
             packet.truncate(3);
@@ -2314,18 +2322,21 @@ mod media {
             assert_eq!(packet.bytes(), [9, 2, 3]);
             let handle = packet.into_handle();
             unsafe {
-                let restored = PacketHandle::from_ptr(handle.as_ptr());
+                let restored = PacketHandle::from_non_null(handle.non_null());
                 packet::retain(restored);
                 packet::release(handle);
                 assert_eq!(pool.outstanding(), 1);
                 assert_eq!(packet::size(restored), 3);
-                assert_eq!(packet::bytes(restored), [9, 2, 3]);
+                assert_eq!(packet::bytes(&restored), [9, 2, 3]);
                 packet::release(restored);
             }
             assert_eq!(pool.outstanding(), 0);
             let mut reused = pool.writer(2);
-            assert_eq!(reused.as_mut_ptr(), address);
-            assert_eq!(reused.capacity(), 2);
+            assert_eq!(
+                reused.spare_capacity_mut().as_mut_ptr().cast::<u8>(),
+                address
+            );
+            assert_eq!(reused.spare_capacity_mut().len(), 2);
             reused.recycle();
             assert_eq!(pool.outstanding(), 0);
         }
@@ -2333,13 +2344,13 @@ mod media {
         #[test]
         fn empty_commit_and_null_handle_keep_their_lifetime_contract() {
             let pool = Pool::new();
-            let packet = unsafe { pool.writer(0).finish(0) };
+            let packet = unsafe { pool.writer(0).finish(0).unwrap() };
             assert!(packet.bytes().is_empty());
             packet.recycle();
             assert_eq!(pool.outstanding(), 0);
             unsafe {
-                let null = PacketHandle::from_ptr(std::ptr::null_mut());
-                assert!(null.as_ptr().is_null());
+                let null = PacketHandle::from_non_null(None);
+                assert!(null.non_null().is_none());
                 packet::retain(null);
                 assert_eq!(packet::size(null), 0);
                 packet::release(null);
@@ -2347,15 +2358,15 @@ mod media {
         }
 
         #[test]
-        #[should_panic(expected = "packet write exceeds its capacity")]
         fn reused_storage_cannot_publish_beyond_the_writer_bound() {
             let pool = Pool::new();
             let mut writer = pool.writer(64);
             unsafe {
-                std::ptr::write_bytes(writer.as_mut_ptr(), 0, 64);
-                writer.finish(64).recycle();
-                pool.writer(2).finish(3);
+                std::ptr::write_bytes(writer.spare_capacity_mut().as_mut_ptr().cast::<u8>(), 0, 64);
+                writer.finish(64).unwrap().recycle();
+                assert!(pool.writer(2).finish(3).is_none());
             }
+            assert_eq!(pool.outstanding(), 0);
         }
     }
 

@@ -132,8 +132,8 @@ impl Batch {
         for i in 0..BATCH {
             let packet = self.packets[i].get_or_insert_with(|| pool.writer(DATAGRAM_BYTES));
             self.iovecs[i] = libc::iovec {
-                iov_base: packet.as_mut_ptr() as *mut _,
-                iov_len: packet.capacity(),
+                iov_base: packet.spare_capacity_mut().as_mut_ptr().cast(),
+                iov_len: packet.spare_capacity_mut().len(),
             };
             let header = &mut self.headers[i];
             *header = unsafe { std::mem::zeroed() };
@@ -244,7 +244,12 @@ fn receive(
                 stats.reading();
             }
             let length = batch.headers[i].msg_len as usize;
-            let packet = unsafe { batch.packets[i].take().unwrap().finish(length) };
+            let Some(packet) = batch.packets[i]
+                .take()
+                .and_then(|writer| unsafe { writer.finish(length) })
+            else {
+                continue;
+            };
             receiver.process(packet, &mut stats, |event| match event {
                 Event::Log { level, message } => callbacks.log(
                     env,
@@ -279,7 +284,7 @@ fn receive(
                     let sample = packet.sample;
                     callbacks.packet(
                         env,
-                        packet.into_handle().as_ptr() as jlong,
+                        super::packet::into_jni(packet.into_handle()),
                         size,
                         0,
                         sample as i64,
@@ -377,8 +382,17 @@ fn receive_video(
             break None;
         };
         let mut writer = pool.writer(body_size);
-        let packet = match recv_exact(fd, writer.as_mut_ptr(), body_size) {
-            Ok(true) => unsafe { writer.finish(body_size) },
+        let packet = match recv_exact(
+            fd,
+            writer.spare_capacity_mut().as_mut_ptr().cast::<u8>(),
+            body_size,
+        ) {
+            Ok(true) => {
+                let Some(packet) = (unsafe { writer.finish(body_size) }) else {
+                    break Some("video frame exceeds its packet capacity".into());
+                };
+                packet
+            }
             Ok(false) => {
                 writer.recycle();
                 break None;
@@ -415,7 +429,7 @@ fn receive_video(
                 if !delivered {
                     callbacks.packet(
                         env,
-                        handle.as_ptr() as jlong,
+                        super::packet::into_jni(handle),
                         size,
                         frame_flags(properties),
                         sender,
@@ -482,7 +496,7 @@ mod tests {
         assert_eq!(count, 1);
         let length = batch.headers[0].msg_len as usize;
         assert_eq!(length, wire.len());
-        let packet = unsafe { batch.packets[0].take().unwrap().finish(length) };
+        let packet = unsafe { batch.packets[0].take().unwrap().finish(length).unwrap() };
         let route = AudioRoute::new(48_000, false);
         let mut receiver = Receiver::new(&key, 100, &route, false);
         let mut stats = ReceiveStats::new("audio".into(), SESSION_REPORT_INTERVAL_NS, SystemClock);
@@ -497,8 +511,8 @@ mod tests {
                 assert_eq!(packet.size(), 15);
                 let handle = packet.into_handle();
                 unsafe {
-                    assert_eq!(packet::bytes(handle).as_ptr(), address);
-                    assert_eq!(&packet::bytes(handle)[12..], &[1, 2, 3]);
+                    assert_eq!(packet::bytes(&handle).as_ptr(), address);
+                    assert_eq!(&packet::bytes(&handle)[12..], &[1, 2, 3]);
                     packet::release(handle);
                 }
                 events.push("packet");

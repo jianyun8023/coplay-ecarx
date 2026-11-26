@@ -9,6 +9,7 @@ mod flow;
 mod health;
 mod output_lease;
 mod pacing;
+#[deny(unsafe_op_in_unsafe_fn)]
 pub(crate) mod packet;
 mod packetizer;
 mod queue;

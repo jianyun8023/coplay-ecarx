@@ -92,6 +92,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_g
     handle: jlong,
     field: jint,
 ) -> jlong {
+    if handle == 0 {
+        return 0;
+    }
     let snapshot = (&*(handle as *const Hud)).presentation_snapshot();
     match field {
         0 => snapshot.wanted as i64,
@@ -107,7 +110,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_g
         10 => snapshot.guidance_active as i64,
         11 => snapshot.hud_active as i64,
         12 => snapshot.output_touched as i64,
-        _ => unreachable!(),
+        _ => 0,
     }
 }
 #[no_mangle]
@@ -118,6 +121,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
     field: jint,
     value: jlong,
 ) {
+    if handle == 0 {
+        return;
+    }
     let h = &mut *(handle as *mut Hud);
     let mut snapshot = h.presentation_snapshot();
     match field {
@@ -134,7 +140,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
         10 => snapshot.guidance_active = value != 0,
         11 => snapshot.hud_active = value != 0,
         12 => snapshot.output_touched = value != 0,
-        _ => unreachable!(),
+        _ => return,
     }
     h.restore_presentation(snapshot);
 }
@@ -148,6 +154,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
     b: jlong,
     c: jlong,
 ) -> jlong {
+    if handle == 0 {
+        return 0;
+    }
     let h = &mut *(handle as *mut Hud);
     match event {
         0 => {
@@ -204,7 +213,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
             h.stopped();
             0
         }
-        _ => unreachable!(),
+        _ => 0,
     }
 }
 #[no_mangle]

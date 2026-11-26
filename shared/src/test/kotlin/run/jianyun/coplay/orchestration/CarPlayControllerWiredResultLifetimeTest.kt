@@ -138,7 +138,7 @@ class CarPlayControllerWiredResultLifetimeTest {
             var cancelled = 0
             val replacementWatchdog = WiredStartWatchdog({ _, _ -> { cancelled++ } }, {})
             try {
-                open(controller)
+                openSession(controller)
                 assertTrue(reached.await(5, TimeUnit.SECONDS))
                 oldMux = ReflectionHelpers.getField(controller, "mux")
                 assertNotNull(oldMux)
@@ -220,7 +220,7 @@ class CarPlayControllerWiredResultLifetimeTest {
         WiredLifetimeUsb.failNcmOpen = true
         val statuses = mutableListOf<CarPlayStatus>()
         withController(statuses) { controller ->
-            open(controller)
+            openSession(controller)
             worker(controller).submit {}.get(5, TimeUnit.SECONDS)
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(listOf("usb"), WiredLifetimeUsb.closes)
@@ -232,7 +232,7 @@ class CarPlayControllerWiredResultLifetimeTest {
         WiredLifetimeUsb.invalidVersion = true
         val statuses = mutableListOf<CarPlayStatus>()
         withController(statuses) { controller ->
-            open(controller)
+            openSession(controller)
             worker(controller).submit {}.get(5, TimeUnit.SECONDS)
             shadowOf(Looper.getMainLooper()).idle()
             assertNull(ReflectionHelpers.getField<Any?>(controller, "mux"))
@@ -274,7 +274,7 @@ class CarPlayControllerWiredResultLifetimeTest {
         WiredLifetimeUsb.failNcmOpen = true
         val statuses = mutableListOf<CarPlayStatus>()
         withController(statuses) { controller ->
-            open(controller)
+            openSession(controller)
             worker(controller).submit {}.get(5, TimeUnit.SECONDS)
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(0, WiredLifetimeUsb.pairingCalls.get())
@@ -358,7 +358,7 @@ class CarPlayControllerWiredResultLifetimeTest {
         }
         withController(statuses) { controller ->
             try {
-                open(controller)
+                openSession(controller)
                 assertTrue("Real USB callback did not reach the selected boundary", reached.await(5, TimeUnit.SECONDS))
                 whileBlocked(controller)
             } finally {
@@ -397,7 +397,7 @@ class CarPlayControllerWiredResultLifetimeTest {
 
     private fun worker(controller: CarPlayController): ExecutorService = ReflectionHelpers.getField(controller, "executor")
 
-    private fun open(controller: CarPlayController) {
+    private fun openSession(controller: CarPlayController) {
         controller.javaClass.getDeclaredMethod("openDataPaths", UsbDevice::class.java)
             .apply { isAccessible = true }.invoke(controller, device())
     }

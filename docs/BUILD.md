@@ -379,11 +379,10 @@ Its `rust_tests` job installs only Rust/CMake/ast-grep and clears Android variab
 the Rust test environment. Core and adapter checks use separate fresh host target directories;
 the workspace cache remains `native -> target`, and Linux NCM/receiver tests stay in the full workspace suite.
 The workflow
-cross-compiles and verifies the ARM64 Rust Android ABI, builds Debug APKs,
+cross-compiles and verifies the Rust Android ABI for ARM64, ARMv7 and x86_64, builds Debug APKs,
 and checks Release R8 optimization on `coplay`, `dev` and `main` pushes and pull requests. It verifies that the
 debug APK contains only its own Rust ABI. Documentation-only changes skip the heavy jobs
 and still report the aggregate `check` result.
-Manual dispatch with `all_abis` also builds and checks ARMv7 and x86_64 JNI exports.
 
 The build job summarizes available Android Lint XML even when the build step fails.
 Its `build-reports` artifact includes the original XML, HTML and Hermes Markdown reports;

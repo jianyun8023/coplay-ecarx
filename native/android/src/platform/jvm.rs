@@ -123,6 +123,9 @@ impl Env {
     }
 
     pub fn direct_buffer(&self, buffer: jobject) -> Option<(*mut u8, usize)> {
+        if buffer.is_null() {
+            return None;
+        }
         unsafe {
             let address = (self.f().GetDirectBufferAddress.unwrap())(self.0, buffer) as *mut u8;
             let capacity = (self.f().GetDirectBufferCapacity.unwrap())(self.0, buffer);
@@ -136,8 +139,7 @@ impl Env {
 
     pub fn set_thread_priority(&self, priority: jint) {
         unsafe {
-            let name = CString::new("android/os/Process").unwrap();
-            let class = (self.f().FindClass.unwrap())(self.0, name.as_ptr());
+            let class = (self.f().FindClass.unwrap())(self.0, c"android/os/Process".as_ptr());
             if self.clear_exception() || class.is_null() {
                 return;
             }

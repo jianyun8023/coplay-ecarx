@@ -2,7 +2,7 @@ use carplay_core::media::audio::renderer::{
     Codec, DecodeError, DecodePlan, DecoderConfiguration, InputAction, InputPump, InputResult,
     Processing, Renderer, INPUT_TIMEOUT_US,
 };
-use carplay_core::media::packet::{self, PacketHandle};
+use carplay_core::media::packet;
 use jni_sys::*;
 use std::ffi::CStr;
 use std::ptr::{null, null_mut};
@@ -128,10 +128,16 @@ unsafe fn write_input(
     rate: jint,
     channels: jint,
 ) -> jint {
-    if payload.packet == 0 || payload.offset < 0 || payload.length < 0 || position < 0 {
+    if payload.packet == 0
+        || payload.offset < 0
+        || payload.length < 0
+        || position < 0
+        || target.is_null()
+    {
         return -1;
     }
-    let source = packet::bytes(PacketHandle::from_ptr(payload.packet as *mut _));
+    let handle = super::packet::from_jni(payload.packet);
+    let source = packet::bytes(&handle);
     let (offset, length) = (payload.offset as usize, payload.length as usize);
     let position = position as usize;
     let Some(bytes) = source.get(offset..offset + length) else {
@@ -144,7 +150,10 @@ unsafe fn write_input(
     let write = || -> Option<jint> {
         let class = (f.GetObjectClass.unwrap())(env, target);
         e.ok()?;
-        let readonly = e.method(class, (c"isReadOnly", c"()Z"))?;
+        let readonly = e.method(
+            class,
+            jni_member!(method, "java/nio/Buffer", c"isReadOnly", c"()Z"),
+        )?;
         if (f.CallBooleanMethodA.unwrap())(env, target, readonly, std::ptr::null()) != 0 {
             return None;
         }
@@ -163,24 +172,35 @@ unsafe fn write_input(
             }
             out[header_bytes..].copy_from_slice(bytes);
         } else {
-            let capacity = e.method(class, (c"capacity", c"()I"))?;
+            let capacity = e.method(
+                class,
+                jni_member!(method, "java/nio/Buffer", c"capacity", c"()I"),
+            )?;
             let capacity =
                 (f.CallIntMethodA.unwrap())(env, target, capacity, std::ptr::null()) as usize;
             e.ok()?;
             if position > capacity || total > capacity - position {
                 return None;
             }
-            let array = e.method(class, (c"array", c"()[B"))?;
+            let array = e.method(
+                class,
+                jni_member!(method, "java/nio/ByteBuffer", c"array", c"()[B"),
+            )?;
             let array = (f.CallObjectMethodA.unwrap())(env, target, array, std::ptr::null());
             e.ok()?;
-            let base = e.method(class, (c"arrayOffset", c"()I"))?;
+            let base = e.method(
+                class,
+                jni_member!(method, "java/nio/ByteBuffer", c"arrayOffset", c"()I"),
+            )?;
             let base = (f.CallIntMethodA.unwrap())(env, target, base, std::ptr::null());
             e.ok()?;
+            let start = base.checked_add(position as i32).filter(|_| base >= 0)?;
+            let payload_start = start.checked_add(header_bytes as i32)?;
             if adts {
                 (f.SetByteArrayRegion.unwrap())(
                     env,
                     array,
-                    base + position as i32,
+                    start,
                     7,
                     carplay_core::media::audio::aac::header(length as i32, rate, channels)
                         .as_ptr()
@@ -191,7 +211,7 @@ unsafe fn write_input(
             (f.SetByteArrayRegion.unwrap())(
                 env,
                 array,
-                base + position as i32 + header_bytes as i32,
+                payload_start,
                 length as i32,
                 bytes.as_ptr().cast(),
             );
@@ -212,6 +232,9 @@ unsafe fn feed_decoder(
     decoder: Decoder,
 ) {
     let Decoder { codec, host } = decoder;
+    if codec.is_null() || host.is_null() {
+        return;
+    }
     let e = SdkEnv(env);
     let f = &**env;
     if (f.PushLocalFrame.unwrap())(env, 24) < 0 {
@@ -249,12 +272,33 @@ unsafe fn feed_decoder(
         )?;
         let codec_class = (f.GetObjectClass.unwrap())(env, codec);
         e.ok()?;
-        let dequeue = e.method(codec_class, (c"dequeueInputBuffer", c"(J)I"))?;
+        let dequeue = e.method(
+            codec_class,
+            jni_member!(
+                method,
+                "android/media/MediaCodec",
+                c"dequeueInputBuffer",
+                c"(J)I"
+            ),
+        )?;
         let input = e.method(
             codec_class,
-            (c"getInputBuffer", c"(I)Ljava/nio/ByteBuffer;"),
+            jni_member!(
+                method,
+                "android/media/MediaCodec",
+                c"getInputBuffer",
+                c"(I)Ljava/nio/ByteBuffer;"
+            ),
         )?;
-        let queue = e.method(codec_class, (c"queueInputBuffer", c"(IIIJI)V"))?;
+        let queue = e.method(
+            codec_class,
+            jni_member!(
+                method,
+                "android/media/MediaCodec",
+                c"queueInputBuffer",
+                c"(IIIJI)V"
+            ),
+        )?;
         let system = (f.FindClass.unwrap())(env, c"java/lang/System".as_ptr());
         e.ok()?;
         let nano_time = (jni_platform_lookup!("java/lang/System", f.GetStaticMethodID.unwrap()))(
@@ -316,10 +360,16 @@ unsafe fn feed_decoder(
         }
         let buffer_class = (f.GetObjectClass.unwrap())(env, buffer);
         e.ok()?;
-        let clear = e.method(buffer_class, (c"clear", c"()Ljava/nio/Buffer;"))?;
+        let clear = e.method(
+            buffer_class,
+            jni_member!(method, "java/nio/Buffer", c"clear", c"()Ljava/nio/Buffer;"),
+        )?;
         (f.CallObjectMethodA.unwrap())(env, buffer, clear, std::ptr::null());
         e.ok()?;
-        let capacity = e.method(buffer_class, (c"capacity", c"()I"))?;
+        let capacity = e.method(
+            buffer_class,
+            jni_member!(method, "java/nio/Buffer", c"capacity", c"()I"),
+        )?;
         let capacity = (f.CallIntMethodA.unwrap())(env, buffer, capacity, std::ptr::null());
         e.ok()?;
         let fits = total <= capacity;
@@ -333,7 +383,15 @@ unsafe fn feed_decoder(
                 (f.ThrowNew.unwrap())(env, error, c"AAC decoder input write failed".as_ptr());
                 return None;
             }
-            let position = e.method(buffer_class, (c"position", c"(I)Ljava/nio/Buffer;"))?;
+            let position = e.method(
+                buffer_class,
+                jni_member!(
+                    method,
+                    "java/nio/Buffer",
+                    c"position",
+                    c"(I)Ljava/nio/Buffer;"
+                ),
+            )?;
             (f.CallObjectMethodA.unwrap())(env, buffer, position, [jvalue { i: total }].as_ptr());
             e.ok()?;
         }
@@ -527,6 +585,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmFee
     codec: jobject,
     host: jobject,
 ) {
+    if handle == 0 || packet == 0 || host.is_null() {
+        return;
+    }
     let e = SdkEnv(env);
     let f = &**env;
     if (f.PushLocalFrame.unwrap())(env, 16) < 0 {
@@ -610,9 +671,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmFee
         if matches!(plan.decoder, DecodePlan::Native { opus: true }) {
             event(2, 0)?;
         }
-        let Some(payload) =
-            packet::bytes(PacketHandle::from_ptr(packet as *mut _)).get(12..12 + length as usize)
-        else {
+        let packet = super::packet::from_jni(packet);
+        let Some(payload) = packet::bytes(&packet).get(12..12 + length as usize) else {
             return Some(());
         };
         let bytes = match renderer(handle).decode(payload) {
@@ -641,6 +701,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDra
     info: jobject,
     host: jobject,
 ) {
+    if handle == 0 || codec.is_null() || info.is_null() || host.is_null() {
+        return;
+    }
     let e = SdkEnv(env);
     let f = &**env;
     if (f.PushLocalFrame.unwrap())(env, 24) < 0 {
@@ -689,13 +752,31 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDra
         e.ok()?;
         let dequeue = e.method(
             class,
-            (
+            jni_member!(
+                method,
+                "android/media/MediaCodec",
                 c"dequeueOutputBuffer",
-                c"(Landroid/media/MediaCodec$BufferInfo;J)I",
+                c"(Landroid/media/MediaCodec$BufferInfo;J)I"
             ),
         )?;
-        let output = e.method(class, (c"getOutputBuffer", c"(I)Ljava/nio/ByteBuffer;"))?;
-        let release = e.method(class, (c"releaseOutputBuffer", c"(IZ)V"))?;
+        let output = e.method(
+            class,
+            jni_member!(
+                method,
+                "android/media/MediaCodec",
+                c"getOutputBuffer",
+                c"(I)Ljava/nio/ByteBuffer;"
+            ),
+        )?;
+        let release = e.method(
+            class,
+            jni_member!(
+                method,
+                "android/media/MediaCodec",
+                c"releaseOutputBuffer",
+                c"(IZ)V"
+            ),
+        )?;
         let class = (f.GetObjectClass.unwrap())(env, info);
         e.ok()?;
         let size_field = jni_member!(
@@ -779,9 +860,23 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDra
                     }
                     let class = (f.GetObjectClass.unwrap())(env, buffer);
                     e.ok()?;
-                    let position = e.method(class, (c"position", c"(I)Ljava/nio/Buffer;"))?;
-                    let limit = e.method(class, (c"limit", c"(I)Ljava/nio/Buffer;"))?;
+                    let position = e.method(
+                        class,
+                        jni_member!(
+                            method,
+                            "java/nio/Buffer",
+                            c"position",
+                            c"(I)Ljava/nio/Buffer;"
+                        ),
+                    )?;
+                    let limit = e.method(
+                        class,
+                        jni_member!(method, "java/nio/Buffer", c"limit", c"(I)Ljava/nio/Buffer;"),
+                    )?;
                     let offset = (f.GetIntField.unwrap())(env, info, offset_field);
+                    let Some(end) = offset.checked_add(size).filter(|_| offset >= 0) else {
+                        return Some(false);
+                    };
                     (f.CallObjectMethodA.unwrap())(
                         env,
                         buffer,
@@ -793,15 +888,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDra
                         env,
                         buffer,
                         limit,
-                        [jvalue {
-                            i: offset.wrapping_add(size),
-                        }]
-                        .as_ptr(),
+                        [jvalue { i: end }].as_ptr(),
                     );
                     e.ok()?;
                     let address = renderer(handle).output_buffer(size as usize).as_mut_ptr();
-                    if let Some((source, _)) = crate::platform::jvm::Env(env).direct_buffer(buffer)
+                    if let Some((source, capacity)) =
+                        crate::platform::jvm::Env(env).direct_buffer(buffer)
                     {
+                        if end as usize > capacity {
+                            return Some(false);
+                        }
                         std::ptr::copy_nonoverlapping(
                             source.add(offset as usize),
                             address,
@@ -811,13 +907,21 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDra
                             env,
                             buffer,
                             position,
-                            [jvalue { i: offset + size }].as_ptr(),
+                            [jvalue { i: end }].as_ptr(),
                         );
                         e.ok()?;
                     } else {
                         let bytes = (f.NewByteArray.unwrap())(env, size);
                         e.ok()?;
-                        let get = e.method(class, (c"get", c"([B)Ljava/nio/ByteBuffer;"))?;
+                        let get = e.method(
+                            class,
+                            jni_member!(
+                                method,
+                                "java/nio/ByteBuffer",
+                                c"get",
+                                c"([B)Ljava/nio/ByteBuffer;"
+                            ),
+                        )?;
                         (f.CallObjectMethodA.unwrap())(
                             env,
                             buffer,

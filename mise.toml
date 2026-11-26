@@ -219,9 +219,14 @@ depends = ["sdk"]
 run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- detekt-typed-gate"
 
 [tasks."check:jni"]
-description = "Verify compiled JVM and Rust JNI entry points and callbacks"
-depends = ["sdk"]
+description = "Verify JVM, Rust and C JNI signatures and API 28 callbacks"
+depends = ["sdk:jni"]
 run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- jni-contracts"
+
+[tasks."sdk:jni"]
+description = "Install Android API 28 stubs for JNI callback verification"
+depends = ["sdk"]
+run = 'bash scripts/install_android_packages.sh "platforms;android-28"'
 
 [tasks."check:jni-r8"]
 description = "Verify that JNI callback symbols survive Release R8 optimization"

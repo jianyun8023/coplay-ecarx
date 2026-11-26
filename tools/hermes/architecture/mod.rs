@@ -55,8 +55,14 @@ fn repair(rule: &str) -> &str {
         "dp-app-overlay-home" => "Use shared UI or pass a host action into the overlay.",
         "dp-app-home-composition" => "Pass the required values, callbacks or ports from the host into Home.",
         "dp-app-settings-composition" => "Pass the required values, callbacks or ports from the host into Settings.",
+        "dp-app-update-host" => "Pass an Android context or update callback from the host to the update coordinator.",
         "dp-shared-network-orchestration" => "Keep Android network actions in network and pass facts or use a narrow contract with the orchestrator.",
+        "dp-shared-platform-orchestration" => "Pass platform facts or a narrow interface from orchestration to the adapter.",
+        "dp-kotlin-shared-internal-fixture" => "Keep testCoreInternal in :shared tests. Use the shared testCore fixture for code that runs in :app.",
         "dp-rust-protocol-media" => "Pass typed media capabilities into protocol code from its caller.",
+        "dp-rust-protocol-session" => "Pass protocol inputs from the session owner instead of reading session internals.",
+        "dp-rust-transport-upper-layer" => "Keep transport independent and return frames or facts through portable values.",
+        "dp-jni-helper-abort" => "Return the adapter's error result or a JVM exception instead of explicitly aborting the process.",
         _ => unreachable!("unknown architecture rule {rule}"),
     }
 }
@@ -114,7 +120,7 @@ pub(super) fn check() -> Result<()> {
         ));
     }
     println!(
-        "architecture: {kotlin_count} Kotlin files, {rust_count} Rust protocol files, {violations} violations"
+        "architecture: {kotlin_count} Kotlin files, {rust_count} Rust protocol/transport files, {violations} violations"
     );
     report.gate_status = if violations > 0 { "failed" } else { "passed" }.into();
     report.write(report_path)?;

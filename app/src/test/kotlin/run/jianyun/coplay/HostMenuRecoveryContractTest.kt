@@ -59,7 +59,7 @@ class HostMenuRecoveryContractTest {
     private fun <T> get(name: String): T = ReflectionHelpers.getField(host, name)
     private fun report(status: CarPlayStatus) = ReflectionHelpers.callInstanceMethod<(CarPlayStatus) -> Unit>(host,
         "createStatusReporter", from(Int::class.javaPrimitiveType, 0))(status)
-    private fun open() = set("menuOpen", true)
+    private fun openHost() = set("menuOpen", true)
     private fun finish(reconnect: Boolean) = ReflectionHelpers.callInstanceMethod<Void>(host, "finishSettingsMenu",
         from(String::class.java, "closed"), from(Boolean::class.javaPrimitiveType, reconnect))
     private fun budget() = get<WirelessStartupRetryBudget>("startupRetryBudget")
@@ -72,7 +72,7 @@ class HostMenuRecoveryContractTest {
     }
 
     @Test fun menuRetainsFirstManualFailureButReplacesNonManualFailures() {
-        open()
+        openHost()
         report(stop)
         assertSame(stop, get<CarPlayStatus.Failed>("failurePendingAfterMenu"))
         assertFalse(host.testFailureState().stopped)
@@ -94,7 +94,7 @@ class HostMenuRecoveryContractTest {
     }
 
     @Test fun startupStopOnCancelStopsWithoutConsumingBudget() {
-        open(); report(stop); finish(false)
+        openHost(); report(stop); finish(false)
         assertTrue(host.testFailureState().stopped)
         assertFalse(get("reconnectScheduled"))
         assertEquals(0, budget().retries)
@@ -102,11 +102,11 @@ class HostMenuRecoveryContractTest {
     }
 
     @Test fun startupOnCancelSchedulesOnlyWhenNotAlreadyConsumedInGeneration() {
-        open(); report(startup); finish(false)
+        openHost(); report(startup); finish(false)
         assertTrue(get("reconnectScheduled"))
         assertEquals(1, budget().retries)
         assertEquals(1, budget().attempts)
-        open(); report(startup)
+        openHost(); report(startup)
         val pending = get<Runnable>("pendingReconnect")
         finish(false)
         assertSame(pending, get<Runnable>("pendingReconnect"))
@@ -118,7 +118,7 @@ class HostMenuRecoveryContractTest {
     @Test fun replayOfAlreadyConsumedStartupDoesNotFallThroughToControllerRestart() {
         withController()
         report(startup)
-        open(); report(startup)
+        openHost(); report(startup)
         finish(false)
         assertTrue(get("reconnectScheduled"))
         assertEquals(0, get<Int>("restartGeneration"))
@@ -129,7 +129,7 @@ class HostMenuRecoveryContractTest {
     @Test fun saveManualAndStartupStopResetOnlyStartupAndRestartController() {
         budget().schedule(startup = true)
         report(CarPlayStatus.Failed("ordinary"))
-        open(); report(manual)
+        openHost(); report(manual)
         withController()
         finish(true)
         assertEquals(0, budget().retries)
@@ -140,7 +140,7 @@ class HostMenuRecoveryContractTest {
 
     @Test fun saveStartupStopAlsoResetsStartupAndRestarts() {
         budget().schedule(startup = true)
-        open(); report(stop)
+        openHost(); report(stop)
         withController(); finish(true)
         assertEquals(0, budget().retries)
         assertEquals(1, budget().attempts)
@@ -151,7 +151,7 @@ class HostMenuRecoveryContractTest {
         val wifi = CarPlayStatus.Failed("reset wifi", wifiResetRequired = true, automaticRetryAllowed = false)
         withController(); set("wirelessEnabled", false)
         set("handshakeResetInProgress", true)
-        open(); report(wifi); finish(false)
+        openHost(); report(wifi); finish(false)
         assertEquals(View.VISIBLE, get<View>("wifiRecoveryButton").visibility)
         assertFalse(get("startAfterHandshakeReset"))
         assertEquals(0, get<Int>("restartGeneration"))
@@ -160,45 +160,45 @@ class HostMenuRecoveryContractTest {
         host.testFailureState().resume()
         set("wirelessEnabled", true)
         get<View>("wifiRecoveryButton").visibility = View.GONE
-        open(); report(wifi); finish(true)
+        openHost(); report(wifi); finish(true)
         assertEquals(View.VISIBLE, get<View>("wifiRecoveryButton").visibility)
         assertEquals(0, get<Int>("restartGeneration"))
 
         get<View>("wifiRecoveryButton").visibility = View.GONE
         CarPlayBackgroundSession.usbTakeover = true
-        open(); report(wifi); finish(true)
+        openHost(); report(wifi); finish(true)
         assertEquals(View.GONE, get<View>("wifiRecoveryButton").visibility)
         assertEquals(1, get<Int>("restartGeneration"))
     }
 
     @Test fun replayPrecedesHandshakeAndHandshakePrecedesRestart() {
         withController(); set("handshakeResetInProgress", true)
-        open(); report(stop); finish(false)
+        openHost(); report(stop); finish(false)
         assertFalse(host.testFailureState().stopped)
         assertTrue(ConnectionDiagnostics.report(host).contains("event=HANDSHAKE_RESET"))
         assertFalse(get("startAfterHandshakeReset"))
         assertEquals(0, get<Int>("restartGeneration"))
         host.testFailureState().resume()
-        open(); report(CarPlayStatus.Failed("ordinary")); finish(false)
+        openHost(); report(CarPlayStatus.Failed("ordinary")); finish(false)
         assertTrue(get("startAfterHandshakeReset"))
         assertEquals(0, get<Int>("restartGeneration"))
     }
 
     @Test fun ordinaryPendingRestartsOnlyWithController() {
         withController()
-        open(); report(CarPlayStatus.Failed("ordinary")); finish(false)
+        openHost(); report(CarPlayStatus.Failed("ordinary")); finish(false)
         assertEquals(1, get<Int>("restartGeneration"))
         assertEquals(0, budget().attempts)
     }
 
     @Test fun noControllerOrNoPendingDoesNotRestartAndExistingTimerSurvivesCancel() {
-        open(); report(CarPlayStatus.Failed("ordinary")); finish(false)
+        openHost(); report(CarPlayStatus.Failed("ordinary")); finish(false)
         assertEquals(0, get<Int>("restartGeneration"))
         assertFalse(get("reconnectScheduled"))
         withController()
         report(CarPlayStatus.Failed("outside"))
         val pending = get<Runnable>("pendingReconnect")
-        open(); finish(false)
+        openHost(); finish(false)
         assertSame(pending, get<Runnable>("pendingReconnect"))
         assertTrue(get("reconnectScheduled"))
         assertEquals(0, get<Int>("restartGeneration"))
@@ -209,7 +209,7 @@ class HostMenuRecoveryContractTest {
 
     @Test fun usbDetachDuringMenuClearsFailureAndDefersRecovery() {
         CarPlayBackgroundSession.usbTakeover = true
-        open(); report(manual)
+        openHost(); report(manual)
         val usb = mock(UsbDevice::class.java)
         `when`(usb.vendorId).thenReturn(1452)
         get<BroadcastReceiver>("usbConnectionReceiver").onReceive(host,

@@ -30,8 +30,8 @@ internal object NativeAac {
         feedDecoderNative(handle, offset, length, rate, channels, timeUs, codec, host)
     }
 
-    private inline fun <T> withPacket(packet: MediaPacket, action: (Long) -> T): T {
-        if (packet is NativePacket) return action(packet.nativeHandle())
+    private fun <T> withPacket(packet: MediaPacket, action: (Long) -> T): T {
+        if (packet is NativePacket) return packet.withNativeHandle(action)
         val bytes = packet.toByteArray()
         val handle = NativeMedia.packetWrap(bytes, bytes.size)
         check(handle != 0L) { "AAC packet allocation failed" }

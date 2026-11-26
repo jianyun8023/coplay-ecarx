@@ -205,8 +205,12 @@ class NativeControlCipherDeviceTest {
                 accepted.countDown(); check(release.await(5, TimeUnit.SECONDS))
             }
         }
-        val server = object : ServerSocket() { override fun accept(): Socket = incoming }
-        val control = object : Socket() { override fun getInetAddress(): InetAddress = loopback }
+        val server = object : ServerSocket() {
+            override fun accept(): Socket = incoming
+        }
+        val control = object : Socket() {
+            override fun getInetAddress(): InetAddress = loopback
+        }
         val notifications = AtomicInteger()
         val session = session(control, listener = object : AirPlaySessionListener {
             override fun onClusterControlReady(session: AirPlaySession) { notifications.incrementAndGet() }

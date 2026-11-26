@@ -878,13 +878,17 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_s
         }
         let a = e.item(state, 0)?;
         let words = e.longs(a)?;
-        let stage = match words.as_slice() {
-            [0] => ServiceStage::ConnectLockdown,
-            [1] => ServiceStage::StartSession,
-            [2] => ServiceStage::SessionResponse,
-            [3] => ServiceStage::StartService,
-            [4] => ServiceStage::ServiceResponse,
-            [5] => ServiceStage::Done,
+        let input = match words.as_slice() {
+            [0] => ServiceInput::ConnectLockdown,
+            [1] => ServiceInput::StartSession {
+                label: e.text(e.item(state, 1)?)?,
+                host_id: e.text(e.item(state, 2)?)?,
+                system_buid: e.text(e.item(state, 3)?)?,
+            },
+            [2] => ServiceInput::SessionResponse(e.value(response)?),
+            [3] => ServiceInput::StartService(e.text(e.item(state, 4)?)?),
+            [4] => ServiceInput::ServiceResponse(e.value(response)?),
+            [5] => ServiceInput::Done,
             [_] => {
                 return e.contract(
                     c"Lockdown JNI contract: service stage must be 0..5; cannot step after Done",
@@ -894,19 +898,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_s
                 return e
                     .contract(c"Lockdown JNI contract: service state must carry exactly 1 word")
             }
-        };
-        let input = match stage {
-            ServiceStage::ConnectLockdown => ServiceInput::ConnectLockdown,
-            ServiceStage::StartSession => ServiceInput::StartSession {
-                label: e.text(e.item(state, 1)?)?,
-                host_id: e.text(e.item(state, 2)?)?,
-                system_buid: e.text(e.item(state, 3)?)?,
-            },
-            ServiceStage::SessionResponse => ServiceInput::SessionResponse(e.value(response)?),
-            ServiceStage::StartService => ServiceInput::StartService(e.text(e.item(state, 4)?)?),
-            ServiceStage::ServiceResponse => ServiceInput::ServiceResponse(e.value(response)?),
-            ServiceStage::Done => ServiceInput::Done,
-            ServiceStage::Finished => unreachable!(),
         };
         let (next, action) = flow::service_step(input);
         let effect = match action {

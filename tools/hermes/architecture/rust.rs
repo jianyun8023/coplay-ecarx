@@ -5,17 +5,19 @@ use std::{fs, path::Path};
 use syn::{
     ext::IdentExt,
     visit::{self, Visit},
-    ItemMod, ItemUse, UseTree,
+    Attribute, ItemMod, ItemUse, Meta, Token, UseTree,
 };
 
 const CORE: &str = "native/core/src";
+const ANDROID: &str = "native/android/src";
 
-struct References {
+struct References<'a> {
+    domain: &'a str,
     module_depth: usize,
-    media: Vec<(String, Span)>,
+    blocked: Vec<(&'static str, String, Span)>,
 }
 
-impl References {
+impl References<'_> {
     fn check_path(&mut self, segments: &[String], span: Span) {
         let mut rest = segments;
         let mut depth = self.module_depth;
@@ -32,8 +34,14 @@ impl References {
             }
             _ => return,
         }
-        if depth == 0 && rest.first().is_some_and(|name| name == "media") {
-            self.media.push((rest.join("::"), span));
+        if depth == 0 {
+            let rule = match (self.domain, rest.first().map(String::as_str)) {
+                ("protocols", Some("media")) => "dp-rust-protocol-media",
+                ("protocols", Some("session")) => "dp-rust-protocol-session",
+                ("transport", Some("media" | "session")) => "dp-rust-transport-upper-layer",
+                _ => return,
+            };
+            self.blocked.push((rule, rest.join("::"), span));
         }
     }
 
@@ -70,7 +78,7 @@ impl References {
     }
 }
 
-impl<'ast> Visit<'ast> for References {
+impl<'ast> Visit<'ast> for References<'_> {
     fn visit_path(&mut self, path: &'ast syn::Path) {
         if let Some(first) = path.segments.first() {
             let segments: Vec<_> = path
@@ -115,31 +123,113 @@ fn dependencies(file: &Path, source: &str, findings: &mut Findings) -> Result<()
         )
     })?;
     let mut references = References {
+        domain: relative
+            .components()
+            .next()
+            .and_then(|part| part.as_os_str().to_str())
+            .ok_or("expected a core domain")?,
         module_depth,
-        media: Vec::new(),
+        blocked: Vec::new(),
     };
     references.visit_file(&parsed);
-    for (dependency, span) in references.media {
-        record(
-            findings,
-            file,
-            "dp-rust-protocol-media",
-            &dependency,
-            span.start().line,
-        );
+    for (rule, dependency, span) in references.blocked {
+        record(findings, file, rule, &dependency, span.start().line);
     }
+    Ok(())
+}
+
+fn test_attribute(attribute: &Attribute) -> bool {
+    if attribute.path().is_ident("test") {
+        return true;
+    }
+    let Ok(cfg) = attribute.parse_args::<Meta>() else {
+        return false;
+    };
+    attribute.path().is_ident("cfg")
+        && (cfg.path().is_ident("test")
+            || matches!(cfg, Meta::List(list) if list.path.is_ident("all")
+                && list.parse_args_with(syn::punctuated::Punctuated::<Meta, Token![,]>::parse_terminated)
+                    .is_ok_and(|conditions| conditions.iter().any(|condition| condition.path().is_ident("test")))))
+}
+
+fn jni_abort_helpers(file: &Path, source: &str, findings: &mut Findings) -> Result<()> {
+    struct Panics<'a> {
+        file: &'a Path,
+        findings: &'a mut Findings,
+    }
+
+    impl<'ast> Visit<'ast> for Panics<'_> {
+        fn visit_item_mod(&mut self, item: &'ast ItemMod) {
+            if !item.attrs.iter().any(test_attribute) {
+                visit::visit_item_mod(self, item);
+            }
+        }
+
+        fn visit_item_fn(&mut self, item: &'ast syn::ItemFn) {
+            if !item.attrs.iter().any(test_attribute) {
+                visit::visit_item_fn(self, item);
+            }
+        }
+
+        fn visit_impl_item_fn(&mut self, item: &'ast syn::ImplItemFn) {
+            if !item.attrs.iter().any(test_attribute) {
+                visit::visit_impl_item_fn(self, item);
+            }
+        }
+
+        fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+            let Some(name) = mac.path.segments.last().map(|item| &item.ident) else {
+                return;
+            };
+            if [
+                "panic",
+                "todo",
+                "unimplemented",
+                "unreachable",
+                "assert",
+                "assert_eq",
+                "assert_ne",
+            ]
+            .iter()
+            .any(|trap| name == *trap)
+            {
+                record(
+                    self.findings,
+                    self.file,
+                    "dp-jni-helper-abort",
+                    &format!("{name}!"),
+                    name.span().start().line,
+                );
+            }
+            if let Ok(expressions) = mac.parse_body_with(
+                syn::punctuated::Punctuated::<syn::Expr, Token![,]>::parse_terminated,
+            ) {
+                for expression in &expressions {
+                    self.visit_expr(expression);
+                }
+            }
+        }
+    }
+
+    let parsed = syn::parse_file(source).map_err(|error| format!("{}: {error}", file.display()))?;
+    Panics { file, findings }.visit_file(&parsed);
     Ok(())
 }
 
 pub(super) fn scan(findings: &mut Findings) -> Result<usize> {
     let mut paths = Vec::new();
-    files(
-        Path::new(CORE).join("protocols").as_path(),
-        "rs",
-        &mut paths,
-    )?;
+    for domain in ["protocols", "transport"] {
+        files(&Path::new(CORE).join(domain), "rs", &mut paths)?;
+    }
     for file in &paths {
         dependencies(file, &fs::read_to_string(file)?, findings)?;
+    }
+    let mut android = Vec::new();
+    files(Path::new(ANDROID), "rs", &mut android)?;
+    for file in android {
+        if !file.ends_with("ncm_host_test.rs") {
+            jni_abort_helpers(&file, &fs::read_to_string(&file)?, findings)?;
+        }
     }
     Ok(paths.len())
 }
@@ -148,6 +238,44 @@ pub(super) fn scan(findings: &mut Findings) -> Result<usize> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn catches_explicit_aborts_in_helpers_and_leaves_test_fixtures() {
+        let mut findings = Findings::new();
+        jni_abort_helpers(
+            Path::new("native/android/src/platform/helpers.rs"),
+            r#"
+                fn helper(input: u32) {
+                    assert!(input != 0);
+                    return_to_jvm(format!("{}", std::panic!("invalid")));
+                }
+                #[cfg(all(test, target_os = "android"))]
+                mod tests { fn test_helper() { assert_eq!(1, 1); } }
+                #[test]
+                fn allowed() { unreachable!(); }
+                fn parse() -> Option<u32> { "4".parse().ok() }
+            "#,
+            &mut findings,
+        )
+        .unwrap();
+        assert_eq!(findings.len(), 2, "{findings:?}");
+        assert!(findings
+            .keys()
+            .all(|edge| edge.rule == "dp-jni-helper-abort"));
+    }
+    #[test]
+    fn transport_cannot_depend_on_session_or_media() {
+        let mut findings = Findings::new();
+        dependencies(
+            Path::new("native/core/src/transport/usb/mod.rs"),
+            "use crate::{session::Controller, media::Frame}; use crate::protocols::Value;",
+            &mut findings,
+        )
+        .unwrap();
+        assert_eq!(findings.len(), 2, "{findings:?}");
+        assert!(findings
+            .keys()
+            .all(|edge| edge.rule == "dp-rust-transport-upper-layer"));
+    }
     #[test]
     fn protocol_media_edges_include_grouped_imports_relative_paths_and_qualified_types() {
         let mut findings = Findings::new();

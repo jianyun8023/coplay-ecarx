@@ -31,12 +31,12 @@ class CarHotspotConfigReadTest {
     }
 
     @Test fun appReadMapsOpenNetworksAndRejectsExoticKeyManagement() {
-        val open = WifiConfiguration().apply {
+        val openConfiguration = WifiConfiguration().apply {
             SSID = "Car"
             allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE)
         }
         assertEquals(CarHotspotSavedCredentials("Car", "", ManualHotspotSecurity.OPEN),
-            CarHotspotConfigRead.readApp({ open }, ::log).credentials)
+            CarHotspotConfigRead.readApp({ openConfiguration }, ::log).credentials)
         val enterprise = WifiConfiguration().apply {
             SSID = "Car"
             allowedKeyManagement.set(WifiConfiguration.KeyMgmt.IEEE8021X)

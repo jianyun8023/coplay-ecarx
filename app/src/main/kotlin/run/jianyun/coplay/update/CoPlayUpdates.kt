@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
-package run.jianyun.coplay
+package run.jianyun.coplay.update
 
 import android.app.Activity
 import android.content.Context
@@ -8,20 +8,11 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.core.content.pm.PackageInfoCompat
-import run.jianyun.coplay.update.UpdateApkExport
-import run.jianyun.coplay.update.UpdateApkIdentity
-import run.jianyun.coplay.update.UpdateAvailability
-import run.jianyun.coplay.update.UpdateCatalog
-import run.jianyun.coplay.update.UpdateChecksums
-import run.jianyun.coplay.update.UpdateClient
-import run.jianyun.coplay.update.UpdateMirror
-import run.jianyun.coplay.update.UpdateRelease
-import run.jianyun.coplay.update.UpdateReleaseLookup
-import run.jianyun.coplay.update.launchUpdateInstaller
 import java.io.File
 import java.io.IOException
 import java.util.UUID
 import kotlin.concurrent.thread
+import run.jianyun.coplay.R
 
 @Suppress("DEPRECATION")
 internal fun Context.appVersionName(): String =

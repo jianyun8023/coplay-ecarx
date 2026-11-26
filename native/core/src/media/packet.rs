@@ -1,3 +1,5 @@
+use std::mem::MaybeUninit;
+use std::ptr::NonNull;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -29,24 +31,23 @@ impl PacketWriter {
             .expect("packet writer already consumed")
     }
 
-    pub fn as_mut_ptr(&mut self) -> *mut u8 {
-        self.packet().data.as_mut_ptr()
-    }
-
-    pub fn capacity(&self) -> usize {
-        self.capacity
+    pub fn spare_capacity_mut(&mut self) -> &mut [MaybeUninit<u8>] {
+        let capacity = self.capacity;
+        &mut self.packet().data.spare_capacity_mut()[..capacity]
     }
 
     /// # Safety
     ///
-    /// The caller must have initialized the first `len` bytes of the region exposed by
-    /// `as_mut_ptr()`, and `len` must not exceed `capacity()` (the call asserts that bound).
-    pub unsafe fn finish(mut self, len: usize) -> Box<Packet> {
-        assert!(len <= self.capacity, "packet write exceeds its capacity");
+    /// If `len` is within the writer capacity, the caller must have initialized the
+    /// first `len` bytes of `spare_capacity_mut()`.
+    pub unsafe fn finish(mut self, len: usize) -> Option<Box<Packet>> {
+        if len > self.capacity {
+            return None;
+        }
         let mut packet = self.packet.take().expect("packet writer already consumed");
         unsafe { packet.data.set_len(len) };
         packet.len = len;
-        packet
+        Some(packet)
     }
 
     pub fn recycle(mut self) {
@@ -65,19 +66,19 @@ impl Drop for PacketWriter {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PacketHandle(pub(crate) *mut Packet);
+pub struct PacketHandle(pub(crate) Option<NonNull<Packet>>);
 
 impl PacketHandle {
     /// # Safety
     ///
-    /// `pointer` must be null or a pointer produced by `Packet::into_handle` whose
+    /// `pointer` must be absent or come from a live packet handle whose
     /// referenced packet stays alive; each use of the returned handle must follow the
     /// reference counting rules of `retain` and `release`.
-    pub unsafe fn from_ptr(pointer: *mut Packet) -> Self {
+    pub unsafe fn from_non_null(pointer: Option<NonNull<Packet>>) -> Self {
         Self(pointer)
     }
 
-    pub fn as_ptr(self) -> *mut Packet {
+    pub fn non_null(self) -> Option<NonNull<Packet>> {
         self.0
     }
 }
@@ -105,6 +106,7 @@ impl Pool {
             })
         });
         packet.len = 0;
+        packet.data.clear();
         packet.refs.store(1, Ordering::Relaxed);
         packet.pool = Some(self.clone());
         if packet.data.capacity() < capacity {
@@ -171,7 +173,7 @@ impl Packet {
     }
 
     pub fn into_handle(self: Box<Self>) -> PacketHandle {
-        PacketHandle(Box::into_raw(self))
+        PacketHandle(Some(NonNull::from(Box::leak(self))))
     }
 
     pub fn recycle(mut self: Box<Self>) {
@@ -190,21 +192,17 @@ impl Drop for Packet {
     }
 }
 
-unsafe fn packet<'a>(handle: PacketHandle) -> &'a Packet {
-    unsafe { &*handle.0 }
-}
-
 /// # Safety
 ///
 /// `handle` must be null or a live packet handle owned by the caller for this release;
 /// the handle must not be used again after the final `release` of that packet.
 pub unsafe fn release(handle: PacketHandle) {
-    if handle.0.is_null() {
+    let Some(packet) = handle.0 else {
         return;
-    }
-    let shared = unsafe { packet(handle) };
+    };
+    let shared = unsafe { packet.as_ref() };
     if shared.refs.fetch_sub(1, Ordering::AcqRel) == 1 {
-        unsafe { Box::from_raw(handle.0) }.recycle();
+        unsafe { Box::from_raw(packet.as_ptr()) }.recycle();
     }
 }
 
@@ -219,8 +217,8 @@ pub fn shared_pool() -> &'static Arc<Pool> {
 /// `handle` must be null or a live packet handle, and the added reference must be
 /// released exactly once with `release`.
 pub unsafe fn retain(handle: PacketHandle) {
-    if !handle.0.is_null() {
-        unsafe { packet(handle) }
+    if let Some(packet) = handle.0 {
+        unsafe { packet.as_ref() }
             .refs
             .fetch_add(1, Ordering::Relaxed);
     }
@@ -230,19 +228,18 @@ pub unsafe fn retain(handle: PacketHandle) {
 ///
 /// `handle` must be null or a live packet handle that stays valid for the call.
 pub unsafe fn size(handle: PacketHandle) -> usize {
-    if handle.0.is_null() {
-        0
-    } else {
-        unsafe { packet(handle) }.len()
-    }
+    handle
+        .0
+        .map_or(0, |packet| unsafe { packet.as_ref() }.len())
 }
 
 /// # Safety
 ///
-/// `handle` must be a live, non-null packet handle; the returned slice must not outlive
-/// the reference that keeps the packet alive.
-pub unsafe fn bytes<'a>(handle: PacketHandle) -> &'a [u8] {
-    unsafe { packet(handle) }.bytes()
+/// A nonempty handle must stay alive for the lifetime of the returned slice.
+pub unsafe fn bytes(handle: &PacketHandle) -> &[u8] {
+    handle
+        .0
+        .map_or(&[], |packet| unsafe { packet.as_ref() }.bytes())
 }
 
 #[cfg(test)]
@@ -253,10 +250,14 @@ mod tests {
     fn the_last_release_returns_the_buffer_for_reuse() {
         let pool = Pool::new();
         let mut first = pool.writer(64);
-        let address = first.as_mut_ptr();
+        let address = first.spare_capacity_mut().as_mut_ptr().cast::<u8>();
         let first = unsafe {
-            std::ptr::copy_nonoverlapping([1, 2, 3].as_ptr(), first.as_mut_ptr(), 3);
-            first.finish(3)
+            std::ptr::copy_nonoverlapping(
+                [1, 2, 3].as_ptr(),
+                first.spare_capacity_mut().as_mut_ptr().cast::<u8>(),
+                3,
+            );
+            first.finish(3).unwrap()
         };
         assert_eq!(first.bytes(), [1, 2, 3]);
         let handle = first.into_handle();
@@ -268,9 +269,12 @@ mod tests {
         }
         assert_eq!(pool.outstanding(), 0);
         let mut again = pool.writer(16);
-        assert_eq!(again.as_mut_ptr(), address);
-        assert_eq!(again.capacity(), 16);
-        let again = unsafe { again.finish(0) };
+        assert_eq!(
+            again.spare_capacity_mut().as_mut_ptr().cast::<u8>(),
+            address
+        );
+        assert_eq!(again.spare_capacity_mut().len(), 16);
+        let again = unsafe { again.finish(0).unwrap() };
         assert_eq!(again.len(), 0);
         unsafe { release(again.into_handle()) };
         assert_eq!(pool.outstanding(), 0);
@@ -287,7 +291,9 @@ mod tests {
     fn abandoned_writes_recycle_and_safe_initialization_clears_reused_bytes() {
         let pool = Pool::new();
         let mut writer = pool.writer(8);
-        unsafe { std::ptr::write_bytes(writer.as_mut_ptr(), 7, 8) };
+        unsafe {
+            std::ptr::write_bytes(writer.spare_capacity_mut().as_mut_ptr().cast::<u8>(), 7, 8)
+        };
         writer.recycle();
         assert_eq!(pool.outstanding(), 0);
         let mut packet = pool.take(8);
@@ -302,19 +308,19 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "packet write exceeds its capacity")]
     fn writer_cannot_publish_beyond_its_bound_even_when_reused_storage_is_initialized() {
         let pool = Pool::new();
         let mut packet = pool.take(32);
         packet.initialize(32);
         packet.recycle();
         let writer = pool.writer(4);
-        unsafe { writer.finish(5) };
+        assert!(unsafe { writer.finish(5) }.is_none());
+        assert_eq!(pool.outstanding(), 0);
     }
 
     #[test]
     fn null_handle_retains_and_releases_are_noops_and_size_is_zero() {
-        let handle = PacketHandle(std::ptr::null_mut());
+        let handle = PacketHandle(None);
         unsafe {
             retain(handle);
             release(handle);
@@ -333,7 +339,7 @@ mod tests {
         let handle = packet.into_handle();
         unsafe {
             assert_eq!(size(handle), 2);
-            assert_eq!(bytes(handle), [1, 2]);
+            assert_eq!(bytes(&handle), [1, 2]);
             release(handle);
         }
         assert_eq!(pool.outstanding(), 0);
@@ -370,7 +376,7 @@ mod tests {
     #[test]
     fn dropping_a_committed_packet_keeps_outstanding_consistent() {
         let pool = Pool::new();
-        let packet = unsafe { pool.writer(4).finish(0) };
+        let packet = unsafe { pool.writer(4).finish(0).unwrap() };
         drop(packet);
         assert_eq!(pool.outstanding(), 0);
     }
@@ -380,7 +386,9 @@ mod tests {
         let pool = Pool::new();
         {
             let mut writer = pool.writer(8);
-            unsafe { std::ptr::write_bytes(writer.as_mut_ptr(), 7, 8) };
+            unsafe {
+                std::ptr::write_bytes(writer.spare_capacity_mut().as_mut_ptr().cast::<u8>(), 7, 8)
+            };
         }
         assert_eq!(pool.outstanding(), 0);
     }
@@ -395,7 +403,7 @@ mod tests {
             .map(|_| {
                 unsafe { retain(handle) };
                 std::thread::spawn(move || unsafe {
-                    assert_eq!(bytes(handle), [1, 2, 3, 4]);
+                    assert_eq!(bytes(&handle), [1, 2, 3, 4]);
                     release(handle);
                 })
             })

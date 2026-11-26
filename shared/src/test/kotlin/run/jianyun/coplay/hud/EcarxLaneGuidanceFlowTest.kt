@@ -32,7 +32,9 @@ import run.jianyun.coplay.shared.R
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 class EcarxLaneGuidanceFlowTest {
-    private companion object { const val FACTORY_PACKAGE = "ecarx.naviservice" }
+    private companion object {
+        const val FACTORY_PACKAGE = "ecarx.naviservice"
+    }
 
     class NaviWithStatus : NaviFixture() {
         fun notifyNavigationStatus(status: Int) = FixtureLog.capture("notifyNavigationStatus", "status", status)
@@ -66,9 +68,9 @@ class EcarxLaneGuidanceFlowTest {
     private var originalClock: Any? = null
     private var originalEpochClock: Any? = null
 
-    private fun field(name: String) = EcarxHudBridge.javaClass.getDeclaredField(name).apply { isAccessible = true }
-    private fun set(name: String, value: Any?) = field(name).set(EcarxHudBridge, value)
-    private val publication get() = field("publication").get(EcarxHudBridge) as HudPublicationState
+    private fun bridgeField(name: String) = EcarxHudBridge.javaClass.getDeclaredField(name).apply { isAccessible = true }
+    private fun setBridgeField(name: String, value: Any?) = bridgeField(name).set(EcarxHudBridge, value)
+    private val publication get() = bridgeField("publication").get(EcarxHudBridge) as HudPublicationState
     private val laneKeys get() = publication.cachedLaneIndices.toSet()
     private fun tick() = EcarxHudBridge.javaClass.getDeclaredMethod("tick").apply { isAccessible = true }
         .invoke(EcarxHudBridge)
@@ -92,14 +94,14 @@ class EcarxLaneGuidanceFlowTest {
         publication.reset()
         publication.clusterVisibleWanted = false
         for (name in listOf("context", "dim", "navi", "protocol", "dimCallback", "naviCallback",
-            "lastArrowChannel", "lastNavigationRefreshOutcome", "presentedPackage")) set(name, null)
-        set("ecarxDetected", false)
-        set("tickerStarted", true)
-        route = field("route").get(EcarxHudBridge) as RouteGuidanceState
+            "lastArrowChannel", "lastNavigationRefreshOutcome", "presentedPackage")) setBridgeField(name, null)
+        setBridgeField("ecarxDetected", false)
+        setBridgeField("tickerStarted", true)
+        route = bridgeField("route").get(EcarxHudBridge) as RouteGuidanceState
         route.clear()
         val clock = route.javaClass.getDeclaredField("nanoTime").apply { isAccessible = true }
         originalClock = clock.get(route)
-        originalEpochClock = field("epochSeconds").get(EcarxHudBridge)
+        originalEpochClock = bridgeField("epochSeconds").get(EcarxHudBridge)
         clock.set(route, { nowNs })
         context.getSharedPreferences("coplay_settings", Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("coplay_runtime", Context.MODE_PRIVATE).edit().clear().commit()
@@ -117,12 +119,12 @@ class EcarxLaneGuidanceFlowTest {
         EcarxHudBridge.clear()
         NavigationOutputs.setClusterPanelOwner(null)
         val manager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-        manager.unregisterDisplayListener(field("displayWatch").get(EcarxHudBridge) as DisplayManager.DisplayListener)
-        set("displayWatchRegistered", false)
+        manager.unregisterDisplayListener(bridgeField("displayWatch").get(EcarxHudBridge) as DisplayManager.DisplayListener)
+        setBridgeField("displayWatchRegistered", false)
         route.javaClass.getDeclaredField("nanoTime").apply { isAccessible = true }.set(route, originalClock)
-        set("epochSeconds", originalEpochClock)
-        set("context", null)
-        set("tickerStarted", false)
+        setBridgeField("epochSeconds", originalEpochClock)
+        setBridgeField("context", null)
+        setBridgeField("tickerStarted", false)
         EcarxHudBridge.attachReport {}
         DimInteraction.reset()
     }
@@ -177,7 +179,7 @@ class EcarxLaneGuidanceFlowTest {
     @Test fun etaNormalizesDurationTimestampAndRemainingTimeWithoutKeepaliveDrift() {
         initialize()
         for (mode in 0..3) {
-            set("epochSeconds", originalEpochClock)
+            setBridgeField("epochSeconds", originalEpochClock)
             maneuver()
             send(0x5201) {
                 u8(1, 1); u16List(0x0d, listOf(7)); u32(0x0a, 350)
@@ -194,7 +196,7 @@ class EcarxLaneGuidanceFlowTest {
             assertEquals(snapshot.toInt(), separate)
             val arrival = route.arrivalEpochSeconds
             var wallSeconds = System.currentTimeMillis() / 1000
-            set("epochSeconds", { wallSeconds })
+            setBridgeField("epochSeconds", { wallSeconds })
             wallSeconds += 10
             repeat(5) { tick() }
             assertEquals(arrival, route.arrivalEpochSeconds)
@@ -338,7 +340,7 @@ class EcarxLaneGuidanceFlowTest {
 
     @Test fun partiallyFailedFirstAggregateIsClearedBeforeFactoryNavigationReturns() {
         installFactoryNavigation(); initialize()
-        set("navi", EcarxDimApi.NaviHandle(object : NaviFixture() {
+        setBridgeField("navi", EcarxDimApi.NaviHandle(object : NaviFixture() {
             override fun updateNavigationInfo(info: INaviInteraction.INavigationInfo) {
                 super.updateNavigationInfo(info)
                 if (info.navigationStatus == 1) throw IllegalStateException("partial aggregate")
@@ -582,12 +584,12 @@ class EcarxLaneGuidanceFlowTest {
         try {
             worker.submit { initialize() }.get(3, TimeUnit.SECONDS)
             awaitDimWorker()
-            assertNotNull(field("dim").get(EcarxHudBridge))
-            set("dim", null)
-            set("navi", null)
+            assertNotNull(bridgeField("dim").get(EcarxHudBridge))
+            setBridgeField("dim", null)
+            setBridgeField("navi", null)
             worker.submit { tick() }.get(3, TimeUnit.SECONDS)
             awaitDimWorker()
-            assertNotNull(field("navi").get(EcarxHudBridge))
+            assertNotNull(bridgeField("navi").get(EcarxHudBridge))
             assertEquals(2, calls("create").size)
             calls("create").forEach { assertNotEquals(Looper.getMainLooper(), it.payload["looper"]) }
         } finally {
@@ -759,7 +761,7 @@ class EcarxLaneGuidanceFlowTest {
         initialize(); maneuver(); guidance()
         assertFalse(panelRequests.last())
         EcarxHudBridge.clear()
-        for (name in listOf("context", "dim", "navi", "dimCallback", "naviCallback")) set(name, null)
+        for (name in listOf("context", "dim", "navi", "dimCallback", "naviCallback")) setBridgeField(name, null)
         publication.presentationOption = 0
         publication.clusterVisibleWanted = false
         publication.presentationWanted = false
@@ -847,7 +849,7 @@ class EcarxLaneGuidanceFlowTest {
         NavigationOutputs.onAppOpened(context)
         assertFalse(publication.clusterVisibleWanted)
         assertTrue(EcarxOutputSettings.presentationReleasePending(context))
-        set("context", null)
+        setBridgeField("context", null)
         publication.releaseStalePresentation = false
         context.getSharedPreferences("coplay_settings", Context.MODE_PRIVATE).edit()
             .putBoolean("dim_navigation_enabled", false).commit()
@@ -960,7 +962,7 @@ class EcarxLaneGuidanceFlowTest {
 
     @Test fun surfaceDetachStopsRetriesEvenWhenTheDimHandleIsUnavailable() {
         initialize(); maneuver(); guidance()
-        set("dim", null)
+        setBridgeField("dim", null)
         DimInteraction.nullCreate = true
         assertTrue(NavigationOutputs.requestPresentation(context, true, "cluster surface ready"))
         assertTrue(NavigationOutputs.requestPresentation(context, false, "cluster surface detached"))
@@ -1386,7 +1388,7 @@ class EcarxLaneGuidanceFlowTest {
 
     @Test fun sdkStartAndEndAreDistinctFromSnapshotAndDoNotRepeatOnKeepalive() {
         initialize()
-        set("navi", EcarxDimApi.NaviHandle(NaviWithStatus()))
+        setBridgeField("navi", EcarxDimApi.NaviHandle(NaviWithStatus()))
         maneuver(); guidance()
         assertTrue(names().indexOf("updateNavigationInfo") < names().indexOf("notifyNavigationStatus"))
         assertTrue(names().indexOf("notifyNavigationStatus") < names().indexOf("notifyTurnByTurnStarted"))
@@ -1403,7 +1405,7 @@ class EcarxLaneGuidanceFlowTest {
 
     @Test fun guidancePausesFactoryNavigationBeforeFirstPublishAndRestoresAcrossAllExitPaths() {
         installFactoryNavigation(); initialize()
-        set("navi", EcarxDimApi.NaviHandle(NaviCheckingFactory(context)))
+        setBridgeField("navi", EcarxDimApi.NaviHandle(NaviCheckingFactory(context)))
         repeat(5) { cycle ->
             maneuver(); guidance()
             assertTrue(EcarxHudBridge.isActive())
@@ -1425,7 +1427,7 @@ class EcarxLaneGuidanceFlowTest {
 
     @Test fun firstAndOngoingAggregateFailuresStopGuidance() {
         installFactoryNavigation(); initialize()
-        set("navi", EcarxDimApi.NaviHandle(NaviCheckingFactory(context)))
+        setBridgeField("navi", EcarxDimApi.NaviHandle(NaviCheckingFactory(context)))
         maneuver()
         FixtureLog.failOnce("updateNavigationInfo")
         guidance()
@@ -1455,7 +1457,7 @@ class EcarxLaneGuidanceFlowTest {
     @Test fun rejectedOptionalHyStatusDoesNotBlockGuidanceOrCleanup() {
         initialize()
         val target = NaviWithStatus()
-        set("navi", EcarxDimApi.NaviHandle(target))
+        setBridgeField("navi", EcarxDimApi.NaviHandle(target))
         FixtureLog.failOn("notifyNavigationStatus")
         maneuver(); guidance()
         assertTrue(EcarxHudBridge.isActive())

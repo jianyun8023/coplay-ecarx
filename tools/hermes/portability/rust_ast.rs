@@ -2,11 +2,27 @@ use crate::Result;
 use proc_macro2::{Ident, Span};
 use std::{fs, path::Path};
 use syn::visit::{self, Visit};
-use syn::{ItemExternCrate, ItemUse, UseTree};
+use syn::{ItemExternCrate, ItemUse, UseTree, Visibility};
 
 #[derive(Default)]
 struct PlatformReferences {
     findings: Vec<(Span, &'static str)>,
+}
+
+struct PublicTypes<'a>(&'a mut Vec<(Span, &'static str)>);
+
+impl<'ast> Visit<'ast> for PublicTypes<'_> {
+    fn visit_type_ptr(&mut self, ty: &'ast syn::TypePtr) {
+        self.0.push((ty.star_token.span, "core-public-raw-pointer"));
+    }
+
+    fn visit_type_array(&mut self, ty: &'ast syn::TypeArray) {
+        if matches!(ty.elem.as_ref(), syn::Type::Path(path) if path.path.is_ident("i64")) {
+            self.0
+                .push((ty.bracket_token.span.open(), "core-public-i64-layout"));
+        }
+        visit::visit_type_array(self, ty);
+    }
 }
 
 impl PlatformReferences {
@@ -65,6 +81,53 @@ impl PlatformReferences {
 }
 
 impl<'ast> Visit<'ast> for PlatformReferences {
+    fn visit_item_fn(&mut self, item: &'ast syn::ItemFn) {
+        if matches!(item.vis, Visibility::Public(_)) {
+            PublicTypes(&mut self.findings).visit_signature(&item.sig);
+        }
+        visit::visit_item_fn(self, item);
+    }
+
+    fn visit_impl_item_fn(&mut self, item: &'ast syn::ImplItemFn) {
+        if matches!(item.vis, Visibility::Public(_)) {
+            PublicTypes(&mut self.findings).visit_signature(&item.sig);
+        }
+        visit::visit_impl_item_fn(self, item);
+    }
+
+    fn visit_item_trait(&mut self, item: &'ast syn::ItemTrait) {
+        if matches!(item.vis, Visibility::Public(_)) {
+            let mut types = PublicTypes(&mut self.findings);
+            for member in &item.items {
+                match member {
+                    syn::TraitItem::Fn(method) => types.visit_signature(&method.sig),
+                    syn::TraitItem::Const(constant) => types.visit_type(&constant.ty),
+                    syn::TraitItem::Type(associated) => {
+                        if let Some((_, default)) = &associated.default {
+                            types.visit_type(default);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        visit::visit_item_trait(self, item);
+    }
+
+    fn visit_field(&mut self, field: &'ast syn::Field) {
+        if matches!(field.vis, Visibility::Public(_)) {
+            PublicTypes(&mut self.findings).visit_type(&field.ty);
+        }
+        visit::visit_field(self, field);
+    }
+
+    fn visit_item_type(&mut self, item: &'ast syn::ItemType) {
+        if matches!(item.vis, Visibility::Public(_)) {
+            PublicTypes(&mut self.findings).visit_type(&item.ty);
+        }
+        visit::visit_item_type(self, item);
+    }
+
     fn visit_path(&mut self, path: &'ast syn::Path) {
         let segments: Vec<_> = path.segments.iter().map(|segment| &segment.ident).collect();
         self.check_path(&segments, false);
@@ -100,8 +163,13 @@ pub(super) fn scan(path: &Path) -> Result<bool> {
     }
     for (span, rule) in &references.findings {
         let start = span.start();
+        let detail = match *rule {
+            "core-public-raw-pointer" => "Expose a bounded slice or a typed handle and convert it to a raw pointer in the platform adapter.",
+            "core-public-i64-layout" => "Expose a named value and pack the fixed i64 layout at the serialization or JNI boundary.",
+            _ => "Move platform APIs to the platform adapter and pass portable values to the core.",
+        };
         eprintln!(
-            "{}:{}:{}: [{rule}] Move platform APIs to the platform adapter and pass portable values to the core.",
+            "{}:{}:{}: [{rule}] {detail}",
             path.display(),
             start.line,
             start.column + 1,
@@ -113,6 +181,36 @@ pub(super) fn scan(path: &Path) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_platform_layouts_out_of_public_contracts() {
+        let parsed = syn::parse_file(
+            r#"
+            pub fn buffer() -> Option<*mut u8> { None }
+            pub type Wire = [i64; 5];
+            pub struct State { pub words: [i64; 3], local: *const u8 }
+            pub trait Codec { fn read(&self, pointer: *const u8); }
+            impl State { pub fn packet(&self) -> &[u8] { &[] } }
+            pub(crate) fn encode(_: [i64; 2]) {}
+        "#,
+        )
+        .unwrap();
+        let mut references = PlatformReferences::default();
+        references.visit_file(&parsed);
+        assert_eq!(
+            references
+                .findings
+                .iter()
+                .map(|(_, rule)| *rule)
+                .collect::<Vec<_>>(),
+            [
+                "core-public-raw-pointer",
+                "core-public-i64-layout",
+                "core-public-i64-layout",
+                "core-public-raw-pointer"
+            ]
+        );
+    }
 
     #[test]
     fn reports_platform_paths_and_all_import_forms() {

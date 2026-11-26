@@ -31,7 +31,7 @@ class OpenSourceNoticesTest {
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         val content = LinearLayout(activity)
         activity.about(content)
-        val open = views(content).filterIsInstance<Button>().single {
+        val openButton = views(content).filterIsInstance<Button>().single {
             it.text.toString() == activity.getString(R.string.settings_open_source_licenses)
         }
         val files = activity.assets.list("licenses")!!.toSet()
@@ -47,7 +47,7 @@ class OpenSourceNoticesTest {
             "SOURCE.txt" to File("../docs/licenses/SOURCE.txt"),
         )
         for ((name, source) in documents) {
-            open.performClick()
+            openButton.performClick()
             val menu = ShadowAlertDialog.getLatestAlertDialog()
             val list = menu.listView
             val index = (0 until list.count).single { list.adapter.getItem(it) == name }

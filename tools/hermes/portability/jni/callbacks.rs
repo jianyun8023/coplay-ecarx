@@ -160,7 +160,9 @@ fn literal(lit: &Lit) -> Option<String> {
 }
 
 fn sdk_owner(owner: &str) -> bool {
-    owner.starts_with("android/") || owner.starts_with("org/json/")
+    ["android/", "org/json/", "java/", "javax/"]
+        .iter()
+        .any(|prefix| owner.starts_with(prefix))
 }
 
 #[derive(Default)]
@@ -177,6 +179,7 @@ impl Contracts {
             found: bool,
             error: Option<syn::Error>,
             raw_dispatch: bool,
+            class_dispatch: bool,
         }
         impl Collector<'_> {
             fn location(&self, line: usize) -> Location {
@@ -205,6 +208,8 @@ impl Contracts {
 
             fn dispatch(&mut self, name: &Ident, visit: impl FnOnce(&mut Self)) {
                 let previous = self.raw_dispatch;
+                let previous_class = self.class_dispatch;
+                let local = self.path.strip_prefix("native/android/src/platform").ok();
                 self.raw_dispatch = [
                     ("jvm.rs", "method"),
                     ("media/renderer.rs", "method"),
@@ -215,15 +220,28 @@ impl Contracts {
                     ("transport/lockdown.rs", "method"),
                 ]
                 .iter()
-                .any(|(file, method)| {
-                    name == *method
-                        && self
-                            .path
-                            .strip_prefix("native/android/src/platform")
-                            .is_ok_and(|path| path == Path::new(file))
-                });
+                .any(|(file, method)| name == *method && local == Some(Path::new(file)));
+                self.class_dispatch = [
+                    ("protocols/airplay.rs", "corner_mask"),
+                    ("protocols/airplay.rs", "unsigned_decimal"),
+                    ("protocols/auth_setup.rs", "throw"),
+                    ("protocols/bplist.rs", "class"),
+                    ("protocols/control_cipher.rs", "throw"),
+                    ("protocols/crypto.rs", "fail"),
+                    ("protocols/data_stream.rs", "throw"),
+                    ("protocols/iap2_body.rs", "throw"),
+                    ("protocols/rtsp.rs", "class"),
+                    ("session/cluster_content.rs", "boxed"),
+                    ("session/playback.rs", "snapshot"),
+                    ("transport/lockdown.rs", "require_type"),
+                    ("transport/lockdown.rs", "throw"),
+                    ("transport/usbmux.rs", "throw"),
+                ]
+                .iter()
+                .any(|(file, method)| name == *method && local == Some(Path::new(file)));
                 visit(self);
                 self.raw_dispatch = previous;
+                self.class_dispatch = previous_class;
             }
         }
         impl<'ast> Visit<'ast> for Collector<'_> {
@@ -255,6 +273,41 @@ impl Contracts {
                     }
                 }
                 syn::visit::visit_expr_field(self, field);
+            }
+
+            fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+                let mut callee = call.func.as_ref();
+                while let Expr::Paren(paren) = callee {
+                    callee = &paren.expr;
+                }
+                if !self.class_dispatch
+                    && matches!(callee, Expr::MethodCall(unwrap) if unwrap.method == "unwrap"
+                        && matches!(&*unwrap.receiver, Expr::Field(field)
+                            if matches!(&field.member, syn::Member::Named(name) if name == "FindClass")))
+                {
+                    let static_name = call.args.iter().nth(1).is_some_and(|expression| {
+                        let Expr::MethodCall(pointer) = expression else { return false };
+                        if pointer.method != "as_ptr" || !pointer.args.is_empty() {
+                            return false;
+                        }
+                        let c_string = |expr: &Expr| matches!(expr, Expr::Lit(lit) if matches!(lit.lit, Lit::CStr(_)));
+                        let branch = |block: &syn::Block| matches!(block.stmts.as_slice(),
+                            [syn::Stmt::Expr(expr, None)] if c_string(expr));
+                        match pointer.receiver.as_ref() {
+                            Expr::If(expr) => branch(&expr.then_branch)
+                                && expr.else_branch.as_ref().is_some_and(|(_, other)| matches!(other.as_ref(), Expr::Block(other) if branch(&other.block))),
+                            expr => c_string(expr),
+                        }
+                    });
+                    if !static_name {
+                        let span = call.paren_token.span.open();
+                        self.error.get_or_insert_with(|| syn::Error::new(
+                            span,
+                            "dp-jni-dynamic-class: use literal class names so Hermes can verify their JVM and R8 identities",
+                        ));
+                    }
+                }
+                syn::visit::visit_expr_call(self, call);
             }
 
             fn visit_macro(&mut self, macro_: &'ast syn::Macro) {
@@ -358,6 +411,7 @@ impl Contracts {
             found: false,
             error: None,
             raw_dispatch: false,
+            class_dispatch: false,
         };
         collector.visit_file(source);
         if let Some(error) = collector.error {
@@ -375,26 +429,46 @@ impl Contracts {
             .lookups
             .keys()
             .filter(|(owner, _, _)| sdk_owner(owner))
-            .map(|(owner, _, _)| owner.replace('/', "."))
+            .map(|(owner, _, _)| owner)
             .collect();
         let android = if android_owners.is_empty() {
             BTreeMap::new()
         } else {
-            let android_jar = android_tool("platforms", "COPLAY_ANDROID_PLATFORM", "android.jar")?;
-            report.input(&android_jar, Some(&fs::read(&android_jar)?), "available");
-            let dump = Command::new("javap")
-                .args(["-p", "-s", "-classpath"])
-                .arg(android_jar)
-                .args(android_owners)
-                .output()?;
-            if !dump.status.success() {
-                return Err(format!(
-                    "javap Android platform: {}",
-                    String::from_utf8_lossy(&dump.stderr)
-                )
-                .into());
+            let android_jar = PathBuf::from(
+                std::env::var_os("ANDROID_HOME")
+                    .ok_or("ANDROID_HOME is required for JNI checks")?,
+            )
+            .join("platforms/android-28/android.jar");
+            let bytes = fs::read(&android_jar)?;
+            report.input(&android_jar, Some(&bytes), "available");
+            let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))?;
+            let temporary = tempfile::tempdir()?;
+            let mut class_files = Vec::new();
+            for (index, owner) in android_owners.into_iter().enumerate() {
+                let entry = format!("{owner}.class");
+                if let Some(archive_index) = archive.index_for_name(&entry) {
+                    let mut class = archive.by_index(archive_index)?;
+                    let class_path = temporary.path().join(format!("{index}.class"));
+                    std::io::copy(&mut class, &mut fs::File::create(&class_path)?)?;
+                    class_files.push(class_path);
+                }
             }
-            javap_classes(&String::from_utf8(dump.stdout)?)?
+            if class_files.is_empty() {
+                BTreeMap::new()
+            } else {
+                let dump = Command::new("javap")
+                    .args(["-p", "-s"])
+                    .args(class_files)
+                    .output()?;
+                if !dump.status.success() {
+                    return Err(format!(
+                        "javap Android API 28: {}",
+                        String::from_utf8_lossy(&dump.stderr)
+                    )
+                    .into());
+                }
+                javap_classes(&String::from_utf8(dump.stdout)?)?
+            }
         };
         for (class, location) in &self.classes {
             if !classes.contains_key(class) {
@@ -407,15 +481,28 @@ impl Contracts {
             }
         }
         for ((owner, member, _), location) in &self.lookups {
-            let classes = if sdk_owner(owner) { &android } else { &classes };
+            let sdk = sdk_owner(owner);
+            let classes = if sdk { &android } else { &classes };
             if !classes
                 .get(owner)
                 .is_some_and(|members| members.contains(member))
             {
                 push(
                     report,
-                    "dp-jni-callback",
-                    &format!("missing compiled {}", display(owner, member)),
+                    if sdk {
+                        "dp-jni-api28"
+                    } else {
+                        "dp-jni-callback"
+                    },
+                    &format!(
+                        "missing {} {}",
+                        if sdk {
+                            "on Android API 28:"
+                        } else {
+                            "compiled"
+                        },
+                        display(owner, member)
+                    ),
                     location,
                 );
             }
@@ -720,6 +807,25 @@ fn android_tool(directory: &str, version: &str, file: &str) -> Result<PathBuf> {
     .join(file))
 }
 
+fn r8_map_id(dex: &[u8]) -> Result<String> {
+    let prefix = b"~~R8";
+    let marker = dex
+        .windows(prefix.len() + 1)
+        .position(|window| window == b"~~R8{")
+        .ok_or("DEX contains no R8 marker")?;
+    let json = dex[marker + prefix.len()..]
+        .split(|&byte| byte == 0)
+        .next()
+        .ok_or("DEX R8 marker is empty")?;
+    let marker: serde_json::Value = serde_json::from_slice(json)?;
+    marker
+        .get("pg-map-id")
+        .and_then(|id| id.as_str())
+        .filter(|id| !id.is_empty())
+        .map(str::to_owned)
+        .ok_or_else(|| "DEX R8 marker contains no mapping ID".into())
+}
+
 pub(crate) fn check_r8(reuse: bool, gradle_args: &[&str]) -> Result<()> {
     let output = Path::new(R8_REPORT);
     let mut report = Report::new("jni-r8", Path::new("."));
@@ -749,6 +855,11 @@ pub(crate) fn check_r8(reuse: bool, gradle_args: &[&str]) -> Result<()> {
         let mapping = fs::read_to_string(MAPPING)
             .map_err(|error| format!("could not read Release R8 mapping {MAPPING}: {error}"))?;
         report.input(Path::new(MAPPING), Some(mapping.as_bytes()), "available");
+        let map_id = mapping
+            .lines()
+            .find_map(|line| line.strip_prefix("# pg_map_id: "))
+            .filter(|id| !id.is_empty())
+            .ok_or("Release R8 mapping contains no mapping ID")?;
         let names: BTreeMap<_, _> = mapping
             .lines()
             .filter(|line| !line.starts_with(char::is_whitespace) && !line.starts_with('#'))
@@ -768,6 +879,15 @@ pub(crate) fn check_r8(reuse: bool, gradle_args: &[&str]) -> Result<()> {
         for path in paths {
             let bytes = fs::read(&path)?;
             report.input(&path, Some(&bytes), "available");
+            let dex_id =
+                r8_map_id(&bytes).map_err(|error| format!("{}: {error}", path.display()))?;
+            if dex_id != map_id {
+                return Err(format!(
+                    "{} was built with R8 mapping {dex_id}, expected {map_id}",
+                    path.display()
+                )
+                .into());
+            }
             let mut child = Command::new(&dexdump)
                 .arg(&path)
                 .stdout(Stdio::piped())
@@ -828,6 +948,37 @@ pub(crate) fn check_r8(reuse: bool, gradle_args: &[&str]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_literal_jni_classes_and_rejects_runtime_assembly() {
+        let path = Path::new("native/android/src/platform/media/example.rs");
+        let mut contracts = Contracts::default();
+        let literal = syn::parse_file(
+            r#"fn find() { (f.FindClass.unwrap())(env, c"run/jianyun/coplay/Example".as_ptr()); }"#,
+        )
+        .unwrap();
+        assert!(contracts.scan(path, &literal).unwrap());
+        assert!(contracts.classes.contains_key("run/jianyun/coplay/Example"));
+        let runtime = syn::parse_file(
+            r#"fn find(name: &CStr) { (f.FindClass.unwrap())(env, name.as_ptr()); }"#,
+        )
+        .unwrap();
+        assert!(contracts
+            .scan(path, &runtime)
+            .unwrap_err()
+            .to_string()
+            .contains("dp-jni-dynamic-class"));
+    }
+
+    #[test]
+    fn dex_marker_identifies_its_mapping() {
+        assert_eq!(
+            r8_map_id(b"dex\0\x22~~R8{\"pg-map-id\":\"abc\",\"min-api\":28}\0\x19").unwrap(),
+            "abc",
+        );
+        assert!(r8_map_id(b"dex\0~~D8{\"pg-map-id\":\"abc\"}\0").is_err());
+        assert!(r8_map_id(b"dex\0~~R8{\"version\":\"9\"}\0").is_err());
+    }
 
     #[test]
     fn checks_exact_compiled_constructor_static_method_and_field() {

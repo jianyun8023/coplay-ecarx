@@ -4,11 +4,6 @@ on:
     branches: [coplay, main, dev]
   pull_request:
   workflow_dispatch:
-    inputs:
-      all_abis:
-        description: Verify ARMv7 and x86_64 native libraries alongside ARM64
-        type: boolean
-        default: false
 concurrency:
   group: android-checks-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -121,7 +116,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        abi: ${{ fromJSON(inputs.all_abis && '["arm64-v8a","armeabi-v7a","x86_64"]' || '["arm64-v8a"]') }}
+        include:
+          - abi: arm64-v8a
+            rust_target: aarch64-linux-android
+          - abi: armeabi-v7a
+            rust_target: armv7-linux-androideabi
+          - abi: x86_64
+            rust_target: x86_64-linux-android
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -137,7 +138,9 @@ jobs:
       - name: Build and verify ${{ matrix.abi }} runtime library
         env:
           COPLAY_JNI_LIBS_DIR: ${{ runner.temp }}/rust-android-libs
-        run: mise run native ${{ matrix.abi }}
+        run: |
+          mise exec -- rustup target add ${{ matrix.rust_target }}
+          mise run native ${{ matrix.abi }}
       - name: Verify checked-in prebuilt C JNI libraries
         if: matrix.abi == 'arm64-v8a'
         run: mise run native:prebuilt

@@ -40,7 +40,7 @@ Logcat 的 `--serial` 支持 USB/模拟器序列号和 `host:port`；网络端�
 
 `mise run quality:baseline-audit` 使用 build 目录中的空基线运行 app/shared 的 Debug/Release Lint，生成 `lint-full-*.xml` 和 `*-lint-baseline.json`，不修改签入基线。每条基线按规则、消息和路径与各变体完整报告作精确比较，标记 observed-exact、not-observed-exact 或 unverified。Lint 自身还有模糊匹配，因此 not-observed-exact 仅是复核候选；两个变体均完整后才讨论清理。该任务编译和扫描 Android 输入；发现存量告警不阻断，执行或输入失败仍返回失败。
 
-`mise run quality:detekt-typed` 从实际 Kotlin 编译任务取得三个模块 Debug/Release 的源码、类路径与 JVM target，用固定的 Detekt 2.0.0-alpha.6 K2 分析，输出 `detekt-typed.json`、逐变体 Checkstyle XML、SARIF 和日志。`mise run check:detekt-typed` 在同一报告上拦截 [8 条已清理的规则](quality/typed.rs)，Android 与 Release CI 均执行此门禁。`UnsafeCallOnNullableType` 继续随报告复核。`mise run detekt` 使用同版轻量分析，阻断生产源集中的缺陷级规则告警。
+`mise run quality:detekt-typed` 从实际 Kotlin 编译任务取得三个模块 Debug/Release 的源码、类路径与 JVM target，用固定的 Detekt 2.0.0-alpha.6 K2 分析，输出 `detekt-typed.json`、逐变体 Checkstyle XML、SARIF 和日志。`mise run check:detekt-typed` 在同一报告上拦截 [8 条已清理的规则](quality/typed.rs)，Android 与 Release CI 均执行此门禁。`UnsafeCallOnNullableType` 继续随报告复核。`mise run detekt` 使用同版轻量分析，阻断生产、JVM 测试和设备测试源集中的缺陷级规则告警。
 
 `mise run check:jni` 编译 shared Debug/Release 和 `testCore` 的 `NativeVideoTiming`，用 JDK `javap` 描述符双向核对 JVM 声明与 Rust 导出，分别输出 `jni-debug.json`、`jni-release.json`。检查同时核对 Rust 字面量引用的项目类名、`jni_member!` 声明的构造器、方法和字段，以及 `jni_throw_class!` 的异常类名和构造器。C JNI 的 JVM 方法通过现有 C 声明确认归属，ABI 另由 `native:prebuilt` 验证。无 JVM 声明的 Rust 导出作为 P2 报告，导出基线独立约束删除。宿主专用 ncm fixture 不参与 Android 契约。
 

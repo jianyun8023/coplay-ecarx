@@ -181,7 +181,13 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMfiSap_handl
                     encrypted,
                 )
             }
-            _ => unreachable!("typed MfiCertificateType SDK adapter"),
+            _ => {
+                e.throw(
+                    c"java/lang/IllegalArgumentException",
+                    c"Unsupported MFi certificate type",
+                );
+                return None;
+            }
         };
         e.bytes(&result.wire)
     })()

@@ -38,7 +38,9 @@ class NowPlayingArtworkQueueTest {
     @Test fun transfersArrivingDuringDecodeAlsoKeepOnlyTheLastFour() {
         val owner = queue.newSession()
         onDecode = { value ->
-            if (value == 1) for (id in 2..20) queue.submit(owner, id, byteArrayOf(id.toByte()))
+            if (value == 1) {
+                for (id in 2..20) queue.submit(owner, id, byteArrayOf(id.toByte()))
+            }
         }
         queue.submit(owner, 1, byteArrayOf(1))
         worker.runNext()

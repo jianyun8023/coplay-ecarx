@@ -125,7 +125,7 @@ mod tests {
     fn feed(id: usize) -> Action {
         Action::Feed {
             index: 0,
-            handle: PacketHandle(id as *mut _),
+            handle: PacketHandle(std::ptr::NonNull::new(id as *mut _)),
             size: 32,
             presentation_us: 1,
         }
@@ -158,7 +158,10 @@ mod tests {
         assert_eq!(codec.calls, ["feed:0"]);
         assert_eq!(
             codec.released,
-            [PacketHandle(10 as *mut _), PacketHandle(11 as *mut _)]
+            [
+                PacketHandle(std::ptr::NonNull::new(10 as *mut _)),
+                PacketHandle(std::ptr::NonNull::new(11 as *mut _))
+            ]
         );
         assert!(result.failure.is_some());
         assert!(result.rendered.is_empty());
@@ -174,7 +177,10 @@ mod tests {
         assert!(result.failure.is_some());
         assert!(result.rendered.is_empty());
         assert_eq!(codec.calls.len(), 1);
-        assert_eq!(codec.released, [PacketHandle(12 as *mut _)]);
+        assert_eq!(
+            codec.released,
+            [PacketHandle(std::ptr::NonNull::new(12 as *mut _))]
+        );
     }
 
     #[test]
@@ -215,7 +221,10 @@ mod tests {
         assert_eq!(codec.calls.len(), 1);
         assert_eq!(
             codec.released,
-            [PacketHandle(10 as *mut _), PacketHandle(11 as *mut _)]
+            [
+                PacketHandle(std::ptr::NonNull::new(10 as *mut _)),
+                PacketHandle(std::ptr::NonNull::new(11 as *mut _))
+            ]
         );
     }
 }

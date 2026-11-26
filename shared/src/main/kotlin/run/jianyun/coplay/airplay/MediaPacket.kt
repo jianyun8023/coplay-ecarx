@@ -1,7 +1,7 @@
 package run.jianyun.coplay.airplay
 
 import java.nio.ByteBuffer
-import java.util.concurrent.atomic.AtomicLong
+import java.nio.ReadOnlyBufferException
 
 /**
  * One received media payload: a screen stream's access unit or an audio stream's RTP packet. A
@@ -48,18 +48,24 @@ class HeapPacket(val bytes: ByteArray, override val flags: Int = 0) : MediaPacke
 }
 
 internal class NativePacket(handle: Long, override val size: Int, override val flags: Int = 0) : MediaPacket() {
-    private val handle = AtomicLong(handle)
+    private var handle = handle
 
-    private fun live(): Long = handle.get().also { check(it != 0L) { "media packet used after release" } }
+    private fun live(): Long = handle.also { check(it != 0L) { "media packet used after release" } }
 
-    fun nativeHandle(): Long = live()
+    fun <T> withNativeHandle(action: (Long) -> T): T {
+        val retained = retainHandle()
+        return try { action(retained) } finally { NativeMedia.packetRelease(retained) }
+    }
 
-    fun detach(): Long = handle.getAndSet(0L).also { check(it != 0L) { "media packet used after release" } }
+    @Synchronized
+    fun detach(): Long = live().also { handle = 0L }
 
+    @Synchronized
     override fun copyInto(target: ByteBuffer, offset: Int, length: Int) {
         require(offset >= 0 && length >= 0 && offset <= size - length)
         val position = target.position()
         require(length <= target.remaining()) { "media packet larger than its target" }
+        if (target.isReadOnly) throw ReadOnlyBufferException()
         val copied = if (target.isDirect) NativeMedia.packetCopyInto(live(), offset, length, target, position) else -1
         if (copied == length) {
             target.position(position + length)
@@ -68,18 +74,20 @@ internal class NativePacket(handle: Long, override val size: Int, override val f
         }
     }
 
+    @Synchronized
     override fun toByteArray(): ByteArray = ByteArray(size).also {
         check(NativeMedia.packetRead(live(), 0, size, it, 0)) { "media packet read failed" }
     }
 
-    override fun share(): MediaPacket {
-        val current = live()
-        NativeMedia.packetRetain(current)
-        return NativePacket(current, size, flags)
-    }
+    override fun share(): MediaPacket = NativePacket(retainHandle(), size, flags)
 
+    @Synchronized
+    private fun retainHandle(): Long = live().also { NativeMedia.packetRetain(it) }
+
+    @Synchronized
     override fun release() {
-        val current = handle.getAndSet(0L)
+        val current = handle
+        handle = 0L
         if (current != 0L) NativeMedia.packetRelease(current)
     }
 }

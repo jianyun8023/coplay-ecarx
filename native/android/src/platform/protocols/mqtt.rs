@@ -600,11 +600,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_health
     event: jint,
 ) -> jstring {
     let f = &**env;
-    if token.is_null()
-        || (f.GetArrayLength.unwrap())(env, token) != HEALTH_SLOTS as i32
-        || !(0..=9).contains(&event)
-    {
-        io_error(env, "Invalid MQTT health token/event");
+    if token.is_null() || (f.GetArrayLength.unwrap())(env, token) != HEALTH_SLOTS as i32 {
+        io_error(env, "Invalid MQTT health token");
         return null_mut();
     }
     let mut state = [0; HEALTH_SLOTS];
@@ -623,7 +620,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_health
         7 => mqtt::HealthEvent::PubackTimeout,
         8 => mqtt::HealthEvent::UnexpectedDisconnect,
         9 => mqtt::HealthEvent::SocketTimeout,
-        _ => unreachable!("validated MQTT health event"),
+        _ => {
+            io_error(env, "Invalid MQTT health event");
+            return null_mut();
+        }
     };
     state.record(event);
     store(env, token, &health_words(state));

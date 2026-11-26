@@ -262,6 +262,15 @@ fn jni_contract_checks_real_compiled_descriptors_and_reports_unused_exports() {
             .any(|f| f["priority"] == "P2" && f["rule"] == "dp-jni-unbound-export"));
         assert_eq!(findings.iter().any(|f| f["priority"] == "P1"), !valid);
     }
+    write(
+        root,
+        c_source,
+        "JNIEXPORT jint JNICALL Java_example_Native_cProbe(JNIEnv *env, jclass type) {}",
+    );
+    let result = hermes(root, &["jni-contract", "classes.jar"]);
+    assert!(!result.status.success(), "{result:?}");
+    assert!(String::from_utf8_lossy(&result.stderr).contains("native [\"jint\"]"));
+
     write(root, c_source, "");
     let result = hermes(root, &["jni-contract", "classes.jar"]);
     assert!(!result.status.success(), "{result:?}");

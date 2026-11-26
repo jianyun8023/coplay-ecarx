@@ -81,17 +81,17 @@ object KotlinMicrophonePacketizer {
 
         val nonce = ByteArray(12)
         putU64Le(nonce, 4, counters.nonce)
-        val sealed = AirPlayCrypto.chachaSeal(
+        val encrypted = AirPlayCrypto.chachaSeal(
             key = key,
             nonce = nonce,
             plaintext = body,
             aad = header.copyOfRange(4, RTP_HEADER_LEN),
         )
 
-        val packet = ByteArray(RTP_HEADER_LEN + sealed.size + NONCE_LEN)
+        val packet = ByteArray(RTP_HEADER_LEN + encrypted.size + NONCE_LEN)
         header.copyInto(packet, 0)
-        sealed.copyInto(packet, RTP_HEADER_LEN)
-        putU64Le(packet, RTP_HEADER_LEN + sealed.size, counters.nonce)
+        encrypted.copyInto(packet, RTP_HEADER_LEN)
+        putU64Le(packet, RTP_HEADER_LEN + encrypted.size, counters.nonce)
 
         counters.sequence = (counters.sequence + 1) and 0xffff
         counters.timestamp += samples

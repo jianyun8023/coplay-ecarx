@@ -7,7 +7,7 @@ import org.junit.Test
 class SettingsLayoutSourceRulesTest {
     private val dir = File("src/main/kotlin/run/jianyun/coplay")
     private val sources = dir.listFiles { f -> f.extension == "kt" }!!
-    private val settingsSources = listOf("CoPlayActivity.kt", "CoPlayControls.kt", "CoPlayUpdates.kt")
+    private val settingsSources = listOf("CoPlayActivity.kt", "CoPlayControls.kt", "update/CoPlayUpdates.kt")
         .map { File(dir, it) }
 
     @Test fun blockGapsUseTheNamedConstant() {

@@ -10,6 +10,13 @@ use tree_sitter::{Node, Parser};
 const PACKAGE: &str = "run.jianyun.coplay.";
 const MODULES: [&str; 3] = ["app", "shared", "samples/maphost"];
 const SOURCE_SETS: [&str; 3] = ["main", "debug", "release"];
+const TEST_SOURCES: [&str; 5] = [
+    "test",
+    "androidTest",
+    "testCore",
+    "testCoreInternal",
+    "testCoreShadows",
+];
 
 #[derive(Clone, Debug)]
 struct Reference {
@@ -111,10 +118,40 @@ fn visit<'source>(
         "callable_reference" => named_children(node)
             .find(|child| child.kind() == "identifier")
             .map(|name| identifier(name, source).to_owned()),
-        "call_expression" => named_children(node)
-            .next()
-            .filter(|callee| callee.kind() == "identifier")
-            .map(|callee| identifier(callee, source).to_owned()),
+        "call_expression" => {
+            let mut children = named_children(node);
+            let callee = children.next();
+            if callee
+                .and_then(|callee| navigation_name(callee, source))
+                .is_some_and(|name| {
+                    matches!(name.as_str(), "Class.forName" | "java.lang.Class.forName")
+                        || name.ends_with(".loadClass")
+                })
+            {
+                children
+                    .find(|child| child.kind() == "value_arguments")
+                    .and_then(|arguments| named_children(arguments).next())
+                    .and_then(|argument| {
+                        named_children(argument).find(|value| value.kind() == "string_literal")
+                    })
+                    .and_then(|literal| {
+                        source[literal.byte_range()]
+                            .strip_prefix('"')?
+                            .strip_suffix('"')
+                    })
+                    .filter(|value| {
+                        value.starts_with(PACKAGE)
+                            && value
+                                .chars()
+                                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_'))
+                    })
+                    .map(str::to_owned)
+            } else {
+                callee
+                    .filter(|callee| callee.kind() == "identifier")
+                    .map(|callee| identifier(callee, source).to_owned())
+            }
+        }
         _ => None,
     };
     let has_name = name.as_ref().is_some_and(|name| !name.is_empty());
@@ -149,6 +186,14 @@ fn parse(
     if tree.root_node().has_error() {
         let mut pending = vec![tree.root_node()];
         while let Some(node) = pending.pop() {
+            if source_set == "testCoreInternal"
+                && matches!(
+                    node.kind(),
+                    "class_body" | "enum_class_body" | "function_body"
+                )
+            {
+                continue;
+            }
             if node.is_error() || node.is_missing() {
                 record(
                     findings,
@@ -219,6 +264,11 @@ fn parse(
                 }
                 visit(node, source, &mut file.references, &mut Vec::new());
             }
+            "function_declaration" if source_set == "testCoreInternal" => {
+                if let Some(name) = node.child_by_field_name("name") {
+                    file.classifiers.push(identifier(name, source).into());
+                }
+            }
             _ => visit(node, source, &mut file.references, &mut Vec::new()),
         }
     }
@@ -231,7 +281,7 @@ fn parse(
         .map(|segment| segment.to_string_lossy())
         .collect::<Vec<_>>()
         .join(".");
-    if file.package != expected {
+    if SOURCE_SETS.contains(&source_set) && file.package != expected {
         record(
             findings,
             &file.path,
@@ -295,12 +345,73 @@ fn matches_layer(from: &str, to: &str, module: &str) -> impl Iterator<Item = &'s
             "dp-app-settings-composition",
         ),
         (
+            app && under(from, "update")
+                && ["CoPlayActivity", "CarPlayHostActivity", "app.AppServices"]
+                    .iter()
+                    .any(|host| under(to, host)),
+            "dp-app-update-host",
+        ),
+        (
             module == "shared" && under(from, "network") && under(to, "orchestration"),
             "dp-shared-network-orchestration",
+        ),
+        (
+            module == "shared"
+                && ["transport", "media", "storage"]
+                    .iter()
+                    .any(|layer| under(from, layer))
+                && under(to, "orchestration"),
+            "dp-shared-platform-orchestration",
         ),
     ]
     .into_iter()
     .filter_map(|(blocked, rule)| blocked.then_some(rule))
+}
+
+fn scan_test_fixture_visibility(files: &[KotlinFile], findings: &mut Findings) {
+    let mut shared_internal = Symbols::default();
+    for file in files
+        .iter()
+        .filter(|file| file.module == "shared" && file.source_set == "testCoreInternal")
+    {
+        for name in &file.classifiers {
+            shared_internal
+                .classifiers
+                .insert(format!("{}.{name}", file.package));
+        }
+    }
+    for file in files.iter().filter(|file| {
+        (file.module == "app" && TEST_SOURCES.contains(&file.source_set))
+            || (file.module == "shared"
+                && matches!(file.source_set, "testCore" | "testCoreShadows"))
+    }) {
+        for reference in file.imports.values().chain(&file.references) {
+            let mut targets = BTreeSet::new();
+            resolve(
+                file,
+                &reference.name,
+                &shared_internal,
+                &mut BTreeSet::new(),
+                &mut targets,
+            );
+            for target in targets {
+                let mut name = target.as_str();
+                while let Some((prefix, _)) = name.rsplit_once('.') {
+                    if shared_internal.classifiers.contains(name) {
+                        record(
+                            findings,
+                            &file.path,
+                            "dp-kotlin-shared-internal-fixture",
+                            name,
+                            reference.line,
+                        );
+                        break;
+                    }
+                    name = prefix;
+                }
+            }
+        }
+    }
 }
 
 #[derive(Default)]
@@ -433,7 +544,7 @@ pub(super) fn scan(findings: &mut Findings) -> Result<usize> {
     parser.set_language(&tree_sitter_kotlin_ng::LANGUAGE.into())?;
     let mut sources = Vec::new();
     for module in MODULES {
-        for source_set in SOURCE_SETS {
+        for source_set in SOURCE_SETS.into_iter().chain(TEST_SOURCES) {
             for language_dir in ["java", "kotlin"] {
                 let root = Path::new(module)
                     .join("src")
@@ -462,6 +573,7 @@ pub(super) fn scan(findings: &mut Findings) -> Result<usize> {
     for variant in ["debug", "release"] {
         scan_variant(&sources, variant, findings);
     }
+    scan_test_fixture_visibility(&sources, findings);
     Ok(sources.len())
 }
 
@@ -469,6 +581,56 @@ pub(super) fn scan(findings: &mut Findings) -> Result<usize> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn shared_internal_fixture_is_visible_only_to_own_module_tests() {
+        let mut findings = Findings::new();
+        let sources = [
+            fixture("shared", "testCoreInternal", "fixture/LocalOnly.kt",
+                "package run.jianyun.coplay.fixture\nobject LocalOnly", &mut findings),
+            fixture("shared", "test", "fixture/Allowed.kt",
+                "package run.jianyun.coplay.fixture\nval fixture = LocalOnly.create()", &mut findings),
+            fixture("shared", "testCore", "fixture/Portable.kt",
+                "package run.jianyun.coplay.fixture\nval fixture = LocalOnly.create()", &mut findings),
+            fixture("app", "androidTest", "Example.kt",
+                "package run.jianyun.coplay\nimport run.jianyun.coplay.fixture.*\nval fixture = LocalOnly.create()", &mut findings),
+        ];
+        scan_test_fixture_visibility(&sources, &mut findings);
+        assert_eq!(findings.len(), 2, "{findings:?}");
+        assert!(findings
+            .keys()
+            .all(|edge| edge.rule == "dp-kotlin-shared-internal-fixture"));
+    }
+
+    #[test]
+    fn update_and_shared_platform_packages_use_narrow_host_interfaces() {
+        assert_eq!(
+            matches_layer(
+                "run.jianyun.coplay.update",
+                "run.jianyun.coplay.CoPlayActivity",
+                "app"
+            )
+            .collect::<Vec<_>>(),
+            ["dp-app-update-host"],
+        );
+        assert_eq!(
+            matches_layer(
+                "run.jianyun.coplay.transport.ncm",
+                "run.jianyun.coplay.orchestration.Owner",
+                "shared"
+            )
+            .collect::<Vec<_>>(),
+            ["dp-shared-platform-orchestration"],
+        );
+        assert_eq!(
+            matches_layer(
+                "run.jianyun.coplay.update",
+                "run.jianyun.coplay.update.UpdateCatalog",
+                "app"
+            )
+            .count(),
+            0,
+        );
+    }
     #[test]
     fn constructor_references_expand_wildcard_aliases_and_incomplete_parses_are_visible() {
         let mut findings = Findings::new();
@@ -816,5 +978,19 @@ mod tests {
             matches_layer("run.jianyun.coplay.app", adapter, "app").count(),
             0
         );
+    }
+    #[test]
+    fn literal_project_reflection_obeys_the_same_layers_as_imports() {
+        let mut findings = Findings::new();
+        let sources = [
+                fixture("app", "main", "update/Lookup.kt",
+                    "package run.jianyun.coplay.update\nval host = Class.forName(\"run.jianyun.coplay.CoPlayActivity\")", &mut findings),
+                fixture("shared", "main", "transport/Lookup.kt",
+                    "package run.jianyun.coplay.transport\nval host = loader.loadClass(\"run.jianyun.coplay.orchestration.Controller\")", &mut findings),
+                fixture("shared", "main", "transport/Vehicle.kt",
+                    "package run.jianyun.coplay.transport\nval service = Class.forName(\"com.ecarx.api.Service\")", &mut findings),
+            ];
+        scan_variant(&sources, "debug", &mut findings);
+        assert_eq!(findings.len(), 2, "{findings:?}");
     }
 }

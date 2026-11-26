@@ -76,7 +76,9 @@ class CarPlayControllerFirstFrameTest {
         val active = AirPlaySession(Socket(), AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480),
             cluster = AirPlayDisplayConfig(1600, 600, initialUrl = CarPlayClusterDisplay.MAP_URL)),
             AirPlayIdentity.generate(), PairingStore(), null, listener,
-            object : AirPlayMediaHandler { override fun onScreen(session: AirPlaySession, type: Int, stream: Map<String, Any?>) = 1 })
+            object : AirPlayMediaHandler {
+                override fun onScreen(session: AirPlaySession, type: Int, stream: Map<String, Any?>) = 1
+            })
         val field = controller.javaClass.getDeclaredField("activeSession").apply { isAccessible = true }
         val executor = controller.javaClass.getDeclaredField("touchExecutor").apply { isAccessible = true }
             .get(controller) as ExecutorService
@@ -125,7 +127,9 @@ class CarPlayControllerFirstFrameTest {
         val next = AirPlaySession(Socket(), AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480),
             cluster = AirPlayDisplayConfig(1600, 600, initialUrl = CarPlayClusterDisplay.MAP_URL)),
             AirPlayIdentity.generate(), PairingStore(), null, object : AirPlaySessionListener {},
-            object : AirPlayMediaHandler { override fun onScreen(session: AirPlaySession, type: Int, stream: Map<String, Any?>) = 1 })
+            object : AirPlayMediaHandler {
+                override fun onScreen(session: AirPlaySession, type: Int, stream: Map<String, Any?>) = 1
+            })
         val field = controller.javaClass.getDeclaredField("activeSession").apply { isAccessible = true }
         val executor = controller.javaClass.getDeclaredField("touchExecutor").apply { isAccessible = true }
             .get(controller) as ExecutorService
@@ -136,7 +140,9 @@ class CarPlayControllerFirstFrameTest {
             next.javaClass.getDeclaredMethod("handleStreams", List::class.java).apply { isAccessible = true }
                 .invoke(next, listOf(mapOf("type" to 111L)))
             next.javaClass.getDeclaredField("eventSocket").apply { isAccessible = true }.set(next,
-                object : Socket() { override fun getOutputStream(): OutputStream = bytes })
+                object : Socket() {
+                    override fun getOutputStream(): OutputStream = bytes
+                })
             next.javaClass.getDeclaredField("eventCipher").apply { isAccessible = true }
                 .set(next, ControlCipher(ByteArray(32), ByteArray(32)))
             field.set(controller, old)
@@ -160,7 +166,9 @@ class CarPlayControllerFirstFrameTest {
             val active = AirPlaySession(Socket(), AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480),
                 cluster = AirPlayDisplayConfig(1600, 600, initialUrl = CarPlayClusterDisplay.MAP_URL)),
                 AirPlayIdentity.generate(), PairingStore(), null, object : AirPlaySessionListener {},
-                object : AirPlayMediaHandler { override fun onScreen(session: AirPlaySession, type: Int, stream: Map<String, Any?>) = 1 })
+                object : AirPlayMediaHandler {
+                    override fun onScreen(session: AirPlaySession, type: Int, stream: Map<String, Any?>) = 1
+                })
             val executor = controller.javaClass.getDeclaredField("touchExecutor").apply { isAccessible = true }
                 .get(controller) as ExecutorService
             val setup = active.javaClass.getDeclaredMethod("handleStreams", List::class.java).apply { isAccessible = true }
@@ -170,7 +178,9 @@ class CarPlayControllerFirstFrameTest {
             try {
                 setup.invoke(active, listOf(mapOf("type" to 111L)))
                 active.javaClass.getDeclaredField("eventSocket").apply { isAccessible = true }.set(active,
-                    object : Socket() { override fun getOutputStream(): OutputStream = bytes })
+                    object : Socket() {
+                        override fun getOutputStream(): OutputStream = bytes
+                    })
                 active.javaClass.getDeclaredField("eventCipher").apply { isAccessible = true }
                     .set(active, ControlCipher(ByteArray(32), ByteArray(32)))
                 controller.javaClass.getDeclaredField("activeSession").apply { isAccessible = true }.set(controller, active)
@@ -204,7 +214,9 @@ class CarPlayControllerFirstFrameTest {
         fun clusterSession() = AirPlaySession(Socket(), AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480),
             cluster = AirPlayDisplayConfig(1600, 600, initialUrl = CarPlayClusterDisplay.MAP_URL)),
             AirPlayIdentity.generate(), PairingStore(), null, object : AirPlaySessionListener {},
-            object : AirPlayMediaHandler { override fun onScreen(session: AirPlaySession, type: Int, stream: Map<String, Any?>) = 1 })
+            object : AirPlayMediaHandler {
+                override fun onScreen(session: AirPlaySession, type: Int, stream: Map<String, Any?>) = 1
+            })
         val old = clusterSession()
         val next = clusterSession()
         val executor = controller.javaClass.getDeclaredField("touchExecutor").apply { isAccessible = true }
@@ -214,7 +226,9 @@ class CarPlayControllerFirstFrameTest {
             session.javaClass.getDeclaredMethod("handleStreams", List::class.java).apply { isAccessible = true }
                 .invoke(session, listOf(mapOf("type" to 111L)))
             session.javaClass.getDeclaredField("eventSocket").apply { isAccessible = true }.set(session,
-                object : Socket() { override fun getOutputStream(): OutputStream = bytes })
+                object : Socket() {
+                    override fun getOutputStream(): OutputStream = bytes
+                })
             session.javaClass.getDeclaredField("eventCipher").apply { isAccessible = true }
                 .set(session, ControlCipher(ByteArray(32), ByteArray(32)))
         }

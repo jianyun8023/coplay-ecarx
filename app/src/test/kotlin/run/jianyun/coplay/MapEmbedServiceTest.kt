@@ -30,7 +30,10 @@ import org.robolectric.annotation.LooperMode
 class MapEmbedSurfaceControlHostShadow {
     @Implementation fun __constructor__(context: Context, display: Display, hostToken: IBinder) = Unit
     @Implementation fun setView(view: View, width: Int, height: Int) { lastView = view }
-    companion object { var lastView: View? = null; var releases = 0 }
+    companion object {
+        var lastView: View? = null
+        var releases = 0
+    }
     @Implementation fun relayout(width: Int, height: Int) = Unit
     @Implementation fun getSurfacePackage(): SurfaceControlViewHost.SurfacePackage? = null
     @Implementation fun release() { releases++ }

@@ -20,7 +20,9 @@ class EcarxMqttHealthTest {
             override fun getInputStream() = input
             override fun getOutputStream() = if (writeFailure != null) throw writeFailure else ByteArrayOutputStream()
         }
-        fun failure(error: IOException) = object : InputStream() { override fun read(): Int = throw error }
+        fun failure(error: IOException) = object : InputStream() {
+            override fun read(): Int = throw error
+        }
         val ack = byteArrayOf(0x40, 2, 0, 1)
         assertEquals("ok", EcarxMqtt.publish(socket(ack.inputStream()), 1, "topic", "{}", health))
         assertEquals("no puback", EcarxMqtt.publish(socket(byteArrayOf().inputStream()), 1, "topic", "{}", health))

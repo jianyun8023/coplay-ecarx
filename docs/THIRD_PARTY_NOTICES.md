@@ -68,7 +68,7 @@ file as unchanged upstream code:
 - `CoPlayControls.kt` retains local automotive styling, measurement and choice
   rendering. The previously retained platform drawing, search input and glyph
   alignment were replaced; shared alignment now lives in `SettingsTextAlignment.kt`.
-- `CoPlayUpdates.kt` and `update/UpdateInstallerLaunch.kt` replace update
+- `update/CoPlayUpdates.kt` and `update/UpdateInstallerLaunch.kt` replace update
   coordination and installer launch while preserving ABI selection, mirror
   fallback, checksums, APK identity checks and public-copy validation.
 - Locale handling, diagnostic report/preview, back policy, formatting and overlay
@@ -125,6 +125,17 @@ with ChatGPT. That statement does not cover historical upstream artwork or grant
 third-party trademark rights. Unused legacy placeholder/store images and the
 unreferenced navigation test PCM have been removed.
 
+The tracked cockpit artwork can be traced to the following introduction commits.
+
+| Resource files | Introduction |
+| --- | --- |
+| `art_home_album_{dark,light}.webp` and `art_home_connection_{brand,connecting,mfi_required,waiting}.xml` | `3f005a55` |
+| `art_home_{ambient,car_lighting,edge,grain}_{dark,light}.webp`, `art_home_round_shadow.webp` and `art_home_soft_shadow.9.png` | `600fabd4` |
+| `art_home_{car,car_01,map,scenic}_{dark,light}.webp` | `2ba662da` |
+| `art_home_car_05_{dark,light}.webp` | `d6ed146b` |
+
+The [release audit](audit/SECTION7-RELEASE-AUDIT.zh-CN.md#b2-图标位图与-material-组件逐项对应) tracks the missing source inputs and rights evidence for artwork outside the recorded grants.
+
 ## ECARX and Geely runtime interfaces
 
 AdaptAPI calls use runtime reflection and dynamic proxies. The vendor compilation JAR is no longer
@@ -138,7 +149,9 @@ a vendor redistribution grant for those historical copies.
 
 `shared/src/main/aidl/com/geely/lib/oneosapi/input/` contains two reverse-engineered Binder interface
 declarations. These declarations describe IPC signatures rather than the vendor service implementation.
-Their provenance and rights should be evaluated as such, separately from firmware binaries.
+`IInputManager.aidl` and `IInputListener.aidl` first entered this repository in `4a896ea4`.
+The [release audit](audit/SECTION7-RELEASE-AUDIT.zh-CN.md#a3-声明stub厂商实现和本地封装分别记录)
+records their transaction order, calling code and outstanding vendor rights evidence.
 
 ## Runtime dependencies
 

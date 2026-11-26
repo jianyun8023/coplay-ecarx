@@ -54,7 +54,7 @@ class CarPlayProjectionRevealTest {
         CarPlayBackgroundSession.store(controller, sink, 1280, 720, host,
             CarPlaySessionDisplay(1280, 720, 0, false, false, 1280, 720)) { it() }
         listener = ReflectionHelpers.callInstanceMethod(host, "createSessionListener", from(Int::class.javaPrimitiveType, 0))
-        open()
+        openHost()
     }
 
     @After fun cleanup() {
@@ -113,7 +113,7 @@ class CarPlayProjectionRevealTest {
 
     @Test fun openingAnAlreadyRenderedSessionDoesNotWaitForASecondFirstFrameCallback() {
         `when`(sink.liveVideoCounters()).thenReturn(LiveVideoCounters(1, 1, 0, 0))
-        open()
+        openHost()
         assertShown()
     }
 
@@ -126,12 +126,12 @@ class CarPlayProjectionRevealTest {
     @Test fun anEndedSessionsCountersCannotRevealAReconnectingHost() {
         `when`(sink.liveVideoCounters()).thenReturn(LiveVideoCounters(1, 1, 0, 0))
         ReflectionHelpers.setField(host, "activeAirPlaySession", null)
-        open()
+        openHost()
         assertHidden()
     }
 
     @Test fun unrelatedIntentsDoNotUncoverTheWaitingPage() {
-        open(Intent())
+        openHost(Intent())
         assertHidden()
     }
 
@@ -157,7 +157,7 @@ class CarPlayProjectionRevealTest {
         assertEquals(1, retries)
     }
 
-    private fun open(intent: Intent = CarPlayScreen.intent(host, waitForFirstFrame = true)) =
+    private fun openHost(intent: Intent = CarPlayScreen.intent(host, waitForFirstFrame = true)) =
         ReflectionHelpers.callInstanceMethod<Void>(host, "onNewIntent", from(Intent::class.java, intent))
 
     private fun assertHidden() {

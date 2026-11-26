@@ -88,7 +88,7 @@ fn name_flags(name: &[u16]) -> i32 {
     configuration::name_capabilities(name).vendor_parameters as i32
 }
 
-fn configure_event(v: &mut [i64; 26], event: i32, a: i32, flags: i32) -> i32 {
+fn configure_event(v: &mut [i64; 26], event: i32, a: i32, flags: i32) -> Option<i32> {
     let event = match event {
         0 => ConfigurationEvent::BeginPass,
         1 => ConfigurationEvent::ActiveRate(a),
@@ -106,16 +106,16 @@ fn configure_event(v: &mut [i64; 26], event: i32, a: i32, flags: i32) -> i32 {
         19 => ConfigurationEvent::VendorRejected {
             attempted: flags & 1 != 0,
         },
-        _ => unreachable!(),
+        _ => return None,
     };
     let mut state = snapshot(v);
     let effect = configuration::configure_event(&mut state, event);
     store(v, state);
-    match effect {
+    Some(match effect {
         ConfigurationEffect::None => 0,
         ConfigurationEffect::VendorRejected | ConfigurationEffect::RetryWithoutOperatingRate => 1,
         ConfigurationEffect::DisabledOperatingRate { previous } => previous,
-    }
+    })
 }
 
 fn software_outcome(
@@ -379,11 +379,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeVideoPolicy_co
     let Some(mut v) = read_state(env, state) else {
         return 0;
     };
-    if !matches!(event, 0..=3 | 7..=9 | 12..=13 | 17..=19) {
+    let Some(result) = configure_event(&mut v, event, a, flags) else {
         invalid(env);
         return 0;
-    }
-    let result = configure_event(&mut v, event, a, flags);
+    };
     write_state(env, state, &v);
     result
 }
@@ -434,21 +433,21 @@ mod contracts {
         let mut v = [0; 26];
         v[0] = 60;
         v[12] = 2_000;
-        configure_event(&mut v, 8, 0, 1);
-        assert_eq!(configure_event(&mut v, 2, 0, 0), 1);
-        assert_eq!(configure_event(&mut v, 2, 0, 0), 0);
-        assert_eq!(configure_event(&mut v, 3, 0, 0), 60);
+        assert_eq!(configure_event(&mut v, 8, 0, 1), Some(0));
+        assert_eq!(configure_event(&mut v, 2, 0, 0), Some(1));
+        assert_eq!(configure_event(&mut v, 2, 0, 0), Some(0));
+        assert_eq!(configure_event(&mut v, 3, 0, 0), Some(60));
         assert_eq!(v[0], 0);
-        configure_event(&mut v, 1, 30, 0);
-        assert_eq!(configure_event(&mut v, 12, 0, 1), 1);
-        configure_event(&mut v, 17, 0, 0);
-        assert_eq!(configure_event(&mut v, 12, 0, 1), 0);
-        configure_event(&mut v, 18, 0, 0);
-        assert_eq!(configure_event(&mut v, 12, 0, 1), 1);
-        assert_eq!(configure_event(&mut v, 19, 0, 0), 0);
-        assert_eq!(configure_event(&mut v, 19, 0, 1), 1);
+        assert_eq!(configure_event(&mut v, 1, 30, 0), Some(0));
+        assert_eq!(configure_event(&mut v, 12, 0, 1), Some(1));
+        assert_eq!(configure_event(&mut v, 17, 0, 0), Some(0));
+        assert_eq!(configure_event(&mut v, 12, 0, 1), Some(0));
+        assert_eq!(configure_event(&mut v, 18, 0, 0), Some(0));
+        assert_eq!(configure_event(&mut v, 12, 0, 1), Some(1));
+        assert_eq!(configure_event(&mut v, 19, 0, 0), Some(0));
+        assert_eq!(configure_event(&mut v, 19, 0, 1), Some(1));
         for expected in [4_000, 8_000, 16_000, 30_000, 30_000] {
-            configure_event(&mut v, 9, 0, 0);
+            assert_eq!(configure_event(&mut v, 9, 0, 0), Some(0));
             assert_eq!(v[12], expected);
         }
         assert_eq!(

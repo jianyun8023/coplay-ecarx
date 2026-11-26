@@ -20,7 +20,9 @@ internal object MqttBoundaryContract {
         assertNull(EcarxMqtt.readPacket(byteArrayOf(0x30, 0).inputStream(), -1))
         val failure = IOException("same exception")
         assertSame(failure, assertThrows(IOException::class.java) {
-            EcarxMqtt.readPacket(object : InputStream() { override fun read(): Int = throw failure })
+            EcarxMqtt.readPacket(object : InputStream() {
+                override fun read(): Int = throw failure
+            })
         })
         assertEquals(0, NativeEcarxMqtt.ack(0x2f, byteArrayOf(8, 0), -1))
         assertFalse(NativeEcarxMqtt.observerConnack(0x2f, byteArrayOf(8, 0)))

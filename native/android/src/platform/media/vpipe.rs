@@ -204,7 +204,7 @@ impl CodecIo for NdkCodec {
             }
             let oversized = size > capacity;
             if !oversized {
-                std::ptr::copy_nonoverlapping(packet::bytes(handle).as_ptr(), input, size);
+                std::ptr::copy_nonoverlapping(packet::bytes(&handle).as_ptr(), input, size);
             }
             let status = AMediaCodec_queueInputBuffer(
                 self.codec,
@@ -853,7 +853,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeSu
     sender_nanos: jlong,
     arrival_nanos: jlong,
 ) {
-    let frame = PacketHandle::from_ptr(frame as *mut _);
+    let frame = super::packet::from_jni(frame);
     if size < 0 || size as usize > packet::size(frame) {
         packet::release(frame);
         return;

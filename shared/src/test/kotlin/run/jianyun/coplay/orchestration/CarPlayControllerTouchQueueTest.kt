@@ -52,7 +52,9 @@ class CarPlayControllerTouchQueueTest {
         )
 
         init {
-            val socket = object : Socket() { override fun getOutputStream() = wire }
+            val socket = object : Socket() {
+                override fun getOutputStream() = wire
+            }
             field(session, "eventSocket", socket)
             field(session, "eventCipher", ControlCipher(ByteArray(32) { 1 }, ByteArray(32) { 2 }))
             field(controller, "activeSession", session)

@@ -18,11 +18,14 @@ internal class NativePcm private constructor(private var handle: Long) : Closeab
 
     fun feed(packet: MediaPacket, sample: Int, codec: MediaCodec?, host: Any) {
         val owner = owner()
-        val nativePacket = if (packet is NativePacket) packet.nativeHandle()
-            else NativeMedia.packetWrap(packet.toByteArray(), packet.size)
+        if (packet is NativePacket) {
+            packet.withNativeHandle { NativeMedia.pcmFeed(owner, it, packet.size, sample, codec, host) }
+            return
+        }
+        val nativePacket = NativeMedia.packetWrap(packet.toByteArray(), packet.size)
         if (nativePacket == 0L) return
         try { NativeMedia.pcmFeed(owner, nativePacket, packet.size, sample, codec, host) }
-        finally { if (packet !is NativePacket) NativeMedia.packetRelease(nativePacket) }
+        finally { NativeMedia.packetRelease(nativePacket) }
     }
 
     fun drain(codec: MediaCodec, info: MediaCodec.BufferInfo, host: Any) =

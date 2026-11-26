@@ -106,7 +106,7 @@ class EcarxClusterFirstFrameTest {
     }
 
     @Test fun activityDestructionAndSameSessionAdoptionKeepTheSameWindowAnd111Surface() {
-        open()
+        openHost()
         val panel = panels.constructed().single()
         val oldHost = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
         ReflectionHelpers.setField(oldHost, "controller", controller)
@@ -127,7 +127,7 @@ class EcarxClusterFirstFrameTest {
     }
 
     @Test fun mainSurfaceAttachmentOnlyBinds110() {
-        open()
+        openHost()
         clearInvocations(sink)
         val host = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
         ReflectionHelpers.setField(host, "sink", sink)
@@ -142,7 +142,7 @@ class EcarxClusterFirstFrameTest {
     }
 
     @Test fun routeEndDisconnectAndRestartClearOnlyTheirOwnSurface() {
-        open()
+        openHost()
         output.onRouteRequested(NO_ROUTE)
         idle()
         verify(sink).clearSurface(111, surface)
@@ -161,7 +161,7 @@ class EcarxClusterFirstFrameTest {
     }
 
     @Test fun hidingAndRestoringReusesTheLiveMapAndAnnouncesItsReadinessAgain() {
-        open()
+        openHost()
         frameCallbacks.single()(surface)
         idle()
         clearInvocations(controller, sink)
@@ -237,7 +237,7 @@ class EcarxClusterFirstFrameTest {
     }
 
     @Test fun staleControllerClearAndOldOutputCloseCannotReleaseReplacementOwner() {
-        open()
+        openHost()
         val next = mock(CarPlayController::class.java)
         val nextSink = mock(AndroidMediaSink::class.java)
         `when`(next.activeAirPlaySession()).thenReturn(session)
@@ -255,7 +255,7 @@ class EcarxClusterFirstFrameTest {
     }
 
     @Test fun displayRemovalClosesWindowAndReturningDisplayRestoresRequestedRoute() {
-        open()
+        openHost()
         val listener = ReflectionHelpers.getField<DisplayManager.DisplayListener>(output, "displayListener")
         listener.onDisplayRemoved(1)
         idle()
@@ -267,7 +267,7 @@ class EcarxClusterFirstFrameTest {
     }
 
     @Test fun lateSurfaceCallbacksFromAnOldWindowCannotDetachTheReplacement() {
-        open()
+        openHost()
         output.onRouteRequested(NO_ROUTE)
         idle()
         output.onRouteRequested(SHOWN)
@@ -314,7 +314,7 @@ class EcarxClusterFirstFrameTest {
 
     @Test fun independentProjectionWaitsForTheCurrentBindingsFirstTextureFrame() {
         events.clear()
-        open()
+        openHost()
         assertFalse("A bound Surface must request phone content before arming the platform projection",
             NavigationOutputs.diagnosticReport(app).contains("projectionWanted=true"))
         verify(controller, atLeastOnce()).setClusterOutputVisible(true)
@@ -326,7 +326,7 @@ class EcarxClusterFirstFrameTest {
     }
 
     @Test fun replacingTheSurfaceAndRetogglingWaitAgainAndIgnoreLateFrames() {
-        open()
+        openHost()
         frameCallbacks.last()(surface)
         idle()
         assertTrue(NavigationOutputs.diagnosticReport(app).contains("projectionWanted=true"))
@@ -388,7 +388,7 @@ class EcarxClusterFirstFrameTest {
     }
 
     @Test fun ordinaryDiagnosticsObserveEachBindingOnceWithoutClaimingPhysicalDisplay() {
-        open()
+        openHost()
         events.clear()
         repeat(3) {
             output.onRouteRequested(SHOWN)
@@ -419,7 +419,7 @@ class EcarxClusterFirstFrameTest {
         assertEquals(2, events.count { "panel intent" in it })
     }
 
-    private fun open() {
+    private fun openHost() {
         `when`(session.hasRenderedMainFrame).thenReturn(true)
         output.onRouteRequested(SHOWN)
         idle()
