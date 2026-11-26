@@ -8,6 +8,7 @@ import run.jianyun.coplay.iap2.wire.Iap2Parameter
 import run.jianyun.coplay.iap2.wire.Iap2ParameterList
 import run.jianyun.coplay.iap2.wire.Iap2ProtocolException
 import run.jianyun.coplay.iap2.wire.Iap2WireCodec
+import java.util.Locale
 
 enum class Iap2TraceDirection(val label: String) {
     TX("TX"),
@@ -210,7 +211,7 @@ object Iap2FrameFormatter {
     private fun hexPreview(payload: ByteArray): String {
         if (payload.isEmpty()) return "<empty>"
         val shown = payload.take(MAX_HEX_BYTES).joinToString(" ") {
-            "%02x".format(it.toInt() and 0xff)
+            "%02x".format(Locale.ROOT, it.toInt() and 0xff)
         }
         return if (payload.size <= MAX_HEX_BYTES) shown else "$shown ... (+${payload.size - MAX_HEX_BYTES}B)"
     }

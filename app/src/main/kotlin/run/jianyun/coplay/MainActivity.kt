@@ -16,6 +16,7 @@ import run.jianyun.coplay.mfi.MfiProtocolMajorResult
 import run.jianyun.coplay.mfi.MfiSelfCheck
 import run.jianyun.coplay.mfi.MfiSelfCheckResult
 import run.jianyun.coplay.transport.LinuxI2cTransport
+import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -176,11 +177,11 @@ private sealed class DiagnosticStatus {
                 "Found: none"
             }
             val major = when (val result = chip.protocolMajor) {
-                is MfiProtocolMajorResult.Value -> "%d".format(result.major)
+                is MfiProtocolMajorResult.Value -> "%d".format(Locale.ROOT, result.major)
                 is MfiProtocolMajorResult.MfiFailure -> result.error.message ?: result.error.javaClass.simpleName
                 is MfiProtocolMajorResult.TransportFailure -> result.error.message ?: result.error.javaClass.simpleName
             }
-            "Found: 0x%02X; device version: 0x%02X; protocol major (raw): %s".format(
+            "Found: 0x%02X; device version: 0x%02X; protocol major (raw): %s".format(Locale.ROOT,
                 chip.address7Bit,
                 chip.deviceVersion,
                 major,

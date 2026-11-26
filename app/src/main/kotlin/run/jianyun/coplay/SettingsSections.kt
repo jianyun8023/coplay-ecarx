@@ -184,7 +184,7 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
         card.addView(schedule)
 
         val title = getString(StringId.picture_adjustments)
-        searchIndexSink?.add(title)
+        searchIndexSink?.invoke(title)
         card.addView(row().apply {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(Ui.SETTINGS_ROW_MIN_HEIGHT_DP)

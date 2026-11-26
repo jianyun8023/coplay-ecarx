@@ -78,6 +78,8 @@
 
 测试入口见 [BUILD 的 mise 任务](../BUILD.md#mise-tasks)：`test:core` 只需 host Rust／C／CMake，`test:rust` 覆盖两个包并保留平台单测。
 
+`mise run lint:rust` 在主 workspace、platform-smoke 和 Hermes 拒绝 rustc 与默认 Clippy 告警。core 和 Android 的 `jvm`、`ndk`、`stream` 模块启用 `unsafe_op_in_unsafe_fn`，把指针解引用、FFI 及所有权转换限制在显式 `unsafe` 块内。其余 Android 模块按职责逐步接入该规则。
+
 核心通过具名公开契约供平台调用，私有状态和 JNI 模块保持封装。Android／Linux receiver、stream、NCM engine 与 Android-only NDK／vpipe 的目标 cfg 位于 `native/android/src/platform/`，保留各自目标行为；纯算法和 AAudio 状态可独立 host 编译。NCM engine 沿用媒体 stats 的 clock，不新增通用时间层。
 
 当前 Android 产物将两 crate 链入同一发布库，无额外应用运行时。依赖版本由共享的 `native/Cargo.lock` 锁定，release profile 只定义在 workspace 根 `native/Cargo.toml`，许可证保存在 docs/licenses。bplist 保留 32 层解码与工作／载荷预算，生产与测试参考编码统一限制为 128 层；Java 类型／畸形 UTF-16 替换留在 JNI 平台边界。导航两个进程级输出各持独立 owner，Kotlin 仅提供时钟、当前会话存活和 SDK 输出。

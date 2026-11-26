@@ -20,11 +20,14 @@ pub(crate) unsafe fn throw(env: *mut JNIEnv, class: &str, message: &str) {
         (f.ThrowNew.unwrap())(env, target, message.as_ptr());
         return;
     }
-    let init = (f.GetMethodID.unwrap())(
+    let init = jni_member!(
+        method,
+        "run/jianyun/coplay/iap2/wire/Iap2ProtocolException",
+        c"<init>",
+        c"(Ljava/lang/String;Ljava/lang/Throwable;)V",
+        f.GetMethodID.unwrap(),
         env,
-        target,
-        c"<init>".as_ptr(),
-        c"(Ljava/lang/String;Ljava/lang/Throwable;)V".as_ptr(),
+        target
     );
     if init.is_null() {
         return;
@@ -215,7 +218,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_iap2_wire_NativeIap2Body_p
         if class.is_null() {
             return None;
         }
-        let init = (f.GetMethodID.unwrap())(env, class, c"<init>".as_ptr(), c"(I[B)V".as_ptr());
+        let init = jni_member!(
+            method,
+            "run/jianyun/coplay/iap2/wire/Iap2Parameter",
+            c"<init>",
+            c"(I[B)V",
+            f.GetMethodID.unwrap(),
+            env,
+            class
+        );
         if init.is_null() {
             return None;
         }

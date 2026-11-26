@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
 
 internal abstract class CoPlayViewBuilders : ComponentActivity() {
     internal abstract val palette: CoPlayPalette
-    internal var searchIndexSink: MutableList<String>? = null
+    internal var searchIndexSink: ((String) -> Unit)? = null
 
     internal val BG get() = palette.background
     internal val SURFACE get() = palette.surface
@@ -111,7 +111,7 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
 
     internal fun button(title: String, primary: Boolean, click: () -> Unit): SettingButton {
         val prefix = title.substringBefore(" · ")
-        searchIndexSink?.add(prefix)
+        searchIndexSink?.invoke(prefix)
         return SettingButton(this, MUTED, ACCENT, primary).apply {
             isAllCaps = false
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -254,7 +254,7 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
             contentDescription = title, enabled = enabled, onChanged = save,
         )
         parent.addView(control.rowView)
-        searchIndexSink?.add(title)
+        searchIndexSink?.invoke(title)
         return control.switch
     }
 }

@@ -61,11 +61,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativePairVerify_h
     };
     let jni = &**env;
     let reply = owner.handle(&super::secure_random::fill, &body, |id| {
-        let method = jni.GetStaticMethodID.unwrap()(
+        let method = jni_member!(
+            static_method,
+            "run/jianyun/coplay/airplay/NativePairVerify",
+            c"lookup",
+            c"(Lrun/jianyun/coplay/airplay/PairingStore;[B)[B",
+            jni.GetStaticMethodID.unwrap(),
             env,
-            class,
-            c"lookup".as_ptr(),
-            c"(Lrun/jianyun/coplay/airplay/PairingStore;[B)[B".as_ptr(),
+            class
         );
         if method.is_null() {
             return None;
@@ -142,7 +145,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativePairVerify_k
     if dto.is_null() {
         return null_mut();
     }
-    let init = jni.GetMethodID.unwrap()(env, dto, c"<init>".as_ptr(), c"([B[B)V".as_ptr());
+    let init = jni_member!(
+        method,
+        "run/jianyun/coplay/airplay/PairVerify$ControlKeys",
+        c"<init>",
+        c"([B[B)V",
+        jni.GetMethodID.unwrap(),
+        env,
+        dto
+    );
     if init.is_null() {
         return null_mut();
     }

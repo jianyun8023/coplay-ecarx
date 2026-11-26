@@ -34,6 +34,8 @@ harness 的修改授权遵循 [AGENTS.md](../../AGENTS.md#检查)。核查报告
 | `dp-test-oracle` | 在生产 Kotlin 中导入或直接引用 `org.bouncycastle`、`org.concentus` | 使用生产配对或 Opus 接口，独立参照放在测试源集。 |
 | `dp-kotlin-parse-incomplete` | Tree-sitter 返回的语法树存在可定位的 ERROR 或 missing 节点 | 架构门禁失败并写出 incomplete 报告。核对语法库覆盖与编译结果。 |
 | `dp-jni-signature` | 已编译 JVM native 方法的参数、返回值或 static/instance 接收者与 Rust 声明不同 | 修复契约 owner；`mise run check:jni` 对比 Debug/Release。jobject 仅检查引用 ABI。 |
+| `dp-jni-callback` | Rust 查找的类或声明的成员在编译字节码中缺失或签名不匹配 | 核对本地 JNI 调用和 JVM 声明的类名、成员名、描述符及静态性。 |
+| `dp-jni-r8` | 优化后的 Release DEX 缺少 Rust 查找所需的符号 | 核对 Release 保留规则和查找方式，运行 `mise run check:jni-r8`。 |
 | `dp-jni-unbound-export` | Rust 导出在当前编译变体没有对应 JVM 声明 | P2 复核存量导出，保留既有导出基线，不能擅自删除 ABI。 |
 | `dp-kotlin-package-path` | 生产 Kotlin 的 `package` 与源码根下的目录不符 | 移动文件或更正包声明，使路径反映归属。 |
 | `dp-app-adapter-boundary` | 装配和适配器目录之外的生产 Kotlin 直接引用具体适配器 | 在 `app/AppServices` 选型，调用方使用 `port` 契约或接收已装配的依赖。 |

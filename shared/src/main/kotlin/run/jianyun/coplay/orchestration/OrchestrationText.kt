@@ -2,6 +2,7 @@ package run.jianyun.coplay.orchestration
 
 import java.io.IOException
 import java.net.InetAddress
+import java.util.Locale
 
 internal fun describeThrowable(error: Throwable): String {
     val builder = StringBuilder()
@@ -31,7 +32,7 @@ internal fun hostAddressText(address: InetAddress): String {
 }
 
 internal fun ByteArray.macString(): String =
-    joinToString(":") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    joinToString(":") { byte -> "%02x".format(Locale.ROOT, byte.toInt() and 0xff) }
 
 internal fun elapsedMillis(startedNanos: Long): Long =
     ((System.nanoTime() - startedNanos) / 1_000_000L).coerceAtLeast(0)

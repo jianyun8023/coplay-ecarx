@@ -3,6 +3,7 @@ package run.jianyun.coplay.update
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.Locale
 
 internal object UpdateChecksums {
     private val LINE = Regex("^([0-9a-fA-F]{64})\\s+([^\\s].*)$")
@@ -26,7 +27,7 @@ internal object UpdateChecksums {
             if (read < 0) break
             digest.update(buffer, 0, read)
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        return digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
     }
 
     internal fun matches(expected: Map<String, String>, fileName: String, actualHex: String): Boolean {

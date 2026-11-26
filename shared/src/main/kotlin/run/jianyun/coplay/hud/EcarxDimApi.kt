@@ -95,7 +95,7 @@ internal object EcarxDimApi {
         val callback = proxy(type, "EcarxNavigationCallback($label)") { method, args ->
             when (method) {
                 "onDoInteractionAction" -> (args?.firstOrNull() as? Int)?.let { action ->
-                    report("callback navi.$label onDoInteractionAction(action=$action hasAddress=${args?.getOrNull(1) != null})")
+                    report("callback navi.$label onDoInteractionAction(action=$action hasAddress=${args.getOrNull(1) != null})")
                     onAction?.invoke(action)
                 }
                 "onSearchAddress" -> if (NavigationOutputs.debugLogsEnabled()) {

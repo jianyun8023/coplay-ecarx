@@ -12,6 +12,7 @@ import java.net.SocketTimeoutException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Collections
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.RejectedExecutionException
@@ -67,7 +68,7 @@ class SettingsBackupServer(
         val bound = (if (codePage != null) listen(typedPort) else null) ?: listen(0) ?: return null
         val random = ByteArray(8)
         SecureRandom().nextBytes(random)
-        token = random.joinToString("") { "%02x".format(it) }
+        token = random.joinToString("") { "%02x".format(Locale.ROOT, it) }
         code = SecureRandom().nextInt(CODE_SPACE).toString().padStart(CODE_DIGITS, '0')
         wrongCodes = 0
         server = bound
@@ -157,7 +158,7 @@ class SettingsBackupServer(
         val buffer = ByteArrayOutputStream()
         val chunk = ByteArray(8192)
         while (buffer.size() <= MAX_REQUEST) {
-            val read = try { input.read(chunk) } catch (_: SocketTimeoutException) { break } ?: break
+            val read = try { input.read(chunk) } catch (_: SocketTimeoutException) { break }
             if (read <= 0) break
             if (buffer.size() == 0 && chunk[0] == TLS_HANDSHAKE) return null
             buffer.write(chunk, 0, read)

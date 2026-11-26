@@ -89,7 +89,7 @@ class VehicleSpeedLocationProvider(
         if (hasFix) withFix++
         if (!reading?.samples.isNullOrEmpty()) {
             withSpeed++
-            speedSamples += reading!!.samples.size
+            speedSamples += reading.samples.size
             lastKmh = reading.samples.last().metersPerSecond * 3.6
         }
         if (now - windowStart < SUMMARY_MILLIS) return

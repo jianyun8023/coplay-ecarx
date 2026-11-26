@@ -397,7 +397,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeUsbMux_par
         Err(message) => {
             throw(
                 env,
-                c"run/jianyun/coplay/transport/IphoneUsbException$Protocol",
+                jni_throw_class!(c"run/jianyun/coplay/transport/IphoneUsbException$Protocol"),
                 message,
             );
             null_mut()

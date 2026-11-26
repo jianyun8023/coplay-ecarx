@@ -912,21 +912,42 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeEcarxMqtt_publis
     }
     let run = || -> jstring {
         let class = (f.GetObjectClass.unwrap())(env, host);
-        let connect =
-            (f.GetMethodID.unwrap())(env, class, c"mqttConnect".as_ptr(), c"()Z".as_ptr());
-        let reason = (f.GetMethodID.unwrap())(
+        let connect = jni_member!(
+            method,
+            "run/jianyun/coplay/hud/EcarxProjectionChannel",
+            c"mqttConnect",
+            c"()Z",
+            f.GetMethodID.unwrap(),
             env,
-            class,
-            c"mqttConnectReason".as_ptr(),
-            c"()Ljava/lang/String;".as_ptr(),
+            class
         );
-        let publish = (f.GetMethodID.unwrap())(
+        let reason = jni_member!(
+            method,
+            "run/jianyun/coplay/hud/EcarxProjectionChannel",
+            c"mqttConnectReason",
+            c"()Ljava/lang/String;",
+            f.GetMethodID.unwrap(),
             env,
-            class,
-            c"mqttPublish".as_ptr(),
-            c"(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;".as_ptr(),
+            class
         );
-        let drop = (f.GetMethodID.unwrap())(env, class, c"mqttDrop".as_ptr(), c"()V".as_ptr());
+        let publish = jni_member!(
+            method,
+            "run/jianyun/coplay/hud/EcarxProjectionChannel",
+            c"mqttPublish",
+            c"(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+            f.GetMethodID.unwrap(),
+            env,
+            class
+        );
+        let drop = jni_member!(
+            method,
+            "run/jianyun/coplay/hud/EcarxProjectionChannel",
+            c"mqttDrop",
+            c"()V",
+            f.GetMethodID.unwrap(),
+            env,
+            class
+        );
         if (f.ExceptionCheck.unwrap())(env) != 0 {
             return null_mut();
         }

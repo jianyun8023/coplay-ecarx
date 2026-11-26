@@ -157,7 +157,7 @@
     public long[] integer(java.lang.String);
     public java.lang.String data(java.lang.String);
 }
--keepclassmembers class run.jianyun.coplay.transport.LockdownXmlInput {
+-keep class run.jianyun.coplay.transport.LockdownXmlInput {
     public java.lang.Object[] next();
 }
 -keepclassmembers class run.jianyun.coplay.transport.LockdownIo {

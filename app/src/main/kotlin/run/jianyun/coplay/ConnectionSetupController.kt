@@ -501,7 +501,7 @@ internal fun CoPlayActivity.wirelessLinkControls(parent: LinearLayout) {
     }
     val names = listOf(R.string.settings_built_in_car_hotspot_recommended, R.string.wifi_direct,
         R.string.existing_wifi_title).map { getString(it) }
-    searchIndexSink?.addAll(names)
+    searchIndexSink?.let { names.forEach(it) }
     fun choose(index: Int) {
         when (val selected = modes[index]) {
             WirelessHotspotMode.MANUAL -> {

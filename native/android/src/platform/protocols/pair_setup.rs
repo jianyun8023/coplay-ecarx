@@ -41,11 +41,14 @@ unsafe fn persist(
     if ordinary.is_null() {
         return None;
     }
-    let save = jni.GetStaticMethodID.unwrap()(
+    let save = jni_member!(
+        static_method,
+        "run/jianyun/coplay/airplay/NativePairSetup",
+        c"save",
+        c"(Lrun/jianyun/coplay/airplay/PairingStore;[B[B)V",
+        jni.GetStaticMethodID.unwrap(),
         env,
-        class,
-        c"save".as_ptr(),
-        c"(Lrun/jianyun/coplay/airplay/PairingStore;[B[B)V".as_ptr(),
+        class
     );
     if save.is_null() {
         return None;

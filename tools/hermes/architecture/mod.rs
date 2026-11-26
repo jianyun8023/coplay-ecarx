@@ -26,7 +26,7 @@ struct Edge {
 
 type Findings = BTreeMap<Edge, usize>;
 
-fn files(directory: &Path, extension: &str, found: &mut Vec<PathBuf>) -> Result<()> {
+pub(crate) fn files(directory: &Path, extension: &str, found: &mut Vec<PathBuf>) -> Result<()> {
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
         let kind = entry.file_type()?;

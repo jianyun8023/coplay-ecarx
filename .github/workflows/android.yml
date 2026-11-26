@@ -77,9 +77,7 @@ jobs:
           -u CMAKE_TOOLCHAIN_FILE -u CARGO_BUILD_TARGET -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS
           -u OPUS_ANDROID_ABI -u OPUS_ANDROID_PLATFORM
           cargo test --locked --manifest-path native/Cargo.toml --workspace
-      # Bug-level lints only (correctness/suspicious). The crate still carries style/complexity
-      # warnings kept as tracked backlog; tighten to `-D warnings` after that cleanup lands.
-      - name: Rust formatting and clippy (bug-level lints)
+      - name: Rust formatting and Clippy warnings
         run: mise run lint:rust
       - name: Independent non-Android platform adapter tests
         # The adapter has its own workspace, lockfile and fresh host target directory.
@@ -243,7 +241,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v3
         with:
-          install_args: java rust android-sdk
+          install_args: java rust android-sdk github:detekt/detekt
       - uses: actions/download-artifact@v4
         with:
           name: rust-lib-arm64-v8a
@@ -262,8 +260,12 @@ jobs:
         run: >
           mise run --skip-deps build:check
           --parallel --max-workers=4 --build-cache --configuration-cache --stacktrace
-      - name: Verify compiled JNI signatures
-        run: mise run check:jni
+      - name: Verify type-aware Kotlin rules
+        run: mise run check:detekt-typed
+      - name: Verify JNI contracts before and after R8
+        run: |
+          mise run check:jni
+          mise run check:jni-r8
       - name: Summarize Android Lint reports
         if: always()
         run: mise run quality:lint-report

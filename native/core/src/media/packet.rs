@@ -44,7 +44,7 @@ impl PacketWriter {
     pub unsafe fn finish(mut self, len: usize) -> Box<Packet> {
         assert!(len <= self.capacity, "packet write exceeds its capacity");
         let mut packet = self.packet.take().expect("packet writer already consumed");
-        packet.data.set_len(len);
+        unsafe { packet.data.set_len(len) };
         packet.len = len;
         packet
     }
@@ -191,7 +191,7 @@ impl Drop for Packet {
 }
 
 unsafe fn packet<'a>(handle: PacketHandle) -> &'a Packet {
-    &*handle.0
+    unsafe { &*handle.0 }
 }
 
 /// # Safety
@@ -202,9 +202,9 @@ pub unsafe fn release(handle: PacketHandle) {
     if handle.0.is_null() {
         return;
     }
-    let shared = packet(handle);
+    let shared = unsafe { packet(handle) };
     if shared.refs.fetch_sub(1, Ordering::AcqRel) == 1 {
-        Box::from_raw(handle.0).recycle();
+        unsafe { Box::from_raw(handle.0) }.recycle();
     }
 }
 
@@ -220,7 +220,9 @@ pub fn shared_pool() -> &'static Arc<Pool> {
 /// released exactly once with `release`.
 pub unsafe fn retain(handle: PacketHandle) {
     if !handle.0.is_null() {
-        packet(handle).refs.fetch_add(1, Ordering::Relaxed);
+        unsafe { packet(handle) }
+            .refs
+            .fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -231,7 +233,7 @@ pub unsafe fn size(handle: PacketHandle) -> usize {
     if handle.0.is_null() {
         0
     } else {
-        packet(handle).len()
+        unsafe { packet(handle) }.len()
     }
 }
 
@@ -240,7 +242,7 @@ pub unsafe fn size(handle: PacketHandle) -> usize {
 /// `handle` must be a live, non-null packet handle; the returned slice must not outlive
 /// the reference that keeps the packet alive.
 pub unsafe fn bytes<'a>(handle: PacketHandle) -> &'a [u8] {
-    packet(handle).bytes()
+    unsafe { packet(handle) }.bytes()
 }
 
 #[cfg(test)]

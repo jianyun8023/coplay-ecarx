@@ -255,7 +255,7 @@ internal class WiredRunExecutor(
                             debugLog("saved Lockdown pair record rejected by Lockdown; clearing and pairing again")
                             clearPairRecord()
                             pairRecord = pairNewRecord(pairingClient!!)
-                            carKitClient.open(pairRecord!!, config.label)
+                            carKitClient.open(pairRecord, config.label)
                         }
                         debugLog("wired com.apple.carkit.service stream opened")
                         NativeWiredStack.advance(action, 1)

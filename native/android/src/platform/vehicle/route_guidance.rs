@@ -97,8 +97,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_cu
         if class.is_null() {
             return None;
         }
-        let init = (f.GetMethodID.unwrap())(env, class, c"<init>".as_ptr(),
-            c"(IIILjava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Long;)V".as_ptr());
+        let init = jni_member!(method, "run/jianyun/coplay/hud/AppleManeuver", c"<init>", c"(IIILjava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Long;)V", f.GetMethodID.unwrap(), env, class);
         if init.is_null() {
             return None;
         }

@@ -496,7 +496,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pipeCr
         return 0;
     }
     let class = e.object_class(callbacks);
-    let on_event = e.method(class, "onEvent", "(ILjava/lang/String;JJ)V");
+    let on_event = e.method(
+        class,
+        jni_member!(
+            virtual_method,
+            "run/jianyun/coplay/airplay/NativeVideoCallbacks",
+            "onEvent",
+            "(ILjava/lang/String;JJ)V"
+        ),
+    );
     e.delete_local(class);
     if on_event.is_null() {
         return 0;

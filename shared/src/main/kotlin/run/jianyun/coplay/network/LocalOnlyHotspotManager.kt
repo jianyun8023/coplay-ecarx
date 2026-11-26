@@ -17,6 +17,7 @@ import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.SocketException
 import java.util.Collections
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
@@ -308,23 +309,25 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
         deadlineNanos: Long,
         timeoutMillis: Long,
     ): WifiManager.LocalOnlyHotspotReservation = synchronized(stateLock) {
-        while (true) {
+        var reservation: WifiManager.LocalOnlyHotspotReservation?
+        do {
             if (closed) throw IOException("LocalOnlyHotspot manager closed while starting")
             attempt.failure?.let { throw it }
             if (attempt.stopped) {
                 throw IOException("LocalOnlyHotspot stopped before startup completed")
             }
-            attempt.reservation?.let { return@synchronized it }
-
-            val remainingNanos = deadlineNanos - System.nanoTime()
-            if (remainingNanos <= 0) {
-                throw IOException(
-                    "Timed out after ${timeoutMillis}ms waiting for LocalOnlyHotspot",
-                )
+            reservation = attempt.reservation
+            if (reservation == null) {
+                val remainingNanos = deadlineNanos - System.nanoTime()
+                if (remainingNanos <= 0) {
+                    throw IOException(
+                        "Timed out after ${timeoutMillis}ms waiting for LocalOnlyHotspot",
+                    )
+                }
+                waitNanos(remainingNanos)
             }
-            waitNanos(remainingNanos)
-        }
-        error("unreachable")
+        } while (reservation == null)
+        reservation
     }
 
     private fun acquireMulticastLock(attempt: StartAttempt): WifiManager.MulticastLock {
@@ -646,8 +649,8 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
     private fun mapWifiConfigurationSecurity(
         configuration: WifiConfiguration,
     ): Iap2WirelessSecurity {
-        val keyManagement = configuration.allowedKeyManagement
-            ?: throw IOException("LocalOnlyHotspot did not report its key management")
+        val reportedKeyManagement: java.util.BitSet? = configuration.allowedKeyManagement
+        val keyManagement = reportedKeyManagement ?: throw IOException("LocalOnlyHotspot did not report its key management")
         val open = keyManagement.get(WifiConfiguration.KeyMgmt.NONE)
         val wpa2 = keyManagement.get(WifiConfiguration.KeyMgmt.WPA2_PSK)
         val sae = keyManagement.get(WifiConfiguration.KeyMgmt.SAE)
@@ -677,7 +680,7 @@ class LocalOnlyHotspotManager(context: Context, private val onDiagnostic: (Strin
     }
 
     private fun ByteArray.toMacAddressString(): String =
-        joinToString(":") { "%02x".format(it.toInt() and 0xff) }
+        joinToString(":") { "%02x".format(Locale.ROOT, it.toInt() and 0xff) }
 
     private fun parseMacAddress(value: String): ByteArray? {
         val parts = value.split(':')

@@ -89,7 +89,7 @@ internal object AppAppearanceRuntime {
             hostNight
         }
         observer(initial)
-        return { synchronized(lock) { observers.remove(token) } }
+        return { synchronized(lock) { observers -= token } }
     }
 
     internal fun resetForTest() {

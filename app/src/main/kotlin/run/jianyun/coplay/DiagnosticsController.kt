@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.widget.ScrollView
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -97,9 +98,9 @@ internal fun CoPlayActivity.exportDiagnostics(uri: Uri? = null) {
     }, "coplay-export").start()
 }
 
-internal fun CoPlayActivity.showDiagnosticReport(report: String) {
+internal fun CoPlayActivity.showDiagnosticReport(report: String, dispatcher: CoroutineDispatcher = Dispatchers.Default) {
     lifecycleScope.launch {
-        val body = withContext(Dispatchers.Default) { DiagnosticsReportFormatter.tail(report) }
+        val body = withContext(dispatcher) { DiagnosticsReportFormatter.tail(report) }
         if (isFinishing || isDestroyed) return@launch
 
         val content = column().apply {

@@ -83,16 +83,96 @@ impl Callbacks {
         }
         let callbacks = Callbacks {
             object: env.new_global(object),
-            on_packet: env.method(class, "onPacket", "(JIIJJ)V"),
-            on_audio_started: env.method(class, "onAudioStarted", "(I)V"),
-            on_audio_wire: env.method(class, "onAudioWire", "([B[BJI)V"),
-            on_audio_clock: env.method(class, "onAudioClock", "(I)V"),
-            on_audio_queue: env.method(class, "onAudioQueueEvent", "(IJJ)V"),
-            on_config: env.method(class, "onConfig", "([B)V"),
-            on_receiving: env.method(class, "onReceiving", "()V"),
-            on_log: env.method(class, "onLog", "(ILjava/lang/String;)V"),
-            on_report: env.method(class, "onReport", "(Ljava/lang/String;)V"),
-            on_ended: env.method(class, "onEnded", "(Ljava/lang/String;)V"),
+            on_packet: env.method(
+                class,
+                jni_member!(
+                    virtual_method,
+                    "run/jianyun/coplay/airplay/NativeStreamCallbacks",
+                    "onPacket",
+                    "(JIIJJ)V"
+                ),
+            ),
+            on_audio_started: env.method(
+                class,
+                jni_member!(
+                    virtual_method,
+                    "run/jianyun/coplay/airplay/NativeStreamCallbacks",
+                    "onAudioStarted",
+                    "(I)V"
+                ),
+            ),
+            on_audio_wire: env.method(
+                class,
+                jni_member!(
+                    virtual_method,
+                    "run/jianyun/coplay/airplay/NativeStreamCallbacks",
+                    "onAudioWire",
+                    "([B[BJI)V"
+                ),
+            ),
+            on_audio_clock: env.method(
+                class,
+                jni_member!(
+                    virtual_method,
+                    "run/jianyun/coplay/airplay/NativeStreamCallbacks",
+                    "onAudioClock",
+                    "(I)V"
+                ),
+            ),
+            on_audio_queue: env.method(
+                class,
+                jni_member!(
+                    virtual_method,
+                    "run/jianyun/coplay/airplay/NativeStreamCallbacks",
+                    "onAudioQueueEvent",
+                    "(IJJ)V"
+                ),
+            ),
+            on_config: env.method(
+                class,
+                jni_member!(
+                    virtual_method,
+                    "run/jianyun/coplay/airplay/NativeStreamCallbacks",
+                    "onConfig",
+                    "([B)V"
+                ),
+            ),
+            on_receiving: env.method(
+                class,
+                jni_member!(
+                    virtual_method,
+                    "run/jianyun/coplay/airplay/NativeStreamCallbacks",
+                    "onReceiving",
+                    "()V"
+                ),
+            ),
+            on_log: env.method(
+                class,
+                jni_member!(
+                    virtual_method,
+                    "run/jianyun/coplay/airplay/NativeStreamCallbacks",
+                    "onLog",
+                    "(ILjava/lang/String;)V"
+                ),
+            ),
+            on_report: env.method(
+                class,
+                jni_member!(
+                    virtual_method,
+                    "run/jianyun/coplay/airplay/NativeStreamCallbacks",
+                    "onReport",
+                    "(Ljava/lang/String;)V"
+                ),
+            ),
+            on_ended: env.method(
+                class,
+                jni_member!(
+                    virtual_method,
+                    "run/jianyun/coplay/airplay/NativeStreamCallbacks",
+                    "onEnded",
+                    "(Ljava/lang/String;)V"
+                ),
+            ),
         };
         env.delete_local(class);
         let complete = !callbacks.object.is_null()
@@ -298,7 +378,7 @@ impl Drop for RunningCallbacks {
 
 pub unsafe fn release_handle(handle: jlong) {
     if handle != 0 {
-        drop(Box::from_raw(handle as *mut Arc<Control>));
+        drop(unsafe { Box::from_raw(handle as *mut Arc<Control>) });
     }
 }
 
@@ -306,7 +386,7 @@ pub unsafe fn stop(handle: jlong) {
     if handle == 0 {
         return;
     }
-    let control = Box::from_raw(handle as *mut Arc<Control>);
+    let control = unsafe { Box::from_raw(handle as *mut Arc<Control>) };
     control.stop();
 }
 
@@ -336,7 +416,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_stop(
     _class: jni_sys::jclass,
     handle: jni_sys::jlong,
 ) {
-    stop(handle)
+    unsafe { stop(handle) }
 }
 
 #[cfg(test)]

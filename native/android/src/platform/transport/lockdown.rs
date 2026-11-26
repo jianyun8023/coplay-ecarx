@@ -136,7 +136,7 @@ impl Env {
         self.ok()?;
         Ok(o)
     }
-    unsafe fn method(&self, o: jobject, name: &CStr, sig: &CStr) -> R<jni_sys::jmethodID> {
+    unsafe fn method(&self, o: jobject, (name, sig): (&CStr, &CStr)) -> R<jni_sys::jmethodID> {
         let c = ((**self.0).GetObjectClass.unwrap())(self.0, o);
         self.ok()?;
         let m = ((**self.0).GetMethodID.unwrap())(self.0, c, name.as_ptr(), sig.as_ptr());
@@ -144,8 +144,8 @@ impl Env {
         ((**self.0).DeleteLocalRef.unwrap())(self.0, c);
         Ok(m)
     }
-    unsafe fn call(&self, o: jobject, name: &CStr, sig: &CStr, args: &[jvalue]) -> R<jobject> {
-        let m = self.method(o, name, sig)?;
+    unsafe fn call(&self, o: jobject, (name, sig): (&CStr, &CStr), args: &[jvalue]) -> R<jobject> {
+        let m = self.method(o, (name, sig))?;
         let v = ((**self.0).CallObjectMethodA.unwrap())(self.0, o, m, args.as_ptr());
         self.ok()?;
         Ok(v)
@@ -296,8 +296,12 @@ impl Lexer for Tokens<'_> {
             self.0.frame(|| {
                 let a = self.0.call(
                     self.1,
-                    c"next",
-                    c"(I)[Ljava/lang/Object;",
+                    jni_member!(
+                        method,
+                        "run/jianyun/coplay/transport/LockdownXmlTokens",
+                        c"next",
+                        c"(I)[Ljava/lang/Object;"
+                    ),
                     &[jvalue { i: tag as i32 }],
                 )?;
                 let meta = self.0.ints(self.0.item(a, 0)?)?;
@@ -330,8 +334,12 @@ impl Lexer for Tokens<'_> {
                 let s = self.0.string(t)?;
                 let a = self.0.call(
                     self.1,
-                    c"integer",
-                    c"(Ljava/lang/String;)[J",
+                    jni_member!(
+                        method,
+                        "run/jianyun/coplay/transport/LockdownXmlTokens",
+                        c"integer",
+                        c"(Ljava/lang/String;)[J"
+                    ),
                     &[jvalue { l: s }],
                 )?;
                 Ok(self.0.longs(a)?.first().copied())
@@ -344,8 +352,12 @@ impl Lexer for Tokens<'_> {
                 let s = self.0.string(t)?;
                 let a = self.0.call(
                     self.1,
-                    c"data",
-                    c"(Ljava/lang/String;)Ljava/lang/String;",
+                    jni_member!(
+                        method,
+                        "run/jianyun/coplay/transport/LockdownXmlTokens",
+                        c"data",
+                        c"(Ljava/lang/String;)Ljava/lang/String;"
+                    ),
                     &[jvalue { l: s }],
                 )?;
                 self.0.text(a)
@@ -362,7 +374,16 @@ enum InputToken {
 impl Env {
     unsafe fn input_token(&self, source: jobject) -> R<InputToken> {
         self.frame(|| {
-            let token = self.call(source, c"next", c"()[Ljava/lang/Object;", &[])?;
+            let token = self.call(
+                source,
+                jni_member!(
+                    method,
+                    "run/jianyun/coplay/transport/LockdownXmlInput",
+                    c"next",
+                    c"()[Ljava/lang/Object;"
+                ),
+                &[],
+            )?;
             if self.object_array_len(token)? != 4 {
                 return self
                     .contract(c"Lockdown JNI contract: visitor token must carry exactly 4 fields");
@@ -921,7 +942,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_transport_NativeLockdown_s
     })
 }
 unsafe fn now(e: &Env, io: jobject) -> R<i64> {
-    let m = e.method(io, c"now", c"()J")?;
+    let m = e.method(
+        io,
+        jni_member!(
+            method,
+            "run/jianyun/coplay/transport/LockdownIo",
+            c"now",
+            c"()J"
+        ),
+    )?;
     let n = ((**e.0).CallLongMethodA.unwrap())(e.0, io, m, std::ptr::null());
     e.ok()?;
     Ok(n)
@@ -939,7 +968,15 @@ unsafe fn fully(
     while offset < n {
         let step = e
             .frame(|| {
-                let m = e.method(io, c"verify", c"()V")?;
+                let m = e.method(
+                    io,
+                    jni_member!(
+                        method,
+                        "run/jianyun/coplay/transport/LockdownIo",
+                        c"verify",
+                        c"()V"
+                    ),
+                )?;
                 ((**e.0).CallVoidMethodA.unwrap())(e.0, io, m, std::ptr::null());
                 e.ok()?;
                 let left = remaining(deadline, now(e, io)?);
@@ -953,8 +990,12 @@ unsafe fn fully(
                 };
                 let a = e.call(
                     io,
-                    c"recv",
-                    c"(IJ)[B",
+                    jni_member!(
+                        method,
+                        "run/jianyun/coplay/transport/LockdownIo",
+                        c"recv",
+                        c"(IJ)[B"
+                    ),
                     &[
                         jvalue {
                             i: (n - offset) as i32,

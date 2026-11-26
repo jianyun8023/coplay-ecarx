@@ -10,6 +10,7 @@ import run.jianyun.coplay.airplay.NativeMedia
 import run.jianyun.coplay.airplay.NativeStreamCallbacks
 import java.io.Closeable
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 class NcmUsbBridge internal constructor(
@@ -147,7 +148,7 @@ class NcmUsbBridge internal constructor(
     }
 
     private fun ByteArray.hex(limit: Int): String =
-        take(limit).joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        take(limit).joinToString("") { byte -> "%02x".format(Locale.ROOT, byte.toInt() and 0xff) }
 
     companion object {
         private const val USB_PACKET_SIZE = 512
@@ -289,7 +290,7 @@ class NcmUsbBridge internal constructor(
         }
 
         private fun ByteArray.macString(): String =
-            joinToString(":") { byte -> "%02x".format(byte.toInt() and 0xff) }
+            joinToString(":") { byte -> "%02x".format(Locale.ROOT, byte.toInt() and 0xff) }
 
         private const val USB_INTERFACE_DESCRIPTOR_TYPE = 0x04
         private const val USB_REQUEST_GET_DESCRIPTOR = 0x06

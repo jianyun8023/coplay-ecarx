@@ -124,21 +124,21 @@ run = "./gradlew :shared:koverXmlReportDebug :app:koverXmlReportDebug :shared:ko
 
 [tasks.lint]
 description = "Run architecture, portability, Kotlin, Rust and Android static checks"
-run = ["mise run architecture", "mise run portability", "mise run detekt", "mise run lint:rust", "mise run lint:android"]
+run = ["mise run architecture", "mise run portability", "mise run detekt", "mise run lint:rust", "mise run lint:android", "mise run check:detekt-typed"]
 
 [tasks.hermes]
 description = "Run host-side repository governance checks"
 run = ["mise run check:ci", "mise run check:public", "mise run check:licenses", "mise run architecture", "mise run portability", "mise run detekt", "mise run lint:rust"]
 
 [tasks."lint:rust"]
-description = "Check Rust formatting and bug-level clippy rules"
+description = "Check Rust formatting and reject compiler and default Clippy warnings"
 run = [
   "cargo fmt --all --manifest-path native/Cargo.toml --check",
-  "cargo clippy --locked --workspace --all-targets --manifest-path native/Cargo.toml -- -D clippy::correctness -D clippy::suspicious",
+  "cargo clippy --locked --workspace --all-targets --manifest-path native/Cargo.toml -- -D warnings",
   "cargo fmt --manifest-path native/platform-smoke/Cargo.toml --check",
-  "cargo clippy --locked --all-targets --manifest-path native/platform-smoke/Cargo.toml -- -D clippy::correctness -D clippy::suspicious",
+  "cargo clippy --locked --all-targets --manifest-path native/platform-smoke/Cargo.toml -- -D warnings",
   "cargo fmt --manifest-path tools/hermes/Cargo.toml --check",
-  "cargo clippy --locked --all-targets --manifest-path tools/hermes/Cargo.toml -- -D clippy::correctness -D clippy::suspicious",
+  "cargo clippy --locked --all-targets --manifest-path tools/hermes/Cargo.toml -- -D warnings",
 ]
 
 [tasks."lint:android"]
@@ -193,7 +193,7 @@ run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- lin
 
 [tasks.check]
 description = "Run the full local checks and Android packaging checks"
-run = ["mise run hermes", "mise run test:platform-smoke", "mise run test", "mise run native:prebuilt", "mise run build:check", "mise run quality:lint-report"]
+run = ["mise run hermes", "mise run test:platform-smoke", "mise run test", "mise run native:prebuilt", "mise run build:check", "mise run quality:lint-report", "mise run check:detekt-typed", "mise run check:jni", "mise run check:jni-r8"]
 
 [tasks."hermes:audit"]
 description = "Collect independent Hermes checks and their logs without stopping at the first failure"
@@ -213,10 +213,20 @@ description = "Report type-aware Detekt findings using Gradle variant compiler i
 depends = ["sdk"]
 run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- detekt-typed"
 
+[tasks."check:detekt-typed"]
+description = "Enforce selected type-aware Detekt rules in Debug and Release"
+depends = ["sdk"]
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- detekt-typed-gate"
+
 [tasks."check:jni"]
-description = "Compare compiled JVM descriptors with Rust JNI argument and return declarations"
+description = "Verify compiled JVM and Rust JNI entry points and callbacks"
 depends = ["sdk"]
 run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- jni-contracts"
+
+[tasks."check:jni-r8"]
+description = "Verify that JNI callback symbols survive Release R8 optimization"
+depends = ["sdk"]
+run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- jni-r8"
 
 [tasks."release:preflight"]
 description = "Verify a prepared release directory locally using the CI release contract"

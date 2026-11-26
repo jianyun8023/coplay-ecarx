@@ -88,7 +88,7 @@ object Ch341I2cStreamEncoder {
 
     private class SegmentedStream {
         private val result = ArrayList<Byte>()
-        private var segment = ArrayList<Byte>(MAX_STREAM_PACKET_BYTES)
+        private val segment = ArrayList<Byte>(MAX_STREAM_PACKET_BYTES)
 
         init {
             segment += STREAM_START.toByte()
@@ -141,7 +141,8 @@ object Ch341I2cStreamEncoder {
             segment += STREAM_END.toByte()
             while (segment.size < MAX_STREAM_PACKET_BYTES) segment += 0
             result += segment
-            segment = arrayListOf(STREAM_START.toByte())
+            segment.clear()
+            segment += STREAM_START.toByte()
         }
     }
 

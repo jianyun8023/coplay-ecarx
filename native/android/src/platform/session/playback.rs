@@ -299,8 +299,7 @@ unsafe fn snapshot(env: *mut JNIEnv, state: &NowPlaying) -> jobject {
     let result = (|| -> Option<jobject> {
         let class = (f.FindClass.unwrap())(env, c"run/jianyun/coplay/media/CarPlayNowPlaying".as_ptr());
         if class.is_null() { return None; }
-        let init = (f.GetMethodID.unwrap())(env, class, c"<init>".as_ptr(),
-            c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Z)V".as_ptr());
+        let init = jni_member!(method, "run/jianyun/coplay/media/CarPlayNowPlaying", c"<init>", c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Z)V", f.GetMethodID.unwrap(), env, class);
         if init.is_null() { return None; }
         let mut strings = [null_mut(); 4];
         for (index, value) in [&state.title, &state.album, &state.artist, &state.source_app].iter().enumerate() {
@@ -361,7 +360,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativePlaybackCore_n
     let Some(bytes) = copy_bytes(env, payload) else {
         return null_mut();
     };
-    let Some(mut decode) = text_decoder(env, class, c"decodeText".to_bytes_with_nul()) else {
+    let Some(mut decode) = text_decoder(
+        env,
+        class,
+        jni_member!(
+            static_method,
+            "run/jianyun/coplay/media/NativePlaybackCore",
+            c"decodeText",
+            c"([B)Ljava/lang/String;"
+        ),
+    ) else {
         return null_mut();
     };
     let changed = state.accept(id, &bytes, |bytes| decode(bytes));
@@ -396,16 +404,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativePlaybackCore_n
 unsafe fn text_decoder(
     env: *mut JNIEnv,
     class: jclass,
-    name: &[u8],
-) -> Option<impl FnMut(&[u8]) -> Option<Vec<u16>> + '_> {
+    (name, signature): (&'static std::ffi::CStr, &'static std::ffi::CStr),
+) -> Option<impl FnMut(&[u8]) -> Option<Vec<u16>>> {
     let f = &**env;
-    let name = std::ffi::CStr::from_bytes_with_nul(name).ok()?;
-    let decode = (f.GetStaticMethodID.unwrap())(
-        env,
-        class,
-        name.as_ptr(),
-        c"([B)Ljava/lang/String;".as_ptr(),
-    );
+    let decode = (f.GetStaticMethodID.unwrap())(env, class, name.as_ptr(), signature.as_ptr());
     if decode.is_null() {
         return None;
     }
@@ -477,11 +479,14 @@ unsafe fn glance_snapshot(env: *mut JNIEnv, state: &GlanceSong) -> jobject {
         if class.is_null() {
             return None;
         }
-        let init = (f.GetMethodID.unwrap())(
+        let init = jni_member!(
+            method,
+            "run/jianyun/coplay/media/CarPlayGlanceSong",
+            c"<init>",
+            c"(Ljava/lang/String;Ljava/lang/String;Z)V",
+            f.GetMethodID.unwrap(),
             env,
-            class,
-            c"<init>".as_ptr(),
-            c"(Ljava/lang/String;Ljava/lang/String;Z)V".as_ptr(),
+            class
         );
         if init.is_null() {
             return None;
@@ -541,7 +546,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativePlaybackCore_g
     let Some(bytes) = copy_bytes(env, payload) else {
         return null_mut();
     };
-    let Some(mut decode) = text_decoder(env, class, c"decodeRawText".to_bytes_with_nul()) else {
+    let Some(mut decode) = text_decoder(
+        env,
+        class,
+        jni_member!(
+            static_method,
+            "run/jianyun/coplay/media/NativePlaybackCore",
+            c"decodeRawText",
+            c"([B)Ljava/lang/String;"
+        ),
+    ) else {
         return null_mut();
     };
     let changed = state.accept(id, &bytes, |bytes| decode(bytes));

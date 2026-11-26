@@ -13,6 +13,7 @@ import android.widget.Toast
 import run.jianyun.coplay.shared.R
 import run.jianyun.coplay.iap2.message.Iap2LaneGuidance
 import run.jianyun.coplay.iap2.wire.Iap2Frame
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -783,9 +784,9 @@ internal object EcarxHudBridge {
         val drawing = arrowDrawing(type, drivingSide) ?: return null
         val data = svgContour(drawing)
         if (data.isEmpty()) return null
-        val edge = SVG_PATH.format(data, SVG_EDGE_WIDTH, SVG_EDGE, SVG_EDGE)
-        val core = SVG_PATH.format(data, SVG_CORE_WIDTH, SVG_CORE, SVG_CORE)
-        return SVG_DOC.format(SVG_SIZE, SVG_SIZE, edge, core)
+        val edge = SVG_PATH.format(Locale.ROOT, data, SVG_EDGE_WIDTH, SVG_EDGE, SVG_EDGE)
+        val core = SVG_PATH.format(Locale.ROOT, data, SVG_CORE_WIDTH, SVG_CORE, SVG_CORE)
+        return SVG_DOC.format(Locale.ROOT, SVG_SIZE, SVG_SIZE, edge, core)
     }
 
     private fun svgContour(drawing: ArrowDrawing): String {

@@ -23,7 +23,7 @@ pub struct Env(pub *mut JNIEnv);
 impl Env {
     #[inline]
     unsafe fn f(&self) -> &jni_sys::JNINativeInterface_ {
-        &**self.0
+        unsafe { &**self.0 }
     }
 
     pub fn clear_exception(&self) -> bool {
@@ -42,7 +42,7 @@ impl Env {
         unsafe { (self.f().GetObjectClass.unwrap())(self.0, obj) }
     }
 
-    pub fn method(&self, class: jclass, name: &str, sig: &str) -> jmethodID {
+    pub fn method(&self, class: jclass, (name, sig): (&str, &str)) -> jmethodID {
         let (n, s) = (CString::new(name).unwrap(), CString::new(sig).unwrap());
         let id = unsafe { (self.f().GetMethodID.unwrap())(self.0, class, n.as_ptr(), s.as_ptr()) };
         self.clear_exception();

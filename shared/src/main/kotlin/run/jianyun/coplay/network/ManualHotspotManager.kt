@@ -14,6 +14,7 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.util.Collections
+import java.util.Locale
 
 class ManualHotspotManager(
     context: Context,
@@ -352,7 +353,8 @@ class ManualHotspotManager(
     private fun mapWifiConfigurationSecurity(
         configuration: WifiConfiguration,
     ): Iap2WirelessSecurity {
-        val keyManagement = configuration.allowedKeyManagement ?: return Iap2WirelessSecurity.NONE
+        val reportedKeyManagement: java.util.BitSet? = configuration.allowedKeyManagement
+        val keyManagement = reportedKeyManagement ?: return Iap2WirelessSecurity.NONE
         val open = keyManagement.get(WifiConfiguration.KeyMgmt.NONE)
         val wpa2 = keyManagement.get(WifiConfiguration.KeyMgmt.WPA2_PSK)
         val sae = keyManagement.get(WifiConfiguration.KeyMgmt.SAE)
@@ -382,7 +384,7 @@ class ManualHotspotManager(
     }
 
     private fun ByteArray.toMacAddressString(): String =
-        joinToString(":") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        joinToString(":") { byte -> "%02x".format(Locale.ROOT, byte.toInt() and 0xff) }
 
     private class ManualApConfiguration(
         val ssid: String,

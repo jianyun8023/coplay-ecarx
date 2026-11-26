@@ -86,12 +86,13 @@ unsafe fn java_parsed(env: Env, requests: &[Request<'_>], rest: &[u8]) -> Option
         c"(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
     )?;
     let request_type = class(env, c"run/jianyun/coplay/airplay/RtspMessage$Request")?;
-    let request_init = method(
-        env,
-        request_type,
+    let (name, descriptor) = jni_member!(
+        method,
+        "run/jianyun/coplay/airplay/RtspMessage$Request",
         c"<init>",
-        c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;[B)V",
-    )?;
+        c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;[B)V"
+    );
+    let request_init = method(env, request_type, name, descriptor)?;
     let list = construct(
         env,
         list_type,
@@ -143,7 +144,13 @@ unsafe fn java_parsed(env: Env, requests: &[Request<'_>], rest: &[u8]) -> Option
     }
 
     let parsed_type = class(env, c"run/jianyun/coplay/airplay/RtspMessage$Parsed")?;
-    let parsed_init = method(env, parsed_type, c"<init>", c"(Ljava/util/List;[B)V")?;
+    let (name, descriptor) = jni_member!(
+        method,
+        "run/jianyun/coplay/airplay/RtspMessage$Parsed",
+        c"<init>",
+        c"(Ljava/util/List;[B)V"
+    );
+    let parsed_init = method(env, parsed_type, name, descriptor)?;
     construct(
         env,
         parsed_type,

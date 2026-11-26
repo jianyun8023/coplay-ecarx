@@ -63,9 +63,11 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run hermes` | Run host-side [repository governance checks](../tools/hermes/README.md) |
 | `mise run hermes:audit [task ...]` | Collect checks, per-task exit status, duration and logs; continue after failures |
 | `mise run quality:detekt-typed` | Report type-aware Kotlin findings for all production variants using Gradle compiler inputs |
+| `mise run check:detekt-typed` | Enforce the selected type-aware Detekt rules in Debug and Release |
 | `mise run quality:baseline-audit` | Compare unchanged app/shared baselines with unfiltered Debug/Release Lint evidence |
 | `mise run quality:diff <before.json> <after.json> <out.json>` | Compare compatible complete Hermes finding reports |
-| `mise run check:jni` | Compare compiled shared Debug/Release and test fixture JVM descriptors with Rust JNI signatures |
+| `mise run check:jni` | Verify compiled Debug/Release JVM descriptors for Rust exports and native lookups |
+| `mise run check:jni-r8` | Verify native callback classes and members in the optimized app Release DEX |
 | `mise run release:preflight <tag> <directory>` | Verify prepared release APKs, update manifest, attachments and SHA256SUMS without publishing |
 | `mise run lint` | Run all static checks sequentially |
 | `mise run coverage` | Generate shared/app Kover XML and HTML reports |

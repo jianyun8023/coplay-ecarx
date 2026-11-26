@@ -1,6 +1,7 @@
 package run.jianyun.coplay.media
 
 import android.util.Log
+import java.util.Locale
 
 internal class VideoStats(
     private val label: String = "",
@@ -77,7 +78,7 @@ internal class VideoStats(
         if (decodeSamples == 0) return ""
         val sorted = decodeMicros.copyOf(decodeSamples).also { it.sort() }
         fun percentileMs(p: Int) = sorted[(decodeSamples - 1) * p / 100] / 1000
-        return " decode p50=%dms p90=%dms".format(percentileMs(50), percentileMs(90))
+        return " decode p50=%dms p90=%dms".format(Locale.ROOT, percentileMs(50), percentileMs(90))
     }
 
     @Synchronized fun logIfDue(): String? {
@@ -88,7 +89,7 @@ internal class VideoStats(
         if (received == 0 && rendered == 0 && heldDecodeSamples == 0 && touchSamples == 0) { windowStartNs = now; return null }
         val touchAvgMs = if (touchSamples == 0) -1 else touchLatencySumNs / touchSamples / 1_000_000
         val line = ("video stats$label rx=%.1ffps shown=%.1ffps maxGap=%dms kbps=%d recoveries=%d " +
-            "touch2frame avg=%dms max=%dms n=%d touchSendMax=%dms").format(
+            "touch2frame avg=%dms max=%dms n=%d touchSendMax=%dms").format(Locale.ROOT,
             received / seconds, rendered / seconds, maxArrivalGapNs / 1_000_000,
             (bytes * 8 / 1000 / seconds).toLong(), recoveries,
             touchAvgMs, maxTouchLatencyNs / 1_000_000, touchSamples, TouchLatencyProbe.maxSendNs / 1_000_000,

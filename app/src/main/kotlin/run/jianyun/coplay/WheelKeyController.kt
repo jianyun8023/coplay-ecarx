@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import androidx.appcompat.widget.SwitchCompat
 import androidx.lifecycle.lifecycleScope
 import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -62,7 +63,7 @@ internal fun CoPlayActivity.navigationWheelControls(card: LinearLayout) {
     }, matchButton(10, 56))
 }
 
-internal fun CoPlayActivity.wheelKeysSettings(card: LinearLayout) {
+internal fun CoPlayActivity.wheelKeysSettings(card: LinearLayout, dispatcher: CoroutineDispatcher = Dispatchers.IO) {
     val app = applicationContext
     settingsQuery(card, { EcarxHicarControl.state(app) }) { slot, state ->
         if (state == null) return@settingsQuery
@@ -76,7 +77,7 @@ internal fun CoPlayActivity.wheelKeysSettings(card: LinearLayout) {
                 "phase=begin targetDisabled=$disabled before=${state.disabled} canChange=${state.canChange}")
             control.isEnabled = false
             lifecycleScope.launch {
-                val applied = withContext(Dispatchers.IO) {
+                val applied = withContext(dispatcher) {
                     val ok = EcarxHicarControl.setDisabled(app, disabled) { failure ->
                         SettingsActionDiagnostics.record(app, action, "phase=failure targetDisabled=$disabled error=$failure")
                     }

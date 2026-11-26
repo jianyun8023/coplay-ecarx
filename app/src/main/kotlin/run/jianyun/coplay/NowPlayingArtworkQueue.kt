@@ -115,7 +115,7 @@ internal class NowPlayingArtworkQueue<Image : Any>(
         for ((version, id, imageToken) in retention.deliverables) {
             if (version !in ready) {
                 val content = imageToken?.let { checkNotNull(images[it]) }
-                content?.references = (content?.references ?: 0) + 1
+                if (content != null) content.references++
                 ready[version] = Result(checkNotNull(owner), id, version, content)
             }
         }

@@ -104,11 +104,14 @@ unsafe fn refresh(env: *mut JNIEnv, capture: &mut Capture, source: jobject) -> b
     let mut identity = null_mut();
     if !source.is_null() {
         let class = (f.GetObjectClass.unwrap())(env, source);
-        let retain = (f.GetMethodID.unwrap())(
+        let retain = jni_member!(
+            method,
+            "run/jianyun/coplay/media/EchoReference",
+            c"retainForNativeCapture",
+            c"()J",
+            f.GetMethodID.unwrap(),
             env,
-            class,
-            c"retainForNativeCapture".as_ptr(),
-            c"()J".as_ptr(),
+            class
         );
         if retain.is_null() {
             (f.DeleteLocalRef.unwrap())(env, class);
@@ -238,18 +241,32 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_fee
         .core
         .record_read(count / 2, now, stamped != 0, timestamp, frame_position);
     let class = (f.GetObjectClass.unwrap())(env, host);
-    let running = (f.GetMethodID.unwrap())(env, class, c"captureRunning".as_ptr(), c"()Z".as_ptr());
-    let source = (f.GetMethodID.unwrap())(
+    let running = jni_member!(
+        method,
+        "run/jianyun/coplay/media/MicrophoneUplink",
+        c"captureRunning",
+        c"()Z",
+        f.GetMethodID.unwrap(),
         env,
-        class,
-        c"captureEchoSource".as_ptr(),
-        c"()Lrun/jianyun/coplay/media/EchoReference;".as_ptr(),
+        class
     );
-    let restore = (f.GetMethodID.unwrap())(
+    let source = jni_member!(
+        method,
+        "run/jianyun/coplay/media/MicrophoneUplink",
+        c"captureEchoSource",
+        c"()Lrun/jianyun/coplay/media/EchoReference;",
+        f.GetMethodID.unwrap(),
         env,
-        class,
-        c"restorePlatformEchoCancellation".as_ptr(),
-        c"()V".as_ptr(),
+        class
+    );
+    let restore = jni_member!(
+        method,
+        "run/jianyun/coplay/media/MicrophoneUplink",
+        c"restorePlatformEchoCancellation",
+        c"()V",
+        f.GetMethodID.unwrap(),
+        env,
+        class
     );
     let system = (f.FindClass.unwrap())(env, c"java/lang/System".as_ptr());
     let nano_time =

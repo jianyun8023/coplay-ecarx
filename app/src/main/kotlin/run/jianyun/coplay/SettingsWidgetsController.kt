@@ -33,7 +33,7 @@ internal fun CoPlayActivity.languageSettings(content: LinearLayout) {
 internal fun CoPlayActivity.section(
     parent: LinearLayout, title: String, icon: Int? = null, build: (LinearLayout) -> Unit,
 ) {
-    searchIndexSink?.add(title)
+    searchIndexSink?.invoke(title)
     val panel = card().apply { tag = title }
     val heading = row().apply {
         gravity = Gravity.CENTER_VERTICAL
@@ -113,7 +113,7 @@ internal fun CoPlayActivity.filteredSection(
 internal fun CoPlayActivity.segments(
     parent: LinearLayout, title: String, options: List<String>, value: Int, save: (Int) -> Unit,
 ) {
-    searchIndexSink?.add(title)
+    searchIndexSink?.invoke(title)
     if (title != parent.tag) parent.addView(settingsLabel(title, AutomotiveText.ROW_TITLE).apply { tag = CoPlayActivity.SEGMENT_LABEL })
     parent.addView(CoPlaySurfaceViews.createSegmentedTrack(this, palette, options, value, automotive = page == "settings",
         onSelected = save))

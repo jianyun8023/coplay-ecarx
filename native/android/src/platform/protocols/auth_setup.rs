@@ -43,8 +43,7 @@ impl Env {
     unsafe fn method(
         &self,
         o: jobject,
-        name: &CStr,
-        signature: &CStr,
+        (name, signature): (&CStr, &CStr),
     ) -> Option<jni_sys::jmethodID> {
         let c = ((**self.0).GetObjectClass.unwrap())(self.0, o);
         self.ok()?;
@@ -53,27 +52,30 @@ impl Env {
         ((**self.0).DeleteLocalRef.unwrap())(self.0, c);
         Some(m)
     }
-    unsafe fn number(&self, o: jobject, name: &CStr) -> Option<i32> {
-        let m = self.method(o, name, c"()I")?;
+    unsafe fn number(&self, o: jobject, lookup: (&CStr, &CStr)) -> Option<i32> {
+        let m = self.method(o, lookup)?;
         let n = ((**self.0).CallIntMethodA.unwrap())(self.0, o, m, std::ptr::null());
         self.ok()?;
         Some(n)
     }
-    unsafe fn call(
-        &self,
-        o: jobject,
-        name: &CStr,
-        signature: &CStr,
-        args: &[jvalue],
-    ) -> Option<jobject> {
-        let m = self.method(o, name, signature)?;
+    unsafe fn call(&self, o: jobject, lookup: (&CStr, &CStr), args: &[jvalue]) -> Option<jobject> {
+        let m = self.method(o, lookup)?;
         let value = ((**self.0).CallObjectMethodA.unwrap())(self.0, o, m, args.as_ptr());
         self.ok()?;
         Some(value)
     }
     unsafe fn sign(&self, o: jobject, challenge: &[u8]) -> Option<Vec<u8>> {
         let challenge = self.bytes(challenge)?;
-        let signature = self.call(o, c"sign", c"([B)[B", &[jvalue { l: challenge }])?;
+        let signature = self.call(
+            o,
+            jni_member!(
+                method,
+                "run/jianyun/coplay/airplay/MfiSapPlatform",
+                c"sign",
+                c"([B)[B"
+            ),
+            &[jvalue { l: challenge }],
+        )?;
         self.read(signature)
     }
     unsafe fn item(&self, a: jobjectArray, i: jint) -> Option<jobject> {
@@ -115,10 +117,35 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMfiSap_handl
                 return None;
             }
         };
-        let result = match e.number(sdk, c"kind")? {
+        let result = match e.number(
+            sdk,
+            jni_member!(
+                method,
+                "run/jianyun/coplay/airplay/MfiSapPlatform",
+                c"kind",
+                c"()I"
+            ),
+        )? {
             0 => {
-                let certificate = e.call(sdk, c"certificate", c"()[B", &[])?;
-                let challenge = match e.number(sdk, c"major")? {
+                let certificate = e.call(
+                    sdk,
+                    jni_member!(
+                        method,
+                        "run/jianyun/coplay/airplay/MfiSapPlatform",
+                        c"certificate",
+                        c"()[B"
+                    ),
+                    &[],
+                )?;
+                let challenge = match e.number(
+                    sdk,
+                    jni_member!(
+                        method,
+                        "run/jianyun/coplay/airplay/MfiSapPlatform",
+                        c"major",
+                        c"()I"
+                    ),
+                )? {
                     2 => Challenge::MfiSha1,
                     _ => Challenge::MfiSha256,
                 };
@@ -132,7 +159,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMfiSap_handl
                 )
             }
             1 => {
-                let certificates = e.call(sdk, c"baa", c"()[[B", &[])?;
+                let certificates = e.call(
+                    sdk,
+                    jni_member!(
+                        method,
+                        "run/jianyun/coplay/airplay/MfiSapPlatform",
+                        c"baa",
+                        c"()[[B"
+                    ),
+                    &[],
+                )?;
                 let signature = e.sign(sdk, &sap.challenge(Challenge::BaaTranscript))?;
                 let encrypted = sap.encrypt(signature);
                 let leaf = e.item(certificates, 0)?;

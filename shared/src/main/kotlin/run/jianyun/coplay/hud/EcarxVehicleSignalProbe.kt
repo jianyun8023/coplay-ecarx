@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import java.lang.reflect.InvocationTargetException
+import java.util.Locale
 
 class EcarxVehicleSignalProbe(
     context: Context,
@@ -145,7 +146,7 @@ class EcarxVehicleSignalProbe(
 
         internal fun render(value: Any?): String = when (value) {
             null -> "null"
-            is ByteArray -> value.joinToString("") { "%02x".format(it) }
+            is ByteArray -> value.joinToString("") { "%02x".format(Locale.ROOT, it) }
             is IntArray -> value.joinToString(",", "[", "]")
             is Array<*> -> value.joinToString(",", "[", "]")
             else -> value.toString()

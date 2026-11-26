@@ -5,6 +5,7 @@ import run.jianyun.coplay.hud.ClusterSongState
 import run.jianyun.coplay.iap2.message.Iap2LaneGuidance
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.iap2.wire.Iap2Frame
+import java.util.Locale
 
 object CarPlayGlance {
     data class Snapshot(
@@ -127,7 +128,7 @@ object CarPlayGlance {
             "i=${it.index} st=${it.status} a=${it.angles} h=${it.highlightAngle}"
         }
         return "lanes=${lanes.size} [$strip] raw=" + payload.joinToString("") {
-            "%02x".format(it.toInt() and 0xff)
+            "%02x".format(Locale.ROOT, it.toInt() and 0xff)
         }
     }
 

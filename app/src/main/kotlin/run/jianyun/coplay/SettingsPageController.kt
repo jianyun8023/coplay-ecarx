@@ -25,6 +25,7 @@ import androidx.core.view.isGone
 import androidx.core.view.doOnLayout
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -344,7 +345,7 @@ internal suspend fun CoPlayActivity.buildSettingsSearchIndex(): List<SettingsSea
         val queries = mutableListOf<Job>()
         try {
             val previousSink = searchIndexSink
-            val previousJobs = settingsState.searchIndexJobs
+            val previousJobs = settingsState.trackSearchIndexJob
             val readiness = settingsState.readinessCard
             val shown = settingsState.renderedReadiness
             val export = diagnosticsState.exportButton
@@ -352,12 +353,12 @@ internal suspend fun CoPlayActivity.buildSettingsSearchIndex(): List<SettingsSea
             val liveHotspot = manualHotspotControls
             try {
                 manualHotspotControls = null
-                searchIndexSink = labels
-                settingsState.searchIndexJobs = queries
+                searchIndexSink = { labels.add(it) }
+                settingsState.trackSearchIndexJob = { queries.add(it) }
                 renderSettingsCategory(category, column())
             } finally {
                 searchIndexSink = previousSink
-                settingsState.searchIndexJobs = previousJobs
+                settingsState.trackSearchIndexJob = previousJobs
                 settingsState.readinessCard = readiness
                 settingsState.renderedReadiness = shown
                 diagnosticsState.exportButton = export
@@ -374,13 +375,18 @@ internal suspend fun CoPlayActivity.buildSettingsSearchIndex(): List<SettingsSea
     return index.map { (title, category) -> SettingsSearchResult(title, category) }
 }
 
-internal fun <T> CoPlayActivity.settingsQuery(parent: LinearLayout, read: () -> T, build: (LinearLayout, T) -> Unit) {
+internal fun <T> CoPlayActivity.settingsQuery(
+    parent: LinearLayout,
+    read: () -> T,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    build: (LinearLayout, T) -> Unit,
+) {
     val slot = column()
     parent.addView(slot)
     val sink = searchIndexSink
-    val jobs = settingsState.searchIndexJobs ?: settingsState.settingsQueryJobs
+    val trackJob: (Job) -> Unit = settingsState.trackSearchIndexJob ?: { settingsState.settingsQueryJobs.add(it) }
     val task = lifecycleScope.launch {
-        val value = withContext(Dispatchers.IO) { read() }
+        val value = withContext(dispatcher) { read() }
         val previous = searchIndexSink
         try {
             searchIndexSink = sink
@@ -390,7 +396,7 @@ internal fun <T> CoPlayActivity.settingsQuery(parent: LinearLayout, read: () -> 
             searchIndexSink = previous
         }
     }
-    jobs.add(task)
+    trackJob(task)
 }
 
 internal fun CoPlayActivity.searchSettings(index: List<SettingsSearchResult>, query: String): List<SettingsSearchResult> {

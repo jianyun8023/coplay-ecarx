@@ -584,7 +584,7 @@ impl State {
         events: &mut Events,
     ) -> bool {
         if self.destroyed {
-            packet::release(frame.handle);
+            unsafe { packet::release(frame.handle) };
             return false;
         }
         counters.live_received.fetch_add(1, Ordering::Relaxed);
@@ -596,9 +596,9 @@ impl State {
         };
         self.input_stats.received(frame.size, now, touch);
         if !self.accepting {
-            packet::release(frame.handle);
+            unsafe { packet::release(frame.handle) };
         } else if !frame.properties.annex_b {
-            packet::release(frame.handle);
+            unsafe { packet::release(frame.handle) };
             self.recover(has_codec, "invalid video access unit", false, now, events);
         } else if self.pending_configs == 0
             && self.reference.needs_keyframe()
@@ -609,7 +609,7 @@ impl State {
                 frame.properties.avc_random_access
             })
         {
-            packet::release(frame.handle);
+            unsafe { packet::release(frame.handle) };
             self.request_keyframe(now, events);
         } else {
             if frame_overflow(
@@ -624,7 +624,7 @@ impl State {
                 self.recover(has_codec, "video queue overflow", true, now, events);
             }
             if frame.size > MAX_BYTES {
-                packet::release(frame.handle);
+                unsafe { packet::release(frame.handle) };
             } else {
                 self.frame_bytes += frame.size;
                 self.frames.push_back(frame);
@@ -687,10 +687,10 @@ impl<T> Route<T> {
             return false;
         };
         for target in targets {
-            packet::retain(frame);
+            unsafe { packet::retain(frame) };
             submit(target, frame);
         }
-        packet::release(frame);
+        unsafe { packet::release(frame) };
         true
     }
 }

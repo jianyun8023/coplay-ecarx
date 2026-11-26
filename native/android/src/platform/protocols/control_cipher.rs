@@ -147,7 +147,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeControlCiphe
             return None;
         }
         let init = unsafe {
-            (calls.GetMethodID.unwrap())(env, class, c"<init>".as_ptr(), c"([B[B)V".as_ptr())
+            jni_member!(
+                method,
+                "run/jianyun/coplay/airplay/ControlCipher$Decrypted",
+                c"<init>",
+                c"([B[B)V",
+                calls.GetMethodID.unwrap(),
+                env,
+                class
+            )
         };
         if init.is_null() {
             return None;

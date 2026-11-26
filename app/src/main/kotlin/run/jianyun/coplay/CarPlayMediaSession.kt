@@ -301,7 +301,7 @@ internal object CarPlayMediaSession {
             return
         }
         clusterArtworkUris.remove(id)
-        val uri = result?.let { publishClusterArtwork(it.png) }
+        val uri = publishClusterArtwork(result.png)
         if (uri != null) {
             clusterArtworkUris[id] = uri
             while (clusterArtworkUris.size > MAX_CACHED_ARTWORK) clusterArtworkUris.remove(clusterArtworkUris.keys.first())
@@ -309,7 +309,7 @@ internal object CarPlayMediaSession {
         artworkCache.remove(id)
         artworkCache[id] = decoded
         ambientColorCache.remove(id)
-        ambientColorCache[id] = result?.color
+        ambientColorCache[id] = result.color
         while (ambientColorCache.size > MAX_CACHED_ARTWORK) ambientColorCache.remove(ambientColorCache.keys.first())
         while (artworkCache.size > MAX_CACHED_ARTWORK) artworkCache.remove(artworkCache.keys.first())
         if (nowPlaying.artworkTransferId == id) {

@@ -14,6 +14,7 @@ import android.hardware.usb.UsbManager
 import android.os.Build
 import android.util.Log
 import java.io.Closeable
+import java.util.Locale
 import java.util.concurrent.Executor
 
 class Ch341UsbHost(
@@ -151,7 +152,7 @@ class Ch341UsbHost(
 
     companion object {
         fun describe(device: UsbDevice): String =
-            "%04x:%04x %s".format(device.vendorId, device.productId, device.deviceName)
+            "%04x:%04x %s".format(Locale.ROOT, device.vendorId, device.productId, device.deviceName)
     }
 }
 
@@ -275,7 +276,7 @@ class Ch341UsbSession internal constructor(
         Log.w(TAG, "bulk $operation failed; halt clear on endpoint ${endpoint.address} returned $result")
     }
 
-    private fun ByteArray.toHexPreview(): String = joinToString(" ") { "%02x".format(it) }
+    private fun ByteArray.toHexPreview(): String = joinToString(" ") { "%02x".format(Locale.ROOT, it) }
 
     private companion object {
         const val NANOS_PER_MILLI = 1_000_000L

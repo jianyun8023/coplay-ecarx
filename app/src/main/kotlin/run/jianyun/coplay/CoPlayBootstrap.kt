@@ -7,6 +7,7 @@ import run.jianyun.coplay.airplay.AirPlayIdentity
 import run.jianyun.coplay.mfi.LocalMfiAuthenticationClient
 import run.jianyun.coplay.orchestration.MfiTarget
 import java.security.MessageDigest
+import java.util.Locale
 
 internal object CoPlayBootstrap {
     @Volatile private var ready = false
@@ -35,7 +36,7 @@ internal object CoPlayBootstrap {
     fun deviceId(identity: AirPlayIdentity): String {
         val bytes = MessageDigest.getInstance("SHA-256").digest(identity.publicKey).take(6).toByteArray()
         bytes[0] = ((bytes[0].toInt() and 0xfc) or 0x02).toByte()
-        return bytes.joinToString(":") { "%02X".format(it.toInt() and 0xff) }
+        return bytes.joinToString(":") { "%02X".format(Locale.ROOT, it.toInt() and 0xff) }
     }
 }
 

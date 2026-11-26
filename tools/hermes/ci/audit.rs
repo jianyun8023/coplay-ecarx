@@ -18,8 +18,10 @@ const TASKS: &[&str] = &[
     "check:android-deps",
     "quality:lint-report",
     "quality:detekt-typed",
+    "check:detekt-typed",
     "quality:baseline-audit",
     "check:jni",
+    "check:jni-r8",
     "test:pair-vectors",
 ];
 

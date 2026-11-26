@@ -1,3 +1,6 @@
+mod callbacks;
+pub(crate) use callbacks::check_r8;
+
 use crate::{
     report::{Finding, Location, Report},
     Result,
@@ -6,7 +9,7 @@ use regex::Regex;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     process::Command,
 };
 use syn::{visit::Visit, FnArg, ReturnType, Type};
@@ -178,6 +181,17 @@ pub(crate) fn check(jar: &Path, report_path: &Path) -> Result<()> {
     check_with_fixture(jar, report_path, None)
 }
 
+fn rust_sources() -> Result<Vec<PathBuf>> {
+    let mut paths = Vec::new();
+    crate::architecture::files(Path::new("native/android/src"), "rs", &mut paths)?;
+    paths.retain(|path| {
+        path.file_name()
+            .is_none_or(|name| name != "ncm_host_test.rs")
+    });
+    paths.sort();
+    Ok(paths)
+}
+
 fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) -> Result<()> {
     let mut report = Report::new("jni-contract", Path::new("."));
     report.status = "incomplete".into();
@@ -192,7 +206,9 @@ fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) ->
     );
     report.configuration.insert(
         "matcher".into(),
-        crate::report::hash(include_bytes!("jni.rs")),
+        crate::report::hash(
+            concat!(include_str!("jni.rs"), include_str!("jni/callbacks.rs")).as_bytes(),
+        ),
     );
     let bytes = fs::read(jar)?;
     report.input(jar, Some(&bytes), "available");
@@ -215,7 +231,8 @@ fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) ->
     if !output.status.success() {
         return Err(format!("javap failed: {}", String::from_utf8_lossy(&output.stderr)).into());
     }
-    let methods = java_methods(&String::from_utf8(output.stdout)?)?;
+    let javap = String::from_utf8(output.stdout)?;
+    let methods = java_methods(&javap)?;
     let c_export = Regex::new(r"\bJNICALL\s+(Java_\w+)\s*\(")?;
     let mut c_exports = BTreeSet::new();
     for source_path in [
@@ -250,28 +267,18 @@ fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) ->
     } else {
         BTreeMap::new()
     };
-    let mut pending = vec![Path::new("native/android/src").to_owned()];
+    let mut contracts = callbacks::Contracts::default();
     let mut total = 0;
     let mut mismatches = 0;
     let mut fixture_count = 0;
     let mut production_matched = BTreeSet::new();
     let mut fixture_matched = BTreeSet::new();
-    while let Some(path) = pending.pop() {
-        if path.is_dir() {
-            for entry in fs::read_dir(path)? {
-                pending.push(entry?.path());
-            }
-            continue;
-        }
-        if path.extension().is_none_or(|ext| ext != "rs")
-            || path.file_name().is_some_and(|n| n == "ncm_host_test.rs")
-        {
-            continue;
-        }
+    for path in rust_sources()? {
         let source = fs::read_to_string(&path)?;
+        let syntax = syn::parse_file(&source)?;
         let mut exports = Exports::default();
-        exports.visit_file(&syn::parse_file(&source)?);
-        if !exports.signatures.is_empty() {
+        exports.visit_file(&syntax);
+        if contracts.scan(&path, &syntax)? || !exports.signatures.is_empty() {
             report.input(&path, Some(source.as_bytes()), "available");
         }
         for (name, signature) in exports.signatures {
@@ -371,14 +378,27 @@ fn check_with_fixture(jar: &Path, report_path: &Path, fixture: Option<&Path>) ->
             ));
         }
     }
+    let unbound = report.findings.len() - mismatches;
+    let callback_mismatches = contracts.check_compiled(&javap, &mut report)?;
     report.status = "complete".into();
-    report.gate_status = if mismatches > 0 { "failed" } else { "passed" }.into();
+    report.gate_status = if mismatches > 0 || callback_mismatches > 0 {
+        "failed"
+    } else {
+        "passed"
+    }
+    .into();
     report.write(report_path)?;
     for finding in &report.findings {
-        eprintln!("{}: {}", finding.rule, finding.message);
+        eprintln!(
+            "{}:{} [{}] {}",
+            finding.locations[0].file,
+            finding.locations[0].line.unwrap_or(0),
+            finding.rule,
+            finding.message
+        );
     }
-    println!("JNI contract: {total} Rust exports ({fixture_count} verified test-fixture exports), {mismatches} signature mismatches, {} unbound exports; jobject checks reference ABI only, not concrete object semantics", report.findings.len() - mismatches);
-    if mismatches > 0 {
+    println!("JNI contract: {total} Rust exports ({fixture_count} verified test-fixture exports), {mismatches} signature mismatches, {unbound} unbound exports, {callback_mismatches} callback mismatches");
+    if mismatches > 0 || callback_mismatches > 0 {
         return Err("JNI signature contract failed".into());
     }
     Ok(())

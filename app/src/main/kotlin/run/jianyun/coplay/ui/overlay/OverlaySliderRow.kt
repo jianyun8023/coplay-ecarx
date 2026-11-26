@@ -21,7 +21,7 @@ internal class OverlaySliderRow(
 
     init {
         orientation = VERTICAL
-        owner.searchIndexSink?.add(title)
+        owner.searchIndexSink?.invoke(title)
 
         val valueLabel = owner.label(describe(current), 16, owner.ACCENT, bold = true)
         val heading = owner.row().apply {

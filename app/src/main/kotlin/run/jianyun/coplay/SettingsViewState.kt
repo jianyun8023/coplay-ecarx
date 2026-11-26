@@ -40,5 +40,5 @@ internal class SettingsViewState {
     var settingsSearchIndex: List<SettingsSearchResult>? = null
     var settingsSearchJob: Job? = null
     val settingsQueryJobs = mutableListOf<Job>()
-    var searchIndexJobs: MutableList<Job>? = null
+    var trackSearchIndexJob: ((Job) -> Unit)? = null
 }

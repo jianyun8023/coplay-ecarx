@@ -17,6 +17,7 @@ import run.jianyun.coplay.airplay.NativeVideoRoute
 import run.jianyun.coplay.airplay.NativeAudioRoute
 import run.jianyun.coplay.airplay.VideoCodec
 import run.jianyun.coplay.airplay.VideoStreamEvent
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
@@ -392,9 +393,9 @@ class AndroidMediaSink(
             if (videoClosed) return
             if (!active) {
                 nativeVideoRoutes.remove(type)?.disconnect()
-                videoRecoveryHandlers.remove(type)
-                videoDiagnosticHandlers.remove(type)
-                videoEventHandlers.remove(type)
+                videoRecoveryHandlers -= type
+                videoDiagnosticHandlers -= type
+                videoEventHandlers -= type
                 videoDecoders[type]?.let { retire(type, it) }
                 synchronized(mirrorLock) {
                     mirrorDecoders.keys.filter { it.first == type }.forEach { mirrorDecoders.remove(it)?.close() }
@@ -484,7 +485,7 @@ class AndroidMediaSink(
         try {
             if (config.audioType == "telephony") enterCommunicationMode(id)
             val fingerprint = microphoneFingerprint(config)
-            val keyFingerprint = config.key.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            val keyFingerprint = config.key.joinToString("") { "%02x".format(Locale.ROOT, it.toInt() and 0xff) }
             val handoff = microphoneConfigHandoffs.getOrPut(id) { NativeMicrophone.uplinkConfigCreate() }
             val existing = microphoneUplinks[id]
             var seedNonce = 0L
@@ -522,7 +523,7 @@ class AndroidMediaSink(
         append('|').append(config.payloadType).append('|').append(config.frameMillis)
         append('|').append(config.host.hostAddress ?: "").append('|').append(config.port)
         append('|').append(config.codec).append('|').append(config.bitrate ?: -1)
-        append('|').append(config.key.joinToString("") { "%02x".format(it.toInt() and 0xff) })
+        append('|').append(config.key.joinToString("") { "%02x".format(Locale.ROOT, it.toInt() and 0xff) })
     }
 
     override fun onMicrophoneStopped(id: AudioStreamId) {

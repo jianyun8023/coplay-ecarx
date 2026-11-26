@@ -2,12 +2,13 @@ package run.jianyun.coplay.network
 
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.Locale
 
 internal object P2pOwnership {
     fun prefix(packageName: String, scopedId: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
             .digest("$packageName:$scopedId".toByteArray(Charsets.UTF_8))
-        return "DIRECT-dp" + digest.take(6).joinToString("") { "%02x".format(it.toInt() and 255) } + "-"
+        return "DIRECT-dp" + digest.take(6).joinToString("") { "%02x".format(Locale.ROOT, it.toInt() and 255) } + "-"
     }
 
     fun canReclaim(isOwner: Boolean, ssid: String?, recorded: String?, prefix: String): Boolean =

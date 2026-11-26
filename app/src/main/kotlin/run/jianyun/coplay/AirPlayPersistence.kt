@@ -3,6 +3,7 @@ package run.jianyun.coplay
 import run.jianyun.coplay.storage.PreferenceFiles
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import run.jianyun.coplay.airplay.AirPlayDisplaySettings
 import run.jianyun.coplay.airplay.CarPlayDisplayScale
@@ -20,6 +21,7 @@ import run.jianyun.coplay.network.WirelessHotspotMode
 import run.jianyun.coplay.network.WifiP2pChannels
 import run.jianyun.coplay.transport.LockdownPairRecord
 import java.io.File
+import java.util.Locale
 
 object AirPlayPersistence {
     val AUDIO_CHANNELS = 0..20
@@ -550,7 +552,7 @@ object AirPlayPersistence {
         preferences(context).edit().putBoolean(KEY_FACTORY_WIDGET_STYLE, enabled).apply()
     }
 
-    fun preferences(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    fun preferences(context: Context): SharedPreferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun loadCarPlayNightMode(context: Context): CarPlayNightMode =
         effectiveCarPlayNightMode(loadSavedCarPlayNightModeKey(context), isEcarxHeadUnit(context))
@@ -1330,7 +1332,7 @@ object AirPlayPersistence {
         preferences(context).edit().putString(KEY_HOME_VEHICLE_METRICS, encoded).apply()
     }
 
-    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(Locale.ROOT, it.toInt() and 0xff) }
 
     private fun String.decodeHex(): ByteArray {
         require(length % 2 == 0) { "hex string must have even length" }

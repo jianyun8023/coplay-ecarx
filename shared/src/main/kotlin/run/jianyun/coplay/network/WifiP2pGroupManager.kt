@@ -30,6 +30,7 @@ import java.net.NetworkInterface
 import java.net.SocketException
 import java.security.SecureRandom
 import java.util.Collections
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -745,7 +746,7 @@ class WifiP2pGroupManager(
         networkInterface(interfaceName)
             ?.hardwareAddress
             ?.takeIf { it.isNotEmpty() }
-            ?.joinToString(":") { byte -> "%02x".format(byte.toInt() and 0xff) }
+            ?.joinToString(":") { byte -> "%02x".format(Locale.ROOT, byte.toInt() and 0xff) }
 
     private fun networkInterface(interfaceName: String): NetworkInterface? = try {
         NetworkInterface.getByName(interfaceName)

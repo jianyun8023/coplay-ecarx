@@ -45,7 +45,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_iap2_wire_NativeIap2Csm_of
         if class.is_null() {
             return None;
         }
-        let init = (f.GetMethodID.unwrap())(env, class, c"<init>".as_ptr(), c"(I[B)V".as_ptr());
+        let init = jni_member!(
+            method,
+            "run/jianyun/coplay/iap2/wire/Iap2Frame",
+            c"<init>",
+            c"(I[B)V",
+            f.GetMethodID.unwrap(),
+            env,
+            class
+        );
         if init.is_null() {
             return None;
         }
