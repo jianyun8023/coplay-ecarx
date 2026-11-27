@@ -287,7 +287,7 @@ class CoPlayUiScreenshotsTest {
                 assertTrue(texts.any { it.text == "01:48" })
                 assertTrue(texts.any { it.text == "04:29" })
                 assertTrue(texts.any { it.text == "62" })
-                assertTrue(texts.any { it.text == "D" })
+                assertNull(root.findViewById<View>(R.id.tileGearBadge))
 
                 if (appearance == AppAppearance.DARK) {
                     val standbyGlance = CarPlayGlance.Snapshot(
@@ -502,7 +502,7 @@ class CoPlayUiScreenshotsTest {
             capture(dialogRoot, File(outputDir, "vehicle-card-order.png"))
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
-            val ordered = listOf(HomeVehicleMetric.FUEL_LEVEL, tire, HomeVehicleMetric.RANGE, HomeVehicleMetric.SPEED_GEAR)
+            val ordered = listOf(HomeVehicleMetric.FUEL_LEVEL, tire, HomeVehicleMetric.RANGE, HomeVehicleMetric.SPEED)
             assertEquals(ordered, HomeVehicleMetric.loadSelected(AppServices.settings, app))
             val secondSlot = activity.findViewById<View>(R.id.vehicleTile1)
             assertEquals(activity.getString(tire.labelRes), secondSlot.findViewById<TextView>(R.id.tileLabel).text)
@@ -858,6 +858,8 @@ class CoPlayUiScreenshotsTest {
                     )
                     val readings = views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileValue }.toList()
                     assertEquals(4, readings.size)
+                    val speedTile = vehicleCard.findViewById<View>(R.id.vehicleTile2)
+                    assertEquals(activity.getString(R.string.home_vehicle_metric_speed) + " 62 km/h", speedTile.contentDescription)
                     readings.forEach(::assertVisibleAtFullSize)
                     val metricValuePx = activity.resources.spToPx(CoPlayTokens.Type.keyValue)
                     for (value in listOf("39.4", "400", "62")) {

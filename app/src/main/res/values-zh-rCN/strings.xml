@@ -645,8 +645,8 @@
     <string name="home_vehicle_metric_fuel_desc">读取原车油箱传感器剩余升数（L）</string>
     <string name="home_vehicle_metric_range">表显续航</string>
     <string name="home_vehicle_metric_range_desc">读取原车预计可行驶里程（km）</string>
-    <string name="home_vehicle_metric_speed_gear">车速与挡位</string>
-    <string name="home_vehicle_metric_speed_gear_desc">读取原车轮速与当前挡位信号</string>
+    <string name="home_vehicle_metric_speed">车速</string>
+    <string name="home_vehicle_metric_speed_desc">读取原车车速信号</string>
     <string name="home_vehicle_metric_doors">车门状态</string>
     <string name="home_vehicle_metric_doors_desc">查看四扇车门及尾门的开闭状态</string>
     <string name="home_vehicle_metric_odometer">总里程</string>
@@ -658,8 +658,6 @@
     <string name="home_vehicle_metric_location">车机定位</string>
     <string name="home_vehicle_metric_location_desc">车机 GPS 与轮速上报就绪状态</string>
     <string name="home_vehicle_power_state">电源 · %1$s</string>
-    <string name="home_vehicle_wait_speed">等待车速</string>
-    <string name="home_vehicle_wait_gear">等待挡位</string>
     <plurals name="home_vehicle_doors_reported">
         <item quantity="other">已上报 %1$d/%2$d 扇门</item>
     </plurals>

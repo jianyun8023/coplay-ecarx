@@ -31,18 +31,19 @@ class HomeVehicleTelemetryTest {
             listOf(
                 HomeVehicleMetric.FUEL_LEVEL,
                 HomeVehicleMetric.RANGE,
-                HomeVehicleMetric.SPEED_GEAR,
+                HomeVehicleMetric.SPEED,
                 HomeVehicleMetric.DOORS,
             ),
             HomeVehicleMetric.loadSelected(AppServices.settings, context),
         )
 
         val custom = listOf(
-            HomeVehicleMetric.FUEL_LEVEL,
+            HomeVehicleMetric.SPEED,
             HomeVehicleMetric.ODOMETER,
             HomeVehicleMetric.TIRE_PRESSURE,
             HomeVehicleMetric.DAY_NIGHT,
         )
+        assertEquals(custom, HomeVehicleMetric.decode("speed_gear,odometer,tire_pressure,day_night"))
         HomeVehicleMetric.saveSelected(AppServices.settings, context, custom)
         assertEquals(custom, HomeVehicleMetric.loadSelected(AppServices.settings, context))
 
@@ -62,7 +63,7 @@ class HomeVehicleTelemetryTest {
                 HomeVehicleMetric.TIRE_PRESSURE,
                 HomeVehicleMetric.FUEL_LEVEL,
                 HomeVehicleMetric.RANGE,
-                HomeVehicleMetric.SPEED_GEAR,
+                HomeVehicleMetric.SPEED,
             ),
             HomeVehicleMetric.decode("tire_pressure,tire_pressure,unknown_key"),
         )
@@ -87,7 +88,7 @@ class HomeVehicleTelemetryTest {
         assertNull(HomeVehicleTelemetry.decodeGear(0))
     }
 
-    @Test fun recordsBothGearPropertiesAndOnlyUsesSelectorChangesForTheCard() {
+    @Test fun recordsBothGearPropertiesAndOnlyPublishesSelectorChanges() {
         val properties = GearProperties()
         val snapshots = mutableListOf<HomeVehicleTelemetry.Snapshot>()
         val telemetry = startGearTelemetry(properties, snapshots)
@@ -117,7 +118,7 @@ class HomeVehicleTelemetryTest {
         assertTrue(properties.listeners.isEmpty())
     }
 
-    @Test fun selectorRegistrationRejectionLeavesTheCardEmptyAndKeepsTheComparison() {
+    @Test fun selectorRegistrationRejectionSkipsPublishingAndKeepsTheComparison() {
         val properties = GearProperties(rejectedProperty = GEAR_SELECTION)
         val snapshots = mutableListOf<HomeVehicleTelemetry.Snapshot>()
         val telemetry = startGearTelemetry(properties, snapshots)
@@ -202,7 +203,9 @@ class HomeVehicleTelemetryTest {
         assertEquals("-- L", HomeVehicleTelemetry.formatTile(AppServices.settings, context, HomeVehicleMetric.FUEL_LEVEL, empty, true).value)
         assertEquals("-- km", HomeVehicleTelemetry.formatTile(AppServices.settings, context, HomeVehicleMetric.RANGE, empty, true).value)
         assertEquals("-- km", HomeVehicleTelemetry.formatTile(AppServices.settings, context, HomeVehicleMetric.ODOMETER, empty, true).value)
-        assertEquals("-- km/h", HomeVehicleTelemetry.formatTile(AppServices.settings, context, HomeVehicleMetric.SPEED_GEAR, empty, true).value)
+        val emptySpeed = HomeVehicleTelemetry.formatTile(AppServices.settings, context, HomeVehicleMetric.SPEED, empty, true)
+        assertEquals("-- km/h", emptySpeed.value)
+        assertEquals(context.getString(R.string.home_vehicle_signal_unavailable), emptySpeed.detail)
         val emptyTires = HomeVehicleTelemetry.formatTile(AppServices.settings, context, HomeVehicleMetric.TIRE_PRESSURE, empty, true)
         assertEquals(context.getString(R.string.home_vehicle_tires_unavailable), emptyTires.detail)
 
@@ -241,8 +244,10 @@ class HomeVehicleTelemetryTest {
         val range = HomeVehicleTelemetry.formatTile(AppServices.settings, context, HomeVehicleMetric.RANGE, live, true)
         assertEquals("400 km", range.value)
 
-        val speedGear = HomeVehicleTelemetry.formatTile(AppServices.settings, context, HomeVehicleMetric.SPEED_GEAR, live, true)
-        assertEquals("42 km/h · D", speedGear.value)
+        val speed = HomeVehicleTelemetry.formatTile(AppServices.settings, context, HomeVehicleMetric.SPEED, live, true)
+        assertEquals("42 km/h", speed.value)
+        assertEquals("", speed.detail)
+        assertEquals(speed, HomeVehicleTelemetry.formatTile(AppServices.settings, context, HomeVehicleMetric.SPEED, live.copy(gear = null), true))
 
         val doorsOpen = HomeVehicleTelemetry.formatTile(AppServices.settings, context, HomeVehicleMetric.DOORS, live, true)
         assertEquals(HomeVehicleTelemetry.Tone.WARNING, doorsOpen.tone)

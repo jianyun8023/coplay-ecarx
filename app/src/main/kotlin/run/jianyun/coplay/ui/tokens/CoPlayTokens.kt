@@ -140,7 +140,6 @@ internal object CoPlayTokens {
         const val vehicleNote = 26f
         const val tireValue = 34f
         const val tireValueMinimum = 16
-        const val gearBadge = 27f
         const val heroTransport = 27f
     }
 
@@ -219,7 +218,6 @@ internal object CoPlayTokens {
         const val tireCarWidth = 52
         const val tireDiagramHeight = 96
         const val vehicleShield = 88
-        const val vehicleGear = 46
         const val divider = 1
     }
 

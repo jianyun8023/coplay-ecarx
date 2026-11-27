@@ -670,8 +670,8 @@
     <string name="home_vehicle_metric_fuel_desc">Tank fuel level from vehicle sensor (L)</string>
     <string name="home_vehicle_metric_range">Range</string>
     <string name="home_vehicle_metric_range_desc">Estimated cruising range (km)</string>
-    <string name="home_vehicle_metric_speed_gear">Speed &amp; gear</string>
-    <string name="home_vehicle_metric_speed_gear_desc">Real wheel speed and selected gear</string>
+    <string name="home_vehicle_metric_speed">Speed</string>
+    <string name="home_vehicle_metric_speed_desc">Read the vehicle speed signal</string>
     <string name="home_vehicle_metric_doors">Doors</string>
     <string name="home_vehicle_metric_doors_desc">Open doors and tailgate</string>
     <string name="home_vehicle_metric_odometer">Odometer</string>
@@ -683,8 +683,6 @@
     <string name="home_vehicle_metric_location">Vehicle GPS</string>
     <string name="home_vehicle_metric_location_desc">Head-unit GNSS and wheel-speed reporting status</string>
     <string name="home_vehicle_power_state">Power · %1$s</string>
-    <string name="home_vehicle_wait_speed">Awaiting speed</string>
-    <string name="home_vehicle_wait_gear">Awaiting gear</string>
     <plurals name="home_vehicle_doors_reported">
         <item quantity="one">%1$d/%2$d door reporting</item>
         <item quantity="other">%1$d/%2$d doors reporting</item>

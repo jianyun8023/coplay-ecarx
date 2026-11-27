@@ -19,10 +19,10 @@ internal enum class HomeVehicleMetric(
         labelRes = R.string.home_vehicle_metric_range,
         descriptionRes = R.string.home_vehicle_metric_range_desc,
     ),
-    SPEED_GEAR(
+    SPEED(
         key = "speed_gear",
-        labelRes = R.string.home_vehicle_metric_speed_gear,
-        descriptionRes = R.string.home_vehicle_metric_speed_gear_desc,
+        labelRes = R.string.home_vehicle_metric_speed,
+        descriptionRes = R.string.home_vehicle_metric_speed_desc,
     ),
     DOORS(
         key = "doors",
@@ -57,7 +57,7 @@ internal enum class HomeVehicleMetric(
         val DEFAULTS: List<HomeVehicleMetric> = listOf(
             FUEL_LEVEL,
             RANGE,
-            SPEED_GEAR,
+            SPEED,
             DOORS,
         )
 

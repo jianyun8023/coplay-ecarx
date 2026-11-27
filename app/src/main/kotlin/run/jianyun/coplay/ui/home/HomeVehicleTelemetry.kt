@@ -603,24 +603,13 @@ internal class HomeVehicleTelemetry(
                 else TileDisplay(metric, context.getString(R.string.home_vehicle_km_value, km.roundToInt()), "")
             }
 
-            HomeVehicleMetric.SPEED_GEAR -> {
+            HomeVehicleMetric.SPEED -> {
                 val speed = snapshot.speedKmh
-                val gear = snapshot.gear
-                val speedText = if (speed == null) "-- km/h"
-                else context.getString(R.string.home_vehicle_kmh_value, speed.roundToInt())
-                val value = if (gear != null) "$speedText · ${gear.letter}" else speedText
-                val detail = when {
-                    speed != null && gear != null -> ""
-                    gear != null -> context.getString(R.string.home_vehicle_wait_speed)
-                    speed != null -> context.getString(R.string.home_vehicle_wait_gear)
-                    else -> context.getString(R.string.home_vehicle_signal_unavailable)
+                if (speed == null) {
+                    TileDisplay(metric, "-- km/h", context.getString(R.string.home_vehicle_signal_unavailable))
+                } else {
+                    TileDisplay(metric, context.getString(R.string.home_vehicle_kmh_value, speed.roundToInt()), "")
                 }
-                TileDisplay(
-                    metric = metric,
-                    value = value,
-                    detail = detail,
-                    tone = Tone.NEUTRAL,
-                )
             }
 
             HomeVehicleMetric.DOORS -> {

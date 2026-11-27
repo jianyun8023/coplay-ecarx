@@ -6,7 +6,6 @@ import run.jianyun.coplay.ui.tokens.CoPlayTokens.DarkMaterial
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.util.AttributeSet
@@ -24,7 +23,6 @@ import run.jianyun.coplay.R
 import run.jianyun.coplay.port.SettingsRepository
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
-import kotlin.math.roundToInt
 import run.jianyun.coplay.ui.theme.wrapHomeMaterialContext
 
 private const val ROW_GAP_DP = 12
@@ -240,7 +238,7 @@ internal class VehicleCard @JvmOverloads constructor(
             val insetH = if (showTires && compactMode) dp(CoPlayTokens.Space.gapTiny) else tile.contentInset
             tile.root.setPaddingRelative(insetH, tile.root.paddingTop, insetH, tile.root.paddingBottom)
             tile.tireUnit.visibility = if (showTires) View.VISIBLE else View.GONE
-            tile.readingRow.visibility = if (showTires) View.GONE else View.VISIBLE
+            tile.reading.visibility = if (showTires) View.GONE else View.VISIBLE
             if (showTires && tile.tireDiagram == null) {
                 tile.tireDiagram = TirePressureDiagram(context).also { chart ->
                     tile.readings.addView(chart, 0, LayoutParams(LayoutParams.MATCH_PARENT, dp(CoPlayTokens.Size.tireDiagramHeight)))
@@ -271,11 +269,7 @@ internal class VehicleCard @JvmOverloads constructor(
             }
             if (showTires) return@forEachIndexed
 
-            val (number, unit) = if (metric == HomeVehicleMetric.SPEED_GEAR) {
-                (snapshot.speedKmh?.roundToInt()?.toString() ?: "--") to "km/h"
-            } else {
-                splitMetricNumberAndUnit(display.value)
-            }
+            val (number, unit) = splitMetricNumberAndUnit(display.value)
             val hasDigits = number.any { it.isDigit() }
             tile.value.setTextSize(
                 TypedValue.COMPLEX_UNIT_SP,
@@ -290,14 +284,6 @@ internal class VehicleCard @JvmOverloads constructor(
             tile.value.text = number
             tile.unit.text = unit
             tile.unit.visibility = if (unit == null) View.GONE else View.VISIBLE
-
-            val gear = if (metric == HomeVehicleMetric.SPEED_GEAR) snapshot.gear?.letter?.toString() else null
-            if (gear != null) {
-                tile.gearBadge.text = gear
-                tile.gearBadge.visibility = View.VISIBLE
-            } else {
-                tile.gearBadge.visibility = View.GONE
-            }
         }
         if (singleRowMode) updateColumnWeights()
     }
@@ -347,14 +333,6 @@ internal class VehicleCard @JvmOverloads constructor(
         tile.unit.setTextColor(CoPlayTokens.Color.instrumentUnit(palette))
         tile.tireUnit.setTextColor(CoPlayTokens.Color.instrumentUnit(palette))
         tile.detail.setTextColor(CoPlayTokens.Color.instrumentUnit(palette))
-        tile.gearBadge.setTextColor(palette.accent)
-        tile.gearBadge.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(palette.accentSoft, ColorUtils.blendARGB(palette.panelTop, palette.accent, 0.23f)),
-        ).apply {
-            cornerRadius = dp(CoPlayTokens.Radius.inner).toFloat()
-            setStroke(dp(CoPlayTokens.Border.width), ColorUtils.setAlphaComponent(palette.accent, 0x50))
-        }
         val success = CoPlayTokens.Color.instrumentSuccess(palette)
         tile.confirmationIcon.imageTintList = ColorStateList.valueOf(if (HomeKit.isDark(palette)) ColorUtils.setAlphaComponent(success, 0x60) else success)
     }
@@ -397,7 +375,7 @@ internal class VehicleCard @JvmOverloads constructor(
                 1f
             } else {
                 when (metric) {
-                    HomeVehicleMetric.SPEED_GEAR -> if (resources.configuration.fontScale >= 1.25f) 1.12f else 1f
+                    HomeVehicleMetric.SPEED -> if (resources.configuration.fontScale >= 1.25f) 1.12f else 1f
                     HomeVehicleMetric.LOCATION_SOURCE -> if (resources.configuration.fontScale >= 1.25f) 1.3f else 1f
                     HomeVehicleMetric.ODOMETER -> 1.35f
                     HomeVehicleMetric.TIRE_PRESSURE -> 1.7f
@@ -430,7 +408,7 @@ internal class VehicleCard @JvmOverloads constructor(
     private fun metricIconRes(metric: HomeVehicleMetric, nightNow: Boolean): Int = when (metric) {
         HomeVehicleMetric.FUEL_LEVEL -> R.drawable.ic_cp_fuel
         HomeVehicleMetric.RANGE -> R.drawable.ic_cp_range
-        HomeVehicleMetric.SPEED_GEAR -> R.drawable.ic_cp_speed
+        HomeVehicleMetric.SPEED -> R.drawable.ic_cp_speed
         HomeVehicleMetric.DOORS -> R.drawable.ic_cp_doors
         HomeVehicleMetric.ODOMETER -> R.drawable.ic_home_odometer
         HomeVehicleMetric.TIRE_PRESSURE -> R.drawable.ic_home_tire
@@ -460,9 +438,7 @@ internal class VehicleCard @JvmOverloads constructor(
         }
         val tireUnit: TextView
         val readings: LinearLayout
-        val readingRow: LinearLayout
         var tireDiagram: TirePressureDiagram? = null
-        val gearBadge: TextView
         val spacer: View
         val bottomSpacer: View
         val value: TextView
@@ -488,15 +464,6 @@ internal class VehicleCard @JvmOverloads constructor(
             label = HomeKit.label(context, "", labelSize, CoPlayTokens.Color.instrumentText(palette), maxLines = 2).apply {
                 id = R.id.tileLabel
                 typeface = HomeKit.semibold
-            }
-            gearBadge = HomeKit.value(context, "", CoPlayTokens.Type.gearBadge, palette.accent).apply {
-                id = R.id.tileGearBadge
-                gravity = Gravity.CENTER
-                val edge = dp(if (largeText) CoPlayTokens.Icon.sheet else CoPlayTokens.Size.vehicleGear)
-                minWidth = edge
-                minHeight = edge
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                visibility = View.GONE
             }
             tireUnit = HomeKit.label(context, "kPa", CoPlayTokens.Type.meta, CoPlayTokens.Color.instrumentUnit(palette)).apply {
                 id = R.id.tileTireUnit
@@ -546,17 +513,8 @@ internal class VehicleCard @JvmOverloads constructor(
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
             )
             root.addView(spacer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-            readingRow = HomeKit.row(context).apply {
-                isBaselineAligned = false
-                addView(reading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(
-                    gearBadge,
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                        .apply { marginStart = dp(6) },
-                )
-            }
             readings = HomeKit.column(context).apply {
-                addView(readingRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                addView(reading, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 addView(detail, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2) })
             }
             root.addView(HomeKit.row(context).apply {
