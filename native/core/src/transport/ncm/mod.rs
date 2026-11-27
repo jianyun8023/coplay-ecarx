@@ -1,6 +1,7 @@
 pub mod bulk_io;
 
 use std::collections::{HashMap, VecDeque};
+use std::ops::Range;
 
 pub const NTH16_SIG: u32 = 0x484d434e;
 pub const NDP16_SIG: u32 = 0x304d434e;
@@ -30,11 +31,36 @@ fn u16_be(b: &[u8], at: usize) -> usize {
 }
 
 pub fn ntb16_build(frame: &[u8], sequence: u16, packet_size: usize) -> Option<Vec<u8>> {
-    if frame.is_empty() || frame.len() > MAX_DATAGRAM_BYTES {
+    let mut block = Vec::new();
+    write_ntb16(&mut block, &[frame], sequence, packet_size)?;
+    Some(block)
+}
+
+pub fn ntb16_build_ipv6(
+    block: &mut Vec<u8>,
+    source: &[u8; 6],
+    destination: &[u8; 6],
+    ipv6: &[u8],
+    sequence: u16,
+    packet_size: usize,
+) -> Option<()> {
+    let header = ethernet_header(source, destination);
+    write_ntb16(block, &[&header, ipv6], sequence, packet_size)
+}
+
+fn write_ntb16(
+    block: &mut Vec<u8>,
+    frame_parts: &[&[u8]],
+    sequence: u16,
+    packet_size: usize,
+) -> Option<()> {
+    let frame_length = frame_parts.iter().map(|part| part.len()).sum::<usize>();
+    if frame_length == 0 || frame_length > MAX_DATAGRAM_BYTES {
         return None;
     }
-    let block_length = DATAGRAM_INDEX + frame.len();
-    let mut block = Vec::with_capacity(block_length + 1);
+    let block_length = DATAGRAM_INDEX + frame_length;
+    block.clear();
+    block.reserve(block_length + 1);
     block.extend_from_slice(&NTH16_SIG.to_le_bytes());
     block.extend_from_slice(&(NTH_LENGTH as u16).to_le_bytes());
     block.extend_from_slice(&sequence.to_le_bytes());
@@ -44,13 +70,15 @@ pub fn ntb16_build(frame: &[u8], sequence: u16, packet_size: usize) -> Option<Ve
     block.extend_from_slice(&(NDP_LENGTH as u16).to_le_bytes());
     block.extend_from_slice(&0u16.to_le_bytes());
     block.extend_from_slice(&(DATAGRAM_INDEX as u16).to_le_bytes());
-    block.extend_from_slice(&(frame.len() as u16).to_le_bytes());
+    block.extend_from_slice(&(frame_length as u16).to_le_bytes());
     block.extend_from_slice(&[0, 0, 0, 0]);
-    block.extend_from_slice(frame);
-    if block.len() % packet_size == 0 {
+    for part in frame_parts {
+        block.extend_from_slice(part);
+    }
+    if block.len().is_multiple_of(packet_size) {
         block.push(0);
     }
-    Some(block)
+    Some(())
 }
 
 pub fn ntb16_parse(block: &[u8]) -> Vec<&[u8]> {
@@ -58,13 +86,29 @@ pub fn ntb16_parse(block: &[u8]) -> Vec<&[u8]> {
 }
 
 pub fn ntb16_parse_origin(block: &[u8], nonzero_origin: bool) -> Vec<&[u8]> {
+    let mut frames = Vec::new();
+    if parse_ntb16_ranges(block, nonzero_origin, &mut Vec::new(), |range| {
+        frames.push(&block[range]);
+    })
+    .is_none()
+    {
+        frames.clear();
+    }
+    frames
+}
+
+fn parse_ntb16_ranges(
+    block: &[u8],
+    nonzero_origin: bool,
+    visited: &mut Vec<usize>,
+    mut collect: impl FnMut(Range<usize>),
+) -> Option<()> {
     let end = block.len();
     if end < NTH_LENGTH || u32_le(block, 0) != NTH16_SIG {
-        return Vec::new();
+        return None;
     }
-    let mut frames = Vec::with_capacity(1);
     let mut ndp = u16_le(block, 10);
-    let mut visited = Vec::new();
+    visited.clear();
     let (mut entries, mut total) = (0usize, 0usize);
     let mut first = true;
     while ndp != 0 || (first && nonzero_origin) {
@@ -73,7 +117,7 @@ pub fn ntb16_parse_origin(block: &[u8], nonzero_origin: bool) -> Vec<&[u8]> {
             break;
         }
         if visited.contains(&ndp) {
-            return Vec::new();
+            return None;
         }
         visited.push(ndp);
         if u32_le(block, ndp) & 0x00ff_ffff != NDP16_SIG & 0x00ff_ffff {
@@ -90,24 +134,27 @@ pub fn ntb16_parse_origin(block: &[u8], nonzero_origin: bool) -> Vec<&[u8]> {
             }
             entries += 1;
             if entries > MAX_ENTRIES_PER_BLOCK {
-                return Vec::new();
+                return None;
             }
             if index <= end && index + length <= end {
                 total += length;
                 if total > end {
-                    return Vec::new();
+                    return None;
                 }
-                frames.push(&block[index..index + length]);
+                collect(index..index + length);
             }
             entry += 4;
         }
         ndp = next;
     }
-    frames
+    Some(())
 }
 
 pub struct Reassembler {
     buffered: Vec<u8>,
+    consumed: usize,
+    frames: Vec<Range<usize>>,
+    visited_ndps: Vec<usize>,
     packet_size: usize,
     optional_pad: bool,
     resync_times: VecDeque<i64>,
@@ -121,14 +168,8 @@ const MAX_RESYNCS_PER_WINDOW: usize = 16;
 const RESYNC_WINDOW_NS: i64 = 10_000_000_000;
 const LOGGED_RESYNCS: i32 = 5;
 
-pub enum Drained {
-    Frames(Vec<Vec<u8>>),
-    Failed(String),
-}
-
 enum ReassemblyStep {
     Progress,
-    Block(Vec<Vec<u8>>),
     Report(String),
     Idle,
     Failed(String),
@@ -138,6 +179,9 @@ impl Reassembler {
     pub fn new(packet_size: usize) -> Reassembler {
         Reassembler {
             buffered: Vec::new(),
+            consumed: 0,
+            frames: Vec::new(),
+            visited_ndps: Vec::new(),
             packet_size: packet_size.max(1),
             optional_pad: false,
             resync_times: VecDeque::new(),
@@ -148,39 +192,53 @@ impl Reassembler {
         }
     }
 
-    pub fn push(&mut self, chunk: &[u8], now_ns: i64, reports: &mut Vec<String>) -> Drained {
+    pub fn push<'a>(
+        &'a mut self,
+        chunk: &[u8],
+        now_ns: i64,
+        reports: &mut Vec<String>,
+    ) -> Result<impl ExactSizeIterator<Item = &'a [u8]> + 'a, String> {
+        if self.consumed != 0 {
+            self.buffered.drain(..self.consumed);
+        }
+        self.consumed = 0;
+        self.frames.clear();
         self.buffered.extend_from_slice(chunk);
-        let mut frames = Vec::new();
         loop {
             match self.step(now_ns) {
-                ReassemblyStep::Block(block) => frames.extend(block),
                 ReassemblyStep::Report(line) => reports.push(line),
                 ReassemblyStep::Progress => {}
-                ReassemblyStep::Idle => return Drained::Frames(frames),
-                ReassemblyStep::Failed(error) => return Drained::Failed(error),
+                ReassemblyStep::Idle => break,
+                ReassemblyStep::Failed(error) => return Err(error),
             }
         }
+        let buffered = &self.buffered;
+        Ok(self
+            .frames
+            .iter()
+            .map(move |range| &buffered[range.clone()]))
     }
 
     fn step(&mut self, now_ns: i64) -> ReassemblyStep {
         if let Some(line) = self.pending_report.take() {
             return ReassemblyStep::Report(line);
         }
-        if self.optional_pad && !self.buffered.is_empty() {
+        if self.optional_pad && self.consumed < self.buffered.len() {
             self.optional_pad = false;
-            match self.buffered[0] {
+            match self.buffered[self.consumed] {
                 0 => {
-                    self.buffered.drain(..1);
+                    self.consumed += 1;
                 }
                 b if b == (NTH16_SIG & 0xff) as u8 => {}
                 _ => return self.resync_step("Invalid NTB16 short-packet pad", now_ns),
             }
         }
-        if self.buffered.len() < NTH_LENGTH {
+        let remaining = &self.buffered[self.consumed..];
+        if remaining.len() < NTH_LENGTH {
             return ReassemblyStep::Idle;
         }
-        let block_length = u16_le(&self.buffered, 8);
-        if u32_le(&self.buffered, 0) != NTH16_SIG {
+        let block_length = u16_le(remaining, 8);
+        if u32_le(remaining, 0) != NTH16_SIG {
             return self.resync_step(
                 "NCM read buffer does not begin with an NTB16 header",
                 now_ns,
@@ -192,14 +250,23 @@ impl Reassembler {
                 now_ns,
             );
         }
-        if self.buffered.len() < block_length {
+        if remaining.len() < block_length {
             return ReassemblyStep::Idle;
         }
-        let frames = ntb16_parse(&self.buffered[..block_length])
-            .into_iter()
-            .map(<[u8]>::to_vec)
-            .collect();
-        self.buffered.drain(..block_length);
+        let base = self.consumed;
+        let frames = &mut self.frames;
+        let frame_count = frames.len();
+        if parse_ntb16_ranges(
+            &remaining[..block_length],
+            false,
+            &mut self.visited_ndps,
+            |range| frames.push(base + range.start..base + range.end),
+        )
+        .is_none()
+        {
+            frames.truncate(frame_count);
+        }
+        self.consumed += block_length;
         self.optional_pad = block_length.is_multiple_of(self.packet_size);
         if let Some(reason) = self.resync_reason.take() {
             if self.resync_count <= LOGGED_RESYNCS || self.resync_count % 50 == 0 {
@@ -209,7 +276,7 @@ impl Reassembler {
                 ));
             }
         }
-        ReassemblyStep::Block(frames)
+        ReassemblyStep::Progress
     }
 
     fn resync_step(&mut self, reason: &str, now_ns: i64) -> ReassemblyStep {
@@ -220,12 +287,11 @@ impl Reassembler {
         }
     }
 
-    fn plausible_header_at(&self, at: usize) -> bool {
-        let b = &self.buffered;
-        if u32_le(b, at) != NTH16_SIG {
+    fn plausible_header(bytes: &[u8]) -> bool {
+        if u32_le(bytes, 0) != NTH16_SIG {
             return false;
         }
-        let (header, block, ndp) = (u16_le(b, at + 4), u16_le(b, at + 8), u16_le(b, at + 10));
+        let (header, block, ndp) = (u16_le(bytes, 4), u16_le(bytes, 8), u16_le(bytes, 10));
         header == NTH_LENGTH && block >= 28 && ndp >= NTH_LENGTH && ndp % 4 == 0 && ndp + 8 <= block
     }
 
@@ -246,10 +312,11 @@ impl Reassembler {
             self.resync_reason = Some(reason.to_string());
             self.resync_skipped = 0;
         }
-        let limit = self.buffered.len().saturating_sub(NTH_LENGTH);
-        let next = (1..=limit).find(|&at| self.plausible_header_at(at));
-        let skipped = next.unwrap_or_else(|| self.buffered.len().saturating_sub(NTH_LENGTH - 1));
-        self.buffered.drain(..skipped);
+        let remaining = &self.buffered[self.consumed..];
+        let limit = remaining.len().saturating_sub(NTH_LENGTH);
+        let next = (1..=limit).find(|&at| Self::plausible_header(&remaining[at..]));
+        let skipped = next.unwrap_or_else(|| remaining.len().saturating_sub(NTH_LENGTH - 1));
+        self.consumed += skipped;
         self.resync_skipped = self.resync_skipped.wrapping_add(skipped as i32);
         Ok(next.is_some())
     }
@@ -278,11 +345,17 @@ pub fn multicast_mac(ipv6: &[u8]) -> Option<[u8; 6]> {
 
 pub fn ethernet_frame(source: &[u8; 6], destination: &[u8; 6], ipv6: &[u8]) -> Vec<u8> {
     let mut frame = Vec::with_capacity(ETHERNET_HEADER + ipv6.len());
-    frame.extend_from_slice(destination);
-    frame.extend_from_slice(source);
-    frame.extend_from_slice(&ETHERTYPE_IPV6.to_be_bytes());
+    frame.extend_from_slice(&ethernet_header(source, destination));
     frame.extend_from_slice(ipv6);
     frame
+}
+
+fn ethernet_header(source: &[u8; 6], destination: &[u8; 6]) -> [u8; ETHERNET_HEADER] {
+    let mut header = [0; ETHERNET_HEADER];
+    header[..MAC_BYTES].copy_from_slice(destination);
+    header[MAC_BYTES..MAC_BYTES * 2].copy_from_slice(source);
+    header[MAC_BYTES * 2..].copy_from_slice(&ETHERTYPE_IPV6.to_be_bytes());
+    header
 }
 
 pub fn fix_neighbor_advertisement(ipv6: &[u8], host_mac: &[u8; 6]) -> Option<Vec<u8>> {
@@ -517,6 +590,21 @@ mod tests {
         assert_eq!(padded.len(), 513);
     }
 
+    #[test]
+    fn ipv6_block_reuses_storage_and_rewrites_sequence_and_padding() {
+        let source = [2; 6];
+        let destination = [3; 6];
+        let mut block = Vec::with_capacity(513);
+        let address = block.as_ptr();
+        for (sequence, size) in [(0xffff, 512 - DATAGRAM_INDEX - ETHERNET_HEADER), (0, 40)] {
+            let ipv6 = vec![0xaa; size];
+            let frame = ethernet_frame(&source, &destination, &ipv6);
+            ntb16_build_ipv6(&mut block, &source, &destination, &ipv6, sequence, 512).unwrap();
+            assert_eq!(block.as_ptr(), address);
+            assert_eq!(block, ntb16_build(&frame, sequence, 512).unwrap());
+        }
+    }
+
     const NTB_GOLDEN: &str = "4e434d480c00341230000c004e434d30100000001c00140000000000000102030405060708090a0b0c0d0e0f10111213";
 
     #[test]
@@ -561,18 +649,28 @@ mod tests {
         let mut reports = Vec::new();
         let mut frames = Vec::new();
         for chunk in stream.chunks(17) {
-            if let Drained::Frames(f) = r.push(chunk, 0, &mut reports) {
-                frames.extend(f);
-            }
+            frames.extend(r.push(chunk, 0, &mut reports).unwrap().map(<[u8]>::to_vec));
         }
         assert_eq!(frames, vec![vec![0xaa; 40], vec![0xbb; 60]]);
         let mut damaged = vec![9u8; 5];
         damaged.extend_from_slice(&a);
-        let Drained::Frames(f) = r.push(&damaged, 1, &mut reports) else {
-            panic!()
-        };
-        assert_eq!(f, vec![vec![0xaa; 40]]);
+        let frames: Vec<_> = r.push(&damaged, 1, &mut reports).unwrap().collect();
+        assert_eq!(frames, [&[0xaa; 40][..]]);
         assert_eq!(reports.len(), 1);
+    }
+
+    #[test]
+    fn a_cyclic_ndp_discards_only_its_own_datagrams_in_a_merged_read() {
+        let first = ntb16_build(&[0xaa; 40], 1, 512).unwrap();
+        let mut invalid = ntb16_build(&[0xbb; 40], 2, 512).unwrap();
+        invalid[NTH_LENGTH + 6..NTH_LENGTH + 8].copy_from_slice(&(NTH_LENGTH as u16).to_le_bytes());
+        let last = ntb16_build(&[0xcc; 40], 3, 512).unwrap();
+        let mut reports = Vec::new();
+        let mut r = Reassembler::new(512);
+        let chunk = [first, invalid, last].concat();
+        let frames = r.push(&chunk, 0, &mut reports).unwrap().collect::<Vec<_>>();
+        assert_eq!(frames, [&[0xaa; 40][..], &[0xcc; 40][..]]);
+        assert!(reports.is_empty());
     }
 
     #[test]
@@ -584,8 +682,8 @@ mod tests {
                 let mut r = Reassembler::new(packet_size);
                 let mut reports = Vec::new();
                 let block = ntb16_build(&frame, 1, packet_size).unwrap();
-                assert!(matches!(r.push(&block[..packet_size], 1, &mut reports),
-                    Drained::Frames(frames) if frames == [frame.clone()]));
+                let frames = r.push(&block[..packet_size], 1, &mut reports).unwrap();
+                assert!(frames.eq([frame.as_slice()]));
                 let mut tail = Vec::new();
                 if pad {
                     tail.push(0);
@@ -593,10 +691,7 @@ mod tests {
                 tail.extend_from_slice(&next);
                 let mut recovered = Vec::new();
                 for part in tail.chunks(3) {
-                    let Drained::Frames(frames) = r.push(part, 2, &mut reports) else {
-                        panic!("valid split block rejected")
-                    };
-                    recovered.extend(frames);
+                    recovered.extend(r.push(part, 2, &mut reports).unwrap().map(<[u8]>::to_vec));
                 }
                 assert_eq!(recovered, [vec![0xbb; 20]]);
                 assert!(reports.is_empty());
@@ -612,11 +707,13 @@ mod tests {
         let mut r = Reassembler::new(512);
         let mut reports = Vec::new();
         for _ in 0..MAX_RESYNCS_PER_WINDOW {
-            assert!(matches!(r.push(&damaged, 1, &mut reports),
-                Drained::Frames(frames) if frames == [vec![0xbb; 20]]));
+            assert!(r
+                .push(&damaged, 1, &mut reports)
+                .unwrap()
+                .eq([&[0xbb; 20][..]]));
         }
         assert!(matches!(r.push(&damaged, 1, &mut reports),
-            Drained::Failed(message) if message.ends_with("(repeated)")));
+            Err(message) if message.ends_with("(repeated)")));
     }
 
     #[test]

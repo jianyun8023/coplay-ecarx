@@ -31,6 +31,12 @@
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/airplay/MicrophonePacketizer.kt`、`shared/src/testCore/kotlin/run/jianyun/coplay/airplay/KotlinMicrophonePacketizer.kt`
 - 关联：`docs/PROTOCOL_VECTORS.zh-CN.md`
 
+### 独立 Opus 编码入口使用固定大小的栈缓冲
+
+- 决策：独立 JNI 编码入口先校验 20 ms PCM16LE 输入和输出容量，再使用固定大小的字节和采样数组完成转换与编码。
+- 原因：单声道 48 kHz 输入固定为 960 个采样，无需为 JNI 读入和字节序转换分配堆缓冲。应用使用此入口探测编码能力，实时上行由 `Uplink` 复用自己的 PCM 和 RTP 缓冲。
+- 适用：`native/android/src/platform/media/uplink.rs`、`native/core/src/media/audio/uplink.rs`
+
 ### 音频整形一律在 PCM 侧做，绝不改车机系统音量
 
 - 决策：导航提示的衰减按 native PCM 处理时的 dB 缩放实现，不用 `AudioTrack.setVolume`；提示混在音乐流上时，用 `Settings.Global` 里 CarAudioService 的音量组差值缩放；通话音频播放前过四阶 Butterworth 高通，削掉车机把通话当音乐播时加的低频。

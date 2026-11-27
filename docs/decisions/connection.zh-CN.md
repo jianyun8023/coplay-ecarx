@@ -142,6 +142,12 @@
 - 原因：只要当前配置里还有接口被绑定，Linux 就拒绝 SET_CONFIGURATION（"usbfs: interface 0 claimed by snd-usb-audio while '…' sets config #6"）；8227L 内核把 `snd-usb-audio` 绑在 iPhone 的音频配置上，于是每次切换都失败、claim 落到错误配置上并报 "could not claim the NCM interface 3"（#518）。Android 只通过强制 claim 摘驱动，而 `releaseInterface()` 会请求内核重新绑定（USBDEVFS_CONNECT），反而在切换前撤掉摘除结果，所以只能靠关闭连接来放弃 claim（usbfs 关闭时释放且不重新绑定）。重新 SET_CONFIGURATION 是因为它会重置关闭句柄后残留的端点与 alternate-setting 状态。厂商内核还可能让自己的 cdc_ncm 驱动在强制 detach 与 claim 之间重新绑定，因此那次 setup 调用需要重试。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/transport/UsbConfigurationSelection.kt`、`shared/src/main/kotlin/run/jianyun/coplay/transport/NcmUsbBridge.kt`
 
+### 有线 NCM 收发复用各工作线程的缓冲区
+
+- 决策：发送线程将 Ethernet 头与 IPv6 数据直接写入复用的 NTB16 缓冲。接收端在同一重组缓冲中保留本次读取的已验证数据报范围，供写入 TUN 时借用，下次读取时回收已消费空间。
+- 原因：发送端重试和接收端写 TUN 都在各自线程同步完成。复用可以省去出站中间帧和入站逐帧拷贝，同时保留 NTB16 padding、错误块丢弃、重同步报告顺序和重试语义。
+- 适用：`native/core/src/transport/ncm/mod.rs`、`native/android/src/platform/transport/ncm_engine.rs`
+
 ## 蓝牙
 
 ### 媒体让位只动车机侧的 A2DP_SINK，且先 journal 再改

@@ -3,8 +3,7 @@ use crate::platform::media::stats::clock;
 use crate::platform::stream::{self, Callbacks, Control};
 use carplay_core::transport::ncm::bulk_io::{read_bulk, write_ntb, BulkOutcome, WriteOutcome};
 use carplay_core::transport::ncm::{
-    ethernet_frame, fix_neighbor_advertisement, ipv6_payload, multicast_mac, ntb16_build, Drained,
-    Reassembler, Traffic,
+    fix_neighbor_advertisement, ipv6_payload, multicast_mac, ntb16_build_ipv6, Reassembler, Traffic,
 };
 use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
 use std::os::raw::{c_uint, c_ulong, c_void};
@@ -177,6 +176,7 @@ fn receive(
     let Some(fd) = control.socket() else { return };
     let mut reassembler = Reassembler::new(packet);
     let mut buffer = vec![0u8; READ_CHUNK_BYTES];
+    let mut reports = Vec::new();
     let mut first = true;
     let failure: Option<String> = loop {
         if control.closed() {
@@ -200,17 +200,16 @@ fn receive(
             Err(error) => break Some(format!("NCM bulk-in failed: {error}")),
         };
         let now = clock(libc::CLOCK_MONOTONIC);
-        let mut reports = Vec::new();
         let frames = match reassembler.push(&buffer[..count], now, &mut reports) {
-            Drained::Frames(frames) => frames,
-            Drained::Failed(reason) => break Some(reason),
+            Ok(frames) => frames,
+            Err(reason) => break Some(reason),
         };
-        for line in reports {
+        for line in reports.drain(..) {
             callbacks.report(env, &line);
         }
         for frame in frames {
-            shared.traffic.lock().unwrap().received(&frame, now);
-            let Some((source, ipv6)) = ipv6_payload(&frame) else {
+            shared.traffic.lock().unwrap().received(frame, now);
+            let Some((source, ipv6)) = ipv6_payload(frame) else {
                 continue;
             };
             *shared.peer_mac.lock().unwrap() = Some(source);
@@ -253,6 +252,7 @@ fn send(
 ) {
     let Some(fd) = control.socket() else { return };
     let mut buffer = vec![0u8; TUN_READ_BYTES];
+    let mut block = Vec::new();
     let mut sequence: u16 = 0;
     let (mut not_ready, mut waiting_logged, mut first) = (0u32, false, true);
     let failure: Option<String> = loop {
@@ -309,13 +309,18 @@ fn send(
             }
             continue;
         };
-        let Some(mut block) = ntb16_build(
-            &ethernet_frame(&host_mac, &destination, ipv6),
+        if ntb16_build_ipv6(
+            &mut block,
+            &host_mac,
+            &destination,
+            ipv6,
             sequence,
             NTB_PAD_BOUNDARY,
-        ) else {
+        )
+        .is_none()
+        {
             continue;
-        };
+        }
         let opened = shared.link_opened_ns.load(Ordering::Relaxed) != 0;
         match write_ntb(
             &mut block,
@@ -395,6 +400,7 @@ pub(crate) unsafe fn stop(handle: i64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use carplay_core::transport::ncm::ntb16_build;
 
     #[test]
     fn bulk_completions_preserve_byte_counts_and_error_classification() {

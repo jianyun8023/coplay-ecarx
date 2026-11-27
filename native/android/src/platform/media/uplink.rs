@@ -156,14 +156,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_opusEn
     if e.array_len(pcm) != OPUS_FRAME_SAMPLES * 2 || e.array_len(output) < OPUS_PACKET_BYTES {
         return -1;
     }
-    let mut bytes = vec![0u8; OPUS_FRAME_SAMPLES * 2];
+    let mut bytes = [0u8; OPUS_FRAME_SAMPLES * 2];
     if !e.read_array(pcm, 0, &mut bytes) {
         return -1;
     }
-    let samples: Vec<i16> = bytes
-        .chunks_exact(2)
-        .map(|s| i16::from_le_bytes([s[0], s[1]]))
-        .collect();
+    let mut samples = [0i16; OPUS_FRAME_SAMPLES];
+    for (sample, bytes) in samples.iter_mut().zip(bytes.chunks_exact(2)) {
+        *sample = i16::from_le_bytes([bytes[0], bytes[1]]);
+    }
     let mut out = [0u8; OPUS_PACKET_BYTES];
     let size = encoder.encode(&samples, &mut out);
     if size < 0 {
