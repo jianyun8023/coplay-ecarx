@@ -649,7 +649,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         CarPlayBackgroundSession.bindClusterOutput(this, next)
     }
     private fun adoptBackgroundSession(): Boolean {
-        val saved = CarPlayBackgroundSession.snapshot() ?: return false
+        val saved = CarPlayBackgroundSession.snapshotForAdoption() ?: return false
         val current = saved.controller
         if (current.isClosed()) { CarPlayBackgroundSession.clear(current); return false }
         if (preparingRequest != null) { restartGeneration++; preparingRequest = null }

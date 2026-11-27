@@ -203,6 +203,7 @@
 ## 宿主销毁与后台会话交接
 
 - 决策：Host 销毁时取消重连任务、关闭自身三个 executor；仍存活的会话改由不捕获 Activity 的后台回调管理，保留新 Host 接管和通知断开的能力。后台会话结束或失败后关闭资源；重建过程中无可接管快照的空 owner 槽随 Host 销毁释放。
-- 原因：只关闭线程池无法打断单例、监听器及日志闭包到旧 Activity 的引用链。重启或终止失败必须同时移除旧 Runnable 并重置调度标记，旧任务不得清空新一代任务的标记。
-- 适用：`CarPlayHostActivity.kt`、`CarPlayBackgroundSession.kt`。
+- 交接：会话结束通知在主线程选择当前回调并直接交付；同一 controller 已有另一活跃会话时忽略旧通知。新回调尚未收到的状态快照先于结束通知交付，缓存的连接状态不算断线后的新进展。无 Host 接管时沿用后台断开，正在停止的快照不再接管。
+- 原因：只关闭线程池无法打断单例、监听器及日志闭包到旧 Activity 的引用链。重启或终止失败必须同时移除旧 Runnable 并重置调度标记，旧任务不得清空新一代任务的标记。提前选中旧监听器会使唯一的结束通知被代际检查丢弃，随后首页仍可能显示已连接。
+- 适用：`CarPlayHostActivity.kt`、`CarPlayBackgroundSession.kt`、`CarPlayController.kt`。
 - 关联：[会话与传输](../agent-guides/SESSION_AND_TRANSPORT.md)。

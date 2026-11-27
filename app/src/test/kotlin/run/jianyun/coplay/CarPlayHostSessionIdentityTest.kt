@@ -2,14 +2,25 @@ package run.jianyun.coplay
 
 import android.os.Handler
 import android.os.Looper
+import run.jianyun.coplay.airplay.AirPlayConfig
+import run.jianyun.coplay.airplay.AirPlayDisplayConfig
+import run.jianyun.coplay.airplay.AirPlayIdentity
+import run.jianyun.coplay.airplay.AirPlayMediaHandler
 import run.jianyun.coplay.airplay.AirPlaySession
 import run.jianyun.coplay.airplay.AirPlaySessionListener
+import run.jianyun.coplay.airplay.PairingStore
 import run.jianyun.coplay.bluetooth.CarBluetoothProfileGuard
 import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.media.CarPlayNowPlaying
 import run.jianyun.coplay.orchestration.CarPlayController
+import run.jianyun.coplay.orchestration.CarPlayRuntimeConfig
+import run.jianyun.coplay.orchestration.CarPlayStatus
+import run.jianyun.coplay.orchestration.CarPlayTransport
 import run.jianyun.coplay.orchestration.HostFailureState
+import run.jianyun.coplay.orchestration.MfiTarget
+import run.jianyun.coplay.transport.Iap2IdentificationConfig
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.*
@@ -137,30 +148,41 @@ class CarPlayHostSessionIdentityTest {
         assertTrue(CarPlayBackgroundSession.active)
     }
 
-    @Test fun destroyedOwnerIgnoresOldCallbacksAndBackgroundListenerPerformsEndCleanup() {
-        ReflectionHelpers.callInstanceMethod<Void>(host, "onDestroy")
-        ReflectionHelpers.setField(host, "mDestroyed", true)
-        assertTrue(host.isDestroyed)
-        val revision = bluetoothRevision()
-        listener.onSessionEnded(session)
-        loop.idle()
-        assertEquals(revision, bluetoothRevision())
-        assertSame(session, mediaSession())
-        assertFalse(CarPlayBackgroundSession.isOwner(host))
-        val detached = org.mockito.Mockito.mockingDetails(controller).invocations
-            .last { it.method.name == "attachUi" }.arguments[0] as AirPlaySessionListener
-        detached.onSessionEnded(session)
-        loop.idle()
-        assertNull(mediaSession())
-        assertNull(ReflectionHelpers.getField<Runnable?>(host, "pendingPlay"))
-        var completed = false
-        CarPlayBackgroundSession.stop { completed = true }
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
-        while (!completed && System.nanoTime() < deadline) {
+    @Test fun singleEndQueuedBeforeDestroyReconnectsThroughTheNewHost() =
+        assertEndThroughAdoption(detachFirst = false)
+
+    @Test fun singleEndQueuedWhileDetachedReconnectsThroughTheNewHost() =
+        assertEndThroughAdoption(detachFirst = true)
+
+    @Test fun queuedEndDoesNotDisconnectAReplacementPhoneOnTheSameController() =
+        assertEndThroughAdoption(detachFirst = true, nextPhone = mock(AirPlaySession::class.java))
+
+    @Test fun singleEndStopsTheDetachedSessionWithoutAdoptingItsTearingDownResources() = withRealWirelessController {
+        endFromWorker()
+        destroyHost()
+        val newHost = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
+        var adopted: Boolean? = null
+        Handler(Looper.getMainLooper()).post { adopted = adopt(newHost) }
+        try {
             loop.idle()
-            Thread.sleep(5)
+            assertEquals(false, adopted)
+            assertFalse(CarPlayBackgroundSession.active)
+            assertFalse(CarPlayBackgroundSession.callPopupReady)
+            assertNull(CarPlayBackgroundSession.snapshot())
+            assertNull(mediaSession())
+            assertNull(ReflectionHelpers.getField<Runnable?>(host, "pendingPlay"))
+            var completed = false
+            CarPlayBackgroundSession.stop { completed = true }
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+            while (!completed && System.nanoTime() < deadline) {
+                loop.idle()
+                Thread.sleep(5)
+            }
+            assertTrue(completed)
+            verify(sink, times(1)).close()
+        } finally {
+            releaseTestHost(newHost)
         }
-        assertTrue(completed)
     }
 
     @Test fun shutdownRestoresBluetoothAndRetiresResourcesWithoutCancellingPendingPlay() {
@@ -201,6 +223,87 @@ class CarPlayHostSessionIdentityTest {
         teardown.runAll()
         verify(controller).close()
         verify(sink).close()
+    }
+
+    private fun assertEndThroughAdoption(detachFirst: Boolean, nextPhone: AirPlaySession? = null) = withRealWirelessController {
+        if (detachFirst) destroyHost()
+        endFromWorker()
+        if (!detachFirst) destroyHost()
+        val newHost = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
+        ReflectionHelpers.setField(newHost, "wirelessEnabled", true)
+        ReflectionHelpers.setField(controller, "activeSession", nextPhone)
+        try {
+            assertTrue(adopt(newHost))
+            loop.idle()
+            assertFalse(CarPlayBackgroundSession.isOwner(host))
+            assertTrue(CarPlayBackgroundSession.isOwner(newHost, controller))
+            assertSame(nextPhone, controller.activeAirPlaySession())
+            assertSame(nextPhone, mediaSession())
+            assertEquals(nextPhone != null, CarPlayBackgroundSession.active)
+            assertEquals(nextPhone != null, CarPlayBackgroundSession.callPopupReady)
+            assertEquals(nextPhone == null, ReflectionHelpers.getField<Boolean>(newHost, "reconnectScheduled"))
+            assertFalse(ReflectionHelpers.getField<Boolean>(host, "reconnectScheduled"))
+            assertNull(ReflectionHelpers.getField<Runnable?>(host, "pendingPlay"))
+            if (nextPhone == null) {
+                ReflectionHelpers.getField<ExecutorService>(newHost, "teardownExecutor").shutdownNow()
+                ReflectionHelpers.setField(newHost, "teardownExecutor", PausedExecutorService())
+                ReflectionHelpers.getField<Runnable>(newHost, "pendingReconnect").run()
+                assertTrue(ReflectionHelpers.getField<Boolean>(newHost, "handshakeResetInProgress"))
+                assertNull(CarPlayBackgroundSession.snapshot())
+            }
+        } finally {
+            releaseTestHost(newHost)
+        }
+    }
+
+    private fun withRealWirelessController(check: () -> Unit) {
+        controller = CarPlayController(host.applicationContext,
+            CarPlayRuntimeConfig(mfiTarget = MfiTarget.LOCAL, transport = CarPlayTransport.WIRELESS,
+                identification = Iap2IdentificationConfig(name = "test", modelIdentifier = "test", manufacturer = "test",
+                    serialNumber = "test", firmwareVersion = "1", hardwareVersion = "1", carPlayUsbInterfaceNumber = 3)),
+            AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480)),
+            AirPlayIdentity.generate(), PairingStore(), object : AirPlaySessionListener {}, object : AirPlayMediaHandler {}, {})
+        set("controller", controller)
+        listener = ReflectionHelpers.callInstanceMethod(host, "createSessionListener", from(Int::class.javaPrimitiveType, 0))
+        controller.attachUi(listener) {}
+        ReflectionHelpers.setField(controller, "lastReportedStatus", CarPlayStatus.RunningWireless)
+        ReflectionHelpers.setField(controller, "activeSession", session)
+        CarPlayMediaSession.attach(host, controller)
+        CarPlayMediaSession.onSessionActive(controller, session)
+        store(controller, host)
+        CarPlayBackgroundSession.callPopupReady = true
+        try {
+            assertSame(session, mediaSession())
+            check()
+        } finally {
+            CarPlayMediaSession.detach(controller)
+            controller.close()
+            assertTrue(controller.awaitClosed(2_000))
+            loop.idle()
+        }
+    }
+
+    private fun endFromWorker() {
+        val producer = ReflectionHelpers.getField<AirPlaySessionListener>(controller, "sessionListener")
+        val readClosed = FutureTask { producer.onSessionEnded(session) }
+        Thread(readClosed).start()
+        readClosed.get(2, TimeUnit.SECONDS)
+        assertNull(controller.activeAirPlaySession())
+    }
+
+    private fun destroyHost() {
+        ReflectionHelpers.callInstanceMethod<Void>(host, "onDestroy")
+        ReflectionHelpers.setField(host, "mDestroyed", true)
+        assertTrue(host.isDestroyed)
+    }
+
+    private fun adopt(candidate: CarPlayHostActivity): Boolean =
+        ReflectionHelpers.callInstanceMethod(candidate, "adoptBackgroundSession")
+
+    private fun releaseTestHost(candidate: CarPlayHostActivity) {
+        ReflectionHelpers.getField<Handler>(candidate, "mainHandler").removeCallbacksAndMessages(null)
+        for (name in listOf("preparationExecutor", "teardownExecutor", "airPlayCommandExecutor"))
+            ReflectionHelpers.getField<ExecutorService>(candidate, name).shutdownNow()
     }
 
     private fun assertRejected() {

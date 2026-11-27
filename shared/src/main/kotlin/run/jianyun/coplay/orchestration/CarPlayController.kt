@@ -188,6 +188,7 @@ class CarPlayController(
     private val reenumerationAttempts: Int get() = lifecycle.reenumerationAttempts
     @Volatile private var wiredDeviceName: String? = null
     private var lastReportedStatus: CarPlayStatus? = null
+    private var uiStatusReplayPending = false
     private var mfiResetLogged = false
 
     private val closed: Boolean get() = lifecycle.closed
@@ -380,7 +381,12 @@ class CarPlayController(
                 }
             }
             debugLog("AirPlay session ended peer=${session.host}")
-            uiListener?.onSessionEnded(session)
+            mainHandler.post {
+                val current = activeSession
+                if (current != null && current !== session) return@post
+                replayUiStatus()
+                uiListener?.onSessionEnded(session)
+            }
         }
 
         override fun onTransportError(message: String, kind: TransportFailureKind) {
@@ -450,9 +456,16 @@ class CarPlayController(
     ) {
         uiListener = listener
         uiStatusReporter = reportStatus
+        uiStatusReplayPending = true
         mainHandler.post {
-            if (uiListener === listener) lastReportedStatus?.let(reportStatus)
+            if (uiListener === listener) replayUiStatus()
         }
+    }
+
+    private fun replayUiStatus() {
+        if (!uiStatusReplayPending) return
+        uiStatusReplayPending = false
+        lastReportedStatus?.let { uiStatusReporter?.invoke(it) }
     }
 
     fun isClosed(): Boolean = closed

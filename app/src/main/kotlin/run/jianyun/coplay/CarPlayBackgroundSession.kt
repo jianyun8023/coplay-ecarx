@@ -138,7 +138,7 @@ internal object CarPlayBackgroundSession {
                 }
             }
             override fun onSessionEnded(session: AirPlaySession) {
-                main.post { if (detached(current)) stop() }
+                if (detached(current)) stop()
             }
             override fun onTransportError(message: String, kind: TransportFailureKind) {
                 main.post { if (detached(current)) stop() }
@@ -153,6 +153,9 @@ internal object CarPlayBackgroundSession {
     }
 
     @Synchronized private fun detached(expected: CarPlayController): Boolean = owner == null && controller === expected
+
+    @Synchronized
+    fun snapshotForAdoption(): Snapshot? = if (handle?.stopping == true) null else snapshot()
 
     @Synchronized
     fun snapshot(): Snapshot? {
