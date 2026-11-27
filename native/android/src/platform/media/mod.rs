@@ -7,6 +7,7 @@ mod codec;
 mod echo;
 mod flow;
 mod health;
+mod members;
 mod output_lease;
 mod pacing;
 #[deny(unsafe_op_in_unsafe_fn)]
@@ -21,7 +22,6 @@ mod routing;
 mod scheduler;
 mod selection;
 mod selection_configuration;
-#[cfg(any(target_os = "android", target_os = "linux"))]
 pub(crate) mod stats;
 mod uplink;
 #[cfg(target_os = "android")]

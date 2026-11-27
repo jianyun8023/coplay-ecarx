@@ -172,11 +172,8 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
     private var sessionLog: SessionLogFile? = null
     private var diagnosticLimiter = SessionLogRepeatLimiter(SystemClock::elapsedRealtime)
-    private fun logTo(file: SessionLogFile?, limiter: SessionLogRepeatLimiter, line: String) {
-        if (file == null) return
-        val lines = if (debugLogs) listOf(line) else limiter.filter(line)
-        for (message in lines) file.append(SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date()) + "  " + message)
-    }
+    private fun logTo(file: SessionLogFile?, limiter: SessionLogRepeatLimiter, line: String) = logSessionLine(file, limiter, line, debugLogs)
+
     private fun appendLog(line: String) = logTo(sessionLog, diagnosticLimiter, line)
     private fun initializeSessionLog() {
         val now = System.currentTimeMillis()
@@ -348,7 +345,9 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (schedule) LauncherBubble.scheduleShow()
     }
     override fun onDestroy() {
-        if (preparingRequest != null) { restartGeneration++; preparingRequest = null }
+        restartGeneration++
+        preparingRequest = null
+        cancelReconnect()
         preparationExecutor.shutdown()
         CarPlayScreen.destroyed(this)
         if (receiversRegistered) {
@@ -373,10 +372,17 @@ open class CarPlayHostActivity : ComponentActivity() {
         (videoView as? TextureView)?.surfaceTextureListener = null
         output.clear()
         centerMap.close()
+        CarPlayBackgroundSession.detachHost(this, applicationContext)
+        airPlayCommandExecutor.shutdown()
+        teardownExecutor.shutdown()
         listOf(restoreBars, menuCheck, sendHeldTouch, pollConfiguration, applySize, noPictureCheck, usbWirelessFallback).forEach(mainHandler::removeCallbacks)
         mainHandler.removeCallbacks(carBluetoothAudioProbe)
         pendingPlay?.let(mainHandler::removeCallbacks)
         delayedSiri?.let(mainHandler::removeCallbacks)
+        pendingPlay = null
+        delayedSiri = null
+        pendingStableReset?.let(mainHandler::removeCallbacks)
+        pendingStableReset = null
         videoView = null
         fallbackVideoView = null
         diagnosticLimiter.flush()?.let(::appendLog)
@@ -535,14 +541,15 @@ open class CarPlayHostActivity : ComponentActivity() {
         val factory = sessionFactory
         val target = sessionLog
         val limiter = diagnosticLimiter
+        val audioDiagnostic: (String) -> Unit = { line ->
+            if (line.startsWith("Media health ") && line.contains("final=true")) ShutdownDiagnosticSnapshot.recordMediaFinal(app, line)
+            if (line.startsWith("Microphone")) AsyncDiagnosticLog.append(target, line)
+            else logSessionLine(target, limiter, line, AirPlayPersistence.loadDebugLogsEnabled(app))
+        }
         preparationExecutor.execute {
             val prepared = factory.prepare(app, request,
                 { type, active -> mainHandler.post { onScreenStreamStateChanged(generation, type, active) } },
-                { line ->
-                    if (line.startsWith("Media health ") && line.contains("final=true")) ShutdownDiagnosticSnapshot.recordMediaFinal(app, line)
-                    if (line.startsWith("Microphone")) AsyncDiagnosticLog.append(target, line)
-                    else logTo(target, limiter, line)
-                })
+                audioDiagnostic)
             mainHandler.post {
                 if (preparingRequest === request) preparingRequest = null
                 if (generation != restartGeneration || isDestroyed || isFinishing || shuttingDown.get() ||
@@ -601,8 +608,12 @@ open class CarPlayHostActivity : ComponentActivity() {
             setConnectionStage(R.string.hotspot_hint_local)
             return
         }
-        val assembled = factory.assemble(applicationContext, ready,
-            { owner -> createSessionListener(generation, owner) }, createStatusReporter(generation), ::appendLog
+        val targetLog = sessionLog
+        val limiter = diagnosticLimiter
+        val app = applicationContext
+        val assembled = factory.assemble(app, ready,
+            { owner -> createSessionListener(generation, owner) }, createStatusReporter(generation),
+            { line -> logSessionLine(targetLog, limiter, line, AirPlayPersistence.loadDebugLogsEnabled(app)) }
         ).getOrElse { failure ->
             appendLog("Host assembly failed: " + failure)
             setConnectionStage(R.string.connection_start_check_permissions)
@@ -686,6 +697,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
     private fun restartCarPlay(reason: String) {
         if (!CarPlayBackgroundSession.isOwner(this) || menuOpen || shuttingDown.get() || handshakeResetInProgress || activeDisplaySize == null) return
+        cancelReconnect()
         startupRetryBudget.disconnected()
         startupRetryButton?.visibility = View.GONE
         activeScreenStreamTypes.clear()
@@ -741,6 +753,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         startupRetryBudget.disconnected()
         if (old != null && CarPlayBackgroundSession.isOwner(this, old)) restoreCarBluetooth()
         restartGeneration++
+        cancelReconnect()
         preparationExecutor.shutdown()
         mainHandler.removeCallbacks(applySize)
         CarPlayMediaSession.detach(old)
@@ -765,11 +778,18 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     private val startupRetryBudget = WirelessStartupRetryBudget()
+    private var pendingStableReset: Runnable? = null
     private val failureState = HostFailureState()
     private val backgroundAttempt = BackgroundAttemptState()
     private val controlRecovery = ControlRecoveryState()
     private var reconnectScheduled = false
     private var pendingReconnect: Runnable? = null
+    private fun cancelReconnect() {
+        pendingReconnect?.let(mainHandler::removeCallbacks)
+        pendingReconnect = null
+        reconnectScheduled = false
+        reconnectWaitsForBluetooth = false
+    }
     private var reconnectWaitsForBluetooth = false
     private var recoveryPendingAfterMenu = false
     private var failurePendingAfterMenu: CarPlayStatus.Failed? = null
@@ -886,7 +906,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                 val decision = ConnectionRecovery.menuFailure(failurePendingAfterMenu?.recovery?.requiresUserAction == true,
                     status.recovery.requiresUserAction)
                 if (decision.replace) failurePendingAfterMenu = status
-                if (decision.stop) { failureState.stop(); reconnectScheduled = false }
+                if (decision.stop) { failureState.stop(); cancelReconnect() }
             }
             return@statusHandler
         }
@@ -908,7 +928,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         when (decision.action) {
             ConnectionRecovery.USB_PAIRING, ConnectionRecovery.USER_ACTION -> {
                 if (decision.action == ConnectionRecovery.USB_PAIRING) failureState.stopUsb(controllerGeneration) else failureState.stop()
-                reconnectScheduled = false
+                cancelReconnect()
                 startupRetryButton?.visibility = View.VISIBLE
             }
             ConnectionRecovery.WIFI_RESET -> Unit
@@ -958,7 +978,9 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         val generation = restartGeneration
         val progress = controlRecovery.snapshot()
-        val task = Runnable {
+        lateinit var task: Runnable
+        task = Runnable {
+            if (pendingReconnect !== task) return@Runnable
             reconnectScheduled = false
             pendingReconnect = null
             reconnectWaitsForBluetooth = false
@@ -1323,11 +1345,14 @@ open class CarPlayHostActivity : ComponentActivity() {
                 if (startupRetryBudget.firstFrame(session, SystemClock.elapsedRealtime())) {
                     appendLog("First CarPlay video frame rendered")
                     if (useWirelessTransport) timeline(CarPlayStartupTimeline.Stage.UI_FIRST_FRAME_CALLBACK)
-                    mainHandler.postDelayed({
+                    pendingStableReset?.let(mainHandler::removeCallbacks)
+                    val reset = Runnable {
                         if (generation == restartGeneration && activeAirPlaySession === session && !shuttingDown.get() &&
                             CarPlayBackgroundSession.isOwner(this@CarPlayHostActivity))
                             startupRetryBudget.resetIfStable(session, SystemClock.elapsedRealtime())
-                    }, startupRetryBudget.stableSessionMillis)
+                    }
+                    pendingStableReset = reset
+                    mainHandler.postDelayed(reset, startupRetryBudget.stableSessionMillis)
                 }
             }
             override fun onCornerMask(session: AirPlaySession, png: ByteArray, displayWidth: Int) = runOnUiThread {
@@ -2212,4 +2237,10 @@ open class CarPlayHostActivity : ComponentActivity() {
             appendLog("Voice assistant=" + Settings.Secure.getString(contentResolver, "assistant") + " handlers=" + matches.size)
         }.onFailure { appendLog("Voice assistant lookup failed " + it.javaClass.simpleName) }
     }
+}
+
+private fun logSessionLine(file: SessionLogFile?, limiter: SessionLogRepeatLimiter, line: String, debugLogs: Boolean) {
+    if (file == null) return
+    val lines = if (debugLogs) listOf(line) else limiter.filter(line)
+    for (message in lines) file.append(SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date()) + "  " + message)
 }

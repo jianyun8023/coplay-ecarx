@@ -1,6 +1,13 @@
 package run.jianyun.coplay
 
 import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import run.jianyun.coplay.airplay.AirPlaySession
+import run.jianyun.coplay.airplay.AirPlaySessionListener
+import run.jianyun.coplay.transport.TransportFailureKind
 import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.orchestration.CarPlayController
 import run.jianyun.coplay.orchestration.CarPlayStatus
@@ -84,6 +91,68 @@ internal object CarPlayBackgroundSession {
     private var width = 0
     private var height = 0
     private var display: CarPlaySessionDisplay? = null
+
+    fun detachHost(candidate: Any, context: Context) {
+        val saved = synchronized(this) {
+            if (owner !== candidate) return
+            snapshot().also {
+                if (it == null) clear() else owner = null
+            }
+        } ?: return
+        val app = context.applicationContext
+        val current = saved.controller
+        val main = Handler(Looper.getMainLooper())
+        synchronized(this) {
+            handle?.stopAction = { done ->
+                val wall = System.currentTimeMillis()
+                val elapsed = SystemClock.elapsedRealtime()
+                main.post {
+                    CarPlayMediaSession.detach(current)
+                    clear(current)
+                    Thread({
+                        current.close()
+                        val closed = current.awaitClosed(4000)
+                        saved.sink.close()
+                        saved.sink.awaitVideoReleased(2000)
+                        ShutdownDiagnosticSnapshot.record(app, "CoPlay disconnect", false, wall, elapsed, closed, saved.sink.diagnosticReport())
+                        main.post {
+                            done()
+                            if (!hasSession()) app.stopService(Intent(app, CoPlaySessionService::class.java))
+                        }
+                    }, "coplay-background-teardown").start()
+                }
+            }
+        }
+        saved.sink.setScreenStreamActiveChangedListener(null)
+        current.attachUi(object : AirPlaySessionListener {
+            override fun onSessionConnecting(session: AirPlaySession) {
+                main.post { if (detached(current)) CarPlayMediaSession.onSessionConnecting(current, session) }
+            }
+            override fun onSessionActive(session: AirPlaySession) {
+                main.post {
+                    if (detached(current)) {
+                        active = true
+                        callPopupReady = true
+                        CarPlayMediaSession.onSessionActive(current, session)
+                    }
+                }
+            }
+            override fun onSessionEnded(session: AirPlaySession) {
+                main.post { if (detached(current)) stop() }
+            }
+            override fun onTransportError(message: String, kind: TransportFailureKind) {
+                main.post { if (detached(current)) stop() }
+            }
+        }) { status ->
+            if (detached(current)) when (status) {
+                is CarPlayStatus.HotspotReady -> hotspotReady = status
+                is CarPlayStatus.Failed, CarPlayStatus.ControlEnded -> stop()
+                else -> Unit
+            }
+        }
+    }
+
+    @Synchronized private fun detached(expected: CarPlayController): Boolean = owner == null && controller === expected
 
     @Synchronized
     fun snapshot(): Snapshot? {

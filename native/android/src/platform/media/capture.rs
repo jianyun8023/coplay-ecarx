@@ -1,3 +1,5 @@
+use super::members::Members;
+use super::stats::clock;
 use super::uplink::{Destination, Sender};
 use crate::platform::jvm::Env;
 use carplay_core::media::audio::{
@@ -14,6 +16,7 @@ struct Capture {
     sender: Sender,
     core: CaptureState,
     source: jobject,
+    members: Members,
 }
 
 unsafe fn state<'a>(handle: jlong) -> &'a mut Capture {
@@ -184,6 +187,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_cre
         sender,
         core: CaptureState::new(frame_bytes as usize, rate, channels),
         source: null_mut(),
+        members: Members::default(),
     })) as jlong
 }
 
@@ -241,43 +245,42 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_fee
         .core
         .record_read(count / 2, now, stamped != 0, timestamp, frame_position);
     let class = (f.GetObjectClass.unwrap())(env, host);
-    let running = jni_member!(
-        method,
-        "run/jianyun/coplay/media/MicrophoneUplink",
-        c"captureRunning",
-        c"()Z",
-        f.GetMethodID.unwrap(),
-        env,
-        class
-    );
-    let source = jni_member!(
-        method,
-        "run/jianyun/coplay/media/MicrophoneUplink",
-        c"captureEchoSource",
-        c"()Lrun/jianyun/coplay/media/EchoReference;",
-        f.GetMethodID.unwrap(),
-        env,
-        class
-    );
-    let restore = jni_member!(
-        method,
-        "run/jianyun/coplay/media/MicrophoneUplink",
-        c"restorePlatformEchoCancellation",
-        c"()V",
-        f.GetMethodID.unwrap(),
-        env,
-        class
-    );
-    let system = (f.FindClass.unwrap())(env, c"java/lang/System".as_ptr());
-    let nano_time = (jni_platform_lookup!("java/lang/System", f.GetStaticMethodID.unwrap()))(
-        env,
-        system,
-        c"nanoTime".as_ptr(),
-        c"()J".as_ptr(),
-    );
-    if running.is_null() || source.is_null() || restore.is_null() || nano_time.is_null() {
+    let Some((running, source, restore)) = (|| {
+        Some((
+            capture.members.method(
+                env,
+                class,
+                jni_member!(
+                    method,
+                    "run/jianyun/coplay/media/MicrophoneUplink",
+                    c"captureRunning",
+                    c"()Z"
+                ),
+            )?,
+            capture.members.method(
+                env,
+                class,
+                jni_member!(
+                    method,
+                    "run/jianyun/coplay/media/MicrophoneUplink",
+                    c"captureEchoSource",
+                    c"()Lrun/jianyun/coplay/media/EchoReference;"
+                ),
+            )?,
+            capture.members.method(
+                env,
+                class,
+                jni_member!(
+                    method,
+                    "run/jianyun/coplay/media/MicrophoneUplink",
+                    c"restorePlatformEchoCancellation",
+                    c"()V"
+                ),
+            )?,
+        ))
+    })() else {
         return -1;
-    }
+    };
     let bytes = (f.GetByteArrayElements.unwrap())(env, input, null_mut());
     if bytes.is_null() {
         return -1;
@@ -324,8 +327,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_fee
                 0,
             );
             for _ in 0..sent {
-                let now =
-                    (f.CallStaticLongMethodA.unwrap())(env, system, nano_time, std::ptr::null());
+                let now = clock(libc::CLOCK_MONOTONIC);
                 stats.event(stats::StatsEvent::Sent, now);
             }
         } else if sent == -1 {
@@ -363,7 +365,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_fee
         (f.DeleteLocalRef.unwrap())(env, failure);
     }
     (f.DeleteLocalRef.unwrap())(env, class);
-    (f.DeleteLocalRef.unwrap())(env, system);
     result
 }
 
@@ -374,7 +375,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMicrophone_clo
     handle: jlong,
 ) {
     if handle != 0 {
-        let capture = Box::from_raw(handle as *mut Capture);
+        let mut capture = Box::from_raw(handle as *mut Capture);
+        capture.members.clear(env);
         Env(env).delete_global(capture.source);
         drop(capture);
     }
@@ -687,6 +689,7 @@ mod tests {
             .unwrap(),
             core: CaptureState::new(640, 16_000, 1),
             source: null_mut(),
+            members: Members::default(),
         };
         capture.core.record_read(0, -10_000_000, false, 0, 0);
         let mut first = Source::new(111, 16_000);

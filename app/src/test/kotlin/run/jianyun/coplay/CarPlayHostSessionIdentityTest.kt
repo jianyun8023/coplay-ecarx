@@ -49,6 +49,7 @@ class CarPlayHostSessionIdentityTest {
         `when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())
         `when`(controller.awaitClosed(anyLong())).thenReturn(true)
         `when`(sink.awaitVideoReleased(anyLong())).thenReturn(true)
+        `when`(sink.diagnosticReport()).thenReturn("test sink")
         set("controller", controller)
         set("sink", sink)
         set("activeAirPlaySession", session)
@@ -136,16 +137,30 @@ class CarPlayHostSessionIdentityTest {
         assertTrue(CarPlayBackgroundSession.active)
     }
 
-    @Test fun destroyedCurrentOwnerStillPerformsRequiredEndCleanup() {
+    @Test fun destroyedOwnerIgnoresOldCallbacksAndBackgroundListenerPerformsEndCleanup() {
         ReflectionHelpers.callInstanceMethod<Void>(host, "onDestroy")
         ReflectionHelpers.setField(host, "mDestroyed", true)
         assertTrue(host.isDestroyed)
         val revision = bluetoothRevision()
         listener.onSessionEnded(session)
         loop.idle()
-        assertEquals(revision + 1, bluetoothRevision())
+        assertEquals(revision, bluetoothRevision())
+        assertSame(session, mediaSession())
+        assertFalse(CarPlayBackgroundSession.isOwner(host))
+        val detached = org.mockito.Mockito.mockingDetails(controller).invocations
+            .last { it.method.name == "attachUi" }.arguments[0] as AirPlaySessionListener
+        detached.onSessionEnded(session)
+        loop.idle()
         assertNull(mediaSession())
         assertNull(ReflectionHelpers.getField<Runnable?>(host, "pendingPlay"))
+        var completed = false
+        CarPlayBackgroundSession.stop { completed = true }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+        while (!completed && System.nanoTime() < deadline) {
+            loop.idle()
+            Thread.sleep(5)
+        }
+        assertTrue(completed)
     }
 
     @Test fun shutdownRestoresBluetoothAndRetiresResourcesWithoutCancellingPendingPlay() {

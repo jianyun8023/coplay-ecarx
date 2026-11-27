@@ -32,6 +32,10 @@ class BluetoothMediaProbeInstrumentation : Instrumentation() {
 
     override fun onStart() {
         val result = runCatching {
+            if (options.getString("action") == "host-lifecycle") {
+                HostLifecycleDeviceProbe.run(this, report)
+                return@runCatching
+            }
             val app = targetContext
             report("app=${app.packageName} uid=${Process.myUid()} sdk=${Build.VERSION.SDK_INT}")
             report("BLUETOOTH_PRIVILEGED=" +

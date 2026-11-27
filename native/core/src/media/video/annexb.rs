@@ -7,11 +7,16 @@ pub fn starts_with_start_code(bytes: &[u8]) -> bool {
 }
 
 pub fn to_annex_b_in_place(bytes: &mut [u8]) -> bool {
+    starts_with_start_code(bytes) || prepare_annex_b(bytes).is_some()
+}
+
+pub fn prepare_annex_b(bytes: &mut [u8]) -> Option<i32> {
     if starts_with_start_code(bytes) {
-        return true;
+        return Some(random_access_flags(bytes));
     }
     let mut offset = 0usize;
     let mut units = 0;
+    let mut flags = 0;
     while offset + 4 <= bytes.len() {
         let length = u32::from_be_bytes([
             bytes[offset],
@@ -21,13 +26,14 @@ pub fn to_annex_b_in_place(bytes: &mut [u8]) -> bool {
         ]) as usize;
         offset += 4;
         if length == 0 || length > i32::MAX as usize || length > bytes.len() - offset {
-            return false;
+            return None;
         }
+        flags |= nal_flags(&bytes[offset..offset + length]);
         offset += length;
         units += 1;
     }
     if units == 0 || offset != bytes.len() {
-        return false;
+        return None;
     }
     offset = 0;
     while offset + 4 <= bytes.len() {
@@ -40,7 +46,19 @@ pub fn to_annex_b_in_place(bytes: &mut [u8]) -> bool {
         bytes[offset..offset + 4].copy_from_slice(&[0, 0, 0, 1]);
         offset += 4 + length;
     }
-    true
+    Some(flags)
+}
+
+fn nal_flags(bytes: &[u8]) -> i32 {
+    let header = bytes[0];
+    let mut flags = 0;
+    if header & 31 == 5 {
+        flags |= FLAG_RANDOM_ACCESS_H264;
+    }
+    if bytes.len() >= 2 && (16..=21).contains(&((header >> 1) & 63)) {
+        flags |= FLAG_RANDOM_ACCESS_H265;
+    }
+    flags
 }
 
 pub fn random_access_flags(annex_b: &[u8]) -> i32 {
@@ -57,13 +75,7 @@ pub fn random_access_flags(annex_b: &[u8]) -> i32 {
             0
         };
         if prefix > 0 && cursor + prefix < annex_b.len() {
-            let header = annex_b[cursor + prefix];
-            if header & 31 == 5 {
-                flags |= FLAG_RANDOM_ACCESS_H264;
-            }
-            if cursor + prefix + 1 < annex_b.len() && (16..=21).contains(&((header >> 1) & 63)) {
-                flags |= FLAG_RANDOM_ACCESS_H265;
-            }
+            flags |= nal_flags(&annex_b[cursor + prefix..]);
             if flags == FLAG_RANDOM_ACCESS_H264 | FLAG_RANDOM_ACCESS_H265 {
                 break;
             }
@@ -87,6 +99,20 @@ pub fn sender_nanos(header: &[u8]) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn conversion_collects_flags_from_each_nal_header() {
+        for header in [0x41, 0x65, 0x26, 0x28, 0x2a] {
+            let mut frame = vec![0, 0, 0, 2, 0x09, 0x10, 0, 0, 0, 3, header, 1, 0xaf];
+            let flags = prepare_annex_b(&mut frame).unwrap();
+            assert_eq!(flags, random_access_flags(&frame));
+            assert_eq!(prepare_annex_b(&mut frame), Some(flags));
+        }
+        let mut malformed = vec![0, 0, 0, 2, 0x65, 1, 0, 0, 0, 9, 0x26];
+        let original = malformed.clone();
+        assert_eq!(prepare_annex_b(&mut malformed), None);
+        assert_eq!(malformed, original);
+    }
 
     #[test]
     fn length_prefixed_units_become_annex_b() {

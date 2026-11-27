@@ -199,3 +199,10 @@
 - 原因：车机首页只接受它自己列出的 widget，所以标准 widget 只能由支持 widget 的 launcher 承载；某些车机 launcher 只放自己的卡片、永远不会列出已安装 App（#650），图标气泡只能由 App 自己画在 launcher 之上，且绝不能盖住 CoPlay 自己的屏幕。widget 放不了视频，实时地图只能靠内嵌服务，每个内嵌视图各有一路解码器。DCY11 在 resize 时沿用原 provider 与 ID，且成对的 provider 组件名只差最后三个字符，因此必须保留原全高组件名，已有摆放位置才能获得缩放手柄。
 - 适用：`app/src/main/kotlin/run/jianyun/coplay/NavigationWidget.kt`、`app/src/main/kotlin/run/jianyun/coplay/LauncherBubble.kt`、`app/src/main/kotlin/run/jianyun/coplay/MapEmbedService.kt`、`app/src/main/res/xml/navigation_widget_large_info.xml`、`app/src/main/res/values-sw1080dp/widget_large.xml`
 - 关联：docs/LAUNCHER_INTEGRATION.md
+
+## 宿主销毁与后台会话交接
+
+- 决策：Host 销毁时取消重连任务、关闭自身三个 executor；仍存活的会话改由不捕获 Activity 的后台回调管理，保留新 Host 接管和通知断开的能力。后台会话结束或失败后关闭资源；重建过程中无可接管快照的空 owner 槽随 Host 销毁释放。
+- 原因：只关闭线程池无法打断单例、监听器及日志闭包到旧 Activity 的引用链。重启或终止失败必须同时移除旧 Runnable 并重置调度标记，旧任务不得清空新一代任务的标记。
+- 适用：`CarPlayHostActivity.kt`、`CarPlayBackgroundSession.kt`。
+- 关联：[会话与传输](../agent-guides/SESSION_AND_TRANSPORT.md)。

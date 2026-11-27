@@ -109,6 +109,17 @@ class CarPlayHostStartupTest {
             AirPlayPersistence.loadDisplayScalePercent(host))
     }
 
+    @Test fun preparedResultQueuedBeforeDestructionStillReleasesItsResources() {
+        val executor = HostStartupTestAccess.pausePreparation(host)
+        val created = observePreparedSink()
+        start()
+        executor.runAll()
+        ReflectionHelpers.callInstanceMethod<Void>(host, "onDestroy")
+        loop.idle()
+        assertReleased(requireNotNull(created.get()))
+        assertNoInstance()
+    }
+
     @Test fun bootstrapFailureKeepsTheExistingReturnToHomeWithoutAnyInstance() {
         HostStartupTestAccess.pausePreparation(host)
         host.sessionFactory = CarPlayHostSessionFactory { stage, _ ->

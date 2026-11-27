@@ -552,7 +552,7 @@ internal class AudioRenderer(
     }
 
     private fun handleRtp(packet: AudioPacket) {
-        packetKind = packet.rtp.javaClass.simpleName
+        if (!firstInputQueuedLogged && format.codec != AudioCodecKind.LPCM) packetKind = packet.rtp.javaClass.simpleName
         checkNotNull(nativePcm).feed(packet.rtp, packet.sample, codec, this)
     }
 
@@ -610,9 +610,10 @@ internal class AudioRenderer(
         }
     }
 
+    private val decoderBufferInfo = MediaCodec.BufferInfo()
     private fun drainCodec(codec: MediaCodec) {
         diagnosticStage = "decoder-output"
-        checkNotNull(nativePcm).drain(codec, MediaCodec.BufferInfo(), this)
+        checkNotNull(nativePcm).drain(codec, decoderBufferInfo, this)
     }
 
     private fun decoderOutputRunning(): Boolean = running.also { if (it) diagnosticStage = "decoder-output" }

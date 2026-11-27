@@ -1,7 +1,10 @@
+#[cfg(any(target_os = "android", target_os = "linux"))]
 use carplay_core::media::stats::Clock;
 
+#[cfg(any(target_os = "android", target_os = "linux"))]
 pub(crate) struct SystemClock;
 
+#[cfg(any(target_os = "android", target_os = "linux"))]
 impl Clock for SystemClock {
     fn now_ns(&self) -> i64 {
         clock(libc::CLOCK_MONOTONIC)

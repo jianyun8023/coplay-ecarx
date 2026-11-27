@@ -84,8 +84,7 @@ impl Receiver {
                 self.counter += 1;
                 packet.truncate(plain);
                 let mut properties = FrameProperties::default();
-                if annexb::to_annex_b_in_place(packet.bytes_mut()) {
-                    let flags = annexb::random_access_flags(packet.bytes());
+                if let Some(flags) = annexb::prepare_annex_b(packet.bytes_mut()) {
                     properties = FrameProperties {
                         annex_b: true,
                         avc_random_access: flags & annexb::FLAG_RANDOM_ACCESS_H264 != 0,

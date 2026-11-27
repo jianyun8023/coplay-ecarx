@@ -244,8 +244,9 @@ class WirelessStartupRecoveryTest {
         assertTrue(retryTrace(), retryTrace().contains("event=RETRY_DISPATCHED"))
     }
 
-    @Test fun staleTimerClearsTheNewerPendingFlagsBeforeCheckingGeneration() {
+    @Test fun cancelledTimerCannotClearTheNewerPendingFlags() {
         report(status = CarPlayStatus.Failed("old"))
+        val oldRetry = ReflectionHelpers.getField<Runnable>(activity, "pendingReconnect")
         report(status = CarPlayStatus.Failed("stop", automaticRetryAllowed = false))
         ReflectionHelpers.callInstanceMethod<View>(activity, "buildContentView")
         ReflectionHelpers.getField<View>(activity, "startupRetryButton").performClick()
@@ -255,9 +256,10 @@ class WirelessStartupRecoveryTest {
         val handler = ReflectionHelpers.getField<Handler>(activity, "mainHandler")
         assertTrue(handler.hasCallbacks(newRetry))
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
-        assertTrue(retryTrace(), retryTrace().contains("event=STALE_GENERATION"))
-        assertFalse(ReflectionHelpers.getField(activity, "reconnectScheduled"))
-        assertNull(ReflectionHelpers.getField<Runnable?>(activity, "pendingReconnect"))
+        oldRetry.run()
+        assertFalse(retryTrace(), retryTrace().contains("event=STALE_GENERATION"))
+        assertTrue(ReflectionHelpers.getField(activity, "reconnectScheduled"))
+        assertSame(newRetry, ReflectionHelpers.getField<Runnable?>(activity, "pendingReconnect"))
         assertTrue(handler.hasCallbacks(newRetry))
     }
 

@@ -174,6 +174,16 @@ With the car parked, open **Settings → Location → Report location to iPhone*
 - During wired and wireless CarPlay, enabling or disabling the switch reconnects the session. When enabled and requested by the iPhone, check for `start-location-information` and `location-information` in the DiPlay diagnostics; on wireless, also verify that reporting continues after the Bluetooth-to-Wi-Fi handoff.
 - Disable the switch and confirm the next session does not advertise location reporting. These checks verify the accessory reporting path; they do not establish which inputs iOS uses in each fused location result.
 
+## Host lifecycle device probe
+
+After the fixed-landscape check, build `:app:assembleDebug` and `:app:assembleDebugAndroidTest` with `mise run gradle`, install both APKs, and grant the debug package microphone and location permissions. Run:
+
+```sh
+mise exec -- adb -s <serial> shell am instrument -w -e action host-lifecycle run.jianyun.coplay.dev.test/run.jianyun.coplay.BluetoothMediaProbeInstrumentation
+```
+
+The probe performs ten alternating `recreate()`/`finish()` cycles, starts all three host executors and queues a delayed retry before each destruction. It checks executor termination, retry cancellation and owner detachment. Two additional cases create real, unstarted controller/sink resources to verify background stop and adoption followed by stop. These cases require the local bootstrap assets and do not establish a connection to an iPhone. Successful output includes all ten cycles and both `background adopt=` results; any `Probe failed` is a failure even if the shell command exits successfully.
+
 ## Vehicle data and automatic hotspot
 
 - Check the current [platform interfaces](ECARX_753_PLATFORM_NOTES.zh-CN.md) before enabling vehicle-data reporting. Without a live provider, battery/wheel-speed/parked-video capability must remain unavailable; do not substitute guessed readings or a shell probe.

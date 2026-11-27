@@ -18,6 +18,32 @@ class CarPlayBackgroundSessionTest {
     private val stops = mutableListOf<DeferredStop>()
 
     @Before fun setup() { CarPlayBackgroundSession.clear() }
+
+    @Test fun destroyedOwnerDetachesWithoutLosingTheAdoptableSession() {
+        val owner = Any()
+        val controller = mock(CarPlayController::class.java)
+        store(controller, owner)
+        val before = CarPlayBackgroundSession.snapshot()!!
+        CarPlayBackgroundSession.detachHost(owner, org.robolectric.RuntimeEnvironment.getApplication())
+        assertFalse(CarPlayBackgroundSession.isOwner(owner))
+        assertSame(controller, CarPlayBackgroundSession.snapshot()!!.controller)
+        org.mockito.Mockito.verify(before.sink).setScreenStreamActiveChangedListener(null)
+        val replacement = Any()
+        store(controller, replacement)
+        CarPlayBackgroundSession.detachHost(owner, org.robolectric.RuntimeEnvironment.getApplication())
+        assertTrue(CarPlayBackgroundSession.isOwner(replacement))
+    }
+
+    @Test fun destroyedOwnerReleasesAnEmptyRestartSlot() {
+        val owner = Any()
+        val controller = mock(CarPlayController::class.java)
+        store(controller, owner)
+        CarPlayBackgroundSession.clear(controller, keepOwner = true)
+        assertTrue(CarPlayBackgroundSession.hasSession())
+        CarPlayBackgroundSession.detachHost(owner, org.robolectric.RuntimeEnvironment.getApplication())
+        assertFalse(CarPlayBackgroundSession.hasSession())
+        assertFalse(CarPlayBackgroundSession.isOwner(owner))
+    }
     @After fun cleanup() {
         stops.forEach { it.done?.invoke() }
         CarPlayBackgroundSession.clear()

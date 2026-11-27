@@ -242,3 +242,10 @@
 - 原因：BC 是独立的密码学 oracle，用第二套实现验证 Rust 的配对与加密。Concentus 会在每个构建里检查参考库的 debug 断言并抛 `Error`，曾结束麦克风线程并连带结束 CoPlay（#865）；测试里 complexity 5 的语音已经匹配 complexity 10，而 CPU 时间只有约四分之三，所以它只能当对照。生产侧必须失败即失败：协议、配对、NTP、会话状态、媒体队列与时钟、DSP、导航/HUD 和车辆转换都已迁到 native，留一条静默的 Kotlin 回退会让“现在跑的是哪套实现”不可知，车上的行为也就无从解释。
 - 适用：`shared/src/testCore/kotlin/run/jianyun/coplay/airplay/BouncyCryptoOracle.kt`、`shared/src/testCore/kotlin/run/jianyun/coplay/media/SoftwareOpusEncoder.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeMedia.kt`
 - 关联：`docs/ARCHITECTURE.zh-CN.md`、`docs/RUST_CORE_REMAINING.zh-CN.md`
+
+## 视频 NAL 遍历与音频 JNI 缓存
+
+- 决策：长度前缀视频在验证 NAL 边界时收集 AVC/HEVC 随机访问标志，完整验证后才原地改写；原始 Annex B 输入仍解析起始码。音频 JNI 成员缓存归属于 renderer/capture 实例，以全局 class 引用保证 ID 有效并在实例销毁时释放，保留不同回调/ByteBuffer 类的独立条目。时间采样使用 Android `System.nanoTime()` 对应的 `CLOCK_MONOTONIC`。
+- 原因：压缩载荷无需每帧再逐字节扫描；成员 ID 不应每包重新解析，也不能跨不同运行时类误用。Kotlin 解码线程复用 BufferInfo，仅在首包日志尚未输出时读取包类型名。
+- 适用：`native/core/src/media/video/annexb.rs`、`receiver.rs`，`native/android/src/platform/media/{renderer,capture,members}.rs`、`AudioRenderer.kt`。
+- 关联：[媒体指南](../agent-guides/MEDIA.md)。

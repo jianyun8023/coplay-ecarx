@@ -1,3 +1,5 @@
+use super::members::Members;
+use super::stats::clock;
 use carplay_core::media::audio::renderer::{
     Codec, DecodeError, DecodePlan, DecoderConfiguration, InputAction, InputPump, InputResult,
     Processing, Renderer, INPUT_TIMEOUT_US,
@@ -7,8 +9,13 @@ use jni_sys::*;
 use std::ffi::CStr;
 use std::ptr::{null, null_mut};
 
+struct PlatformRenderer {
+    core: Renderer,
+    members: Members,
+}
+
 unsafe fn with_renderer<T>(handle: jlong, action: impl FnOnce(&mut Renderer) -> T) -> T {
-    action(unsafe { &mut *(handle as *mut Renderer) })
+    action(unsafe { &mut (*(handle as *mut PlatformRenderer)).core })
 }
 
 unsafe fn with_pcm_buffer<T>(handle: jlong, action: impl FnOnce(&mut Vec<u8>) -> T) -> T {
@@ -34,18 +41,24 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmCre
         _ => return 0,
     };
     Renderer::new(rate, channels, voice_filter != 0, codec)
-        .map(|s| Box::into_raw(Box::new(s)) as jlong)
+        .map(|s| {
+            Box::into_raw(Box::new(PlatformRenderer {
+                core: s,
+                members: Members::default(),
+            })) as jlong
+        })
         .unwrap_or(0)
 }
 #[no_mangle]
 #[deny(unsafe_op_in_unsafe_fn)]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDestroy(
-    _: *mut JNIEnv,
+    env: *mut JNIEnv,
     _: jclass,
     handle: jlong,
 ) {
     if handle != 0 {
-        drop(unsafe { Box::from_raw(handle as *mut Renderer) });
+        let mut renderer = unsafe { Box::from_raw(handle as *mut PlatformRenderer) };
+        unsafe { renderer.members.clear(env) };
     }
 }
 #[no_mangle]
@@ -86,12 +99,20 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmPro
     }
 }
 
-struct SdkEnv(*mut JNIEnv);
+#[derive(Clone, Copy)]
+struct SdkEnv(*mut JNIEnv, *mut Members);
 impl SdkEnv {
     unsafe fn ok(&self) -> Option<()> {
         (((**self.0).ExceptionCheck.unwrap())(self.0) == 0).then_some(())
     }
-    unsafe fn method(&self, class: jclass, (name, signature): (&CStr, &CStr)) -> Option<jmethodID> {
+    unsafe fn method(
+        &self,
+        class: jclass,
+        (name, signature): (&'static CStr, &'static CStr),
+    ) -> Option<jmethodID> {
+        if !self.1.is_null() {
+            return (*self.1).method(self.0, class, (name, signature));
+        }
         let method =
             ((**self.0).GetMethodID.unwrap())(self.0, class, name.as_ptr(), signature.as_ptr());
         self.ok()?;
@@ -128,7 +149,7 @@ struct Decoder {
 }
 
 unsafe fn write_input(
-    env: *mut JNIEnv,
+    e: SdkEnv,
     adts: bool,
     payload: Payload,
     target: jobject,
@@ -136,6 +157,7 @@ unsafe fn write_input(
     rate: jint,
     channels: jint,
 ) -> jint {
+    let env = e.0;
     if payload.packet == 0
         || payload.offset < 0
         || payload.length < 0
@@ -153,7 +175,6 @@ unsafe fn write_input(
     };
     let header_bytes = if adts { 7 } else { 0 };
     let total = header_bytes + length;
-    let e = SdkEnv(env);
     let f = &**env;
     let write = || -> Option<jint> {
         let class = (f.GetObjectClass.unwrap())(env, target);
@@ -231,7 +252,7 @@ unsafe fn write_input(
 }
 
 unsafe fn feed_decoder(
-    env: *mut JNIEnv,
+    e: SdkEnv,
     adts: bool,
     payload: Payload,
     rate: jint,
@@ -239,11 +260,11 @@ unsafe fn feed_decoder(
     time_us: jlong,
     decoder: Decoder,
 ) {
+    let env = e.0;
     let Decoder { codec, host } = decoder;
     if codec.is_null() || host.is_null() {
         return;
     }
-    let e = SdkEnv(env);
     let f = &**env;
     if (f.PushLocalFrame.unwrap())(env, 24) < 0 {
         return;
@@ -307,16 +328,7 @@ unsafe fn feed_decoder(
                 c"(IIIJI)V"
             ),
         )?;
-        let system = (f.FindClass.unwrap())(env, c"java/lang/System".as_ptr());
-        e.ok()?;
-        let nano_time = (jni_platform_lookup!("java/lang/System", f.GetStaticMethodID.unwrap()))(
-            env,
-            system,
-            c"nanoTime".as_ptr(),
-            c"()J".as_ptr(),
-        );
-        e.ok()?;
-        let start = (f.CallStaticLongMethodA.unwrap())(env, system, nano_time, std::ptr::null());
+        let start = clock(libc::CLOCK_MONOTONIC);
         e.ok()?;
         let mut pump = InputPump::new(start);
         let codec_arg = [jvalue { l: codec }];
@@ -338,12 +350,7 @@ unsafe fn feed_decoder(
                     dequeue,
                     dequeue_arg.as_ptr(),
                 )),
-                InputAction::ReadClock => InputResult::Clock((f.CallStaticLongMethodA.unwrap())(
-                    env,
-                    system,
-                    nano_time,
-                    std::ptr::null(),
-                )),
+                InputAction::ReadClock => InputResult::Clock(clock(libc::CLOCK_MONOTONIC)),
                 InputAction::Done => break,
             };
             e.ok()?;
@@ -382,7 +389,7 @@ unsafe fn feed_decoder(
         e.ok()?;
         let fits = total <= capacity;
         if fits {
-            let written = write_input(env, adts, payload, buffer, 0, rate, channels);
+            let written = write_input(e, adts, payload, buffer, 0, rate, channels);
             e.ok()?;
             if written != total {
                 let error =
@@ -454,7 +461,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAac_writeDecod
     channels: jint,
 ) -> jint {
     write_input(
-        env,
+        SdkEnv(env, null_mut()),
         true,
         Payload {
             packet,
@@ -481,7 +488,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeAac_feedDecode
     host: jobject,
 ) {
     feed_decoder(
-        env,
+        SdkEnv(env, null_mut()),
         true,
         Payload {
             packet,
@@ -512,7 +519,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmCon
     else {
         return null_mut();
     };
-    let e = SdkEnv(env);
+    let e = SdkEnv(env, null_mut());
     let f = &**env;
     if (f.PushLocalFrame.unwrap())(env, 16) < 0 {
         return null_mut();
@@ -585,7 +592,7 @@ unsafe fn emit_pcm(
             write,
             [jvalue { l: buffer }, jvalue { i: length }].as_ptr(),
         );
-        SdkEnv(env).ok()
+        SdkEnv(env, null_mut()).ok()
     }
 }
 
@@ -603,7 +610,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmFee
     if handle == 0 || packet == 0 || host.is_null() {
         return;
     }
-    let e = SdkEnv(env);
+    let e = SdkEnv(env, &raw mut (*(handle as *mut PlatformRenderer)).members);
     let f = &**env;
     if (f.PushLocalFrame.unwrap())(env, 16) < 0 {
         return;
@@ -669,7 +676,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmFee
             }
             event(2, 0)?;
             feed_decoder(
-                env,
+                e,
                 adts,
                 Payload {
                     packet,
@@ -721,7 +728,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDra
     if handle == 0 || codec.is_null() || info.is_null() || host.is_null() {
         return;
     }
-    let e = SdkEnv(env);
+    let e = SdkEnv(env, &raw mut (*(handle as *mut PlatformRenderer)).members);
     let f = &**env;
     if (f.PushLocalFrame.unwrap())(env, 24) < 0 {
         return;
@@ -796,35 +803,28 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDra
         )?;
         let class = (f.GetObjectClass.unwrap())(env, info);
         e.ok()?;
-        let size_field = jni_member!(
-            field,
-            "android/media/MediaCodec$BufferInfo",
-            c"size",
-            c"I",
-            f.GetFieldID.unwrap(),
+        let size_field = (*e.1).field(
             env,
-            class
-        );
+            class,
+            jni_member!(field, "android/media/MediaCodec$BufferInfo", c"size", c"I"),
+        )?;
         e.ok()?;
-        let offset_field = jni_member!(
-            field,
-            "android/media/MediaCodec$BufferInfo",
-            c"offset",
-            c"I",
-            f.GetFieldID.unwrap(),
+        let offset_field = (*e.1).field(
             env,
-            class
-        );
+            class,
+            jni_member!(
+                field,
+                "android/media/MediaCodec$BufferInfo",
+                c"offset",
+                c"I"
+            ),
+        )?;
         e.ok()?;
-        let flags_field = jni_member!(
-            field,
-            "android/media/MediaCodec$BufferInfo",
-            c"flags",
-            c"I",
-            f.GetFieldID.unwrap(),
+        let flags_field = (*e.1).field(
             env,
-            class
-        );
+            class,
+            jni_member!(field, "android/media/MediaCodec$BufferInfo", c"flags", c"I"),
+        )?;
         e.ok()?;
         loop {
             let active = (f.CallBooleanMethodA.unwrap())(env, host, running, null());
