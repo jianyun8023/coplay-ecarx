@@ -762,7 +762,8 @@ class CoPlayUiScreenshotsTest {
                     val music = activity.homeState.homeMusicCard!!
                     music.bind(media, glance)
                     val vehicle = activity.homeVehicle
-                    vehicle.bindSnapshotForTest(sampleVehicleSnapshot())
+                    val snapshot = sampleVehicleSnapshot()
+                    vehicle.bindSnapshotForTest(snapshot)
                     layout(root, 1920, viewport.height)
                     capture(root, File(phase2Output, viewport.captureName("connected-artwork")))
                     val matte = viewport.appearance == AppAppearance.DARK
@@ -871,9 +872,15 @@ class CoPlayUiScreenshotsTest {
                         assertTrue(unit.textSize >= activity.resources.spToPx(CoPlayTokens.Type.unit) - 1f)
                         assertFullyVisibleText(unit)
                     }
-                    assertMetricIcons(vehicleCard, listOf(
+                    val dashboardPalette = CoPlayTokens.Color.dashboard(activity.palette)
+                    assertMetricIcons(vehicleCard, dashboardPalette.accent, listOf(
                         R.drawable.ic_cp_fuel, R.drawable.ic_cp_range, R.drawable.ic_cp_speed, R.drawable.ic_cp_doors,
                     ))
+                    val fuelIcon = vehicleCard.findViewById<View>(R.id.vehicleTile0).findViewById<ImageView>(R.id.tileMetricIcon)
+                    vehicle.bindSnapshotForTest(snapshot.copy(lowFuelWarning = true))
+                    assertEquals(dashboardPalette.warning, fuelIcon.imageTintList?.defaultColor)
+                    vehicle.bindSnapshotForTest(snapshot)
+                    assertEquals(dashboardPalette.accent, fuelIcon.imageTintList?.defaultColor)
                     val expectedArtworkEdge = CoPlayTokens.dp(
                         activity,
                         if (viewport.fontScale >= 1.25f) {
@@ -937,7 +944,7 @@ class CoPlayUiScreenshotsTest {
                     music.bind(media, glance)
                     layout(root, 1920, viewport.height)
                     capture(root, File(phase2Output, viewport.captureName("custom-metrics-artwork")))
-                    assertMetricIcons(vehicleCard, listOf(
+                    assertMetricIcons(vehicleCard, dashboardPalette.accent, listOf(
                         R.drawable.ic_home_location,
                         R.drawable.ic_home_odometer,
                         if (activity.appNight) R.drawable.ic_cp_moon else R.drawable.ic_cp_sun,
@@ -945,6 +952,10 @@ class CoPlayUiScreenshotsTest {
                     ))
                     val tireTile = vehicleCard.findViewById<View>(R.id.vehicleTile3)
                     capture(tireTile, File(phase2Output, viewport.captureName("four-tires")))
+                    val tireIcon = tireTile.findViewById<ImageView>(R.id.tileMetricIcon)
+                    val lowTire = HomeVehicleTelemetry.TireReading(180f, HomeVehicleTelemetry.TIRE_WARN_HARD, true)
+                    vehicle.bindSnapshotForTest(snapshot.copy(tires = snapshot.tires + (TirePosition.FRONT_LEFT.sensorId to lowTire)))
+                    assertEquals(dashboardPalette.danger, tireIcon.imageTintList?.defaultColor)
                     assertTrue(primary.isFocusable)
                     assertTrue(primary.requestFocusFromTouch())
                     assertTrue(primary.isFocused)
@@ -1045,7 +1056,7 @@ class CoPlayUiScreenshotsTest {
         assertDisjoint(play, progress)
     }
 
-    private fun assertMetricIcons(card: View, resources: List<Int>) {
+    private fun assertMetricIcons(card: View, tint: Int, resources: List<Int>) {
         val tiles = listOf(R.id.vehicleTile0, R.id.vehicleTile1, R.id.vehicleTile2, R.id.vehicleTile3)
         for ((id, resource) in tiles.zip(resources)) {
             val tile = card.findViewById<View>(id)
@@ -1053,6 +1064,7 @@ class CoPlayUiScreenshotsTest {
             val value = tile.findViewById<TextView>(R.id.tileValue)
             assertFullyVisibleText(tile.findViewById(R.id.tileLabel))
             assertIcon(icon, resource)
+            assertEquals(tint, icon.imageTintList?.defaultColor)
             val iconEdge = CoPlayTokens.dp(card.context, CoPlayTokens.Icon.control)
             assertEquals(iconEdge, icon.width)
             assertEquals(iconEdge, icon.height)

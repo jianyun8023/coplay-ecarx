@@ -226,10 +226,9 @@ internal class VehicleCard @JvmOverloads constructor(
             val tone = display.tone
 
             tile.icon.setImageResource(metricIconRes(metric, nightNow))
-            tile.icon.imageTintList = ColorStateList.valueOf(when {
-                tone == HomeVehicleTelemetry.Tone.WARNING || tone == HomeVehicleTelemetry.Tone.DANGER -> toneColor(tone)
-                metric == HomeVehicleMetric.FUEL_LEVEL -> instrumentIconAccent
-                else -> CoPlayTokens.Color.instrumentText(palette)
+            tile.icon.imageTintList = ColorStateList.valueOf(when (tone) {
+                HomeVehicleTelemetry.Tone.WARNING, HomeVehicleTelemetry.Tone.DANGER -> toneColor(tone)
+                else -> palette.accent
             })
             tile.label.text = context.getString(metric.labelRes)
             tile.confirmationIcon.visibility = if (!compactMode && metric == HomeVehicleMetric.DOORS && tone == HomeVehicleTelemetry.Tone.SUCCESS) View.VISIBLE else View.GONE
