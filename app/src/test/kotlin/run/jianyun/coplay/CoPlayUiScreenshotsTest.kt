@@ -616,7 +616,64 @@ class CoPlayUiScreenshotsTest {
         val width: Int = 1920,
     ) {
         fun captureName(state: String) =
-            "api${Build.VERSION.SDK_INT}-$locale-${appearance.key}-1920x$height-font$fontScale-$state.png"
+            "api${Build.VERSION.SDK_INT}-$locale-${appearance.key}-${width}x$height-font$fontScale-$state.png"
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun wideHomeSharesCardBoundsAcrossThemesAndSystemBarViewports() {
+        data class Geometry(val cards: List<Rect>, val primaryCenterY: Int)
+
+        val cardIds = listOf(R.id.heroCard, R.id.homeNavigationCard, R.id.homeMusicCard, R.id.homeVehicleCard)
+        val cases = listOf(
+            HomeViewport("zh-rCN", AppAppearance.LIGHT, 1080, 1f) to listOf(944, 968, 1056, 1080, 944),
+            HomeViewport("zh-rCN", AppAppearance.LIGHT, 1056, 1.25f, width = 1600) to listOf(944, 1056),
+        )
+        installSyntheticMfiIdentity()
+        AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.EXISTING_WIFI)
+        CarHotspotSettings.setOffReportIgnored(app, true)
+        ShadowSystemProperties.override("persist.device.car.config.01.cache", "128")
+        for ((viewport, heights) in cases) {
+            fun measure(appearance: AppAppearance): List<Geometry> = buildList {
+                withHomeViewport(viewport.copy(appearance = appearance)) { activity, root ->
+                    val home = root.findViewById<View>(R.id.homeCockpitRoot)
+                    val primary = root.findViewById<View>(R.id.homePrimaryButton)
+                    val pageBottom = CoPlayTokens.dp(activity, CoPlayTokens.Space.pageBottom)
+                    for (height in heights) {
+                        layout(root, viewport.width, height)
+                        val bounds = cardIds.map { id ->
+                            val card = root.findViewById<View>(id)
+                            assertVisibleAtFullSize(card)
+                            Rect().also { assertTrue(card.getGlobalVisibleRect(it)) }
+                        }
+                        val homeBounds = Rect()
+                        val primaryBounds = Rect()
+                        assertTrue(home.getGlobalVisibleRect(homeBounds))
+                        assertHitTarget(primary)
+                        assertTrue(primary.getGlobalVisibleRect(primaryBounds))
+                        val (hero, navigation, media, vehicle) = bounds
+                        assertEquals(pageBottom, homeBounds.bottom - hero.bottom)
+                        assertEquals(hero.bottom, vehicle.bottom)
+                        assertEquals(hero.top, navigation.top)
+                        assertEquals(navigation.top, media.top)
+                        add(Geometry(bounds, primaryBounds.centerY()))
+                        capture(home, File(phase2Output, viewport.copy(appearance = appearance, height = height).captureName("shared-home")))
+                    }
+                }
+            }
+
+            val light = measure(AppAppearance.LIGHT)
+            val dark = measure(AppAppearance.DARK)
+            assertEquals(light.map(Geometry::cards), dark.map(Geometry::cards))
+            for ((lightFrame, darkFrame) in light.zip(dark)) {
+                assertTrue("Primary action centers should be within one touch target across themes",
+                    kotlin.math.abs(lightFrame.primaryCenterY - darkFrame.primaryCenterY) <= CoPlayTokens.Touch.minimum)
+            }
+            if (heights.first() == heights.last()) {
+                assertEquals(light.first(), light.last())
+                assertEquals(dark.first(), dark.last())
+            }
+        }
     }
 
     @Test
@@ -767,7 +824,6 @@ class CoPlayUiScreenshotsTest {
                     layout(root, 1920, viewport.height)
                     capture(root, File(phase2Output, viewport.captureName("connected-artwork")))
                     val matte = viewport.appearance == AppAppearance.DARK
-                    val referenceLayout = matte && viewport.fontScale < 1.25f
                     assertHomeBadgesFit(root, if (matte) R.drawable.art_home_connection_brand_matte else R.drawable.art_home_connection_brand)
                     assertIcon(root.findViewById(R.id.homeDeviceIcon), R.drawable.ic_cp_phone)
                     assertIcon(root.findViewById(R.id.homeLinkIcon), R.drawable.ic_cp_wifi)
@@ -779,16 +835,8 @@ class CoPlayUiScreenshotsTest {
                     assertEquals(2, rightColumn.childCount)
                     val vehiclePanel = root.findViewById<View>(R.id.homeVehicleCard)
                     assertTrue(rightColumn.getChildAt(1) === vehiclePanel)
-                    if (referenceLayout) {
-                        val scale = minOf(1f, viewport.height.toFloat() / CoPlayTokens.HomeDesign.height)
-                        val gap = vehiclePanel.top - guidanceRow.bottom
-                        assertEquals(CoPlayTokens.HomeDesign.rowGap * scale, gap.toFloat(), 1f)
-                        assertEquals(CoPlayTokens.HomeDesign.topRowHeight * scale, guidanceRow.height.toFloat(), 1f)
-                        assertEquals(CoPlayTokens.HomeDesign.vehicleHeight * scale, vehiclePanel.height.toFloat(), 1f)
-                    } else {
-                        assertEquals(CoPlayTokens.dp(activity, CoPlayTokens.Space.sectionGap), vehiclePanel.top - guidanceRow.bottom)
-                        assertTrue(guidanceRow.height.toFloat() / (guidanceRow.height + vehiclePanel.height) in 0.59f..0.61f)
-                    }
+                    assertEquals(CoPlayTokens.dp(activity, CoPlayTokens.Space.sectionGap), vehiclePanel.top - guidanceRow.bottom)
+                    assertTrue(guidanceRow.height.toFloat() / (guidanceRow.height + vehiclePanel.height) in 0.59f..0.61f)
                     val power = root.findViewById<TextView>(R.id.vehiclePowerState)
                     assertEquals(activity.getString(R.string.home_vehicle_power_state,
                         activity.getString(R.string.home_vehicle_power_driving)), power.text)
@@ -808,12 +856,6 @@ class CoPlayUiScreenshotsTest {
 
                     val hero = root.findViewById<View>(R.id.heroCard)
                     val stage = root.findViewById<View>(R.id.homeStageContainer)
-                    if (referenceLayout && viewport.height == 1080) {
-                        assertEquals(41, hero.left)
-                        assertEquals(714, hero.width)
-                        assertEquals(513, navigation.width)
-                        assertEquals(565, root.findViewById<View>(R.id.homeMusicCard).width)
-                    }
                     val ratio = hero.width.toFloat() / (stage.width - stage.paddingLeft - stage.paddingRight)
                     assertTrue("Connection width share $ratio (concept 39.5%)", ratio in 0.37f..0.41f)
                     val distance = root.findViewById<TextView>(R.id.navPrimaryText)

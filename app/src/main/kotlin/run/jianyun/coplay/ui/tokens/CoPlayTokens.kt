@@ -61,19 +61,6 @@ internal object CoPlayTokens {
     }
 
     object HomeDesign {
-        const val width = 1920
-        const val height = 953
-        const val header = 91
-        const val stageTop = 31
-        const val start = 41
-        const val end = 37
-        const val columnGap = 25
-        const val rowGap = 23
-        const val connectionWidth = 714
-        const val navigationWidth = 513
-        const val topRowHeight = 443
-        const val vehicleHeight = 322
-        const val stageHeight = topRowHeight + rowGap + vehicleHeight
         const val connectionStart = 41
         const val connectionEnd = 32
         const val connectionTop = 39
