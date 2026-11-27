@@ -2,7 +2,7 @@ use jni_sys::{
     jbyteArray, jclass, jint, jmethodID, jobject, jsize, jstring, jvalue, JNIEnv, JavaVM,
     JavaVMAttachArgs, JNI_OK, JNI_VERSION_1_6,
 };
-use std::ffi::CString;
+use std::ffi::{CStr, CString};
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
@@ -15,6 +15,17 @@ pub unsafe extern "system" fn JNI_OnLoad(
 ) -> jint {
     VM.store(vm, Ordering::Release);
     JNI_VERSION_1_6
+}
+
+pub(crate) enum MethodLookup<'a> {
+    ClearException(&'a str, &'a str),
+    PreserveException(&'a CStr, &'a CStr),
+}
+
+impl<'a> From<(&'a str, &'a str)> for MethodLookup<'a> {
+    fn from((name, signature): (&'a str, &'a str)) -> Self {
+        Self::ClearException(name, signature)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -58,11 +69,26 @@ impl Env {
         unsafe { (self.f().GetObjectClass.unwrap())(self.0, obj) }
     }
 
-    pub fn method(&self, class: jclass, (name, sig): (&str, &str)) -> jmethodID {
-        let (n, s) = (CString::new(name).unwrap(), CString::new(sig).unwrap());
-        let id = unsafe { (self.f().GetMethodID.unwrap())(self.0, class, n.as_ptr(), s.as_ptr()) };
-        self.clear_exception();
-        id
+    pub(crate) fn method<'a>(
+        &self,
+        class: jclass,
+        member: impl Into<MethodLookup<'a>>,
+    ) -> jmethodID {
+        let lookup = |name: &CStr, signature: &CStr| unsafe {
+            (self.f().GetMethodID.unwrap())(self.0, class, name.as_ptr(), signature.as_ptr())
+        };
+        match member.into() {
+            MethodLookup::ClearException(name, signature) => {
+                let (name, signature) = (
+                    CString::new(name).unwrap(),
+                    CString::new(signature).unwrap(),
+                );
+                let id = lookup(&name, &signature);
+                self.clear_exception();
+                id
+            }
+            MethodLookup::PreserveException(name, signature) => lookup(name, signature),
+        }
     }
 
     pub fn new_global(&self, obj: jobject) -> jobject {

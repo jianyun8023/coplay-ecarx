@@ -1,4 +1,4 @@
-use super::members::Members;
+use super::members::{BufferInfoField, Members};
 use super::stats::clock;
 use carplay_core::media::audio::renderer::{
     Codec, DecodeError, DecodePlan, DecoderConfiguration, InputAction, InputPump, InputResult,
@@ -803,28 +803,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmDra
         )?;
         let class = (f.GetObjectClass.unwrap())(env, info);
         e.ok()?;
-        let size_field = (*e.1).field(
-            env,
-            class,
-            jni_member!(field, "android/media/MediaCodec$BufferInfo", c"size", c"I"),
-        )?;
+        let size_field = (*e.1).field(env, class, BufferInfoField::Size)?;
         e.ok()?;
-        let offset_field = (*e.1).field(
-            env,
-            class,
-            jni_member!(
-                field,
-                "android/media/MediaCodec$BufferInfo",
-                c"offset",
-                c"I"
-            ),
-        )?;
+        let offset_field = (*e.1).field(env, class, BufferInfoField::Offset)?;
         e.ok()?;
-        let flags_field = (*e.1).field(
-            env,
-            class,
-            jni_member!(field, "android/media/MediaCodec$BufferInfo", c"flags", c"I"),
-        )?;
+        let flags_field = (*e.1).field(env, class, BufferInfoField::Flags)?;
         e.ok()?;
         loop {
             let active = (f.CallBooleanMethodA.unwrap())(env, host, running, null());

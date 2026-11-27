@@ -1,5 +1,48 @@
+use crate::platform::jvm::{Env, MethodLookup};
 use jni_sys::{jclass, jfieldID, jmethodID, JNIEnv};
 use std::ffi::CStr;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum BufferInfoField {
+    Size,
+    Offset,
+    Flags,
+}
+
+impl BufferInfoField {
+    unsafe fn lookup(self, env: *mut JNIEnv, class: jclass) -> jfieldID {
+        let f = &**env;
+        match self {
+            Self::Size => jni_member!(
+                field,
+                "android/media/MediaCodec$BufferInfo",
+                c"size",
+                c"I",
+                f.GetFieldID.unwrap(),
+                env,
+                class
+            ),
+            Self::Offset => jni_member!(
+                field,
+                "android/media/MediaCodec$BufferInfo",
+                c"offset",
+                c"I",
+                f.GetFieldID.unwrap(),
+                env,
+                class
+            ),
+            Self::Flags => jni_member!(
+                field,
+                "android/media/MediaCodec$BufferInfo",
+                c"flags",
+                c"I",
+                f.GetFieldID.unwrap(),
+                env,
+                class
+            ),
+        }
+    }
+}
 
 #[derive(Default)]
 pub(super) struct Members {
@@ -9,7 +52,7 @@ pub(super) struct Members {
 struct ClassMembers {
     class: jclass,
     methods: Vec<(&'static CStr, &'static CStr, jmethodID)>,
-    fields: Vec<(&'static CStr, &'static CStr, jfieldID)>,
+    fields: Vec<(BufferInfoField, jfieldID)>,
 }
 
 impl Members {
@@ -51,7 +94,7 @@ impl Members {
         {
             return Some(*id);
         }
-        let id = ((**env).GetMethodID.unwrap())(env, class, name.as_ptr(), signature.as_ptr());
+        let id = Env(env).method(class, MethodLookup::PreserveException(name, signature));
         if id.is_null() {
             return None;
         }
@@ -63,21 +106,17 @@ impl Members {
         &mut self,
         env: *mut JNIEnv,
         class: jclass,
-        (name, signature): (&'static CStr, &'static CStr),
+        field: BufferInfoField,
     ) -> Option<jfieldID> {
         let entry = self.class(env, class)?;
-        if let Some((_, _, id)) = entry
-            .fields
-            .iter()
-            .find(|(n, s, _)| *n == name && *s == signature)
-        {
+        if let Some((_, id)) = entry.fields.iter().find(|(key, _)| *key == field) {
             return Some(*id);
         }
-        let id = ((**env).GetFieldID.unwrap())(env, class, name.as_ptr(), signature.as_ptr());
+        let id = field.lookup(env, class);
         if id.is_null() {
             return None;
         }
-        entry.fields.push((name, signature, id));
+        entry.fields.push((field, id));
         Some(id)
     }
 
@@ -92,10 +131,12 @@ impl Members {
 mod tests {
     use super::*;
     use jni_sys::{jboolean, jobject, JNINativeInterface_};
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::ptr::null_mut;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     #[test]
-    fn member_ids_are_cached_per_class_and_global_references_are_released() {
+    fn only_successful_member_ids_are_cached_per_class_and_global_references_are_released() {
+        static FAIL_LOOKUP: AtomicBool = AtomicBool::new(false);
         static LOOKUPS: AtomicUsize = AtomicUsize::new(0);
         static REFERENCES: AtomicUsize = AtomicUsize::new(0);
         unsafe extern "system" fn same(_: *mut JNIEnv, a: jobject, b: jobject) -> jboolean {
@@ -115,7 +156,11 @@ mod tests {
             _: *const std::ffi::c_char,
         ) -> jmethodID {
             LOOKUPS.fetch_add(1, Ordering::Relaxed);
-            class.cast()
+            if FAIL_LOOKUP.load(Ordering::Relaxed) {
+                null_mut()
+            } else {
+                class.cast()
+            }
         }
         unsafe extern "system" fn field(
             _: *mut JNIEnv,
@@ -124,7 +169,11 @@ mod tests {
             _: *const std::ffi::c_char,
         ) -> jfieldID {
             LOOKUPS.fetch_add(1, Ordering::Relaxed);
-            class.cast()
+            if FAIL_LOOKUP.load(Ordering::Relaxed) {
+                null_mut()
+            } else {
+                class.cast()
+            }
         }
         let functions = JNINativeInterface_ {
             IsSameObject: Some(same),
@@ -136,6 +185,14 @@ mod tests {
         };
         let mut env = &functions as JNIEnv;
         let mut cache = Members::default();
+        FAIL_LOOKUP.store(true, Ordering::Relaxed);
+        let class = 1usize as jclass;
+        unsafe {
+            assert_eq!(cache.method(&mut env, class, (c"run", c"()V")), None);
+            assert_eq!(cache.field(&mut env, class, BufferInfoField::Size), None);
+        }
+        assert_eq!(REFERENCES.load(Ordering::Relaxed), 1);
+        FAIL_LOOKUP.store(false, Ordering::Relaxed);
         for _ in 0..3 {
             for id in [1usize, 2] {
                 let class = id as jclass;
@@ -145,13 +202,13 @@ mod tests {
                         Some(class.cast())
                     );
                     assert_eq!(
-                        cache.field(&mut env, class, (c"size", c"I")),
+                        cache.field(&mut env, class, BufferInfoField::Size),
                         Some(class.cast())
                     );
                 }
             }
         }
-        assert_eq!(LOOKUPS.load(Ordering::Relaxed), 4);
+        assert_eq!(LOOKUPS.load(Ordering::Relaxed), 6);
         assert_eq!(REFERENCES.load(Ordering::Relaxed), 2);
         unsafe {
             cache.clear(&mut env);
