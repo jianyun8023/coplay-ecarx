@@ -16,19 +16,19 @@ internal object EcarxMqtt {
         port: Int = DEFAULT_PORT,
         connectTimeoutMs: Int = 1_500,
         readTimeoutMs: Int = 1_500,
-    ): Socket? = runCatching {
-        val socket = Socket()
-        socket.connect(InetSocketAddress(host, port), connectTimeoutMs)
-        socket.soTimeout = readTimeoutMs
-        socket.getOutputStream().apply { write(connectPacket(clientId)); flush() }
-        val ack = readPacket(socket.getInputStream())
-        if (NativeEcarxMqtt.ack(ack?.first ?: -1, ack?.second, -1) != 0) {
-            runCatching { socket.close() }
-            null
-        } else {
-            socket
-        }
-    }.getOrElse { null }
+    ): Socket? {
+        val socket = runCatching { Socket() }.getOrElse { return null }
+        val accepted = runCatching {
+            socket.connect(InetSocketAddress(host, port), connectTimeoutMs)
+            socket.soTimeout = readTimeoutMs
+            socket.getOutputStream().apply { write(connectPacket(clientId)); flush() }
+            val ack = readPacket(socket.getInputStream())
+            NativeEcarxMqtt.ack(ack?.first ?: -1, ack?.second, -1) == 0
+        }.getOrElse { false }
+        if (accepted) return socket
+        runCatching { socket.close() }
+        return null
+    }
 
     fun publish(socket: Socket, packetId: Int, topic: String, payload: String, health: LongArray): String {
         NativeEcarxMqtt.health(health, 4)
