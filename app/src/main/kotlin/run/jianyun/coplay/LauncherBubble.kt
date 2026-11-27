@@ -51,6 +51,7 @@ internal object LauncherBubble {
     private val main = Handler(Looper.getMainLooper())
     private var appContext: Context? = null
     private var root: View? = null
+    private var dismissPress: (() -> Unit)? = null
     private val showIfBackground = Runnable { if (!isAppInForeground()) show() }
 
     fun attach(context: Context) {
@@ -164,13 +165,13 @@ internal object LauncherBubble {
                 }
 
                 override fun onAnimationEnd(animation: Animator) {
+                    bubble.progress = 0f
+                    hideLabel()
                     if (cancelled) return
                     longPressFired = true
                     locked = !locked
                     prefs.edit().putBoolean(KEY_LOCKED, locked).apply()
                     bubble.locked = locked
-                    bubble.progress = 0f
-                    hideLabel()
                     Toast.makeText(
                         context,
                         context.getString(
@@ -236,6 +237,7 @@ internal object LauncherBubble {
         return try {
             windows.addView(bubble, params)
             root = bubble
+            dismissPress = { stopPress() }
             Log.i(TAG, "bubble shown ${width}x$height at ${params.x},${params.y} percent=$sizePercent locked=$locked")
             true
         } catch (error: RuntimeException) {
@@ -245,6 +247,9 @@ internal object LauncherBubble {
     }
 
     fun hide() {
+        val dismiss = dismissPress
+        dismissPress = null
+        dismiss?.invoke()
         val view = root ?: return
         root = null
         runCatching { view.context.getSystemService(WindowManager::class.java)?.removeViewImmediate(view) }
