@@ -11,6 +11,7 @@ android-sdk = "17.0"
 cmake = "4.4.0"
 ast-grep = "0.51.2"
 actionlint = "1.7.7"
+shellcheck = "0.11.0"
 "github:detekt/detekt" = { version = "2.0.0-alpha.6", asset_pattern = "detekt-cli-*.zip", strip_components = 1, bin_path = "bin" }
 
 [env]
@@ -128,7 +129,7 @@ run = ["mise run architecture", "mise run portability", "mise run detekt", "mise
 
 [tasks.hermes]
 description = "Run host-side repository governance checks"
-run = ["mise run check:ci", "mise run check:public", "mise run check:licenses", "mise run architecture", "mise run portability", "mise run detekt", "mise run lint:rust"]
+run = ["mise run check:policy", "mise run architecture", "mise run portability", "mise run detekt", "mise run lint:rust"]
 
 [tasks."lint:rust"]
 description = "Check Rust formatting and reject compiler and default Clippy warnings"
@@ -176,7 +177,11 @@ run = "cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- lic
 
 [tasks."check:ci"]
 description = "Validate GitHub Actions, Hermes rule fixtures and pairing vectors"
-run = ["actionlint", "mise run test:tooling", "mise run test:pair-vectors"]
+run = ["shellcheck --version", "actionlint", "mise run test:tooling", "mise run test:pair-vectors"]
+
+[tasks."check:policy"]
+description = "Check workflows, public source and commercial license scope"
+run = ["mise run check:ci", "mise run check:public", "mise run check:licenses"]
 
 [tasks."check:apk"]
 description = "Verify APK ABI and public package contents"

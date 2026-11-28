@@ -19,7 +19,7 @@ and produces the app's `libcarplay_media.so`.
 
 ## Prepare the build environment
 
-Install mise 2026.10.8 or newer, then run `mise trust` and `mise run setup` from the repository root. The project pins JDK 21, Rust, Android command-line tools, CMake, ast-grep, detekt and actionlint in [mise.toml](../mise.toml). SDK platform, Build-Tools and NDK package versions live there too. `mise run setup` installs the tools and Android build packages; on first use, sdkmanager prompts for any required SDK licenses.
+Install mise 2026.10.8 or newer, then run `mise trust` and `mise run setup` from the repository root. The project pins JDK 21, Rust, Android command-line tools, CMake, ast-grep, detekt, actionlint and ShellCheck in [mise.toml](../mise.toml). SDK platform, Build-Tools and NDK package versions live there too. `mise run setup` installs the tools and Android build packages; on first use, sdkmanager prompts for any required SDK licenses.
 
 To reuse an existing SDK that already contains `cmdline-tools/17.0`, run `mise link android-sdk@17.0 /absolute/path/to/android-sdk` before `mise install`. The plugin exports `ANDROID_HOME` for the selected SDK. Use `mise exec --` for individual commands if shell activation is disabled.
 
@@ -64,6 +64,7 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run release:preflight <tag> <directory>` | Verify prepared release APKs, update manifest, attachments and SHA256SUMS without publishing |
 | `mise run lint` | Run all static checks sequentially |
 | `mise run coverage` | Generate shared/app Kover XML and HTML reports |
+| `mise run check:policy` | Run workflow, public source and license scope checks used by CI |
 | `mise run check:public` | Check tracked source for credential containers |
 | `mise run check:ci` / `check:licenses` | Validate workflows, governance fixtures and pairing vectors, or compare commercial scope paths and SPDX headers |
 | `mise run check:android-deps` | Verify production classpaths, app runtime dependency locks and the runtime notice |

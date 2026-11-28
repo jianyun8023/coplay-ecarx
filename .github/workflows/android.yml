@@ -26,12 +26,12 @@ jobs:
           fetch-depth: 0
       - uses: jdx/mise-action@v3
         with:
-          install_args: java rust actionlint ast-grep
+          install_args: java rust actionlint shellcheck ast-grep
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/hermes -> target
       - name: Validate repository policy
-        run: |
-          mise run check:ci
-          mise run check:public
-          mise run check:licenses
+        run: mise run check:policy
       - id: decide
         env:
           EVENT: ${{ github.event_name }}
