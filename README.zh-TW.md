@@ -1,47 +1,96 @@
-# CoPlay · 領克 01 CarPlay
+<div align="center">
+  <img src="docs/screenshots/coplay-icon.png" width="80" height="80" alt="CoPlay Icon" />
+  <h1>CoPlay</h1>
+  <p><strong>面向領克 01 ／ 億咖通 ECARX 753（高通 820A）車機的無線與有線 Apple CarPlay 座艙應用程式</strong></p>
 
-正式環境：Android 9（API 28）／753／820A，使用現有平台簽章。應用程式內不使用 ADB。預設只發佈 ARM64 APK（目前適配的 820A 車機）；ARMv7 與 x86_64 改為按需顯式建置（`-PcoplayAbis=...`），預設不建置、不測試。其他 Android 版本僅用於除錯。見 [權限清單](docs/ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md)。
+  <p>
+    <a href="https://github.com/jianyun8023/coplay-ecarx/actions/workflows/android.yml"><img src="https://github.com/jianyun8023/coplay-ecarx/actions/workflows/android.yml/badge.svg" alt="Android Checks" /></a>
+    <a href="https://github.com/jianyun8023/coplay-ecarx/releases"><img src="https://img.shields.io/github/v/release/jianyun8023/coplay-ecarx?label=Release&color=0069ED" alt="GitHub Release" /></a>
+    <img src="https://img.shields.io/badge/Android-9%20(API%2028)-3DDC84" alt="Android 9 API 28" />
+    <img src="https://img.shields.io/badge/Target-ECARX%20753%20%2F%20820A%20(arm64--v8a)-C09F70" alt="ECARX 753 820A" />
+    <img src="https://img.shields.io/badge/Core-Rust%20%2B%20Kotlin-DEA584" alt="Rust + Kotlin" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0%20%2F%20AGPL--3.0-blue" alt="License" /></a>
+  </p>
 
-[简体中文](README.md) · 繁體中文（本頁） · [English](README.md#english)
+  <p>
+    <a href="README.md">简体中文</a> · <strong>繁體中文</strong> · <a href="README.md#english">English</a>
+  </p>
+  <p>
+    <a href="docs/USER-GUIDE.zh-CN.md">車主使用說明（簡中）</a> ·
+    <a href="docs/FEATURES.zh-CN.md">功能與使用說明（簡中）</a> ·
+    <a href="BUILD.md">移植版建置與簽章</a> ·
+    <a href="docs/ARCHITECTURE.zh-CN.md">技術架構</a> ·
+    <a href="docs/RUST_CORE_REMAINING.zh-CN.md">目前驗收矩陣</a> ·
+    <a href="docs/README.md">文件索引</a>
+  </p>
+</div>
 
-CoPlay 讓你在領克車機上使用 iPhone 的導航、音樂、Siri 和通話。適配**億咖通車機 753 版本**（領克高通 820A 平台），目前於 **2021 款領克 01** 驗證；同平台的 753 車機理論上通用。
+---
 
-連接、日常設定和排錯，見 [車主使用說明](docs/USER-GUIDE.zh-CN.md)。功能細節與驗證範圍見 [詳細說明](docs/FEATURES.zh-CN.md)（兩份皆為簡體中文）。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/cockpit-home-dark-api28.webp">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/cockpit-home-light-api28.webp">
+  <img alt="CoPlay 座艙主頁預覽" src="docs/screenshots/cockpit-home-dark-api28.webp" width="100%">
+</picture>
 
-CoPlay 使用獨立套件名稱 `run.jianyun.coplay`，可以與舊 DiPlay 並存。舊版實車截圖依各頁標註的版本解讀。CoPlay 的實車驗收進度見[目前驗收矩陣](docs/RUST_CORE_REMAINING.zh-CN.md)，發佈包與舊版 DiPlay 安裝包見 [GitHub Releases](https://github.com/jianyun8023/coplay-ecarx/releases)。
+| 雙欄行車設定（夜間 · 炭灰／香檳金） | 雙欄行車設定（日間 · 冷白／亮藍） |
+| :---: | :---: |
+| ![CoPlay 設定夜間模式](docs/screenshots/settings-connection-dark-api28.webp) | ![CoPlay 設定日間模式](docs/screenshots/settings-connection-light-api28.webp) |
 
-| 功能 | 需要開啟的設定 |
+> **預覽說明**：以上畫面由目前原始碼於 Android 9（API 28，1920×944 橫向視窗）自動渲染產生（另見[座艙主頁日／夜同框大圖](docs/screenshots/cockpit-home-api28.webp)與[介面設計規範](DESIGN.md)），用於展示座艙佈局與雙主題視覺，不替代 ECARX 753 實車拍攝驗收。實車與測試台架驗證進度見[目前驗收矩陣](docs/RUST_CORE_REMAINING.zh-CN.md)。
+
+## 專案簡介
+
+**CoPlay** 讓你在領克車機上使用 iPhone 的無線／有線 CarPlay 導航、音樂、Siri 與通話。專為**億咖通（ECARX）753 系統版本**（領克高通驍龍 820A 平台，Android 9 / API 28）打造，目前於 **2021 款領克 01** 驗證，同平台的 753 車機理論上通用。
+
+CoPlay 使用獨立套件名稱 `run.jianyun.coplay`（除錯版 `.dev`），可與舊版 DiPlay 並存安裝。[GitHub Releases](https://github.com/jianyun8023/coplay-ecarx/releases) 提供公開發佈包與舊版 DiPlay 歷史發行紀錄。
+
+## 核心特性
+
+- **原生車規級寬螢幕座艙**：針對 1920×1080 橫向車機螢幕設計大字級、低密度原生介面，支援夜間（啞光炭灰＋香檳金）與日間（冷白＋亮藍）雙主題，可自動跟隨車機日夜狀態或車外光線。主頁同畫面整合連線控制、即時轉向與車道指引、專輯封面播控及 4 項可自訂原車車況（油量、續航、車速、車門、胎壓等），並提供車機桌面導航小工具、懸浮球與三指下滑快捷控制面板。
+- **儀表板（DIM）與 HUD 深度聯動**：支援將 CarPlay 轉向箭頭、剩餘距離、道路名稱、預計到達與有效車道指引即時投送至原車儀表與 HUD；支援獨立副螢幕儀表地圖（關閉／導航時顯示／始終顯示）與儀表安全區域拖曳校準；支援「CoPlay 直接接管」與「Android 標準（相容 HYWebview）」雙媒體整合模式輸出歌名與封面。
+- **穩定無線重連與原車音訊協同**：支援車載熱點（自動開啟熱點、優先 5 GHz、預設保持車機 Wi-Fi 關閉防止掃描斷線）、Wi-Fi Direct、既有 Wi-Fi 同網段及 USB 有線連線；支援隨車啟動與藍牙自動回連；方向盤語音鍵支援直接短／長按或 HY 模擬按鍵喚醒 Siri；CarPlay 期間可僅停用原車藍牙媒體並保留原車藍牙電話，導航播報壓低音樂或共同播報跟隨車機與 iPhone。
+- **Rust 核心與零 ADB 架構**：AirPlay／RTSP／bplist、配對與控制流加解密、MFiSAP、iAP2、USB NCM、音訊與視訊排程及連線恢復均由跨平台 **Rust 核心（`carplay-core`）** 驅動，Kotlin 薄宿主僅負責 Android 介面與系統適配；ECARX 介面透過執行時反射及動態代理存取，編譯與單元測試不需要廠商 JAR；**執行、權限檢查與恢復全程不依賴 ADB**。內建區域網路掃碼備份設定、掃碼匯出脫敏診斷報告與應用程式內簽章校驗更新。
+
+## 環境與前置條件
+
+| 項目 | 要求與說明 |
 | --- | --- |
-| 儀表和 HUD 導航提示 | **設定 → 導航 → 億咖通導航**，開啟「HUD／儀表導航提示」 |
-| 車道指引 | 隨「HUD／儀表導航提示」輸出手機提供的有效車道，無需獨立開關 |
-| 歌曲資訊和封面 | **設定 → 音訊 → 車機媒體整合**，選擇「CoPlay 直接接管」或「Android 標準」，歌曲資訊隨所選後端輸出 |
-| 日夜模式跟隨車機 | 億咖通車機預設「跟隨車機」；按車外光線切換可在 **設定 → 顯示 → 顯示方式與效能** 選擇「跟隨車外光線」 |
-| 音樂走 CarPlay、保留藍牙電話 | **設定 → 音訊 → 音訊路由 → 聲音異常排查**，開啟「CarPlay 期間停用藍牙媒體」，關閉「透過車輛藍牙播放 CarPlay 音訊」 |
-| 導航壓低音樂或共同播報 | **設定 → 音訊 → 音訊路由**，預設開啟「導航聲音跟隨 iPhone 和車機」；手機地圖選播報方式，車機調導航音量，修改開關後重新連線 |
-| 無線連接 | 在連接設定中選擇車機熱點、Wi-Fi Direct 或既有 Wi-Fi，依照提示完成設定 |
-| 開機自動連接 | **設定 → 連接 → 自動連接**，開啟兩項啟動開關，選無線與目標 iPhone；車機熱點需儲存設定並按需開啟自動熱點 |
-| 自動熱點保持穩定 | 在 **設定 → 連接 → 連接設定** 選擇車載熱點，開啟自動熱點後預設「保持車機 Wi-Fi 關閉」；需要車機連其他 Wi-Fi 時關閉此項 |
-| 方向盤語音鍵叫 Siri | **設定 → 車輛 → 方向盤按鍵**，開啟「方向盤喚醒 Siri」；直接接管模式選短按／長按，HY 代理模式選 155/156 或 312/303 |
-| 在車機上接打電話 | 在 CarPlay 畫面接聽／掛斷；聲音走 CarPlay，車機電話介面和儀表卡片來自獨立電話堆疊，通話時音樂與導航避讓 |
+| **適用車機** | 億咖通 **ECARX 753**（高通 820A，`arm64-v8a`，Android 9 / API 28）。預設僅發佈 ARM64 APK；`armeabi-v7a` 與 `x86_64` 改為按需顯式建置（`-PcoplayAbis=...`），其他 Android 版本僅用於除錯。 |
+| **平台簽章與權限** | 儀表投送、媒體整合、系統級自動熱點等能力需匹配車機平台簽章憑證，詳見[建置與簽章說明](BUILD.md)與[權限清單](docs/ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md)。 |
+| **iOS 版本門檻** | **儀表與 HUD 轉向／距離／車道提示**需 **iOS 17.4+**（導航中繼資料通道）；**儀表地圖畫面**系統自 **iOS 16.4+** 支援，高德地圖另要求 **iOS 17.4+ 且 iPhone 12 或更新機型**。 |
+| **MFi 認證身分** | 公開 GitHub Actions Release APK **不內建** MFi 認證身分。全新安裝或清除資料後，需在 **設定 → 系統與關於**匯入自備的 `identity.pk8` 與 `certificate.p7b`（或設定支援的硬體／遠端認證後端）。 |
 
-**文中「HY」指 HYWebview（`com.hyphp.hywebview`），適配版本 3.6.1。** CoPlay 直接接管模式下，請關閉 HY 的媒體接管及同一語音鍵的方控接管；HY 代理模式請在兩邊選擇相同的 Siri 模擬按鍵。
+## 快速上手與升級必讀
 
-**方向盤 Siri**：在「設定 → 車輛 → 方向盤按鍵」用總開關開啟或關閉。CoPlay 直接接管時選擇短按／長按；HY 代理時選擇 155/156 或 312/303，並在 HYWebview 的方向盤設定裡配置相同模擬按鍵。原有 Siri 橋接入口繼續可用，不受按鍵總開關影響。不提供按鍵學習；未連接 CarPlay 或通話中不接管。
+詳細連線步驟、日常設定與排錯請見 **[車主使用說明](docs/USER-GUIDE.zh-CN.md)**；功能邊界與實車截圖記錄見 **[功能與使用說明](docs/FEATURES.zh-CN.md)**（兩份皆為簡體中文）。
 
-只顯示導航提示和歌曲資訊時，保持「整屏鏡像到儀表」關閉。修改設定後，依照畫面提示重新連接。
+1. **首次連線建議優先使用無線配對**：開啟 iPhone 藍牙與 Wi-Fi 並與車機藍牙配對，在 CoPlay **設定 → 連線**選擇「車載熱點（推薦）」儲存設定後連線。若本車 CarPlay 紀錄首次透過 USB 建立，改無線前須先在 iPhone CarPlay 設定中刪除本車紀錄，再重新進行無線配對。已設定無線時，插入 USB 預設不接管（開關位於 **連線 → 自動連線**）。
+2. **自動熱點保護與開機啟動**：開啟自動熱點後預設啟用「保持車機 Wi-Fi 關閉」（iPhone 的 Wi-Fi 仍須保持開啟）；關閉保護項時，若 CarPlay 正在使用熱點，車機 Wi-Fi 延至下次車輛啟動恢復。開機直達 CarPlay 與桌面等待行為見[啟動說明](docs/STARTUP_PRIORITY_AND_SYSTEM_APP.zh-CN.md)。
+3. **覆蓋升級切勿先解除安裝**：同套件名稱（`run.jianyun.coplay`）、同簽章且版本號不低於已安裝版本時直接覆蓋安裝即可，設定與私有目錄內的離線 MFi 身分會自動保留。**不要先解除安裝。**
+4. **問題回報與診斷**：遇到異常時，請於駐車狀態下前往 **設定 → 系統與關於 → 診斷**執行權限檢查、儲存診斷報告或用手機掃碼下載報告。
 
-**儀表地圖需要 iPhone 使用 iOS 17.4 或更新版本**：儀表上的箭頭、距離、車道走 iOS 17.4 起的導航中繼資料通道；地圖畫面系統自 iOS 16.4 起支援，高德另要求 iOS 17.4 及以上、iPhone 12 或更新機型。
+## 常用設定速查
 
-自動熱點會關閉車機連接其他 Wi-Fi 的功能，iPhone 的 Wi-Fi 仍須開啟。關閉保護項時，若 CarPlay 正在使用熱點，車機 Wi-Fi 延至下次車輛啟動恢復。開機設定齊全時可直接進入 CarPlay；桌面等待依版本而異，見[啟動說明](docs/STARTUP_PRIORITY_AND_SYSTEM_APP.zh-CN.md)。
+| 功能需求 | 需要開啟或調整的設定 |
+| --- | --- |
+| **儀表和 HUD 導航提示** | **設定 → 導航與儀表 → 億咖通導航**，開啟「HUD／儀表導航提示」（車道指引隨此開關輸出手機提供的有效車道，無需獨立開關；僅需導航提示與歌曲資訊時保持「整屏鏡像到儀表」關閉） |
+| **歌曲資訊和封面** | **設定 → 音訊 → 車機媒體整合**，選擇「CoPlay 直接接管」或「Android 標準」，歌曲資訊與封面隨所選後端輸出 |
+| **日夜模式自動切換** | 億咖通車機預設「跟隨車機」；需依環境光切換可在 **設定 → 顯示 → 顯示與效能** 選擇「跟隨車外光線」（App 外觀可於 **系統與關於**獨立設定） |
+| **音樂走 CarPlay、保留藍牙電話** | **設定 → 音訊 → 音訊路由 → 聲音異常排查**，開啟「CarPlay 期間停用藍牙媒體」，關閉「透過車輛藍牙播放 CarPlay 音訊」 |
+| **導航壓低音樂或共同播報** | **設定 → 音訊 → 音訊路由**，預設開啟「導航聲音跟隨 iPhone 和車機」；手機地圖選播報方式，車機調導航音量，修改開關後重新連線生效 |
+| **開機自動連線** | **設定 → 連線 → 自動連線**，開啟啟動開關並選擇無線與目標 iPhone；車機熱點需儲存設定並按需開啟自動熱點 |
+| **方向盤語音鍵喚醒 Siri** | **設定 → 車輛與操控 → 方向盤按鍵**，開啟「方向盤喚醒 Siri」：直接接管模式選短按／長按；HY 代理模式選 `155/156` 或 `312/303`（不提供按鍵學習；未連線 CarPlay 或通話中不接管；既有 Siri 捷徑不受總開關影響） |
+| **在車機上接打電話** | 在 CarPlay 畫面接聽／掛斷，聲音走 CarPlay，音樂與導航自動避讓；車機電話畫面與儀表電話卡屬於原車獨立電話堆疊 |
 
-建議首次使用無線配對。如果本車 CarPlay 紀錄首次透過 USB 建立，改無線前須在 iPhone 刪除本車紀錄，再先無線配對。已設定無線時，插 USB 預設不接管；開關在 **連接 → 自動連接**。v122 的插線驗證僅為歷史紀錄；後續 USB 恢復與驗收範圍見[目前驗收矩陣](docs/RUST_CORE_REMAINING.zh-CN.md)。遇到異常，請到 **設定 → 診斷 → 儲存診斷報告**。
+> **與 HYWebview（`com.hyphp.hywebview`，適配版本 3.6.1）配合說明**：選擇「CoPlay 直接接管」時，請在 HY 關閉媒體接管及同一語音鍵的方控接管；選擇 HY 代理模式時，請在兩邊選擇相同的 Siri 模擬按鍵（`155/156` 或 `312/303`）。修改設定後請依畫面提示重新連線。
 
-同套件名稱、同簽章且版本號不低於已安裝版本時覆蓋升級，保留設定；Actions 公開發佈包不內建 MFi 認證，全新安裝或清除資料後需另行設定。不要先解除安裝。
+## 開發與建置參考
 
-開發參考：[首頁設計與亮暗實圖](DESIGN.md)、[文件索引](docs/README.md)、[建置說明](BUILD.md)與 [SDK 適配說明](docs/ECARX_SDK_CONTEXT.zh-CN.md)。ECARX 介面透過執行時反射及動態代理存取，編譯與單元測試不需要廠商 JAR。
+倉庫透過 [`mise.toml`](mise.toml) 固定 JDK 21、Rust `1.97.1`、Android SDK／NDK `28.2.13676358` 與檢查工具版本（`mise trust && mise run setup && mise run build && mise run test`）。詳見：[介面設計規範](DESIGN.md)、[移植版建置與簽章說明](BUILD.md)、[通用建置指南](docs/BUILD.md)、[技術架構](docs/ARCHITECTURE.zh-CN.md)、[SDK 適配說明](docs/ECARX_SDK_CONTEXT.zh-CN.md)與[文件索引](docs/README.md)。
 
-基於 [DiPlay](https://github.com/shihabal3amri/DiPlay)、[DiPlay-ECARX](https://github.com/jiopia/DiPlay-ECARX) 和 [xcertplay](https://github.com/shilapi/xcertplay)，部分介面改編自 [DiAuto](https://github.com/shihabal3amri/DiAuto)。許可與第三方聲明見 [LICENSE](LICENSE) 及 [相關說明](docs/THIRD_PARTY_NOTICES.md)。
+## 致謝、授權與免責聲明
 
-Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
-
-CarPlay 及相關標識屬於 Apple；本專案與 Apple、領克、億咖通無隸屬或背書關係。
+- 基於 [DiPlay](https://github.com/shihabal3amri/DiPlay)、[DiPlay-ECARX](https://github.com/jiopia/DiPlay-ECARX) 和 [xcertplay](https://github.com/shilapi/xcertplay)（GNU GPL-3.0），部分介面改編自 [DiAuto](https://github.com/shihabal3amri/DiAuto)（GNU AGPL-3.0）。完整授權與第三方聲明見 [LICENSE](LICENSE)、[NOTICE.md](NOTICE.md) 及 [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md)。
+- Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
+- CarPlay 及相關標識屬於 Apple Inc.；本專案與 Apple、領克、吉利、億咖通無隸屬、贊助或背書關係。
