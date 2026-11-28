@@ -81,7 +81,7 @@ jobs:
             apk=$(ls "app/build/outputs/apk/release/CoPlay-v"*"-${abi}-release.apk")
             apk_name=$(basename "$apk")
             filename_tag=${apk_name#CoPlay-}
-            filename_tag=${filename_tag%-${abi}-release.apk}
+            filename_tag=${filename_tag%"-${abi}-release.apk"}
             if [ -z "$version_code" ]; then version_code=${filename_tag#v}; fi
             cp "$apk" release-apk/
           done
