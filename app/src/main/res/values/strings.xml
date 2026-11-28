@@ -276,9 +276,6 @@
     <string name="connectors_gb_t">GB/T · China</string>
     <string name="connectors_ccs1_j1772">CCS1 and J1772 · North America</string>
     <string name="percent_value">%1$d %%</string>
-    <string name="video_back_to_carplay">Back to CarPlay</string>
-    <string name="video_play">Play</string>
-    <string name="video_pause">Pause</string>
     <string name="navigation_widget_label">CarPlay navigation</string>
     <string name="widget_open_coplay">Open CoPlay</string>
     <string name="navigation_widget_description">Next turn, distance, arrival and song from CarPlay</string>
