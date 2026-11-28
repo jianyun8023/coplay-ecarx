@@ -442,11 +442,12 @@ mod startup_tests {
     use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
     use std::sync::atomic::AtomicUsize;
 
-    unsafe extern "system" fn delete_global(_env: *mut jni_sys::JNIEnv, object: jobject) {
-        unsafe { (*(object as *const AtomicUsize)).fetch_add(1, Ordering::SeqCst) };
-    }
-
+    static DELETED_GLOBALS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
     static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    extern "system" fn delete_global(_env: *mut jni_sys::JNIEnv, object: jobject) {
+        DELETED_GLOBALS.lock().unwrap().push(object.addr());
+    }
 
     fn failed_start(attach_fails: bool) {
         let _guard = TEST_LOCK.lock().unwrap();
@@ -454,9 +455,10 @@ mod startup_tests {
         functions.DeleteGlobalRef = Some(delete_global);
         let mut interface = &functions as *const _;
         let env = Env(&mut interface);
-        let deleted = AtomicUsize::new(0);
+        let mut callback_identity = 0u8;
+        let object = std::ptr::from_mut(&mut callback_identity).cast();
         let mut callbacks: Callbacks = unsafe { std::mem::zeroed() };
-        callbacks.object = &deleted as *const _ as jobject;
+        callbacks.object = object;
         let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC) };
         assert!(fd >= 0);
         let caller_fd = unsafe { OwnedFd::from_raw_fd(fd) };
@@ -497,7 +499,8 @@ mod startup_tests {
             },
         );
         assert_eq!(handle, 0);
-        assert_eq!(deleted.load(Ordering::SeqCst), 1);
+        let deleted = std::mem::take(&mut *DELETED_GLOBALS.lock().unwrap());
+        assert_eq!(deleted, [object.addr()]);
         assert!(
             unsafe { libc::fcntl(caller_fd.as_raw_fd(), libc::F_GETFD) } >= 0,
             "zero return must retain caller FD ownership"
