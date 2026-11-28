@@ -47,6 +47,10 @@ android {
 
     localAuthenticationAssets?.let { sourceSets.getByName("main").assets.srcDir(it) }
 
+    androidResources {
+        localeFilters.addAll(listOf("en", "zh-rCN", "zh-rTW"))
+    }
+
     splits {
         abi {
             isEnable = true
