@@ -9,13 +9,12 @@ use jni_sys::{
 };
 use std::ptr::null_mut;
 
-const WORDS: usize = 54;
+const WORDS: usize = 53;
 fn decode_capabilities(bits: u32) -> Capabilities {
     Capabilities {
         hevc: bits & (1 << 0) != 0,
         alt_screen: bits & (1 << 1) != 0,
         corner_masks: bits & (1 << 2) != 0,
-        video_playback: bits & (1 << 3) != 0,
         main_buffered: bits & (1 << 4) != 0,
     }
 }
@@ -39,7 +38,6 @@ impl SessionToken for Session {
             ((state.capabilities.hevc as i64)
                 | ((state.capabilities.alt_screen as i64) << 1)
                 | ((state.capabilities.corner_masks as i64) << 2)
-                | ((state.capabilities.video_playback as i64) << 3)
                 | ((state.capabilities.main_buffered as i64) << 4)),
             state.cluster_setups as i64,
             state.cluster_stream as i64,
@@ -61,7 +59,6 @@ impl SessionToken for Session {
         words[50] = state.navigation_request.unwrap_or(0);
         words[51] = state.navigation_entity.is_some() as i64;
         words[52] = state.navigation_entity.unwrap_or(0) as i64;
-        words[53] = state.next_remote_control_stream_id;
         words
     }
 
@@ -76,7 +73,6 @@ impl SessionToken for Session {
             || !(0..=1).contains(&words[49])
             || !(0..=1).contains(&words[51])
             || words[52] != words[52] as i32 as i64
-            || words[53] < 3
         {
             return None;
         }
@@ -120,7 +116,6 @@ impl SessionToken for Session {
             night_requests,
             navigation_request: (words[49] != 0).then_some(words[50]),
             navigation_entity: (words[51] != 0).then_some(words[52] as i32),
-            next_remote_control_stream_id: words[53],
         }))
     }
 }
@@ -446,19 +441,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayNegot
     night
 }
 #[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayNegotiation_remoteControlStream(
-    env: *mut JNIEnv,
-    _class: jclass,
-    token: jlongArray,
-) -> jlong {
-    let Some(mut state) = read(env, token) else {
-        return -1;
-    };
-    let id = state.remote_control_stream();
-    save(env, token, &state);
-    id
-}
-#[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayNegotiation_navigation(
     env: *mut JNIEnv,
     _class: jclass,
@@ -584,4 +566,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayNegot
     select_teardown_types(&streams)
         .map(|types| int_array(env, &types))
         .unwrap_or(null_mut())
+}
+
+// Keep the existing JNI exports after retiring parked video.
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayNegotiation_remoteControlStream(
+    _env: *mut JNIEnv,
+    _class: jclass,
+    _token: jlongArray,
+) -> jlong {
+    0
 }

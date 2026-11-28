@@ -2,7 +2,6 @@ package run.jianyun.coplay.airplay
 
 import java.io.Closeable
 import java.io.IOException
-import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -189,11 +188,6 @@ class NativeControlCipherDeviceTest {
         } finally { event.close(); writer.join(3000); closer.join(3000); session.close() }
     }
 
-    @Test fun writerFailureAndReaderEofCannotDeadlockAConcurrentGearUpdate() {
-        assertTrue(NativeMedia.available)
-        for (readerEof in listOf(false, true)) exerciseAvailabilityClose(readerEof)
-    }
-
     @Test fun anAcceptedSocketCannotPublishItsCipherAfterSessionClose() {
         assertTrue(NativeMedia.available)
         val loopback = InetAddress.getByName("127.0.0.1")
@@ -232,71 +226,9 @@ class NativeControlCipherDeviceTest {
         } finally { release.countDown(); incoming.close(); server.close(); session.close(); worker.join(3000) }
     }
 
-    private fun exerciseAvailabilityClose(readerEof: Boolean) {
-        val writing = CountDownLatch(1)
-        val availabilityHeld = CountDownLatch(1)
-        val failWrite = CountDownLatch(1)
-        val eof = CountDownLatch(1)
-        val socketClosed = CountDownLatch(1)
-        val failures = ConcurrentLinkedQueue<Throwable>()
-        val event = object : Socket() {
-            override fun getOutputStream() = object : OutputStream() {
-                override fun write(value: Int) {
-                    writing.countDown()
-                    check((if (readerEof) socketClosed else failWrite).await(5, TimeUnit.SECONDS))
-                    throw IOException("test event write failed")
-                }
-            }
-            override fun getInputStream() = object : InputStream() {
-                override fun read(): Int { check(eof.await(5, TimeUnit.SECONDS)); return -1 }
-            }
-            override fun close() { super.close(); socketClosed.countDown() }
-        }
-        val session = session(Socket())
-        val controlOwner = ControlCipher(ByteArray(32), ByteArray(32))
-        val eventOwner = ControlCipher(ByteArray(32), ByteArray(32))
-        session.cipher = controlOwner
-        field(session, "eventSocket", event); field(session, "eventCipher", eventOwner)
-        val availability = field(session, "videoPlaybackAvailability") as VideoPlaybackAvailability
-        availability.setFeatureEnabled(true); availability.setEventReady(true)
-        fun worker(task: () -> Unit) = Thread {
-            try { task() } catch (error: Throwable) { failures.add(error) }
-        }.apply { isDaemon = true }
-        val writer = worker { session.sendCommand(mapOf("type" to "blocked")) }
-        val gear = worker {
-            synchronized(availability) {
-                availabilityHeld.countDown()
-                session.setVideoPlaybackAllowed(true)
-            }
-        }
-        val reader = if (readerEof) worker {
-            AirPlaySession::class.java.getDeclaredMethod("runEventRead", Socket::class.java, ControlCipher::class.java)
-                .apply { isAccessible = true }.invoke(session, event, eventOwner)
-        } else null
-        val workers = listOfNotNull(writer, gear, reader)
-        try {
-            writer.start(); assertTrue(writing.await(3, TimeUnit.SECONDS))
-            gear.start(); assertTrue(availabilityHeld.await(3, TimeUnit.SECONDS))
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
-            while (gear.state != Thread.State.BLOCKED && System.nanoTime() < deadline) Thread.sleep(1)
-            assertEquals("gear must hold availability while waiting for eventWriteLock", Thread.State.BLOCKED, gear.state)
-            if (reader != null) { reader.start(); eof.countDown() } else failWrite.countDown()
-            workers.forEach { it.join(1500) }
-            assertTrue("stuck threads: ${workers.map { it.state }}", workers.none { it.isAlive })
-            assertTrue(failures.toString(), failures.isEmpty())
-            assertTrue(session.isClosed)
-            assertClosed(controlOwner); assertClosed(eventOwner)
-            assertEquals(VideoPlaybackDelivery.QUEUED, session.setVideoPlaybackAllowed(false))
-        } finally {
-            failWrite.countDown(); eof.countDown(); event.close()
-            workers.forEach { it.join(100) }
-            if (workers.none { it.isAlive }) session.close()
-        }
-    }
-
     private fun session(socket: Socket, pairings: PairingStore = PairingStore(), listener: AirPlaySessionListener = object : AirPlaySessionListener {}) =
         AirPlaySession(socket, AirPlayConfig("cipher-device", "02:00:00:00:00:02", "02:00:00:00:00:01", "366.0",
-            main = AirPlayDisplayConfig(1280, 720), videoInCar = true), AirPlayIdentity.generate(), pairings, null, listener, object : AirPlayMediaHandler {})
+            main = AirPlayDisplayConfig(1280, 720)), AirPlayIdentity.generate(), pairings, null, listener, object : AirPlayMediaHandler {})
 
     private fun field(session: AirPlaySession, name: String): Any? = AirPlaySession::class.java.getDeclaredField(name).apply { isAccessible = true }.get(session)
     private fun field(session: AirPlaySession, name: String, value: Any?) = AirPlaySession::class.java.getDeclaredField(name).apply { isAccessible = true }.set(session, value)

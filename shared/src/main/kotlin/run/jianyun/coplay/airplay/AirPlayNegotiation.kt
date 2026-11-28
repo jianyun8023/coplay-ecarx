@@ -41,7 +41,6 @@ internal class AirPlayNegotiation(config: AirPlayConfig) {
     }
     @Synchronized fun nightModeResponse(sequence: Int): Boolean? =
         NativeAirPlayNegotiation.nightResponse(state, sequence).let { if (it < 0) null else it != 0 }
-    @Synchronized fun remoteControlStream(): Long = NativeAirPlayNegotiation.remoteControlStream(state)
     @Synchronized fun beginNavigationExit(requestId: Long?): Int =
         NativeAirPlayNegotiation.navigation(state, 1, requestId ?: 0, requestId != null)
     @Synchronized fun releaseNavigationExit(): Int = NativeAirPlayNegotiation.navigation(state, 2, 0, false)
@@ -72,7 +71,7 @@ internal class AirPlayNegotiation(config: AirPlayConfig) {
 
         private fun capabilities(config: AirPlayConfig): Int =
             (if (config.hevc) 1 else 0) or (if (config.cluster != null) 2 else 0) or
-                (if (config.main.useIphoneCornerMask) 4 else 0) or (if (config.videoInCar) 8 else 0) or
+                (if (config.main.useIphoneCornerMask) 4 else 0) or
                 (if (config.bufferedAudioOutputEnabled) 16 else 0)
 
         fun enabledFeatures(config: AirPlayConfig, proposed: List<*>?): List<String> {
@@ -108,6 +107,7 @@ internal object NativeAirPlayNegotiation {
     @JvmStatic external fun finishTeardown(state: LongArray, all: Boolean): Boolean
     @JvmStatic external fun nightResponse(state: LongArray, sequence: Int): Int
     @JvmStatic external fun navigation(state: LongArray, event: Int, value: Long, present: Boolean): Int
+    // Retired parked-video JNI entry points kept for binary compatibility.
     @JvmStatic external fun remoteControlStream(state: LongArray): Long
     @JvmStatic external fun features(capabilities: Int, proposed: Array<String>): Array<String>
     @JvmStatic external fun teardownTypes(types: IntArray, ids: LongArray, present: BooleanArray): IntArray?

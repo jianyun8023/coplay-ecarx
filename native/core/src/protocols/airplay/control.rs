@@ -19,9 +19,6 @@ pub enum IapEnvelope {
 }
 
 pub enum Command {
-    VideoPlaybackAllowed {
-        allowed: bool,
-    },
     StopUi {
         uuid: Vec<u16>,
     },
@@ -82,7 +79,6 @@ pub enum Command {
 pub enum UiRequest {
     None,
     Main,
-    Video,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -119,10 +115,8 @@ pub fn interpret(kind: &[u16], params: &Value) -> Interpretation {
     } else {
         None
     };
-    let ui = if !is("requestUI") {
+    let ui = if !is("requestUI") || get(params, "url") == Some(&text("videoplayback:")) {
         UiRequest::None
-    } else if get(params, "url") == Some(&text("videoplayback:")) {
-        UiRequest::Video
     } else {
         UiRequest::Main
     };
@@ -163,10 +157,6 @@ pub fn interpret(kind: &[u16], params: &Value) -> Interpretation {
 pub fn command(command: Command) -> Value {
     let params = |kind: &str, params| dict([("type", text(kind)), ("params", params)]);
     match command {
-        Command::VideoPlaybackAllowed { allowed } => params(
-            "setVideoPlaybackAllowed",
-            dict([("videoPlaybackAllowed", Value::Bool(allowed))]),
-        ),
         Command::StopUi { uuid } => params("stopUI", dict([("uuid", Value::String(uuid))])),
         Command::ShowUi { uuid, url } => params(
             "showUI",
@@ -308,7 +298,7 @@ mod command_interpretation_tests {
         assert_eq!(read("unduckAudio", dict([])).duck, Some(false));
         assert_eq!(
             read("requestUI", dict([("url", text("videoplayback:"))])).ui,
-            UiRequest::Video
+            UiRequest::None
         );
         assert_eq!(
             read("requestUI", dict([("url", text("http://x"))])).ui,

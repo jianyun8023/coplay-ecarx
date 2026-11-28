@@ -183,8 +183,6 @@ pub struct Configuration {
     pub speech_restricted: bool,
     pub call_rate: bool,
     pub hevc: bool,
-    pub video: bool,
-    pub allowed: bool,
     pub icons: Vec<Icon>,
     pub hid: Vec<Value>,
     pub source_version: Vec<u16>,
@@ -197,10 +195,7 @@ pub struct Configuration {
     pub oem_label: Vec<u16>,
 }
 
-pub fn build(
-    config: &Configuration,
-    mut video_features: impl FnMut(i64) -> Result<Value>,
-) -> Result<Value> {
+pub fn build(config: &Configuration) -> Value {
     let Configuration {
         main,
         cluster,
@@ -212,24 +207,11 @@ pub fn build(
         speech_restricted,
         call_rate,
         hevc,
-        video,
-        allowed,
         icons,
         hid,
         ..
     } = config;
-    let (
-        disable_audio,
-        rate,
-        microphone,
-        buffered,
-        opus_input,
-        speech_restricted,
-        call_rate,
-        hevc,
-        video,
-        allowed,
-    ) = (
+    let (disable_audio, rate, microphone, buffered, opus_input, speech_restricted, call_rate, hevc) = (
         *disable_audio,
         *rate,
         *microphone,
@@ -238,8 +220,6 @@ pub fn build(
         *speech_restricted,
         *call_rate,
         *hevc,
-        *video,
-        *allowed,
     );
     let resource = |id| {
         dict([
@@ -395,14 +375,7 @@ pub fn build(
     if buffered_enabled(buffered, disable_audio) {
         put(&mut value, "mainBufferedInfo", dict([]));
     }
-    if video {
-        put(
-            &mut value,
-            "videoPlaybackInfo",
-            super::video::info(video_features(features(disable_audio))?, allowed),
-        );
-    }
-    Ok(value)
+    value
 }
 
 pub fn view_area(index: i32, count: i32) -> Value {

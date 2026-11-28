@@ -42,8 +42,6 @@ interface AirPlaySessionListener {
     fun onDeviceInfo(session: AirPlaySession, info: AirPlayDeviceInfo) {}
     fun onHostUiRequested(session: AirPlaySession) {}
     fun onCommand(session: AirPlaySession, type: String, params: Map<String, Any?>) {}
-    fun onRemoteControlMessage(session: AirPlaySession, streamId: Long, message: Map<String, Any?>) {}
-    fun onVideoPlaybackUiRequested(session: AirPlaySession) {}
     val wantsTrace: Boolean get() = true
     val debugLogsEnabled: Boolean get() = false
     fun onDebugLog(message: String) {}
@@ -112,10 +110,6 @@ class AirPlaySession(
         get() = (socket.remoteSocketAddress as? InetSocketAddress)?.address
     val controllerId: String? get() = pairVerify.verifiedControllerId
     val sharedSecret: ByteArray? get() = pairVerify.shared?.copyOf()
-    val videoInCar: Boolean get() = config.videoInCar
-    private val videoPlaybackAvailability = VideoPlaybackAvailability { allowed ->
-        sendCommand(AirPlayCommands.videoAllowed(allowed))
-    }
 
     fun syncedNtp(): BigInteger = ntp.syncedNtp()
 
@@ -129,8 +123,6 @@ class AirPlaySession(
     internal fun videoFrameSample(elapsedMs: Long, decoderId: Int, epoch: Long) {
         if (!isClosed) listener.onVideoFrameSample(this, elapsedMs, decoderId, epoch)
     }
-
-    internal fun nextRemoteControlStreamId(): Long = negotiation.remoteControlStream()
 
     internal fun logTrace(message: String) = trace { message }
 
@@ -268,23 +260,13 @@ class AirPlaySession(
         sendCommandLocked(command)
     }
 
-    fun sendRemoteControlMessage(streamId: Long, message: Map<String, Any?>): Boolean = synchronized(eventWriteLock) {
-        sendCommandLocked(
-            AirPlayCommands.remoteControl(BplistCodec.encode(message)),
-            streamId,
-        )
-    }
-
-    internal fun setVideoPlaybackAllowed(allowed: Boolean): VideoPlaybackDelivery =
-        if (negotiation.isClosed) VideoPlaybackDelivery.QUEUED else videoPlaybackAvailability.setDesired(allowed)
-
-    private fun sendCommandLocked(command: Map<String, Any?>, streamId: Long? = null): Boolean {
+    private fun sendCommandLocked(command: Map<String, Any?>): Boolean {
         if (negotiation.isClosed) return false
         val socket = eventSocket ?: return false
         val cipher = eventCipher ?: return false
         negotiation.advanceEventSequence()
         val body = BplistCodec.encode(command)
-        val head = AirPlayCommands.eventHeader(negotiation.eventSequence, body.size, streamId)
+        val head = AirPlayCommands.eventHeader(negotiation.eventSequence, body.size, null)
         trace { "airplay event tx headers=$head bodyHex=${body.toHex()}" }
         return try {
             val bytes = cipher.encrypt(head.toByteArray(Charsets.US_ASCII) + body)
@@ -575,10 +557,6 @@ class AirPlaySession(
                         "audioFormats=${(info["audioFormats"] as? List<*>)?.size ?: 0} " +
                         "audioLatencies=${(info["audioLatencies"] as? List<*>)?.size ?: 0}",
                 )
-                debugLog(
-                    "airplay /info videoInCar=${config.videoInCar} " +
-                        "videoPlaybackAllowed=${if (config.videoInCar) VideoInCar.allowed else "not-offered"}",
-                )
                 debugLog("airplay /info displays=${info["displays"]}")
                 RtspMessage.Response(
                     headers = mapOf("Content-Type" to PLIST_CONTENT_TYPE),
@@ -662,9 +640,6 @@ class AirPlaySession(
         val eventPort = openEvent()
         val keepAlivePort = if (AirPlayCommands.needsKeepAlive(dict["keepAliveLowPower"])) openKeepAlive() else null
         val features = setupEnabledFeatures(config, dict["features"] as? List<*>)
-        val videoPlaybackEnabled = VideoInCar.FEATURE in features
-        val videoDelivery = videoPlaybackAvailability.setFeatureEnabled(videoPlaybackEnabled)
-        debugLog("airplay video playback negotiated=$videoPlaybackEnabled availability=$videoDelivery")
         val response = AirPlayCommands.setup(timingPort, eventPort, keepAlivePort, features)
         if (negotiation.reportConnecting()) listener.onSessionConnecting(this)
         return RtspMessage.Response(
@@ -746,10 +721,7 @@ class AirPlaySession(
         } else {
             debugLog("airplay command type=" + type + " keys=" + params.keys.sorted())
         }
-        val remote = NativeAirPlayProtocol.remoteCommandPlan(request.headers["x-apple-streamid"], params)
-        if (remote != null) {
-            runCatching { asMap(BplistCodec.decode(remote.data)) }.getOrNull()
-                ?.let { listener.onRemoteControlMessage(this, remote.streamId, it) }
+        if (NativeAirPlayProtocol.remoteCommandPlan(request.headers["x-apple-streamid"], params) != null) {
             return RtspMessage.Response(status = 200)
         }
         commandPlan.navigationEntity?.let { entity ->
@@ -763,10 +735,7 @@ class AirPlaySession(
             }
         }
         commandPlan.duck?.let { media.onAudioDuck(this, it) }
-        when (commandPlan.ui) {
-            2 -> listener.onVideoPlaybackUiRequested(this)
-            1 -> listener.onHostUiRequested(this)
-        }
+        if (commandPlan.ui == 1) listener.onHostUiRequested(this)
         listener.onCommand(this, type, params)
         return RtspMessage.Response(status = 200)
     }
@@ -848,10 +817,6 @@ class AirPlaySession(
 
     private fun teardown() {
         safeClose(eventSocket)
-        if (!negotiation.isClosed) {
-            videoPlaybackAvailability.setEventReady(false)
-            videoPlaybackAvailability.setFeatureEnabled(false)
-        }
         ntp.close()
         negotiation.timingClosed()
         safeClose(keepAliveSocket)
@@ -908,8 +873,6 @@ class AirPlaySession(
                 sendPendingNightModeLocked()
                 cipher
             }
-            val videoDelivery = videoPlaybackAvailability.setEventReady(true)
-            debugLog("airplay video event ready availability=$videoDelivery")
             reapplyClusterContent()
             listener.onClusterControlReady(this)
             runEventRead(socket, cipher)
@@ -971,7 +934,6 @@ class AirPlaySession(
             eventInput.close()
             safeClose(socket)
             debugLog("airplay event connection closed")
-            if (!negotiation.isClosed) videoPlaybackAvailability.setEventReady(false)
             synchronized(eventWriteLock) {
                 if (eventSocket === socket) eventSocket = null
                 if (eventCipher === cipher) eventCipher = null
@@ -1012,7 +974,7 @@ class AirPlaySession(
     }
 }
 
-/** The features SETUP enables; video in car only when configured and the iPhone [proposed] it. */
+/** Selects enabled SETUP features from this receiver and the iPhone offer. */
 internal const val MAIN_BUFFERED_FEATURE = "mainBuffered"
 
 internal object IPhoneCornerMaskWireLimit {

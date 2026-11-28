@@ -6,7 +6,6 @@ internal object NativeAirPlayProtocol {
     @JvmStatic external fun features(disableAudio: Boolean): Long
     @JvmStatic external fun bufferedEnabled(buffered: Boolean, disableAudio: Boolean): Boolean
     @JvmStatic external fun viewArea(index: Int, count: Int): Map<String, Any?>
-    @JvmStatic external fun video(operation: Int, arguments: List<Any?>): Any?
     @JvmStatic external fun control(operation: Int, arguments: List<Any?>): Any?
     @JvmStatic external fun bonjour(operation: Int, arguments: List<Any?>): Any?
     @JvmStatic external fun probeCreate(): Long
@@ -14,6 +13,8 @@ internal object NativeAirPlayProtocol {
     @JvmStatic external fun probeRetry(token: LongArray, event: Int, closed: Boolean): Long
     @JvmStatic external fun probeFeed(handle: Long, byte: Int): List<ByteArray?>?
     @JvmStatic external fun probeDestroy(handle: Long)
+    // Retired parked-video JNI entry points kept for binary compatibility.
+    @JvmStatic external fun video(operation: Int, arguments: List<Any?>): Any?
     @JvmStatic external fun availabilityCreate(): LongArray
     @JvmStatic external fun availability(token: LongArray, event: Int, value: Boolean): Int
     @JvmStatic external fun cornerMask(value: Any?, depth: Int): ByteArray?
@@ -128,7 +129,6 @@ internal object NativeAirPlayProtocol {
 }
 
 internal object AirPlayCommands {
-    fun videoAllowed(allowed: Boolean) = command(0, allowed)
     fun stopUi(uuid: String) = command(1, uuid)
     fun showUi(uuid: String, url: String) = command(2, uuid, url)
     fun keyFrame(uuid: String? = null) = command(3, uuid)

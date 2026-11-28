@@ -612,11 +612,6 @@ internal object CarPlayMediaSession {
     }
 
     private fun send(index: Int, source: String) {
-        if (CarPlayVideo.onMediaKey(index)) {
-            Log.i(TAG, "media key $source -> car video player $index")
-            WheelKeyLog.note("media key $source -> car video player $index")
-            return
-        }
         val sent = synchronized(this) { controller }?.sendMediaButton(index) ?: false
         synchronized(this) {
             commandAttempts++

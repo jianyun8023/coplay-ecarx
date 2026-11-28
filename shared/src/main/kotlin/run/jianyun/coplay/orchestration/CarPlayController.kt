@@ -35,8 +35,6 @@ import run.jianyun.coplay.airplay.AirPlayMediaHandler
 import run.jianyun.coplay.airplay.AirPlaySession
 import run.jianyun.coplay.airplay.AirPlaySessionListener
 import run.jianyun.coplay.airplay.PairingStore
-import run.jianyun.coplay.airplay.VideoInCar
-import run.jianyun.coplay.airplay.VideoPlaybackDelivery
 import run.jianyun.coplay.bluetooth.BluetoothAdapterRestore
 import run.jianyun.coplay.bluetooth.CarBluetoothProfileGuard
 import run.jianyun.coplay.hud.NavigationOutputs
@@ -217,12 +215,6 @@ class CarPlayController(
 
     @Volatile var artworkListener: ((Int, ByteArray) -> Unit)? = null
 
-    @Volatile var videoListener: CarPlayVideoListener? = null
-    @Volatile private var videoGate: VideoInCarGate? = null
-
-    fun sendVideoMessage(streamId: Long, message: Map<String, Any?>): Boolean =
-        activeSession?.sendRemoteControlMessage(streamId, message) ?: false
-
     @Volatile private var wifiScanPause: WifiScanPause? = null
     private val wirelessResourceLock = Any()
     @Volatile private var wirelessRun: WirelessRun? = null
@@ -341,10 +333,6 @@ class CarPlayController(
             if (replacement) {
                 NavigationOutputs.start(appContext)
                 run.jianyun.coplay.glance.CarPlayGlance.setConnected(true)
-                if (videoListener != null) {
-                    val delivery = session.setVideoPlaybackAllowed(VideoInCar.allowed)
-                    debugLog("video in car session allowed=${VideoInCar.allowed} delivery=$delivery")
-                }
             }
             activeSession = session
             run.jianyun.coplay.network.CarRadioOutage.clear()
@@ -371,7 +359,6 @@ class CarPlayController(
                 NavigationOutputs.endNow()
                 synchronized(albumReplayLock) { initialArtworkReplay = null }
                 run.jianyun.coplay.glance.CarPlayGlance.setConnected(false)
-                videoListener?.onVideoSessionEnded()
                 synchronized(playbackStatus) {
                     val wasPlaying = playbackStatus.playing
                     playbackStatus.clearAll()?.let { it to wasPlaying }
@@ -411,15 +398,6 @@ class CarPlayController(
                 )
             }.onFailure { debugLog("Car home screen could not open: ${it.javaClass.simpleName}") }
             uiListener?.onHostUiRequested(session)
-        }
-
-        override fun onRemoteControlMessage(session: AirPlaySession, streamId: Long, message: Map<String, Any?>) {
-            if (activeSession === session) videoListener?.onVideoMessage(streamId, message)
-        }
-
-        override fun onVideoPlaybackUiRequested(session: AirPlaySession) {
-            debugLog("CarPlay requested the car's video player")
-            if (activeSession === session) videoListener?.onVideoUiRequested()
         }
 
         override fun onCommand(session: AirPlaySession, type: String, params: Map<String, Any?>) {
@@ -492,20 +470,6 @@ class CarPlayController(
             sampleWirelessStart(CarPlayStartupTimeline.Stage.CONTROLLER_START, wirelessGeneration)
         }
         if (!hasRequiredUsbService()) return
-        videoListener?.let { listener ->
-            videoGate = VideoInCarGate(
-                readParked = listener::readParked,
-                onChanged = { allowed ->
-                    val delivery = activeSession?.setVideoPlaybackAllowed(allowed)
-                        ?: VideoPlaybackDelivery.QUEUED
-                    debugLog("video in car allowed=$allowed delivery=$delivery")
-                    listener.onVideoAllowedChanged(allowed)
-                },
-                onObserved = { parked ->
-                    debugLog("video in car gear=${when (parked) { true -> "P"; false -> "not-P"; null -> "unknown" }}")
-                },
-            ).also { it.start() }
-        }
         if (config.transport == CarPlayTransport.WIRED) {
             permissionCloseable = iphoneHost.registerPermissionReceiver(::onIphonePermission)
             attachCloseable = iphoneHost.registerAttachReceiver(::onIphoneAttached)
@@ -719,7 +683,6 @@ class CarPlayController(
         wirelessRun?.cancelHotspotWait()
         val teardownStarted = System.nanoTime()
         connectionDiagnostic("teardown begin transport=${config.transport}")
-        videoGate?.close()
         NavigationOutputs.endNow()
         run.jianyun.coplay.glance.CarPlayGlance.setConnected(false)
         closeReceivers()
@@ -2733,14 +2696,6 @@ class CarPlayController(
 
                 override fun onDebugLog(message: String) = whileRunning {
                     sessionListener.onDebugLog(message)
-                }
-
-                override fun onRemoteControlMessage(session: AirPlaySession, streamId: Long, message: Map<String, Any?>) = whileRunning {
-                    sessionListener.onRemoteControlMessage(session, streamId, message)
-                }
-
-                override fun onVideoPlaybackUiRequested(session: AirPlaySession) = whileRunning {
-                    sessionListener.onVideoPlaybackUiRequested(session)
                 }
 
                 override fun onCornerMask(session: AirPlaySession, png: ByteArray, displayWidth: Int) = whileRunning {

@@ -515,9 +515,9 @@ mod protocols {
         use carplay_core::protocols::bplist::Value;
 
         #[test]
-        fn info_configuration_uses_named_display_facts_and_lazy_features() {
+        fn info_configuration_uses_named_display_facts() {
             use carplay_core::protocols::airplay::info::*;
-            let mut config = Configuration {
+            let config = Configuration {
                 main: Display {
                     width: 1920,
                     height: 1080,
@@ -555,8 +555,6 @@ mod protocols {
                 speech_restricted: false,
                 call_rate: false,
                 hevc: false,
-                video: false,
-                allowed: true,
                 icons: vec![],
                 hid: vec![],
                 source_version: vec![],
@@ -568,89 +566,18 @@ mod protocols {
                 right_hand_drive: false,
                 oem_label: vec![],
             };
-            assert!(matches!(
-                build(&config, |_| panic!("disabled video")),
-                Ok(Value::Dict(_))
-            ));
-            config.video = true;
-            assert_eq!(
-                build(&config, |legacy| {
-                    assert_eq!(legacy, features(false));
-                    Err("platform conversion")
-                }),
-                Err("platform conversion")
-            );
+            let Value::Dict(fields) = build(&config) else {
+                panic!("expected a plist dictionary");
+            };
+            assert!(fields
+                .iter()
+                .any(|(key, _)| key.iter().copied().eq("displays".encode_utf16())));
+            assert!(!fields
+                .iter()
+                .any(|(key, _)| key.iter().copied().eq("videoPlaybackInfo".encode_utf16())));
             assert!(buffered_enabled(true, false));
             assert!(!buffered_enabled(true, true));
             assert!(matches!(view_area(1, 2), Value::Dict(_)));
-        }
-
-        #[test]
-        fn video_availability_restores_named_state_and_commits_publication() {
-            use carplay_core::protocols::airplay::video::*;
-            let mut state = Availability::default();
-            assert_eq!(
-                state.apply(AvailabilityEvent::Desired(true)),
-                AvailabilityAction::Pending
-            );
-            assert_eq!(
-                state.apply(AvailabilityEvent::Enabled(true)),
-                AvailabilityAction::Pending
-            );
-            assert_eq!(
-                state.apply(AvailabilityEvent::Ready(true)),
-                AvailabilityAction::Publish(true)
-            );
-            state = Availability::restore(state.snapshot());
-            assert_eq!(
-                state.apply(AvailabilityEvent::Published(true)),
-                AvailabilityAction::Unchanged
-            );
-            assert_eq!(
-                state.apply(AvailabilityEvent::Ready(false)),
-                AvailabilityAction::Pending
-            );
-            assert_eq!(state.snapshot().published, None);
-            assert_eq!(
-                state.apply(AvailabilityEvent::Ready(true)),
-                AvailabilityAction::Publish(true)
-            );
-            assert!(playable_url(
-                &"app+1://open".encode_utf16().collect::<Vec<_>>(),
-                true
-            ));
-            assert!(!playable_url(
-                &"skd://protected".encode_utf16().collect::<Vec<_>>(),
-                true
-            ));
-            let message = Value::Dict(vec![(
-                "item".encode_utf16().collect(),
-                Value::Dict(vec![
-                    (
-                        "Content-Location".encode_utf16().collect(),
-                        Value::String("https://video".encode_utf16().collect()),
-                    ),
-                    (
-                        "Start-Position-Seconds".encode_utf16().collect(),
-                        Value::Double(1.25),
-                    ),
-                ]),
-            )]);
-            let request = play(&message, false).unwrap();
-            assert_eq!(request.start_millis, 1250);
-            assert_eq!(request.uuid, Value::Null);
-            let reply = playback_info(
-                Value::Int(1),
-                Value::Null,
-                Some(PlayerSnapshot {
-                    prepared: true,
-                    playing: true,
-                    position: 1.0,
-                    duration: 10.0,
-                    buffered: 5.0,
-                }),
-            );
-            assert!(matches!(reply, Value::Dict(_)));
         }
 
         #[test]

@@ -1,6 +1,5 @@
 package run.jianyun.coplay.airplay
 
-import java.util.Date
 import java.io.ByteArrayInputStream
 import run.jianyun.coplay.network.CarPlayBonjourProtocol
 import run.jianyun.coplay.network.KotlinCarPlayBonjourProtocol
@@ -38,7 +37,6 @@ internal object AirPlayProtocolContract {
         fun command(type: String, vararg params: Pair<String, Any?>): Map<String, Any?> =
             linkedMapOf("type" to type, "params" to linkedMapOf(*params))
         val bytes = byteArrayOf(0, 127, -1)
-        equal(command("setVideoPlaybackAllowed", "videoPlaybackAllowed" to true), AirPlayCommands.videoAllowed(true))
         equal(command("stopUI", "uuid" to "u\ud800"), AirPlayCommands.stopUi("u\ud800"))
         equal(command("showUI", "uuid" to "u", "url" to "map\u0000\udc00"), AirPlayCommands.showUi("u", "map\u0000\udc00"))
         equal(mapOf("type" to "forceKeyFrame"), AirPlayCommands.keyFrame())
@@ -76,7 +74,7 @@ internal object AirPlayProtocolContract {
                 val plan = AirPlayCommands.incoming(type, params)
                 assertEquals(type in listOf("modesChanged", "duckAudio", "unduckAudio", "suggestUI"), plan.noisy)
                 assertEquals(when (type) { "duckAudio" -> true; "unduckAudio" -> false; else -> null }, plan.duck)
-                assertEquals(if (type == "requestUI") 2 else 0, plan.ui)
+                assertEquals(0, plan.ui)
                 assertEquals(if (type == "modesChanged") (entity as? Number)?.toInt() else null, plan.navigationEntity)
             }
         }
@@ -129,7 +127,7 @@ internal object AirPlayProtocolContract {
                 disableAudioOutput = bits and 1 != 0, microphone = bits and 2 != 0,
                 microphoneOpus = bits and 4 != 0, mainBufferedAudio = bits and 8 != 0,
                 speechWithout8And16Khz = bits and 16 != 0, callAtCallRate = bits and 32 != 0,
-                videoInCar = bits and 64 != 0, entertainmentSampleRate = rate, hevc = bits and 4 != 0,
+                entertainmentSampleRate = rate, hevc = bits and 4 != 0,
                 icons = listOf(AirPlayIcon(24, 32, byteArrayOf(0, -1))), rightHandDrive = bits and 8 != 0)
             val expected = KotlinAirPlayInfoPlist.build(config)
             val actual = AirPlayInfoPlist.build(config)
@@ -141,75 +139,6 @@ internal object AirPlayProtocolContract {
         for (count in listOf(-1, 0, 1, 2, 4)) for (index in -1..5) {
             equal(KotlinAirPlayInfoPlist.viewAreaCommand(index, count), AirPlayInfoPlist.viewAreaCommand(index, count))
         }
-    }
-
-    fun videoBodies() {
-        for (bits in listOf(0L, 0x615653aee2L, Long.MAX_VALUE, Long.MIN_VALUE, -1L, -128L, -129L)) {
-            assertEquals(KotlinVideoInCar.featuresEx(bits), VideoInCar.featuresEx(bits))
-            for (allowed in listOf(false, true)) equal(KotlinVideoInCar.info(bits, allowed), VideoInCar.info(bits, allowed))
-        }
-        val states = listOf<VideoInCar.PlayerState?>(null,
-            VideoInCar.PlayerState(false, true, 0.0, 0.0, 0.0),
-            VideoInCar.PlayerState(true, false, -0.0005, 123.5, Double.POSITIVE_INFINITY),
-            VideoInCar.PlayerState(true, true, Double.NaN, Double.NEGATIVE_INFINITY, -1.5))
-        for (state in states) for (id in listOf(null, 1, -1L, 1.25f, "id\u0000\ud800")) {
-            val old = state?.let { KotlinVideoInCar.PlayerState(it.prepared, it.playing, it.positionSeconds, it.durationSeconds, it.bufferedSeconds) }
-            equal(KotlinVideoInCar.playbackInfoResponse(id, id, old), VideoInCar.playbackInfoResponse(id, id, state))
-            equal(KotlinVideoInCar.seekResponse(id), VideoInCar.seekResponse(id))
-            equal(KotlinVideoInCar.errorNotification(id, -12927), VideoInCar.errorNotification(id, -12927))
-            for (playing in listOf(false, true)) equal(KotlinVideoInCar.playbackStateNotification(playing, id), VideoInCar.playbackStateNotification(playing, id))
-            for (key in listOf(null, "hasEnabledAudio", "muted", "seekableTimeRanges", "loadedTimeRanges", "unknown\ud800")) {
-                equal(KotlinVideoInCar.propertyResponse(id, key, old), VideoInCar.propertyResponse(id, key, state))
-            }
-        }
-        for (seconds in listOf(-0.0005, -0.0015, -0.0, 0.0005, 61.5, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
-            equal(KotlinVideoInCar.cmTime(seconds), VideoInCar.cmTime(seconds))
-            for (scale in listOf(0, -1, 1, 1000, Double.NaN, Double.POSITIVE_INFINITY)) {
-                val message = mapOf("time" to mapOf("value" to seconds, "timescale" to scale))
-                assertEquals(KotlinVideoInCar.seekMillis(message), VideoInCar.seekMillis(message))
-            }
-        }
-        val items = listOf<Map<String, Any?>>(
-            emptyMap(), mapOf("item" to "wrong"), mapOf("item" to mapOf("uuid" to "x")),
-            mapOf("item" to mapOf("Content-Location" to "file:///x")),
-            mapOf("item" to mapOf("Content-Location" to "mainm3u8://x", "uuid" to 7, "Start-Position-Seconds" to 1.25)),
-            mapOf("item" to mapOf("Content-Location" to "https://x\ud800", "Start-Date" to Date(1234),
-                "uuid" to listOf(1, null, 2L), "Start-Position" to mapOf("value" to 48962676084L, "timescale" to 1000000000L))),
-            mapOf("item" to mapOf("Content-Location" to "http://x", "Start-Position-Seconds" to Double.NaN)))
-        for (message in items) for (app in listOf(false, true)) {
-            val expected = KotlinVideoInCar.parseItem(message, app)
-            val actual = VideoInCar.parseItem(message, app)
-            equal(expected?.let { listOf(it.uuid, it.url, it.startMillis) }, actual?.let { listOf(it.uuid, it.url, it.startMillis) })
-        }
-    }
-
-    fun availability() {
-        var seed = 0x12345678
-        val oldSent = mutableListOf<Boolean>()
-        val newSent = mutableListOf<Boolean>()
-        var writable = true
-        val expected = KotlinVideoPlaybackAvailability { oldSent += it; writable }
-        val actual = VideoPlaybackAvailability { newSent += it; writable }
-        repeat(2000) {
-            seed = seed * 1664525 + 1013904223
-            writable = seed and 8 != 0
-            val value = seed and 16 != 0
-            val old = when ((seed ushr 24) % 3) { 0 -> expected.setDesired(value); 1 -> expected.setFeatureEnabled(value); else -> expected.setEventReady(value) }
-            val new = when ((seed ushr 24) % 3) { 0 -> actual.setDesired(value); 1 -> actual.setFeatureEnabled(value); else -> actual.setEventReady(value) }
-            assertEquals(old, new)
-            assertEquals(oldSent, newSent)
-        }
-        val oldEvents = mutableListOf<Boolean>()
-        val newEvents = mutableListOf<Boolean>()
-        lateinit var old: KotlinVideoPlaybackAvailability
-        lateinit var new: VideoPlaybackAvailability
-        old = KotlinVideoPlaybackAvailability { value -> oldEvents += value; if (value) old.setDesired(false); true }
-        new = VideoPlaybackAvailability { value -> newEvents += value; if (value) new.setDesired(false); true }
-        old.setFeatureEnabled(true); new.setFeatureEnabled(true)
-        old.setEventReady(true); new.setEventReady(true)
-        assertEquals(old.setDesired(true), new.setDesired(true))
-        assertEquals(old.setDesired(false), new.setDesired(false))
-        assertEquals(oldEvents, newEvents)
     }
 
     private fun equal(expected: Any?, actual: Any?) {

@@ -134,8 +134,8 @@
 
 ### /info 必须完整声明，每个特性都要带上配套的 key
 
-- 决策：/info 始终带 display、audio formats/latencies、CarPlay resource modes 与 HID 输入设备；有 `mainBuffered` 会话特性时带 `mainBufferedInfo`（空字典可接受），启用 `videoPlayback` 时带 `videoPlaybackInfo`。音频 offer 按平台事实裁剪：`callAtCallRate` 时通话输出与麦克风 offer 都只给 8/16/24/32 kHz PCM（0x154），USB 下用 `speechWithout8And16Khz` 去掉 default/alert 的 8/16 kHz，是否提供 Opus 取决于内置编码器的实测结果。
-- 原因：缺声明的 /info 会让 iPhone 中止会话；`mainBuffered` 特性下 iPhone 要求这个 key；启用 videoPlayback 而缺 key，iPhone 会直接 teardown 会话。测试车上通话是窄带 vocoder 流（8 kHz，`vocoderInfo`），不限制的话 CoPlay 会用 48 kHz Opus 播它，而原厂 CarPlay 接收端就是让 iPhone 选通话自己的速率；iPhone 对通话双向只选一个 audioFormat，所以麦克风必须同样限制，否则 48 kHz 的麦克风 offer 会让它继续选 48 kHz。USB 上 iPhone 会用 8 kHz PCM 发导航提示，这是默认流 offer 的最低速率（#148、#341）。平台 codec 列表不足以证明能编码 Opus，必须探测管线实际用的编码器，且探测不能打开麦克风或改 audio mode；PCM-only 无线协商不是通用回退。
+- 决策：/info 始终带 display、audio formats/latencies、CarPlay resource modes 与 HID 输入设备；有 `mainBuffered` 会话特性时带 `mainBufferedInfo`（空字典可接受）。音频 offer 按平台事实裁剪：`callAtCallRate` 时通话输出与麦克风 offer 都只给 8/16/24/32 kHz PCM（0x154），USB 下用 `speechWithout8And16Khz` 去掉 default/alert 的 8/16 kHz，是否提供 Opus 取决于内置编码器的实测结果。
+- 原因：缺声明的 /info 会让 iPhone 中止会话；`mainBuffered` 特性下 iPhone 要求这个 key。测试车上通话是窄带 vocoder 流（8 kHz，`vocoderInfo`），不限制的话 CoPlay 会用 48 kHz Opus 播它，而原厂 CarPlay 接收端就是让 iPhone 选通话自己的速率；iPhone 对通话双向只选一个 audioFormat，所以麦克风必须同样限制，否则 48 kHz 的麦克风 offer 会让它继续选 48 kHz。USB 上 iPhone 会用 8 kHz PCM 发导航提示，这是默认流 offer 的最低速率（#148、#341）。平台 codec 列表不足以证明能编码 Opus，必须探测管线实际用的编码器，且探测不能打开麦克风或改 audio mode；PCM-only 无线协商不是通用回退。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/airplay/AirPlayInfoPlist.kt`、`shared/src/testCoreInternal/kotlin/run/jianyun/coplay/airplay/KotlinAirPlayInfoPlist.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/AirPlayConfig.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/OpusEncoderSupport.kt`
 - 关联：`docs/agent-guides/PROTOCOLS.md`
 
@@ -148,16 +148,9 @@
 ### 共享输出用 lease 记账，只有最后一个持有者能停它
 
 - 决策：输出身份按 lease 记账（音轨与麦克风是两种 lease 类型），只有最后一个持有者释放时平台才允许停止；同一类型可以被两个会话同时持有（registry key 不同），但只有该类型“最新”的流可以投递；会话没有 TEARDOWN 就结束（无线重启）时也要按 stream id 释放它自己的 renderer；TEARDOWN 先 detach/close 各源再释放 lease，且只关 body 点名的类型。
-- 原因：sink 的解码器、镜像和保存的配置都按类型共享，两个会话可以同时持同一类型，只有最新的流能投递——这是给已有 native route 永久退休补上的准入检查。一个会话 re-SETUP 若停掉共享输出，会把另一个还活着的会话的输出一起停掉；反过来不释放 renderer，它们会一直握着 codec、track 和焦点直到 sink 关闭。先 detach 再 release，最后的 flush 才落在还活着的 renderer 上。iAP tunnel（streamID 1）与 video in car 的数据流可能同时开着，拆其中一个不能把 iAP tunnel 一起关掉；只有 body 不点名类型的 TEARDOWN 才是整会话。
+- 原因：sink 的解码器、镜像和保存的配置都按类型共享，两个会话可以同时持同一类型，只有最新的流能投递——这是给已有 native route 永久退休补上的准入检查。一个会话 re-SETUP 若停掉共享输出，会把另一个还活着的会话的输出一起停掉；反过来不释放 renderer，它们会一直握着 codec、track 和焦点直到 sink 关闭。先 detach 再 release，最后的 flush 才落在还活着的 renderer 上。只有 body 不点名类型的 TEARDOWN 才是整会话。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/airplay/CarPlayMediaEngine.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/AirPlaySession.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeMedia.kt`
 - 关联：`docs/agent-guides/MEDIA.md`
-
-### video in car 的可用性要保留到 SETUP 与事件通道就绪，且只播不需要 FairPlay 的媒体
-
-- 决策：把“现在能否播视频”的决定保留到 SETUP 已启用 video 且加密事件通道就绪为止（`SENT`/`QUEUED`/`UNCHANGED`），不支持该功能的 iPhone 收不到命令；只播不需要 FairPlay 的媒体，拒绝 `file`、`content`、`asset`、`android.resource`、`skd` 这类本地资源 scheme。
-- 原因：AirPlay 是异步建立这两件事的，丢掉早期更新会让 iPhone 整场会话停在 audio-only。Apple TV+ 这类需要 FairPlay 的媒体播不了：Apple 的接收端会把这类 key URL 交给 iPhone（unhandledURL）并用 FairPlay key 请求回答 `streamingKey`，那需要授权的 FairPlay 接收端；Safari 之类的明文 http(s) 可以播。本地资源与 FairPlay key 绝不能被当成远程视频打开。
-- 适用：`shared/src/main/kotlin/run/jianyun/coplay/airplay/VideoInCar.kt`
-- 关联：`docs/FEATURES.zh-CN.md`
 
 ### 显示声明按 iOS 的布局行为裁剪
 

@@ -68,10 +68,6 @@ internal object KotlinAirPlayInfoPlist {
         }
         if (config.hevc) info["hevcInfo"] = emptyMap<String, Any?>()
         if (config.mainBufferedAudio && !config.disableAudioOutput) info["mainBufferedInfo"] = emptyMap<String, Any?>()
-        if (config.videoInCar) {
-            val legacy = features(config)
-            info["videoPlaybackInfo"] = KotlinVideoInCar.info(legacy, VideoInCar.allowed)
-        }
         return info
     }
 

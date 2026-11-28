@@ -115,7 +115,6 @@ class CarPlayMediaEngine(
     private val pendingMicrophone = ConcurrentHashMap<StreamKey, MicrophoneConfig>()
     private val audioCaptures = ConcurrentHashMap<StreamKey, AudioPacketCapture>()
     private val pendingIapTunnels = ConcurrentHashMap<AirPlaySession, PendingIapTunnel>()
-    private val videoSettingsChannels = ConcurrentHashMap<AirPlaySession, VideoSettingsChannel>()
     private val bufferedStreams = ConcurrentHashMap<AirPlaySession, BufferedStream>()
     private val microphoneScheduler by lazy {
         ScheduledThreadPoolExecutor(1) { task -> Thread(task, "carplay-mic-start").apply { isDaemon = true } }.apply {
@@ -448,7 +447,6 @@ class CarPlayMediaEngine(
     override fun onDataStream(session: AirPlaySession, stream: Map<String, Any?>): Map<String, Any?>? {
         val uuid = (stream["clientTypeUUID"] as? String)?.uppercase() ?: return null
         val parsed = NativeAirPlayProtocol.dataStreamSetupPlan(stream) ?: return null
-        if (session.videoInCar) videoDataStream(session, uuid, parsed, stream)?.let { return it }
         if (uuid != IAP_DATASTREAM_UUID) return null
         val shared = session.sharedSecret ?: return null
         val seed = parsed.seed ?: return null
@@ -503,44 +501,6 @@ class CarPlayMediaEngine(
             NativeAirPlayProtocol.REPLY_DATA,
             STREAM_TYPE_DATA,
             1L,
-            port,
-            0,
-            stream["streamConnectionID"],
-        )
-    }
-
-    private fun videoDataStream(
-        session: AirPlaySession,
-        uuid: String,
-        parsed: NativeAirPlayProtocol.DataStreamSetupPlan,
-        stream: Map<String, Any?>,
-    ): Map<String, Any?>? {
-        if (uuid in VideoInCar.REMOTE_CONTROL_UUIDS && parsed.controlType == 1) {
-            val streamId = session.nextRemoteControlStreamId()
-            session.logTrace("video remote-control stream accepted uuid=$uuid streamID=$streamId")
-            return NativeAirPlayProtocol.setupReply(
-                NativeAirPlayProtocol.REPLY_REMOTE_CONTROL,
-                STREAM_TYPE_DATA,
-                streamId,
-                0,
-                0,
-                null,
-            )
-        }
-        if (uuid != VideoInCar.SETTINGS_CHANNEL_UUID) return null
-        val shared = session.sharedSecret ?: return null
-        val seed = parsed.seed ?: return null
-        val peer = session.remoteAddress ?: return null
-        val outputKey = NativeAirPlayProtocol.dataStreamKey(shared, seed, DATASTREAM_OUTPUT_KEY) ?: return null
-        val inputKey = NativeAirPlayProtocol.dataStreamKey(shared, seed, DATASTREAM_INPUT_KEY) ?: return null
-        val channel = VideoSettingsChannel(outputKey, inputKey, peer) { session.logDebug(it) }
-        val port = channel.listen(session.localAddress ?: InetAddress.getByName("::"))
-        videoSettingsChannels.put(session, channel)?.close()
-        session.logTrace("video settings stream listening port=$port")
-        return NativeAirPlayProtocol.setupReply(
-            NativeAirPlayProtocol.REPLY_DATA,
-            STREAM_TYPE_DATA,
-            VIDEO_SETTINGS_STREAM_ID,
             port,
             0,
             stream["streamConnectionID"],
@@ -628,7 +588,6 @@ class CarPlayMediaEngine(
         }
         clearPendingIapTunnel(session)
         retireBuffered(session)
-        videoSettingsChannels.remove(session)?.close()
         val sessionStreams = streams.keys.filter {
             it.session === session && it.type != BufferedAudioStream.STREAM_TYPE
         }
@@ -764,7 +723,6 @@ class CarPlayMediaEngine(
         private const val DATASTREAM_OUTPUT_KEY = "DataStream-Output-Encryption-Key"
         private const val DATASTREAM_INPUT_KEY = "DataStream-Input-Encryption-Key"
         private const val IAP_DATASTREAM_UUID = "E9459FD0-BCAD-4C45-820F-1E72447EF2F2"
-        private const val VIDEO_SETTINGS_STREAM_ID = 2L
     }
 }
 

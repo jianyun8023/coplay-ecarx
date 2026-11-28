@@ -554,7 +554,6 @@ mod session {
                 main_buffered: true,
                 ..Default::default()
             });
-            assert_eq!(state.remote_control_stream(), 3);
             assert_eq!(state.accept_stream(110), AcceptedStream::MainLease);
             assert_eq!(state.accept_stream(111), AcceptedStream::ClusterGeneration);
             assert_eq!(state.snapshot().cluster_stream, 1);
@@ -563,7 +562,6 @@ mod session {
             assert!(state.enable_cipher_after_response(true));
             state = Session::from_snapshot(state.snapshot());
             assert!(!state.enable_cipher_after_response(true));
-            assert_eq!(state.remote_control_stream(), 4);
             assert_eq!(
                 state.navigate(NavigationEvent::Begin {
                     request: Some(i64::MIN)

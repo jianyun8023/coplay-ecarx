@@ -75,8 +75,6 @@ class CarPlayVpnService : VpnService() {
             override fun onDeviceInfo(session: AirPlaySession, info: AirPlayDeviceInfo) { if (current()) delegate.onDeviceInfo(session, info) }
             override fun onHostUiRequested(session: AirPlaySession) { if (current()) delegate.onHostUiRequested(session) }
             override fun onCommand(session: AirPlaySession, type: String, params: Map<String, Any?>) { if (current()) delegate.onCommand(session, type, params) }
-            override fun onRemoteControlMessage(session: AirPlaySession, streamId: Long, message: Map<String, Any?>) { if (current()) delegate.onRemoteControlMessage(session, streamId, message) }
-            override fun onVideoPlaybackUiRequested(session: AirPlaySession) { if (current()) delegate.onVideoPlaybackUiRequested(session) }
         }
 
     private data class AirPlayAttachment(
@@ -416,18 +414,6 @@ class CarPlayVpnService : VpnService() {
 
                         override fun onSessionActive(session: AirPlaySession) {
                             if (current.listenerIdentity == null || !internalPeer) current.listener.onSessionActive(session)
-                        }
-
-                        override fun onRemoteControlMessage(
-                            session: AirPlaySession,
-                            streamId: Long,
-                            message: Map<String, Any?>,
-                        ) {
-                            current.listener.onRemoteControlMessage(session, streamId, message)
-                        }
-
-                        override fun onVideoPlaybackUiRequested(session: AirPlaySession) {
-                            current.listener.onVideoPlaybackUiRequested(session)
                         }
 
                         override fun onSessionEnded(session: AirPlaySession) {

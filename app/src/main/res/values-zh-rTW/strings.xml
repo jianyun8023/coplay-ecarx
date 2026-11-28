@@ -257,7 +257,6 @@
     <string name="video_back_to_carplay">返回 CarPlay</string>
     <string name="video_play">播放</string>
     <string name="video_pause">暫停</string>
-    <string name="video_cannot_play">此影片無法在車機螢幕上播放。受保護的影片（例如 Apple TV+）需要取得授權的接收器。</string>
     <string name="safe_area_mapping_summary">安全區域：%1$d x %2$d，位於 (%3$d, %4$d)，畫面 %5$d x %6$d</string>
     <string name="navigation_widget_label">CarPlay 導航</string>
     <string name="widget_open_coplay">開啟 CoPlay</string>

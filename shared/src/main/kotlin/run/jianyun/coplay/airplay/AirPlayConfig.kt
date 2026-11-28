@@ -58,7 +58,6 @@ data class AirPlayConfig(
     val model: String = "Lynk&Co",
     val oemLabel: String = "Lynk&Co",
     val icons: List<AirPlayIcon> = emptyList(),
-    val videoInCar: Boolean = false,
     val mainBufferedAudio: Boolean = false,
     val speechWithout8And16Khz: Boolean = false,
     val callAtCallRate: Boolean = false,

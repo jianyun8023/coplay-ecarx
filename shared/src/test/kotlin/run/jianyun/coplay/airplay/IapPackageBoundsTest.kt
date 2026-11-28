@@ -59,20 +59,4 @@ class IapPackageBoundsTest {
             tunnel.close()
         }
     }
-
-    @Test fun videoSettingsChannelClosesOnOversizedPackageHeader() {
-        val logs = java.util.concurrent.CopyOnWriteArrayList<String>()
-        val channel = VideoSettingsChannel(key, key, loopback, logs::add)
-        val port = channel.listen(loopback)
-        try {
-            Socket(loopback, port).use { client ->
-                client.getOutputStream().apply { write(frame(0, header(0x7fffffff, "sync"))); flush() }
-                client.soTimeout = 3000
-                val read = try { client.getInputStream().read() } catch (_: java.io.IOException) { -1 }
-                assertTrue("expected close, got $read", read == -1)
-            }
-        } finally {
-            channel.close()
-        }
-    }
 }

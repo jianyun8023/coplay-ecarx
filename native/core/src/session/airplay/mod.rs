@@ -17,8 +17,7 @@ mod event_command_tests {
 }
 
 #[cfg(test)]
-pub(crate) const WORDS: usize = 54;
-const FIRST_REMOTE_CONTROL_STREAM_ID: i64 = 3;
+pub(crate) const WORDS: usize = 53;
 const CLOSED: u32 = 1;
 const NOTIFIED: u32 = 2;
 const CONNECTING: u32 = 4;
@@ -33,7 +32,6 @@ pub struct Capabilities {
     pub hevc: bool,
     pub alt_screen: bool,
     pub corner_masks: bool,
-    pub video_playback: bool,
     pub main_buffered: bool,
 }
 impl Capabilities {
@@ -41,7 +39,6 @@ impl Capabilities {
         (self.hevc as u32)
             | ((self.alt_screen as u32) << 1)
             | ((self.corner_masks as u32) << 2)
-            | ((self.video_playback as u32) << 3)
             | ((self.main_buffered as u32) << 4)
     }
 }
@@ -66,7 +63,6 @@ pub struct SessionSnapshot {
     pub night_requests: Vec<(i32, bool)>,
     pub navigation_request: Option<i64>,
     pub navigation_entity: Option<i32>,
-    pub next_remote_control_stream_id: i64,
 }
 #[derive(Clone, Copy, Debug)]
 pub enum Event {
@@ -161,7 +157,6 @@ pub struct Session {
     night_requests: Vec<(i32, bool)>,
     navigation_request: Option<i64>,
     navigation_entity: Option<i32>,
-    next_remote_control_stream_id: i64,
 }
 
 impl Session {
@@ -179,7 +174,6 @@ impl Session {
                 hevc: self.capabilities & (1 << 0) != 0,
                 alt_screen: self.capabilities & (1 << 1) != 0,
                 corner_masks: self.capabilities & (1 << 2) != 0,
-                video_playback: self.capabilities & (1 << 3) != 0,
                 main_buffered: self.capabilities & (1 << 4) != 0,
             },
             cluster_setups: self.cluster_setups,
@@ -192,7 +186,6 @@ impl Session {
             night_requests: self.night_requests.clone(),
             navigation_request: self.navigation_request,
             navigation_entity: self.navigation_entity,
-            next_remote_control_stream_id: self.next_remote_control_stream_id,
         }
     }
     pub fn from_snapshot(snapshot: SessionSnapshot) -> Self {
@@ -216,7 +209,6 @@ impl Session {
             night_requests: snapshot.night_requests,
             navigation_request: snapshot.navigation_request,
             navigation_entity: snapshot.navigation_entity,
-            next_remote_control_stream_id: snapshot.next_remote_control_stream_id,
         }
     }
     pub fn apply(&mut self, event: Event) -> bool {
@@ -344,7 +336,6 @@ impl Session {
             night_requests: Vec::new(),
             navigation_request: None,
             navigation_entity: None,
-            next_remote_control_stream_id: FIRST_REMOTE_CONTROL_STREAM_ID,
         }
     }
 
@@ -373,7 +364,6 @@ impl Session {
         words[50] = self.navigation_request.unwrap_or(0);
         words[51] = self.navigation_entity.is_some() as i64;
         words[52] = self.navigation_entity.unwrap_or(0) as i64;
-        words[53] = self.next_remote_control_stream_id;
         words
     }
 
@@ -389,7 +379,6 @@ impl Session {
             || !(0..=1).contains(&words[49])
             || !(0..=1).contains(&words[51])
             || words[52] != words[52] as i32 as i64
-            || words[53] < FIRST_REMOTE_CONTROL_STREAM_ID
         {
             return None;
         }
@@ -426,7 +415,6 @@ impl Session {
             night_requests,
             navigation_request: (words[49] != 0).then_some(words[50]),
             navigation_entity: (words[51] != 0).then_some(words[52] as i32),
-            next_remote_control_stream_id: words[53],
         })
     }
 
@@ -535,12 +523,6 @@ impl Session {
             Some(index) => self.night_requests.remove(index).1 as i32,
             None => -1,
         }
-    }
-
-    pub fn remote_control_stream(&mut self) -> i64 {
-        let id = self.next_remote_control_stream_id;
-        self.next_remote_control_stream_id = self.next_remote_control_stream_id.wrapping_add(1);
-        id
     }
 
     pub(crate) fn navigation(&mut self, event: i32, value: i64, present: bool) -> i32 {
@@ -709,11 +691,7 @@ fn feature_bits(capabilities: u32, proposed: &[String]) -> Vec<&'static str> {
     if capabilities & 2 != 0 {
         result.push("altScreen");
     }
-    for (flag, name) in [
-        (4, "cornerMasks"),
-        (8, "videoPlayback"),
-        (16, "mainBuffered"),
-    ] {
+    for (flag, name) in [(4, "cornerMasks"), (16, "mainBuffered")] {
         if capabilities & flag != 0 && proposed.iter().any(|s| s == name) {
             result.push(name);
         }
@@ -745,21 +723,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn remote_control_stream_ids_start_at_three_and_survive_the_token() {
-        let mut session = Session::new(Capabilities::default());
-        assert_eq!(session.remote_control_stream(), 3);
-        assert_eq!(session.remote_control_stream(), 4);
-        let mut restored = Session::from_token(session.token()).unwrap();
-        assert_eq!(restored.remote_control_stream(), 5);
-        let mut later = Session::new(Capabilities::default());
-        for _ in 0..9 {
-            later.remote_control_stream();
-        }
+    fn parked_video_is_not_negotiated_with_a_peer_that_offers_it() {
+        let proposed = ["cornerMasks", "videoPlayback", "mainBuffered"].map(str::to_owned);
         assert_eq!(
-            Session::from_token(later.token())
-                .unwrap()
-                .remote_control_stream(),
-            12
+            feature_bits(4 | 8 | 16, &proposed),
+            ["iAPChannel", "viewAreas", "cornerMasks", "mainBuffered"]
         );
     }
 
@@ -774,16 +742,5 @@ mod tests {
         assert_eq!(closed.after_response(true), 0);
         let reopened = Session::from_token(session.token()).unwrap();
         assert_eq!(reopened.flags & CIPHER_ENABLED, CIPHER_ENABLED);
-    }
-
-    #[test]
-    fn from_token_rejects_stream_id_counters_below_the_first_id() {
-        let mut words = Session::new(Capabilities::default()).token();
-        words[53] = 2;
-        assert!(Session::from_token(words).is_none());
-        words[53] = 3;
-        assert!(Session::from_token(words).is_some());
-        words[53] = i64::MAX;
-        assert!(Session::from_token(words).is_some());
     }
 }

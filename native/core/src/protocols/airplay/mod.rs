@@ -2,7 +2,6 @@ pub mod bonjour;
 pub mod control;
 pub mod info;
 pub mod setup;
-pub mod video;
 
 use super::bplist::Value;
 pub(crate) type Result<T> = std::result::Result<T, &'static str>;
@@ -46,15 +45,6 @@ fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
         .iter()
         .find(|(name, _)| name.iter().copied().eq(key.encode_utf16()))
         .map(|(_, value)| value)
-}
-fn number(value: &Value) -> Option<f64> {
-    Some(match value {
-        Value::Int32(n) => f64::from(*n),
-        Value::Int(n) => *n as i64 as f64,
-        Value::Float(n) => f64::from(*n),
-        Value::Double(n) => *n,
-        _ => return None,
-    })
 }
 fn java_round(value: f64) -> i64 {
     let bits = value.to_bits();

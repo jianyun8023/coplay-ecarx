@@ -20,9 +20,6 @@ class ShadowNativeAirPlayProtocol {
         @JvmStatic @Implementation fun viewArea(index: Int, count: Int): Map<String, Any?> =
             HostNative.call("airplay.NativeAirPlayProtocol", "viewArea", index, count) as Map<String, Any?>
 
-        @JvmStatic @Implementation fun video(operation: Int, arguments: List<Any?>): Any? =
-            HostNative.call("airplay.NativeAirPlayProtocol", "video", operation, arguments)
-
         @JvmStatic @Implementation fun control(operation: Int, arguments: List<Any?>): Any? =
             HostNative.call("airplay.NativeAirPlayProtocol", "control", operation, arguments)
 
@@ -44,12 +41,6 @@ class ShadowNativeAirPlayProtocol {
         @JvmStatic @Implementation fun probeDestroy(handle: Long) {
             HostNative.call("airplay.NativeAirPlayProtocol", "probeDestroy", handle)
         }
-
-        @JvmStatic @Implementation fun availabilityCreate(): LongArray =
-            HostNative.call("airplay.NativeAirPlayProtocol", "availabilityCreate") as LongArray
-
-        @JvmStatic @Implementation fun availability(token: LongArray, event: Int, value: Boolean): Int =
-            HostNative.call("airplay.NativeAirPlayProtocol", "availability", token, event, value) as Int
 
         @JvmStatic @Implementation fun cornerMask(value: Any?, depth: Int): ByteArray? =
             HostNative.call("airplay.NativeAirPlayProtocol", "cornerMask", value, depth) as ByteArray?

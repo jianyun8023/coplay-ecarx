@@ -40,12 +40,10 @@ object AirPlayInfoPlist {
             "manufacturer" to config.manufacturer,
             "model" to config.model,
             "oemLabel" to config.oemLabel,
-            "videoInCar" to config.videoInCar,
             "mainBufferedAudio" to config.mainBufferedAudio,
             "speechWithout8And16Khz" to config.speechWithout8And16Khz,
             "callAtCallRate" to config.callAtCallRate,
             "main" to display(config.main), "cluster" to config.cluster?.let(::display),
-            "videoAllowed" to VideoInCar.allowed,
             "icons" to config.icons.map { mapOf("widthPixels" to it.widthPixels, "heightPixels" to it.heightPixels, "data" to it.data) },
             "hidDevices" to listOf(
                 AirPlayHid.touchHidDevice(config.main.widthPixels, config.main.heightPixels, MAIN_UUID),

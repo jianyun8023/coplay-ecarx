@@ -3,7 +3,7 @@ use carplay_core::media::audio::{
     buffered_state::{supports_format as supports_buffered_format, BUFFER_BYTES},
     packetizer::microphone_capture,
 };
-use carplay_core::protocols::airplay::{bonjour, control, info, setup, video};
+use carplay_core::protocols::airplay::{bonjour, control, info, setup};
 use carplay_core::protocols::bplist::Value;
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jlong, jlongArray, jobject, jobjectArray, jstring, jvalue,
@@ -61,9 +61,6 @@ fn control_value(operation: i32, args: &Value) -> Result<Value> {
     use control::{Command, IapEnvelope, SiriAction, UiRequest};
     let args = argument_list(args)?;
     let command = match (operation, args) {
-        (0, [allowed]) => Command::VideoPlaybackAllowed {
-            allowed: argument_bool(allowed)?,
-        },
         (1, [uuid]) => Command::StopUi {
             uuid: argument_string(uuid)?,
         },
@@ -131,7 +128,6 @@ fn control_value(operation: i32, args: &Value) -> Result<Value> {
                 Value::Int32(match result.ui {
                     UiRequest::None => 0,
                     UiRequest::Main => 1,
-                    UiRequest::Video => 2,
                 }),
                 result
                     .navigation_entity
@@ -174,72 +170,6 @@ fn control_value(operation: i32, args: &Value) -> Result<Value> {
         _ => return Err("Invalid AirPlay command operation"),
     };
     Ok(control::command(command))
-}
-
-fn argument_number(value: &Value) -> Option<f64> {
-    match value {
-        Value::Int32(n) => Some(f64::from(*n)),
-        Value::Int(n) => Some(*n as i64 as f64),
-        Value::Float(n) => Some(f64::from(*n)),
-        Value::Double(n) => Some(*n),
-        _ => None,
-    }
-}
-fn player_snapshot(value: &Value) -> Result<video::PlayerSnapshot> {
-    let [prepared, playing, position, duration, buffered] = argument_list(value)? else {
-        return Err("Invalid AirPlay player facts");
-    };
-    Ok(video::PlayerSnapshot {
-        prepared: argument_bool(prepared)?,
-        playing: argument_bool(playing)?,
-        position: argument_number(position).ok_or("Invalid AirPlay player position")?,
-        duration: argument_number(duration).ok_or("Invalid AirPlay player duration")?,
-        buffered: argument_number(buffered).ok_or("Invalid AirPlay player buffer")?,
-    })
-}
-unsafe fn video_value(env: *mut JNIEnv, operation: i32, args: &Value) -> Result<Value> {
-    Ok(match (operation, argument_list(args)?) {
-        (0, [legacy, allowed]) => {
-            let Value::Int(legacy) = legacy else {
-                return Err("Invalid AirPlay feature bits");
-            };
-            let features = platform_features(env, *legacy as i64)?;
-            video::info(features, argument_bool(allowed)?)
-        }
-        (1, [message, app_schemes]) => video::play(message, argument_bool(app_schemes)?)
-            .map(|play| {
-                Value::Array(vec![
-                    play.uuid,
-                    Value::String(play.url),
-                    Value::Int32(play.start_millis),
-                ])
-            })
-            .unwrap_or(Value::Null),
-        (2, [message]) => video::seek(message)
-            .map(Value::Int32)
-            .unwrap_or(Value::Null),
-        (3, [id, uuid, state]) => video::playback_info(
-            id.clone(),
-            uuid.clone(),
-            argument_optional(state, player_snapshot)?,
-        ),
-        (4, [id]) => video::seek_response(id.clone()),
-        (5, [id, key, state]) => video::property(
-            id.clone(),
-            key.clone(),
-            argument_optional(state, player_snapshot)?,
-        ),
-        (6, [uuid, code]) => video::error(uuid.clone(), argument_int(code)?),
-        (7, [playing, uuid]) => video::playback_state(argument_bool(playing)?, uuid.clone()),
-        (8, [seconds]) => video::cm_time(argument_number(seconds).ok_or("Invalid AirPlay CMTime")?),
-        (9, [Value::Int(legacy)]) => platform_features(env, *legacy as i64)?,
-        (9, [_]) => return Err("Invalid AirPlay feature bits"),
-        (10, [url, app_schemes]) => Value::Bool(video::playable_url(
-            &argument_string(url)?,
-            argument_bool(app_schemes)?,
-        )),
-        _ => return Err("Invalid AirPlay video operation"),
-    })
 }
 
 fn config_field<'a>(value: &'a Value, name: &str) -> Result<&'a Value> {
@@ -317,8 +247,6 @@ fn info_configuration(config: &Value) -> Result<info::Configuration> {
     let speech_restricted = argument_bool(config_field(config, "speechWithout8And16Khz")?)?;
     let call_rate = argument_bool(config_field(config, "callAtCallRate")?)?;
     let hevc = argument_bool(config_field(config, "hevc")?)?;
-    let video = argument_bool(config_field(config, "videoInCar")?)?;
-    let allowed = argument_bool(config_field(config, "videoAllowed")?)?;
     let icons = argument_list(config_field(config, "icons")?)?;
     let hid = argument_list(config_field(config, "hidDevices")?)?.to_vec();
     let source_version = argument_string(config_field(config, "sourceVersion")?)?;
@@ -357,8 +285,6 @@ fn info_configuration(config: &Value) -> Result<info::Configuration> {
         speech_restricted,
         call_rate,
         hevc,
-        video,
-        allowed,
         icons,
         hid,
         source_version,
@@ -482,77 +408,6 @@ unsafe fn invalid(env: *mut JNIEnv, message: &str) {
         let message = std::ffi::CString::new(message).unwrap();
         (f.ThrowNew.unwrap())(env, class, message.as_ptr());
     }
-}
-
-unsafe fn platform_features(env: *mut JNIEnv, legacy: i64) -> Result<Value> {
-    let f = &**env;
-    if (f.PushLocalFrame.unwrap())(env, 16) < 0 {
-        return Err("AirPlay platform integer conversion failed");
-    }
-    let result = (|| -> Option<Value> {
-        let class = (f.FindClass.unwrap())(env, c"java/math/BigInteger".as_ptr());
-        if class.is_null() {
-            return None;
-        }
-        let value_of = (jni_platform_lookup!("java/math/BigInteger", f.GetStaticMethodID.unwrap()))(
-            env,
-            class,
-            c"valueOf".as_ptr(),
-            c"(J)Ljava/math/BigInteger;".as_ptr(),
-        );
-        if value_of.is_null() {
-            return None;
-        }
-        let set_bit = (jni_platform_lookup!("java/math/BigInteger", f.GetMethodID.unwrap()))(
-            env,
-            class,
-            c"setBit".as_ptr(),
-            c"(I)Ljava/math/BigInteger;".as_ptr(),
-        );
-        if set_bit.is_null() {
-            return None;
-        }
-        let to_bytes = (jni_platform_lookup!("java/math/BigInteger", f.GetMethodID.unwrap()))(
-            env,
-            class,
-            c"toByteArray".as_ptr(),
-            c"()[B".as_ptr(),
-        );
-        if to_bytes.is_null() {
-            return None;
-        }
-        let mut bits = (f.CallStaticObjectMethodA.unwrap())(
-            env,
-            class,
-            value_of,
-            [jvalue { j: legacy }].as_ptr(),
-        );
-        if (f.ExceptionCheck.unwrap())(env) != 0 || bits.is_null() {
-            return None;
-        }
-        for bit in video::FEATURE_BITS {
-            let next =
-                (f.CallObjectMethodA.unwrap())(env, bits, set_bit, [jvalue { i: bit }].as_ptr());
-            if (f.ExceptionCheck.unwrap())(env) != 0 || next.is_null() {
-                return None;
-            }
-            (f.DeleteLocalRef.unwrap())(env, bits);
-            bits = next;
-        }
-        let encoded = (f.CallObjectMethodA.unwrap())(env, bits, to_bytes, std::ptr::null());
-        if (f.ExceptionCheck.unwrap())(env) != 0 || encoded.is_null() {
-            return None;
-        }
-        let length = (f.GetArrayLength.unwrap())(env, encoded);
-        let mut bytes = vec![0u8; length as usize];
-        (f.GetByteArrayRegion.unwrap())(env, encoded, 0, length, bytes.as_mut_ptr() as *mut i8);
-        if (f.ExceptionCheck.unwrap())(env) != 0 {
-            return None;
-        }
-        Some(video::features_ex(&bytes))
-    })();
-    (f.PopLocalFrame.unwrap())(env, null_mut());
-    result.ok_or("AirPlay platform integer conversion failed")
 }
 
 unsafe fn platform_status(env: *mut JNIEnv, line: &[u16]) -> Result<Value> {
@@ -680,9 +535,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     facts: jobject,
 ) -> jobject {
     object(env, facts, |facts| {
-        info::build(&info_configuration(&facts)?, |legacy| {
-            platform_features(env, legacy)
-        })
+        Ok(info::build(&info_configuration(&facts)?))
     })
 }
 #[no_mangle]
@@ -715,15 +568,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     }
     let result = write_value(env, &info::view_area(index, count)).unwrap_or(null_mut());
     (f.PopLocalFrame.unwrap())(env, result)
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_video(
-    env: *mut JNIEnv,
-    _class: jclass,
-    operation: jint,
-    arguments: jobject,
-) -> jobject {
-    object(env, arguments, |args| video_value(env, operation, &args))
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_control(
@@ -885,78 +729,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
     };
     (f.PopLocalFrame.unwrap())(env, result)
 }
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_availabilityCreate(
-    env: *mut JNIEnv,
-    _class: jclass,
-) -> jlongArray {
-    let f = &**env;
-    let token = (f.NewLongArray.unwrap())(env, 4);
-    if !token.is_null() {
-        (f.SetLongArrayRegion.unwrap())(env, token, 0, 4, [-1, 0, 0, -1].as_ptr());
-    }
-    token
-}
-#[no_mangle]
-pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_availability(
-    env: *mut JNIEnv,
-    _class: jclass,
-    token: jlongArray,
-    event: jint,
-    value: jboolean,
-) -> jint {
-    let f = &**env;
-    if token.is_null() || (f.GetArrayLength.unwrap())(env, token) != 4 {
-        invalid(env, "Invalid AirPlay availability token");
-        return -1;
-    }
-    let mut values = [0; 4];
-    (f.GetLongArrayRegion.unwrap())(env, token, 0, 4, values.as_mut_ptr());
-    if (f.ExceptionCheck.unwrap())(env) != 0 {
-        return -1;
-    }
-    let [desired, enabled, ready, last] = values;
-    if !(-1..=1).contains(&desired)
-        || !(0..=1).contains(&enabled)
-        || !(0..=1).contains(&ready)
-        || !(-1..=1).contains(&last)
-    {
-        invalid(env, "Invalid AirPlay availability token");
-        return -1;
-    }
-    let mut availability = video::Availability::restore(video::AvailabilitySnapshot {
-        desired: (desired >= 0).then_some(desired != 0),
-        enabled: enabled != 0,
-        ready: ready != 0,
-        published: (last >= 0).then_some(last != 0),
-    });
-    let value = value != 0;
-    let event = match event {
-        0 => video::AvailabilityEvent::Desired(value),
-        1 => video::AvailabilityEvent::Enabled(value),
-        2 => video::AvailabilityEvent::Ready(value),
-        3 => video::AvailabilityEvent::Published(value),
-        _ => {
-            invalid(env, "Invalid AirPlay availability event");
-            return -1;
-        }
-    };
-    let action = availability.apply(event);
-    let state = availability.snapshot();
-    values = [
-        state.desired.map(i64::from).unwrap_or(-1),
-        i64::from(state.enabled),
-        i64::from(state.ready),
-        state.published.map(i64::from).unwrap_or(-1),
-    ];
-    (f.SetLongArrayRegion.unwrap())(env, token, 0, 4, values.as_ptr());
-    match action {
-        video::AvailabilityAction::Pending => -1,
-        video::AvailabilityAction::Unchanged => -2,
-        video::AvailabilityAction::Publish(value) => i32::from(value),
-    }
-}
-
 unsafe fn string(env: *mut JNIEnv, value: jstring) -> Option<String> {
     if value.is_null() {
         return None;
@@ -1562,4 +1334,34 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProto
         Some(map)
     })();
     (f.PopLocalFrame.unwrap())(env, result.unwrap_or(null_mut()))
+}
+
+// Keep the existing JNI exports after retiring parked video.
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_video(
+    _env: *mut JNIEnv,
+    _class: jclass,
+    _operation: jint,
+    _arguments: jobject,
+) -> jobject {
+    null_mut()
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_availabilityCreate(
+    _env: *mut JNIEnv,
+    _class: jclass,
+) -> jlongArray {
+    null_mut()
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayProtocol_availability(
+    _env: *mut JNIEnv,
+    _class: jclass,
+    _token: jlongArray,
+    _event: jint,
+    _value: jboolean,
+) -> jint {
+    -1
 }

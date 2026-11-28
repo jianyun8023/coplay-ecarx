@@ -172,11 +172,6 @@
 - 原因：部分车机固件没有可用的 MediaStore Downloads provider，也有很多车机没有系统文档选择器，还有车机无法使用系统安装器；导出失败不能连带丢掉已有报告，也不该依赖 OEM 的文档选择器 Activity。
 - 适用：`app/src/main/kotlin/run/jianyun/coplay/DiagnosticExportStore.kt`、`app/src/main/kotlin/run/jianyun/coplay/CarButtonImagePicker.kt`、`app/src/main/kotlin/run/jianyun/coplay/update/UpdateApkExport.kt`
 
-### 视频投车用 App 自己的播放器，且方向盘键不能转发给 iPhone
-- 决策：iOS 27 的“视频投车”在车机上用 Media3 ExoPlayer 自行播放，仅在 P 挡打开播放器；播放器在前台时方向盘媒体键只控本地播放器（播放/暂停切换、上一/下一跳 10 s），不向 iPhone 发 CarPlay 键。
-- 原因：车机自带的 MP4 解析器在参考车机上会中止 Safari 的渐进式视频，所以必须 App 内解析；播放器在前台时若发 CarPlay 的 play/pause，iPhone 会直接结束视频会话。播放器关闭（返回或离开 P 挡）时先暂停，让 iPhone 上显示为暂停并保留进度。
-- 适用：`app/src/main/kotlin/run/jianyun/coplay/CarPlayVideo.kt`、`app/src/main/kotlin/run/jianyun/coplay/CarPlayVideoActivity.kt`
-
 ## 六、车机 UI 与产品约束
 
 ### 首页布局不随主题更换

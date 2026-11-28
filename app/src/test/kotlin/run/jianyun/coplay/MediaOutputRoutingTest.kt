@@ -533,23 +533,6 @@ class MediaOutputRoutingTest {
         assertTrue(client.onNext())
     }
 
-    @Test fun vendorMediaKeyKeepsTheCarVideoPlayerPriority() {
-        val platform = Platform().also { callbackPlatform = it }
-        val attached = attach("Car video")
-        val activity = field(CarPlayVideo, "activity")
-        val previous = activity.get(CarPlayVideo)
-        val player = mock(CarPlayVideoActivity::class.java)
-        try {
-            activity.set(CarPlayVideo, player)
-            assertTrue(checkNotNull(platform.service.client).onNext())
-            shadowOf(Looper.getMainLooper()).idle()
-            verify(player).skip(10_000)
-            verify(attached.controller, never()).sendMediaButton(anyInt())
-        } finally {
-            activity.set(CarPlayVideo, previous)
-        }
-    }
-
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun bothModesPublishStandardSessionsButOnlyDirectModeOwnsEcarx() {
