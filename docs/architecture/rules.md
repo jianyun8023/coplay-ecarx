@@ -29,7 +29,7 @@ harness 的修改授权遵循 [AGENTS.md](../../AGENTS.md#检查)。核查报告
 | `dp-jni-helper-abort` | Android Rust 生产适配器及其辅助函数显式调用 `panic!`、`unreachable!`、`todo!`、`unimplemented!` 或运行时断言 | 在边界返回错误或抛 Java 异常。索引、锁中毒及间接调用行为由契约测试验证。 |
 | `dp-session-thread` | 在 Rust `session` 中直接引用 `thread::sleep` 或 `thread::spawn` | 状态机返回期限或动作，Android 宿主负责等待和执行。 |
 | `dp-receiver-close` | 在音频、缓冲音频或视频接收器中直接引用 `libc::close` | 启动返回零时由 Kotlin 回收 socket FD，启动成功后由 `platform::stream` 释放。 |
-| `dp-host-jni` | 在 `app` 或 `maphost` 生产 Kotlin 中声明 `external fun` | 将绑定放在 `shared` 的对应 owner，宿主调用其 Kotlin 接口。 |
+| `dp-host-jni` | 在 `app` 生产 Kotlin 中声明 `external fun` | 将绑定放在 `shared` 的对应 owner，宿主调用其 Kotlin 接口。 |
 | `dp-core-loader` | 在 `NativeMedia.kt` 以外直接调用 JVM 加载器加载字面量 `"carplay_media"` | 由 `NativeMedia` 缓存加载结果，绑定使用 `requireAvailable()`。 |
 | `dp-core-fallback` | 在生产 Kotlin 中引用 `NativeMedia.available`（含 `check`／`require` 断言或保存为状态） | 核心调用统一走 `requireAvailable()`，保留原始加载异常的 cause 链；测试源集的可用性探针不受限，SDK 编解码能力仍由平台判断。 |
 | `dp-test-oracle` | 在生产 Kotlin 中导入或直接引用 `org.bouncycastle`、`org.concentus` | 使用生产配对或 Opus 接口，独立参照放在测试源集。 |
@@ -55,7 +55,7 @@ harness 的修改授权遵循 [AGENTS.md](../../AGENTS.md#检查)。核查报告
 | `dp-rust-protocol-media` | Rust core 的 `protocols` 引用 `media` | 调用方把有类型的媒体能力传给协议层。媒体可以复用 plist 和加密原语。 |
 | `dp-rust-protocol-session` | Rust core 的 `protocols` 引用 `session` | 调用方把协议输入传给协议层。 |
 | `dp-rust-transport-upper-layer` | Rust core 的 `transport` 引用 `media` 或 `session` | 传输返回可移植的帧与状态，由调用方处理。 |
-| `dp-gradle-project-layer` | Android Debug 或 Release 的编译或运行时类路径解析到未允许的工程模块，含传递依赖和 `compileOnly` | `:app` 可依赖 `:shared`。 `:shared` 和 `:maphost` 独立于其他仓库内 Android 模块。运行 `mise run check:android-deps`。 |
+| `dp-gradle-project-layer` | Android Debug 或 Release 的编译或运行时类路径解析到未允许的工程模块，含传递依赖和 `compileOnly` | `:app` 可依赖 `:shared`。`:shared` 独立于仓库内其他 Android 模块。运行 `mise run check:android-deps`。 |
 | `dp-gradle-runtime-notice` | `:app` 的 Debug 或 Release 外部运行时组件与 NOTICE 的坐标不一致或存在重复 | 核对 Gradle 锁及实际归档许可证。更新 NOTICE 后运行 `mise run check:android-deps`。 |
 
 Kotlin 分层规则按变体检查三个模块的 `main`、`debug`、`release`，识别显式引用、导入、构造器引用、顶层 `typealias` 链及反射调用里的项目类名常量。反射检查将内部类二进制名中的 `$` 归一化为点号。测试扫描覆盖 `test`、`androidTest`、`testCore`、`testCoreInternal` 和 `testCoreShadows`，其中 `testCoreInternal` 仅索引供可见性检查使用的顶层声明。Rust AST 覆盖分组导入、相对路径和能按表达式解析的宏参数。运行时服务绑定与跨函数行为由对应契约测试验证。新增规则应同时添加违规样例与合法近似写法。 [规则与测试](../../tools/hermes/architecture/)

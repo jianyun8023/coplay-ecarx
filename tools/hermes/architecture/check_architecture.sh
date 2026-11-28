@@ -5,5 +5,5 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 rm -f build/reports/hermes/architecture.json
 ast-grep test --skip-snapshot-tests
 cargo test --quiet --locked --manifest-path tools/hermes/Cargo.toml architecture::
-ast-grep scan native shared/src app/src samples/maphost/src
+ast-grep scan native shared/src app/src
 cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- architecture

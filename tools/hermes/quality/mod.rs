@@ -89,12 +89,8 @@ pub(super) fn lint_report(debug: &Path, release: &Path, output: &Path) -> Result
 
 pub(super) fn lint_reports(root: &Path) -> Result<()> {
     let mut failures = Vec::new();
-    for (module, directory) in [
-        ("app", "app"),
-        ("shared", "shared"),
-        ("maphost", "samples/maphost"),
-    ] {
-        let directory = root.join(directory).join("build/reports");
+    for module in ["app", "shared"] {
+        let directory = root.join(module).join("build/reports");
         let variants = [
             ("Debug", directory.join("lint-results-debug.xml")),
             ("Release", directory.join("lint-results-release.xml")),
@@ -346,10 +342,6 @@ mod tests {
                 "shared/build/reports/lint-results-release.xml",
                 r#"<issues by="lint 9.3.0"/>"#,
             ),
-            (
-                "samples/maphost/build/reports/lint-results-debug.xml",
-                r#"<issues by="lint 9.3.0"><issue id="MissingApplicationIcon" severity="Warning"/></issues>"#,
-            ),
         ] {
             let path = root.join(path);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -366,17 +358,13 @@ mod tests {
         assert!(shared.contains("| Debug | Missing report | — | — | — |"));
         assert!(shared.contains("| Release | lint 9.3.0 | 0 | 0 | 0 |"));
         assert!(shared.contains("No unfiltered findings in the available reports."));
-        let maphost =
-            fs::read_to_string(root.join("build/reports/hermes/maphost-android-lint.md")).unwrap();
-        assert!(maphost.contains("| MissingApplicationIcon | Warning | 1 | — |"));
-        assert!(maphost.contains("| Release | Missing report | — | — | — |"));
     }
 
     #[test]
     fn repository_reports_do_not_claim_success_without_inputs() {
         let temp = tempfile::tempdir().unwrap();
         lint_reports(temp.path()).unwrap();
-        for module in ["app", "shared", "maphost"] {
+        for module in ["app", "shared"] {
             let report = fs::read_to_string(
                 temp.path()
                     .join(format!("build/reports/hermes/{module}-android-lint.md")),
@@ -411,10 +399,6 @@ mod tests {
         assert!(temp
             .path()
             .join("build/reports/hermes/shared-android-lint.md")
-            .is_file());
-        assert!(temp
-            .path()
-            .join("build/reports/hermes/maphost-android-lint.md")
             .is_file());
     }
 

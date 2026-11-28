@@ -6,7 +6,7 @@ fn needs_build(path: &str) -> bool {
         path,
         "LICENSE" | "NOTICE.md" | "docs/THIRD_PARTY_NOTICES.md"
     ) || path.starts_with("docs/licenses/")
-        || ["app/", "shared/", "samples/", "native/"]
+        || ["app/", "shared/", "native/"]
             .iter()
             .any(|prefix| path.starts_with(prefix))
     {

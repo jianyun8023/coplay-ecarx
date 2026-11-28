@@ -56,7 +56,6 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 | --- | --- | --- |
 | `:app` | `app/` | 车机安装的应用（`run.jianyun.coplay`），打包与签名、R8 规则，以及宿主界面与生命周期，包括 `CarPlayHostActivity`、`CoPlayActivity`（设置）、侧边栏、媒体会话、持久化。 |
 | `:shared` | `shared/` | Android 平台适配、连接与媒体 I/O、JNI 绑定；打包来自 `native/` 的已验证原生库。 |
-| `:maphost` | `samples/maphost/` | 仪表地图宿主示例。 |
 
 应用内部由 `app/AppServices` 选择 `adapter` 的实现。适配器依赖 `port` 契约及 `:shared` 提供的 Android 能力。首页和设置宿主向页面提供所需的值、回调和端口。Gradle 门禁检查解析后的编译及运行时依赖图。 [Hermes 架构入口](../tools/hermes/README.md)
 

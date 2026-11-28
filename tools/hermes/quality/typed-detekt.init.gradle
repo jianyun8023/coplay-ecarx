@@ -1,5 +1,5 @@
 gradle.projectsEvaluated {
-    rootProject.subprojects.findAll { it.path in [':app', ':shared', ':maphost'] }.each { module ->
+    rootProject.subprojects.findAll { it.path in [':app', ':shared'] }.each { module ->
         ['Debug', 'Release'].each { variant ->
             def compile = module.tasks.named("compile${variant}Kotlin")
             def output = module.layout.buildDirectory.file("hermes/detekt-${variant.toLowerCase()}.json")

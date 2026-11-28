@@ -65,7 +65,7 @@ run = "./gradlew :app:assembleDebug"
 [tasks."build:release"]
 description = "Lint and build the ARM64 release APK (uses local signing inputs)"
 depends = ["native"]
-run = "./gradlew hermesProductionDependencies :app:lintRelease :shared:lintRelease :maphost:lintRelease :app:assembleRelease"
+run = "./gradlew hermesProductionDependencies :app:lintRelease :shared:lintRelease :app:assembleRelease"
 
 [tasks."build:source"]
 description = "Test, lint and build the source debug APK"
@@ -76,7 +76,7 @@ run = "./gradlew hermesProductionDependencies :shared:testDebugUnitTest :app:tes
 [tasks."build:check"]
 description = "Run Android lint, debug packaging and release R8 checks"
 depends = ["native"]
-run = "./gradlew hermesProductionDependencies :app:lintDebug :app:lintRelease :shared:lintDebug :shared:lintRelease :maphost:lintDebug :maphost:lintRelease :app:assembleDebug :maphost:assembleDebug :app:minifyReleaseWithR8 :maphost:minifyReleaseWithR8"
+run = "./gradlew hermesProductionDependencies :app:lintDebug :app:lintRelease :shared:lintDebug :shared:lintRelease :app:assembleDebug :app:minifyReleaseWithR8"
 
 [tasks.test]
 description = "Run build tooling, Rust and Android JVM tests"
@@ -144,7 +144,7 @@ run = [
 [tasks."lint:android"]
 description = "Run Android Debug and Release lint for every module"
 depends = ["native"]
-run = "./gradlew :app:lintDebug :app:lintRelease :shared:lintDebug :shared:lintRelease :maphost:lintDebug :maphost:lintRelease"
+run = "./gradlew :app:lintDebug :app:lintRelease :shared:lintDebug :shared:lintRelease"
 
 [tasks."test:pair-vectors"]
 description = "Verify independent pairing vectors without rewriting fixtures"

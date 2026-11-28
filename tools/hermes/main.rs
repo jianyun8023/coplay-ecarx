@@ -31,7 +31,7 @@ const USAGE: &str = "Usage: hermes <command>
   apk <debug|public> <abi> <path>               Verify APK ABI, credentials and license assets
   native-inputs <fingerprint|stamp|verify|stage> Check or stage Rust Android build inputs
   update-manifest <output>                     Generate release JSON from UPDATE_TAG, DEFAULT_ABI, ABIS, RELEASE_NOTES
-  lint-reports                                Summarize app, shared and maphost Android Lint reports
+  lint-reports                                Summarize app and shared Android Lint reports
   lint-report <debug.xml> <release.xml> <out>   Compare two Android Lint reports
   collect-logcat --help                        Show reconnecting logcat collector options
   test-watchdog --help                         Show Gradle watchdog options

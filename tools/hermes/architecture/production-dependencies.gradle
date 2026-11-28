@@ -7,7 +7,6 @@ import org.gradle.api.artifacts.result.UnresolvedDependencyResult
 def productionLayers = [
     ':app': [':shared'],
     ':shared': [],
-    ':maphost': [],
 ]
 def runtimeClasspaths = ['debugRuntimeClasspath', 'releaseRuntimeClasspath']
 def notices = layout.projectDirectory.file('docs/licenses/dependencies/JVM-runtime-NOTICES.txt')

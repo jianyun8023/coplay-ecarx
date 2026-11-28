@@ -1,4 +1,4 @@
-# CoPlay detekt configuration (applied to :shared, :app and :maphost main sources).
+# CoPlay detekt configuration (applied to :shared and :app).
 #
 # Scope: this gate is tuned to catch likely BUGS, not style. The codebase is a platform
 # adapter that intentionally uses vendor/reflective calls, specific-exception handling and

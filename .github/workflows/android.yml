@@ -291,8 +291,6 @@ jobs:
             app/build/reports/lint-results-*.xml
             shared/build/reports/lint-results-*.xml
             build/reports/hermes/
-            samples/maphost/build/reports/lint-results-*.html
-            samples/maphost/build/reports/lint-results-*.xml
 
   # Single required status: green when every job succeeded or was skipped for a
   # docs-only change; red if any job failed.

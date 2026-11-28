@@ -1,5 +1,5 @@
 gradle.beforeProject { project ->
-    if (project.path in [':app', ':shared', ':maphost']) {
+    if (project.path in [':app', ':shared']) {
         project.layout.buildDirectory = project.file('build/hermes-lint-audit')
     }
     ['com.android.application', 'com.android.library'].each { plugin ->

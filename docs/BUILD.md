@@ -8,21 +8,14 @@ Run the commands from the repository root, where `gradlew` and `settings.gradle.
 
 ## Select the application
 
-This repository contains several Android applications.
-Select `app` to build the main CoPlay app.
+Build `:app` for the Android head unit. Debug APKs are written to
+`app/build/outputs/apk/debug/CoPlay-v<versionCode>-<abi>-debug.apk`.
+The default build produces an ARM64 (`arm64-v8a`) APK for the production target.
+Use `-PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64` to add ARMv7 and x86_64. Each APK contains one ABI.
 
-| Gradle module | Purpose | Debug APK |
-| --- | --- | --- |
-| `:app` | Main CoPlay app for Android head units | `app/build/outputs/apk/debug/CoPlay-v<versionCode>-<abi>-debug.apk` |
-| `:maphost` | Sample application that displays a map from CoPlay | `samples/maphost/build/outputs/apk/debug/maphost-debug.apk` |
-
-The main app owns the Android UI and depends on `:shared` for the platform adapters and the Rust workspace in `native/`. Its default member `native/core` is `carplay-core` (rlib); `native/android` is `carplay-android` (library name `carplay_media`, cdylib + rlib) and depends on core. Android still ships one `libcarplay_media.so`. The map host is a separate sample APK.
-
-If the installed app is **CoPlay map host**, you selected `:maphost` or its APK.
-Build `:app` and select its `arm64-v8a` APK for the production target.
-The default build ships only ARM64 (`arm64-v8a`); ARMv7 and x86_64 are opt-in with `-PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64`. Each main-app APK contains one ABI.
-A command such as `mise run gradle assembleDebug` can build more than one application.
-Use the module name in each build command to select the required application.
+The app owns the Android UI and depends on `:shared` for the platform adapters and the Rust workspace in `native/`.
+Its default member `native/core` is `carplay-core` (rlib). The Android crate `native/android` depends on core
+and produces the app's `libcarplay_media.so`.
 
 ## Prepare the build environment
 
@@ -75,7 +68,7 @@ are passed to the task's command, for example `mise run gradle :shared:testDebug
 | `mise run check:ci` / `check:licenses` | Validate workflows, governance fixtures and pairing vectors, or compare commercial scope paths and SPDX headers |
 | `mise run check:android-deps` | Verify production classpaths, app runtime dependency locks and the runtime notice |
 | `mise run check:apk <debug\|public> <abi> <apk>` | Verify packaged ABI and ELF, plus credentials and license assets for public APKs |
-| `mise run quality:lint-report` | Summarize Debug and Release lint XML for app, shared and maphost, including missing reports |
+| `mise run quality:lint-report` | Summarize Debug and Release lint XML for app and shared, including missing reports |
 | `mise run check` | Run the full local checks and Android packaging checks |
 | `mise run gradle <tasks/options>` | Prepare the SDK and run the Gradle Wrapper |
 
@@ -299,8 +292,7 @@ Shared-only contracts that access internal core owners live in `shared/src/testC
 and are included only in shared JVM/Android tests. App tests reuse the general test references and
 real-host JNI shadows without compiling those internal contracts.
 For the complete CI procedure, see [the Android workflow](../.github/workflows/android.yml).
-That workflow checks and builds the `app` and `maphost` applications,
-and runs Release R8 optimization for both apps. Current device acceptance is recorded in
+That workflow checks and builds `:app` and runs Release R8 optimization. Current device acceptance is recorded in
 the [acceptance matrix](RUST_CORE_REMAINING.zh-CN.md), separately from CI results.
 
 ## Build a standalone car-test APK
@@ -436,7 +428,6 @@ archive does not establish correspondence for extracted native binaries.
 
 | Symptom | Action |
 | --- | --- |
-| Installed app is CoPlay map host | Select `app` in Android Studio. Build and install the APK from the `app` output directory. |
 | Gradle cannot find the Android SDK | Run through mise; align `sdk.dir` in `local.properties` with `mise where android-sdk`. |
 | A required SDK or NDK package is absent | Run `mise run ndk` from the repository root. |
 | Java or Gradle JDK version is incorrect | Run through mise; select the `mise exec -- printenv JAVA_HOME` directory in Android Studio. |

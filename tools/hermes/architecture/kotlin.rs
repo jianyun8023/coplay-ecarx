@@ -8,7 +8,7 @@ use std::{
 use tree_sitter::{Node, Parser};
 
 const PACKAGE: &str = "run.jianyun.coplay.";
-const MODULES: [&str; 3] = ["app", "shared", "samples/maphost"];
+const MODULES: [&str; 2] = ["app", "shared"];
 const SOURCE_SETS: [&str; 3] = ["main", "debug", "release"];
 const TEST_SOURCES: [&str; 5] = [
     "test",
@@ -929,13 +929,6 @@ mod tests {
                 "orchestration/Controller.kt",
                 "orchestration",
                 "import run.jianyun.coplay.network.Vpn",
-                "",
-            ),
-            (
-                "samples/maphost",
-                "maphost/Host.kt",
-                "maphost",
-                "val name = \"maphost\"",
                 "",
             ),
         ] {

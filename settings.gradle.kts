@@ -22,5 +22,3 @@ dependencyResolutionManagement {
 rootProject.name = "coplay"
 include(":app")
 include(":shared")
-include(":maphost")
-project(":maphost").projectDir = file("samples/maphost")

@@ -90,7 +90,7 @@ HTTP 成功次数不能识别请求者或证明仪表已显示。
 旧会话回调、相同时长/尺寸封面、复用引用、缓存及先后到达、快速切歌、播放态变化和进度去重。
 `HyMediaDisplayTest` 验证定向广播字段、缺省值和失败隔离；焦点与 Siri 使用原有专项回归。
 设置截图由 `SimplifiedSettingsUiTest.mediaModeLivesInAudioOnly` 生成，尺寸 1920×1080。
-按 `AGENTS.md` 运行 `shared` 测试及 `app/maphost` lint、Debug 构建。
+按 `AGENTS.md` 运行 `shared` 测试及 `app` lint、Debug 构建。
 
 实车待验：两模式下嘟嘟读取信息及控制；HY 同尺寸/同时长换曲封面；延迟封面和快速切歌；
 后台、暂停、通话结束恢复；每个物理键只执行一次；重连及模式交接没有遗留媒体源。

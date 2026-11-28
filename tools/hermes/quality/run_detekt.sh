@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT"
 mkdir -p build/reports/detekt
 sources=()
-for module in shared app samples/maphost; do
+for module in shared app; do
   for variant in main debug release test androidTest testCore testCoreInternal testCoreShadows; do
     for language in kotlin java; do
       path="$module/src/$variant/$language"

@@ -41,8 +41,6 @@ pub(crate) fn run(enforce: bool, gradle_args: &[&str]) -> Result<()> {
             ":app:hermesDetektRelease",
             ":shared:hermesDetektDebug",
             ":shared:hermesDetektRelease",
-            ":maphost:hermesDetektDebug",
-            ":maphost:hermesDetektRelease",
         ])
         .args(gradle_args)
         .arg("--no-configuration-cache")
@@ -77,7 +75,6 @@ pub(crate) fn run(enforce: bool, gradle_args: &[&str]) -> Result<()> {
         "app/build.gradle.kts",
         "app/gradle.lockfile",
         "shared/build.gradle",
-        "samples/maphost/build.gradle.kts",
     ] {
         report
             .configuration
@@ -85,20 +82,15 @@ pub(crate) fn run(enforce: bool, gradle_args: &[&str]) -> Result<()> {
     }
     let mut failures = Vec::new();
     let mut violations = 0;
-    for module in ["app", "shared", "samples/maphost"] {
+    for module in ["app", "shared"] {
         for variant in ["debug", "release"] {
             let input = format!("{module}/build/hermes/detekt-{variant}.json");
             let result = (|| -> Result<()> {
                 let bytes = fs::read(&input)?;
                 let inputs: Inputs = serde_json::from_slice(&bytes)?;
-                let expected_module = if module == "samples/maphost" {
-                    ":maphost".to_owned()
-                } else {
-                    format!(":{module}")
-                };
                 if inputs.input.is_empty()
                     || inputs.classpath.is_empty()
-                    || inputs.module != expected_module
+                    || inputs.module != format!(":{module}")
                     || inputs.variant != variant
                 {
                     return Err(format!("{input}: empty or inconsistent Gradle inputs").into());

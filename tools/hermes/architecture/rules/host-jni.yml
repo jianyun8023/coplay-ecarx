@@ -1,7 +1,7 @@
 id: dp-host-jni
 language: Kotlin
 severity: error
-files: ['{app,samples/maphost}/src/{main,release,debug}/**/*.kt']
+files: ['app/src/{main,release,debug}/**/*.kt']
 rule:
   kind: function_modifier
   regex: ^external$

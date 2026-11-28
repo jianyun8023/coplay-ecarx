@@ -64,7 +64,7 @@ fn scan(cases: &[(&str, &str, Option<&str>)]) {
 fn architecture_rules_apply_at_their_production_source_paths() {
     scan(&[
         ("app/src/main/kotlin/Binding.kt", "external fun read(): Long", Some("dp-host-jni")),
-        ("samples/maphost/src/release/kotlin/Map.kt", "external fun read(): Long", Some("dp-host-jni")),
+        ("app/src/release/kotlin/Binding.kt", "external fun read(): Long", Some("dp-host-jni")),
         ("shared/src/main/kotlin/Owner.kt", "external fun read(): Long", None),
         ("app/src/debug/kotlin/Host.kt", "fun load() = System.loadLibrary(\"carplay_media\")", Some("dp-core-loader")),
         ("shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeMedia.kt", "fun load() = System.loadLibrary(\"carplay_media\")", None),

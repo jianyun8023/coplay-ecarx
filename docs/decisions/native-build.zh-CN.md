@@ -235,7 +235,7 @@
 
 ### Android Lint 门禁与基线
 
-- app、shared 和 maphost 的 Debug 与 Release 采用同一组 Lint 错误规则，覆盖格式参数、缺失和多余的翻译、向量栅格化开销、动态广播接收器标志和未使用资源。规则 ID 由根 `build.gradle.kts` 声明。向量限制控制绘制成本，API 版本兼容仍由 `NewApi` 等检查覆盖。
+- app 和 shared 的 Debug 与 Release 采用同一组 Lint 错误规则，覆盖格式参数、缺失和多余的翻译、向量栅格化开销、动态广播接收器标志和未使用资源。规则 ID 由根 `build.gradle.kts` 声明。向量限制控制绘制成本，API 版本兼容由 `NewApi` 等检查覆盖。
 - `UseKtx` 关闭以保留平台适配代码现有写法。app 和 shared 基线保留仍命中的历史条目。确认需要抑制时，只对对应表达式、局部声明或最小封装抑制具体规则，依据记录在决策文档或平台笔记。 [注释策略](../DECISIONS.zh-CN.md#注释策略)
 - `mise run lint:android` 验证三个模块的两个变体。源码 APK 构建检查 app 和 shared 的 Debug，签名发布检查三个模块的 Release。用 [Hermes 基线审计](../../tools/hermes/README.md) 复核两种变体的存量条目。
 

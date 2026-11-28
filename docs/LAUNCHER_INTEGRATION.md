@@ -70,8 +70,6 @@ Requirements:
 - **Settings → Advanced → Display (experimental) → Share the live map with other launchers** turned on in CoPlay;
 - CarPlay connected and sending the dashboard map. Devices without a physical cluster must connect after enabling sharing so CoPlay requests a virtual dashboard stream.
 
-See [`samples/maphost`](../samples/maphost/src/main/kotlin/run/jianyun/coplay/maphost/MainActivity.kt) for Android 11+.
-
 ### Protocol
 
 CoPlay exports a bound service. You talk to it with [`Messenger`](https://developer.android.com/reference/android/os/Messenger), so you need no AIDL or library. Every message you send must set `replyTo` to your own `Messenger`.

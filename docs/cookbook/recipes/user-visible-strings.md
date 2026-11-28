@@ -2,7 +2,7 @@
 
 - **适用场景**：新增/修改 Android 界面文案、设置项、按钮、提示、对话框文字。
 - **前置条件**：无；纯字符串改动不需要设备。
-- **影响模块**：`app/`（必要时 `shared/`、`samples/maphost/`）。
+- **影响模块**：`app/`（必要时 `shared/`）。
 - **权威文档**：[界面与设置指南](../../agent-guides/UI_AND_SETTINGS.md)、[AGENTS.md](../../../AGENTS.md)。
 
 ## 步骤
@@ -15,7 +15,7 @@
    - 设置项还必须满足 `SettingsTranslationsTest` 的占位符一致性。
 5. **占位符**：各语言使用相同的格式参数（如 `%1$s`、`%2$d`）；不要改变顺序或类型。
 6. **转义**：注意 `&amp;`、`&lt;`、`&gt;`、单引号/双引号、换行 `\n`；不要在 XML 中新增解释性注释（仓库只保留 SPDX、第三方归属和工具指令）。
-7. **其它模块**：`shared/` 和 `samples/maphost/` 也有 `values/` 与 `values-zh-rTW/`；改动对应模块时同步维护。
+7. **共享模块**。改动 `shared/` 中的文案时，同步更新对应语言资源。
 
 ## 验证
 
@@ -41,7 +41,7 @@ mise run gradle :app:testDebugUnitTest \
 
 - **缺 key**：补齐 `values-zh-rCN/` 与 `values-zh-rTW/`，或给非用户可见字符串加 `translatable="false"`。
 - **占位符不一致**：按英文原文修正各语言参数，不要通过改测试绕过。
-- **测试路径找不到资源**：`SettingsTranslationsTest` 以 `src/main/res` 为相对路径，`TraditionalChineseTranslationsTest` 还会读取 `../shared`、`../samples/maphost`；通过 Gradle 从 `app` 模块运行，不要从仓库根目录直接执行 JUnit。
+- 如果测试找不到资源，请通过 Gradle 运行 `:app:testDebugUnitTest`。`SettingsTranslationsTest` 读取 `src/main/res`，`TraditionalChineseTranslationsTest` 还会读取 `../shared`。
 
 ## 备注
 
