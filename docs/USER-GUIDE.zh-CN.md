@@ -1,6 +1,6 @@
 # CoPlay · 领克 01 CarPlay 使用说明
 
-本页适用于本地 CoPlay `1.0.0`。目标为 2021 款领克 01、亿咖通 753 车机、Android 9。默认交付 ARM64 安装包。车辆与连接的实测范围见[验收记录](RUST_CORE_REMAINING.zh-CN.md)。
+本页适用于 CoPlay `1.0.0`。目标为 2021 款领克 01、亿咖通 753 车机、Android 9。默认交付 ARM64 安装包。车辆与连接的实测范围见[验收记录](RUST_CORE_REMAINING.zh-CN.md)。
 
 本页只给最短操作路径；每项功能的前提、边界和验证证据见[功能与使用说明](FEATURES.zh-CN.md)。
 

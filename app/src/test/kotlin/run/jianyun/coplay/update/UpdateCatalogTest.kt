@@ -20,15 +20,15 @@ class UpdateCatalogTest {
         val release = UpdateCatalog.parse(manifest())!!
         assertEquals("v137", release.tagName)
         assertEquals("CoPlay-v137-release.apk", release.apkName)
-        assertEquals("https://github.com/jianyun8023/diplay-ecarx/releases/download/v137/CoPlay-v137-release.apk", release.apkUrl)
-        assertEquals("https://github.com/jianyun8023/diplay-ecarx/releases/download/v137/SHA256SUMS.txt", release.checksumsUrl)
+        assertEquals("https://github.com/jianyun8023/coplay-ecarx/releases/download/v137/CoPlay-v137-release.apk", release.apkUrl)
+        assertEquals("https://github.com/jianyun8023/coplay-ecarx/releases/download/v137/SHA256SUMS.txt", release.checksumsUrl)
         assertEquals("• Fix reconnect", release.notes)
     }
 
     @Test
     fun manifestIsReadFromTheLatestReleaseOnGithub() {
-        assertEquals("https://github.com/jianyun8023/diplay-ecarx/releases/latest/download/coplay-update.json", UpdateCatalog.MANIFEST_URL)
-        assertEquals("https://github.com/jianyun8023/diplay-ecarx/releases/download/v143/coplay-update.json", UpdateCatalog.manifestUrl("v143"))
+        assertEquals("https://github.com/jianyun8023/coplay-ecarx/releases/latest/download/coplay-update.json", UpdateCatalog.MANIFEST_URL)
+        assertEquals("https://github.com/jianyun8023/coplay-ecarx/releases/download/v143/coplay-update.json", UpdateCatalog.manifestUrl("v143"))
     }
 
     @Test
@@ -78,7 +78,7 @@ class UpdateCatalogTest {
         assertEquals("CoPlay-v149-armeabi-v7a-release.apk", armv7.apkName)
         assertEquals("CoPlay-v149-x86_64-release.apk", x86.apkName)
         assertEquals(
-            "https://github.com/jianyun8023/diplay-ecarx/releases/download/v149/CoPlay-v149-x86_64-release.apk",
+            "https://github.com/jianyun8023/coplay-ecarx/releases/download/v149/CoPlay-v149-x86_64-release.apk",
             x86.apkUrl,
         )
     }

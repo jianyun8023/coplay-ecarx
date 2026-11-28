@@ -8,7 +8,7 @@ CoPlay 让你在领克车机上使用 iPhone 的导航、音乐、Siri 和通话
 
 连接、日常设置和排错，见 [车主使用说明](docs/USER-GUIDE.zh-CN.md)。功能细节和验证范围见 [详细说明](docs/FEATURES.zh-CN.md)。
 
-本地 CoPlay 分支使用独立应用包名 `run.jianyun.coplay`，可与旧 DiPlay 并排安装。既有 [GitHub Releases](https://github.com/jianyun8023/diplay-ecarx/releases) 提供 DiPlay 历史版本，CoPlay 实车验证待完成。
+CoPlay 使用独立应用包名 `run.jianyun.coplay`，可与旧 DiPlay 并排安装。[GitHub Releases](https://github.com/jianyun8023/coplay-ecarx/releases) 提供发布包与历史 DiPlay 版本，CoPlay 实车验收进度见[当前验收矩阵](docs/RUST_CORE_REMAINING.zh-CN.md)。
 
 | 功能 | 需要开启的设置 |
 | --- | --- |
@@ -54,7 +54,7 @@ Releases ship the ARM64 APK by default for the adapted 820A head unit; ARMv7 and
 
 For connection, everyday settings and troubleshooting, see the [owner's guide](docs/USER-GUIDE.zh-CN.md). Behavior and validation limits are in the [detailed feature guide](docs/FEATURES.zh-CN.md). Both guides are in Simplified Chinese.
 
-The local CoPlay branch uses the application ID `run.jianyun.coplay` and can be installed alongside DiPlay. [GitHub Releases](https://github.com/jianyun8023/diplay-ecarx/releases) hosts prior DiPlay releases. CoPlay vehicle acceptance is pending.
+CoPlay uses the application ID `run.jianyun.coplay` and can be installed alongside DiPlay. See [GitHub Releases](https://github.com/jianyun8023/coplay-ecarx/releases) for releases (including prior DiPlay builds) and the [current matrix](docs/RUST_CORE_REMAINING.zh-CN.md) for CoPlay vehicle acceptance.
 
 | Feature | Settings |
 | --- | --- |

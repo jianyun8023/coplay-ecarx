@@ -8,7 +8,7 @@ CoPlay 讓你在領克車機上使用 iPhone 的導航、音樂、Siri 和通話
 
 連接、日常設定和排錯，見 [車主使用說明](docs/USER-GUIDE.zh-CN.md)。功能細節與驗證範圍見 [詳細說明](docs/FEATURES.zh-CN.md)（兩份皆為簡體中文）。
 
-CoPlay 使用獨立套件名稱 `run.jianyun.coplay`，可以與舊 DiPlay 並存。舊版實車截圖依各頁標註的版本解讀。CoPlay 的實車驗收進度見[目前驗收矩陣](docs/RUST_CORE_REMAINING.zh-CN.md)，DiPlay 舊版安裝包見[歷史發行紀錄](https://github.com/jianyun8023/diplay-ecarx/releases)。
+CoPlay 使用獨立套件名稱 `run.jianyun.coplay`，可以與舊 DiPlay 並存。舊版實車截圖依各頁標註的版本解讀。CoPlay 的實車驗收進度見[目前驗收矩陣](docs/RUST_CORE_REMAINING.zh-CN.md)，發佈包與舊版 DiPlay 安裝包見 [GitHub Releases](https://github.com/jianyun8023/coplay-ecarx/releases)。
 
 | 功能 | 需要開啟的設定 |
 | --- | --- |

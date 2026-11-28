@@ -1,6 +1,6 @@
 # SECTION 7：Release 只读审计取证
 
-审计日期：2026-11-24（Asia/Singapore）。仓库：`/Users/zhaojianyun/Developer/lab/lyno-carplay/diplay-ecarx`；分支：`coplay`；主要取证基线（开始读取时 HEAD）：`35fd40904dbbeab9c7472a8d3f48e12861370df4`。下文“当前 HEAD”均指该取证基线，避免与并发提交混淆。
+审计日期：2026-11-24（Asia/Singapore）。仓库：`coplay-ecarx` 本地检出；分支：`coplay`；主要取证基线（开始读取时 HEAD）：`35fd40904dbbeab9c7472a8d3f48e12861370df4`。下文“当前 HEAD”均指该取证基线，避免与并发提交混淆。
 
 本次唯一写入为本文件。未修改代码、依赖、许可证正文、构建配置或 `docs/TESTING.md`；未运行 Gradle、构建、测试、依赖解析、联网请求或 Git 写命令。证据来自当前文件、只读 Git 历史及审计前已有的本地构建产物。下文命令以仓库根目录为工作目录；“后续取证”命令均未执行。
 

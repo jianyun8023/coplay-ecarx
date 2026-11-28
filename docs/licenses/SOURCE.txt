@@ -1,10 +1,10 @@
 Source code and distribution information
 
 CoPlay source repository:
-https://git.jianyun.run/jianyun/coplay-ecarx
+https://github.com/jianyun8023/coplay-ecarx
 
 Releases:
-https://github.com/jianyun8023/diplay-ecarx/releases
+https://github.com/jianyun8023/coplay-ecarx/releases
 
 Public Release builds distribute these files together:
 - CoPlay-v<versionCode>-arm64-v8a-release.apk: the ARM64 release package.

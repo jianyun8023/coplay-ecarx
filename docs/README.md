@@ -74,7 +74,7 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 
 ## 发布
 
-- [CHANGELOG.md](../CHANGELOG.md) — 继承的 DiPlay 版本记录，对应发布包见 [历史 GitHub Releases](https://github.com/jianyun8023/diplay-ecarx/releases)。
+- [CHANGELOG.md](../CHANGELOG.md) — 继承的 DiPlay 版本记录，发布包与历史版本见 [GitHub Releases](https://github.com/jianyun8023/coplay-ecarx/releases)。
 - 上游 DiPlay 的发布说明、验证与评审记录见[上游仓库](https://github.com/shihabal3amri/DiPlay)。
 
 ## 文档维护

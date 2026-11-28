@@ -187,7 +187,7 @@ GitHub Release 附带 `CoPlay-v<versionCode>-mapping.txt`，并将它纳入 `SHA
 
 1. 用 `assembleStandaloneRelease` 打首装包，覆盖安装到车机，**打开一次 CoPlay**，身份才写入 `no_backup/offline-mfi/`。
 2. 此后在「设置 › 关于」检查更新，或手动安装 GitHub Release 中对应本机 ABI 的 `CoPlay-v<versionCode>-<abi>-release.apk`。公开包不含身份，沿用磁盘上的那份。
-3. 应用内更新只对 Release 包名 `run.jianyun.coplay` 开启，读取 `jianyun8023/diplay-ecarx` 最新 Release 的 `coplay-update.json`（CI 生成，含 tag、各 ABI 的 APK 名与 Release 正文作为更新说明；按本机 ABI 选对应平台的包）。Release tag 必须是 `v<versionCode>`（CI 会校验），比安装的 versionCode 大才算新版本。发布后再改 Release 正文不会更新 `coplay-update.json`，需重新运行发布任务。国内网络可在「设置 › 关于 › 下载来源」选加速站或自动切换。
+3. 应用内更新只对 Release 包名 `run.jianyun.coplay` 开启，读取 `jianyun8023/coplay-ecarx` 最新 Release 的 `coplay-update.json`（CI 生成，含 tag、各 ABI 的 APK 名与 Release 正文作为更新说明；按本机 ABI 选对应平台的包）。Release tag 必须是 `v<versionCode>`（CI 会校验），比安装的 versionCode 大才算新版本。发布后再改 Release 正文不会更新 `coplay-update.json`，需重新运行发布任务。国内网络可在「设置 › 关于 › 下载来源」选加速站或自动切换。
 4. 首装包的 versionCode 不能高于随后要装的公开 Release，否则 Android 拒绝降级。
 5. 不要卸载或清除数据；身份丢失时用设置里的导入功能恢复。
 

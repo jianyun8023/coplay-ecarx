@@ -43,7 +43,7 @@ class UpdateReleaseLookupTest {
     @Test
     fun installedReadsTheManifestOfItsOwnTag() {
         val lookup = UpdateReleaseLookup.installed(143, "CoPlay/test", listOf("https://unreachable.invalid/", mirror))
-        assertEquals("/https://github.com/jianyun8023/diplay-ecarx/releases/download/v143/coplay-update.json", requested.single())
+        assertEquals("/https://github.com/jianyun8023/coplay-ecarx/releases/download/v143/coplay-update.json", requested.single())
         assertEquals(mirror, lookup.route)
         assertEquals("Fixes\n• Reconnect", lookup.release!!.notes)
     }

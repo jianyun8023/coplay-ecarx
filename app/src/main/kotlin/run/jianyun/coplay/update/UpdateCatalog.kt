@@ -11,7 +11,7 @@ internal data class UpdateRelease(
 )
 
 internal object UpdateCatalog {
-    internal const val REPOSITORY = "https://github.com/jianyun8023/diplay-ecarx"
+    internal const val REPOSITORY = "https://github.com/jianyun8023/coplay-ecarx"
     internal const val MANIFEST_FILE = "coplay-update.json"
     internal const val MANIFEST_URL = "$REPOSITORY/releases/latest/download/$MANIFEST_FILE"
     internal const val CHECKSUMS_FILE = "SHA256SUMS.txt"

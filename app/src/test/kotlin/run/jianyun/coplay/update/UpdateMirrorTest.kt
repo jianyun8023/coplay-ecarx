@@ -7,7 +7,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class UpdateMirrorTest {
-    private val github = "https://github.com/jianyun8023/diplay-ecarx/releases/latest/download/coplay-update.json"
+    private val github = "https://github.com/jianyun8023/coplay-ecarx/releases/latest/download/coplay-update.json"
 
     @Test
     fun mirrorPrefixesTheFullGithubUrl() {
