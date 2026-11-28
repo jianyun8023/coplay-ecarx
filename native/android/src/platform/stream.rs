@@ -443,7 +443,7 @@ mod startup_tests {
     use std::sync::atomic::AtomicUsize;
 
     unsafe extern "system" fn delete_global(_env: *mut jni_sys::JNIEnv, object: jobject) {
-        (*(object as *const AtomicUsize)).fetch_add(1, Ordering::SeqCst);
+        unsafe { (*(object as *const AtomicUsize)).fetch_add(1, Ordering::SeqCst) };
     }
 
     static TEST_LOCK: Mutex<()> = Mutex::new(());

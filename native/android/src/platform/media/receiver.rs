@@ -7,7 +7,9 @@ use carplay_core::media::audio::{
     route::AudioRoute,
 };
 use carplay_core::media::packet::{PacketWriter, Pool};
-use carplay_core::media::stats::{ReceiveStats, VideoInputSnapshot, SESSION_REPORT_INTERVAL_NS};
+#[cfg(target_os = "android")]
+use carplay_core::media::stats::VideoInputSnapshot;
+use carplay_core::media::stats::{ReceiveStats, SESSION_REPORT_INTERVAL_NS};
 use carplay_core::media::video::receiver::{
     self as video, Event as VideoEvent, FrameProperties, LogLevel as VideoLogLevel, ReceiveError,
     Receiver as VideoReceiver, HEADER_LEN,
@@ -16,6 +18,7 @@ use carplay_core::protocols::crypto::StreamKey;
 use jni_sys::{jbyteArray, jclass, jint, jlong, jobject, JNIEnv};
 use std::sync::Arc;
 
+#[cfg(any(target_os = "android", test))]
 pub(super) fn frame_properties(flags: i32) -> FrameProperties {
     use carplay_core::media::video::annexb::{
         FLAG_ANNEX_B, FLAG_RANDOM_ACCESS_H264, FLAG_RANDOM_ACCESS_H265,
@@ -48,6 +51,7 @@ const DATAGRAM_BYTES: usize = 4096;
 const BATCH: usize = 8;
 const THREAD_PRIORITY_AUDIO: jint = -16;
 
+#[cfg(target_os = "android")]
 pub(super) fn input_stats_values(input: VideoInputSnapshot) -> [i64; 8] {
     [
         input.received,
