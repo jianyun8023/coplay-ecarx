@@ -279,6 +279,35 @@ class CoPlayLargeControlsTest {
         }
     }
 
+    @Test fun coPlayButtonDrawsFocusOutlineOnlyWhileFocused() {
+        withHost { host ->
+            val button = CoPlayButton(host).apply {
+                isFocusableInTouchMode = true
+                style(CoPlayButtonKind.SEGMENT_IDLE, CoPlayPalette.DARK, overlay = false)
+            }
+            val next = Button(host).apply { isFocusableInTouchMode = true }
+            host.setContentView(LinearLayout(host).apply {
+                addView(button, 160, 64)
+                addView(next, 160, 64)
+            })
+            layout(host.findViewById(android.R.id.content), 400, 120)
+            val outline = button.foreground
+            outline.setBounds(0, 0, button.width, button.height)
+            val bitmap = Bitmap.createBitmap(button.width, button.height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+
+            assertTrue(button.requestFocus())
+            outline.draw(canvas)
+            assertEquals(CoPlayPalette.DARK.focusRing, bitmap.getPixel(80, 1))
+            assertEquals(Color.TRANSPARENT, bitmap.getPixel(80, 32))
+
+            assertTrue(next.requestFocus())
+            bitmap.eraseColor(Color.TRANSPARENT)
+            outline.draw(canvas)
+            assertEquals(Color.TRANSPARENT, bitmap.getPixel(80, 1))
+        }
+    }
+
     private fun withHost(block: (Activity) -> Unit) {
         val controller = Robolectric.buildActivity(Activity::class.java).setup()
         try {

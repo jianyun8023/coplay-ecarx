@@ -51,9 +51,9 @@ class CarHotspotNameTextTest {
         AirPlayPersistence.saveManualHotspotPassphrase(context, "12345678")
     }
 
-    private fun open(page: String? = null): CoPlayActivity = Robolectric.buildActivity(
+    private fun open(page: String): CoPlayActivity = Robolectric.buildActivity(
         CoPlayActivity::class.java,
-        Intent(context, CoPlayActivity::class.java).apply { page?.let { putExtra("page", it) } },
+        Intent(context, CoPlayActivity::class.java).putExtra("page", page),
     ).setup().get().also { activity = it }
 
     private fun texts(screen: CoPlayActivity): List<String> =
@@ -65,7 +65,7 @@ class CarHotspotNameTextTest {
     }
 
     @Test fun theHomePageDoesNotQuoteAHotspotNameThatWasNeverSaved() {
-        val home = open()
+        val home = open("home")
         val shown = texts(home)
         assertTrue(shown.toString(), home.getString(R.string.hotspot_details_off) in shown)
         assertFalse(shown.toString(), home.getString(R.string.msg_car_hotspot_off, "") in shown)
@@ -74,7 +74,7 @@ class CarHotspotNameTextTest {
 
     @Test fun theHomePageNamesASavedHotspotThatIsOff() {
         saveHotspot("Car 5G")
-        val home = open()
+        val home = open("home")
         assertTrue(texts(home).toString(), home.getString(R.string.msg_car_hotspot_off, "Car 5G") in texts(home))
     }
 

@@ -7,9 +7,10 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
-import android.graphics.drawable.StateListDrawable
 import android.widget.Button
 import androidx.core.graphics.ColorUtils
+import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
+import run.jianyun.coplay.ui.tokens.CoPlayTokens
 
 internal enum class CoPlayButtonKind {
     PRIMARY,
@@ -22,9 +23,38 @@ internal enum class CoPlayButtonKind {
 
 @SuppressLint("AppCompatCustomView")
 internal class CoPlayButton(context: Context) : Button(context) {
-    private var kind = CoPlayButtonKind.SECONDARY
-    private var palette: CoPlayPalette? = null
-    private var overlay = false
+    private data class Colors(val label: Int, val surface: Int, val border: Int = surface)
+
+    private data class Style(val kind: CoPlayButtonKind, val palette: CoPlayPalette, val overlay: Boolean) {
+        fun colors(): Colors = with(palette) {
+            when (kind) {
+                CoPlayButtonKind.PRIMARY -> if (overlay) Colors(overlayOnAccent, overlayAccent) else Colors(onAccent, accent)
+                CoPlayButtonKind.SECONDARY -> if (overlay) {
+                    Colors(overlayPrimaryText, overlayTrackOff)
+                } else {
+                    Colors(primaryText, button, outline)
+                }
+                CoPlayButtonKind.DANGER -> Colors(Color.WHITE, overlayDanger)
+                CoPlayButtonKind.TONAL_DANGER -> {
+                    val base = if (overlay) overlayBackground else surface
+                    val label = if (ColorUtils.calculateLuminance(base) >= 0.5) {
+                        overlayDanger
+                    } else {
+                        ColorUtils.blendARGB(overlayDanger, Color.WHITE, 0.40f)
+                    }
+                    Colors(
+                        label = label,
+                        surface = ColorUtils.blendARGB(base, overlayDanger, 0.16f),
+                        border = ColorUtils.blendARGB(base, overlayDanger, 0.48f),
+                    )
+                }
+                CoPlayButtonKind.SEGMENT_ACTIVE -> Colors(accent, segmentedActive, segmentedActiveOutline)
+                CoPlayButtonKind.SEGMENT_IDLE -> Colors(secondaryText, Color.TRANSPARENT)
+            }
+        }
+    }
+
+    private var buttonStyle: Style? = null
 
     init {
         isAllCaps = false
@@ -33,87 +63,54 @@ internal class CoPlayButton(context: Context) : Button(context) {
     }
 
     fun style(kind: CoPlayButtonKind, palette: CoPlayPalette, overlay: Boolean) {
-        this.kind = kind
-        this.palette = palette
-        this.overlay = overlay
-        repaint()
+        buttonStyle = Style(kind, palette, overlay)
+        applyAppearance()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (h != oldh) repaint()
+        if (h != oldh) applyAppearance()
     }
 
-    private fun repaint() {
-        val palette = palette ?: return
+    private fun applyAppearance() {
+        val style = buttonStyle ?: return
+        val (kind, palette, overlay) = style
+        val colors = style.colors()
         val density = resources.displayMetrics.density
-        val fill: Int
-        val text: Int
-        val stroke: Int
-        val strokeWidth = (1 * density).toInt().coerceAtLeast(1)
-        when (kind) {
-            CoPlayButtonKind.PRIMARY -> {
-                fill = if (overlay) palette.overlayAccent else palette.accent
-                text = if (overlay) palette.overlayOnAccent else palette.onAccent
-                stroke = fill
-            }
-            CoPlayButtonKind.SECONDARY -> {
-                fill = if (overlay) palette.overlayTrackOff else palette.button
-                text = if (overlay) palette.overlayPrimaryText else palette.primaryText
-                stroke = if (overlay) fill else palette.outline
-            }
-            CoPlayButtonKind.DANGER -> {
-                fill = palette.overlayDanger
-                text = Color.WHITE
-                stroke = fill
-            }
-            CoPlayButtonKind.TONAL_DANGER -> {
-                val surface = if (overlay) palette.overlayBackground else palette.surface
-                fill = ColorUtils.blendARGB(surface, palette.overlayDanger, 0.16f)
-                text = if (ColorUtils.calculateLuminance(surface) < 0.5)
-                    ColorUtils.blendARGB(palette.overlayDanger, Color.WHITE, 0.40f)
-                else palette.overlayDanger
-                stroke = ColorUtils.blendARGB(surface, palette.overlayDanger, 0.48f)
-            }
-            CoPlayButtonKind.SEGMENT_ACTIVE -> {
-                fill = palette.segmentedActive
-                text = palette.accent
-                stroke = palette.segmentedActiveOutline
-            }
-            CoPlayButtonKind.SEGMENT_IDLE -> {
-                fill = Color.TRANSPARENT
-                text = palette.secondaryText
-                stroke = Color.TRANSPARENT
-            }
-        }
+        val controlHeight = if (height > 0) height else minHeight
         val radius = when (kind) {
             CoPlayButtonKind.SEGMENT_ACTIVE, CoPlayButtonKind.SEGMENT_IDLE -> 10f * density
-            else -> minOf(15f * density, (if (height > 0) height else minHeight) * 0.28f)
+            else -> (controlHeight * 0.28f).coerceAtMost(15f * density)
         }
-        setTextColor(text)
-        val shape = if (kind == CoPlayButtonKind.PRIMARY && !overlay) {
-            run.jianyun.coplay.ui.components.CoPlaySurfaceViews.primaryGradientDrawable(context, palette, radius)
-        } else {
-            GradientDrawable().apply {
-                setColor(fill)
+
+        setTextColor(colors.label)
+        val surface = when {
+            kind == CoPlayButtonKind.PRIMARY && !overlay ->
+                CoPlaySurfaceViews.primaryGradientDrawable(context, palette, radius)
+            else -> GradientDrawable().apply {
                 cornerRadius = radius
-                if (stroke != Color.TRANSPARENT) setStroke(strokeWidth, stroke)
+                setColor(colors.surface)
+                if (colors.border != Color.TRANSPARENT) {
+                    setStroke((CoPlayTokens.Border.width * density).toInt().coerceAtLeast(1), colors.border)
+                }
             }
         }
         background = RippleDrawable(
             ColorStateList.valueOf(palette.ripple),
-            shape,
+            surface,
             GradientDrawable().apply {
-                setColor(Color.WHITE)
                 cornerRadius = radius
+                setColor(Color.WHITE)
             },
         )
-        foreground = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
-                setColor(Color.TRANSPARENT)
-                cornerRadius = radius
-                setStroke((3 * density).toInt().coerceAtLeast(1), palette.focusRing)
-            })
+
+        val focusOutline = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
+            intArrayOf(palette.focusRing, Color.TRANSPARENT),
+        )
+        foreground = GradientDrawable().apply {
+            cornerRadius = radius
+            setStroke((CoPlayTokens.Border.focusWidth * density).toInt().coerceAtLeast(1), focusOutline)
         }
     }
 }

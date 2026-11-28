@@ -2,7 +2,7 @@
 <resources>
     <string name="ambient_light_threshold_title">亮度门槛</string>
     <string name="ambient_light_threshold_summary">%1$d lux</string>
-    <string name="ambient_light_threshold_hint">低于门槛（lux）切换夜间，达到或超过门槛切换日间。读数须持续在门槛另一侧达到设定延迟。请输入 1–200000 的整数。</string>
+    <string name="ambient_light_threshold_hint">请输入 1 至 200000 之间的整数，单位为 lux。光照低于该值并持续达到设定时间后切换到夜间模式。达到或超过该值并持续同样长时间后切回日间模式。</string>
     <string name="ambient_light_threshold_error">请输入 1–200000 的整数。</string>
     <string name="ambient_light_reset_defaults">恢复默认值</string>
 </resources>

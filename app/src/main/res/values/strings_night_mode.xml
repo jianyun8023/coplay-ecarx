@@ -23,6 +23,6 @@
     <string name="carplay_night_schedule_same_time">Start and end times must differ.</string>
     <string name="carplay_night_ambient_hint">Uses the threshold and delay below. Without a light sensor, it follows Android.</string>
     <string name="carplay_night_vehicle_hint">Switches together with the head-unit screen, including a day or night setting forced on the head unit. Without the head unit’s signal, it uses the vehicle AMap app, then Android.</string>
-    <string name="carplay_night_time_note">When appearance is set to Automatic in CarPlay settings, CarPlay also considers the iPhone time. Even if you select Always day, CarPlay may still appear dark at night.</string>
+    <string name="carplay_night_time_note">If the CarPlay appearance is set to Automatic, the iPhone can still show a dark interface at night, even when CoPlay is set to Always day.</string>
     <string name="settings_carplay_night_outside_twilight_hint">Uses the car’s light sensor and ignores the head unit’s day/night setting. Set a transition delay to avoid switching back and forth under bridges or trees.</string>
 </resources>

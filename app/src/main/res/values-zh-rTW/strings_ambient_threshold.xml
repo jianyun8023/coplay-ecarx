@@ -2,7 +2,7 @@
 <resources>
     <string name="ambient_light_threshold_title">亮度門檻</string>
     <string name="ambient_light_threshold_summary">%1$d lux</string>
-    <string name="ambient_light_threshold_hint">低於門檻（lux）時切換至夜間模式，達到或超過門檻時切換至日間模式。讀值須持續位於門檻另一側達到設定的延遲時間。請輸入 1–200000 的整數。</string>
+    <string name="ambient_light_threshold_hint">請輸入 1 到 200000 之間的整數，單位為 lux。光照低於此值並持續達到設定時間後切換到夜間模式。達到或超過此值並持續相同時間後切回日間模式。</string>
     <string name="ambient_light_threshold_error">請輸入 1–200000 的整數。</string>
     <string name="ambient_light_reset_defaults">回復預設值</string>
 </resources>

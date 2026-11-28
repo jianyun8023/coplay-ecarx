@@ -23,6 +23,6 @@
     <string name="carplay_night_schedule_same_time">开始和结束时间不能相同。</string>
     <string name="carplay_night_ambient_hint">使用下方的亮度门槛与切换延迟。若没有光线传感器，则跟随 Android 系统。</string>
     <string name="carplay_night_vehicle_hint">与车机屏幕同步切换，包括车机设置里强制的白天或夜间。车机没有日夜信号时，跟随车机版高德地图，再不行则跟随 Android 系统。</string>
-    <string name="carplay_night_time_note">在 CarPlay 内的外观设置选择“自动”时，也会参考 iPhone 时间。即使选择固定日间，在夜间仍可能显示深色外观。</string>
+    <string name="carplay_night_time_note">如果 CarPlay 的外观设为“自动”，iPhone 到了夜间仍可能使用深色界面，即使 CoPlay 设为固定日间。</string>
     <string name="settings_carplay_night_outside_twilight_hint">使用车身光线传感器判断，不受车机日夜设置影响。可设置切换延迟，避免过桥下、树荫时来回切换。</string>
 </resources>
