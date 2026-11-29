@@ -216,7 +216,7 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
         visibility = View.GONE
         setOnClickListener {
             isEnabled = false
-            CarPlayBackgroundSession.stop { handler.post { refreshStatus() } }
+            CarPlayBackgroundSession.stop { this@inflateHomeCockpitScreen.handler.post { refreshStatus() } }
         }
     }
     return screen

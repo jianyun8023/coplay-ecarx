@@ -246,13 +246,9 @@ class HomeConnectedStateTest {
         assertFalse(visibleTexts.any { it.startsWith("前往 ") })
     }
 
-    @Test fun connectedUsbHomeShowsWiredLabelsAndDisconnectTransitionsBackToStandby() {
-        var stopCalled = false
-        attachActiveSession(wireless = false) { done ->
-            stopCalled = true
-            CarPlayBackgroundSession.clear()
-            done()
-        }
+    @Test fun connectedUsbHomeReturnsToStandbyWhenDisconnectCompletesAfterRerender() {
+        lateinit var completeStop: () -> Unit
+        attachActiveSession(wireless = false) { done -> completeStop = done }
         AirPlayPersistence.saveWirelessEnabled(app, true)
         CarPlayBackgroundSession.usbTakeover = true
         val controller = Robolectric.buildActivity(
@@ -277,11 +273,16 @@ class HomeConnectedStateTest {
             val disconnectBtn = visibleConnected.filterIsInstance<Button>()
                 .single { it.text == activity.getString(R.string.disconnect) }
             disconnectBtn.performClick()
+            activity.render()
+            assertFalse(disconnectBtn.isAttachedToWindow)
+
+            CarPlayBackgroundSession.clear()
+            completeStop()
             shadowOf(Looper.getMainLooper()).idle()
 
-            assertTrue(stopCalled)
-            assertEquals(View.GONE, disconnectBtn.visibility)
-            assertEquals(R.drawable.ic_cp_wifi, shadowOf(link.drawable).createdFromResId)
+            assertEquals(View.GONE, root.findViewById<Button>(R.id.homeDisconnectButton).visibility)
+            val updatedLink = root.findViewById<ImageView>(R.id.homeLinkIcon)
+            assertEquals(R.drawable.ic_cp_wifi, shadowOf(updatedLink.drawable).createdFromResId)
             val visibleAfterStop = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
             assertTrue(activity.getString(R.string.connect_phone) in visibleAfterStop)
             assertTrue(activity.getString(R.string.home_badge_ready) in visibleAfterStop)
