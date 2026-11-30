@@ -184,7 +184,7 @@
 - 适用：`app/src/main/kotlin/run/jianyun/coplay/ClusterGuidanceStripView.kt`
 
 ### 仪表区的文字与位置受车机自身 UI 限制
-- 决策：方向盘提示在中心屏显示完整内容，到仪表只显示状态；仪表导航条放在 V3 布局的空闲角落（底部状态栏 `H [0,620,1920,100]` 之上、右侧菜单 `G [1730,247,92,331]` 左侧），每秒自重绘。
+- 决策：方向盘提示在中心屏显示完整内容，到仪表只显示状态；仪表导航条放在底部状态栏上方、右侧菜单左侧，每秒自重绘。坐标依据见[仪表导航说明](../features/cluster-navigation.md#34-仪表地图与三指飞屏)。
 - 原因：仪表字体受限，读不下完整提示。系统把车机自己的状态栏与右侧菜单合成在投影之上：压住 `H` 会盖掉续航、安全带、冷却液读数，越过 `x=1730` 会落到菜单下面。到达时间在倒计时，而路由更新会长时间静默，所以不能等手机再发；1 s 既对齐 DIM 的发布节奏，也等于 widget 自己的重绘上限。
 - 适用：`app/src/main/kotlin/run/jianyun/coplay/WheelKeyService.kt`、`app/src/main/kotlin/run/jianyun/coplay/EcarxClusterSession.kt`、`app/src/main/kotlin/run/jianyun/coplay/ClusterGuidanceStripView.kt`
 

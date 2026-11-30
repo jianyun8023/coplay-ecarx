@@ -159,7 +159,9 @@ event on its launch path — verbose output prints `Sending rotation degree=…,
 flip only shows for apps that do not pin their own orientation: CoPlay's home activity declares none and the
 host is `fullSensor`, while car apps such as `com.ecarx.mycar` pin `screenOrientation="landscape"` and mask it.
 Use `am start -W -n <component>` or the launcher card for launch checks, and re-read `accelerometer_rotation`
-after any monkey run.
+after any monkey run. The bench image does not yet carry the ROM overlay that pins landscape and disables
+auto-rotation (`config_supportAutoRotation=false`, still pending its way into the image), so the 0/0 lock is the
+only guard and any rotation event re-opens this fault.
 
 Display-size changes that do not rotate the device stay in scope: changing the custom resolution,
 and opening and closing the camera window on the target head unit, must keep the existing CarPlay session and
