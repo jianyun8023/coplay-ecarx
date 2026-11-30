@@ -2,7 +2,7 @@
 """对照父工作区基准集（run-02 合成集 + capture-20261129 真帧集 + r3 + seeds，或自定义 manifest.jsonl）评测 lane-vision。
 
 用法:
-  mise exec -- cargo build --locked --release --manifest-path native/Cargo.toml -p lane-vision
+  mise exec -- cargo build --locked --release --manifest-path native/Cargo.toml -p lane-vision --features image-io --bin lane-vision
   uv run native/lane-vision/tools/eval_benchmark.py --analysis-dir <analysis-dir>
 """
 import argparse
@@ -276,7 +276,12 @@ def main() -> int:
     args = ap.parse_args()
 
     if not args.bin.is_file():
-        print(f"未找到可执行文件 {args.bin}，请先执行: cargo build --release --offline", file=sys.stderr)
+        print(
+            f"未找到可执行文件 {args.bin}，请先从仓库根目录运行：\n"
+            "mise exec -- cargo build --locked --release --manifest-path native/Cargo.toml "
+            "-p lane-vision --features image-io --bin lane-vision",
+            file=sys.stderr,
+        )
         return 1
 
     if args.manifest is not None:

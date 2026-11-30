@@ -1,5 +1,3 @@
-#![cfg(feature = "image-io")]
-
 use lane_vision::{gray, recognize, recognize_roi, strip::Rect};
 
 fn frame(name: &str) -> String {

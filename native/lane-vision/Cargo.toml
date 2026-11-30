@@ -8,8 +8,11 @@ description = "从 CarPlay 截图识别高德车道条：定位条带、按周�
 [lints]
 workspace = true
 
+[lib]
+crate-type = ["rlib"]
+
 [features]
-default = ["image-io"]
+default = []
 image-io = ["dep:png", "dep:zune-jpeg"]
 
 [dependencies]
@@ -19,4 +22,8 @@ zune-jpeg = { version = "0.4", optional = true }
 [[bin]]
 name = "lane-vision"
 path = "src/main.rs"
+required-features = ["image-io"]
+
+[[test]]
+name = "roi"
 required-features = ["image-io"]
