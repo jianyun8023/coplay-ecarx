@@ -1,21 +1,74 @@
 pub mod glyph;
 
 pub use ::lane_vision::gray::Gray;
-use ::lane_vision::Bar;
+use ::lane_vision::strip::Rect;
 
-use crate::vehicle::hud::Lane;
+use crate::vehicle::{hud::Lane, lane_icon, route_guidance};
 use glyph::{Family, Slot};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LaneSource {
-    Protocol,
-    Vision,
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct RecognizedLane {
+    guidance: route_guidance::Lane,
+    icon_id: i32,
+    has_edge_line: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ResolvedLanes {
-    pub source: LaneSource,
-    pub lanes: Vec<Lane>,
+impl RecognizedLane {
+    fn new(
+        index: i32,
+        code: &str,
+        directions: &[&str],
+        highlighted: &[&str],
+        recommended: bool,
+        icon_id: i32,
+    ) -> Self {
+        let shape = if recommended {
+            ::lane_vision::split_code(code).map_or(code, |(shape, _)| shape)
+        } else {
+            code
+        };
+        let angle = |direction: &str| match direction {
+            "left" => -90,
+            "straight" => 0,
+            "right" => 90,
+            "uturn" if matches!(shape, "8" | "a" | "c" | "14") => 180,
+            "uturn" => -180,
+            _ => unreachable!("unknown lane direction: {direction}"),
+        };
+        let highlight = match highlighted {
+            [direction] => Some(angle(direction)),
+            _ => None,
+        };
+        let angles = directions
+            .iter()
+            .map(|direction| angle(direction))
+            .filter(|&angle| Some(angle) != highlight)
+            .collect();
+        Self {
+            guidance: route_guidance::Lane {
+                index,
+                status: if recommended { 2 } else { 0 },
+                highlight,
+                angles,
+            },
+            icon_id,
+            has_edge_line: matches!(shape, "d" | "e"),
+        }
+    }
+
+    pub(super) fn dim_lane(&self) -> Lane {
+        let guidance = &self.guidance;
+        let icon_id = if self.has_edge_line {
+            self.icon_id
+        } else {
+            lane_icon::for_lane(guidance.status, &guidance.angles, guidance.highlight)
+                .unwrap_or(self.icon_id)
+        };
+        Lane {
+            number: guidance.index + 1,
+            icon_id,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,8 +103,7 @@ pub struct PreviewLane {
 }
 
 impl LaneVisionPreview {
-    fn from_bar(frame: &Gray, bar: &Bar) -> Self {
-        let rect = bar.rect;
+    fn from_crop(frame: &Gray, rect: Rect, recognized: &[RecognizedLane]) -> Self {
         let sample_step = rect.w.div_ceil(320).max(rect.h.div_ceil(64)).max(1);
         let width = rect.w.div_ceil(sample_step);
         let height = rect.h.div_ceil(sample_step);
@@ -63,14 +115,26 @@ impl LaneVisionPreview {
                     .step_by(sample_step),
             );
         }
-        let lanes = bar
-            .lanes
+        let lanes = recognized
             .iter()
-            .map(|lane| PreviewLane {
-                icon_id: lane.icon_id,
-                directions: direction_mask(&lane.dirs),
-                highlighted: direction_mask(&lane.highlight),
-                recommended: lane.recommended,
+            .map(|lane| {
+                let guidance = &lane.guidance;
+                let directions = guidance
+                    .angles
+                    .iter()
+                    .copied()
+                    .chain(guidance.highlight)
+                    .fold(0, |mask, angle| mask | direction_bit(angle));
+                let recommended = guidance.status == 2;
+                let highlighted = guidance
+                    .highlight
+                    .map_or(if recommended { directions } else { 0 }, direction_bit);
+                PreviewLane {
+                    icon_id: lane.icon_id,
+                    directions,
+                    highlighted,
+                    recommended,
+                }
             })
             .collect();
         Self {
@@ -82,26 +146,24 @@ impl LaneVisionPreview {
     }
 }
 
-fn direction_mask(directions: &[&str]) -> i32 {
-    directions.iter().fold(0, |mask, direction| {
-        mask | match *direction {
-            "left" => 1,
-            "straight" => 2,
-            "right" => 4,
-            "uturn" => 8,
-            _ => 0,
-        }
-    })
+fn direction_bit(angle: i32) -> i32 {
+    match angle {
+        -90 => 1,
+        0 => 2,
+        90 => 4,
+        -180 | 180 => 8,
+        _ => 0,
+    }
 }
 
 pub struct LaneVision {
     enabled: bool,
     confirm_frames: u8,
     fresh_ns: i64,
-    candidate: Vec<Lane>,
+    candidate: Vec<RecognizedLane>,
     hits: u8,
     last_frame_ns: Option<i64>,
-    accepted: Option<(Vec<Lane>, i64)>,
+    accepted_at_ns: Option<i64>,
     preview_enabled: bool,
     preview: Option<LaneVisionPreview>,
     frames: u64,
@@ -117,7 +179,7 @@ impl LaneVision {
             candidate: Vec::new(),
             hits: 0,
             last_frame_ns: None,
-            accepted: None,
+            accepted_at_ns: None,
             preview_enabled: false,
             preview: None,
             frames: 0,
@@ -148,10 +210,7 @@ impl LaneVision {
     }
 
     pub fn preview(&self, now_ns: i64) -> Option<&LaneVisionPreview> {
-        let (_, at_ns) = self.accepted.as_ref()?;
-        if now_ns.wrapping_sub(*at_ns) >= self.fresh_ns {
-            return None;
-        }
+        self.resolved(now_ns)?;
         self.preview.as_ref()
     }
 
@@ -164,12 +223,18 @@ impl LaneVision {
             return false;
         }
         let mut lanes = Vec::with_capacity(glyphs.len());
-        let mut number = 0;
         for (family, code) in glyphs {
             match glyph::slot(*family, code) {
                 Some(Slot::Icon(icon_id)) => {
-                    number += 1;
-                    lanes.push(Lane { number, icon_id });
+                    let (directions, highlighted) = ::lane_vision::decode_semantics(*family, code);
+                    lanes.push(RecognizedLane::new(
+                        lanes.len() as i32,
+                        code,
+                        &directions,
+                        &highlighted,
+                        *family == Family::Front,
+                        icon_id,
+                    ));
                 }
                 Some(Slot::Skip) => {}
                 Some(Slot::Degrade) | None => {
@@ -192,9 +257,15 @@ impl LaneVision {
             .map(|bar| {
                 bar.lanes
                     .iter()
-                    .map(|lane| Lane {
-                        number: lane.number,
-                        icon_id: lane.icon_id,
+                    .map(|lane| {
+                        RecognizedLane::new(
+                            lane.number - 1,
+                            lane.code,
+                            &lane.dirs,
+                            &lane.highlight,
+                            lane.recommended,
+                            lane.icon_id,
+                        )
                     })
                     .collect()
             })
@@ -203,7 +274,7 @@ impl LaneVision {
         self.preview = if self.preview_enabled && confirmed {
             image
                 .zip(bar.as_ref())
-                .map(|(image, bar)| LaneVisionPreview::from_bar(image, bar))
+                .map(|(image, bar)| LaneVisionPreview::from_crop(image, bar.rect, &self.candidate))
         } else {
             None
         };
@@ -222,7 +293,7 @@ impl LaneVision {
         true
     }
 
-    fn confirm(&mut self, at_ns: i64, lanes: Vec<Lane>) -> bool {
+    fn confirm(&mut self, at_ns: i64, lanes: Vec<RecognizedLane>) -> bool {
         if lanes.is_empty() {
             self.clear();
             return false;
@@ -237,12 +308,12 @@ impl LaneVision {
         if lanes == self.candidate {
             self.hits = self.hits.saturating_add(1);
         } else {
-            self.accepted = None;
+            self.accepted_at_ns = None;
             self.candidate = lanes;
             self.hits = 1;
         }
         if self.hits >= self.confirm_frames {
-            self.accepted = Some((self.candidate.clone(), at_ns));
+            self.accepted_at_ns = Some(at_ns);
             self.published = self.published.wrapping_add(1);
             true
         } else {
@@ -250,22 +321,16 @@ impl LaneVision {
         }
     }
 
-    pub fn resolved(&self, now_ns: i64) -> Option<ResolvedLanes> {
-        let (lanes, at_ns) = self.accepted.as_ref()?;
-        if now_ns.wrapping_sub(*at_ns) >= self.fresh_ns {
-            return None;
-        }
-        Some(ResolvedLanes {
-            source: LaneSource::Vision,
-            lanes: lanes.clone(),
-        })
+    pub(super) fn resolved(&self, now_ns: i64) -> Option<&[RecognizedLane]> {
+        let at_ns = self.accepted_at_ns?;
+        (now_ns.wrapping_sub(at_ns) < self.fresh_ns).then_some(self.candidate.as_slice())
     }
 
     pub fn clear(&mut self) {
         self.candidate.clear();
         self.hits = 0;
         self.last_frame_ns = None;
-        self.accepted = None;
+        self.accepted_at_ns = None;
         self.preview = None;
     }
 
@@ -308,22 +373,80 @@ mod tests {
         let mut v = vision();
         assert!(!v.feed(0, "高德地图", &bar()));
         assert!(v.feed(100, "高德地图", &bar()));
-        let lanes = v.resolved(200).unwrap().lanes;
+        let lanes = v.resolved(200).unwrap();
         assert_eq!(lanes.len(), 4);
         assert_eq!(
-            lanes[0],
+            lanes[0].dim_lane(),
             Lane {
                 number: 1,
                 icon_id: 15
             }
         );
         assert_eq!(
-            lanes[3],
+            lanes[3].dim_lane(),
             Lane {
                 number: 4,
                 icon_id: 3
             }
         );
+    }
+
+    #[test]
+    fn vision_uses_the_same_lane_fields_as_a_5204_update() {
+        use crate::vehicle::route_guidance::{lane_update, LaneUpdate};
+
+        let body: Vec<_> = "00 06 00 00 00 2a 00 06 00 01 00 00
+            00 15 00 02 00 06 00 00 00 00 00 05 00 01 00 00 06 00 02 ff a6
+            00 15 00 02 00 06 00 00 00 01 00 05 00 01 00 00 06 00 02 00 00
+            00 1b 00 02 00 06 00 00 00 02 00 05 00 01 02 00 06 00 02 00 00 00 06 00 03 00 5a"
+            .split_whitespace()
+            .map(|byte| u8::from_str_radix(byte, 16).unwrap())
+            .collect();
+        let Some(LaneUpdate::Lanes { lanes: phone, .. }) = lane_update(&body) else {
+            panic!("expected native lane guidance");
+        };
+        let mut v = vision();
+        let glyphs = [(Back, "1"), (Back, "0"), (Front, "43")];
+        assert!(!v.feed(0, "AMap", &glyphs));
+        assert!(v.feed(1, "AMap", &glyphs));
+        let recognized = v.resolved(1).unwrap();
+        assert!(recognized.iter().map(|lane| &lane.guidance).eq(&phone));
+        assert_eq!(
+            recognized[2].dim_lane(),
+            Lane {
+                number: 3,
+                icon_id: 33
+            }
+        );
+    }
+
+    #[test]
+    fn standard_lane_fields_preserve_every_recognized_dim_icon() {
+        let mut v = vision();
+        for glyph in &::lane_vision::table::GLYPHS_NIGHT {
+            let Some(Slot::Icon(icon_id)) = glyph::slot(glyph.family, glyph.code) else {
+                continue;
+            };
+            v.clear();
+            let glyphs = [(glyph.family, glyph.code)];
+            assert!(!v.feed(0, "AMap", &glyphs));
+            assert!(v.feed(1, "AMap", &glyphs));
+            let lane = &v.resolved(1).unwrap()[0];
+            assert_eq!(lane.dim_lane().icon_id, icon_id, "{}", glyph.code);
+        }
+
+        v.clear();
+        let glyphs = [(Front, "44"), (Front, "148"), (Front, "1919")];
+        assert!(!v.feed(0, "AMap", &glyphs));
+        assert!(v.feed(1, "AMap", &glyphs));
+        let lanes = v.resolved(1).unwrap();
+        assert_eq!(lanes[0].guidance.status, 2);
+        assert_eq!(lanes[0].guidance.angles, [0, 90]);
+        assert_eq!(lanes[0].guidance.highlight, None);
+        assert_eq!(lanes[1].guidance.angles, [-90]);
+        assert_eq!(lanes[1].guidance.highlight, Some(180));
+        assert!(lanes[2].guidance.angles.is_empty());
+        assert_eq!(lanes[2].guidance.highlight, None);
     }
 
     #[test]
@@ -342,34 +465,19 @@ mod tests {
             height: 4,
             data: (0..20).collect(),
         };
-        let bar = Bar {
-            rect: ::lane_vision::strip::Rect {
-                x: 1,
-                y: 1,
-                w: 3,
-                h: 2,
-            },
-            slots: 1,
-            lanes: vec![::lane_vision::Lane {
-                number: 1,
-                icon_id: 33,
-                family: "front",
-                code: "43",
-                dirs: vec!["straight", "right"],
-                highlight: vec!["right"],
-                recommended: true,
-            }],
+        let rect = Rect {
+            x: 1,
+            y: 1,
+            w: 3,
+            h: 2,
         };
         let mut v = vision();
         v.set_preview_enabled(true);
-        let lanes = [Lane {
-            number: 1,
-            icon_id: 33,
-        }];
-        assert!(!v.confirm(0, lanes.to_vec()));
+        let glyphs = [(Front, "43")];
+        assert!(!v.feed(0, "AMap", &glyphs));
         assert!(v.preview(0).is_none());
-        assert!(v.confirm(1, lanes.to_vec()));
-        v.preview = Some(LaneVisionPreview::from_bar(&frame, &bar));
+        assert!(v.feed(1, "AMap", &glyphs));
+        v.preview = Some(LaneVisionPreview::from_crop(&frame, rect, &v.candidate));
         let preview = v.preview(1).unwrap();
         assert_eq!((preview.width, preview.height), (3, 2));
         assert_eq!(preview.pixels, [6, 7, 8, 11, 12, 13]);
@@ -424,7 +532,7 @@ mod tests {
         assert!(!v.feed(100, "高德地图", &other));
         assert!(v.resolved(150).is_none());
         assert!(v.feed(200, "高德地图", &other));
-        assert_eq!(v.resolved(300).unwrap().lanes.len(), 1);
+        assert_eq!(v.resolved(300).unwrap().len(), 1);
     }
 
     #[test]

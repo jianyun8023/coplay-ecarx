@@ -180,6 +180,12 @@
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/transport/Iap2IdentificationClient.kt`、`shared/src/main/kotlin/run/jianyun/coplay/iap2/catalog/Iap2Endpoint.kt`
 - 关联：`docs/PROTOCOL_VECTORS.zh-CN.md`
 
+### 视觉车道使用 `0x5204` 的车道字段
+
+高德画面中的车道从左到右转换为零基序号、车道状态、方向角及单独的高亮角。整条车道的多个分支都高亮时，用推荐状态和完整方向列表表示。HUD 和仪表预览使用这份结构。手机发来的 `0x5204` 优先，视觉结果在车机本地发布。
+
+现有车道角度映射可以渲染常见箭头。带边线的箭头、车道类型和角度映射尚未覆盖的组合沿用已识别的亿咖通图标号，保留仪表可呈现的细节。
+
 ### iAP2 线上约束：CSM 参数是有序表，同步发起方与 ack 模式随传输不同
 - 决策：CSM body 保持有序参数列表（允许重复 parameter id、保留线序），调用方用"取第一个/取全部"而不是把 body 转成 map；未知或无 schema 的端点仍要能按通用方式构造与读取，不允许凭空发明字段 ID。链路开启时，无线 RFCOMM 由手机发起同步并保留 ack（为蓝牙），AirPlay type-130 隧道由 accessory 发起同步并使用零 ack（匹配 Wi-Fi）。
 - 原因：CSM 允许重复的参数 ID 且线序有意义，映射成 map 会静默丢数据；端点注册表刻意保存在源码里而不是运行时读 markdown，以保持构建确定并让类型化消息能引用具名端点。发起方与 ack 模式是实测的对端行为：蓝牙一侧让手机发起同步并保留确认，Wi-Fi 一侧由 accessory 发起并使用零确认，反过来就建立不了会话。

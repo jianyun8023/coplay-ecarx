@@ -377,13 +377,8 @@ impl Hud {
         let Some(resolved) = self.vision.resolved(now_ns) else {
             return plan;
         };
-        if resolved.lanes.is_empty() {
-            return plan;
-        }
-        if !force && self.applied_lanes.as_ref() == Some(&resolved.lanes) {
-            return LanePlan::Unchanged;
-        }
-        LanePlan::Publish(resolved.lanes)
+        let wanted: Vec<_> = resolved.iter().map(|lane| lane.dim_lane()).collect();
+        self.plan_lane_publication(force, Some(&wanted))
     }
 
     fn lane_output_open(&self, showing: Option<bool>, enabled: Option<bool>) -> bool {
@@ -426,8 +421,12 @@ impl Hud {
         }
         let wanted = self
             .selected
-            .as_ref()
+            .as_deref()
             .filter(|_| enabled == Some(true) && self.scalar[ACTIVE] != 0);
+        self.plan_lane_publication(force, wanted)
+    }
+
+    fn plan_lane_publication(&self, force: bool, wanted: Option<&[Lane]>) -> LanePlan {
         let Some(wanted) = wanted else {
             return if self.applied_lanes.is_some() {
                 LanePlan::Clear
@@ -435,10 +434,10 @@ impl Hud {
                 LanePlan::Unchanged
             };
         };
-        if !force && Some(wanted) == self.applied_lanes.as_ref() {
+        if !force && Some(wanted) == self.applied_lanes.as_deref() {
             return LanePlan::Unchanged;
         }
-        LanePlan::Publish(wanted.clone())
+        LanePlan::Publish(wanted.to_vec())
     }
     pub fn clear_lanes(&mut self, force: bool) -> bool {
         self.vision.clear();
