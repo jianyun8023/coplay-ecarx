@@ -14,6 +14,18 @@ class RouteGuidanceStateTest {
         send { u8(1, 1); u16List(0x0d, listOf(7)); u32(0x0a, 350) }
     }
 
+    @Test fun sourceAppIsParsedAndClearedWithTheRoute() {
+        RouteGuidanceState().use { route ->
+            route.start()
+            route.send { string(0x13, "高德地图") }
+            assertEquals("高德地图", route.sourceApp)
+            route.send { string(0x13, "Apple Maps") }
+            assertEquals("Apple Maps", route.sourceApp)
+            route.clear()
+            assertEquals("", route.sourceApp)
+        }
+    }
+
     @Test fun injectedWallClockAnchorsEtaAndOnlyNewTimingFieldsReplaceIt() {
         var wall = 1_700_000_000L
         RouteGuidanceState(wallClockSeconds = { wall }).use { route ->

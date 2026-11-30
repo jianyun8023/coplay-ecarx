@@ -82,6 +82,8 @@ pub struct PresentationSnapshot {
 
 pub struct Hud {
     scalar: [i64; 14],
+    vision: crate::vehicle::lane_vision::LaneVision,
+    lane_vision_foreground: bool,
     cache: Vec<(i32, Option<Vec<Lane>>)>,
     selected: Option<Vec<Lane>>,
     applied_lanes: Option<Vec<Lane>>,
@@ -92,6 +94,8 @@ impl Default for Hud {
     fn default() -> Self {
         Self {
             scalar: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, -1],
+            vision: crate::vehicle::lane_vision::LaneVision::new(Default::default()),
+            lane_vision_foreground: false,
             cache: Vec::new(),
             selected: None,
             applied_lanes: None,
@@ -291,12 +295,74 @@ impl Hud {
         }
     }
     pub fn clear_cache(&mut self, reset_fallback: bool) {
+        self.vision.clear();
         self.cache.clear();
         self.selected = None;
         if reset_fallback {
             self.scalar[FALLBACK] = -1;
         }
     }
+    pub fn lane_vision_enabled(&self) -> bool {
+        self.vision.enabled()
+    }
+
+    pub fn set_lane_vision_enabled(&mut self, enabled: bool) {
+        self.vision.set_enabled(enabled);
+    }
+
+    pub fn set_lane_vision_foreground(&mut self, foreground: bool) {
+        self.lane_vision_foreground = foreground;
+        if !foreground {
+            self.vision.clear();
+        }
+    }
+
+    pub fn lane_vision_frame(
+        &mut self,
+        at_ns: i64,
+        source_app: &str,
+        glyphs: &[(crate::vehicle::lane_vision::glyph::Family, &str)],
+    ) -> bool {
+        self.lane_vision_foreground && self.vision.feed(at_ns, source_app, glyphs)
+    }
+
+    pub fn lanes_with_vision(
+        &mut self,
+        now_ns: i64,
+        force: bool,
+        cursor: Option<i32>,
+        showing: Option<bool>,
+        turn: Option<i32>,
+        enabled: Option<bool>,
+    ) -> LanePlan {
+        let plan = self.lanes(force, cursor, showing, turn, enabled);
+        if !self.lane_vision_foreground || !self.lane_output_open(showing, enabled) {
+            self.vision.clear();
+            return plan;
+        }
+        if self.selected.is_some() {
+            self.vision.clear();
+            return plan;
+        }
+        let Some(resolved) = self.vision.resolved(now_ns) else {
+            return plan;
+        };
+        if resolved.lanes.is_empty() {
+            return plan;
+        }
+        if !force && self.applied_lanes.as_ref() == Some(&resolved.lanes) {
+            return LanePlan::Unchanged;
+        }
+        LanePlan::Publish(resolved.lanes)
+    }
+
+    fn lane_output_open(&self, showing: Option<bool>, enabled: Option<bool>) -> bool {
+        self.scalar[GUIDANCE] != 0
+            && self.scalar[ACTIVE] != 0
+            && enabled == Some(true)
+            && showing != Some(false)
+    }
+
     pub fn lanes(
         &mut self,
         force: bool,
@@ -345,6 +411,7 @@ impl Hud {
         LanePlan::Publish(wanted.clone())
     }
     pub fn clear_lanes(&mut self, force: bool) -> bool {
+        self.vision.clear();
         self.scalar[FALLBACK] = -1;
         self.cache.clear();
         if !force && self.selected.is_none() && self.applied_lanes.is_none() {
@@ -363,6 +430,7 @@ impl Hud {
         }
     }
     pub fn stopped(&mut self) {
+        self.vision.clear();
         self.applied_guidance = None;
         self.scalar[REFRESH] = 0;
         self.scalar[ACTIVE] = 0;
@@ -399,6 +467,88 @@ mod tests {
         assert_eq!(h.scalar[GUIDANCE], 1);
         assert_eq!(h.scalar[ATTEMPTS], 0);
     }
+    #[test]
+    fn vision_fallback_respects_switch_and_hud_gates() {
+        use crate::vehicle::lane_vision::glyph::Family::Front;
+        let mut h = Hud::default();
+        h.scalar[GUIDANCE] = 1;
+        h.scalar[ACTIVE] = 1;
+        let bar = [(Front, "00")];
+
+        assert!(!h.lane_vision_enabled());
+        assert!(!h.lane_vision_frame(0, "高德地图", &bar));
+        assert_eq!(h.lanes_with_vision(0, false, None, None, None, Some(true)), LanePlan::Unchanged);
+
+        h.set_lane_vision_enabled(true);
+        assert!(!h.lane_vision_frame(5, "高德地图", &bar));
+        h.set_lane_vision_foreground(true);
+        assert!(!h.lane_vision_frame(10, "高德地图", &bar));
+        assert!(h.lane_vision_frame(20, "高德地图", &bar));
+        assert!(matches!(
+            h.lanes_with_vision(30, false, None, None, None, Some(true)),
+            LanePlan::Publish(_)
+        ));
+
+        assert_eq!(h.lanes_with_vision(40, false, None, None, None, Some(false)), LanePlan::Unchanged);
+        assert_eq!(h.lanes_with_vision(50, false, None, Some(false), None, Some(true)), LanePlan::Unchanged);
+        h.scalar[ACTIVE] = 0;
+        assert_eq!(h.lanes_with_vision(60, false, None, None, None, Some(true)), LanePlan::Unchanged);
+        h.scalar[ACTIVE] = 1;
+
+        let protocol = vec![Lane { number: 1, icon_id: 16 }];
+        h.cache(0, Some(protocol.clone()), 0, 0);
+        assert_eq!(
+            h.lanes_with_vision(70, false, Some(0), None, None, Some(true)),
+            LanePlan::Publish(protocol)
+        );
+
+        h.lane_vision_frame(71, "高德地图", &bar);
+        h.lane_vision_frame(72, "高德地图", &bar);
+        h.applied_lanes = Some(vec![Lane { number: 1, icon_id: 16 }]);
+        assert_eq!(
+            h.lanes_with_vision(73, false, Some(0), None, None, Some(true)),
+            LanePlan::Unchanged
+        );
+
+        h.clear_lanes(true);
+        assert!(!matches!(
+            h.lanes_with_vision(80, false, None, None, None, Some(true)),
+            LanePlan::Publish(_)
+        ));
+    }
+
+    #[test]
+    fn loss_or_background_plans_visual_withdrawal() {
+        use crate::vehicle::lane_vision::glyph::Family::Front;
+        let mut h = Hud::default();
+        h.scalar[GUIDANCE] = 1;
+        h.scalar[ACTIVE] = 1;
+        h.set_lane_vision_enabled(true);
+        h.set_lane_vision_foreground(true);
+        let bar = [(Front, "00")];
+        for bg in [false, true] {
+            h.set_lane_vision_foreground(true);
+            h.lane_vision_frame(10, "高德地图", &bar);
+            h.lane_vision_frame(20, "高德地图", &bar);
+            let LanePlan::Publish(data) =
+                h.lanes_with_vision(21, false, None, None, None, Some(true))
+            else {
+                panic!("expected a confirmed visual candidate");
+            };
+            h.applied_lanes = Some(data);
+            if bg {
+                h.set_lane_vision_foreground(false);
+            } else {
+                h.lane_vision_frame(22, "高德地图", &[]);
+            }
+            assert_eq!(
+                h.lanes_with_vision(23, false, None, None, None, Some(true)),
+                LanePlan::Clear
+            );
+            h.applied_lanes = None;
+        }
+    }
+
     #[test]
     fn lane_cache_protects_cursor_and_does_not_reuse_an_old_fallback_at_the_next_turn() {
         let mut h = Hud::default();

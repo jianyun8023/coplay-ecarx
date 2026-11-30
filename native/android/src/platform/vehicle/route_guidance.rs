@@ -206,6 +206,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_te
     let value = match field {
         0 => snapshot.destination,
         1 => snapshot.diagnostic_input,
+        3 => snapshot.source_app,
         _ => return text(env, &state.diagnostic_state(now, live != 0)).unwrap_or(null_mut()),
     };
     text(env, value).unwrap_or(null_mut())

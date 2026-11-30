@@ -3,6 +3,7 @@ pub mod day_night;
 pub mod hid;
 pub mod identification;
 pub mod lane_icon;
+pub mod lane_vision;
 pub mod route_guidance;
 pub mod touch_slots;
 pub mod vehicle_speed;
