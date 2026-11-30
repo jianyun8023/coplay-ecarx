@@ -86,7 +86,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         laneVisionCapture.update(
             sink.takeIf {
                 appearanceResumed && activeAirPlaySession != null && 110 in activeScreenStreamTypes && output.current?.isValid == true &&
-                    EcarxOutputSettings.laneVisionFallbackEnabled(this)
+                    EcarxOutputSettings.laneVisionCaptureEnabled(this)
             },
             display?.width ?: 0, display?.height ?: 0,
         )
@@ -101,7 +101,7 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     private fun configureLaneVisionPolling() {
         mainHandler.removeCallbacks(laneVisionPoll)
-        if (appearanceResumed && EcarxOutputSettings.laneVisionFallbackEnabled(this)) {
+        if (appearanceResumed && EcarxOutputSettings.laneVisionCaptureEnabled(this)) {
             mainHandler.post(laneVisionPoll)
         } else {
             laneVisionCapture.stop()
@@ -110,7 +110,8 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when {
-            key == EcarxOutputSettings.KEY_LANE_VISION_FALLBACK -> configureLaneVisionPolling()
+            key == EcarxOutputSettings.KEY_LANE_VISION_FALLBACK ||
+                key == EcarxOutputSettings.KEY_CLUSTER_LANE_PREVIEW -> configureLaneVisionPolling()
             key == AirPlayPersistence.KEY_BLACK_CORNER_RADIUS -> reloadBlackCornerSettings()
             AirPlayPersistence.isCarPlayNightSettingKey(key) -> reloadNightSettings()
         }

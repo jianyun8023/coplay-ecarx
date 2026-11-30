@@ -13,6 +13,7 @@ object EcarxOutputSettings {
     private const val KEY_MEDIA = "dim_media_enabled"
     private const val KEY_ARRIVAL_STRIP = "cluster_arrival_strip"
     const val KEY_LANE_VISION_FALLBACK = "lane_vision_fallback_enabled"
+    const val KEY_CLUSTER_LANE_PREVIEW = "cluster_lane_vision_preview"
 
     const val PRESENTATION_PACKAGE = ""
 
@@ -20,6 +21,16 @@ object EcarxOutputSettings {
 
     fun laneVisionFallbackEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_LANE_VISION_FALLBACK, false)
+
+    fun clusterLanePreviewEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CLUSTER_LANE_PREVIEW, false)
+
+    fun setClusterLanePreviewEnabled(context: Context, enabled: Boolean) {
+        check(prefs(context).edit().putBoolean(KEY_CLUSTER_LANE_PREVIEW, enabled).commit())
+    }
+
+    fun laneVisionCaptureEnabled(context: Context): Boolean =
+        laneVisionFallbackEnabled(context) || clusterLanePreviewEnabled(context)
 
     fun setLaneVisionFallbackEnabled(context: Context, enabled: Boolean) {
         check(prefs(context).edit().putBoolean(KEY_LANE_VISION_FALLBACK, enabled).commit()) {

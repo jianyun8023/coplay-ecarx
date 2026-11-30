@@ -84,6 +84,7 @@ pub struct Hud {
     scalar: [i64; 14],
     vision: crate::vehicle::lane_vision::LaneVision,
     lane_vision_foreground: bool,
+    lane_vision_publish_allowed: bool,
     cache: Vec<(i32, Option<Vec<Lane>>)>,
     selected: Option<Vec<Lane>>,
     applied_lanes: Option<Vec<Lane>>,
@@ -96,6 +97,7 @@ impl Default for Hud {
             scalar: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, -1],
             vision: crate::vehicle::lane_vision::LaneVision::new(Default::default()),
             lane_vision_foreground: false,
+            lane_vision_publish_allowed: true,
             cache: Vec::new(),
             selected: None,
             applied_lanes: None,
@@ -317,6 +319,21 @@ impl Hud {
         }
     }
 
+    pub fn set_lane_vision_outputs(&mut self, preview: bool, publish: bool) {
+        if publish && !self.lane_vision_publish_allowed {
+            self.vision.clear();
+        }
+        self.lane_vision_publish_allowed = publish;
+        self.vision.set_preview_enabled(preview);
+    }
+
+    pub fn lane_vision_preview(
+        &self,
+        now_ns: i64,
+    ) -> Option<&crate::vehicle::lane_vision::LaneVisionPreview> {
+        self.vision.preview(now_ns)
+    }
+
     pub fn lane_vision_frame(
         &mut self,
         at_ns: i64,
@@ -347,12 +364,14 @@ impl Hud {
         enabled: Option<bool>,
     ) -> LanePlan {
         let plan = self.lanes(force, cursor, showing, turn, enabled);
-        if !self.lane_vision_foreground || !self.lane_output_open(showing, enabled) {
-            self.vision.clear();
-            return plan;
-        }
-        if self.selected.is_some() {
-            self.vision.clear();
+        if !self.lane_vision_foreground
+            || !self.lane_vision_publish_allowed
+            || !self.lane_output_open(showing, enabled)
+            || self.selected.is_some()
+        {
+            if !self.vision.preview_enabled() {
+                self.vision.clear();
+            }
             return plan;
         }
         let Some(resolved) = self.vision.resolved(now_ns) else {
@@ -542,6 +561,32 @@ mod tests {
         h.clear_lanes(true);
         assert!(!matches!(
             h.lanes_with_vision(80, false, None, None, None, Some(true)),
+            LanePlan::Publish(_)
+        ));
+    }
+
+    #[test]
+    fn cluster_lane_preview_does_not_enable_dim_publication() {
+        use crate::vehicle::lane_vision::glyph::Family::Front;
+        let mut h = Hud::default();
+        h.scalar[GUIDANCE] = 1;
+        h.scalar[ACTIVE] = 1;
+        h.set_lane_vision_enabled(true);
+        h.set_lane_vision_foreground(true);
+        h.set_lane_vision_outputs(true, false);
+        let bar = [(Front, "00")];
+        h.lane_vision_frame(10, "高德地图", &bar);
+        assert!(h.lane_vision_frame(20, "高德地图", &bar));
+        assert_eq!(
+            h.lanes_with_vision(21, false, None, None, None, Some(true)),
+            LanePlan::Unchanged
+        );
+
+        h.set_lane_vision_outputs(true, true);
+        assert!(!h.lane_vision_frame(22, "高德地图", &bar));
+        assert!(h.lane_vision_frame(23, "高德地图", &bar));
+        assert!(matches!(
+            h.lanes_with_vision(24, false, None, None, None, Some(true)),
             LanePlan::Publish(_)
         ));
     }

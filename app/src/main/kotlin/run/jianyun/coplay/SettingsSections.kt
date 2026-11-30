@@ -254,6 +254,11 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
             EcarxOutputSettings.setLaneVisionFallbackEnabled(this, it)
             NavigationOutputs.ecarxChanged()
         }
+        if (ecarx) card.switch(StringId.settings_cluster_lane_preview, StringId.settings_cluster_lane_preview_description,
+            EcarxOutputSettings.clusterLanePreviewEnabled(this)) {
+            EcarxOutputSettings.setClusterLanePreviewEnabled(this, it)
+            NavigationOutputs.ecarxChanged()
+        }
         if (ecarx) card.switch(StringId.settings_ecarx_cluster_mirror_main, StringId.settings_ecarx_cluster_mirror_main_description,
             EcarxOutputSettings.mirrorMainScreen(this)) {
             EcarxOutputSettings.setMirrorMainScreen(this, it)

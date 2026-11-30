@@ -77,6 +77,15 @@ internal class HudPublicationState : java.io.Closeable {
     }
     fun stopped() { step(15) }
     fun setLaneVisionActive(active: Boolean) { step(16, bool(active)) }
+    fun setLaneVisionOutputs(preview: Boolean, publish: Boolean) { step(17, bool(preview), bool(publish)) }
+    fun laneVisionPreview(): LaneVisionPreview? = useOwner {
+        val values = NativeHudPublication.laneSnapshot(it, 3) ?: return@useOwner null
+        val lanes = List(values[2]) { index ->
+            val at = 3 + index * 4
+            LaneVisionPreview.Lane(values[at], values[at + 1], values[at + 2], values[at + 3] != 0)
+        }
+        LaneVisionPreview(values[0], values[1], values.copyOfRange(3 + lanes.size * 4, values.size), lanes)
+    }
     fun laneImage(atNanos: Long, source: String, width: Int, height: Int, pixels: ByteArray?) = useOwner {
         NativeHudPublication.laneImage(it, System.nanoTime() - atNanos, source, width, height, pixels)
     }

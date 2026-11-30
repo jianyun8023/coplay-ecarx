@@ -389,24 +389,40 @@ internal object EcarxHudBridge {
     fun isActive(): Boolean = synchronized(lock) { publication.guidanceActive }
 
     fun settingsChanged() = synchronized(lock) {
-        if (!canUseLaneVision()) invalidateLaneVision()
+        val publish = canUseLaneVision()
+        val preview = canPreviewLaneVision()
+        publication.setLaneVisionOutputs(preview, publish)
+        if (!publish && !preview) invalidateLaneVision()
         pushLocked(force = true)
         pushLaneLocked(force = true)
     }
 
 
-    private fun canUseLaneVision(): Boolean {
-        val app = context ?: return false
-        if (!ecarxDetected || laneVisionProtocolSeen || currentSession?.invoke() != true ||
-            !publication.guidanceActive || !publication.hudActive || !EcarxOutputSettings.enabled(app) ||
-            !EcarxOutputSettings.laneVisionFallbackEnabled(app) || route.expired ||
-            route.laneGuidanceShowing == false || route.currentForDim() == null) return false
+    private fun laneVisionRouteReady(): Boolean {
+        if (!ecarxDetected || currentSession?.invoke() != true || route.expired ||
+            route.currentForDim() == null) return false
         val source = route.sourceApp
         return source.contains("高德") || source.equals("AMap", ignoreCase = true)
     }
 
+    private fun canUseLaneVision(): Boolean {
+        val app = context ?: return false
+        return !laneVisionProtocolSeen && publication.guidanceActive && publication.hudActive &&
+            EcarxOutputSettings.enabled(app) && EcarxOutputSettings.laneVisionFallbackEnabled(app) &&
+            route.laneGuidanceShowing != false && laneVisionRouteReady()
+    }
+
+    private fun canPreviewLaneVision(): Boolean {
+        val app = context ?: return false
+        return EcarxOutputSettings.clusterLanePreviewEnabled(app) && laneVisionRouteReady()
+    }
+
+    fun laneVisionPreview(): LaneVisionPreview? = synchronized(lock) {
+        if (laneVisionActive && canPreviewLaneVision()) publication.laneVisionPreview() else null
+    }
+
     fun laneVisionTicket(host: Any): Long? = synchronized(lock) {
-        if (!canUseLaneVision()) {
+        if (!canUseLaneVision() && !canPreviewLaneVision()) {
             if (laneVisionActive) {
                 invalidateLaneVision()
                 dimHandler.post { synchronized(lock) { pushLaneLocked(false) } }
@@ -428,7 +444,9 @@ internal object EcarxHudBridge {
 
     fun laneVisionFrame(ticket: Long, atNanos: Long, width: Int, height: Int, pixels: ByteArray?) = synchronized(lock) {
         if (ticket != laneVisionEpoch) return@synchronized
-        if (laneVisionHost == null || !canUseLaneVision()) {
+        val publish = canUseLaneVision()
+        val preview = canPreviewLaneVision()
+        if (laneVisionHost == null || (!publish && !preview)) {
             invalidateLaneVision()
             pushLaneLocked(false)
             return@synchronized
@@ -437,6 +455,7 @@ internal object EcarxHudBridge {
             laneVisionActive = true
             publication.setLaneVisionActive(true)
         }
+        publication.setLaneVisionOutputs(preview, publish)
         val frameAge = System.nanoTime() - atNanos
         publication.laneImage(atNanos, route.sourceApp, width, height, pixels.takeIf { frameAge < 1_000_000_000L })
         pushLaneLocked(false)

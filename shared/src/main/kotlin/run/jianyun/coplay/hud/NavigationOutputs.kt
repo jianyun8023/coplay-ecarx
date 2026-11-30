@@ -107,6 +107,8 @@ object NavigationOutputs {
 
     fun laneVisionTicket(host: Any): Long? = if (useEcarx) EcarxHudBridge.laneVisionTicket(host) else null
 
+    fun laneVisionPreview(): LaneVisionPreview? = if (useEcarx) EcarxHudBridge.laneVisionPreview() else null
+
     fun detachLaneVision(host: Any) {
         if (useEcarx) EcarxHudBridge.detachLaneVision(host)
     }

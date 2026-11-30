@@ -18,6 +18,8 @@ Vehicle owners live in `native/core/src/vehicle/` (`carplay-core`); JNI adapters
 
 - The default-off **AMap lane assistance** switch is in the ECARX settings under **Engineering lab → Display (experimental)**. A foreground CarPlay host with an active AMap route and no native lane event for that route can sample stream 110 up to five times per second. The decoder's texture timestamp identifies the sampled buffer for both primary surface types. Rust [lane-vision](../../native/lane-vision/README.md) recognizes lanes, and HUD requires two distinct matching samples before publication. Route, host and surface changes invalidate pending samples. A missing result clears visual lanes, and native 0x5204 output takes priority.
 
+- The default-off **Cluster lane recognition preview** option in **Engineering lab → Display (experimental)** draws the recognized crop and per-lane arrows in the cluster map's right-side gap, above the arrival strip and left of the menu. The preview follows the same two-frame confirmation and expiry independently of whether OEM DIM accepts lane publication. Hiding the cluster map or using full-screen mirroring hides the preview.
+
 ## Vehicle conversion and reporting
 
 - `EcarxVehicleSignalProbe` decodes VHAL door bytes and publishes the door position and nullable

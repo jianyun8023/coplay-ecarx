@@ -242,6 +242,10 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
             h.set_lane_vision_foreground(a != 0);
             0
         }
+        17 => {
+            h.set_lane_vision_outputs(a != 0, b != 0);
+            0
+        }
         _ => 0,
     }
 }
@@ -342,6 +346,32 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
     };
     if field == 1 {
         return array(env, Some(&h.cached_lane_indices()));
+    }
+    if field == 3 {
+        let Some(preview) = h.lane_vision_preview(lane_clock_ns()) else {
+            return null_mut();
+        };
+        let mut values = Vec::with_capacity(3 + preview.lanes.len() * 4 + preview.pixels.len());
+        values.extend([
+            preview.width as i32,
+            preview.height as i32,
+            preview.lanes.len() as i32,
+        ]);
+        values.extend(preview.lanes.iter().flat_map(|lane| {
+            [
+                lane.icon_id,
+                lane.directions,
+                lane.highlighted,
+                i32::from(lane.recommended),
+            ]
+        }));
+        values.extend(
+            preview
+                .pixels
+                .iter()
+                .map(|shade| (0xff000000u32 | (u32::from(*shade) * 0x010101)) as i32),
+        );
+        return array(env, Some(&values));
     }
     let lanes = if field == 0 {
         h.applied_lanes()

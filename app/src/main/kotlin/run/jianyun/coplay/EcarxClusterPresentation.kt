@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
+import run.jianyun.coplay.hud.LaneVisionPreview
 
 internal class EcarxClusterPresentation(
     context: Context,
@@ -20,6 +21,7 @@ internal class EcarxClusterPresentation(
 
     private var texture: ClusterVideoTexture? = null
     private var strip: ClusterGuidanceStripView? = null
+    private var lanePreview: ClusterLanePreviewView? = null
     private var stripContent: ClusterGuidanceStrip.Line? = null
     private var stripNight = false
     private var videoSize = 1920 to 720
@@ -39,6 +41,8 @@ internal class EcarxClusterPresentation(
             this.night = night
         }
     }
+
+    fun setLanePreview(preview: LaneVisionPreview?) { lanePreview?.setPreview(preview) }
 
     fun guidanceText(): String = stripContent?.text ?: "none"
 
@@ -71,10 +75,12 @@ internal class EcarxClusterPresentation(
             night = stripNight
         }
         strip = overlay
+        val preview = ClusterLanePreviewView(context).also { lanePreview = it }
         setContentView(FrameLayout(context).apply {
             setBackgroundColor(Color.BLACK)
             addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(overlay, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(preview, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         })
     }
 
@@ -82,6 +88,7 @@ internal class EcarxClusterPresentation(
         texture?.close()
         texture = null
         strip = null
+        lanePreview = null
         super.onStop()
     }
 }

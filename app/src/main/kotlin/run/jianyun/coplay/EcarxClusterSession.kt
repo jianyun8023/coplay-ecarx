@@ -146,7 +146,9 @@ internal class EcarxClusterSession(
             if (wanted) ClusterGuidanceStrip.content(app, CarPlayGlance.snapshot()) else null,
             night = night,
         )
-        main.postDelayed(guidanceTick, GUIDANCE_TICK_MILLIS)
+        val previewEnabled = !mirrorMain && this.wanted && EcarxOutputSettings.clusterLanePreviewEnabled(app)
+        panel.setLanePreview(if (previewEnabled) NavigationOutputs.laneVisionPreview() else null)
+        main.postDelayed(guidanceTick, if (previewEnabled) PREVIEW_TICK_MILLIS else GUIDANCE_TICK_MILLIS)
     }
 
     private fun hide() {
@@ -198,6 +200,7 @@ internal class EcarxClusterSession(
     companion object {
         private const val MIRROR_KEY = "ecarx-cluster-main"
         private const val GUIDANCE_TICK_MILLIS = 1_000L
+        private const val PREVIEW_TICK_MILLIS = 250L
         const val DISPLAY_ID = 1
         const val WIDTH = 1920
         const val HEIGHT = 720

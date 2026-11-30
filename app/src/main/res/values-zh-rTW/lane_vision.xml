@@ -1,4 +1,7 @@
 <resources>
     <string name="settings_lane_vision_fallback">高德車道輔助辨識</string>
     <string name="settings_lane_vision_fallback_description">高德導航進行中，儀表缺少車道資料時，從 CarPlay 畫面辨識並補充車道提示。</string>
+    <string name="settings_cluster_lane_preview">儀表車道辨識預覽</string>
+    <string name="settings_cluster_lane_preview_description">高德導航時，在儀表地圖右側顯示辨識到的車道裁圖與建議方向。</string>
+    <string name="cluster_lane_preview_count">辨識到 %1$d 條車道</string>
 </resources>
