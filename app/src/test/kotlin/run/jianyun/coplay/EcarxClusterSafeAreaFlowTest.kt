@@ -71,6 +71,7 @@ class EcarxClusterSafeAreaFlowTest {
         assertTrue(entry.text.toString().endsWith(settings.getString(R.string.settings_ecarx_cluster_safe_area_default)))
         entry.performClick()
         assertTrue(dialog().isShowing)
+        assertEquals(R.drawable.cluster_safe_area_background, shadowOf(editor().background).createdFromResId)
         assertEquals(defaultRect, editor().currentRectForSource())
         assertNull(AirPlayPersistence.loadClusterSafeAreaRect(settings))
         assertEquals(defaultInsets, config().cluster!!.safeArea)

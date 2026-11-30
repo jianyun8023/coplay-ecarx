@@ -440,7 +440,7 @@ internal fun CoPlayActivity.openClusterSafeAreaEditor(setting: Button) {
     val saved = AirPlayPersistence.loadClusterSafeAreaRect(this)
     var useDefault = saved == null
     val editor = SafeAreaEditorView(this, palette).apply {
-        setBackgroundColor(SURFACE)
+        setBackgroundResource(R.drawable.cluster_safe_area_background)
         setRect(saved ?: default, sourceWidth, sourceHeight)
         onRectChanged = { useDefault = false }
     }
