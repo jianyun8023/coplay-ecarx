@@ -45,6 +45,8 @@ internal class KotlinRouteGuidanceState(
     private var endReason = "not-started"
     var diagnosticInput = "none"
         private set
+    var sourceApp = ""
+        private set
 
     fun accept(messageId: Int, payload: ByteArray): RouteGuidanceChange {
         inputState = null
@@ -75,6 +77,7 @@ internal class KotlinRouteGuidanceState(
         routeActive = false
         announced = false
         destinationName = ""
+        sourceApp = ""
         activeIndex = -1
         laneGuidanceIndex = null
         laneGuidanceShowing = null
@@ -139,6 +142,7 @@ internal class KotlinRouteGuidanceState(
                 type == 0x01 && valueLength >= 1 -> state = data[value].toInt() and 0xff
                 type == 0x03 -> currentRoad = utf8(data, value, valueLength)
                 type == 0x04 -> destinationName = utf8(data, value, valueLength).takeUnless { it == "未知位置" }.orEmpty()
+                type == 0x13 -> sourceApp = utf8(data, value, valueLength)
                 type == 0x05 && valueLength >= 8 -> {
                     etaPresent = true
                     val raw = u64(data, value).takeIf { it > 0 }

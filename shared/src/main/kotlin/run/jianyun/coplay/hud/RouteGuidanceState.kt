@@ -42,6 +42,7 @@ internal class RouteGuidanceState(
     val expired: Boolean @Synchronized get() = NativeRouteGuidance.expired(owner(), nanoTime(), liveSession())
     val destinationName: String @Synchronized get() = NativeRouteGuidance.text(owner(), 0, 0, false)
     val diagnosticInput: String @Synchronized get() = NativeRouteGuidance.text(owner(), 1, 0, false)
+    val sourceApp: String @Synchronized get() = NativeRouteGuidance.text(owner(), 3, 0, false)
 
     @Synchronized fun accept(messageId: Int, payload: ByteArray): RouteGuidanceChange =
         RouteGuidanceChange.entries[

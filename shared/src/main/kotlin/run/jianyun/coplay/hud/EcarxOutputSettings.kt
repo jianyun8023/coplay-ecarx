@@ -12,10 +12,20 @@ object EcarxOutputSettings {
     private const val KEY_MIRROR_MAIN = "dim_mirror_main_screen"
     private const val KEY_MEDIA = "dim_media_enabled"
     private const val KEY_ARRIVAL_STRIP = "cluster_arrival_strip"
+    private const val KEY_LANE_VISION_FALLBACK = "lane_vision_fallback_enabled"
 
     const val PRESENTATION_PACKAGE = ""
 
     fun enabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, true)
+
+    fun laneVisionFallbackEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_LANE_VISION_FALLBACK, false)
+
+    fun setLaneVisionFallbackEnabled(context: Context, enabled: Boolean) {
+        check(prefs(context).edit().putBoolean(KEY_LANE_VISION_FALLBACK, enabled).commit()) {
+            "Could not persist the lane vision fallback setting"
+        }
+    }
 
     fun setEnabled(context: Context, enabled: Boolean) {
         check(prefs(context).edit().putBoolean(KEY_ENABLED, enabled).commit()) {

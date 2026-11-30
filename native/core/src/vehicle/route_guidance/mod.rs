@@ -102,6 +102,7 @@ pub struct RouteSnapshot<'a> {
     pub input_state: Option<i32>,
     pub phone_state: Option<i32>,
     pub destination: &'a str,
+    pub source_app: &'a str,
     pub lane_index: Option<i32>,
     pub lane_showing: Option<bool>,
     pub arrival: Option<i64>,
@@ -121,6 +122,7 @@ pub struct RouteGuidance {
     phone_state: Option<i32>,
     phone_ns: Option<i64>,
     destination: String,
+    source_app: String,
     lane_index: Option<i32>,
     lane_showing: Option<bool>,
     distance_known: bool,
@@ -144,6 +146,7 @@ impl RouteGuidance {
             input_state: self.input_state,
             phone_state: self.phone_state,
             destination: &self.destination,
+            source_app: &self.source_app,
             lane_index: self.lane_index,
             lane_showing: self.lane_showing,
             arrival: self.arrival,
@@ -165,6 +168,7 @@ impl RouteGuidance {
             phone_state: None,
             phone_ns: None,
             destination: String::new(),
+            source_app: String::new(),
             lane_index: None,
             lane_showing: None,
             distance_known: false,
@@ -227,6 +231,7 @@ impl RouteGuidance {
         self.active = false;
         self.announced = false;
         self.destination.clear();
+        self.source_app.clear();
         self.index = -1;
         self.lane_index = None;
         self.lane_showing = None;
@@ -317,6 +322,7 @@ impl RouteGuidance {
                         self.destination.clear();
                     }
                 }
+                0x13 => self.source_app = utf8(value),
                 5 if value.len() >= 8 => {
                     eta_present = true;
                     self.eta_raw = Some(u64(value)).filter(|&it| it > 0);
@@ -483,6 +489,34 @@ mod tests {
     }
     fn route() -> RouteGuidance {
         RouteGuidance::new(30_000_000_000, 3_000_000_000, false)
+    }
+
+    #[test]
+    fn navigation_source_name_is_parsed_from_route_guidance() {
+        let mut state = route();
+        state.accept(
+            0x5201,
+            &fields(&[
+                (1, &[6]),
+                (3, "阜通大街\0".as_bytes()),
+                (0x13, "高德地图".as_bytes()),
+                (0x0d, &[0, 3]),
+            ]),
+            10,
+            0,
+            false,
+        );
+        assert_eq!(state.snapshot().source_app, "高德地图");
+        state.accept(
+            0x5201,
+            &fields(&[(1, &[6]), (0x13, b"Apple Maps"), (0x0d, &[0, 3])]),
+            20,
+            0,
+            false,
+        );
+        assert_eq!(state.snapshot().source_app, "Apple Maps");
+        state.clear("test");
+        assert_eq!(state.snapshot().source_app, "");
     }
     #[test]
     fn lane_updates_keep_wire_angle_order_stable_lane_order_and_reject_short_duplicates() {
