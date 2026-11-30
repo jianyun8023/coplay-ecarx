@@ -1,8 +1,17 @@
 use carplay_core::vehicle::hud::{Guidance, Hud, Lane, LanePlan, MapIntent, Refresh};
+use carplay_core::vehicle::lane_vision::Gray;
 use jni_sys::{
-    jboolean, jclass, jint, jintArray, jlong, jlongArray, jobjectArray, jstring, JNIEnv,
+    jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jobjectArray, jstring,
+    JNIEnv, JNINativeMethod,
 };
 use std::ptr::null_mut;
+use std::sync::OnceLock;
+use std::time::Instant;
+
+fn lane_clock_ns() -> i64 {
+    static ORIGIN: OnceLock<Instant> = OnceLock::new();
+    ORIGIN.get_or_init(Instant::now).elapsed().as_nanos() as i64
+}
 
 unsafe fn text(env: *mut JNIEnv, value: jstring) -> Option<Vec<u16>> {
     if value.is_null() {
@@ -70,9 +79,24 @@ unsafe fn guidance(env: *mut JNIEnv, values: jlongArray, road: jstring) -> Optio
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_create(
-    _: *mut JNIEnv,
-    _: jclass,
+    env: *mut JNIEnv,
+    class: jclass,
 ) -> jlong {
+    let f = &**env;
+    let name = c"laneImage";
+    let signature = c"(JJLjava/lang/String;II[B)V";
+    if (f.GetStaticMethodID.unwrap())(env, class, name.as_ptr(), signature.as_ptr()).is_null() {
+        (f.ExceptionClear.unwrap())(env);
+    } else {
+        let method = JNINativeMethod {
+            name: name.as_ptr().cast_mut(),
+            signature: signature.as_ptr().cast_mut(),
+            fnPtr: lane_image as *mut std::ffi::c_void,
+        };
+        if (f.RegisterNatives.unwrap())(env, class, &method, 1) != 0 {
+            return 0;
+        }
+    }
     Box::into_raw(Box::new(Hud::default())) as jlong
 }
 #[no_mangle]
@@ -213,8 +237,50 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
             h.stopped();
             0
         }
+        16 => {
+            h.set_lane_vision_enabled(a != 0);
+            h.set_lane_vision_foreground(a != 0);
+            0
+        }
         _ => 0,
     }
+}
+unsafe extern "system" fn lane_image(
+    env: *mut JNIEnv,
+    _: jclass,
+    handle: jlong,
+    frame_age_ns: jlong,
+    source: jstring,
+    width: jint,
+    height: jint,
+    pixels: jbyteArray,
+) {
+    let Some(target) = (handle as *mut Hud).as_mut() else {
+        return;
+    };
+    let source = text(env, source)
+        .map(|chars| String::from_utf16_lossy(&chars))
+        .unwrap_or_default();
+    let env = crate::platform::jvm::Env(env);
+    let image = if !pixels.is_null()
+        && width > 0
+        && height > 0
+        && (width as usize).checked_mul(height as usize) == Some(env.array_len(pixels))
+    {
+        let mut data = vec![0; env.array_len(pixels)];
+        env.read_array(pixels, 0, &mut data).then_some(Gray {
+            width: width as usize,
+            height: height as usize,
+            data,
+        })
+    } else {
+        None
+    };
+    target.lane_vision_image(
+        lane_clock_ns() - frame_age_ns.max(0),
+        &source,
+        image.as_ref(),
+    );
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_cache(
@@ -247,7 +313,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
         crate::platform::jvm::Env(env).throw_illegal_state("Native handle is closed");
         return std::ptr::null_mut();
     };
-    let plan = target.lanes(
+    let plan = target.lanes_with_vision(
+        lane_clock_ns(),
         force != 0,
         (cursor >= 0).then_some(cursor),
         (showing >= 0).then_some(showing != 0),

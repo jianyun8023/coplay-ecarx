@@ -326,6 +326,17 @@ impl Hud {
         self.lane_vision_foreground && self.vision.feed(at_ns, source_app, glyphs)
     }
 
+    pub fn lane_vision_image(
+        &mut self,
+        at_ns: i64,
+        source_app: &str,
+        image: Option<&crate::vehicle::lane_vision::Gray>,
+    ) {
+        if self.lane_vision_foreground {
+            self.vision.feed_image(at_ns, source_app, image);
+        }
+    }
+
     pub fn lanes_with_vision(
         &mut self,
         now_ns: i64,
@@ -477,7 +488,10 @@ mod tests {
 
         assert!(!h.lane_vision_enabled());
         assert!(!h.lane_vision_frame(0, "高德地图", &bar));
-        assert_eq!(h.lanes_with_vision(0, false, None, None, None, Some(true)), LanePlan::Unchanged);
+        assert_eq!(
+            h.lanes_with_vision(0, false, None, None, None, Some(true)),
+            LanePlan::Unchanged
+        );
 
         h.set_lane_vision_enabled(true);
         assert!(!h.lane_vision_frame(5, "高德地图", &bar));
@@ -489,13 +503,25 @@ mod tests {
             LanePlan::Publish(_)
         ));
 
-        assert_eq!(h.lanes_with_vision(40, false, None, None, None, Some(false)), LanePlan::Unchanged);
-        assert_eq!(h.lanes_with_vision(50, false, None, Some(false), None, Some(true)), LanePlan::Unchanged);
+        assert_eq!(
+            h.lanes_with_vision(40, false, None, None, None, Some(false)),
+            LanePlan::Unchanged
+        );
+        assert_eq!(
+            h.lanes_with_vision(50, false, None, Some(false), None, Some(true)),
+            LanePlan::Unchanged
+        );
         h.scalar[ACTIVE] = 0;
-        assert_eq!(h.lanes_with_vision(60, false, None, None, None, Some(true)), LanePlan::Unchanged);
+        assert_eq!(
+            h.lanes_with_vision(60, false, None, None, None, Some(true)),
+            LanePlan::Unchanged
+        );
         h.scalar[ACTIVE] = 1;
 
-        let protocol = vec![Lane { number: 1, icon_id: 16 }];
+        let protocol = vec![Lane {
+            number: 1,
+            icon_id: 16,
+        }];
         h.cache(0, Some(protocol.clone()), 0, 0);
         assert_eq!(
             h.lanes_with_vision(70, false, Some(0), None, None, Some(true)),
@@ -504,7 +530,10 @@ mod tests {
 
         h.lane_vision_frame(71, "高德地图", &bar);
         h.lane_vision_frame(72, "高德地图", &bar);
-        h.applied_lanes = Some(vec![Lane { number: 1, icon_id: 16 }]);
+        h.applied_lanes = Some(vec![Lane {
+            number: 1,
+            icon_id: 16,
+        }]);
         assert_eq!(
             h.lanes_with_vision(73, false, Some(0), None, None, Some(true)),
             LanePlan::Unchanged

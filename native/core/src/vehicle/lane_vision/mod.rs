@@ -1,5 +1,7 @@
 pub mod glyph;
 
+pub use ::lane_vision::gray::Gray;
+
 use crate::vehicle::hud::Lane;
 use glyph::{Family, Slot};
 
@@ -24,7 +26,11 @@ pub struct LaneVisionConfig {
 
 impl Default for LaneVisionConfig {
     fn default() -> Self {
-        Self { enabled: false, confirm_frames: 2, fresh_ns: 1_000_000_000 }
+        Self {
+            enabled: false,
+            confirm_frames: 2,
+            fresh_ns: 1_000_000_000,
+        }
     }
 }
 
@@ -34,6 +40,7 @@ pub struct LaneVision {
     fresh_ns: i64,
     candidate: Vec<Lane>,
     hits: u8,
+    last_frame_ns: Option<i64>,
     accepted: Option<(Vec<Lane>, i64)>,
     frames: u64,
     published: u64,
@@ -47,6 +54,7 @@ impl LaneVision {
             fresh_ns: config.fresh_ns,
             candidate: Vec::new(),
             hits: 0,
+            last_frame_ns: None,
             accepted: None,
             frames: 0,
             published: 0,
@@ -65,16 +73,11 @@ impl LaneVision {
     }
 
     pub fn is_amap(source_app: &str) -> bool {
-        source_app.contains("高德")
+        source_app.contains("高德") || source_app.eq_ignore_ascii_case("amap")
     }
 
     pub fn feed(&mut self, at_ns: i64, source_app: &str, glyphs: &[(Family, &str)]) -> bool {
-        if !self.enabled {
-            return false;
-        }
-        self.frames = self.frames.wrapping_add(1);
-        if !Self::is_amap(source_app) || glyphs.is_empty() {
-            self.reset_candidate();
+        if !self.start_frame(source_app) {
             return false;
         }
         let mut lanes = Vec::with_capacity(glyphs.len());
@@ -87,15 +90,57 @@ impl LaneVision {
                 }
                 Some(Slot::Skip) => {}
                 Some(Slot::Degrade) | None => {
-                    self.reset_candidate();
+                    self.clear();
                     return false;
                 }
             }
         }
-        if lanes.is_empty() {
-            self.reset_candidate();
+        self.confirm(at_ns, lanes)
+    }
+
+    pub fn feed_image(&mut self, at_ns: i64, source_app: &str, image: Option<&Gray>) -> bool {
+        if !self.start_frame(source_app) {
             return false;
         }
+        let lanes = image
+            .and_then(::lane_vision::recognize)
+            .map(|bar| {
+                bar.lanes
+                    .into_iter()
+                    .map(|lane| Lane {
+                        number: lane.number,
+                        icon_id: lane.icon_id,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        self.confirm(at_ns, lanes)
+    }
+
+    fn start_frame(&mut self, source_app: &str) -> bool {
+        if !self.enabled {
+            return false;
+        }
+        self.frames = self.frames.wrapping_add(1);
+        if !Self::is_amap(source_app) {
+            self.clear();
+            return false;
+        }
+        true
+    }
+
+    fn confirm(&mut self, at_ns: i64, lanes: Vec<Lane>) -> bool {
+        if lanes.is_empty() {
+            self.clear();
+            return false;
+        }
+        if self
+            .last_frame_ns
+            .is_some_and(|last| at_ns.wrapping_sub(last) >= self.fresh_ns)
+        {
+            self.clear();
+        }
+        self.last_frame_ns = Some(at_ns);
         if lanes == self.candidate {
             self.hits = self.hits.saturating_add(1);
         } else {
@@ -117,12 +162,16 @@ impl LaneVision {
         if now_ns.wrapping_sub(*at_ns) >= self.fresh_ns {
             return None;
         }
-        Some(ResolvedLanes { source: LaneSource::Vision, lanes: lanes.clone() })
+        Some(ResolvedLanes {
+            source: LaneSource::Vision,
+            lanes: lanes.clone(),
+        })
     }
 
     pub fn clear(&mut self) {
         self.candidate.clear();
         self.hits = 0;
+        self.last_frame_ns = None;
         self.accepted = None;
     }
 
@@ -132,12 +181,6 @@ impl LaneVision {
 
     pub fn published(&self) -> u64 {
         self.published
-    }
-
-    fn reset_candidate(&mut self) {
-        self.candidate.clear();
-        self.hits = 0;
-        self.accepted = None;
     }
 }
 
@@ -149,11 +192,21 @@ mod tests {
     const FRESH: i64 = 1_000_000_000;
 
     fn bar() -> Vec<(Family, &'static str)> {
-        vec![(Back, "16"), (Front, "00"), (Front, "00"), (Front, "00"), (Back, "3")]
+        vec![
+            (Back, "16"),
+            (Front, "00"),
+            (Front, "00"),
+            (Front, "00"),
+            (Back, "3"),
+        ]
     }
 
     fn vision() -> LaneVision {
-        LaneVision::new(LaneVisionConfig { enabled: true, confirm_frames: 2, fresh_ns: FRESH })
+        LaneVision::new(LaneVisionConfig {
+            enabled: true,
+            confirm_frames: 2,
+            fresh_ns: FRESH,
+        })
     }
 
     #[test]
@@ -163,8 +216,20 @@ mod tests {
         assert!(v.feed(100, "高德地图", &bar()));
         let lanes = v.resolved(200).unwrap().lanes;
         assert_eq!(lanes.len(), 4);
-        assert_eq!(lanes[0], Lane { number: 1, icon_id: 15 });
-        assert_eq!(lanes[3], Lane { number: 4, icon_id: 3 });
+        assert_eq!(
+            lanes[0],
+            Lane {
+                number: 1,
+                icon_id: 15
+            }
+        );
+        assert_eq!(
+            lanes[3],
+            Lane {
+                number: 4,
+                icon_id: 3
+            }
+        );
     }
 
     #[test]
@@ -198,6 +263,16 @@ mod tests {
         }
         assert!(v.resolved(100).is_none());
         assert_eq!(v.published(), 0);
+    }
+
+    #[test]
+    fn a_gap_requires_two_fresh_frames_again() {
+        let mut v = vision();
+        assert!(!v.feed(0, "AMap", &bar()));
+        assert!(v.feed(1, "AMap", &bar()));
+        assert!(!v.feed(FRESH + 1, "AMap", &bar()));
+        assert!(v.resolved(FRESH + 1).is_none());
+        assert!(v.feed(FRESH + 2, "AMap", &bar()));
     }
 
     #[test]
@@ -237,7 +312,8 @@ mod tests {
         assert!(v.feed(100, "高德地图", &bar()));
         assert!(v.resolved(FRESH - 1).is_some());
         assert!(v.resolved(FRESH + 100).is_none());
-        assert!(v.feed(2 * FRESH, "高德地图", &bar()));
+        assert!(!v.feed(2 * FRESH, "高德地图", &bar()));
+        assert!(v.feed(2 * FRESH + 1, "高德地图", &bar()));
         assert!(v.feed(2 * FRESH + 10, "高德地图", &bar()));
         v.clear();
         assert!(v.resolved(2 * FRESH + 20).is_none());

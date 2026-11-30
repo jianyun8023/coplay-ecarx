@@ -76,6 +76,10 @@ internal class HudPublicationState : java.io.Closeable {
         StopPlan(it and 1L != 0L, it and 2L != 0L, it and 4L != 0L, it and 8L != 0L)
     }
     fun stopped() { step(15) }
+    fun setLaneVisionActive(active: Boolean) { step(16, bool(active)) }
+    fun laneImage(atNanos: Long, source: String, width: Int, height: Int, pixels: ByteArray?) = useOwner {
+        NativeHudPublication.laneImage(it, System.nanoTime() - atNanos, source, width, height, pixels)
+    }
     private fun laneValues(lanes: List<EcarxDimApi.Lane>?): IntArray? = lanes?.let { IntArray(it.size * 2) { index -> if (index % 2 == 0) it[index / 2].number else it[index / 2].iconId } }
     private fun lanes(values: IntArray, start: Int = 0): List<EcarxDimApi.Lane> = (start until values.size step 2).map { EcarxDimApi.Lane(values[it], values[it + 1]) }
     fun cacheLanes(index: Int, group: List<EcarxDimApi.Lane>?, turn: Int, cursor: Int?) = useOwner {
@@ -116,6 +120,7 @@ internal object NativeHudPublication {
     @JvmStatic external fun set(handle: Long, field: Int, value: Long)
     @JvmStatic external fun step(handle: Long, event: Int, a: Long, b: Long, c: Long): Long
     @JvmStatic external fun cache(handle: Long, index: Int, lanes: IntArray?, turn: Int, cursor: Int)
+    @JvmStatic external fun laneImage(handle: Long, frameAgeNanos: Long, source: String, width: Int, height: Int, pixels: ByteArray?)
     @JvmStatic external fun lanePlan(handle: Long, force: Boolean, cursor: Int, showing: Int, hasTurn: Boolean, turn: Int, enabled: Int): IntArray
     @JvmStatic external fun laneSnapshot(handle: Long, field: Int): IntArray?
     @JvmStatic external fun laneCommit(handle: Long, lanes: IntArray?)

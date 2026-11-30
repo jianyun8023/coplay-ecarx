@@ -17,6 +17,7 @@ crate-type = ["rlib"]
 default = []
 
 [dependencies]
+lane-vision = { path = "../lane-vision", default-features = false }
 libopus_sys = { version = "=0.3.3", features = ["bundled", "static"] }
 ring = "0.17"
 curve25519-dalek = { version = "=5.0.0", default-features = false }

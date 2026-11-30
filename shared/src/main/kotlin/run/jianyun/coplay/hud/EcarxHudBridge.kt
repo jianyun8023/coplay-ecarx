@@ -82,6 +82,11 @@ internal object EcarxHudBridge {
     private var displayWatchRegistered = false
 
     private val publication = HudPublicationState()
+    private var laneVisionHost: Any? = null
+    private var laneVisionEpoch = 0L
+    private var laneVisionProtocolSeen = false
+    private var laneVisionActive = false
+    private val expireLaneVision = Runnable { synchronized(lock) { pushLaneLocked(false) } }
     private var startupReleaseOrigin = "none"
 
     private var presentedPackage: String? = null
@@ -275,12 +280,16 @@ internal object EcarxHudBridge {
                 lastLaneInput = "invalid"
                 return@synchronized
             }
+            if (update.lanes.isNotEmpty()) {
+                laneVisionProtocolSeen = true
+                invalidateLaneVision()
+            }
             val shape = "index=${update.index} count=${update.lanes.size}"
             if (lastLaneInput != shape) NavigationOutputs.diagnostic("route=$routeNumber lane input $shape")
             lastLaneInput = shape
             val app = context
             if (update.lanes.isEmpty() || app == null) {
-                publication.clearCache(false)
+                if (laneVisionProtocolSeen || app == null) publication.clearCache(false)
             } else {
                 val mapped = update.lanes.map { lane ->
                     EcarxLaneIcon.forLane(lane)?.let { EcarxDimApi.Lane(lane.index + 1, it) }
@@ -296,8 +305,13 @@ internal object EcarxHudBridge {
         }
         val hadAnnouncement = route.announced
         val previousLaneIndex = route.laneGuidanceIndex
+        val previousTurn = route.activeIndex
+        val previousSource = route.sourceApp
         val change = route.accept(frame.messageId, frame.payload)
         val laneIndex = route.laneGuidanceIndex
+        if (laneIndex != previousLaneIndex || route.activeIndex != previousTurn || route.sourceApp != previousSource) {
+            invalidateLaneVision()
+        }
         if (frame.messageId == 0x5201 && laneIndex != null && laneIndex != previousLaneIndex) {
             publication.retireLanesBefore(laneIndex)
         }
@@ -360,6 +374,8 @@ internal object EcarxHudBridge {
     }
 
     fun clear() = synchronized(lock) {
+        invalidateLaneVision()
+        laneVisionProtocolSeen = false
         currentSession = null
         route.clear()
         if (publication.guidanceActive || publication.hudActive) endLocked("reason=clear-or-session-stop") else {
@@ -373,10 +389,70 @@ internal object EcarxHudBridge {
     fun isActive(): Boolean = synchronized(lock) { publication.guidanceActive }
 
     fun settingsChanged() = synchronized(lock) {
+        if (!canUseLaneVision()) invalidateLaneVision()
         pushLocked(force = true)
         pushLaneLocked(force = true)
     }
 
+
+    private fun canUseLaneVision(): Boolean {
+        val app = context ?: return false
+        if (!ecarxDetected || laneVisionProtocolSeen || currentSession?.invoke() != true ||
+            !publication.guidanceActive || !publication.hudActive || !EcarxOutputSettings.enabled(app) ||
+            !EcarxOutputSettings.laneVisionFallbackEnabled(app) || route.expired ||
+            route.laneGuidanceShowing == false || route.currentForDim() == null) return false
+        val source = route.sourceApp
+        return source.contains("高德") || source.equals("AMap", ignoreCase = true)
+    }
+
+    fun laneVisionTicket(host: Any): Long? = synchronized(lock) {
+        if (!canUseLaneVision()) {
+            if (laneVisionActive) {
+                invalidateLaneVision()
+                dimHandler.post { synchronized(lock) { pushLaneLocked(false) } }
+            }
+            return@synchronized null
+        }
+        if (host !== laneVisionHost) invalidateLaneVision()
+        laneVisionHost = host
+        laneVisionEpoch
+    }
+
+    fun detachLaneVision(host: Any) = synchronized(lock) {
+        if (host === laneVisionHost) {
+            invalidateLaneVision()
+            laneVisionHost = null
+            dimHandler.post { synchronized(lock) { pushLaneLocked(false) } }
+        }
+    }
+
+    fun laneVisionFrame(ticket: Long, atNanos: Long, width: Int, height: Int, pixels: ByteArray?) = synchronized(lock) {
+        if (ticket != laneVisionEpoch) return@synchronized
+        if (laneVisionHost == null || !canUseLaneVision()) {
+            invalidateLaneVision()
+            pushLaneLocked(false)
+            return@synchronized
+        }
+        if (!laneVisionActive) {
+            laneVisionActive = true
+            publication.setLaneVisionActive(true)
+        }
+        val frameAge = System.nanoTime() - atNanos
+        publication.laneImage(atNanos, route.sourceApp, width, height, pixels.takeIf { frameAge < 1_000_000_000L })
+        pushLaneLocked(false)
+        dimHandler.removeCallbacks(expireLaneVision)
+        val remaining = (1_000_000_000L - (System.nanoTime() - atNanos)).coerceAtLeast(0)
+        dimHandler.postDelayed(expireLaneVision, remaining / 1_000_000 + 1)
+    }
+
+    private fun invalidateLaneVision() {
+        laneVisionEpoch++
+        if (laneVisionActive) {
+            laneVisionActive = false
+            publication.setLaneVisionActive(false)
+            dimHandler.removeCallbacks(expireLaneVision)
+        }
+    }
 
     private fun setVisibilityIntent(show: Boolean, origin: String) = synchronized(lock) {
         visibilityCount++
@@ -736,6 +812,8 @@ internal object EcarxHudBridge {
     private fun endLocked(reason: String) {
         try {
             lastGuidanceEnd = "$reason elapsedMs=${SystemClock.elapsedRealtime()}"
+            invalidateLaneVision()
+            laneVisionProtocolSeen = false
             publication.clearCache(true)
             stopGuidanceOutputLocked()
             val app = context

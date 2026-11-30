@@ -1,0 +1,4 @@
+<resources>
+    <string name="settings_lane_vision_fallback">高德車道輔助辨識</string>
+    <string name="settings_lane_vision_fallback_description">高德導航進行中，儀表缺少車道資料時，從 CarPlay 畫面辨識並補充車道提示。</string>
+</resources>

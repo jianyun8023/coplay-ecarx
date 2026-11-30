@@ -12,7 +12,7 @@ object EcarxOutputSettings {
     private const val KEY_MIRROR_MAIN = "dim_mirror_main_screen"
     private const val KEY_MEDIA = "dim_media_enabled"
     private const val KEY_ARRIVAL_STRIP = "cluster_arrival_strip"
-    private const val KEY_LANE_VISION_FALLBACK = "lane_vision_fallback_enabled"
+    const val KEY_LANE_VISION_FALLBACK = "lane_vision_fallback_enabled"
 
     const val PRESENTATION_PACKAGE = ""
 

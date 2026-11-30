@@ -29,6 +29,11 @@ class ShadowNativeHudPublication {
             HostNative.call("hud.NativeHudPublication", "cache", handle, index, lanes, turn, cursor)
         }
 
+        @JvmStatic @Implementation
+        fun laneImage(handle: Long, frameAgeNanos: Long, source: String, width: Int, height: Int, pixels: ByteArray?) {
+            HostNative.call("hud.NativeHudPublication", "laneImage", handle, frameAgeNanos, source, width, height, pixels)
+        }
+
         @JvmStatic @Implementation fun lanePlan(handle: Long, force: Boolean, cursor: Int, showing: Int, hasTurn: Boolean, turn: Int, enabled: Int): IntArray =
             HostNative.call("hud.NativeHudPublication", "lanePlan", handle, force, cursor, showing, hasTurn, turn, enabled) as IntArray
 

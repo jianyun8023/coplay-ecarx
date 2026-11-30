@@ -24,6 +24,7 @@ import run.jianyun.coplay.hud.EcarxCapabilities
 import run.jianyun.coplay.hud.EcarxOutputSettings
 import run.jianyun.coplay.hud.EcarxTwilightSensor
 import run.jianyun.coplay.hud.EcarxVehicleSignalProbe
+import run.jianyun.coplay.hud.NavigationOutputs
 import run.jianyun.coplay.media.NavigationAudioGain
 import run.jianyun.coplay.orchestration.MfiTarget
 import run.jianyun.coplay.telecom.PhoneAudioRoute
@@ -248,6 +249,11 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
             markReconnectNeeded()
         }
         val ecarx = prefs.isEcarxHeadUnit(this)
+        if (ecarx) card.switch(StringId.settings_lane_vision_fallback, StringId.settings_lane_vision_fallback_description,
+            EcarxOutputSettings.laneVisionFallbackEnabled(this)) {
+            EcarxOutputSettings.setLaneVisionFallbackEnabled(this, it)
+            NavigationOutputs.ecarxChanged()
+        }
         if (ecarx) card.switch(StringId.settings_ecarx_cluster_mirror_main, StringId.settings_ecarx_cluster_mirror_main_description,
             EcarxOutputSettings.mirrorMainScreen(this)) {
             EcarxOutputSettings.setMirrorMainScreen(this, it)

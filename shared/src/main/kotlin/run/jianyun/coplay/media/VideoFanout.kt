@@ -6,6 +6,7 @@ import android.opengl.EGLConfig
 import android.opengl.EGLContext
 import android.opengl.EGLDisplay
 import android.opengl.EGLSurface
+import android.opengl.EGLExt
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.os.Handler
@@ -17,6 +18,8 @@ import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+
+internal const val LANE_VISION_MIRROR = "lane-vision"
 
 internal interface VideoFanout {
     val input: Surface
@@ -70,7 +73,10 @@ internal class FanoutStats(private val intervalNanos: Long = 5 * 60 * 1_000_000_
 }
 
 internal class GlVideoFanout(width: Int, height: Int, private val report: (String) -> Unit = {}) : VideoFanout {
-    private class Target(val surface: Surface, val egl: EGLSurface)
+    private class Target(val surface: Surface, val egl: EGLSurface) {
+        var sampledAt = 0L
+        var sampledTimestamp = 0L
+    }
 
     private val thread = HandlerThread("carplay-video-fanout").apply { start() }
     private val handler = Handler(thread.looper)
@@ -120,7 +126,10 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
     override fun setMirror(key: String, surface: Surface?) = runOnGl {
         if (mirrors[key]?.surface === surface) return@runOnGl
         mirrors.remove(key)?.let(::destroy)
-        surface?.let(::target)?.let { mirrors[key] = it }
+        surface?.let(::target)?.let {
+            if (key == LANE_VISION_MIRROR && hasPicture) it.sampledTimestamp = surfaceTexture.timestamp
+            mirrors[key] = it
+        }
         drawCurrent()
     }
 
@@ -252,11 +261,23 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
     private fun drawCurrent() {
         if (closed || !hasPicture) return
         primary?.let { if (!draw(it)) { destroy(it); primary = null; stats.onTargetDropped() } }
-        val gone = mirrors.filterValues { !draw(it) }.keys
+        val gone = mirrors.filter { (key, target) ->
+            if (key != LANE_VISION_MIRROR) !draw(target)
+            else {
+                val now = System.nanoTime()
+                val timestamp = surfaceTexture.timestamp
+                if (timestamp <= 0 || timestamp == target.sampledTimestamp || now - target.sampledAt < 200_000_000L) false
+                else {
+                    target.sampledAt = now
+                    target.sampledTimestamp = timestamp
+                    !draw(target, timestamp)
+                }
+            }
+        }.keys
         gone.forEach { key -> mirrors.remove(key)?.let(::destroy); stats.onTargetDropped() }
     }
 
-    private fun draw(target: Target): Boolean {
+    private fun draw(target: Target, timestamp: Long = 0): Boolean {
         if (!EGL14.eglMakeCurrent(display, target.egl, target.egl, context)) return false
         EGL14.eglSwapInterval(display, 0)
         val size = IntArray(2)
@@ -276,6 +297,7 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
         GLES20.glVertexAttribPointer(coordinate, 2, GLES20.GL_FLOAT, false, 16, quad)
         GLES20.glEnableVertexAttribArray(coordinate)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+        if (timestamp != 0L && !EGLExt.eglPresentationTimeANDROID(display, target.egl, timestamp)) return false
         return EGL14.eglSwapBuffers(display, target.egl)
     }
 

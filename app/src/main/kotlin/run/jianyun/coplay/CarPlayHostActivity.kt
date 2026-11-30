@@ -79,8 +79,38 @@ open class CarPlayHostActivity : ComponentActivity() {
             recentNight = { AirPlayPersistence.loadRecentNight(this, it, System.currentTimeMillis()) },
             rememberNight = { mode, value -> AirPlayPersistence.saveRecentNight(this, mode, value, System.currentTimeMillis()) })
     }
+    private val laneVisionCapture = LaneVisionCapture()
+
+    private fun updateLaneVisionCapture() {
+        val display = sessionDisplay
+        laneVisionCapture.update(
+            sink.takeIf {
+                appearanceResumed && activeAirPlaySession != null && 110 in activeScreenStreamTypes && output.current?.isValid == true &&
+                    EcarxOutputSettings.laneVisionFallbackEnabled(this)
+            },
+            display?.width ?: 0, display?.height ?: 0,
+        )
+    }
+
+    private val laneVisionPoll = object : Runnable {
+        override fun run() {
+            updateLaneVisionCapture()
+            mainHandler.postDelayed(this, 250)
+        }
+    }
+
+    private fun configureLaneVisionPolling() {
+        mainHandler.removeCallbacks(laneVisionPoll)
+        if (appearanceResumed && EcarxOutputSettings.laneVisionFallbackEnabled(this)) {
+            mainHandler.post(laneVisionPoll)
+        } else {
+            laneVisionCapture.stop()
+        }
+    }
+
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when {
+            key == EcarxOutputSettings.KEY_LANE_VISION_FALLBACK -> configureLaneVisionPolling()
             key == AirPlayPersistence.KEY_BLACK_CORNER_RADIUS -> reloadBlackCornerSettings()
             AirPlayPersistence.isCarPlayNightSettingKey(key) -> reloadNightSettings()
         }
@@ -264,6 +294,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         super.onResume()
         WheelKeyService.restoreIfNeeded(this)
         appearanceResumed = true
+        configureLaneVisionPolling()
         reloadNightSettings()
         nightModeController.resume(nightModeOrNull(resources.configuration.uiMode) ?: darkMode)
         AppAppearanceRuntime.publishHost(this, darkMode)
@@ -326,6 +357,8 @@ open class CarPlayHostActivity : ComponentActivity() {
     override fun onPause() {
         cancelTemporaryBars()
         appearanceResumed = false
+        mainHandler.removeCallbacks(laneVisionPoll)
+        laneVisionCapture.stop()
         AppAppearanceRuntime.clearHost(this)
         nightModeController.pause()
         super.onPause()
@@ -366,6 +399,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         discardTouch()
         clearLastPicture()
         clearMask()
+        laneVisionCapture.close()
         copyThread?.quitSafely()
         videoSurfaceProbe?.let { probe -> videoView?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnPreDrawListener(probe) }
         fallbackVideoView?.holder?.removeCallback(fallbackSurfaceCallback)
@@ -1316,7 +1350,10 @@ open class CarPlayHostActivity : ComponentActivity() {
                 AsyncDiagnosticLog.append(target, "Session active generation=" + generation + " duplicate=" + (session === activeAirPlaySession))
                 if (generation != restartGeneration) return@runOnUiThread
                 val replacement = activeAirPlaySession !== session
-                if (replacement) diagnosticLimiter.newSession()?.let(::appendLog)
+                if (replacement) {
+                    laneVisionCapture.stop()
+                    diagnosticLimiter.newSession()?.let(::appendLog)
+                }
                 activeAirPlaySession = session
                 backgroundAttempt.foreground()
                 val mask = pendingMask
@@ -1365,6 +1402,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                     !CarPlayBackgroundSession.isOwner(this@CarPlayHostActivity, expected)) return@runOnUiThread
                 if (activeAirPlaySession != null && activeAirPlaySession !== session) return@runOnUiThread
                 if (session === activeAirPlaySession) MediaPowerDiagnostics.note("Session ended " + controller?.nowPlayingSnapshot())
+                laneVisionCapture.stop()
                 CarPlayMediaSession.onSessionEnded(session)
                 endSessionPlayback()
                 if (failureState.stopped) return@runOnUiThread
@@ -1472,6 +1510,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
             if (texture === wrappedTexture) {
+                laneVisionCapture.stop()
                 wrappedTexture = null
                 output.clear()
             }
@@ -1511,6 +1550,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             if (holder === fallbackVideoView?.holder) videoView?.let { layoutVideo(it.width, it.height) }
         }
         override fun surfaceDestroyed(holder: SurfaceHolder) {
+            if (fallbackVideoView?.holder === holder) laneVisionCapture.stop()
             val surface = holder.surface
             val view = fallbackVideoView
             if (view?.holder === holder && surface.isValid && view.width > 0 && view.height > 0) {
@@ -1620,7 +1660,10 @@ open class CarPlayHostActivity : ComponentActivity() {
             110 -> {
                 mainHandler.removeCallbacks(noPictureCheck)
                 noPicture = false
-                if (active) mainHandler.postDelayed(noPictureCheck, 10_000) else clearMask()
+                if (active) mainHandler.postDelayed(noPictureCheck, 10_000) else {
+                    laneVisionCapture.stop()
+                    clearMask()
+                }
             }
             111 -> centerMap.onStreamChanged(active)
         }

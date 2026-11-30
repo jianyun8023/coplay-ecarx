@@ -150,6 +150,7 @@ class AndroidMediaSink(
     private val videoEventHandlers = ConcurrentHashMap<Int, (VideoStreamEvent) -> Unit>()
     private val recoveryPending = ConcurrentHashMap.newKeySet<Int>()
     private val mirrorLock = Any()
+    private var laneVisionSurface: Surface? = null
     private val mirrorSurfaces = HashMap<Pair<Int, String>, Surface>()
     private val mirrorDecoders = HashMap<Pair<Int, String>, VideoDecoder>()
     private val lastVideoConfig = ConcurrentHashMap<Int, Pair<VideoCodec, ByteArray>>()
@@ -290,6 +291,12 @@ class AndroidMediaSink(
 
     fun refreshPicture(type: Int) {
         videoDecoders[type]?.refreshPicture()
+    }
+
+    fun setLaneVisionSurface(surface: Surface?) = synchronized(videoOwnershipLock) {
+        if (videoClosed || laneVisionSurface === surface) return@synchronized
+        laneVisionSurface = surface
+        videoDecoders[MAIN_SCREEN_TYPE]?.setMirror(LANE_VISION_MIRROR, surface)
     }
 
     fun setMirrorSurface(type: Int, key: String, surface: Surface?) {
@@ -675,6 +682,7 @@ class AndroidMediaSink(
         synchronized(audioModeLock) { microphoneClosed = true }
         synchronized(videoOwnershipLock) {
             videoClosed = true
+            laneVisionSurface = null
             nativeVideoRoutes.values.forEach { it.disconnect() }
             nativeVideoRoutes.clear()
             videoDecoders.entries.toList().forEach { (type, decoder) -> retire(type, decoder) }
@@ -727,6 +735,7 @@ class AndroidMediaSink(
         videoDecoders[type] ?: run {
             val decoder = newVideoDecoder(type, surfaces[type] ?: defaultSurface, startImmediately = false)
             videoDecoders[type] = decoder
+            if (type == MAIN_SCREEN_TYPE) laneVisionSurface?.let { decoder.setMirror(LANE_VISION_MIRROR, it) }
             if (mirrorsShareDecoder(type)) synchronized(mirrorLock) {
                 mirrorSurfaces.filterKeys { it.first == type }.forEach { (id, surface) -> decoder.setMirror(id.second, surface) }
             }

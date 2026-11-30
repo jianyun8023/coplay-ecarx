@@ -16,6 +16,8 @@ Vehicle owners live in `native/core/src/vehicle/` (`carplay-core`); JNI adapters
 
 - Rust `vehicle::route_guidance` owns navigation TLV parsing, maneuver cache, expiry, clearing and ETA state behind `RouteGuidanceState`. Its Glance and ECARX output owners are process singletons; temporary owners close their handles, serialized with queries. Kotlin supplies clocks and live-session state, and retains SDK providers, subscriptions, frame wrapping and platform outputs. Keep the maneuver DTO R8 constructor rules; The navigation facade requires native; the independent Kotlin algorithm is test-only.
 
+- The default-off **AMap lane assistance** switch is in the ECARX settings under **Engineering lab → Display (experimental)**. A foreground CarPlay host with an active AMap route and no native lane event for that route can sample stream 110 up to five times per second. The decoder's texture timestamp identifies the sampled buffer for both primary surface types. Rust [lane-vision](../../native/lane-vision/README.md) recognizes lanes, and HUD requires two distinct matching samples before publication. Route, host and surface changes invalidate pending samples. A missing result clears visual lanes, and native 0x5204 output takes priority.
+
 ## Vehicle conversion and reporting
 
 - `EcarxVehicleSignalProbe` decodes VHAL door bytes and publishes the door position and nullable

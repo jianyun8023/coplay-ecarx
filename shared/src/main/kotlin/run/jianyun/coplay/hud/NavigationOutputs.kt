@@ -105,6 +105,17 @@ object NavigationOutputs {
 
     fun diagnosticReport(context: Context): String = EcarxHudBridge.diagnostics(context) + "\n" + mqtt.diagnosticReport()
 
+    fun laneVisionTicket(host: Any): Long? = if (useEcarx) EcarxHudBridge.laneVisionTicket(host) else null
+
+    fun detachLaneVision(host: Any) {
+        if (useEcarx) EcarxHudBridge.detachLaneVision(host)
+    }
+
+    fun submitLaneVisionFrame(ticket: Long, width: Int, height: Int, pixels: ByteArray?) {
+        val capturedAt = System.nanoTime()
+        if (useEcarx) ecarx.submit { EcarxHudBridge.laneVisionFrame(ticket, capturedAt, width, height, pixels) }
+    }
+
     fun ecarxChanged() {
         if (useEcarx) ecarx.submit { EcarxHudBridge.settingsChanged() }
     }

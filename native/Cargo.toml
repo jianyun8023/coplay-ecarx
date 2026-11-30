@@ -1,5 +1,5 @@
 [workspace]
-members = ["core", "android"]
+members = ["core", "android", "lane-vision"]
 default-members = ["core"]
 exclude = ["platform-smoke"]
 resolver = "2"

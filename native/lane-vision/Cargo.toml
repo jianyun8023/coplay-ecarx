@@ -1,0 +1,22 @@
+[package]
+name = "lane-vision"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "从 CarPlay 截图识别高德车道条：定位条带、按周期网格切槽、逐槽匹配 81 个字形、输出车道图标号"
+
+[lints]
+workspace = true
+
+[features]
+default = ["image-io"]
+image-io = ["dep:png", "dep:zune-jpeg"]
+
+[dependencies]
+png = { version = "0.18", optional = true }
+zune-jpeg = { version = "0.4", optional = true }
+
+[[bin]]
+name = "lane-vision"
+path = "src/main.rs"
+required-features = ["image-io"]
