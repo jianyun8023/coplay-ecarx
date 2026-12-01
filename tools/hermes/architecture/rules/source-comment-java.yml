@@ -1,0 +1,10 @@
+id: dp-source-comment-java
+language: Java
+severity: error
+files: [app/src/**/*.java, shared/src/**/*.java]
+ignores: [shared/src/testCore/java/org/concentus/**]
+rule:
+  all:
+    - any: [{ kind: line_comment }, { kind: block_comment }]
+    - not: { regex: 'SPDX-License-Identifier|Copyright|Source:|License:' }
+message: 自有 Java 源码（含测试替身）不保留解释性注释（docs/DECISIONS.zh-CN.md#注释策略）。删除注释；替身复刻的厂商行为写入 docs/ECARX_SDK_CONTEXT.zh-CN.md 等平台文档。vendored 的 Concentus 不在此列。

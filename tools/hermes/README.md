@@ -4,7 +4,7 @@
 
 | 目录 | 职责 | 入口 |
 | --- | --- | --- |
-| [architecture](architecture/) | Rust/Kotlin 职责与 JNI 规则、生产分层、Gradle 依赖图与运行时 NOTICE | `mise run architecture`、`mise run check:android-deps` |
+| [architecture](architecture/) | Rust/Kotlin 职责与 JNI 规则、源码注释策略、生产分层、Gradle 依赖图与运行时 NOTICE | `mise run architecture`、`mise run check:android-deps` |
 | [portability](portability/) | Rust core 的 AST、Cargo 依赖闭包、Android JNI 导出基线 | `mise run portability`、`mise run native` |
 | [quality](quality/) | Detekt 与 Android Lint 变体比较。Rustfmt 和 Clippy 覆盖主 workspace、platform-smoke 和 Hermes | `mise run detekt`、`mise run lint:rust`、`mise run quality:lint-report` |
 | [source](source/) | Git 跟踪文件中的凭据和制品，以及商业范围清单与 SPDX 标记的一致性 | `mise run check:public`、`mise run check:licenses` |

@@ -1,0 +1,10 @@
+id: dp-source-comment-kotlin
+valid:
+  - "// SPDX-License-Identifier: GPL-3.0-only\nfun read() = 1"
+  - "fun url() = \"https://example.com/a // b\""
+  - "@file:Suppress(\"unused\")\nfun read() = 1"
+invalid:
+  - "// explain\nfun read() = 1"
+  - "fun read() = 1 // tail"
+  - "/** KDoc */\nfun read() = 1"
+  - "/* block */\nfun read() = 1"

@@ -1,0 +1,16 @@
+id: dp-source-comment-rust
+valid:
+  - "// SPDX-License-Identifier: GPL-3.0-only\nfn read() {}"
+  - "/* Copyright 2026 Example */\nfn read() {}"
+  - "/// # Safety\n///\n/// `p` must be valid.\npub unsafe fn read(p: *const u8) -> u8 { *p }"
+  - "/// # Safety\n/// `p` must be valid.\n#[inline]\n#[no_mangle]\npub unsafe extern \"system\" fn read(p: *const u8) -> u8 { *p }"
+  - "fn read() -> &'static str { \"// not a comment\" }"
+invalid:
+  - "// explain\nfn read() {}"
+  - "fn read() {} // tail"
+  - "/* block */\nfn read() {}"
+  - "//! module docs\nfn read() {}"
+  - "/// summary\nfn read() {}"
+  - "/// # Safety\n/// `p` must be valid.\nfn read(p: *const u8) {}"
+  - "/// summary first\n/// # Safety\npub unsafe fn read(p: *const u8) -> u8 { *p }"
+  - "/// # Safety\npub unsafe fn read(p: *const u8) -> u8 { *p }\n/// # Safety\nfn other() {}"

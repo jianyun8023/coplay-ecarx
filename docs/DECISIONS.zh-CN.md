@@ -10,6 +10,8 @@
 2. 第三方归属声明（33 个 drawable 的 `Source:` / `Copyright` / `License` 注释）。`docs/THIRD_PARTY_NOTICES.md` 按行引用这些声明。
 3. 配置文件中的说明（`.github/workflows`、`config/**`、`mise.toml`、`.editorconfig`、ProGuard `*.keep` / `*.pro`）。这些是构建与闸门合同，不属于产品源码。
 
+工具指令按工具要求保留：脚本的 shebang、`# shellcheck` 指令，以及 Rust `unsafe fn` 上 `clippy::missing_safety_doc` 要求的、以 `/// # Safety` 开头的安全约定。2026-12-01 起由 `mise run architecture` 的 `dp-source-comment-*` 规则强制执行，覆盖 Rust、Kotlin（含 Gradle Kotlin 脚本）、自有 Java 与 C、Python 和 shell，vendored 的 SpeexDSP 与 Concentus 除外；XML、Groovy Gradle 与 AIDL 仍需人工核对。规则说明见[可执行的架构规则](architecture/rules.md)。
+
 被移除注释里的决策依据按领域记录：
 
 | 领域 | 文档 | 条目 |

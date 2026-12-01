@@ -1,0 +1,9 @@
+id: dp-source-comment-kotlin
+language: Kotlin
+severity: error
+files: [app/src/**/*.kt, shared/src/**/*.kt, '*.gradle.kts', app/*.gradle.kts, shared/*.gradle.kts]
+rule:
+  all:
+    - any: [{ kind: line_comment }, { kind: multiline_comment }]
+    - not: { regex: 'SPDX-License-Identifier|Copyright|Source:|License:' }
+message: 源码不保留解释性注释，KDoc 也不例外（docs/DECISIONS.zh-CN.md#注释策略）。删除注释；行为依据写入 docs/decisions/ 对应领域文档，测试替身的厂商行为写入对应平台文档。只允许 SPDX 许可证头和第三方署名。

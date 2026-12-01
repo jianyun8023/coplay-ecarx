@@ -1,0 +1,8 @@
+id: dp-source-comment-java
+valid:
+  - "// SPDX-License-Identifier: GPL-3.0-only\nclass A {}"
+  - "class A { String s = \"// text\"; }"
+invalid:
+  - "/** Javadoc */\nclass A {}"
+  - "class A { // tail\n}"
+  - "class A { /* block */ void f() {} }"

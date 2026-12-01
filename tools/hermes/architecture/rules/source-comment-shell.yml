@@ -1,0 +1,9 @@
+id: dp-source-comment-shell
+language: Bash
+severity: error
+files: [native/**/*.sh, tools/**/*.sh, scripts/**/*.sh]
+rule:
+  all:
+    - kind: comment
+    - not: { regex: '^#!|^# shellcheck |SPDX-License-Identifier|Copyright|Source:|License:' }
+message: 脚本不保留解释性注释（docs/DECISIONS.zh-CN.md#注释策略）。删除注释；依据写入 docs/decisions/native-build.zh-CN.md。只允许 shebang、shellcheck 指令、SPDX 许可证头和第三方署名。

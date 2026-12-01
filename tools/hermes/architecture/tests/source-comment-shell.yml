@@ -1,0 +1,9 @@
+id: dp-source-comment-shell
+valid:
+  - "#!/usr/bin/env bash\nset -eu"
+  - "# shellcheck disable=SC2086\necho $A"
+  - "echo '# not a comment'"
+  - "echo \"a#b\""
+invalid:
+  - "# explain\nset -eu"
+  - "build() { # args\n  :\n}"
