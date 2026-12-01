@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""对照父工作区基准集（run-02 合成集 + capture-20261129 真帧集 + r3 + seeds，或自定义 manifest.jsonl）评测 lane-vision。
-
-用法:
-  mise exec -- cargo build --locked --release --manifest-path native/Cargo.toml -p lane-vision --features image-io --bin lane-vision
-  uv run native/lane-vision/tools/eval_benchmark.py --analysis-dir <analysis-dir>
-"""
 import argparse
 import json
 import os
@@ -25,9 +19,6 @@ STATE_DEFAULT_RECTS = {
     "E": [149, 493, 484, 71],
 }
 
-# capture-20261129/index.json 中已人工核实的 3 处旧采集器标签勘误（不改只读原文件，仅在评测侧修正真值）：
-# 1. f_20261129-210555.png：REPORT.md §4 #5 明确记录画面实为 4 条白直行（旧采集器左边界裁掉第 1 条记成 3）
-# 2. f_20261129-210928.png / 210958.png：画面左上实有清晰 5 车道 [灰直×3, 白直, 直+右推荐直]，旧采集器漏定位误归入 no-strip
 REAL_INDEX_OVERRIDES = {
     "f_20261129-210555.png": (True, [(["straight"], True)] * 4),
     "f_20261129-210928.png": (

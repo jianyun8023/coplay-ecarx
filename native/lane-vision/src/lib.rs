@@ -138,7 +138,6 @@ enum RoiMatch {
     Degraded,
 }
 
-// 相邻槽位的墨迹量相对同排车道中位墨迹量的下限，以及墨迹需覆盖的车道行高比例。
 const NEIGHBOR_INK_RATIO: f32 = 0.25;
 const NEIGHBOR_WEAK_RATIO: f32 = 0.4;
 const NEIGHBOR_MIN_VISIBLE: f32 = 0.1;
@@ -150,8 +149,6 @@ fn inside_mask(r: Rect, x: usize, y: usize) -> bool {
     x >= r.x + pad_x && x + pad_x < r.x + r.w && y >= r.y + pad_y && y + pad_y < r.y + r.h
 }
 
-/// 按条带内掩码或候选卡片内部像素取 `[xa, xb) × [y0, y1)` 的软占用与软高亮；
-/// 卡片外的地图像素记为 0。
 fn neighbor_crop(
     g: &Gray,
     rect: Rect,
@@ -182,9 +179,6 @@ fn neighbor_crop(
     (occ, rec, known)
 }
 
-/// 车道块左右紧邻的槽位仍有字形墨迹时，说明条带框或网格切分截断了车道条。
-/// 紧邻槽位若是可跳过字形（未划线、摩托），继续向外检查下一槽。
-/// 框外像素只在其他候选卡片内部取值，卡片外的地图不参与判断。
 #[allow(clippy::too_many_arguments)]
 fn lane_block_continues(
     g: &Gray,
@@ -222,7 +216,6 @@ fn lane_block_continues(
         (xb > xa).then_some((xa, xb))
     };
 
-    // 窗口以网格槽中心为准，避开首末字形自身的边缘与压缩光晕。
     let first = cand.c0;
     let last = cand.c0 + (cand.slots as f32 - 1.0) * cand.cell;
     for (edge, step) in [(first, -cand.cell), (last, cand.cell)] {
@@ -234,7 +227,6 @@ fn lane_block_continues(
             };
             let (occ, _, known) = neighbor_crop(g, rect, m, context, window, (y0, y1));
             let w = window.1 - window.0;
-            // 槽位被框边或卡片外区域遮住一部分时，按可见比例折算墨迹下限。
             let visible = known as f32 / occ.len().max(1) as f32;
             if visible < NEIGHBOR_MIN_VISIBLE {
                 if std::env::var_os("LANE_VISION_DEBUG").is_some() {
@@ -253,7 +245,6 @@ fn lane_block_continues(
                     "    neighbor x={window:?} ink={ink} min={min_ink:.0} rows={rows}/{band_h} visible={visible:.2}"
                 );
             }
-            // 未划线字形中间留空、墨迹偏少，弱墨迹槽位只用来确认是否可跳过。
             if (ink as f32) < min_ink * NEIGHBOR_WEAK_RATIO
                 || (rows as f32) < band_h as f32 * NEIGHBOR_ROW_RATIO
             {
@@ -367,7 +358,6 @@ fn evaluate_roi_scored(
                 break;
             };
 
-            // 若单槽上下粘连外部噪点（b.h 明显高于同排中位高），对齐同排 median_y0 重试
             if b.h > median_h + 5 {
                 let ry = median_y0.max(b.y).min((b.y + b.h).saturating_sub(median_h));
                 if let Some(rdesc) = crop_slot(ry, median_h) {
@@ -422,14 +412,12 @@ fn evaluate_roi_scored(
                     });
                 }
                 Some(Slot::Skip) => {
-                    // 模糊类型道和可跳过的占位字形相近，省略前需要更强证据。
                     if softened && dist > SOFT_SKIP_LIMIT {
                         rejected = true;
                         break;
                     }
                 }
                 Some(Slot::Degrade) | None => {
-                    // 命中专用道 1818 等显式降级字形时，直接整条降级返回 None，不换其它错误相位硬凑
                     if dist < 260.0 {
                         return RoiMatch::Degraded;
                     }
@@ -465,7 +453,6 @@ fn evaluate_roi_scored(
             }
             continue;
         }
-        // 字形块在卡片内越居中越可信，惩罚偏心杂斑
         let bx_lo = cand.boxes.first().map(|b| b.x).unwrap_or(0) as f32;
         let bx_hi = cand.boxes.last().map(|b| b.x + b.w).unwrap_or(rect.w) as f32;
         let center_off =
@@ -530,7 +517,6 @@ pub fn recognize(g: &Gray) -> Option<Bar> {
     let debug = std::env::var_os("LANE_VISION_DEBUG").is_some();
     let all = strip::find_strips(g);
     let mut candidates = all.clone();
-    // 全帧先走原有排名。任一候选明确降级时整帧不出结果，否则有结果即结束，余下候选才进行二次匹配。
     for softened in [false, true] {
         let mut winner: Option<(Bar, f32)> = None;
         let mut retry = Vec::new();
@@ -541,7 +527,6 @@ pub fn recognize(g: &Gray) -> Option<Bar> {
             }
             match evaluate_roi_scored(g, rect, refs, softened, &all) {
                 RoiMatch::Recognized(bar, cost) => {
-                    // 多槽位轻微加分，防止单槽误匹配压过真实多车道卡
                     let rank_cost = cost - (bar.lanes.len().min(6) as f32) * 8.0;
                     if winner
                         .as_ref()
@@ -555,7 +540,6 @@ pub fn recognize(g: &Gray) -> Option<Bar> {
                 RoiMatch::Degraded => degraded = true,
             }
         }
-        // 降级优先：同排窄框没切到专用道字形时，也不能把其余车道当成整条发布。
         if degraded {
             return None;
         }
@@ -565,12 +549,10 @@ pub fn recognize(g: &Gray) -> Option<Bar> {
         if softened {
             return None;
         }
-        // 宽框覆盖同排时，小框容易只返回局部车道。
         candidates = retry
             .iter()
             .copied()
             .filter(|r| {
-                // 水平边缘检测会让同排候选的左右端点有几像素偏差。
                 let edge_slack = r.h / 8;
                 !retry.iter().any(|wider| {
                     wider.w >= r.w + r.h / 2
@@ -805,7 +787,6 @@ mod tests {
         let codes: Vec<_> = full.lanes.iter().map(|lane| lane.code).collect();
         assert_eq!(codes, ["0", "00", "00", "3"]);
 
-        // 框右缘落在第 4 条车道中间，不能只报前 3 条。
         for width in [222, 226, 230] {
             let cut = recognize_roi(
                 &frame,
@@ -826,14 +807,13 @@ mod tests {
 
     #[test]
     fn full_frame_auto_detects_bottom_dock_and_dashboard_and_rejects_blank() {
-        // 1) 1920x968 SurfaceView 画布 + 底部 Dock（卡片左移到 x=32）
         let mut frame = Gray {
             width: 1920,
             height: 968,
             data: vec![38u8; 1920 * 968],
         };
         for i in 0..16000 {
-            frame.data[i] = 250; // 模拟顶栏/地图亮元素提供全局白参考
+            frame.data[i] = 250;
         }
         for y in 180..250 {
             for x in 32..512 {
@@ -872,7 +852,6 @@ mod tests {
         assert_eq!(bar.lanes[2].code, "33");
         assert_eq!(bar.lanes[2].dirs, vec!["right"]);
 
-        // 2) 空卡片负样本必须返回 None
         let mut empty_card = Gray {
             width: 1920,
             height: 968,

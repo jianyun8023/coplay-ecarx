@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""从高德 IPA 字形资源生成 Rust 量化特征表（日/夜各 81 项，纯数值常量，不含任何图片）。"""
 import glob
 import os
 from pathlib import Path
@@ -12,7 +11,7 @@ OUT = Path(os.environ.get("LANE_VISION_TABLE_OUT", str(CRATE_DIR / "src/table.rs
 
 GRID = 10
 NORM_H = 44
-RENDER_CELL = 44  # 对应 108px 原始单元在 1920x1080 下的 ~43.25px 渲染尺度
+RENDER_CELL = 44
 
 
 def soft_channels(path: str, is_day: bool):
@@ -21,10 +20,8 @@ def soft_channels(path: str, is_day: bool):
     alpha = a[:, :, 3] / 255.0
     luma = a[:, :, :3].max(axis=2)
     if is_day:
-        # 日间 `_black` 字形合成在 ~245 浅底上的相对暗度对比度
         contrast = alpha * np.clip((245.0 - luma) / 245.0, 0.0, 1.0)
     else:
-        # 夜间白字形合成在暗底上的相对亮度对比度
         contrast = alpha * (luma / 255.0)
     occ = np.clip((contrast - 0.11) / 0.14, 0.0, 1.0)
     rec = np.clip((contrast - 0.38) / 0.34, 0.0, 1.0)

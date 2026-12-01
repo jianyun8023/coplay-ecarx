@@ -27,4 +27,6 @@ LANE_VISION_ANALYSIS_DIR="<analysis-dir>" mise exec -- cargo test --locked --man
 uv run native/lane-vision/tools/eval_benchmark.py --analysis-dir "<analysis-dir>"
 ```
 
+评测脚本在 `REAL_INDEX_OVERRIDES` 中修正 `capture-20261129/index.json` 的 3 处已人工核实的旧采集器标签，原始标注文件保持不变。`f_20261129-210555.png` 实为 4 条白色直行，旧采集器左边界裁掉了第 1 条；`f_20261129-210928.png` 与 `f_20261129-210958.png` 实有 5 条车道，旧采集器未定位到车道条。ROI 模式兼容旧标注框，`210555` 的旧框截断第 1 条车道，识别器按截断规则拒识，计为 1 次 miss。
+
 生成字形表需要已有的日夜字形素材。提供素材目录后运行 `LANE_VISION_ASSETS="<glyph-dir>" uv run --with numpy --with pillow native/lane-vision/tools/gen_table.py`，然后用 `mise exec -- cargo fmt --manifest-path native/Cargo.toml -p lane-vision` 格式化。

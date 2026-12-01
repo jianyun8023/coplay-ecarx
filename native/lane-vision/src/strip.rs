@@ -19,7 +19,6 @@ pub struct Masks {
 }
 
 impl Masks {
-    /// 按本条带的底色与对比度量纲计算任意像素的软占用，用于检查条带外侧的相邻槽位。
     pub fn occ_of(&self, v: u8) -> u8 {
         (((self.contrast_of(v) - 0.10) / 0.14).clamp(0.0, 1.0) * 255.0).round() as u8
     }
@@ -36,7 +35,6 @@ impl Masks {
     }
 }
 
-/// 掩码对条带四周的内缩量 `(pad_x, pad_y)`，避开卡片圆角与边框。
 pub fn mask_pad(w: usize, h: usize) -> (usize, usize) {
     let pad_y = if h >= 58 {
         (h / 13).clamp(4, 6)
@@ -140,7 +138,6 @@ pub fn masks_with_refs(g: &Gray, r: Rect, global_lo: u8, global_hi: u8) -> Masks
         let fg = global_lo.min(local_lo) as f32;
         bg as f32 - fg
     };
-    // 一整排非推荐箭头也可能是画面里最亮或最暗的元素，不能用它们校准推荐色。
     let denom = observed_contrast.max(100.0).max(headroom * 0.88);
 
     let mut ink = vec![false; total];
@@ -170,7 +167,6 @@ pub fn masks_with_refs(g: &Gray, r: Rect, global_lo: u8, global_hi: u8) -> Masks
                 row_ink += 1;
             }
         }
-        // 抑制意外落入框内的整行水平分割线（离散竖直箭头单行覆盖率远低于 58%）
         if w >= 160 && row_ink * 100 >= w * 58 {
             for x in pad_x..w.saturating_sub(pad_x) {
                 let idx = y * w + x;
@@ -254,7 +250,6 @@ fn runs_of_edge_row(
     let mut gap = 0usize;
     for dx in 0..cw {
         let x = cx0 + dx;
-        // 仅在阶跃峰值行附近触发，避免 y0/y1 外扩 2~3px 把外部图像或分割线包进来
         let cur = (g.at(x, y) as i32 - g.at(x, y - 1) as i32)
             .abs()
             .max((g.at(x, y + 1) as i32 - g.at(x, y - 1) as i32).abs());
@@ -379,7 +374,6 @@ fn strips_in_corridor(g: &Gray, corridor: Rect, scale: f32, out: &mut Vec<Rect>)
             .map(|dy| runs_of_edge_row(g, corridor.x, corridor.w, corridor.y + dy, thr, min_w))
             .collect();
 
-        // 1) 上下双水平阶跃边配对
         for y0 in 0..corridor.h.saturating_sub(min_h) {
             if rows[y0].is_empty() {
                 continue;
@@ -400,7 +394,6 @@ fn strips_in_corridor(g: &Gray, corridor: Rect, scale: f32, out: &mut Vec<Rect>)
                         if !(min_w..=max_w).contains(&ow) {
                             continue;
                         }
-                        // 排除内部含整条分割线的双层大卡
                         let has_mid_divider = ((y0 + 10)..y1.saturating_sub(9)).any(|ym| {
                             rows[ym].iter().any(|&(sm, em)| {
                                 let mlo = sm.max(lo);
@@ -427,7 +420,6 @@ fn strips_in_corridor(g: &Gray, corridor: Rect, scale: f32, out: &mut Vec<Rect>)
             }
         }
 
-        // 2) 单边锚定兜底（例如黑底卡片融入纯黑夜色地图，仅顶部分割线或仅底边显著）
         for (dy, row) in rows.iter().enumerate() {
             for &(s0, e0) in row {
                 let ow = e0 - s0 + 1;
@@ -469,8 +461,6 @@ pub fn find_strips(g: &Gray) -> Vec<Rect> {
         return Vec::new();
     }
     let scale = (g.width as f32 / 1920.0).clamp(0.45, 2.5);
-    // 左走廊：覆盖左 Dock / 底 Dock 下的 A, B, E, E-Fork
-    // 右走廊：覆盖 CarPlay Dashboard 分栏下的 C（排除右下音乐卡与到达条）
     let corridors = [
         Rect {
             x: g.width / 100,
@@ -503,8 +493,6 @@ pub fn find_strips(g: &Gray) -> Vec<Rect> {
             );
         }
     }
-    // 同一条带内的局部边缘有时只框住部分车道。保留小幅不同的紧框，
-    // 只有宽框在一侧多覆盖约两个槽宽时，才淘汰内含的窄框。
     out.iter()
         .copied()
         .filter(|r| {
@@ -622,7 +610,6 @@ fn slice_for_phase(
     }
 
     let first_slot = first_slot?;
-    // 投影偶尔会多估一个边缘槽，连续字形可按实际槽数匹配。
     if n - boxes.len() > 1 {
         return None;
     }
@@ -728,7 +715,6 @@ pub fn grid_candidates(occ_u8: &[u8], w: usize, h: usize) -> Vec<GridCandidate> 
         let c_geo_init = (xl as f32 + xr as f32) * 0.5 - (base_n as f32 - 1.0) * cell * 0.5;
         let c_snap_init = best_internal_phase(&prof, c_geo_init, base_n, cell);
 
-        // 检查两侧是否有暗色/低对比度槽需要外扩
         let mut n = base_n;
         let mut c_base = c_snap_init;
         let mut masses: Vec<f64> = (0..n)

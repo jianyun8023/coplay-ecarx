@@ -1,7 +1,6 @@
 use crate::table::{Glyph, DESC_LEN, GLYPHS_DAY, GLYPHS_NIGHT, GRID};
 
 pub const NORM_H: usize = 44;
-// 等效 128 维 0..255 量纲的单槽与整条均值拒识门限
 pub const MAX_SLOT_DIST: f32 = 430.0;
 pub const MAX_MEAN_DIST: f32 = 350.0;
 const OCC_BOX_MIN: u8 = 38;
@@ -130,7 +129,6 @@ pub fn distance(a: &[u8; DESC_LEN], b: &[u8; DESC_LEN]) -> f32 {
         let d = a[i] as f32 - b[i] as f32;
         acc += d * d;
     }
-    // 缩放到旧 128 维等价量纲，便于保持 0..450 门限直观性
     (acc * (128.0 / DESC_LEN as f32)).sqrt()
 }
 
@@ -157,7 +155,6 @@ pub fn distance_with_aspect(desc: &Descriptor, glyph: &Glyph) -> f32 {
     shape_distance(distance, desc.aspect_q7, glyph)
 }
 
-// 两个通道各自保留；用整数存储 5 点低通结果的 8 倍，避免量化两次。
 const fn soften(cells: &[u8; DESC_LEN]) -> [u16; DESC_LEN] {
     let mut filtered = [0; DESC_LEN];
     let mut i = 0;
