@@ -5,7 +5,6 @@ import com.ecarx.sdk.openapi.ECarXApiClient;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/** Test implementation of the recovered GKUI contract, disabled for unrelated tests. */
 public final class PolicyAPI {
     private static final PolicyAPI INSTANCE = new PolicyAPI();
     public static final AudioPolicy audio = new AudioPolicy();
@@ -51,7 +50,6 @@ public final class PolicyAPI {
             events.add("requestMic");
             requests++;
             requestType = type;
-            // The real wrapper exists before readiness but has no remote service and declines.
             if (!initialized || reject || unsupported) return false;
             held = callback;
             if (abort) callback.onAbort(type); else if (!deferGrant) callback.onResume();

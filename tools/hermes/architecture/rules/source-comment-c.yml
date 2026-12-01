@@ -1,0 +1,10 @@
+id: dp-source-comment-c
+language: C
+severity: error
+files: [shared/src/**/*.c, shared/src/**/*.h, app/src/**/*.c, app/src/**/*.h]
+ignores: [shared/src/main/jni/speexdsp/**]
+rule:
+  all:
+    - kind: comment
+    - not: { regex: 'SPDX-License-Identifier|Copyright|Source:|License:' }
+message: 自有 C 源码不保留解释性注释（docs/DECISIONS.zh-CN.md#注释策略）。删除注释；依据写入 docs/decisions/native-build.zh-CN.md。vendored 的 SpeexDSP 不在此列。

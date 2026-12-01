@@ -13,7 +13,6 @@ internal object NativeAirPlayProtocol {
     @JvmStatic external fun probeRetry(token: LongArray, event: Int, closed: Boolean): Long
     @JvmStatic external fun probeFeed(handle: Long, byte: Int): List<ByteArray?>?
     @JvmStatic external fun probeDestroy(handle: Long)
-    // Retired parked-video JNI entry points kept for binary compatibility.
     @JvmStatic external fun video(operation: Int, arguments: List<Any?>): Any?
     @JvmStatic external fun availabilityCreate(): LongArray
     @JvmStatic external fun availability(token: LongArray, event: Int, value: Boolean): Int

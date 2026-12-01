@@ -71,7 +71,7 @@ jobs:
           -u ANDROID_NDK_HOME -u ANDROID_NDK -u NDK_HOME -u NDK_ROOT
           -u CMAKE_TOOLCHAIN_FILE -u CARGO_BUILD_TARGET -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS
           -u OPUS_ANDROID_ABI -u OPUS_ANDROID_PLATFORM
-          cargo test --locked --manifest-path native/Cargo.toml --workspace
+          cargo test --locked --manifest-path native/Cargo.toml --workspace --features lane-vision/image-io
       - name: Rust formatting and Clippy warnings
         run: mise run lint:rust
       - name: Independent non-Android platform adapter tests

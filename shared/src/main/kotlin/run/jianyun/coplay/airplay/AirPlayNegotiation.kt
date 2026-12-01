@@ -107,7 +107,6 @@ internal object NativeAirPlayNegotiation {
     @JvmStatic external fun finishTeardown(state: LongArray, all: Boolean): Boolean
     @JvmStatic external fun nightResponse(state: LongArray, sequence: Int): Int
     @JvmStatic external fun navigation(state: LongArray, event: Int, value: Long, present: Boolean): Int
-    // Retired parked-video JNI entry points kept for binary compatibility.
     @JvmStatic external fun remoteControlStream(state: LongArray): Long
     @JvmStatic external fun features(capabilities: Int, proposed: Array<String>): Array<String>
     @JvmStatic external fun teardownTypes(types: IntArray, ids: LongArray, present: BooleanArray): IntArray?

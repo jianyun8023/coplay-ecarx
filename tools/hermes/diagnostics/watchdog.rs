@@ -287,7 +287,6 @@ fn run_gradle(
         .arg(init)
         .stdin(Stdio::null())
         .stdout(Stdio::piped());
-    // The launcher gets a private session before the executable is invoked.
     unsafe {
         command.pre_exec(|| {
             if libc::setsid() == -1 {

@@ -1,0 +1,12 @@
+id: dp-source-comment-python
+valid:
+  - "#!/usr/bin/env python3\nimport os"
+  - "# SPDX-License-Identifier: GPL-3.0-only\nimport os"
+  - "x = \"\"\"text\"\"\""
+  - "print(\"# not a comment\")"
+  - "def f():\n    return \"\"\"text\"\"\""
+invalid:
+  - "# explain\nimport os"
+  - "x = 1  # tail"
+  - "\"\"\"Module docstring.\"\"\"\nimport os"
+  - "def f():\n    \"\"\"Docstring.\"\"\"\n    return 1"

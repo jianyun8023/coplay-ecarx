@@ -1,0 +1,7 @@
+id: dp-source-comment-c
+valid:
+  - "/* SPDX-License-Identifier: GPL-3.0-only */\nint f(void) { return 0; }"
+  - "const char *s = \"/* text */\";"
+invalid:
+  - "/* explain */\nint f(void) { return 0; }"
+  - "int f(void) { return 0; } // tail"

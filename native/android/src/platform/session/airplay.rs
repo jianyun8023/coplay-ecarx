@@ -568,7 +568,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayNegot
         .unwrap_or(null_mut())
 }
 
-// Keep the existing JNI exports after retiring parked video.
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeAirPlayNegotiation_remoteControlStream(
     _env: *mut JNIEnv,

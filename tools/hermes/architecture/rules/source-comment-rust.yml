@@ -1,0 +1,19 @@
+id: dp-source-comment-rust
+language: Rust
+severity: error
+files: [native/**/*.rs, tools/hermes/**/*.rs]
+rule:
+  all:
+    - any: [{ kind: line_comment }, { kind: block_comment }]
+    - not: { regex: 'SPDX-License-Identifier|Copyright|Source:|License:' }
+    - not:
+        all:
+          - regex: '^///'
+          - any:
+              - regex: '^/// # Safety'
+              - follows: { regex: '^/// # Safety', stopBy: { not: { kind: line_comment } } }
+          - precedes:
+              stopBy: { not: { any: [{ kind: line_comment }, { kind: attribute_item }] } }
+              kind: function_item
+              has: { kind: function_modifiers, regex: '\bunsafe\b' }
+message: 源码不保留解释性注释（docs/DECISIONS.zh-CN.md#注释策略）。删除注释；行为依据写入 docs/decisions/ 对应领域文档。只允许 SPDX 许可证头、第三方署名，以及 unsafe fn 上 clippy::missing_safety_doc 要求的 `/// # Safety` 段。

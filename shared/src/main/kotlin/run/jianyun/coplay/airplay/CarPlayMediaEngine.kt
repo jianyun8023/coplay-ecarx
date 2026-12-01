@@ -61,11 +61,6 @@ interface MediaSink {
     fun onAudioDuck(ducked: Boolean) {}
 }
 
-/**
- * Concrete [AirPlayMediaHandler] that binds the screen, audio and iAP2 DataStream ports,
- * decrypts their payloads, and hands decoded media to a [MediaSink]. Telephony and speech
- * streams can additionally return a PCM microphone uplink through the sink.
- */
 internal fun currentScreenListener(type: Int, sink: MediaSink, isCurrent: () -> Boolean) = object : ScreenStream.Listener {
     override fun onNativeVideoRoute(route: NativeVideoRoute) {
         if (isCurrent()) sink.onNativeVideoRoute(type, route) else route.disconnect()

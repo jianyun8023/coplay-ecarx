@@ -974,7 +974,6 @@ class AirPlaySession(
     }
 }
 
-/** Selects enabled SETUP features from this receiver and the iPhone offer. */
 internal const val MAIN_BUFFERED_FEATURE = "mainBuffered"
 
 internal object IPhoneCornerMaskWireLimit {

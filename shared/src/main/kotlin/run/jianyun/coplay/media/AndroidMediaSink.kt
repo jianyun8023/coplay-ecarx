@@ -286,7 +286,6 @@ class AndroidMediaSink(
     @Volatile var mainVideoReceived = false
         private set
 
-    /** Requests a keyframe for stream [type], e.g. after its surface came back. */
     fun liveVideoCounters(): LiveVideoCounters? = videoDecoders[MAIN_SCREEN_TYPE]?.liveCounters()
 
     fun refreshPicture(type: Int) {

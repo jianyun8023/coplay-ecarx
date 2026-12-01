@@ -20,7 +20,6 @@ public class NaviFixture implements INaviInteraction {
     public final List<Boolean> ongoingTransitions = new ArrayList<>();
     public final List<String> navigationEvents = new ArrayList<>();
 
-    // Mirrors NavigationHandler: firstFrameReady preserves active but replaces the cached event.
     public void sendNavigationEvent(String event) {
         navigationEvents.add(event);
         FixtureLog.record("navigation:" + event);
@@ -39,7 +38,6 @@ public class NaviFixture implements INaviInteraction {
             "getNavigationTurnSVG", i.getNavigationTurnSVG(),
             "getHighwayExitInfo", i.getHighwayExitInfo(),
             "getRoadCameraInfo", i.getRoadCameraInfo(), "getServiceAreaInfo", i.getServiceAreaInfo());
-        // Match the recovered SDK's deduplication and one-shot resend, independently of DIM state.
         boolean active = i.getNavigationStatus() == 1;
         if (!active) {
             cachedArrowId = -1;
@@ -74,7 +72,6 @@ public class NaviFixture implements INaviInteraction {
         try {
             DimSupportManager.getNavigationManager().updateTurnByTurnIcon(type, value);
         } catch (RemoteException ignored) {
-            // Match the shipped SDK: the cache is not rolled back and the caller sees no error.
         }
     }
     public void updateTurnByTurnArrow(Bitmap bitmap) { FixtureLog.capture("updateTurnByTurnArrow(Bitmap)", "bitmap", bitmap); }
@@ -83,7 +80,6 @@ public class NaviFixture implements INaviInteraction {
     public void updateETA(int remainingSeconds) { FixtureLog.capture("updateETA", "remainingSeconds", remainingSeconds); }
     public void updateNextGuidancePointName(String name) { FixtureLog.capture("updateNextGuidancePointName", "name", name); }
     public void updateAddresses(int type, List<IAddress> addresses) {
-        // Type 3 deliberately never reads coordinates or caches selectable addresses on 753.
         String name = addresses.isEmpty() ? "" : addresses.get(0).getAddressName();
         FixtureLog.capture("updateAddresses", "type", type, "count", addresses.size(), "name", name);
         if (type == TYPE_DESTINATION && !destinationName.equals(name)) {

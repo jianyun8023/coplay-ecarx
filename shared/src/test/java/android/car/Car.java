@@ -6,11 +6,9 @@ import android.content.Context;
 import android.content.ServiceConnection;
 import android.os.Handler;
 
-/** Independent test contract for the vehicle property path; no platform implementation. */
 public final class Car {
     public static boolean available;
     public static Car last;
-    /** Property values the next car's manager starts with. */
     public static final java.util.Map<Integer, Object> seeded = new java.util.HashMap<>();
     public CarPropertyManager properties = new CarPropertyManager();
     public boolean connected;
@@ -39,7 +37,6 @@ public final class Car {
 
     public void disconnect() { connected = false; disconnected = true; }
 
-    /** A service loss invalidates the old manager; connect() delivers the recovery callback. */
     public void disconnectService() {
         connected = false;
         properties = new CarPropertyManager();

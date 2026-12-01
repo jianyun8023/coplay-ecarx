@@ -39,7 +39,7 @@
 - 关联：`docs/WIRELESS_DIAGNOSTICS.md`
 
 ### USB CarPlay 配置按 descriptor 识别，CarPlay mode 请求优先
-- 决策：不看 configuration id，按"USBMUX + NCM/Ethernet"这组接口识别 CarPlay 配置；缺 Apple Ethernet 的配置只在 CarPlay mode 请求被拒后才使用。
+- 决策：不看 configuration id，按"USBMUX + NCM/Ethernet"这组接口识别 CarPlay 配置；缺 Apple Ethernet 的配置只在 CarPlay mode 请求被拒后才使用。请求被拒时诊断日志记录 usbmuxd 读回的当前 mode 字节：初始模式为 `3:3:3:0`，设置过模式后为 `5:3:3:0`，读不全时标出实际长度。
 - 原因：configuration id 因 iPhone 机型而异。iOS 17+ 在非 CarPlay 模式下也给 USBMUX 与 NCM，但没有 Apple Ethernet（#634）：用这种配置时 iAP2 与 StartSession 都会成功，iPhone 却永远不打开 AirPlay；同一台 iPhone 走一次 CarPlay mode 请求、重新枚举为配置 6 后就正常。而 iOS 12/15 以及锁屏 iPhone 会拒绝该请求（#509、#455、#100），这些情况下仍按它已提供的配置继续连接。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/transport/IphoneCarPlayConfiguration.kt`、`shared/src/main/kotlin/run/jianyun/coplay/transport/NcmFunctionDiscovery.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/WiredConfigurationAction.kt`
 - 关联：`docs/COMPATIBILITY.md`

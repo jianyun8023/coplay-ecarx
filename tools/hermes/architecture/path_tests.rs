@@ -20,8 +20,8 @@ fn scan(cases: &[(&str, &str, Option<&str>)]) {
         let rule = rule.unwrap();
         fs::copy(rule.path(), root.join(rules).join(rule.file_name())).unwrap();
     }
-    for directory in ["native", "shared", "app", "samples"] {
-        fs::create_dir(root.join(directory)).unwrap();
+    for directory in ["native", "shared", "app", "samples", "tools", "scripts"] {
+        fs::create_dir_all(root.join(directory)).unwrap();
     }
     let mut expected = Vec::new();
     for (file, source, rule) in cases {
@@ -41,6 +41,8 @@ fn scan(cases: &[(&str, &str, Option<&str>)]) {
             "shared",
             "app",
             "samples",
+            "tools",
+            "scripts",
         ])
         .current_dir(root)
         .output()
@@ -111,10 +113,72 @@ fn architecture_rules_apply_at_their_production_source_paths() {
 }
 
 #[test]
+fn comment_policy_applies_to_owned_sources_and_skips_vendored_code() {
+    scan(&[
+        (
+            "native/core/src/media/mod.rs",
+            "// explain\nfn read() {}",
+            Some("dp-source-comment-rust"),
+        ),
+        (
+            "native/lane-vision/src/lib.rs",
+            "fn read() {} // tail",
+            Some("dp-source-comment-rust"),
+        ),
+        (
+            "tools/hermes/main.rs",
+            "// explain\nfn main() {}",
+            Some("dp-source-comment-rust"),
+        ),
+        (
+            "app/src/main/kotlin/Host.kt",
+            "/** KDoc */\nfun read() = 1",
+            Some("dp-source-comment-kotlin"),
+        ),
+        (
+            "shared/src/test/kotlin/HostTest.kt",
+            "// explain\nfun read() = 1",
+            Some("dp-source-comment-kotlin"),
+        ),
+        (
+            "shared/src/test/java/com/example/Fake.java",
+            "/** Javadoc */\nclass Fake {}",
+            Some("dp-source-comment-java"),
+        ),
+        (
+            "shared/src/testCore/java/org/concentus/Inlines.java",
+            "/** Upstream */\nclass Inlines {}",
+            None,
+        ),
+        (
+            "shared/src/main/jni/bridge.c",
+            "/* explain */\nint f(void) { return 0; }",
+            Some("dp-source-comment-c"),
+        ),
+        (
+            "shared/src/main/jni/speexdsp/mdf.c",
+            "/* Upstream */\nint f(void) { return 0; }",
+            None,
+        ),
+        (
+            "native/lane-vision/tools/eval.py",
+            "\"\"\"Docstring.\"\"\"\nimport os",
+            Some("dp-source-comment-python"),
+        ),
+        (
+            "scripts/check.sh",
+            "#!/usr/bin/env bash\n# explain\nset -eu",
+            Some("dp-source-comment-shell"),
+        ),
+        ("scripts/ok.sh", "#!/usr/bin/env bash\nset -eu", None),
+    ]);
+}
+
+#[test]
 fn crate_roots_allow_their_own_namespace_declarations() {
     scan(&[
-        ("native/core/src/lib.rs", "//! Core\n#![allow(dead_code)]\npub mod media; pub mod protocols; pub mod session; pub mod transport; pub mod vehicle;", None),
-        ("native/android/src/lib.rs", "//! Android\n#![allow(dead_code)]\n/* adapters */\n#[allow(unused)]\npub mod platform;", None),
+        ("native/core/src/lib.rs", "// SPDX-License-Identifier: GPL-3.0-only\n#![allow(dead_code)]\npub mod media; pub mod protocols; pub mod session; pub mod transport; pub mod vehicle;", None),
+        ("native/android/src/lib.rs", "// SPDX-License-Identifier: GPL-3.0-only\n#![allow(dead_code)]\n/* Copyright 2026 Example */\n#[allow(unused)]\npub mod platform;", None),
     ]);
 }
 
