@@ -20,6 +20,7 @@ pub unsafe extern "system" fn JNI_OnLoad(
 pub(crate) enum MethodLookup<'a> {
     ClearException(&'a str, &'a str),
     PreserveException(&'a CStr, &'a CStr),
+    Static(&'a CStr, &'a CStr),
 }
 
 impl<'a> From<(&'a str, &'a str)> for MethodLookup<'a> {
@@ -88,6 +89,14 @@ impl Env {
                 id
             }
             MethodLookup::PreserveException(name, signature) => lookup(name, signature),
+            MethodLookup::Static(name, signature) => unsafe {
+                (self.f().GetStaticMethodID.unwrap())(
+                    self.0,
+                    class,
+                    name.as_ptr(),
+                    signature.as_ptr(),
+                )
+            },
         }
     }
 

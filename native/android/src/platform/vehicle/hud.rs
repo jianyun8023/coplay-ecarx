@@ -1,4 +1,5 @@
 use super::lane_frame;
+use crate::platform::jvm::{Env, MethodLookup};
 use carplay_core::vehicle::hud::{Guidance, Hud, Lane, LanePlan, MapIntent, Refresh};
 use carplay_core::vehicle::lane_vision::Gray;
 use jni_sys::{
@@ -84,29 +85,48 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_c
     class: jclass,
 ) -> jlong {
     let f = &**env;
-    for (name, signature, function) in [
+    for ((name, signature), function) in [
         (
-            c"laneImage",
-            c"(JJLjava/lang/String;II[B)V",
+            jni_member!(
+                static_method,
+                "run/jianyun/coplay/hud/NativeHudPublication",
+                c"laneImage",
+                c"(JJLjava/lang/String;II[B)V"
+            ),
             lane_image as *mut std::ffi::c_void,
         ),
         (
-            c"captureLaneFrame",
-            c"(Ljava/nio/ByteBuffer;III)J",
+            jni_member!(
+                static_method,
+                "run/jianyun/coplay/hud/NativeHudPublication",
+                c"captureLaneFrame",
+                c"(Ljava/nio/ByteBuffer;III)J"
+            ),
             capture_lane_frame as *mut std::ffi::c_void,
         ),
         (
-            c"recognizeLaneFrame",
-            c"(JJLjava/lang/String;J)V",
+            jni_member!(
+                static_method,
+                "run/jianyun/coplay/hud/NativeHudPublication",
+                c"recognizeLaneFrame",
+                c"(JJLjava/lang/String;J)V"
+            ),
             recognize_lane_frame as *mut std::ffi::c_void,
         ),
         (
-            c"releaseLaneFrame",
-            c"(J)V",
+            jni_member!(
+                static_method,
+                "run/jianyun/coplay/hud/NativeHudPublication",
+                c"releaseLaneFrame",
+                c"(J)V"
+            ),
             release_lane_frame as *mut std::ffi::c_void,
         ),
     ] {
-        if (f.GetStaticMethodID.unwrap())(env, class, name.as_ptr(), signature.as_ptr()).is_null() {
+        if Env(env)
+            .method(class, MethodLookup::Static(name, signature))
+            .is_null()
+        {
             (f.ExceptionClear.unwrap())(env);
             continue;
         }
