@@ -15,6 +15,38 @@ pub struct Masks {
     pub rec_u8: Vec<u8>,
     pub dark: bool,
     pub bg: u8,
+    pub denom: f32,
+}
+
+impl Masks {
+    /// 按本条带的底色与对比度量纲计算任意像素的软占用，用于检查条带外侧的相邻槽位。
+    pub fn occ_of(&self, v: u8) -> u8 {
+        (((self.contrast_of(v) - 0.10) / 0.14).clamp(0.0, 1.0) * 255.0).round() as u8
+    }
+
+    pub fn rec_of(&self, v: u8) -> u8 {
+        (((self.contrast_of(v) - 0.38) / 0.34).clamp(0.0, 1.0) * 255.0).round() as u8
+    }
+
+    fn contrast_of(&self, v: u8) -> f32 {
+        let v = f32::from(v);
+        let bg = f32::from(self.bg);
+        let diff = if self.dark { v - bg } else { bg - v };
+        (diff / self.denom).clamp(0.0, 1.0)
+    }
+}
+
+/// 掩码对条带四周的内缩量 `(pad_x, pad_y)`，避开卡片圆角与边框。
+pub fn mask_pad(w: usize, h: usize) -> (usize, usize) {
+    let pad_y = if h >= 58 {
+        (h / 13).clamp(4, 6)
+    } else if h >= 44 {
+        2
+    } else {
+        0
+    };
+    let pad_x = if w >= 100 { (w / 90).clamp(3, 6) } else { 0 };
+    (pad_x, pad_y)
 }
 
 #[derive(Clone, Debug)]
@@ -28,7 +60,7 @@ pub struct GridCandidate {
 
 const CELL_PER_STRIP_H: f32 = 43.25 / 69.0;
 const PAD_PER_CELL: f32 = 8.5 / 43.25;
-const MAX_LANES: usize = 8;
+pub const MAX_LANES: usize = 8;
 const GRID_RESID_MAX: f32 = 0.45;
 
 pub fn frame_refs(g: &Gray) -> (u8, u8) {
@@ -72,17 +104,11 @@ pub fn masks_with_refs(g: &Gray, r: Rect, global_lo: u8, global_hi: u8) -> Masks
             rec_u8: Vec::new(),
             dark: true,
             bg: 0,
+            denom: 1.0,
         };
     }
 
-    let pad_y = if h >= 58 {
-        (h / 13).clamp(4, 6)
-    } else if h >= 44 {
-        2
-    } else {
-        0
-    };
-    let pad_x = if w >= 100 { (w / 90).clamp(3, 6) } else { 0 };
+    let (pad_x, pad_y) = mask_pad(w, h);
 
     let mut hist = [0usize; 256];
     let mut inner_total = 0usize;
@@ -163,6 +189,7 @@ pub fn masks_with_refs(g: &Gray, r: Rect, global_lo: u8, global_hi: u8) -> Masks
         rec_u8,
         dark,
         bg,
+        denom,
     }
 }
 

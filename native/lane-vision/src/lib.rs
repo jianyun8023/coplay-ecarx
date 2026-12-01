@@ -130,13 +130,166 @@ pub fn dirs_of(code: &str) -> Vec<&'static str> {
     decode_semantics(Family::Front, code).0
 }
 
+type GlyphMatcher = fn(&matcher::Descriptor, bool) -> Option<(&'static table::Glyph, f32, f32)>;
+
 enum RoiMatch {
     Recognized(Bar, f32),
     Rejected,
     Degraded,
 }
 
-fn evaluate_roi_scored(g: &Gray, rect: Rect, refs: (u8, u8), softened: bool) -> RoiMatch {
+// 相邻槽位的墨迹量相对同排车道中位墨迹量的下限，以及墨迹需覆盖的车道行高比例。
+const NEIGHBOR_INK_RATIO: f32 = 0.25;
+const NEIGHBOR_WEAK_RATIO: f32 = 0.4;
+const NEIGHBOR_MIN_VISIBLE: f32 = 0.1;
+const NEIGHBOR_ROW_RATIO: f32 = 0.45;
+const NEIGHBOR_HALF_WIDTH: f32 = 0.35;
+
+fn inside_mask(r: Rect, x: usize, y: usize) -> bool {
+    let (pad_x, pad_y) = strip::mask_pad(r.w, r.h);
+    x >= r.x + pad_x && x + pad_x < r.x + r.w && y >= r.y + pad_y && y + pad_y < r.y + r.h
+}
+
+/// 按条带内掩码或候选卡片内部像素取 `[xa, xb) × [y0, y1)` 的软占用与软高亮；
+/// 卡片外的地图像素记为 0。
+fn neighbor_crop(
+    g: &Gray,
+    rect: Rect,
+    m: &strip::Masks,
+    context: &[Rect],
+    (xa, xb): (usize, usize),
+    (y0, y1): (usize, usize),
+) -> (Vec<u8>, Vec<u8>, usize) {
+    let w = xb - xa;
+    let mut known = 0usize;
+    let mut occ = vec![0u8; w * (y1 - y0)];
+    let mut rec = vec![0u8; w * (y1 - y0)];
+    for y in y0..y1 {
+        for x in xa..xb {
+            let i = (y - y0) * w + (x - xa);
+            if inside_mask(rect, x, y) {
+                let j = (y - rect.y) * rect.w + (x - rect.x);
+                occ[i] = m.occ_u8[j];
+                rec[i] = m.rec_u8[j];
+                known += 1;
+            } else if context.iter().any(|&r| inside_mask(r, x, y)) {
+                occ[i] = m.occ_of(g.at(x, y));
+                rec[i] = m.rec_of(g.at(x, y));
+                known += 1;
+            }
+        }
+    }
+    (occ, rec, known)
+}
+
+/// 车道块左右紧邻的槽位仍有字形墨迹时，说明条带框或网格切分截断了车道条。
+/// 紧邻槽位若是可跳过字形（未划线、摩托），继续向外检查下一槽。
+/// 框外像素只在其他候选卡片内部取值，卡片外的地图不参与判断。
+#[allow(clippy::too_many_arguments)]
+fn lane_block_continues(
+    g: &Gray,
+    rect: Rect,
+    m: &strip::Masks,
+    cand: &strip::GridCandidate,
+    band: (usize, usize),
+    context: &[Rect],
+    best_match: GlyphMatcher,
+    slot_limit: f32,
+) -> bool {
+    let mut lane_ink: Vec<usize> = cand
+        .boxes
+        .iter()
+        .map(|b| {
+            (b.y..b.y + b.h)
+                .flat_map(|y| &m.occ_u8[y * rect.w + b.x..y * rect.w + b.x + b.w])
+                .filter(|&&v| v >= 38)
+                .count()
+        })
+        .collect();
+    lane_ink.sort_unstable();
+    let min_ink = lane_ink[lane_ink.len() / 2] as f32 * NEIGHBOR_INK_RATIO;
+    let (band_y, band_h) = band;
+    let y0 = rect.y + band_y;
+    let y1 = (y0 + band_h).min(g.height);
+    let span = |lo: f32, hi: f32| -> Option<(usize, usize)> {
+        let lo = (rect.x as f32 + lo).round();
+        let hi = (rect.x as f32 + hi).round();
+        if hi <= 0.0 {
+            return None;
+        }
+        let xa = lo.max(0.0) as usize;
+        let xb = (hi as usize).min(g.width);
+        (xb > xa).then_some((xa, xb))
+    };
+
+    // 窗口以网格槽中心为准，避开首末字形自身的边缘与压缩光晕。
+    let first = cand.c0;
+    let last = cand.c0 + (cand.slots as f32 - 1.0) * cand.cell;
+    for (edge, step) in [(first, -cand.cell), (last, cand.cell)] {
+        for k in 1..=strip::MAX_LANES {
+            let center = edge + k as f32 * step;
+            let half = NEIGHBOR_HALF_WIDTH * cand.cell;
+            let Some(window) = span(center - half, center + half) else {
+                break;
+            };
+            let (occ, _, known) = neighbor_crop(g, rect, m, context, window, (y0, y1));
+            let w = window.1 - window.0;
+            // 槽位被框边或卡片外区域遮住一部分时，按可见比例折算墨迹下限。
+            let visible = known as f32 / occ.len().max(1) as f32;
+            if visible < NEIGHBOR_MIN_VISIBLE {
+                if std::env::var_os("LANE_VISION_DEBUG").is_some() {
+                    eprintln!("    neighbor x={window:?} visible={visible:.2} too small");
+                }
+                break;
+            }
+            let min_ink = (min_ink * visible).max(8.0);
+            let ink = occ.iter().filter(|&&v| v >= 38).count();
+            let rows = occ
+                .chunks(w)
+                .filter(|row| row.iter().any(|&v| v >= 38))
+                .count();
+            if std::env::var_os("LANE_VISION_DEBUG").is_some() {
+                eprintln!(
+                    "    neighbor x={window:?} ink={ink} min={min_ink:.0} rows={rows}/{band_h} visible={visible:.2}"
+                );
+            }
+            // 未划线字形中间留空、墨迹偏少，弱墨迹槽位只用来确认是否可跳过。
+            if (ink as f32) < min_ink * NEIGHBOR_WEAK_RATIO
+                || (rows as f32) < band_h as f32 * NEIGHBOR_ROW_RATIO
+            {
+                break;
+            }
+            let half = 0.5 * cand.cell;
+            let Some(slot_span) = span(center - half, center + half) else {
+                return true;
+            };
+            let (occ, rec, _) = neighbor_crop(g, rect, m, context, slot_span, (y0, y1));
+            let skippable =
+                matcher::descriptor_soft(&occ, &rec, slot_span.1 - slot_span.0, y1 - y0)
+                    .and_then(|desc| best_match(&desc, m.dark))
+                    .is_some_and(|(glyph, dist, _)| {
+                        dist <= slot_limit
+                            && glyph::slot(glyph.family, glyph.code) == Some(Slot::Skip)
+                    });
+            if skippable {
+                continue;
+            }
+            if ink as f32 >= min_ink {
+                return true;
+            }
+            break;
+        }
+    }
+    false
+}
+
+fn evaluate_roi_scored(
+    g: &Gray,
+    rect: Rect,
+    refs: (u8, u8),
+    softened: bool,
+    context: &[Rect],
+) -> RoiMatch {
     const SOFT_SLOT_LIMIT: f32 = 390.0;
     const SOFT_MEAN_LIMIT: f32 = 330.0;
     const SOFT_MATCH_MARGIN: f32 = 29.0;
@@ -297,6 +450,21 @@ fn evaluate_roi_scored(g: &Gray, rect: Rect, refs: (u8, u8), softened: bool) -> 
         if mean_dist > mean_limit {
             continue;
         }
+        if lane_block_continues(
+            g,
+            rect,
+            &m,
+            &cand,
+            (median_y0, median_h),
+            context,
+            best_match,
+            slot_limit,
+        ) {
+            if debug {
+                eprintln!("    truncated: neighbor slot still has glyph ink");
+            }
+            continue;
+        }
         // 字形块在卡片内越居中越可信，惩罚偏心杂斑
         let bx_lo = cand.boxes.first().map(|b| b.x).unwrap_or(0) as f32;
         let bx_hi = cand.boxes.last().map(|b| b.x + b.w).unwrap_or(rect.w) as f32;
@@ -323,9 +491,9 @@ fn evaluate_roi_scored(g: &Gray, rect: Rect, refs: (u8, u8), softened: bool) -> 
 
 pub fn recognize_roi(g: &Gray, rect: Rect) -> Option<Bar> {
     let refs = strip::frame_refs(g);
-    let strict = evaluate_roi_scored(g, rect, refs, false);
+    let strict = evaluate_roi_scored(g, rect, refs, false, &[]);
     let result = if matches!(strict, RoiMatch::Rejected) {
-        evaluate_roi_scored(g, rect, refs, true)
+        evaluate_roi_scored(g, rect, refs, true, &[])
     } else {
         strict
     };
@@ -360,8 +528,9 @@ pub fn recognize(g: &Gray) -> Option<Bar> {
     }
     let refs = strip::frame_refs(g);
     let debug = std::env::var_os("LANE_VISION_DEBUG").is_some();
-    let mut candidates = strip::find_strips(g);
-    // 全帧先走原有排名。明确降级或已有结果时结束，余下候选才进行二次匹配。
+    let all = strip::find_strips(g);
+    let mut candidates = all.clone();
+    // 全帧先走原有排名。任一候选明确降级时整帧不出结果，否则有结果即结束，余下候选才进行二次匹配。
     for softened in [false, true] {
         let mut winner: Option<(Bar, f32)> = None;
         let mut retry = Vec::new();
@@ -370,7 +539,7 @@ pub fn recognize(g: &Gray) -> Option<Bar> {
             if debug {
                 eprintln!("candidate {:?} softened={softened}", rect);
             }
-            match evaluate_roi_scored(g, rect, refs, softened) {
+            match evaluate_roi_scored(g, rect, refs, softened, &all) {
                 RoiMatch::Recognized(bar, cost) => {
                     // 多槽位轻微加分，防止单槽误匹配压过真实多车道卡
                     let rank_cost = cost - (bar.lanes.len().min(6) as f32) * 8.0;
@@ -386,10 +555,14 @@ pub fn recognize(g: &Gray) -> Option<Bar> {
                 RoiMatch::Degraded => degraded = true,
             }
         }
+        // 降级优先：同排窄框没切到专用道字形时，也不能把其余车道当成整条发布。
+        if degraded {
+            return None;
+        }
         if winner.is_some() {
             return winner.map(|(bar, _)| bar);
         }
-        if softened || degraded {
+        if softened {
             return None;
         }
         // 宽框覆盖同排时，小框容易只返回局部车道。
@@ -586,7 +759,7 @@ mod tests {
 
         let refs = strip::frame_refs(&frame);
         assert!(matches!(
-            evaluate_roi_scored(&frame, rect, refs, false),
+            evaluate_roi_scored(&frame, rect, refs, false, &[]),
             RoiMatch::Rejected
         ));
         let recovered = recognize_roi(&frame, rect).expect("blurred lane bar");
@@ -599,9 +772,56 @@ mod tests {
         }
         let refs = strip::frame_refs(&frame);
         assert!(matches!(
-            evaluate_roi_scored(&frame, rect, refs, true),
+            evaluate_roi_scored(&frame, rect, refs, true, &[]),
             RoiMatch::Rejected
         ));
+    }
+
+    #[test]
+    fn roi_that_cuts_through_a_lane_is_rejected_instead_of_truncated() {
+        let mut frame = Gray {
+            width: 320,
+            height: 69,
+            data: vec![0; 320 * 69],
+        };
+        for (code, family, center) in [
+            ("0", Family::Back, 97),
+            ("00", Family::Front, 140),
+            ("00", Family::Front, 183),
+            ("3", Family::Back, 226),
+        ] {
+            stamp_glyph_from_table(&mut frame, code, family, center, 15, 252);
+        }
+        let full = recognize_roi(
+            &frame,
+            Rect {
+                x: 0,
+                y: 0,
+                w: 320,
+                h: 69,
+            },
+        )
+        .expect("full bar");
+        let codes: Vec<_> = full.lanes.iter().map(|lane| lane.code).collect();
+        assert_eq!(codes, ["0", "00", "00", "3"]);
+
+        // 框右缘落在第 4 条车道中间，不能只报前 3 条。
+        for width in [222, 226, 230] {
+            let cut = recognize_roi(
+                &frame,
+                Rect {
+                    x: 0,
+                    y: 0,
+                    w: width,
+                    h: 69,
+                },
+            );
+            assert!(
+                cut.is_none(),
+                "width {width}: {:?}",
+                cut.map(|bar| bar.lanes)
+            );
+        }
     }
 
     #[test]
