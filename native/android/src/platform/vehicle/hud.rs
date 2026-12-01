@@ -261,7 +261,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
         }
         16 => {
             h.set_lane_vision_enabled(a != 0);
-            h.set_lane_vision_foreground(a != 0);
+            h.set_lane_vision_capture_active(a != 0);
             0
         }
         17 => {
@@ -442,6 +442,19 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
                 .iter()
                 .map(|shade| (0xff000000u32 | (u32::from(*shade) * 0x010101)) as i32),
         );
+        return array(env, Some(&values));
+    }
+    if field == 4 {
+        let mut values = Vec::new();
+        for lane in h.lane_vision_guidance(lane_clock_ns()) {
+            values.extend([
+                lane.index,
+                lane.status,
+                lane.highlight.unwrap_or(i32::MIN),
+                lane.angles.len() as i32,
+            ]);
+            values.extend_from_slice(&lane.angles);
+        }
         return array(env, Some(&values));
     }
     let lanes = if field == 0 {

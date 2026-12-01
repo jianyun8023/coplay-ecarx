@@ -1,6 +1,7 @@
 package run.jianyun.coplay.hud
 
 import run.jianyun.coplay.airplay.NativeMedia
+import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import java.nio.ByteBuffer
 
 internal class HudPublicationState : java.io.Closeable {
@@ -86,6 +87,17 @@ internal class HudPublicationState : java.io.Closeable {
             LaneVisionPreview.Lane(values[at], values[at + 1], values[at + 2], values[at + 3] != 0)
         }
         LaneVisionPreview(values[0], values[1], values.copyOfRange(3 + lanes.size * 4, values.size), lanes)
+    }
+    fun laneVisionGuidance(): List<LaneGuidanceLane> = useOwner {
+        val values = NativeHudPublication.laneSnapshot(it, 4)!!
+        buildList {
+            var at = 0
+            while (at < values.size) {
+                val angles = List(values[at + 3]) { index -> values[at + 4 + index] }
+                add(LaneGuidanceLane(values[at], values[at + 1], angles, values[at + 2].takeUnless { it == Int.MIN_VALUE }))
+                at += 4 + angles.size
+            }
+        }
     }
     fun laneImage(atNanos: Long, source: String, width: Int, height: Int, pixels: ByteArray?) = useOwner {
         NativeHudPublication.laneImage(it, System.nanoTime() - atNanos, source, width, height, pixels)

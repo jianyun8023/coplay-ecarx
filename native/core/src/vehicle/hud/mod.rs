@@ -83,7 +83,7 @@ pub struct PresentationSnapshot {
 pub struct Hud {
     scalar: [i64; 14],
     vision: crate::vehicle::lane_vision::LaneVision,
-    lane_vision_foreground: bool,
+    lane_vision_capture_active: bool,
     lane_vision_publish_allowed: bool,
     cache: Vec<(i32, Option<Vec<Lane>>)>,
     selected: Option<Vec<Lane>>,
@@ -96,7 +96,7 @@ impl Default for Hud {
         Self {
             scalar: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, -1],
             vision: crate::vehicle::lane_vision::LaneVision::new(Default::default()),
-            lane_vision_foreground: false,
+            lane_vision_capture_active: false,
             lane_vision_publish_allowed: true,
             cache: Vec::new(),
             selected: None,
@@ -312,9 +312,9 @@ impl Hud {
         self.vision.set_enabled(enabled);
     }
 
-    pub fn set_lane_vision_foreground(&mut self, foreground: bool) {
-        self.lane_vision_foreground = foreground;
-        if !foreground {
+    pub fn set_lane_vision_capture_active(&mut self, active: bool) {
+        self.lane_vision_capture_active = active;
+        if !active {
             self.vision.clear();
         }
     }
@@ -334,13 +334,24 @@ impl Hud {
         self.vision.preview(now_ns)
     }
 
+    pub fn lane_vision_guidance(
+        &self,
+        now_ns: i64,
+    ) -> impl Iterator<Item = &crate::vehicle::route_guidance::Lane> {
+        self.vision
+            .resolved(now_ns)
+            .into_iter()
+            .flatten()
+            .map(|lane| lane.guidance())
+    }
+
     pub fn lane_vision_frame(
         &mut self,
         at_ns: i64,
         source_app: &str,
         glyphs: &[(crate::vehicle::lane_vision::glyph::Family, &str)],
     ) -> bool {
-        self.lane_vision_foreground && self.vision.feed(at_ns, source_app, glyphs)
+        self.lane_vision_capture_active && self.vision.feed(at_ns, source_app, glyphs)
     }
 
     pub fn lane_vision_image(
@@ -349,7 +360,7 @@ impl Hud {
         source_app: &str,
         image: Option<&crate::vehicle::lane_vision::Gray>,
     ) {
-        if self.lane_vision_foreground {
+        if self.lane_vision_capture_active {
             self.vision.feed_image(at_ns, source_app, image);
         }
     }
@@ -364,9 +375,9 @@ impl Hud {
         enabled: Option<bool>,
     ) -> LanePlan {
         let plan = self.lanes(force, cursor, showing, turn, enabled);
-        if !self.lane_vision_foreground
+        if !self.lane_vision_capture_active
             || !self.lane_vision_publish_allowed
-            || !self.lane_output_open(showing, enabled)
+            || !self.lane_output_open(enabled)
             || self.selected.is_some()
         {
             if !self.vision.preview_enabled() {
@@ -381,11 +392,8 @@ impl Hud {
         self.plan_lane_publication(force, Some(&wanted))
     }
 
-    fn lane_output_open(&self, showing: Option<bool>, enabled: Option<bool>) -> bool {
-        self.scalar[GUIDANCE] != 0
-            && self.scalar[ACTIVE] != 0
-            && enabled == Some(true)
-            && showing != Some(false)
+    fn lane_output_open(&self, enabled: Option<bool>) -> bool {
+        self.scalar[GUIDANCE] != 0 && self.scalar[ACTIVE] != 0 && enabled == Some(true)
     }
 
     pub fn lanes(
@@ -513,20 +521,20 @@ mod tests {
 
         h.set_lane_vision_enabled(true);
         assert!(!h.lane_vision_frame(5, "高德地图", &bar));
-        h.set_lane_vision_foreground(true);
+        h.set_lane_vision_capture_active(true);
         assert!(!h.lane_vision_frame(10, "高德地图", &bar));
         assert!(h.lane_vision_frame(20, "高德地图", &bar));
         assert!(matches!(
             h.lanes_with_vision(30, false, None, None, None, Some(true)),
             LanePlan::Publish(_)
         ));
+        assert!(matches!(
+            h.lanes_with_vision(40, false, None, Some(false), None, Some(true)),
+            LanePlan::Publish(_)
+        ));
 
         assert_eq!(
-            h.lanes_with_vision(40, false, None, None, None, Some(false)),
-            LanePlan::Unchanged
-        );
-        assert_eq!(
-            h.lanes_with_vision(50, false, None, Some(false), None, Some(true)),
+            h.lanes_with_vision(50, false, None, None, None, Some(false)),
             LanePlan::Unchanged
         );
         h.scalar[ACTIVE] = 0;
@@ -571,7 +579,7 @@ mod tests {
         h.scalar[GUIDANCE] = 1;
         h.scalar[ACTIVE] = 1;
         h.set_lane_vision_enabled(true);
-        h.set_lane_vision_foreground(true);
+        h.set_lane_vision_capture_active(true);
         h.set_lane_vision_outputs(true, false);
         let bar = [(Front, "00")];
         h.lane_vision_frame(10, "高德地图", &bar);
@@ -591,33 +599,48 @@ mod tests {
     }
 
     #[test]
-    fn loss_or_background_plans_visual_withdrawal() {
+    fn visual_lanes_clear_when_sampling_stops_and_require_new_frames_on_restart() {
         use crate::vehicle::lane_vision::glyph::Family::Front;
         let mut h = Hud::default();
         h.scalar[GUIDANCE] = 1;
         h.scalar[ACTIVE] = 1;
         h.set_lane_vision_enabled(true);
-        h.set_lane_vision_foreground(true);
         let bar = [(Front, "00")];
-        for bg in [false, true] {
-            h.set_lane_vision_foreground(true);
-            h.lane_vision_frame(10, "高德地图", &bar);
-            h.lane_vision_frame(20, "高德地图", &bar);
+        let showing = Some(false);
+        for (at, stop_sampling) in [(10, true), (30, false)] {
+            h.set_lane_vision_capture_active(true);
+            h.lane_vision_frame(at, "高德地图", &bar);
+            assert_eq!(h.lane_vision_guidance(at).count(), 0);
+            assert_eq!(
+                h.lanes_with_vision(at, false, Some(0), showing, Some(0), Some(true)),
+                LanePlan::Unchanged
+            );
+            h.lane_vision_frame(at + 1, "高德地图", &bar);
+            assert_eq!(
+                h.lane_vision_guidance(at + 1).next(),
+                Some(&crate::vehicle::route_guidance::Lane {
+                    index: 0,
+                    status: 2,
+                    highlight: Some(0),
+                    angles: vec![],
+                })
+            );
             let LanePlan::Publish(data) =
-                h.lanes_with_vision(21, false, None, None, None, Some(true))
+                h.lanes_with_vision(at + 1, false, Some(0), showing, Some(0), Some(true))
             else {
                 panic!("expected a confirmed visual candidate");
             };
             h.applied_lanes = Some(data);
-            if bg {
-                h.set_lane_vision_foreground(false);
+            if stop_sampling {
+                h.set_lane_vision_capture_active(false);
             } else {
-                h.lane_vision_frame(22, "高德地图", &[]);
+                h.lane_vision_frame(at + 2, "高德地图", &[]);
             }
             assert_eq!(
-                h.lanes_with_vision(23, false, None, None, None, Some(true)),
+                h.lanes_with_vision(at + 2, false, Some(0), showing, Some(0), Some(true)),
                 LanePlan::Clear
             );
+            assert_eq!(h.lane_vision_guidance(at + 2).count(), 0);
             h.applied_lanes = None;
         }
     }

@@ -1,34 +1,65 @@
 package run.jianyun.coplay
 
+import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.PixelFormat
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.util.Log
+import run.jianyun.coplay.hud.EcarxOutputSettings
 import run.jianyun.coplay.hud.NavigationOutputs
 import run.jianyun.coplay.media.AndroidMediaSink
 import kotlin.math.roundToInt
 
-internal class LaneVisionCapture : AutoCloseable {
-    private class Capture(val sink: AndroidMediaSink, val ticket: Long, val reader: ImageReader)
+internal class LaneVisionCapture(
+    private val context: Context,
+    private val sink: AndroidMediaSink,
+    private val width: Int,
+    private val height: Int,
+    private val sessionActive: () -> Boolean,
+) : AutoCloseable {
+    private class Capture(val ticket: Long, val reader: ImageReader)
 
     private val host = Any()
+    private val main = Handler(Looper.getMainLooper())
+    private val prefs = AirPlayPersistence.preferences(context)
     private var worker: HandlerThread? = null
     @Volatile private var capture: Capture? = null
     private var failedTicket: Long? = null
+    private val poll = object : Runnable {
+        override fun run() {
+            update()
+            main.postDelayed(this, 250)
+        }
+    }
+    private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == EcarxOutputSettings.KEY_LANE_VISION_FALLBACK ||
+            key == EcarxOutputSettings.KEY_CLUSTER_LANE_PREVIEW) configurePolling()
+    }
 
-    fun update(sink: AndroidMediaSink?, width: Int, height: Int) {
-        val ticket = if (sink != null && width > 0 && height > 0) NavigationOutputs.laneVisionTicket(host) else null
-        if (sink == null || ticket == null) {
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(settingsListener)
+        configurePolling()
+    }
+
+    private fun configurePolling() {
+        main.removeCallbacks(poll)
+        if (EcarxOutputSettings.laneVisionCaptureEnabled(context)) main.post(poll) else stop()
+    }
+
+    private fun update() {
+        val ticket = if (width > 0 && height > 0 && sessionActive() && sink.mainScreenReceiving)
+            NavigationOutputs.laneVisionTicket(host) else null
+        if (ticket == null) {
             stop()
             return
         }
+        val previous = capture
+        if (previous?.ticket == ticket || failedTicket == ticket) return
         val sampleWidth = width.coerceAtMost(1920)
         val sampleHeight = (height * (sampleWidth.toDouble() / width)).roundToInt().coerceAtLeast(1)
-        val previous = capture
-        if (previous != null && previous.sink === sink && previous.ticket == ticket &&
-            previous.reader.width == sampleWidth && previous.reader.height == sampleHeight) return
-        if (failedTicket == ticket) return
         val thread = worker ?: HandlerThread("coplay-lane-vision").also { it.start(); worker = it }
         val handler = Handler(thread.looper)
         val reader = runCatching { ImageReader.newInstance(sampleWidth, sampleHeight, PixelFormat.RGBA_8888, 2) }
@@ -38,7 +69,7 @@ internal class LaneVisionCapture : AutoCloseable {
                 Log.w("CoPlay-LaneVision", "Could not create the lane image reader", it)
                 return
             }
-        val next = Capture(sink, ticket, reader)
+        val next = Capture(ticket, reader)
         capture = next
         reader.setOnImageAvailableListener({ input ->
             if (capture !== next) return@setOnImageAvailableListener
@@ -54,21 +85,20 @@ internal class LaneVisionCapture : AutoCloseable {
             }
         }, handler)
         sink.setLaneVisionSurface(reader.surface)
-        if (previous != null) {
-            if (previous.sink !== sink) previous.sink.setLaneVisionSurface(null)
-            handler.post { previous.reader.close() }
-        }
+        if (previous != null) handler.post { previous.reader.close() }
     }
 
-    fun stop() {
+    private fun stop() {
         NavigationOutputs.detachLaneVision(host)
         val previous = capture ?: return
         capture = null
-        previous.sink.setLaneVisionSurface(null)
+        sink.setLaneVisionSurface(null)
         worker?.let { Handler(it.looper).post { previous.reader.close() } }
     }
 
     override fun close() {
+        prefs.unregisterOnSharedPreferenceChangeListener(settingsListener)
+        main.removeCallbacks(poll)
         stop()
         worker?.quitSafely()
         worker = null

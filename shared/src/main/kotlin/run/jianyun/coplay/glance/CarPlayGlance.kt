@@ -51,6 +51,7 @@ object CarPlayGlance {
 
     private val extraLaneListeners = java.util.concurrent.CopyOnWriteArrayList<(List<LaneGuidanceLane>) -> Unit>()
     @Volatile private var latestLanes: List<LaneGuidanceLane> = emptyList()
+    private var visualLanesActive = false
 
     fun addLaneListener(observer: (List<LaneGuidanceLane>) -> Unit) {
         if (!extraLaneListeners.contains(observer)) extraLaneListeners.add(observer)
@@ -62,8 +63,19 @@ object CarPlayGlance {
 
     fun currentLanes(): List<LaneGuidanceLane> = latestLanes
 
+    internal fun publishVisualLanes(lanes: List<LaneGuidanceLane>) = updateLanes(lanes, visual = true)
+
+    private fun updateLanes(lanes: List<LaneGuidanceLane>, visual: Boolean) {
+        synchronized(this) {
+            if ((visual && !connected) || (lanes.isEmpty() && visual != visualLanesActive)) return
+            visualLanesActive = visual && lanes.isNotEmpty()
+            if (visual && latestLanes == lanes) return
+            latestLanes = lanes
+        }
+        dispatchLanes(lanes)
+    }
+
     private fun dispatchLanes(lanes: List<LaneGuidanceLane>) {
-        latestLanes = lanes
         laneListener?.invoke(lanes)
         for (observer in extraLaneListeners) observer(lanes)
     }
@@ -83,7 +95,7 @@ object CarPlayGlance {
                 loggedLanes = lanes
                 android.util.Log.i(TAG, "0x5204 " + describeLanes(lanes, frame.payload))
             }
-            dispatchLanes(lanes)
+            updateLanes(lanes, visual = false)
             return
         }
         val changed = synchronized(this) {
@@ -111,14 +123,12 @@ object CarPlayGlance {
             if (!next) {
                 route.clear()
                 song.clear()
+                visualLanesActive = false
                 latestLanes = emptyList()
             }
             publishLocked()
         }
-        if (!next) {
-            laneListener?.invoke(emptyList())
-            for (observer in extraLaneListeners) observer(emptyList())
-        }
+        if (!next) dispatchLanes(emptyList())
         changed?.let(::dispatch)
     }
 

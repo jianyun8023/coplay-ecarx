@@ -574,6 +574,10 @@ internal class VideoDecoder(
             }
             fanout = sharing
             sharing.setPrimary(outputSurface)
+            if (!hasCodec() && outputSurface == null) {
+                updatePipeAccepting()
+                pipe.lastConfiguration()?.let(::configureDecoder)
+            }
             report("mirrors share this decoder mirrors=${mirrors.size}")
         } catch (error: Exception) {
             if (fanout === sharing) closeFanout() else {

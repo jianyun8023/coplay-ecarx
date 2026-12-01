@@ -29,6 +29,7 @@ class HudPublicationTest {
             publication.hudActive = true
             publication.setLaneVisionActive(true)
             repeat(2) { publication.laneImage(System.nanoTime(), "高德地图", 320, 240, ByteArray(320 * 240)) }
+            assertTrue(publication.laneVisionGuidance().isEmpty())
             val plan = publication.lanePlan(false, null, true, true, 0, true)
             assertFalse(plan.clear)
             assertTrue(plan.publish == null)

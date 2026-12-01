@@ -172,4 +172,36 @@ class CarPlayGlanceTest {
         assertTrue(strips[1].isEmpty())
         assertEquals(before, CarPlayGlance.snapshot())
     }
+
+    @Test
+    fun recognizedLanesStayVisibleWhenThePhoneHidesItsLanes() {
+        CarPlayGlance.setConnected(true)
+        CarPlayGlance.onFrame(frame(0x5202) { u16(1, 7); u8(3, 2) })
+        CarPlayGlance.onFrame(frame(0x5201) {
+            u8(1, 1); u32(0x0a, 350); u16List(0x0d, listOf(7))
+            u8(0x12, 0); string(0x13, "高德地图")
+        })
+        val visual = listOf(LaneGuidanceLane(0, 2, emptyList(), 0))
+        val strips = mutableListOf<List<LaneGuidanceLane>>()
+        CarPlayGlance.laneListener = { strips += it }
+        CarPlayGlance.publishVisualLanes(visual)
+        CarPlayGlance.onFrame(frame(0x5201) { u8(0x12, 0) })
+        CarPlayGlance.onFrame(frame(0x5204) { })
+        CarPlayGlance.publishVisualLanes(visual)
+        assertEquals(listOf(visual), strips)
+        assertEquals(visual, CarPlayGlance.currentLanes())
+
+        CarPlayGlance.publishVisualLanes(emptyList())
+        assertTrue(CarPlayGlance.currentLanes().isEmpty())
+        assertTrue(strips.last().isEmpty())
+
+        CarPlayGlance.publishVisualLanes(visual)
+        CarPlayGlance.onFrame(frame(0x5204) {
+            u16(0, 42); u16(1, 0); group(2) { u16(0, 0); u8(1, 2); i16(2, -90) }
+        })
+        CarPlayGlance.publishVisualLanes(emptyList())
+        assertEquals(listOf(LaneGuidanceLane(0, 2, listOf(-90), null)), CarPlayGlance.currentLanes())
+        CarPlayGlance.onFrame(frame(0x5204) { })
+        assertTrue(CarPlayGlance.currentLanes().isEmpty())
+    }
 }

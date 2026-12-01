@@ -130,13 +130,64 @@ class MapMirrorSharedDecoderTest {
         assertTrue(mirrorsShareDecoder(MAP))
     }
 
+    @Test fun laneSamplingKeepsTheMainDecoderWhenTheWindowGoesAway() {
+        val host = surface()
+        val lane = surface()
+        sink.onScreenStreamActive(MAIN_SCREEN_TYPE, true)
+        assertFalse(sink.mainScreenReceiving)
+        sink.setSurface(MAIN_SCREEN_TYPE, host)
+        sink.onVideoConfig(MAIN_SCREEN_TYPE, avcC)
+        frame(MAIN_SCREEN_TYPE)
+        assertTrue(sink.mainScreenReceiving)
+        sink.setLaneVisionSurface(lane)
+        frame(MAIN_SCREEN_TYPE)
+
+        val fanout = fanouts.single()
+        assertSame(fanout.input, TrackedCodec.lastOutputSurface)
+        assertTrue(sink.beginSurfaceDetach(host).await())
+        assertTrue(sink.hasActiveOutputSurface(MAIN_SCREEN_TYPE))
+        assertNull(fanout.shownOn)
+        assertSame(lane, fanout.mirrors[LANE_VISION_MIRROR])
+        assertEquals(1, TrackedCodec.live.get())
+
+        val replacement = surface()
+        sink.setSurface(MAIN_SCREEN_TYPE, replacement)
+        frame(MAIN_SCREEN_TYPE)
+        assertSame(replacement, fanout.shownOn)
+        assertEquals(1, TrackedCodec.outputs.size)
+        sink.onScreenStreamActive(MAIN_SCREEN_TYPE, false)
+        assertFalse(sink.mainScreenReceiving)
+    }
+
+    @Test fun laneSamplingCanStartAfterTheMainWindowHasGone() {
+        val host = surface()
+        sink.setSurface(MAIN_SCREEN_TYPE, host)
+        sink.onVideoConfig(MAIN_SCREEN_TYPE, avcC)
+        frame(MAIN_SCREEN_TYPE)
+        assertTrue(sink.beginSurfaceDetach(host).await())
+        assertEquals(0, TrackedCodec.live.get())
+
+        sink.setLaneVisionSurface(surface())
+        frame(MAIN_SCREEN_TYPE)
+        val fanout = fanouts.single()
+        assertSame(fanout.input, TrackedCodec.outputs.last())
+        assertNull(fanout.shownOn)
+        assertEquals(1, TrackedCodec.live.get())
+
+        sink.setLaneVisionSurface(null)
+        frame(MAIN_SCREEN_TYPE)
+        assertTrue(fanout.closed)
+        assertFalse(sink.hasActiveOutputSurface(MAIN_SCREEN_TYPE))
+        assertEquals(0, TrackedCodec.live.get())
+    }
+
     private fun start() {
         sink.onVideoConfig(MAP, avcC)
         frame()
     }
 
-    private fun frame() {
-        sink.onVideoFrame(MAP, idr)
+    private fun frame(type: Int = MAP) {
+        sink.onVideoFrame(type, idr)
         assertTrue(sink.beginSurfaceDetach(Surface(SurfaceTexture(0)).also { surfaces += it }).await())
     }
 

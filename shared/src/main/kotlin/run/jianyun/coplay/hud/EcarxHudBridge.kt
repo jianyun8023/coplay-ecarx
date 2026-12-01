@@ -10,6 +10,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
+import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.shared.R
 import run.jianyun.coplay.iap2.message.Iap2LaneGuidance
 import run.jianyun.coplay.iap2.wire.Iap2Frame
@@ -409,7 +410,7 @@ internal object EcarxHudBridge {
         val app = context ?: return false
         return !laneVisionProtocolSeen && publication.guidanceActive && publication.hudActive &&
             EcarxOutputSettings.enabled(app) && EcarxOutputSettings.laneVisionFallbackEnabled(app) &&
-            route.laneGuidanceShowing != false && laneVisionRouteReady()
+            laneVisionRouteReady()
     }
 
     private fun canPreviewLaneVision(): Boolean {
@@ -469,6 +470,7 @@ internal object EcarxHudBridge {
         if (laneVisionActive) {
             laneVisionActive = false
             publication.setLaneVisionActive(false)
+            CarPlayGlance.publishVisualLanes(emptyList())
             dimHandler.removeCallbacks(expireLaneVision)
         }
     }
@@ -728,10 +730,13 @@ internal object EcarxHudBridge {
     }
 
     private fun pushLaneLocked(force: Boolean) {
+        val visualLanes = if (laneVisionActive && canUseLaneVision()) publication.laneVisionGuidance() else emptyList()
+        CarPlayGlance.publishVisualLanes(visualLanes)
         val naviRef = navi ?: return
         if (!publication.guidanceActive) return
         val cursor = route.laneGuidanceIndex
-        val plan = publication.lanePlan(force, cursor, route.laneGuidanceShowing, route.currentForDim() != null,
+        val showing = if (visualLanes.isNotEmpty()) true else route.laneGuidanceShowing
+        val plan = publication.lanePlan(force, cursor, showing, route.currentForDim() != null,
             route.activeIndex, context?.let(EcarxOutputSettings::enabled))
         if (plan.publish == null) {
             if (plan.clear) {
@@ -747,7 +752,7 @@ internal object EcarxHudBridge {
         val wanted = plan.publish
         val result = EcarxDimApi.updateLaneInfo(naviRef, wanted)
         if (NavigationOutputs.debugLogsEnabled() || !result.ok && lastLaneOutcome != "count=${wanted.size} accepted=false") report("DIM lane ${result.reason} index=${route.laneGuidanceIndex ?: "unspecified"} " +
-            "showing=${route.laneGuidanceShowing ?: "unspecified"}")
+            "showing=${showing ?: "unspecified"}")
         val shape = "count=${wanted.size} accepted=${result.ok}"
         if (shape != lastLaneOutcome || wanted != publication.lastLanePushed && result.ok) {
             lastLaneOutcome = shape
@@ -1062,6 +1067,8 @@ internal object EcarxHudBridge {
         append(" presentation=").append(publication.clusterVisibleWanted)
         append(" arrowExperimental=").append(EcarxOutputSettings.turnArrowExperimental(context))
         append(" media=").append(EcarxOutputSettings.mediaEnabled(context))
+        append(" laneVisionFallback=").append(EcarxOutputSettings.laneVisionFallbackEnabled(context))
+        append(" laneVisionPreview=").append(EcarxOutputSettings.clusterLanePreviewEnabled(context))
         append(" factoryNavigation=[").append(EcarxFactoryNavigationRestore.state(context)).append(']')
         synchronized(lock) {
             append(" wired=").append(ecarxDetected)

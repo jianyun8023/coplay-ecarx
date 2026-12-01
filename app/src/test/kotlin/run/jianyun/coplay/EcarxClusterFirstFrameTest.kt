@@ -7,10 +7,12 @@ import android.os.Looper
 import android.view.Surface
 import run.jianyun.coplay.airplay.AirPlaySession
 import run.jianyun.coplay.hud.ClusterMapIntent.*
+import run.jianyun.coplay.hud.EcarxOutputSettings
 import run.jianyun.coplay.hud.NavigationOutputs
 import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.orchestration.CarPlayController
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -64,7 +66,7 @@ class EcarxClusterFirstFrameTest {
         `when`(controller.activeAirPlaySession()).thenReturn(session)
         `when`(surface.isValid).thenReturn(true)
         CarPlayBackgroundSession.store(controller, sink, 1920, 1080, Any(), display) {}
-        CarPlayBackgroundSession.bindClusterOutput(app, controller)
+        CarPlayBackgroundSession.bindEcarxOutputs(app, controller)
         output = ReflectionHelpers.getField(CarPlayBackgroundSession, "clusterOutput")
         NavigationOutputs.onAppOpened(app)
         setGuidanceActive(true)
@@ -82,7 +84,8 @@ class EcarxClusterFirstFrameTest {
         panels.close()
         NavigationOutputs.attachReport {}
         setGuidanceActive(false)
-        run.jianyun.coplay.hud.EcarxOutputSettings.setMirrorMainScreen(app, false)
+        EcarxOutputSettings.setMirrorMainScreen(app, false)
+        EcarxOutputSettings.setLaneVisionFallbackEnabled(app, false)
     }
 
     @Test fun routeAndSurfaceCannotBypassTheCurrentSessionsFirstMainFrame() {
@@ -114,7 +117,7 @@ class EcarxClusterFirstFrameTest {
         ReflectionHelpers.setField(oldHost, "activeAirPlaySession", session)
         oldHost.javaClass.getDeclaredMethod("onDestroy").apply { isAccessible = true }.invoke(oldHost)
         CarPlayBackgroundSession.store(controller, sink, 1920, 1080, Any(), display) {}
-        CarPlayBackgroundSession.bindClusterOutput(app, controller)
+        CarPlayBackgroundSession.bindEcarxOutputs(app, controller)
         idle()
         assertSame(output, ReflectionHelpers.getField(CarPlayBackgroundSession, "clusterOutput"))
         assertSame(panel, panels.constructed().single())
@@ -139,6 +142,24 @@ class EcarxClusterFirstFrameTest {
         for (name in listOf("teardownExecutor", "airPlayCommandExecutor")) {
             ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
         }
+    }
+
+    @Test fun laneSamplingFollowsTheSessionAfterTheHostDetaches() {
+        val host = Any()
+        CarPlayBackgroundSession.store(controller, sink, 1920, 1080, host, display) {}
+        EcarxOutputSettings.setLaneVisionFallbackEnabled(app, true)
+        idle()
+        verify(sink).mainScreenReceiving
+
+        CarPlayBackgroundSession.detachHost(host, app)
+        clearInvocations(sink)
+        shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS)
+        verify(sink).mainScreenReceiving
+
+        CarPlayBackgroundSession.clear(controller)
+        clearInvocations(sink)
+        shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS)
+        verify(sink, never()).mainScreenReceiving
     }
 
     @Test fun routeEndDisconnectAndRestartClearOnlyTheirOwnSurface() {
@@ -242,7 +263,7 @@ class EcarxClusterFirstFrameTest {
         val nextSink = mock(AndroidMediaSink::class.java)
         `when`(next.activeAirPlaySession()).thenReturn(session)
         CarPlayBackgroundSession.store(next, nextSink, 1920, 1080, Any(), display) {}
-        CarPlayBackgroundSession.bindClusterOutput(app, next)
+        CarPlayBackgroundSession.bindEcarxOutputs(app, next)
         val replacement = ReflectionHelpers.getField<EcarxClusterSession>(CarPlayBackgroundSession, "clusterOutput")
         replacement.onRouteRequested(SHOWN)
         idle()

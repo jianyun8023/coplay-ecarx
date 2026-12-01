@@ -56,6 +56,10 @@ impl RecognizedLane {
         }
     }
 
+    pub(super) fn guidance(&self) -> &route_guidance::Lane {
+        &self.guidance
+    }
+
     pub(super) fn dim_lane(&self) -> Lane {
         let guidance = &self.guidance;
         let icon_id = if self.has_edge_line {

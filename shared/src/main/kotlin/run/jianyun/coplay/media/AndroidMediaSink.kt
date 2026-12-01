@@ -173,7 +173,7 @@ class AndroidMediaSink(
     internal fun hasActiveOutputSurface(type: Int): Boolean = synchronized(videoOwnershipLock) {
         !videoClosed && (
             surfaces[type] != null ||
-                (type == MAIN_SCREEN_TYPE && defaultSurface != null) ||
+                (type == MAIN_SCREEN_TYPE && (defaultSurface != null || laneVisionSurface != null)) ||
                 synchronized(mirrorLock) { mirrorSurfaces.keys.any { it.first == type } }
             )
     }
@@ -334,6 +334,9 @@ class AndroidMediaSink(
         }
     }
 
+    val mainScreenReceiving: Boolean
+        get() = synchronized(screenStateLock) { MAIN_SCREEN_TYPE in activeScreenTypes && mainVideoReceived }
+
     override fun onVideoCodec(type: Int, codec: VideoCodec) {
         synchronized(videoOwnershipLock) {
             if (!videoClosed) pendingVideoCodec[type] = codec
@@ -412,6 +415,7 @@ class AndroidMediaSink(
             }
         }
         synchronized(screenStateLock) {
+            if (!active && type == MAIN_SCREEN_TYPE) mainVideoReceived = false
             if (active) activeScreenTypes.add(type) else activeScreenTypes.remove(type)
             screenStreamActiveChanged?.invoke(type, active)
         }

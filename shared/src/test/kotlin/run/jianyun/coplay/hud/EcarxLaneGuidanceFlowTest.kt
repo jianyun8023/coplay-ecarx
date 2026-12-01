@@ -1061,6 +1061,35 @@ class EcarxLaneGuidanceFlowTest {
         assertNotNull(calls("updateLaneInfo").last().payload["lanes"])
     }
 
+    @Test fun amapCaptureCanRestartWhilePhoneLanesAreHiddenUntilProtocolLanesTakeOver() {
+        initialize()
+        EcarxHudBridge.setCurrentSession { true }
+        EcarxOutputSettings.setLaneVisionFallbackEnabled(context, true)
+        maneuver()
+        send(0x5201) {
+            u8(1, 1); u16List(0x0d, listOf(7)); u32(0x0a, 350)
+            u16(0x10, 0); u8(0x12, 0); string(0x13, "高德地图")
+        }
+
+        val host = Any()
+        val initialTicket = EcarxHudBridge.laneVisionTicket(host)
+        assertNotNull(initialTicket)
+        EcarxHudBridge.detachLaneVision(host)
+        val resumedTicket = EcarxHudBridge.laneVisionTicket(host)
+        assertNotNull(resumedTicket)
+        assertNotEquals(initialTicket, resumedTicket)
+
+        val laneWrites = calls("updateLaneInfo").size
+        send(0x5204) {
+            u16(0, 42); u16(1, 0); group(2) { u16(0, 0); u8(1, 2); i16(2, -90) }
+        }
+        assertNull(EcarxHudBridge.laneVisionTicket(host))
+        assertEquals(laneWrites, calls("updateLaneInfo").size)
+        send(0x5201) { u8(0x12, 1) }
+        assertNotNull(calls("updateLaneInfo").last().payload["lanes"])
+        assertNull(EcarxHudBridge.laneVisionTicket(host))
+    }
+
     @Test fun destinationFollowsItsOwnFieldAndDebugOffReportContainsOnlyTransitions() {
         NavigationOutputs.attachReport { reports += it }
         NavigationOutputs.debugLogsEnabled = { false }

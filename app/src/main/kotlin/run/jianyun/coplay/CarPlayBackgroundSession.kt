@@ -88,6 +88,7 @@ internal object CarPlayBackgroundSession {
     private var controller: CarPlayController? = null
     private var sink: AndroidMediaSink? = null
     private var clusterOutput: EcarxClusterSession? = null
+    private var laneVisionCapture: LaneVisionCapture? = null
     private var width = 0
     private var height = 0
     private var display: CarPlaySessionDisplay? = null
@@ -171,6 +172,8 @@ internal object CarPlayBackgroundSession {
         if (this.controller !== controller || this.sink !== sink) {
             clusterOutput?.close()
             clusterOutput = null
+            laneVisionCapture?.close()
+            laneVisionCapture = null
         }
         if (this.controller !== controller) {
             callPopupReady = false
@@ -188,11 +191,17 @@ internal object CarPlayBackgroundSession {
     }
 
     @Synchronized
-    fun bindClusterOutput(context: Context, expected: CarPlayController) {
+    fun bindEcarxOutputs(context: Context, expected: CarPlayController) {
         if (controller !== expected) return
         if (clusterOutput != null) return
         if (!run.jianyun.coplay.hud.EcarxCapabilities.detect(context).identified) return
-        clusterOutput = EcarxClusterSession(context.applicationContext, expected, sink ?: return)
+        val output = sink ?: return
+        val size = display ?: return
+        val app = context.applicationContext
+        clusterOutput = EcarxClusterSession(app, expected, output)
+        laneVisionCapture = LaneVisionCapture(app, output, size.width, size.height) {
+            expected.activeAirPlaySession() != null
+        }
     }
 
     @Synchronized
@@ -204,6 +213,8 @@ internal object CarPlayBackgroundSession {
         if (expected != null && controller !== expected) return
         clusterOutput?.close()
         clusterOutput = null
+        laneVisionCapture?.close()
+        laneVisionCapture = null
         controller = null
         sink = null
         if (!keepOwner) { handle = null; owner = null; usbTakeover = false }
