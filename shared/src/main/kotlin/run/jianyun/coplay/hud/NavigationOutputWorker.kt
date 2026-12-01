@@ -9,25 +9,46 @@ internal class NavigationOutputWorker(name: String, private val clearOutput: () 
         ArrayBlockingQueue<Runnable>(128), { task -> Thread(task, name).apply { isDaemon = true } })
     private var accepting = false
 
+    private inner class PendingOutput(private val release: (() -> Unit)?, private val action: () -> Unit) : Runnable {
+        override fun run() {
+            runCatching {
+                try { action() } finally { discard() }
+            }.onFailure { clear() }
+        }
+
+        fun discard() { release?.invoke() }
+    }
+
     @Synchronized fun start(clear: () -> Unit = clearOutput, initialize: () -> Unit) {
         if (accepting) return
         accepting = true
-        executor.queue.clear()
+        discardPending()
         executor.execute { runCatching { clear(); initialize() } }
     }
 
-    @Synchronized fun submit(action: () -> Unit) {
-        if (!accepting) return
+    @Synchronized fun submit(release: (() -> Unit)? = null, action: () -> Unit) {
+        if (!accepting) {
+            release?.invoke()
+            return
+        }
+        val pending = PendingOutput(release, action)
         try {
-            executor.execute { runCatching(action).onFailure { clear() } }
+            executor.execute(pending)
         } catch (_: java.util.concurrent.RejectedExecutionException) {
+            pending.discard()
             clear()
         }
     }
 
     @Synchronized fun clear(clear: () -> Unit = clearOutput) {
         accepting = false
-        executor.queue.clear()
+        discardPending()
         executor.execute { runCatching(clear) }
+    }
+
+    private fun discardPending() {
+        val pending = ArrayList<Runnable>()
+        executor.queue.drainTo(pending)
+        pending.forEach { (it as? PendingOutput)?.discard() }
     }
 }

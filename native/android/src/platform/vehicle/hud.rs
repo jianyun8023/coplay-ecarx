@@ -1,8 +1,9 @@
+use super::lane_frame;
 use carplay_core::vehicle::hud::{Guidance, Hud, Lane, LanePlan, MapIntent, Refresh};
 use carplay_core::vehicle::lane_vision::Gray;
 use jni_sys::{
-    jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jobjectArray, jstring,
-    JNIEnv, JNINativeMethod,
+    jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jobject, jobjectArray,
+    jstring, JNIEnv, JNINativeMethod,
 };
 use std::ptr::null_mut;
 use std::sync::OnceLock;
@@ -83,15 +84,36 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_c
     class: jclass,
 ) -> jlong {
     let f = &**env;
-    let name = c"laneImage";
-    let signature = c"(JJLjava/lang/String;II[B)V";
-    if (f.GetStaticMethodID.unwrap())(env, class, name.as_ptr(), signature.as_ptr()).is_null() {
-        (f.ExceptionClear.unwrap())(env);
-    } else {
+    for (name, signature, function) in [
+        (
+            c"laneImage",
+            c"(JJLjava/lang/String;II[B)V",
+            lane_image as *mut std::ffi::c_void,
+        ),
+        (
+            c"captureLaneFrame",
+            c"(Ljava/nio/ByteBuffer;III)J",
+            capture_lane_frame as *mut std::ffi::c_void,
+        ),
+        (
+            c"recognizeLaneFrame",
+            c"(JJLjava/lang/String;J)V",
+            recognize_lane_frame as *mut std::ffi::c_void,
+        ),
+        (
+            c"releaseLaneFrame",
+            c"(J)V",
+            release_lane_frame as *mut std::ffi::c_void,
+        ),
+    ] {
+        if (f.GetStaticMethodID.unwrap())(env, class, name.as_ptr(), signature.as_ptr()).is_null() {
+            (f.ExceptionClear.unwrap())(env);
+            continue;
+        }
         let method = JNINativeMethod {
             name: name.as_ptr().cast_mut(),
             signature: signature.as_ptr().cast_mut(),
-            fnPtr: lane_image as *mut std::ffi::c_void,
+            fnPtr: function,
         };
         if (f.RegisterNatives.unwrap())(env, class, &method, 1) != 0 {
             return 0;
@@ -262,17 +284,14 @@ unsafe extern "system" fn lane_image(
     let Some(target) = (handle as *mut Hud).as_mut() else {
         return;
     };
-    let source = text(env, source)
-        .map(|chars| String::from_utf16_lossy(&chars))
-        .unwrap_or_default();
-    let env = crate::platform::jvm::Env(env);
+    let jvm = crate::platform::jvm::Env(env);
     let image = if !pixels.is_null()
         && width > 0
         && height > 0
-        && (width as usize).checked_mul(height as usize) == Some(env.array_len(pixels))
+        && (width as usize).checked_mul(height as usize) == Some(jvm.array_len(pixels))
     {
-        let mut data = vec![0; env.array_len(pixels)];
-        env.read_array(pixels, 0, &mut data).then_some(Gray {
+        let mut data = vec![0; jvm.array_len(pixels)];
+        jvm.read_array(pixels, 0, &mut data).then_some(Gray {
             width: width as usize,
             height: height as usize,
             data,
@@ -280,12 +299,64 @@ unsafe extern "system" fn lane_image(
     } else {
         None
     };
-    target.lane_vision_image(
-        lane_clock_ns() - frame_age_ns.max(0),
-        &source,
-        image.as_ref(),
-    );
+    apply_lane_image(env, target, frame_age_ns, source, image.as_ref());
 }
+
+unsafe extern "system" fn capture_lane_frame(
+    env: *mut JNIEnv,
+    _: jclass,
+    buffer: jobject,
+    width: jint,
+    height: jint,
+    stride: jint,
+) -> jlong {
+    let (Ok(width), Ok(height), Ok(stride)) =
+        (width.try_into(), height.try_into(), stride.try_into())
+    else {
+        return 0;
+    };
+    let Some((address, capacity)) = crate::platform::jvm::Env(env).direct_buffer(buffer) else {
+        return 0;
+    };
+    let rgba = unsafe { std::slice::from_raw_parts(address, capacity) };
+    lane_frame::from_rgba(rgba, width, height, stride)
+        .map_or(0, |image| Box::into_raw(Box::new(image)) as jlong)
+}
+
+unsafe extern "system" fn recognize_lane_frame(
+    env: *mut JNIEnv,
+    _: jclass,
+    handle: jlong,
+    frame_age_ns: jlong,
+    source: jstring,
+    frame: jlong,
+) {
+    let Some(target) = (unsafe { (handle as *mut Hud).as_mut() }) else {
+        return;
+    };
+    let image = unsafe { (frame as *const Gray).as_ref() };
+    unsafe { apply_lane_image(env, target, frame_age_ns, source, image) };
+}
+
+unsafe extern "system" fn release_lane_frame(_: *mut JNIEnv, _: jclass, frame: jlong) {
+    if frame != 0 {
+        drop(unsafe { Box::from_raw(frame as *mut Gray) });
+    }
+}
+
+unsafe fn apply_lane_image(
+    env: *mut JNIEnv,
+    target: &mut Hud,
+    frame_age_ns: jlong,
+    source: jstring,
+    image: Option<&Gray>,
+) {
+    let source = unsafe { text(env, source) }
+        .map(|chars| String::from_utf16_lossy(&chars))
+        .unwrap_or_default();
+    target.lane_vision_image(lane_clock_ns() - frame_age_ns.max(0), &source, image);
+}
+
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_cache(
     env: *mut JNIEnv,

@@ -4,6 +4,7 @@ package run.jianyun.coplay.testcore
 
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import java.nio.ByteBuffer
 
 @Implements(className = "run.jianyun.coplay.hud.NativeHudPublication", isInAndroidSdk = false, callNativeMethodsByDefault = true)
 class ShadowNativeHudPublication {
@@ -32,6 +33,17 @@ class ShadowNativeHudPublication {
         @JvmStatic @Implementation
         fun laneImage(handle: Long, frameAgeNanos: Long, source: String, width: Int, height: Int, pixels: ByteArray?) {
             HostNative.call("hud.NativeHudPublication", "laneImage", handle, frameAgeNanos, source, width, height, pixels)
+        }
+
+        @JvmStatic @Implementation fun captureLaneFrame(rgba: ByteBuffer, width: Int, height: Int, rowStride: Int): Long =
+            HostNative.call("hud.NativeHudPublication", "captureLaneFrame", rgba, width, height, rowStride) as Long
+
+        @JvmStatic @Implementation fun recognizeLaneFrame(handle: Long, frameAgeNanos: Long, source: String, frame: Long) {
+            HostNative.call("hud.NativeHudPublication", "recognizeLaneFrame", handle, frameAgeNanos, source, frame)
+        }
+
+        @JvmStatic @Implementation fun releaseLaneFrame(frame: Long) {
+            HostNative.call("hud.NativeHudPublication", "releaseLaneFrame", frame)
         }
 
         @JvmStatic @Implementation fun lanePlan(handle: Long, force: Boolean, cursor: Int, showing: Int, hasTurn: Boolean, turn: Int, enabled: Int): IntArray =

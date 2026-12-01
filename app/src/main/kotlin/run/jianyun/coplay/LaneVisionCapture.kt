@@ -43,27 +43,15 @@ internal class LaneVisionCapture : AutoCloseable {
         reader.setOnImageAvailableListener({ input ->
             if (capture !== next) return@setOnImageAvailableListener
             val frame = runCatching { input.acquireLatestImage() }.getOrElse {
-                if (capture === next) NavigationOutputs.submitLaneVisionFrame(ticket, sampleWidth, sampleHeight, null)
+                if (capture === next) NavigationOutputs.submitLaneVisionFrame(ticket, sampleWidth, sampleHeight)
                 return@setOnImageAvailableListener
             } ?: return@setOnImageAvailableListener
-            val pixels = frame.use {
-                val plane = frame.planes.singleOrNull()
-                if (plane != null && plane.pixelStride == 4) {
-                    val data = ByteArray(sampleWidth * sampleHeight)
-                    val row = ByteArray(sampleWidth * 4)
-                    for (y in 0 until sampleHeight) {
-                        plane.buffer.position(y * plane.rowStride)
-                        plane.buffer.get(row)
-                        for (x in 0 until sampleWidth) {
-                            val i = x * 4
-                            data[y * sampleWidth + x] =
-                                maxOf(row[i].toInt() and 255, row[i + 1].toInt() and 255, row[i + 2].toInt() and 255).toByte()
-                        }
-                    }
-                    data
-                } else null
+            frame.use {
+                if (capture !== next) return@use
+                val plane = it.planes.singleOrNull()?.takeIf { plane -> plane.pixelStride == 4 }
+                NavigationOutputs.submitLaneVisionFrame(ticket, sampleWidth, sampleHeight,
+                    plane?.rowStride ?: 0, plane?.buffer?.slice())
             }
-            if (capture === next) NavigationOutputs.submitLaneVisionFrame(ticket, sampleWidth, sampleHeight, pixels)
         }, handler)
         sink.setLaneVisionSurface(reader.surface)
         if (previous != null) {

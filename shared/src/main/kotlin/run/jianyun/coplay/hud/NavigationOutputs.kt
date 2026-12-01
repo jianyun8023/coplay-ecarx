@@ -2,6 +2,7 @@ package run.jianyun.coplay.hud
 
 import android.content.Context
 import run.jianyun.coplay.iap2.wire.Iap2Frame
+import java.nio.ByteBuffer
 
 enum class ClusterMapIntent { NO_ROUTE, HIDDEN, SHOWN }
 
@@ -113,9 +114,12 @@ object NavigationOutputs {
         if (useEcarx) EcarxHudBridge.detachLaneVision(host)
     }
 
-    fun submitLaneVisionFrame(ticket: Long, width: Int, height: Int, pixels: ByteArray?) {
+    fun submitLaneVisionFrame(ticket: Long, width: Int, height: Int, rowStride: Int = 0, rgba: ByteBuffer? = null) {
+        if (!useEcarx) return
+        val frame = if (rgba == null) 0L else NativeHudPublication.captureLaneFrame(rgba, width, height, rowStride)
         val capturedAt = System.nanoTime()
-        if (useEcarx) ecarx.submit { EcarxHudBridge.laneVisionFrame(ticket, capturedAt, width, height, pixels) }
+        val release = if (frame == 0L) null else ({ NativeHudPublication.releaseLaneFrame(frame) })
+        ecarx.submit(release) { EcarxHudBridge.laneVisionFrame(ticket, capturedAt, frame) }
     }
 
     fun ecarxChanged() {

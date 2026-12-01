@@ -7,6 +7,8 @@ mod hud;
 #[deny(unsafe_op_in_unsafe_fn)]
 mod identification;
 #[deny(unsafe_op_in_unsafe_fn)]
+mod lane_frame;
+#[deny(unsafe_op_in_unsafe_fn)]
 mod lane_icon;
 #[deny(unsafe_op_in_unsafe_fn)]
 mod location;

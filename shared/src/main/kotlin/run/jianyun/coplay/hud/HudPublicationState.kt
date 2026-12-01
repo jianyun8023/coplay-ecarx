@@ -1,6 +1,7 @@
 package run.jianyun.coplay.hud
 
 import run.jianyun.coplay.airplay.NativeMedia
+import java.nio.ByteBuffer
 
 internal class HudPublicationState : java.io.Closeable {
     init { NativeMedia.requireAvailable() }
@@ -89,6 +90,9 @@ internal class HudPublicationState : java.io.Closeable {
     fun laneImage(atNanos: Long, source: String, width: Int, height: Int, pixels: ByteArray?) = useOwner {
         NativeHudPublication.laneImage(it, System.nanoTime() - atNanos, source, width, height, pixels)
     }
+    fun recognizeLaneFrame(atNanos: Long, source: String, frame: Long) = useOwner {
+        NativeHudPublication.recognizeLaneFrame(it, System.nanoTime() - atNanos, source, frame)
+    }
     private fun laneValues(lanes: List<EcarxDimApi.Lane>?): IntArray? = lanes?.let { IntArray(it.size * 2) { index -> if (index % 2 == 0) it[index / 2].number else it[index / 2].iconId } }
     private fun lanes(values: IntArray, start: Int = 0): List<EcarxDimApi.Lane> = (start until values.size step 2).map { EcarxDimApi.Lane(values[it], values[it + 1]) }
     fun cacheLanes(index: Int, group: List<EcarxDimApi.Lane>?, turn: Int, cursor: Int?) = useOwner {
@@ -130,6 +134,9 @@ internal object NativeHudPublication {
     @JvmStatic external fun step(handle: Long, event: Int, a: Long, b: Long, c: Long): Long
     @JvmStatic external fun cache(handle: Long, index: Int, lanes: IntArray?, turn: Int, cursor: Int)
     @JvmStatic external fun laneImage(handle: Long, frameAgeNanos: Long, source: String, width: Int, height: Int, pixels: ByteArray?)
+    @JvmStatic external fun captureLaneFrame(rgba: ByteBuffer, width: Int, height: Int, rowStride: Int): Long
+    @JvmStatic external fun recognizeLaneFrame(handle: Long, frameAgeNanos: Long, source: String, frame: Long)
+    @JvmStatic external fun releaseLaneFrame(frame: Long)
     @JvmStatic external fun lanePlan(handle: Long, force: Boolean, cursor: Int, showing: Int, hasTurn: Boolean, turn: Int, enabled: Int): IntArray
     @JvmStatic external fun laneSnapshot(handle: Long, field: Int): IntArray?
     @JvmStatic external fun laneCommit(handle: Long, lanes: IntArray?)

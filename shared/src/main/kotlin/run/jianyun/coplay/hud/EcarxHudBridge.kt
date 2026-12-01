@@ -442,7 +442,7 @@ internal object EcarxHudBridge {
         }
     }
 
-    fun laneVisionFrame(ticket: Long, atNanos: Long, width: Int, height: Int, pixels: ByteArray?) = synchronized(lock) {
+    fun laneVisionFrame(ticket: Long, atNanos: Long, frame: Long) = synchronized(lock) {
         if (ticket != laneVisionEpoch) return@synchronized
         val publish = canUseLaneVision()
         val preview = canPreviewLaneVision()
@@ -457,7 +457,7 @@ internal object EcarxHudBridge {
         }
         publication.setLaneVisionOutputs(preview, publish)
         val frameAge = System.nanoTime() - atNanos
-        publication.laneImage(atNanos, route.sourceApp, width, height, pixels.takeIf { frameAge < 1_000_000_000L })
+        publication.recognizeLaneFrame(atNanos, route.sourceApp, if (frameAge < 1_000_000_000L) frame else 0L)
         pushLaneLocked(false)
         dimHandler.removeCallbacks(expireLaneVision)
         val remaining = (1_000_000_000L - (System.nanoTime() - atNanos)).coerceAtLeast(0)
