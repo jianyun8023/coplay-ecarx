@@ -25,7 +25,7 @@ const USAGE: &str = "Usage: hermes <command>
   release-apk <abi> <apk>                      Verify signature, package identity and public assets
   source                                      Check tracked source for credentials and artifacts
   licenses                                    Check commercial scope and SPDX headers
-  architecture                                Check Kotlin/Rust dependencies and architecture baseline
+  architecture                                Check Kotlin/Rust dependency and ownership rules
   portability                                 Check core syntax, platform APIs and Cargo dependencies
   classify <event> <base> <head>                Classify CI changes
   apk <debug|public> <abi> <path>               Verify APK ABI, credentials and license assets

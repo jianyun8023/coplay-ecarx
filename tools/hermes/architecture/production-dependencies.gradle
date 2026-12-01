@@ -46,7 +46,7 @@ subprojects { module ->
                         if (current.id instanceof ModuleComponentIdentifier) {
                             if (current.id.group in ['org.bouncycastle', 'org.concentus'] ||
                                 current.id.module.equalsIgnoreCase('concentus')) {
-                                findings.add("Move test-only libraries out of production source sets: ${current.id.displayName}")
+                                findings.add("dp-gradle-test-library: ${owner} resolves test-only library ${current.id.displayName}; move it to test source set dependencies")
                             }
                             if (checkNotices) resolved.add(current.id.displayName)
                         }

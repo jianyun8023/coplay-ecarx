@@ -2,7 +2,7 @@
 
 [返回技术架构](../ARCHITECTURE.zh-CN.md)
 
-在仓库根目录运行 `mise run architecture`。本地与 CI 使用 `mise.toml` 固定的 Rust 和 ast-grep。脚本先验证语法、路径和依赖样例，再扫描三个 Android 模块和 `native`。检查输出文件、行号、规则 ID 和修复方向。新增违规和失效的基线条目均会使任务失败。PR 的 `kotlin_static` 任务运行同一入口，其结果计入 `check`。
+在仓库根目录运行 `mise run architecture`。本地与 CI 使用 `mise.toml` 固定的 Rust 和 ast-grep。脚本先运行 ast-grep 规则样例和 Hermes 的路径、依赖样例，再扫描 `app`、`shared` 两个 Android 模块、`native`、`tools`、`scripts` 和根目录的 Gradle Kotlin 脚本。检查输出文件、行号、规则 ID 和修复方向。架构规则不读取基线或豁免文件，任何违规都会使任务失败；必要的例外写在规则的 `ignores` 或匹配条件里，并配合法样例。PR 的 `kotlin_static` 任务运行同一入口，其结果计入 `check`。
 
 ## 问题分级
 
@@ -33,10 +33,13 @@ harness 的修改授权遵循 [AGENTS.md](../../AGENTS.md#检查)。核查报告
 | `dp-core-loader` | 在 `NativeMedia.kt` 以外直接调用 JVM 加载器加载字面量 `"carplay_media"` | 由 `NativeMedia` 缓存加载结果，绑定使用 `requireAvailable()`。 |
 | `dp-core-fallback` | 在生产 Kotlin 中引用 `NativeMedia.available`（含 `check`／`require` 断言或保存为状态） | 核心调用统一走 `requireAvailable()`，保留原始加载异常的 cause 链；测试源集的可用性探针不受限，SDK 编解码能力仍由平台判断。 |
 | `dp-test-oracle` | 在生产 Kotlin 中导入或直接引用 `org.bouncycastle`、`org.concentus` | 使用生产配对或 Opus 接口，独立参照放在测试源集。 |
+| `dp-source-comment-rust`、`dp-source-comment-kotlin`、`dp-source-comment-java`、`dp-source-comment-c`、`dp-source-comment-python`、`dp-source-comment-shell` | 自有源码中的解释性注释，包括 KDoc、Javadoc、rustdoc 和 Python docstring。范围是 `native`、`app/src`、`shared/src`、`tools`、`scripts` 和根目录 Gradle Kotlin 脚本；vendored 的 SpeexDSP 与 Concentus 不检查 | 删除注释，行为依据写入 `docs/decisions/` 对应领域，用法写入 README。允许 SPDX 许可证头、第三方署名（`Copyright`、`Source:`、`License:`）、shebang、`# shellcheck` 指令，以及 `unsafe fn` 上 `clippy::missing_safety_doc` 要求的、以 `/// # Safety` 开头的文档段。XML、Groovy Gradle 和 AIDL 不在 ast-grep 支持范围内，按[注释策略](../DECISIONS.zh-CN.md#注释策略)人工核对。 |
+| `dp-rust-parse` | 架构扫描的 Rust 文件无法被 syn 解析 | 架构门禁失败并给出文件和行号。修复语法或核对 syn 支持范围。 |
 | `dp-kotlin-parse-incomplete` | Tree-sitter 返回的语法树存在可定位的 ERROR 或 missing 节点 | 架构门禁失败并写出 incomplete 报告。核对语法库覆盖与编译结果。 |
 | `dp-jni-signature` | 已编译 JVM native 方法的参数、返回值或 static/instance 接收者与 Rust 或 C 声明不同 | 修复契约 owner；`mise run check:jni` 对比 Debug/Release。`jobject` 校验引用 ABI，具体对象类与引用寿命由适配器和运行测试验证。 |
 | `dp-jni-callback` | Rust 查找的类或声明的成员在编译字节码中缺失或签名不匹配 | 核对本地 JNI 调用和 JVM 声明的类名、成员名、描述符及静态性。 |
 | `dp-jni-api28` | Rust 声明的 Android SDK 成员与 API 28 桩不符 | 核对应用的最低 SDK 以及 API 调用的降级路径。 |
+| `dp-jni-raw-lookup` | 现有分发函数之外直接调用 `GetMethodID`、`GetStaticMethodID` 或 `GetFieldID` | JVM 成员用 `jni_member!` 声明，标准平台类用 `jni_platform_lookup!`，使 `check:jni` 和 `check:jni-r8` 能比对查找目标。 |
 | `dp-jni-dynamic-class` | 现有分发器之外的 `FindClass` 使用运行时拼接的名字 | 传入 C 字符串字面量，便于比对编译字节码和 R8 产物。 |
 | `dp-jni-r8` | 优化后的 Release DEX 缺少 Rust 查找所需的符号 | 核对 Release 保留规则和查找方式，运行 `mise run check:jni-r8`。此任务同时比对 DEX 与 mapping 的 R8 产物 ID。 |
 | `dp-jni-unbound-export` | Rust 导出在当前编译变体没有对应 JVM 声明 | P2 复核存量导出，保留既有导出基线，不能擅自删除 ABI。 |
@@ -56,8 +59,9 @@ harness 的修改授权遵循 [AGENTS.md](../../AGENTS.md#检查)。核查报告
 | `dp-rust-protocol-session` | Rust core 的 `protocols` 引用 `session` | 调用方把协议输入传给协议层。 |
 | `dp-rust-transport-upper-layer` | Rust core 的 `transport` 引用 `media` 或 `session` | 传输返回可移植的帧与状态，由调用方处理。 |
 | `dp-gradle-project-layer` | Android Debug 或 Release 的编译或运行时类路径解析到未允许的工程模块，含传递依赖和 `compileOnly` | `:app` 可依赖 `:shared`。`:shared` 独立于仓库内其他 Android 模块。运行 `mise run check:android-deps`。 |
+| `dp-gradle-test-library` | Android Debug 或 Release 的编译或运行时类路径解析到 `org.bouncycastle` 或 Concentus | 独立测试参照只放在测试源集依赖中；源码层面的引用由 `dp-test-oracle` 拦截。运行 `mise run check:android-deps`。 |
 | `dp-gradle-runtime-notice` | `:app` 的 Debug 或 Release 外部运行时组件与 NOTICE 的坐标不一致或存在重复 | 核对 Gradle 锁及实际归档许可证。更新 NOTICE 后运行 `mise run check:android-deps`。 |
 
-Kotlin 分层规则按变体检查三个模块的 `main`、`debug`、`release`，识别显式引用、导入、构造器引用、顶层 `typealias` 链及反射调用里的项目类名常量。反射检查将内部类二进制名中的 `$` 归一化为点号。测试扫描覆盖 `test`、`androidTest`、`testCore`、`testCoreInternal` 和 `testCoreShadows`，其中 `testCoreInternal` 仅索引供可见性检查使用的顶层声明。Rust AST 覆盖分组导入、相对路径和能按表达式解析的宏参数。运行时服务绑定与跨函数行为由对应契约测试验证。新增规则应同时添加违规样例与合法近似写法。 [规则与测试](../../tools/hermes/architecture/)
+Kotlin 分层规则按变体检查 `app`、`shared` 两个模块的 `main`、`debug`、`release`，识别显式引用、导入、构造器引用、顶层 `typealias` 链及反射调用里的项目类名常量。反射检查将内部类二进制名中的 `$` 归一化为点号。测试扫描覆盖 `test`、`androidTest`、`testCore`、`testCoreInternal` 和 `testCoreShadows`，其中 `testCoreInternal` 仅索引供可见性检查使用的顶层声明。Rust AST 覆盖分组导入、相对路径和能按表达式解析的宏参数。运行时服务绑定与跨函数行为由对应契约测试验证。新增规则应同时添加违规样例与合法近似写法。 [规则与测试](../../tools/hermes/architecture/)
 
 `CarPlayController` 在服务连接成功时为 `CarPlayVpnService` 绑定网络层的 `VpnAttachmentState` 契约。同一服务实例首次执行 attach 时创建代际状态，重绑沿用该实例的状态。Rust 代际管理继续通过 `orchestration.NativeCarPlayController` 的 JNI 导出访问。
