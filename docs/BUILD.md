@@ -172,7 +172,7 @@ and pass ABIs explicitly, for example `mise run native armeabi-v7a x86_64`.
 With more than one ABI it also requires identical JNI export sets across them.
 For ARM64, it also diffs the sorted `Java_*` and `JNI_OnLoad` export names against
 [`tools/hermes/portability/android-jni-baseline.txt`](../tools/hermes/portability/android-jni-baseline.txt).
-This baseline comes from the built Android library (598 Java exports plus `JNI_OnLoad`),
+This baseline comes from the built Android library (602 Java exports plus `JNI_OnLoad`),
 so the 13 host-only NCM test exports are excluded. Added or removed symbols fail the check;
 intentional ABI changes require review before updating the baseline.
 Gradle verifies these receipts before staging its generated JNI directory. It copies the existing

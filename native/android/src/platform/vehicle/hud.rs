@@ -1,10 +1,9 @@
 use super::lane_frame;
-use crate::platform::jvm::{Env, MethodLookup};
 use carplay_core::vehicle::hud::{Guidance, Hud, Lane, LanePlan, MapIntent, Refresh};
 use carplay_core::vehicle::lane_vision::Gray;
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jobject, jobjectArray,
-    jstring, JNIEnv, JNINativeMethod,
+    jstring, JNIEnv,
 };
 use std::ptr::null_mut;
 use std::sync::OnceLock;
@@ -81,64 +80,9 @@ unsafe fn guidance(env: *mut JNIEnv, values: jlongArray, road: jstring) -> Optio
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_create(
-    env: *mut JNIEnv,
-    class: jclass,
+    _: *mut JNIEnv,
+    _: jclass,
 ) -> jlong {
-    let f = &**env;
-    for ((name, signature), function) in [
-        (
-            jni_member!(
-                static_method,
-                "run/jianyun/coplay/hud/NativeHudPublication",
-                c"laneImage",
-                c"(JJLjava/lang/String;II[B)V"
-            ),
-            lane_image as *mut std::ffi::c_void,
-        ),
-        (
-            jni_member!(
-                static_method,
-                "run/jianyun/coplay/hud/NativeHudPublication",
-                c"captureLaneFrame",
-                c"(Ljava/nio/ByteBuffer;III)J"
-            ),
-            capture_lane_frame as *mut std::ffi::c_void,
-        ),
-        (
-            jni_member!(
-                static_method,
-                "run/jianyun/coplay/hud/NativeHudPublication",
-                c"recognizeLaneFrame",
-                c"(JJLjava/lang/String;J)V"
-            ),
-            recognize_lane_frame as *mut std::ffi::c_void,
-        ),
-        (
-            jni_member!(
-                static_method,
-                "run/jianyun/coplay/hud/NativeHudPublication",
-                c"releaseLaneFrame",
-                c"(J)V"
-            ),
-            release_lane_frame as *mut std::ffi::c_void,
-        ),
-    ] {
-        if Env(env)
-            .method(class, MethodLookup::Static(name, signature))
-            .is_null()
-        {
-            (f.ExceptionClear.unwrap())(env);
-            continue;
-        }
-        let method = JNINativeMethod {
-            name: name.as_ptr().cast_mut(),
-            signature: signature.as_ptr().cast_mut(),
-            fnPtr: function,
-        };
-        if (f.RegisterNatives.unwrap())(env, class, &method, 1) != 0 {
-            return 0;
-        }
-    }
     Box::into_raw(Box::new(Hud::default())) as jlong
 }
 #[no_mangle]
@@ -291,7 +235,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
         _ => 0,
     }
 }
-unsafe extern "system" fn lane_image(
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_laneImage(
     env: *mut JNIEnv,
     _: jclass,
     handle: jlong,
@@ -322,7 +267,8 @@ unsafe extern "system" fn lane_image(
     apply_lane_image(env, target, frame_age_ns, source, image.as_ref());
 }
 
-unsafe extern "system" fn capture_lane_frame(
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_captureLaneFrame(
     env: *mut JNIEnv,
     _: jclass,
     buffer: jobject,
@@ -343,7 +289,8 @@ unsafe extern "system" fn capture_lane_frame(
         .map_or(0, |image| Box::into_raw(Box::new(image)) as jlong)
 }
 
-unsafe extern "system" fn recognize_lane_frame(
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_recognizeLaneFrame(
     env: *mut JNIEnv,
     _: jclass,
     handle: jlong,
@@ -358,7 +305,12 @@ unsafe extern "system" fn recognize_lane_frame(
     unsafe { apply_lane_image(env, target, frame_age_ns, source, image) };
 }
 
-unsafe extern "system" fn release_lane_frame(_: *mut JNIEnv, _: jclass, frame: jlong) {
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_releaseLaneFrame(
+    _: *mut JNIEnv,
+    _: jclass,
+    frame: jlong,
+) {
     if frame != 0 {
         drop(unsafe { Box::from_raw(frame as *mut Gray) });
     }

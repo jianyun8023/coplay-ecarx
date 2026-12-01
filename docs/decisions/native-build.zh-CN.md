@@ -212,6 +212,13 @@
 - 适用：`scripts/check_rust_android_native.sh`、`tools/hermes/portability/android-jni-baseline.txt`、`scripts/check_prebuilt_jni_libs.sh`、`shared/src/main/jni/Android.mk`、`shared/src/main/jniLibs/NOTICE.md`
 - 关联：`docs/BUILD.md#prepare-rust-android-inputs`
 
+### Rust JNI 实现按 `Java_*` 名称导出，不在运行时动态注册
+
+- 决策：Kotlin `external` 方法的 Rust 实现一律用 `#[no_mangle] pub unsafe extern "system" fn Java_<类>_<方法>` 导出，由运行时按名称绑定；新增或删除导出时同步评审并更新 `tools/hermes/portability/android-jni-baseline.txt`。不在 `create()` 等业务入口里调用 `RegisterNatives`，也不能为了避开基线差异而改用动态注册。唯一例外是给方法加 `@FastNative` 或 `@CriticalNative`：API 28 要求这类方法在 `JNI_OnLoad` 里显式注册，需先扩展 `check:jni` 覆盖注册表再单独评审。
+- 原因：`mise run check:jni` 在构建时按导出名比对编译后的 JVM 描述符、参数和 static/instance 接收者，基线逐行固定 ABI。签名错误在 CI 就会失败，不用等到库加载或首次调用。动态注册的方法没有导出符号，这两道检查都看不到它；放在业务入口里还会每次创建 owner 都重复注册，查不到方法时清除异常后跳过，把签名错误推迟成运行时的 `UnsatisfiedLinkError`。Android 官方推荐在 `JNI_OnLoad` 里集中注册并隐藏其余符号，但本库其余导出都按名称绑定，单独给少数方法做注册既不能缩减导出表，又多出一种绑定方式。
+- 适用：`native/android/src/platform/**`、`shared/src/main/kotlin/**` 的 `external` 声明、`tools/hermes/portability/jni.rs`、`tools/hermes/portability/android-jni-baseline.txt`
+- 关联：`docs/architecture/rules.md`（`dp-jni-signature`）、[Android JNI tips](https://developer.android.com/training/articles/perf-jni#native-libraries)
+
 ### 用内容指纹 provenance receipt 绑定 .so，Gradle 只能走唯一 staging 入口
 
 - 决策：每次 native 构建为每个 ABI 生成 `provenance.json`，记录所有构建输入（两 crate 源码/清单、`core/build.rs`、根 `Cargo.lock`、`rust-toolchain.toml`、`.cargo/config.toml`、构建脚本、Gradle staging 脚本、Speex 源）和 `.so` 的 SHA-256；Gradle 每次打包前强制重验并只从生成的 verified JNI 目录取库。重建失败先删除旧 receipt。
