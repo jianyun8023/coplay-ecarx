@@ -40,8 +40,8 @@ android {
         applicationId = "run.jianyun.coplay"
         minSdk = 28
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.0.0"
+        versionCode = 7
+        versionName = "1.0.1"
         testInstrumentationRunner = "run.jianyun.coplay.BluetoothMediaProbeInstrumentation"
     }
 
