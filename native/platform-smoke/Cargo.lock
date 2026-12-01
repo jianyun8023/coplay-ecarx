@@ -27,6 +27,7 @@ dependencies = [
  "cc",
  "ctr",
  "curve25519-dalek",
+ "lane-vision",
  "libopus_sys",
  "num-bigint",
  "ring",
@@ -177,6 +178,10 @@ checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
 dependencies = [
  "generic-array",
 ]
+
+[[package]]
+name = "lane-vision"
+version = "0.1.0"
 
 [[package]]
 name = "libc"
