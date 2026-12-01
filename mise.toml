@@ -93,8 +93,8 @@ description = "Test repository build, release and diagnostics tooling"
 run = "cargo test --quiet --locked --manifest-path tools/hermes/Cargo.toml --all-targets"
 
 [tasks."test:rust"]
-description = "Run locked Rust core and Android library, contract and doc tests"
-run = "cargo test --locked --manifest-path native/Cargo.toml -p carplay-core -p carplay-android"
+description = "Run locked Rust core, Android and lane-vision library, contract and doc tests"
+run = "cargo test --locked --manifest-path native/Cargo.toml -p carplay-core -p carplay-android -p lane-vision --features lane-vision/image-io"
 
 [tasks."test:core"]
 description = "Run standalone Rust core library, contract and doc tests"
@@ -135,7 +135,7 @@ run = ["mise run check:policy", "mise run architecture", "mise run portability",
 description = "Check Rust formatting and reject compiler and default Clippy warnings"
 run = [
   "cargo fmt --all --manifest-path native/Cargo.toml --check",
-  "cargo clippy --locked --workspace --all-targets --manifest-path native/Cargo.toml -- -D warnings",
+  "cargo clippy --locked --workspace --all-targets --features lane-vision/image-io --manifest-path native/Cargo.toml -- -D warnings",
   "cargo fmt --manifest-path native/platform-smoke/Cargo.toml --check",
   "cargo clippy --locked --all-targets --manifest-path native/platform-smoke/Cargo.toml -- -D warnings",
   "cargo fmt --manifest-path tools/hermes/Cargo.toml --check",

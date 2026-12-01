@@ -34,7 +34,12 @@ fn check_syntax(sources: &[PathBuf]) -> Result<()> {
 }
 
 pub(super) fn check() -> Result<()> {
-    let roots = [Path::new("native/core/src"), Path::new("native/core/tests")];
+    let roots = [
+        Path::new("native/core/src"),
+        Path::new("native/core/tests"),
+        Path::new("native/lane-vision/src"),
+        Path::new("native/lane-vision/tests"),
+    ];
     for root in roots {
         if !root.is_dir() {
             return Err(format!("missing core source root {}", root.display()).into());
