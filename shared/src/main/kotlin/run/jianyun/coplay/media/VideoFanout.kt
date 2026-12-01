@@ -274,7 +274,11 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
                 }
             }
         }.keys
-        gone.forEach { key -> mirrors.remove(key)?.let(::destroy); stats.onTargetDropped() }
+        gone.forEach { key ->
+            mirrors.remove(key)?.let(::destroy)
+            stats.onTargetDropped()
+            if (key == LANE_VISION_MIRROR) report("video fanout lane vision surface dropped")
+        }
     }
 
     private fun draw(target: Target, timestamp: Long = 0): Boolean {

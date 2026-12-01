@@ -87,7 +87,12 @@ internal object EcarxHudBridge {
     private var laneVisionEpoch = 0L
     private var laneVisionProtocolSeen = false
     private var laneVisionActive = false
-    private val expireLaneVision = Runnable { synchronized(lock) { pushLaneLocked(false) } }
+    private val expireLaneVision = Runnable {
+        synchronized(lock) {
+            if (laneVisionActive) NavigationOutputs.diagnostic("route=$routeNumber lane vision sample timeout ticket=$laneVisionEpoch")
+            pushLaneLocked(false)
+        }
+    }
     private var startupReleaseOrigin = "none"
 
     private var presentedPackage: String? = null
@@ -310,7 +315,14 @@ internal object EcarxHudBridge {
         val previousSource = route.sourceApp
         val change = route.accept(frame.messageId, frame.payload)
         val laneIndex = route.laneGuidanceIndex
-        if (laneIndex != previousLaneIndex || route.activeIndex != previousTurn || route.sourceApp != previousSource) {
+        val laneReset = when {
+            route.sourceApp != previousSource -> "source-changed"
+            laneIndex != previousLaneIndex -> "cursor-changed"
+            route.activeIndex != previousTurn -> "turn-changed"
+            else -> null
+        }
+        if (laneReset != null) {
+            if (laneVisionActive) NavigationOutputs.diagnostic("route=$routeNumber lane vision reset reason=$laneReset ticket=$laneVisionEpoch")
             invalidateLaneVision()
         }
         if (frame.messageId == 0x5201 && laneIndex != null && laneIndex != previousLaneIndex) {
@@ -452,13 +464,15 @@ internal object EcarxHudBridge {
             pushLaneLocked(false)
             return@synchronized
         }
+        val frameAge = System.nanoTime() - atNanos
+        val hasFreshFrame = frame != 0L && frameAge < 1_000_000_000L
         if (!laneVisionActive) {
             laneVisionActive = true
             publication.setLaneVisionActive(true)
+            NavigationOutputs.diagnostic("route=$routeNumber lane vision first sample ticket=$ticket fresh=$hasFreshFrame publish=$publish")
         }
         publication.setLaneVisionOutputs(preview, publish)
-        val frameAge = System.nanoTime() - atNanos
-        publication.recognizeLaneFrame(atNanos, route.sourceApp, if (frameAge < 1_000_000_000L) frame else 0L)
+        publication.recognizeLaneFrame(atNanos, route.sourceApp, if (hasFreshFrame) frame else 0L)
         pushLaneLocked(false)
         dimHandler.removeCallbacks(expireLaneVision)
         val remaining = (1_000_000_000L - (System.nanoTime() - atNanos)).coerceAtLeast(0)
@@ -756,7 +770,8 @@ internal object EcarxHudBridge {
         val shape = "count=${wanted.size} accepted=${result.ok}"
         if (shape != lastLaneOutcome || wanted != publication.lastLanePushed && result.ok) {
             lastLaneOutcome = shape
-            NavigationOutputs.diagnostic("route=$routeNumber lane $shape index=$cursor")
+            val source = if (visualLanes.isNotEmpty()) "vision" else "protocol"
+            NavigationOutputs.diagnostic("route=$routeNumber lane $shape index=$cursor source=$source")
         }
         if (result.ok) publication.lastLanePushed = wanted
     }

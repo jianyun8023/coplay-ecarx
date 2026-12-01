@@ -66,6 +66,7 @@ internal class LaneVisionCapture(
             .getOrElse {
                 stop()
                 failedTicket = NavigationOutputs.laneVisionTicket(host)
+                NavigationOutputs.diagnostic("lane vision capture unavailable stream=110 stage=image-reader")
                 Log.w("CoPlay-LaneVision", "Could not create the lane image reader", it)
                 return
             }
@@ -85,6 +86,7 @@ internal class LaneVisionCapture(
             }
         }, handler)
         sink.setLaneVisionSurface(reader.surface)
+        NavigationOutputs.diagnostic("lane vision capture requested stream=110 ticket=$ticket")
         if (previous != null) handler.post { previous.reader.close() }
     }
 
@@ -93,6 +95,7 @@ internal class LaneVisionCapture(
         val previous = capture ?: return
         capture = null
         sink.setLaneVisionSurface(null)
+        NavigationOutputs.diagnostic("lane vision capture stopped stream=110 ticket=${previous.ticket}")
         worker?.let { Handler(it.looper).post { previous.reader.close() } }
     }
 
