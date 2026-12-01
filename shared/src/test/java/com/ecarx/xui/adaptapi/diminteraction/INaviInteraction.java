@@ -26,7 +26,6 @@ public interface INaviInteraction {
     void notifyTurnByTurnStopped();
     void registerNavigationInteractionCallback(INavigationInteractionCallback callback);
 
-    // Observed on the target head unit and in the shipped 753 navigation plugin.
     interface INavigationInteractionCallback {
         void onDoInteractionAction(int action, IAddress address);
         void onSearchAddress(String query);
@@ -47,7 +46,6 @@ public interface INaviInteraction {
         int getLaneBackIconId();
         Bitmap getLaneBackIcon();
     }
-    // Target-runtime getters; older firmware reads only its original 13 getters.
     interface INavigationInfo {
         int getDayNightMode();
         Bundle getExtensionInfo();

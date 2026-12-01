@@ -568,7 +568,6 @@ class CarPlayController(
         }
     }
 
-    /** Sends one CarPlay media-button press (an [run.jianyun.coplay.airplay.AirPlayHid] media index). */
     fun setDashboardMapOutputVisible(visible: Boolean) {
         dashboard.setPhysicalVisible(visible, closed)
     }

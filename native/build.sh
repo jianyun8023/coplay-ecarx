@@ -7,7 +7,7 @@ OUT=${COPLAY_JNI_LIBS_DIR:-../.native/rust-android}
 TOOLCHAIN="$PWD/cmake/android-toolchain.cmake"
 TARGET_DIR=${CARGO_TARGET_DIR:-target}
 export RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}/registry/src=/crates --remap-path-prefix=$PWD=/carplay-media"
-build() { # rust target, clang prefix, ABI directory
+build() {
     upper=$(echo "$1" | tr a-z- A-Z_)
     env "CC_$(echo "$1" | tr - _)=$BIN/${2}28-clang" "AR_$(echo "$1" | tr - _)=$BIN/llvm-ar" \
         "CFLAGS_$(echo "$1" | tr - _)=${4:-}" \

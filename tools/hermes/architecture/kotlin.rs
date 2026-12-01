@@ -162,7 +162,6 @@ fn visit<'source>(
         });
     }
     for child in named_children(node) {
-        // Record a complete qualified expression once, leaving argument and receiver types visitable.
         if node.kind() == "navigation_expression" && has_name {
             break;
         }
@@ -425,7 +424,6 @@ fn expand_alias(
     visited: &mut BTreeSet<String>,
     targets: &mut BTreeSet<String>,
 ) {
-    // A qualifier can be an alias to a class with a companion or nested class.
     let mut prefix = name;
     loop {
         if let Some(definitions) = symbols.aliases.get(prefix) {
@@ -459,7 +457,6 @@ fn resolve(
     }
     let head = name.split('.').next().unwrap();
     if let Some(import) = file.imports.get(head) {
-        // The import itself records the direct edge, while a use also follows any alias.
         targets.insert(import.name.clone());
         expand_alias(&import.name, symbols, visited, targets);
         return;

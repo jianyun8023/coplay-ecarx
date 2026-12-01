@@ -460,7 +460,6 @@ class WheelKeyService : AccessibilityService() {
         internal fun observedDoubleSiri(event: KeyEvent): Boolean =
             running != null && lastObservedDoubleSiriEvent == WheelKeyEventFingerprint.of(event)
 
-        /** The next key pressed is assigned to [role]; [done] runs on the service's thread. */
         fun learn(role: WheelZoomSettings.Role, cancelled: () -> Unit = {}, refused: (WheelZoomSettings.Role) -> Unit = {},
             done: (WheelZoomSettings.Role, WheelKey) -> Unit): Boolean {
             val service = running ?: return false

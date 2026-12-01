@@ -3,7 +3,6 @@ package com.ecarx.xui.adaptapi.diminteraction;
 import android.net.Uri;
 import java.util.List;
 
-/** OEM binary names: keep the nested payload interfaces distinct. */
 public interface IMediaInteraction {
     void updateCurrentSourceType(int sourceType);
     void updateMediaSourceTypeList(int[] sourceTypes);

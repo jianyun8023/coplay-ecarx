@@ -126,7 +126,6 @@ fn terminate(child: &mut Child) -> Result<i32> {
     let status = if let Some(status) = child.try_wait()? {
         status
     } else {
-        // The PID belongs to the child created by this attempt.
         unsafe { libc::kill(child.id() as libc::pid_t, libc::SIGTERM) };
         if let Some(status) = wait(child, Duration::from_secs(5), &AtomicBool::new(false))? {
             status

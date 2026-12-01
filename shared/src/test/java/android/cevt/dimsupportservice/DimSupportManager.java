@@ -5,7 +5,6 @@ import com.ecarx.xui.adaptapi.diminteraction.DimInteraction;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Records calls after AdaptAPI filtering, at the firmware manager boundary. */
 public final class DimSupportManager {
     private static final NavigationManager MANAGER = new NavigationManager();
     public static final List<String> writes = new ArrayList<>();

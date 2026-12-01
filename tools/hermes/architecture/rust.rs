@@ -103,7 +103,6 @@ impl<'ast> Visit<'ast> for References<'_> {
 
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
         visit::visit_macro(self, mac);
-        // Expressions inside vec! and other expression-list macros are opaque to syn's file visitor.
         let group = Group::new(Delimiter::Bracket, mac.tokens.clone());
         let tokens = TokenStream::from(TokenTree::Group(group));
         if let Ok(expressions) = syn::parse2::<syn::Expr>(tokens) {

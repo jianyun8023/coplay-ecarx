@@ -1,6 +1,5 @@
 package com.ecarx.xui.adaptapi.device.daynigntmode;
 
-/** Independent test contract for the day/night adapter; no vendor implementation. */
 public interface IDayNightMode {
     int getDayNight();
     int getDayNightMode();
