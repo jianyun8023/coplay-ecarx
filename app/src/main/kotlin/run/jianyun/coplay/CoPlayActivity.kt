@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.view.KeyEvent
 import android.view.Window
 import android.view.WindowManager
@@ -268,6 +269,9 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        runCatching {
+            AirPlayPersistence.saveAutoStartOnBoot(this, AirPlayPersistence.loadAutoStartOnBoot(this))
+        }.onFailure { Log.w("CoPlayStartup", "Could not synchronize boot settings", it) }
         CarPlayStartupTimeline.record(this, CarPlayStartupTimeline.Stage.LAUNCHER_CREATE, AirPlayPersistence.loadWirelessHotspotMode(this))
         if (savedInstanceState == null && isLauncherIntent(intent) && CarPlayBackgroundSession.hasSession()) {
             openProjection()

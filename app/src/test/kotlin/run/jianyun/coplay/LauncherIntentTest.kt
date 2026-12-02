@@ -1,7 +1,9 @@
 package run.jianyun.coplay
 
+import android.content.ComponentName
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Looper
 import android.view.ViewGroup
@@ -54,6 +56,27 @@ class LauncherIntentTest {
         RuntimeEnvironment.getApplication().getSharedPreferences("diplay_hy_compatibility", 0).edit().clear().apply()
     }
     private fun launcher() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+
+    @Test @Config(sdk = [28]) fun openingTheAppRepairsBootWhenTheSavedChoiceIsOn() {
+        val app = RuntimeEnvironment.getApplication()
+        val receiver = ComponentName(app, BootReceiver::class.java)
+        app.packageManager.setComponentEnabledSetting(receiver,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+        BootStartupPreferences.saveAutoStartOnBoot(app, false)
+        controller = Robolectric.buildActivity(CoPlayActivity::class.java, launcher()).create()
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            app.packageManager.getComponentEnabledSetting(receiver))
+        assertTrue(AirPlayPersistence.loadAutoStartOnBoot(app))
+        assertTrue(BootStartupPreferences.loadAutoStartOnBoot(app))
+    }
+
+    @Test @Config(sdk = [28]) fun openingTheAppPreservesTheChoiceToStayClosedAfterBoot() {
+        val app = RuntimeEnvironment.getApplication()
+        AirPlayPersistence.saveAutoStartOnBoot(app, false)
+        controller = Robolectric.buildActivity(CoPlayActivity::class.java, launcher()).create()
+        assertFalse(AirPlayPersistence.loadAutoStartOnBoot(app))
+        assertFalse(BootStartupPreferences.loadAutoStartOnBoot(app))
+    }
 
     @Test fun openingSettingsRetainsPendingProjectionReleaseWithoutAnIphoneSession() {
         val app = RuntimeEnvironment.getApplication()

@@ -465,10 +465,11 @@ object AirPlayPersistence {
             .getBoolean(KEY_AUTO_START_ON_BOOT, true)
 
     fun saveAutoStartOnBoot(context: Context, enabled: Boolean) {
+        if (enabled) BootReceiverSettings.enable(context)
+        BootStartupPreferences.saveAutoStartOnBoot(context, enabled)
         preferences(context).edit()
             .putBoolean(KEY_AUTO_START_ON_BOOT, enabled)
             .apply()
-        runCatching { BootStartupPreferences.saveAutoStartOnBoot(context, enabled) }
     }
 
     fun loadUsbAutoTakeover(context: Context): Boolean =

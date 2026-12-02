@@ -147,6 +147,7 @@
     <string name="on_your_iphone_open_settings_bluetooth_and_pair_with_the_c">Pair this car from Bluetooth settings on the iPhone. Once it shows as paired, come back to CoPlay and tap Connect phone.</string>
     <string name="open">Open</string>
     <string name="open_after_the_car_starts">Open after the car starts</string>
+    <string name="settings_boot_autostart_failed">Could not change automatic startup. Try again or check the car startup settings.</string>
     <string name="open_bluetooth">Open Bluetooth</string>
     <string name="open_car_hotspot_settings">Open car hotspot settings</string>
     <string name="open_car_wi_fi_settings">Open car Wi-Fi settings</string>

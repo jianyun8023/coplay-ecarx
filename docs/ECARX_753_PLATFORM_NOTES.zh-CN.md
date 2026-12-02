@@ -100,6 +100,12 @@
 - 桌面没 resume 就不会发启动批次；解锁即开 CarPlay 盖住桌面会让 `ecarx.xsf.inputservice` 不启动，语音键失效（11-07 桌面 1.3 s 创建、从未 resume；11-06 1.7 s resume 并发批次 0）。现实现最多等 5 s。
 - 开机 90 s 内蓝牙可能为 `STATE_OFF`，只观察不 `enable()`，最多等 8 s。
 - 熄火开门后车机关热点和蓝牙；点亮屏幕后依次恢复蓝牙、热点。重连要等两者都回来（小米 8 台架复现，v143 实现）。
+- **厂商启动策略与 `persist.app.enable`（2026-12-02 登记）**：本车用两套 AMS 策略限制第三方应用启动，共用系统属性 `persist.app.enable`（布尔，默认 `true`）：
+  - `com.android.server.am.AppBlockList`（`services.jar`）在 `ActivityManagerService.startProcessLocked()` 这个唯一进程启动入口上做闸门，用户解锁前只放行 `/system/etc/appblocklist.xml` 里 `earlyboot="true"` 的 30 个系统包；
+  - `EcarxAppManagerService` + `FTAppManager.jar` 的 `com.ft.server.appmanager.AppPolicyManagerImpl` 在**服务 / 广播 / Provider 三处**（不在 `startActivity` 路径）按 `/system/etc/app_ecarx_policy.xml` 判定，未列入的进程按拒绝处理；该文件 `<whitelist>` 只有 `ecarx.launcher3`、`com.baidu.carlife`、`com.ecarx.hmi`。
+  - 实车 2026-11-08 采集到 `[persist.app.enable]: [false]`，两套策略因此全部短路放行。写入方是 HY 系维修工具 `com.hyphp.hywebviewdcltools`（uid 1000）的「修复系统开机自启」按钮：`Runtime.exec("setprop persist.app.enable false")`。该属性在 `/data/property`，重启保留，**恢复出厂 / 清 data 会丢，默认值回落到 `true`**，届时上述拦截生效。
+  - **CoPlay 无写权限**：`persist.app.enable` 未在 `plat_property_contexts` 单独登记，落到兜底 `* u:object_r:default_prop:s0`。AOSP 9 对 `default_prop` 只有 `init` / `vendor_init` 可写，并对其余域有 neverallow；本车 `vendor_sepolicy.cil` 实际放行的是 `system_app`（uid 1000）与 `update_engine`，`platform_app` 只拿到 `system_prop`。CoPlay 是 `/data/app` 平台签名应用，SELinux 域为 `u:r:platform_app`（2026-12-02 台架 `ps -Z` 实证），因此**不能**自行写该属性；只有 `sharedUserId="android.uid.system"` 的 uid 1000 组件（如 HYDCY、DCYTools）可以。
+  - 推论（未实车验证）：恢复出厂后若无人重新写入该属性，CoPlay 的 `LOCKED_BOOT_COMPLETED` 预热与第三方服务/广播拉起会被上述策略拦截，需要退回「等桌面启动批次后再拉起」的路径。详见[启动优先级与系统应用边界](STARTUP_PRIORITY_AND_SYSTEM_APP.zh-CN.md)。
 
 **启动状态与责任边界**
 
@@ -246,6 +252,8 @@ Rust 核心迁移已完成；当前剩余项以[验收矩阵](RUST_CORE_REMAININ
 | `analysis/20261102-amap-16.25.2-carplay-ipa/` | 高德不发车道的静态分析 |
 | `analysis/hywebview-361-20261030/` | HY 3.6.1 媒体轮询、dashboard 协议 |
 | `analysis/dcytools113-20261029/sources/` | HY 停包机制源码 |
+| `reports/20261202-hydcy-autostart/` | HY 系「修复系统开机自启」、`persist.app.enable` 与两套 AMS 启动策略的反编译/日志证据 |
+| `jimu-ext/extract/max-20261121-150933/system/etc/app_ecarx_policy.xml`、`appblocklist.xml`、`vendor/etc/selinux/vendor_sepolicy.cil` | 启动策略白名单原文与 SELinux 放行规则（`app_ecarx_policy.xml` SHA-256 `c17d07b6…5814`，与实车一致） |
 | `handoff-support/emulator-lab/mock/results/internal-navigation-takeover-20261030/` | 75 s 台架停包对照 |
 | `logs/cap-v104-20261031-session1/` | 权限回读、导航距离纠偏边界 |
 | `logs/cap-v109-20261101-session1/` | v109/v110 仪表显隐、方控、音乐暂停 |

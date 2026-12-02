@@ -56,6 +56,12 @@
 
 ## 二、启动与连接时序
 
+### 开启自启动时显式启用自己的开机接收器
+- 决策：设置页、备份导入和正常打开应用统一通过 `AirPlayPersistence.saveAutoStartOnBoot` 同步设置。开启时把自己的 `BootReceiver` 设为 `COMPONENT_ENABLED_STATE_ENABLED`，使用 `DONT_KILL_APP` 并回读确认后再保存普通设置和 Direct Boot 镜像；设置页结合组件状态显示开关，失败不报成功。诊断报告记录组件状态，区分 Manifest 默认值与显式启用。
+- 原因：用户实测恢复出厂后，在应用管家开启 CoPlay 自启动即可恢复。应用管家该操作调用 `setComponentEnabledSetting(..., ENABLED, DONT_KILL_APP)`；此前 CoPlay 只写偏好，无法恢复被禁用的接收器，也不会将默认状态改成显式启用。尚无群友操作前的组件状态，不能断言恢复出厂必然禁用它。
+- 边界：关闭自启动只关闭自动开屏，保留接收器承担原厂导航及音频恢复。修复只修改当前安装包自己的接收器，不依赖 ADB；车机厂商对开机广播的额外限制仍需实机验证。
+- 适用：`app/src/main/kotlin/run/jianyun/coplay/BootReceiverSettings.kt`、`AirPlayPersistence.kt`、`CoPlayActivity.kt`、`SettingsSections.kt`、`backup/SettingsBackupCodec.kt`。
+
 ### 从首页连接时首帧后才显示投屏窗口
 - 决策：首页启动宿主时传入等待首帧标记。宿主使用透明主题并关闭启动预览；等待期间只把整个窗口设为透明、透传输入，保留视频视图和 Surface 的创建与解码。当前会话的主屏首帧回调通过原有代次、会话与 owner 检查后显示窗口；已渲染的会话重新打开时无需再等一次只报一次的回调。
 - 原因：直接隐藏视图或延迟创建宿主会阻止视频输出准备，无法得到用于显示窗口的首帧。连接进度与原有重试、Wi-Fi 重置动作由首页承接，恢复策略仍由既有 owner 决定。透明宿主可能让底层首页保持 started，首页在窗口显现后主动停止轮询和实时卡片订阅。

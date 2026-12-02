@@ -1,7 +1,12 @@
 package run.jianyun.coplay.backup
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.PackageManager
 import run.jianyun.coplay.AirPlayPersistence
+import run.jianyun.coplay.BootReceiver
+import run.jianyun.coplay.BootStartupPreferences
 import run.jianyun.coplay.DefaultConnectionMode
 import run.jianyun.coplay.CoPlayPreferences
 import run.jianyun.coplay.CarPlayDock
@@ -16,6 +21,7 @@ import org.junit.Assert.assertTrue
 import run.jianyun.coplay.network.CarHotspotSettings
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.*
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -328,5 +334,46 @@ class SettingsBackupCodecTest {
         assertFalse(prefs("coplay_identity").contains("identity_private"))
         val boot = context.createDeviceProtectedStorageContext().getSharedPreferences("coplay_boot", Context.MODE_PRIVATE)
         assertEquals(mapOf("auto_start_on_boot" to false), boot.all)
+    }
+
+    @Test @Config(sdk = [28])
+    fun importingAutomaticStartupRepairsTheReceiverAndKeepsItWhenTurnedOff() {
+        val receiver = ComponentName(context, BootReceiver::class.java)
+        context.packageManager.setComponentEnabledSetting(receiver,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+        for (enabled in listOf(true, false)) {
+            val document = """
+                {"format":"coplay-settings","version":1,"settings":{
+                    "coplay_settings":{"auto_start_on_boot":$enabled}
+                }}
+            """.trimIndent().toByteArray()
+            assertEquals(SettingsImportOutcome(1, 0, false), SettingsBackupCodec.import(context, document))
+            assertEquals(enabled, AirPlayPersistence.loadAutoStartOnBoot(context))
+            assertEquals(enabled, BootStartupPreferences.loadAutoStartOnBoot(context))
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                context.packageManager.getComponentEnabledSetting(receiver))
+        }
+    }
+
+    @Test @Config(sdk = [28])
+    fun importingStartupReportsARejectedChangeAsSkippedAndStillImportsOtherSettings() {
+        AirPlayPersistence.saveAutoStartOnBoot(context, false)
+        val manager = mock(PackageManager::class.java)
+        val receiver = ComponentName(context, BootReceiver::class.java)
+        doThrow(SecurityException("ROM rejected state change")).`when`(manager).setComponentEnabledSetting(
+            receiver, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP,
+        )
+        val restricted = object : ContextWrapper(context) {
+            override fun getPackageManager() = manager
+        }
+        val document = """
+            {"format":"coplay-settings","version":1,"settings":{
+                "coplay_settings":{"auto_start_on_boot":true,"display_fps":30}
+            }}
+        """.trimIndent().toByteArray()
+        assertEquals(SettingsImportOutcome(1, 1, false), SettingsBackupCodec.import(restricted, document))
+        assertFalse(AirPlayPersistence.loadAutoStartOnBoot(context))
+        assertFalse(BootStartupPreferences.loadAutoStartOnBoot(context))
+        assertEquals(30, prefs("coplay_settings").getInt("display_fps", 0))
     }
 }

@@ -128,6 +128,8 @@ internal fun diagnosticReportText(
 
         appendLine("Startup settings: openAfterBoot=${saved.loadAutoStartOnBoot(appContext)} " +
             "connectWhenOpened=${CoPlayPreferences.autoConnect(appContext)}")
+        appendLine("Boot receiver: state=${BootReceiverSettings.state(appContext)} " +
+            "enabled=${BootReceiverSettings.isEnabled(appContext)} (0=manifest default, 1=explicitly enabled)")
         appendLine("--- Last received boot and app-launch result ---")
         appendLine(StartupDiagnosticSnapshot.report(appContext))
         appendLine(CarPlayStartupTimeline.report(appContext))

@@ -115,7 +115,12 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
     }
     panel(SettingsSection.AUTOMATIC_CONNECTION, StringId.automatic_connection, Icon.ic_dp_automation) { card ->
         card.switch(StringId.open_after_the_car_starts, StringId.availability_depends_on_your_head_unit_s_startup_settings,
-            prefs.loadAutoStartOnBoot(this)) { prefs.saveAutoStartOnBoot(this, it) }
+            prefs.loadAutoStartOnBoot(this) && BootReceiverSettings.isEnabled(this)) { enabled ->
+            runCatching { prefs.saveAutoStartOnBoot(this, enabled) }.onFailure {
+                toast(getString(StringId.settings_boot_autostart_failed))
+                render()
+            }
+        }
         appOpenActionControl(card)
         card.switch(StringId.connect_when_iphone_bluetooth_connects, StringId.connect_when_iphone_bluetooth_connects_description,
             CoPlayPreferences.connectOnPhoneBluetooth(this)) { on ->

@@ -3,7 +3,6 @@ package run.jianyun.coplay.backup
 import android.content.Context
 import run.jianyun.coplay.AirPlayPersistence
 import run.jianyun.coplay.DefaultConnectionMode
-import run.jianyun.coplay.BootStartupPreferences
 import run.jianyun.coplay.CarPlayDock
 import run.jianyun.coplay.CarPlayPicture
 import run.jianyun.coplay.hud.EcarxOutputSettings
@@ -77,7 +76,6 @@ object SettingsBackupCodec {
         }
 
         val editor = context.getSharedPreferences(PreferenceFiles.SETTINGS, Context.MODE_PRIVATE).edit()
-        var bootEnabled: Boolean? = null
         var applied = 0
         var skipped = 0
         for (name in files.keys()) {
@@ -93,10 +91,13 @@ object SettingsBackupCodec {
                         editor.putString(key, value)
                     key == "dock" && value is String && CarPlayDock.entries.any { it.name == value } ->
                         editor.putString(key, value)
-                    key in booleanKeys && value is Boolean -> {
-                        editor.putBoolean(key, value)
-                        if (key == "auto_start_on_boot") bootEnabled = value
+                    key == "auto_start_on_boot" && value is Boolean -> {
+                        if (runCatching { AirPlayPersistence.saveAutoStartOnBoot(context, value) }.isFailure) {
+                            skipped++
+                            continue
+                        }
                     }
+                    key in booleanKeys && value is Boolean -> editor.putBoolean(key, value)
                     key in integerKeys && value is Number && value.toDouble() == value.toInt().toDouble() ->
                         editor.putInt(key, value.toInt())
                     key in textKeys && value is String -> editor.putString(key, value)
@@ -111,7 +112,6 @@ object SettingsBackupCodec {
             }
         }
         editor.apply()
-        bootEnabled?.let { BootStartupPreferences.saveAutoStartOnBoot(context, it) }
         return SettingsImportOutcome(applied, skipped, invalid = false)
     }
 }

@@ -16,6 +16,7 @@
 - `BOOT_COMPLETED` 承担恢复、配置和拉起回退；原厂导航恢复仅在导航输出空闲时执行，避免后到的广播打断已经开始的导航。
 - **未合入分支实验（`origin/feat/boot-ready-gate`）**：ECARX 的解锁与普通开机入口共用 `EAS_LAUNCH_BAT_2ND` 等待，超时 15 秒放行；等待期间预读配置、加载核心、准备本地身份与认证，不提前创建窗口或控制器。该改动尚未合入 `dev`，公开包不包含。
 - 对应时序与耗时口径见[平台笔记](ECARX_753_PLATFORM_NOTES.zh-CN.md)和[启动采样](CARPLAY_STARTUP_SAMPLING.zh-CN.md)。超时放行不证明原厂 Home 服务已经就绪，模拟器广播验证不替代实车冷启动。
+- 上述两条路径能否真正拉起进程，还取决于厂商启动策略开关 `persist.app.enable`（`AppBlockList` + `EcarxAppManagerService`）。该属性、当前实车取值、写入方与 CoPlay 无写权限的事实见[平台笔记](ECARX_753_PLATFORM_NOTES.zh-CN.md)第 4 节「启动与网络」；恢复出厂后默认值回到 `true`，需按该节结论重新评估预热与后台拉起。
 
 ## 最初实现记录（2026-11-06）
 

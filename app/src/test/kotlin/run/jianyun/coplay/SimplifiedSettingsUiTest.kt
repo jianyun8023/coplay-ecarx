@@ -1,6 +1,9 @@
 package run.jianyun.coplay
 
+import android.content.ComponentName
+import android.content.ContextWrapper
 import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
@@ -15,11 +18,13 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.*
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
@@ -191,6 +196,44 @@ class SimplifiedSettingsUiTest {
         assertTrue(AirPlayPersistence.loadAutoStartOnBoot(activity))
         switch.performClick()
         assertFalse(AirPlayPersistence.loadAutoStartOnBoot(activity))
+    }
+
+    @Test @Config(sdk = [28]) fun disabledBootReceiverAppearsOffAndCanBeRepairedFromSettings() {
+        AirPlayPersistence.saveAutoStartOnBoot(activity, true)
+        val receiver = ComponentName(activity, BootReceiver::class.java)
+        activity.packageManager.setComponentEnabledSetting(receiver,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+        val switch = views(settings(SettingsCategory.CONNECTION)).filterIsInstance<androidx.appcompat.widget.SwitchCompat>()
+            .single { it.contentDescription == activity.getString(R.string.open_after_the_car_starts) }
+        assertFalse(switch.isChecked)
+        switch.performClick()
+        assertTrue(switch.isChecked)
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            activity.packageManager.getComponentEnabledSetting(receiver))
+        assertTrue(AirPlayPersistence.loadAutoStartOnBoot(activity))
+        assertTrue(BootStartupPreferences.loadAutoStartOnBoot(activity))
+    }
+
+    @Test @Config(sdk = [28]) fun rejectedBootRepairRestoresTheDisplayedSwitchAndExplainsTheFailure() {
+        AirPlayPersistence.saveAutoStartOnBoot(activity, false)
+        val manager = spy(activity.packageManager)
+        doThrow(SecurityException("ROM rejected state change")).`when`(manager).setComponentEnabledSetting(
+            ComponentName(activity, BootReceiver::class.java),
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP,
+        )
+        val restricted = object : ContextWrapper(activity.baseContext) {
+            override fun getPackageManager() = manager
+        }
+        ReflectionHelpers.setField(activity, "mBase", restricted)
+        val switch = views(settings(SettingsCategory.CONNECTION)).filterIsInstance<androidx.appcompat.widget.SwitchCompat>()
+            .single { it.contentDescription == activity.getString(R.string.open_after_the_car_starts) }
+        switch.performClick()
+        val displayed = views(activity.window.decorView).filterIsInstance<androidx.appcompat.widget.SwitchCompat>()
+            .single { it.contentDescription == activity.getString(R.string.open_after_the_car_starts) }
+        assertFalse(displayed.isChecked)
+        assertFalse(AirPlayPersistence.loadAutoStartOnBoot(activity))
+        assertFalse(BootStartupPreferences.loadAutoStartOnBoot(activity))
+        assertEquals(activity.getString(R.string.settings_boot_autostart_failed), ShadowToast.getTextOfLatestToast())
     }
 
     @Test fun androidMediaModeStartsWithHyCoversOffAndKeepsAnExplicitChoice() {

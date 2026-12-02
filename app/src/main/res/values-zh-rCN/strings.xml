@@ -146,6 +146,7 @@
     <string name="on_your_iphone_open_settings_bluetooth_and_pair_with_the_c">打开 iPhone 的蓝牙设置，选中这辆车完成配对。配对后回到 CoPlay，点“连接手机”。</string>
     <string name="open">开放</string>
     <string name="open_after_the_car_starts">车机启动后打开</string>
+    <string name="settings_boot_autostart_failed">未能更改自启动设置。请重试或检查车机的自启动权限。</string>
     <string name="open_bluetooth">打开蓝牙</string>
     <string name="open_car_hotspot_settings">打开车机热点设置</string>
     <string name="open_car_wi_fi_settings">打开车机 Wi-Fi 设置</string>
