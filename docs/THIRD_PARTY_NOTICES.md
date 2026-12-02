@@ -87,8 +87,8 @@ setup and page controllers, both phone HTML pages, and the two C auxiliary libra
 and their NDK declarations. A subsequent batch replaced CarPlayHostActivity and
 eleven dashboard controllers/renderers/dialog builders from reviewed behavior
 contracts, preserving local UI components and existing platform/session owners.
-Together with the protocol replacements, the explicit scope now lists 101 paths:
-77 Kotlin files, fourteen Rust files, two HTML pages, three C files, one C header,
+The explicit scope, including the app's boot receiver settings and its tests, lists 103 paths.
+It includes 79 Kotlin files, fourteen Rust files, two HTML pages, three C files, one C header,
 two NDK build files and two local brand vectors.
 Compatible identifiers and declarations retain their recorded lineage;
 see [the source provenance record](licenses/CoPlay-source-provenance.md). This

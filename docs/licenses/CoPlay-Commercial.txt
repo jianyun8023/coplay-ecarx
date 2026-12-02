@@ -29,6 +29,7 @@ AppDialogs.kt
 AppLocale.kt
 AppearanceController.kt
 AppearanceState.kt
+BootReceiverSettings.kt
 CarPlayHostActivity.kt
 CoPlayActivity.kt
 CoPlayBackPolicy.kt
@@ -91,6 +92,7 @@ Additional covered source paths (relative to the repository root):
 
 app/src/main/assets/settings-backup.html
 app/src/main/assets/settings-code.html
+app/src/test/kotlin/run/jianyun/coplay/BootReceiverSettingsTest.kt
 native/core/src/protocols/bplist/mod.rs
 native/android/src/platform/protocols/bplist.rs
 native/core/src/protocols/control_cipher/mod.rs

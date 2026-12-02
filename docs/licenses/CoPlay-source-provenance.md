@@ -1,6 +1,6 @@
 # CoPlay 商业选项的源码范围与来源
 
-更新于 2026-11-24。具体授权条件和完整路径以 [CoPlay-Commercial.txt](CoPlay-Commercial.txt) 为准。本记录解释列入范围的依据，不代替第三方许可，也不为整个应用提供闭源发行许可。
+更新于 2026-12-02。具体授权条件和完整路径以 [CoPlay-Commercial.txt](CoPlay-Commercial.txt) 为准。本记录解释列入范围的依据，不代替第三方许可，也不为整个应用提供闭源发行许可。
 
 ## 已提交的第一批
 
@@ -117,9 +117,13 @@ PairVerify 分离本次协商材料与保留的验证结果，保持失败握手
 
 本批实施期间，设置页会话另将 `cd2186d6` 合入 `coplay`，其 UI、资源和 DESIGN 改动保留，不属于本批加密替换。第三方库仍按现有完整声明分发；`NativeMedia`、MFiSAP/auth_setup、会话、媒体、传输及其他未列出的实现未获得本批商业选项，旧版本的许可与署名继续保留。
 
+## 开机接收器设置
+
+`e2f7edc3` 新增 `BootReceiverSettings.kt` 和 `BootReceiverSettingsTest.kt`，两者在新增时声明 `AGPL-3.0-only OR LicenseRef-CoPlay-Commercial`。设置实现调用 Android 公开 `PackageManager` API 查询和启用本应用的接收器。测试使用 Robolectric 和 Mockito 验证清单默认值、组件状态回读和失败处理。
+
 ## 范围边界
 
-完整清单现为 101 个路径：77 个 Kotlin 文件、14 个 Rust 文件、2 个 HTML 页面、3 个 C 文件、1 个 C 头文件、2 个 NDK 构建文件及 2 个本地品牌矢量。该数量只覆盖已逐项处理的清单，不能用于推导整个 UI 或 APK 已脱离上游许可。其他未列入清单的 Kotlin/JNI 调用方、会话 owner、Rust 接收核心和协议移植、厂商声明及其他素材仍需按各自来源处理。不能通过查找不到 AGPL 文件头来认定这些问题消失。
+完整清单现有 103 个路径，包括 79 个 Kotlin 文件、14 个 Rust 文件、2 个 HTML 页面、3 个 C 文件、1 个 C 头文件、2 个 NDK 构建文件及 2 个本地品牌矢量。该数量只覆盖已逐项处理的清单，不能用于推导整个 UI 或 APK 已脱离上游许可。其他未列入清单的 Kotlin/JNI 调用方、会话 owner、Rust 接收核心和协议移植、厂商声明及其他素材仍需按各自来源处理。不能通过查找不到 AGPL 文件头来认定这些问题消失。
 
 以下两个路径已有双许可 SPDX 头，仍在 [Hermes 例外清单](../../tools/hermes/source/commercial-header-exceptions.txt) 中等待权利复核。
 
