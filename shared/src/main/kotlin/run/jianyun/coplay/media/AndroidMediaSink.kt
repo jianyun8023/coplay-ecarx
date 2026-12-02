@@ -59,11 +59,13 @@ class AndroidMediaSink(
         videoDecoders[MAIN_SCREEN_TYPE]?.sampleNextFrame() ?: false
     }
     private val audioManager = appContext?.getSystemService(AudioManager::class.java)
+    var onPermanentMediaFocusLoss: () -> Boolean = { false }
     private val audioFocusCoordinator = AudioFocusCoordinator(
         appContext,
         audioFocusEnabled,
         audioFocusAutoYield,
         onAudioDiagnostic,
+        onMediaFocusLost = { onPermanentMediaFocusLoss() },
     )
 
     private val navigationPromptFocus = NavigationPromptFocus(
@@ -108,6 +110,10 @@ class AndroidMediaSink(
 
     fun onMediaAudioFocusChanged(change: Int) {
         audioFocusCoordinator.onExternalFocusChange(change)
+    }
+
+    fun onMediaPlaybackResumed() {
+        audioFocusCoordinator.onMediaPlaybackResumed()
     }
 
     private val screenStateLock = Any()

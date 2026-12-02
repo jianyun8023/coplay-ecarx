@@ -64,6 +64,7 @@ internal class AudioRenderer(
     @Volatile private var running = true
     @Volatile private var started = false
     @Volatile private var workerFailed = false
+    @Volatile private var mediaOutputSuspended = false
 
     internal val isTerminal: Boolean get() = workerFailed
     private var codec: MediaCodec? = null
@@ -221,6 +222,7 @@ internal class AudioRenderer(
             diagnosticStage = "focus"
             requestAudioFocus()
             while (running) {
+                updateSuspendedMediaOutput()
                 applyNavigationAttenuation()
                 diagnosticStage = "packet"
                 val packet = reader.poll(nativePacketInfo, AUDIO_POLL_MILLIS)
@@ -502,7 +504,30 @@ internal class AudioRenderer(
             Log.i(TAG, "audio focus skipped channel=NAVIGATION; overlays without ducking")
             return
         }
-        output?.let { out -> audioFocusCoordinator.acquire(focusOwner(out), channel, attributes, out::setVolume) }
+        output?.let { out ->
+            audioFocusCoordinator.acquire(focusOwner(out), channel, attributes,
+                suspendOutput = { mediaOutputSuspended = true }, setVolume = out::setVolume)
+        }
+    }
+
+    private fun updateSuspendedMediaOutput() {
+        if (!mediaOutputSuspended) return
+        if (output != null) {
+            diagnosticStage = "focus-suspend"
+            releaseTrack()
+            bufferProgress.reset()
+            health?.audioTrackChanged(healthPrevious)
+            statsLastUnderruns = 0
+            lastPlaybackHeadFrames = null
+            totalWrittenFrames = 0L
+            fadeApplied = false
+            runCatching { report("Audio: stopped media output on permanent focus loss type=${format.payloadType}") }
+        }
+        if (running && !audioFocusCoordinator.mediaPlaybackSuspended()) {
+            mediaOutputSuspended = false
+            createTrack()
+            requestAudioFocus()
+        }
     }
 
     private fun abandonAudioFocus() {
@@ -639,6 +664,7 @@ internal class AudioRenderer(
     }
 
     private fun writePcm(buffer: ByteBuffer, length: Int) {
+        if (mediaOutputSuspended) return
         val track = output ?: return
         val native = checkNotNull(nativePcm)
         diagnosticStage = "track-write"
@@ -676,7 +702,7 @@ internal class AudioRenderer(
         echo: (EchoReference, Int, Int, Long?) -> Unit,
     ) {
         var written = 0
-        while (written < length && running) {
+        while (written < length && running && !mediaOutputSuspended) {
             val writeLength = bufferProgress.writeLimit(length - written, PREBUFFER_WRITE_CHUNK_BYTES)
             val writeStarted = System.nanoTime()
             diagnosticStage = "track-write"
@@ -704,7 +730,7 @@ internal class AudioRenderer(
             val startWanted = bufferProgress.completedWrite(count, System.nanoTime())
             if (playbackStarted) reportNavigationPlayback(track)
             if (playbackStarted) trimClock(track)
-            if (startWanted && running) {
+            if (startWanted && running && !mediaOutputSuspended) {
                 startPlayback(track)
                 Log.i(TAG, "audio playback started type=${format.payloadType}")
             }
@@ -775,6 +801,7 @@ internal class AudioRenderer(
         nativeQueue.arrivedFrameNs(sinceNs, nowNs, format.sampleRate)
 
     private fun maintainPlaybackBuffer() {
+        if (mediaOutputSuspended) return
         val track = output ?: return
         if (track is NativeAudioOut) {
             val result = track.drain()
@@ -910,6 +937,7 @@ internal class AudioRenderer(
         }
         val track = track
         this.track = null
+        trackOutput = null
         if (track != null) {
             routingListener?.let { listener -> runCatching { track.removeOnRoutingChangedListener(listener) } }
             routingListener = null

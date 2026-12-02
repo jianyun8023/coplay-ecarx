@@ -77,6 +77,12 @@
 - 原因：播放头的更新粒度（常见 5–20 ms）让扬声器时钟估计本身就在抖动，自适应回声滤波无法在这样跳变的参考上收敛。麦克风必须匹配同一个流和同一个采样率；恢复出来的渲染器保留各自独立的 ring，失败 worker 的迟到写不能污染替换它的那个。同采样率的恢复不需要重开 `AudioRecord` 或它的平台效果，采样率不兼容时才走平台 AEC 回退。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/media/EchoReference.kt`、`shared/src/testCoreInternal/kotlin/run/jianyun/coplay/media/reference/KotlinEchoReference.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/AndroidMediaSink.kt`
 
+### 媒体永久失焦后等待 iPhone 重新播放
+
+Android 派发 `AUDIOFOCUS_LOSS` 时，CoPlay 撤销原媒体焦点请求，关闭当前媒体音轨，并向当前 iPhone 会话发送 `PAUSE`。永久失焦状态独立于音轨生命周期。旧焦点回调、残留媒体流以及通话结束都不会重新启动音乐。
+
+iPhone 报告从暂停进入播放后，媒体输出按正常流程重新申请焦点。保留媒体流是为了支持 iPhone 在同一条流内暂停和重新播放。导航、Siri 和通话仍使用各自的焦点和恢复策略。
+
 ### 导航提示焦点跟随“声音”，不跟随 iPhone 开着的流
 
 - 决策：导航音频默认不取焦点（叠在音乐上不闪避它）；打开选项后，每个提示持有一个可 duck 的临时焦点请求，从 iPhone 的 `duckAudio` 到 `unduckAudio` 或提示真的安静下来。提示的“有声/静默”用 `NAVIGATION_AUDIBLE_PEAK = 64`（约 -54 dBFS）与 `NAVIGATION_SILENCE_NS = 600 ms` 判定。`duckAudio` 直接按协议消息驱动，Android 的焦点回调只作兜底；音乐流已经持有焦点时不再为提示重复请求，但完全没有任何焦点时仍然请求。

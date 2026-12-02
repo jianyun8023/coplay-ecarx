@@ -259,6 +259,7 @@ pub enum MediaGain {
     Full,
     Duck,
     Mute,
+    Suspended,
 }
 
 impl FocusSnapshot {
@@ -276,6 +277,9 @@ impl FocusSnapshot {
     pub fn holds_media(&self) -> bool {
         self.held_channel == FocusChannel::Media && self.granted
     }
+    pub fn media_suspended(&self) -> bool {
+        self.media_gain == MediaGain::Suspended
+    }
     fn count(&mut self, channel: FocusChannel) -> Option<&mut i32> {
         match channel {
             FocusChannel::Media => Some(&mut self.media),
@@ -285,7 +289,7 @@ impl FocusSnapshot {
         }
     }
     fn media_target(&self) -> MediaGain {
-        if self.granted {
+        if self.granted || self.media_suspended() {
             self.media_gain
         } else {
             MediaGain::Mute
@@ -310,6 +314,9 @@ pub enum FocusEvent {
     RequestGranted,
     RequestDenied,
     Close,
+    PermanentLoss,
+    MediaPlaybackResumed,
+    MediaOutputStatus,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -318,6 +325,7 @@ pub enum FocusScope {
     Nothing,
     NewOutput,
     AllOutputs,
+    SuspendMedia,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -344,6 +352,13 @@ pub fn focus_step(
             if !enabled {
                 return decision;
             }
+            if channel == FocusChannel::Media && state.media_suspended() {
+                if event == FocusEvent::Acquire {
+                    decision.media_gain = MediaGain::Suspended;
+                    decision.scope = FocusScope::NewOutput;
+                }
+                return decision;
+            }
             {
                 let Some(count) = state.count(channel) else {
                     return decision;
@@ -359,7 +374,9 @@ pub fn focus_step(
                 decision.abandon = state.held_channel != FocusChannel::None;
                 state.held_channel = FocusChannel::None;
                 state.granted = true;
-                state.media_gain = MediaGain::Full;
+                if !state.media_suspended() {
+                    state.media_gain = MediaGain::Full;
+                }
             } else if state.held_channel == primary && state.granted {
                 if event == FocusEvent::Acquire {
                     decision.media_gain = state.media_target();
@@ -380,13 +397,16 @@ pub fn focus_step(
         }
         FocusEvent::DuckingLoss | FocusEvent::TransientLoss | FocusEvent::Gain => {
             match event {
+                FocusEvent::Gain => {
+                    state.granted = true;
+                    if !state.media_suspended() {
+                        state.media_gain = MediaGain::Full;
+                    }
+                }
+                _ if state.media_suspended() => return decision,
                 FocusEvent::DuckingLoss => state.media_gain = MediaGain::Duck,
                 FocusEvent::TransientLoss if mute_transient => state.media_gain = MediaGain::Mute,
-                FocusEvent::TransientLoss => return decision,
-                _ => {
-                    state.granted = true;
-                    state.media_gain = MediaGain::Full;
-                }
+                _ => return decision,
             }
             decision.media_gain = state.media_target();
             decision.other_gain = state.other_target();
@@ -401,7 +421,9 @@ pub fn focus_step(
             }
             state.held_channel = channel;
             state.granted = event == FocusEvent::RequestGranted;
-            state.media_gain = MediaGain::Full;
+            if !state.media_suspended() {
+                state.media_gain = MediaGain::Full;
+            }
             decision.media_gain = state.media_target();
             decision.other_gain = state.other_target();
             decision.scope = FocusScope::AllOutputs;
@@ -410,13 +432,33 @@ pub fn focus_step(
             state.media = 0;
             state.phone = 0;
             state.assistant = 0;
+            state.media_gain = MediaGain::Full;
             if state.held_channel != FocusChannel::None {
                 state.held_channel = FocusChannel::None;
                 state.granted = true;
-                state.media_gain = MediaGain::Full;
                 decision.abandon = true;
             }
         }
+        FocusEvent::PermanentLoss => {
+            if state.media == 0 {
+                return decision;
+            }
+            state.media = 0;
+            state.media_gain = MediaGain::Suspended;
+            if state.held_channel == FocusChannel::Media {
+                state.held_channel = FocusChannel::None;
+                state.granted = false;
+                decision.abandon = true;
+            }
+            decision.media_gain = MediaGain::Suspended;
+            decision.scope = FocusScope::SuspendMedia;
+        }
+        FocusEvent::MediaPlaybackResumed => {
+            if state.media_suspended() {
+                state.media_gain = MediaGain::Full;
+            }
+        }
+        FocusEvent::MediaOutputStatus => decision.media_gain = state.media_target(),
     }
     decision
 }

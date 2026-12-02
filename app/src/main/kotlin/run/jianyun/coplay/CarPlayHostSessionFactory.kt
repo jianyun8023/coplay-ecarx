@@ -104,6 +104,7 @@ internal class CarPlayHostSessionFactory(
                 { AirPlayPersistence.loadLockdownRecord(context) }, { AirPlayPersistence.saveLockdownRecord(context, it) },
                 { AirPlayPersistence.clearLockdownRecord(context) }, location)
             controller = next
+            prepared.sink.onPermanentMediaFocusLoss = { next.sendMediaButton(CarPlayMediaButton.PAUSE) }
             checkpoint(Stage.CONTROLLER_CREATED, prepared.sink)
             AssembledHostSession(next, prepared.sink, prepared.engine, prepared.video.display)
         }.onFailure { failure ->

@@ -227,7 +227,10 @@ internal object CarPlayMediaSession {
 
     private fun onIphonePlaying(expected: CarPlayController, playing: Boolean) {
         MediaPowerDiagnostics.note("iPhone playing=$playing ${MediaPowerDiagnostics.screenState(appContext)}")
-        if (playing) mainHandler.post {
+        if (!playing) return
+        val background = CarPlayBackgroundSession.snapshot()
+        if (background?.controller === expected) background.sink.onMediaPlaybackResumed()
+        mainHandler.post {
             synchronized(this) {
                 if (controller === expected && mediaAudioActive) regainFocusLocked(onIphonePlaybackResume = true)
             }

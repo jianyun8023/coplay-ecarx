@@ -123,6 +123,7 @@ class CarPlayMediaFocusForwardingTest {
         CarPlayMediaSession::class.java.getDeclaredMethod("onIphonePlaying",
             CarPlayController::class.java, Boolean::class.javaPrimitiveType).apply { isAccessible = true }
             .invoke(CarPlayMediaSession, controller, true)
+        verify(sink).onMediaPlaybackResumed()
         shadowOf(Looper.getMainLooper()).idle()
         verify(sink).onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
     }

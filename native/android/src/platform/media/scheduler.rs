@@ -25,6 +25,7 @@ fn gain_code(gain: MediaGain) -> i32 {
         MediaGain::Full => 0,
         MediaGain::Duck => 1,
         MediaGain::Mute => 2,
+        MediaGain::Suspended => 3,
     }
 }
 
@@ -38,6 +39,7 @@ fn focus_snapshot(token: &[i64; 6]) -> FocusSnapshot {
         media_gain: match token[5] {
             1 => MediaGain::Duck,
             2 => MediaGain::Mute,
+            3 => MediaGain::Suspended,
             _ => MediaGain::Full,
         },
     }
@@ -53,6 +55,9 @@ fn focus_event(code: i32) -> Option<FocusEvent> {
         6 => FocusEvent::RequestGranted,
         7 => FocusEvent::RequestDenied,
         8 => FocusEvent::Close,
+        9 => FocusEvent::PermanentLoss,
+        10 => FocusEvent::MediaPlaybackResumed,
+        11 => FocusEvent::MediaOutputStatus,
         _ => return None,
     })
 }
@@ -98,6 +103,7 @@ fn focus_step(
             FocusScope::Nothing => 0,
             FocusScope::NewOutput => 1,
             FocusScope::AllOutputs => 2,
+            FocusScope::SuspendMedia => 3,
         },
     ]
 }
@@ -961,6 +967,39 @@ mod policy_contract_tests {
     }
 
     #[test]
+    fn permanent_loss_retires_media_focus_until_playback_resumes() {
+        let mut state = [0; 6];
+        focus_step(&mut state, 1, 1, true, false);
+        focus_step(&mut state, 6, 1, true, false);
+        assert_eq!(
+            focus_step(&mut state, 9, 0, true, false),
+            [1, 0, 0, 0, 3, 0, 3]
+        );
+        assert!(!focus_holds_media(&state));
+        assert_eq!(focus_step(&mut state, 11, 0, true, false)[4], 3);
+        assert_eq!(
+            focus_step(&mut state, 1, 1, true, false),
+            [0, 0, 0, 0, 3, 0, 1]
+        );
+        assert_eq!(
+            focus_step(&mut state, 1, 2, true, false),
+            [0, 1, 2, 2, 0, 0, 0]
+        );
+        focus_step(&mut state, 6, 2, true, false);
+        assert_eq!(
+            focus_step(&mut state, 2, 2, true, false),
+            [1, 0, 0, 0, 0, 0, 0]
+        );
+        assert_eq!(focus_step(&mut state, 11, 0, true, false)[4], 3);
+        assert_eq!(focus_step(&mut state, 10, 0, true, false), [0; 7]);
+        assert_eq!(focus_step(&mut state, 11, 0, true, false)[4], 0);
+        assert_eq!(
+            focus_step(&mut state, 1, 1, true, false),
+            [0, 1, 1, 1, 0, 0, 0]
+        );
+    }
+
+    #[test]
     fn focus_never_lets_navigation_or_unknown_channels_enter() {
         let mut state = [0; 6];
         assert_eq!(
@@ -997,6 +1036,9 @@ mod policy_contract_tests {
         assert_eq!(focus_event(6), Some(FocusEvent::RequestGranted));
         assert_eq!(focus_event(7), Some(FocusEvent::RequestDenied));
         assert_eq!(focus_event(8), Some(FocusEvent::Close));
+        assert_eq!(focus_event(9), Some(FocusEvent::PermanentLoss));
+        assert_eq!(focus_event(10), Some(FocusEvent::MediaPlaybackResumed));
+        assert_eq!(focus_event(11), Some(FocusEvent::MediaOutputStatus));
         assert_eq!(focus_event(0), None);
         assert_eq!(focus_event(99), None);
         let mut token = [0i64; 6];
