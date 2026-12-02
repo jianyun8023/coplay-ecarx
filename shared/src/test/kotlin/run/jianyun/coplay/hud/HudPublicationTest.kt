@@ -14,6 +14,12 @@ import org.robolectric.annotation.Config
 class HudPublicationTest {
     @Test fun publicationOwner() = HudPublicationContract.nativeSnapshotsRetriesAndCache()
 
+    @Test fun laneFrameExpiresOneSecondAfterCaptureOnTheHostClock() {
+        HudPublicationState().use { publication ->
+            assertEquals(7_000_000_000L, publication.laneFrameDeadlineNanos(6_000_000_000L))
+        }
+    }
+
     @Test fun laneVisionIsOffUntilOptedIn() {
         val app = RuntimeEnvironment.getApplication()
         assertFalse(EcarxOutputSettings.laneVisionFallbackEnabled(app))

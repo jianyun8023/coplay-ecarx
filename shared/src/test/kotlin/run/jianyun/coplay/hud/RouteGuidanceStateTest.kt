@@ -19,10 +19,15 @@ class RouteGuidanceStateTest {
             route.start()
             route.send { string(0x13, "高德地图") }
             assertEquals("高德地图", route.sourceApp)
+            assertTrue(route.supportsLaneVision)
+            route.send { string(0x13, "aMaP") }
+            assertTrue(route.supportsLaneVision)
             route.send { string(0x13, "Apple Maps") }
             assertEquals("Apple Maps", route.sourceApp)
+            assertFalse(route.supportsLaneVision)
             route.clear()
             assertEquals("", route.sourceApp)
+            assertFalse(route.supportsLaneVision)
         }
     }
 

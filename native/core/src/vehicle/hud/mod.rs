@@ -308,6 +308,10 @@ impl Hud {
         self.vision.enabled()
     }
 
+    pub fn lane_vision_frame_deadline_ns(&self, captured_at_ns: i64) -> i64 {
+        self.vision.frame_deadline_ns(captured_at_ns)
+    }
+
     pub fn set_lane_vision_enabled(&mut self, enabled: bool) {
         self.vision.set_enabled(enabled);
     }

@@ -232,6 +232,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
             h.set_lane_vision_outputs(a != 0, b != 0);
             0
         }
+        18 => h.lane_vision_frame_deadline_ns(a),
         _ => 0,
     }
 }

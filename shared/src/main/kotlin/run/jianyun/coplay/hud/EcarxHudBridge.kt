@@ -414,8 +414,7 @@ internal object EcarxHudBridge {
     private fun laneVisionRouteReady(): Boolean {
         if (!ecarxDetected || currentSession?.invoke() != true || route.expired ||
             route.currentForDim() == null) return false
-        val source = route.sourceApp
-        return source.contains("高德") || source.equals("AMap", ignoreCase = true)
+        return route.supportsLaneVision
     }
 
     private fun canUseLaneVision(): Boolean {
@@ -464,8 +463,8 @@ internal object EcarxHudBridge {
             pushLaneLocked(false)
             return@synchronized
         }
-        val frameAge = System.nanoTime() - atNanos
-        val hasFreshFrame = frame != 0L && frameAge < 1_000_000_000L
+        val deadline = publication.laneFrameDeadlineNanos(atNanos)
+        val hasFreshFrame = frame != 0L && deadline - System.nanoTime() > 0
         if (!laneVisionActive) {
             laneVisionActive = true
             publication.setLaneVisionActive(true)
@@ -475,7 +474,7 @@ internal object EcarxHudBridge {
         publication.recognizeLaneFrame(atNanos, route.sourceApp, if (hasFreshFrame) frame else 0L)
         pushLaneLocked(false)
         dimHandler.removeCallbacks(expireLaneVision)
-        val remaining = (1_000_000_000L - (System.nanoTime() - atNanos)).coerceAtLeast(0)
+        val remaining = (deadline - System.nanoTime()).coerceAtLeast(0)
         dimHandler.postDelayed(expireLaneVision, remaining / 1_000_000 + 1)
     }
 

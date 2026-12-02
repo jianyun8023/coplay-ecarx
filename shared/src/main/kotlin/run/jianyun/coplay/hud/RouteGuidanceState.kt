@@ -43,6 +43,7 @@ internal class RouteGuidanceState(
     val destinationName: String @Synchronized get() = NativeRouteGuidance.text(owner(), 0, 0, false)
     val diagnosticInput: String @Synchronized get() = NativeRouteGuidance.text(owner(), 1, 0, false)
     val sourceApp: String @Synchronized get() = NativeRouteGuidance.text(owner(), 3, 0, false)
+    val supportsLaneVision: Boolean @Synchronized get() = query(9) != 0L
 
     @Synchronized fun accept(messageId: Int, payload: ByteArray): RouteGuidanceChange =
         RouteGuidanceChange.entries[

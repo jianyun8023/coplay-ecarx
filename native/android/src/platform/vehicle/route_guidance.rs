@@ -1,3 +1,4 @@
+use carplay_core::vehicle::lane_vision::LaneVision;
 use carplay_core::vehicle::route_guidance::{lane_update, LaneUpdate, RouteGuidance};
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jlong, jobject, jstring, jvalue, JNIEnv, JNI_ABORT,
@@ -143,7 +144,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_qu
 ) -> jlong {
     let Some(target) = (handle as *const RouteGuidance).as_ref() else {
         return match field {
-            0 | 1 | 6 | 8 => 0,
+            0 | 1 | 6 | 8 | 9 => 0,
             _ => -1,
         };
     };
@@ -158,6 +159,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeRouteGuidance_qu
         6 => state.arrival.unwrap_or(0),
         7 => state.remaining_meters.unwrap_or(-1),
         8 => state.arrival.is_some() as i64,
+        9 => LaneVision::is_amap(state.source_app) as i64,
         _ => -1,
     }
 }

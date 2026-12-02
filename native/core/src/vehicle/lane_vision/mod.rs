@@ -222,6 +222,10 @@ impl LaneVision {
         source_app.contains("高德") || source_app.eq_ignore_ascii_case("amap")
     }
 
+    pub fn frame_deadline_ns(&self, captured_at_ns: i64) -> i64 {
+        captured_at_ns.wrapping_add(self.fresh_ns)
+    }
+
     pub fn feed(&mut self, at_ns: i64, source_app: &str, glyphs: &[(Family, &str)]) -> bool {
         if !self.start_frame(source_app) {
             return false;
@@ -304,7 +308,7 @@ impl LaneVision {
         }
         if self
             .last_frame_ns
-            .is_some_and(|last| at_ns.wrapping_sub(last) >= self.fresh_ns)
+            .is_some_and(|last| self.frame_deadline_ns(last).wrapping_sub(at_ns) <= 0)
         {
             self.clear();
         }
@@ -327,7 +331,8 @@ impl LaneVision {
 
     pub(super) fn resolved(&self, now_ns: i64) -> Option<&[RecognizedLane]> {
         let at_ns = self.accepted_at_ns?;
-        (now_ns.wrapping_sub(at_ns) < self.fresh_ns).then_some(self.candidate.as_slice())
+        (self.frame_deadline_ns(at_ns).wrapping_sub(now_ns) > 0)
+            .then_some(self.candidate.as_slice())
     }
 
     pub fn clear(&mut self) {
