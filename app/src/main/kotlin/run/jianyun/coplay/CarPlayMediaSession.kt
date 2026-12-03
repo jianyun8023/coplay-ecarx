@@ -994,7 +994,7 @@ internal object CarPlayMediaSession {
     fun isMediaCenterActive(controller: CarPlayController? = null): Boolean {
         val entry = mediaCenterOwner ?: return false
         return (controller == null || entry.controller === controller) &&
-            mediaCenterEngine.ownsMediaKeys(entry)
+            mediaCenterEngine.ownsCallbacks(entry)
     }
 
     private fun dispatchMediaCenter(entry: MediaCenterOwner, command: Int): Boolean {

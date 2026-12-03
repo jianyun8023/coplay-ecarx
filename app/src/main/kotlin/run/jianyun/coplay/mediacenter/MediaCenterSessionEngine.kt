@@ -19,7 +19,6 @@ internal class MediaCenterSessionEngine(
     @Volatile private var desired: Desired? = null
     @Volatile private var status = Status("IDLE", "NONE", false, false, false)
     @Volatile private var registeredOwner: Any? = null
-    @Volatile private var callbackOwner: Any? = null
     @Volatile private var operationAt = 0L
     @Volatile private var operation = "NONE"
     private val scheduled = AtomicBoolean(false)
@@ -44,8 +43,7 @@ internal class MediaCenterSessionEngine(
         transport == null && registeredOwner == null && operationAt == 0L && !status.uncertain
     fun canSelect(owner: Any): Boolean = ownsCallbacks(owner) && operation == "NONE"
     fun select(owner: Any) { if (canSelect(owner)) { selectionOwner = owner; queue() } }
-    fun ownsMediaKeys(owner: Any): Boolean = ownsCallbacks(owner) && status.claimed
-    fun ownsCallbacks(owner: Any): Boolean = callbackOwner === owner && desired?.let {
+    fun ownsCallbacks(owner: Any): Boolean = registeredOwner === owner && desired?.let {
         it.owner === owner && runCatching(it.valid).getOrDefault(false)
     } == true && !status.uncertain && transport?.connected == true
 
@@ -53,7 +51,6 @@ internal class MediaCenterSessionEngine(
         synchronized(operationLock) {
             val at = operationAt
             if (at != 0L && clock() - at >= TIMEOUT_MILLIS) {
-                callbackOwner = null
                 timedOutOwner = operationOwner
                 status = status.copy(phase = "TIMEOUT_UNCERTAIN", detail = operation, uncertain = true)
             }
@@ -81,7 +78,6 @@ internal class MediaCenterSessionEngine(
         val target = desired
         if (transport != null && !transport!!.connected) {
             failedOwner = currentOwner
-            callbackOwner = null
             status = status.copy(phase = "UNAVAILABLE", detail = "SERVICE_DISCONNECTED", accepted = false, claimed = false)
             cleanup()
         }
@@ -148,24 +144,22 @@ internal class MediaCenterSessionEngine(
                 finishOperation()
                 if (desired?.owner !== frame.owner || !usable(desired) || status.uncertain) { cleanup(); return }
                 status = Status("REGISTERED", if (accepted) "PLAYBACK_ACCEPTED" else "PLAYBACK_REJECTED", true, accepted, false, status.claimed, transport!!.artworkSupported)
-                callbackOwner = if (accepted) frame.owner else null
                 PlaybackMetadataCore.publicationCommit(publication, frame.now, frame.artwork?.toString())
             }
         } catch (error: Exception) {
             finishOperation(); failedOwner = currentOwner
             status = status.copy(phase = "PUBLISH_FAILED", detail = error.javaClass.simpleName, accepted = false)
-            callbackOwner = null
             cleanup()
         } catch (_: LinkageError) {
             finishOperation(); failedOwner = currentOwner
             status = status.copy(phase = "PUBLISH_FAILED", detail = "LINKAGE", accepted = false)
-            callbackOwner = null; cleanup()
+            cleanup()
         }
     }
 
     private fun cleanup() {
         val original = transport ?: return
-        callbackOwner = null
+        registeredOwner = null
         val before = status
         val hadToken = original.registered
         var cleaned = !hadToken && !status.uncertain
@@ -180,7 +174,7 @@ internal class MediaCenterSessionEngine(
         finally {
             try { original.close() } catch (_: Exception) { cleaned = false } catch (_: LinkageError) { cleaned = false }
             finishOperation()
-            transport = null; registeredOwner = null; currentOwner = null
+            transport = null; currentOwner = null
             publication = PlaybackMetadataCore.publicationCreate()
             status = if (cleaned) {
                 if (before.phase == "UNAVAILABLE" || before.phase == "PUBLISH_FAILED")

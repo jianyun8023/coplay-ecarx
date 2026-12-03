@@ -28,13 +28,14 @@ class MediaCenterSessionEngineTest {
         var clearFailure = false
         var onRegister: () -> Unit = {}
         var onClaim: () -> Unit = {}
+        var onClear: () -> Unit = {}
         override fun connect() { events += "connect:$id"; if (connectFailure) throw SecurityException() }
         override fun register(now: CarPlayNowPlaying, artwork: Uri?) { events += "register:$id"; onRegister(); registered = true }
         override fun requestPlay(): Boolean { claims++; onClaim(); return granted }
         override fun publish(now: CarPlayNowPlaying, artwork: Uri?): Boolean {
             publishes++; publishedFrames += now; return accepted
         }
-        override fun clear() { events += "clear:$id"; if (clearFailure) throw IllegalStateException() }
+        override fun clear() { events += "clear:$id"; onClear(); if (clearFailure) throw IllegalStateException() }
         override fun unregister(): Boolean { events += "unregister:$id"; if (clean) registered = false; return clean }
         override fun close() { events += "close:$id" }
     }
@@ -60,7 +61,7 @@ class MediaCenterSessionEngineTest {
         f.update(f.frame(a, false))
         assertTrue(f.instances.getValue(a).registered)
         assertEquals(1, f.instances.getValue(a).claims)
-        assertTrue(f.engine.ownsMediaKeys(a))
+        assertTrue(f.engine.ownsCallbacks(a))
     }
     @Test fun connectedWithoutSongClaimsAndPublishesPausedOnce() {
         val f = Fixture(); val a = f.fake("a")
@@ -90,19 +91,55 @@ class MediaCenterSessionEngineTest {
         f.update(f.frame(a))
         repeat(20) { f.engine.tick(); f.update(f.frame(a)) }
         assertEquals(1, f.instances.getValue(a).claims)
-        assertTrue(f.engine.ownsMediaKeys(a))
+        assertTrue(f.engine.ownsCallbacks(a))
     }
     @Test fun pauseResumeAndSourceChangeEachRequestOnce() {
         val f = Fixture(); val a = f.fake("a")
         f.update(f.frame(a)); f.update(f.frame(a, false)); f.update(f.frame(a)); f.update(f.frame(a, source = "other"))
         assertEquals(3, f.instances.getValue(a).claims)
     }
-    @Test fun rejectedPlaybackOrClaimPreservesDirectKeys() {
+    @Test fun rejectedPlaybackOrClaimKeepsRegistrationCallbacks() {
         val f = Fixture(); val a = f.fake("a")
         f.instances.getValue(a).accepted = false
-        f.update(f.frame(a)); assertFalse(f.engine.ownsMediaKeys(a)); assertFalse(f.engine.ownsCallbacks(a))
+        f.update(f.frame(a))
+        assertEquals("PLAYBACK_REJECTED", f.engine.snapshot().detail)
+        assertFalse(f.engine.snapshot().accepted)
+        assertTrue(f.engine.ownsCallbacks(a)); assertTrue(f.engine.canSelect(a))
+        f.update(f.frame(a, false))
+        assertTrue(f.engine.ownsCallbacks(a))
+        f.instances.getValue(a).accepted = true
+        f.update(f.frame(a))
+        assertTrue(f.engine.snapshot().accepted); assertTrue(f.engine.ownsCallbacks(a))
         val g = Fixture(); val b = g.fake("b"); g.instances.getValue(b).granted = false
-        g.update(g.frame(b)); assertFalse(g.engine.ownsMediaKeys(b)); assertTrue(g.engine.ownsCallbacks(b))
+        g.update(g.frame(b))
+        assertFalse(g.engine.snapshot().claimed)
+        assertTrue(g.engine.ownsCallbacks(b))
+    }
+    @Test fun callbacksFollowRegistrationBeforeTheFirstPublication() {
+        val f = Fixture(); val a = f.fake("a")
+        var duringClaim = false
+        f.instances.getValue(a).onClaim = { duringClaim = f.engine.ownsCallbacks(a) }
+        f.update(f.frame(a))
+        assertTrue(duringClaim)
+        assertEquals(1, f.instances.getValue(a).publishes)
+    }
+    @Test fun cleanupAndTimeoutRevokeCallbacksBeforeTheVendorCallsReturn() {
+        val f = Fixture(); val a = f.fake("a")
+        var duringCleanup = true
+        f.instances.getValue(a).onClear = { duringCleanup = f.engine.ownsCallbacks(a) }
+        f.update(f.frame(a)); assertTrue(f.engine.ownsCallbacks(a))
+        f.engine.stop(a); f.queue.drain()
+        assertFalse(duringCleanup)
+        val g = Fixture(); val b = g.fake("b")
+        g.update(g.frame(b)); assertTrue(g.engine.ownsCallbacks(b))
+        var duringPublish = true
+        g.instances.getValue(b).onClaim = {
+            g.clock += 9_000; g.engine.tick()
+            duringPublish = g.engine.ownsCallbacks(b)
+        }
+        g.update(g.frame(b, false)); g.update(g.frame(b))
+        assertFalse(duringPublish)
+        assertFalse(g.engine.ownsCallbacks(b))
     }
     @Test fun explicitSourceSelectionClaimsOnceButClaimEchoDoesNotLoop() {
         val f = Fixture(); val a = f.fake("a")
@@ -118,6 +155,7 @@ class MediaCenterSessionEngineTest {
         assertTrue(f.events.indexOf("unregister:a") < f.events.indexOf("register:b"))
         assertFalse(f.engine.ownsCallbacks(a)); assertTrue(f.engine.ownsCallbacks(b))
         f.engine.stop(a); f.queue.drain(); assertTrue(f.engine.ownsCallbacks(b))
+        assertFalse(f.engine.ownsCallbacks(a))
     }
     @Test fun emptyOrInvalidMediaClearsAndUnregistersWithoutPlaceholder() {
         val f = Fixture(); val a = f.fake("a"); var valid = true
@@ -172,9 +210,9 @@ class MediaCenterSessionEngineTest {
     }
     @Test fun disconnectedServiceImmediatelyRestoresDirectKeysAndDoesNotAutoRegisterAgain() {
         val f = Fixture(); val a = f.fake("a")
-        f.update(f.frame(a)); assertTrue(f.engine.ownsMediaKeys(a))
+        f.update(f.frame(a)); assertTrue(f.engine.ownsCallbacks(a))
         f.instances.getValue(a).alive = false
-        assertFalse(f.engine.ownsMediaKeys(a))
+        assertFalse(f.engine.ownsCallbacks(a))
         f.engine.tick(); f.queue.drain()
         assertTrue(f.events.contains("unregister:a"))
         f.instances.getValue(a).alive = true
