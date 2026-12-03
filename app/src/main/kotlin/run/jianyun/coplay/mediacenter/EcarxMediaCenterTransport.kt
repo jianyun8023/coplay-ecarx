@@ -6,7 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.net.Uri
+import android.os.Handler
 import android.os.IBinder
+import android.os.IInterface
+import android.os.Looper
+import android.os.Parcelable
 import run.jianyun.coplay.MediaPowerDiagnostics
 import run.jianyun.coplay.airplay.CarPlayMediaButton
 import run.jianyun.coplay.media.CarPlayNowPlaying
@@ -57,6 +61,7 @@ internal class EcarxMediaCenterTransport(
         }
     }
 
+    private val packageName = context.packageName
     @Volatile private var now = CarPlayNowPlaying()
     @Volatile private var artwork: Uri? = null
     private var publishedNow: CarPlayNowPlaying? = null
@@ -70,7 +75,9 @@ internal class EcarxMediaCenterTransport(
     private var client: Any? = null
     private var playback: Any? = null
     private var media: Any? = null
-    private var wirePlayback: Any? = null
+    @Volatile private var wirePlayback: Any? = null
+    @Volatile private var wireQueue: List<Parcelable> = emptyList()
+    @Volatile private var musicClient: EcarxMusicClientBinder? = null
     @Volatile private var token: Any? = null
     override val registered: Boolean get() = token != null
     override val connected: Boolean get() = connectionAlive.get() && !closed.get()
@@ -107,15 +114,42 @@ internal class EcarxMediaCenterTransport(
         val types = contract.types
         playback = payload(types.playback)
         media = payload(types.media)
+        val music = contract.music
+        val wireClient = music?.let(::musicWireClient)
+        val path = when {
+            wireClient != null -> "registerInMusic package=$packageName"
+            music == null -> "registerMusic contract=${contract.musicUnavailable}"
+            else -> "registerMusic contract=asInterface"
+        }
+        MediaPowerDiagnostics.note("Media center register $path")
+        token = if (music != null && wireClient != null) registerInMusic(music, wireClient) else registerMusic()
+        check(token != null) { "REGISTER_NO_TOKEN" }
+        if (valid() && !closed.get()) contract.sourceList.invoke(service, token, intArrayOf(SOURCE))
+    }
+
+    private fun registerMusic(): Any? {
+        val types = contract.types
         client = Proxy.newProxyInstance(types.client.classLoader, arrayOf(types.client)) { proxy, method, args ->
             objectValue(proxy, method, args) ?: clientValue(method, args)
         }
         val wireClient = contract.clientConstructor.apply { isAccessible = true }.newInstance(client)
         wirePlayback = contract.playbackConstructor.apply { isAccessible = true }.newInstance(playback)
         check(valid() && !closed.get()) { "SESSION_CHANGED" }
-        token = contract.register.invoke(service, wireClient)
-        check(token != null) { "REGISTER_NO_TOKEN" }
-        if (valid() && !closed.get()) contract.sourceList.invoke(service, token, intArrayOf(SOURCE))
+        return contract.register.invoke(service, wireClient)
+    }
+
+    private fun musicWireClient(music: MediaCenterProbe.Music): Any? {
+        val binder = EcarxMusicClientBinder(musicHost, Handler(Looper.getMainLooper()))
+        val wireClient = runCatching { music.asInterface.invoke(null, binder) }.getOrNull()
+        if (wireClient != null) musicClient = binder else binder.retire()
+        return wireClient
+    }
+
+    private fun registerInMusic(music: MediaCenterProbe.Music, wireClient: Any): Any? {
+        wirePlayback = contract.playbackConstructor.apply { isAccessible = true }.newInstance(playback)
+        wireQueue = wire(queue(now))
+        check(valid() && !closed.get()) { "SESSION_CHANGED" }
+        return music.register.invoke(service, packageName, wireClient)
     }
 
     override fun publish(now: CarPlayNowPlaying, artwork: Uri?): Boolean {
@@ -125,8 +159,8 @@ internal class EcarxMediaCenterTransport(
             contract.progress.invoke(service, token, (now.elapsedMillis ?: 0L).coerceAtLeast(0L))
             return true
         }
-        val queue = contract.mediaList.apply { isAccessible = true }.invoke(null,
-            if (realMedia(now)) listOf(media) else emptyList<Any>())
+        val queue = queue(now)
+        if (musicClient != null) wireQueue = wire(queue)
         contract.playlist.invoke(service, token, SOURCE, queue)
         val accepted = contract.playback.invoke(service, token, wirePlayback) == true
         contract.progress.invoke(service, token, (now.elapsedMillis ?: 0L).coerceAtLeast(0L))
@@ -145,6 +179,7 @@ internal class EcarxMediaCenterTransport(
     override fun clear() {
         publishedNow = null; publishedArtwork = null
         now = CarPlayNowPlaying(); artwork = null
+        wireQueue = emptyList()
         if (token == null || service == null || !connectionAlive.get()) return
         contract.playlist.invoke(service, token, SOURCE, emptyList<Any>())
         wirePlayback?.let { contract.playback.invoke(service, token, it) }
@@ -156,17 +191,30 @@ internal class EcarxMediaCenterTransport(
         val owned = token ?: return true
         val current = service ?: return false
         val accepted = contract.unregister.invoke(current, owned) == true
-        if (accepted) token = null
+        if (accepted) { token = null; retire() }
         return accepted
     }
 
     override fun close() {
         closed.set(true); connectionAlive.set(false)
+        retire()
         if (bound) {
             bound = false
             connection?.let(platform::unbind)
         }
         connection = null
+    }
+
+    private fun retire() { musicClient?.retire(); musicClient = null; wireQueue = emptyList() }
+    private fun queue(now: CarPlayNowPlaying): Any? = contract.mediaList.apply { isAccessible = true }.invoke(null,
+        if (realMedia(now)) listOf(media) else emptyList<Any>())
+    private val musicHost = object : EcarxMusicClientBinder.Host {
+        override fun current(client: EcarxMusicClientBinder): Boolean =
+            musicClient === client && !closed.get() && connectionAlive.get()
+        override fun command(command: Int) { this@EcarxMediaCenterTransport.command(command) }
+        override fun playback(): IBinder? = (wirePlayback as? IInterface)?.asBinder()
+        override fun progress(): Long = (now.elapsedMillis ?: 0L).coerceAtLeast(0L)
+        override fun playlist(): List<Parcelable> = wireQueue
     }
 
     private fun available(): Boolean = !closed.get() && connectionAlive.get() && valid()
@@ -212,6 +260,7 @@ internal class EcarxMediaCenterTransport(
     companion object {
         const val SOURCE = 6
         const val SELECT_SOURCE = -1
+        private fun wire(queue: Any?): List<Parcelable> = (queue as? List<*>)?.filterIsInstance<Parcelable>().orEmpty()
         internal fun realMedia(now: CarPlayNowPlaying): Boolean =
             !now.title.isNullOrBlank() || !now.artist.isNullOrBlank() || !now.album.isNullOrBlank() ||
                 now.artworkTransferId != null || (now.durationMillis ?: 0) > 0
