@@ -35,10 +35,10 @@ internal class AudioFocusCoordinator(
     private var request: AudioFocusRequestCompat? = null
     private var closed = false
     private var focusGeneration = 0L
-    private var currentListener = listenerFor(focusGeneration)
+    private var currentListener = listenerFor(focusGeneration, CHANNEL_NONE)
     internal val listener: AudioManager.OnAudioFocusChangeListener get() = currentListener
 
-    private fun listenerFor(generation: Long) = AudioManager.OnAudioFocusChangeListener { change ->
+    private fun listenerFor(generation: Long, channel: Int) = AudioManager.OnAudioFocusChangeListener { change ->
         val pauseMedia = synchronized(this) {
             if (generation != focusGeneration || request == null || active.isEmpty()) {
                 runCatching {
@@ -59,7 +59,7 @@ internal class AudioFocusCoordinator(
             if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT && muteMediaOnTransientLoss) {
                 Log.i(TAG, "Audio: muting media during transient focus loss")
             }
-            val decision = step(event, CHANNEL_NONE)
+            val decision = step(event, channel)
             execute(decision)
             decision[SCOPE] == SCOPE_SUSPEND_MEDIA
         }
@@ -100,6 +100,11 @@ internal class AudioFocusCoordinator(
     @Synchronized
     fun onMediaPlaybackResumed() {
         if (enabled && !closed) step(EVENT_MEDIA_PLAYBACK_RESUMED, CHANNEL_NONE)
+    }
+
+    @Synchronized
+    fun resetMediaSuspension() {
+        if (enabled && !closed) step(EVENT_SESSION_RESET, CHANNEL_NONE)
     }
 
     @Synchronized fun diagnosticReport(): String = "Focus primary " +
@@ -163,7 +168,7 @@ internal class AudioFocusCoordinator(
             GAIN_INTENT_TRANSIENT_MAY_DUCK -> AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
             else -> AudioManager.AUDIOFOCUS_GAIN
         }
-        currentListener = listenerFor(focusGeneration)
+        currentListener = listenerFor(focusGeneration, channel)
         val next = AudioFocusRequestCompat(gain, primary.attributes, currentListener, Handler(Looper.getMainLooper()))
         request = next
         var outcome = Int.MIN_VALUE
@@ -225,6 +230,7 @@ internal class AudioFocusCoordinator(
         const val EVENT_PERMANENT_LOSS = 9
         const val EVENT_MEDIA_PLAYBACK_RESUMED = 10
         const val EVENT_MEDIA_OUTPUT_STATUS = 11
+        const val EVENT_SESSION_RESET = 12
 
         const val ABANDON = 0
         const val NEW_REQUEST = 1

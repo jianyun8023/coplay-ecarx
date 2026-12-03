@@ -58,6 +58,7 @@ fn focus_event(code: i32) -> Option<FocusEvent> {
         9 => FocusEvent::PermanentLoss,
         10 => FocusEvent::MediaPlaybackResumed,
         11 => FocusEvent::MediaOutputStatus,
+        12 => FocusEvent::SessionReset,
         _ => return None,
     })
 }
@@ -971,8 +972,13 @@ mod policy_contract_tests {
         let mut state = [0; 6];
         focus_step(&mut state, 1, 1, true, false);
         focus_step(&mut state, 6, 1, true, false);
+        let held = state;
+        for channel in [0, 2, 3, 4] {
+            assert_eq!(focus_step(&mut state, 9, channel, true, false), [0; 7]);
+            assert_eq!(state, held);
+        }
         assert_eq!(
-            focus_step(&mut state, 9, 0, true, false),
+            focus_step(&mut state, 9, 1, true, false),
             [1, 0, 0, 0, 3, 0, 3]
         );
         assert!(!focus_holds_media(&state));
@@ -993,6 +999,44 @@ mod policy_contract_tests {
         assert_eq!(focus_step(&mut state, 11, 0, true, false)[4], 3);
         assert_eq!(focus_step(&mut state, 10, 0, true, false), [0; 7]);
         assert_eq!(focus_step(&mut state, 11, 0, true, false)[4], 0);
+        assert_eq!(
+            focus_step(&mut state, 1, 1, true, false),
+            [0, 1, 1, 1, 0, 0, 0]
+        );
+    }
+
+    #[test]
+    fn session_reset_clears_suspension_without_touching_counts_or_requests() {
+        let mut state = [0; 6];
+        focus_step(&mut state, 1, 1, true, false);
+        focus_step(&mut state, 6, 1, true, false);
+        focus_step(&mut state, 1, 2, true, false);
+        focus_step(&mut state, 6, 2, true, false);
+        assert_eq!(focus_step(&mut state, 9, 2, true, false), [0; 7]);
+        assert_eq!(state, [1, 1, 0, 2, 1, 0]);
+        assert_eq!(
+            focus_step(&mut state, 2, 2, true, false),
+            [1, 1, 1, 1, 0, 0, 0]
+        );
+        focus_step(&mut state, 6, 1, true, false);
+        assert_eq!(
+            focus_step(&mut state, 9, 1, true, false),
+            [1, 0, 0, 0, 3, 0, 3]
+        );
+        let suspended = state;
+        assert_eq!(focus_step(&mut state, 12, 0, true, false), [0; 7]);
+        assert_eq!(
+            state,
+            [
+                suspended[0],
+                suspended[1],
+                suspended[2],
+                suspended[3],
+                suspended[4],
+                0
+            ]
+        );
+        assert_eq!(focus_step(&mut state, 11, 0, true, false)[4], 2);
         assert_eq!(
             focus_step(&mut state, 1, 1, true, false),
             [0, 1, 1, 1, 0, 0, 0]
@@ -1039,6 +1083,7 @@ mod policy_contract_tests {
         assert_eq!(focus_event(9), Some(FocusEvent::PermanentLoss));
         assert_eq!(focus_event(10), Some(FocusEvent::MediaPlaybackResumed));
         assert_eq!(focus_event(11), Some(FocusEvent::MediaOutputStatus));
+        assert_eq!(focus_event(12), Some(FocusEvent::SessionReset));
         assert_eq!(focus_event(0), None);
         assert_eq!(focus_event(99), None);
         let mut token = [0i64; 6];

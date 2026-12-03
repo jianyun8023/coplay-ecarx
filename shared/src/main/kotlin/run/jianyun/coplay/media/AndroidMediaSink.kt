@@ -116,6 +116,10 @@ class AndroidMediaSink(
         audioFocusCoordinator.onMediaPlaybackResumed()
     }
 
+    fun onMediaSessionReset() {
+        audioFocusCoordinator.resetMediaSuspension()
+    }
+
     private val screenStateLock = Any()
     private val activeScreenTypes = mutableSetOf<Int>()
     private var defaultSurface = surface

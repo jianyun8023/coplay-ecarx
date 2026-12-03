@@ -317,6 +317,7 @@ pub enum FocusEvent {
     PermanentLoss,
     MediaPlaybackResumed,
     MediaOutputStatus,
+    SessionReset,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -440,7 +441,7 @@ pub fn focus_step(
             }
         }
         FocusEvent::PermanentLoss => {
-            if state.media == 0 {
+            if channel != FocusChannel::Media || state.media == 0 {
                 return decision;
             }
             state.media = 0;
@@ -453,7 +454,7 @@ pub fn focus_step(
             decision.media_gain = MediaGain::Suspended;
             decision.scope = FocusScope::SuspendMedia;
         }
-        FocusEvent::MediaPlaybackResumed => {
+        FocusEvent::MediaPlaybackResumed | FocusEvent::SessionReset => {
             if state.media_suspended() {
                 state.media_gain = MediaGain::Full;
             }
@@ -586,4 +587,113 @@ pub fn focus_diagnostics(state: &mut FocusDiagnostics, event: DiagnosticEvent) -
     };
     *count = count.saturating_add(1);
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn step(state: &mut FocusSnapshot, event: FocusEvent, channel: FocusChannel) -> FocusDecision {
+        focus_step(state, event, channel, true, true)
+    }
+
+    fn holding(channel: FocusChannel) -> FocusSnapshot {
+        let mut state = FocusSnapshot::default();
+        step(&mut state, FocusEvent::Acquire, FocusChannel::Media);
+        step(&mut state, FocusEvent::RequestGranted, FocusChannel::Media);
+        if channel != FocusChannel::Media {
+            step(&mut state, FocusEvent::Acquire, channel);
+            step(&mut state, FocusEvent::RequestGranted, channel);
+        }
+        state
+    }
+
+    #[test]
+    fn permanent_loss_on_phone_request_is_noop_and_phone_stays_full() {
+        for channel in [
+            FocusChannel::Phone,
+            FocusChannel::Assistant,
+            FocusChannel::None,
+            FocusChannel::Other(7),
+        ] {
+            let mut state = holding(FocusChannel::Phone);
+            let before = state;
+            let decision = step(&mut state, FocusEvent::PermanentLoss, channel);
+            assert_eq!(decision, FocusDecision::default());
+            assert_eq!(state, before);
+            let output = step(&mut state, FocusEvent::Acquire, FocusChannel::Phone);
+            assert_eq!(output.other_gain, MediaGain::Full);
+            assert_eq!(output.scope, FocusScope::NewOutput);
+        }
+    }
+
+    #[test]
+    fn phone_release_after_lost_phone_request_requests_media() {
+        let mut state = holding(FocusChannel::Phone);
+        step(&mut state, FocusEvent::PermanentLoss, FocusChannel::Phone);
+        let release = step(&mut state, FocusEvent::Release, FocusChannel::Phone);
+        assert!(release.abandon && release.new_request);
+        assert_eq!(
+            (release.channel, release.gain_intent),
+            (FocusChannel::Media, FocusIntent::Gain)
+        );
+        let granted = step(&mut state, FocusEvent::RequestGranted, FocusChannel::Media);
+        assert_eq!(granted.media_gain, MediaGain::Full);
+        assert!(state.holds_media() && !state.media_suspended());
+    }
+
+    #[test]
+    fn permanent_loss_on_media_suspends() {
+        let mut state = holding(FocusChannel::Media);
+        let decision = step(&mut state, FocusEvent::PermanentLoss, FocusChannel::Media);
+        assert!(decision.abandon && !decision.new_request);
+        assert_eq!(decision.media_gain, MediaGain::Suspended);
+        assert_eq!(decision.scope, FocusScope::SuspendMedia);
+        assert_eq!(state.media, 0);
+        assert!(state.media_suspended() && !state.holds_media());
+        let mut idle = FocusSnapshot::default();
+        assert_eq!(
+            step(&mut idle, FocusEvent::PermanentLoss, FocusChannel::Media),
+            FocusDecision::default()
+        );
+        assert!(!idle.media_suspended());
+    }
+
+    #[test]
+    fn session_reset_clears_suspended_without_abandon() {
+        let mut state = holding(FocusChannel::Media);
+        step(&mut state, FocusEvent::PermanentLoss, FocusChannel::Media);
+        let suspended = state;
+        assert_eq!(
+            step(&mut state, FocusEvent::SessionReset, FocusChannel::None),
+            FocusDecision::default()
+        );
+        assert_eq!(
+            state,
+            FocusSnapshot {
+                media_gain: MediaGain::Full,
+                ..suspended
+            }
+        );
+        let acquire = step(&mut state, FocusEvent::Acquire, FocusChannel::Media);
+        assert!(acquire.new_request && !acquire.abandon);
+        let mut ducked = holding(FocusChannel::Media);
+        step(&mut ducked, FocusEvent::DuckingLoss, FocusChannel::None);
+        let before = ducked;
+        step(&mut ducked, FocusEvent::SessionReset, FocusChannel::None);
+        assert_eq!(ducked, before);
+    }
+
+    #[test]
+    fn request_denied_only_mutes() {
+        let mut state = FocusSnapshot::default();
+        step(&mut state, FocusEvent::Acquire, FocusChannel::Media);
+        let denied = step(&mut state, FocusEvent::RequestDenied, FocusChannel::Media);
+        assert_eq!(
+            (denied.media_gain, denied.other_gain, denied.scope),
+            (MediaGain::Mute, MediaGain::Mute, FocusScope::AllOutputs)
+        );
+        assert!(!denied.abandon && !state.media_suspended());
+        assert_eq!(state.media, 1);
+    }
 }

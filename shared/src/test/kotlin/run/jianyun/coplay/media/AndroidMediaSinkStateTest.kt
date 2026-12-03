@@ -75,6 +75,31 @@ class AndroidMediaSinkStateTest {
         }
     }
 
+    @Test
+    @Config(shadows = [PlaybackTrack::class])
+    fun sessionResetLetsTheSameStreamTakeFocusAgainWithoutClosingTheSink() {
+        PlaybackTrack.events.clear()
+        val reports = LinkedBlockingQueue<String>()
+        val sink = AndroidMediaSink(context = RuntimeEnvironment.getApplication(), audioFocusEnabled = true,
+            mediaChannel = AudioManager.STREAM_MUSIC, onAudioDiagnostic = {
+                if (it.startsWith("Audio: focus requested") || it.startsWith("Audio: stopped media output")) reports.add(it)
+            })
+        try {
+            sink.onAudioStarted(AudioStreamId(103, "media"), AudioFormat(AudioCodecKind.LPCM, 48000, 2, 103, "media"), 0)
+            assertTrue(reports.poll(2, TimeUnit.SECONDS)?.contains("channel=MEDIA gain=1 granted=1") == true)
+            sink.onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_LOSS)
+            assertEquals("Audio: stopped media output on permanent focus loss type=103", reports.poll(2, TimeUnit.SECONDS))
+
+            sink.onMediaSessionReset()
+            assertTrue(reports.poll(2, TimeUnit.SECONDS)?.contains("channel=MEDIA gain=1 granted=1") == true)
+            val report = sink.diagnosticReport()
+            assertTrue(report.contains("mediaSuspended=false"))
+            assertTrue(report.contains("closed=false"))
+        } finally {
+            sink.close()
+        }
+    }
+
     @Implements(AudioTrack::class)
     class PlaybackTrack : ShadowAudioTrack() {
         @Implementation fun pause() { events += "pause" }
