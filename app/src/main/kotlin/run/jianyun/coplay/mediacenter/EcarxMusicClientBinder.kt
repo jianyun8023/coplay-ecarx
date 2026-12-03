@@ -11,7 +11,7 @@ import run.jianyun.coplay.airplay.CarPlayMediaButton
 internal class EcarxMusicClientBinder(host: Host, private val main: Handler) : Binder() {
     internal interface Host {
         fun current(client: EcarxMusicClientBinder): Boolean
-        fun command(command: Int)
+        fun command(command: Int): Boolean
         fun playback(): IBinder?
         fun progress(): Long
         fun playlist(): List<Parcelable>
@@ -29,10 +29,10 @@ internal class EcarxMusicClientBinder(host: Host, private val main: Handler) : B
         val owner = host?.takeIf { it.current(this) }
         reply?.writeNoException()
         when (code) {
-            in COMMANDS -> reply?.writeInt(flag(owner != null && post(COMMANDS.getValue(code))))
+            in COMMANDS -> reply?.writeInt(flag(owner?.command(COMMANDS.getValue(code)) == true))
             SOURCE_SELECTED -> {
                 val selected = data.readInt() == EcarxMediaCenterTransport.SOURCE
-                reply?.writeInt(flag(owner != null && selected && post(EcarxMediaCenterTransport.SELECT_SOURCE)))
+                reply?.writeInt(flag(selected && owner?.command(EcarxMediaCenterTransport.SELECT_SOURCE) == true))
             }
             PLAYBACK_INFO -> reply?.writeStrongBinder(owner?.playback())
             SOURCE_TYPES -> reply?.writeIntArray(if (owner != null) intArrayOf(EcarxMediaCenterTransport.SOURCE) else intArrayOf())
@@ -56,8 +56,6 @@ internal class EcarxMusicClientBinder(host: Host, private val main: Handler) : B
         }
         return true
     }
-
-    private fun post(command: Int): Boolean = main.post { host?.takeIf { it.current(this) }?.command(command) }
 
     private fun note(message: String) {
         main.post { MediaPowerDiagnostics.note("Media center IMusicClient $message") }

@@ -490,6 +490,39 @@ class MediaOutputRoutingTest {
         verify(attached.controller).sendMediaButton(CarPlayMediaButton.NEXT)
     }
 
+    @Test fun nativeSourceSelectionIsReportedAsRejectedWhileTheEngineIsBusy() {
+        val service = InMusicService()
+        Platform(service).also { callbackPlatform = it }
+        val attached = attach("Publishing while selecting")
+        val binder = checkNotNull(service.musicClient)
+        val claims = service.claims
+        val operation = field(engine, "operation")
+        operation.set(engine, "PUBLISHING")
+        val reply = try {
+            musicTransact(binder, 8, 6).also { shadowOf(Looper.getMainLooper()).idle() }
+        } finally {
+            operation.set(engine, "NONE")
+        }
+        tickEngine(); shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, reply)
+        verify(attached.controller, never()).sendMediaButton(anyInt())
+        assertEquals(claims, service.claims)
+        assertEquals(1, musicTransact(binder, 8, 6))
+    }
+
+    @Test fun nativeCommandsQueuedBeforeDetachNeverReachTheIphone() {
+        val service = InMusicService()
+        Platform(service).also { callbackPlatform = it }
+        val attached = attach("Queued native")
+        val binder = checkNotNull(service.musicClient)
+        clearInvocations(attached.controller)
+        assertEquals(1, musicTransact(binder, 3))
+        CarPlayMediaSession.detach(attached.controller)
+        shadowOf(Looper.getMainLooper()).idle()
+        verify(attached.controller, never()).sendMediaButton(anyInt())
+        assertEquals(0, musicTransact(binder, 3))
+    }
+
     @Test fun nativeMusicClientCallbacksReachTheRouterOnMainAndSelectOnce() {
         val service = InMusicService()
         Platform(service).also { callbackPlatform = it }

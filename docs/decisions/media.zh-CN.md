@@ -263,8 +263,8 @@ MediaCenter 尚未注册或暂时断开时适用同一规则，避免 CoPlay 在
 
 ### 车机媒体中心用真实包名注册 CoPlay 自己的 IMusicClient Binder
 
-- 决策：MediaCenter 注册优先走 `registerInMusic(context.packageName, 自有 IMusicClient Binder)`。Binder 只用 descriptor 标识接口，每个已定义事务都回复无异常和默认值，播放/暂停/上下曲和选源 6 只投递到主线程，再交给 transport 原有的命令回调。`onMediaCenterFocusChanged`、`onSourceChanged` 和 `onExit` 只记诊断。每次注册新建 Binder，注销或关闭后旧实例回默认值并丢弃命令。契约类或方法缺失、`asInterface` 无法包装时，同一 transport 改走 `registerMusic`，此时还没有发出任何注册。`registerInMusic` 抛异常或没有 token 时，按注册不确定处理，不回退，也不再尝试注册；engine 现有的不确定状态会阻止本进程再建 transport，直到进程重启。同一会话不会同时使用两种注册。焦点与按键在 MediaCenter 回调里按 `HeadUnit*` 输入交给 core 路由，选源 6 在被顶替时算作用户恢复。
-- 原因：旧 `registerMusic` 以空包名登记。CoPlay 成为当前源后，服务端会把选源 6 转给 WeCarFlow；SDK 的 `MusicClientWrapper` 对旧接口也会丢掉焦点变化和源切换回调。服务端以同步事务回调，回调期间持有自己的锁，所以 `onTransact` 不能取锁，也不能同步调用服务。服务端对注册调用方的包名不做校验，抛异常或没有 token 时可能已经登记，此时再调用 `registerMusic` 会留下两个条目。焦点变化在 news/video 客户端 requestPlay 时也会触发，不能当作确认的顶替事件。
+- 决策：MediaCenter 注册优先走 `registerInMusic(context.packageName, 自有 IMusicClient Binder)`。Binder 只用 descriptor 标识接口，每个已定义事务都回复无异常和默认值。播放/暂停/上下曲和选源 6 在 Binder 线程上同步交给 transport 原有的命令回调，回复的布尔值就是回调的接受结果；回调只检查回调归属和引擎是否空闲，真正的处理投递到主线程。选源被拒时回 false，MediaCenter 才会把选择交给默认播放器，不能先回 true 再在主线程丢弃。`onMediaCenterFocusChanged`、`onSourceChanged` 和 `onExit` 只记诊断。每次注册新建 Binder，注销或关闭后旧实例回默认值并丢弃命令。契约类或方法缺失、`asInterface` 无法包装时，同一 transport 改走 `registerMusic`，此时还没有发出任何注册。`registerInMusic` 抛异常或没有 token 时，按注册不确定处理，不回退，也不再尝试注册；engine 现有的不确定状态会阻止本进程再建 transport，直到进程重启。同一会话不会同时使用两种注册。焦点与按键在 MediaCenter 回调里按 `HeadUnit*` 输入交给 core 路由，选源 6 在被顶替时算作用户恢复。
+- 原因：旧 `registerMusic` 以空包名登记。CoPlay 成为当前源后，服务端会把选源 6 转给 WeCarFlow；SDK 的 `MusicClientWrapper` 对旧接口也会丢掉焦点变化和源切换回调。服务端以同步事务回调，回调期间持有自己的锁，所以 `onTransact` 不取 CoPlay 媒体会话或引擎的监视器，也不同步调用服务；接受判断只读取会话有效性，与旧客户端路径相同。服务端对注册调用方的包名不做校验，抛异常或没有 token 时可能已经登记，此时再调用 `registerMusic` 会留下两个条目。焦点变化在 news/video 客户端 requestPlay 时也会触发，不能当作确认的顶替事件。
 - 适用：`app/src/main/kotlin/run/jianyun/coplay/mediacenter/EcarxMusicClientBinder.kt`、`app/src/main/kotlin/run/jianyun/coplay/mediacenter/EcarxMediaCenterTransport.kt`、`app/src/main/kotlin/run/jianyun/coplay/mediacenter/MediaCenterProbe.kt`
 - 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`、`docs/MEDIACENTER_BACKENDS.md`
 

@@ -211,7 +211,7 @@ internal class EcarxMediaCenterTransport(
     private val musicHost = object : EcarxMusicClientBinder.Host {
         override fun current(client: EcarxMusicClientBinder): Boolean =
             musicClient === client && !closed.get() && connectionAlive.get()
-        override fun command(command: Int) { this@EcarxMediaCenterTransport.command(command) }
+        override fun command(command: Int): Boolean = this@EcarxMediaCenterTransport.command(command)
         override fun playback(): IBinder? = (wirePlayback as? IInterface)?.asBinder()
         override fun progress(): Long = (now.elapsedMillis ?: 0L).coerceAtLeast(0L)
         override fun playlist(): List<Parcelable> = wireQueue

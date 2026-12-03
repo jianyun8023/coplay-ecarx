@@ -36,6 +36,7 @@ class EcarxMusicClientBinderTest {
         durationMillis = 120_000, elapsedMillis = 42_000, playing = true)
     private val calls = mutableListOf<Int>()
     private val offMain = mutableListOf<Int>()
+    private var accept = true
 
     @Before fun resetBefore() { MediaPowerDiagnostics.resetForTest() }
     @After fun resetAfter() { MediaPowerDiagnostics.resetForTest() }
@@ -90,7 +91,7 @@ class EcarxMusicClientBinderTest {
         t.unregister(); t.close()
     }
 
-    @Test fun commandsArePostedToMainBeforeReachingTheTransportCallback() {
+    @Test fun commandRepliesComeFromTheTransportCallbackOnTheCallingThread() {
         val (t, p) = registered(); val binder = music(p)
         val worker = Executors.newSingleThreadExecutor()
         try {
@@ -99,11 +100,20 @@ class EcarxMusicClientBinderTest {
                 transact(binder, 8) { writeInt(6) }.expect(true)
             }.get(3, TimeUnit.SECONDS)
         } finally { worker.shutdownNow() }
-        assertTrue(calls.isEmpty())
-        idle()
+        val all = listOf(CarPlayMediaButton.PLAY, CarPlayMediaButton.PAUSE, CarPlayMediaButton.NEXT,
+            CarPlayMediaButton.PREVIOUS, EcarxMediaCenterTransport.SELECT_SOURCE)
+        assertEquals(all, calls)
+        assertEquals(all, offMain)
+        t.unregister(); t.close()
+    }
+
+    @Test fun aRejectedCommandOrSelectionIsReportedAsNotHandled() {
+        accept = false
+        val (t, p) = registered(); val binder = music(p)
+        for (code in 1..4) transact(binder, code).expect(false)
+        transact(binder, 8) { writeInt(6) }.expect(false)
         assertEquals(listOf(CarPlayMediaButton.PLAY, CarPlayMediaButton.PAUSE, CarPlayMediaButton.NEXT,
             CarPlayMediaButton.PREVIOUS, EcarxMediaCenterTransport.SELECT_SOURCE), calls)
-        assertTrue(offMain.isEmpty())
         t.unregister(); t.close()
     }
 
@@ -111,8 +121,8 @@ class EcarxMusicClientBinderTest {
         val (old, oldPlatform) = registered(); val stale = music(oldPlatform)
         transact(stale, 3).expect(true)
         assertTrue(old.unregister()); old.close()
-        idle()
-        assertTrue(calls.isEmpty())
+        assertEquals(listOf(CarPlayMediaButton.NEXT), calls)
+        calls.clear()
         transact(stale, 1).expect(false)
         transact(stale, 8) { writeInt(6) }.expect(false)
         transact(stale, 10).run { readException(); assertNull(readStrongBinder()) }
@@ -215,7 +225,7 @@ class EcarxMusicClientBinderTest {
 
     private fun transport(platform: Platform) = EcarxMediaCenterTransport(context, { command ->
         if (Looper.myLooper() !== Looper.getMainLooper()) offMain += command
-        calls += command; true
+        calls += command; accept
     }, { true }, platform)
 
     private fun registered(): Pair<EcarxMediaCenterTransport, Platform> {
