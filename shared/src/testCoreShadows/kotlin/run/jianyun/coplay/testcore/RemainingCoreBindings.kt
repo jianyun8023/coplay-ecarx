@@ -423,3 +423,31 @@ class ShadowNativeIap2Handshake {
 
     }
 }
+
+@Implements(className = "run.jianyun.coplay.media.NativeMediaOwnership", isInAndroidSdk = false, callNativeMethodsByDefault = true)
+class ShadowNativeMediaOwnership {
+    companion object {
+        private const val OWNER = "media.NativeMediaOwnership"
+        @JvmStatic @Implementation fun start(ownership: LongArray, presence: LongArray, schedulerSuspended: Boolean, nowMs: Long, effects: LongArray) {
+            HostNative.call(OWNER, "start", ownership, presence, schedulerSuspended, nowMs, effects)
+        }
+        @JvmStatic @Implementation fun end(presence: LongArray, effects: LongArray) { HostNative.call(OWNER, "end", presence, effects) }
+        @JvmStatic @Implementation fun outputAttached(presence: LongArray, effects: LongArray) {
+            HostNative.call(OWNER, "outputAttached", presence, effects)
+        }
+        @JvmStatic @Implementation fun event(ownership: LongArray, presence: LongArray, event: Int, timer: Int, generation: Long,
+            schedulerSuspended: Boolean, nowMs: Long, effects: LongArray) {
+            HostNative.call(OWNER, "event", ownership, presence, event, timer, generation, schedulerSuspended, nowMs, effects)
+        }
+        @JvmStatic @Implementation fun nowPlaying(ownership: LongArray, presence: LongArray, playing: Boolean, elapsedMs: Long,
+            title: String?, album: String?, artist: String?, schedulerSuspended: Boolean, nowMs: Long, effects: LongArray) {
+            HostNative.call(OWNER, "nowPlaying", ownership, presence, playing, elapsedMs, title, album, artist, schedulerSuspended, nowMs, effects)
+        }
+        @JvmStatic @Implementation fun displaced(presence: LongArray): Boolean = HostNative.call(OWNER, "displaced", presence) as Boolean
+        @JvmStatic @Implementation fun userExit(presence: LongArray): Boolean = HostNative.call(OWNER, "userExit", presence) as Boolean
+        @JvmStatic @Implementation fun route(ownership: LongArray?, presence: LongArray, input: Int, button: Int, headUnitHandles: Boolean,
+            headUnitMode: Boolean, headUnitRegistered: Boolean, schedulerSuspended: Boolean, foreignMusic: Boolean): Int =
+            HostNative.call(OWNER, "route", ownership, presence, input, button, headUnitHandles, headUnitMode, headUnitRegistered,
+                schedulerSuspended, foreignMusic) as Int
+    }
+}

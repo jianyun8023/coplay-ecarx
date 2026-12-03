@@ -1265,7 +1265,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                     return
                 }
                 val on = runCatching { getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true }.getOrDefault(false)
-                when (autoPlay.check(on)) {
+                when (autoPlay.check(on, CarPlayMediaSession.ownershipView())) {
                     AutoPlayRecovery.Action.WAIT -> {
                         event("AutoPlay waiting schedule=" + n + " check=" + autoPlay.checks + " max=" + autoPlay.maxChecks)
                         mainHandler.postDelayed(this, autoPlay.retryDelayMillis)

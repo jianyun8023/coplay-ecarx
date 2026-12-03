@@ -23,8 +23,9 @@ class ShadowPlaybackMetadataCore {
             HostNative.call("media.PlaybackMetadataCore", "nativeRecoveryEvents", owner) as LongArray
         @JvmStatic @Implementation fun nativePublicationCreate(): LongArray =
             HostNative.call("media.PlaybackMetadataCore", "nativePublicationCreate") as LongArray
-        @JvmStatic @Implementation fun nativePublicationPlan(owner: Array<LongArray>, info: LongArray, artwork: LongArray, selected: Boolean): Int =
-            HostNative.call("media.PlaybackMetadataCore", "nativePublicationPlan", owner, info, artwork, selected) as Int
+        @JvmStatic @Implementation fun nativePublicationPlan(owner: Array<LongArray>, info: LongArray, artwork: LongArray,
+            selected: Boolean, ownership: LongArray?, presence: LongArray): Int =
+            HostNative.call("media.PlaybackMetadataCore", "nativePublicationPlan", owner, info, artwork, selected, ownership, presence) as Int
         @JvmStatic @Implementation fun nativePublicationCommit(owner: Array<LongArray>, info: LongArray, artwork: LongArray) {
             HostNative.call("media.PlaybackMetadataCore", "nativePublicationCommit", owner, info, artwork)
         }

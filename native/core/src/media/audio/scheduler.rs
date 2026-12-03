@@ -318,6 +318,7 @@ pub enum FocusEvent {
     MediaPlaybackResumed,
     MediaOutputStatus,
     SessionReset,
+    SuspendMedia,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -338,6 +339,18 @@ pub struct FocusDecision {
     pub media_gain: MediaGain,
     pub other_gain: MediaGain,
     pub scope: FocusScope,
+}
+
+fn suspend_media(state: &mut FocusSnapshot, decision: &mut FocusDecision) {
+    state.media = 0;
+    state.media_gain = MediaGain::Suspended;
+    if state.held_channel == FocusChannel::Media {
+        state.held_channel = FocusChannel::None;
+        state.granted = false;
+        decision.abandon = true;
+    }
+    decision.media_gain = MediaGain::Suspended;
+    decision.scope = FocusScope::SuspendMedia;
 }
 
 pub fn focus_step(
@@ -441,19 +454,11 @@ pub fn focus_step(
             }
         }
         FocusEvent::PermanentLoss => {
-            if channel != FocusChannel::Media || state.media == 0 {
-                return decision;
+            if channel == FocusChannel::Media && state.media > 0 {
+                suspend_media(state, &mut decision);
             }
-            state.media = 0;
-            state.media_gain = MediaGain::Suspended;
-            if state.held_channel == FocusChannel::Media {
-                state.held_channel = FocusChannel::None;
-                state.granted = false;
-                decision.abandon = true;
-            }
-            decision.media_gain = MediaGain::Suspended;
-            decision.scope = FocusScope::SuspendMedia;
         }
+        FocusEvent::SuspendMedia => suspend_media(state, &mut decision),
         FocusEvent::MediaPlaybackResumed | FocusEvent::SessionReset => {
             if state.media_suspended() {
                 state.media_gain = MediaGain::Full;
@@ -682,6 +687,31 @@ mod tests {
         let before = ducked;
         step(&mut ducked, FocusEvent::SessionReset, FocusChannel::None);
         assert_eq!(ducked, before);
+    }
+
+    #[test]
+    fn suspend_media_command_suspends_without_media_count() {
+        let mut idle = FocusSnapshot::default();
+        let decision = step(&mut idle, FocusEvent::SuspendMedia, FocusChannel::None);
+        assert_eq!(
+            (decision.media_gain, decision.scope, decision.abandon),
+            (MediaGain::Suspended, FocusScope::SuspendMedia, false)
+        );
+        assert!(idle.media_suspended());
+        let acquire = step(&mut idle, FocusEvent::Acquire, FocusChannel::Media);
+        assert_eq!(
+            (acquire.media_gain, acquire.scope, acquire.new_request),
+            (MediaGain::Suspended, FocusScope::NewOutput, false)
+        );
+        let mut held = holding(FocusChannel::Media);
+        let decision = step(&mut held, FocusEvent::SuspendMedia, FocusChannel::None);
+        assert!(decision.abandon && held.media_suspended() && !held.holds_media());
+        step(
+            &mut held,
+            FocusEvent::MediaPlaybackResumed,
+            FocusChannel::None,
+        );
+        assert!(!held.media_suspended());
     }
 
     #[test]
