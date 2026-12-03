@@ -128,7 +128,9 @@ internal class EcarxMediaCenterTransport(
         val queue = contract.mediaList.apply { isAccessible = true }.invoke(null,
             if (realMedia(now)) listOf(media) else emptyList<Any>())
         contract.playlist.invoke(service, token, SOURCE, queue)
+        if (!available()) return false
         val accepted = contract.playback.invoke(service, token, wirePlayback) == true
+        if (!available()) return false
         contract.progress.invoke(service, token, (now.elapsedMillis ?: 0L).coerceAtLeast(0L))
         publishedNow = now.takeIf { accepted }
         publishedArtwork = artwork

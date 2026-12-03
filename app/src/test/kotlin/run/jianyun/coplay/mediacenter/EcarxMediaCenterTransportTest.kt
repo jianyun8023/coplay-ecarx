@@ -49,6 +49,7 @@ class EcarxMediaCenterTransportTest {
         var info: Playback? = null; var client: Client? = null
         var accepted = true; var cleanupAccepted = true; var registerError = false
         var playlistUpdates = 0; var playbackUpdates = 0
+        var onPlaylistUpdated: () -> Unit = {}
         val token = Token()
         fun registerMusic(wrapper: ClientWrapper): Token {
             registrations++; if (registerError) throw SecurityException("denied")
@@ -57,7 +58,11 @@ class EcarxMediaCenterTransportTest {
         fun unregister(token: Token): Boolean { assertSame(this.token, token); unregistrations++; return cleanupAccepted }
         fun updateMediaSourceTypeList(token: Token, sources: IntArray) { sourceList = sources }
         fun updateCurrentSourceType(token: Token, source: Int) { this.source = source }
-        fun updatePlaylist(token: Token, source: Int, media: List<Media>) { playlistUpdates++; playlist = media }
+        fun updatePlaylist(token: Token, source: Int, media: List<Media>) {
+            playlistUpdates++
+            playlist = media
+            onPlaylistUpdated()
+        }
         fun updateMusicPlaybackState(token: Token, wrapper: PlaybackWrapper): Boolean { playbackUpdates++; info = wrapper.playback; return accepted }
         fun updateCurrentProgress(token: Token, position: Long) { progress = position }
         fun requestPlay(token: Token): Boolean { claims++; return accepted }
@@ -153,6 +158,22 @@ class EcarxMediaCenterTransportTest {
         valid = false
         assertFalse(client.onNext()); assertEquals(-1, client.getCurrentSourceType()); assertTrue(client.getMediaSourceTypeList().isEmpty())
         assertEquals(5, calls.size); t.unregister(); t.close()
+    }
+    @Test fun focusHandoffDuringPlaylistUpdateSkipsRemainingPublicationCalls() {
+        val platform = Platform()
+        var valid = true
+        val transport = transport(platform, valid = { valid })
+        transport.connect()
+        transport.register(track, null)
+        platform.service.onPlaylistUpdated = { valid = false }
+
+        assertFalse(transport.publish(track, Uri.parse("http://127.0.0.1/current.png")))
+        assertEquals(1, platform.service.playlistUpdates)
+        assertEquals(0, platform.service.playbackUpdates)
+        assertEquals(-1L, platform.service.progress)
+        assertNull(platform.service.client!!.getMusicPlaybackInfo())
+        assertTrue(transport.unregister())
+        transport.close()
     }
     @Test fun cleanupRejectedKeepsTokenAndRegistrationUncertain() {
         val p = Platform(); val t = transport(p); t.connect(); t.register(track, null)

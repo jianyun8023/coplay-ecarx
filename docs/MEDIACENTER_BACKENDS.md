@@ -31,6 +31,10 @@ Android 标准（HY 代理）模式保留现有焦点策略：渲染器已管理
 否则保留媒体键焦点的丢失、通话临时中断及 iPhone 真实恢复播放时的恢复逻辑。
 元数据、暂停和进度来自同一份 iPhone 状态，不伪造暂停、时长或封面尺寸。
 
+车机封面随当前音乐媒体源发布。普通暂停保留媒体源和媒体控制，继续显示当前歌曲的封面，同一歌曲的新封面就绪后仍会补发。
+
+媒体渲染器收到永久失焦时，CoPlay 停用 Android 媒体会话，并注销亿咖通媒体源。注销走原有清理队列，跳过会改写车机显示的清空消息。iPhone 再次播放并获准媒体焦点后，CoPlay 重新注册并发布当前歌曲。
+
 ECARX 已取得媒体控制权时，Geely、ECARX 备用广播、前台 raw KeyEvent、标准 MediaSession
 硬件媒体键及 Accessibility 的标准媒体键映射不重复转发。自定义非标准媒体键映射仍按原设置处理。
 没有 ECARX 控制权时保留已有备用路径。Android 标准模式不订阅 Geely 媒体键，也不接管 ECARX 媒体键；
@@ -61,11 +65,11 @@ ECARX 已取得媒体控制权时，Geely、ECARX 备用广播、前台 raw KeyE
 - `business/sources/z0/i.java`：更新会调用 `updateCurrentSourceType`、
   `updateMusicPlaybackState` 和 `updateMediaList`。它会更新亿咖通媒体信息，不只是 HY 本地 UI。
 
-`CarPlayMediaSession` 拥有发送资格和去重状态。仅在「Android 标准」模式、开启「给 HY 补发封面通知」且标准会话 active、当前歌曲对应的
-封面 URL 已就绪时，`HyMediaDisplay` 向 `com.hyphp.hywebview` 定向发送已有 `dashboard` 协议。
+`CarPlayMediaSession` 拥有发送资格和去重状态。在「Android 标准」模式、开启「给 HY 补发封面通知」且标准会话 active 时，
+`HyMediaDisplay` 向 `com.hyphp.hywebview` 定向发送已有 `dashboard` 协议。当前歌曲图片就绪时填写封面字段。
 复用 `ClusterArtworkServer` 的回环 HTTP URL；发送 URI 而非复制完整 Bitmap 到广播。
 当前元数据、封面 URL 或播放状态改变时补发，仅进度变化不发。
-封面先到时缓存至匹配元数据到达；后到时在解码完成后补发。已解码缓存可在会话激活时发布。
+封面先到时缓存至匹配元数据到达，后到时在解码完成后补发。已解码缓存可在会话激活时发布。
 异步解码与主线程之间还核对 controller 当前保留快照，快速切歌不发布排队的旧歌曲。
 非当前引用、旧连接回调和断连后不补发；损坏图片不清除有效封面。
 
@@ -87,7 +91,7 @@ HTTP 成功次数不能识别请求者或证明仪表已显示。
 ## 验证与维护
 
 `MediaOutputRoutingTest` 覆盖两模式标准控制、直接模式没有 HY 补发、ECARX 清理交接、
-旧会话回调、相同时长/尺寸封面、复用引用、缓存及先后到达、快速切歌、播放态变化和进度去重。
+旧会话回调、相同时长/尺寸封面、复用引用、缓存及先后到达、快速切歌、普通暂停补发封面、永久失焦交接和进度去重。
 `HyMediaDisplayTest` 验证定向广播字段、缺省值和失败隔离；焦点与 Siri 使用原有专项回归。
 设置截图由 `SimplifiedSettingsUiTest.mediaModeLivesInAudioOnly` 生成，尺寸 1920×1080。
 按 `AGENTS.md` 运行 `shared` 测试及 `app` lint、Debug 构建。

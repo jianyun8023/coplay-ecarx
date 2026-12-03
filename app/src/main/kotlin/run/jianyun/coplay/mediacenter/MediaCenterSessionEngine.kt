@@ -10,6 +10,7 @@ internal class MediaCenterSessionEngine(
     private val worker: Executor,
     private val factory: (Any, () -> Boolean) -> MediaCenterTransport,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
+    private val clearMetadataOnStop: (Any) -> Boolean = { true },
 ) {
     data class Desired(val owner: Any, val now: CarPlayNowPlaying, val artwork: Uri?, val valid: () -> Boolean)
     data class Status(val phase: String, val detail: String, val registered: Boolean, val accepted: Boolean, val uncertain: Boolean, val claimed: Boolean = false, val artworkSupported: Boolean = false)
@@ -171,8 +172,10 @@ internal class MediaCenterSessionEngine(
         var cleaned = !hadToken && !status.uncertain
         try {
             if (hadToken) {
-                phase("CLEARING")
-                try { original.clear() } catch (_: Exception) {  } catch (_: LinkageError) { }
+                if (clearMetadataOnStop(checkNotNull(currentOwner))) {
+                    phase("CLEARING")
+                    try { original.clear() } catch (_: Exception) {  } catch (_: LinkageError) { }
+                }
                 phase("UNREGISTERING")
                 cleaned = original.unregister()
             }

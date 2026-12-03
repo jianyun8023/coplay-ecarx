@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.os.Looper
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -158,6 +159,33 @@ class AudioFocusAutoYieldTest {
         assertTrue(coordinator.mediaPlaybackSuspended())
         assertFalse(coordinator.mediaHoldsFocus())
         assertTrue(coordinator.diagnosticReport().contains("requests=2"))
+    }
+
+    @Test fun onlyTheCurrentGrantedMediaRequestNotifiesThePublicationOwner() {
+        var grants = 0
+        val coordinator = AudioFocusCoordinator(context, true, onMediaFocusGranted = { grants++ })
+            .also(coordinators::add)
+        coordinator.acquire(track(), AudioChannel.MEDIA, attributes)
+        val lost = coordinator.listener
+        lost.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, grants)
+
+        val phone = track()
+        coordinator.acquire(phone, AudioChannel.PHONE, attributes)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, grants)
+        coordinator.release(phone)
+
+        coordinator.onMediaPlaybackResumed()
+        shadowOf(manager).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        coordinator.acquire(track(), AudioChannel.MEDIA, attributes)
+        lost.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, grants)
+        coordinator.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, grants)
     }
 
     @Test fun lastTrackReleaseClearsLossAndRejectsOldRequestCallbacks() {

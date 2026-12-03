@@ -19,6 +19,7 @@ internal class AudioFocusCoordinator(
     private val muteMediaOnTransientLoss: Boolean = true,
     private val report: (String) -> Unit = {},
     private val onMediaFocusLost: () -> Boolean = { false },
+    private val onMediaFocusGranted: (() -> Unit)? = null,
 ) {
     private data class Entry(
         val channel: AudioChannel,
@@ -29,6 +30,7 @@ internal class AudioFocusCoordinator(
     )
 
     private val manager = context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     private val active = LinkedHashMap<Any, Entry>()
     private val core = LongArray(6)
     private val diagnostics = LongArray(10)
@@ -61,6 +63,7 @@ internal class AudioFocusCoordinator(
             }
             val decision = step(event, CHANNEL_NONE)
             execute(decision)
+            if (event == EVENT_GAIN && mediaHoldsFocus()) notifyMediaFocusGranted()
             decision[SCOPE] == SCOPE_SUSPEND_MEDIA
         }
         if (pauseMedia) {
@@ -164,7 +167,7 @@ internal class AudioFocusCoordinator(
             else -> AudioManager.AUDIOFOCUS_GAIN
         }
         currentListener = listenerFor(focusGeneration)
-        val next = AudioFocusRequestCompat(gain, primary.attributes, currentListener, Handler(Looper.getMainLooper()))
+        val next = AudioFocusRequestCompat(gain, primary.attributes, currentListener, mainHandler)
         request = next
         var outcome = Int.MIN_VALUE
         val result = try { manager?.let(next::request).also { outcome = it ?: Int.MIN_VALUE } } finally {
@@ -175,12 +178,24 @@ internal class AudioFocusCoordinator(
             channel,
         )
         applyAll(reported[MEDIA_GAIN], reported[OTHER_GAIN])
+        if (primary.channel == AudioChannel.MEDIA && result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            notifyMediaFocusGranted()
+        }
         val line = "Audio: focus requested channel=${primary.channel} gain=$gain granted=$result " +
             "usage=${primary.attributes.usage} contentType=${primary.attributes.contentType} " +
             "api=${if (Build.VERSION.SDK_INT >= 26) "AudioFocusRequest" else "legacy"} activeTracks=${active.size}"
         Log.i(TAG, line)
         runCatching { report(line) }
         return reported[MEDIA_GAIN] to reported[OTHER_GAIN]
+    }
+
+    private fun notifyMediaFocusGranted() {
+        val notify = onMediaFocusGranted ?: return
+        val generation = focusGeneration
+        mainHandler.post {
+            val current = synchronized(this) { generation == focusGeneration && mediaHoldsFocus() }
+            if (current) notify()
+        }
     }
 
     private fun applyAll(mediaGain: Int, otherGain: Int) {

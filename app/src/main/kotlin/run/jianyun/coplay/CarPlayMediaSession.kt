@@ -73,6 +73,7 @@ internal object CarPlayMediaSession {
     private var transientFocusInterrupted = false
     private var appContext: Context? = null
     private var mediaAudioActive = false
+    private var mediaPublicationSuspended = false
     private var androidActivation = "IDLE"
     private val retryAndroidActivation = Runnable {
         synchronized(this) {
@@ -167,7 +168,7 @@ internal object CarPlayMediaSession {
     fun diagnosticReport(): String =
         "Android media session: controllerAttached=${controller != null} created=${session != null} " +
             "active=${session?.isActive == true} activation=$androidActivation connecting=${connectingPhoneSession != null} " +
-            "mediaAudioActive=$mediaAudioActive focusHeld=$focusHeld " +
+            "mediaAudioActive=$mediaAudioActive focusHeld=$focusHeld mediaPublicationSuspended=$mediaPublicationSuspended " +
             "transientFocusInterrupted=$transientFocusInterrupted titlePresent=${!nowPlaying.title.isNullOrBlank()} " +
             "artistPresent=${!nowPlaying.artist.isNullOrBlank()} artworkDecoded=${artwork != null} " +
             "iphonePlaying=${nowPlaying.playing} elapsedMs=${nowPlaying.elapsedMillis} durationMs=${nowPlaying.durationMillis}\n" +
@@ -187,7 +188,7 @@ internal object CarPlayMediaSession {
         appContext = context.applicationContext
         controller = next
         if (EcarxCapabilities.detect(context).identified) EnvironmentBroadcastDiagnostics.start(context)
-        if (outputMode == MediaSessionMode.ECARX) beginMediaCenter(context, next)
+        if (outputMode == MediaSessionMode.ECARX && !mediaPublicationSuspended) beginMediaCenter(context, next)
         GeelyWheelKeys.start(context)
         next.playbackListener = { playing ->
             onIphonePlaying(next, playing)
@@ -225,6 +226,27 @@ internal object CarPlayMediaSession {
         mainHandler.post { synchronized(this) { if (artworkOwner === owner) updateLocked(active) } }
     }
 
+    @Synchronized
+    fun onRendererMediaFocusChanged(expected: CarPlayController, granted: Boolean) {
+        val suspended = !granted
+        if (controller !== expected || mediaPublicationSuspended == suspended) return
+        mediaPublicationSuspended = suspended
+        if (suspended) {
+            endMediaCenter(clearMetadata = false)
+            session?.isActive = false
+            androidActivation = "SUSPENDED_FOCUS_LOSS"
+            lastHyPublication = null
+            return
+        }
+        if (outputMode == MediaSessionMode.ECARX) appContext?.let { beginMediaCenter(it, expected) }
+        applyNowPlayingLocked(expected, forceMetadata = true)
+        session?.let {
+            it.isActive = true
+            androidActivation = "ACTIVE"
+        }
+        updateLocked(mediaAudioActive)
+    }
+
     private fun onIphonePlaying(expected: CarPlayController, playing: Boolean) {
         MediaPowerDiagnostics.note("iPhone playing=$playing ${MediaPowerDiagnostics.screenState(appContext)}")
         if (!playing) return
@@ -240,47 +262,47 @@ internal object CarPlayMediaSession {
     private fun onNowPlayingChanged(expected: CarPlayController) {
         mainHandler.post {
             synchronized(this) {
-                if (controller !== expected) return@synchronized
-                val update = expected.nowPlayingSnapshot()
-                val previousArtwork = artwork
-                val previousArtworkUri = artworkUri
-                val previousId = nowPlaying.artworkTransferId
-                val nextId = update.artworkTransferId
-                val trackChanged = albumTrackChanged(nowPlaying, update)
-                if (trackChanged) {
-                    if (previousId != null) {
-                        ambientColorCache.remove(previousId)
-                        if (previousId != nextId) {
-                            artworkCache.remove(previousId)
-                            clusterArtworkUris.remove(previousId)
-                        }
-                    }
-                    artwork = artworkCache[nextId]
-                    artworkUri = clusterArtworkUris[nextId]
-                } else if (nextId != previousId) {
-                    artworkCache[nextId]?.let { cached ->
-                        artwork = cached
-                        artworkUri = clusterArtworkUris[nextId]
-                    }
-                } else if (artwork == null && nextId != null) {
-                    artwork = artworkCache[nextId]
-                    artworkUri = clusterArtworkUris[nextId]
-                }
-                if (nowPlaying.elapsedMillis != update.elapsedMillis) elapsedUpdatedAt = SystemClock.elapsedRealtime()
-                val metadataChanged = metadataChanged(nowPlaying, update) ||
-                    artwork !== previousArtwork || artworkUri != previousArtworkUri
-                nowPlaying = update
-                val nextArtworkUri = artworkUri ?: clusterArtworkUris[update.artworkTransferId]
-                publishMediaCenter(update, nextArtworkUri, "metadata-applied")
-                updateInitialAlbumRecovery(expected)
-                if (metadataChanged) {
-                    session?.setMetadata(androidMetadata(update, artwork, artworkUri))
-                }
-                publishPlaybackStateLocked()
-                publishHyDisplayLocked()
-                notifyUiListenersLocked()
+                if (controller === expected) applyNowPlayingLocked(expected)
             }
         }
+    }
+
+    private fun applyNowPlayingLocked(expected: CarPlayController, forceMetadata: Boolean = false) {
+        val update = expected.nowPlayingSnapshot()
+        val previousArtwork = artwork
+        val previousArtworkUri = artworkUri
+        val previousId = nowPlaying.artworkTransferId
+        val nextId = update.artworkTransferId
+        val trackChanged = albumTrackChanged(nowPlaying, update)
+        if (trackChanged) {
+            if (previousId != null) {
+                ambientColorCache.remove(previousId)
+                if (previousId != nextId) {
+                    artworkCache.remove(previousId)
+                    clusterArtworkUris.remove(previousId)
+                }
+            }
+            artwork = artworkCache[nextId]
+            artworkUri = clusterArtworkUris[nextId]
+        } else if (nextId != previousId) {
+            artworkCache[nextId]?.let { cached ->
+                artwork = cached
+                artworkUri = clusterArtworkUris[nextId]
+            }
+        } else if (artwork == null && nextId != null) {
+            artwork = artworkCache[nextId]
+            artworkUri = clusterArtworkUris[nextId]
+        }
+        if (nowPlaying.elapsedMillis != update.elapsedMillis) elapsedUpdatedAt = SystemClock.elapsedRealtime()
+        val metadataChanged = metadataChanged(nowPlaying, update) || artwork !== previousArtwork || artworkUri != previousArtworkUri
+        nowPlaying = update
+        val nextArtworkUri = artworkUri ?: clusterArtworkUris[nextId]
+        publishMediaCenter(update, nextArtworkUri, if (forceMetadata) "focus-granted" else "metadata-applied")
+        updateInitialAlbumRecovery(expected)
+        if (metadataChanged || forceMetadata) publishAndroidMetadataLocked()
+        publishPlaybackStateLocked()
+        publishHyDisplayLocked()
+        notifyUiListenersLocked()
     }
 
     @Synchronized
@@ -320,9 +342,13 @@ internal object CarPlayMediaSession {
             artwork = decoded
             artworkUri = uri
             if (artworkChanged) {
-                publishMediaCenter(nowPlaying, uri, "artwork-decoded")
-                session?.setMetadata(androidMetadata(nowPlaying, artwork, artworkUri))
-                publishHyDisplayLocked()
+                val retained = controller?.nowPlayingSnapshot()
+                if (!mediaPublicationSuspended && retained?.artworkTransferId == id &&
+                    !albumTrackChanged(nowPlaying, retained)) {
+                    publishMediaCenter(retained, uri, "artwork-decoded")
+                    publishAndroidMetadataLocked()
+                    publishHyDisplayLocked()
+                }
                 notifyUiListenersLocked()
             }
             controller?.let(::updateInitialAlbumRecovery)
@@ -430,6 +456,7 @@ internal object CarPlayMediaSession {
         if (controller == null) return
         mediaAudioActive = active
         mainHandler.removeCallbacks(retryAndroidActivation)
+        if (mediaPublicationSuspended) return
         if ((active || activePhoneSession != null || connectingPhoneSession != null) && session == null) {
             if (outputMode == MediaSessionMode.ECARX || mediaCenterEngine.cleanForOtherBackend()) {
                 start(context)
@@ -485,11 +512,10 @@ internal object CarPlayMediaSession {
                     connectingPhoneSession == null && session != null) send(index, source)
             }
         }
-        session = currentSession.apply {
-            setCallback(callback, mainHandler)
-            setMetadata(androidMetadata(nowPlaying, artwork, artworkUri))
-            isActive = true
-        }
+        session = currentSession
+        currentSession.setCallback(callback, mainHandler)
+        publishAndroidMetadataLocked()
+        currentSession.isActive = true
         Log.i(TAG, "media keys active focusDisabled=$focusDisabled rendererOwnsFocus=$rendererOwnsFocus")
         WheelKeyLog.note("media keys active focusDisabled=$focusDisabled rendererOwnsFocus=$rendererOwnsFocus")
     }
@@ -559,6 +585,7 @@ internal object CarPlayMediaSession {
         callback = null
         lastHyPublication = null
         mediaAudioActive = false
+        mediaPublicationSuspended = false
         nowPlaying = CarPlayNowPlaying()
         publishMediaCenter(nowPlaying, reason = "clear")
         artwork = null
@@ -577,7 +604,13 @@ internal object CarPlayMediaSession {
         notifyUiListenersLocked()
     }
 
+    private fun publishAndroidMetadataLocked() {
+        if (mediaPublicationSuspended) return
+        session?.setMetadata(androidMetadata(nowPlaying, artwork, artworkUri))
+    }
+
     private fun publishPlaybackStateLocked() {
+        if (mediaPublicationSuspended) return
         val connecting = outputMode == MediaSessionMode.ANDROID && connectingPhoneSession != null && activePhoneSession == null
         val playing = if (nowPlaying.elapsedMillis != null || nowPlaying.title != null) {
             nowPlaying.playing
@@ -915,7 +948,9 @@ internal object CarPlayMediaSession {
     private var mediaPublicationCount = 0L
     private var mediaProgressOnlyCount = 0L
     private val mediaPublicationEvents = ArrayDeque<String>()
-    private data class MediaCenterOwner(val context: Context, val controller: CarPlayController)
+    private class MediaCenterOwner(val context: Context, val controller: CarPlayController) {
+        @Volatile var clearMetadataOnStop = true
+    }
     @Volatile private var mediaCenterOwner: MediaCenterOwner? = null
     private val mediaCenterMain = Handler(Looper.getMainLooper())
     private val mediaCenterWorker = Executors.newSingleThreadExecutor { Thread(it, "carplay-mediacenter").apply { isDaemon = true } }
@@ -923,7 +958,7 @@ internal object CarPlayMediaSession {
     private val mediaCenterEngine = MediaCenterSessionEngine(mediaCenterWorker, { identity, valid ->
         val entry = identity as MediaCenterOwner
         EcarxMediaCenterTransport(entry.context, { command -> dispatchMediaCenter(entry, command) }, valid)
-    })
+    }, clearMetadataOnStop = { (it as MediaCenterOwner).clearMetadataOnStop })
     private var mediaCenterTicking = false
 
     private fun beginMediaCenter(context: Context, controller: CarPlayController): Unit = synchronized(mediaCenterLock) {
@@ -938,13 +973,15 @@ internal object CarPlayMediaSession {
         }
     }
 
-    private fun endMediaCenter(): Unit = synchronized(mediaCenterLock) {
+    private fun endMediaCenter(clearMetadata: Boolean = true): Unit = synchronized(mediaCenterLock) {
         val previous = mediaCenterOwner ?: return@synchronized
-        val event = "elapsedMs=${SystemClock.elapsedRealtime()} reason=owner-stop artwork=${lastMediaArtwork != null}->false"
+        previous.clearMetadataOnStop = clearMetadata
+        mediaCenterOwner = null
+        val reason = if (clearMetadata) "owner-stop" else "focus-lost"
+        val event = "elapsedMs=${SystemClock.elapsedRealtime()} reason=$reason artwork=${lastMediaArtwork != null}->false"
         while (mediaPublicationEvents.size >= 32) mediaPublicationEvents.removeFirst()
         mediaPublicationEvents.addLast(event)
         Log.i(TAG, "ECARX media request $event")
-        mediaCenterOwner = null
         mediaCenterEngine.stop(previous)
     }
 

@@ -60,12 +60,14 @@ class AndroidMediaSink(
     }
     private val audioManager = appContext?.getSystemService(AudioManager::class.java)
     var onPermanentMediaFocusLoss: () -> Boolean = { false }
+    var onMediaFocusGranted: () -> Unit = {}
     private val audioFocusCoordinator = AudioFocusCoordinator(
         appContext,
         audioFocusEnabled,
         audioFocusAutoYield,
         onAudioDiagnostic,
         onMediaFocusLost = { onPermanentMediaFocusLoss() },
+        onMediaFocusGranted = { onMediaFocusGranted() },
     )
 
     private val navigationPromptFocus = NavigationPromptFocus(

@@ -150,6 +150,80 @@ class MediaOutputRoutingTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun pausedMediaCenterTrackKeepsItsCoverAndPublishesUpdates() {
+        val attached = attach("Track", 7)
+        attached.cover(7, png(Color.RED)); awaitArtwork()
+        val transport = ecarx.single()
+        val firstUri = transport.frames.last().second
+        assertNotNull(firstUri)
+
+        val paused = song("Track", 7).copy(playing = false)
+        `when`(attached.controller.nowPlayingSnapshot()).thenReturn(paused)
+        attached.now(paused); shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(transport.frames.last().first.playing)
+        assertEquals(firstUri, transport.frames.last().second)
+        assertTrue(transport.registered)
+        assertTrue(CarPlayMediaSession.isMediaCenterActive(attached.controller))
+        attached.cover(7, png(Color.BLUE)); awaitArtwork()
+        val pausedUri = transport.frames.last().second
+        assertFalse(transport.frames.last().first.playing)
+        assertNotNull(pausedUri)
+        assertNotEquals(firstUri, pausedUri)
+
+        val resumed = paused.copy(playing = true)
+        `when`(attached.controller.nowPlayingSnapshot()).thenReturn(resumed)
+        attached.now(resumed); shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, ecarx.size)
+        assertTrue(transport.frames.last().first.playing)
+        assertEquals(pausedUri, transport.frames.last().second)
+    }
+
+    @Test fun permanentFocusLossWithdrawsVehicleOutputAndOnlyMediaGrantRepublishesTheCurrentTrack() {
+        val attached = attach("First", 7)
+        activate(attached)
+        attached.cover(7, png(Color.RED)); awaitArtwork()
+        val session = field(CarPlayMediaSession, "session").get(CarPlayMediaSession) as MediaSession
+        val retired = ecarx.single()
+        assertTrue(session.isActive)
+        assertNotNull(retired.frames.last().second)
+        val count = retired.frames.size
+
+        val queued = ArrayDeque<Runnable>()
+        field(engine, "worker").set(engine, Executor { queued.addLast(it) })
+        val late = song("Late", 8)
+        `when`(attached.controller.nowPlayingSnapshot()).thenReturn(late)
+        attached.now(late)
+        CarPlayMediaSession.onRendererMediaFocusChanged(attached.controller, granted = false)
+        queued.removeFirst().run()
+        field(engine, "worker").set(engine, Executor { it.run() })
+        assertFalse(session.isActive)
+        assertEquals(1, retired.unregisterCalls)
+        assertEquals(0, retired.clearCalls)
+        assertEquals(count, retired.frames.size)
+        assertFalse(CarPlayMediaSession.isMediaCenterActive(attached.controller))
+
+        CarPlayMediaSession.onMediaAudioChanged(true)
+        val paused = late.copy(playing = false)
+        `when`(attached.controller.nowPlayingSnapshot()).thenReturn(paused)
+        attached.now(paused)
+        attached.cover(8, png(Color.BLUE)); awaitArtwork()
+        assertFalse(session.isActive)
+        assertEquals(count, retired.frames.size)
+        assertEquals(1, ecarx.size)
+        assertEquals("Late", CarPlayMediaSession.uiSnapshot().title)
+        assertNotNull(CarPlayMediaSession.uiSnapshot().artwork)
+
+        `when`(attached.controller.nowPlayingSnapshot()).thenReturn(late)
+        CarPlayMediaSession.onRendererMediaFocusChanged(attached.controller, granted = true)
+        assertTrue(session.isActive)
+        assertEquals(2, ecarx.size)
+        val restored = ecarx.last().frames.single()
+        assertEquals("Late", restored.first.title)
+        assertNotNull(restored.second)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun cachedReferenceNeverPublishesAnEmptyCoverDuringMetadataChanges() {
         val attached = attach("First", 7)
         attached.cover(7, png(Color.RED)); awaitArtwork()
@@ -1106,11 +1180,12 @@ class MediaOutputRoutingTest {
         override var registered = false
         val frames = mutableListOf<Pair<CarPlayNowPlaying, Uri?>>()
         var unregisterCalls = 0
+        var clearCalls = 0
         override fun connect() = Unit
         override fun register(now: CarPlayNowPlaying, artwork: Uri?) { registerAction(); registered = true }
         override fun requestPlay() = claim
         override fun publish(now: CarPlayNowPlaying, artwork: Uri?): Boolean { frames += now to artwork; return accepted }
-        override fun clear() = Unit
+        override fun clear() { clearCalls++ }
         override fun unregister(): Boolean {
             unregisterCalls++; unregisterAction()
             if (unregisterResult) registered = false
