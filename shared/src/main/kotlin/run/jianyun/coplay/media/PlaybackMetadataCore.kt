@@ -35,11 +35,12 @@ object PlaybackMetadataCore {
         if (value == null) longArrayOf(-1) else longArrayOf(value.length.toLong()) + value.map { it.code.toLong() }.toLongArray()
     fun publicationCreate(): Array<LongArray> = arrayOf(nativePublicationCreate())
 
-    class PublicationPlan(val requestPlay: Boolean, val publishMetadata: Boolean)
+    class PublicationPlan(val requestPlay: Boolean, val publishMetadata: Boolean, val publishPlaying: Boolean)
 
-    fun publicationPlan(owner: Array<LongArray>, info: CarPlayNowPlaying, artwork: String?, selected: Boolean): PublicationPlan {
-        val plan = nativePublicationPlan(owner, words(info), artworkWords(artwork), selected)
-        return PublicationPlan(requestPlay = plan and 1 != 0, publishMetadata = plan and 2 != 0)
+    fun publicationPlan(owner: Array<LongArray>, info: CarPlayNowPlaying, artwork: String?, selected: Boolean,
+        view: OwnershipView): PublicationPlan {
+        val plan = nativePublicationPlan(owner, words(info), artworkWords(artwork), selected, view.ownership, view.presence)
+        return PublicationPlan(requestPlay = plan and 1 != 0, publishMetadata = plan and 2 != 0, publishPlaying = plan and 4 != 0)
     }
     fun publicationCommit(owner: Array<LongArray>, info: CarPlayNowPlaying, artwork: String?) =
         nativePublicationCommit(owner, words(info), artworkWords(artwork))
@@ -155,7 +156,8 @@ object PlaybackMetadataCore {
     @JvmStatic private external fun nativeRecoveryFinished(owner: Array<LongArray>, token: Long)
     @JvmStatic private external fun nativeRecoveryEvents(owner: Array<LongArray>): LongArray
     @JvmStatic private external fun nativePublicationCreate(): LongArray
-    @JvmStatic private external fun nativePublicationPlan(owner: Array<LongArray>, info: LongArray, artwork: LongArray, selected: Boolean): Int
+    @JvmStatic private external fun nativePublicationPlan(owner: Array<LongArray>, info: LongArray, artwork: LongArray,
+        selected: Boolean, ownership: LongArray?, presence: LongArray): Int
     @JvmStatic private external fun nativePublicationCommit(owner: Array<LongArray>, info: LongArray, artwork: LongArray)
     @JvmStatic private external fun nativeArtworkCreate(): LongArray
     @JvmStatic private external fun nativeArtworkHash(bytes: ByteArray): LongArray

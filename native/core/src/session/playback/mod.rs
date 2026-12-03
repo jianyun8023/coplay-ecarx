@@ -1,5 +1,8 @@
 pub mod artwork_queue;
 pub mod artwork_recovery;
+pub mod keys;
+pub mod ownership;
+pub mod presence;
 pub mod publication;
 use crate::protocols::iap2_body::parse_parameter_list;
 
@@ -58,6 +61,54 @@ mod auto_play_tests {
         assert_eq!(auto_play_query(auto_play_transition(token, -1), 1), 2);
         assert_eq!(auto_play_transition(token, 0), 0);
     }
+
+    fn checked(
+        snapshot: AutoPlaySnapshot,
+        event: AutoPlayEvent,
+        allowed: bool,
+    ) -> AutoPlaySnapshot {
+        let mut state = AutoPlay::from_snapshot(snapshot);
+        state.apply(event, allowed);
+        state.snapshot()
+    }
+
+    #[test]
+    fn displaced_gives_up_without_rearm() {
+        let start = AutoPlaySnapshot {
+            checks: 0,
+            action: AutoPlayAction::Wait,
+        };
+        for event in [AutoPlayEvent::BluetoothOn, AutoPlayEvent::BluetoothOff] {
+            assert_eq!(
+                checked(start, event, false),
+                AutoPlaySnapshot {
+                    checks: 0,
+                    action: AutoPlayAction::GiveUp
+                }
+            );
+        }
+        assert_eq!(checked(start, AutoPlayEvent::Reset, false), start);
+    }
+
+    #[test]
+    fn displacement_during_wait_gives_up_at_next_check() {
+        let waiting = checked(
+            AutoPlaySnapshot {
+                checks: 0,
+                action: AutoPlayAction::Wait,
+            },
+            AutoPlayEvent::BluetoothOn,
+            true,
+        );
+        assert_eq!(waiting.action, AutoPlayAction::Wait);
+        let displaced = checked(waiting, AutoPlayEvent::BluetoothOff, false);
+        assert_eq!(displaced.action, AutoPlayAction::GiveUp);
+        assert_eq!(displaced.checks, waiting.checks);
+        assert_eq!(
+            checked(waiting, AutoPlayEvent::BluetoothOff, true).action,
+            AutoPlayAction::Send
+        );
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,12 +139,13 @@ impl AutoPlay {
     pub fn snapshot(&self) -> AutoPlaySnapshot {
         self.snapshot
     }
-    pub fn apply(&mut self, event: AutoPlayEvent) {
+    pub fn apply(&mut self, event: AutoPlayEvent, allowed: bool) {
         self.snapshot.action = match event {
             AutoPlayEvent::Reset => {
                 self.snapshot.checks = 0;
                 AutoPlayAction::Wait
             }
+            _ if !allowed => AutoPlayAction::GiveUp,
             AutoPlayEvent::BluetoothOn => {
                 self.snapshot.checks = self.snapshot.checks.wrapping_add(1);
                 if self.snapshot.checks <= AUTO_PLAY_MAX_CHECKS {

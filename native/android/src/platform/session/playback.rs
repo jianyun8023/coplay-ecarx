@@ -190,11 +190,28 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativePlaybackCore_a
 
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativePlaybackCore_autoPlayTransition(
-    _env: *mut JNIEnv,
+    env: *mut JNIEnv,
     _class: jclass,
     token: jlong,
     event: jint,
+    ownership: jlongArray,
+    presence: jlongArray,
 ) -> jlong {
+    let event = match event {
+        0 => AutoPlayEvent::Reset,
+        1 => AutoPlayEvent::BluetoothOn,
+        2 => AutoPlayEvent::BluetoothOff,
+        _ => AutoPlayEvent::Cancel,
+    };
+    let allowed = match event {
+        AutoPlayEvent::BluetoothOn | AutoPlayEvent::BluetoothOff => {
+            match super::ownership::read_view(env, ownership, presence) {
+                Some(view) => view.auto_play_allowed(),
+                None => return token,
+            }
+        }
+        _ => true,
+    };
     let mut state = AutoPlay::from_snapshot(AutoPlaySnapshot {
         checks: token as u32 as i32,
         action: match (token as u64 >> 32) & 3 {
@@ -203,12 +220,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativePlaybackCore_a
             _ => AutoPlayAction::GiveUp,
         },
     });
-    state.apply(match event {
-        0 => AutoPlayEvent::Reset,
-        1 => AutoPlayEvent::BluetoothOn,
-        2 => AutoPlayEvent::BluetoothOff,
-        _ => AutoPlayEvent::Cancel,
-    });
+    state.apply(event, allowed);
     let snapshot = state.snapshot();
     (u64::from(snapshot.checks as u32) | ((snapshot.action as u64) << 32)) as i64
 }
@@ -939,7 +951,9 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_PlaybackMetadataCore
     result
 }
 
-use carplay_core::session::playback::publication::{Publication, PublicationSnapshot};
+use carplay_core::session::playback::publication::{
+    Publication, PublicationPlan, PublicationSnapshot,
+};
 fn artwork_url(words: &[i64]) -> Option<Option<Vec<u16>>> {
     match words.first() {
         Some(-1) if words.len() == 1 => Some(None),
@@ -1019,7 +1033,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_PlaybackMetadataCore
     info: jlongArray,
     artwork: jlongArray,
     selected: jboolean,
+    ownership: jlongArray,
+    presence: jlongArray,
 ) -> jint {
+    let Some(view) = super::ownership::read_view(env, ownership, presence) else {
+        return 0;
+    };
     let Some(state) = publication(env, owner) else {
         return 0;
     };
@@ -1033,8 +1052,15 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_PlaybackMetadataCore
         invalid(env);
         return 0;
     };
-    let plan = state.plan(&info, artwork.as_deref(), selected != 0);
-    plan.acquire as i32 | ((plan.publish as i32) << 1)
+    plan_bits(&state.plan(
+        &info,
+        artwork.as_deref(),
+        selected != 0,
+        view.publication_hold(),
+    ))
+}
+fn plan_bits(plan: &PublicationPlan) -> i32 {
+    plan.acquire as i32 | ((plan.publish as i32) << 1) | ((plan.playing() as i32) << 2)
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_media_PlaybackMetadataCore_nativePublicationCommit(
@@ -1359,6 +1385,14 @@ mod encoding_tests {
             publication
         );
         assert!(<Publication as PlaybackToken>::decode(&[0, 1, 65536]).is_none());
+        use carplay_core::session::playback::publication::PublicationHold::{Hold, Normal};
+        let fresh = Publication::default();
+        let mut playing = info.snapshot();
+        playing.playing = true;
+        let playing = Metadata::from_snapshot(playing);
+        assert_eq!(plan_bits(&fresh.plan(&playing, None, false, Normal)), 0b111);
+        assert_eq!(plan_bits(&fresh.plan(&playing, None, false, Hold)), 0b010);
+        assert_eq!(plan_bits(&fresh.plan(&playing, None, true, Hold)), 0b011);
         assert!(<Recovery as PlaybackToken>::decode(&[0, 0, 0, 0, 0, 0, 0, 5]).is_none());
     }
     #[test]

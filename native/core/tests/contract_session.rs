@@ -1215,7 +1215,7 @@ mod session {
                 action: AutoPlayAction::Wait,
             });
             for check in 1..=5 {
-                state.apply(AutoPlayEvent::BluetoothOn);
+                state.apply(AutoPlayEvent::BluetoothOn, true);
                 assert_eq!(
                     state.snapshot(),
                     AutoPlaySnapshot {
@@ -1225,15 +1225,15 @@ mod session {
                 );
             }
             let mut off = AutoPlay::from_snapshot(state.snapshot());
-            off.apply(AutoPlayEvent::BluetoothOff);
+            off.apply(AutoPlayEvent::BluetoothOff, true);
             assert_eq!(off.snapshot().action, AutoPlayAction::Send);
-            state.apply(AutoPlayEvent::BluetoothOn);
+            state.apply(AutoPlayEvent::BluetoothOn, true);
             assert_eq!(state.snapshot().action, AutoPlayAction::GiveUp);
             state = AutoPlay::from_snapshot(AutoPlaySnapshot {
                 checks: i32::MAX,
                 action: AutoPlayAction::Wait,
             });
-            state.apply(AutoPlayEvent::BluetoothOn);
+            state.apply(AutoPlayEvent::BluetoothOn, true);
             assert_eq!(state.snapshot().checks, i32::MIN);
         }
         mod artwork_recovery {
@@ -1311,68 +1311,79 @@ mod session {
         mod publication {
             use carplay_core::session::playback::artwork_recovery::{Metadata, MetadataSnapshot};
             use carplay_core::session::playback::publication::*;
+            fn decision(plan: PublicationPlan) -> (bool, bool, bool) {
+                (plan.acquire, plan.publish, plan.playing())
+            }
             #[test]
             fn publication_only_commits_after_success_and_transfer_ids_do_not_republish() {
+                let normal = PublicationHold::Normal;
                 let mut state = Publication::default();
                 let mut info = MetadataSnapshot {
                     playing: true,
                     artwork_transfer_id: Some(1),
                     ..Default::default()
                 };
-                let initial = PublicationPlan {
-                    acquire: true,
-                    publish: true,
+                let plan = |state: &Publication,
+                            info: &MetadataSnapshot,
+                            artwork: Option<&[u16]>,
+                            selected| {
+                    decision(state.plan(
+                        &Metadata::from_snapshot(info.clone()),
+                        artwork,
+                        selected,
+                        normal,
+                    ))
                 };
-                assert_eq!(
-                    state.plan(&Metadata::from_snapshot(info.clone()), None, false),
-                    initial
-                );
-                assert_eq!(
-                    state.plan(&Metadata::from_snapshot(info.clone()), None, false),
-                    initial
-                );
+                assert_eq!(plan(&state, &info, None, false), (true, true, true));
+                assert_eq!(plan(&state, &info, None, false), (true, true, true));
                 state.commit(Metadata::from_snapshot(info.clone()), None);
                 info.artwork_transfer_id = Some(2);
-                assert_eq!(
-                    state.plan(&Metadata::from_snapshot(info.clone()), None, false),
-                    PublicationPlan {
-                        acquire: false,
-                        publish: false
-                    }
-                );
-                assert_eq!(
-                    state.plan(&Metadata::from_snapshot(info.clone()), None, true),
-                    PublicationPlan {
-                        acquire: true,
-                        publish: false
-                    }
-                );
+                assert_eq!(plan(&state, &info, None, false), (false, false, true));
+                assert_eq!(plan(&state, &info, None, true), (true, false, true));
                 let artwork = vec![0xd800, 0, 65];
-                assert!(
-                    state
-                        .plan(
-                            &Metadata::from_snapshot(info.clone()),
-                            Some(&artwork),
-                            false
-                        )
-                        .publish
-                );
+                assert!(plan(&state, &info, Some(&artwork), false).1);
                 state.commit(Metadata::from_snapshot(info.clone()), Some(artwork.clone()));
                 state = Publication::from_snapshot(state.snapshot());
-                assert!(
-                    !state
-                        .plan(
-                            &Metadata::from_snapshot(info.clone()),
-                            Some(&artwork),
-                            false
-                        )
-                        .publish
-                );
+                assert!(!plan(&state, &info, Some(&artwork), false).1);
                 info.elapsed_millis = Some(i64::MIN);
-                assert!(
-                    state
-                        .plan(&Metadata::from_snapshot(info), Some(&artwork), false)
-                        .publish
+                assert!(plan(&state, &info, Some(&artwork), false).1);
+            }
+            #[test]
+            fn hold_masks_playing_and_only_selection_acquires() {
+                let info = MetadataSnapshot {
+                    playing: true,
+                    source_app: Some("music".encode_utf16().collect()),
+                    ..Default::default()
+                };
+                let mut state = Publication::default();
+                let held = state.plan(
+                    &Metadata::from_snapshot(info.clone()),
+                    None,
+                    false,
+                    PublicationHold::Hold,
+                );
+                let mut masked = info.clone();
+                masked.playing = false;
+                assert_eq!(held.metadata.snapshot(), masked);
+                assert_eq!(decision(held.clone()), (false, true, false));
+                state.commit(held.metadata, None);
+                assert_eq!(
+                    decision(state.plan(
+                        &Metadata::from_snapshot(info.clone()),
+                        None,
+                        true,
+                        PublicationHold::Hold
+                    )),
+                    (true, false, false)
+                );
+                assert_eq!(
+                    decision(state.plan(
+                        &Metadata::from_snapshot(info),
+                        None,
+                        false,
+                        PublicationHold::Normal
+                    )),
+                    (true, true, true)
                 );
             }
         }

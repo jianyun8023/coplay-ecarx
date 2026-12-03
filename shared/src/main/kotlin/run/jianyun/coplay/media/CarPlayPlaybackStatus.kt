@@ -41,7 +41,7 @@ class CarPlayPlaybackStatus {
 
 internal object NativePlaybackCore {
     @JvmStatic external fun autoPlayDuplicate(sameSession: Boolean): Boolean
-    @JvmStatic external fun autoPlayTransition(token: Long, event: Int): Long
+    @JvmStatic external fun autoPlayTransition(token: Long, event: Int, ownership: LongArray?, presence: LongArray?): Long
     @JvmStatic external fun autoPlayQuery(token: Long, field: Int): Long
     @JvmStatic external fun nowCreate(): LongArray
     @JvmStatic external fun nowSnapshot(owner: Array<LongArray>): CarPlayNowPlaying
@@ -66,13 +66,13 @@ class AutoPlayRecovery {
     private var token = 0L
     init { NativeMedia.requireAvailable() }
     fun duplicate(sameSession: Boolean): Boolean = NativePlaybackCore.autoPlayDuplicate(sameSession)
-    fun reset() { token = NativePlaybackCore.autoPlayTransition(token, 0) }
+    fun reset() { token = NativePlaybackCore.autoPlayTransition(token, 0, null, null) }
     val checks: Int get() = NativePlaybackCore.autoPlayQuery(token, 0).toInt()
     val maxChecks: Int get() = NativePlaybackCore.autoPlayQuery(token, 2).toInt()
     val initialDelayMillis: Long get() = NativePlaybackCore.autoPlayQuery(token, 3)
     val retryDelayMillis: Long get() = NativePlaybackCore.autoPlayQuery(token, 4)
-    fun check(bluetoothOn: Boolean): Action {
-        token = NativePlaybackCore.autoPlayTransition(token, if (bluetoothOn) 1 else 2)
+    fun check(bluetoothOn: Boolean, view: OwnershipView): Action {
+        token = NativePlaybackCore.autoPlayTransition(token, if (bluetoothOn) 1 else 2, view.ownership, view.presence)
         return Action.entries[NativePlaybackCore.autoPlayQuery(token, 1).toInt()]
     }
 }
