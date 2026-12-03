@@ -77,13 +77,33 @@
 - 原因：播放头的更新粒度（常见 5–20 ms）让扬声器时钟估计本身就在抖动，自适应回声滤波无法在这样跳变的参考上收敛。麦克风必须匹配同一个流和同一个采样率；恢复出来的渲染器保留各自独立的 ring，失败 worker 的迟到写不能污染替换它的那个。同采样率的恢复不需要重开 `AudioRecord` 或它的平台效果，采样率不兼容时才走平台 AEC 回退。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/media/EchoReference.kt`、`shared/src/testCoreInternal/kotlin/run/jianyun/coplay/media/reference/KotlinEchoReference.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/AndroidMediaSink.kt`
 
-### 媒体永久失焦后等待 iPhone 重新播放
+### 媒体永久失焦：暂停、让出、等用户恢复
 
-媒体焦点请求收到 `AUDIOFOCUS_LOSS` 时，CoPlay 撤销原媒体焦点请求，关闭当前媒体音轨，并向当前 iPhone 会话发送 `PAUSE`。永久失焦状态独立于音轨生命周期，旧焦点回调和残留媒体流不会重新启动音乐。
+媒体焦点请求收到 `AUDIOFOCUS_LOSS` 时：
+- CoPlay 撤销原媒体焦点请求，关闭当前媒体音轨，向 iPhone 发送 `PAUSE`。约 2 s 内没看到暂停，就再发一次；仍未确认则保持静音，不再发送。
+- 让出车机当前源：ECARX 卡片显示暂停，Android MediaSession 停用。CoPlay 保持 MediaCenter 注册，仍留在源列表中。
+- 在用户恢复之前，方控和车机媒体键都不再转给 iPhone。
 
-通话或 Siri 的焦点请求收到 `AUDIOFOCUS_LOSS` 时不做处理，通话和 Siri 输出保持原增益，媒体也不挂起。通话或 Siri 释放后，媒体按现有优先级重新申请焦点。这个 LOSS 抢走的是通话焦点，把它当作媒体失焦会让音乐在通话结束后一直挂起。
+用户恢复包括以下几种情况：
+- 在 CarPlay 界面或 iPhone 上开始播放。暂停已确认之后出现的真实播放沿才算，需去抖约 1.2–2.4 s。
+- 在 ECARX 源列表选择 CoPlay，或按卡片上的播放键。
+- 按 CoPlay 首页卡片的播放键。
+- ANDROID 模式下按方控的播放键。
 
-iPhone 报告从暂停进入播放后，媒体输出按正常流程重新申请焦点。iPhone 会话结束、被新会话替换、宿主换 controller 或 detach 时，挂起状态复位，焦点协调器不关闭，下一个会话从正常状态开始。挂起属于失焦时的那次会话，留到新会话会让重连后的音乐一直静音。保留媒体流是为了支持 iPhone 在同一条流内暂停和重新播放。导航提示仍使用自己的焦点和恢复策略。
+恢复时先恢复输出，再重新占用当前源，最后发 `PLAY`；由 iPhone 侧触发的恢复不再发 `PLAY`。音乐暂停或播完时不设空闲超时，只有被其他媒体应用顶替时才让出。
+
+"已被顶替"是进程级状态，会跨过 iPhone 断开和 restartCarPlay 保留。在这期间：
+- scheduler 保持挂起，新建的 sink 也从挂起状态开始；
+- 重连后的第一次发布不占用当前源，也不自动播放；
+- iOS 自动续播会被暂停，暂停确认之后的真实播放沿才算恢复。
+
+如果断开后再复位，到重新挂起之前有一段输出处于正常状态的窗口。iOS 自动续播的流如果落在这段窗口里，会按正常状态申请焦点，把顶替 CoPlay 的应用挤掉。退出应用会清除"已被顶替"。它不跨进程持久化，进程被杀后按未顶替处理。
+
+没有被顶替时，iPhone 会话结束、被新会话替换、宿主换 controller 或 detach，都会复位挂起状态，焦点协调器不关闭，下一个会话从正常状态开始。
+
+通话或 Siri 的焦点请求收到 `AUDIOFOCUS_LOSS` 时不做处理：通话和 Siri 输出保持原增益，媒体也不挂起。通话或 Siri 释放后，媒体按现有优先级重新申请焦点。这个 LOSS 抢走的是通话焦点，把它当作媒体失焦，会让音乐在通话结束后一直挂起。
+
+保留媒体流，是为了让 iPhone 能在同一条流内暂停和重新播放。导航提示仍使用自己的焦点和恢复策略。MediaSession 自己持有焦点的配置（渲染器不管理焦点）不受以上规则约束。
 
 ### 导航提示焦点跟随“声音”，不跟随 iPhone 开着的流
 

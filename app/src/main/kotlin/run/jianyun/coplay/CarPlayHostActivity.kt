@@ -29,6 +29,7 @@ import androidx.core.view.*
 import run.jianyun.coplay.airplay.*
 import run.jianyun.coplay.bluetooth.CarBluetoothProfileGuard
 import run.jianyun.coplay.hud.*
+import run.jianyun.coplay.media.MediaKeyRoute
 import run.jianyun.coplay.media.*
 import run.jianyun.coplay.network.*
 import run.jianyun.coplay.orchestration.*
@@ -741,6 +742,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         val (current, others) = tasks.partition { it.taskInfo?.persistentId == taskId }
         others.forEach { it.finishAndRemoveTask() }
         if (current.isEmpty()) finish() else current.forEach { it.finishAndRemoveTask() }
+        CarPlayMediaSession.onUserExit()
         shutdown(true, "Exit application")
     }
     private fun shutdown(terminateProcess: Boolean, reason: String, completion: () -> Unit = {}) {
@@ -1265,7 +1267,8 @@ open class CarPlayHostActivity : ComponentActivity() {
                     return
                 }
                 val on = runCatching { getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true }.getOrDefault(false)
-                when (autoPlay.check(on, CarPlayMediaSession.ownershipView())) {
+                val view = CarPlayMediaSession.ownershipView()
+                when (autoPlay.check(on, view)) {
                     AutoPlayRecovery.Action.WAIT -> {
                         event("AutoPlay waiting schedule=" + n + " check=" + autoPlay.checks + " max=" + autoPlay.maxChecks)
                         mainHandler.postDelayed(this, autoPlay.retryDelayMillis)
@@ -1276,7 +1279,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                     }
                     AutoPlayRecovery.Action.GIVE_UP -> {
                         pendingPlay = null
-                        event("AutoPlay skipped schedule=" + n + " reason=bluetooth-still-on")
+                        event("AutoPlay skipped schedule=" + n + " reason=" + if (view.held) "displaced" else "bluetooth-still-on")
                     }
                 }
             }
@@ -2117,8 +2120,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             val handled = mediaPresses.filter(physical, down, first) {
                 if (session == null || calling || !WheelZoomSettings.isMediaPlayPauseKey(this, key)) WheelZoomKeys.Action.PASS
                 else {
-                    if (CarPlayMediaButton.forKeyCode(code) == null || !CarPlayMediaSession.isMediaCenterActive(controller))
-                        sendMedia(CarPlayMediaButton.PLAY_PAUSE, "assigned-wheel-key")
+                    CarPlayMediaSession.onVehicleKey(controller, CarPlayMediaButton.PLAY_PAUSE,
+                        CarPlayMediaButton.forKeyCode(code) != null, "assigned-wheel-key")
                     WheelZoomKeys.Action.CONSUME
                 }
             }
@@ -2176,12 +2179,12 @@ open class CarPlayHostActivity : ComponentActivity() {
         if ((down || up) && session != null && !calling && CarPlayMediaSession.managesVehicleKeys()) {
             val press = EcarxSwKey.resolve(AirPlayPersistence.preferences(this), code)
             if (press != null && (!press.siri || ownsVoice)) {
-                if (first && !(press.isMedia && CarPlayMediaSession.isMediaCenterActive(controller))) sendWheel(code, press, "ecarx-key")
+                if (first) sendWheel(code, press, "ecarx-key")
                 return true
             }
         }
         if (down || up) CarPlayMediaButton.forCarPlayWindow(code, session != null, calling)?.let {
-            if (first && !CarPlayMediaSession.isMediaCenterActive(controller)) sendMedia(it, "wheel-key")
+            if (first) CarPlayMediaSession.onVehicleKey(controller, it, headUnitHandles = true, "wheel-key")
             return true
         }
         if (generic && session != null && (up || down)) {
@@ -2193,7 +2196,8 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun sendWheel(code: Int, press: EcarxSwKey.Press, source: String): Boolean = when {
         press.siri -> CarPlayMediaSession.onExternalSiriKey(code)
         press.callIndex != null -> controller?.sendTelephonyPress(press.callIndex!!) == true
-        press.mediaIndex != null -> sendMedia(press.mediaIndex!!, source)
+        press.mediaIndex != null ->
+            CarPlayMediaSession.onVehicleKey(controller, press.mediaIndex!!, headUnitHandles = true, source) != MediaKeyRoute.DROP
         else -> false
     }
     private var wheelHandle: EcarxSwKeyIntercept.Handle? = null
@@ -2221,7 +2225,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             if (!eligible(code)) return
             if (WheelZoomSettings.isSiriKeyCode(this, code)) CarPlayMediaSession.onExternalSiriKey(code)
             else EcarxSwKey.resolve(prefs, code)?.let {
-                if (!it.isMedia || !CarPlayMediaSession.isMediaCenterActive(controller)) sendWheel(code, it, "ecarx-sw-key")
+                sendWheel(code, it, "ecarx-sw-key")
             }
         }
         if (EcarxCapabilities.detect(this).identified) wheelHandle = EcarxSwKeyIntercept.register(this, object : EcarxSwKeyIntercept.Listener {

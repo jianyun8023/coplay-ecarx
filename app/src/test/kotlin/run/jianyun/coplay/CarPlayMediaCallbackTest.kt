@@ -19,7 +19,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [29], manifest = Config.NONE)
 class CarPlayMediaCallbackTest {
     private val sent = mutableListOf<Int>()
-    private val callback = CarPlayMediaCallback { index, _ -> sent += index }
+    private val callback = CarPlayMediaCallback { index, _, _ -> sent += index }
 
     @Test
     fun controllerPlayAndPauseAreExplicit() {
@@ -35,6 +35,16 @@ class CarPlayMediaCallbackTest {
     }
 
     @Test
+    fun hardwareKeysAreMarkedAsHeadUnitKeysButTransportControlsAreNot() {
+        val hardware = mutableListOf<Boolean>()
+        val marked = CarPlayMediaCallback { _, _, isHardware -> hardware += isHardware }
+        marked.onPlay()
+        marked.onMediaButtonEvent(button(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT, 0)))
+        marked.onSkipToNext()
+        assertEquals(listOf(false, true, false), hardware)
+    }
+
+    @Test
     fun hardwarePlayAndPauseKeysToggle() {
         press(KeyEvent.KEYCODE_MEDIA_PLAY)
         press(KeyEvent.KEYCODE_MEDIA_PAUSE)
@@ -45,7 +55,7 @@ class CarPlayMediaCallbackTest {
 
     @Test fun aButtonCarPlayDoesNotUseIsNotedOncePerPress() {
         val notUsed = mutableListOf<String>()
-        val callback = CarPlayMediaCallback(notUsed = { notUsed += it }) { index, _ -> sent += index }
+        val callback = CarPlayMediaCallback(notUsed = { notUsed += it }) { index, _, _ -> sent += index }
         val skip = KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD
         callback.onMediaButtonEvent(button(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, skip, 0)))
         callback.onMediaButtonEvent(button(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, skip, 1)))

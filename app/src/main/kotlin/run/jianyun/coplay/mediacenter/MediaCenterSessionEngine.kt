@@ -44,6 +44,7 @@ internal class MediaCenterSessionEngine(
         transport == null && registeredOwner == null && operationAt == 0L && !status.uncertain
     fun canSelect(owner: Any): Boolean = ownsCallbacks(owner) && operation == "NONE"
     fun select(owner: Any) { if (canSelect(owner)) { selectionOwner = owner; queue() } }
+    fun reclaim(owner: Any) { selectionOwner = owner; queue() }
     fun ownsCallbacks(owner: Any): Boolean = registeredOwner === owner && desired?.let {
         it.owner === owner && runCatching(it.valid).getOrDefault(false)
     } == true && !status.uncertain && transport?.connected == true

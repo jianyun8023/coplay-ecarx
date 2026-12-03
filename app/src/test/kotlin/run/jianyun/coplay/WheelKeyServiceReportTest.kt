@@ -127,7 +127,7 @@ class WheelKeyServiceReportTest {
     @Test fun customMediaKeyStillPassesThroughInAndroidMode() {
         var sent = 0
         service.session = { "phone" }
-        service.sendMedia = { sent++; true }
+        service.sendMedia = { _, _ -> sent++; run.jianyun.coplay.media.MediaKeyRoute.FORWARD }
         WheelZoomSettings.setMediaPlayPause(service, true)
         assertTrue(WheelKeyService.learn(WheelZoomSettings.Role.MEDIA_PLAY_PAUSE) { _, _ -> })
         assertTrue(press(KeyEvent.KEYCODE_F9))

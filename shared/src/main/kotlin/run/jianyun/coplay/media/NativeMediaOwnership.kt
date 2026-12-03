@@ -70,6 +70,8 @@ class MediaPresence {
 }
 
 class OwnershipView private constructor(internal val ownership: LongArray?, internal val presence: LongArray) {
+    val held: Boolean get() = NativeMediaOwnership.held(ownership, presence)
+
     companion object {
         fun capture(ownership: MediaOwnership?, presence: MediaPresence) =
             OwnershipView(ownership?.token?.copyOf(), presence.token.copyOf())
@@ -135,6 +137,7 @@ internal object NativeMediaOwnership {
         schedulerSuspended: Boolean, nowMs: Long, effects: LongArray)
     @JvmStatic external fun nowPlaying(ownership: LongArray, presence: LongArray, playing: Boolean, elapsedMs: Long,
         title: String?, album: String?, artist: String?, schedulerSuspended: Boolean, nowMs: Long, effects: LongArray)
+    @JvmStatic external fun held(ownership: LongArray?, presence: LongArray): Boolean
     @JvmStatic external fun displaced(presence: LongArray): Boolean
     @JvmStatic external fun userExit(presence: LongArray): Boolean
     @JvmStatic external fun route(ownership: LongArray?, presence: LongArray, input: Int, button: Int, headUnitHandles: Boolean,

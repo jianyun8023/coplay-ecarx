@@ -16,7 +16,9 @@ import run.jianyun.coplay.airplay.CarPlayMediaButton
 import run.jianyun.coplay.airplay.AirPlaySession
 import run.jianyun.coplay.hud.EcarxOutputSettings
 import run.jianyun.coplay.media.AndroidMediaSink
+import run.jianyun.coplay.media.AutoPlayRecovery
 import run.jianyun.coplay.media.CarPlayNowPlaying
+import run.jianyun.coplay.media.MediaKeyRoute
 import run.jianyun.coplay.mediacenter.MediaCenterTransport
 import run.jianyun.coplay.mediacenter.EcarxMediaCenterTransport
 import run.jianyun.coplay.mediacenter.EcarxMediaCenterTransportTest.Platform
@@ -100,6 +102,7 @@ class MediaOutputRoutingTest {
         try {
             controllers.forEach(CarPlayMediaSession::detach)
             CarPlayBackgroundSession.clear()
+            CarPlayMediaSession.onUserExit()
             shadowOf(Looper.getMainLooper()).idle()
         } finally {
             savedEngine.forEach { (name, value) -> field(engine, name).set(engine, value) }
@@ -118,7 +121,7 @@ class MediaOutputRoutingTest {
         val attached = attach("Selected backend")
         attached.now(song("Selected backend")); tickEngine()
         assertTrue(ecarx.isNotEmpty())
-        assertTrue(CarPlayMediaSession.isMediaCenterActive(attached.controller))
+        assertTrue(mediaCenterRegistered(attached.controller))
     }
 
     @Test fun artworkDiagnosticRequestsRetainTransitionsButDoNotLogProgressOrTrackText() {
@@ -195,7 +198,7 @@ class MediaOutputRoutingTest {
         assertEquals("Android track", metadata.getString(MediaMetadata.METADATA_KEY_TITLE))
         assertNotNull(metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART))
         assertTrue(ecarx.isEmpty())
-        assertFalse(CarPlayMediaSession.isMediaCenterActive())
+        assertFalse(mediaCenterRegistered())
 
         val callback = field(CarPlayMediaSession, "callback").get(CarPlayMediaSession) as MediaSession.Callback
         val dispatchCounts = Regex("attempts=(\\d+) sent=(\\d+)").find(CarPlayMediaSession.diagnosticReport())!!.groupValues
@@ -381,7 +384,7 @@ class MediaOutputRoutingTest {
         val attached = attach("Playing")
         attached.now(song("Playing"))
         assertTrue(ecarx.single().registered)
-        assertTrue(CarPlayMediaSession.isMediaCenterActive(attached.controller))
+        assertTrue(mediaCenterRegistered(attached.controller))
         CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
         verify(attached.controller, never()).sendMediaButton(anyInt())
         `when`(attached.controller.requestSiri()).thenReturn(true)
@@ -390,7 +393,7 @@ class MediaOutputRoutingTest {
         verify(attached.controller).requestSiri()
 
         CarPlayMediaSession.detach(attached.controller)
-        assertFalse(CarPlayMediaSession.isMediaCenterActive(attached.controller))
+        assertFalse(mediaCenterRegistered(attached.controller))
     }
 
     @Test fun rejectedPlaybackKeepsMediaCenterOwningWheelKeys() {
@@ -398,13 +401,13 @@ class MediaOutputRoutingTest {
         val attached = attach("Rejected card")
         attached.now(song("Rejected card"))
         assertTrue(ecarx.single().registered)
-        assertTrue(CarPlayMediaSession.isMediaCenterActive(attached.controller))
+        assertTrue(mediaCenterRegistered(attached.controller))
         assertTrue(CarPlayMediaSession.mediaCenterDiagnosticReport().contains("playbackAccepted=false"))
         CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
         verify(attached.controller, never()).sendMediaButton(anyInt())
         accepted = true
         attached.now(song("Accepted card"))
-        assertTrue(CarPlayMediaSession.isMediaCenterActive(attached.controller))
+        assertTrue(mediaCenterRegistered(attached.controller))
         assertTrue(CarPlayMediaSession.mediaCenterDiagnosticReport().contains("playbackAccepted=true"))
         CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
         verify(attached.controller, never()).sendMediaButton(anyInt())
@@ -589,7 +592,7 @@ class MediaOutputRoutingTest {
         assertNotNull(metadata.value.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART))
         assertEquals(ecarx.single().frames.last().second, metadata.value.description.iconUri)
         assertTrue(CarPlayMediaSession.managesVehicleKeys())
-        assertTrue(CarPlayMediaSession.isMediaCenterActive(vendor.controller))
+        assertTrue(mediaCenterRegistered(vendor.controller))
         val directCallback = field(CarPlayMediaSession, "callback").get(CarPlayMediaSession) as MediaSession.Callback
         callback.onPlay()
         verify(vendor.controller, never()).sendMediaButton(anyInt())
@@ -769,7 +772,7 @@ class MediaOutputRoutingTest {
         while (queued.isNotEmpty()) queued.removeFirst().run()
         shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS)
         assertNull(field(CarPlayMediaSession, "session").get(CarPlayMediaSession))
-        assertTrue(CarPlayMediaSession.isMediaCenterActive(next.controller))
+        assertTrue(mediaCenterRegistered(next.controller))
     }
 
     @Test fun emptyEcarxConnectionDoesNotPermanentlyBlockAndroid() {
@@ -1003,7 +1006,7 @@ class MediaOutputRoutingTest {
             field(host, "controller").set(host, attached.controller)
             field(host, "activeAirPlaySession").set(host, mock(run.jianyun.coplay.airplay.AirPlaySession::class.java))
             service.session = { attached.controller }
-            service.sendMedia = { attached.controller.sendMediaButton(it) }
+            service.sendMedia = { index, handles -> CarPlayMediaSession.onVehicleKey(attached.controller, index, handles, "wheel-service") }
             WheelZoomSettings.setMediaPlayPause(app, true)
             assertTrue(host.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT)))
             val down = KeyEvent(KeyEvent.ACTION_DOWN, CarPlayMediaButton.ECARX_OFFSET + KeyEvent.KEYCODE_MEDIA_NEXT)
@@ -1034,6 +1037,194 @@ class MediaOutputRoutingTest {
 
     private fun hyUpdates() = shadowOf(app).broadcastIntents.filter {
         it.action == "com.hyphp.hywebview.HyMediaReceiver"
+    }
+
+    private fun report(attached: Attached, now: CarPlayNowPlaying) {
+        `when`(attached.controller.nowPlayingSnapshot()).thenReturn(now)
+        attached.now(now); shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun loseFocusWhilePlaying(attached: Attached, sink: AndroidMediaSink) {
+        report(attached, song("Lost"))
+        clearInvocations(attached.controller)
+        `when`(sink.mediaPlaybackSuspended()).thenReturn(true)
+        assertTrue(CarPlayMediaSession.onMediaFocusLost(attached.controller))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test fun permanentFocusLossPausesOnceRetriesOnceYieldsTheSourceAndKeepsRegistration() {
+        val sink = mock(AndroidMediaSink::class.java)
+        val attached = attach("Lost", sink = sink)
+        activate(attached)
+        val transport = ecarx.single()
+        loseFocusWhilePlaying(attached, sink)
+        verify(attached.controller, times(1)).sendMediaButton(CarPlayMediaButton.PAUSE)
+        assertTrue(transport.registered)
+        assertEquals(0, transport.unregisterCalls)
+        assertFalse(transport.frames.last().first.playing)
+        assertFalse(CarPlayMediaSession.ownershipView().let { !it.held })
+        shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS)
+        verify(attached.controller, times(2)).sendMediaButton(CarPlayMediaButton.PAUSE)
+        shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.SECONDS)
+        verify(attached.controller, times(2)).sendMediaButton(CarPlayMediaButton.PAUSE)
+        assertTrue(CarPlayMediaSession.diagnosticReport().contains("held=true displaced=true"))
+    }
+
+    @Test fun afterALossNoVehicleOrHeadUnitPathReachesTheIphoneEvenWithoutRegistration() {
+        val sink = mock(AndroidMediaSink::class.java)
+        val attached = attach("Lost", sink = sink)
+        activate(attached)
+        loseFocusWhilePlaying(attached, sink)
+        report(attached, song("Lost").copy(playing = false))
+        CarPlayMediaSession.detach(attached.controller)
+        val again = attach("Lost", sink = sink)
+        activate(again)
+        ecarx.last().alive = false
+        clearInvocations(again.controller)
+        CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
+        assertEquals(MediaKeyRoute.DROP,
+            CarPlayMediaSession.onVehicleKey(again.controller, CarPlayMediaButton.NEXT, headUnitHandles = false, "test"))
+        assertFalse(CarPlayMediaSession.onSystemPause())
+        assertTrue(CarPlayMediaSession.dispatchUiMediaCommand(CarPlayMediaButton.NEXT))
+        shadowOf(Looper.getMainLooper()).idle()
+        verify(again.controller, never()).sendMediaButton(CarPlayMediaButton.NEXT)
+        verify(again.controller, never()).sendMediaButton(CarPlayMediaButton.PLAY)
+    }
+
+    @Test fun userResumeRestoresOutputReclaimsTheSourceAndPlaysInThatOrder() {
+        val sink = mock(AndroidMediaSink::class.java)
+        val attached = attach("Lost", sink = sink)
+        activate(attached)
+        loseFocusWhilePlaying(attached, sink)
+        report(attached, song("Lost").copy(playing = false))
+        val claims = ecarx.single().claims
+        clearInvocations(attached.controller, sink)
+        assertTrue(CarPlayMediaSession.dispatchUiMediaCommand(CarPlayMediaButton.PLAY_PAUSE))
+        shadowOf(Looper.getMainLooper()).idle()
+        val order = inOrder(sink, attached.controller)
+        order.verify(sink).onMediaPlaybackResumed()
+        order.verify(attached.controller).sendMediaButton(CarPlayMediaButton.PLAY)
+        verify(attached.controller, never()).sendMediaButton(CarPlayMediaButton.PLAY_PAUSE)
+        verify(attached.controller, times(1)).sendMediaButton(anyInt())
+        assertEquals(claims + 1, ecarx.single().claims)
+        assertFalse(CarPlayMediaSession.ownershipView().held)
+        `when`(sink.mediaPlaybackSuspended()).thenReturn(false)
+        assertTrue(CarPlayMediaSession.dispatchUiMediaCommand(CarPlayMediaButton.NEXT))
+        verify(attached.controller).sendMediaButton(CarPlayMediaButton.NEXT)
+    }
+
+    @Test fun headUnitSourceSelectAfterALossResumesThroughTheVendorCallback() {
+        val platform = Platform().also { callbackPlatform = it }
+        val sink = mock(AndroidMediaSink::class.java)
+        val attached = attach("Select", sink = sink)
+        activate(attached)
+        loseFocusWhilePlaying(attached, sink)
+        clearInvocations(attached.controller)
+        assertTrue(checkNotNull(platform.service.client).onSourceSelected(6))
+        shadowOf(Looper.getMainLooper()).idle()
+        verify(attached.controller).sendMediaButton(CarPlayMediaButton.PLAY)
+        verify(sink).onMediaPlaybackResumed()
+        assertFalse(CarPlayMediaSession.ownershipView().held)
+    }
+
+    @Test fun displacedReconnectStaysSuspendedHoldsThePublicationAndPausesIosAutoResume() {
+        val sink = mock(AndroidMediaSink::class.java)
+        val attached = attach("Lost", sink = sink)
+        val first = activate(attached)
+        loseFocusWhilePlaying(attached, sink)
+        report(attached, song("Lost").copy(playing = false))
+        clearInvocations(sink, attached.controller)
+        CarPlayMediaSession.onSessionEnded(first)
+        shadowOf(Looper.getMainLooper()).idle()
+        verify(sink, never()).onMediaSessionReset()
+        val second = mock(AirPlaySession::class.java)
+        `when`(attached.controller.activeAirPlaySession()).thenReturn(second)
+        CarPlayMediaSession.onSessionActive(attached.controller, second)
+        shadowOf(Looper.getMainLooper()).idle()
+        verify(sink).suspendMediaOutput()
+        assertEquals(0, ecarx.last().claims)
+        assertTrue(CarPlayMediaSession.ownershipView().held)
+        assertEquals(AutoPlayRecovery.Action.GIVE_UP, AutoPlayRecovery().apply { reset() }.check(false, CarPlayMediaSession.ownershipView()))
+        report(attached, song("Lost"))
+        verify(attached.controller, times(1)).sendMediaButton(CarPlayMediaButton.PAUSE)
+        assertFalse(ecarx.last().frames.last().first.playing)
+        assertEquals(0, ecarx.last().claims)
+    }
+
+    @Test fun presentSessionEndResetsAndANewOutputStartsNormally() {
+        val sink = mock(AndroidMediaSink::class.java)
+        val attached = attach("Present", sink = sink)
+        val phone = activate(attached)
+        CarPlayMediaSession.onSessionEnded(phone)
+        shadowOf(Looper.getMainLooper()).idle()
+        verify(sink).onMediaSessionReset()
+        val fresh = mock(AndroidMediaSink::class.java)
+        CarPlayMediaSession.onOutputAttached(fresh)
+        verify(fresh, never()).suspendMediaOutput()
+    }
+
+    @Test fun aNewOutputAttachedWhileDisplacedStartsSuspendedUntilExit() {
+        val sink = mock(AndroidMediaSink::class.java)
+        val attached = attach("Lost", sink = sink)
+        activate(attached)
+        loseFocusWhilePlaying(attached, sink)
+        CarPlayMediaSession.detach(attached.controller)
+        val replacement = mock(AndroidMediaSink::class.java)
+        CarPlayMediaSession.onOutputAttached(replacement)
+        verify(replacement).suspendMediaOutput()
+        verify(sink, never()).onMediaSessionReset()
+        CarPlayMediaSession.onUserExit()
+        val afterExit = mock(AndroidMediaSink::class.java)
+        CarPlayMediaSession.onOutputAttached(afterExit)
+        verify(afterExit, never()).suspendMediaOutput()
+    }
+
+    @Test fun endingTheSessionCancelsPendingPauseRetries() {
+        val sink = mock(AndroidMediaSink::class.java)
+        val attached = attach("Lost", sink = sink)
+        val phone = activate(attached)
+        loseFocusWhilePlaying(attached, sink)
+        verify(attached.controller, times(1)).sendMediaButton(CarPlayMediaButton.PAUSE)
+        CarPlayMediaSession.onSessionEnded(phone)
+        shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.SECONDS)
+        verify(attached.controller, times(1)).sendMediaButton(CarPlayMediaButton.PAUSE)
+    }
+
+    @Test fun androidModeWheelPlayResumesAfterALossAndOtherKeysAreDropped() {
+        MediaSessionSettings.setMode(app, MediaSessionMode.ANDROID)
+        val sink = mock(AndroidMediaSink::class.java)
+        val attached = attach("Android", sink = sink)
+        activate(attached)
+        loseFocusWhilePlaying(attached, sink)
+        val session = field(CarPlayMediaSession, "session").get(CarPlayMediaSession) as MediaSession
+        assertFalse(session.isActive)
+        val callback = field(CarPlayMediaSession, "callback").get(CarPlayMediaSession) as MediaSession.Callback
+        clearInvocations(attached.controller)
+        fun key(code: Int) = Intent(Intent.ACTION_MEDIA_BUTTON).putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, code))
+        assertTrue(callback.onMediaButtonEvent(key(KeyEvent.KEYCODE_MEDIA_NEXT)))
+        verify(attached.controller, never()).sendMediaButton(anyInt())
+        assertTrue(callback.onMediaButtonEvent(key(KeyEvent.KEYCODE_MEDIA_PLAY)))
+        shadowOf(Looper.getMainLooper()).idle()
+        verify(attached.controller).sendMediaButton(CarPlayMediaButton.PLAY)
+        assertTrue(session.isActive)
+        assertFalse(CarPlayMediaSession.ownershipView().held)
+    }
+
+    @Test fun phoneResumeEdgeAfterAConfirmedPauseReclaimsWithoutSendingPlay() {
+        val sink = mock(AndroidMediaSink::class.java)
+        val attached = attach("Edge", sink = sink)
+        activate(attached)
+        loseFocusWhilePlaying(attached, sink)
+        report(attached, song("Edge").copy(playing = false, elapsedMillis = 1_000))
+        shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS)
+        clearInvocations(attached.controller, sink)
+        report(attached, song("Edge").copy(elapsedMillis = 1_000))
+        report(attached, song("Edge").copy(elapsedMillis = 2_000))
+        verify(sink, never()).onMediaPlaybackResumed()
+        shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS)
+        verify(sink).onMediaPlaybackResumed()
+        verify(attached.controller, never()).sendMediaButton(anyInt())
+        assertFalse(CarPlayMediaSession.ownershipView().held)
     }
 
     private data class Attached(val controller: CarPlayController,
@@ -1074,14 +1265,14 @@ class MediaOutputRoutingTest {
         assertEquals(7, transport.frames.last().first.artworkTransferId)
     }
 
-    private fun attach(title: String?, artwork: Int? = null): Attached {
+    private fun attach(title: String?, artwork: Int? = null, sink: AndroidMediaSink = mock(AndroidMediaSink::class.java)): Attached {
         val controller = mock(CarPlayController::class.java).also(controllers::add)
         `when`(controller.nowPlayingSnapshot()).thenReturn(if (title == null) CarPlayNowPlaying() else song(title, artwork))
         var now: ((CarPlayNowPlaying) -> Unit)? = null
         var cover: ((Int, ByteArray) -> Unit)? = null
         doAnswer { now = it.getArgument(0); null }.`when`(controller).nowPlayingListener = any()
         doAnswer { cover = it.getArgument(0); null }.`when`(controller).artworkListener = any()
-        CarPlayBackgroundSession.store(controller, mock(AndroidMediaSink::class.java), 800, 480, this,
+        CarPlayBackgroundSession.store(controller, sink, 800, 480, this,
             CarPlaySessionDisplay(800, 480, Surface.ROTATION_0, false, false, 800, 480)) {}
         CarPlayBackgroundSession.active = true
         CarPlayMediaSession.attach(app, controller)
@@ -1111,6 +1302,12 @@ class MediaOutputRoutingTest {
         val retry = field(CarPlayMediaSession, "retryAndroidActivation").get(CarPlayMediaSession) as Runnable
         return handler.hasCallbacks(retry)
     }
+    private fun mediaCenterRegistered(controller: CarPlayController? = null): Boolean {
+        val entry = field(CarPlayMediaSession, "mediaCenterOwner").get(CarPlayMediaSession) ?: return false
+        val owner = field(entry, "controller").get(entry)
+        return (controller == null || owner === controller) &&
+            (engine as run.jianyun.coplay.mediacenter.MediaCenterSessionEngine).ownsCallbacks(entry)
+    }
     private fun tickEngine() { (engine as run.jianyun.coplay.mediacenter.MediaCenterSessionEngine).tick() }
     private fun song(title: String, artwork: Int? = null) = CarPlayNowPlaying(title = title, artworkTransferId = artwork, durationMillis = 90_000, playing = true)
     private fun singleton(name: String): Any = checkNotNull(Class.forName(name).getField("INSTANCE").get(null))
@@ -1118,11 +1315,14 @@ class MediaOutputRoutingTest {
 
     private inner class Transport : MediaCenterTransport {
         override var registered = false
+        var alive = true
+        override val connected get() = alive
         val frames = mutableListOf<Pair<CarPlayNowPlaying, Uri?>>()
         var unregisterCalls = 0
+        var claims = 0
         override fun connect() = Unit
         override fun register(now: CarPlayNowPlaying, artwork: Uri?) { registerAction(); registered = true }
-        override fun requestPlay() = claim
+        override fun requestPlay(): Boolean { claims++; return claim }
         override fun publish(now: CarPlayNowPlaying, artwork: Uri?): Boolean { frames += now to artwork; return accepted }
         override fun clear() = Unit
         override fun unregister(): Boolean {

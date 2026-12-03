@@ -443,6 +443,8 @@ class ShadowNativeMediaOwnership {
             title: String?, album: String?, artist: String?, schedulerSuspended: Boolean, nowMs: Long, effects: LongArray) {
             HostNative.call(OWNER, "nowPlaying", ownership, presence, playing, elapsedMs, title, album, artist, schedulerSuspended, nowMs, effects)
         }
+        @JvmStatic @Implementation fun held(ownership: LongArray?, presence: LongArray): Boolean =
+            HostNative.call(OWNER, "held", ownership, presence) as Boolean
         @JvmStatic @Implementation fun displaced(presence: LongArray): Boolean = HostNative.call(OWNER, "displaced", presence) as Boolean
         @JvmStatic @Implementation fun userExit(presence: LongArray): Boolean = HostNative.call(OWNER, "userExit", presence) as Boolean
         @JvmStatic @Implementation fun route(ownership: LongArray?, presence: LongArray, input: Int, button: Int, headUnitHandles: Boolean,

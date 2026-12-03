@@ -187,7 +187,7 @@ internal class EcarxVoiceTakeoverTest {
         CarPlayMediaSession.onSessionActive(controller, phone)
         assertFalse(CarPlayMediaSession.ecarxVoiceKeyActive())
         assertFalse(CarPlayMediaSession.managesVehicleKeys())
-        assertFalse(CarPlayMediaSession.isMediaCenterActive())
+        assertNull(ReflectionHelpers.getField<Any?>(CarPlayMediaSession, "mediaCenterOwner"))
         assertTrue(ReflectionHelpers.getField<android.media.session.MediaSession>(CarPlayMediaSession, "session").isActive)
         send(0)
         send(0)
