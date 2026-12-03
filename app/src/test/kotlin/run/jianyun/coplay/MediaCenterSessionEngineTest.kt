@@ -2,6 +2,8 @@ package run.jianyun.coplay
 
 import android.net.Uri
 import run.jianyun.coplay.media.CarPlayNowPlaying
+import run.jianyun.coplay.media.MediaPresence
+import run.jianyun.coplay.media.OwnershipView
 import run.jianyun.coplay.mediacenter.MediaCenterSessionEngine
 import run.jianyun.coplay.mediacenter.MediaCenterTransport
 import java.util.concurrent.Executor
@@ -9,6 +11,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MediaCenterSessionEngineTest {
+    private companion object {
+        val present: OwnershipView = OwnershipView.capture(null, MediaPresence())
+    }
     private class Queue : Executor {
         val tasks = ArrayDeque<Runnable>()
         override fun execute(command: Runnable) { tasks += command }
@@ -47,7 +52,7 @@ class MediaCenterSessionEngineTest {
         val engine = MediaCenterSessionEngine(queue, { owner, _ -> instances.getValue(owner) }, { clock })
         fun fake(id: String): Any = Any().also { instances[it] = Fake(id, events) }
         fun frame(owner: Any, playing: Boolean = true, source: String = "music", valid: () -> Boolean = { true }) =
-            MediaCenterSessionEngine.Desired(owner, CarPlayNowPlaying(title = "real track", playing = playing, sourceApp = source), null, valid)
+            MediaCenterSessionEngine.Desired(owner, CarPlayNowPlaying(title = "real track", playing = playing, sourceApp = source), null, present, valid)
         fun update(value: MediaCenterSessionEngine.Desired?) { engine.update(value); queue.drain() }
     }
     @Test fun invalidOwnerNeverConnects() {
@@ -65,7 +70,7 @@ class MediaCenterSessionEngineTest {
     }
     @Test fun connectedWithoutSongClaimsAndPublishesPausedOnce() {
         val f = Fixture(); val a = f.fake("a")
-        f.update(MediaCenterSessionEngine.Desired(a, CarPlayNowPlaying(), null) { true })
+        f.update(MediaCenterSessionEngine.Desired(a, CarPlayNowPlaying(), null, present) { true })
         assertEquals(1, f.instances.getValue(a).claims)
         assertEquals(1, f.instances.getValue(a).publishes)
         assertTrue(f.engine.ownsCallbacks(a))
@@ -75,13 +80,13 @@ class MediaCenterSessionEngineTest {
     @Test fun artworkTransferIdRotationDoesNotRepublishButRemainsAvailableToTheTransport() {
         val f = Fixture(); val a = f.fake("a")
         f.update(MediaCenterSessionEngine.Desired(a,
-            CarPlayNowPlaying(title = "track", artworkTransferId = 7, playing = true, sourceApp = "music"), null) { true })
+            CarPlayNowPlaying(title = "track", artworkTransferId = 7, playing = true, sourceApp = "music"), null, present) { true })
         val transport = f.instances.getValue(a)
         assertEquals(1, transport.publishes)
         assertEquals(7, transport.publishedFrames.single().artworkTransferId)
 
         f.update(MediaCenterSessionEngine.Desired(a,
-            CarPlayNowPlaying(title = "track", artworkTransferId = 8, playing = true, sourceApp = "music"), null) { true })
+            CarPlayNowPlaying(title = "track", artworkTransferId = 8, playing = true, sourceApp = "music"), null, present) { true })
         assertEquals(1, transport.publishes)
         assertEquals(7, transport.publishedFrames.single().artworkTransferId)
     }

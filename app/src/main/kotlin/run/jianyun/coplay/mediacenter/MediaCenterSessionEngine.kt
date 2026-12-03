@@ -2,6 +2,7 @@ package run.jianyun.coplay.mediacenter
 
 import android.net.Uri
 import run.jianyun.coplay.media.CarPlayNowPlaying
+import run.jianyun.coplay.media.OwnershipView
 import run.jianyun.coplay.media.PlaybackMetadataCore
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
@@ -11,7 +12,7 @@ internal class MediaCenterSessionEngine(
     private val factory: (Any, () -> Boolean) -> MediaCenterTransport,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
-    data class Desired(val owner: Any, val now: CarPlayNowPlaying, val artwork: Uri?, val valid: () -> Boolean)
+    data class Desired(val owner: Any, val now: CarPlayNowPlaying, val artwork: Uri?, val view: OwnershipView, val valid: () -> Boolean)
     data class Status(val phase: String, val detail: String, val registered: Boolean, val accepted: Boolean, val uncertain: Boolean, val claimed: Boolean = false, val artworkSupported: Boolean = false)
     private val desiredLock = Any()
     private val operationLock = Any()
@@ -130,7 +131,8 @@ internal class MediaCenterSessionEngine(
         try {
             val selected = selectionOwner === frame.owner
             selectionOwner = null
-            val plan = PlaybackMetadataCore.publicationPlan(publication, frame.now, frame.artwork?.toString(), selected)
+            val plan = PlaybackMetadataCore.publicationPlan(publication, frame.now, frame.artwork?.toString(), selected, frame.view)
+            val published = frame.now.copy(playing = plan.publishPlaying)
             if (plan.requestPlay) {
                 phase("REQUEST_PLAY")
                 val claimed = transport!!.requestPlay()
@@ -140,11 +142,11 @@ internal class MediaCenterSessionEngine(
             if (desired?.owner !== frame.owner || !usable(desired) || status.uncertain) { cleanup(); return }
             if (plan.publishMetadata) {
                 phase("PUBLISHING")
-                val accepted = transport!!.publish(frame.now, frame.artwork)
+                val accepted = transport!!.publish(published, frame.artwork)
                 finishOperation()
                 if (desired?.owner !== frame.owner || !usable(desired) || status.uncertain) { cleanup(); return }
                 status = Status("REGISTERED", if (accepted) "PLAYBACK_ACCEPTED" else "PLAYBACK_REJECTED", true, accepted, false, status.claimed, transport!!.artworkSupported)
-                PlaybackMetadataCore.publicationCommit(publication, frame.now, frame.artwork?.toString())
+                PlaybackMetadataCore.publicationCommit(publication, published, frame.artwork?.toString())
             }
         } catch (error: Exception) {
             finishOperation(); failedOwner = currentOwner

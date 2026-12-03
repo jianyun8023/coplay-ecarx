@@ -107,6 +107,11 @@ internal class AudioFocusCoordinator(
         if (enabled && !closed) step(EVENT_SESSION_RESET, CHANNEL_NONE)
     }
 
+    @Synchronized
+    fun suspendMediaOutput() {
+        if (enabled && !closed) execute(step(EVENT_SUSPEND_MEDIA, CHANNEL_NONE))
+    }
+
     @Synchronized fun diagnosticReport(): String = "Focus primary " +
         NativeAudioScheduler.focusDiagnostics(diagnostics, 0, 0) +
         " trackedRequest=${request != null} mediaGrantFact=${mediaHoldsFocus()} activeTracks=${active.size}" +
@@ -231,6 +236,7 @@ internal class AudioFocusCoordinator(
         const val EVENT_MEDIA_PLAYBACK_RESUMED = 10
         const val EVENT_MEDIA_OUTPUT_STATUS = 11
         const val EVENT_SESSION_RESET = 12
+        const val EVENT_SUSPEND_MEDIA = 13
 
         const val ABANDON = 0
         const val NEW_REQUEST = 1

@@ -215,6 +215,34 @@ class AudioFocusAutoYieldTest {
         assertTrue(coordinator.diagnosticReport().contains("closed=true"))
     }
 
+    @Test fun suspendMediaOutputMutesMediaWithoutPausingAndPlaybackResumeRestoresIt() {
+        var pauses = 0
+        val coordinator = AudioFocusCoordinator(context, true, true, onMediaFocusLost = {
+            pauses++
+            true
+        }).also(coordinators::add)
+        coordinator.suspendMediaOutput()
+        assertTrue(coordinator.mediaPlaybackSuspended())
+        val first = track()
+        coordinator.acquire(first, AudioChannel.MEDIA, attributes)
+        assertEquals(listOf(0f), volumes(first))
+        assertFalse(coordinator.mediaHoldsFocus())
+        assertTrue(coordinator.diagnosticReport().contains("requests=0"))
+
+        coordinator.onMediaPlaybackResumed()
+        val second = track()
+        coordinator.acquire(second, AudioChannel.MEDIA, attributes)
+        assertTrue(coordinator.mediaHoldsFocus())
+        assertTrue(volumes(second).isEmpty())
+
+        val phone = track()
+        coordinator.acquire(phone, AudioChannel.PHONE, attributes)
+        coordinator.suspendMediaOutput()
+        assertEquals(listOf(0f), volumes(second))
+        assertTrue(volumes(phone).isEmpty())
+        assertEquals(0, pauses)
+    }
+
     @Test fun lastTrackReleaseClearsLossAndRejectsOldRequestCallbacks() {
         val coordinator = coordinator()
         val first = track(); val second = track()

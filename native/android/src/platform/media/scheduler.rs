@@ -59,6 +59,7 @@ fn focus_event(code: i32) -> Option<FocusEvent> {
         10 => FocusEvent::MediaPlaybackResumed,
         11 => FocusEvent::MediaOutputStatus,
         12 => FocusEvent::SessionReset,
+        13 => FocusEvent::SuspendMedia,
         _ => return None,
     })
 }
@@ -1084,6 +1085,19 @@ mod policy_contract_tests {
         assert_eq!(focus_event(10), Some(FocusEvent::MediaPlaybackResumed));
         assert_eq!(focus_event(11), Some(FocusEvent::MediaOutputStatus));
         assert_eq!(focus_event(12), Some(FocusEvent::SessionReset));
+        assert_eq!(focus_event(13), Some(FocusEvent::SuspendMedia));
+        let mut idle = [0i64; 6];
+        assert_eq!(
+            focus_step(&mut idle, 13, 0, true, true),
+            [0, 0, 0, 0, 3, 0, 3]
+        );
+        assert_eq!(idle, [0, 0, 0, 0, 0, 3]);
+        assert_eq!(
+            focus_step(&mut idle, 1, 1, true, true),
+            [0, 0, 0, 0, 3, 0, 1]
+        );
+        assert_eq!(focus_step(&mut idle, 10, 0, true, true), [0; 7]);
+        assert_eq!(focus_step(&mut idle, 11, 0, true, true)[4], 2);
         assert_eq!(focus_event(0), None);
         assert_eq!(focus_event(99), None);
         let mut token = [0i64; 6];

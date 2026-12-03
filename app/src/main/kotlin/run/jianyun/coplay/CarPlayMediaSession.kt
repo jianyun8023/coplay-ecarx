@@ -31,6 +31,8 @@ import run.jianyun.coplay.hud.EcarxCapabilities
 import run.jianyun.coplay.hud.EcarxKeyBroadcasts
 import run.jianyun.coplay.compat.AudioFocusRequestCompat
 import run.jianyun.coplay.media.CarPlayNowPlaying
+import run.jianyun.coplay.media.MediaPresence
+import run.jianyun.coplay.media.OwnershipView
 import run.jianyun.coplay.orchestration.CarPlayController
 import java.util.concurrent.Executors
 import java.util.concurrent.Executor
@@ -95,6 +97,7 @@ internal object CarPlayMediaSession {
     private val clusterArtworkUris = LinkedHashMap<Int, android.net.Uri>()
     private val artworkCache = LinkedHashMap<Int, Bitmap?>()
     private val deferred = ArrayDeque<() -> Unit>()
+    private val presence = MediaPresence()
     private var commandAttempts = 0L
     private var commandsSent = 0L
     private var lastCommand = "none"
@@ -978,7 +981,7 @@ internal object CarPlayMediaSession {
         }
         lastMediaPublication = publication
         lastMediaArtwork = artwork
-        mediaCenterEngine.update(MediaCenterSessionEngine.Desired(entry, now, artwork) {
+        mediaCenterEngine.update(MediaCenterSessionEngine.Desired(entry, now, artwork, ownershipView()) {
             mediaCenterOwner === entry && outputMode == MediaSessionMode.ECARX &&
                 CarPlayBackgroundSession.active &&
                 CarPlayBackgroundSession.snapshot()?.controller === entry.controller
@@ -986,6 +989,8 @@ internal object CarPlayMediaSession {
     }
 
     internal fun managesVehicleKeys(): Boolean = outputMode == MediaSessionMode.ECARX
+
+    internal fun ownershipView(): OwnershipView = synchronized(this) { OwnershipView.capture(null, presence) }
 
     internal fun shouldHandleSiriKey(context: Context): Boolean =
         MediaSessionSettings.wheelSiriEnabled(context) &&
