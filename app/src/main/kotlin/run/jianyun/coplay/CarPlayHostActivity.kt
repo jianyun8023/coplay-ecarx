@@ -2095,9 +2095,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         CarPlayMediaSession.handleHySiriKey(event, hyKeys)?.let { return it || super.dispatchKeyEvent(event) }
         val code = event.keyCode
-        if (CarPlayMediaSession.usesMediaCenter() && CarPlayMediaButton.forKeyCode(code) != null) {
-            return super.dispatchKeyEvent(event)
-        }
+        val headUnitMediaKey = CarPlayMediaSession.usesMediaCenter() && CarPlayMediaButton.forKeyCode(code) != null
         val down = event.action == KeyEvent.ACTION_DOWN
         val up = event.action == KeyEvent.ACTION_UP
         val first = down && event.repeatCount == 0
@@ -2108,7 +2106,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         val generic = CarPlayMediaButton.opensSiri(code)
         val ownsVoice = CarPlayMediaSession.shouldHandleSiriKey(this)
         val broadcast = generic && CarPlayMediaSession.ecarxVoiceKeyActive()
-        if ((custom || generic) && !ownsVoice) return super.dispatchKeyEvent(event)
+        if (headUnitMediaKey || ((custom || generic) && !ownsVoice)) return super.dispatchKeyEvent(event)
         if (generic && !custom && (session == null || broadcast)) return super.dispatchKeyEvent(event)
         if (physical in legacyKeys) {
             if (up) { legacyKeys.remove(physical); legacySiri() }

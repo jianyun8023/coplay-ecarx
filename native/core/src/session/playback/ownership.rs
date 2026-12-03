@@ -387,11 +387,11 @@ impl MediaOwnership {
                     self.confirm(facts.now_ms);
                 }
             }
-            (OwnershipPhase::Held, TimerKind::SettleCheck) => {
-                if self.state.last_playing != ObservedPlayback::Playing {
-                    self.confirm(facts.now_ms);
-                    self.state.last_playing = ObservedPlayback::Paused;
-                }
+            (OwnershipPhase::Held, TimerKind::SettleCheck)
+                if self.state.last_playing != ObservedPlayback::Playing =>
+            {
+                self.confirm(facts.now_ms);
+                self.state.last_playing = ObservedPlayback::Paused;
             }
             _ => {}
         }
