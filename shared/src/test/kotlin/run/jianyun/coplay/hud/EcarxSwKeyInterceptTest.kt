@@ -18,15 +18,21 @@ class EcarxSwKeyInterceptTest {
     private val ready = "com.ecarx.input.action.ACTION_INPUT_KEY_SERVICE_READY"
     @Before fun resetFixture() { Input.createFails = false; Input.creates = 0 }
 
-    @Test fun registersMediaAndVoiceAndReleasesExactlyItsOwnKeys() {
+    @Test fun leavesMusicKeysToTheHeadUnitAndReleasesExactlyItsOwnKeys() {
         Input.instance = Input()
         val handle = checkNotNull(EcarxSwKeyIntercept.register(RuntimeEnvironment.getApplication(),
             object : EcarxSwKeyIntercept.Listener {
-                override fun onKeyPressed(keyCode: Int) = false
-                override fun onKeyReleased(keyCode: Int) = false
+                override fun onKeyPressed(keyCode: Int) = true
+                override fun onKeyReleased(keyCode: Int) = true
             }))
         val requested = Input.instance.requested
-        for (key in listOf(200085, 200087, 200088)) assertTrue(key in requested)
+        val callback = checkNotNull(Input.instance.callback)
+        for (key in listOf(200085, 200087, 200088)) {
+            assertFalse(key in requested)
+            assertFalse(callback.onKeyPressed(key))
+            assertFalse(callback.onKeyReleased(key))
+        }
+        assertTrue(callback.onKeyPressed(200231))
         assertTrue("voice key is preserved", 200231 in requested)
         assertTrue(handle.describe().contains("keys=${requested.size}"))
         assertTrue(handle.describe().contains("registered="))

@@ -2,9 +2,13 @@
 package run.jianyun.coplay
 
 import android.view.KeyEvent
+import run.jianyun.coplay.airplay.CarPlayMediaButton
 
 internal fun CoPlayActivity.handleKeyEvent(event: KeyEvent, superDispatch: (KeyEvent) -> Boolean): Boolean {
     CarPlayMediaSession.handleHySiriKey(event, hySiriKeys)?.let { return it || superDispatch(event) }
+    if (MediaSessionSettings.mode(this) == MediaSessionMode.ECARX && CarPlayMediaButton.forKeyCode(event.keyCode) != null) {
+        return superDispatch(event)
+    }
     val down = when (event.action) {
         KeyEvent.ACTION_DOWN -> true
         KeyEvent.ACTION_UP -> false

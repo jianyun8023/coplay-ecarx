@@ -234,10 +234,17 @@
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxDayNight.kt`、`shared/src/testCore/kotlin/run/jianyun/coplay/hud/KotlinDayNightMapping.kt`
 - 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`
 
+### ECARX 方控音乐键由车机分发
+
+ECARX 模式下，原始播放、暂停和切歌键由车机分发，CoPlay 接收当前媒体源对应的 MediaCenter 回调。
+AdaptAPI 和 Geely 的注册排除原始音乐键。宿主窗口、无障碍服务和 Android MediaSession 对原始音乐键放行。
+MediaCenter 尚未注册或暂时断开时适用同一规则，避免 CoPlay 在车机处理前返回已消费。
+方控 Siri 继续按短按或长按设置接管。Android 标准模式仍由系统分发媒体键。
+
 ### 方向盘键既不走 KeyEvent，也不只在标准码空间里
 
-- 决策：反射注册 ROM 的键拦截 API 拿九个方向盘键，同时订阅 ECARX 私有的语音/通话键广播并对匹配的按 `abortBroadcast()` 夺权；识别三个码空间（标准 Android、ECARX 私有 0x1Fxx、200000 偏移）；键学习复用参考 app 的八个动作与 `swKey_<action>` preference 键。
-- 原因：820A 车机上方向盘不通过标准 Android key code 到达 `Activity.dispatchKeyEvent`，只在 ROM 的键拦截 API 上出现（“方控学习后按键无反应”的典型症状）；语音键和通话键还进一步以系统广播投递，普通 Activity 根本看不到，参考 app 就是订阅这两个 action 再用 `abortBroadcast()` 从原厂 HMI 手里夺权的。三个码空间都必须归一化，否则语音与媒体键在这些车机上不触发任何 CarPlay 动作。复用参考 app 的动作与 preference 键，让已经学过方向盘的用户保留同一映射。键拦截 API 是进程级的，两个活动都注册时可能同时回应一次按键，所以日志要写清是哪一个。厂商接口运行时解析、永不打包进 APK，没有该 API 的车机保留普通按键路径。
+- 决策：通过反射注册 ROM 的键拦截 API，同时订阅 ECARX 私有的语音/通话键广播并对匹配的按 `abortBroadcast()` 夺权；识别三个码空间（标准 Android、ECARX 私有 0x1Fxx、200000 偏移）；键学习复用参考 app 的八个动作与 `swKey_<action>` preference 键。
+- 原因：820A 车机上方向盘不通过标准 Android key code 到达 `Activity.dispatchKeyEvent`，只在 ROM 的键拦截 API 上出现（“方控学习后按键无反应”的典型症状）；语音键和通话键还进一步以系统广播投递，普通 Activity 根本看不到，参考 app 就是订阅这两个 action 再用 `abortBroadcast()` 从原厂 HMI 手里夺权的。语音和通话的回调可能来自不同码空间，需要统一解析。复用参考 app 的动作与 preference 键，让已经学过方向盘的用户保留同一映射。键拦截 API 是进程级的，两个活动都注册时可能同时回应一次按键，所以日志要写清是哪一个。厂商接口运行时解析、永不打包进 APK，没有该 API 的车机保留普通按键路径。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxSwKeyIntercept.kt`、`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxKeyBroadcasts.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/CarPlayMediaButton.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/EcarxSwKey.kt`
 
 ### 路线指导与车道状态的保留、退休规则

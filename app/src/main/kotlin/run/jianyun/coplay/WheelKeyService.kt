@@ -159,6 +159,7 @@ class WheelKeyService : AccessibilityService() {
     private fun handleKey(event: KeyEvent): Boolean {
         CarPlayMediaSession.handleHySiriKey(event, hySiriKeys)?.let { return it }
         if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return false
+        if (CarPlayMediaSession.usesMediaCenter() && CarPlayMediaButton.forKeyCode(event.keyCode) != null) return false
         if (learning == null &&
             (CarPlayMediaButton.opensSiri(event.keyCode) || WheelZoomSettings.isSiriKey(this, WheelKey.of(event))) &&
             !CarPlayMediaSession.shouldHandleSiriKey(this)) return false
@@ -188,7 +189,7 @@ class WheelKeyService : AccessibilityService() {
             WheelZoomSettings.anyEnabled(this) -> WheelZoomSettings.roleOf(this, key)
             else -> null
         }
-        if (learning == null && !CarPlayMediaSession.managesVehicleKeys() &&
+        if (learning == null && !CarPlayMediaSession.usesMediaCenter() &&
             role == WheelZoomSettings.Role.MEDIA_PLAY_PAUSE) return false
         val activeSession = session()
         if (role == WheelZoomSettings.Role.SIRI && WheelZoomSettings.siriDoublePress(this) &&

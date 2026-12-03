@@ -511,7 +511,10 @@ internal object CarPlayMediaSession {
         }
         val currentSession = MediaSession(context, "CoPlay CarPlay")
         val expectedOwner = artworkOwner
-        callback = CarPlayMediaCallback(notUsed = ::notUsed) { index, source, hardware ->
+        callback = CarPlayMediaCallback(
+            notUsed = ::notUsed,
+            acceptsHardwareKeys = outputMode == MediaSessionMode.ANDROID,
+        ) { index, source, hardware ->
             val current = synchronized(this) {
                 controller === expectedController && artworkOwner === expectedOwner &&
                     connectingPhoneSession == null && session != null
@@ -668,10 +671,6 @@ internal object CarPlayMediaSession {
         WheelKeyLog.note("media key $source not used by CarPlay")
     }
 
-    internal fun onExternalMediaKey(index: Int) {
-        if (managesVehicleKeys()) onVehicleKey(null, index, headUnitHandles = true, "geely-wheel")
-    }
-
     internal fun onVehicleKey(expected: CarPlayController?, index: Int, headUnitHandles: Boolean, source: String): MediaKeyRoute =
         routeMediaKey(expected, MediaKeyInput.VehicleKey(index, headUnitHandles), index, source)
 
@@ -690,7 +689,7 @@ internal object CarPlayMediaSession {
     private fun routeMediaKey(expected: CarPlayController?, input: MediaKeyInput, index: Int, source: String): MediaKeyRoute {
         val current = expected ?: synchronized(this) { controller } ?: return MediaKeyRoute.DROP
         val sink = sinkFor(current)
-        val headUnitKeys = managesVehicleKeys()
+        val headUnitKeys = usesMediaCenter()
         val entry = mediaCenterOwner
         val facts = MediaKeyFacts(
             headUnitKeys = headUnitKeys,
@@ -816,7 +815,7 @@ internal object CarPlayMediaSession {
         if (outputMode == MediaSessionMode.ECARX) publishMediaCenter(nowPlaying, artworkUri, "session-active")
         if (voiceKeySession === session) return
         releaseVoiceKeyLocked()
-        if (!managesVehicleKeys() || !EcarxCapabilities.detect(context).identified) return
+        if (!usesMediaCenter() || !EcarxCapabilities.detect(context).identified) return
         voiceKeySession = session
         externalSiriKey.reset()
         val ownedPress = MediaSessionSettings.voiceKeyPress(context)
@@ -1122,7 +1121,7 @@ internal object CarPlayMediaSession {
         })
     }
 
-    internal fun managesVehicleKeys(): Boolean = outputMode == MediaSessionMode.ECARX
+    internal fun usesMediaCenter(): Boolean = outputMode == MediaSessionMode.ECARX
 
     internal fun ownershipView(): OwnershipView = synchronized(this) { ownershipViewLocked() }
 
@@ -1156,9 +1155,11 @@ internal object CarPlayMediaSession {
 
 internal class CarPlayMediaCallback(
     private val notUsed: (source: String) -> Unit = {},
+    private val acceptsHardwareKeys: Boolean = true,
     private val send: (index: Int, source: String, hardware: Boolean) -> Unit,
 ) : MediaSession.Callback() {
     override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
+        if (!acceptsHardwareKeys) return false
         @Suppress("DEPRECATION")
         val event = mediaButtonIntent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return false
         val press = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0

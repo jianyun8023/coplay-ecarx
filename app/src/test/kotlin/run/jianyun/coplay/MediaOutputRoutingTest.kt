@@ -379,13 +379,12 @@ class MediaOutputRoutingTest {
         verify(android.controller, never()).sendMediaButton(anyInt())
     }
 
-    @Test fun registeredMediaCenterOwnsExternalMediaKeysWithoutAClaimButSiriRemainsAvailable() {
+    @Test fun registeredMediaCenterWithoutAClaimKeepsSiriAvailable() {
         claim = false
         val attached = attach("Playing")
         attached.now(song("Playing"))
         assertTrue(ecarx.single().registered)
         assertTrue(mediaCenterRegistered(attached.controller))
-        CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
         verify(attached.controller, never()).sendMediaButton(anyInt())
         `when`(attached.controller.requestSiri()).thenReturn(true)
         `when`(attached.controller.activeAirPlaySession()).thenReturn(mock(run.jianyun.coplay.airplay.AirPlaySession::class.java))
@@ -396,20 +395,18 @@ class MediaOutputRoutingTest {
         assertFalse(mediaCenterRegistered(attached.controller))
     }
 
-    @Test fun rejectedPlaybackKeepsMediaCenterOwningWheelKeys() {
+    @Test fun rejectedPlaybackKeepsMediaCenterRegistration() {
         accepted = false
         val attached = attach("Rejected card")
         attached.now(song("Rejected card"))
         assertTrue(ecarx.single().registered)
         assertTrue(mediaCenterRegistered(attached.controller))
         assertTrue(CarPlayMediaSession.mediaCenterDiagnosticReport().contains("playbackAccepted=false"))
-        CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
         verify(attached.controller, never()).sendMediaButton(anyInt())
         accepted = true
         attached.now(song("Accepted card"))
         assertTrue(mediaCenterRegistered(attached.controller))
         assertTrue(CarPlayMediaSession.mediaCenterDiagnosticReport().contains("playbackAccepted=true"))
-        CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
         verify(attached.controller, never()).sendMediaButton(anyInt())
     }
 
@@ -562,8 +559,7 @@ class MediaOutputRoutingTest {
         val standard = field(CarPlayMediaSession, "session").get(CarPlayMediaSession) as MediaSession
         assertTrue(standard.isActive)
         assertTrue(ecarx.isEmpty())
-        assertFalse(CarPlayMediaSession.managesVehicleKeys())
-        CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
+        assertFalse(CarPlayMediaSession.usesMediaCenter())
         verify(android.controller, never()).sendMediaButton(anyInt())
         val callback = field(CarPlayMediaSession, "callback").get(CarPlayMediaSession) as MediaSession.Callback
         callback.onSkipToNext()
@@ -591,7 +587,7 @@ class MediaOutputRoutingTest {
         assertEquals("ECARX", metadata.value.getString(MediaMetadata.METADATA_KEY_TITLE))
         assertNotNull(metadata.value.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART))
         assertEquals(ecarx.single().frames.last().second, metadata.value.description.iconUri)
-        assertTrue(CarPlayMediaSession.managesVehicleKeys())
+        assertTrue(CarPlayMediaSession.usesMediaCenter())
         assertTrue(mediaCenterRegistered(vendor.controller))
         val directCallback = field(CarPlayMediaSession, "callback").get(CarPlayMediaSession) as MediaSession.Callback
         callback.onPlay()
@@ -606,8 +602,7 @@ class MediaOutputRoutingTest {
             Intent.EXTRA_KEY_EVENT,
             KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT),
         )
-        assertTrue(directCallback.onMediaButtonEvent(button))
-        CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
+        assertFalse(directCallback.onMediaButtonEvent(button))
         verify(vendor.controller, never()).sendMediaButton(anyInt())
         assertNull(field(CarPlayMediaSession, "focusRequest").get(CarPlayMediaSession))
         val transport = ecarx.single()
@@ -996,7 +991,7 @@ class MediaOutputRoutingTest {
         verify(attached.controller).sendMediaButton(CarPlayMediaButton.NEXT)
     }
 
-    @Test fun claimedEcarxKeyDoesNotAlsoForwardThroughRawAccessibilityOrStandardSession() {
+    @Test fun ecarxRawMusicKeysPassThroughTheWindowAccessibilityAndStandardSession() {
         val attached = attach("Wheel")
         CarPlayMediaSession.onMediaAudioChanged(true)
         shadowOf(Looper.getMainLooper()).idle()
@@ -1008,15 +1003,19 @@ class MediaOutputRoutingTest {
             service.session = { attached.controller }
             service.sendMedia = { index, handles -> CarPlayMediaSession.onVehicleKey(attached.controller, index, handles, "wheel-service") }
             WheelZoomSettings.setMediaPlayPause(app, true)
-            assertTrue(host.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT)))
-            val down = KeyEvent(KeyEvent.ACTION_DOWN, CarPlayMediaButton.ECARX_OFFSET + KeyEvent.KEYCODE_MEDIA_NEXT)
-            WheelZoomSettings.assign(app, WheelZoomSettings.Role.MEDIA_PLAY_PAUSE, WheelKey.of(down))
-            assertTrue(host.dispatchKeyEvent(down))
+            val ecarxNext = CarPlayMediaButton.ECARX_OFFSET + KeyEvent.KEYCODE_MEDIA_NEXT
+            WheelZoomSettings.assign(app, WheelZoomSettings.Role.MEDIA_PLAY_PAUSE,
+                WheelKey.of(KeyEvent(KeyEvent.ACTION_DOWN, ecarxNext)))
             val onKey = service.javaClass.getDeclaredMethod("onKeyEvent", KeyEvent::class.java).apply { isAccessible = true }
-            assertEquals(true, onKey.invoke(service, down))
             val callback = field(CarPlayMediaSession, "callback").get(CarPlayMediaSession) as MediaSession.Callback
-            assertTrue(callback.onMediaButtonEvent(Intent(Intent.ACTION_MEDIA_BUTTON).putExtra(Intent.EXTRA_KEY_EVENT, down)))
-            CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
+            val events = listOf(KeyEvent.KEYCODE_MEDIA_NEXT, ecarxNext, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE).flatMap { code ->
+                listOf(KeyEvent(KeyEvent.ACTION_DOWN, code), KeyEvent(KeyEvent.ACTION_UP, code))
+            }
+            for (event in events) {
+                assertFalse(host.dispatchKeyEvent(event))
+                assertEquals(false, onKey.invoke(service, event))
+                assertFalse(callback.onMediaButtonEvent(Intent(Intent.ACTION_MEDIA_BUTTON).putExtra(Intent.EXTRA_KEY_EVENT, event)))
+            }
             verify(attached.controller, never()).sendMediaButton(anyInt())
             val dispatch = CarPlayMediaSession.javaClass.declaredMethods.single { it.name == "dispatchMediaCenter" }
                 .apply { isAccessible = true }
@@ -1026,6 +1025,15 @@ class MediaOutputRoutingTest {
             verify(attached.controller, times(1)).sendMediaButton(CarPlayMediaButton.NEXT)
             callback.onPause()
             verify(attached.controller).sendMediaButton(CarPlayMediaButton.PAUSE)
+
+            ecarx.single().alive = false
+            clearInvocations(attached.controller)
+            for (event in events) {
+                assertFalse(host.dispatchKeyEvent(event))
+                assertEquals(false, onKey.invoke(service, event))
+                assertFalse(callback.onMediaButtonEvent(Intent(Intent.ACTION_MEDIA_BUTTON).putExtra(Intent.EXTRA_KEY_EVENT, event)))
+            }
+            verify(attached.controller, never()).sendMediaButton(anyInt())
         } finally {
             service.onDestroy()
             (field(host, "mainHandler").get(host) as android.os.Handler).removeCallbacksAndMessages(null)
@@ -1081,7 +1089,6 @@ class MediaOutputRoutingTest {
         activate(again)
         ecarx.last().alive = false
         clearInvocations(again.controller)
-        CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
         assertEquals(MediaKeyRoute.DROP,
             CarPlayMediaSession.onVehicleKey(again.controller, CarPlayMediaButton.NEXT, headUnitHandles = false, "test"))
         assertFalse(CarPlayMediaSession.onSystemPause())

@@ -2095,6 +2095,9 @@ open class CarPlayHostActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         CarPlayMediaSession.handleHySiriKey(event, hyKeys)?.let { return it || super.dispatchKeyEvent(event) }
         val code = event.keyCode
+        if (CarPlayMediaSession.usesMediaCenter() && CarPlayMediaButton.forKeyCode(code) != null) {
+            return super.dispatchKeyEvent(event)
+        }
         val down = event.action == KeyEvent.ACTION_DOWN
         val up = event.action == KeyEvent.ACTION_UP
         val first = down && event.repeatCount == 0
@@ -2176,7 +2179,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             }
             return result != WheelZoomKeys.Action.PASS || super.dispatchKeyEvent(event)
         }
-        if ((down || up) && session != null && !calling && CarPlayMediaSession.managesVehicleKeys()) {
+        if ((down || up) && session != null && !calling && CarPlayMediaSession.usesMediaCenter()) {
             val press = EcarxSwKey.resolve(AirPlayPersistence.preferences(this), code)
             if (press != null && (!press.siri || ownsVoice)) {
                 if (first) sendWheel(code, press, "ecarx-key")
@@ -2210,10 +2213,10 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
     private fun registerEcarxSteeringWheel() {
         unregisterEcarxSteeringWheel()
-        if (!CarPlayMediaSession.managesVehicleKeys()) return
+        if (!CarPlayMediaSession.usesMediaCenter()) return
         val prefs = AirPlayPersistence.preferences(this)
         fun eligible(code: Int): Boolean {
-            if (activeAirPlaySession == null || inCall(this)) return false
+            if (activeAirPlaySession == null || inCall(this) || CarPlayMediaButton.forKeyCode(code) != null) return false
             val custom = WheelZoomSettings.isSiriKeyCode(this, code)
             val press = EcarxSwKey.resolve(prefs, code)
             val voice = custom || press?.siri == true
