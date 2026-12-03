@@ -34,6 +34,7 @@ class CoreShadowProvider : ShadowProvider {
         "run.jianyun.coplay.transport.NativeIap2FileTransfer" to "run.jianyun.coplay.testcore.ShadowNativeIap2FileTransfer",
         "run.jianyun.coplay.transport.NativeLockdown" to "run.jianyun.coplay.testcore.ShadowNativeLockdown",
         "run.jianyun.coplay.media.NativeAudioScheduler" to "run.jianyun.coplay.testcore.ShadowNativeAudioScheduler",
+        "run.jianyun.coplay.media.NativeMediaOwnership" to "run.jianyun.coplay.testcore.ShadowNativeMediaOwnership",
         "run.jianyun.coplay.media.NativeVideoPolicy" to "run.jianyun.coplay.testcore.ShadowNativeVideoPolicy",
         "run.jianyun.coplay.orchestration.NativeCarPlayController" to "run.jianyun.coplay.testcore.ShadowNativeCarPlayController",
         "run.jianyun.coplay.orchestration.NativeStartupWatchdog" to "run.jianyun.coplay.testcore.ShadowNativeStartupWatchdog",

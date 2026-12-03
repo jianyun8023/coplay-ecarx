@@ -3,6 +3,12 @@ package run.jianyun.coplay
 import android.media.AudioManager
 import android.os.Looper
 import android.view.Surface
+import run.jianyun.coplay.airplay.AirPlaySession
+import run.jianyun.coplay.airplay.AudioCodecKind
+import run.jianyun.coplay.airplay.AudioFormat
+import run.jianyun.coplay.airplay.AudioStreamId
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import run.jianyun.coplay.compat.AudioFocusRequestCompat
 import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.media.CarPlayNowPlaying
@@ -189,6 +195,81 @@ class CarPlayMediaFocusForwardingTest {
         CarPlayMediaSession.detach(controller)
         shadowOf(Looper.getMainLooper()).idle()
         verify(sink, never()).onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
+    }
+
+    @Test fun everyMediaSessionReleaseResetsTheMatchingSinkOutsideOwnerLocks() {
+        val controller = mock(CarPlayController::class.java).also(controllers::add)
+        val sink = spy(AndroidMediaSink()).also(sinks::add)
+        doAnswer {
+            assertFalse(Thread.holdsLock(CarPlayMediaSession))
+            assertFalse(Thread.holdsLock(CarPlayBackgroundSession))
+            it.callRealMethod()
+        }.`when`(sink).onMediaSessionReset()
+        start(controller, sink)
+        val first = mock(AirPlaySession::class.java)
+        val second = mock(AirPlaySession::class.java)
+        `when`(controller.activeAirPlaySession()).thenReturn(first)
+        CarPlayMediaSession.onSessionActive(controller, first)
+        verify(sink, never()).onMediaSessionReset()
+
+        `when`(controller.activeAirPlaySession()).thenReturn(second)
+        CarPlayMediaSession.onSessionActive(controller, second)
+        verify(sink, times(1)).onMediaSessionReset()
+        CarPlayMediaSession.onSessionEnded(second)
+        verify(sink, times(2)).onMediaSessionReset()
+        CarPlayMediaSession.onSessionEnded(second)
+        verify(sink, times(2)).onMediaSessionReset()
+
+        val replacement = mock(CarPlayController::class.java).also(controllers::add)
+        `when`(replacement.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())
+        CarPlayMediaSession.attach(app, replacement)
+        verify(sink, times(3)).onMediaSessionReset()
+        CarPlayMediaSession.detach(replacement)
+        verify(sink, times(3)).onMediaSessionReset()
+
+        start(controller, sink)
+        verify(sink, never()).onMediaSessionReset()
+        CarPlayMediaSession.detach(controller)
+        verify(sink, times(1)).onMediaSessionReset()
+    }
+
+    @Test fun endingOrReplacingASuspendedSessionLetsTheSameSinkTakeMediaFocusAgain() {
+        val controller = mock(CarPlayController::class.java).also(controllers::add)
+        `when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())
+        val reports = LinkedBlockingQueue<String>()
+        val sink = AndroidMediaSink(context = app, audioFocusEnabled = true, mediaChannel = AudioManager.STREAM_MUSIC,
+            onAudioDiagnostic = {
+                if (it.startsWith("Audio: focus requested") || it.startsWith("Audio: stopped media output")) reports.add(it)
+            }).also(sinks::add)
+        CarPlayBackgroundSession.store(controller, sink, 800, 480, Any(),
+            CarPlaySessionDisplay(800, 480, Surface.ROTATION_0, false, false, 800, 480)) {}
+        CarPlayMediaSession.attach(app, controller)
+        sink.onAudioStarted(AudioStreamId(102, "media"), AudioFormat(AudioCodecKind.LPCM, 48000, 2, 102, "media"), 0)
+        assertTrue(reports.poll(2, TimeUnit.SECONDS)?.contains("channel=MEDIA gain=1 granted=1") == true)
+        fun suspendMedia() {
+            sink.onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_LOSS)
+            assertEquals("Audio: stopped media output on permanent focus loss type=102", reports.poll(2, TimeUnit.SECONDS))
+            assertTrue(sink.diagnosticReport().contains("mediaSuspended=true"))
+        }
+        fun regainedFocus() {
+            assertTrue(reports.poll(2, TimeUnit.SECONDS)?.contains("channel=MEDIA gain=1 granted=1") == true)
+            assertTrue(sink.diagnosticReport().contains("mediaSuspended=false"))
+            assertTrue(sink.diagnosticReport().contains("closed=false"))
+        }
+        val first = mock(AirPlaySession::class.java)
+        val second = mock(AirPlaySession::class.java)
+        `when`(controller.activeAirPlaySession()).thenReturn(first)
+        CarPlayMediaSession.onSessionActive(controller, first)
+        suspendMedia()
+        `when`(controller.activeAirPlaySession()).thenReturn(second)
+        CarPlayMediaSession.onSessionActive(controller, second)
+        regainedFocus()
+        suspendMedia()
+        CarPlayMediaSession.onSessionEnded(second)
+        regainedFocus()
+        suspendMedia()
+        CarPlayMediaSession.detach(controller)
+        regainedFocus()
     }
 
     private fun start(controller: CarPlayController, sink: AndroidMediaSink,

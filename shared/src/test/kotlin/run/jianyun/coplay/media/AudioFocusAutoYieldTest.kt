@@ -142,22 +142,105 @@ class AudioFocusAutoYieldTest {
         assertTrue(coordinator.diagnosticReport().contains("requests=2"))
     }
 
-    @Test fun releasingPhoneFocusCannotRestorePermanentlySuspendedMedia() {
-        val coordinator = coordinator()
+    @Test fun permanentLossOnPhoneRequestIsIgnoredAndPhoneReleaseRequestsMediaFocus() {
+        var pauses = 0
+        val coordinator = AudioFocusCoordinator(context, true, true, onMediaFocusLost = {
+            pauses++
+            true
+        }).also(coordinators::add)
         val media = track()
         val phone = track()
         coordinator.acquire(media, AudioChannel.MEDIA, attributes)
         coordinator.acquire(phone, AudioChannel.PHONE, attributes)
         coordinator.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
-        assertEquals(listOf(0f), volumes(media))
+        assertTrue(volumes(media).isEmpty())
         assertTrue(volumes(phone).isEmpty())
+        assertEquals(0, pauses)
+        assertFalse(coordinator.mediaPlaybackSuspended())
 
-        coordinator.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
         coordinator.release(phone)
+        assertEquals(AudioManager.AUDIOFOCUS_GAIN, shadowOf(manager).lastAudioFocusRequest.durationHint)
+        assertTrue(volumes(media).isEmpty())
+        assertFalse(coordinator.mediaPlaybackSuspended())
+        assertTrue(coordinator.mediaHoldsFocus())
+        assertTrue(coordinator.diagnosticReport().contains("requests=3 granted=3"))
+        assertEquals(0, pauses)
+    }
+
+    @Test fun permanentLossFollowsTheChannelOfTheRequestThatLostFocus() {
+        var pauses = 0
+        val coordinator = AudioFocusCoordinator(context, true, true, onMediaFocusLost = {
+            pauses++
+            true
+        }).also(coordinators::add)
+        val media = track()
+        val siri = track()
+        coordinator.acquire(media, AudioChannel.MEDIA, attributes)
+        coordinator.acquire(siri, AudioChannel.ASSISTANT, attributes)
+        coordinator.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        coordinator.onExternalFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        assertEquals(0, pauses)
+        assertFalse(coordinator.mediaPlaybackSuspended())
+
+        coordinator.release(siri)
+        val mediaListener = coordinator.listener
+        mediaListener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        assertEquals(1, pauses)
         assertEquals(listOf(0f), volumes(media))
         assertTrue(coordinator.mediaPlaybackSuspended())
         assertFalse(coordinator.mediaHoldsFocus())
-        assertTrue(coordinator.diagnosticReport().contains("requests=2"))
+    }
+
+    @Test fun resetMediaSuspensionKeepsTheCoordinatorOpenForTheNextSession() {
+        val coordinator = coordinator()
+        val first = track()
+        coordinator.acquire(first, AudioChannel.MEDIA, attributes)
+        coordinator.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        assertTrue(coordinator.mediaPlaybackSuspended())
+        val abandoned = shadowOf(manager).lastAbandonedAudioFocusRequest
+
+        coordinator.resetMediaSuspension()
+        assertFalse(coordinator.mediaPlaybackSuspended())
+        assertSame(abandoned, shadowOf(manager).lastAbandonedAudioFocusRequest)
+        assertTrue(coordinator.diagnosticReport().contains("requests=1"))
+        assertTrue(coordinator.diagnosticReport().contains("closed=false"))
+        coordinator.acquire(track(), AudioChannel.MEDIA, attributes)
+        assertTrue(coordinator.mediaHoldsFocus())
+        assertTrue(coordinator.diagnosticReport().contains("requests=2 granted=2"))
+
+        coordinator.close()
+        coordinator.resetMediaSuspension()
+        coordinator.acquire(track(), AudioChannel.MEDIA, attributes)
+        assertFalse(coordinator.mediaHoldsFocus())
+        assertTrue(coordinator.diagnosticReport().contains("closed=true"))
+    }
+
+    @Test fun suspendMediaOutputMutesMediaWithoutPausingAndPlaybackResumeRestoresIt() {
+        var pauses = 0
+        val coordinator = AudioFocusCoordinator(context, true, true, onMediaFocusLost = {
+            pauses++
+            true
+        }).also(coordinators::add)
+        coordinator.suspendMediaOutput()
+        assertTrue(coordinator.mediaPlaybackSuspended())
+        val first = track()
+        coordinator.acquire(first, AudioChannel.MEDIA, attributes)
+        assertEquals(listOf(0f), volumes(first))
+        assertFalse(coordinator.mediaHoldsFocus())
+        assertTrue(coordinator.diagnosticReport().contains("requests=0"))
+
+        coordinator.onMediaPlaybackResumed()
+        val second = track()
+        coordinator.acquire(second, AudioChannel.MEDIA, attributes)
+        assertTrue(coordinator.mediaHoldsFocus())
+        assertTrue(volumes(second).isEmpty())
+
+        val phone = track()
+        coordinator.acquire(phone, AudioChannel.PHONE, attributes)
+        coordinator.suspendMediaOutput()
+        assertEquals(listOf(0f), volumes(second))
+        assertTrue(volumes(phone).isEmpty())
+        assertEquals(0, pauses)
     }
 
     @Test fun lastTrackReleaseClearsLossAndRejectsOldRequestCallbacks() {

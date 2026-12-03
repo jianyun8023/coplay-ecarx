@@ -12,8 +12,8 @@ class ShadowNativePlaybackCore {
     companion object {
         @JvmStatic @Implementation fun autoPlayDuplicate(sameSession: Boolean): Boolean =
             HostNative.call("media.NativePlaybackCore", "autoPlayDuplicate", sameSession) as Boolean
-        @JvmStatic @Implementation fun autoPlayTransition(token: Long, event: Int): Long =
-            HostNative.call("media.NativePlaybackCore", "autoPlayTransition", token, event) as Long
+        @JvmStatic @Implementation fun autoPlayTransition(token: Long, event: Int, ownership: LongArray?, presence: LongArray?): Long =
+            HostNative.call("media.NativePlaybackCore", "autoPlayTransition", token, event, ownership, presence) as Long
         @JvmStatic @Implementation fun autoPlayQuery(token: Long, field: Int): Long =
             HostNative.call("media.NativePlaybackCore", "autoPlayQuery", token, field) as Long
         @JvmStatic @Implementation fun nowCreate(): LongArray = HostNative.call("media.NativePlaybackCore", "nowCreate") as LongArray

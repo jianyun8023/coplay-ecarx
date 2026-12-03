@@ -75,7 +75,7 @@ class MediaOutputRoutingTest {
         CarPlayBackgroundSession.clear()
         savedTicking = field(CarPlayMediaSession, "mediaCenterTicking").getBoolean(CarPlayMediaSession)
         field(CarPlayMediaSession, "mediaCenterTicking").setBoolean(CarPlayMediaSession, true)
-        savedEngine = listOf("clock", "worker", "factory", "desired", "status", "registeredOwner", "callbackOwner",
+        savedEngine = listOf("clock", "worker", "factory", "desired", "status", "registeredOwner",
             "operationAt", "operation", "operationOwner", "transport", "currentOwner", "failedOwner", "timedOutOwner",
             "uncertainOwner", "publication", "selectionOwner").associateWith { field(engine, it).get(engine) }
         savedScheduled = (field(engine, "scheduled").get(engine) as AtomicBoolean).get()
@@ -376,18 +376,11 @@ class MediaOutputRoutingTest {
         verify(android.controller, never()).sendMediaButton(anyInt())
     }
 
-    @Test fun externalMediaKeysWaitForAcceptedClaimButSiriRemainsAvailable() {
+    @Test fun registeredMediaCenterOwnsExternalMediaKeysWithoutAClaimButSiriRemainsAvailable() {
         claim = false
         val attached = attach("Playing")
         attached.now(song("Playing"))
-        assertFalse(CarPlayMediaSession.isMediaCenterActive(attached.controller))
-        CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
-        verify(attached.controller).sendMediaButton(CarPlayMediaButton.NEXT)
-        clearInvocations(attached.controller)
-
-        attached.now(song("Playing").copy(playing = false))
-        claim = true
-        attached.now(song("Playing"))
+        assertTrue(ecarx.single().registered)
         assertTrue(CarPlayMediaSession.isMediaCenterActive(attached.controller))
         CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
         verify(attached.controller, never()).sendMediaButton(anyInt())
@@ -397,20 +390,22 @@ class MediaOutputRoutingTest {
         verify(attached.controller).requestSiri()
 
         CarPlayMediaSession.detach(attached.controller)
+        assertFalse(CarPlayMediaSession.isMediaCenterActive(attached.controller))
     }
 
-    @Test fun claimedButRejectedPlaybackDoesNotSuppressExistingWheelPath() {
+    @Test fun rejectedPlaybackKeepsMediaCenterOwningWheelKeys() {
         accepted = false
         val attached = attach("Rejected card")
         attached.now(song("Rejected card"))
         assertTrue(ecarx.single().registered)
-        assertFalse(CarPlayMediaSession.isMediaCenterActive(attached.controller))
+        assertTrue(CarPlayMediaSession.isMediaCenterActive(attached.controller))
+        assertTrue(CarPlayMediaSession.mediaCenterDiagnosticReport().contains("playbackAccepted=false"))
         CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
-        verify(attached.controller).sendMediaButton(CarPlayMediaButton.NEXT)
-        clearInvocations(attached.controller)
+        verify(attached.controller, never()).sendMediaButton(anyInt())
         accepted = true
         attached.now(song("Accepted card"))
         assertTrue(CarPlayMediaSession.isMediaCenterActive(attached.controller))
+        assertTrue(CarPlayMediaSession.mediaCenterDiagnosticReport().contains("playbackAccepted=true"))
         CarPlayMediaSession.onExternalMediaKey(CarPlayMediaButton.NEXT)
         verify(attached.controller, never()).sendMediaButton(anyInt())
     }
@@ -466,6 +461,25 @@ class MediaOutputRoutingTest {
         } finally {
             worker.shutdownNow()
         }
+    }
+
+    @Test fun rejectedPublicationStillDeliversVendorCallbacks() {
+        val platform = Platform().also { callbackPlatform = it }
+        platform.service.accepted = false
+        val attached = attach("Rejected publication")
+        attached.now(song("Rejected publication"))
+        assertTrue(CarPlayMediaSession.mediaCenterDiagnosticReport().contains("playbackAccepted=false"))
+        val client = checkNotNull(platform.service.client)
+        val claims = platform.service.claims
+        `when`(attached.controller.sendMediaButton(anyInt())).thenReturn(true)
+        clearInvocations(attached.controller)
+        assertTrue(client.onNext())
+        assertTrue(client.onSourceSelected(6))
+        shadowOf(Looper.getMainLooper()).idle()
+        tickEngine()
+        shadowOf(Looper.getMainLooper()).idle()
+        verify(attached.controller).sendMediaButton(CarPlayMediaButton.NEXT)
+        assertEquals(claims + 1, platform.service.claims)
     }
 
     @Test fun disconnectDropsQueuedVendorCommandsAndRejectsLaterCallbacks() {
