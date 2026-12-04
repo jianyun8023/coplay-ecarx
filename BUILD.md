@@ -135,6 +135,7 @@ runtime-assets/
    `:app:assembleDebug` 和 `:app:assembleRelease` 不要求身份输入；Release 仍需要 Android 签名配置。
 2. `rejectBundledCredentials` 白名单：APK 打包时会拒绝白名单之外的一切凭据容器
    （`*.pk8` / `*.p7b` / `*.key` / …），防止凭据被误塞进仓库或产物。
+3. 只请求 `test*` 或 `kover*` 任务时忽略 `COPLAY_AUTH_ASSETS_DIR`（含 `.env`），JVM 单测始终在无本地身份的资产上运行。
 
 普通源码构建不需要绕过这些检查；保持身份环境变量未设置即可。
 

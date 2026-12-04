@@ -19,8 +19,15 @@ val dotEnv: Map<String, String> = rootProject.file(".env").takeIf { it.isFile }?
 fun localInput(name: String): String? =
     providers.environmentVariable(name).orNull ?: dotEnv[name]?.takeIf { it.isNotEmpty() }
 
+val requestedTasks = gradle.startParameter.taskNames.let { args ->
+    args.filterIndexed { index, arg -> !arg.startsWith("-") && args.getOrNull(index - 1) != "--tests" }
+}
+val unitTestsOnly = requestedTasks.isNotEmpty() && requestedTasks.all {
+    it.substringAfterLast(':').let { name -> name.startsWith("test") || name.startsWith("kover") }
+}
+
 val localAuthenticationAssets = localInput("COPLAY_AUTH_ASSETS_DIR")
-    ?.takeIf { it.isNotEmpty() }
+    ?.takeIf { it.isNotEmpty() && !unitTestsOnly }
     ?.let { file(it.replaceFirst("~", System.getProperty("user.home"))).canonicalFile }
 
 val coplayAbis: List<String> = (providers.gradleProperty("coplayAbis").orNull ?: "arm64-v8a")
