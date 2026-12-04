@@ -186,8 +186,8 @@ internal class EcarxVoiceTakeoverTest {
         `when`(controller.activeAirPlaySession()).thenReturn(phone)
         CarPlayMediaSession.onSessionActive(controller, phone)
         assertFalse(CarPlayMediaSession.ecarxVoiceKeyActive())
-        assertFalse(CarPlayMediaSession.managesVehicleKeys())
-        assertFalse(CarPlayMediaSession.isMediaCenterActive())
+        assertFalse(CarPlayMediaSession.usesMediaCenter())
+        assertNull(ReflectionHelpers.getField<Any?>(CarPlayMediaSession, "mediaCenterOwner"))
         assertTrue(ReflectionHelpers.getField<android.media.session.MediaSession>(CarPlayMediaSession, "session").isActive)
         send(0)
         send(0)
@@ -261,10 +261,6 @@ internal class EcarxVoiceTakeoverTest {
         CarPlayMediaSession.onSessionActive(controller, phone)
         assertTrue(CarPlayMediaSession.shouldHandleSiriKey(app))
         assertTrue(CarPlayMediaSession.onExternalSiriKey())
-        for (bluetooth in listOf(false, true)) {
-            assertEquals(listOf(GeelyWheelKeyCodes.KEY_VOICE_ASSIST),
-                GeelyWheelKeyCodes.registeredCodes(bluetooth, CarPlayMediaSession.managesVehicleKeys()).toList())
-        }
         verify(controller).requestSiri()
         clearInvocations(controller)
         val host = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()

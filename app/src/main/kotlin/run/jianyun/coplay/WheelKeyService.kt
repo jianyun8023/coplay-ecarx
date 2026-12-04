@@ -23,6 +23,7 @@ import run.jianyun.coplay.telecom.PhoneAudioRoute
 import run.jianyun.coplay.airplay.AirPlayKnobState
 import run.jianyun.coplay.airplay.CarPlayMediaButton
 import run.jianyun.coplay.glance.CarPlayGlance
+import run.jianyun.coplay.media.MediaKeyRoute
 import run.jianyun.coplay.media.NavigationPlayback
 import run.jianyun.coplay.telecom.PhoneAudioRouteSettings
 
@@ -32,10 +33,8 @@ class WheelKeyService : AccessibilityService() {
     private val navigationKeys = NavigationWheelKeyPolicy()
     private val joystick = WheelJoystick()
     private val siriKey = WheelSiriKey()
-    internal var sendMedia: (Int) -> Boolean = { index ->
-        (CarPlayBackgroundSession.snapshot()?.controller?.sendMediaButton(index) == true).also {
-            MediaPowerDiagnostics.note("Media command source=wheel-service index=$index sent=$it")
-        }
+    internal var sendMedia: (index: Int, headUnitHandles: Boolean) -> MediaKeyRoute = { index, handles ->
+        CarPlayMediaSession.onVehicleKey(null, index, handles, "wheel-service")
     }
     private val handler = Handler(Looper.getMainLooper())
     private var doubleSiriFirstPressWasInCall = false
@@ -160,6 +159,7 @@ class WheelKeyService : AccessibilityService() {
     private fun handleKey(event: KeyEvent): Boolean {
         CarPlayMediaSession.handleHySiriKey(event, hySiriKeys)?.let { return it }
         if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return false
+        if (CarPlayMediaSession.usesMediaCenter() && CarPlayMediaButton.forKeyCode(event.keyCode) != null) return false
         if (learning == null &&
             (CarPlayMediaButton.opensSiri(event.keyCode) || WheelZoomSettings.isSiriKey(this, WheelKey.of(event))) &&
             !CarPlayMediaSession.shouldHandleSiriKey(this)) return false
@@ -189,10 +189,8 @@ class WheelKeyService : AccessibilityService() {
             WheelZoomSettings.anyEnabled(this) -> WheelZoomSettings.roleOf(this, key)
             else -> null
         }
-        if (learning == null && !CarPlayMediaSession.managesVehicleKeys() &&
+        if (learning == null && !CarPlayMediaSession.usesMediaCenter() &&
             role == WheelZoomSettings.Role.MEDIA_PLAY_PAUSE) return false
-        if (learning == null && role == WheelZoomSettings.Role.MEDIA_PLAY_PAUSE &&
-            CarPlayMediaButton.forKeyCode(event.keyCode) != null && CarPlayMediaSession.isMediaCenterActive()) return true
         val activeSession = session()
         if (role == WheelZoomSettings.Role.SIRI && WheelZoomSettings.siriDoublePress(this) &&
             activeSession == null) {
@@ -265,7 +263,7 @@ class WheelKeyService : AccessibilityService() {
                         done?.invoke(role, key)
                     }
                     WheelZoomKeys.Action.CONSUME
-                } ?: mediaPress(role, calling) ?: siriPress(role, calling, event.eventTime, voiceBroadcast) ?: joystickPress(role, calling)
+                } ?: mediaPress(role, calling, event.keyCode) ?: siriPress(role, calling, event.eventTime, voiceBroadcast) ?: joystickPress(role, calling)
             },
         )
         when (action) {
@@ -337,9 +335,10 @@ class WheelKeyService : AccessibilityService() {
         return WheelZoomKeys.Action.CONSUME
     }
 
-    private fun mediaPress(role: WheelZoomSettings.Role?, calling: Boolean): WheelZoomKeys.Action? {
+    private fun mediaPress(role: WheelZoomSettings.Role?, calling: Boolean, keyCode: Int): WheelZoomKeys.Action? {
         if (role != WheelZoomSettings.Role.MEDIA_PLAY_PAUSE || calling || session() == null) return null
-        note("Remapped wheel media play/pause sent=${sendMedia(CarPlayMediaButton.PLAY_PAUSE)}")
+        val route = sendMedia(CarPlayMediaButton.PLAY_PAUSE, CarPlayMediaButton.forKeyCode(keyCode) != null)
+        note("Remapped wheel media play/pause route=$route")
         return WheelZoomKeys.Action.CONSUME
     }
 

@@ -400,6 +400,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMediaOwnership
 }
 
 #[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMediaOwnership_held(
+    env: *mut JNIEnv,
+    _: jclass,
+    ownership: jlongArray,
+    presence: jlongArray,
+) -> jboolean {
+    read_view(env, ownership, presence).is_some_and(|view| view.held()) as jboolean
+}
+
+#[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_media_NativeMediaOwnership_displaced(
     env: *mut JNIEnv,
     _: jclass,

@@ -10,7 +10,6 @@ import android.os.Looper
 import android.util.Log
 import com.geely.lib.oneosapi.input.IInputListener
 import com.geely.lib.oneosapi.input.IInputManager
-import run.jianyun.coplay.airplay.CarPlayMediaButton
 import run.jianyun.coplay.network.GeelyHeadUnit
 
 internal object GeelyWheelKeys {
@@ -28,7 +27,7 @@ internal object GeelyWheelKeys {
 
     @Synchronized
     fun start(context: Context) {
-        if (!CarPlayMediaSession.managesVehicleKeys() && !CarPlayMediaSession.shouldHandleSiriKey(context)) {
+        if (!CarPlayMediaSession.shouldHandleSiriKey(context)) {
             stop()
             return
         }
@@ -65,17 +64,18 @@ internal object GeelyWheelKeys {
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             val context = appContext ?: return
-            if (!CarPlayMediaSession.managesVehicleKeys() && !CarPlayMediaSession.shouldHandleSiriKey(context)) {
+            if (!CarPlayMediaSession.shouldHandleSiriKey(context)) {
                 stop()
                 return
             }
-            val bluetoothAudio = AirPlayPersistence.loadCarBluetoothAudio(context)
-            val codes = GeelyWheelKeyCodes.registeredCodes(bluetoothAudio, CarPlayMediaSession.managesVehicleKeys())
+            val codes = GeelyWheelKeyCodes.SIRI_ONLY
             val input = IInputManager.Stub.asInterface(service)
             val registered = object : IInputListener.Stub() {
                 override fun onKeyCodeEvent(keyCode: Int, event: Int, softKeyFunction: Int) {}
                 override fun onShortClick(keyCode: Int, softKeyFunction: Int) {
-                    forward(keyCode)
+                    if (keyCode == GeelyWheelKeyCodes.KEY_VOICE_ASSIST) {
+                        Log.i(TAG, "short press Siri queued=${CarPlayMediaSession.onExternalSiriKey()}")
+                    }
                 }
                 override fun onHoldingPressStarted(keyCode: Int, softKeyFunction: Int) {}
                 override fun onHoldingPressStopped(keyCode: Int, softKeyFunction: Int) {}
@@ -92,9 +92,6 @@ internal object GeelyWheelKeys {
                 listener = registered
             }
             runCatching {
-                if (bluetoothAudio) {
-                    Log.i(TAG, "car Bluetooth audio on: media keys pass to the head unit, only the Siri key is wired")
-                }
                 input.registerListener(registered, context.packageName, codes)
                 codes
             }
@@ -120,19 +117,5 @@ internal object GeelyWheelKeys {
                 }, RETRY_MILLIS)
             }
         }
-    }
-
-    private fun forward(keyCode: Int) {
-        if (keyCode == GeelyWheelKeyCodes.KEY_VOICE_ASSIST) {
-            Log.i(TAG, "short press Siri queued=${CarPlayMediaSession.onExternalSiriKey()}")
-            return
-        }
-        val index = when (keyCode) {
-            GeelyWheelKeyCodes.KEY_PLAY_PAUSE -> CarPlayMediaButton.PLAY_PAUSE
-            GeelyWheelKeyCodes.KEY_NEXT -> CarPlayMediaButton.NEXT
-            GeelyWheelKeyCodes.KEY_PREVIOUS -> CarPlayMediaButton.PREVIOUS
-            else -> return
-        }
-        CarPlayMediaSession.onExternalMediaKey(index)
     }
 }

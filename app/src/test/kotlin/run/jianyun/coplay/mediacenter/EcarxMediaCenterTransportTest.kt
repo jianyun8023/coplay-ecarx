@@ -5,6 +5,9 @@ import android.content.ServiceConnection
 import android.net.Uri
 import android.os.Binder
 import android.os.IBinder
+import android.os.IInterface
+import android.os.Parcel
+import android.os.Parcelable
 import org.robolectric.RuntimeEnvironment
 import run.jianyun.coplay.airplay.CarPlayMediaButton
 import run.jianyun.coplay.media.CarPlayNowPlaying
@@ -38,15 +41,36 @@ class EcarxMediaCenterTransportTest {
         fun getSourceType(): Int
     }
     interface Media { fun getTitle(): String; fun getDuration(): Long }
+    class Item(val title: String, val duration: Long) : Parcelable {
+        override fun describeContents() = 0
+        override fun writeToParcel(out: Parcel, flags: Int) { out.writeString(title); out.writeLong(duration) }
+    }
     class ClientWrapper(val client: Client)
-    class PlaybackWrapper(val playback: Playback)
+    class PlaybackWrapper(val playback: Playback) : Binder(), IInterface { override fun asBinder(): IBinder = this }
     class Token
-    class Helper { companion object { @JvmStatic fun getIMediaList(items: List<Media>): List<Media> = items } }
+    class Helper {
+        companion object {
+            @JvmStatic fun getIMediaList(items: List<Media>): List<Item> = items.map { Item(it.getTitle(), it.getDuration()) }
+        }
+    }
     class Stub { companion object { lateinit var current: Service; @JvmStatic fun asInterface(binder: IBinder): Service = current } }
+    interface MusicClient : IInterface
+    class MusicStub {
+        companion object {
+            @JvmStatic fun asInterface(binder: IBinder): MusicClient = object : MusicClient {
+                override fun asBinder(): IBinder = binder
+            }
+        }
+    }
+    class InMusicStub {
+        companion object {
+            @JvmStatic fun asInterface(binder: IBinder): InMusicService = Stub.current as InMusicService
+        }
+    }
     open class Service {
         var registrations = 0; var unregistrations = 0; var claims = 0; var source = -1
-        var sourceList = intArrayOf(); var playlist = emptyList<Media>(); var progress = -1L
-        var info: Playback? = null; var client: Client? = null
+        var sourceList = intArrayOf(); var playlist = emptyList<Item>(); var progress = -1L
+        var info: Playback? = null; var wirePlayback: PlaybackWrapper? = null; var client: Client? = null
         var accepted = true; var cleanupAccepted = true; var registerError = false
         var playlistUpdates = 0; var playbackUpdates = 0
         val token = Token()
@@ -57,17 +81,30 @@ class EcarxMediaCenterTransportTest {
         fun unregister(token: Token): Boolean { assertSame(this.token, token); unregistrations++; return cleanupAccepted }
         fun updateMediaSourceTypeList(token: Token, sources: IntArray) { sourceList = sources }
         fun updateCurrentSourceType(token: Token, source: Int) { this.source = source }
-        fun updatePlaylist(token: Token, source: Int, media: List<Media>) { playlistUpdates++; playlist = media }
-        fun updateMusicPlaybackState(token: Token, wrapper: PlaybackWrapper): Boolean { playbackUpdates++; info = wrapper.playback; return accepted }
+        fun updatePlaylist(token: Token, source: Int, media: List<Item>) { playlistUpdates++; playlist = media }
+        fun updateMusicPlaybackState(token: Token, wrapper: PlaybackWrapper): Boolean {
+            playbackUpdates++; info = wrapper.playback; wirePlayback = wrapper; return accepted
+        }
         fun updateCurrentProgress(token: Token, position: Long) { progress = position }
         fun requestPlay(token: Token): Boolean { claims++; return accepted }
     }
-    internal class Platform(val service: Service = Service()) : EcarxMediaCenterTransport.Platform {
+    class InMusicService : Service() {
+        var inMusicRegistrations = 0; var inMusicError = false; var inMusicToken = true
+        var packageName: String? = null; var musicClient: IBinder? = null
+        fun registerInMusic(packageName: String, client: MusicClient): Token? {
+            inMusicRegistrations++; this.packageName = packageName; musicClient = client.asBinder()
+            if (inMusicError) throw SecurityException("denied")
+            return token.takeIf { inMusicToken }
+        }
+    }
+    internal class Platform(val service: Service = Service(),
+        private val contractTypes: MediaCenterProbe.Types = if (service is InMusicService) inMusicTypes() else types(),
+    ) : EcarxMediaCenterTransport.Platform {
         var binds = 0; var unbinds = 0; var denied = false; var nullBinding = false
         var connection: ServiceConnection? = null
         override fun contract(): MediaCenterProbe.Contract {
             if (denied) throw SecurityException("permission denied")
-            return MediaCenterProbe.Contract.resolve(types())
+            return MediaCenterProbe.Contract.resolve(contractTypes)
         }
         override fun bind(connection: ServiceConnection): Boolean {
             binds++; this.connection = connection; Stub.current = service
@@ -123,7 +160,7 @@ class EcarxMediaCenterTransportTest {
         assertTrue(t.publish(track, cover)); assertEquals("Actual title", p.service.info!!.getTitle())
         assertEquals(cover, p.service.info!!.getArtwork())
         assertEquals(1, p.service.info!!.getPlaybackStatus()); assertEquals(42_000L, p.service.progress)
-        assertEquals("Actual title", p.service.playlist.single().getTitle())
+        assertEquals("Actual title", p.service.playlist.single().title)
         t.publish(track.copy(playing = false), null); assertEquals(0, p.service.info!!.getPlaybackStatus())
         assertEquals(0, p.service.claims)
         assertTrue(t.requestPlay()); assertEquals(1, p.service.claims); assertEquals(6, p.service.source)
@@ -186,7 +223,9 @@ class EcarxMediaCenterTransportTest {
         assertFalse(t.requestPlay()); assertEquals(-1, p.service.source); t.unregister(); t.close()
     }
     companion object {
-        private fun types() = MediaCenterProbe.Types(Client::class.java, ClientWrapper::class.java, Playback::class.java,
-            PlaybackWrapper::class.java, Media::class.java, Helper::class.java, Service::class.java, Stub::class.java)
+        internal fun types() = MediaCenterProbe.Types(Client::class.java, ClientWrapper::class.java, Playback::class.java,
+            PlaybackWrapper::class.java, Media::class.java, Helper::class.java, Service::class.java, Stub::class.java,
+            MusicClient::class.java, MusicStub::class.java)
+        internal fun inMusicTypes() = types().copy(service = InMusicService::class.java, stub = InMusicStub::class.java)
     }
 }

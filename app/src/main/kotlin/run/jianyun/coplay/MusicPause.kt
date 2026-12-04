@@ -1,7 +1,6 @@
 package run.jianyun.coplay
 
 import android.content.Context
-import run.jianyun.coplay.airplay.CarPlayMediaButton
 
 internal enum class MusicPauseTrigger(val key: String) {
     DOOR("music_pause_door"),
@@ -58,9 +57,7 @@ internal object MusicPauseSettings {
                 if (!CarPlayBackgroundSession.active) null
                 else CarPlayBackgroundSession.snapshot()?.controller?.nowPlayingSnapshot()?.playing
             },
-            pause = {
-                CarPlayBackgroundSession.snapshot()?.controller?.sendMediaButton(CarPlayMediaButton.PAUSE) == true
-            },
+            pause = { CarPlayMediaSession.onSystemPause() },
             log = log,
         )
     }

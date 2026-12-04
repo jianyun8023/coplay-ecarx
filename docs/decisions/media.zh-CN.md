@@ -77,13 +77,33 @@
 - 原因：播放头的更新粒度（常见 5–20 ms）让扬声器时钟估计本身就在抖动，自适应回声滤波无法在这样跳变的参考上收敛。麦克风必须匹配同一个流和同一个采样率；恢复出来的渲染器保留各自独立的 ring，失败 worker 的迟到写不能污染替换它的那个。同采样率的恢复不需要重开 `AudioRecord` 或它的平台效果，采样率不兼容时才走平台 AEC 回退。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/media/EchoReference.kt`、`shared/src/testCoreInternal/kotlin/run/jianyun/coplay/media/reference/KotlinEchoReference.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/AndroidMediaSink.kt`
 
-### 媒体永久失焦后等待 iPhone 重新播放
+### 媒体永久失焦：暂停、让出、等用户恢复
 
-媒体焦点请求收到 `AUDIOFOCUS_LOSS` 时，CoPlay 撤销原媒体焦点请求，关闭当前媒体音轨，并向当前 iPhone 会话发送 `PAUSE`。永久失焦状态独立于音轨生命周期，旧焦点回调和残留媒体流不会重新启动音乐。
+媒体焦点请求收到 `AUDIOFOCUS_LOSS` 时：
+- CoPlay 撤销原媒体焦点请求，关闭当前媒体音轨，向 iPhone 发送 `PAUSE`。约 2 s 内没看到暂停，就再发一次；仍未确认则保持静音，不再发送。
+- 让出车机当前源：ECARX 卡片显示暂停，Android MediaSession 停用。CoPlay 保持 MediaCenter 注册，仍留在源列表中。
+- 在用户恢复之前，方控和车机媒体键都不再转给 iPhone。
 
-通话或 Siri 的焦点请求收到 `AUDIOFOCUS_LOSS` 时不做处理，通话和 Siri 输出保持原增益，媒体也不挂起。通话或 Siri 释放后，媒体按现有优先级重新申请焦点。这个 LOSS 抢走的是通话焦点，把它当作媒体失焦会让音乐在通话结束后一直挂起。
+用户恢复包括以下几种情况：
+- 在 CarPlay 界面或 iPhone 上开始播放。暂停已确认之后出现的真实播放沿才算，需去抖约 1.2–2.4 s。
+- 在 ECARX 源列表选择 CoPlay，或按卡片上的播放键。
+- 按 CoPlay 首页卡片的播放键。
+- ANDROID 模式下按方控的播放键。
 
-iPhone 报告从暂停进入播放后，媒体输出按正常流程重新申请焦点。iPhone 会话结束、被新会话替换、宿主换 controller 或 detach 时，挂起状态复位，焦点协调器不关闭，下一个会话从正常状态开始。挂起属于失焦时的那次会话，留到新会话会让重连后的音乐一直静音。保留媒体流是为了支持 iPhone 在同一条流内暂停和重新播放。导航提示仍使用自己的焦点和恢复策略。
+恢复时先恢复输出，再重新占用当前源，最后发 `PLAY`；由 iPhone 侧触发的恢复不再发 `PLAY`。音乐暂停或播完时不设空闲超时，只有被其他媒体应用顶替时才让出。
+
+"已被顶替"是进程级状态，会跨过 iPhone 断开和 restartCarPlay 保留。在这期间：
+- scheduler 保持挂起，新建的 sink 也从挂起状态开始；
+- 重连后的第一次发布不占用当前源，也不自动播放；
+- iOS 自动续播会被暂停，暂停确认之后的真实播放沿才算恢复。
+
+如果断开后再复位，到重新挂起之前有一段输出处于正常状态的窗口。iOS 自动续播的流如果落在这段窗口里，会按正常状态申请焦点，把顶替 CoPlay 的应用挤掉。退出应用会清除"已被顶替"。它不跨进程持久化，进程被杀后按未顶替处理。
+
+没有被顶替时，iPhone 会话结束、被新会话替换、宿主换 controller 或 detach，都会复位挂起状态，焦点协调器不关闭，下一个会话从正常状态开始。
+
+通话或 Siri 的焦点请求收到 `AUDIOFOCUS_LOSS` 时不做处理：通话和 Siri 输出保持原增益，媒体也不挂起。通话或 Siri 释放后，媒体按现有优先级重新申请焦点。这个 LOSS 抢走的是通话焦点，把它当作媒体失焦，会让音乐在通话结束后一直挂起。
+
+保留媒体流，是为了让 iPhone 能在同一条流内暂停和重新播放。导航提示仍使用自己的焦点和恢复策略。MediaSession 自己持有焦点的配置（渲染器不管理焦点）不受以上规则约束。
 
 ### 导航提示焦点跟随“声音”，不跟随 iPhone 开着的流
 
@@ -214,10 +234,17 @@ iPhone 报告从暂停进入播放后，媒体输出按正常流程重新申请�
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxDayNight.kt`、`shared/src/testCore/kotlin/run/jianyun/coplay/hud/KotlinDayNightMapping.kt`
 - 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`
 
+### ECARX 方控音乐键由车机分发
+
+ECARX 模式下，原始播放、暂停和切歌键由车机分发，CoPlay 接收当前媒体源对应的 MediaCenter 回调。
+AdaptAPI 和 Geely 的注册排除原始音乐键。宿主窗口、无障碍服务和 Android MediaSession 对原始音乐键放行。
+MediaCenter 尚未注册或暂时断开时适用同一规则，避免 CoPlay 在车机处理前返回已消费。
+方控 Siri 继续按短按或长按设置接管。Android 标准模式仍由系统分发媒体键。
+
 ### 方向盘键既不走 KeyEvent，也不只在标准码空间里
 
-- 决策：反射注册 ROM 的键拦截 API 拿九个方向盘键，同时订阅 ECARX 私有的语音/通话键广播并对匹配的按 `abortBroadcast()` 夺权；识别三个码空间（标准 Android、ECARX 私有 0x1Fxx、200000 偏移）；键学习复用参考 app 的八个动作与 `swKey_<action>` preference 键。
-- 原因：820A 车机上方向盘不通过标准 Android key code 到达 `Activity.dispatchKeyEvent`，只在 ROM 的键拦截 API 上出现（“方控学习后按键无反应”的典型症状）；语音键和通话键还进一步以系统广播投递，普通 Activity 根本看不到，参考 app 就是订阅这两个 action 再用 `abortBroadcast()` 从原厂 HMI 手里夺权的。三个码空间都必须归一化，否则语音与媒体键在这些车机上不触发任何 CarPlay 动作。复用参考 app 的动作与 preference 键，让已经学过方向盘的用户保留同一映射。键拦截 API 是进程级的，两个活动都注册时可能同时回应一次按键，所以日志要写清是哪一个。厂商接口运行时解析、永不打包进 APK，没有该 API 的车机保留普通按键路径。
+- 决策：通过反射注册 ROM 的键拦截 API，同时订阅 ECARX 私有的语音/通话键广播并对匹配的按 `abortBroadcast()` 夺权；识别三个码空间（标准 Android、ECARX 私有 0x1Fxx、200000 偏移）；键学习复用参考 app 的八个动作与 `swKey_<action>` preference 键。
+- 原因：820A 车机上方向盘不通过标准 Android key code 到达 `Activity.dispatchKeyEvent`，只在 ROM 的键拦截 API 上出现（“方控学习后按键无反应”的典型症状）；语音键和通话键还进一步以系统广播投递，普通 Activity 根本看不到，参考 app 就是订阅这两个 action 再用 `abortBroadcast()` 从原厂 HMI 手里夺权的。语音和通话的回调可能来自不同码空间，需要统一解析。复用参考 app 的动作与 preference 键，让已经学过方向盘的用户保留同一映射。键拦截 API 是进程级的，两个活动都注册时可能同时回应一次按键，所以日志要写清是哪一个。厂商接口运行时解析、永不打包进 APK，没有该 API 的车机保留普通按键路径。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxSwKeyIntercept.kt`、`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxKeyBroadcasts.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/CarPlayMediaButton.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/EcarxSwKey.kt`
 
 ### 路线指导与车道状态的保留、退休规则
@@ -233,6 +260,13 @@ iPhone 报告从暂停进入播放后，媒体输出按正常流程重新申请�
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSignalProbe.kt`、`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSpeedSource.kt`、`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxCapabilities.kt`
 - 首页挡位显示选挡杆位置。Android 9 的 `CURRENT_GEAR` 表示变速器当前挡位，因此仅在首页车辆诊断中与 `GEAR_SELECTION` 同时取证。两路独立注册、读取，缺失的选挡信号按不可用显示。
 - 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`
+
+### 车机媒体中心用真实包名注册 CoPlay 自己的 IMusicClient Binder
+
+- 决策：MediaCenter 注册优先走 `registerInMusic(context.packageName, 自有 IMusicClient Binder)`。Binder 只用 descriptor 标识接口，每个已定义事务都回复无异常和默认值。播放/暂停/上下曲和选源 6 在 Binder 线程上同步交给 transport 原有的命令回调，回复的布尔值就是回调的接受结果；回调只检查回调归属和引擎是否空闲，真正的处理投递到主线程。选源被拒时回 false，MediaCenter 才会把选择交给默认播放器，不能先回 true 再在主线程丢弃。`onMediaCenterFocusChanged`、`onSourceChanged` 和 `onExit` 只记诊断。每次注册新建 Binder，注销或关闭后旧实例回默认值并丢弃命令。契约类或方法缺失、`asInterface` 无法包装时，同一 transport 改走 `registerMusic`，此时还没有发出任何注册。`registerInMusic` 抛异常或没有 token 时，按注册不确定处理，不回退，也不再尝试注册；engine 现有的不确定状态会阻止本进程再建 transport，直到进程重启。同一会话不会同时使用两种注册。焦点与按键在 MediaCenter 回调里按 `HeadUnit*` 输入交给 core 路由，选源 6 在被顶替时算作用户恢复。
+- 原因：旧 `registerMusic` 以空包名登记。CoPlay 成为当前源后，服务端会把选源 6 转给 WeCarFlow；SDK 的 `MusicClientWrapper` 对旧接口也会丢掉焦点变化和源切换回调。服务端以同步事务回调，回调期间持有自己的锁，所以 `onTransact` 不取 CoPlay 媒体会话或引擎的监视器，也不同步调用服务；接受判断只读取会话有效性，与旧客户端路径相同。服务端对注册调用方的包名不做校验，抛异常或没有 token 时可能已经登记，此时再调用 `registerMusic` 会留下两个条目。焦点变化在 news/video 客户端 requestPlay 时也会触发，不能当作确认的顶替事件。
+- 适用：`app/src/main/kotlin/run/jianyun/coplay/mediacenter/EcarxMusicClientBinder.kt`、`app/src/main/kotlin/run/jianyun/coplay/mediacenter/EcarxMediaCenterTransport.kt`、`app/src/main/kotlin/run/jianyun/coplay/mediacenter/MediaCenterProbe.kt`
+- 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`、`docs/MEDIACENTER_BACKENDS.md`
 
 ## 测试参考实现与生产 Rust 实现的分工
 

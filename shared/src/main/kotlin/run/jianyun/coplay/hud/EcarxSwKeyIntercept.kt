@@ -28,9 +28,6 @@ object EcarxSwKeyIntercept {
     private var lastEpochMs = 0L
 
     private val oneOsKey: IntArray = intArrayOf(
-        0x30D98,
-        0x30D97,
-        0x30D95,
         0x30E27,
         0x30DE4,
         0x30ED0,
@@ -40,7 +37,7 @@ object EcarxSwKeyIntercept {
     )
 
     private val oneOsName: Array<String> = arrayOf(
-        "prev", "next", "play", "voice", "k200164", "k200400", "vol+", "vol-", "k119",
+        "voice", "k200164", "k200400", "vol+", "vol-", "k119",
     )
 
     interface Listener {
@@ -237,7 +234,7 @@ object EcarxSwKeyIntercept {
             "onKeyPressed", "onKeyReleased" -> {
                 val target = listener
                 val key = args?.firstOrNull() as? Int
-                if (!active || target == null || key == null) false else {
+                if (!active || target == null || key == null || key !in oneOsKey) false else {
                     val pressed = method.name == "onKeyPressed"
                     received(label, key, if (pressed) "DOWN" else "UP")
                     if (pressed) target.onKeyPressed(key) else target.onKeyReleased(key)

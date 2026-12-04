@@ -31,7 +31,15 @@ import run.jianyun.coplay.hud.EcarxCapabilities
 import run.jianyun.coplay.hud.EcarxKeyBroadcasts
 import run.jianyun.coplay.compat.AudioFocusRequestCompat
 import run.jianyun.coplay.media.CarPlayNowPlaying
+import run.jianyun.coplay.media.AndroidMediaSink
+import run.jianyun.coplay.media.MediaKeyFacts
+import run.jianyun.coplay.media.MediaKeyInput
+import run.jianyun.coplay.media.MediaKeyRoute
+import run.jianyun.coplay.media.MediaOwnership
 import run.jianyun.coplay.media.MediaPresence
+import run.jianyun.coplay.media.OwnershipEffects
+import run.jianyun.coplay.media.OwnershipFacts
+import run.jianyun.coplay.media.OwnershipSchedule
 import run.jianyun.coplay.media.OwnershipView
 import run.jianyun.coplay.orchestration.CarPlayController
 import java.util.concurrent.Executors
@@ -98,6 +106,7 @@ internal object CarPlayMediaSession {
     private val artworkCache = LinkedHashMap<Int, Bitmap?>()
     private val deferred = ArrayDeque<() -> Unit>()
     private val presence = MediaPresence()
+    private var ownership: MediaOwnership? = null
     private var commandAttempts = 0L
     private var commandsSent = 0L
     private var lastCommand = "none"
@@ -161,9 +170,8 @@ internal object CarPlayMediaSession {
     }
 
     fun dispatchUiMediaCommand(index: Int): Boolean {
-        val hasController = synchronized(this) { controller != null }
-        if (!hasController) return false
-        send(index, "home-ui")
+        val current = synchronized(this) { controller } ?: return false
+        routeMediaKey(current, MediaKeyInput.ReceiverUi(index), index, "home-ui")
         return true
     }
 
@@ -175,6 +183,7 @@ internal object CarPlayMediaSession {
             "transientFocusInterrupted=$transientFocusInterrupted titlePresent=${!nowPlaying.title.isNullOrBlank()} " +
             "artistPresent=${!nowPlaying.artist.isNullOrBlank()} artworkDecoded=${artwork != null} " +
             "iphonePlaying=${nowPlaying.playing} elapsedMs=${nowPlaying.elapsedMillis} durationMs=${nowPlaying.durationMillis}\n" +
+            "Media ownership: session=${ownership != null} held=${ownershipViewLocked().held} displaced=${presence.displaced}\n" +
             "CarPlay media dispatch since process start: attempts=$commandAttempts sent=$commandsSent last=[$lastCommand]\n" +
             "ECARX voice key: shortPressBroadcastRegistered=${voiceKeyReceiver != null}\n" +
             "HY input log: group=${hyLogGroup?.label ?: "off"} " +
@@ -208,8 +217,12 @@ internal object CarPlayMediaSession {
             onIphonePlaying(next, playing)
         }
         next.nowPlayingListener = { update ->
-            synchronized(this) {
+            val facts = ownershipFacts(next)
+            locked {
                 if (controller === next) {
+                    stepOwnershipLocked(next, "now-playing") {
+                        it.nowPlaying(presence, update.playing, update.elapsedMillis, update.title, update.album, update.artist, facts)
+                    }
                     onNowPlayingChanged(next)
                     val sameTrack = !albumTrackChanged(nowPlaying, update)
                     val nextArtworkUri = clusterArtworkUris[update.artworkTransferId]
@@ -235,15 +248,23 @@ internal object CarPlayMediaSession {
     }
 
     fun onMediaAudioChanged(active: Boolean) {
-        val owner = synchronized(this) { artworkOwner } ?: return
-        mainHandler.post { synchronized(this) { if (artworkOwner === owner) updateLocked(active) } }
+        val (owner, current) = synchronized(this) { artworkOwner to controller }
+        if (owner == null) return
+        mainHandler.post {
+            val facts = current?.let(::ownershipFacts)
+            locked {
+                if (artworkOwner !== owner) return@locked
+                updateLocked(active)
+                if (current != null && facts != null) stepOwnershipLocked(current, if (active) "stream-started" else "stream-ended") {
+                    if (active) it.mediaStreamStarted(presence, facts) else it.mediaStreamEnded(presence, facts)
+                }
+            }
+        }
     }
 
     private fun onIphonePlaying(expected: CarPlayController, playing: Boolean) {
         MediaPowerDiagnostics.note("iPhone playing=$playing ${MediaPowerDiagnostics.screenState(appContext)}")
         if (!playing) return
-        val background = CarPlayBackgroundSession.snapshot()
-        if (background?.controller === expected) background.sink.onMediaPlaybackResumed()
         mainHandler.post {
             synchronized(this) {
                 if (controller === expected && mediaAudioActive) regainFocusLocked(onIphonePlaybackResume = true)
@@ -492,17 +513,18 @@ internal object CarPlayMediaSession {
         val expectedOwner = artworkOwner
         callback = CarPlayMediaCallback(
             notUsed = ::notUsed,
-            hardwareKeysEnabled = { !isMediaCenterActive(expectedController) },
-        ) { index, source ->
-            synchronized(this) {
-                if (controller === expectedController && artworkOwner === expectedOwner &&
-                    connectingPhoneSession == null && session != null) send(index, source)
+            acceptsHardwareKeys = outputMode == MediaSessionMode.ANDROID,
+        ) { index, source, hardware ->
+            val current = synchronized(this) {
+                controller === expectedController && artworkOwner === expectedOwner &&
+                    connectingPhoneSession == null && session != null
             }
+            if (current) routeMediaKey(expectedController, MediaKeyInput.VehicleKey(index, hardware), index, source)
         }
         session = currentSession.apply {
             setCallback(callback, mainHandler)
             setMetadata(androidMetadata(nowPlaying, artwork, artworkUri))
-            isActive = true
+            isActive = !ownershipViewLocked().held
         }
         Log.i(TAG, "media keys active focusDisabled=$focusDisabled rendererOwnsFocus=$rendererOwnsFocus")
         WheelKeyLog.note("media keys active focusDisabled=$focusDisabled rendererOwnsFocus=$rendererOwnsFocus")
@@ -546,7 +568,9 @@ internal object CarPlayMediaSession {
     }
 
     private fun releaseLocked(released: CarPlayController?) {
-        released?.let { later { sinkFor(it)?.onMediaSessionReset() } }
+        ownership?.let(mainHandler::removeCallbacksAndMessages)
+        ownership = null
+        released?.let { applyOwnershipLocked(it, null, MediaOwnership.end(presence), "session-end") }
         hyLogPrefs?.unregisterOnSharedPreferenceChangeListener(hyLogPreferenceChanged)
         hyLogPrefs = null
         refreshHyLogLocked()
@@ -629,8 +653,8 @@ internal object CarPlayMediaSession {
         HyMediaDisplay.publish(context, nowPlaying, uri)
     }
 
-    private fun send(index: Int, source: String) {
-        val sent = synchronized(this) { controller }?.sendMediaButton(index) ?: false
+    private fun send(target: CarPlayController, index: Int, source: String) {
+        val sent = target.sendMediaButton(index)
         synchronized(this) {
             commandAttempts++
             if (sent) commandsSent++
@@ -647,12 +671,108 @@ internal object CarPlayMediaSession {
         WheelKeyLog.note("media key $source not used by CarPlay")
     }
 
-    internal fun onExternalMediaKey(index: Int) {
-        if (managesVehicleKeys() && !isMediaCenterActive()) send(index, "geely-wheel")
-    }
+    internal fun onVehicleKey(expected: CarPlayController?, index: Int, headUnitHandles: Boolean, source: String): MediaKeyRoute =
+        routeMediaKey(expected, MediaKeyInput.VehicleKey(index, headUnitHandles), index, source)
+
+    internal fun onSystemPause(): Boolean =
+        routeMediaKey(null, MediaKeyInput.SystemPause, CarPlayMediaButton.PAUSE, "system-pause") == MediaKeyRoute.FORWARD
 
     private fun onMediaCenterKey(expected: CarPlayController, index: Int) {
-        if (synchronized(this) { controller === expected }) send(index, "mediacenter")
+        val input = when (index) {
+            CarPlayMediaButton.PAUSE -> MediaKeyInput.HeadUnitPause
+            CarPlayMediaButton.NEXT, CarPlayMediaButton.PREVIOUS -> MediaKeyInput.HeadUnitSkip
+            else -> MediaKeyInput.HeadUnitPlay
+        }
+        routeMediaKey(expected, input, index, "mediacenter")
+    }
+
+    private fun routeMediaKey(expected: CarPlayController?, input: MediaKeyInput, index: Int, source: String): MediaKeyRoute {
+        val current = expected ?: synchronized(this) { controller } ?: return MediaKeyRoute.DROP
+        val sink = sinkFor(current)
+        val headUnitKeys = usesMediaCenter()
+        val entry = mediaCenterOwner
+        val facts = MediaKeyFacts(
+            headUnitKeys = headUnitKeys,
+            headUnitRegistered = entry != null && entry.controller === current && mediaCenterEngine.ownsCallbacks(entry),
+            schedulerSuspended = sink?.mediaPlaybackSuspended() == true,
+            foreignMusic = headUnitKeys && input is MediaKeyInput.VehicleKey && foreignMusic(sink),
+        )
+        val now = SystemClock.elapsedRealtime()
+        return locked {
+            if (controller !== current) return@locked MediaKeyRoute.DROP
+            val route = MediaOwnership.route(ownershipViewLocked(), input, facts)
+            when (route) {
+                MediaKeyRoute.FORWARD -> later { send(current, index, source) }
+                MediaKeyRoute.DROP -> later { notRouted(source, index) }
+                MediaKeyRoute.SELECT -> mediaCenterOwner?.let(mediaCenterEngine::select)
+                MediaKeyRoute.RESUME_THEN_PLAY -> stepOwnershipLocked(current, "resume-$source") {
+                    it.userResume(presence, OwnershipFacts(facts.schedulerSuspended, now))
+                }
+            }
+            route
+        }
+    }
+
+    private fun foreignMusic(sink: AndroidMediaSink?): Boolean {
+        val audio = synchronized(this) { appContext }?.getSystemService(AudioManager::class.java) ?: return false
+        return audio.isMusicActive && sink?.hasMediaAudio() != true
+    }
+
+    private fun notRouted(source: String, index: Int) {
+        Log.i(TAG, "media key $source index=$index dropped")
+        WheelKeyLog.note("media key $source index=$index dropped")
+    }
+
+    fun onMediaFocusLost(expected: CarPlayController): Boolean = mainHandler.post {
+        val facts = ownershipFacts(expected)
+        locked { stepOwnershipLocked(expected, "focus-lost") { it.focusLost(presence, facts) } }
+    }
+
+    fun onOutputAttached(sink: AndroidMediaSink) {
+        if (synchronized(this) { MediaOwnership.outputAttached(presence) }.suspendOutput) sink.suspendMediaOutput()
+    }
+
+    fun onUserExit() {
+        synchronized(this) { presence.userExit() }
+    }
+
+    private fun ownershipFacts(expected: CarPlayController) =
+        OwnershipFacts(sinkFor(expected)?.mediaPlaybackSuspended() == true, SystemClock.elapsedRealtime())
+
+    private fun ownershipViewLocked(): OwnershipView = OwnershipView.capture(ownership, presence)
+
+    private inline fun stepOwnershipLocked(expected: CarPlayController, reason: String, event: (MediaOwnership) -> OwnershipEffects) {
+        val owner = ownership?.takeIf { controller === expected } ?: return
+        applyOwnershipLocked(expected, owner, event(owner), reason)
+    }
+
+    private fun applyOwnershipLocked(expected: CarPlayController, owner: MediaOwnership?, effects: OwnershipEffects, reason: String) {
+        if (effects == OwnershipEffects()) return
+        Log.i(TAG, "media ownership reason=$reason $effects displaced=${presence.displaced}")
+        MediaPowerDiagnostics.note("Media ownership reason=$reason pause=${effects.sendPause} play=${effects.sendPlay} " +
+            "yield=${effects.yieldSource} reclaim=${effects.reclaim} displaced=${presence.displaced}")
+        if (owner != null) effects.schedule?.let { scheduleOwnershipTimer(expected, owner, it) }
+        if (effects.reclaim) mediaCenterOwner?.let(mediaCenterEngine::reclaim)
+        if (effects.yieldSource || effects.reclaim || effects.presenceChanged) {
+            session?.isActive = !ownershipViewLocked().held
+            publishMediaCenter(nowPlaying, artworkUri, "ownership")
+        }
+        if (effects.suspendOutput) later { sinkFor(expected)?.suspendMediaOutput() }
+        if (effects.sessionReset) later { sinkFor(expected)?.onMediaSessionReset() }
+        if (effects.resumeOutput) later { sinkFor(expected)?.onMediaPlaybackResumed() }
+        if (effects.sendPause) later { send(expected, CarPlayMediaButton.PAUSE, "ownership-$reason") }
+        if (effects.sendPlay) later { send(expected, CarPlayMediaButton.PLAY, "ownership-$reason") }
+    }
+
+    private fun scheduleOwnershipTimer(expected: CarPlayController, owner: MediaOwnership, schedule: OwnershipSchedule) {
+        mainHandler.postAtTime({
+            val facts = ownershipFacts(expected)
+            locked {
+                if (ownership === owner) stepOwnershipLocked(expected, "timer") {
+                    it.timer(presence, schedule.timer, schedule.generation, facts)
+                }
+            }
+        }, owner, SystemClock.uptimeMillis() + schedule.delayMillis)
     }
 
     private val externalSiriKey = WheelSiriKey()
@@ -668,7 +788,12 @@ internal object CarPlayMediaSession {
         updateLocked(false)
     }
 
-    internal fun onSessionActive(expected: CarPlayController, session: AirPlaySession): Unit = locked {
+    internal fun onSessionActive(expected: CarPlayController, session: AirPlaySession) {
+        val facts = ownershipFacts(expected)
+        locked { sessionActiveLocked(expected, session, facts) }
+    }
+
+    private fun sessionActiveLocked(expected: CarPlayController, session: AirPlaySession, facts: OwnershipFacts) {
         if (controller !== expected || expected.activeAirPlaySession() !== session) return
         val context = appContext ?: return
         connectingPhoneSession = null
@@ -676,6 +801,9 @@ internal object CarPlayMediaSession {
             if (activePhoneSession != null) releaseLocked(controller)
             if (artworkOwner == null) attach(context, expected)
             activePhoneSession = session
+            val (owner, effects) = MediaOwnership.start(presence, facts)
+            ownership = owner
+            applyOwnershipLocked(expected, owner, effects, "session-start")
             if (outputMode == MediaSessionMode.ANDROID && Build.VERSION.SDK_INT == 28) {
                 hyLogPrefs = context.getSharedPreferences(MediaSessionSettings.PREFS, Context.MODE_PRIVATE)
                 hyLogPrefs?.registerOnSharedPreferenceChangeListener(hyLogPreferenceChanged)
@@ -687,7 +815,7 @@ internal object CarPlayMediaSession {
         if (outputMode == MediaSessionMode.ECARX) publishMediaCenter(nowPlaying, artworkUri, "session-active")
         if (voiceKeySession === session) return
         releaseVoiceKeyLocked()
-        if (!managesVehicleKeys() || !EcarxCapabilities.detect(context).identified) return
+        if (!usesMediaCenter() || !EcarxCapabilities.detect(context).identified) return
         voiceKeySession = session
         externalSiriKey.reset()
         val ownedPress = MediaSessionSettings.voiceKeyPress(context)
@@ -960,8 +1088,13 @@ internal object CarPlayMediaSession {
         mediaCenterEngine.stop(previous)
     }
 
-    private fun publishMediaCenter(now: CarPlayNowPlaying, artwork: Uri? = null, reason: String = "metadata"): Unit = synchronized(mediaCenterLock) {
-        val entry = mediaCenterOwner ?: return@synchronized
+    private fun publishMediaCenter(now: CarPlayNowPlaying, artwork: Uri? = null, reason: String = "metadata") {
+        val view = ownershipView()
+        synchronized(mediaCenterLock) { publishMediaCenter(now, artwork, reason, view) }
+    }
+
+    private fun publishMediaCenter(now: CarPlayNowPlaying, artwork: Uri?, reason: String, view: OwnershipView) {
+        val entry = mediaCenterOwner ?: return
         val publication = now.copy(artworkTransferId = null)
         val previous = lastMediaPublication
         val trackChanged = previous != null && albumTrackChanged(previous, publication)
@@ -981,26 +1114,20 @@ internal object CarPlayMediaSession {
         }
         lastMediaPublication = publication
         lastMediaArtwork = artwork
-        mediaCenterEngine.update(MediaCenterSessionEngine.Desired(entry, now, artwork, ownershipView()) {
+        mediaCenterEngine.update(MediaCenterSessionEngine.Desired(entry, now, artwork, view) {
             mediaCenterOwner === entry && outputMode == MediaSessionMode.ECARX &&
                 CarPlayBackgroundSession.active &&
                 CarPlayBackgroundSession.snapshot()?.controller === entry.controller
         })
     }
 
-    internal fun managesVehicleKeys(): Boolean = outputMode == MediaSessionMode.ECARX
+    internal fun usesMediaCenter(): Boolean = outputMode == MediaSessionMode.ECARX
 
-    internal fun ownershipView(): OwnershipView = synchronized(this) { OwnershipView.capture(null, presence) }
+    internal fun ownershipView(): OwnershipView = synchronized(this) { ownershipViewLocked() }
 
     internal fun shouldHandleSiriKey(context: Context): Boolean =
         MediaSessionSettings.wheelSiriEnabled(context) &&
             (outputMode != MediaSessionMode.ANDROID || !EcarxCapabilities.detect(context).identified)
-
-    fun isMediaCenterActive(controller: CarPlayController? = null): Boolean {
-        val entry = mediaCenterOwner ?: return false
-        return (controller == null || entry.controller === controller) &&
-            mediaCenterEngine.ownsCallbacks(entry)
-    }
 
     private fun dispatchMediaCenter(entry: MediaCenterOwner, command: Int): Boolean {
         if (mediaCenterOwner !== entry || !mediaCenterEngine.ownsCallbacks(entry)) return false
@@ -1008,7 +1135,7 @@ internal object CarPlayMediaSession {
         mediaCenterMain.post {
             if (mediaCenterOwner !== entry || !mediaCenterEngine.ownsCallbacks(entry)) return@post
             if (command == EcarxMediaCenterTransport.SELECT_SOURCE) {
-                mediaCenterEngine.select(entry)
+                routeMediaKey(entry.controller, MediaKeyInput.HeadUnitSourceSelect, command, "mediacenter-select")
             } else onMediaCenterKey(entry.controller, command)
         }
         return true
@@ -1028,10 +1155,11 @@ internal object CarPlayMediaSession {
 
 internal class CarPlayMediaCallback(
     private val notUsed: (source: String) -> Unit = {},
-    private val hardwareKeysEnabled: () -> Boolean = { true },
-    private val send: (index: Int, source: String) -> Unit,
+    private val acceptsHardwareKeys: Boolean = true,
+    private val send: (index: Int, source: String, hardware: Boolean) -> Unit,
 ) : MediaSession.Callback() {
     override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
+        if (!acceptsHardwareKeys) return false
         @Suppress("DEPRECATION")
         val event = mediaButtonIntent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return false
         val press = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
@@ -1040,13 +1168,13 @@ internal class CarPlayMediaCallback(
             if (press) notUsed(KeyEvent.keyCodeToString(event.keyCode))
             return super.onMediaButtonEvent(mediaButtonIntent)
         }
-        if (press && hardwareKeysEnabled()) send(index, KeyEvent.keyCodeToString(event.keyCode))
+        if (press) send(index, KeyEvent.keyCodeToString(event.keyCode), true)
         return true
     }
 
-    override fun onPlay() = send(CarPlayMediaButton.PLAY, "play")
-    override fun onPause() = send(CarPlayMediaButton.PAUSE, "pause")
-    override fun onSkipToNext() = send(CarPlayMediaButton.NEXT, "next")
-    override fun onSkipToPrevious() = send(CarPlayMediaButton.PREVIOUS, "previous")
+    override fun onPlay() = send(CarPlayMediaButton.PLAY, "play", false)
+    override fun onPause() = send(CarPlayMediaButton.PAUSE, "pause", false)
+    override fun onSkipToNext() = send(CarPlayMediaButton.NEXT, "next", false)
+    override fun onSkipToPrevious() = send(CarPlayMediaButton.PREVIOUS, "previous", false)
 
 }

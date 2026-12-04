@@ -31,15 +31,14 @@ Android 标准（HY 代理）模式保留现有焦点策略：渲染器已管理
 否则保留媒体键焦点的丢失、通话临时中断及 iPhone 真实恢复播放时的恢复逻辑。
 元数据、暂停和进度来自同一份 iPhone 状态，不伪造暂停、时长或封面尺寸。
 
-ECARX 已取得媒体控制权时，Geely、ECARX 备用广播、前台 raw KeyEvent、标准 MediaSession
-硬件媒体键及 Accessibility 的标准媒体键映射不重复转发。自定义非标准媒体键映射仍按原设置处理。
-没有 ECARX 控制权时保留已有备用路径。Android 标准模式不订阅 Geely 媒体键，也不接管 ECARX 媒体键；
-标准 transport controls 在两种模式下始终可用。没有添加按时间猜测重复事件的防抖。
+ECARX 模式由车机分发原始播放、暂停、上一曲和下一曲键，CoPlay 通过 MediaCenter 回调控制 iPhone。
+[方控音乐键的决策](decisions/media.zh-CN.md#ecarx-方控音乐键由车机分发)适用于 MediaCenter 尚未注册或暂时断开的阶段。
+自定义非标准按键映射仍按原设置处理，标准 transport controls 在两种模式下均可用。
 标准回调捕获连接归属，断连后的旧回调不能控制新连接，即使复用同一 controller 对象。
 
 **Siri 接管不再独立于媒体接管方**（`c8f087ac` 之后）：两条语音键通道都以“直接接管”为前提——
-`GeelyWheelKeys.start()` 走 `shouldHandleSiriKey()`，ECARX 广播通道走 `managesVehicleKeys()`，
-两者在 `outputMode == ANDROID` 时都为假。因此在 Android 标准（HY 代理）模式下 DiPlay **不接管语音键**，
+`GeelyWheelKeys.start()` 走 `shouldHandleSiriKey()`，ECARX 广播通道走 `usesMediaCenter()`，
+两者在已识别的 ECARX 车机使用 Android 标准（HY 代理）模式时均为假，DiPlay **不接管语音键**，
 按键由 HY 处理。独立的 DiPlay Siri 启动器已移除，不能再通过选择该应用来配置转发。
 主应用仍接受显式的 `run.jianyun.coplay.action.SIRI` Intent，不会把 DiPlay 界面带到前台；
 只有支持发送该 Intent 的外部调用方才能使用这条入口。
