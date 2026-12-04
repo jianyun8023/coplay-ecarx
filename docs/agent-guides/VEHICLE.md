@@ -23,6 +23,8 @@ Vehicle owners live in `native/core/src/vehicle/` (`carplay-core`); JNI adapters
 
 - The default-off **Cluster lane recognition preview** option in **Engineering lab → Display (experimental)** draws sampling status, last-sample age, recognition failure, and the confirmed crop/arrows in the cluster map's right-side gap, above the arrival strip and left of the menu. The card remains visible without a crop: it distinguishes waiting for video/a sample, confirmation, sampling timeout, missing strips, rejected matches, unsupported lane types and capture errors. Recognition state and reasons come from Rust; Android adds session/resource availability. State transitions and clear reasons are logged without logging every identical frame. The preview follows the same confirmation and expiry independently of whether OEM DIM accepts lane publication. Hiding the cluster map or using full-screen mirroring hides the preview.
 
+- During active AMap guidance, the independent cluster map can show the junction image sampled from stream 110. The color crop uses the same reader as lane recognition and appears above the lane preview. The detector confirms two matching samples of the AMap junction card with a green background and yellow route line. The existing navigation arrows and lane publication use their existing data and layout. A missing image, stale sample, ended route or hidden cluster map clears the overlay.
+
 ## Vehicle conversion and reporting
 
 - `EcarxVehicleSignalProbe` decodes VHAL door bytes and publishes the door position and nullable

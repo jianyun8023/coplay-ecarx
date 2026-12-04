@@ -419,6 +419,10 @@ internal object EcarxHudBridge {
     }
 
 
+    fun hasActiveAmapGuidance(): Boolean = synchronized(lock) {
+        publication.guidanceActive && laneVisionRouteReady()
+    }
+
     private fun laneVisionRouteReady(): Boolean {
         if (!ecarxDetected || currentSession?.invoke() != true || route.expired ||
             route.currentForDim() == null) return false

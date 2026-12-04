@@ -198,10 +198,13 @@ internal object CarPlayBackgroundSession {
         val output = sink ?: return
         val size = display ?: return
         val app = context.applicationContext
-        clusterOutput = EcarxClusterSession(app, expected, output)
-        laneVisionCapture = LaneVisionCapture(app, output, size.width, size.height) {
-            expected.activeAirPlaySession() != null
-        }
+        val cluster = EcarxClusterSession(app, expected, output) { laneVisionCapture?.junctionImage() }
+        clusterOutput = cluster
+        laneVisionCapture = LaneVisionCapture(
+            app, output, size.width, size.height,
+            sessionActive = { expected.activeAirPlaySession() != null },
+            junctionWanted = cluster::wantsJunctionImage,
+        )
     }
 
     @Synchronized

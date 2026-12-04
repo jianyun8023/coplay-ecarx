@@ -12,6 +12,8 @@ import android.text.TextUtils
 import android.view.View
 import run.jianyun.coplay.hud.LaneVisionStatus
 
+internal const val CLUSTER_LANE_PREVIEW_TOP = 286f
+
 internal class ClusterLanePreviewView(context: Context) : View(context) {
     private var content: LaneVisionStatus? = null
     private var image: Bitmap? = null
@@ -183,8 +185,8 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
     }
 
     private companion object {
-        val CARD = RectF(1340f, 286f, 1702f, 503f)
-        val STATUS_CARD = RectF(1340f, 286f, 1702f, 380f)
+        val CARD = RectF(1340f, CLUSTER_LANE_PREVIEW_TOP, 1702f, 503f)
+        val STATUS_CARD = RectF(1340f, CLUSTER_LANE_PREVIEW_TOP, 1702f, 380f)
         const val PANEL_WIDTH = 1920f
         const val PANEL_HEIGHT = 720f
         const val CROP_WIDTH = 330f

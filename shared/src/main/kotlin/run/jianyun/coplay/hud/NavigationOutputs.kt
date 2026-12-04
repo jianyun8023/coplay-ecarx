@@ -108,6 +108,8 @@ object NavigationOutputs {
 
     fun diagnosticReport(context: Context): String = EcarxHudBridge.diagnostics(context) + "\n" + mqtt.diagnosticReport()
 
+    fun hasActiveAmapGuidance(): Boolean = useEcarx && EcarxHudBridge.hasActiveAmapGuidance()
+
     fun laneVisionTicket(host: Any): Long? = if (useEcarx) EcarxHudBridge.laneVisionTicket(host) else null
 
     fun laneVisionStatus(): LaneVisionStatus? = if (useEcarx) EcarxHudBridge.laneVisionStatus() else null

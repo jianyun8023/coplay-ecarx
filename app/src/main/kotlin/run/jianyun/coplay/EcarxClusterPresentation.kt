@@ -3,7 +3,12 @@ package run.jianyun.coplay
 import android.app.Presentation
 import android.content.Context
 import android.os.Bundle
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.util.Log
 import android.view.Display
 import android.view.Surface
 import android.view.View
@@ -22,6 +27,7 @@ internal class EcarxClusterPresentation(
     private var texture: ClusterVideoTexture? = null
     private var strip: ClusterGuidanceStripView? = null
     private var lanePreview: ClusterLanePreviewView? = null
+    private var junction: ClusterJunctionView? = null
     private var stripContent: ClusterGuidanceStrip.Line? = null
     private var stripNight = false
     private var videoSize = 1920 to 720
@@ -43,6 +49,8 @@ internal class EcarxClusterPresentation(
     }
 
     fun setLanePreview(preview: LaneVisionStatus?) { lanePreview?.setPreview(preview) }
+
+    fun setJunctionImage(image: Bitmap?) { junction?.image = image }
 
     fun guidanceText(): String = stripContent?.text ?: "none"
 
@@ -76,9 +84,11 @@ internal class EcarxClusterPresentation(
         }
         strip = overlay
         val preview = ClusterLanePreviewView(context).also { lanePreview = it }
+        val junctionView = ClusterJunctionView(context).also { junction = it }
         setContentView(FrameLayout(context).apply {
             setBackgroundColor(Color.BLACK)
             addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(junctionView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(overlay, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(preview, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         })
@@ -89,6 +99,34 @@ internal class EcarxClusterPresentation(
         texture = null
         strip = null
         lanePreview = null
+        junction = null
         super.onStop()
+    }
+}
+
+private class ClusterJunctionView(context: Context) : View(context) {
+    var image: Bitmap? = null
+        set(value) {
+            if (field === value) return
+            if ((field == null) != (value == null)) Log.i("CoPlay-Junction", "visible=${value != null}")
+            field = value
+            invalidate()
+        }
+
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val destination = RectF()
+
+    override fun onDraw(canvas: Canvas) {
+        val crop = image ?: return
+        val panelWidth = EcarxClusterSession.WIDTH.toFloat()
+        val panelHeight = EcarxClusterSession.HEIGHT.toFloat()
+        val unit = minOf(width / panelWidth, height / panelHeight)
+        val scale = minOf(292f / crop.width, 178f / crop.height) * unit
+        val cropWidth = crop.width * scale
+        val cropHeight = crop.height * scale
+        val centerX = (width - panelWidth * unit) / 2f + 1521f * unit
+        val bottom = (height - panelHeight * unit) / 2f + (CLUSTER_LANE_PREVIEW_TOP - 4f) * unit
+        destination.set(centerX - cropWidth / 2f, bottom - cropHeight, centerX + cropWidth / 2f, bottom)
+        canvas.drawBitmap(crop, null, destination, paint)
     }
 }

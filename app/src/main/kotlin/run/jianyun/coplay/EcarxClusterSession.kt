@@ -1,6 +1,7 @@
 package run.jianyun.coplay
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
@@ -17,6 +18,7 @@ internal class EcarxClusterSession(
     context: Context,
     private val controller: CarPlayController,
     private val sink: AndroidMediaSink,
+    private val junctionImage: () -> Bitmap? = { null },
 ) {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
@@ -136,6 +138,9 @@ internal class EcarxClusterSession(
         refreshGuidance()
     }
 
+    fun wantsJunctionImage(): Boolean =
+        !closed && wanted && !mirrorMain && presentation?.isShowing == true && NavigationOutputs.hasActiveAmapGuidance()
+
     private fun refreshGuidance() {
         main.removeCallbacks(guidanceTick)
         val panel = presentation
@@ -148,7 +153,9 @@ internal class EcarxClusterSession(
         )
         val previewEnabled = !mirrorMain && this.wanted && EcarxOutputSettings.clusterLanePreviewEnabled(app)
         panel.setLanePreview(if (previewEnabled) NavigationOutputs.laneVisionStatus() else null)
-        main.postDelayed(guidanceTick, if (previewEnabled) PREVIEW_TICK_MILLIS else GUIDANCE_TICK_MILLIS)
+        val showJunction = wantsJunctionImage()
+        panel.setJunctionImage(if (showJunction) junctionImage() else null)
+        main.postDelayed(guidanceTick, if (previewEnabled || showJunction) PREVIEW_TICK_MILLIS else GUIDANCE_TICK_MILLIS)
     }
 
     private fun hide() {
