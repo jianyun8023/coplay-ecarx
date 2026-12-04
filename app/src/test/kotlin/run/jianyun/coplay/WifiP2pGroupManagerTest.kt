@@ -50,7 +50,7 @@ class WifiP2pGroupManagerTest {
         shadowOf(info).setFrequency(2462)
         shadowOf(info).setSupplicantState(SupplicantState.DISCONNECTED)
         val logs = mutableListOf<String>()
-        WifiP2pGroupManager(context, logs::add).use { manager ->
+        WifiP2pGroupManager(context, logs::add, interfaceAddressWaitMillis = 0).use { manager ->
             background { manager.start(5000) }
             assertEquals(listOf(5180), radio.requests.map { it?.groupOwnerBand })
             assertTrue(logs.any { it.contains("stationMHz=unknown stationState=DISCONNECTED reportedStationMHz=2462") })
@@ -62,7 +62,7 @@ class WifiP2pGroupManagerTest {
         val info = context.getSystemService(WifiManager::class.java).connectionInfo
         shadowOf(info).setFrequency(2462)
         shadowOf(info).setSupplicantState(SupplicantState.ASSOCIATING)
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             background { manager.start(5000) }
             assertEquals(listOf(5180), radio.requests.map { it?.groupOwnerBand })
         }
@@ -78,7 +78,7 @@ class WifiP2pGroupManagerTest {
     @Test fun manualChannelOverridesAlignmentWithoutReplacingAutomaticMemory() {
         val remembered = seedMemory()
         val logs = mutableListOf<String>()
-        WifiP2pGroupManager(context, logs::add, preferredChannel = 149).use { manager ->
+        WifiP2pGroupManager(context, logs::add, preferredChannel = 149, interfaceAddressWaitMillis = 0).use { manager ->
             val info = background { manager.start(5000) }
             assertEquals(149, info.channel)
             assertEquals(listOf(5745), radio.requests.map { it?.groupOwnerBand })
@@ -89,7 +89,7 @@ class WifiP2pGroupManagerTest {
         assertTrue(logs.any { it.contains("preference=149 frequencyMHz=5745") })
         assertTrue(logs.any { it.contains("requestedMHz=5745 actualMHz=5745 matched=true") })
         radio.requests.clear()
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             background { manager.start(5000) }
             assertEquals(listOf(2437), radio.requests.map { it?.groupOwnerBand })
             manager.onCarPlayConfirmed()
@@ -98,7 +98,7 @@ class WifiP2pGroupManagerTest {
 
     @Test fun rejectedManualChannelHasAnActionableErrorAndNoFallback() {
         radio.rejectCustom = true
-        WifiP2pGroupManager(context, preferredChannel = 149).use { manager ->
+        WifiP2pGroupManager(context, preferredChannel = 149, interfaceAddressWaitMillis = 0).use { manager ->
             val error = failure { manager.start(5000) }
             assertTrue(error.message!!.contains("channel 149"))
             assertTrue(error.message!!.contains("Choose Auto"))
@@ -109,7 +109,7 @@ class WifiP2pGroupManagerTest {
 
     @Test fun firmwareIgnoringManualChannelFailsAndRemovesItsOwnGroup() {
         radio.reportedFrequency = 5180
-        WifiP2pGroupManager(context, preferredChannel = 149).use { manager ->
+        WifiP2pGroupManager(context, preferredChannel = 149, interfaceAddressWaitMillis = 0).use { manager ->
             assertTrue(failure { manager.start(5000) }.message!!.contains("selected channel 36 instead"))
         }
         assertEquals(listOf(5745), radio.requests.map { it?.groupOwnerBand })
@@ -118,7 +118,7 @@ class WifiP2pGroupManagerTest {
     }
 
     @Test fun hotspotCreationAloneAndLateConfirmationAfterCloseAreNeverLearned() {
-        val manager = WifiP2pGroupManager(context)
+        val manager = WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0)
         background { manager.start(5000) }
         assertNull(memory.getString("confirmed", null))
         manager.close()
@@ -128,7 +128,7 @@ class WifiP2pGroupManagerTest {
 
     @Test fun confirmedTwoGhzConfigurationSurvivesManagerRecreationAndGoesFirst() {
         radio.fixed24Only = true
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             val info = background { manager.start(6000) }
             assertEquals(2, radio.requests.size)
             assertNull(memory.getString("confirmed", null))
@@ -141,7 +141,7 @@ class WifiP2pGroupManagerTest {
         }
         radio.requests.clear()
         val logs = mutableListOf<String>()
-        WifiP2pGroupManager(context, logs::add).use { manager ->
+        WifiP2pGroupManager(context, logs::add, interfaceAddressWaitMillis = 0).use { manager ->
             val info = background { manager.start(5000) }
             assertEquals(6, info.channel)
             assertEquals(listOf(2437), radio.requests.map { it?.groupOwnerBand })
@@ -154,7 +154,7 @@ class WifiP2pGroupManagerTest {
         seedMemory()
         radio.fixed24Only = true
         radio.allowed24 = setOf(2462)
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             val info = background { manager.start(7000) }
             assertEquals(listOf(2437, 5180, 2412, 2462), radio.requests.map { it?.groupOwnerBand })
             assertEquals(11, info.channel)
@@ -166,7 +166,7 @@ class WifiP2pGroupManagerTest {
 
     @Test fun rememberedGroupThatNeverReachesCarPlayIsEvictedOnClose() {
         seedMemory()
-        WifiP2pGroupManager(context).use { manager -> background { manager.start(5000) } }
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager -> background { manager.start(5000) } }
         assertEquals(listOf(2437), radio.requests.map { it?.groupOwnerBand })
         assertNull(memory.getString("confirmed", null))
     }
@@ -175,7 +175,7 @@ class WifiP2pGroupManagerTest {
         val previous = seedMemory()
         shadowOf(context.getSystemService(WifiManager::class.java).connectionInfo).setFrequency(2412)
         val logs = mutableListOf<String>()
-        WifiP2pGroupManager(context, logs::add).use { manager -> background { manager.start(5000) } }
+        WifiP2pGroupManager(context, logs::add, interfaceAddressWaitMillis = 0).use { manager -> background { manager.start(5000) } }
         assertEquals(listOf(2412), radio.requests.map { it?.groupOwnerBand })
         assertEquals(previous, memory.getString("confirmed", null))
         assertTrue(logs.any { it.contains("skipped=station_channel_changed") })
@@ -184,7 +184,7 @@ class WifiP2pGroupManagerTest {
     @Test fun rememberedDefaultUsesSystemCreationInsteadOfInventingAFixedChannel() {
         seedMemory(kind = "system", requested = 0, station = 2437)
         shadowOf(context.getSystemService(WifiManager::class.java).connectionInfo).setFrequency(2437)
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             background { manager.start(5000) }
             assertEquals(1, radio.requests.size)
             assertNull(radio.requests.single())
@@ -198,7 +198,7 @@ class WifiP2pGroupManagerTest {
         shadowOf(context.getSystemService(WifiManager::class.java).connectionInfo).setFrequency(5200)
         radio.fixed24Only = true
         val logs = mutableListOf<String>()
-        WifiP2pGroupManager(context, logs::add).use { manager ->
+        WifiP2pGroupManager(context, logs::add, interfaceAddressWaitMillis = 0).use { manager ->
             background { manager.start(6000) }
             assertEquals(listOf(5200, 2437), radio.requests.map { it?.groupOwnerBand })
             assertTrue(logs.any { it.contains("remembered deferred mode=SYSTEM_DEFAULT") })
@@ -209,7 +209,7 @@ class WifiP2pGroupManagerTest {
 
     @Test fun malformedStoredPreferenceDoesNotBlockConnection() {
         memory.edit().putInt("confirmed", 123).commit()
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             background { manager.start(5000) }
             assertEquals(listOf(5180), radio.requests.map { it?.groupOwnerBand })
             manager.onCarPlayConfirmed()
@@ -219,7 +219,7 @@ class WifiP2pGroupManagerTest {
 
     @Test fun staleCloseDoesNotEraseANewerConfirmedRecord() {
         seedMemory()
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             background { manager.start(5000) }
             val newer = "frequency|2462|2462|5180|00000000-0000-0000-0000-000000000002"
             memory.edit().putString("confirmed", newer).commit()
@@ -229,7 +229,7 @@ class WifiP2pGroupManagerTest {
 
     @Test fun workingRadioKeepsAlignedChannelAndRemovesOnlyItsGroupOnClose() {
         val logs = mutableListOf<String>()
-        WifiP2pGroupManager(context, logs::add).use { manager ->
+        WifiP2pGroupManager(context, logs::add, interfaceAddressWaitMillis = 0).use { manager ->
             val info = background { manager.start(6000) }
             assertEquals(5180, info.frequencyMHz)
             assertEquals(1, radio.requests.size)
@@ -244,7 +244,7 @@ class WifiP2pGroupManagerTest {
     @Test fun genericErrorsRecoverWithRealSystemCredentialsAndChannel() {
         radio.rejectCustom = true
         val logs = mutableListOf<String>()
-        WifiP2pGroupManager(context, logs::add).use { manager ->
+        WifiP2pGroupManager(context, logs::add, interfaceAddressWaitMillis = 0).use { manager ->
             val info = background { manager.start(6000) }
             assertEquals(6, radio.requests.size)
             assertNull(radio.requests.last())
@@ -262,7 +262,7 @@ class WifiP2pGroupManagerTest {
     @Test fun twoGhzOnlyNoAcsDriverConnectsUsingAnExplicitChannelAndOwnedCredentials() {
         radio.fixed24Only = true
         val logs = mutableListOf<String>()
-        WifiP2pGroupManager(context, logs::add).use { manager ->
+        WifiP2pGroupManager(context, logs::add, interfaceAddressWaitMillis = 0).use { manager ->
             val info = background { manager.start(6000) }
             assertEquals(listOf(5180, 2437), radio.requests.map { it?.groupOwnerBand })
             assertTrue(radio.requests.all { it != null && it.groupOwnerBand > 1000 })
@@ -284,7 +284,7 @@ class WifiP2pGroupManagerTest {
     @Test fun twoGhzStationAlignsImmediatelyWithoutFiveGhzOrAutomaticRequests() {
         shadowOf(context.getSystemService(WifiManager::class.java).connectionInfo).setFrequency(2462)
         radio.fixed24Only = true
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             val info = background { manager.start(5000) }
             assertEquals(listOf(2462), radio.requests.map { it?.groupOwnerBand })
             assertEquals(11, info.channel)
@@ -294,7 +294,7 @@ class WifiP2pGroupManagerTest {
     @Test fun channelRejectionsReachChannelElevenWithoutAutomaticSelection() {
         radio.fixed24Only = true
         radio.allowed24 = setOf(2462)
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             val info = background { manager.start(6000) }
             assertEquals(listOf(5180, 2437, 2412, 2462), radio.requests.map { it?.groupOwnerBand })
             assertEquals(11, info.channel)
@@ -305,7 +305,7 @@ class WifiP2pGroupManagerTest {
         radio.fixed24Only = true
         radio.reportedFrequency = 2412
         val logs = mutableListOf<String>()
-        WifiP2pGroupManager(context, logs::add).use { manager ->
+        WifiP2pGroupManager(context, logs::add, interfaceAddressWaitMillis = 0).use { manager ->
             val info = background { manager.start(6000) }
             assertEquals(1, info.channel)
             assertTrue(logs.any { it.contains("requestedMHz=2437 actualMHz=2412 matched=false") })
@@ -314,7 +314,7 @@ class WifiP2pGroupManagerTest {
 
     @Test fun unknownExistingGroupIsNeverRemovedOrReplaced() {
         radio.group = radio.makeGroup(null)
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             assertTrue(failure { manager.start(3000) } is P2pResetRequiredException)
         }
         assertTrue(radio.requests.isEmpty())
@@ -324,14 +324,14 @@ class WifiP2pGroupManagerTest {
     @Test fun aRetainedOwnGroupIsReclaimedWhenTheAnswerComesAfterItsRemoval() {
         retainOwnGroup()
         radio.groupInfoAfterRemovalMillis = 700
-        WifiP2pGroupManager(context).use { manager -> background { manager.start(5000) } }
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager -> background { manager.start(5000) } }
         assertEquals(1, radio.requests.size)
     }
 
     @Test fun aRemovalThatIsNeverAnsweredStillFails() {
         retainOwnGroup()
         radio.groupInfoAfterRemovalMillis = null
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             assertTrue(failure { manager.start(5000) }.message!!.contains("did not respond"))
         }
         assertTrue(radio.requests.isEmpty())
@@ -345,7 +345,7 @@ class WifiP2pGroupManagerTest {
 
     @Test fun closeLeavesAnotherAppsReplacementGroupRunning() {
         val logs = mutableListOf<String>()
-        val manager = WifiP2pGroupManager(context, logs::add)
+        val manager = WifiP2pGroupManager(context, logs::add, interfaceAddressWaitMillis = 0)
         background { manager.start(5000) }
         val replacement = radio.makeGroup(null)
         radio.group = replacement
@@ -356,7 +356,7 @@ class WifiP2pGroupManagerTest {
     }
 
     @Test fun connectionSnapshotDoesNotInterpretAnEmptyP2pListAsFailedIphoneAssociation() {
-        val manager = WifiP2pGroupManager(context)
+        val manager = WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0)
         background { manager.start(5000) }
         val snapshot = background { manager.connectionDiagnosticSnapshot() }
         assertTrue(snapshot.contains("p2pGroup=present owner=true sameGroup=true"))
@@ -368,10 +368,10 @@ class WifiP2pGroupManagerTest {
     }
 
     @Test fun staleCloseCannotRemoveANewerCoPlaySession() {
-        val old = WifiP2pGroupManager(context)
+        val old = WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0)
         val previous = background { old.start(5000) }
         radio.group = null
-        val current = WifiP2pGroupManager(context)
+        val current = WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0)
         val next = background { current.start(5000) }
         assertNotEquals(previous.ssid, next.ssid)
         val replacement = radio.group
@@ -385,7 +385,7 @@ class WifiP2pGroupManagerTest {
     @Test fun groupAppearingAfterRejectionIsNotRemovedDuringFallback() {
         radio.rejectCustom = true
         radio.competingGroup = true
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             assertTrue(failure { manager.start(3000) } is P2pResetRequiredException)
         }
         assertEquals(1, radio.requests.size)
@@ -395,7 +395,7 @@ class WifiP2pGroupManagerTest {
     @Test fun missingSystemCredentialsDoNotReuseTheRejectedCustomCredentials() {
         radio.rejectCustom = true
         radio.missingCredentials = true
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             assertTrue(failure { manager.start(4000) }.message!!.contains("usable Wi-Fi P2P group"))
         }
         assertEquals(6, radio.requests.size)
@@ -404,7 +404,7 @@ class WifiP2pGroupManagerTest {
 
     @Test fun unansweredCreateIsNotFollowedByASecondRequest() {
         radio.noCreateReply = true
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             assertTrue(failure { manager.start(300) }.message!!.contains("group creation"))
         }
         assertEquals(1, radio.requests.size)
@@ -413,7 +413,7 @@ class WifiP2pGroupManagerTest {
 
     @Test fun disabledWifiHasAnActionableErrorWithoutCreatingAnything() {
         context.getSystemService(WifiManager::class.java).isWifiEnabled = false
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             assertTrue(failure { manager.start(3000) }.message!!.contains("Turn on Wi-Fi"))
         }
         assertTrue(radio.requests.isEmpty())

@@ -39,6 +39,7 @@ class WifiP2pGroupManager(
     context: Context,
     private val diagnostic: (String) -> Unit = {},
     private val preferredChannel: Int = WifiP2pChannels.AUTO,
+    private val interfaceAddressWaitMillis: Long = 2_000,
 ) : WirelessHotspotManager {
     init {
         require(WifiP2pChannels.isValid(preferredChannel)) { "Unsupported Wi-Fi Direct channel: $preferredChannel" }
@@ -689,7 +690,7 @@ class WifiP2pGroupManager(
         interfaceName: String,
         startupDeadlineNanos: Long,
     ): InetAddress? {
-        val addressDeadline = minOf(startupDeadlineNanos, deadlineAfter(2_000))
+        val addressDeadline = minOf(startupDeadlineNanos, deadlineAfter(interfaceAddressWaitMillis))
         while (true) {
             ensureStartActive(attempt)
             val address = interfaceAddress(interfaceName)
