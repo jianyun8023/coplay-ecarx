@@ -28,7 +28,6 @@ Android 的签名权限规则见 [protectionLevel](https://developer.android.com
 | USB 自动确认所需无障碍服务 | `WRITE_SECURE_SETTINGS`，直接写 `Settings.Secure` 并回读 | 本轮新增声明；保留其他服务及全局启用状态；权限不足不改写 |
 | 方向盘按键服务启用、崩溃及开机后恢复 | 同上；保留崩溃绑定移除／等待／恢复和有上限的重试 | 仍以服务实际绑定状态判断可用；不是写设置成功就宣称按键已生效 |
 | 地图卡片使用情况访问、悬浮窗配置 | 已有 `PACKAGE_USAGE_STATS`／`SYSTEM_ALERT_WINDOW`；需要补设时使用 `MANAGE_APP_OPS_MODES` 为自身 UID 设置 AppOps | 历史包已有前两项授予，本轮新增后一项声明；最终按权限状态回读 |
-| Wi-Fi Direct 期间暂停／恢复自动扫描 | `CONNECTIVITY_INTERNAL`，在应用进程调用 Android 9 `WifiManager.enableWifiConnectivityManager` | 本轮新增声明；保留单一写入者、租约、持久恢复记录、失败重试及应用重开恢复；其他应用主动扫描不在控制范围 |
 | 缺少 USB 系统授权页面时连接 iPhone | `MANAGE_USB`，调用 `UsbManager.grantPermission(device, ownUid)` 后检查 `hasPermission` | 本轮新增声明；只处理仍连接的 Apple 设备和自身 UID，不给任意包授权；普通系统授权页面存在时继续使用它 |
 | 缺少 VPN 系统授权页面时连接 | `CONTROL_VPN`，调用 `VpnService.prepareAndAuthorize(context)` 后检查 `VpnService.prepare` | 本轮新增声明；只授权自身应用，失败不伪报连接就绪；正常系统授权页面仍优先使用 |
 | HY 后台按键日志识别 | 应用进程直接读取 logcat，使用 `READ_LOGS` | 2026-11-01 实车记录已有授予；移除原来的 `pm grant` 按钮，缺失时提示安装车机签名版本 |
@@ -36,7 +35,7 @@ Android 的签名权限规则见 [protectionLevel](https://developer.android.com
 | 蓝牙控制及普通 CarPlay 音视频／触摸 | Android／车机接口及现有蓝牙、录音等权限 | 不需要 ADB；本轮不扩大功能范围 |
 | 导出诊断报告 | 应用可访问的系统 API、权限状态与应用日志 | 不再连接 shell 获取额外系统信息；不可访问的信息不作为正常功能前置条件 |
 
-新增的 `WRITE_SECURE_SETTINGS`、`MANAGE_APP_OPS_MODES`、`CONTROL_VPN`、`CONNECTIVITY_INTERNAL`、`MANAGE_USB` 均声明 `maxSdkVersion=28`。不会为了调试设备补做 Android 10／13 ADB 兼容路径。
+新增的 `WRITE_SECURE_SETTINGS`、`MANAGE_APP_OPS_MODES`、`CONTROL_VPN`、`MANAGE_USB` 均声明 `maxSdkVersion=28`。不会为了调试设备补做 Android 10／13 ADB 兼容路径。
 
 车辆电量、轮速等历史设置文案曾写“需要 ADB”，不能作为接入证据。v114 基线创建控制器时 `vehicleStatusProvider = null`，本轮不宣称这些未接通的数据已恢复（注：v150 / #101 起已在 753 车机上通过 `ISensor` 与 VHAL 接入真实车速和挡位，电量 `vehicleStatusProvider` 仍保持未接入）。实际按当前车机接口是否有有效数据判断，不要求启用 ADB。
 
@@ -79,7 +78,8 @@ BOOT_COMPLETED → BootReceiver 读取设置 → 请求打开 DiPlay
 | `READ_LOGS` | 2026-11-01 实车记录 `granted=true` | 直接使用；缺失时提示签名版本 |
 | `WRITE_SECURE_SETTINGS` | 车机权限表存在，`signature|privileged|development` | 本次实车截图已确认授予；设置写入与服务绑定效果待验证 |
 | `MANAGE_APP_OPS_MODES` | 车机权限表存在，`signature|installer|verifier` | 本次实车截图已确认授予；AppOps 设置后的实际访问待验证 |
-| `CONNECTIVITY_INTERNAL`、`MANAGE_USB`、`CONTROL_VPN` | 车机权限表存在，`signature|privileged` | 本次实车截图已确认全部授予；扫描、USB、VPN 接口效果待验证 |
+| `MANAGE_USB`、`CONTROL_VPN` | 车机权限表存在，`signature|privileged` | 本次实车截图已确认全部授予；USB、VPN 接口效果待验证 |
+| `CONNECTIVITY_INTERNAL` | 车机权限表存在，`signature\|privileged` | 旧版实车截图确认授予。CoPlay 已随 Wi-Fi Direct 移除此权限声明。 |
 
 历史材料来自本地工作区 `logs/cap-v104-20261031-session1/boot-audit/package-details.txt` 和 `docs/实车验证记录-2026-11-01.md`，不随公开仓库分发。不将完整车机 dump、个人日志或签名资产加入仓库。
 
@@ -95,7 +95,6 @@ BOOT_COMPLETED → BootReceiver 读取设置 → 请求打开 DiPlay
 - [主应用 Manifest](../app/src/main/AndroidManifest.xml)、[共享 Manifest](../shared/src/main/AndroidManifest.xml)：权限声明。
 - [权限配置](../app/src/main/kotlin/run/jianyun/coplay/UsbPermissionSetup.kt)、[方向盘服务](../app/src/main/kotlin/run/jianyun/coplay/WheelKeyService.kt)：自身授权、服务名单保护及恢复。
 - [USB 原生授权](../shared/src/main/kotlin/run/jianyun/coplay/transport/IphoneUsbGrant.kt)、[VPN 原生授权](../app/src/main/kotlin/run/jianyun/coplay/VpnPreConsent.kt)：目标边界和写后验证。
-- [Wi-Fi 扫描控制](../shared/src/main/kotlin/run/jianyun/coplay/network/WifiScanPause.kt)、[恢复状态](../shared/src/main/kotlin/run/jianyun/coplay/network/WifiScanPauseSession.kt)：暂停、租约、恢复责任。
 - [系统热点](../shared/src/main/kotlin/run/jianyun/coplay/network/CarHotspotTethering.kt)、[开机诊断](../app/src/main/kotlin/run/jianyun/coplay/StartupDiagnosticSnapshot.kt)：自启与连接阶段分离。
 - 根 `build.gradle.kts` 限制所有应用的 ABI，`shared/build.gradle` 限制预编译库；最终以 APK 的 `lib/` 内容复核，不能只看库模块配置。
 
@@ -119,7 +118,6 @@ PR [#23](https://github.com/jianyun8023/diplay-ecarx/pull/23) 提交后，已从
 - [ ] 完整重启：分别记录广播、DiPlay 页面、热点和 CarPlay 连接结果；另测休眠唤醒。
 - [ ] USB／地图权限配置：首次启用、已有授权、缺失权限、取消，其他无障碍服务不丢失。
 - [ ] 方向盘服务：首次启用、崩溃恢复、应用更新、关闭与开机后的实际绑定。
-- [ ] Wi-Fi Direct：暂停、正常断开恢复、进程退出／重开恢复，不能只确认暂停成功。
 - [ ] 缺少 USB／VPN 授权页面时，确认平台接口实际生效；普通页面存在时仍可授权。
 - [ ] HY 后台日志按键与热点读写／启停，核对诊断报告，无调试授权提示。
 
@@ -129,7 +127,7 @@ PR [#23](https://github.com/jianyun8023/diplay-ecarx/pull/23) 提交后，已从
 
 | 检查项 | 截图结果 | 当前结论 |
 | --- | --- | --- |
-| 五项新增权限 | `WRITE_SECURE_SETTINGS`、`MANAGE_APP_OPS_MODES`、`MANAGE_USB`、`CONTROL_VPN`、`CONNECTIVITY_INTERNAL` 全部已授予 | 新声明的安装授予已由实车确认，直接系统调用具备相应权限前提 |
+| 当时新增的五项权限 | `WRITE_SECURE_SETTINGS`、`MANAGE_APP_OPS_MODES`、`MANAGE_USB`、`CONTROL_VPN`、`CONNECTIVITY_INTERNAL` 全部已授予 | 实车截图确认旧版取得这五项安装授权 |
 | 热点、日志与车机权限 | `NETWORK_SETTINGS`、`OVERRIDE_WIFI_CONFIG`、`TETHER_PRIVILEGED`、`READ_LOGS`、DIM／媒体／导航等可见条目已授予 | 不应再按缺少这些 Manifest 权限要求 ADB |
 | 使用情况访问 | `PACKAGE_USAGE_STATS` 已授予，功能访问仍显示未授予 | 当前检查依赖 `GET_USAGE_STATS` AppOp 为 `MODE_ALLOWED`；Manifest 授予不能替代该检查 |
 | 无障碍与方向盘服务 | USB／方向盘无障碍授权显示未授予，方向盘服务未连接 | 仍须启用并确认实际绑定；用户不确定是否执行过启用，尚不能认定启用操作失败 |

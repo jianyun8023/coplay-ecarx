@@ -21,14 +21,9 @@ class HotspotModeSettingsTest {
     }
 
     @Test fun eachSelectableModeRoundTrips() {
-        for (mode in listOf(WirelessHotspotMode.MANUAL, WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.EXISTING_WIFI)) {
+        for (mode in listOf(WirelessHotspotMode.MANUAL, WirelessHotspotMode.EXISTING_WIFI)) {
             AirPlayPersistence.saveWirelessHotspotMode(context, mode)
             assertEquals(mode, AirPlayPersistence.loadWirelessHotspotMode(context))
         }
-    }
-
-    @Test fun olderAndroidKeepsWifiDirectSelected() {
-        prefs.edit().putString("wireless_hotspot_mode", "WIFI_P2P").apply()
-        assertEquals(WirelessHotspotMode.WIFI_P2P, AirPlayPersistence.loadWirelessHotspotMode(context))
     }
 }

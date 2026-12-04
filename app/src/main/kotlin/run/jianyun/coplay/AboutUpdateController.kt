@@ -178,7 +178,6 @@ internal fun CoPlayActivity.backup(content: LinearLayout) {
     val landing = if (reportPage) "#report" else ""
     settingsPageTitle(content, getString(title))
     val preferred = when (AirPlayPersistence.loadWirelessHotspotMode(this)) {
-        WirelessHotspotMode.WIFI_P2P -> "p2p"
         WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> "ap"
         else -> "wlan"
     }

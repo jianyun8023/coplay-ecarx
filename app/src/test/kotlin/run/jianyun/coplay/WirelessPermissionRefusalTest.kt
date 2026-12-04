@@ -36,7 +36,7 @@ class WirelessPermissionRefusalTest {
         CarPlayBackgroundSession.clear()
         context.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
         AirPlayPersistence.saveWirelessEnabled(context, true)
-        AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.WIFI_P2P)
+        AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.MANUAL)
         AirPlayPersistence.saveMfiTarget(context, MfiTarget.USB_CH341)
         shadowOf(context).grantPermissions(Manifest.permission.RECORD_AUDIO)
         shadowOf(context).denyPermissions(*wireless.toTypedArray())

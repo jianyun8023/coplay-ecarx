@@ -69,10 +69,10 @@ class ConnectionRecoveryTest {
             assertEquals(old.first, actual.replace)
             assertEquals(old.second, actual.stop)
         }
-        for (bits in 0 until 512) {
-            val f = (0..8).map { bits and (1 shl it) != 0 }
-            assertEquals("facts=$bits", MenuRecoveryReference.exit(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]),
-                ConnectionRecovery.menuExit(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]))
+        for (bits in 0 until 128) {
+            val f = (0..6).map { bits and (1 shl it) != 0 }
+            assertEquals("facts=$bits", MenuRecoveryReference.exit(f[0], f[1], f[2], f[3], f[4], f[5], f[6]),
+                ConnectionRecovery.menuExit(f[0], f[1], f[2], f[3], f[4], f[5], f[6]))
         }
     }
     @Test fun controlRecoveryMatchesFormerHostAcrossSnapshotsAndLosses() {
@@ -102,15 +102,12 @@ class ConnectionRecoveryTest {
         }
     }
 
-    @Test fun terminalAndWifiResetPrecedenceAlsoPreservesMenuDeferral() {
+    @Test fun terminalPrecedenceAlsoPreservesMenuDeferral() {
         val rejected = CarPlayStatus.Failed("拒绝", automaticRetryAllowed = false)
         assertEquals(ConnectionRecovery.USER_ACTION, rejected.recovery.action)
         assertTrue(rejected.recovery.requiresUserAction)
-        val reset = rejected.copy(wifiResetRequired = true)
-        assertEquals(ConnectionRecovery.WIFI_RESET, reset.recovery.action)
-        assertTrue(reset.recovery.requiresUserAction)
         assertEquals(ConnectionRecovery.USB_PAIRING,
-            reset.copy(usbPairingFailure = UsbPairingFailure.TRUST_REFUSED).recovery.action)
+            rejected.copy(usbPairingFailure = UsbPairingFailure.TRUST_REFUSED).recovery.action)
         val unavailable = CarPlayStatus.Failed("unavailable", knownCause = ConnectionFailureCause.WIRELESS_CARPLAY_UNAVAILABLE)
         assertEquals(ConnectionRecovery.USER_ACTION, unavailable.recovery.action)
     }

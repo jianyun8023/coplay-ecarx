@@ -58,7 +58,7 @@ class WirelessTunnelPublicationTest {
     private val controller = CarPlayController(
         RuntimeEnvironment.getApplication(),
         CarPlayRuntimeConfig(
-            mfiTarget = MfiTarget.LOCAL, transport = CarPlayTransport.WIRELESS,
+            mfiTarget = MfiTarget.LOCAL, transport = CarPlayTransport.WIRELESS, manualHotspotSsid = "Test car", manualHotspotPassphrase = "test-password",
             identification = identification,
         ),
         AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480)),

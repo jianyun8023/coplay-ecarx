@@ -439,20 +439,17 @@ class SettingsBackupServerTest {
     fun rankPrefersHotspotThenP2pThenStationInterfaces() {
         assertEquals(1, SettingsBackupServer.rank("ap0", null))
         assertEquals(1, SettingsBackupServer.rank("swlan0", null))
-        assertEquals(2, SettingsBackupServer.rank("p2p0", null))
-        assertEquals(3, SettingsBackupServer.rank("wlan0", null))
-        assertEquals(3, SettingsBackupServer.rank("wlan1", null))
-        assertEquals(4, SettingsBackupServer.rank("rmnet_data0", null))
-        assertEquals(4, SettingsBackupServer.rank("lo", null))
+        assertEquals(2, SettingsBackupServer.rank("wlan0", null))
+        assertEquals(2, SettingsBackupServer.rank("wlan1", null))
+        assertEquals(3, SettingsBackupServer.rank("rmnet_data0", null))
+        assertEquals(3, SettingsBackupServer.rank("lo", null))
     }
 
     @Test
     fun rankPutsThePreferredModeInterfaceFirst() {
-        assertEquals(0, SettingsBackupServer.rank("p2p0", "p2p"))
         assertEquals(0, SettingsBackupServer.rank("ap0", "ap"))
         assertEquals(0, SettingsBackupServer.rank("wlan0", "wlan"))
-        assertEquals(2, SettingsBackupServer.rank("p2p0", "ap"))
-        assertEquals(3, SettingsBackupServer.rank("wlan1", "p2p"))
-        assertEquals(4, SettingsBackupServer.rank("rmnet_data0", "p2p"))
+        assertEquals(2, SettingsBackupServer.rank("wlan1", "ap"))
+        assertEquals(3, SettingsBackupServer.rank("rmnet_data0", "ap"))
     }
 }

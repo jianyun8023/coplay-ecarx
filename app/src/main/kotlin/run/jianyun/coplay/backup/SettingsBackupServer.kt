@@ -263,9 +263,8 @@ class SettingsBackupServer(
         internal fun rank(name: String, preferredPrefix: String?): Int = when {
             preferredPrefix != null && name.startsWith(preferredPrefix) -> 0
             name.startsWith("ap") || name.startsWith("swlan") -> 1
-            name.startsWith("p2p") -> 2
-            name.startsWith("wlan") -> 3
-            else -> 4
+            name.startsWith("wlan") -> 2
+            else -> 3
         }
 
         fun tokenMatches(expected: String, provided: String): Boolean =

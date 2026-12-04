@@ -90,9 +90,6 @@ class CarPlayStageTextTest {
         val ambiguous = "No unambiguous bonded iPhone found; pair one iPhone and retry"
         assertStage(R.string.pair_your_iphone, CarPlayStatus.Failed(ambiguous, knownCause = ConnectionFailureCause.NO_PAIRED_IPHONE))
         assertStage(R.string.choose_your_iphone, CarPlayStatus.Failed(ambiguous, knownCause = ConnectionFailureCause.IPHONE_NOT_CHOSEN))
-        assertStage(R.string.wifi_direct_channel_unavailable, CarPlayStatus.Failed("Could not establish WIFI_P2P hotspot: " +
-            "Wi-Fi Direct could not use channel 149. Choose Auto or another channel. Wi-Fi P2P createGroup failed: ERROR (code=0)",
-            knownCause = ConnectionFailureCause.WIFI_DIRECT_CHANNEL_UNAVAILABLE))
 
         val off = "The car hotspot is off. Turn it on in the car settings and connect again."
         assertStage(R.string.car_hotspot_is_off, CarPlayStatus.Failed(off,

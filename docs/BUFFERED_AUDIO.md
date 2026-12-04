@@ -5,7 +5,7 @@ Apple calls it "Enhanced buffering" ([WWDC23, Optimize CarPlay for vehicle syste
 ## What changes
 
 - **Which apps:** Apple Music uses it; the SETUP names the client (`clientID=com.apple.Music`). Spotify kept the normal stream in my tests. Apps that do not use it are unaffected.
-- **How much ahead:** the iPhone sent about 1 minute 43 seconds of music within 8 seconds, then topped it up as playback went on. During a Wi-Fi Direct reconnection the queue fell from 25 to 14 seconds and nothing was heard.
+- **How much ahead:** the iPhone sent about 1 minute 43 seconds of music within 8 seconds, then topped it up as playback went on. In an earlier DiPlay Wi-Fi Direct reconnection test, the queue fell from 25 to 14 seconds without an audible interruption.
 - **Playback:** the frames go to DiPlay's normal media renderer about one second ahead of playback, so audio focus, ducking under navigation and Siri, and the audio channel settings apply as for any music. Frames in that preload are retained until the estimated audible position passes them, so pausing and destroying the renderer does not discard the next second of music.
 - **Limits and cancellation:** the advertised 8 MiB limit is enforced locally, including the outstanding renderer preload, with an additional two-minute frame-count limit. A full buffer applies TCP backpressure. Only the control session's peer address can claim the TCP stream. Pause, flush and close serialize with sink delivery, including a reentrant pause during renderer start; closing also cancels an accepted or waiting TCP sender. Invalid short framing closes this stream. A malformed control body, unsupported rate or unsupported packetization cannot start playback.
 
@@ -40,6 +40,6 @@ Unit tests cover the offer and disabled-output SETUP gate, authenticated frames,
 ## Limits
 
 - Experimental and off by default; only AAC-LC is accepted.
-- It cannot help when the link is slower than the music itself. With Wi-Fi Direct on 5 GHz (5745 MHz) while the car was also joined to a home network on 5 GHz (5200 MHz), the buffered stream arrived at 49–281 kbit/s, the queue never filled and the music stuttered; the normal stream (Spotify) stuttered as well, losing packets. A 2.4 GHz Wi-Fi Direct channel fixed both. The log line "Buffered audio: queued N s, received … kbit/s" shows which case applies.
+- Buffering needs a link that can keep up with the music's bitrate. In an earlier DiPlay test with Wi-Fi Direct at 5745 MHz and a home network at 5200 MHz, the buffered stream arrived at 49–281 kbit/s. The queue never filled and playback stuttered. Spotify's normal stream also lost packets and stuttered. Switching Wi-Fi Direct to 2.4 GHz fixed both streams in that test. The log line `Buffered audio: queued N s, received … kbit/s` reports queue depth and throughput.
 - The anchor latency is a fixed estimate (about 400 ms), which only shifts the iPhone's progress bar slightly.
 - Spatial audio (APAC formats in the simulator's list) is not offered.

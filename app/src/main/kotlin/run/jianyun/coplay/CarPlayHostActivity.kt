@@ -58,7 +58,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         get() = stageStatusView?.text.takeIf { waitingForFirstFrame }
     internal val canRetryPendingConnection: Boolean
         get() = waitingForFirstFrame &&
-            (startupRetryButton?.visibility == View.VISIBLE || wifiRecoveryButton?.visibility == View.VISIBLE)
+            startupRetryButton?.visibility == View.VISIBLE
     private val teardownExecutor = Executors.newSingleThreadExecutor()
     private val airPlayCommandExecutor = Executors.newSingleThreadExecutor()
 
@@ -138,7 +138,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         val instructionVisible = connectionInstructionsView?.visibility
         val help = connectionHelpView?.text
         val helpVisible = connectionHelpView?.visibility
-        val wifi = wifiRecoveryButton?.visibility
         val retry = startupRetryButton?.visibility
         parent.removeViewAt(index)
         val updated = buildWaitingPanel()
@@ -152,7 +151,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         if (!help.isNullOrEmpty()) connectionHelpView?.text = help
         helpVisible?.let { connectionHelpView?.visibility = it }
-        wifi?.let { wifiRecoveryButton?.visibility = it }
         retry?.let { startupRetryButton?.visibility = it }
         if (menuOpen) replaceSheet()
         safeArea.applyPalette()
@@ -395,7 +393,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var wirelessEnabled = false
     private val useWirelessTransport: Boolean get() = wirelessEnabled && !CarPlayBackgroundSession.usbTakeover
     private var mfiTarget = MfiTarget.LOCAL
-    private var wirelessHotspotMode = WirelessHotspotMode.WIFI_P2P
+    private var wirelessHotspotMode = WirelessHotspotMode.MANUAL
     private var manualHotspotSsid = ""
     private var manualHotspotPassphrase = ""
     private var manualHotspotBand = ManualHotspotBand.AUTO
@@ -733,7 +731,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         releaseTouch()
         OwnScreenStart.start(this, Intent(this, CoPlayActivity::class.java).putExtra("page", page).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         if (cancelIfNotConnected && activeAirPlaySession == null) {
-            if (page != "wireless-recovery" && controller?.startSessionDispatched() == true) backgroundAttempt.keep()
+            if (controller?.startSessionDispatched() == true) backgroundAttempt.keep()
             else if (CarPlayBackgroundSession.isOwner(this) && !shuttingDown.get()) CarPlayBackgroundSession.stop { mainHandler.post { if (!isDestroyed) finish() } }
         }
     }
@@ -808,19 +806,16 @@ open class CarPlayHostActivity : ComponentActivity() {
             R.string.usb_trust_waiting, R.string.usb_trust_refused, R.string.usb_trust_phone_locked,
             R.string.usb_trust_timed_out, R.string.usb_trust_cancelled, R.string.connection_start_check_permissions,
             R.string.waiting_for_mfi_coprocessor, R.string.requesting_mfi_usb_permission, R.string.hotspot_network_not_ready,
-            R.string.first_tcp_timeout, R.string.wifi_direct_refused_beside_hotspot, R.string.car_sees_no_usb_device,
+            R.string.first_tcp_timeout, R.string.car_sees_no_usb_device,
             R.string.car_sees_usb_device_not_iphone) + ConnectionFailureCause.entries.map(ConnectionFailureGuidance::stage)
         val lookup = englishMessage.lowercase(Locale.ROOT)
         val friendly = when {
             message.endsWith(getString(R.string.wireless_startup_retries_exhausted)) || unchanged.any { getString(it) == message } -> null
             message == getString(R.string.status_waiting_reenumeration) -> R.string.getting_carplay_ready
             "carplay configuration request" in lookup -> R.string.iphone_usb_mode_rejected
-            "turn on wi-fi" in lookup -> R.string.turn_on_wi_fi_in_the_head_unit_s_settings_to_connect
             lookup.contains(BluetoothRadioCheck.RADIO_OFF_MARK, true) -> R.string.turn_on_bluetooth_in_the_head_unit_s_settings_to_connect
             "allow precise location" in lookup -> R.string.permission_precise_location_hint
             "allow nearby devices" in lookup -> R.string.permission_nearby_devices_hint
-            "creategroup failed" in lookup -> R.string.the_head_unit_couldn_t_start_carplay_wi_fi_check_wi_fi_and
-            "needs a reset" in lookup -> R.string.a_previous_wi_fi_direct_connection_is_still_running_reset
             lookup.contains(BluetoothLinkCheck.UNREAL_MARK, true) -> R.string.bluetooth_connections_not_real
             lookup.contains(BluetoothLinkCheck.NO_SOCKETS_MARK, true) -> R.string.bluetooth_cannot_open_connections
             "socket" in lookup || "rfcomm" in lookup -> R.string.your_iphone_isn_t_available_unlock_it_and_check_bluetooth
@@ -871,7 +866,6 @@ open class CarPlayHostActivity : ComponentActivity() {
             is CarPlayStatus.Failed -> status.knownCause?.let(ConnectionFailureGuidance::stage)
                 ?: status.usbPairingFailure?.let(ConnectionFailureGuidance::pairingMessage) ?: when (status.startupFailure) {
                     WirelessStartupFailure.HOTSPOT_NOT_READY -> R.string.hotspot_network_not_ready
-                    WirelessStartupFailure.WIFI_DIRECT_BESIDE_HOTSPOT -> R.string.wifi_direct_refused_beside_hotspot
                     WirelessStartupFailure.FIRST_TCP_TIMEOUT -> R.string.first_tcp_timeout
                     else -> return res.getString(R.string.status_failed, status.message)
                 }
@@ -926,14 +920,12 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (status !is CarPlayStatus.Failed) return@statusHandler
         showConnectionHelp(status)
         val decision = status.recovery
-        wifiRecoveryButton?.visibility = if (decision.action == ConnectionRecovery.WIFI_RESET) View.VISIBLE else View.GONE
         when (decision.action) {
             ConnectionRecovery.USB_PAIRING, ConnectionRecovery.USER_ACTION -> {
                 if (decision.action == ConnectionRecovery.USB_PAIRING) failureState.stopUsb(controllerGeneration) else failureState.stop()
                 cancelReconnect()
                 startupRetryButton?.visibility = View.VISIBLE
             }
-            ConnectionRecovery.WIFI_RESET -> Unit
             else -> if (status.startupFailure == null || !failureState.duplicateStartup(controllerGeneration)) {
                 reconnectAfterLoss(getString(R.string.status_failed, status.message), status)
             }
@@ -1024,7 +1016,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             failureState.resume()
         }
         when (ConnectionRecovery.menuExit(failure != null, failure?.startupFailure != null, failure?.recovery?.requiresUserAction == true,
-            failure?.wifiResetRequired == true, reconnect, useWirelessTransport, handshakeResetInProgress, pending, controller != null)) {
+            reconnect, handshakeResetInProgress, pending, controller != null)) {
             ConnectionRecovery.MenuExit.REPLAY_FAILURE -> failure?.let(createStatusReporter(restartGeneration))
             ConnectionRecovery.MenuExit.HANDSHAKE_IN_PROGRESS -> startAfterHandshakeReset = true
             ConnectionRecovery.MenuExit.RESTART -> restartCarPlay(reason)
@@ -1797,7 +1789,6 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var stageStatusView: TextView? = null
     private var connectionInstructionsView: TextView? = null
     private var connectionHelpView: TextView? = null
-    private var wifiRecoveryButton: View? = null
     private var startupRetryButton: View? = null
     private var gestureHint: TextView? = null
     private var fpsOverlay: FpsCounterOverlay? = null
@@ -1822,7 +1813,6 @@ open class CarPlayHostActivity : ComponentActivity() {
     internal fun retryPendingConnection() {
         if (!waitingForFirstFrame) return
         when {
-            wifiRecoveryButton?.visibility == View.VISIBLE -> wifiRecoveryButton?.performClick()
             startupRetryButton?.visibility == View.VISIBLE -> startupRetryButton?.performClick()
         }
     }
@@ -1908,10 +1898,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         connectionInstructionsView = instructions
         val help = label("", colors.secondary).apply { visibility = View.GONE }
         connectionHelpView = help
-        val wifi = button(R.string.reset_carplay_wi_fi, CoPlayButtonKind.SECONDARY) {
-            showCoPlayHome("wireless-recovery")
-        }.apply { visibility = View.GONE }
-        wifiRecoveryButton = wifi
         val retry = button(R.string.retry_carplay_connection, CoPlayButtonKind.SECONDARY) {
             if (CarPlayBackgroundSession.isOwner(this) && !shuttingDown.get() && !menuOpen && !handshakeResetInProgress) {
                 startupRetryBudget.manualRetry()
@@ -1959,12 +1945,11 @@ open class CarPlayHostActivity : ComponentActivity() {
                     margins(it, distance(8, 14), distance(12, 24))
                     it.textSize = interpolate(15f, 17f)
                 }
-                listOf(wifi, retry, back).forEach {
+                listOf(retry, back).forEach {
                     it.layoutParams.width = minOf(dp(300), maxOf(dp(48), w - dp(48)))
                     it.layoutParams.height = distance(50, 64)
                     it.textSize = interpolate(17f, 18f)
                 }
-                margins(wifi, 0, dp(12))
                 margins(retry, 0, dp(12))
                 margins(hint, distance(10, 20), 0)
                 hint.textSize = interpolate(12.5f, 13f)

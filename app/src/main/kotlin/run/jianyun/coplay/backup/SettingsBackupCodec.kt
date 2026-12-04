@@ -26,7 +26,7 @@ object SettingsBackupCodec {
         "low_latency_decoder", "main_buffered_audio", "main_display_disable_safe_area",
         "navigation_follows_iphone", "music_pause_door", "music_pause_engine_off", "navigation_prompt_audio_focus", "right_hand_drive",
         "safe_area_draw_outside", "speech_without_8_16_khz", "temporary_system_bars",
-        "wifi_direct_scan_pause", "wireless_enabled", "usb_auto_takeover",
+        "wireless_enabled", "usb_auto_takeover",
         "connect_on_phone_bluetooth", "auto_enable", "config_write", "ecarx", "wheel_siri_enabled",
         "hy_artwork_broadcast", "cluster_arrival_strip", "dim_navigation_enabled", "dim_media_enabled",
         "dim_mirror_main_screen", "cluster_speedometer_enabled", "cluster_speedometer_album_color",
@@ -41,7 +41,7 @@ object SettingsBackupCodec {
         "cluster_turn_card_theme", "display_fps", "display_scale_percent", "launcher_bubble_size",
         "manual_hotspot_channel", "media_audio_channel", "media_buffer_ms", "navigation_audio_attenuation_db",
         "navigation_audio_channel", "settings_gesture_fingers", "display_width_physical_mm",
-        "wifi_p2p_preferred_channel", "wired_media_buffer_ms", "voice_key_press", "hy_siri_key",
+        "wired_media_buffer_ms", "voice_key_press", "hy_siri_key",
         "carplay_night_start_minute", "carplay_night_end_minute", "cluster_speedometer_x", "cluster_speedometer_y",
         "cluster_speedometer_size", "cluster_speedometer_opacity",
     ) + CarPlayPicture.keys

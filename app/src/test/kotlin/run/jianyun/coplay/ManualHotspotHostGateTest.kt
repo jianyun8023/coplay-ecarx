@@ -81,7 +81,7 @@ class ManualHotspotHostGateTest {
         startHost()
 
         assertEquals(false, field("wirelessEnabled"))
-        assertEquals(WirelessHotspotMode.WIFI_P2P, field("wirelessHotspotMode"))
+        assertEquals(WirelessHotspotMode.MANUAL, field("wirelessHotspotMode"))
         assertEquals("Refreshed car", field("manualHotspotSsid"))
         assertEquals("refreshed-password", field("manualHotspotPassphrase"))
         assertEquals(ManualHotspotSecurity.WPA2, field("manualHotspotSecurity"))

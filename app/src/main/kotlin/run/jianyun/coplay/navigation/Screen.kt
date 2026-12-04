@@ -21,15 +21,12 @@ internal sealed interface Screen {
     data object CarPlayStarting : Screen {
         override val id get() = "carplay-starting"
     }
-    data object WirelessRecovery : Screen {
-        override val id get() = "wireless-recovery"
-    }
     data class Settings(val category: SettingsCategory) : Screen {
         override val id get() = "settings"
     }
 
     companion object {
-        val intentIds: Set<String> = setOf("home", "settings", "connection", "setup", "wireless-recovery")
+        val intentIds: Set<String> = setOf("home", "settings", "connection", "setup")
 
         fun fromRoute(routeId: String?, settingsCategory: SettingsCategory): Screen = when (routeId) {
             "home" -> Home
@@ -38,7 +35,6 @@ internal sealed interface Screen {
             "setup" -> Setup
             "backup" -> Backup
             "carplay-starting" -> CarPlayStarting
-            "wireless-recovery" -> WirelessRecovery
             else -> Home
         }
 

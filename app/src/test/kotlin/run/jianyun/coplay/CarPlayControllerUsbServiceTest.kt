@@ -256,7 +256,7 @@ class CarPlayControllerUsbServiceTest {
     private fun controller(context: Context, transport: CarPlayTransport, target: MfiTarget,
         logs: MutableList<String>? = null): CarPlayController =
         CarPlayController(context, CarPlayRuntimeConfig(
-            mfiTarget = target, transport = transport,
+            mfiTarget = target, transport = transport, manualHotspotSsid = "Test car", manualHotspotPassphrase = "test-password",
             ch341Devices = if (target == MfiTarget.USB_CH341) listOf(UsbDeviceId(0x1a86, 0x7523)) else emptyList(),
             identification = Iap2IdentificationConfig(name = "test", modelIdentifier = "test", manufacturer = "test",
                 serialNumber = "test", firmwareVersion = "1", hardwareVersion = "1", carPlayUsbInterfaceNumber = 3),

@@ -18,7 +18,6 @@ import run.jianyun.coplay.network.ManualHotspotBand
 import run.jianyun.coplay.network.ManualHotspotSecurity
 import run.jianyun.coplay.orchestration.MfiTarget
 import run.jianyun.coplay.network.WirelessHotspotMode
-import run.jianyun.coplay.network.WifiP2pChannels
 import run.jianyun.coplay.transport.LockdownPairRecord
 import java.io.File
 import java.util.Locale
@@ -52,8 +51,6 @@ object AirPlayPersistence {
     private const val KEY_WIRELESS_ENABLED = "wireless_enabled"
     private const val KEY_USB_AUTO_TAKEOVER = "usb_auto_takeover"
     private const val KEY_WIRELESS_HOTSPOT_MODE = "wireless_hotspot_mode"
-    private const val KEY_WIFI_P2P_PREFERRED_CHANNEL = "wifi_p2p_preferred_channel"
-    const val KEY_WIFI_DIRECT_SCAN_PAUSE = "wifi_direct_scan_pause"
     private const val KEY_MANUAL_HOTSPOT_SSID = "manual_hotspot_ssid"
     private const val KEY_MANUAL_HOTSPOT_PASSPHRASE = "manual_hotspot_passphrase"
     private const val KEY_MANUAL_HOTSPOT_BAND = "manual_hotspot_band"
@@ -321,7 +318,7 @@ object AirPlayPersistence {
     }
 
     internal val wirelessHotspotModes = listOf(
-        WirelessHotspotMode.MANUAL, WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.EXISTING_WIFI,
+        WirelessHotspotMode.MANUAL, WirelessHotspotMode.EXISTING_WIFI,
     )
 
     fun loadWirelessHotspotMode(context: Context): WirelessHotspotMode {
@@ -331,26 +328,6 @@ object AirPlayPersistence {
 
     fun saveWirelessHotspotMode(context: Context, mode: WirelessHotspotMode) {
         preferences(context).edit().putString(KEY_WIRELESS_HOTSPOT_MODE, mode.name).apply()
-    }
-
-    fun loadWifiP2pPreferredChannel(context: Context): Int = runCatching {
-        preferences(context)
-            .getInt(KEY_WIFI_P2P_PREFERRED_CHANNEL, WifiP2pChannels.AUTO)
-            .takeIf(WifiP2pChannels::isValid) ?: WifiP2pChannels.AUTO
-    }.getOrDefault(WifiP2pChannels.AUTO)
-
-    fun saveWifiP2pPreferredChannel(context: Context, channel: Int) {
-        require(WifiP2pChannels.isValid(channel))
-        preferences(context).edit()
-            .putInt(KEY_WIFI_P2P_PREFERRED_CHANNEL, channel).apply()
-    }
-
-    fun loadWifiDirectScanPause(context: Context): Boolean =
-        preferences(context).getBoolean(KEY_WIFI_DIRECT_SCAN_PAUSE, true)
-
-    fun saveWifiDirectScanPause(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_WIFI_DIRECT_SCAN_PAUSE, enabled).apply()
     }
 
     fun loadExistingWifiSsid(context: Context): String =

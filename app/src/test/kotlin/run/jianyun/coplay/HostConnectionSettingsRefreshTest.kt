@@ -31,16 +31,16 @@ class HostConnectionSettingsRefreshTest {
         val host = Robolectric.buildActivity(CarPlayHostActivity::class.java).setup()
         assertEquals(WirelessHotspotMode.MANUAL, runtimeConfig(host.get()).wirelessHotspotMode)
 
-        AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.WIFI_P2P)
+        AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.EXISTING_WIFI)
         AirPlayPersistence.saveManualHotspotSsid(app, "New car")
-        AirPlayPersistence.saveWifiP2pPreferredChannel(app, 149)
+        AirPlayPersistence.saveExistingWifiCredentials(app, "Pocket", "pocket-password")
 
         host.pause().resume()
 
         val config = runtimeConfig(host.get())
-        assertEquals(WirelessHotspotMode.WIFI_P2P, config.wirelessHotspotMode)
+        assertEquals(WirelessHotspotMode.EXISTING_WIFI, config.wirelessHotspotMode)
         assertEquals("New car", config.manualHotspotSsid)
-        assertEquals(149, config.wifiP2pPreferredChannel)
+        assertEquals("Pocket", config.existingWifiSsid)
     }
 
     private fun runtimeConfig(host: CarPlayHostActivity): CarPlayRuntimeConfig = HostStartupTestAccess.runtime(host)

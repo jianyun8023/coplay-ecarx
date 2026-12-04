@@ -8,7 +8,6 @@ mod hotspot_recovery;
 mod iap2_handshake;
 mod network_address;
 mod ownership;
-mod p2p_startup;
 mod playback;
 mod report_subscription;
 mod watchdog;

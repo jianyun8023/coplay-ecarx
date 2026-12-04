@@ -16,12 +16,10 @@ internal object ConnectionFailureGuidance {
         mode: WirelessHotspotMode = WirelessHotspotMode.MANUAL,
     ): Int {
         failure.usbPairingFailure?.let { return pairingMessage(it) }
-        if (failure.wifiResetRequired) return R.string.connection_help_reset_wifi
         when (failure.knownCause) {
             ConnectionFailureCause.CHOSEN_IPHONE_NOT_PAIRED -> return R.string.connection_help_chosen_iphone_not_paired
             ConnectionFailureCause.NO_PAIRED_IPHONE -> return R.string.on_your_iphone_open_settings_bluetooth_and_pair_with_the_c
             ConnectionFailureCause.IPHONE_NOT_CHOSEN -> return R.string.connection_help_choose_iphone
-            ConnectionFailureCause.WIFI_DIRECT_CHANNEL_UNAVAILABLE -> return R.string.connection_help_wifi_direct_channel
             ConnectionFailureCause.CAR_HOTSPOT_OFF -> return R.string.connection_help_car_hotspot_off
             ConnectionFailureCause.CAR_HOTSPOT_DETAILS_DIFFER -> return R.string.connection_help_car_hotspot_details_differ
             ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND -> return R.string.connection_help_hotspot_interface_not_found
@@ -43,7 +41,6 @@ internal object ConnectionFailureGuidance {
         }
         when (failure.startupFailure) {
             WirelessStartupFailure.BLUETOOTH_UNUSABLE -> return R.string.connection_help_bluetooth_unusable
-            WirelessStartupFailure.WIFI_DIRECT_BESIDE_HOTSPOT -> return R.string.connection_help_wifi_direct_beside_hotspot
             WirelessStartupFailure.HOTSPOT_NOT_READY,
             WirelessStartupFailure.HOTSPOT_CONFIGURATION -> return network(mode)
             WirelessStartupFailure.FIRST_TCP_TIMEOUT -> return iphoneWifi(mode)
@@ -85,7 +82,6 @@ internal object ConnectionFailureGuidance {
         ConnectionFailureCause.CHOSEN_IPHONE_NOT_PAIRED -> R.string.chosen_iphone_not_paired
         ConnectionFailureCause.NO_PAIRED_IPHONE -> R.string.pair_your_iphone
         ConnectionFailureCause.IPHONE_NOT_CHOSEN -> R.string.choose_your_iphone
-        ConnectionFailureCause.WIFI_DIRECT_CHANNEL_UNAVAILABLE -> R.string.wifi_direct_channel_unavailable
         ConnectionFailureCause.CAR_HOTSPOT_OFF -> R.string.car_hotspot_is_off
         ConnectionFailureCause.CAR_HOTSPOT_DETAILS_DIFFER -> R.string.car_hotspot_details_differ
         ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND -> R.string.hotspot_interface_not_found
@@ -103,7 +99,7 @@ internal object ConnectionFailureGuidance {
     private fun network(mode: WirelessHotspotMode): Int = when (mode) {
         WirelessHotspotMode.MANUAL -> R.string.connection_help_hotspot
         WirelessHotspotMode.EXISTING_WIFI -> R.string.connection_help_existing_wifi
-        WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> R.string.connection_help_wifi_direct
+        WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> R.string.connection_help_local_hotspot
     }
 
     @StringRes

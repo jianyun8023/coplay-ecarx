@@ -43,7 +43,7 @@ class WirelessStartupControllerTest {
     private fun controller(
         transport: CarPlayTransport = CarPlayTransport.WIRELESS,
         chosenIphone: String? = null,
-        mode: WirelessHotspotMode = WirelessHotspotMode.WIFI_P2P,
+        mode: WirelessHotspotMode = WirelessHotspotMode.LOCAL_ONLY_HOTSPOT,
     ) = CarPlayController(object : ContextWrapper(RuntimeEnvironment.getApplication()) {
         override fun getApplicationContext(): Context = this
         override fun bindService(service: Intent, conn: ServiceConnection, flags: Int): Boolean = false
@@ -217,13 +217,13 @@ class WirelessStartupControllerTest {
     @Test fun aKnownCauseInTheChainIsNamedWithoutBecomingAStartupFailure() {
         val controller = controller()
         try {
-            fail(controller, controller.wirelessGenerationForTest(), IOException("Could not establish WIFI_P2P hotspot: no channel",
-                ConnectionFailureException(ConnectionFailureCause.WIFI_DIRECT_CHANNEL_UNAVAILABLE, "no channel")))
+            fail(controller, controller.wirelessGenerationForTest(), IOException("Could not establish MANUAL hotspot: interface missing",
+                ConnectionFailureException(ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND, "interface missing")))
             shadowOf(Looper.getMainLooper()).idle()
             val failure = statuses.single() as CarPlayStatus.Failed
-            assertEquals(ConnectionFailureCause.WIFI_DIRECT_CHANNEL_UNAVAILABLE, failure.knownCause)
+            assertEquals(ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND, failure.knownCause)
             assertNull(failure.startupFailure)
-            assertEquals("Could not establish WIFI_P2P hotspot: no channel", failure.message)
+            assertEquals("Could not establish MANUAL hotspot: interface missing", failure.message)
         } finally { controller.close(); controller.awaitClosed(2_000) }
     }
 

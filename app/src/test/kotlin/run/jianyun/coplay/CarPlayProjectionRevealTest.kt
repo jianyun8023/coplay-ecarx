@@ -147,13 +147,6 @@ class CarPlayProjectionRevealTest {
         host.retryPendingConnection()
         assertEquals(1, retries)
         assertHidden()
-        val wifi = ReflectionHelpers.getField<View>(host, "wifiRecoveryButton")
-        var resets = 0
-        wifi.setOnClickListener { resets++ }
-        wifi.visibility = View.VISIBLE
-        host.retryPendingConnection()
-        assertEquals(1, resets)
-        assertEquals(1, retries)
     }
 
     private fun openHost(intent: Intent = CarPlayScreen.intent(host, waitForFirstFrame = true)) =

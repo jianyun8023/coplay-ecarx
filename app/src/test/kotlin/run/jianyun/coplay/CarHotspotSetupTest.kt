@@ -99,10 +99,8 @@ class CarHotspotSetupTest {
         assertTrue(CarHotspotSettings.enabled(context))
     }
 
-    @Test fun wifiDirectAndLocalOnlyHotspotAreNotAutomaticallyManaged() {
+    @Test fun existingWifiAndLocalOnlyHotspotAreNotAutomaticallyManaged() {
         configureHotspot()
-        AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.WIFI_P2P)
-        assertFalse(eligible())
         AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.EXISTING_WIFI)
         assertFalse(eligible())
         assertFalse(CarHotspotSettings.shouldEnable(context, true, WirelessHotspotMode.EXISTING_WIFI))

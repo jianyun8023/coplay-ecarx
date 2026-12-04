@@ -138,7 +138,7 @@ internal class CarPlayHostSessionFactory(
             manualHotspotBand = p.loadManualHotspotBand(context), manualHotspotChannel = p.loadManualHotspotChannel(context),
             manualHotspotSecurity = p.loadManualHotspotSecurity(context), manualHotspotInterface = p.loadManualHotspotInterface(context).trim().ifEmpty { null },
             wirelessBluetoothDeviceAddress = CoPlayPreferences.phoneAddress(context), locationReportingEnabled = locationReportingEnabled,
-            wifiP2pPreferredChannel = p.loadWifiP2pPreferredChannel(context), existingWifiSsid = existingWifiSsid,
+            existingWifiSsid = existingWifiSsid,
             existingWifiPassphrase = existingWifiPassphrase, existingWifiInterface = existingWifiInterface.trim().ifEmpty { null },
         )
     }

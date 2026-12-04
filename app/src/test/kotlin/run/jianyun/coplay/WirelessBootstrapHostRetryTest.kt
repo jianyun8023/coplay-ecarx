@@ -27,7 +27,6 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter.from
 class WirelessBootstrapHostRetryTest {
     private lateinit var activity: CarPlayHostActivity
     private lateinit var retry: Button
-    private lateinit var wifiRecovery: Button
     private lateinit var stage: TextView
     private val terminalFailure = CarPlayStatus.Failed("Bluetooth permission denied", automaticRetryAllowed = false)
 
@@ -39,10 +38,8 @@ class WirelessBootstrapHostRetryTest {
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         ReflectionHelpers.setField(CarPlayBackgroundSession, "owner", activity)
         retry = Button(activity).apply { visibility = View.GONE }
-        wifiRecovery = Button(activity).apply { visibility = View.VISIBLE }
         stage = TextView(activity)
         ReflectionHelpers.setField(activity, "startupRetryButton", retry)
-        ReflectionHelpers.setField(activity, "wifiRecoveryButton", wifiRecovery)
         ReflectionHelpers.setField(activity, "stageStatusView", stage)
     }
 
@@ -58,7 +55,6 @@ class WirelessBootstrapHostRetryTest {
         assertEquals(0, budget().retries)
         assertEquals(0, budget().attempts)
         assertEquals(View.VISIBLE, retry.visibility)
-        assertEquals(View.GONE, wifiRecovery.visibility)
     }
 
     @Test fun userActionFailurePreventsAnAlreadyQueuedRetryFromExecuting() {
@@ -97,7 +93,6 @@ class WirelessBootstrapHostRetryTest {
         assertTrue(ReflectionHelpers.getField(activity, "reconnectScheduled"))
         assertEquals(1, budget().attempts)
         assertEquals(View.GONE, retry.visibility)
-        assertEquals(View.GONE, wifiRecovery.visibility)
     }
 
     @Test fun terminalFailureWhileSettingsOpenSurvivesCleanupAndClosingWithoutReconnect() {

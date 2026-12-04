@@ -44,7 +44,6 @@ class HostMenuRecoveryContractTest {
         host.setTheme(android.R.style.Theme_Material_NoActionBar)
         ReflectionHelpers.setField(CarPlayBackgroundSession, "owner", host)
         set("startupRetryButton", Button(host).apply { visibility = View.GONE })
-        set("wifiRecoveryButton", Button(host).apply { visibility = View.GONE })
         set("directVideoOutput", AirPlayPersistence.loadDirectVideoOutput(host))
     }
 
@@ -147,29 +146,6 @@ class HostMenuRecoveryContractTest {
         assertEquals(1, get<Int>("restartGeneration"))
     }
 
-    @Test fun wifiResetReplayDependsOnReconnectAndTransportEvenWhenManual() {
-        val wifi = CarPlayStatus.Failed("reset wifi", wifiResetRequired = true, automaticRetryAllowed = false)
-        withController(); set("wirelessEnabled", false)
-        set("handshakeResetInProgress", true)
-        openHost(); report(wifi); finish(false)
-        assertEquals(View.VISIBLE, get<View>("wifiRecoveryButton").visibility)
-        assertFalse(get("startAfterHandshakeReset"))
-        assertEquals(0, get<Int>("restartGeneration"))
-
-        set("handshakeResetInProgress", false)
-        host.testFailureState().resume()
-        set("wirelessEnabled", true)
-        get<View>("wifiRecoveryButton").visibility = View.GONE
-        openHost(); report(wifi); finish(true)
-        assertEquals(View.VISIBLE, get<View>("wifiRecoveryButton").visibility)
-        assertEquals(0, get<Int>("restartGeneration"))
-
-        get<View>("wifiRecoveryButton").visibility = View.GONE
-        CarPlayBackgroundSession.usbTakeover = true
-        openHost(); report(wifi); finish(true)
-        assertEquals(View.GONE, get<View>("wifiRecoveryButton").visibility)
-        assertEquals(1, get<Int>("restartGeneration"))
-    }
 
     @Test fun replayPrecedesHandshakeAndHandshakePrecedesRestart() {
         withController(); set("handshakeResetInProgress", true)

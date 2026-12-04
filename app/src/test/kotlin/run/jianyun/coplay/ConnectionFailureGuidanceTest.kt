@@ -28,12 +28,8 @@ class ConnectionFailureGuidanceTest {
     }
 
     @Test fun typedFailuresHavePriorityOverMessages() {
-        assertEquals(R.string.connection_help_reset_wifi,
-            guide("unknown", reset = true, startup = WirelessStartupFailure.FIRST_TCP_TIMEOUT))
         assertEquals(R.string.connection_help_bluetooth_unusable,
             guide("usb permission denied", startup = WirelessStartupFailure.BLUETOOTH_UNUSABLE))
-        assertEquals(R.string.connection_help_wifi_direct_beside_hotspot, guide("Wi-Fi P2P createGroup failed",
-            startup = WirelessStartupFailure.WIFI_DIRECT_BESIDE_HOTSPOT, mode = WirelessHotspotMode.WIFI_P2P))
         assertEquals(R.string.connection_help_hotspot,
             guide("unknown", startup = WirelessStartupFailure.HOTSPOT_NOT_READY))
         assertEquals(R.string.connection_help_hotspot,
@@ -49,8 +45,6 @@ class ConnectionFailureGuidanceTest {
             "No unambiguous bonded iPhone found; pair one iPhone and retry", known = ConnectionFailureCause.NO_PAIRED_IPHONE))
         assertEquals(R.string.connection_help_choose_iphone, guide(
             "No unambiguous bonded iPhone found; pair one iPhone and retry", known = ConnectionFailureCause.IPHONE_NOT_CHOSEN))
-        assertEquals(R.string.connection_help_wifi_direct_channel, guide(channelRejected,
-            known = ConnectionFailureCause.WIFI_DIRECT_CHANNEL_UNAVAILABLE, mode = WirelessHotspotMode.WIFI_P2P))
     }
 
     @Test fun bootstrapCausesNameTheirOwnHelp() {
@@ -78,9 +72,7 @@ class ConnectionFailureGuidanceTest {
             startup = WirelessStartupFailure.HOTSPOT_NOT_READY, known = ConnectionFailureCause.CAR_HOTSPOT_START_FAILED))
     }
 
-    @Test fun aResetComesFirstAndAKnownCauseBeforeAStartupFailure() {
-        assertEquals(R.string.connection_help_reset_wifi,
-            guide(channelRejected, reset = true, known = ConnectionFailureCause.WIFI_DIRECT_CHANNEL_UNAVAILABLE))
+    @Test fun aKnownCauseComesBeforeAStartupFailure() {
         assertEquals(R.string.connection_help_hotspot,
             guide(carHotspotOff, startup = WirelessStartupFailure.HOTSPOT_CONFIGURATION))
         assertEquals(R.string.connection_help_car_hotspot_off, guide(carHotspotOff,
@@ -99,12 +91,11 @@ class ConnectionFailureGuidanceTest {
     }
 
     @Test fun onlyTheCarHotspotAsksTheDriverToJoinANetworkOnTheIphone() {
-        for (mode in listOf(WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.LOCAL_ONLY_HOTSPOT)) {
-            assertEquals(R.string.connection_help_wifi_direct,
-                guide("unknown", startup = WirelessStartupFailure.FIRST_TCP_TIMEOUT, mode = mode))
-            assertEquals(R.string.connection_help_wifi_direct, guide("createGroup failed", mode = mode))
-            assertEquals(R.string.connection_help_wifi_direct, guide("AirPlay TCP timeout", mode = mode))
-        }
+        val local = WirelessHotspotMode.LOCAL_ONLY_HOTSPOT
+        assertEquals(R.string.connection_help_local_hotspot,
+            guide("unknown", startup = WirelessStartupFailure.FIRST_TCP_TIMEOUT, mode = local))
+        assertEquals(R.string.connection_help_local_hotspot, guide("createGroup failed", mode = local))
+        assertEquals(R.string.connection_help_local_hotspot, guide("AirPlay TCP timeout", mode = local))
         assertEquals(R.string.connection_help_existing_wifi,
             guide("unknown", startup = WirelessStartupFailure.FIRST_TCP_TIMEOUT, mode = WirelessHotspotMode.EXISTING_WIFI))
         assertEquals(R.string.connection_help_existing_wifi,
@@ -149,17 +140,14 @@ class ConnectionFailureGuidanceTest {
         }
     }
 
-    private val channelRejected = "Could not establish WIFI_P2P hotspot: Wi-Fi Direct could not use channel 149. " +
-        "Choose Auto or another channel. Wi-Fi P2P createGroup failed: ERROR (code=0)"
     private val carHotspotOff = "The car hotspot is off. Turn it on in the car settings and connect again."
     private val hotspotNotReady = "Could not establish MANUAL hotspot: Hotspot network is not ready"
 
     private fun guide(
         message: String,
         wireless: Boolean = true,
-        reset: Boolean = false,
         startup: WirelessStartupFailure? = null,
         mode: WirelessHotspotMode = WirelessHotspotMode.MANUAL,
         known: ConnectionFailureCause? = null,
-    ): Int = ConnectionFailureGuidance.message(CarPlayStatus.Failed(message, reset, startup, known), wireless, mode)
+    ): Int = ConnectionFailureGuidance.message(CarPlayStatus.Failed(message, startup, known), wireless, mode)
 }

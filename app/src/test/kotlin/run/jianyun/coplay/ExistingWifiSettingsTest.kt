@@ -38,7 +38,7 @@ class ExistingWifiSettingsTest {
         AirPlayPersistence.saveManualHotspotSsid(app, "Car hotspot")
         AirPlayPersistence.saveManualHotspotPassphrase(app, "car-password")
         AirPlayPersistence.saveExistingWifiCredentials(app, "Pocket", "pocket-password")
-        for (mode in listOf(WirelessHotspotMode.EXISTING_WIFI, WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.MANUAL)) {
+        for (mode in listOf(WirelessHotspotMode.EXISTING_WIFI, WirelessHotspotMode.MANUAL)) {
             AirPlayPersistence.saveWirelessHotspotMode(app, mode)
             assertEquals(mode, AirPlayPersistence.loadWirelessHotspotMode(app))
             assertEquals("Pocket", AirPlayPersistence.loadExistingWifiSsid(app))
@@ -51,11 +51,11 @@ class ExistingWifiSettingsTest {
     }
 
     @Test fun cancellingSetupPreservesModeAndSavingValidCredentialsSelectsLan() {
-        AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.WIFI_P2P)
+        AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.MANUAL)
         controls().filterIsInstance<Button>().first { it.text.contains("Same LAN") }.performClick()
         shadowOf(Looper.getMainLooper()).idle()
         ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
-        assertEquals(WirelessHotspotMode.WIFI_P2P, AirPlayPersistence.loadWirelessHotspotMode(app))
+        assertEquals(WirelessHotspotMode.MANUAL, AirPlayPersistence.loadWirelessHotspotMode(app))
         controls().filterIsInstance<Button>().first { it.text.contains("Same LAN") }.performClick()
         shadowOf(Looper.getMainLooper()).idle()
         val dialog = ShadowAlertDialog.getLatestAlertDialog()
@@ -64,7 +64,7 @@ class ExistingWifiSettingsTest {
         fields[1].setText("short")
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         assertTrue(dialog.isShowing)
-        assertEquals(WirelessHotspotMode.WIFI_P2P, AirPlayPersistence.loadWirelessHotspotMode(app))
+        assertEquals(WirelessHotspotMode.MANUAL, AirPlayPersistence.loadWirelessHotspotMode(app))
         fields[1].setText("pocket-password")
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         assertEquals(WirelessHotspotMode.EXISTING_WIFI, AirPlayPersistence.loadWirelessHotspotMode(app))

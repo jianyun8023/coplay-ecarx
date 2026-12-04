@@ -104,7 +104,7 @@ class ExternalIntentExtrasTest {
     private fun enableBluetoothWake() {
         CoPlayPreferences.saveConnectOnPhoneBluetooth(app, true)
         CoPlayPreferences.savePhone(app, phone, "iPhone")
-        AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.WIFI_P2P)
+        AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.EXISTING_WIFI)
         app.getSharedPreferences("coplay_settings", 0).edit().putBoolean("notification_asked", true).commit()
     }
 

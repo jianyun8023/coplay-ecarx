@@ -303,7 +303,6 @@ pub enum Decision {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TeardownAction {
     CloseWirelessStack,
-    CloseWifiScanPause,
     CloseCsm,
     CloseMux,
     DetachVpn,
@@ -340,7 +339,6 @@ pub enum TimingPolicy {
     AvailabilityPoll,
     WirelessHandoff,
     HotspotStart,
-    P2pStart,
     WirelessControl,
     VpnConnect,
     WirelessTransport,
@@ -919,13 +917,7 @@ impl ControllerState {
     pub fn teardown_plan(&self) -> Vec<TeardownAction> {
         use TeardownAction::*;
         if self.wireless {
-            vec![
-                CloseWirelessStack,
-                CloseWifiScanPause,
-                CloseMux,
-                CloseMfi,
-                CloseLocation,
-            ]
+            vec![CloseWirelessStack, CloseMux, CloseMfi, CloseLocation]
         } else {
             vec![CloseCsm, CloseMux, DetachVpn, CloseMfi, CloseLocation]
         }
@@ -988,7 +980,6 @@ pub fn timing_policy(policy: TimingPolicy) -> i64 {
         TimingPolicy::AvailabilityPoll => 2_000,
         TimingPolicy::WirelessHandoff => 45_000,
         TimingPolicy::HotspotStart => 60_000,
-        TimingPolicy::P2pStart => 20_000,
         TimingPolicy::WirelessControl => 300_000,
         TimingPolicy::VpnConnect => 10_000,
         TimingPolicy::WirelessTransport => 60_000,

@@ -1,6 +1,6 @@
 # 车机热点与现有 Wi-Fi：启动耗时采样
 
-仅针对 **Built-in car hotspot / MANUAL** 与 **Existing Wi-Fi / Same LAN / EXISTING_WIFI**；不新增 P2P 采样。
+仅针对 **Built-in car hotspot / MANUAL** 与 **Existing Wi-Fi / Same LAN / EXISTING_WIFI**。
 记录使用 `SystemClock.elapsedRealtime()`（含休眠的 Android 自启动单调毫秒）；不与 `System.nanoTime()` 的差值相减。
 
 默认日志预算、报告身份与采集完整性见 [默认模式诊断](DIAGNOSTICS_DEFAULT_MODE.zh-CN.md)。
@@ -60,6 +60,6 @@
 - 现有 Wi-Fi：已有 `ExistingWifiManager.start()` 在后台等待单个 Wi-Fi Network / IP，因此应用自动重连可立即进入原控制器，不再统一等待 5 秒；仍必须经原网络校验，不能预先声称连接成功。
 - 手动管理的车机热点：Android 报告 AP 为 ON 时马上连接，其余状态按 200ms 检查，最多保留原有 5s 等待；`ManualHotspotManager` 继续负责地址和接口的实际验证。OEM 无法读取热点状态时保留原回退行为。
 - CoPlay 自己开启车机热点：继续复用已有的异步 prepare → READY → connect 流程，不额外启动第二次热点，也不改默认恢复和超时。
-- 有线及 P2P：维持原有调度；不缩短 iAP2/MFi、first-TCP 的失败超时。
+- 有线：维持原有调度；不缩短 iAP2/MFi、first-TCP 的失败超时。
 
 对照需要确认：AUTO_CONNECT_DISPATCH 是否提前，NETWORK_BACKEND_READY 至首帧是否无异常恶化；记录重复连接、热点未启动、异常失败和完整冷启动的 p50/p95，不能把节省的固定等待直接当成最终上屏收益。

@@ -27,12 +27,12 @@ class CarPlayStartupTimelineTest {
         val modes = listOf(WirelessHotspotMode.MANUAL, WirelessHotspotMode.EXISTING_WIFI)
         for (i in 0 until 90) CarPlayStartupTimeline.record(app, Stage.NETWORK_BACKEND_READY,
             modes[i % modes.size], generation = i, owner = 21, attempt = 1)
-        CarPlayStartupTimeline.record(app, Stage.VIDEO_FIRST_FRAME, WirelessHotspotMode.WIFI_P2P)
+        CarPlayStartupTimeline.record(app, Stage.VIDEO_FIRST_FRAME, WirelessHotspotMode.LOCAL_ONLY_HOTSPOT)
         val lines = CarPlayStartupTimeline.report(app).lineSequence().filter { it.startsWith("elapsedSinceBootMs=") }.toList()
         assertEquals(80, lines.size)
         assertTrue(lines.first().contains("generation=10"))
         assertTrue(lines.last().contains("generation=89"))
-        assertTrue(lines.none { it.contains("WIFI_P2P") })
+        assertTrue(lines.none { it.contains("LOCAL_ONLY_HOTSPOT") })
         assertTrue(lines.all { it.contains("owner=21") && it.contains("attempt=1") })
     }
 
@@ -119,7 +119,7 @@ class CarPlayStartupTimelineTest {
             valid.replace("=100 ", "=999999999999999999999999 "),
             valid.replace("generation=7", "generation=9999999999999999999"),
             valid.replace("stage=WIRELESS_RUN_START", "stage=UNRECOGNIZED"),
-            valid.replace("mode=MANUAL", "mode=WIFI_P2P"),
+            valid.replace("mode=MANUAL", "mode=LOCAL_ONLY_HOTSPOT"),
         ))
         assertTrue(result, result.contains("No attributable run samples"))
     }

@@ -84,7 +84,7 @@ class CarHotspotLaunchFlowTest {
         val controller = Robolectric.buildActivity(CoPlayActivity::class.java).setup()
         val activity = controller.get()
         CarHotspotSettings.setEnabled(activity, true)
-        AirPlayPersistence.saveWirelessHotspotMode(activity, WirelessHotspotMode.WIFI_P2P)
+        AirPlayPersistence.saveWirelessHotspotMode(activity, WirelessHotspotMode.EXISTING_WIFI)
         ReflectionHelpers.setField(activity, "pendingCarHotspotSetup", true)
         ReflectionHelpers.setField(activity, "setupError", null)
         val started = CountDownLatch(1)

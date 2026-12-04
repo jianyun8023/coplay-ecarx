@@ -73,7 +73,6 @@ class CoreShadowProvider : ShadowProvider {
         "run.jianyun.coplay.media.NativeMicrophone" to "run.jianyun.coplay.testcore.ShadowNativeMicrophone",
         "run.jianyun.coplay.media.NativeCaptureStats" to "run.jianyun.coplay.testcore.ShadowNativeCaptureStats",
         "run.jianyun.coplay.media.NativeAudioRouting" to "run.jianyun.coplay.testcore.ShadowNativeAudioRouting",
-        "run.jianyun.coplay.network.NativeP2pStartup" to "run.jianyun.coplay.testcore.ShadowNativeP2pStartup",
         "run.jianyun.coplay.media.NativePlaybackCore" to "run.jianyun.coplay.testcore.ShadowNativePlaybackCore",
         "run.jianyun.coplay.media.PlaybackMetadataCore" to "run.jianyun.coplay.testcore.ShadowPlaybackMetadataCore",
         "run.jianyun.coplay.network.NativeHotspotAddress" to "run.jianyun.coplay.testcore.ShadowNativeHotspotAddress",

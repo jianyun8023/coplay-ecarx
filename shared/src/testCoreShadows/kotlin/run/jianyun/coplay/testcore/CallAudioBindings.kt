@@ -38,27 +38,3 @@ class ShadowNativeAudioRouting {
             HostNative.call("media.NativeAudioRouting", "speaker", channel, content, stream) as IntArray
     }
 }
-
-@Implements(className = "run.jianyun.coplay.network.NativeP2pStartup", isInAndroidSdk = false, callNativeMethodsByDefault = true)
-class ShadowNativeP2pStartup {
-    companion object {
-        @JvmStatic @Implementation fun validChannel(channel: Int): Boolean =
-            HostNative.call("network.NativeP2pStartup", "validChannel", channel) as Boolean
-        @JvmStatic @Implementation fun frequency(channel: Int): Int =
-            HostNative.call("network.NativeP2pStartup", "frequency", channel) as Int
-        @JvmStatic @Implementation fun remembered(frequency: Int): Int =
-            HostNative.call("network.NativeP2pStartup", "remembered", frequency) as Int
-        @JvmStatic @Implementation fun hotspotConflict(sdk: Int, hotspotOn: Boolean, busy: Boolean, replyMillis: Long): Boolean =
-            HostNative.call("network.NativeP2pStartup", "hotspotConflict", sdk, hotspotOn, busy, replyMillis) as Boolean
-        @JvmStatic @Implementation fun plan(station: Int, preferredMode: Int, preferredFrequency: Int, hasPreferredFrequency: Boolean, channel: Int, bandRequests: Boolean, fiveGhz: Boolean): IntArray =
-            HostNative.call("network.NativeP2pStartup", "plan", station, preferredMode, preferredFrequency, hasPreferredFrequency, channel, bandRequests, fiveGhz) as IntArray
-        @JvmStatic @Implementation fun start(station: Int, preferredMode: Int, preferredFrequency: Int, hasPreferredFrequency: Boolean, channel: Int, bandRequests: Boolean, fiveGhz: Boolean): IntArray =
-            HostNative.call("network.NativeP2pStartup", "start", station, preferredMode, preferredFrequency, hasPreferredFrequency, channel, bandRequests, fiveGhz) as IntArray
-        @JvmStatic @Implementation fun current(owner: IntArray): IntArray =
-            HostNative.call("network.NativeP2pStartup", "current", owner) as IntArray
-        @JvmStatic @Implementation fun compatibility(owner: IntArray): Int =
-            HostNative.call("network.NativeP2pStartup", "compatibility", owner) as Int
-        @JvmStatic @Implementation fun rejected(owner: IntArray, busy: Boolean, terminal: Boolean): Int =
-            HostNative.call("network.NativeP2pStartup", "rejected", owner, busy, terminal) as Int
-    }
-}

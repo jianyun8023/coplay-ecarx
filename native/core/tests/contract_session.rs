@@ -39,7 +39,6 @@ mod session {
                 state.teardown_plan(),
                 vec![
                     TeardownAction::CloseWirelessStack,
-                    TeardownAction::CloseWifiScanPause,
                     TeardownAction::CloseMux,
                     TeardownAction::CloseMfi,
                     TeardownAction::CloseLocation
@@ -251,7 +250,7 @@ mod session {
         use carplay_core::session::connection_recovery::*;
 
         #[test]
-        fn trust_and_reset_precede_startup_retry_and_retain_terminal_failure() {
+        fn trust_precedes_startup_retry_and_retains_terminal_failure() {
             let mut facts = FailureFacts {
                 startup: Some(StartupFailure::FirstTcpTimeout),
                 ..Default::default()
@@ -262,11 +261,10 @@ mod session {
             );
             facts.retry_forbidden = true;
             assert_eq!(recovery_decision(facts).action, RecoveryAction::UserAction);
-            facts.wifi_reset = true;
             assert_eq!(
                 recovery_decision(facts),
                 RecoveryDecision {
-                    action: RecoveryAction::WifiReset,
+                    action: RecoveryAction::UserAction,
                     requires_user_action: true
                 }
             );
@@ -293,7 +291,7 @@ mod session {
             assert_eq!(
                 select_menu_exit(MenuExitFacts {
                     has_failure: true,
-                    wifi_reset: true,
+                    startup: true,
                     reconnect: true,
                     has_controller: true,
                     ..Default::default()
@@ -1005,58 +1003,6 @@ mod session {
             };
             assert_eq!(deadline.elapsed(deadline.deadline), 1000);
             assert_eq!(deadline.poll(deadline.started), 250);
-        }
-    }
-    mod p2p_startup {
-        use carplay_core::session::p2p_startup::*;
-        fn input() -> PlanInput {
-            PlanInput {
-                station_frequency_mhz: 5200,
-                prefer_compatible: false,
-                preferred_frequency_mhz: Some(5745),
-                channel: ChannelPreference::Automatic,
-                band_requests: true,
-                five_ghz: true,
-            }
-        }
-        #[test]
-        fn shared_radio_plan_deduplicates_and_defers_the_five_ghz_hop() {
-            let plan = channel_plan(input());
-            assert_eq!(
-                plan.iter()
-                    .map(|request| request.frequency_mhz)
-                    .collect::<Vec<_>>(),
-                vec![5200, 2437, 2412, 2462, 5180, 5745, 0]
-            );
-            assert_eq!(plan[0].mode, RequestMode::AlignedFiveGhz);
-            assert_eq!(remembered_request(2413), None);
-            let plan = channel_plan(PlanInput {
-                channel: ChannelPreference::Fixed(36),
-                five_ghz: false,
-                ..input()
-            });
-            assert_eq!(
-                plan,
-                vec![Request {
-                    mode: RequestMode::Manual,
-                    frequency_mhz: 5180
-                }]
-            );
-        }
-        #[test]
-        fn busy_retry_is_per_request_and_terminal_outcomes_never_advance() {
-            let mut state = Startup::new(input());
-            let first = state.current();
-            assert_eq!(state.rejected(true, false), RejectionEffect::Retry);
-            assert_eq!(state.current(), first);
-            state = Startup::from_snapshot(state.snapshot());
-            assert_eq!(state.rejected(true, true), RejectionEffect::PreserveFailure);
-            assert_eq!(state.current(), first);
-            assert_eq!(state.rejected(true, false), RejectionEffect::Retry);
-            assert_ne!(state.current(), first);
-            assert_eq!(state.compatibility(), CompatibilityEffect::RetryCompatible);
-            assert_eq!(state.current().unwrap().mode, RequestMode::Compatible);
-            assert_eq!(state.compatibility(), CompatibilityEffect::PreserveFailure);
         }
     }
 

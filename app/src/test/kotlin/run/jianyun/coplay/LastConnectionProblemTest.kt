@@ -93,8 +93,6 @@ class LastConnectionProblemTest {
             CarPlayStatus.Failed("Hotspot network is not ready", startupFailure = WirelessStartupFailure.HOTSPOT_NOT_READY),
             CarPlayStatus.Failed("Manual hotspot SSID does not match the active local AP configuration: 'Other'",
                 startupFailure = WirelessStartupFailure.HOTSPOT_CONFIGURATION),
-            CarPlayStatus.Failed("Android was not allowed to turn the car hotspot off for Wi-Fi Direct",
-                startupFailure = WirelessStartupFailure.WIFI_DIRECT_BESIDE_HOTSPOT),
             CarPlayStatus.IphoneNotListed(nonHubDeviceListed = false),
             CarPlayStatus.IphoneNotListed(nonHubDeviceListed = true),
         )

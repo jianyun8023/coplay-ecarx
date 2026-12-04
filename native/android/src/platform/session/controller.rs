@@ -920,7 +920,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
         2 => TimingPolicy::AvailabilityPoll,
         3 => TimingPolicy::WirelessHandoff,
         4 => TimingPolicy::HotspotStart,
-        5 => TimingPolicy::P2pStart,
         6 => TimingPolicy::WirelessControl,
         7 => TimingPolicy::VpnConnect,
         8 => TimingPolicy::WirelessTransport,
@@ -968,7 +967,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeCarPla
             .into_iter()
             .map(|action| match action {
                 TeardownAction::CloseWirelessStack => 1,
-                TeardownAction::CloseWifiScanPause => 2,
                 TeardownAction::CloseCsm => 3,
                 TeardownAction::CloseMux => 4,
                 TeardownAction::DetachVpn => 5,

@@ -106,28 +106,11 @@ In the home settings and the in-session menu, confirm the accepted range is **30
 
 On a parked head unit, test a supported setting above 100% with Default, Smaller and Large icon/text sizes. Confirm the display diagnostics show the requested and effective resolution, actual decoder size/rate/alignment support, negotiated canvas and video output. An unsupported enlarged canvas must fall back before advertising it to the phone, with a notice; resolution falls back to 100% if removing the Smaller-size enlargement is insufficient, and 100% is saved for later connections. Compare picture sharpness, touch mapping, audio and sustained video smoothness. Decoder metadata and automated tests cannot establish performance on real hardware, so the contributor's supersampling result needs a signed vehicle retest.
 
-## Wi-Fi Direct scan pause
-
-On the parked Android 9 target with `CONNECTIVITY_INTERNAL` granted, connect over Wi-Fi Direct with the Wi-Fi client enabled. Check `Wi-Fi connectivity scans paused` and its reason in the diagnostic report. Compare audio packet gaps with an earlier report under the same radio conditions; do not infer a stutter fix from the pause alone.
-
-Close the session and confirm automatic joining is restored. Replace the controller while restoration is delayed: an old cleanup must not resume scans while a new controller still owns a pause. In host tests, simulate restore failure and process restart to check the durable recovery marker and retry path. A force-stop cannot restore until the app runs again or the car restarts.
-
-Without the platform grant, the app must leave Wi-Fi unchanged and report missing permission. Built-in hotspot, Same LAN and non-API-28 environments must not acquire a pause. No step depends on an ADB connection or debugging authorization.
-
 ## Diagnostic export without a picker
 
 On an Android 9 emulator or head unit without a document picker, open **Settings → Diagnostics → Save diagnostic report**. Confirm that no picker is required and that the success dialog shows a TXT file under `Android/data/<package>/files/diagnostic-reports/`. Read that file and verify the app/device information and UTF-8 text. Use **View** and **Share** from the confirmation. Export twice and confirm that the reports have distinct file names and the earlier file is not overwritten. On Android 10+, normal exports should still use `Downloads/DiPlay`; **Choose save location** should still open a working picker, and cancelling it should not export anything. If external storage is unavailable, confirm that the private in-app fallback can still be viewed and shared. Do not disable system components on a car to simulate the missing-picker case; use an emulator for that simulation.
 
-For channel memory, connect until authenticated CarPlay renders, disconnect and reconnect without changing the car's Wi-Fi association. Look for `remembered saved` followed by `remembered first`. Report absent events; creating a hotspot alone is insufficient.
-
 Include head-unit model, ECARX/Android, iPhone/iOS, wired/wireless, app version and exact steps. Do not post credentials or unreviewed personal information. See [compatibility](COMPATIBILITY.md) for remaining limitations.
-
-## Preferred Wi-Fi Direct channel
-
-- In **Settings → Connection setup → Wi-Fi Direct**, confirm **Preferred channel: Auto** on a fresh install. Select channel 149 and Cancel; Auto must remain selected. Select 149 and Save, reopen the chooser and restart the app to confirm it stays saved.
-- Disconnect/reconnect after saving. Check `channel preference=149 frequencyMHz=5745`, `create mode=PREFERRED_CHANNEL`, and `requestedMHz=5745 actualMHz=5745 matched=true`. An unsupported channel or a different actual channel must report an error instead of silently falling back. Select Auto to restore automatic startup.
-- Compare Auto and manual choices with the car already joined to Wi-Fi. A manual choice must override station alignment and any remembered automatic channel. Successful manual sessions must not replace the remembered automatic configuration.
-- Switch to built-in hotspot and USB. The channel chooser must be hidden for built-in hotspot, and neither connection may apply the Wi-Fi Direct preference. Returning to Wi-Fi Direct must restore the saved choice. Saving a channel during a connection must leave that session running and apply the change to the next connection.
 
 ## Wireless and USB car data
 
@@ -193,7 +176,7 @@ The probe performs ten alternating `recreate()`/`finish()` cycles, starts all th
 ## Vehicle data and automatic hotspot
 
 - Check the current [platform interfaces](ECARX_753_PLATFORM_NOTES.zh-CN.md) before enabling vehicle-data reporting. Without a live provider, battery and wheel-speed reporting must remain unavailable; do not substitute guessed readings or a shell probe.
-- For automatic hotspot startup, a fresh preference defaults to enabled and an explicitly saved disabled value remains disabled. Only built-in hotspot mode may start tethering; Wi-Fi Direct, Same LAN and USB must not apply it.
+- For automatic hotspot startup, a fresh preference defaults to enabled and an explicitly saved disabled value remains disabled. Only built-in hotspot mode may start tethering; Same LAN and USB must not apply it.
 - On the Android 9 target, test native platform permission grants, hotspot readiness and saved credentials. Missing permissions must produce a useful diagnostic; application setup and recovery must work without ADB.
 - Verify actual ECARX media metadata/artwork and navigation through the [acceptance matrix](RUST_CORE_REMAINING.zh-CN.md), including disconnect restoration.
 
