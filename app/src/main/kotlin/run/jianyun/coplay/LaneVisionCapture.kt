@@ -66,6 +66,7 @@ internal class LaneVisionCapture(
             .getOrElse {
                 stop()
                 failedTicket = NavigationOutputs.laneVisionTicket(host)
+                NavigationOutputs.laneVisionCaptureUnavailable(host)
                 NavigationOutputs.diagnostic("lane vision capture unavailable stream=110 stage=image-reader")
                 Log.w("CoPlay-LaneVision", "Could not create the lane image reader", it)
                 return
@@ -75,13 +76,13 @@ internal class LaneVisionCapture(
         reader.setOnImageAvailableListener({ input ->
             if (capture !== next) return@setOnImageAvailableListener
             val frame = runCatching { input.acquireLatestImage() }.getOrElse {
-                if (capture === next) NavigationOutputs.submitLaneVisionFrame(ticket, sampleWidth, sampleHeight)
+                if (capture === next) NavigationOutputs.submitLaneVisionFrame(host, System.nanoTime(), sampleWidth, sampleHeight)
                 return@setOnImageAvailableListener
             } ?: return@setOnImageAvailableListener
             frame.use {
                 if (capture !== next) return@use
                 val plane = it.planes.singleOrNull()?.takeIf { plane -> plane.pixelStride == 4 }
-                NavigationOutputs.submitLaneVisionFrame(ticket, sampleWidth, sampleHeight,
+                NavigationOutputs.submitLaneVisionFrame(host, it.timestamp, sampleWidth, sampleHeight,
                     plane?.rowStride ?: 0, plane?.buffer?.slice())
             }
         }, handler)

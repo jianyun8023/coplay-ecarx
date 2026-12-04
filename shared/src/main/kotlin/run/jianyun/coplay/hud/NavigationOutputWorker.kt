@@ -8,9 +8,13 @@ internal class NavigationOutputWorker(name: String, private val clearOutput: () 
     private val executor = ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
         ArrayBlockingQueue<Runnable>(128), { task -> Thread(task, name).apply { isDaemon = true } })
     private var accepting = false
+    private var latestPending: PendingOutput? = null
 
     private inner class PendingOutput(private val release: (() -> Unit)?, private val action: () -> Unit) : Runnable {
         override fun run() {
+            synchronized(this@NavigationOutputWorker) {
+                if (latestPending === this) latestPending = null
+            }
             runCatching {
                 try { action() } finally { discard() }
             }.onFailure { clear() }
@@ -26,12 +30,14 @@ internal class NavigationOutputWorker(name: String, private val clearOutput: () 
         executor.execute { runCatching { clear(); initialize() } }
     }
 
-    @Synchronized fun submit(release: (() -> Unit)? = null, action: () -> Unit) {
+    @Synchronized fun submit(release: (() -> Unit)? = null, latestOnly: Boolean = false, action: () -> Unit) {
         if (!accepting) {
             release?.invoke()
             return
         }
+        if (latestOnly) latestPending?.let { if (executor.remove(it)) it.discard() }
         val pending = PendingOutput(release, action)
+        if (latestOnly) latestPending = pending
         try {
             executor.execute(pending)
         } catch (_: java.util.concurrent.RejectedExecutionException) {
@@ -49,6 +55,7 @@ internal class NavigationOutputWorker(name: String, private val clearOutput: () 
     private fun discardPending() {
         val pending = ArrayList<Runnable>()
         executor.queue.drainTo(pending)
+        latestPending = null
         pending.forEach { (it as? PendingOutput)?.discard() }
     }
 }

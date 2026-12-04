@@ -7,13 +7,17 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.text.TextPaint
+import android.text.TextUtils
 import android.view.View
-import run.jianyun.coplay.hud.LaneVisionPreview
+import run.jianyun.coplay.hud.LaneVisionStatus
 
 internal class ClusterLanePreviewView(context: Context) : View(context) {
-    private var content: LaneVisionPreview? = null
+    private var content: LaneVisionStatus? = null
     private var image: Bitmap? = null
     private var label = ""
+    private var detail = ""
+    private var sampling = ""
     private val imageArea = RectF()
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0x479AB9CE
@@ -28,6 +32,10 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         textSize = 24f
     }
+    private val statusText = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFB9D9EB.toInt()
+        textSize = 17f
+    }
     private val badge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         textAlign = Paint.Align.CENTER
@@ -41,26 +49,62 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
     }
     private val path = Path()
 
-    fun setPreview(preview: LaneVisionPreview?) {
-        if (preview === content) return
-        content = preview
-        image = preview?.let { Bitmap.createBitmap(it.pixels, it.width, it.height, Bitmap.Config.ARGB_8888) }
-        label = preview?.let { context.getString(R.string.cluster_lane_preview_count, it.lanes.size) }.orEmpty()
+    fun setPreview(status: LaneVisionStatus?) {
+        if (status == content) return
+        if (status?.preview !== content?.preview) {
+            image = status?.preview?.let { Bitmap.createBitmap(it.pixels, it.width, it.height, Bitmap.Config.ARGB_8888) }
+        }
+        content = status
+        label = when (status?.state) {
+            null -> ""
+            LaneVisionStatus.State.WAITING_SESSION -> context.getString(R.string.cluster_lane_waiting_session)
+            LaneVisionStatus.State.WAITING_ROUTE -> context.getString(R.string.cluster_lane_waiting_route)
+            LaneVisionStatus.State.UNSUPPORTED_SOURCE -> context.getString(R.string.cluster_lane_unsupported_source)
+            LaneVisionStatus.State.WAITING_VIDEO -> context.getString(R.string.cluster_lane_waiting_video)
+            LaneVisionStatus.State.WAITING_SAMPLE -> context.getString(R.string.cluster_lane_waiting_sample)
+            LaneVisionStatus.State.CAPTURE_UNAVAILABLE -> context.getString(R.string.cluster_lane_capture_unavailable)
+            LaneVisionStatus.State.SEARCHING -> context.getString(R.string.cluster_lane_searching)
+            LaneVisionStatus.State.CONFIRMING -> context.getString(R.string.cluster_lane_confirming, status.matchingFrames, status.requiredFrames)
+            LaneVisionStatus.State.CONFIRMED -> context.getString(R.string.cluster_lane_preview_count, status.confirmedLanes)
+            LaneVisionStatus.State.STALLED -> context.getString(R.string.cluster_lane_stalled)
+        }
+        detail = when (status?.reason) {
+            null, LaneVisionStatus.Reason.NONE -> ""
+            LaneVisionStatus.Reason.FRAME_UNAVAILABLE -> context.getString(R.string.cluster_lane_frame_unavailable)
+            LaneVisionStatus.Reason.NO_STRIP -> context.getString(R.string.cluster_lane_no_strip)
+            LaneVisionStatus.Reason.REJECTED -> context.getString(R.string.cluster_lane_rejected)
+            LaneVisionStatus.Reason.UNSUPPORTED_LANE -> context.getString(R.string.cluster_lane_unsupported_lane)
+            LaneVisionStatus.Reason.CANDIDATE_CHANGED -> context.getString(R.string.cluster_lane_candidate_changed)
+            LaneVisionStatus.Reason.IMAGE_READER -> context.getString(R.string.cluster_lane_image_reader)
+            LaneVisionStatus.Reason.INVALID_TIMESTAMP -> context.getString(R.string.cluster_lane_invalid_timestamp)
+        }
+        sampling = status?.frameAgeMs?.let { context.getString(R.string.cluster_lane_sample_age, it) }.orEmpty()
+        contentDescription = listOf(label, detail, sampling).filter { it.isNotEmpty() }.joinToString("\n")
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
-        val preview = content ?: return
-        val crop = image ?: return
+        val status = content ?: return
+        val preview = status.preview
+        val crop = image
         val unit = minOf(width / PANEL_WIDTH, height / PANEL_HEIGHT)
         if (unit <= 0f) return
 
         val base = canvas.save()
         canvas.translate((width - PANEL_WIDTH * unit) / 2f, (height - PANEL_HEIGHT * unit) / 2f)
         canvas.scale(unit, unit)
-        canvas.drawRoundRect(CARD, 16f, 16f, surface)
-        canvas.drawRoundRect(CARD, 16f, 16f, border)
+        val card = if (crop == null) STATUS_CARD else CARD
+        canvas.drawRoundRect(card, 16f, 16f, surface)
+        canvas.drawRoundRect(card, 16f, 16f, border)
         canvas.drawText(label, CARD.left + 16f, CARD.top + 32f, text)
+        canvas.drawText(TextUtils.ellipsize(detail, statusText, CROP_WIDTH, TextUtils.TruncateAt.END).toString(),
+            CARD.left + 16f, CARD.top + 56f, statusText)
+        canvas.drawText(sampling, CARD.left + 16f, CARD.top + if (detail.isEmpty()) 56f else 78f, statusText)
+
+        if (crop == null || preview == null) {
+            canvas.restoreToCount(base)
+            return
+        }
 
         val cropScale = minOf(CROP_WIDTH / crop.width, CROP_HEIGHT / crop.height)
         val cropWidth = crop.width * cropScale
@@ -139,12 +183,13 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
     }
 
     private companion object {
-        val CARD = RectF(1340f, 316f, 1702f, 503f)
+        val CARD = RectF(1340f, 286f, 1702f, 503f)
+        val STATUS_CARD = RectF(1340f, 286f, 1702f, 380f)
         const val PANEL_WIDTH = 1920f
         const val PANEL_HEIGHT = 720f
         const val CROP_WIDTH = 330f
         const val CROP_HEIGHT = 64f
-        const val CROP_CENTER_Y = 395f
+        const val CROP_CENTER_Y = 404f
         const val LEFT = 1
         const val STRAIGHT = 2
         const val RIGHT = 4

@@ -76,6 +76,14 @@ ARMv7 fallback and x86_64 emulator coverage do not substitute for ARM64 device r
 
 ## Host unit tests
 
+Lane-vision regressions preserve immediate withdrawal for missing, unsupported or different samples, two matching samples before publication, the one-second sampling deadline, duplicate/out-of-order rejection, and immediate route/session/native-lane invalidation. `HudPublicationTest` and `EcarxLaneGuidanceFlowTest` cover JNI status/deadline transport and old-ticket/frame rejection. `EcarxClusterFirstFrameTest` verifies that a turn change replaces the ImageReader and stopping the stream detaches it. `ClusterLanePreviewViewTest` renders pending/failure/timeout cards without requiring a recognized crop and verifies that recognition failure removes the old crop and arrows.
+
+`LaneVisionTimestampDeviceTest` checks the actual EGL-to-ImageReader timestamp and verifies that reapplying a mirror does not replay a texture. It passed on the fixed-landscape ARM64/API 28 bench on 2026-12-04. This validates timestamp transport and sample identity, not recognition accuracy or live vehicle output; actual navigation video is still needed to assess recognition accuracy and live capture latency.
+
+`NavigationOutputWorkerTest` covers replacement of pending visual samples, preservation of intervening route events and running samples, release on clear/rejection, a sample dequeued just before its replacement, and a 140-sample burst without overflowing the navigation stream. `EcarxLaneGuidanceFlowTest` verifies capture-ticket reads complete while the navigation lock is held and timing logs follow transition/debug settings.
+
+`LaneVisionTimingDeviceTest` is opt-in: pass the instrumentation argument `laneFrame` with an app-readable path to a known lane fixture. Without it the test is skipped. It sends 40 full-resolution frames through GL, ImageReader, native conversion and recognition, logs individual stages under `LaneVisionTiming`, and summarizes 35 samples after warm-up. On the ARM64/API 28 bench on 2026-12-04, the 1920×1080 `double-right-A` fixture produced three confirmed lanes; baseline total median/P95 was 64.6/86.0 ms and recognition median/P95 was 46.8/62.3 ms. This isolated fixture test excludes continuous decoder/display load, OEM SDK publication and time spent waiting for the next confirming frame; it does not establish live vehicle latency.
+
 For the ECARX microphone lifecycle and the target server's unsupported arbitration, see the
 [SDK context and vehicle checks](ECARX_SDK_CONTEXT.zh-CN.md). A successful SDK initialization
 or a simulated microphone grant does not establish support on this head unit.

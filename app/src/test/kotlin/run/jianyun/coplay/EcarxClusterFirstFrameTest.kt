@@ -2,6 +2,8 @@ package run.jianyun.coplay
 
 import android.content.pm.PackageInfo
 import android.hardware.display.DisplayManager
+import android.graphics.PixelFormat
+import android.media.ImageReader
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
@@ -9,6 +11,8 @@ import run.jianyun.coplay.airplay.AirPlaySession
 import run.jianyun.coplay.hud.ClusterMapIntent.*
 import run.jianyun.coplay.hud.EcarxOutputSettings
 import run.jianyun.coplay.hud.NavigationOutputs
+import run.jianyun.coplay.iap2.message.Iap2Messages
+import run.jianyun.coplay.iap2.wire.Iap2Frame
 import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.orchestration.CarPlayController
 import java.util.concurrent.ExecutorService
@@ -159,6 +163,63 @@ class EcarxClusterFirstFrameTest {
         clearInvocations(sink)
         shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS)
         verify(sink, never()).mainScreenReceiving
+    }
+
+    @Test fun turnChangesReplaceTheLaneReaderAndStreamStopDetachesIt() {
+        val bridgeType = Class.forName("run.jianyun.coplay.hud.EcarxHudBridge")
+        val bridge = bridgeType.getField("INSTANCE").get(null)
+        val onFrame = bridgeType.getMethod("onFrame", Iap2Frame::class.java, String::class.java)
+        val previousSession = ReflectionHelpers.getStaticField<Any?>(bridgeType, "currentSession")
+        val previousContext = ReflectionHelpers.getStaticField<Any?>(bridgeType, "context")
+        val previousEcarx = ReflectionHelpers.getStaticField<Boolean>(NavigationOutputs::class.java, "useEcarx")
+        val reader = mock(ImageReader::class.java)
+        val replacementReader = mock(ImageReader::class.java)
+        `when`(reader.surface).thenReturn(surface)
+        `when`(replacementReader.surface).thenReturn(mock(Surface::class.java))
+        `when`(sink.mainScreenReceiving).thenReturn(true)
+        ReflectionHelpers.setStaticField(bridgeType, "currentSession", { true })
+        ReflectionHelpers.setStaticField(bridgeType, "context", app)
+        ReflectionHelpers.setStaticField(NavigationOutputs::class.java, "useEcarx", true)
+        mockStatic(ImageReader::class.java).use { readers ->
+            readers.`when`<ImageReader> { ImageReader.newInstance(1920, 1080, PixelFormat.RGBA_8888, 2) }
+                .thenReturn(reader, replacementReader)
+            try {
+                onFrame.invoke(bridge, Iap2Messages.buildRaw(0x5202) { u16(1, 7); u8(3, 2) }, "test")
+                onFrame.invoke(bridge, Iap2Messages.buildRaw(0x5201) {
+                    u8(1, 1); u16List(0x0d, listOf(7)); u32(0x0a, 350); string(0x13, "AMap")
+                }, "test")
+                EcarxOutputSettings.setClusterLanePreviewEnabled(app, true)
+                idle()
+                val capture = ReflectionHelpers.getField<LaneVisionCapture>(CarPlayBackgroundSession, "laneVisionCapture")
+                val first = ReflectionHelpers.getField<Any?>(capture, "capture")
+                assertNotNull("status=${NavigationOutputs.laneVisionStatus()} events=$events", first)
+                val firstTicket = ReflectionHelpers.getField<Long>(first, "ticket")
+                onFrame.invoke(bridge, Iap2Messages.buildRaw(0x5202) { u16(1, 8); u8(3, 3) }, "test")
+                onFrame.invoke(bridge, Iap2Messages.buildRaw(0x5201) { u16List(0x0d, listOf(8)); u32(0x0a, 200) }, "test")
+                shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS)
+                val next = ReflectionHelpers.getField<Any?>(capture, "capture")
+                assertNotSame(first, next)
+                assertSame(replacementReader, ReflectionHelpers.getField<ImageReader>(next, "reader"))
+                assertNotEquals(firstTicket, ReflectionHelpers.getField<Long>(next, "ticket"))
+                readers.verify({ ImageReader.newInstance(1920, 1080, PixelFormat.RGBA_8888, 2) }, times(2))
+                verify(sink).setLaneVisionSurface(replacementReader.surface)
+                verify(sink, never()).setLaneVisionSurface(null)
+                shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS)
+                assertSame(next, ReflectionHelpers.getField<Any?>(capture, "capture"))
+                readers.verify({ ImageReader.newInstance(1920, 1080, PixelFormat.RGBA_8888, 2) }, times(2))
+                clearInvocations(sink)
+                `when`(sink.mainScreenReceiving).thenReturn(false)
+                shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS)
+                assertNull(ReflectionHelpers.getField<Any?>(capture, "capture"))
+                verify(sink).setLaneVisionSurface(null)
+            } finally {
+                EcarxOutputSettings.setClusterLanePreviewEnabled(app, false)
+                idle()
+                ReflectionHelpers.setStaticField(bridgeType, "currentSession", previousSession)
+                ReflectionHelpers.setStaticField(bridgeType, "context", previousContext)
+                ReflectionHelpers.setStaticField(NavigationOutputs::class.java, "useEcarx", previousEcarx)
+            }
+        }
     }
 
     @Test fun routeEndDisconnectAndRestartClearOnlyTheirOwnSurface() {

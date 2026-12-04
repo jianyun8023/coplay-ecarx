@@ -1090,6 +1090,97 @@ class EcarxLaneGuidanceFlowTest {
         assertNull(EcarxHudBridge.laneVisionTicket(host))
     }
 
+    @Test fun captureRejectsOldFramesAndReportsSamplingFailuresAcrossTurnAndSessionChanges() {
+        initialize()
+        EcarxOutputSettings.setClusterLanePreviewEnabled(context, true)
+        assertEquals(LaneVisionStatus.State.WAITING_SESSION, EcarxHudBridge.laneVisionStatus()!!.state)
+        EcarxHudBridge.setCurrentSession { true }
+        assertEquals(LaneVisionStatus.State.WAITING_ROUTE, EcarxHudBridge.laneVisionStatus()!!.state)
+        maneuver()
+        send(0x5201) {
+            u8(1, 1); u16List(0x0d, listOf(7)); u32(0x0a, 350); string(0x13, "AMap")
+        }
+        assertEquals(LaneVisionStatus.State.WAITING_VIDEO, EcarxHudBridge.laneVisionStatus()!!.state)
+        val host = Any()
+        val first = EcarxHudBridge.laneVisionTicket(host)!!
+        assertEquals(LaneVisionStatus.State.WAITING_SAMPLE, EcarxHudBridge.laneVisionStatus()!!.state)
+        EcarxHudBridge.laneVisionCaptureUnavailable(host)
+        assertEquals(LaneVisionStatus.Reason.IMAGE_READER, EcarxHudBridge.laneVisionStatus()!!.reason)
+        val capturedAt = System.nanoTime()
+        EcarxHudBridge.laneVisionFrame(first, capturedAt, 0)
+        assertEquals(LaneVisionStatus.Reason.FRAME_UNAVAILABLE, EcarxHudBridge.laneVisionStatus()!!.reason)
+        val acceptedAt = bridgeField("laneVisionLastFrameNanos").get(EcarxHudBridge)
+        EcarxHudBridge.laneVisionFrame(first, capturedAt, 0)
+        assertEquals(acceptedAt, bridgeField("laneVisionLastFrameNanos").get(EcarxHudBridge))
+
+        maneuver(index = 8)
+        send(0x5201) { u16List(0x0d, listOf(8)); u16(0x10, 1); u32(0x0a, 200) }
+        assertEquals(first, EcarxHudBridge.laneVisionSampleTicket(host))
+        EcarxHudBridge.laneVisionFrame(first, System.nanoTime(), 0)
+        assertNull(bridgeField("laneVisionLastFrameNanos").get(EcarxHudBridge))
+        val next = checkNotNull(EcarxHudBridge.laneVisionTicket(host)) {
+            "status=${EcarxHudBridge.laneVisionStatus()} route=${route.diagnosticState()} reports=$reports"
+        }
+        assertNotEquals(first, next)
+        assertEquals(LaneVisionStatus.State.WAITING_SAMPLE, EcarxHudBridge.laneVisionStatus()!!.state)
+        EcarxHudBridge.laneVisionFrame(first, System.nanoTime(), 0)
+        EcarxHudBridge.laneVisionFrame(next, capturedAt, 0)
+        assertNull(bridgeField("laneVisionLastFrameNanos").get(EcarxHudBridge))
+        EcarxHudBridge.laneVisionFrame(next, 0, 0)
+        assertEquals(LaneVisionStatus.Reason.INVALID_TIMESTAMP, EcarxHudBridge.laneVisionStatus()!!.reason)
+        EcarxHudBridge.laneVisionFrame(next, System.nanoTime(), 0)
+        assertEquals(LaneVisionStatus.Reason.FRAME_UNAVAILABLE, EcarxHudBridge.laneVisionStatus()!!.reason)
+        EcarxHudBridge.detachLaneVision(host)
+        assertNull(EcarxHudBridge.laneVisionSampleTicket(host))
+        EcarxHudBridge.laneVisionFrame(next, System.nanoTime(), 0)
+        assertEquals(LaneVisionStatus.State.WAITING_VIDEO, EcarxHudBridge.laneVisionStatus()!!.state)
+        EcarxHudBridge.clear()
+        assertEquals(LaneVisionStatus.State.WAITING_SESSION, EcarxHudBridge.laneVisionStatus()!!.state)
+    }
+
+    @Test fun captureTicketDoesNotWaitForRecognitionLockAndTimingIsLoggedOnTransitions() {
+        NavigationOutputs.attachReport { reports += it }
+        NavigationOutputs.debugLogsEnabled = { false }
+        initialize()
+        EcarxOutputSettings.setClusterLanePreviewEnabled(context, true)
+        EcarxHudBridge.setCurrentSession { true }
+        maneuver()
+        send(0x5201) { u8(1, 1); u16List(0x0d, listOf(7)); u32(0x0a, 350); string(0x13, "AMap") }
+        val host = Any()
+        val ticket = EcarxHudBridge.laneVisionTicket(host)!!
+        val completed = java.util.concurrent.CountDownLatch(1)
+        val sampledTicket = java.util.concurrent.atomic.AtomicReference<Long?>()
+        val capture = Thread {
+            sampledTicket.set(EcarxHudBridge.laneVisionSampleTicket(host))
+            completed.countDown()
+        }
+        try {
+            synchronized(bridgeField("lock").get(EcarxHudBridge)) {
+                capture.start()
+                assertTrue("capture must not wait while recognition owns the navigation lock", completed.await(3, TimeUnit.SECONDS))
+                assertEquals(ticket, sampledTicket.get())
+            }
+        } finally { capture.join(3_000) }
+        assertNull(EcarxHudBridge.laneVisionSampleTicket(Any()))
+
+        val at = System.nanoTime()
+        val ready = System.nanoTime()
+        val converted = System.nanoTime()
+        EcarxHudBridge.laneVisionFrame(ticket, at, 0, LaneVisionFrameTiming(ready, converted))
+        val timing = reports.single { "lane vision timing" in it }
+        assertTrue(timing.contains("sampleNs=$at"))
+        for (part in listOf("captureMs", "convertMs", "queueMs", "recognizeMs", "publishMs", "totalMs")) {
+            assertTrue("missing nonnegative stage $part in $timing", Regex("$part=\\d+").containsMatchIn(timing))
+        }
+        val next = System.nanoTime()
+        EcarxHudBridge.laneVisionFrame(ticket, next, 0, LaneVisionFrameTiming(next, next))
+        assertEquals(1, reports.count { "lane vision timing" in it })
+        NavigationOutputs.debugLogsEnabled = { true }
+        val debug = System.nanoTime()
+        EcarxHudBridge.laneVisionFrame(ticket, debug, 0, LaneVisionFrameTiming(debug, debug))
+        assertEquals(2, reports.count { "lane vision timing" in it })
+    }
+
     @Test fun destinationFollowsItsOwnFieldAndDebugOffReportContainsOnlyTransitions() {
         NavigationOutputs.attachReport { reports += it }
         NavigationOutputs.debugLogsEnabled = { false }

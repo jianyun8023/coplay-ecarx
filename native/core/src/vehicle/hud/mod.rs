@@ -312,6 +312,14 @@ impl Hud {
         self.vision.frame_deadline_ns(captured_at_ns)
     }
 
+    pub fn lane_vision_next_deadline_ns(&self, now_ns: i64) -> Option<i64> {
+        self.vision.next_deadline_ns(now_ns)
+    }
+
+    pub fn lane_vision_status(&self, now_ns: i64) -> crate::vehicle::lane_vision::LaneVisionStatus {
+        self.vision.status(now_ns)
+    }
+
     pub fn set_lane_vision_enabled(&mut self, enabled: bool) {
         self.vision.set_enabled(enabled);
     }

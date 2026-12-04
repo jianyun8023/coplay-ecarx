@@ -83,14 +83,22 @@ internal object EcarxHudBridge {
     private var displayWatchRegistered = false
 
     private val publication = HudPublicationState()
-    private var laneVisionHost: Any? = null
+    private data class LaneVisionCaptureBinding(val host: Any, val ticket: Long)
+    @Volatile private var laneVisionCapture: LaneVisionCaptureBinding? = null
     private var laneVisionEpoch = 0L
     private var laneVisionProtocolSeen = false
     private var laneVisionActive = false
+    private var laneVisionNotBeforeNanos = System.nanoTime()
+    private var laneVisionLastFrameNanos: Long? = null
+    private var laneVisionCaptureFailure: LaneVisionStatus.Reason? = null
+    private var lastLaneVisionStatus = ""
+    private var lastLaneVisionDrop = ""
+    private var lastLaneVisionReset = "not-started"
     private val expireLaneVision = Runnable {
         synchronized(lock) {
-            if (laneVisionActive) NavigationOutputs.diagnostic("route=$routeNumber lane vision sample timeout ticket=$laneVisionEpoch")
             pushLaneLocked(false)
+            reportLaneVisionStatus()
+            scheduleLaneVisionExpiry()
         }
     }
     private var startupReleaseOrigin = "none"
@@ -288,7 +296,7 @@ internal object EcarxHudBridge {
             }
             if (update.lanes.isNotEmpty()) {
                 laneVisionProtocolSeen = true
-                invalidateLaneVision()
+                invalidateLaneVision("native-lanes")
             }
             val shape = "index=${update.index} count=${update.lanes.size}"
             if (lastLaneInput != shape) NavigationOutputs.diagnostic("route=$routeNumber lane input $shape")
@@ -322,8 +330,7 @@ internal object EcarxHudBridge {
             else -> null
         }
         if (laneReset != null) {
-            if (laneVisionActive) NavigationOutputs.diagnostic("route=$routeNumber lane vision reset reason=$laneReset ticket=$laneVisionEpoch")
-            invalidateLaneVision()
+            invalidateLaneVision(laneReset)
         }
         if (frame.messageId == 0x5201 && laneIndex != null && laneIndex != previousLaneIndex) {
             publication.retireLanesBefore(laneIndex)
@@ -387,7 +394,8 @@ internal object EcarxHudBridge {
     }
 
     fun clear() = synchronized(lock) {
-        invalidateLaneVision()
+        invalidateLaneVision("session-ended")
+        laneVisionCapture = null
         laneVisionProtocolSeen = false
         currentSession = null
         route.clear()
@@ -405,7 +413,7 @@ internal object EcarxHudBridge {
         val publish = canUseLaneVision()
         val preview = canPreviewLaneVision()
         publication.setLaneVisionOutputs(preview, publish)
-        if (!publish && !preview) invalidateLaneVision()
+        if (!publish && !preview) invalidateLaneVision("outputs-disabled")
         pushLocked(force = true)
         pushLaneLocked(force = true)
     }
@@ -429,57 +437,125 @@ internal object EcarxHudBridge {
         return EcarxOutputSettings.clusterLanePreviewEnabled(app) && laneVisionRouteReady()
     }
 
-    fun laneVisionPreview(): LaneVisionPreview? = synchronized(lock) {
-        if (laneVisionActive && canPreviewLaneVision()) publication.laneVisionPreview() else null
+    fun laneVisionStatus(): LaneVisionStatus? = synchronized(lock) {
+        val app = context ?: return@synchronized null
+        if (!EcarxOutputSettings.clusterLanePreviewEnabled(app)) return@synchronized null
+        val state = when {
+            currentSession?.invoke() != true -> LaneVisionStatus.State.WAITING_SESSION
+            route.expired || route.currentForDim() == null -> LaneVisionStatus.State.WAITING_ROUTE
+            !route.supportsLaneVision -> LaneVisionStatus.State.UNSUPPORTED_SOURCE
+            laneVisionCapture == null -> LaneVisionStatus.State.WAITING_VIDEO
+            laneVisionCaptureFailure != null -> LaneVisionStatus.State.CAPTURE_UNAVAILABLE
+            !laneVisionActive -> LaneVisionStatus.State.WAITING_SAMPLE
+            else -> null
+        }
+        if (state != null) LaneVisionStatus(state, laneVisionCaptureFailure ?: LaneVisionStatus.Reason.NONE)
+        else publication.laneVisionStatus(includePreview = true)
+    }
+
+    fun laneVisionSampleTicket(host: Any): Long? = laneVisionCapture?.takeIf { it.host === host }?.ticket
+
+    fun laneVisionCaptureUnavailable(host: Any) = synchronized(lock) {
+        if (host === laneVisionCapture?.host) laneVisionCaptureFailure = LaneVisionStatus.Reason.IMAGE_READER
     }
 
     fun laneVisionTicket(host: Any): Long? = synchronized(lock) {
         if (!canUseLaneVision() && !canPreviewLaneVision()) {
             if (laneVisionActive) {
-                invalidateLaneVision()
+                invalidateLaneVision("route-unavailable")
                 dimHandler.post { synchronized(lock) { pushLaneLocked(false) } }
             }
             return@synchronized null
         }
-        if (host !== laneVisionHost) invalidateLaneVision()
-        laneVisionHost = host
+        if (host !== laneVisionCapture?.host) invalidateLaneVision("host-changed")
+        laneVisionCapture = LaneVisionCaptureBinding(host, laneVisionEpoch)
         laneVisionEpoch
     }
 
     fun detachLaneVision(host: Any) = synchronized(lock) {
-        if (host === laneVisionHost) {
-            invalidateLaneVision()
-            laneVisionHost = null
+        if (host === laneVisionCapture?.host) {
+            invalidateLaneVision("capture-stopped")
+            laneVisionCapture = null
             dimHandler.post { synchronized(lock) { pushLaneLocked(false) } }
         }
     }
 
-    fun laneVisionFrame(ticket: Long, atNanos: Long, frame: Long) = synchronized(lock) {
+    fun laneVisionFrame(ticket: Long, atNanos: Long, frame: Long, timing: LaneVisionFrameTiming? = null) = synchronized(lock) {
         if (ticket != laneVisionEpoch) return@synchronized
         val publish = canUseLaneVision()
         val preview = canPreviewLaneVision()
-        if (laneVisionHost == null || (!publish && !preview)) {
-            invalidateLaneVision()
+        if (laneVisionCapture == null || (!publish && !preview)) {
+            invalidateLaneVision("route-unavailable")
             pushLaneLocked(false)
             return@synchronized
         }
-        val deadline = publication.laneFrameDeadlineNanos(atNanos)
-        val hasFreshFrame = frame != 0L && deadline - System.nanoTime() > 0
+        val now = System.nanoTime()
+        val dropped = when {
+            atNanos <= 0 || atNanos - now > 0 -> "invalid-timestamp"
+            atNanos - laneVisionNotBeforeNanos < 0 -> "before-reset"
+            laneVisionLastFrameNanos?.let { atNanos - it <= 0 } == true -> "duplicate-or-out-of-order"
+            publication.laneFrameDeadlineNanos(atNanos) - now <= 0 -> "stale-frame"
+            else -> null
+        }
+        if (dropped != null) {
+            if (dropped != lastLaneVisionDrop) NavigationOutputs.diagnostic(
+                "route=$routeNumber lane vision sample dropped reason=$dropped ticket=$ticket ageMs=${(now - atNanos) / 1_000_000}")
+            lastLaneVisionDrop = dropped
+            if (dropped == "invalid-timestamp") laneVisionCaptureFailure = LaneVisionStatus.Reason.INVALID_TIMESTAMP
+            return@synchronized
+        }
+        laneVisionLastFrameNanos = atNanos
+        laneVisionCaptureFailure = null
+        lastLaneVisionDrop = ""
         if (!laneVisionActive) {
             laneVisionActive = true
             publication.setLaneVisionActive(true)
-            NavigationOutputs.diagnostic("route=$routeNumber lane vision first sample ticket=$ticket fresh=$hasFreshFrame publish=$publish")
+            NavigationOutputs.diagnostic("route=$routeNumber lane vision first sample ticket=$ticket fresh=${frame != 0L} publish=$publish ageMs=${(now - atNanos) / 1_000_000}")
         }
         publication.setLaneVisionOutputs(preview, publish)
-        publication.recognizeLaneFrame(atNanos, route.sourceApp, if (hasFreshFrame) frame else 0L)
+        val recognitionStarted = System.nanoTime()
+        publication.recognizeLaneFrame(atNanos, route.sourceApp, frame)
+        val recognized = System.nanoTime()
         pushLaneLocked(false)
+        val published = System.nanoTime()
+        val changed = reportLaneVisionStatus()
+        if (timing != null && (changed || NavigationOutputs.debugLogsEnabled())) NavigationOutputs.diagnostic(
+            "route=$routeNumber lane vision timing ticket=$ticket sampleNs=$atNanos " +
+                "captureMs=${(timing.pixelsReadyAtNanos - atNanos) / 1_000_000} " +
+                "convertMs=${(timing.convertedAtNanos - timing.pixelsReadyAtNanos) / 1_000_000} " +
+                "queueMs=${(now - timing.convertedAtNanos) / 1_000_000} " +
+                "recognizeMs=${(recognized - recognitionStarted) / 1_000_000} " +
+                "publishMs=${(published - recognized) / 1_000_000} totalMs=${(published - atNanos) / 1_000_000}")
+        scheduleLaneVisionExpiry()
+    }
+
+    private fun reportLaneVisionStatus(): Boolean {
+        if (!laneVisionActive) return false
+        val status = publication.laneVisionStatus()
+        val shape = "state=${status.state} reason=${status.reason} matching=${status.matchingFrames}/${status.requiredFrames} candidates=${status.candidateLanes} confirmed=${status.confirmedLanes}"
+        val changed = shape != lastLaneVisionStatus
+        if (changed) NavigationOutputs.diagnostic(
+            "route=$routeNumber lane vision $shape ticket=$laneVisionEpoch ageMs=${status.frameAgeMs}")
+        lastLaneVisionStatus = shape
+        return changed
+    }
+
+    private fun scheduleLaneVisionExpiry() {
         dimHandler.removeCallbacks(expireLaneVision)
-        val remaining = (deadline - System.nanoTime()).coerceAtLeast(0)
+        val remaining = publication.laneVisionExpiryDelayNanos() ?: return
         dimHandler.postDelayed(expireLaneVision, remaining / 1_000_000 + 1)
     }
 
-    private fun invalidateLaneVision() {
+    private fun invalidateLaneVision(reason: String) {
+        if (laneVisionCapture != null || laneVisionActive) NavigationOutputs.diagnostic(
+            "route=$routeNumber lane vision reset reason=$reason ticket=$laneVisionEpoch")
+        lastLaneVisionReset = reason
         laneVisionEpoch++
+        laneVisionNotBeforeNanos = System.nanoTime()
+        laneVisionLastFrameNanos = null
+        laneVisionCaptureFailure = null
+        lastLaneVisionStatus = ""
+        lastLaneVisionDrop = ""
         if (laneVisionActive) {
             laneVisionActive = false
             publication.setLaneVisionActive(false)
@@ -755,7 +831,9 @@ internal object EcarxHudBridge {
             if (plan.clear) {
                 val result = EcarxDimApi.clearLaneInfo(naviRef)
                 if (NavigationOutputs.debugLogsEnabled()) report("DIM lane clear ${result.reason} showing=${route.laneGuidanceShowing}")
-                val shape = "clear accepted=${result.ok}"
+                val reason = if (laneVisionActive) publication.laneVisionStatus().let { "${it.state}/${it.reason}" }
+                    else if (laneVisionProtocolSeen) "protocol" else lastLaneVisionReset
+                val shape = "clear accepted=${result.ok} reason=$reason"
                 if (shape != lastLaneOutcome) NavigationOutputs.diagnostic("route=$routeNumber lane $shape")
                 lastLaneOutcome = shape
                 if (result.ok) publication.lastLanePushed = null
@@ -850,7 +928,7 @@ internal object EcarxHudBridge {
     private fun endLocked(reason: String) {
         try {
             lastGuidanceEnd = "$reason elapsedMs=${SystemClock.elapsedRealtime()}"
-            invalidateLaneVision()
+            invalidateLaneVision("navigation-ended:$reason")
             laneVisionProtocolSeen = false
             publication.clearCache(true)
             stopGuidanceOutputLocked()

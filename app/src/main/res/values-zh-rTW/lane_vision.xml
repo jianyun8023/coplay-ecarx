@@ -4,4 +4,21 @@
     <string name="settings_cluster_lane_preview">儀表車道辨識預覽</string>
     <string name="settings_cluster_lane_preview_description">高德導航時，在儀表地圖右側顯示辨識到的車道裁圖與建議方向。</string>
     <string name="cluster_lane_preview_count">辨識到 %1$d 條車道</string>
+    <string name="cluster_lane_waiting_session">等待 CarPlay 連線</string>
+    <string name="cluster_lane_waiting_route">等待導航路線</string>
+    <string name="cluster_lane_unsupported_source">僅支援高德導航</string>
+    <string name="cluster_lane_waiting_video">等待主畫面影片</string>
+    <string name="cluster_lane_waiting_sample">等待取樣畫面</string>
+    <string name="cluster_lane_capture_unavailable">取樣無法使用</string>
+    <string name="cluster_lane_searching">正在取樣</string>
+    <string name="cluster_lane_confirming">待確認 · %1$d/%2$d</string>
+    <string name="cluster_lane_stalled">取樣已逾時</string>
+    <string name="cluster_lane_frame_unavailable">影像讀取失敗</string>
+    <string name="cluster_lane_no_strip">未找到車道列</string>
+    <string name="cluster_lane_rejected">車道比對未通過</string>
+    <string name="cluster_lane_unsupported_lane">包含不支援的車道類型</string>
+    <string name="cluster_lane_candidate_changed">車道候選發生變化</string>
+    <string name="cluster_lane_image_reader">取樣器建立失敗</string>
+    <string name="cluster_lane_invalid_timestamp">取樣時間戳記無效</string>
+    <string name="cluster_lane_sample_age">最近取樣 · %1$d 毫秒前</string>
 </resources>
