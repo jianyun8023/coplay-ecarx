@@ -113,43 +113,6 @@ pub(crate) fn plan(
     result
 }
 
-#[cfg(test)]
-fn current(owner: &[i32]) -> Option<RawRequest> {
-    if owner[0] == -1 {
-        return Some((4, 0));
-    }
-    let at = 3 + owner[0] as usize * 2;
-    Some((*owner.get(at)?, *owner.get(at + 1)?))
-}
-
-#[cfg(test)]
-fn rejected(owner: &mut [i32], busy: bool, terminal: bool) -> i32 {
-    if terminal {
-        return 0;
-    }
-    if busy && owner[1] == 0 {
-        owner[1] = 1;
-        return 2;
-    }
-    if owner[0] as usize + 1 < (owner.len() - 3) / 2 {
-        owner[0] += 1;
-        owner[1] = 0;
-        return 2;
-    }
-    owner[2]
-}
-#[cfg(test)]
-fn compatibility(owner: &mut [i32]) -> i32 {
-    if owner[2] != 0 {
-        return 1;
-    }
-    if current(owner).is_some_and(|(mode, _)| mode == 4) {
-        return 0;
-    }
-    owner[0] = -1;
-    2
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RequestMode {
     AlignedFiveGhz,
@@ -334,25 +297,5 @@ mod tests {
             plan(0, -1, 0, false, 0, false, false),
             [(3, 2437), (3, 2412), (3, 2462), (4, 0)]
         );
-    }
-    #[test]
-    fn busy_budget_is_per_channel_and_uncertain_or_terminal_failures_do_not_advance() {
-        let mut owner = vec![0, 0, 0, 2, 5180, 3, 2437, 4, 0];
-        assert_eq!(rejected(&mut owner, true, false), 2);
-        assert_eq!(current(&owner), Some((2, 5180)));
-        assert_eq!(rejected(&mut owner, true, false), 2);
-        assert_eq!(current(&owner), Some((3, 2437)));
-        assert_eq!(rejected(&mut owner, true, true), 0);
-        assert_eq!(current(&owner), Some((3, 2437)));
-        assert_eq!(rejected(&mut owner, true, false), 2);
-        assert_eq!(current(&owner), Some((3, 2437)));
-        assert_eq!(rejected(&mut owner, true, false), 2);
-        assert_eq!(current(&owner), Some((4, 0)));
-        assert_eq!(compatibility(&mut owner), 0);
-        owner[0] = 0;
-        assert_eq!(compatibility(&mut owner), 2);
-        assert_eq!(current(&owner), Some((4, 0)));
-        owner[2] = 1;
-        assert_eq!(compatibility(&mut owner), 1);
     }
 }
