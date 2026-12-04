@@ -207,7 +207,7 @@
 
 - 决策：`amapToEcarx` 逐字来自出厂导航 app（`ecarx.naviservice` 2.0.20133112.4135）的 `SparseIntArray`；Apple maneuver → Amap icon 的映射来自同一车机上另一独立移植对 `updateTurnByTurnArrow(int)` 101–143 的实车扫描；Apple 那侧无法可靠区分的 maneuver 返回 `NO_ARROW`(0)，而不是继续递增。
 - 原因：字节码给不出“哪个 Apple maneuver 该得哪个 id”，那一半只能来自车上；两套词汇在重叠处逐点一致（102 左、103 右、108 掉头、109 直行、111 进环岛、112 出环岛、115 目的地、101 起点），所以两个恢复互相校验，不是只靠一个人的阅读。字段是 cluster 的箭头码，1、2、3… 的递增会让它画不相关的图标，而 0 正是原厂 `getNavigationTurnId()` 在空闲时报的准确值。`NO_ICON`=120 只是原厂 SVG 生成器跳过的 id（Amap icon 20“沿路直行”落在那里），数字通道在本车机上能渲染 120；106/107、110、114、141/142 虽在 id 空间里，但 Apple 的表里没有能可靠区分它们的项，于是留空而不是猜。
-- 适用：`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxArrowCode.kt`、`shared/src/testCore/kotlin/run/jianyun/coplay/hud/KotlinEcarxArrowCode.kt`
+- 适用：`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxArrowCode.kt`
 
 ### 箭头 SVG 的模板与“带状”模型必须逐字复刻
 
@@ -231,7 +231,7 @@
 
 - 决策：主后端是 AdaptAPI `IDayNightMode` 的推送加启动时读一次；早期后端是车辆属性 0x21400305（`TwliBriSts`，车身 twilight 传感器）；回退后端是车机 AMap 标准广播（`AUTONAVI_STANDARD_BROADCAST_SEND`，`KEY_TYPE` 10019，`EXTRA_STATE` 30 日 / 32 夜）。所有投递到达主线程。
 - 原因：冷启动时 AdaptAPI 在自身服务连上之前返回 0，目标车机约 8 s，所以 twilight 读数先顶上，等 AdaptAPI 给出合法值再释放；AdaptAPI 仍是权威，因为它还应用司机强制的白天/夜间偏好，而 twilight 属性只报日/夜、从不报 lux，也忽略强制偏好。AMap 广播没有当前状态查询，第一次投递只能等地图 app 宣布变化，控制器在那之前保持初始状态。AdaptAPI 的码是 1=日、2=夜、0 或未知无效（契约从车机 `com.ecarx.xcvehicle` 的字节码恢复）；twilight 属性每次变化后毫秒内会跟一次同决定的 AdaptAPI 回调。厂商接口一律运行时解析，任何失败都让 CarPlay 回到配置的回退。
-- 适用：`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxDayNight.kt`、`shared/src/testCore/kotlin/run/jianyun/coplay/hud/KotlinDayNightMapping.kt`
+- 适用：`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxDayNight.kt`
 - 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`
 
 ### ECARX 方控音乐键由车机分发
