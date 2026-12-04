@@ -3,12 +3,13 @@ package run.jianyun.coplay.ui.components
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.content.res.AppCompatResources
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.ui.theme.CoPlayTheme
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
@@ -102,20 +103,42 @@ internal class ActionButton @JvmOverloads constructor(
     private var palette: CoPlayPalette,
     kind: Kind = Kind.PRIMARY,
     private val radiusDp: Int = CoPlayTokens.Radius.control,
-) : com.google.android.material.button.MaterialButton(context), CoPlayTheme.Aware {
+) : android.widget.Button(context, null, android.R.attr.buttonStyle), CoPlayTheme.Aware {
 
     enum class Kind { PRIMARY, SECONDARY, DANGER }
 
     private var kind: Kind = kind
 
+    var icon: Drawable? = null
+        set(value) {
+            field = value?.mutate()
+            updateIcon()
+        }
+    var iconTint: ColorStateList? = null
+        set(value) {
+            field = value
+            updateIcon()
+        }
+    var iconSize: Int = 0
+        set(value) {
+            field = value
+            updateIcon()
+        }
+    var iconPadding: Int = 0
+        set(value) {
+            field = value
+            updateIcon()
+        }
+    private var iconLeft = 0
+
     init {
         isAllCaps = false
         stateListAnimator = null
         gravity = Gravity.CENTER
-        iconGravity = ICON_GRAVITY_TEXT_START
+        letterSpacing = LABEL_LETTER_SPACING
+        maxWidth = CoPlayTokens.dp(context, MAX_WIDTH_DP)
         iconPadding = CoPlayTokens.dp(context, CoPlayTokens.Space.gapTiny)
         iconSize = CoPlayTokens.dp(context, if (kind == Kind.PRIMARY) CoPlayTokens.Icon.sheet else CoPlayTokens.Icon.control)
-        backgroundTintList = null
         typeface = android.graphics.Typeface.DEFAULT_BOLD
         minHeight = CoPlayTokens.dp(context, CoPlayTokens.Touch.minimum)
         minimumHeight = minHeight
@@ -131,7 +154,7 @@ internal class ActionButton @JvmOverloads constructor(
     fun bind(label: CharSequence, iconRes: Int?, kind: Kind = this.kind, onClick: (() -> Unit)? = null) {
         this.kind = kind
         text = label
-        icon = iconRes?.let { AppCompatResources.getDrawable(context, it)?.mutate() }
+        icon = iconRes?.let { context.getDrawable(it) }
         if (onClick != null) setOnClickListener { onClick() }
         paint()
     }
@@ -141,9 +164,50 @@ internal class ActionButton @JvmOverloads constructor(
         paint()
     }
 
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        positionIcon()
+    }
+
+    override fun onTextChanged(text: CharSequence?, start: Int, lengthBefore: Int, lengthAfter: Int) {
+        super.onTextChanged(text, start, lengthBefore, lengthAfter)
+        positionIcon()
+    }
+
     private fun paint() {
         applyCockpitAction(palette, kind, radiusDp)
-        iconTint = android.content.res.ColorStateList.valueOf(currentTextColor)
+        iconTint = ColorStateList.valueOf(currentTextColor)
+    }
+
+    private fun positionIcon() {
+        val drawable = icon ?: return
+        if (width == 0) return
+        val layout = layout
+        val textWidth = if (layout == null) 0 else (0 until layout.lineCount).maxOfOrNull { layout.getLineWidth(it) }?.toInt() ?: 0
+        val offset = ((width - textWidth - paddingStart - paddingEnd - iconSize - iconPadding) / 2).coerceAtLeast(0)
+        val left = if (layoutDirection == LAYOUT_DIRECTION_RTL) -offset else offset
+        if (left == iconLeft && drawable.bounds.width() == iconSize) return
+        iconLeft = left
+        updateIcon()
+    }
+
+    private fun updateIcon() {
+        val drawable = icon
+        if (drawable == null) {
+            setCompoundDrawablesRelative(null, null, null, null)
+            compoundDrawablePadding = 0
+            return
+        }
+        drawable.setTintList(iconTint)
+        val size = if (iconSize > 0) iconSize else drawable.intrinsicWidth
+        drawable.setBounds(iconLeft, 0, iconLeft + size, size)
+        compoundDrawablePadding = iconPadding
+        setCompoundDrawablesRelative(drawable, null, null, null)
+    }
+
+    private companion object {
+        const val LABEL_LETTER_SPACING = 0.00714286f
+        const val MAX_WIDTH_DP = 320
     }
 }
 

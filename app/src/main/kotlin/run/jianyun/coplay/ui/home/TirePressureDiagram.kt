@@ -10,7 +10,6 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.widget.TextViewCompat
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.R
@@ -36,7 +35,7 @@ internal class TirePressureDiagram(context: Context) : LinearLayout(context) {
         fun addSide(front: TirePosition, rear: TirePosition) {
             val column = LinearLayout(context).apply { orientation = VERTICAL }
             for (position in listOf(front, rear)) {
-                val value = AppCompatTextView(context).apply {
+                val value = TextView(context).apply {
                     typeface = Typeface.DEFAULT_BOLD
                     fontFeatureSettings = "tnum"
                     tag = position

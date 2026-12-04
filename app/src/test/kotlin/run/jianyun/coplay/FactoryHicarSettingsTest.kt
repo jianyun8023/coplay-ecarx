@@ -10,7 +10,7 @@ import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import androidx.appcompat.widget.SwitchCompat
+import android.widget.Switch
 import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
@@ -66,7 +66,7 @@ class FactoryHicarSettingsTest {
         }
     }
 
-    private fun control(root: View): SwitchCompat = views(root).filterIsInstance<SwitchCompat>().single {
+    private fun control(root: View): Switch = views(root).filterIsInstance<Switch>().single {
         it.contentDescription == activity.getString(R.string.settings_disable_factory_hicar)
     }
 
@@ -123,7 +123,7 @@ class FactoryHicarSettingsTest {
         shadowOf(activity.packageManager).removePackage(packageName)
         assertNull(EcarxHicarControl.state(activity))
         assertFalse(EcarxHicarControl.setDisabled(activity, true))
-        assertFalse(views(settings()).filterIsInstance<SwitchCompat>().any {
+        assertFalse(views(settings()).filterIsInstance<Switch>().any {
             it.contentDescription == activity.getString(R.string.settings_disable_factory_hicar)
         })
     }
@@ -149,7 +149,7 @@ class FactoryHicarSettingsTest {
     @Test fun backgroundBuiltHicarRowKeepsTheCardSpacing() {
         val root = settings()
         val hicar = control(root).parent as View
-        val siri = views(root).filterIsInstance<SwitchCompat>().single {
+        val siri = views(root).filterIsInstance<Switch>().single {
             it.contentDescription == activity.getString(R.string.wheel_siri_key)
         }.parent as View
         assertEquals(activity.dp(CoPlayUiTokens.COMPACT_GAP_DP), hicar.paddingTop)

@@ -16,7 +16,7 @@
 
 | 领域 | 文档 | 条目 |
 | --- | --- | --- |
-| App：界面、设置、更新、权限、生命周期 | [decisions/app.zh-CN.md](decisions/app.zh-CN.md) | 38 |
+| App：界面、设置、更新、权限、生命周期 | [decisions/app.zh-CN.md](decisions/app.zh-CN.md) | 39 |
 | 连接与传输：蓝牙、热点、USB、VPN、iAP2、MFi | [decisions/connection.zh-CN.md](decisions/connection.zh-CN.md) | 35 |
 | 媒体与车辆：音频、视频、时钟、DSP、HUD、仪表、车辆信号 | [decisions/media.zh-CN.md](decisions/media.zh-CN.md) | 35 |
 | 原生与构建：Rust core/android、JNI C、Gradle、CMake、脚本 | [decisions/native-build.zh-CN.md](decisions/native-build.zh-CN.md) | 42 |

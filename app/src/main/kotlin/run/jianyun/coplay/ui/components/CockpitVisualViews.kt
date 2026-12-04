@@ -21,7 +21,6 @@ import android.os.Build
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.LinearInterpolator
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import run.jianyun.coplay.CoPlayPalette
@@ -644,7 +643,7 @@ internal class AlbumArtworkView @JvmOverloads constructor(
     private var isDark = !palette.systemBarIconsAreDark
     private var artworkBitmap: Bitmap? = null
     private var active: Boolean = false
-    private var placeholder = AppCompatResources.getDrawable(context, if (isDark) R.drawable.art_cockpit_album_placeholder else R.drawable.art_home_album_light)!!
+    private var placeholder = context.getDrawable(if (isDark) R.drawable.art_cockpit_album_placeholder else R.drawable.art_home_album_light)!!
 
     private val clipPath = Path()
     private val shadowRect = RectF()
@@ -662,7 +661,7 @@ internal class AlbumArtworkView @JvmOverloads constructor(
         val dark = !palette.systemBarIconsAreDark
         if (isDark != dark) {
             isDark = dark
-            placeholder = AppCompatResources.getDrawable(context, if (isDark) R.drawable.art_cockpit_album_placeholder else R.drawable.art_home_album_light)!!
+            placeholder = context.getDrawable(if (isDark) R.drawable.art_cockpit_album_placeholder else R.drawable.art_home_album_light)!!
         }
         invalidate()
     }

@@ -125,7 +125,7 @@ class SimplifiedSettingsUiTest {
 
     @Test fun navigationAndTheThreeMapModesSaveIndependentChoices() {
         val root = settings(SettingsCategory.NAVIGATION)
-        val hud = views(root).filterIsInstance<androidx.appcompat.widget.SwitchCompat>().single {
+        val hud = views(root).filterIsInstance<android.widget.Switch>().single {
             it.contentDescription == activity.getString(R.string.ecarx_navigation_on_instrument_cluster)
         }
         val controls = views(root).filterIsInstance<Button>().toList()
@@ -153,7 +153,7 @@ class SimplifiedSettingsUiTest {
         try {
             val root = LinearLayout(activity)
             activity.renderSections(root, setOf(SettingsSection.ADVANCED_MEDIA))
-            val switches = views(root).filterIsInstance<androidx.appcompat.widget.SwitchCompat>().toList()
+            val switches = views(root).filterIsInstance<android.widget.Switch>().toList()
             for (id in listOf(R.string.settings_direct_video_output, R.string.main_buffered_audio)) {
                 switches.single { it.contentDescription == activity.getString(id) }.performClick()
                 assertTrue(PendingReconnect.isPending(controller))
@@ -172,7 +172,7 @@ class SimplifiedSettingsUiTest {
         val details = views(root).filterIsInstance<Button>().single {
             it.text.startsWith(activity.getString(R.string.connection_usb_options))
         }
-        val takeover = views(root).filterIsInstance<androidx.appcompat.widget.SwitchCompat>().single {
+        val takeover = views(root).filterIsInstance<android.widget.Switch>().single {
             it.contentDescription == activity.getString(R.string.settings_usb_auto_takeover)
         }
         assertFalse(visible(takeover))
@@ -190,7 +190,7 @@ class SimplifiedSettingsUiTest {
         AirPlayPersistence.saveWirelessHotspotMode(activity, run.jianyun.coplay.network.WirelessHotspotMode.MANUAL)
         run.jianyun.coplay.network.CarHotspotSettings.setEnabled(activity, true)
         AirPlayPersistence.saveAutoStartOnBoot(activity, false)
-        val switch = views(settings(SettingsCategory.CONNECTION)).filterIsInstance<androidx.appcompat.widget.SwitchCompat>()
+        val switch = views(settings(SettingsCategory.CONNECTION)).filterIsInstance<android.widget.Switch>()
             .single { it.contentDescription == activity.getString(R.string.open_after_the_car_starts) }
         switch.performClick()
         assertTrue(AirPlayPersistence.loadAutoStartOnBoot(activity))
@@ -203,7 +203,7 @@ class SimplifiedSettingsUiTest {
         val receiver = ComponentName(activity, BootReceiver::class.java)
         activity.packageManager.setComponentEnabledSetting(receiver,
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
-        val switch = views(settings(SettingsCategory.CONNECTION)).filterIsInstance<androidx.appcompat.widget.SwitchCompat>()
+        val switch = views(settings(SettingsCategory.CONNECTION)).filterIsInstance<android.widget.Switch>()
             .single { it.contentDescription == activity.getString(R.string.open_after_the_car_starts) }
         assertFalse(switch.isChecked)
         switch.performClick()
@@ -225,10 +225,10 @@ class SimplifiedSettingsUiTest {
             override fun getPackageManager() = manager
         }
         ReflectionHelpers.setField(activity, "mBase", restricted)
-        val switch = views(settings(SettingsCategory.CONNECTION)).filterIsInstance<androidx.appcompat.widget.SwitchCompat>()
+        val switch = views(settings(SettingsCategory.CONNECTION)).filterIsInstance<android.widget.Switch>()
             .single { it.contentDescription == activity.getString(R.string.open_after_the_car_starts) }
         switch.performClick()
-        val displayed = views(activity.window.decorView).filterIsInstance<androidx.appcompat.widget.SwitchCompat>()
+        val displayed = views(activity.window.decorView).filterIsInstance<android.widget.Switch>()
             .single { it.contentDescription == activity.getString(R.string.open_after_the_car_starts) }
         assertFalse(displayed.isChecked)
         assertFalse(AirPlayPersistence.loadAutoStartOnBoot(activity))
@@ -238,7 +238,7 @@ class SimplifiedSettingsUiTest {
 
     @Test fun androidMediaModeStartsWithHyCoversOffAndKeepsAnExplicitChoice() {
         MediaSessionSettings.setMode(activity, MediaSessionMode.ANDROID)
-        fun coverSwitch() = views(settings(SettingsCategory.AUDIO)).filterIsInstance<androidx.appcompat.widget.SwitchCompat>()
+        fun coverSwitch() = views(settings(SettingsCategory.AUDIO)).filterIsInstance<android.widget.Switch>()
             .single { it.contentDescription == activity.getString(R.string.settings_hy_artwork_broadcast) }
         val switch = coverSwitch()
         assertFalse(switch.isChecked)
@@ -303,7 +303,7 @@ class SimplifiedSettingsUiTest {
         assertTrue(visible(modify))
         screenshot(root, "connection-hotspot-expanded")
 
-        val autoStart = views(root).filterIsInstance<androidx.appcompat.widget.SwitchCompat>()
+        val autoStart = views(root).filterIsInstance<android.widget.Switch>()
             .single { it.contentDescription == activity.getString(R.string.auto_car_hotspot_title) }
         autoStart.isChecked = false
         autoStart.performClick()

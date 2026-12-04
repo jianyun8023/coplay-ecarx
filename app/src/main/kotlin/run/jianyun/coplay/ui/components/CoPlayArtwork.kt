@@ -20,7 +20,6 @@ import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.ColorUtils
 import run.jianyun.coplay.CoPlayPalette
 import run.jianyun.coplay.EcarxVehicleModel
@@ -32,8 +31,8 @@ import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 
 internal object CoPlayArtwork {
     fun headerPanorama(context: Context, palette: CoPlayPalette): Drawable {
-        if (palette.systemBarIconsAreDark) return AppCompatResources.getDrawable(context, R.drawable.art_home_scenic_light)!!
-        val facet = AppCompatResources.getDrawable(context, R.drawable.art_cockpit_header_facet)!!
+        if (palette.systemBarIconsAreDark) return context.getDrawable(R.drawable.art_home_scenic_light)!!
+        val facet = context.getDrawable(R.drawable.art_cockpit_header_facet)!!
         return LayerDrawable(arrayOf(ColorDrawable(palette.backgroundTop), facet)).apply {
             setLayerWidth(1, CoPlayTokens.dp(context, CoPlayTokens.HomeDesign.headerFacetWidth))
             setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
@@ -91,19 +90,19 @@ internal object CoPlayArtwork {
         circular: Boolean = false,
     ): Drawable {
         if (!palette.systemBarIconsAreDark) return face
-        val shadow = AppCompatResources.getDrawable(context, if (circular) R.drawable.art_home_round_shadow else R.drawable.art_home_soft_shadow)!!.mutate()
+        val shadow = context.getDrawable(if (circular) R.drawable.art_home_round_shadow else R.drawable.art_home_soft_shadow)!!.mutate()
         val shadowColor = if (accentShadow) palette.accent else palette.shadow
         shadow.setTint(ColorUtils.setAlphaComponent(shadowColor, if (accentShadow) 74 else 83))
         val layers = mutableListOf(shadow, face)
         val radius = CoPlayTokens.dpf(context, radiusDp.toFloat())
         if (grain) {
-            val texture = AppCompatResources.getDrawable(context, R.drawable.art_home_grain_light) as BitmapDrawable
+            val texture = context.getDrawable(R.drawable.art_home_grain_light) as BitmapDrawable
             layers += PaintDrawable().apply {
                 setCornerRadius(radius)
                 paint.shader = BitmapShader(texture.bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
             }
         }
-        layers += AppCompatResources.getDrawable(context, R.drawable.art_home_edge_light)!!
+        layers += context.getDrawable(R.drawable.art_home_edge_light)!!
         val side = CoPlayTokens.dp(context, CoPlayTokens.Material.side)
         val top = CoPlayTokens.dp(context, CoPlayTokens.Material.top)
         val bottom = CoPlayTokens.dp(context, CoPlayTokens.Material.bottom)
@@ -127,7 +126,7 @@ internal object CoPlayArtwork {
 
     fun connectionSurface(context: Context, palette: CoPlayPalette): Drawable {
         if (!palette.systemBarIconsAreDark) return cardSurface(context, palette)
-        val glow = AppCompatResources.getDrawable(context, R.drawable.art_home_ambient_light)!!
+        val glow = context.getDrawable(R.drawable.art_home_ambient_light)!!
         glow.alpha = 148
         return object : LayerDrawable(arrayOf(cardSurface(context, palette), glow)) {
             override fun getMinimumWidth() = 0
@@ -171,9 +170,9 @@ internal object CoPlayArtwork {
         val light = palette.systemBarIconsAreDark
         val imageResource = vehicleIllustrationResource(light, matte = !light)
         if (imageResource == 0) return null
-        val image = AppCompatResources.getDrawable(context, imageResource)!!.mutate()
+        val image = context.getDrawable(imageResource)!!.mutate()
         if (!light) image.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0.45f) })
-        val lighting = AppCompatResources.getDrawable(context, if (light) R.drawable.art_home_car_lighting_light else R.drawable.art_home_car_matte_shadow)!!
+        val lighting = context.getDrawable(if (light) R.drawable.art_home_car_lighting_light else R.drawable.art_home_car_matte_shadow)!!
         return object : LayerDrawable(arrayOf(lighting, image)) {
             override fun getMinimumWidth() = 0
             override fun getMinimumHeight() = 0
