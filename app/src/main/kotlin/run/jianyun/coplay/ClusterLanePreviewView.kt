@@ -66,8 +66,6 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
             LaneVisionStatus.State.SEARCHING -> context.getString(R.string.cluster_lane_searching)
             LaneVisionStatus.State.CONFIRMING -> context.getString(R.string.cluster_lane_confirming, status.matchingFrames, status.requiredFrames)
             LaneVisionStatus.State.CONFIRMED -> context.getString(R.string.cluster_lane_preview_count, status.confirmedLanes)
-            LaneVisionStatus.State.HOLDING -> context.getString(R.string.cluster_lane_holding, status.confirmedLanes)
-            LaneVisionStatus.State.EXPIRED -> context.getString(R.string.cluster_lane_expired)
             LaneVisionStatus.State.STALLED -> context.getString(R.string.cluster_lane_stalled)
         }
         detail = when (status?.reason) {

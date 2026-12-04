@@ -20,7 +20,7 @@ data class LaneVisionStatus(
     val preview: LaneVisionPreview? = null,
 ) {
     enum class State {
-        WAITING_SAMPLE, SEARCHING, CONFIRMING, CONFIRMED, HOLDING, EXPIRED, STALLED,
+        WAITING_SAMPLE, SEARCHING, CONFIRMING, CONFIRMED, STALLED,
         WAITING_SESSION, WAITING_ROUTE, UNSUPPORTED_SOURCE, WAITING_VIDEO, CAPTURE_UNAVAILABLE,
     }
     enum class Reason {

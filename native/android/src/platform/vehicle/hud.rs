@@ -445,9 +445,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
                     VisionPhase::Searching => 1,
                     VisionPhase::Confirming => 2,
                     VisionPhase::Confirmed => 3,
-                    VisionPhase::Holding => 4,
-                    VisionPhase::Expired => 5,
-                    VisionPhase::Stalled => 6,
+                    VisionPhase::Stalled => 4,
                 },
                 match status.reason {
                     VisionReason::None => 0,

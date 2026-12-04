@@ -165,7 +165,7 @@ class EcarxClusterFirstFrameTest {
         verify(sink, never()).mainScreenReceiving
     }
 
-    @Test fun turnChangesReuseTheLaneReaderAndStreamStopDetachesIt() {
+    @Test fun turnChangesReplaceTheLaneReaderAndStreamStopDetachesIt() {
         val bridgeType = Class.forName("run.jianyun.coplay.hud.EcarxHudBridge")
         val bridge = bridgeType.getField("INSTANCE").get(null)
         val onFrame = bridgeType.getMethod("onFrame", Iap2Frame::class.java, String::class.java)
@@ -197,15 +197,16 @@ class EcarxClusterFirstFrameTest {
                 onFrame.invoke(bridge, Iap2Messages.buildRaw(0x5202) { u16(1, 8); u8(3, 3) }, "test")
                 onFrame.invoke(bridge, Iap2Messages.buildRaw(0x5201) { u16List(0x0d, listOf(8)); u32(0x0a, 200) }, "test")
                 shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS)
-                assertSame(first, ReflectionHelpers.getField<Any?>(capture, "capture"))
-                assertNotEquals(firstTicket, ReflectionHelpers.getField<Long>(first, "ticket"))
-                readers.verify({ ImageReader.newInstance(1920, 1080, PixelFormat.RGBA_8888, 2) }, times(1))
-                verify(sink, never()).setLaneVisionSurface(null)
-                `when`(controller.activeAirPlaySession()).thenReturn(mock(AirPlaySession::class.java))
-                shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS)
-                assertNotSame(first, ReflectionHelpers.getField<Any?>(capture, "capture"))
+                val next = ReflectionHelpers.getField<Any?>(capture, "capture")
+                assertNotSame(first, next)
+                assertSame(replacementReader, ReflectionHelpers.getField<ImageReader>(next, "reader"))
+                assertNotEquals(firstTicket, ReflectionHelpers.getField<Long>(next, "ticket"))
                 readers.verify({ ImageReader.newInstance(1920, 1080, PixelFormat.RGBA_8888, 2) }, times(2))
-                verify(sink).setLaneVisionSurface(null)
+                verify(sink).setLaneVisionSurface(replacementReader.surface)
+                verify(sink, never()).setLaneVisionSurface(null)
+                shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS)
+                assertSame(next, ReflectionHelpers.getField<Any?>(capture, "capture"))
+                readers.verify({ ImageReader.newInstance(1920, 1080, PixelFormat.RGBA_8888, 2) }, times(2))
                 clearInvocations(sink)
                 `when`(sink.mainScreenReceiving).thenReturn(false)
                 shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS)

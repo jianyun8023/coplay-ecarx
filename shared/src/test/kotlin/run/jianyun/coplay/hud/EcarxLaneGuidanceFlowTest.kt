@@ -1090,7 +1090,7 @@ class EcarxLaneGuidanceFlowTest {
         assertNull(EcarxHudBridge.laneVisionTicket(host))
     }
 
-    @Test fun reusedCaptureRejectsOldFramesAndReportsSamplingFailuresAcrossTurnAndSessionChanges() {
+    @Test fun captureRejectsOldFramesAndReportsSamplingFailuresAcrossTurnAndSessionChanges() {
         initialize()
         EcarxOutputSettings.setClusterLanePreviewEnabled(context, true)
         assertEquals(LaneVisionStatus.State.WAITING_SESSION, EcarxHudBridge.laneVisionStatus()!!.state)
@@ -1115,7 +1115,10 @@ class EcarxLaneGuidanceFlowTest {
 
         maneuver(index = 8)
         send(0x5201) { u16List(0x0d, listOf(8)); u16(0x10, 1); u32(0x0a, 200) }
-        val next = checkNotNull(EcarxHudBridge.laneVisionSampleTicket(host)) {
+        assertEquals(first, EcarxHudBridge.laneVisionSampleTicket(host))
+        EcarxHudBridge.laneVisionFrame(first, System.nanoTime(), 0)
+        assertNull(bridgeField("laneVisionLastFrameNanos").get(EcarxHudBridge))
+        val next = checkNotNull(EcarxHudBridge.laneVisionTicket(host)) {
             "status=${EcarxHudBridge.laneVisionStatus()} route=${route.diagnosticState()} reports=$reports"
         }
         assertNotEquals(first, next)

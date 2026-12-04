@@ -8,7 +8,6 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
-import run.jianyun.coplay.airplay.AirPlaySession
 import run.jianyun.coplay.hud.EcarxOutputSettings
 import run.jianyun.coplay.hud.NavigationOutputs
 import run.jianyun.coplay.media.AndroidMediaSink
@@ -19,9 +18,9 @@ internal class LaneVisionCapture(
     private val sink: AndroidMediaSink,
     private val width: Int,
     private val height: Int,
-    private val currentSession: () -> AirPlaySession?,
+    private val sessionActive: () -> Boolean,
 ) : AutoCloseable {
-    private class Capture(var ticket: Long, val reader: ImageReader, val session: AirPlaySession)
+    private class Capture(val ticket: Long, val reader: ImageReader)
 
     private val host = Any()
     private val main = Handler(Looper.getMainLooper())
@@ -51,40 +50,28 @@ internal class LaneVisionCapture(
     }
 
     private fun update() {
-        val session = currentSession()
-        if (session == null || width <= 0 || height <= 0 || !sink.mainScreenReceiving) {
-            stop()
-            return
-        }
-        if (capture?.session?.let { it !== session } == true) stop()
-        val ticket = NavigationOutputs.laneVisionTicket(host)
+        val ticket = if (width > 0 && height > 0 && sessionActive() && sink.mainScreenReceiving)
+            NavigationOutputs.laneVisionTicket(host) else null
         if (ticket == null) {
             stop()
             return
         }
         val previous = capture
-        if (previous != null) {
-            if (previous.ticket != ticket) {
-                previous.ticket = ticket
-                NavigationOutputs.diagnostic("lane vision capture reused stream=110 ticket=$ticket")
-            }
-            sink.setLaneVisionSurface(previous.reader.surface)
-            return
-        }
-        if (failedTicket == ticket) return
+        if (previous?.ticket == ticket || failedTicket == ticket) return
         val sampleWidth = width.coerceAtMost(1920)
         val sampleHeight = (height * (sampleWidth.toDouble() / width)).roundToInt().coerceAtLeast(1)
         val thread = worker ?: HandlerThread("coplay-lane-vision").also { it.start(); worker = it }
         val handler = Handler(thread.looper)
         val reader = runCatching { ImageReader.newInstance(sampleWidth, sampleHeight, PixelFormat.RGBA_8888, 2) }
             .getOrElse {
-                failedTicket = ticket
+                stop()
+                failedTicket = NavigationOutputs.laneVisionTicket(host)
                 NavigationOutputs.laneVisionCaptureUnavailable(host)
                 NavigationOutputs.diagnostic("lane vision capture unavailable stream=110 stage=image-reader")
                 Log.w("CoPlay-LaneVision", "Could not create the lane image reader", it)
                 return
             }
-        val next = Capture(ticket, reader, session)
+        val next = Capture(ticket, reader)
         capture = next
         reader.setOnImageAvailableListener({ input ->
             if (capture !== next) return@setOnImageAvailableListener
@@ -101,14 +88,13 @@ internal class LaneVisionCapture(
         }, handler)
         sink.setLaneVisionSurface(reader.surface)
         NavigationOutputs.diagnostic("lane vision capture requested stream=110 ticket=$ticket")
+        if (previous != null) handler.post { previous.reader.close() }
     }
 
     private fun stop() {
-        val previous = capture
-        capture = null
-        failedTicket = null
         NavigationOutputs.detachLaneVision(host)
-        if (previous == null) return
+        val previous = capture ?: return
+        capture = null
         sink.setLaneVisionSurface(null)
         NavigationOutputs.diagnostic("lane vision capture stopped stream=110 ticket=${previous.ticket}")
         worker?.let { Handler(it.looper).post { previous.reader.close() } }

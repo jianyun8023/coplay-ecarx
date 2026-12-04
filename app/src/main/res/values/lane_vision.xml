@@ -12,8 +12,6 @@
     <string name="cluster_lane_capture_unavailable">Sampling unavailable</string>
     <string name="cluster_lane_searching">Sampling</string>
     <string name="cluster_lane_confirming">Confirming · %1$d/%2$d</string>
-    <string name="cluster_lane_holding">Holding lanes · %1$d</string>
-    <string name="cluster_lane_expired">Result expired</string>
     <string name="cluster_lane_stalled">Sampling timed out</string>
     <string name="cluster_lane_frame_unavailable">Could not read the image</string>
     <string name="cluster_lane_no_strip">No lane strip found</string>

@@ -647,21 +647,12 @@ mod tests {
                 h.set_lane_vision_capture_active(false);
             } else {
                 h.lane_vision_frame(at + 2, "高德地图", &[]);
-                assert_eq!(
-                    h.lanes_with_vision(at + 2, false, Some(0), showing, Some(0), Some(true)),
-                    LanePlan::Unchanged
-                );
             }
-            let cleared_at = if stop_sampling {
-                at + 2
-            } else {
-                at + 500_000_001
-            };
             assert_eq!(
-                h.lanes_with_vision(cleared_at, false, Some(0), showing, Some(0), Some(true)),
+                h.lanes_with_vision(at + 2, false, Some(0), showing, Some(0), Some(true)),
                 LanePlan::Clear
             );
-            assert_eq!(h.lane_vision_guidance(cleared_at).count(), 0);
+            assert_eq!(h.lane_vision_guidance(at + 2).count(), 0);
             h.applied_lanes = None;
         }
     }

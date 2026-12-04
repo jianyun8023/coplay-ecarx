@@ -200,7 +200,7 @@ internal object CarPlayBackgroundSession {
         val app = context.applicationContext
         clusterOutput = EcarxClusterSession(app, expected, output)
         laneVisionCapture = LaneVisionCapture(app, output, size.width, size.height) {
-            expected.activeAirPlaySession()
+            expected.activeAirPlaySession() != null
         }
     }
 

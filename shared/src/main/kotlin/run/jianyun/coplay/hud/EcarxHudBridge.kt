@@ -551,7 +551,6 @@ internal object EcarxHudBridge {
             "route=$routeNumber lane vision reset reason=$reason ticket=$laneVisionEpoch")
         lastLaneVisionReset = reason
         laneVisionEpoch++
-        laneVisionCapture = laneVisionCapture?.copy(ticket = laneVisionEpoch)
         laneVisionNotBeforeNanos = System.nanoTime()
         laneVisionLastFrameNanos = null
         laneVisionCaptureFailure = null

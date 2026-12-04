@@ -1,7 +1,7 @@
 use crate::protocols::iap2_body::parse_parameter_list;
 use std::collections::HashMap;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Lane {
     pub index: i32,
     pub status: i32,

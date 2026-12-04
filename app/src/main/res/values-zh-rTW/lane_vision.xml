@@ -12,8 +12,6 @@
     <string name="cluster_lane_capture_unavailable">取樣無法使用</string>
     <string name="cluster_lane_searching">正在取樣</string>
     <string name="cluster_lane_confirming">待確認 · %1$d/%2$d</string>
-    <string name="cluster_lane_holding">短暫保留 · %1$d 車道</string>
-    <string name="cluster_lane_expired">辨識結果已過期</string>
     <string name="cluster_lane_stalled">取樣已逾時</string>
     <string name="cluster_lane_frame_unavailable">影像讀取失敗</string>
     <string name="cluster_lane_no_strip">未找到車道列</string>

@@ -193,28 +193,6 @@ class MapMirrorSharedDecoderTest {
 
     private fun surface() = Surface(SurfaceTexture(0)).also { surfaces += it }
 
-    @Test fun reapplyingLaneSamplingRestoresADroppedTargetWithoutReplacingTheDecoder() {
-        val lane = surface()
-        sink.setLaneVisionSurface(lane)
-        sink.onVideoConfig(MAIN_SCREEN_TYPE, avcC)
-        frame(MAIN_SCREEN_TYPE)
-        val fanout = fanouts.single()
-        val decoderOutput = TrackedCodec.outputs.single()
-        sink.setLaneVisionSurface(lane)
-        frame(MAIN_SCREEN_TYPE)
-        assertSame(lane, fanout.mirrors[LANE_VISION_MIRROR])
-        fanout.mirrors.remove(LANE_VISION_MIRROR)
-        sink.setLaneVisionSurface(lane)
-        frame(MAIN_SCREEN_TYPE)
-        assertSame(lane, fanout.mirrors[LANE_VISION_MIRROR])
-        assertSame(fanout, fanouts.single())
-        assertSame(decoderOutput, TrackedCodec.outputs.single())
-        assertEquals(1, TrackedCodec.live.get())
-        sink.setLaneVisionSurface(null)
-        frame(MAIN_SCREEN_TYPE)
-        assertTrue(fanout.closed)
-    }
-
     private class FakeFanout(override val input: Surface) : VideoFanout {
         @Volatile var shownOn: Surface? = null
         val mirrors = LinkedHashMap<String, Surface>()

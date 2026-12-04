@@ -6,7 +6,7 @@ use ::lane_vision::strip::Rect;
 use crate::vehicle::{hud::Lane, lane_icon, route_guidance};
 use glyph::{Family, Slot};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct RecognizedLane {
     guidance: route_guidance::Lane,
     icon_id: i32,
@@ -112,8 +112,6 @@ pub enum VisionPhase {
     Searching,
     Confirming,
     Confirmed,
-    Holding,
-    Expired,
     Stalled,
 }
 
@@ -196,11 +194,9 @@ pub struct LaneVision {
     confirm_frames: u8,
     fresh_ns: i64,
     candidate: Vec<RecognizedLane>,
-    accepted: Vec<RecognizedLane>,
     hits: u8,
     last_frame_ns: Option<i64>,
     accepted_at_ns: Option<i64>,
-    holding: bool,
     reason: VisionReason,
     preview_enabled: bool,
     preview: Option<LaneVisionPreview>,
@@ -215,11 +211,9 @@ impl LaneVision {
             confirm_frames: config.confirm_frames.max(1),
             fresh_ns: config.fresh_ns,
             candidate: Vec::new(),
-            accepted: Vec::new(),
             hits: 0,
             last_frame_ns: None,
             accepted_at_ns: None,
-            holding: false,
             reason: VisionReason::None,
             preview_enabled: false,
             preview: None,
@@ -287,11 +281,8 @@ impl LaneVision {
                 }
             }
         }
-        let confirmed = self.confirm(at_ns, lanes, VisionReason::NoStrip);
-        if confirmed {
-            self.preview = None;
-        }
-        confirmed
+        self.preview = None;
+        self.confirm(at_ns, lanes, VisionReason::NoStrip)
     }
 
     pub fn feed_image(&mut self, at_ns: i64, source_app: &str, image: Option<&Gray>) -> bool {
@@ -330,11 +321,13 @@ impl LaneVision {
             })
             .unwrap_or_default();
         let confirmed = self.confirm(at_ns, lanes, reason);
-        if self.preview_enabled && confirmed {
-            self.preview = image
+        self.preview = if self.preview_enabled && confirmed {
+            image
                 .zip(bar.as_ref())
-                .map(|(image, bar)| LaneVisionPreview::from_crop(image, bar.rect, &self.accepted));
-        }
+                .map(|(image, bar)| LaneVisionPreview::from_crop(image, bar.rect, &self.candidate))
+        } else {
+            None
+        };
         confirmed
     }
 
@@ -357,52 +350,34 @@ impl LaneVision {
     }
 
     fn confirm(&mut self, at_ns: i64, lanes: Vec<RecognizedLane>, reason: VisionReason) -> bool {
+        if lanes.is_empty() {
+            self.clear();
+            self.last_frame_ns = Some(at_ns);
+            self.reason = reason;
+            return false;
+        }
         if self
             .last_frame_ns
             .is_some_and(|last| self.frame_deadline_ns(last).wrapping_sub(at_ns) <= 0)
         {
             self.clear();
         }
-        if self
-            .accepted_deadline_ns()
-            .is_some_and(|deadline| deadline.wrapping_sub(at_ns) <= 0)
-        {
-            if self.candidate == self.accepted {
-                self.candidate.clear();
-                self.hits = 0;
-            }
-            self.accepted.clear();
-            self.accepted_at_ns = None;
-            self.preview = None;
-        }
         self.last_frame_ns = Some(at_ns);
-        self.holding = !self.accepted.is_empty() && lanes != self.accepted;
-        self.reason = if lanes.is_empty() {
-            reason
-        } else if self.holding {
-            VisionReason::CandidateChanged
-        } else {
-            VisionReason::None
-        };
-        if lanes.is_empty() {
-            self.candidate.clear();
-            self.hits = 0;
-            return false;
-        }
         if lanes == self.candidate {
             self.hits = self.hits.saturating_add(1);
         } else {
+            self.reason = if self.candidate.is_empty() {
+                VisionReason::None
+            } else {
+                VisionReason::CandidateChanged
+            };
+            self.accepted_at_ns = None;
             self.candidate = lanes;
             self.hits = 1;
         }
-        if self.candidate == self.accepted {
-            self.hits = self.confirm_frames;
-        }
         if self.hits >= self.confirm_frames {
             self.hits = self.confirm_frames;
-            self.accepted.clone_from(&self.candidate);
             self.accepted_at_ns = Some(at_ns);
-            self.holding = false;
             self.reason = VisionReason::None;
             self.published = self.published.wrapping_add(1);
             true
@@ -412,46 +387,27 @@ impl LaneVision {
     }
 
     pub(super) fn resolved(&self, now_ns: i64) -> Option<&[RecognizedLane]> {
-        (self.accepted_deadline_ns()?.wrapping_sub(now_ns) > 0).then_some(self.accepted.as_slice())
-    }
-
-    fn accepted_deadline_ns(&self) -> Option<i64> {
-        self.accepted_at_ns.map(|at| {
-            at.wrapping_add(if self.holding {
-                self.fresh_ns.min(500_000_000)
-            } else {
-                self.fresh_ns
-            })
-        })
+        let at_ns = self.accepted_at_ns?;
+        (self.frame_deadline_ns(at_ns).wrapping_sub(now_ns) > 0)
+            .then_some(self.candidate.as_slice())
     }
 
     pub fn next_deadline_ns(&self, now_ns: i64) -> Option<i64> {
-        [
-            self.accepted_deadline_ns(),
-            self.last_frame_ns.map(|at| self.frame_deadline_ns(at)),
-        ]
-        .into_iter()
-        .flatten()
-        .filter(|deadline| deadline.wrapping_sub(now_ns) > 0)
-        .min_by_key(|deadline| deadline.wrapping_sub(now_ns))
+        self.last_frame_ns
+            .map(|at| self.frame_deadline_ns(at))
+            .filter(|deadline| deadline.wrapping_sub(now_ns) > 0)
     }
 
     pub fn status(&self, now_ns: i64) -> LaneVisionStatus {
         let frame_age_ns = self.last_frame_ns.map(|at| now_ns.wrapping_sub(at).max(0));
         let phase = if self.resolved(now_ns).is_some() {
-            if self.holding {
-                VisionPhase::Holding
-            } else {
-                VisionPhase::Confirmed
-            }
+            VisionPhase::Confirmed
         } else if frame_age_ns.is_none() {
             VisionPhase::Waiting
         } else if frame_age_ns.is_some_and(|age| age >= self.fresh_ns) {
             VisionPhase::Stalled
         } else if self.hits > 0 {
             VisionPhase::Confirming
-        } else if self.accepted_at_ns.is_some() {
-            VisionPhase::Expired
         } else {
             VisionPhase::Searching
         };
@@ -468,11 +424,9 @@ impl LaneVision {
 
     pub fn clear(&mut self) {
         self.candidate.clear();
-        self.accepted.clear();
         self.hits = 0;
         self.last_frame_ns = None;
         self.accepted_at_ns = None;
-        self.holding = false;
         self.reason = VisionReason::None;
         self.preview = None;
     }
@@ -679,23 +633,23 @@ mod tests {
     }
 
     #[test]
-    fn missing_unknown_and_changed_strip_hold_only_until_the_last_supported_frame_plus_500ms() {
-        for changed in [vec![], vec![(Front, "1818")], vec![(Front, "00")]] {
+    fn missing_unknown_and_changed_strip_withdraw_an_accepted_result() {
+        for (changed, reason) in [
+            (vec![], VisionReason::NoStrip),
+            (vec![(Front, "1818")], VisionReason::UnsupportedLane),
+            (vec![(Front, "00")], VisionReason::CandidateChanged),
+        ] {
             let mut v = vision();
             assert!(!v.feed(10, "高德地图", &bar()));
             assert!(v.feed(20, "高德地图", &bar()));
             assert!(v.resolved(21).is_some());
             assert!(!v.feed(22, "高德地图", &changed));
-            assert_eq!(v.resolved(23).unwrap().len(), 4);
-            assert_eq!(v.status(23).phase, VisionPhase::Holding);
-            assert_eq!(v.status(23).confirmed_lanes, 4);
-            assert_eq!(v.next_deadline_ns(23), Some(500_000_020));
-            assert!(!v.feed(400_000_020, "高德地图", &[]));
-            assert!(v.resolved(500_000_019).is_some());
-            assert!(v.resolved(500_000_020).is_none());
-            assert_eq!(v.status(500_000_020).confirmed_lanes, 0);
-            assert!(!v.feed(500_000_021, "高德地图", &bar()));
-            assert!(v.feed(500_000_022, "高德地图", &bar()));
+            assert!(v.resolved(23).is_none());
+            assert_eq!(v.status(23).confirmed_lanes, 0);
+            assert_eq!(v.status(23).reason, reason);
+            assert!(!v.feed(24, "高德地图", &bar()));
+            assert!(v.resolved(24).is_none());
+            assert!(v.feed(25, "高德地图", &bar()));
         }
 
         let mut v = vision();
@@ -706,27 +660,13 @@ mod tests {
     }
 
     #[test]
-    fn a_single_miss_or_different_frame_does_not_interrupt_the_confirmed_bar() {
-        for changed in [vec![], vec![(Front, "00")]] {
-            let mut v = vision();
-            v.feed(0, "AMap", &bar());
-            v.feed(200_000_000, "AMap", &bar());
-            assert!(!v.feed(400_000_000, "AMap", &changed));
-            assert!(v.feed(600_000_000, "AMap", &bar()));
-            assert_eq!(v.status(600_000_001).phase, VisionPhase::Confirmed);
-            assert_eq!(v.resolved(600_000_001).unwrap().len(), 4);
-            assert_eq!(v.next_deadline_ns(600_000_001), Some(1_600_000_000));
-        }
-    }
-
-    #[test]
-    fn two_new_matching_frames_replace_without_a_clear_and_misses_break_confirmation() {
+    fn changed_strips_require_two_matching_frames_and_misses_break_confirmation() {
         let mut v = vision();
         v.feed(0, "AMap", &bar());
         v.feed(100, "AMap", &bar());
         let other = [(Front, "00")];
         assert!(!v.feed(200, "AMap", &other));
-        assert_eq!(v.resolved(201).unwrap().len(), 4);
+        assert!(v.resolved(201).is_none());
         assert!(!v.feed(300, "AMap", &[]));
         assert!(!v.feed(400, "AMap", &other));
         assert!(v.feed(500, "AMap", &other));
@@ -745,7 +685,9 @@ mod tests {
         assert_eq!(v.next_deadline_ns(201), Some(200 + FRESH));
         assert!(!v.feed(300, "AMap", &[]));
         assert!(!v.feed(200, "AMap", &bar()));
-        assert_eq!(v.next_deadline_ns(301), Some(500_000_200));
+        assert!(v.resolved(301).is_none());
+        assert_eq!(v.status(301).matching_frames, 0);
+        assert_eq!(v.next_deadline_ns(301), Some(300 + FRESH));
     }
 
     #[test]

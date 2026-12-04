@@ -28,7 +28,6 @@ class ClusterLanePreviewViewTest {
             LaneVisionStatus(LaneVisionStatus.State.CONFIRMED, frameAgeMs = 29, confirmedLanes = 3),
             LaneVisionStatus(LaneVisionStatus.State.SEARCHING, LaneVisionStatus.Reason.REJECTED, 51),
             LaneVisionStatus(LaneVisionStatus.State.CAPTURE_UNAVAILABLE, LaneVisionStatus.Reason.IMAGE_READER),
-            LaneVisionStatus(LaneVisionStatus.State.EXPIRED, LaneVisionStatus.Reason.NO_STRIP, 300),
             LaneVisionStatus(LaneVisionStatus.State.STALLED, LaneVisionStatus.Reason.FRAME_UNAVAILABLE, 1200),
         )
         for (status in statuses) {
@@ -53,20 +52,23 @@ class ClusterLanePreviewViewTest {
         blank.recycle()
     }
 
-    @Test fun holdingKeepsTheCropAndArrowsWhileShowingTheFailure() {
+    @Test fun failedRecognitionRemovesTheCropAndArrowsWhileShowingTheFailure() {
         val view = ClusterLanePreviewView(RuntimeEnvironment.getApplication()).apply { layout(0, 0, 1920, 720) }
         val crop = LaneVisionPreview(320, 64, IntArray(320 * 64) { 0xff333333.toInt() },
             listOf(LaneVisionPreview.Lane(15, 2, 2, true)))
         view.setPreview(LaneVisionStatus(LaneVisionStatus.State.CONFIRMED, frameAgeMs = 30, confirmedLanes = 1, preview = crop))
-        view.setPreview(LaneVisionStatus(LaneVisionStatus.State.HOLDING, LaneVisionStatus.Reason.NO_STRIP, 40, confirmedLanes = 1, preview = crop))
         val bitmap = Bitmap.createBitmap(1920, 720, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
         assertEquals(0xff333333.toInt(), bitmap.getPixel(1521, 404))
         assertNotEquals(0, bitmap.getPixel(1521, 450))
-        assertTrue(view.contentDescription.contains("Holding"))
+        view.setPreview(LaneVisionStatus(LaneVisionStatus.State.SEARCHING, LaneVisionStatus.Reason.NO_STRIP, 40))
+        bitmap.eraseColor(0)
+        view.draw(Canvas(bitmap))
+        assertEquals(0, bitmap.getPixel(1521, 404))
+        assertEquals(0, bitmap.getPixel(1521, 450))
         assertTrue(view.contentDescription.contains("No lane strip found"))
         assertEquals(0, bitmap.getPixel(1521, 520))
-        val file = File("build/outputs/lane-preview-tests/holding.png")
+        val file = File("build/outputs/lane-preview-tests/recognition-failed.png")
         file.parentFile.mkdirs()
         file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         bitmap.recycle()
