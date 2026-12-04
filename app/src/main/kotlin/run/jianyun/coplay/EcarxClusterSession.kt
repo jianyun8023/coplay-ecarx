@@ -139,7 +139,8 @@ internal class EcarxClusterSession(
     }
 
     fun wantsJunctionImage(): Boolean =
-        !closed && wanted && !mirrorMain && presentation?.isShowing == true && NavigationOutputs.hasActiveAmapGuidance()
+        !closed && wanted && !mirrorMain && presentation?.isShowing == true &&
+            EcarxOutputSettings.laneVisionFallbackEnabled(app) && NavigationOutputs.hasActiveAmapGuidance()
 
     private fun refreshGuidance() {
         main.removeCallbacks(guidanceTick)
