@@ -9,7 +9,9 @@ import android.media.MediaMetadata
 import android.media.AudioManager
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import android.os.IBinder
 import android.os.Looper
+import android.os.Parcel
 import android.view.Surface
 import android.view.KeyEvent
 import run.jianyun.coplay.airplay.CarPlayMediaButton
@@ -21,6 +23,7 @@ import run.jianyun.coplay.media.CarPlayNowPlaying
 import run.jianyun.coplay.media.MediaKeyRoute
 import run.jianyun.coplay.mediacenter.MediaCenterTransport
 import run.jianyun.coplay.mediacenter.EcarxMediaCenterTransport
+import run.jianyun.coplay.mediacenter.EcarxMediaCenterTransportTest.InMusicService
 import run.jianyun.coplay.mediacenter.EcarxMediaCenterTransportTest.Platform
 import run.jianyun.coplay.orchestration.CarPlayController
 import java.util.concurrent.CountDownLatch
@@ -461,6 +464,91 @@ class MediaOutputRoutingTest {
         } finally {
             worker.shutdownNow()
         }
+    }
+
+    @Test fun nativeSourceSelectAfterALossResumesInsteadOfOnlyReclaiming() {
+        val service = InMusicService()
+        Platform(service).also { callbackPlatform = it }
+        val sink = mock(AndroidMediaSink::class.java)
+        val attached = attach("Native select", sink = sink)
+        activate(attached)
+        loseFocusWhilePlaying(attached, sink)
+        val binder = checkNotNull(service.musicClient)
+        val claims = service.claims
+        clearInvocations(attached.controller)
+        assertEquals(1, musicTransact(binder, 8, 6))
+        shadowOf(Looper.getMainLooper()).idle()
+        tickEngine(); shadowOf(Looper.getMainLooper()).idle()
+        verify(sink).onMediaPlaybackResumed()
+        verify(attached.controller, times(1)).sendMediaButton(CarPlayMediaButton.PLAY)
+        assertTrue(service.claims > claims)
+        assertFalse(CarPlayMediaSession.ownershipView().held)
+        `when`(sink.mediaPlaybackSuspended()).thenReturn(false)
+        clearInvocations(attached.controller)
+        assertEquals(1, musicTransact(binder, 3))
+        shadowOf(Looper.getMainLooper()).idle()
+        verify(attached.controller).sendMediaButton(CarPlayMediaButton.NEXT)
+    }
+
+    @Test fun nativeSourceSelectionIsReportedAsRejectedWhileTheEngineIsBusy() {
+        val service = InMusicService()
+        Platform(service).also { callbackPlatform = it }
+        val attached = attach("Publishing while selecting")
+        val binder = checkNotNull(service.musicClient)
+        val claims = service.claims
+        val operation = field(engine, "operation")
+        operation.set(engine, "PUBLISHING")
+        val reply = try {
+            musicTransact(binder, 8, 6).also { shadowOf(Looper.getMainLooper()).idle() }
+        } finally {
+            operation.set(engine, "NONE")
+        }
+        tickEngine(); shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0, reply)
+        verify(attached.controller, never()).sendMediaButton(anyInt())
+        assertEquals(claims, service.claims)
+        assertEquals(1, musicTransact(binder, 8, 6))
+    }
+
+    @Test fun nativeCommandsQueuedBeforeDetachNeverReachTheIphone() {
+        val service = InMusicService()
+        Platform(service).also { callbackPlatform = it }
+        val attached = attach("Queued native")
+        val binder = checkNotNull(service.musicClient)
+        clearInvocations(attached.controller)
+        assertEquals(1, musicTransact(binder, 3))
+        CarPlayMediaSession.detach(attached.controller)
+        shadowOf(Looper.getMainLooper()).idle()
+        verify(attached.controller, never()).sendMediaButton(anyInt())
+        assertEquals(0, musicTransact(binder, 3))
+    }
+
+    @Test fun nativeMusicClientCallbacksReachTheRouterOnMainAndSelectOnce() {
+        val service = InMusicService()
+        Platform(service).also { callbackPlatform = it }
+        val attached = attach("Native client")
+        val binder = checkNotNull(service.musicClient)
+        assertNull(service.client); assertEquals(0, service.registrations)
+        `when`(attached.controller.sendMediaButton(anyInt())).thenReturn(true)
+        clearInvocations(attached.controller)
+        val claims = service.claims
+        for (code in 1..4) assertEquals(1, musicTransact(binder, code))
+        assertEquals(1, musicTransact(binder, 8, 6))
+        verify(attached.controller, never()).sendMediaButton(anyInt())
+        shadowOf(Looper.getMainLooper()).idle()
+        tickEngine()
+        shadowOf(Looper.getMainLooper()).idle()
+        val ordered = inOrder(attached.controller)
+        for (command in listOf(CarPlayMediaButton.PLAY, CarPlayMediaButton.PAUSE,
+            CarPlayMediaButton.NEXT, CarPlayMediaButton.PREVIOUS)) {
+            ordered.verify(attached.controller).sendMediaButton(command)
+        }
+        verify(attached.controller, times(4)).sendMediaButton(anyInt())
+        assertEquals(claims + 1, service.claims)
+        CarPlayMediaSession.detach(attached.controller)
+        assertEquals(0, musicTransact(binder, 3))
+        shadowOf(Looper.getMainLooper()).idle()
+        verify(attached.controller, times(4)).sendMediaButton(anyInt())
     }
 
     @Test fun rejectedPublicationStillDeliversVendorCallbacks() {
@@ -1314,6 +1402,13 @@ class MediaOutputRoutingTest {
         val owner = field(entry, "controller").get(entry)
         return (controller == null || owner === controller) &&
             (engine as run.jianyun.coplay.mediacenter.MediaCenterSessionEngine).ownsCallbacks(entry)
+    }
+    private fun musicTransact(binder: IBinder, code: Int, vararg values: Int): Int {
+        val data = Parcel.obtain().apply { writeInterfaceToken("ecarx.xsf.mediacenter.IMusicClient"); values.forEach(::writeInt) }
+        val reply = Parcel.obtain()
+        assertTrue(binder.transact(code, data, reply, 0))
+        reply.readException()
+        return reply.readInt()
     }
     private fun tickEngine() { (engine as run.jianyun.coplay.mediacenter.MediaCenterSessionEngine).tick() }
     private fun song(title: String, artwork: Int? = null) = CarPlayNowPlaying(title = title, artworkTransferId = artwork, durationMillis = 90_000, playing = true)
