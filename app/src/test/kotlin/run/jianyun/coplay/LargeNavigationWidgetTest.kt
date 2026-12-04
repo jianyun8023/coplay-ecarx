@@ -23,7 +23,7 @@ import run.jianyun.coplay.glance.CarPlayGlance
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], qualifiers = "zh-rCN-sw1080dp-w1920dp-h944dp-land-mdpi")
+@Config(qualifiers = "zh-rCN-sw1080dp-w1920dp-h944dp-land-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LargeNavigationWidgetTest {
     @Test fun idleCardsUseTheVehicleArtworkInBothSizesAndStyles() {

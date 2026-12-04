@@ -77,7 +77,7 @@ class VideoDecoderSelectionTest {
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [VideoHardwareDecoderTest.BusyCodec::class])
+@Config(manifest = Config.NONE, shadows = [VideoHardwareDecoderTest.BusyCodec::class])
 class VideoHardwareDecoderTest {
     private val reports = CopyOnWriteArrayList<String>()
     private val surfaces = mutableListOf<Surface>()

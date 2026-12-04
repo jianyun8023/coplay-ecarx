@@ -13,7 +13,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class EcarxSwKeyInterceptTest {
     private val ready = "com.ecarx.input.action.ACTION_INPUT_KEY_SERVICE_READY"
     @Before fun resetFixture() { Input.createFails = false; Input.creates = 0 }
@@ -63,7 +63,7 @@ class EcarxSwKeyInterceptTest {
         assertFalse(handle.describe().contains("k200400"))
     }
 
-    @Test @Config(sdk = [33]) fun initialCreateFailureWaitsForReadyAndRegistersFreshInput() {
+    @Test fun initialCreateFailureWaitsForReadyAndRegistersFreshInput() {
         val app = RuntimeEnvironment.getApplication()
         Input.instance = Input(); Input.createFails = true
         val handle = checkNotNull(EcarxSwKeyIntercept.register(app, listener(), "carplay"))

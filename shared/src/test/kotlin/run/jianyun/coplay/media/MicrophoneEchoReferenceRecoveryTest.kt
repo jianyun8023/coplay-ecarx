@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAudioRecord
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class MicrophoneEchoReferenceRecoveryTest {
     private val source = AtomicReference<EchoReference?>()
     private var afterSnapshot: (() -> Unit)? = null

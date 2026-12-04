@@ -12,7 +12,7 @@ import org.robolectric.annotation.RealObject
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class NavigationAudioAttributesTest {
     @Test fun stockAndroidFallsBackToStandardNavigationSpeech() {
         val attributes = NavigationAudioAttributes.create()

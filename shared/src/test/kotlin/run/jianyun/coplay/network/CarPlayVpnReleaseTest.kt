@@ -29,7 +29,7 @@ import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [NcmDataPathListenerShadow::class, VpnReleaseNcmShadow::class])
+@Config(manifest = Config.NONE, shadows = [NcmDataPathListenerShadow::class, VpnReleaseNcmShadow::class])
 class CarPlayVpnReleaseTest {
     private val config = AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480), port = 0)
     private val identity = AirPlayIdentity(ByteArray(32), ByteArray(32), "test")

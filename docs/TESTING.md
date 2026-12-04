@@ -90,6 +90,10 @@ On Windows the tests find the standard `%ProgramFiles%/Git/bin/sh.exe` installat
 set `DIPLAY_TEST_SHELL` to the executable path for a custom installation.
 Scripts are sent through stdin so the host cannot reinterpret their embedded quotes.
 
+Robolectric runs every test at API 28 unless the class or method sets `@Config(sdk = ...)`.
+Set another level only when the code under test branches on it; the app's minSdk is 28, so
+levels below it test unreachable code. JVM unit tests ignore `COPLAY_AUTH_ASSETS_DIR`.
+
 Robolectric uses host files even when executing Android framework code. Journal tests use a narrow
 `AtomicFile` rename shadow to reproduce Android's replace-existing behavior on Windows. Update
 installation tests use the same FileProvider path shadow as diagnostic export tests. Both retain

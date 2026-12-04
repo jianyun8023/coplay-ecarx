@@ -9,7 +9,7 @@ import org.robolectric.annotation.Config
 import java.lang.reflect.InvocationTargetException
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class ManualHotspotPlatformContractTest {
     class Service {
         var starts = 0

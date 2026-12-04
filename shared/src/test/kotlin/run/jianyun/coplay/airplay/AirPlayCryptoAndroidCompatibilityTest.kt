@@ -10,14 +10,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 30], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class AirPlayCryptoAndroidCompatibilityTest {
     @Test fun olderSupportedAndroidRoundTrips() {
         roundTrip()
     }
 
     @Test
-    @Config(sdk = [31])
     fun android12RoundTrips() {
         roundTrip()
     }

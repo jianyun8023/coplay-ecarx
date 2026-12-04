@@ -115,34 +115,6 @@ pub(crate) fn select(facts: &[i32], operation: i32, strict: bool) -> i32 {
     }
     link_local
 }
-#[cfg(test)]
-fn readiness(prefer_ipv6: bool, facts: &[i32]) -> i32 {
-    if !prefer_ipv6 {
-        0
-    } else if facts.iter().any(|value| value & IPV6_SCOPED != 0) {
-        1
-    } else {
-        2
-    }
-}
-#[cfg(test)]
-fn flip_gate(phone_on_hotspot: bool, family_reachable: bool) -> i32 {
-    if !phone_on_hotspot {
-        1
-    } else if !family_reachable {
-        2
-    } else {
-        0
-    }
-}
-#[cfg(test)]
-fn time(token: [i64; 2], elapsed: bool, now: i64) -> i64 {
-    if elapsed {
-        now.wrapping_sub(token[0])
-    } else {
-        token[1].wrapping_sub(now).clamp(0, 250)
-    }
-}
 
 #[cfg(test)]
 mod tests {
@@ -158,9 +130,6 @@ mod tests {
         assert_eq!(select(&facts, 1, false), 0);
         assert_eq!(select(&facts, 2, true), 2);
         assert_eq!(select(&facts, 3, true), 1);
-        assert_eq!(readiness(true, &facts[..2]), 2);
-        assert_eq!(readiness(true, &facts), 1);
-        assert_eq!(readiness(false, &facts), 0);
     }
     #[test]
     fn bonjour_selection_keeps_all_ipv4_and_global_ipv6_fallbacks() {
@@ -172,17 +141,5 @@ mod tests {
         assert_eq!(select(&[IPV6, IPV4], 4, false), 1);
         assert_eq!(select(&[0, IPV6], 4, false), 1);
         assert_eq!(select(&[0], 4, false), 0);
-    }
-    #[test]
-    fn deadlines_wrap_like_kotlin_and_flip_requires_both_generation_facts() {
-        let start = i64::MAX - 2;
-        let token = [start, start.wrapping_add(1000)];
-        assert_eq!(time(token, false, start), 250);
-        assert_eq!(time(token, false, token[1] - 1), 1);
-        assert_eq!(time(token, false, token[1]), 0);
-        assert_eq!(time(token, true, start.wrapping_add(1000)), 1000);
-        assert_eq!(flip_gate(false, true), 1);
-        assert_eq!(flip_gate(true, false), 2);
-        assert_eq!(flip_gate(true, true), 0);
     }
 }

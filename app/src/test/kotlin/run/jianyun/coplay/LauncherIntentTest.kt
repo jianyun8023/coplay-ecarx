@@ -28,7 +28,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 33], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class LauncherIntentTest {
     private var controller: ActivityController<CoPlayActivity>? = null
@@ -57,7 +57,7 @@ class LauncherIntentTest {
     }
     private fun launcher() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
 
-    @Test @Config(sdk = [28]) fun openingTheAppRepairsBootWhenTheSavedChoiceIsOn() {
+    @Test fun openingTheAppRepairsBootWhenTheSavedChoiceIsOn() {
         val app = RuntimeEnvironment.getApplication()
         val receiver = ComponentName(app, BootReceiver::class.java)
         app.packageManager.setComponentEnabledSetting(receiver,
@@ -70,7 +70,7 @@ class LauncherIntentTest {
         assertTrue(BootStartupPreferences.loadAutoStartOnBoot(app))
     }
 
-    @Test @Config(sdk = [28]) fun openingTheAppPreservesTheChoiceToStayClosedAfterBoot() {
+    @Test fun openingTheAppPreservesTheChoiceToStayClosedAfterBoot() {
         val app = RuntimeEnvironment.getApplication()
         AirPlayPersistence.saveAutoStartOnBoot(app, false)
         controller = Robolectric.buildActivity(CoPlayActivity::class.java, launcher()).create()

@@ -17,7 +17,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.CopyOnWriteArrayList
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class ClusterVideoSizeTest {
     private val formats = CopyOnWriteArrayList<MediaFormat>()
     private val surfaces = mutableListOf<Surface>()

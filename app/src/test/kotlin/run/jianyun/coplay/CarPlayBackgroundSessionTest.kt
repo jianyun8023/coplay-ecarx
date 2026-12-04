@@ -12,7 +12,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
 class CarPlayBackgroundSessionTest {
     private val display = CarPlaySessionDisplay(800, 480, 0, true, true, 800, 480)
     private val stops = mutableListOf<DeferredStop>()

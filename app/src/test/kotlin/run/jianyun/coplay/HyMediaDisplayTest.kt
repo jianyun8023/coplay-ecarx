@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class HyMediaDisplayTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private val artwork = Uri.parse("http://127.0.0.1:12345/current.png")

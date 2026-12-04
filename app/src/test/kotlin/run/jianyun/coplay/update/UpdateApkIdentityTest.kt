@@ -11,7 +11,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
 class UpdateApkIdentityTest {
     @Suppress("DEPRECATION")
     private fun info(packageName: String = "run.jianyun.coplay", versionCode: Int = 137, signature: String = "0a0b") =

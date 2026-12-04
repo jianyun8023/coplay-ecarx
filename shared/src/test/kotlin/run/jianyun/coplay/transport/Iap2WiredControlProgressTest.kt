@@ -15,7 +15,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [WiredProgressSessionShadow::class])
+@Config(manifest = Config.NONE, shadows = [WiredProgressSessionShadow::class])
 class Iap2WiredControlProgressTest {
     private val session = Shadow.newInstanceOf(Iap2Session::class.java)
     private val phone = Shadow.extract<WiredProgressSessionShadow>(session)

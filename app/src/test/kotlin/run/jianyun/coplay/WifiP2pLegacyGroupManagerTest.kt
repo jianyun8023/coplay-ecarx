@@ -53,7 +53,7 @@ class WifiP2pLegacyGroupManagerTest {
 
     @Test fun selectedChannelIsRequestedThroughTheHiddenApiAndReportedUnverified() {
         val logs = mutableListOf<String>()
-        WifiP2pGroupManager(context, logs::add, preferredChannel = 149).use { manager ->
+        WifiP2pGroupManager(context, logs::add, preferredChannel = 149, interfaceAddressWaitMillis = 0).use { manager ->
             val info = background { manager.start(5000) }
             assertEquals(6, radio.listeningChannel)
             assertEquals(149, radio.operatingChannel)
@@ -73,7 +73,7 @@ class WifiP2pLegacyGroupManagerTest {
     @Test fun automaticStartPinsFiveGhzAndKeepsItsChannelUnknownWhenTheFrameworkRefuses() {
         radio.rejectChannels = true
         val logs = mutableListOf<String>()
-        WifiP2pGroupManager(context, logs::add).use { manager ->
+        WifiP2pGroupManager(context, logs::add, interfaceAddressWaitMillis = 0).use { manager ->
             val info = background { manager.start(8000) }
             assertEquals(1, radio.systemCreations)
             assertEquals(0, info.channel)
@@ -88,7 +88,7 @@ class WifiP2pLegacyGroupManagerTest {
         shadowOf(wifi).setIs5GHzBandSupported(false)
         shadowOf(wifi.connectionInfo).setSupplicantState(SupplicantState.DISCONNECTED)
         val logs = mutableListOf<String>()
-        WifiP2pGroupManager(context, logs::add).use { manager ->
+        WifiP2pGroupManager(context, logs::add, interfaceAddressWaitMillis = 0).use { manager ->
             val info = background { manager.start(5000) }
             assertEquals(6, radio.channelRequests.first())
             assertEquals(6, info.channel)
@@ -98,7 +98,7 @@ class WifiP2pLegacyGroupManagerTest {
 
     @Test fun rejectedSelectedChannelFailsInsteadOfFallingBackToTwoGhz() {
         radio.rejectChannels = true
-        WifiP2pGroupManager(context, preferredChannel = 149).use { manager ->
+        WifiP2pGroupManager(context, preferredChannel = 149, interfaceAddressWaitMillis = 0).use { manager ->
             val error = failure { manager.start(5000) }
             assertTrue(error.message!!.contains("channel 149"))
         }
@@ -108,7 +108,7 @@ class WifiP2pLegacyGroupManagerTest {
 
     @Test fun defaultRetryClearsTheSuccessfulPinFromRejectedCreations() {
         radio.rejectPinnedCreation = true
-        WifiP2pGroupManager(context).use { manager ->
+        WifiP2pGroupManager(context, interfaceAddressWaitMillis = 0).use { manager ->
             assertEquals(0, background { manager.start(8000) }.channel)
             assertEquals(0, radio.operatingChannel)
             assertEquals(0, radio.channelRequests.last())
@@ -118,7 +118,7 @@ class WifiP2pLegacyGroupManagerTest {
     }
 
     @Test fun closingOurGroupReleasesOnlyOurRestriction() {
-        val manager = WifiP2pGroupManager(context, preferredChannel = 149)
+        val manager = WifiP2pGroupManager(context, preferredChannel = 149, interfaceAddressWaitMillis = 0)
         background { manager.start(5000) }
         background { manager.close() }
         assertEquals(listOf(149, 0), radio.channelRequests)
@@ -127,7 +127,7 @@ class WifiP2pLegacyGroupManagerTest {
 
     @Test fun closingAfterAReplacementPreservesItsGroupAndChannelState() {
         val logs = mutableListOf<String>()
-        val manager = WifiP2pGroupManager(context, logs::add, preferredChannel = 149)
+        val manager = WifiP2pGroupManager(context, logs::add, preferredChannel = 149, interfaceAddressWaitMillis = 0)
         background { manager.start(5000) }
         val replacement = radio.makeGroup("DIRECT-another-app")
         radio.group = replacement
@@ -142,7 +142,7 @@ class WifiP2pLegacyGroupManagerTest {
         radio.rejectPinnedCreation = true
         radio.rejectClear = true
         val logs = mutableListOf<String>()
-        WifiP2pGroupManager(context, logs::add).use { manager ->
+        WifiP2pGroupManager(context, logs::add, interfaceAddressWaitMillis = 0).use { manager ->
             assertTrue(failure { manager.start(8000) }.message!!.contains("clear its previous"))
         }
         assertEquals(5, radio.systemCreations)
@@ -152,7 +152,7 @@ class WifiP2pLegacyGroupManagerTest {
 
     @Test fun unansweredSelectionStopsWithoutRetryAndLateCallbackCannotRepin() {
         radio.deferSelection = true
-        WifiP2pGroupManager(context, preferredChannel = 149).use { manager ->
+        WifiP2pGroupManager(context, preferredChannel = 149, interfaceAddressWaitMillis = 0).use { manager ->
             assertTrue(failure { manager.start(5000) }.message!!.contains("did not respond"))
             assertEquals(listOf(149, 0), radio.channelRequests)
             assertEquals(0, radio.systemCreations)
@@ -164,7 +164,7 @@ class WifiP2pLegacyGroupManagerTest {
 
     @Test fun closeDuringSelectionWaitsForCompensationBeforeClosingTheChannel() {
         radio.deferSelection = true
-        val manager = WifiP2pGroupManager(context, preferredChannel = 149)
+        val manager = WifiP2pGroupManager(context, preferredChannel = 149, interfaceAddressWaitMillis = 0)
         val workers = Executors.newFixedThreadPool(2)
         try {
             val starting = workers.submit<Any> { manager.start(5000) }
@@ -186,7 +186,7 @@ class WifiP2pLegacyGroupManagerTest {
 
     @Test fun interruptedSelectionStillCompensatesAndPreservesTheInterrupt() {
         radio.deferSelection = true
-        val manager = WifiP2pGroupManager(context, preferredChannel = 149)
+        val manager = WifiP2pGroupManager(context, preferredChannel = 149, interfaceAddressWaitMillis = 0)
         val interrupted = AtomicBoolean(false)
         val starting = Thread {
             try { manager.start(5000); fail("Interrupted startup must fail") }
@@ -206,7 +206,7 @@ class WifiP2pLegacyGroupManagerTest {
 
     @Test fun missingExactGroupInterfaceStopsAndRemovesOnlyOurGroup() {
         radio.missingInterface = true
-        WifiP2pGroupManager(context, preferredChannel = 149).use { manager ->
+        WifiP2pGroupManager(context, preferredChannel = 149, interfaceAddressWaitMillis = 0).use { manager ->
             assertTrue(failure { manager.start(300) }.message!!.contains("usable Wi-Fi P2P group"))
         }
         assertEquals(1, radio.systemCreations)
@@ -216,7 +216,7 @@ class WifiP2pLegacyGroupManagerTest {
 
     @Test fun invokedSetterThrowingAfterMutationStopsAndCompensates() {
         radio.throwAfterSelection = true
-        WifiP2pGroupManager(context, preferredChannel = 149).use { manager ->
+        WifiP2pGroupManager(context, preferredChannel = 149, interfaceAddressWaitMillis = 0).use { manager ->
             assertTrue(failure { manager.start(3000) }.message!!.contains("unknown outcome"))
         }
         assertEquals(0, radio.systemCreations)

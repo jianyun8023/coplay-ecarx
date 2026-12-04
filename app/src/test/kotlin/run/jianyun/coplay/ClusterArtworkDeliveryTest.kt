@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class ClusterArtworkDeliveryTest {
     private val controller = mock(CarPlayController::class.java)
     private val context get() = RuntimeEnvironment.getApplication()

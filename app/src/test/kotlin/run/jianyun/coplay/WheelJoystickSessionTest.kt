@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class WheelJoystickSessionTest {
     private lateinit var service: WheelKeyService

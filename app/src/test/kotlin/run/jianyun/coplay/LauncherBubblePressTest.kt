@@ -26,7 +26,7 @@ import org.robolectric.shadows.ShadowToast
 import org.robolectric.shadows.ShadowWindowManagerImpl
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], qualifiers = "w1920dp-h1080dp-land-mdpi")
+@Config(qualifiers = "w1920dp-h1080dp-land-mdpi")
 class LauncherBubblePressTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val prefs get() = context.getSharedPreferences("coplay_settings", Context.MODE_PRIVATE)

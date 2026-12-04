@@ -12,7 +12,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class ManualHotspotMobileDataTest {
     private fun iface(name: String, index: Int, vararg addresses: String) = HotspotInterfaceSnapshot(
         name, index, true, addresses.map(InetAddress::getByName), wirelessInterfaceName(name))

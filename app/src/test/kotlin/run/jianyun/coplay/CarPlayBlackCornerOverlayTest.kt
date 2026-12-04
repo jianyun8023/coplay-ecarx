@@ -21,7 +21,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CarPlayBlackCornerOverlayTest {
     private val context get() = RuntimeEnvironment.getApplication()

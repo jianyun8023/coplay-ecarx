@@ -21,7 +21,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SettingsRailFitScreenshotTest {
     @Test @Config(qualifiers = "zh-rCN-w1920dp-h944dp-land-mdpi")

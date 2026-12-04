@@ -12,7 +12,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class CarPlayScreenTest {
     @Test fun theSingleHostOwnsACarPlayTaskAndAcceptsUsbAttachments() {
         val app = RuntimeEnvironment.getApplication()

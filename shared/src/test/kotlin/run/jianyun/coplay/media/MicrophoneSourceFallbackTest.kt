@@ -32,7 +32,7 @@ import org.robolectric.shadows.ShadowAudioRecord
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 33], manifest = Config.NONE, shadows = [MicrophoneSourceFallbackTest.RecorderBuilder::class, ShadowAudioModeRequests::class])
+@Config(manifest = Config.NONE, shadows = [MicrophoneSourceFallbackTest.RecorderBuilder::class, ShadowAudioModeRequests::class])
 class MicrophoneSourceFallbackTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val id = AudioStreamId(100, "speechrecognition")

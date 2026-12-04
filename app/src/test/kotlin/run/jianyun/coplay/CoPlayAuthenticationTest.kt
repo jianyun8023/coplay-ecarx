@@ -22,7 +22,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.LooperMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], shadows = [CoPlayAuthenticationTest.NavigationOutputs::class])
+@Config(shadows = [CoPlayAuthenticationTest.NavigationOutputs::class])
 @LooperMode(LooperMode.Mode.PAUSED)
 class CoPlayAuthenticationTest {
     private val context get() = RuntimeEnvironment.getApplication()

@@ -16,7 +16,7 @@ import org.robolectric.Shadows.shadowOf
 import org.mockito.Mockito.*
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class MediaKeyReportTest {
     private val zone = TimeZone.getDefault()
     private val controller = mock(CarPlayController::class.java)

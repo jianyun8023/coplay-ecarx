@@ -13,7 +13,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [AudioRebufferDiagnosticsTest.TestTrack::class])
+@Config(manifest = Config.NONE, shadows = [AudioRebufferDiagnosticsTest.TestTrack::class])
 class AudioRebufferDiagnosticsTest {
 
     @Test

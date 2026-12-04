@@ -17,11 +17,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class CarPlayAudioStreamIsolationTest {
     @get:Rule val folder = TemporaryFolder()
 
-    @Test @Config(sdk = [28]) fun feedbackAndCloseOnlyAffectTheRequestedSession() {
+    @Test fun feedbackAndCloseOnlyAffectTheRequestedSession() {
         val engine = CarPlayMediaEngine(object : MediaSink {})
         val old = session()
         val current = session()
@@ -43,7 +43,7 @@ class CarPlayAudioStreamIsolationTest {
         }
     }
 
-    @Test @Config(sdk = [28]) fun oldCloseDoesNotCancelNewSessionSilentMicrophoneOrStopItsId() {
+    @Test fun oldCloseDoesNotCancelNewSessionSilentMicrophoneOrStopItsId() {
         val started = LinkedBlockingQueue<AudioStreamId>()
         val stopped = mutableListOf<AudioStreamId>()
         val engine = CarPlayMediaEngine(object : MediaSink {
@@ -81,7 +81,7 @@ class CarPlayAudioStreamIsolationTest {
         }
     }
 
-    @Test @Config(sdk = [28]) fun oldCloseDoesNotStopNewSessionMicrophoneWithSameStreamId() {
+    @Test fun oldCloseDoesNotStopNewSessionMicrophoneWithSameStreamId() {
         val stopped = mutableListOf<AudioStreamId>()
         val engine = CarPlayMediaEngine(object : MediaSink {
             override fun onMicrophoneStopped(id: AudioStreamId) { stopped.add(id) }
@@ -109,7 +109,7 @@ class CarPlayAudioStreamIsolationTest {
         }
     }
 
-    @Test @Config(sdk = [28]) fun oldCloseLeavesNewSessionCaptureWritable() {
+    @Test fun oldCloseLeavesNewSessionCaptureWritable() {
         val engine = CarPlayMediaEngine(object : MediaSink {}, audioCaptureDirectory = folder.newFolder())
         val old = session()
         val current = session()
@@ -135,7 +135,7 @@ class CarPlayAudioStreamIsolationTest {
         }
     }
 
-    @Test @Config(sdk = [28]) fun oldCloseClearsOrphanedMetadataAndCaptureWithoutTouchingNewSession() {
+    @Test fun oldCloseClearsOrphanedMetadataAndCaptureWithoutTouchingNewSession() {
         val engine = CarPlayMediaEngine(object : MediaSink {}, audioCaptureDirectory = folder.newFolder())
         val old = session()
         val current = session()

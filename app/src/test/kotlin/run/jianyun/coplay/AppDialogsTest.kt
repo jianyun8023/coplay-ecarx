@@ -11,7 +11,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class AppDialogsTest {
     private val context get() = RuntimeEnvironment.getApplication()
 

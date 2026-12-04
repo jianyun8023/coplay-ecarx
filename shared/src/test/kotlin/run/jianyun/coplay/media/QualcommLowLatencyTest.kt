@@ -23,7 +23,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.CopyOnWriteArrayList
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [QualcommLowLatencyTest.NamedCodec::class])
+@Config(manifest = Config.NONE, shadows = [QualcommLowLatencyTest.NamedCodec::class])
 class QualcommLowLatencyTest {
     private val formats = CopyOnWriteArrayList<MediaFormat>()
     private val reports = CopyOnWriteArrayList<String>()

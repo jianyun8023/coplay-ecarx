@@ -19,7 +19,7 @@ import org.robolectric.shadows.ShadowSettings
 import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], qualifiers = "w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
+@Config(qualifiers = "w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class CenterMapLifecycleTest {
     private val app get() = RuntimeEnvironment.getApplication()

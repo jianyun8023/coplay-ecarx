@@ -30,7 +30,7 @@ import org.robolectric.util.ReflectionHelpers
 import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class CarPlayControllerUsbServiceTest {
     private val controllers = mutableListOf<CarPlayController>()

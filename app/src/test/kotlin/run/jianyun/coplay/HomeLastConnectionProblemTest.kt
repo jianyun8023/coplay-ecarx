@@ -25,7 +25,7 @@ import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi", shadows = [CarHotspotOffConnectTest.HotspotState::class])
+@Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi", shadows = [CarHotspotOffConnectTest.HotspotState::class])
 @LooperMode(LooperMode.Mode.PAUSED)
 class HomeLastConnectionProblemTest {
     private val context: Context = RuntimeEnvironment.getApplication()

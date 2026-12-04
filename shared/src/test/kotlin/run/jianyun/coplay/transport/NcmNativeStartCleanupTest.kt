@@ -27,7 +27,7 @@ import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE,
+@Config(manifest = Config.NONE,
     shadows = [NcmStartMediaShadow::class, NcmStartConnectionShadow::class, NcmStartPfdShadow::class])
 class NcmNativeStartCleanupTest {
     @After fun tearDown() { NcmStartReplay.reset() }

@@ -26,7 +26,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class EcarxMusicClientBinderTest {
     private companion object {
         val present: OwnershipView = OwnershipView.capture(null, MediaPresence())

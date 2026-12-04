@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [32], qualifiers = "en", manifest = Config.NONE)
+@Config(qualifiers = "en", manifest = Config.NONE)
 class HotspotProvisioningLogTest {
     private val app get() = RuntimeEnvironment.getApplication()
 

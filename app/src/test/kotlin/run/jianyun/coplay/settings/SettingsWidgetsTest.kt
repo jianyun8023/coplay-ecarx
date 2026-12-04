@@ -12,7 +12,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class SettingsWidgetsTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val card = SettingsTheme.card(CoPlayPalette.DARK)

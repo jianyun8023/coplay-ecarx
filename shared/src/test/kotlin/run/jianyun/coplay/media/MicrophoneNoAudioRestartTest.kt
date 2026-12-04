@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAudioRecord
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [25, 29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class MicrophoneNoAudioRestartTest {
     private val diagnostics = CopyOnWriteArrayList<String>()
     private val reads = AtomicInteger()

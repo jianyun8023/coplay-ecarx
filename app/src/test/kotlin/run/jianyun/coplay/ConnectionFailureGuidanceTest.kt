@@ -17,7 +17,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class ConnectionFailureGuidanceTest {
     @Test fun phoneTrustOutcomesNeverSuggestAndroidPermissions() {
         for (reason in UsbPairingFailure.entries) {

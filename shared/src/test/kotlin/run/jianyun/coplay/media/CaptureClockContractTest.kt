@@ -9,7 +9,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class CaptureClockContractTest {
     @Test fun nativeClockPreservesTimestampFallbackAndCaptureWindowCalibration() {
         for (rate in listOf(8_000, 16_000, 24_000, 48_000)) {

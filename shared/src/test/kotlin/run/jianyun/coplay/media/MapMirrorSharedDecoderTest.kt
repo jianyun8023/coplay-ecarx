@@ -23,7 +23,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.CopyOnWriteArrayList
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [MapMirrorSharedDecoderTest.TrackedCodec::class])
+@Config(manifest = Config.NONE, shadows = [MapMirrorSharedDecoderTest.TrackedCodec::class])
 class MapMirrorSharedDecoderTest {
     private val surfaces = mutableListOf<Surface>()
     private val fanouts = CopyOnWriteArrayList<FakeFanout>()

@@ -13,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class PreparationLayoutTest {
     @Test fun currentHeadUnitFitsWithoutScrolling() {
         val activity = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()

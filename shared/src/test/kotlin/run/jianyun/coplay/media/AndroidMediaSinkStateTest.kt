@@ -20,7 +20,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowAudioTrack
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class AndroidMediaSinkStateTest {
     @Test
     @Config(shadows = [PlaybackTrack::class])

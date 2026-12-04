@@ -10,7 +10,7 @@ import org.robolectric.annotation.Config
 import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class NightModeResourcesTest {
     private fun context(tag: String) = RuntimeEnvironment.getApplication().let { base ->
         base.createConfigurationContext(Configuration(base.resources.configuration).apply {

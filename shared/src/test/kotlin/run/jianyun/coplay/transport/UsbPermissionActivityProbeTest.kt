@@ -22,7 +22,6 @@ import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(
-    sdk = [25, 26, 27, 28],
     manifest = Config.NONE,
     shadows = [PermissionRequestUsbManagerShadow::class],
 )
@@ -71,7 +70,7 @@ class UsbPermissionActivityProbeTest {
         assertEquals(UsbPermissionActivityProbe.State.AVAILABLE, UsbPermissionActivityProbe.inspect(context).state)
     }
 
-    @Test @Config(sdk = [28]) fun missingUiUsesPlatformGrantWithoutLaunchingTheSystemRequest() {
+    @Test fun missingUiUsesPlatformGrantWithoutLaunchingTheSystemRequest() {
         val usb = context.getSystemService(UsbManager::class.java)
         val diagnostics = mutableListOf<String>()
         for (name in listOf("initial", "reenumerated")) {

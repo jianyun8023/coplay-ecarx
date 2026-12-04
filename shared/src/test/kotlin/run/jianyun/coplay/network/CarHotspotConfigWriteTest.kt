@@ -10,7 +10,7 @@ import org.robolectric.annotation.Config
 import run.jianyun.coplay.network.CarHotspotConfigWrite.Result
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class CarHotspotConfigWriteTest {
     private val logs = mutableListOf<String>()
     private fun log(message: String) { logs += message }
@@ -21,7 +21,7 @@ class CarHotspotConfigWriteTest {
         listOf(28).forEach { assertTrue(CarHotspotConfigWrite.supported(it)) }
     }
 
-    @Test @Config(sdk = [28]) fun androidNineCanRenameWhilePreservingTheOriginalRadioConfiguration() {
+    @Test fun androidNineCanRenameWhilePreservingTheOriginalRadioConfiguration() {
         val original = WifiConfiguration().apply {
             SSID = "Original car"
             preSharedKey = "old-password"
@@ -41,7 +41,7 @@ class CarHotspotConfigWriteTest {
         assertEquals(149, written!!.javaClass.getField("apChannel").getInt(written))
     }
 
-    @Test @Config(sdk = [28]) fun androidNineDoesNotAcceptARadioReadbackMismatchOrMissingOriginal() {
+    @Test fun androidNineDoesNotAcceptARadioReadbackMismatchOrMissingOriginal() {
         val original = WifiConfiguration().apply {
             SSID = credentials.ssid
             preSharedKey = credentials.passphrase

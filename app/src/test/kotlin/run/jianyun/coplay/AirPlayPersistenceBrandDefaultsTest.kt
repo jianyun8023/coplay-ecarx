@@ -9,7 +9,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 33], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class AirPlayPersistenceBrandDefaultsTest {
     private val preferences
         get() = RuntimeEnvironment.getApplication()

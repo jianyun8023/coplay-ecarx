@@ -10,7 +10,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class IphoneCornerMaskSessionTest {
     private val sample = ByteArray(96) { it.toByte() }
 

@@ -20,7 +20,7 @@ import org.robolectric.annotation.RealObject
 import org.robolectric.shadow.api.Shadow
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [BufferedCloseHooks::class])
+@Config(manifest = Config.NONE, shadows = [BufferedCloseHooks::class])
 class BufferedEngineOwnershipTest {
     @After fun clearHooks() { BufferedCloseHooks.before = null; BufferedCloseHooks.after = null }
     private fun setup() = mapOf("shk" to ByteArray(32), "audioFormat" to 0x800000L, "ct" to 4, "spf" to 1024)

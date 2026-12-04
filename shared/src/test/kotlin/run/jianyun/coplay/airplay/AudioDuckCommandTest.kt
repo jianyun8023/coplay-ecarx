@@ -8,7 +8,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class AudioDuckCommandTest {
     @Test fun duckCommandsReachTheMediaHandlerAndOtherCommandsDoNot() {
         val ducks = mutableListOf<Boolean>()

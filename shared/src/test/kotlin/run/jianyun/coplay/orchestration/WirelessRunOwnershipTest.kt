@@ -33,7 +33,7 @@ import org.robolectric.Shadows.shadowOf
 import android.os.Looper
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE, shadows = [RecoveryBonjourDiagnosticShadow::class])
+@Config(manifest = Config.NONE, shadows = [RecoveryBonjourDiagnosticShadow::class])
 @LooperMode(LooperMode.Mode.PAUSED)
 
 class WirelessRunOwnershipTest {

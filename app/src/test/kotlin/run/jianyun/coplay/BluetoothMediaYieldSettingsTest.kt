@@ -22,7 +22,6 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class BluetoothMediaYieldSettingsTest {
     private lateinit var activity: CoPlayActivity

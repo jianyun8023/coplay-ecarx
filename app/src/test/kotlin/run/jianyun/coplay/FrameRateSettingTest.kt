@@ -10,7 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
+@Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
 class FrameRateSettingTest {
     private val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()
 

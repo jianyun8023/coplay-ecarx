@@ -25,7 +25,7 @@ import java.time.Duration
 import java.util.concurrent.ExecutorService
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
+@Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class ConnectionStateWiringTest {
     private lateinit var controller: org.robolectric.android.controller.ActivityController<CoPlayActivity>

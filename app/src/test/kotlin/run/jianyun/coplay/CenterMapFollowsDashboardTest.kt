@@ -24,7 +24,7 @@ import org.robolectric.shadows.ShadowSettings
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], qualifiers = "w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
+@Config(qualifiers = "w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
 class CenterMapFollowsDashboardTest {
     private val context get() = RuntimeEnvironment.getApplication()
 

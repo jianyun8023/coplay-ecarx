@@ -11,7 +11,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class PhoneAudioRouteControllerTest {
     private class FakeBackend(var accept: Boolean = true) : PhoneAudioBackend {
         var starts = 0

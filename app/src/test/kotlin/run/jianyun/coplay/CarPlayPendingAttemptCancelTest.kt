@@ -38,7 +38,7 @@ import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
+@Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi")
 @LooperMode(LooperMode.Mode.PAUSED)
 class CarPlayPendingAttemptCancelTest {
     @get:Rule val folder = TemporaryFolder()

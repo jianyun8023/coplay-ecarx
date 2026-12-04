@@ -19,7 +19,6 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DevicePickerScreenshotsTest {
     @Test fun devicePickerKeepsActionsVisibleAcrossThemesLocalesAndFontScales() {

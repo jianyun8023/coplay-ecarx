@@ -9,7 +9,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [25, 28, 33], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class AudioRouteAttributesTest {
     @Test fun legacyMusicOverridesTheUsageAttributesWithoutEvaluatingThem() {
         val attributes = AudioRouteAttributes.resolve(AudioManager.STREAM_MUSIC) {

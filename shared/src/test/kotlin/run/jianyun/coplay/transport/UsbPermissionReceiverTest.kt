@@ -21,7 +21,7 @@ import org.robolectric.shadows.ShadowLooper
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class UsbPermissionReceiverTest {
     private val context: Context get() = RuntimeEnvironment.getApplication()
     private val usb get() = context.getSystemService(UsbManager::class.java)

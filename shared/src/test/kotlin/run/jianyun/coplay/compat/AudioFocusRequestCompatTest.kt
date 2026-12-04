@@ -16,7 +16,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class AudioFocusRequestCompatTest {
     private val manager get() =
         RuntimeEnvironment.getApplication().getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -28,22 +28,6 @@ class AudioFocusRequestCompatTest {
         Handler(Looper.getMainLooper()),
     )
 
-    @Config(sdk = [25])
-    @Test fun android7UsesStreamFocusAndDeliversCallbacksToTheListener() {
-        shadowOf(manager).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
-
-        assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED, request.request(manager))
-        val sent = shadowOf(manager).lastAudioFocusRequest
-        assertEquals(AudioManager.STREAM_VOICE_CALL, sent.streamType)
-        assertEquals(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT, sent.durationHint)
-        sent.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
-        assertEquals(listOf(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT), changes)
-
-        request.abandon(manager)
-        assertSame(sent.listener, shadowOf(manager).lastAbandonedAudioFocusListener)
-    }
-
-    @Config(sdk = [28])
     @Test fun android8AndNewerUseAudioFocusRequest() {
         shadowOf(manager).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
 

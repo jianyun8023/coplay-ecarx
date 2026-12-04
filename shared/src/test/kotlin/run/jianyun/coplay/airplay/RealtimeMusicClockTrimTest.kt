@@ -27,7 +27,7 @@ import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [RealtimeMusicClockTrimTest.HeadUnitTrack::class],
+@Config(manifest = Config.NONE, shadows = [RealtimeMusicClockTrimTest.HeadUnitTrack::class],
     instrumentedPackages = ["run.jianyun.coplay.media"])
 class RealtimeMusicClockTrimTest {
     @Before @After fun forgetLearnedTrim() { MediaClockTrim.learnedTrim = 0.0 }

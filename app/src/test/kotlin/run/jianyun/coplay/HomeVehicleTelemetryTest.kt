@@ -22,7 +22,7 @@ import run.jianyun.coplay.hud.EcarxVehicleSignalProbe.Door
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
+@Config(qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
 class HomeVehicleTelemetryTest {
     private val context: Context get() = RuntimeEnvironment.getApplication()
 

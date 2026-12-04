@@ -17,7 +17,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 @LooperMode(LooperMode.Mode.PAUSED)
 class BootReceiverNavigationRestoreTest {
     private val app get() = RuntimeEnvironment.getApplication()

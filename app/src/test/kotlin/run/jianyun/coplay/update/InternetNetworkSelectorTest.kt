@@ -8,7 +8,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class InternetNetworkSelectorTest {
     @Test fun requiresBothInternetAndValidation() {
         assertFalse(InternetNetworkSelector.isValidatedInternet(hasInternet = true, validated = false))

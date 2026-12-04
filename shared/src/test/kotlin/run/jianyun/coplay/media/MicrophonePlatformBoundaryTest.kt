@@ -12,7 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class MicrophonePlatformBoundaryTest {
     @Test fun callbackFailureKeepsThrowableIdentityAndCommitsOnlyCompletedFrames() {
         DatagramSocket(0, InetAddress.getByName("127.0.0.1")).use { receiver ->

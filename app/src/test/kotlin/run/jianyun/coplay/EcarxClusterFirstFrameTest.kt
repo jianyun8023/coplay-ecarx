@@ -30,7 +30,6 @@ import org.robolectric.shadows.ShadowDisplayManager
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
 @LooperMode(LooperMode.Mode.PAUSED)
 class EcarxClusterFirstFrameTest {
     private val app get() = RuntimeEnvironment.getApplication()

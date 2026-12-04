@@ -33,7 +33,7 @@ import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 33], manifest = Config.NONE,
+@Config(manifest = Config.NONE,
     shadows = [MicrophoneCaptureLifecycleTest.CaptureAudioManager::class,
         MicrophoneSourceFallbackTest.RecorderBuilder::class,
         MicrophoneSourceFallbackTest.GeelyDetection::class],

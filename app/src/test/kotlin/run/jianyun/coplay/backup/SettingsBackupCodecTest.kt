@@ -27,7 +27,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class SettingsBackupCodecTest {
     private val context: Context get() = RuntimeEnvironment.getApplication()
 
@@ -336,8 +335,7 @@ class SettingsBackupCodecTest {
         assertEquals(mapOf("auto_start_on_boot" to false), boot.all)
     }
 
-    @Test @Config(sdk = [28])
-    fun importingAutomaticStartupRepairsTheReceiverAndKeepsItWhenTurnedOff() {
+    @Test fun importingAutomaticStartupRepairsTheReceiverAndKeepsItWhenTurnedOff() {
         val receiver = ComponentName(context, BootReceiver::class.java)
         context.packageManager.setComponentEnabledSetting(receiver,
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
@@ -355,8 +353,7 @@ class SettingsBackupCodecTest {
         }
     }
 
-    @Test @Config(sdk = [28])
-    fun importingStartupReportsARejectedChangeAsSkippedAndStillImportsOtherSettings() {
+    @Test fun importingStartupReportsARejectedChangeAsSkippedAndStillImportsOtherSettings() {
         AirPlayPersistence.saveAutoStartOnBoot(context, false)
         val manager = mock(PackageManager::class.java)
         val receiver = ComponentName(context, BootReceiver::class.java)

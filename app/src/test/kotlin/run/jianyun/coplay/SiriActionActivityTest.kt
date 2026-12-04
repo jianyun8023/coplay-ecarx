@@ -21,7 +21,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
 @LooperMode(LooperMode.Mode.PAUSED)
 class SiriActionActivityTest {
     private val app get() = RuntimeEnvironment.getApplication()

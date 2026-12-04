@@ -15,7 +15,7 @@ import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class ResolutionDialogTest {
     @Test @Config(qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi") fun chineseDialogs() = numericDialogsKeepNaturalHeightWhenResetting()
     @Test @Config(qualifiers = "ar-w1920dp-h1080dp-land-mdpi") fun arabicDialogs() = numericDialogsKeepNaturalHeightWhenResetting()

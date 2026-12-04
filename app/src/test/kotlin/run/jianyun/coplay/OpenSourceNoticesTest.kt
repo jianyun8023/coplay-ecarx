@@ -24,7 +24,6 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlertDialog
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
 class OpenSourceNoticesTest {
     @Test fun fullLicenseTextsAndSourceLinksAreAvailableOffline() {
         val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()
@@ -68,7 +67,7 @@ class OpenSourceNoticesTest {
     }
 
     @Test
-    @Config(sdk = [29], qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
+    @Config(qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun aboutEntryFitsTheCurrentHeadUnit() {
         val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()

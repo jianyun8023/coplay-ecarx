@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowMediaCodec
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class ScreenConfigDeliveryTest {
     private object RecordingCodec : ShadowMediaCodec.CodecConfig.Codec {
         val configurations = CopyOnWriteArrayList<ByteArray>()

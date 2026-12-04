@@ -9,7 +9,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class SettingsQrCodeTest {
     @Test
     fun rendersRoundedWhiteCardBehindBlackModules() {

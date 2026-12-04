@@ -10,7 +10,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
 class CarHotspotProbeTest {
     private class Device : CarHotspotProbe.Platform {
         override var sdk = 28

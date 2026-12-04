@@ -15,7 +15,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class CarPlayConnectionDiagnosticLogTest {
     private lateinit var activity: CarPlayHostActivity
     private lateinit var listener: AirPlaySessionListener

@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class WirelessBootstrapProtocolTest {
     @Test fun handshakeBudgetBoundsReadinessAuthenticationAndEverySubscription() {
         val fixture = Fixture()
