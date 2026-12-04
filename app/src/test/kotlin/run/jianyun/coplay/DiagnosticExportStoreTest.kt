@@ -19,7 +19,7 @@ import java.io.File
 import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class DiagnosticExportStoreTest {
     private lateinit var provider: DownloadsProvider
     private val resolver get() = RuntimeEnvironment.getApplication().contentResolver

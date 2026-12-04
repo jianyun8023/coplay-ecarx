@@ -8,12 +8,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class CarHotspotConfigReadTest {
     private val logs = mutableListOf<String>()
     private fun log(message: String) { logs += message }
 
-    @Test @Config(sdk = [28]) fun androidNineReadsInTheAppWithoutTheOldUnsupportedVersionGate() {
+    @Test fun androidNineReadsInTheAppWithoutTheOldUnsupportedVersionGate() {
         val outcome = CarHotspotConfigRead.read(org.robolectric.RuntimeEnvironment.getApplication(),
             sdk = 28, log = ::log)
         assertNotEquals(CarHotspotConfigRead.Reason.UNSUPPORTED_SDK, outcome.reason)

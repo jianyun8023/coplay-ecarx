@@ -15,7 +15,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [PlatformVpnShadow::class])
+@Config(manifest = Config.NONE, shadows = [PlatformVpnShadow::class])
 class VpnPreConsentTest {
     private val app get() = RuntimeEnvironment.getApplication()
     @Before fun reset() {

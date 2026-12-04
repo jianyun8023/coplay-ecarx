@@ -19,7 +19,7 @@ import org.robolectric.annotation.LooperMode
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class ConnectionDiagnosticsTest {
     private val app get() = RuntimeEnvironment.getApplication()

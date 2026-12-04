@@ -31,7 +31,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
 internal class EcarxVoiceTakeoverTest {
     private val app get() = RuntimeEnvironment.getApplication()

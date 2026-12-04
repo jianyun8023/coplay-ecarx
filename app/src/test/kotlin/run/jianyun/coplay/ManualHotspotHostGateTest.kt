@@ -31,7 +31,6 @@ import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowToast
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
 @LooperMode(LooperMode.Mode.PAUSED)
 class ManualHotspotHostGateTest {
     private lateinit var activity: CarPlayHostActivity

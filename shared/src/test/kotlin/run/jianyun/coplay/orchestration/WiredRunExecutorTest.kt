@@ -28,7 +28,7 @@ import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [
+@Config(manifest = Config.NONE, shadows = [
     WiredLifetimeUsbConnectionShadow::class, WiredLifetimeUsbRequestShadow::class,
     ExecutorCarKitShadow::class, ExecutorControlShadow::class, ExecutorVpnShadow::class,
     ExecutorNcmShadow::class,

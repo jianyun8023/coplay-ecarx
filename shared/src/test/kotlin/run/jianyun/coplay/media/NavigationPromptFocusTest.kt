@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAudioManager
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [25, 28, 33], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class NavigationPromptFocusTest {
     private companion object {
         const val RELEASE_DELAY_MILLIS = 1_000L

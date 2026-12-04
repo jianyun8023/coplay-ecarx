@@ -9,7 +9,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemProperties
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class EcarxVehicleModelTest {
     @Test fun resolvesOnlyRecordedConfigurationWordsOnSharedFirmware() {
         ShadowSystemProperties.override("ro.product.name", "dcy11_a1")

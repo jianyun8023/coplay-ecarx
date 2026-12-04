@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class AirPlayEventPeerTest {
     @org.junit.Before fun needsIpv6Loopback() {
         org.junit.Assume.assumeTrue("no IPv6 loopback", runCatching {

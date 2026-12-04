@@ -25,7 +25,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowBluetoothAdapter
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 33], shadows = [BluetoothMediaYieldTest.SinkAdapter::class])
+@Config(shadows = [BluetoothMediaYieldTest.SinkAdapter::class])
 class BluetoothMediaYieldTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val prefs get() = context.getSharedPreferences("coplay_runtime", Context.MODE_PRIVATE)

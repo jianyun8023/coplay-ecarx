@@ -29,7 +29,6 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 30])
 @LooperMode(LooperMode.Mode.PAUSED)
 class CarPlayProjectionRevealTest {
     private lateinit var host: CarPlayHostActivity

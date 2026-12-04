@@ -10,7 +10,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
 class SettingsActionDiagnosticsTest {
     private val context get() = RuntimeEnvironment.getApplication()
 

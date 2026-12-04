@@ -15,7 +15,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [32], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class OwnScreenStartTest {
     class CardActivity : Activity() {
         override fun startActivity(intent: Intent?) {

@@ -18,7 +18,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class SlowConfigureOverflowTest {
     private val configured = CopyOnWriteArrayList<MediaFormat>()
     private val surfaces = mutableListOf<Surface>()

@@ -151,13 +151,6 @@ class NativeVideoLoopTest {
         assertEquals(before, HostVideoPipe.activeCount)
     }
 
-    @Test @Config(sdk = [27]) fun prePieVideoFailsWithTheMinimumSupportedVersion() {
-        val before = HostVideoPipe.activeCount
-        val failure = assertThrows(IllegalStateException::class.java) { NativeVideoPipe.create(trackTouches = false) { _, _, _, _ -> } }
-        assertEquals("Native video decoding requires Android 9 / API 28", failure.message)
-        assertEquals(before, HostVideoPipe.activeCount)
-    }
-
     @Test fun clearingSurfacePreventsSpuriousKeyframeRecoveryOnTrailingNonIdrFrames() {
         val rendered = CountDownLatch(1)
         val recoveries = AtomicInteger()

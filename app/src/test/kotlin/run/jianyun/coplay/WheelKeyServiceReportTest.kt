@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class WheelKeyServiceReportTest {
     private lateinit var service: WheelKeyService

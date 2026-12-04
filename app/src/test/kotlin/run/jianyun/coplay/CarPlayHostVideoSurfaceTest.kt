@@ -16,7 +16,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
 @LooperMode(LooperMode.Mode.PAUSED)
 class CarPlayHostVideoSurfaceTest {
     private class AttachedTexture(activity: CarPlayHostActivity, private val accelerated: Boolean) : TextureView(activity) {

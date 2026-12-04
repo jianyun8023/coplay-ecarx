@@ -10,7 +10,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class ManualHotspotOwnershipTest {
     private val wlan0 = HotspotInterfaceSnapshot("wlan0", 31, true, listOf(InetAddress.getByName("192.168.43.1")), true)
     private val eth0 = HotspotInterfaceSnapshot("eth0", 37, true,

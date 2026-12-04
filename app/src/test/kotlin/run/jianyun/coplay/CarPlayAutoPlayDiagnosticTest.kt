@@ -28,7 +28,6 @@ import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter.from
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 @LooperMode(LooperMode.Mode.PAUSED)
 class CarPlayAutoPlayDiagnosticTest {
     private lateinit var host: CarPlayHostActivity

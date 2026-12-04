@@ -16,7 +16,7 @@ import org.robolectric.shadows.ShadowUsbManager
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [PlatformUsbManagerShadow::class])
+@Config(manifest = Config.NONE, shadows = [PlatformUsbManagerShadow::class])
 class IphoneUsbGrantTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private val usb get() = app.getSystemService(UsbManager::class.java)

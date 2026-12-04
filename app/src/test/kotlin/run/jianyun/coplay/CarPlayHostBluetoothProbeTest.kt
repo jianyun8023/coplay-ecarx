@@ -24,7 +24,7 @@ import org.robolectric.shadows.ShadowBluetoothAdapter
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], shadows = [CarPlayHostBluetoothProbeTest.ProbeAdapter::class])
+@Config(shadows = [CarPlayHostBluetoothProbeTest.ProbeAdapter::class])
 @LooperMode(LooperMode.Mode.PAUSED)
 class CarPlayHostBluetoothProbeTest {
     private lateinit var host: CarPlayHostActivity

@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSettings
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w1920dp-h1080dp-land-mdpi")
+@Config(qualifiers = "w1920dp-h1080dp-land-mdpi")
 class CenterMapOverlayTest {
     private lateinit var context: Context
     private lateinit var card: View

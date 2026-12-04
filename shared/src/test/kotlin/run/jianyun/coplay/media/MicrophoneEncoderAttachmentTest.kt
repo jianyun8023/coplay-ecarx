@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAudioRecord
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class MicrophoneEncoderAttachmentTest {
     private val diagnostics = CopyOnWriteArrayList<String>()
     private var uplink: MicrophoneUplink? = null

@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class CarPlayControllerTraceWantedTest {
     @Test fun sessionsBuildTraceTextOnlyWhenTheHostWantsIt() {
         assertEquals(false, wantsTrace(host(wants = false)))

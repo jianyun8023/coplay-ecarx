@@ -8,7 +8,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class ResolutionResourcesTest {
     @Test fun percentSummaryFormatsInEverySupportedLocale() {
         for (tag in listOf("en", "zh-CN", "ar", "ru", "es", "uk", "zh-TW")) {

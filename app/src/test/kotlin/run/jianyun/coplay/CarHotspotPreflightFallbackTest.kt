@@ -24,7 +24,7 @@ import org.robolectric.shadows.ShadowWifiManager
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 29], qualifiers = "en-w1920dp-h1080dp-land-mdpi", shadows = [CarHotspotPreflightFallbackTest.ApState::class])
+@Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi", shadows = [CarHotspotPreflightFallbackTest.ApState::class])
 @LooperMode(LooperMode.Mode.PAUSED)
 class CarHotspotPreflightFallbackTest {
     private val app get() = RuntimeEnvironment.getApplication()

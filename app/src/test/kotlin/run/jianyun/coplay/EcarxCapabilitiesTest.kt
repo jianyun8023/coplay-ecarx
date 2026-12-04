@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class EcarxCapabilitiesTest {
     private val context get() = RuntimeEnvironment.getApplication()
 

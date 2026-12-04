@@ -79,7 +79,7 @@ import java.security.spec.ECGenParameterSpec
 import java.util.Date
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
+@Config(qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CoPlayUiScreenshotsTest {
     private val app get() = RuntimeEnvironment.getApplication()
@@ -529,7 +529,7 @@ class CoPlayUiScreenshotsTest {
         }
     }
 
-    @Test @Config(sdk = [28], qualifiers = "zh-rTW-w420dp-h720dp-port-mdpi")
+    @Test @Config(qualifiers = "zh-rTW-w420dp-h720dp-port-mdpi")
     fun narrowVehiclePickerMovesCardsWithinOneColumn() {
         AirPlayPersistence.saveAppAppearance(app, AppAppearance.LIGHT)
         val controller = Robolectric.buildActivity(CoPlayActivity::class.java,
@@ -620,7 +620,6 @@ class CoPlayUiScreenshotsTest {
     }
 
     @Test
-    @Config(sdk = [28])
     fun wideHomeSharesCardBoundsAcrossThemesAndSystemBarViewports() {
         data class Geometry(val cards: List<Rect>, val primaryCenterY: Int)
 
@@ -677,7 +676,6 @@ class CoPlayUiScreenshotsTest {
     }
 
     @Test
-    @Config(sdk = [28])
     fun connectionArtMatchesTheVehicleAndThemeInTheDockedHome() {
         startConnectedSession()
         for (appearance in listOf(AppAppearance.LIGHT, AppAppearance.DARK)) {
@@ -714,7 +712,6 @@ class CoPlayUiScreenshotsTest {
     }
 
     @Test
-    @Config(sdk = [28, 33])
     fun homePhasesAndFailureReasonFitAboveTheVehicleDock() {
         val cases = listOf(
             HomeViewport("en", AppAppearance.LIGHT, 944, 1.3f),
@@ -787,7 +784,6 @@ class CoPlayUiScreenshotsTest {
     }
 
     @Test
-    @Config(sdk = [28, 33])
     fun connectedHomeKeepsPrimaryActionNavigationMediaAndFourReadingsLegible() {
         val cases = listOf(
             HomeViewport("zh-rCN", AppAppearance.DARK, 1080, 1f),
@@ -1011,7 +1007,6 @@ class CoPlayUiScreenshotsTest {
     }
 
     @Test
-    @Config(sdk = [28])
     fun compactHomeShowsBothVehicleRowsAfterScrolling() {
         val viewport = HomeViewport("zh-rCN", AppAppearance.DARK, 850, 1f, width = 480)
         withHomeViewport(viewport) { activity, root ->

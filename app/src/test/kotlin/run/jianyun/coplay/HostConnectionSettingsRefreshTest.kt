@@ -16,7 +16,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.annotation.Implementation
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE, shadows = [HostConnectionSettingsRefreshTest.Bootstrap::class])
+@Config(manifest = Config.NONE, shadows = [HostConnectionSettingsRefreshTest.Bootstrap::class])
 class HostConnectionSettingsRefreshTest {
     private val app get() = RuntimeEnvironment.getApplication()
 

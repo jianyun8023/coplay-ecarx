@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class WiredSessionMemoryRegressionTest {
     private val deviceName = "/dev/bus/usb/001/005"
 

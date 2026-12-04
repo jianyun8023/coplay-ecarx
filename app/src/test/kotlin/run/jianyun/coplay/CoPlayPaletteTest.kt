@@ -13,7 +13,7 @@ import kotlin.math.min
 import kotlin.math.pow
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class CoPlayPaletteTest {
     @Test fun darkPaletteUsesTheCockpitColors() {
         val palette = CoPlayPalette.DARK

@@ -13,7 +13,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
 class EcarxNavigationMqttObserverTest {
     @Test fun treatsRefreshPairAsOneActiveStateWithoutHidingRouteEnd() {
         val topic = "ihu/events/navigation/ongoing"

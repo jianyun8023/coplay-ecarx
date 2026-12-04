@@ -35,7 +35,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE, shadows = [CarHotspotFallbackTest.ApState::class,
+@Config(manifest = Config.NONE, shadows = [CarHotspotFallbackTest.ApState::class,
     CarHotspotFallbackTest.ManualAttachment::class, CarHotspotFallbackTest.ExistingAttachment::class,
     HotspotWritePermissionShadow::class])
 class CarHotspotFallbackTest {
@@ -88,8 +88,7 @@ class CarHotspotFallbackTest {
         }
     }
 
-    @Test @Config(sdk = [28, 29])
-    fun existingWifiBypassesHotspotControlEvenWithAutoStartupSavedAndApOff() {
+    @Test fun existingWifiBypassesHotspotControlEvenWithAutoStartupSavedAndApOff() {
         ApState.enabled = false
         HotspotWritePermissionShadow.allowed = false
         controller(WirelessHotspotMode.EXISTING_WIFI).use {

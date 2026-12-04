@@ -24,7 +24,7 @@ import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 33], qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
+@Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
 class MfiTargetSettingsTest {
     private lateinit var controller: ActivityController<CoPlayActivity>
     private lateinit var activity: CoPlayActivity

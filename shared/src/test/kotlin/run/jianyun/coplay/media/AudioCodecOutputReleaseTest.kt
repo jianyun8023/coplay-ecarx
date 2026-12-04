@@ -17,7 +17,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowMediaCodec
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE,
+@Config(manifest = Config.NONE,
     shadows = [AudioCodecOutputReleaseTest.OutputCodec::class, AudioCodecOutputReleaseTest.OutputTrack::class])
 class AudioCodecOutputReleaseTest {
     @Test fun copiedPcmReleasesTheCodecBeforeEveryTrackWrite() {

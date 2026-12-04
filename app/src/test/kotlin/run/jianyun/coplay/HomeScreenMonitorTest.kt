@@ -15,7 +15,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class HomeScreenMonitorTest {
     private lateinit var context: Context
 
@@ -88,8 +87,7 @@ class HomeScreenMonitorTest {
         assertFalse(HomeScreenMonitor.hasAccess(context))
     }
 
-    @Test @Config(sdk = [28])
-    fun defaultUsageModeFallsBackToPackagePermission() {
+    @Test fun defaultUsageModeFallsBackToPackagePermission() {
         org.robolectric.Shadows.shadowOf(context.getSystemService(AppOpsManager::class.java))
             .setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName,
                 AppOpsManager.MODE_DEFAULT)
@@ -100,8 +98,7 @@ class HomeScreenMonitorTest {
         assertTrue(UsbPermissionSetup.Permission.USAGE.granted(context))
     }
 
-    @Test @Config(sdk = [28])
-    fun explicitUsageModesOverridePackagePermission() {
+    @Test fun explicitUsageModesOverridePackagePermission() {
         val appOps = org.robolectric.Shadows.shadowOf(context.getSystemService(AppOpsManager::class.java))
         for (permissionGranted in listOf(false, true)) {
             if (permissionGranted) org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication())

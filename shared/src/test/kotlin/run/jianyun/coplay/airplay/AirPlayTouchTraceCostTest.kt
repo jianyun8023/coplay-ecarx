@@ -10,7 +10,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class AirPlayTouchTraceCostTest {
     private class Recorder(private val wants: Boolean) : AirPlaySessionListener {
         val traces = mutableListOf<String>()

@@ -10,7 +10,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class UpdateCatalogTest {
     private fun manifest(tag: String = "v137", apk: String = "CoPlay-v137-release.apk", notes: String = "- Fix reconnect") =
         JSONObject().put("tag", tag).put("apk", apk).put("notes", notes).toString()

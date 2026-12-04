@@ -62,7 +62,7 @@ import java.time.Duration
 import java.util.Date
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
+@Config(qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class HomeConnectedStateTest {
     private val app get() = RuntimeEnvironment.getApplication()
@@ -387,7 +387,6 @@ class HomeConnectedStateTest {
     }
 
     @Test
-    @Config(sdk = [28, 33])
     fun hiddenHomeSkipsLiveCardUpdatesAndDisplaysLatestSnapshotsWhenShown() {
         val original = AppServices.carPlaySession
         val session = mock(CarPlaySessionGateway::class.java)

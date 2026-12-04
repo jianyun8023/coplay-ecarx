@@ -10,7 +10,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class HotspotModeSettingsTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val prefs get() = context.getSharedPreferences("coplay_settings", Context.MODE_PRIVATE)
@@ -27,7 +27,7 @@ class HotspotModeSettingsTest {
         }
     }
 
-    @Test @Config(sdk = [28]) fun olderAndroidKeepsWifiDirectSelected() {
+    @Test fun olderAndroidKeepsWifiDirectSelected() {
         prefs.edit().putString("wireless_hotspot_mode", "WIFI_P2P").apply()
         assertEquals(WirelessHotspotMode.WIFI_P2P, AirPlayPersistence.loadWirelessHotspotMode(context))
     }

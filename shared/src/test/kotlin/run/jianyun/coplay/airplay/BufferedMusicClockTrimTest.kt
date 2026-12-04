@@ -32,7 +32,7 @@ import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [BufferedMusicClockTrimTest.HeadUnitTrack::class],
+@Config(manifest = Config.NONE, shadows = [BufferedMusicClockTrimTest.HeadUnitTrack::class],
     instrumentedPackages = ["run.jianyun.coplay.media"])
 class BufferedMusicClockTrimTest {
     private val key = ByteArray(32) { (it + 1).toByte() }

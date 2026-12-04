@@ -13,7 +13,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class BufferedAudioHostContractTest {
     private val format = 0x800000L
     private fun setup() = linkedMapOf<String, Any?>("shk" to ByteArray(32), "audioFormat" to format,

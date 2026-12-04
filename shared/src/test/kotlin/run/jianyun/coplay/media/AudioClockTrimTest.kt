@@ -17,7 +17,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [AudioClockTrimTest.RateTrack::class])
+@Config(manifest = Config.NONE, shadows = [AudioClockTrimTest.RateTrack::class])
 class AudioClockTrimTest {
     private val reports = mutableListOf<String>()
     private val type = Class.forName("run.jianyun.coplay.media.AudioRenderer")

@@ -19,7 +19,7 @@ import run.jianyun.coplay.setup.SetupGuide
 
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.PAUSED)
-@Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
+@Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi")
 class HomeLayoutTest {
     @Test fun currentHeadUnitKeepsWirelessAndUsbVisible() {
         val previousChoreographerPaused = ShadowChoreographer.isPaused()

@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
+@Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi")
 class ChooseIphoneTitleTest {
     private val context: Context = RuntimeEnvironment.getApplication()
     private val opened = mutableListOf<CoPlayActivity>()

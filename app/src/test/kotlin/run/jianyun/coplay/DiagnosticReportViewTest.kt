@@ -17,7 +17,7 @@ import org.robolectric.shadows.ShadowAlertDialog
 import run.jianyun.coplay.feature.DiagnosticsReportFormatter
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
+@Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi")
 class DiagnosticReportViewTest {
     private var activity: CoPlayActivity? = null
 

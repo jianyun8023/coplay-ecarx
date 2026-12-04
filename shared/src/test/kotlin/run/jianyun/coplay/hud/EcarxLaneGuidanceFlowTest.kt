@@ -30,7 +30,7 @@ import org.robolectric.shadows.ShadowToast
 import run.jianyun.coplay.shared.R
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class EcarxLaneGuidanceFlowTest {
     private companion object {
         const val FACTORY_PACKAGE = "ecarx.naviservice"

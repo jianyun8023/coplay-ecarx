@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 import java.io.Closeable
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class SiriAudioRoutingTest {
     @Test fun siriUsesTheSelectedMediaOutputWithoutChangingNavigationOrCalls() {
         val type = Class.forName("run.jianyun.coplay.media.AudioRenderer")

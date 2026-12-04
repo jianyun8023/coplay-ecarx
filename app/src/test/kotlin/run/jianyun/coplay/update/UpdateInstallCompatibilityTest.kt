@@ -22,7 +22,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 33], shadows = [FileProviderPathTestShadow::class])
+@Config(shadows = [FileProviderPathTestShadow::class])
 class UpdateInstallCompatibilityTest {
     private val apkType = "application/vnd.android.package-archive"
     private val publicCopy = Uri.parse("content://media/external/downloads/42")
@@ -85,7 +85,6 @@ class UpdateInstallCompatibilityTest {
         assertEquals(true, started.data!!.authority!!.endsWith(".update-apks"))
     }
 
-    @Config(sdk = [33])
     @Test fun deletedPublicCopyFallsBackToTheProviderUri() {
         val started = install(publicUriReadable = false, installers = 0)
         assertEquals(Intent.ACTION_VIEW, started.action)

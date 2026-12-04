@@ -16,7 +16,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowMediaCodec
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE, shadows = [AacDecoderInputTest.InputCodec::class])
+@Config(manifest = Config.NONE, shadows = [AacDecoderInputTest.InputCodec::class])
 class AacDecoderInputTest {
     @Before fun reset() {
         InputCodec.indices = ArrayDeque(listOf(3))

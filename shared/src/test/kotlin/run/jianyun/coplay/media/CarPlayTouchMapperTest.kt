@@ -9,7 +9,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class CarPlayTouchMapperTest {
     private val content = CarPlayVideoLayout.fit(1920, 990, 1920, 942)
 

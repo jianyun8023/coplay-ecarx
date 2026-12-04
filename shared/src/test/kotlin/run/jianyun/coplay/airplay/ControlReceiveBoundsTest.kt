@@ -16,7 +16,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class ControlReceiveBoundsTest {
     private fun request(contentLength: Int, body: ByteArray = ByteArray(0)): ByteArray =
         ("POST /x RTSP/1.0\r\nCSeq: 1\r\nContent-Length: $contentLength\r\n\r\n")

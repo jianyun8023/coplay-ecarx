@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 import run.jianyun.coplay.network.CarHotspotTethering.Result
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class CarHotspotTetheringTest {
     @Test fun startFailuresNameTheUnderlyingCause() {
         assertEquals("NoSuchFieldException: mService", CarHotspotTethering.describe(NoSuchFieldException("mService")))
@@ -107,7 +107,7 @@ class CarHotspotTetheringTest {
         assertEquals(Result.CANCELLED, enable(cancelled = { true }))
     }
 
-    @Test @Config(sdk = [28]) @Suppress("DEPRECATION")
+    @Test @Suppress("DEPRECATION")
     fun cancelledPlatformRequestDoesNotTurnOffTheWifiClient() {
         val app = RuntimeEnvironment.getApplication()
         val wifi = app.getSystemService(WifiManager::class.java)

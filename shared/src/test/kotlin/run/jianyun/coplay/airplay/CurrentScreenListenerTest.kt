@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class CurrentScreenListenerTest {
     private sealed class Event {
         data class Codec(val type: Int, val codec: VideoCodec) : Event()

@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class WifiP2pAddressWaitTest {
     private val ipv6 = Inet6Address.getByAddress(null,
         InetAddress.getByName("fe80::1234").address, 7)

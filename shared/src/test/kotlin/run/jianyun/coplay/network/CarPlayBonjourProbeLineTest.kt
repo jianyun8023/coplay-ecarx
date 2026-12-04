@@ -17,7 +17,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class CarPlayBonjourProbeLineTest {
     private val loopback = InetAddress.getByName("127.0.0.1")
 

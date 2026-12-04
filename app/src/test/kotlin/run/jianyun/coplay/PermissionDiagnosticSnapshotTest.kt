@@ -18,7 +18,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class PermissionDiagnosticSnapshotTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private val granted = "test.permission.GRANTED"

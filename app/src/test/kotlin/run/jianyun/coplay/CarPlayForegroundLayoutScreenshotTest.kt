@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
+@Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CarPlayForegroundLayoutScreenshotTest {
     @Test fun visibleAndTemporarilyHiddenBarsHaveTheSameFullPicture() {

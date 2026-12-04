@@ -22,7 +22,7 @@ import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 30], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class WiredUsbFailureCleanupTest {
     @Test fun phoneLockedClosesControlAndMuxBeforeReturningNcmToTheKernel() {

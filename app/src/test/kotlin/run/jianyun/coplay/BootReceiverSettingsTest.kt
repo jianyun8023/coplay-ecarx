@@ -14,7 +14,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
 class BootReceiverSettingsTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val receiver get() = ComponentName(context, BootReceiver::class.java)

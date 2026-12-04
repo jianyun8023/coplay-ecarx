@@ -15,7 +15,7 @@ import org.junit.Before
 import org.junit.After
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
+@Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi")
 class SettingsBackgroundWorkTest {
     private var previousPaused = false
 

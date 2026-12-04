@@ -22,7 +22,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [25, 28, 33], manifest = Config.NONE, shadows = [NavigationAudioGainTest.TrackGain::class])
+@Config(manifest = Config.NONE, shadows = [NavigationAudioGainTest.TrackGain::class])
 class NavigationAudioGainTest {
     @Test fun decibelsAreAmplitudeNotPercentAndOutOfRangeNeverBoosts() {
         assertEquals(1f, KotlinNavigationAudioGain.linear(0), 0.0001f)

@@ -13,7 +13,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
 class CarPlaySurfaceViewportTest {
     @Test fun pictureAndSurfaceUseIdenticalBoundsWithoutRequestingASecondLayout() {
         val activity = Robolectric.buildActivity(Activity::class.java).get()

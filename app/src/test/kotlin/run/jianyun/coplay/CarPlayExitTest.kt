@@ -16,7 +16,7 @@ import org.robolectric.shadows.ShadowProcess
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class CarPlayExitTest {
     @Suppress("DEPRECATION")
     @Test fun exitRemovesBothTheProjectionAndLauncherTasks() {

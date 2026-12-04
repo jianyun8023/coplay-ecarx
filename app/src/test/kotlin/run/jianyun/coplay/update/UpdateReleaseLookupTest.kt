@@ -15,7 +15,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class UpdateReleaseLookupTest {
     private lateinit var server: HttpServer
     private lateinit var mirror: String

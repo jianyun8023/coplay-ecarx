@@ -23,7 +23,6 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class EcarxSettingsScreenshotsTest {
     @Test @Config(qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")

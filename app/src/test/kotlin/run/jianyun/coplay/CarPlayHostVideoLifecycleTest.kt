@@ -38,7 +38,6 @@ import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowMediaCodec
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30])
 @LooperMode(LooperMode.Mode.PAUSED)
 class CarPlayHostVideoLifecycleTest {
     private lateinit var activity: CarPlayHostActivity
@@ -195,13 +194,11 @@ class CarPlayHostVideoLifecycleTest {
         assertTrue("Each sink leaves once its decoders have released their codecs", retiringSinks().isEmpty())
     }
 
-    @Test @Config(sdk = [28, 30])
-    fun aTimedOutRestartKeepsItsSinkUntilTheCodecIsReleased() {
+    @Test fun aTimedOutRestartKeepsItsSinkUntilTheCodecIsReleased() {
         assertTimedOutSinkRetained { restartCarPlay("Test slow codec reconnect") }
     }
 
-    @Test @Config(sdk = [28, 30])
-    fun aTimedOutShutdownKeepsItsSinkUntilTheCodecIsReleased() {
+    @Test fun aTimedOutShutdownKeepsItsSinkUntilTheCodecIsReleased() {
         assertTimedOutSinkRetained { shutdown("Test slow codec exit") }
     }
 

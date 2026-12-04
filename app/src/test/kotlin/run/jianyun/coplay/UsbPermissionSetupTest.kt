@@ -17,7 +17,7 @@ import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class UsbPermissionSetupTest {
     private val app get() = RuntimeEnvironment.getApplication()
 

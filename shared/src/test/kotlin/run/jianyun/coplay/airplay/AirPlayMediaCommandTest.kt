@@ -12,7 +12,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29])
 class AirPlayMediaCommandTest {
     @Test fun repeatedRecordRequestsRepeatTheActiveCallback() {
         var active = 0

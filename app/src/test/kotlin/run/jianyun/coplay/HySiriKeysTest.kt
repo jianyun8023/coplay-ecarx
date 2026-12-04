@@ -10,7 +10,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], manifest = Config.NONE)
+@Config(manifest = Config.NONE)
 class HySiriKeysTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private val keys = HySiriKeys()
@@ -20,7 +20,7 @@ class HySiriKeysTest {
         app.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
     }
 
-    @Test @Config(sdk = [28]) fun passiveInputAcceptsOnlyTheSelectedSystemKeyDownSinceStart() {
+    @Test fun passiveInputAcceptsOnlyTheSelectedSystemKeyDownSinceStart() {
         val line = "I/Input   ( 1000: 2969): injectKeyEvent: KeyEvent { action=ACTION_DOWN, " +
             "keyCode=KEYCODE_NUMPAD_MULTIPLY, scanCode=0, metaState=0, flags=0x0, repeatCount=0, " +
             "eventTime=194485, downTime=194485, deviceId=-1, source=0x101 }"
