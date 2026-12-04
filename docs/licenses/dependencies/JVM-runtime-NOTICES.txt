@@ -1,8 +1,8 @@
 Resolved Android runtime dependency notices
 
-Snapshot: 2026-11-28.
+Snapshot: 2026-12-05.
 Configuration: :app:releaseRuntimeClasspath (debug selected the same modules).
-88 selected modules.
+76 selected modules.
 Metadata-only modules are included; this is not an inventory of surviving code
 in an R8-processed APK.
 
@@ -22,8 +22,7 @@ androidx.arch.core:core-runtime:2.2.0 — Apache-2.0
 androidx.cardview:cardview:1.0.0 — Apache-2.0
 androidx.collection:collection-jvm:1.5.0 — Apache-2.0
 androidx.collection:collection:1.5.0 — Apache-2.0
-androidx.concurrent:concurrent-futures-ktx:1.2.0 — Apache-2.0
-androidx.concurrent:concurrent-futures:1.2.0 — Apache-2.0
+androidx.concurrent:concurrent-futures:1.1.0 — Apache-2.0
 androidx.constraintlayout:constraintlayout-core:1.1.2 — Apache-2.0
 androidx.constraintlayout:constraintlayout:2.2.2 — Apache-2.0
 androidx.coordinatorlayout:coordinatorlayout:1.1.0 — Apache-2.0
@@ -51,7 +50,6 @@ androidx.lifecycle:lifecycle-runtime-android:2.11.1 — Apache-2.0
 androidx.lifecycle:lifecycle-runtime-ktx-android:2.11.1 — Apache-2.0
 androidx.lifecycle:lifecycle-runtime-ktx:2.11.1 — Apache-2.0
 androidx.lifecycle:lifecycle-runtime:2.11.1 — Apache-2.0
-androidx.lifecycle:lifecycle-service:2.11.1 — Apache-2.0
 androidx.lifecycle:lifecycle-viewmodel-android:2.11.1 — Apache-2.0
 androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.1 — Apache-2.0
 androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.1 — Apache-2.0
@@ -62,18 +60,9 @@ androidx.palette:palette:1.1.0 — Apache-2.0
 androidx.profileinstaller:profileinstaller:1.4.0 — Apache-2.0
 androidx.recyclerview:recyclerview:1.2.1 — Apache-2.0
 androidx.resourceinspection:resourceinspection-annotation:1.0.1 — Apache-2.0
-androidx.room:room-common-jvm:2.7.0 — Apache-2.0
-androidx.room:room-common:2.7.0 — Apache-2.0
-androidx.room:room-runtime-android:2.7.0 — Apache-2.0
-androidx.room:room-runtime:2.7.0 — Apache-2.0
 androidx.savedstate:savedstate-android:1.4.0 — Apache-2.0
 androidx.savedstate:savedstate:1.4.0 — Apache-2.0
-androidx.sqlite:sqlite-android:2.5.0 — Apache-2.0
-androidx.sqlite:sqlite-framework-android:2.5.0 — Apache-2.0
-androidx.sqlite:sqlite-framework:2.5.0 — Apache-2.0
-androidx.sqlite:sqlite:2.5.0 — Apache-2.0
 androidx.startup:startup-runtime:1.1.1 — Apache-2.0
-androidx.tracing:tracing-ktx:1.2.0 — Apache-2.0
 androidx.tracing:tracing:1.2.0 — Apache-2.0
 androidx.transition:transition:1.5.0 — Apache-2.0
 androidx.vectordrawable:vectordrawable-animated:1.1.0 — Apache-2.0
@@ -81,7 +70,6 @@ androidx.vectordrawable:vectordrawable:1.1.0 — Apache-2.0
 androidx.versionedparcelable:versionedparcelable:1.1.1 — Apache-2.0
 androidx.viewpager2:viewpager2:1.0.0 — Apache-2.0
 androidx.viewpager:viewpager:1.0.0 — Apache-2.0
-androidx.work:work-runtime:2.12.0 — Apache-2.0
 com.google.android.material:material:1.14.0 — Apache-2.0
 com.google.errorprone:error_prone_annotations:2.15.0 — Apache-2.0
 com.google.guava:listenablefuture:1.0 — Apache-2.0
@@ -147,19 +135,13 @@ androidx.lifecycle:lifecycle-livedata:2.11.1 / META-INF/androidx/lifecycle/lifec
 androidx.lifecycle:lifecycle-process:2.11.1 / META-INF/androidx/lifecycle/lifecycle-process/LICENSE.txt
 androidx.lifecycle:lifecycle-runtime-android:2.11.1 / META-INF/androidx/lifecycle/lifecycle-runtime/LICENSE.txt
 androidx.lifecycle:lifecycle-runtime-ktx-android:2.11.1 / META-INF/androidx/lifecycle/lifecycle-runtime-ktx/LICENSE.txt
-androidx.lifecycle:lifecycle-service:2.11.1 / META-INF/androidx/lifecycle/lifecycle-service/LICENSE.txt
 androidx.lifecycle:lifecycle-viewmodel-android:2.11.1 / META-INF/androidx/lifecycle/lifecycle-viewmodel/LICENSE.txt
 androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.1 / META-INF/androidx/lifecycle/lifecycle-viewmodel-savedstate/LICENSE.txt
 androidx.lifecycle:lifecycle-viewmodel:2.11.1 / META-INF/androidx/lifecycle/lifecycle-viewmodel/LICENSE.txt
 androidx.palette:palette-ktx:1.1.0 / META-INF/androidx/palette/palette-ktx/LICENSE.txt
 androidx.palette:palette:1.1.0 / META-INF/androidx/palette/palette/LICENSE.txt
 androidx.profileinstaller:profileinstaller:1.4.0 / META-INF/androidx/profileinstaller/profileinstaller/LICENSE.txt
-androidx.room:room-common-jvm:2.7.0 / META-INF/androidx/room/room-common/LICENSE.txt
-androidx.room:room-runtime-android:2.7.0 / META-INF/androidx/room/room-runtime/LICENSE.txt
 androidx.savedstate:savedstate-android:1.4.0 / META-INF/androidx/savedstate/savedstate/LICENSE.txt
-androidx.sqlite:sqlite-android:2.5.0 / META-INF/androidx/sqlite/sqlite/LICENSE.txt
-androidx.sqlite:sqlite-framework-android:2.5.0 / META-INF/androidx/sqlite/sqlite-framework/LICENSE.txt
-androidx.work:work-runtime:2.12.0 / META-INF/androidx/work/work-runtime/LICENSE.txt
 SHA-256: 809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0
 ================================================================
 
@@ -342,7 +324,7 @@ SHA-256: 809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0
 
 
 ================================================================
-androidx.concurrent:concurrent-futures-ktx:1.2.0 / META-INF/NOTICE.txt
+org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0 / upstream NOTICE, previously embedded by androidx.concurrent:concurrent-futures-ktx:1.2.0 META-INF/NOTICE.txt
 SHA-256: bbc5cb91e1d3001b0ae4516809602e7698d3694afd6683b29effa8b80ec01de2
 ================================================================
 List of 3rd party licenses:

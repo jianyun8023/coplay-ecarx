@@ -443,6 +443,9 @@ internal fun CoPlayActivity.openAvailableUpdate(release: UpdateRelease) {
 }
 
 internal fun CoPlayActivity.scheduleBackgroundUpdateChecks() {
-    runCatching { BackgroundUpdateScheduler.schedule(applicationContext) }
-        .onFailure { Log.w("CoPlayActivity", "Could not schedule background update checks", it) }
+    val app = applicationContext
+    Thread({
+        runCatching { BackgroundUpdateScheduler.schedule(app) }
+            .onFailure { Log.w("CoPlayActivity", "Could not schedule background update checks", it) }
+    }, "coplay-update-schedule").start()
 }

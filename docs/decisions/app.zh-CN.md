@@ -93,6 +93,18 @@
 - 原因：ECARX launcher 在首页首次 resume 后才成批启动系统服务；CarPlay 屏在解锁时就盖住首页会让这些批次永不启动，其中 `ecarx.xsf.inputservice` 正是方向盘语音键广播的发送方，Siri 随之失效（车测 2026-11-07：launcher 在 LOCKED_BOOT_COMPLETED 后 1.3 s 创建却从未 resume）。走 Home 的路径本来就要等回到首页，因此只有直启路径需要这道等待。
 - 适用：`app/src/main/kotlin/run/jianyun/coplay/EcarxLauncherStartup.kt`、`app/src/main/kotlin/run/jianyun/coplay/BootCarPlayLaunch.kt`
 
+### 更新后由 App 自己把代码编译为 `speed`
+- 决策：Android 9 上，`MY_PACKAGE_REPLACED` 和首页首次 resume 后 2 s 都会在后台线程调用 `IPackageManager.performDexOptMode(包名, false, "speed", false, true, null)`。每个 `lastUpdateTime` 成功一次后不再调用，失败最多重试 3 次。其他 Android 版本不调用。
+- 原因：安装时 PMS 只按 `speed-profile` 编译，APK 自带的基线配置只覆盖库代码，CoPlay 自己的代码仍靠解释执行和 JIT。后台 dexopt 任务要求车机空闲加充电，车上很少满足。OP3car／API 28 台架上，同一版本从 `speed-profile` 改为 `speed` 后，冷启动首帧从 0.89–1.36 s 降到 0.68–0.73 s。台架编译耗时 4.4 s，dex2oat 以后台优先级运行。Android 9 的这个接口不检查调用方权限，平台签名包也不受隐藏 API 限制。`force=false` 时，已是 `speed` 的包由 PMS 直接跳过。之后的后台 dexopt 使用 `speed-profile`，这个过滤级别不比 `speed` 高，所以不会把编译结果降级。代价是安装后占用的存储变大。
+- 适用：`app/src/main/kotlin/run/jianyun/coplay/AppCompilation.kt`、`app/src/main/kotlin/run/jianyun/coplay/CoPlayActivity.kt`、`app/src/main/AndroidManifest.xml`
+- 关联：[平台笔记](../ECARX_753_PLATFORM_NOTES.zh-CN.md#3-使用的厂商接口与系统面)
+
+### 首屏路径不跑与首屏无关的初始化
+- 决策：移除 `androidx.startup` 的 `InitializationProvider`（WorkManager、EmojiCompat、ProcessLifecycle、ProfileInstaller 初始化器）。后台更新检查改用 `JobScheduler`，任务排程放到后台线程。`CrashRecordInstaller` 只安装崩溃处理器，权限快照日志改到后台线程。首页状态轮询不再因移动网络就绪变化而整页重建。
+- 原因：v10 台架冷启动时，这些初始化器约占 `bindApplication` 的 80 ms，权限快照约占 40–150 ms。移动网络就绪文案已在 2026-11-24 的界面重写中删除，但轮询仍在首次轮询时把首页重建一遍。Android 9 首个带新 Surface 的遍历不绘制，这次重建正好排在首个可见帧之前。WorkManager 只服务一个更新检查，还连带 Room 和 SQLite。
+- 边界：`JobScheduler` 的周期任务不支持首次延迟，首次周期检查在排程后 18–24 小时之间运行；打开应用 2 分钟后的检查保持不变。迁移时取消旧 WorkManager 留在 `JobScheduler` 中的 `SystemJobService` 任务，并删除 `androidx.work.workdb`。
+- 适用：`app/src/main/kotlin/run/jianyun/coplay/update/BackgroundUpdateJobs.kt`、`app/src/main/kotlin/run/jianyun/coplay/AboutUpdateController.kt`、`app/src/main/kotlin/run/jianyun/coplay/CrashRecord.kt`、`app/src/main/kotlin/run/jianyun/coplay/CoPlayActivity.kt`、`app/src/main/AndroidManifest.xml`
+
 ## 三、键位与输入时序
 
 ### 方向盘键必须在无障碍的按键过滤阶段抢，晚了就没有了

@@ -157,7 +157,7 @@ records their transaction order, calling code and outstanding vendor rights evid
 
 - AndroidX — Android Open Source Project; Apache License 2.0.
 - Kotlin standard library — JetBrains; Apache License 2.0.
-- Material Components and WorkManager — Google / Android Open Source Project; Apache License 2.0.
+- Material Components — Google / Android Open Source Project; Apache License 2.0.
 - ListenableFuture (Guava), Error Prone annotations, JetBrains annotations and JSpecify — Apache License 2.0.
 - JmDNS — JmDNS contributors; Apache License 2.0.
 - SLF4J — QOS.ch; MIT license.

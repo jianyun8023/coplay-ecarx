@@ -121,7 +121,6 @@ dependencies {
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.palette.ktx)
     implementation(libs.google.material)
-    implementation(libs.androidx.work.runtime)
     implementation(libs.zxing.core)
     testImplementation(libs.junit)
     testImplementation("org.robolectric:robolectric:4.18.1")

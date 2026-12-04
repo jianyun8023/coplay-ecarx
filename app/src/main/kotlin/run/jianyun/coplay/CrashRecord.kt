@@ -66,7 +66,9 @@ class CrashRecordInstaller : ContentProvider() {
     override fun onCreate(): Boolean {
         context?.let { app ->
             CrashRecord.install(app)
-            PermissionDiagnosticSnapshot.log(app) { android.util.Log.i("CoPlayPermissions", it) }
+            Thread({
+                PermissionDiagnosticSnapshot.log(app) { android.util.Log.i("CoPlayPermissions", it) }
+            }, "coplay-permission-snapshot").start()
         }
         return true
     }
