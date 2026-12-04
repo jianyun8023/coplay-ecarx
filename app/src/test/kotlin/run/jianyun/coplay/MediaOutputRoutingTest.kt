@@ -30,6 +30,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.*
@@ -79,6 +81,13 @@ class MediaOutputRoutingTest {
         AirPlayPersistence.saveDisableMediaKeyAudioFocus(app, true)
         CarPlayBackgroundSession.clear()
         savedTicking = field(CarPlayMediaSession, "mediaCenterTicking").getBoolean(CarPlayMediaSession)
+        if (savedTicking) {
+            val timer = field(CarPlayMediaSession, "mediaCenterTimer").get(CarPlayMediaSession) as ScheduledExecutorService
+            timer.shutdownNow()
+            assertTrue("a leaked MediaCenter ticker must stop", timer.awaitTermination(5, TimeUnit.SECONDS))
+        }
+        (field(CarPlayMediaSession, "mediaCenterWorker").get(CarPlayMediaSession) as ExecutorService)
+            .submit {}.get(5, TimeUnit.SECONDS)
         field(CarPlayMediaSession, "mediaCenterTicking").setBoolean(CarPlayMediaSession, true)
         savedEngine = listOf("clock", "worker", "factory", "desired", "status", "registeredOwner",
             "operationAt", "operation", "operationOwner", "transport", "currentOwner", "failedOwner", "timedOutOwner",
