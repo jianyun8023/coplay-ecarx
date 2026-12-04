@@ -14,6 +14,7 @@ object EcarxOutputSettings {
     private const val KEY_ARRIVAL_STRIP = "cluster_arrival_strip"
     const val KEY_LANE_VISION_FALLBACK = "lane_vision_fallback_enabled"
     const val KEY_CLUSTER_LANE_PREVIEW = "cluster_lane_vision_preview"
+    private const val KEY_CLUSTER_JUNCTION_IMAGE = "cluster_junction_image_enabled"
 
     const val PRESENTATION_PACKAGE = ""
 
@@ -27,6 +28,13 @@ object EcarxOutputSettings {
 
     fun setClusterLanePreviewEnabled(context: Context, enabled: Boolean) {
         check(prefs(context).edit().putBoolean(KEY_CLUSTER_LANE_PREVIEW, enabled).commit())
+    }
+
+    fun clusterJunctionImageEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CLUSTER_JUNCTION_IMAGE, false)
+
+    fun setClusterJunctionImageEnabled(context: Context, enabled: Boolean) {
+        check(prefs(context).edit().putBoolean(KEY_CLUSTER_JUNCTION_IMAGE, enabled).commit())
     }
 
     fun laneVisionCaptureEnabled(context: Context): Boolean =

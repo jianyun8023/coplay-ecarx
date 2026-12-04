@@ -13,6 +13,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.ImageView
 import android.widget.LinearLayout
+import androidx.appcompat.widget.SwitchCompat
 import androidx.core.net.toUri
 import androidx.core.view.isNotEmpty
 import kotlin.concurrent.thread
@@ -254,10 +255,20 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
             markReconnectNeeded()
         }
         val ecarx = prefs.isEcarxHeadUnit(this)
-        if (ecarx) card.switch(StringId.settings_lane_vision_fallback, StringId.settings_lane_vision_fallback_description,
-            EcarxOutputSettings.laneVisionFallbackEnabled(this)) {
-            EcarxOutputSettings.setLaneVisionFallbackEnabled(this, it)
-            NavigationOutputs.ecarxChanged()
+        if (ecarx) {
+            val laneAssistance = EcarxOutputSettings.laneVisionFallbackEnabled(this)
+            lateinit var junctionControl: SwitchCompat
+            card.switch(StringId.settings_lane_vision_fallback, StringId.settings_lane_vision_fallback_description,
+                laneAssistance) { enabled ->
+                EcarxOutputSettings.setLaneVisionFallbackEnabled(this, enabled)
+                junctionControl.isEnabled = enabled
+                NavigationOutputs.ecarxChanged()
+            }
+            junctionControl = toggle(card, getString(StringId.settings_cluster_junction_image),
+                getString(StringId.settings_cluster_junction_image_description),
+                EcarxOutputSettings.clusterJunctionImageEnabled(this), enabled = laneAssistance) {
+                EcarxOutputSettings.setClusterJunctionImageEnabled(this, it)
+            }
         }
         if (ecarx) card.switch(StringId.settings_cluster_lane_preview, StringId.settings_cluster_lane_preview_description,
             EcarxOutputSettings.clusterLanePreviewEnabled(this)) {
