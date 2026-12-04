@@ -5,7 +5,7 @@ import run.jianyun.coplay.airplay.NativeMedia
 
 /** Rust owns recovery policy and retry budgets; the host retains callbacks and platform resources. */
 enum class ConnectionRecovery {
-    RETRY, STARTUP_RETRY, STARTUP_STOP, USER_ACTION, WIFI_RESET, USB_PAIRING;
+    RETRY, STARTUP_RETRY, STARTUP_STOP, USER_ACTION, USB_PAIRING;
 
     data class Decision(val action: ConnectionRecovery, val requiresUserAction: Boolean)
     data class MenuFailureDecision(val replace: Boolean, val stop: Boolean)
@@ -15,7 +15,6 @@ enum class ConnectionRecovery {
         fun forFailure(failure: CarPlayStatus.Failed): Decision {
             NativeMedia.requireAvailable()
             val facts = (if (failure.usbPairingFailure != null) 1 else 0) or
-                (if (failure.wifiResetRequired) 2 else 0) or
                 (if (!failure.automaticRetryAllowed) 4 else 0) or
                 (if (failure.knownCause == ConnectionFailureCause.WIRELESS_CARPLAY_UNAVAILABLE) 8 else 0)
             val result = NativeConnectionRecovery.action(facts, failure.startupFailure?.ordinal ?: -1)
@@ -28,13 +27,11 @@ enum class ConnectionRecovery {
             return MenuFailureDecision(result and 1 != 0, result and 2 != 0)
         }
 
-        fun menuExit(hasFailure: Boolean, startup: Boolean, manual: Boolean, wifiReset: Boolean,
-            reconnect: Boolean, wireless: Boolean, handshake: Boolean, recoveryPending: Boolean,
-            hasController: Boolean): MenuExit {
+        fun menuExit(hasFailure: Boolean, startup: Boolean, manual: Boolean, reconnect: Boolean,
+            handshake: Boolean, recoveryPending: Boolean, hasController: Boolean): MenuExit {
             NativeMedia.requireAvailable()
             val facts = (if (hasFailure) 1 else 0) or (if (startup) 2 else 0) or
-                (if (manual) 4 else 0) or (if (wifiReset) 8 else 0) or
-                (if (reconnect) 16 else 0) or (if (wireless) 32 else 0) or
+                (if (manual) 4 else 0) or (if (reconnect) 16 else 0) or
                 (if (handshake) 64 else 0) or (if (recoveryPending) 128 else 0) or
                 (if (hasController) 256 else 0)
             return MenuExit.entries[NativeConnectionRecovery.menuExit(facts)]

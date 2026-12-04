@@ -240,7 +240,6 @@ internal fun CoPlayActivity.renderHomeTransport() {
         WirelessHotspotMode.MANUAL -> R.string.home_link_hotspot to R.string.hotspot_hint_manual
         WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> R.string.home_link_local_hotspot to R.string.hotspot_hint_local
         WirelessHotspotMode.EXISTING_WIFI -> R.string.home_link_existing_wifi to R.string.existing_wifi_hint
-        WirelessHotspotMode.WIFI_P2P -> R.string.home_link_p2p to R.string.hotspot_hint_p2p
     }
     val ssid = if (mode != WirelessHotspotMode.MANUAL) null else {
         (if (controller != null) controller.manualHotspotSsid else storedSsid())?.trim()?.takeIf(String::isNotEmpty)

@@ -6,7 +6,7 @@ import run.jianyun.coplay.SettingsCategory
 
 class AppCoordinatorTest {
     @Test fun routeIdsRoundTripThroughTheSameStrings() {
-        for (page in listOf("home", "connection", "setup", "backup", "carplay-starting", "wireless-recovery", "settings")) {
+        for (page in listOf("home", "connection", "setup", "backup", "carplay-starting", "settings")) {
             assertEquals(page, Screen.fromRoute(page, SettingsCategory.CONNECTION).id)
         }
         assertEquals("home", Screen.fromRoute(null, SettingsCategory.CONNECTION).id)

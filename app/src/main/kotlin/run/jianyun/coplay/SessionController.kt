@@ -9,9 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.GradientDrawable
-import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
-import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -20,7 +18,6 @@ import androidx.core.content.edit
 import run.jianyun.coplay.ConnectionDiagnostics.Event as ConnectionTraceEvent
 import run.jianyun.coplay.ConnectionDiagnostics.Source as ConnectionTraceSource
 import run.jianyun.coplay.app.AppServices
-import run.jianyun.coplay.compat.closeCompat
 import run.jianyun.coplay.connection.ConnectionPhase
 import run.jianyun.coplay.connection.FailureReason
 import run.jianyun.coplay.network.ManualHotspotControl
@@ -251,71 +248,7 @@ internal fun CoPlayActivity.choosePhone() {
 internal fun CoPlayActivity.wirelessHelp() {
     appDialogBuilder().setTitle(R.string.wireless_connection_help)
         .setMessage(R.string.pair_your_iphone_with_the_car_s_bluetooth_keep_wi_fi_on_an)
-        .setPositiveButton(R.string.got_it, null)
-        .setNeutralButton(R.string.reset_carplay_wi_fi) { _, _ -> confirmWirelessReset() }.show()
-}
-
-internal fun CoPlayActivity.handleWirelessRecovery() {
-    if (page != "wireless-recovery") return
-    page = "home"
-    render()
-    confirmWirelessReset()
-}
-
-internal fun CoPlayActivity.confirmWirelessReset() {
-    appDialogBuilder().setTitle(R.string.reset_carplay_wi_fi_2)
-        .setMessage(R.string.this_ends_the_existing_wi_fi_direct_connection_including_o)
-        .setNegativeButton(R.string.cancel, null)
-        .setPositiveButton(R.string.reset_and_connect) { _, _ ->
-            CarPlayBackgroundSession.stop { runOnUiThread { resetWirelessGroup() } }
-        }.show()
-}
-
-@SuppressLint("MissingPermission")
-internal fun CoPlayActivity.resetWirelessGroup() {
-    val manager = getSystemService(WifiP2pManager::class.java)
-    if (manager == null) {
-        toast(getString(R.string.this_head_unit_does_not_support_wi_fi_direct))
-        return
-    }
-    val channel = manager.initialize(this, mainLooper, null)
-    val removal = object : WifiP2pManager.ActionListener {
-        override fun onFailure(reason: Int) {
-            channel.closeCompat()
-            toast(getString(R.string.could_not_reset_wi_fi_direct_close_the_other_projection_ap))
-        }
-
-        override fun onSuccess() {
-            val deadline = SystemClock.elapsedRealtime() + 4000L
-            fun checkGroup() {
-                manager.requestGroupInfo(channel) { group ->
-                    when {
-                        group == null -> {
-                            channel.closeCompat()
-                            if (!isFinishing && !isDestroyed) connect(true)
-                        }
-                        SystemClock.elapsedRealtime() < deadline -> handler.postDelayed({ checkGroup() }, 200L)
-                        else -> {
-                            channel.closeCompat()
-                            toast(getString(R.string.wi_fi_direct_is_still_busy_close_the_other_projection_app))
-                        }
-                    }
-                }
-            }
-            checkGroup()
-        }
-    }
-    try {
-        manager.requestGroupInfo(channel) { group ->
-            if (group == null) {
-                channel.closeCompat()
-                connect(true)
-            } else manager.removeGroup(channel, removal)
-        }
-    } catch (_: SecurityException) {
-        channel.closeCompat()
-        permissionHelp(getString(R.string.wireless_permissions), getString(R.string.allow_nearby_devices_and_on_older_android_versions_locatio))
-    }
+        .setPositiveButton(R.string.got_it, null).show()
 }
 
 internal fun CoPlayActivity.refreshStatus() {

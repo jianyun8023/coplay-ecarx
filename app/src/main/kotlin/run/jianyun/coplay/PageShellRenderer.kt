@@ -120,7 +120,6 @@ internal fun CoPlayActivity.render(appearanceOnly: Boolean, preferredFocusTag: A
                 content.addView(settingsLabel(getString(R.string.opening_carplay), AutomotiveText.PAGE_TITLE))
                 if (!Build.FINGERPRINT.contains("robolectric", ignoreCase = true)) content.addView(ProgressBar(this))
             }
-            Screen.WirelessRecovery -> Unit
             Screen.Home -> Unit
         }
     }

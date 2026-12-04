@@ -1,6 +1,6 @@
 # 连接与传输决策
 
-2026-11-25 · 本文档记录从蓝牙、热点、Wi-Fi Direct、USB、VPN、iAP2 与 MFi 源码注释中迁移的“为什么”决策。`适用` 路径相对仓库根。
+2026-11-25 · 本文档记录从蓝牙、热点、USB、VPN、iAP2 与 MFi 源码注释中迁移的“为什么”决策。`适用` 路径相对仓库根。
 
 ## 车机与固件差异
 
@@ -30,7 +30,6 @@
 - 决策：请求 5 GHz 前先尽力断开 station 关联；`apBand` 与 `SoftApConfiguration` 两套 band 常量显式映射（前者 0/1，后者是 1/2/4 位掩码）；没有实测信道时按"配置里的信道 → 本次请求的信道 → 36"的顺序降级广告，并把这一降级当作已知行为而不是故障。
 - 原因：参考车机上，只要 Wi-Fi client 仍关联 2.4 GHz 网络，Qualcomm 栈就把本地热点钉在同一信道上，即使显式要求 5 GHz；Android 10 固件无论如何把本地热点钉在 2.4 GHz（提取固件事实），关 Wi-Fi 开关也无效，所以提示里不能建议关 Wi-Fi。Android 11/12 暴露了自定义 LOHS 配置入口，但对请求的 band 一律返回 2.4 GHz，而它们的 plain reservation 跑 5 GHz，因此 11/12 保留 plain 路径。所有测过的 Qualcomm 单元的 WEXT 都返回 errno 95，Android 11/12 也没有 live LOHS 信道回调，所以"读不到信道"不能判成热点坏了——手机能否加入才是最终验证。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotManager.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/LocalOnlyHotspotRadioInfo.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/WirelessHotspotManager.kt`
-- 关联：`docs/ANDROID9_WIFI_DIRECT.md`
 
 ### 厂商热点接口、热点状态报告与热点名都不可信
 - 决策：热点接口除平台 tether 列表外，还接受"显式配置的接口"和"推断出的候选"；推断规则（已 up、非无线、非上游、非默认路由、非虚拟/modem 接口、持有可发布 IPv4）刻意比显式路径更严。状态读到 null 时不阻断连接；允许驱动在 Android 报 off 时仍尝试连接，但找不到热点就撤销该选择。发布地址前重新采样，ifindex/scopeId 不跨热点 on/off 缓存。iPhone 找不到的热点名与 WPA2/WPA3 变体只警告、不改写。
@@ -108,7 +107,7 @@
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/orchestration/WiredRunExecutor.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/WiredStack.kt`
 - 关联：`docs/ARCHITECTURE.zh-CN.md`
 
-## 热点 / Wi-Fi Direct / USB / VPN
+## 热点 / USB / VPN
 
 ### 已有 Wi-Fi 连接必须恢复客户端，不继承热点关闭策略
 - 决策：Android 9 的已有 Wi-Fi 自动选网路径在等待网络前请求开启客户端；已开启或正在开启时不重复切换，请求被拒绝时报告失败。成功提交开启请求后清除旧的关闭记录，但保留热点保护偏好。显式指定其他局域网接口时不操作 Wi-Fi。热点启动入口先检查取消，再执行关闭客户端的保护动作。
@@ -119,12 +118,6 @@
 - 决策：AirPlay 控制 listener 从首选端口开始逐级回退，最后用临时端口；实际绑定的端口经 Bonjour 与 iAP2 通告给手机。Bonjour 用绑定到具体接口的 mDNS（JmDNS）并按地址族分别探测，本地地址取自注册表而不是已废弃的 `getInterface()`；缓存本地名以避免反向 DNS，同时保留 IPv6 scope。
 - 原因：有的车机出厂就常驻一个 CarPlay daemon，在默认 AirPlay 端口 7000 上监听所有接口，CoPlay 绑定会以 EADDRINUSE 失败；端口既然会被通告，任何空闲端口都可用。mDNS 绑定到接口时不需要 Android 的 NSD 服务，而某些车机没有该服务。一个 JmDNS 实例只加入自己地址族的 multicast 组，所以一个地址族探测失败不能抑制另一族的端点；`getInterface()` 则可能返回同一 Android 接口的另一个地址族。按地址族分别监听还能避开各平台 `IPV6_V6ONLY` 默认值不同的差异。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/network/AirPlayPortSelector.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/CarPlayBonjour.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/WirelessHostAddress.kt`
-
-### Wi-Fi Direct 期间必须暂时关掉车机自身的周期性网络扫描
-- 决策：仅在 Wi-Fi Direct 会话运行期间，通过 Android 9 平台授权直接切换 `enableWifiConnectivityManager`；切换前先写持久 marker，最后一个租约结束才恢复，恢复失败在下次打开时重试。内置车机热点与 Same LAN 路径不动。
-- 原因：Wi-Fi Direct 要求车机 Wi-Fi client 处于开启状态，而 client 未入网时车机固件每 10 s 搜一遍所有频段；单 radio 每次都要离开 CarPlay 信道，其间 iPhone 发来的音频包就丢了，音乐与语音因此出现 10 s 节奏的卡顿。内置车机热点运行时 client 是关的，不受影响；Same LAN 需要这套扫描，所以只对 Wi-Fi Direct 生效。持久 marker 用于让上一次进程留下的暂停仍能被恢复，也避免为一次并不存在的暂停每 30 s 重试；框架会在车机重启时自行重置该设置。
-- 适用：`shared/src/main/kotlin/run/jianyun/coplay/network/WifiScanPause.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/WifiScanPauseSession.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/WifiAutojoinSwitch.kt`
-- 关联：`docs/ANDROID9_WIFI_DIRECT.md`
 
 ### VPN 必须先划定范围再 establish，link-local 监听必须带 scope id
 - 决策：建立 VPN 之前先把应用范围限定好；VPN 拒绝必须走已有的 attachment 清理，绝不重试无范围的 establish。对 link-local IPv6 地址监听时，始终把它 scope 到拥有该地址的接口，tun 接口优先于恰好携带同一地址的其他接口。

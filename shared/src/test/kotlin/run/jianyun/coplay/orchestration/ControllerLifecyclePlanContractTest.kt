@@ -9,7 +9,6 @@ import org.junit.Test
 class ControllerLifecyclePlanContractTest {
     private val teardown = listOf(
         1 to ControllerTeardownAction.CLOSE_WIRELESS_STACK,
-        2 to ControllerTeardownAction.CLOSE_WIFI_SCAN_PAUSE,
         3 to ControllerTeardownAction.CLOSE_CSM,
         4 to ControllerTeardownAction.CLOSE_MUX,
         5 to ControllerTeardownAction.DETACH_VPN,
@@ -44,7 +43,7 @@ class ControllerLifecyclePlanContractTest {
         ControllerLifecycleCore.requireNative()
         for ((isWireless, ids) in listOf(
             false to intArrayOf(3, 4, 5, 6, 7),
-            true to intArrayOf(1, 2, 4, 6, 7),
+            true to intArrayOf(1, 4, 6, 7),
         )) {
             for (location in listOf(false, true)) {
                 val owner = arrayOf(NativeCarPlayController.create(isWireless, location))
@@ -65,7 +64,7 @@ class ControllerLifecyclePlanContractTest {
     }
 
     @Test fun unknownIdsFailBeforeAnyActionIsExecuted() {
-        for (id in listOf(Int.MIN_VALUE, -1, 0, 8, 99, Int.MAX_VALUE)) {
+        for (id in listOf(Int.MIN_VALUE, -1, 0, 2, 8, 99, Int.MAX_VALUE)) {
             var executed = 0
             val error = assertThrows(ControllerLifecycleContractException::class.java) {
                 ControllerLifecycleCore.decodeTeardownPlan(intArrayOf(1, id)).forEach { executed++ }

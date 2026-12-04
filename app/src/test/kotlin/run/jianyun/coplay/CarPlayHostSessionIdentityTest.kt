@@ -257,7 +257,7 @@ class CarPlayHostSessionIdentityTest {
 
     private fun withRealWirelessController(check: () -> Unit) {
         controller = CarPlayController(host.applicationContext,
-            CarPlayRuntimeConfig(mfiTarget = MfiTarget.LOCAL, transport = CarPlayTransport.WIRELESS,
+            CarPlayRuntimeConfig(mfiTarget = MfiTarget.LOCAL, transport = CarPlayTransport.WIRELESS, manualHotspotSsid = "Test car", manualHotspotPassphrase = "test-password",
                 identification = Iap2IdentificationConfig(name = "test", modelIdentifier = "test", manufacturer = "test",
                     serialNumber = "test", firmwareVersion = "1", hardwareVersion = "1", carPlayUsbInterfaceNumber = 3)),
             AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480)),

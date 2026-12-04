@@ -57,11 +57,11 @@ class CarHotspotConfigCompletionTest {
         if (!destroyed) owner.pause().stop().destroy()
     }
 
-    @Test fun pendingReadCannotUndoANewerWifiDirectSelection() {
+    @Test fun pendingReadCannotUndoANewerExistingWifiSelection() {
         startBlocked(write = false)
-        select(WirelessHotspotMode.WIFI_P2P)
+        select(WirelessHotspotMode.EXISTING_WIFI)
         finishBlocked()
-        assertUnchanged(WirelessHotspotMode.WIFI_P2P)
+        assertUnchanged(WirelessHotspotMode.EXISTING_WIFI)
     }
 
     @Test fun pendingWriteCannotUndoANewerExistingWifiSelection() {
@@ -74,7 +74,7 @@ class CarHotspotConfigCompletionTest {
 
     @Test fun switchingAwayAndBackDoesNotReviveAnObsoleteRead() {
         startBlocked(write = false)
-        select(WirelessHotspotMode.WIFI_P2P)
+        select(WirelessHotspotMode.EXISTING_WIFI)
         select(WirelessHotspotMode.MANUAL)
         finishBlocked()
         assertUnchanged(WirelessHotspotMode.MANUAL)
@@ -93,7 +93,7 @@ class CarHotspotConfigCompletionTest {
     }
 
     @Test fun validReadStillRefreshesCredentialsAndCommitsManualMode() {
-        AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.WIFI_P2P)
+        AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.EXISTING_WIFI)
         ReflectionHelpers.setField(activity, "pendingCarHotspotSetup", true)
         read()
         awaitCompletion()

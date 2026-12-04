@@ -272,11 +272,12 @@ class LauncherIntentTest {
         assertEquals(0, stops)
     }
 
-    @Test fun bootStartWithoutASessionShowsTheConnectionPageWhenAutoConnectIsOn() {
+    @Test fun bootStartWithoutASessionConnectsOnlyWhenAutoConnectIsOn() {
         CarPlayBackgroundSession.clear()
         val app = RuntimeEnvironment.getApplication()
         CoPlayPreferences.savePhone(app, "00:11:22:33:44:55", "Test iPhone")
-        AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.WIFI_P2P)
+        AirPlayPersistence.saveWirelessHotspotMode(app, WirelessHotspotMode.EXISTING_WIFI)
+        AirPlayPersistence.saveExistingWifiCredentials(app, "Pocket", "pocket-password")
         app.getSharedPreferences("coplay_settings", 0).edit().putBoolean("notification_asked", true).commit()
         for (autoConnect in listOf(false, true)) {
             CoPlayPreferences.saveDefaultConnectionMode(app, if (autoConnect) DefaultConnectionMode.LAST_USED else DefaultConnectionMode.HOME)
@@ -286,12 +287,9 @@ class LauncherIntentTest {
             home.start().resume()
             shadowOf(Looper.getMainLooper()).idle()
             assertFalse(activity.isFinishing)
-            assertEquals(if (autoConnect) "carplay-starting" else "home",
-                activity.page)
-            assertNull(shadowOf(activity).nextStartedActivity)
-            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(5))
             assertEquals("autoConnect=$autoConnect", if (autoConnect) CarPlayHostActivity::class.java.name else null,
                 shadowOf(activity).nextStartedActivity?.component?.className)
+            if (!autoConnect) assertEquals("home", activity.page)
             home.pause().stop().destroy()
         }
     }

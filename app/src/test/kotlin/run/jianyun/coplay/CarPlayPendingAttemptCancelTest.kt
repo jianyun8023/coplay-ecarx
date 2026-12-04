@@ -133,12 +133,8 @@ class CarPlayPendingAttemptCancelTest {
         assertEquals(1, stops)
         leave(host, "settings", false)
         assertEquals(1, stops)
-        clearInvocations(controller)
-        leave(host, "wireless-recovery", true)
-        verify(controller, never()).startSessionDispatched()
-        assertEquals(2, stops)
         report(host, CarPlayStatus.Failed("kept remains"))
-        assertEquals(3, stops)
+        assertEquals(2, stops)
         assertFalse(ReflectionHelpers.getField(host, "reconnectScheduled"))
     }
 

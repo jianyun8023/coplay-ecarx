@@ -65,7 +65,7 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 | --- | --- |
 | `orchestration` | `CarPlayController`／`WirelessRun`：执行 Rust 会话／恢复／watchdog owner 返回的动作，持有 SDK 资源、回调及线程交接；保留状态发布契约。 |
 | `bluetooth`、`transport`、`iap2`、`mfi` | 蓝牙 RFCOMM、iAP2 链路与消息、USB（usbmux / NCM）、MFi 认证和连接失败契约。 |
-| `network` | 热点配置及校验、车机热点、本地热点、Wi-Fi Direct、现有 Wi-Fi、Bonjour、有线用的 `CarPlayVpnService` 与 IPv6 NCM 桥。 |
+| `network` | 热点配置及校验、车机热点、本地热点、现有 Wi-Fi、Bonjour、有线用的 `CarPlayVpnService` 与 IPv6 NCM 桥。 |
 | `airplay` | AirPlay 控制会话（RTSP、配对、加密控制通道、bplist）与各媒体流的接收端（`ScreenStream`、`AudioStream`、`BufferedAudioStream`）。 |
 | `media` | 渲染与采集：`AndroidMediaSink`、`VideoDecoder`、`AudioRenderer`、`MicrophoneUplink`、音频焦点与路由。 |
 | `hud`、`location`、`glance` | 仪表 / HUD 导航输出、车辆信号、定位上送。 |
@@ -82,7 +82,7 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 ## 3. 一次会话的组成
 
 1. **发现与引导**：蓝牙 RFCOMM 上跑 iAP2，交换 Wi-Fi 凭据（无线）或经 USB 走 iAP2 / NCM（有线）。
-2. **网络**：无线时 iPhone 连到车机热点、本地热点、Wi-Fi Direct 或同一现有 Wi-Fi；有线时 `NcmUsbBridge` 认领 USB 接口，Rust 引擎在 USB NCM 端点与 `CarPlayVpnService` 建立的 tun 接口之间收发数据。
+2. **网络**：无线时 iPhone 连到车机热点、本地热点或同一现有 Wi-Fi；有线时 `NcmUsbBridge` 认领 USB 接口，Rust 引擎在 USB NCM 端点与 `CarPlayVpnService` 建立的 tun 接口之间收发数据。
 3. **AirPlay 控制会话**：`AirPlaySession` 处理 RTSP、Pair-Setup / Pair-Verify、MFi SAP，之后控制通道加密（`ControlCipher`）。`SETUP` 按流类型建立媒体流，`CarPlayMediaEngine` 为每条流创建接收端并把解密后的数据交给 `MediaSink`。
 4. **媒体流**（类型号为 CarPlay 协议值）：
 

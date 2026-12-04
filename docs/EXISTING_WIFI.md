@@ -40,8 +40,8 @@ same source as AirPlay `/info`.
 The existing Bluetooth/iAP2 sequence is reused: 0x5703 carries network credentials,
 and 0x4301 carries the selected endpoint without a local scope suffix. A readable AP
 BSSID is an optional 0x5703 hint, separate from the receiver’s AirPlay identity. Unknown,
-placeholder, zero, multicast or malformed AP addresses are omitted. The P2P and car
-hotspot backends retain their existing single-address defaults and bootstrap behavior.
+placeholder, zero, multicast or malformed AP addresses are omitted. The car hotspot
+backend retains its existing single-address default and bootstrap behavior.
 
 Network loss or a change to either selected address restarts the wireless session.
 Closing the backend unregisters its callback without disconnecting Wi-Fi. Saved
@@ -56,7 +56,7 @@ without importing that port or its system network modifications.
 Tests cover station selection, redacted network information, manual configuration,
 address scope and family selection, callback cleanup, settings persistence, dual-family
 publication/listening, port fallback, mode transitions and bootstrap encoding. Existing
-P2P and hotspot tests run alongside them.
+hotspot tests run alongside them.
 
 For a device check, confirm that both devices keep the existing Wi-Fi connection,
 CarPlay starts, and the iPhone can use online services. For failures, save one diagnostic

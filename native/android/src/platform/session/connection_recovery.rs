@@ -54,7 +54,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnec
 ) -> jint {
     let decision = recovery_decision(FailureFacts {
         usb_pairing: facts & 1 != 0,
-        wifi_reset: facts & 2 != 0,
         retry_forbidden: facts & 4 != 0,
         wireless_unavailable: facts & 8 != 0,
         startup: match startup {
@@ -62,7 +61,6 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnec
             1 => Some(StartupFailure::FirstTcpTimeout),
             2 => Some(StartupFailure::HotspotConfiguration),
             3 => Some(StartupFailure::BluetoothUnusable),
-            4 => Some(StartupFailure::WifiDirectBesideHotspot),
             _ => None,
         },
     });
@@ -71,8 +69,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnec
         RecoveryAction::StartupRetry => 1,
         RecoveryAction::StartupStop => 2,
         RecoveryAction::UserAction => 3,
-        RecoveryAction::WifiReset => 4,
-        RecoveryAction::UsbPairing => 5,
+        RecoveryAction::UsbPairing => 4,
     };
     action | if decision.requires_user_action { 8 } else { 0 }
 }
@@ -186,9 +183,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeConnec
         has_failure: facts & 1 != 0,
         startup: facts & 2 != 0,
         manual: facts & 4 != 0,
-        wifi_reset: facts & 8 != 0,
         reconnect: facts & 16 != 0,
-        wireless: facts & 32 != 0,
         handshake: facts & 64 != 0,
         recovery_pending: facts & 128 != 0,
         has_controller: facts & 256 != 0,

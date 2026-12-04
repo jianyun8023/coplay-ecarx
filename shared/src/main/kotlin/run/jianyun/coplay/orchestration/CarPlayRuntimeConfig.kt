@@ -7,7 +7,6 @@ import run.jianyun.coplay.network.WirelessHotspotMode
 import run.jianyun.coplay.network.isManualHotspotChannelCompatible
 import run.jianyun.coplay.transport.Iap2IdentificationConfig
 import run.jianyun.coplay.transport.UsbDeviceId
-import run.jianyun.coplay.network.WifiP2pChannels
 import java.net.Inet6Address
 import java.net.InetAddress
 
@@ -38,7 +37,7 @@ class CarPlayRuntimeConfig(
     val label: String = "Lynk&Co",
     val hostName: String = "lynkco",
     val transport: CarPlayTransport = CarPlayTransport.WIRED,
-    val wirelessHotspotMode: WirelessHotspotMode = WirelessHotspotMode.WIFI_P2P,
+    val wirelessHotspotMode: WirelessHotspotMode = WirelessHotspotMode.MANUAL,
     val manualHotspotSsid: String? = null,
     val manualHotspotPassphrase: String? = null,
     val manualHotspotBand: ManualHotspotBand = ManualHotspotBand.AUTO,
@@ -47,7 +46,6 @@ class CarPlayRuntimeConfig(
     val manualHotspotInterface: String? = null,
     val wirelessBluetoothDeviceAddress: String? = null,
     val locationReportingEnabled: Boolean = false,
-    val wifiP2pPreferredChannel: Int = WifiP2pChannels.AUTO,
     val existingWifiSsid: String = "",
     val existingWifiPassphrase: String = "",
     val existingWifiInterface: String? = null,
@@ -84,11 +82,6 @@ class CarPlayRuntimeConfig(
         if (transport == CarPlayTransport.WIRELESS && wirelessHotspotMode == WirelessHotspotMode.EXISTING_WIFI) {
             require(ManualHotspotValidation.error(existingWifiSsid, existingWifiPassphrase) == null) {
                 "Existing Wi-Fi requires an SSID of at most 32 UTF-8 bytes and an empty (open) or 8–63 character WPA2 password"
-            }
-        }
-        if (transport == CarPlayTransport.WIRELESS && wirelessHotspotMode == WirelessHotspotMode.WIFI_P2P) {
-            require(WifiP2pChannels.isValid(wifiP2pPreferredChannel)) {
-                "Unsupported Wi-Fi Direct channel: $wifiP2pPreferredChannel"
             }
         }
         if (transport == CarPlayTransport.WIRELESS && wirelessHotspotMode == WirelessHotspotMode.MANUAL) {

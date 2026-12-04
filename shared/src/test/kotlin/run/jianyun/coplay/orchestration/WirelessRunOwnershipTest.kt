@@ -44,7 +44,7 @@ class WirelessRunOwnershipTest {
     private val controller = CarPlayController(
         RuntimeEnvironment.getApplication(),
         CarPlayRuntimeConfig(
-            mfiTarget = MfiTarget.LOCAL, transport = CarPlayTransport.WIRELESS,
+            mfiTarget = MfiTarget.LOCAL, transport = CarPlayTransport.WIRELESS, manualHotspotSsid = "Test car", manualHotspotPassphrase = "test-password",
             identification = Iap2IdentificationConfig(name = "test", modelIdentifier = "test", manufacturer = "test",
                 serialNumber = "test", firmwareVersion = "1", hardwareVersion = "1", carPlayUsbInterfaceNumber = 3),
         ),

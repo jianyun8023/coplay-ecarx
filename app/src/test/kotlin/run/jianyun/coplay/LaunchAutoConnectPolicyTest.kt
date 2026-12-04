@@ -24,7 +24,7 @@ class LaunchAutoConnectPolicyTest {
         assertEquals(LaunchAutoConnectPolicy.Plan.IMMEDIATE,
             LaunchAutoConnectPolicy.plan(true, WirelessHotspotMode.MANUAL, true))
         assertEquals(LaunchAutoConnectPolicy.Plan.LEGACY_DELAY,
-            LaunchAutoConnectPolicy.plan(true, WirelessHotspotMode.WIFI_P2P, false))
+            LaunchAutoConnectPolicy.plan(true, WirelessHotspotMode.LOCAL_ONLY_HOTSPOT, false))
         assertEquals(LaunchAutoConnectPolicy.Plan.LEGACY_DELAY,
             LaunchAutoConnectPolicy.plan(false, WirelessHotspotMode.EXISTING_WIFI, false))
     }

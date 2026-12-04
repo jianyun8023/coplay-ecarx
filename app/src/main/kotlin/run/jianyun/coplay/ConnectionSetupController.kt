@@ -28,7 +28,6 @@ import run.jianyun.coplay.network.CarHotspotStatus
 import run.jianyun.coplay.network.CarHotspotTethering
 import run.jianyun.coplay.network.CarWifiClientGuard
 import run.jianyun.coplay.network.HotspotCredentials
-import run.jianyun.coplay.network.WifiP2pChannels
 import run.jianyun.coplay.orchestration.CarPlayStartupTimeline
 import run.jianyun.coplay.network.ManualHotspotSecurity
 import run.jianyun.coplay.network.ManualHotspotValidation
@@ -409,32 +408,6 @@ internal fun CoPlayActivity.connectionSetup(content: LinearLayout) {
     }
 }
 
-internal fun CoPlayActivity.wifiDirectChannelLabel(channel: Int): String = when {
-    channel == WifiP2pChannels.AUTO -> getString(R.string.auto)
-    channel in WifiP2pChannels.bandChoices -> getString(R.string.settings_wifi_direct_auto_band, WifiP2pChannels.band(channel)?.label)
-    else -> getString(R.string.wifi_direct_channel_choice, channel, getString(if (channel < 15) R.string.s_2_4_ghz else R.string.s_5_ghz))
-}
-
-internal fun CoPlayActivity.wifiDirectChannelControl(parent: LinearLayout) {
-    val channels = listOf(WifiP2pChannels.AUTO) + WifiP2pChannels.bandChoices + WifiP2pChannels.channels
-    val choices = channels.map(::wifiDirectChannelLabel).toTypedArray()
-    fun summary() = getString(R.string.wifi_direct_channel_summary, wifiDirectChannelLabel(AirPlayPersistence.loadWifiP2pPreferredChannel(this)))
-    lateinit var control: Button
-    control = button(summary(), false) {
-        var selection = channels.indexOf(AirPlayPersistence.loadWifiP2pPreferredChannel(this))
-        appDialogBuilder().setTitle(R.string.wifi_direct_channel_title)
-            .setSingleChoiceItems(choices, selection) { _, index -> selection = index }
-            .setPositiveButton(R.string.save) { _, _ ->
-                AirPlayPersistence.saveWifiP2pPreferredChannel(this, channels[selection])
-                control.text = summary()
-                markReconnectNeeded()
-            }.setNegativeButton(R.string.cancel, null).show()
-    }
-    parent.addView(control, matchButton())
-    parent.addView(choiceNote(getString(R.string.wifi_direct_channel_description)))
-    parent.addView(choiceNote(getString(R.string.settings_wifi_direct_band_note)))
-}
-
 internal fun CoPlayActivity.showChannelDialog(title: String, current: Int, onApply: (Int) -> Unit) {
     val channels = AirPlayPersistence.AUDIO_CHANNELS
     var selected = current.coerceIn(channels)
@@ -499,8 +472,7 @@ internal fun CoPlayActivity.wirelessLinkControls(parent: LinearLayout) {
             }
         }
     }
-    val names = listOf(R.string.settings_built_in_car_hotspot_recommended, R.string.wifi_direct,
-        R.string.existing_wifi_title).map { getString(it) }
+    val names = listOf(R.string.settings_built_in_car_hotspot_recommended, R.string.existing_wifi_title).map { getString(it) }
     searchIndexSink?.let { names.forEach(it) }
     fun choose(index: Int) {
         when (val selected = modes[index]) {
@@ -517,7 +489,7 @@ internal fun CoPlayActivity.wirelessLinkControls(parent: LinearLayout) {
     if (coordinator.screen is Screen.Settings || resources.configuration.screenWidthDp >= 850) {
         parent.addView(CoPlaySurfaceViews.createSegmentedTrack(this, palette, names, modes.indexOf(mode),
             automotive = coordinator.screen is Screen.Settings, selectOnClick = false,
-            icons = listOf(R.drawable.ic_settings_hotspot, R.drawable.ic_settings_wifi, R.drawable.ic_settings_network),
+            icons = listOf(R.drawable.ic_settings_hotspot, R.drawable.ic_settings_network),
             onSelected = ::choose))
     } else {
         names.forEachIndexed { index, name ->
@@ -527,16 +499,6 @@ internal fun CoPlayActivity.wirelessLinkControls(parent: LinearLayout) {
     fun addAction(title: String, primary: Boolean = false, action: () -> Unit) =
         parent.addView(button(title, primary, action), matchButton(top = CoPlayActivity.CONTROL_GAP_DP))
     when (mode) {
-        WirelessHotspotMode.WIFI_P2P -> {
-            parent.addView(choiceNote(getString(R.string.hotspot_mode_p2p_desc)))
-            wifiDirectChannelControl(parent)
-            toggle(parent, getString(R.string.settings_wifi_direct_scan_pause), getString(R.string.settings_wifi_direct_scan_pause_description),
-                AirPlayPersistence.loadWifiDirectScanPause(this)) {
-                AirPlayPersistence.saveWifiDirectScanPause(this, it)
-                markReconnectNeeded()
-            }
-            addAction(getString(R.string.open_car_wi_fi_settings), action = ::openCarClientWifiSettings)
-        }
         WirelessHotspotMode.EXISTING_WIFI -> {
             parent.addView(choiceNote(getString(R.string.existing_wifi_instructions)))
             addAction(getString(R.string.existing_wifi_details)) { editSaved(true, select = false) }

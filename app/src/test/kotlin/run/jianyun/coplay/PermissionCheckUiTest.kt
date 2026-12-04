@@ -32,7 +32,7 @@ class PermissionCheckUiTest {
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         val packages = shadowOf(activity.packageManager)
         val required = listOf(Manifest.permission.WRITE_SECURE_SETTINGS, "android.permission.MANAGE_APP_OPS_MODES",
-            "android.permission.MANAGE_USB", "android.permission.CONTROL_VPN", "android.permission.CONNECTIVITY_INTERNAL")
+            "android.permission.MANAGE_USB", "android.permission.CONTROL_VPN")
         val info = activity.packageManager.getPackageInfo(activity.packageName, PackageManager.GET_PERMISSIONS)
         assertTrue(info.requestedPermissions.orEmpty().toList().containsAll(required))
         @Suppress("DEPRECATION")

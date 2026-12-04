@@ -7,7 +7,7 @@ internal class ControllerLifecycleContractException(message: String) :
     IllegalStateException("Controller lifecycle JNI contract violation: $message")
 
 internal enum class ControllerTeardownAction {
-    CLOSE_WIRELESS_STACK, CLOSE_WIFI_SCAN_PAUSE, CLOSE_CSM, CLOSE_MUX, DETACH_VPN, CLOSE_MFI, CLOSE_LOCATION,
+    CLOSE_WIRELESS_STACK, CLOSE_CSM, CLOSE_MUX, DETACH_VPN, CLOSE_MFI, CLOSE_LOCATION,
 }
 
 internal enum class WirelessCloseAction {
@@ -94,7 +94,6 @@ internal class ControllerLifecycleCore(wireless: Boolean, location: Boolean) {
         internal fun decodeTeardownPlan(raw: IntArray): List<ControllerTeardownAction> = raw.map { id ->
             when (id) {
                 1 -> ControllerTeardownAction.CLOSE_WIRELESS_STACK
-                2 -> ControllerTeardownAction.CLOSE_WIFI_SCAN_PAUSE
                 3 -> ControllerTeardownAction.CLOSE_CSM
                 4 -> ControllerTeardownAction.CLOSE_MUX
                 5 -> ControllerTeardownAction.DETACH_VPN

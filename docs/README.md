@@ -38,7 +38,6 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 
 连接与启动：
 
-- [Android 9 Wi-Fi Direct](ANDROID9_WIFI_DIRECT.md)
 - [RFCOMM 建链与 iAP2 bootstrap 局部恢复](RFCOMM_LOCAL_RECOVERY.zh-CN.md)
 - [开机启动优先级与系统应用边界](STARTUP_PRIORITY_AND_SYSTEM_APP.zh-CN.md)
 - [车机热点与现有 Wi-Fi：启动耗时采样](CARPLAY_STARTUP_SAMPLING.zh-CN.md)

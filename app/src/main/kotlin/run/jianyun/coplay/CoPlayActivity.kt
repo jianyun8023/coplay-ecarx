@@ -322,7 +322,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
             }
         }
         render()
-        handleWirelessRecovery()
         consumeBluetoothLaunch(intent)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -349,7 +348,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         }
         coordinator.screenForIntent(requestedPage(intent))
         render()
-        handleWirelessRecovery()
         consumeBluetoothLaunch(intent)
     }
 

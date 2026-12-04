@@ -15,12 +15,10 @@ pub enum StartupFailure {
     FirstTcpTimeout,
     HotspotConfiguration,
     BluetoothUnusable,
-    WifiDirectBesideHotspot,
 }
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FailureFacts {
     pub usb_pairing: bool,
-    pub wifi_reset: bool,
     pub retry_forbidden: bool,
     pub wireless_unavailable: bool,
     pub startup: Option<StartupFailure>,
@@ -31,7 +29,6 @@ pub enum RecoveryAction {
     StartupRetry,
     StartupStop,
     UserAction,
-    WifiReset,
     UsbPairing,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,8 +39,6 @@ pub struct RecoveryDecision {
 pub fn recovery_decision(facts: FailureFacts) -> RecoveryDecision {
     let action = if facts.usb_pairing {
         RecoveryAction::UsbPairing
-    } else if facts.wifi_reset {
-        RecoveryAction::WifiReset
     } else if facts.retry_forbidden || facts.wireless_unavailable {
         RecoveryAction::UserAction
     } else {
@@ -186,9 +181,7 @@ pub struct MenuExitFacts {
     pub has_failure: bool,
     pub startup: bool,
     pub manual: bool,
-    pub wifi_reset: bool,
     pub reconnect: bool,
-    pub wireless: bool,
     pub handshake: bool,
     pub recovery_pending: bool,
     pub has_controller: bool,
@@ -201,10 +194,7 @@ pub enum MenuExit {
     StartIfReady,
 }
 pub fn select_menu_exit(facts: MenuExitFacts) -> MenuExit {
-    if facts.has_failure
-        && (((facts.startup || facts.manual) && !facts.reconnect)
-            || (facts.wifi_reset && (!facts.reconnect || facts.wireless)))
-    {
+    if facts.has_failure && (facts.startup || facts.manual) && !facts.reconnect {
         MenuExit::ReplayFailure
     } else if facts.handshake {
         MenuExit::HandshakeInProgress

@@ -437,18 +437,6 @@ class WirelessStartupRecoveryTest {
         assertEquals(View.VISIBLE, retry.visibility)
     }
 
-    @Test fun wifiDirectRefusedBesideTheCarHotspotSaysSoAndDoesNotRetry() {
-        val stage = TextView(activity)
-        ReflectionHelpers.setField(activity, "stageStatusView", stage)
-        report(status = CarPlayStatus.Failed("Could not establish WIFI_P2P hotspot: " +
-            "Android was not allowed to turn the car hotspot off for Wi-Fi Direct",
-            startupFailure = WirelessStartupFailure.WIFI_DIRECT_BESIDE_HOTSPOT))
-        assertEquals(activity.getString(R.string.wifi_direct_refused_beside_hotspot), stage.text.toString())
-        assertEquals(0, budget().retries)
-        assertFalse(ReflectionHelpers.getField(activity, "reconnectScheduled"))
-        assertTrue(activity.testFailureState().stopped)
-        assertEquals(View.VISIBLE, retry.visibility)
-    }
 
     @Test fun wirelessRadioOffKeepsTheProductionManualRetryDecision() {
         val stage = TextView(activity)

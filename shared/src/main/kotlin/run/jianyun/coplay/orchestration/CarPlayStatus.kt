@@ -39,7 +39,7 @@ sealed class CarPlayStatus {
     data object AttachingNetwork : CarPlayStatus()
     data object RunningControl : CarPlayStatus()
     data object ControlEnded : CarPlayStatus()
-    data class Failed(val message: String, val wifiResetRequired: Boolean = false,
+    data class Failed(val message: String,
         val startupFailure: WirelessStartupFailure? = null,
         val knownCause: ConnectionFailureCause? = null,
         val usbPairingFailure: UsbPairingFailure? = null,

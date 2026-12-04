@@ -49,7 +49,7 @@ CoPlay 使用独立应用包名 `run.jianyun.coplay`（调试包 `.dev`），可
 
 - **原生车规级宽屏座舱**：针对 1920×1080 车机横屏设计大字号、低密度原生视图，支持夜间（哑光炭灰＋香槟金）与日间（冷白＋亮蓝）双主题，可自动跟随车机日夜状态或车外光线。首页同屏汇集连接控制、实时转向与车道指引、专辑封面播控及 4 项可自定义原车车况（油量、续航、车速、车门、胎压等），并提供车机桌面导航卡片、悬浮球与三指下滑快捷浮层。
 - **仪表盘（DIM）与 HUD 深度联动**：支持将 CarPlay 转向箭头、剩余距离、道路名、到达时间及有效车道指引实时投送至原车仪表与 HUD；支持独立副屏仪表地图（关闭／导航时显示／始终显示）与仪表安全区可视化拖拽校准；支持「CoPlay 直接接管」与「Android 标准（兼容 HYWebview）」双媒体集成模式同步歌名与封面。
-- **稳定无线重连与原车音频协同**：支持车载热点（自动拉起热点、优先 5 GHz、默认保持车机 Wi-Fi 关闭防扫网断流）、Wi-Fi Direct、同局域网已有 Wi-Fi 及 USB 有线连接；支持随车启动与蓝牙自动回连；方向盘语音键支持直接短／长按或 HY 模拟键唤醒 Siri；CarPlay 期间可仅停用原车蓝牙媒体、保留原车蓝牙电话栈，导航播报压低音乐或混音跟随车机与 iPhone。
+- **稳定无线重连与原车音频协同**：支持车载热点（自动拉起热点、优先 5 GHz、默认保持车机 Wi-Fi 关闭防扫网断流）、同局域网已有 Wi-Fi 及 USB 有线连接；支持随车启动与蓝牙自动回连；方向盘语音键支持直接短／长按或 HY 模拟键唤醒 Siri；CarPlay 期间可仅停用原车蓝牙媒体、保留原车蓝牙电话栈，导航播报压低音乐或混音跟随车机与 iPhone。
 - **Rust 核心与零 ADB 架构**：AirPlay／RTSP／bplist、配对与控制流加解密、MFiSAP、iAP2、USB NCM 转发、音视频缓冲调度与会话恢复全部由跨平台 **Rust 核心（`carplay-core`）** 实现，Kotlin 薄宿主仅负责 Android UI 与系统适配；ECARX 接口通过运行时反射与动态代理调用，编译与单测无需私有厂商 JAR；**运行、权限检查与故障恢复全程不依赖 ADB**。内置局域网扫码备份设置、扫码导出脱敏诊断报告及应用内签名校验更新。
 
 ## 环境与前置要求
@@ -125,7 +125,7 @@ CoPlay uses the independent application ID `run.jianyun.coplay` (`.dev` for debu
 
 - **Driver-Focused Automotive Cockpit**: High-contrast, large-type native Android Views layout (`1920×1080` landscape) with Dark (matte charcoal & champagne gold) and Light themes that follow the head unit or ambient light. Combines connection controls, live turn-by-turn & lane guidance, Now Playing artwork, and 4 customizable vehicle telemetry tiles on one screen, plus launcher widgets, a floating shortcut bubble and a three-finger swipe-down quick control sheet.
 - **Instrument Cluster (DIM) & HUD Integration**: Streams turn arrows, distance, road names, ETA and active lane guidance to the ECARX cluster and HUD; supports independent cluster map video (Off / When navigating / Always) with draggable safe-area calibration, and song metadata/artwork via **CoPlay direct** or **Android standard** (HYWebview-compatible) backends.
-- **Seamless Wireless & Factory Audio Coexistence**: Supports built-in car hotspot (auto-start with 5 GHz preference and automatic head-unit Wi-Fi client suppression), Wi-Fi Direct, Existing Wi-Fi / Same LAN and USB. Supports boot auto-connect, steering-wheel Siri (direct short/long press or HY simulated keys), Bluetooth media yield while keeping factory Bluetooth phone calls, and navigation audio ducking/mixing.
+- **Seamless Wireless & Factory Audio Coexistence**: Supports built-in car hotspot (auto-start with 5 GHz preference and automatic head-unit Wi-Fi client suppression), Existing Wi-Fi / Same LAN and USB. Supports boot auto-connect, steering-wheel Siri (direct short/long press or HY simulated keys), Bluetooth media yield while keeping factory Bluetooth phone calls, and navigation audio ducking/mixing.
 - **Rust Core & Zero-ADB Runtime**: Protocols (AirPlay/RTSP/bplist, pairing/crypto, MFiSAP, iAP2, USB NCM), media pipelines and session recovery run in a portable **Rust core (`carplay-core`)** behind a thin Kotlin Android host. ECARX vendor APIs are accessed via runtime reflection and dynamic proxies (no vendor JAR required to build or test), and **runtime, permissions and recovery never depend on ADB**. Includes LAN QR settings backup, redacted diagnostic export and verified in-app updates.
 
 ### Requirements & Quick Notes

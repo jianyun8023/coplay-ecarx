@@ -54,10 +54,7 @@ import run.jianyun.coplay.network.ManualHotspotManager
 import run.jianyun.coplay.network.ExistingWifiManager
 import run.jianyun.coplay.network.HotspotAddressPolicy
 import run.jianyun.coplay.network.HotspotAddressRecovery
-import run.jianyun.coplay.network.WifiP2pGroupManager
-import run.jianyun.coplay.network.WifiScanPause
 import run.jianyun.coplay.network.WirelessHotspotInfo
-import run.jianyun.coplay.network.WirelessHotspotBackend
 import run.jianyun.coplay.network.WirelessHotspotManager
 import run.jianyun.coplay.network.WirelessInterfaceDiagnostics
 import run.jianyun.coplay.network.WirelessReceiveDiagnostics
@@ -150,7 +147,6 @@ class CarPlayController(
             "A location provider is required when location reporting is enabled"
         }
         lifecycle = ControllerLifecycleCore(config.transport == CarPlayTransport.WIRELESS, config.locationReportingEnabled)
-        WifiScanPause.restoreIfNeeded(context.applicationContext)
         NavigationOutputs.start(context.applicationContext)
     }
 
@@ -215,7 +211,6 @@ class CarPlayController(
 
     @Volatile var artworkListener: ((Int, ByteArray) -> Unit)? = null
 
-    @Volatile private var wifiScanPause: WifiScanPause? = null
     private val wirelessResourceLock = Any()
     @Volatile private var wirelessRun: WirelessRun? = null
     @Volatile private var wiredStartWatchdog: WiredStartWatchdog? = null
@@ -696,7 +691,6 @@ class CarPlayController(
                 try {
                     for (action in lifecycle.teardownPlan()) when (action) {
                         ControllerTeardownAction.CLOSE_WIRELESS_STACK -> closeBestEffort("wireless stack") { wirelessRun?.let { it.closeWirelessStack(service); it.awaitResourcesReleased() } }
-                        ControllerTeardownAction.CLOSE_WIFI_SCAN_PAUSE -> { closeBestEffort("Wi-Fi scan pause") { wifiScanPause?.close() }; wifiScanPause = null }
                         ControllerTeardownAction.CLOSE_CSM -> wired?.closeCsm()
                         ControllerTeardownAction.CLOSE_MUX -> wired?.closeMux()
                         ControllerTeardownAction.DETACH_VPN -> wired?.detachVpn()
@@ -1620,20 +1614,6 @@ class CarPlayController(
         },
     )
 
-    private fun pauseWifiScans(backend: WirelessHotspotBackend) {
-        if (closed || !WifiScanPause.eligible(backend)) return
-        if (!appContext.getSharedPreferences(PreferenceFiles.SETTINGS, android.content.Context.MODE_PRIVATE)
-                .getBoolean("wifi_direct_scan_pause", true)) {
-            if (wifiScanPause == null) debugLog("Wi-Fi scan pause off in Settings; the car keeps searching and joining networks")
-            return
-        }
-        val lease = synchronized(wirelessResourceLock) {
-            if (closed) return
-            wifiScanPause ?: WifiScanPause(appContext, ::debugLog).also { wifiScanPause = it }
-        }
-        lease.pause()
-    }
-
     private class InstantBluetoothLink(
         val generation: Int,
         val device: BluetoothDevice,
@@ -1743,7 +1723,6 @@ class CarPlayController(
             }
             val causes = generateSequence(error) { it.cause }.toList()
             val status = CarPlayStatus.Failed(error.message ?: error.javaClass.simpleName,
-                causes.any { it is run.jianyun.coplay.network.P2pResetRequiredException },
                 causes.filterIsInstance<WirelessStartupException>().firstOrNull()?.reason,
                 causes.firstNotNullOfOrNull {
                     (it as? ConnectionFailureException)?.reason ?: (it as? WirelessStartupException)?.knownCause
@@ -1942,7 +1921,6 @@ class CarPlayController(
                     return
                 }
                 sampleWirelessStart(CarPlayStartupTimeline.Stage.NETWORK_BACKEND_READY, generation)
-                withPlatformWork { pauseWifiScans(hotspotInfo.backend) }
                 val startedHotspot = hotspot
                 wirelessConnectionProof.begin(generation) {
                     whileRunning { startedHotspot?.onCarPlayConfirmed() }
@@ -2938,13 +2916,11 @@ class CarPlayController(
                     log = ::debugLog).credentials
             } else null
             val manager: WirelessHotspotManager = when (hotspotMode) {
-                WirelessHotspotMode.WIFI_P2P -> WifiP2pGroupManager(appContext, ::debugLog,
-                    preferredChannel = config.wifiP2pPreferredChannel)
                 WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     LocalOnlyHotspotManager(appContext, ::debugLog)
                 } else {
                     throw WirelessStartupException(WirelessStartupFailure.HOTSPOT_CONFIGURATION,
-                        "Android ${Build.VERSION.RELEASE} has no local-only hotspot. Choose Car hotspot or Wi-Fi Direct.")
+                        "Android ${Build.VERSION.RELEASE} has no local-only hotspot. Choose Car hotspot.")
                 }
                 WirelessHotspotMode.EXISTING_WIFI -> ExistingWifiManager(
                     appContext, config.existingWifiSsid, config.existingWifiPassphrase, ::debugLog,
@@ -2979,9 +2955,7 @@ class CarPlayController(
                 manager.close()
                 throw java.io.InterruptedIOException("Hotspot startup cancelled")
             }
-            val timeoutMillis = if (hotspotMode == WirelessHotspotMode.WIFI_P2P) {
-                WIFI_P2P_START_TIMEOUT_MILLIS
-            } else if (hotspotMode == WirelessHotspotMode.MANUAL) {
+            val timeoutMillis = if (hotspotMode == WirelessHotspotMode.MANUAL) {
                 ((readyDeadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
             } else {
                 HOTSPOT_START_TIMEOUT_MILLIS
@@ -3287,7 +3261,6 @@ class CarPlayController(
         private const val TELEPHONY_DROP = 3
         private val diagnosticAttempts = AtomicInteger()
         private val HOTSPOT_START_TIMEOUT_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(4)
-        private val WIFI_P2P_START_TIMEOUT_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(5)
         private val VPN_CONNECT_TIMEOUT_MILLIS: Long get() = ControllerLifecycleCore.timingPolicy(7)
         private const val WIRELESS_PREFS = PreferenceFiles.RUNTIME
         private const val HOTSPOT_FAMILY_PREFERENCE_KEY = "hotspot_address_family"

@@ -31,9 +31,7 @@ need a restart before HiCar works again. CoPlay verifies the package state after
 This control does not change microphone routing. Host tests cover the settings and package-state
 handling; the permission grant and actual voice-key behavior still need an 820A vehicle check.
 
-## Android 9 Wi-Fi Direct and experimental features
-
-The Android 9 path creates or reuses a persistent system profile with the public legacy group API, reads generated credentials and uses the firmware channel setter where available. It serializes pinning/cancellation, avoids foreign groups and removes only its owned active group; persistent profiles are not deleted. Unknown setter outcomes stop startup, and unreliable pinning/cleanup should use the manual car hotspot. See [legacy limits](ANDROID9_WIFI_DIRECT.md).
+## Experimental features
 
 AAC-LC buffered music is an independent, default-off experiment in the engineering lab under **System & about**. Source-level regression coverage does not establish vehicle audio quality or interruption recovery.
 
@@ -49,18 +47,12 @@ USB requires a data-capable port and cable. Source-level framing and queue tests
 
 - If the iPhone leaves its current Wi-Fi network but does not join the car hotspot, check that Auto-Join is enabled for that hotspot. If selecting it manually starts CarPlay without a password prompt, record that distinction in the diagnostic report. AP broadcast information elements can affect automatic joining even when credentials and the subsequent CarPlay transport work.
 - Some units stutter, particularly under higher video load. A 2.4 GHz link alone does not prove the cause: interference, firmware and decoder stalls can all contribute. Try Default icons, 30 fps and a lower resolution, then attach a report.
-- Wi-Fi Direct can stutter every few seconds while the car's own Wi-Fi client searches for networks. The car has one radio, so each search takes it off the CarPlay channel and audio packets sent meanwhile are lost; a larger music buffer cannot replace them. The built-in car hotspot runs with the client off and is the recommended connection. On the Android 9 target, CoPlay uses `CONNECTIVITY_INTERNAL` to pause automatic joining during Wi-Fi Direct sessions. Its serial worker, leases, durable restore marker and retry/reopen recovery remain active. Missing permission leaves Wi-Fi unchanged. Other apps can still request scans; this native path requires vehicle validation.
 - Some iOS/head-unit combinations do not visibly apply icon and text size. Reconnection is implemented; that does not guarantee the iPhone chooses the requested layout.
-- A radio that supports joining a 5 GHz network may still reject a 5 GHz Wi-Fi Direct group. The capability flag is diagnostic, not proof of group-owner support.
 - Automatic startup depends on the car's firmware and startup permissions.
 - USB requires a data port and correct host/device-role behavior.
 - Calls, Siri, background reconnection, long journeys and future iOS releases need broader testing.
 
 After reproducing a problem, use **Settings → System & about → Diagnostics → Save diagnostic report**. The confirmation shows the saved path and sharing options. Include the head unit, firmware, iPhone, iOS version, connection mode and failure time. See [privacy and diagnostics](PRIVACY.md).
-
-Reports record requested frequencies, station association state, fallback failures and remembered-configuration events. Android 10+ can verify the actual group frequency; Android 9 reports its accepted channel request as unverified and system-default as channel 0. Wi-Fi credentials and protocol payloads are excluded. A successful hotspot is not itself a successful CarPlay session.
-
-Android references: [SupplicantState](https://developer.android.com/reference/android/net/wifi/SupplicantState), [explicit P2P operating frequency](https://developer.android.com/reference/android/net/wifi/p2p/WifiP2pConfig.Builder#setGroupOperatingFrequency(int)).
 
 ## Historical DiPlay Bluetooth reports
 
