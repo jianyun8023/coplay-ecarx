@@ -58,6 +58,18 @@ android {
         localeFilters.addAll(listOf("en", "zh-rCN", "zh-rTW"))
     }
 
+    packaging {
+        dex {
+            useLegacyPackaging = true
+        }
+        jniLibs {
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += setOf("kotlin/**", "META-INF/*.version")
+        }
+    }
+
     splits {
         abi {
             isEnable = true
