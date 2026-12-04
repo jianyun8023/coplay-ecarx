@@ -7,9 +7,9 @@ Install the matching CoPlay APK on the car, not on the iPhone. Update in place w
 ## In-session settings and authentication
 In CarPlay, swipe down with the configured number of fingers (2, 3 or 4;
 default 3) to open the hidden settings menu. Opening or cancelling the menu
-keeps a healthy session connected. Save and reconnect applies the edits;
-Back or X discards them. A connection lost while the menu is open recovers
-on closing, unless Wi-Fi requires the existing manual reset action.
+keeps a healthy session connected. **Save and reconnect** applies the edits.
+**Back** or **X** discards them. If the connection drops while the menu is
+open, closing it lets CoPlay resume recovery or show a deferred error.
 
 The hidden menu offers Local offline and USB/CH341 authentication. Local is
 the default and requires a provisioned identity for the first connection.

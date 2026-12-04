@@ -82,7 +82,7 @@ PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carp
 ## 3. 一次会话的组成
 
 1. **发现与引导**：蓝牙 RFCOMM 上跑 iAP2，交换 Wi-Fi 凭据（无线）或经 USB 走 iAP2 / NCM（有线）。
-2. **网络**：无线时 iPhone 连到车机热点、本地热点或同一现有 Wi-Fi；有线时 `NcmUsbBridge` 认领 USB 接口，Rust 引擎在 USB NCM 端点与 `CarPlayVpnService` 建立的 tun 接口之间收发数据。
+2. **网络**：无线时 iPhone 加入车机热点，或与车机接入同一个现有 Wi-Fi 网络。有线时 `NcmUsbBridge` 认领 USB 接口，Rust 引擎在 USB NCM 端点与 `CarPlayVpnService` 建立的 tun 接口之间收发数据。
 3. **AirPlay 控制会话**：`AirPlaySession` 处理 RTSP、Pair-Setup / Pair-Verify、MFi SAP，之后控制通道加密（`ControlCipher`）。`SETUP` 按流类型建立媒体流，`CarPlayMediaEngine` 为每条流创建接收端并把解密后的数据交给 `MediaSink`。
 4. **媒体流**（类型号为 CarPlay 协议值）：
 
@@ -191,7 +191,7 @@ Kotlin 在原位置报告事件：reporter 的状态更新先于菜单／后台�
 Handler／Runnable、owner 与 session 引用、代际门禁以及先清 pending 再检查代际的现有顺序仍留在 Kotlin。
 后台握手的保留标记及转移也归 `connection_recovery`，与宿主同寿命，不等同于 Activity 前后台状态。
 原导航条件和控制器能力查询的短路仍在 Kotlin；这些入口触发 Rust 的保留、清除或失败消费转移。
-离开未连接的会话时，已发出 StartSession 且不是主动进入无线恢复页的握手可以保留；不取消连接的设置导航不新设或清除标记。
+离开未连接的会话时，已发出 StartSession 的握手可以继续在后台完成。允许连接继续的设置导航保留标记原值。
 保留分支不增加 owner／shutdown 门禁；取消分支仍由 Kotlin 按原条件执行停止，取消动作本身不清标记。
 当前代 Failed 先消费标记，再由 Kotlin 在仍是 owner 且未 shutdown 时实际停止，并直接返回；不执行停止也不进入菜单或普通重试。
 `onStart` 和通过原代际检查的 session-active 清标记，`onStop` 不改标记；其他错误通道不隐式视为 Failed。
@@ -220,15 +220,14 @@ WaitingForReenumeration 设置重枚举并安排 10 秒；RunningControl 清除�
 
 菜单的失败保留与退出恢复动作由 `connection_recovery` 的纯函数决定，不另建原生菜单状态。
 Kotlin 唯一持有完整暂存失败与恢复待办标记，并负责菜单可见性、设置校验／保存／回滚、Dialog 导航和 Handler。
-失败保留以 `requiresUserAction` 为依据：未锁定时后来失败覆盖前者，首个要求用户操作的失败锁定对象；
-是否停止重试单独依据新到来的失败。纯 `STARTUP_STOP` 不锁定，Wi-Fi reset 则可以同时带锁定标记。
+暂存记录在首个 `requiresUserAction` 失败到达前保存最新失败，之后保留该失败。
+是否停止重试单独根据新到来的失败是否需要用户操作决定。
 
 退出菜单仍先取出并清空暂存；保存重连清启动预算与 stopped，保留整栈计数。随后按以下顺序选择动作，命中即止：
 
 | 条件 | 恢复动作 |
 | --- | --- |
-| 取消退出，保留失败含 startupFailure 或要求用户操作 | 交回现有失败处理入口 |
-| Wi-Fi reset，且取消退出或保存后仍使用无线 | 交回现有失败处理入口 |
+| 关闭菜单且未选择重连，暂存的是启动失败或要求用户操作的失败 | 交回现有失败处理入口 |
 | 正在拆除旧连接 | 保留现有拆除等待分支 |
 | 保存重连或有恢复待办，且 controller 存在 | 直接重建 |
 | 其余情况 | maybeStartCarPlay |

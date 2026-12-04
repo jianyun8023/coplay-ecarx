@@ -76,7 +76,7 @@ frames/encodes RTSP and binary plists, owns PairVerify/PairSetup/SRP/MFiSAP, con
 controller/VPN/wireless generations, recovery, watchdogs, AirPlay negotiation and iAP2 handshake/reporting state,
 USBMUX/Lockdown, iAP2 framing/body/link/file transfer, type130/tunnel queues and the NCM core.
 It owns audio receiver-to-renderer routing, AAC/PCM processing, output scheduling, shared call PCM/capture clocks,
-video timing/queues/codec policy, incremental playback state, hotspot address/readiness and Wi-Fi Direct retry policy,
+video timing/queues/codec policy, incremental playback state, hotspot address and readiness policies,
 AirPlay info/control/video field schemas and Bonjour publication policy, HID/touch slots,
 EV/identification/PASCD/NMEA and existing HUD conversions. Platform SDK actions, hardware keys,
 Calendar/Formatter and storage remain Kotlin. The native library forwards wired NCM packets between the USB and TUN descriptors. It is built from

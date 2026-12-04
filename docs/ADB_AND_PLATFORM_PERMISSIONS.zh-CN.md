@@ -79,6 +79,7 @@ BOOT_COMPLETED → BootReceiver 读取设置 → 请求打开 DiPlay
 | `WRITE_SECURE_SETTINGS` | 车机权限表存在，`signature|privileged|development` | 本次实车截图已确认授予；设置写入与服务绑定效果待验证 |
 | `MANAGE_APP_OPS_MODES` | 车机权限表存在，`signature|installer|verifier` | 本次实车截图已确认授予；AppOps 设置后的实际访问待验证 |
 | `MANAGE_USB`、`CONTROL_VPN` | 车机权限表存在，`signature|privileged` | 本次实车截图已确认全部授予；USB、VPN 接口效果待验证 |
+| `CONNECTIVITY_INTERNAL` | 车机权限表存在，`signature\|privileged` | 旧版实车截图确认授予。CoPlay 已随 Wi-Fi Direct 移除此权限声明。 |
 
 历史材料来自本地工作区 `logs/cap-v104-20261031-session1/boot-audit/package-details.txt` 和 `docs/实车验证记录-2026-11-01.md`，不随公开仓库分发。不将完整车机 dump、个人日志或签名资产加入仓库。
 
@@ -126,7 +127,7 @@ PR [#23](https://github.com/jianyun8023/diplay-ecarx/pull/23) 提交后，已从
 
 | 检查项 | 截图结果 | 当前结论 |
 | --- | --- | --- |
-| 四项新增权限 | `WRITE_SECURE_SETTINGS`、`MANAGE_APP_OPS_MODES`、`MANAGE_USB`、`CONTROL_VPN` 全部已授予 | 新声明的安装授予已由实车确认，直接系统调用具备相应权限前提 |
+| 当时新增的五项权限 | `WRITE_SECURE_SETTINGS`、`MANAGE_APP_OPS_MODES`、`MANAGE_USB`、`CONTROL_VPN`、`CONNECTIVITY_INTERNAL` 全部已授予 | 实车截图确认旧版取得这五项安装授权 |
 | 热点、日志与车机权限 | `NETWORK_SETTINGS`、`OVERRIDE_WIFI_CONFIG`、`TETHER_PRIVILEGED`、`READ_LOGS`、DIM／媒体／导航等可见条目已授予 | 不应再按缺少这些 Manifest 权限要求 ADB |
 | 使用情况访问 | `PACKAGE_USAGE_STATS` 已授予，功能访问仍显示未授予 | 当前检查依赖 `GET_USAGE_STATS` AppOp 为 `MODE_ALLOWED`；Manifest 授予不能替代该检查 |
 | 无障碍与方向盘服务 | USB／方向盘无障碍授权显示未授予，方向盘服务未连接 | 仍须启用并确认实际绑定；用户不确定是否执行过启用，尚不能认定启用操作失败 |
