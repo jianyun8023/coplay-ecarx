@@ -93,6 +93,8 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
     private var primary: Target? = null
     private val mirrors = LinkedHashMap<String, Target>()
     private var hasPicture = false
+    private var pictureTimestamp = 0L
+    private var pictureCapturedAt = 0L
     private var closed = false
     private val stats = FanoutStats()
     override val input: Surface
@@ -248,6 +250,11 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
             return
         }
         surfaceTexture.getTransformMatrix(transform)
+        val timestamp = surfaceTexture.timestamp
+        if (timestamp != pictureTimestamp) {
+            pictureTimestamp = timestamp
+            pictureCapturedAt = System.nanoTime()
+        }
         hasPicture = true
         drawCurrent()
         val endCpu = android.os.Debug.threadCpuTimeNanos()
@@ -270,7 +277,7 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
                 else {
                     target.sampledAt = now
                     target.sampledTimestamp = timestamp
-                    !draw(target, timestamp)
+                    !draw(target, pictureCapturedAt)
                 }
             }
         }.keys

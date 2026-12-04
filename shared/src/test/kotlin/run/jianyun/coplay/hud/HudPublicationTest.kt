@@ -3,6 +3,7 @@ import java.nio.ByteBuffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,6 +63,30 @@ class HudPublicationTest {
                 NativeHudPublication.releaseLaneFrame(frame)
             }
             assertEquals(0L, NativeHudPublication.captureLaneFrame(ByteBuffer.allocateDirect(size - 1), width, height, rowStride))
+        }
+    }
+
+    @Test fun statusAndNextDeadlineRemainAvailableWithoutARecognizedCrop() {
+        HudPublicationState().use { publication ->
+            publication.setLaneVisionActive(true)
+            publication.setLaneVisionOutputs(true, false)
+            assertEquals(LaneVisionStatus.State.WAITING_SAMPLE, publication.laneVisionStatus().state)
+            assertNull(publication.laneVisionExpiryDelayNanos())
+            publication.laneImage(System.nanoTime(), "AMap", 128, 64, ByteArray(128 * 64))
+            val sampled = publication.laneVisionStatus(includePreview = true)
+            assertEquals(LaneVisionStatus.State.SEARCHING, sampled.state)
+            assertEquals(LaneVisionStatus.Reason.NO_STRIP, sampled.reason)
+            assertNull(sampled.preview)
+            assertTrue(sampled.frameAgeMs!! >= 0)
+            assertTrue(publication.laneVisionExpiryDelayNanos()!! in 1..1_000_000_000L)
+            publication.setLaneVisionActive(false)
+            assertEquals(LaneVisionStatus.State.WAITING_SAMPLE, publication.laneVisionStatus().state)
+            assertNull(publication.laneVisionExpiryDelayNanos())
+            publication.setLaneVisionActive(true)
+            publication.laneImage(System.nanoTime() - 2_000_000_000L, "AMap", 0, 0, null)
+            assertEquals(LaneVisionStatus.State.STALLED, publication.laneVisionStatus().state)
+            assertEquals(LaneVisionStatus.Reason.FRAME_UNAVAILABLE, publication.laneVisionStatus().reason)
+            assertNull(publication.laneVisionExpiryDelayNanos())
         }
     }
 }

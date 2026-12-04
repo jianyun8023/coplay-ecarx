@@ -10,7 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
-import run.jianyun.coplay.hud.LaneVisionPreview
+import run.jianyun.coplay.hud.LaneVisionStatus
 
 internal class EcarxClusterPresentation(
     context: Context,
@@ -42,7 +42,7 @@ internal class EcarxClusterPresentation(
         }
     }
 
-    fun setLanePreview(preview: LaneVisionPreview?) { lanePreview?.setPreview(preview) }
+    fun setLanePreview(preview: LaneVisionStatus?) { lanePreview?.setPreview(preview) }
 
     fun guidanceText(): String = stripContent?.text ?: "none"
 

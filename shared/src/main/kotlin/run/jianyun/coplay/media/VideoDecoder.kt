@@ -538,7 +538,7 @@ internal class VideoDecoder(
         if (surface == null) {
             if (mirrors.remove(key) == null) return
         } else {
-            if (mirrors[key] === surface) return
+            if (mirrors[key] === surface && key != LANE_VISION_MIRROR) return
             mirrors[key] = surface
         }
         val sharing = fanout

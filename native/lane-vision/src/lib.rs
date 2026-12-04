@@ -476,7 +476,18 @@ fn evaluate_roi_scored(
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecognitionFailure {
+    NoStrip,
+    Rejected,
+    UnsupportedLane,
+}
+
 pub fn recognize_roi(g: &Gray, rect: Rect) -> Option<Bar> {
+    recognize_roi_detailed(g, rect).ok()
+}
+
+fn recognize_roi_detailed(g: &Gray, rect: Rect) -> Result<Bar, RecognitionFailure> {
     let refs = strip::frame_refs(g);
     let strict = evaluate_roi_scored(g, rect, refs, false, &[]);
     let result = if matches!(strict, RoiMatch::Rejected) {
@@ -485,12 +496,17 @@ pub fn recognize_roi(g: &Gray, rect: Rect) -> Option<Bar> {
         strict
     };
     match result {
-        RoiMatch::Recognized(bar, _) => Some(bar),
-        RoiMatch::Rejected | RoiMatch::Degraded => None,
+        RoiMatch::Recognized(bar, _) => Ok(bar),
+        RoiMatch::Rejected => Err(RecognitionFailure::Rejected),
+        RoiMatch::Degraded => Err(RecognitionFailure::UnsupportedLane),
     }
 }
 
 pub fn recognize(g: &Gray) -> Option<Bar> {
+    recognize_detailed(g).ok()
+}
+
+pub fn recognize_detailed(g: &Gray) -> Result<Bar, RecognitionFailure> {
     if let Ok(spec) = std::env::var("LANE_VISION_RECT") {
         let v: Vec<usize> = spec
             .split(',')
@@ -502,7 +518,7 @@ pub fn recognize(g: &Gray) -> Option<Bar> {
             })
             .collect();
         if v.len() == 4 {
-            return recognize_roi(
+            return recognize_roi_detailed(
                 g,
                 Rect {
                     x: v[0],
@@ -516,6 +532,9 @@ pub fn recognize(g: &Gray) -> Option<Bar> {
     let refs = strip::frame_refs(g);
     let debug = std::env::var_os("LANE_VISION_DEBUG").is_some();
     let all = strip::find_strips(g);
+    if all.is_empty() {
+        return Err(RecognitionFailure::NoStrip);
+    }
     let mut candidates = all.clone();
     for softened in [false, true] {
         let mut winner: Option<(Bar, f32)> = None;
@@ -541,13 +560,13 @@ pub fn recognize(g: &Gray) -> Option<Bar> {
             }
         }
         if degraded {
-            return None;
+            return Err(RecognitionFailure::UnsupportedLane);
         }
-        if winner.is_some() {
-            return winner.map(|(bar, _)| bar);
+        if let Some((bar, _)) = winner {
+            return Ok(bar);
         }
         if softened {
-            return None;
+            return Err(RecognitionFailure::Rejected);
         }
         candidates = retry
             .iter()
@@ -564,7 +583,7 @@ pub fn recognize(g: &Gray) -> Option<Bar> {
             })
             .collect();
     }
-    None
+    Err(RecognitionFailure::Rejected)
 }
 
 #[cfg(test)]

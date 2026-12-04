@@ -311,7 +311,7 @@ class AndroidMediaSink(
     }
 
     fun setLaneVisionSurface(surface: Surface?) = synchronized(videoOwnershipLock) {
-        if (videoClosed || laneVisionSurface === surface) return@synchronized
+        if (videoClosed) return@synchronized
         laneVisionSurface = surface
         videoDecoders[MAIN_SCREEN_TYPE]?.setMirror(LANE_VISION_MIRROR, surface)
     }

@@ -6,6 +6,8 @@ import java.nio.ByteBuffer
 
 enum class ClusterMapIntent { NO_ROUTE, HIDDEN, SHOWN }
 
+internal data class LaneVisionFrameTiming(val pixelsReadyAtNanos: Long, val convertedAtNanos: Long)
+
 object NavigationOutputs {
     @Volatile private var useEcarx = false
     @Volatile private var currentSession: (() -> Boolean)? = null
@@ -108,18 +110,24 @@ object NavigationOutputs {
 
     fun laneVisionTicket(host: Any): Long? = if (useEcarx) EcarxHudBridge.laneVisionTicket(host) else null
 
-    fun laneVisionPreview(): LaneVisionPreview? = if (useEcarx) EcarxHudBridge.laneVisionPreview() else null
+    fun laneVisionStatus(): LaneVisionStatus? = if (useEcarx) EcarxHudBridge.laneVisionStatus() else null
+
+    fun laneVisionCaptureUnavailable(host: Any) {
+        if (useEcarx) EcarxHudBridge.laneVisionCaptureUnavailable(host)
+    }
 
     fun detachLaneVision(host: Any) {
         if (useEcarx) EcarxHudBridge.detachLaneVision(host)
     }
 
-    fun submitLaneVisionFrame(ticket: Long, width: Int, height: Int, rowStride: Int = 0, rgba: ByteBuffer? = null) {
+    fun submitLaneVisionFrame(host: Any, capturedAt: Long, width: Int, height: Int, rowStride: Int = 0, rgba: ByteBuffer? = null) {
+        val pixelsReady = System.nanoTime()
         if (!useEcarx) return
+        val ticket = EcarxHudBridge.laneVisionSampleTicket(host) ?: return
         val frame = if (rgba == null) 0L else NativeHudPublication.captureLaneFrame(rgba, width, height, rowStride)
-        val capturedAt = System.nanoTime()
+        val timing = LaneVisionFrameTiming(pixelsReady, System.nanoTime())
         val release = if (frame == 0L) null else ({ NativeHudPublication.releaseLaneFrame(frame) })
-        ecarx.submit(release) { EcarxHudBridge.laneVisionFrame(ticket, capturedAt, frame) }
+        ecarx.submit(release, latestOnly = true) { EcarxHudBridge.laneVisionFrame(ticket, capturedAt, frame, timing) }
     }
 
     fun ecarxChanged() {

@@ -1,6 +1,6 @@
 use super::lane_frame;
 use carplay_core::vehicle::hud::{Guidance, Hud, Lane, LanePlan, MapIntent, Refresh};
-use carplay_core::vehicle::lane_vision::Gray;
+use carplay_core::vehicle::lane_vision::{Gray, VisionPhase, VisionReason};
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jobject, jobjectArray,
     jstring, JNIEnv,
@@ -233,6 +233,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
             0
         }
         18 => h.lane_vision_frame_deadline_ns(a),
+        19 => {
+            let now = lane_clock_ns();
+            h.lane_vision_next_deadline_ns(now)
+                .map_or(-1, |deadline| deadline.wrapping_sub(now))
+        }
         _ => 0,
     }
 }
@@ -429,6 +434,38 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
             values.extend_from_slice(&lane.angles);
         }
         return array(env, Some(&values));
+    }
+    if field == 5 {
+        let status = h.lane_vision_status(lane_clock_ns());
+        return array(
+            env,
+            Some(&[
+                match status.phase {
+                    VisionPhase::Waiting => 0,
+                    VisionPhase::Searching => 1,
+                    VisionPhase::Confirming => 2,
+                    VisionPhase::Confirmed => 3,
+                    VisionPhase::Holding => 4,
+                    VisionPhase::Expired => 5,
+                    VisionPhase::Stalled => 6,
+                },
+                match status.reason {
+                    VisionReason::None => 0,
+                    VisionReason::FrameUnavailable => 1,
+                    VisionReason::NoStrip => 2,
+                    VisionReason::Rejected => 3,
+                    VisionReason::UnsupportedLane => 4,
+                    VisionReason::CandidateChanged => 5,
+                },
+                status
+                    .frame_age_ns
+                    .map_or(-1, |age| (age / 1_000_000).min(i32::MAX as i64) as i32),
+                status.matching_frames as i32,
+                status.required_frames as i32,
+                status.candidate_lanes as i32,
+                status.confirmed_lanes as i32,
+            ]),
+        );
     }
     let lanes = if field == 0 {
         h.applied_lanes()

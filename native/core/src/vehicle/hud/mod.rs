@@ -312,6 +312,14 @@ impl Hud {
         self.vision.frame_deadline_ns(captured_at_ns)
     }
 
+    pub fn lane_vision_next_deadline_ns(&self, now_ns: i64) -> Option<i64> {
+        self.vision.next_deadline_ns(now_ns)
+    }
+
+    pub fn lane_vision_status(&self, now_ns: i64) -> crate::vehicle::lane_vision::LaneVisionStatus {
+        self.vision.status(now_ns)
+    }
+
     pub fn set_lane_vision_enabled(&mut self, enabled: bool) {
         self.vision.set_enabled(enabled);
     }
@@ -639,12 +647,21 @@ mod tests {
                 h.set_lane_vision_capture_active(false);
             } else {
                 h.lane_vision_frame(at + 2, "高德地图", &[]);
+                assert_eq!(
+                    h.lanes_with_vision(at + 2, false, Some(0), showing, Some(0), Some(true)),
+                    LanePlan::Unchanged
+                );
             }
+            let cleared_at = if stop_sampling {
+                at + 2
+            } else {
+                at + 500_000_001
+            };
             assert_eq!(
-                h.lanes_with_vision(at + 2, false, Some(0), showing, Some(0), Some(true)),
+                h.lanes_with_vision(cleared_at, false, Some(0), showing, Some(0), Some(true)),
                 LanePlan::Clear
             );
-            assert_eq!(h.lane_vision_guidance(at + 2).count(), 0);
+            assert_eq!(h.lane_vision_guidance(cleared_at).count(), 0);
             h.applied_lanes = None;
         }
     }

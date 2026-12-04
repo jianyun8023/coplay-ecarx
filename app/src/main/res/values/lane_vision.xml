@@ -4,4 +4,23 @@
     <string name="settings_cluster_lane_preview">Cluster lane recognition preview</string>
     <string name="settings_cluster_lane_preview_description">Show the detected lane image and arrows in the instrument map during AMap navigation.</string>
     <string name="cluster_lane_preview_count">Recognized lanes · %1$d</string>
+    <string name="cluster_lane_waiting_session">Waiting for CarPlay</string>
+    <string name="cluster_lane_waiting_route">Waiting for navigation</string>
+    <string name="cluster_lane_unsupported_source">AMap navigation required</string>
+    <string name="cluster_lane_waiting_video">Waiting for video</string>
+    <string name="cluster_lane_waiting_sample">Waiting for a sample</string>
+    <string name="cluster_lane_capture_unavailable">Sampling unavailable</string>
+    <string name="cluster_lane_searching">Sampling</string>
+    <string name="cluster_lane_confirming">Confirming · %1$d/%2$d</string>
+    <string name="cluster_lane_holding">Holding lanes · %1$d</string>
+    <string name="cluster_lane_expired">Result expired</string>
+    <string name="cluster_lane_stalled">Sampling timed out</string>
+    <string name="cluster_lane_frame_unavailable">Could not read the image</string>
+    <string name="cluster_lane_no_strip">No lane strip found</string>
+    <string name="cluster_lane_rejected">Lane match rejected</string>
+    <string name="cluster_lane_unsupported_lane">Unsupported lane type</string>
+    <string name="cluster_lane_candidate_changed">Lane candidate changed</string>
+    <string name="cluster_lane_image_reader">Could not start capture</string>
+    <string name="cluster_lane_invalid_timestamp">Invalid sample timestamp</string>
+    <string name="cluster_lane_sample_age">Last sample · %1$d ms ago</string>
 </resources>

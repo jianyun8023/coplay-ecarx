@@ -147,7 +147,7 @@ internal class EcarxClusterSession(
             night = night,
         )
         val previewEnabled = !mirrorMain && this.wanted && EcarxOutputSettings.clusterLanePreviewEnabled(app)
-        panel.setLanePreview(if (previewEnabled) NavigationOutputs.laneVisionPreview() else null)
+        panel.setLanePreview(if (previewEnabled) NavigationOutputs.laneVisionStatus() else null)
         main.postDelayed(guidanceTick, if (previewEnabled) PREVIEW_TICK_MILLIS else GUIDANCE_TICK_MILLIS)
     }
 

@@ -39,9 +39,9 @@ class NavigationOutputWorkerTest {
         try {
             worker.submit { entered.countDown(); release.await(3, TimeUnit.SECONDS) }
             await(entered)
-            worker.submit(release = { released.incrementAndGet() }) { frames.incrementAndGet() }
+            worker.submit(release = { released.incrementAndGet() }, latestOnly = true) { frames.incrementAndGet() }
             worker.clear()
-            worker.submit(release = { released.incrementAndGet() }) { frames.incrementAndGet() }
+            worker.submit(release = { released.incrementAndGet() }, latestOnly = true) { frames.incrementAndGet() }
             release.countDown()
             await(cleared)
             assertEquals(0, frames.get())
@@ -99,6 +99,90 @@ class NavigationOutputWorkerTest {
             worker.start {}
             worker.submit { resumed.countDown() }
             await(resumed)
+        } finally { release.countDown(); worker.clear() }
+    }
+
+    @Test fun `latest sample replaces only queued sample and follows intervening route updates`() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        val released = List(3) { AtomicInteger() }
+        val order = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val worker = NavigationOutputWorker("test-latest-order") {}
+        worker.start {}
+        try {
+            worker.submit(release = { released[0].incrementAndGet() }, latestOnly = true) {
+                order += "running"
+                entered.countDown()
+                release.await(3, TimeUnit.SECONDS)
+            }
+            await(entered)
+            worker.submit(release = { released[1].incrementAndGet() }, latestOnly = true) { order += "superseded" }
+            worker.submit { order += "route" }
+            worker.submit(release = { released[2].incrementAndGet() }, latestOnly = true) { order += "latest" }
+            assertEquals(listOf(0, 1, 0), released.map { it.get() })
+            worker.submit { done.countDown() }
+            release.countDown()
+            await(done)
+            assertEquals(listOf("running", "route", "latest"), order)
+            assertEquals(listOf(1, 1, 1), released.map { it.get() })
+        } finally { release.countDown(); worker.clear() }
+    }
+
+    @Test fun `sample backlog stays bounded without overflowing the navigation stream`() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        val released = AtomicInteger()
+        val samples = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        val routes = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        val worker = NavigationOutputWorker("test-latest-backlog") {}
+        worker.start {}
+        try {
+            worker.submit { entered.countDown(); release.await(3, TimeUnit.SECONDS) }
+            await(entered)
+            repeat(140) { index ->
+                worker.submit(release = { released.incrementAndGet() }, latestOnly = true) { samples += index }
+                if (index % 20 == 0) worker.submit { routes += index }
+            }
+            assertEquals(139, released.get())
+            worker.submit { done.countDown() }
+            release.countDown()
+            await(done)
+            assertEquals(listOf(139), samples)
+            assertEquals((0..120 step 20).toList(), routes)
+            assertEquals(140, released.get())
+        } finally { release.countDown(); worker.clear() }
+    }
+
+    @Test fun `sample already dequeued before replacement still runs and releases exactly once`() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val dequeued = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        val released = List(2) { AtomicInteger() }
+        val order = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        val worker = NavigationOutputWorker("test-latest-dequeued") {}
+        val executor = worker.javaClass.getDeclaredField("executor").apply { isAccessible = true }
+            .get(worker) as java.util.concurrent.ThreadPoolExecutor
+        worker.start {}
+        try {
+            worker.submit { entered.countDown(); release.await(3, TimeUnit.SECONDS) }
+            await(entered)
+            worker.submit(release = { released[0].incrementAndGet() }, latestOnly = true) { order += 0 }
+            val pending = checkNotNull(executor.queue.poll())
+            executor.execute { dequeued.countDown(); pending.run() }
+            synchronized(worker) {
+                release.countDown()
+                await(dequeued)
+                worker.submit(release = { released[1].incrementAndGet() }, latestOnly = true) { order += 1 }
+                assertEquals(listOf(0, 0), released.map { it.get() })
+                assertTrue(order.isEmpty())
+            }
+            worker.submit { done.countDown() }
+            await(done)
+            assertEquals(listOf(0, 1), order)
+            assertEquals(listOf(1, 1), released.map { it.get() })
         } finally { release.countDown(); worker.clear() }
     }
 }
