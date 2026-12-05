@@ -171,8 +171,9 @@ jobs:
 
   # JVM tests are split into class shards (TEST_SHARD=<index>/<count>) balanced by the class
   # timings in gradle/test-timings/; unknown classes fall back to a name hash. Each shard runs
-  # its classes in two forked JVMs. The host Rust library the tests load is cached by the
-  # content of its tracked inputs; a cache hit skips the Rust toolchain and the Cargo build.
+  # its classes in three forked JVMs on the 4-vCPU runner. The host Rust library the tests load
+  # is cached by the content of its tracked inputs; a cache hit skips the Rust toolchain and the
+  # Cargo build.
   unit_tests:
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.changes.outputs.core == 'true') }}
@@ -215,6 +216,8 @@ jobs:
             ${{ env.ANDROID_HOME }}/platforms
             ${{ env.ANDROID_HOME }}/build-tools
           key: android-packages-v1-${{ hashFiles('mise.toml') }}
+      - name: Keep the Gradle configuration cache valid on a fresh runner
+        run: mkdir -p "$HOME/.config/.android"
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
@@ -222,7 +225,7 @@ jobs:
           add-job-summary: on-failure
       - name: Unit tests (${{ matrix.module }} ${{ matrix.shard }}/${{ matrix.shards }})
         env:
-          TEST_FORKS: '2'
+          TEST_FORKS: '3'
           TEST_SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
           COPLAY_HOST_CORE_PREBUILT: ${{ steps.host-core.outputs.cache-hit == 'true' }}
         run: >
@@ -295,6 +298,8 @@ jobs:
         with:
           path: ${{ env.COPLAY_JNI_LIBS_DIR }}
           key: ${{ steps.native-key.outputs.key }}
+      - name: Keep the Gradle configuration cache valid on a fresh runner
+        run: mkdir -p "$HOME/.config/.android"
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
@@ -378,6 +383,8 @@ jobs:
         with:
           workspaces: native -> target
           key: ${{ runner.os }}-carplay-media-host
+      - name: Keep the Gradle configuration cache valid on a fresh runner
+        run: mkdir -p "$HOME/.config/.android"
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
@@ -423,6 +430,8 @@ jobs:
       - name: Select verified Rust Android inputs for Gradle
         run: echo "COPLAY_JNI_LIBS_DIR=$RUNNER_TEMP/rust-android-libs" >> "$GITHUB_ENV"
       - run: mise run sdk
+      - name: Keep the Gradle configuration cache valid on a fresh runner
+        run: mkdir -p "$HOME/.config/.android"
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
