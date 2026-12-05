@@ -295,7 +295,7 @@ Shared-only contracts that access internal core owners live in `shared/src/testC
 and are included only in shared JVM/Android tests. App tests reuse the general test references and
 real-host JNI shadows without compiling those internal contracts.
 For the complete CI procedure, see [the Android workflow](../.github/workflows/android.yml).
-That workflow checks and builds `:app` and runs Release R8 optimization. Current device acceptance is recorded in
+That workflow checks and builds `:app`, and its full suite runs Release R8 optimization. Current device acceptance is recorded in
 the [acceptance matrix](RUST_CORE_REMAINING.zh-CN.md), separately from CI results.
 
 ## Build a standalone car-test APK
@@ -368,16 +368,31 @@ That opt-in embeds the runtime identity in the APK, where recipients can extract
 
 ### GitHub Release automation
 
-The [Android checks workflow](../.github/workflows/android.yml) runs standalone core, both Rust packages,
-the independent non-Android adapter and JVM tests with locked Rust dependencies.
-Its `rust_tests` job installs only Rust/CMake/ast-grep and clears Android variables after mise prepares
-the Rust test environment. Core and adapter checks use separate fresh host target directories;
-the workspace cache remains `native -> target`, and Linux NCM/receiver tests stay in the full workspace suite.
-The workflow
-cross-compiles and verifies the Rust Android ABI for ARM64, ARMv7 and x86_64, builds Debug APKs,
-and checks Release R8 optimization on `coplay`, `dev` and `main` pushes and pull requests. It verifies that the
-debug APK contains only its own Rust ABI. Documentation-only changes skip the heavy jobs
-and still report the aggregate `check` result.
+The [Android checks workflow](../.github/workflows/android.yml) has a fast lane and a full suite.
+Every run, including pull requests, runs repository policy, standalone core, both Rust packages,
+the independent non-Android adapter, architecture/portability/Detekt rules, the JVM tests and the
+ARM64 Debug APK with its APK check. Pushes to `coplay`, `dev` and `main` and manual runs add the
+full suite: Rust Android libraries for ARM64, ARMv7 and x86_64, Debug and Release Lint, Release R8,
+type-aware Detekt, JNI contracts before and after R8, and Kover coverage. Pull requests therefore
+report Lint, R8 and JNI regressions only after merge; run `mise run lint:android` or `mise run check`
+locally when a change touches those areas. Documentation-only pushes skip the heavy jobs and still
+report the aggregate `check` result.
+
+The Rust jobs install only Rust/CMake/ast-grep and clear Android variables after mise prepares the
+Rust test environment. Standalone core and the adapter use their own cached host target directories
+(`native/target/core-host` and `native/platform-smoke/target`); the workspace cache remains
+`native -> target`, and Linux NCM/receiver tests stay in the full workspace suite.
+
+JVM tests run in class shards: `TEST_SHARD=<index>/<count>` selects one shard, balanced by the
+per-class seconds in `gradle/test-timings/<module>.tsv`; classes missing from that file are assigned
+by a name hash, so every class runs in exactly one shard. Refresh the timings from a CI run's
+`unit-test-reports-*` artifacts with `bash scripts/update_test_timings.sh <app|shared> <directory>...`.
+Kover instruments test tasks only when a Kover task is requested, so plain test runs skip the agent.
+The host Rust library for JVM tests and the ARM64 Rust Android library are cached in Actions by the
+Git content of their inputs (`scripts/ci_cache_key.sh`); with `COPLAY_HOST_CORE_PREBUILT=true`,
+`prepareHostCoreForTests` reuses the restored library instead of running Cargo. The restored Android
+library still passes the provenance check against the checkout before packaging. Gradle's
+configuration cache is kept between runs with the `GRADLE_ENCRYPTION_KEY` repository secret.
 
 The build job summarizes available Android Lint XML even when the build step fails.
 Its `build-reports` artifact includes the original XML, HTML and Hermes Markdown reports;

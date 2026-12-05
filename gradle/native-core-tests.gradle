@@ -1,6 +1,7 @@
 def coreDirectory = rootProject.file('native')
 def hostTarget = rootProject.layout.buildDirectory.dir('native-core-tests')
 def hostLibrary = hostTarget.map { it.file('debug/' + System.mapLibraryName('carplay_media')) }
+def hostCorePrebuilt = providers.environmentVariable('COPLAY_HOST_CORE_PREBUILT').map { it == 'true' }.orElse(false)
 def prepareHostCore = rootProject.tasks.register('prepareHostCoreForTests', Exec) {
     inputs.files(rootProject.fileTree(coreDirectory) {
         include 'core/src/**/*.rs', 'android/src/**/*.rs', 'core/Cargo.toml', 'android/Cargo.toml',
@@ -13,6 +14,8 @@ def prepareHostCore = rootProject.tasks.register('prepareHostCoreForTests', Exec
     inputs.property('rustFlags', rootProject.providers.environmentVariable('RUSTFLAGS').orElse(''))
     inputs.property('rustCompiler', rootProject.providers.environmentVariable('RUSTC').orElse('rustc'))
     outputs.file(hostLibrary)
+    def prebuilt = hostCorePrebuilt
+    onlyIf('the host library is not provided prebuilt') { !prebuilt.get() }
     workingDir coreDirectory
     environment 'CARGO_TARGET_DIR', hostTarget.get().asFile.absolutePath
     commandLine 'cargo', 'build', '--locked', '-p', 'carplay-android', '--lib'
@@ -37,8 +40,6 @@ def configureCoreTests = { Project project ->
         dependsOn prepareHostCore
         inputs.file(hostLibrary)
         systemProperty 'java.library.path', hostTarget.get().dir('debug').asFile.absolutePath
-        def forks = (System.getenv('TEST_FORKS') ?: '1') as int
-        if (forks > 1) maxParallelForks = forks
     }
 }
 
