@@ -4,6 +4,7 @@ plugins {
 }
 
 apply(from = "gradle/native-core-tests.gradle")
+apply(from = "gradle/test-sharding.gradle")
 apply(from = "tools/hermes/architecture/production-dependencies.gradle")
 
 val productionLint: com.android.build.api.dsl.Lint.() -> Unit = {

@@ -191,6 +191,10 @@ jobs:
           - { module: shared, shard: 2, shards: 2 }
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      # All shards of a module share one Gradle home cache entry, written by shard 1.
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB: unit_tests-${{ matrix.module }}
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE: ${{ matrix.module }}
     steps:
       - uses: actions/checkout@v4
       - id: host-key
@@ -214,7 +218,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          # One shard per module writes the Gradle caches; the rest restore them.
           cache-read-only: ${{ github.event_name == 'pull_request' || matrix.shard != 1 }}
           add-job-summary: on-failure
       - name: Unit tests (${{ matrix.module }} ${{ matrix.shard }}/${{ matrix.shards }})

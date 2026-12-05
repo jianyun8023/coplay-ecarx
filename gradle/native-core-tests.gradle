@@ -21,37 +21,6 @@ def prepareHostCore = rootProject.tasks.register('prepareHostCoreForTests', Exec
     commandLine 'cargo', 'build', '--locked', '-p', 'carplay-android', '--lib'
 }
 
-def requestedTasks = gradle.startParameter.taskNames.findAll { !it.startsWith('-') }
-def coverageRequested = requestedTasks.any { it.tokenize(':') && it.tokenize(':').last().startsWith('kover') }
-def testShard = providers.environmentVariable('TEST_SHARD')
-
-def shardAssignment = { Project project, int count, int forks ->
-    def assignment = [:]
-    def timings = rootProject.file("gradle/test-timings/${project.name}.tsv")
-    if (!timings.isFile()) return assignment
-    def entries = timings.readLines().findAll { it.trim() }.collect { line ->
-        def fields = line.split('\t')
-        [fields[0].trim(), fields[1].trim() as double]
-    }
-    entries.sort { a, b -> b[1] <=> a[1] ?: a[0] <=> b[0] }
-    def totals = new double[count]
-    def longest = new double[count]
-    def makespan = { int bin, double seconds ->
-        def top = Math.max(longest[bin], seconds)
-        top + (totals[bin] + seconds - top) / forks
-    }
-    entries.each { entry ->
-        def bin = 0
-        for (int candidate = 1; candidate < count; candidate++) {
-            if (makespan(candidate, entry[1]) < makespan(bin, entry[1])) bin = candidate
-        }
-        totals[bin] += entry[1]
-        longest[bin] = Math.max(longest[bin], entry[1])
-        assignment[entry[0]] = bin
-    }
-    assignment
-}
-
 def configureCoreTests = { Project project ->
     def android = project.extensions.getByName('android')
     android.sourceSets.getByName('test').kotlin.srcDir(rootProject.file('shared/src/testCore/kotlin'))
@@ -67,40 +36,10 @@ def configureCoreTests = { Project project ->
     def libraries = rootProject.extensions.getByType(VersionCatalogsExtension).named('libs')
     project.dependencies.add('testImplementation', libraries.findLibrary('bouncycastle').get())
     if (project.path == ':shared') project.dependencies.add('androidTestImplementation', libraries.findLibrary('bouncycastle').get())
-    project.plugins.withId('org.jetbrains.kotlinx.kover') {
-        project.extensions.getByName('kover').currentProject {
-            instrumentation { disabledForAll.set(!coverageRequested) }
-        }
-    }
     project.tasks.withType(Test).configureEach {
         dependsOn prepareHostCore
         inputs.file(hostLibrary)
         systemProperty 'java.library.path', hostTarget.get().dir('debug').asFile.absolutePath
-        def forks = (System.getenv('TEST_FORKS') ?: '1') as int
-        if (forks > 1) maxParallelForks = forks
-        def shard = testShard.orNull
-        if (shard) {
-            def parts = shard.tokenize('/')
-            if (parts.size() != 2 || !parts.every { it.isInteger() }) {
-                throw new GradleException("TEST_SHARD must be <index>/<count>, got '$shard'")
-            }
-            def index = parts[0] as int
-            def count = parts[1] as int
-            if (count < 1 || index < 1 || index > count) {
-                throw new GradleException("TEST_SHARD index must be between 1 and the shard count, got '$shard'")
-            }
-            def assignment = shardAssignment(project, count, Math.max(forks, 1))
-            inputs.property('testShard', shard)
-            exclude { element ->
-                if (element.directory || !element.name.endsWith('.class')) return false
-                def path = element.relativePath.pathString
-                def name = path.substring(0, path.length() - '.class'.length()).replace('/', '.')
-                def nested = name.indexOf('$')
-                if (nested >= 0) name = name.substring(0, nested)
-                def bin = assignment.containsKey(name) ? assignment[name] : Math.floorMod(name.hashCode(), count)
-                bin != index - 1
-            }
-        }
     }
 }
 
