@@ -13,7 +13,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.ImageView
 import android.widget.LinearLayout
-import androidx.appcompat.widget.SwitchCompat
+import android.widget.Switch
 import androidx.core.net.toUri
 import androidx.core.view.isNotEmpty
 import kotlin.concurrent.thread
@@ -257,7 +257,7 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
         val ecarx = prefs.isEcarxHeadUnit(this)
         if (ecarx) {
             val laneAssistance = EcarxOutputSettings.laneVisionFallbackEnabled(this)
-            lateinit var junctionControl: SwitchCompat
+            lateinit var junctionControl: Switch
             card.switch(StringId.settings_lane_vision_fallback, StringId.settings_lane_vision_fallback_description,
                 laneAssistance) { enabled ->
                 EcarxOutputSettings.setLaneVisionFallbackEnabled(this, enabled)

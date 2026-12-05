@@ -36,20 +36,15 @@
         <item name="android:windowBackground">@color/dialog_background_light</item>
     </style>
 
-    <style name="Theme.CoPlay.Home.Dark" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">@color/cockpit_dark_accent</item>
-        <item name="colorOnPrimary">@color/cockpit_dark_on_action</item>
-        <item name="colorSecondary">@color/cockpit_dark_accent</item>
-        <item name="colorOnSecondary">@color/cockpit_dark_on_action</item>
-        <item name="colorSecondaryContainer">@color/cockpit_dark_accent_soft</item>
-        <item name="colorOnSecondaryContainer">@color/cockpit_dark_text</item>
-        <item name="colorSurface">@color/dialog_background_dark</item>
-        <item name="colorOnSurface">@color/cockpit_dark_text</item>
-        <item name="colorSurfaceVariant">@color/cockpit_dark_control</item>
-        <item name="colorOnSurfaceVariant">@color/cockpit_dark_secondary_text</item>
-        <item name="colorOutline">@color/cockpit_dark_outline</item>
-        <item name="colorError">@color/cockpit_dark_danger</item>
-        <item name="colorOnError">@color/cockpit_dark_danger_soft</item>
+    <style name="Theme.CoPlay.Home.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/cockpit_dark_accent</item>
+        <item name="android:colorPrimary">@color/cockpit_dark_accent</item>
+        <item name="android:colorBackground">@color/home_dark_background</item>
+        <item name="android:textColorPrimary">@color/home_dark_primary_text</item>
+        <item name="android:textColorSecondary">@color/home_dark_secondary_text</item>
+        <item name="android:textColorTertiary">@color/home_dark_secondary_text</item>
+        <item name="android:textColorHint">@color/home_dark_hint_text</item>
+        <item name="android:textColorLink">@color/cockpit_dark_accent</item>
         <item name="coplayCanvasBackground">@drawable/bg_cockpit_canvas_dark</item>
         <item name="coplayHeaderSurface">@color/cockpit_dark_header</item>
         <item name="coplayCardBackground">@drawable/bg_cockpit_card_dark</item>
@@ -74,20 +69,15 @@
         <item name="coplayShadowSpot">#AA000000</item>
     </style>
 
-    <style name="Theme.CoPlay.Home.Light" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">#0068C9</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorSecondary">#0068C9</item>
-        <item name="colorOnSecondary">#FFFFFF</item>
-        <item name="colorSecondaryContainer">#DCEBFA</item>
-        <item name="colorOnSecondaryContainer">#17283B</item>
-        <item name="colorSurface">#F8FBFF</item>
-        <item name="colorOnSurface">#17283B</item>
-        <item name="colorSurfaceVariant">#EEF4FB</item>
-        <item name="colorOnSurfaceVariant">#52677F</item>
-        <item name="colorOutline">#D4E0ED</item>
-        <item name="colorError">#B82E43</item>
-        <item name="colorOnError">#FFFFFF</item>
+    <style name="Theme.CoPlay.Home.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#0068C9</item>
+        <item name="android:colorPrimary">#0068C9</item>
+        <item name="android:colorBackground">@color/home_light_background</item>
+        <item name="android:textColorPrimary">@color/home_light_primary_text</item>
+        <item name="android:textColorSecondary">@color/home_light_secondary_text</item>
+        <item name="android:textColorTertiary">@color/home_light_secondary_text</item>
+        <item name="android:textColorHint">@color/home_light_hint_text</item>
+        <item name="android:textColorLink">#0068C9</item>
         <item name="coplayCanvasBackground">@drawable/bg_cockpit_canvas_light</item>
         <item name="coplayHeaderSurface">#F1F6FC</item>
         <item name="coplayCardBackground">@drawable/bg_cockpit_card_light</item>

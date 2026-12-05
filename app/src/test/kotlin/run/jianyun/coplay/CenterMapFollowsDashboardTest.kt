@@ -5,7 +5,7 @@ import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import androidx.appcompat.widget.SwitchCompat
+import android.widget.Switch
 import run.jianyun.coplay.media.AndroidMediaSink
 import java.util.concurrent.ExecutorService
 import org.junit.Assert.assertEquals
@@ -42,7 +42,7 @@ class CenterMapFollowsDashboardTest {
             yield(view)
             if (view is ViewGroup) for (i in 0 until view.childCount) yieldAll(views(view.getChildAt(i)))
         }
-        val toggle = views(card).filterIsInstance<SwitchCompat>().single {
+        val toggle = views(card).filterIsInstance<Switch>().single {
             it.contentDescription == activity.getString(R.string.center_map_follows_dashboard)
         }
         assertFalse(toggle.isChecked)

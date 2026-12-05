@@ -5,12 +5,13 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.RippleDrawable
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.widget.FrameLayout
 import android.widget.SeekBar
 import android.widget.TextView
-import androidx.appcompat.widget.SwitchCompat
+import android.widget.Switch
 import androidx.core.graphics.ColorUtils
 import run.jianyun.coplay.databinding.OverlayPicturePanelBinding
 import run.jianyun.coplay.databinding.OverlayPictureSliderRowBinding
@@ -32,7 +33,7 @@ internal class CarPlayPicturePanel(
     private val prefs = CarPlayPicture.preferences(context)
     private val binding: OverlayPicturePanelBinding
     private val sliderRows = linkedMapOf<String, SliderRowHolder>()
-    private val originalSwitch: SwitchCompat
+    private val originalSwitch: Switch
 
     private data class SliderRowHolder(
         val key: String,
@@ -49,6 +50,7 @@ internal class CarPlayPicturePanel(
         val inflater = LayoutInflater.from(themedContext)
         binding = OverlayPicturePanelBinding.inflate(inflater, this, true)
         originalSwitch = binding.pictureOriginalSwitch
+        binding.picturePanelCard.clipToOutline = true
 
         isClickable = true
         binding.pictureHintText.text = themedContext.getString(
@@ -205,18 +207,27 @@ internal class CarPlayPicturePanel(
             palette.overlayTrackOff,
         )
 
+        val buttonRadius = resources.getDimension(R.dimen.home_button_radius)
         binding.pictureResetButton.apply {
             setTextColor(palette.overlayPrimaryText)
-            backgroundTintList = ColorStateList.valueOf(palette.button)
-            strokeColor = ColorStateList.valueOf(palette.outline)
-            rippleColor = ColorStateList.valueOf(palette.ripple)
+            background = RippleDrawable(
+                ColorStateList.valueOf(palette.ripple),
+                GradientDrawable().apply {
+                    cornerRadius = buttonRadius
+                    setColor(palette.button)
+                    setStroke(resources.getDimensionPixelSize(R.dimen.picture_button_stroke), palette.outline)
+                },
+                null,
+            )
             foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, 15)
         }
         binding.pictureDoneButton.apply {
             setTextColor(palette.overlayOnAccent)
-            backgroundTintList = null
-            setBackgroundResource(if (isDark) R.drawable.bg_primary_cta_dark else R.drawable.bg_primary_cta_light)
-            rippleColor = ColorStateList.valueOf(palette.ripple)
+            background = RippleDrawable(
+                ColorStateList.valueOf(palette.ripple),
+                context.getDrawable(if (isDark) R.drawable.bg_primary_cta_dark else R.drawable.bg_primary_cta_light),
+                null,
+            )
             foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, 15)
         }
     }

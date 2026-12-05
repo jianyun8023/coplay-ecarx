@@ -165,6 +165,11 @@
 - 原因：API 28 的 ConstraintLayout 求解器在嵌套卡片上会无限递归，把单元测试逼到 SDK 33（commit 72e6f624）；改为纯 Kotlin 组合后求解器不再参与，测试可以留在目标 SDK。id 保留是因为既有 viewer、测试与无障碍工具仍按同一批 id 找节点。
 - 适用：`app/src/main/kotlin/run/jianyun/coplay/ui/home/HomeKit.kt`、`app/src/main/kotlin/run/jianyun/coplay/ui/home/MediaCard.kt`、`app/src/main/kotlin/run/jianyun/coplay/ui/home/NavigationCard.kt`、`app/src/main/kotlin/run/jianyun/coplay/ui/home/VehicleCard.kt`、`app/src/main/res/values/ids.xml`
 
+### 界面只用平台控件，不依赖 Material Components、AppCompat 与 ConstraintLayout
+- 决策：`ActionButton` 继承平台 `Button`，自带图标的绘制、着色、尺寸与间距；开关用平台 `Switch`，取图用 `Context.getDrawable`。`Theme.CoPlay.Home.*` 改继承平台 `Theme.Material`，把原 Material3 主题实际生效的文字颜色、强调色和背景色写成本地颜色资源。画面调节面板改用 `FrameLayout`／`LinearLayout`，按钮与卡片的圆角、描边、波纹在代码和 shape 资源里画。
+- 原因：这三个库只服务于少量控件，却带进约 30 个运行时模块和 800 多个样式资源。v11 压缩打包后的 APK 中，`resources.arsc` 从 0.73 MB 降到 0.25 MB，dex 压缩后从 1.22 MB 降到 1.04 MB，整包从 4.24 MB 降到 3.30 MB。CoPlay 的控件外观本来就由 `CoPlayPalette` 在代码里设置，主题只提供后备文字颜色。原 Robolectric 截图 166 张中，只有方向盘按键页的一个开关水平偏移 3 px。
+- 适用：`app/src/main/kotlin/run/jianyun/coplay/ui/components/CoPlayActionViews.kt`、`app/src/main/kotlin/run/jianyun/coplay/CarPlayPicturePanel.kt`、`app/src/main/res/layout/overlay_picture_panel.xml`、`app/src/main/res/layout/overlay_picture_slider_row.xml`、`app/src/main/res/values/themes.xml`、`app/src/main/res/values/styles_home.xml`、`app/src/main/res/color/home_*.xml`
+
 ### 解码器按硬件能力选输出路径
 - 决策：检测到 `c2.ffmpeg.*` 系列解码器时不用 TextureView，改用 SurfaceView；只有存在硬件 HEVC 解码器时才向 iPhone 请求 HEVC。
 - 原因：Emteria 的 Android 17（Raspberry Pi 5）用 `c2.ffmpeg.h264.decoder`，它自报硬件加速，但 App 侧纹理渲染在第一帧后立刻以 “Invalid GrBackendTexture” 中止，而同一路画面交给 SurfaceView 由系统合成就正常——按名字前缀匹配整个 FFmpeg 家族，因为它们的输出方式相同。没有硬件 HEVC 时 Android 会选软件解码器，低端车机一边放音乐一边软解跟不上（#727）。

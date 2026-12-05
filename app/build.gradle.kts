@@ -58,6 +58,18 @@ android {
         localeFilters.addAll(listOf("en", "zh-rCN", "zh-rTW"))
     }
 
+    packaging {
+        dex {
+            useLegacyPackaging = true
+        }
+        jniLibs {
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += setOf("kotlin/**", "META-INF/*.version")
+        }
+    }
+
     splits {
         abi {
             isEnable = true
@@ -118,9 +130,6 @@ dependencies {
     implementation(libs.androidx.activity)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.constraintlayout)
-    implementation(libs.androidx.palette.ktx)
-    implementation(libs.google.material)
     implementation(libs.zxing.core)
     testImplementation(libs.junit)
     testImplementation("org.robolectric:robolectric:4.18.1")

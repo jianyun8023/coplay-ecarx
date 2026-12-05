@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_background_dark">#0D0E11</color>
+    <color name="home_dark_background">#FF141218</color>
+    <color name="home_light_background">#FFFEF7FF</color>
     <color name="window_background_light">#EAF1F9</color>
     <color name="dialog_background_dark">#17181C</color>
     <color name="dialog_background_light">#F8FBFF</color>

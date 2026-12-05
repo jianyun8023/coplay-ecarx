@@ -16,8 +16,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
-import androidx.appcompat.content.res.AppCompatResources
-import androidx.appcompat.widget.SwitchCompat
+import android.widget.Switch
 import androidx.core.view.doOnLayout
 import run.jianyun.coplay.settings.SettingsTheme
 import run.jianyun.coplay.settings.SettingsWidgets
@@ -185,7 +184,7 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
             val inset = dp(if (compact) 14 else 18)
             setPaddingRelative(inset, 0, inset, 0)
             val edge = headerIconSize(compact)
-            val glyph = AppCompatResources.getDrawable(context, icon)?.mutate()?.apply {
+            val glyph = context.getDrawable(icon)?.mutate()?.apply {
                 setTint(TEXT)
                 setBounds(0, 0, edge, edge)
             }
@@ -221,7 +220,7 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
         return actionButton(title, false, click).apply {
             applyAutomotiveStyle(palette, header = true)
             val edge = dp(CoPlayUiTokens.INLINE_ICON_DP)
-            val glyph = AppCompatResources.getDrawable(context, icon)?.mutate()?.apply {
+            val glyph = context.getDrawable(icon)?.mutate()?.apply {
                 setTint(TEXT)
                 setBounds(0, 0, edge, edge)
             }
@@ -248,7 +247,7 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
         value: Boolean,
         enabled: Boolean = true,
         save: (Boolean) -> Unit,
-    ): SwitchCompat {
+    ): Switch {
         val control = SettingsWidgets.createSwitchRow(
             this, title, description, value, SettingsTheme.card(palette),
             contentDescription = title, enabled = enabled, onChanged = save,
