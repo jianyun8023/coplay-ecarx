@@ -87,11 +87,19 @@ internal class BackgroundUpdateJobService : JobService() {
 }
 
 internal object BackgroundUpdateScheduler {
+    private const val TAG = "CoPlay-Update"
     internal const val PERIODIC_JOB = 0x434F5001
     internal const val OPEN_JOB = 0x434F5002
     private const val PREFERENCES = "coplay_update_jobs"
     private const val LEGACY_JOB_SERVICE = "androidx.work.impl.background.systemjob.SystemJobService"
     private const val LEGACY_WORK_DATABASE = "androidx.work.workdb"
+
+    fun scheduleAsync(context: Context) {
+        val app = context.applicationContext
+        Thread({
+            runCatching { schedule(app) }.onFailure { Log.w(TAG, "Could not schedule background update checks", it) }
+        }, "coplay-update-schedule").start()
+    }
 
     fun schedule(context: Context) {
         val app = context.applicationContext

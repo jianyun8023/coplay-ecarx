@@ -14,7 +14,13 @@ internal object AppCompilation {
     private const val PREFERENCES = "coplay_app_compilation"
     private const val COMPILER_FILTER = "speed"
     private const val MAX_ATTEMPTS = 3
+    private const val COMPILED_INSTALL = "compiled_install"
+    private const val ATTEMPT_INSTALL = "attempt_install"
+    private const val ATTEMPTS = "attempts"
+    private const val NONE = -1L
     private val running = AtomicBoolean(false)
+
+    enum class Outcome { UNSUPPORTED, COMPILED_ALREADY, DEFERRED, GAVE_UP, COMPILED, NOT_COMPILED, FAILED }
 
     fun ensureAsync(context: Context, done: () -> Unit = {}) {
         val app = context.applicationContext
@@ -24,7 +30,7 @@ internal object AppCompilation {
         }
         Thread({
             try {
-                ensure(app)
+                ensure(app, ::connectionBusy, ::compile)
             } finally {
                 running.set(false)
                 done()
@@ -32,24 +38,32 @@ internal object AppCompilation {
         }, "coplay-compile").start()
     }
 
-    private fun ensure(context: Context) {
-        if (Build.VERSION.SDK_INT != Build.VERSION_CODES.P) return
+    private fun connectionBusy(): Boolean = CarPlayScreen.current() != null || CarPlayBackgroundSession.hasSession()
+
+    internal fun ensure(context: Context, busy: () -> Boolean, compile: (String) -> Boolean): Outcome {
+        if (Build.VERSION.SDK_INT != Build.VERSION_CODES.P) return Outcome.UNSUPPORTED
         val installed = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }
-            .getOrNull() ?: return
+            .getOrNull() ?: return Outcome.UNSUPPORTED
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-        if (preferences.getLong("compiled_install", 0L) == installed) return
-        val attempts = if (preferences.getLong("attempt_install", 0L) == installed) preferences.getInt("attempts", 0) else 0
-        if (attempts >= MAX_ATTEMPTS) return
-        preferences.edit().putLong("attempt_install", installed).putInt("attempts", attempts + 1).commit()
+        if (preferences.getLong(COMPILED_INSTALL, NONE) == installed) return Outcome.COMPILED_ALREADY
+        val attempts = if (preferences.getLong(ATTEMPT_INSTALL, NONE) == installed) preferences.getInt(ATTEMPTS, 0) else 0
+        if (attempts >= MAX_ATTEMPTS) return Outcome.GAVE_UP
+        if (busy()) {
+            Log.i(TAG, "filter=$COMPILER_FILTER deferred: CarPlay connection present")
+            return Outcome.DEFERRED
+        }
+        preferences.edit().putLong(ATTEMPT_INSTALL, installed).putInt(ATTEMPTS, attempts + 1).commit()
         val started = SystemClock.elapsedRealtime()
         val result = runCatching { compile(context.packageName) }
         val elapsed = SystemClock.elapsedRealtime() - started
-        result.onSuccess { compiled ->
+        return result.fold({ compiled ->
             Log.i(TAG, "filter=$COMPILER_FILTER compiled=$compiled attempt=${attempts + 1} elapsedMs=$elapsed")
-            if (compiled) preferences.edit().putLong("compiled_install", installed).apply()
-        }.onFailure {
+            if (compiled) preferences.edit().putLong(COMPILED_INSTALL, installed).apply()
+            if (compiled) Outcome.COMPILED else Outcome.NOT_COMPILED
+        }, {
             Log.w(TAG, "filter=$COMPILER_FILTER failed attempt=${attempts + 1} elapsedMs=$elapsed: ${it.javaClass.simpleName}")
-        }
+            Outcome.FAILED
+        })
     }
 
     private fun compile(packageName: String): Boolean {

@@ -88,7 +88,7 @@ internal object BootCarPlayLaunch {
             context.startActivity(CarPlayScreen.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             StartupDiagnosticSnapshot.launchResult(context, target = if (early) "carplay-unlock" else "carplay")
             if (inputs.mode == WirelessHotspotMode.MANUAL && inputs.appStartsHotspot) StartupHotspot.start(context)
-            runCatching { run.jianyun.coplay.update.BackgroundUpdateScheduler.schedule(context.applicationContext) }
+            run.jianyun.coplay.update.BackgroundUpdateScheduler.scheduleAsync(context)
             true
         } catch (error: RuntimeException) {
             Log.w(TAG, "Boot could not open the CarPlay screen; opening CoPlay home", error)
