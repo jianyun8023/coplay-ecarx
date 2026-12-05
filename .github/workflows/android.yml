@@ -109,10 +109,7 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: |
-            native -> target
-            native/platform-smoke -> target
-            tools/hermes -> target
+          workspaces: native -> target
           key: ${{ runner.os }}-carplay-media-host
       - name: Rust workspace tests including Linux NCM and receiver adapters
         run: >
@@ -121,6 +118,25 @@ jobs:
           -u CMAKE_TOOLCHAIN_FILE -u CARGO_BUILD_TARGET -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS
           -u OPUS_ANDROID_ABI -u OPUS_ANDROID_PLATFORM
           cargo test --locked --manifest-path native/Cargo.toml --workspace --features lane-vision/image-io
+
+  rust_lint:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.changes.outputs.core == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v3
+        with:
+          install_args: rust cmake ast-grep
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            native -> target
+            native/platform-smoke -> target
+            tools/hermes -> target
+          key: ${{ runner.os }}-carplay-clippy
       - name: Rust formatting and Clippy warnings
         run: mise run lint:rust
 
@@ -194,7 +210,7 @@ jobs:
             ${{ env.ANDROID_HOME }}/platform-tools
             ${{ env.ANDROID_HOME }}/platforms
             ${{ env.ANDROID_HOME }}/build-tools
-          key: android-packages-v1-${{ hashFiles('mise.toml', 'scripts/install_android_packages.sh') }}
+          key: android-packages-v1-${{ hashFiles('mise.toml') }}
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
@@ -257,7 +273,7 @@ jobs:
             ${{ env.ANDROID_HOME }}/platform-tools
             ${{ env.ANDROID_HOME }}/platforms
             ${{ env.ANDROID_HOME }}/build-tools
-          key: android-packages-v1-${{ hashFiles('mise.toml', 'scripts/install_android_packages.sh') }}
+          key: android-packages-v1-${{ hashFiles('mise.toml') }}
       - name: Cache Hermes and Rust builds
         uses: Swatinem/rust-cache@v2
         with:
@@ -443,7 +459,7 @@ jobs:
   # Single required status: green when every job succeeded or was skipped (docs-only push, or
   # the full-suite jobs on a pull request); red if any job failed or was cancelled.
   check:
-    needs: [changes, policy, rust_core, rust_workspace, kotlin_static, unit_tests, android_debug, native, build]
+    needs: [changes, policy, rust_core, rust_workspace, rust_lint, kotlin_static, unit_tests, android_debug, native, build]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
