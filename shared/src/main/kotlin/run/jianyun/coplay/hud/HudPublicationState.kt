@@ -70,9 +70,9 @@ internal class HudPublicationState : java.io.Closeable {
     fun presentationFinished(startup: Boolean, interval: Int, success: Boolean): Boolean = step(9, bool(startup), interval.toLong(), bool(success)) != 0L
     enum class Refresh { NONE, CURRENT, FORCED }
     fun refresh(missingTurn: Boolean): Refresh = Refresh.entries[step(10, bool(missingTurn)).toInt()]
-    fun clearCache(resetFallback: Boolean) { step(11, bool(resetFallback)) }
+    fun clearCache(resetFallback: Boolean, keepPrefetched: Boolean = false) { step(11, bool(resetFallback), bool(keepPrefetched)) }
     fun retireLanesBefore(cursor: Int) { step(12, cursor.toLong()) }
-    fun clearLanes(force: Boolean): Boolean = step(13, bool(force)) != 0L
+    fun clearLanes(force: Boolean, keepPrefetched: Boolean = false): Boolean = step(13, bool(force), bool(keepPrefetched)) != 0L
     data class StopPlan(val needed: Boolean, val sdk: Boolean, val card: Boolean, val arrows: Boolean)
     fun stopPlan(navi: Boolean, card: Boolean, arrows: Boolean): StopPlan = step(14, bool(navi), bool(card), bool(arrows)).let {
         StopPlan(it and 1L != 0L, it and 2L != 0L, it and 4L != 0L, it and 8L != 0L)

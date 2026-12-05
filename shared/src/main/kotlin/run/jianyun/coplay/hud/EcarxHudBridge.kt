@@ -347,10 +347,13 @@ internal object EcarxHudBridge {
         }
         val terminal = route.inputState
         if (terminal == 0 || terminal == 2) {
+            val keepPrefetched = terminal == 2
+            if (keepPrefetched && previousLaneIndex != null) publication.retireLanesBefore(previousLaneIndex + 1)
             NavigationOutputs.navigationExitTerminal(terminal)
-            if (publication.guidanceActive) endLocked(route.diagnosticState()) else {
-                if (hadAnnouncement || change == RouteGuidanceChange.CLEAR || terminal == 2) {
-                    clearLanesLocked()
+            if (publication.guidanceActive) endLocked(route.diagnosticState(), keepPrefetched) else {
+                if (keepPrefetched || hadAnnouncement || change == RouteGuidanceChange.CLEAR) {
+                    if (!keepPrefetched) laneVisionProtocolSeen = false
+                    clearLanesLocked(keepPrefetched = keepPrefetched)
                 }
                 NavigationOutputs.navigationExitFinished("no-owned-output")
             }
@@ -857,8 +860,8 @@ internal object EcarxHudBridge {
         if (result.ok) publication.lastLanePushed = wanted
     }
 
-    private fun clearLanesLocked(force: Boolean = false) {
-        if (!publication.clearLanes(force)) return
+    private fun clearLanesLocked(force: Boolean = false, keepPrefetched: Boolean = false) {
+        if (!publication.clearLanes(force, keepPrefetched)) return
         val naviRef = navi ?: return
         val result = EcarxDimApi.clearLaneInfo(naviRef)
         NavigationOutputs.diagnostic("route=$routeNumber cleanup laneAccepted=${result.ok}")
@@ -929,12 +932,12 @@ internal object EcarxHudBridge {
         lastNavigationRefreshOutcome = null
     }
 
-    private fun endLocked(reason: String) {
+    private fun endLocked(reason: String, keepPrefetched: Boolean = false) {
         try {
             lastGuidanceEnd = "$reason elapsedMs=${SystemClock.elapsedRealtime()}"
             invalidateLaneVision("navigation-ended:$reason")
-            laneVisionProtocolSeen = false
-            publication.clearCache(true)
+            if (!keepPrefetched) laneVisionProtocolSeen = false
+            publication.clearCache(resetFallback = true, keepPrefetched = keepPrefetched)
             stopGuidanceOutputLocked()
             val app = context
             if (publication.guidanceActive && app != null && EcarxOutputSettings.navigationProjection(app)) {

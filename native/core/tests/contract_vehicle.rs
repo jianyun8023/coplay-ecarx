@@ -332,10 +332,10 @@ mod vehicle {
             );
             hud.discard_lanes_before(39);
             assert_eq!(hud.cached_lane_indices(), [39]);
-            assert!(hud.clear_lanes(false));
+            assert!(hud.clear_lanes(false, false));
             assert_eq!(hud.applied_lanes(), Some(lanes.as_slice()));
             hud.commit_lanes(None);
-            hud.clear_cache(true);
+            hud.clear_cache(true, false);
             assert!(hud.cached_lane_indices().is_empty());
         }
 

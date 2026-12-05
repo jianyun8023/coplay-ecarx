@@ -484,6 +484,37 @@ class EcarxLaneGuidanceFlowTest {
         }
     }
 
+    @Test fun waypointResumesWithPrefetchedTurnAndExplicitLaneCursor() {
+        initialize()
+        send(0x5204) {
+            u16(0, 42); u16(1, 0); group(2) { u16(0, 0); u8(1, 2); i16(2, 90) }
+        }
+        send(0x5204) {
+            u16(0, 42); u16(1, 3); group(2) { u16(0, 0); u8(1, 2); i16(2, -90) }
+        }
+        maneuver()
+        maneuver(index = 24, type = 28)
+        guidance()
+        send(0x5201) { u16(0x10, 0) }
+        assertNotNull(calls("updateLaneInfo").last().payload["lanes"])
+
+        repeat(2) { send(0x5201) { u8(1, 2) } }
+        assertNull(calls("updateLaneInfo").last().payload["lanes"])
+        assertEquals(setOf(3), laneKeys)
+
+        send(0x5201) { u8(1, 1); u16List(0x0d, listOf(24)); u32(0x0a, 90) }
+        assertEquals(28, route.currentForDim()?.type)
+        assertNull(calls("updateLaneInfo").last().payload["lanes"])
+        send(0x5201) { u8(0x12, 1); u16(0x10, 3) }
+        assertEquals(listOf(mapOf("number" to 1, "iconId" to 16, "bitmap" to null)),
+            calls("updateLaneInfo").last().payload["lanes"])
+
+        send(0x5201) { u8(1, 2) }
+        send(0x5201) { u8(1, 0) }
+        assertTrue(laneKeys.isEmpty())
+        assertNull(route.currentForDim())
+    }
+
     @Test fun lanePrefetchIsBoundedBeforeGuidanceWithoutAssumingIndexOrder() {
         initialize()
         for (index in listOf(100) + (0..31)) {
@@ -549,6 +580,8 @@ class EcarxLaneGuidanceFlowTest {
         assertEquals(listOf(mapOf("number" to 1, "iconId" to 18, "bitmap" to null)),
             calls("updateLaneInfo").last().payload["lanes"])
         send(0x5201) { u8(1, 2) }
+        assertEquals(setOf(3), laneKeys)
+        send(0x5201) { u8(1, 0) }
         assertTrue(laneKeys.isEmpty())
         maneuver(); guidance()
         send(0x5201) { u16(0x10, 0) }
