@@ -204,14 +204,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_s
             Refresh::Forced => 2,
         },
         11 => {
-            h.clear_cache(a != 0);
+            h.clear_cache(a != 0, b != 0);
             0
         }
         12 => {
             h.discard_lanes_before(a as i32);
             0
         }
-        13 => h.clear_lanes(a != 0) as i64,
+        13 => h.clear_lanes(a != 0, b != 0) as i64,
         14 => {
             let plan = h.stop_plan(a != 0, b != 0, c != 0);
             plan.needed as i64

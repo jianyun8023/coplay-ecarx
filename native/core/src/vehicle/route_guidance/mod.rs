@@ -1,6 +1,8 @@
 use crate::protocols::iap2_body::parse_parameter_list;
 use std::collections::HashMap;
 
+const ARRIVED_CANDIDATE: &str = "arrivedCandidate";
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Lane {
     pub index: i32,
@@ -226,6 +228,11 @@ impl RouteGuidance {
     }
 
     pub fn clear(&mut self, reason: &str) -> bool {
+        self.maneuvers.clear();
+        self.reset_guidance(reason)
+    }
+
+    fn reset_guidance(&mut self, reason: &str) -> bool {
         let was_active = self.active;
         self.end_reason = reason.into();
         self.active = false;
@@ -244,7 +251,6 @@ impl RouteGuidance {
         self.remaining_meters = None;
         self.empty_since = None;
         self.updated = None;
-        self.maneuvers.clear();
         was_active
     }
 
@@ -373,15 +379,14 @@ impl RouteGuidance {
             }
         );
         if matches!(state, Some(0 | 2)) {
-            return if self.clear(if state == Some(0) {
-                "no-route"
+            let cleared = if state == Some(0) {
+                let arrived = self.end_reason == ARRIVED_CANDIDATE;
+                self.clear("no-route") || arrived
             } else {
-                "arrivedCandidate"
-            }) {
-                Change::Clear
-            } else {
-                Change::None
+                self.maneuvers.retain(|index, _| *index > self.index);
+                self.reset_guidance(ARRIVED_CANDIDATE)
             };
+            return if cleared { Change::Clear } else { Change::None };
         }
         if list_present && first.is_none() {
             self.empty_since.get_or_insert(now);
@@ -651,6 +656,59 @@ mod tests {
             );
             assert!(state.current(30_000_000, false, false).is_none());
         }
+    }
+
+    #[test]
+    fn waypoint_arrival_withdraws_guidance_and_keeps_maneuvers_for_the_next_leg() {
+        let mut state = route();
+        start(&mut state, 0);
+        for (index, kind) in [(18, 12), (22, 6), (24, 28), (25, 12)] {
+            state.accept(
+                0x5202,
+                &fields(&[(1, &[0, index]), (3, &[kind])]),
+                1,
+                0,
+                true,
+            );
+        }
+        state.accept(
+            0x5201,
+            &fields(&[(1, &[1]), (0x0d, &[0, 18]), (0x0a, &[0, 0, 0, 15])]),
+            2,
+            0,
+            true,
+        );
+        let arrival = fields(&[(1, &[2]), (0x0d, &[0, 18]), (0x0a, &[0, 0, 0, 15])]);
+        assert_eq!(state.accept(0x5201, &arrival, 3, 0, true), Change::Clear);
+        assert_eq!(state.accept(0x5201, &arrival, 4, 0, true), Change::None);
+        assert!(state.current(4, true, true).is_none());
+
+        state.accept(0x5202, &fields(&[(1, &[0, 26]), (3, &[11])]), 5, 0, true);
+        for (index, kind, phone_state) in [(26, 11, 6), (22, 6, 1), (24, 28, 1)] {
+            assert_eq!(
+                state.accept(
+                    0x5201,
+                    &fields(&[(1, &[phone_state]), (0x0d, &[0, index]), (0x0a, &[0; 4])]),
+                    6,
+                    0,
+                    true,
+                ),
+                Change::Guidance
+            );
+            assert_eq!(state.current(6, true, true).unwrap().kind, kind);
+        }
+        assert!(!state.maneuvers.contains_key(&18));
+
+        assert_eq!(
+            state.accept(0x5201, &tlv(1, &[2]), 7, 0, true),
+            Change::Clear
+        );
+        assert!(state.current(7, true, true).is_none());
+        assert_eq!(
+            state.accept(0x5201, &tlv(1, &[0]), 8, 0, true),
+            Change::Clear
+        );
+        assert!(state.maneuvers.is_empty());
     }
 
     #[test]

@@ -72,6 +72,11 @@ internal class KotlinRouteGuidanceState(
     fun currentForDim(): AppleManeuver? = if (distanceKnown) current() else null
 
     fun clear(reason: String = "clear"): Boolean {
+        maneuvers.clear()
+        return resetGuidance(reason)
+    }
+
+    private fun resetGuidance(reason: String): Boolean {
         val wasActive = routeActive
         endReason = reason
         routeActive = false
@@ -90,7 +95,6 @@ internal class KotlinRouteGuidanceState(
         remainingMeters = null
         emptyListSinceNs = null
         lastRouteUpdateNs = null
-        maneuvers.clear()
         return wasActive
     }
 
@@ -181,7 +185,14 @@ internal class KotlinRouteGuidanceState(
             "list=${if (!listPresent) "absent" else firstManeuver?.toString() ?: "empty"}"
 
         if (state == 0 || state == 2) {
-            return if (clear(if (state == 0) "no-route" else "arrivedCandidate")) RouteGuidanceChange.CLEAR else RouteGuidanceChange.NONE
+            val cleared = if (state == 0) {
+                val arrived = endReason == "arrivedCandidate"
+                clear("no-route") || arrived
+            } else {
+                maneuvers.keys.removeAll { it <= activeIndex }
+                resetGuidance("arrivedCandidate")
+            }
+            return if (cleared) RouteGuidanceChange.CLEAR else RouteGuidanceChange.NONE
         }
         if (listPresent && firstManeuver == null) {
             if (emptyListSinceNs == null) emptyListSinceNs = nanoTime()

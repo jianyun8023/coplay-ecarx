@@ -15,6 +15,7 @@ const FALLBACK: usize = 13;
 const FAST_SECONDS: i32 = 2;
 const FAST_ATTEMPTS: i32 = 30;
 const SLOW_SECONDS: i32 = 10;
+const LANE_CURSOR_REQUIRED: i64 = i64::MAX;
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct Guidance {
@@ -283,7 +284,9 @@ impl Hud {
     }
     pub fn cache(&mut self, index: i32, group: Option<Vec<Lane>>, turn: i32, cursor: i32) {
         let previous = self.cache.iter_mut().find(|(i, _)| *i == index);
-        if previous.as_ref().is_none_or(|(_, p)| *p != group) {
+        if self.scalar[FALLBACK] == LANE_CURSOR_REQUIRED
+            || previous.as_ref().is_none_or(|(_, p)| *p != group)
+        {
             self.scalar[FALLBACK] = if turn >= 0 { turn as i64 } else { -1 };
         }
         if let Some((_, value)) = previous {
@@ -296,12 +299,16 @@ impl Hud {
             self.cache.remove(discard);
         }
     }
-    pub fn clear_cache(&mut self, reset_fallback: bool) {
+    pub fn clear_cache(&mut self, reset_fallback: bool, keep_prefetched: bool) {
         self.vision.clear();
-        self.cache.clear();
         self.selected = None;
-        if reset_fallback {
-            self.scalar[FALLBACK] = -1;
+        if keep_prefetched {
+            self.scalar[FALLBACK] = LANE_CURSOR_REQUIRED;
+        } else {
+            self.cache.clear();
+            if reset_fallback {
+                self.scalar[FALLBACK] = -1;
+            }
         }
     }
     pub fn lane_vision_enabled(&self) -> bool {
@@ -459,15 +466,10 @@ impl Hud {
         }
         LanePlan::Publish(wanted.to_vec())
     }
-    pub fn clear_lanes(&mut self, force: bool) -> bool {
-        self.vision.clear();
-        self.scalar[FALLBACK] = -1;
-        self.cache.clear();
-        if !force && self.selected.is_none() && self.applied_lanes.is_none() {
-            return false;
-        }
-        self.selected = None;
-        true
+    pub fn clear_lanes(&mut self, force: bool, keep_prefetched: bool) -> bool {
+        let needs_clear = force || self.selected.is_some() || self.applied_lanes.is_some();
+        self.clear_cache(true, keep_prefetched);
+        needs_clear
     }
     pub fn stop_plan(&self, navi: bool, card: bool, arrows: bool) -> StopPlan {
         let needed = self.scalar[TOUCHED] != 0;
@@ -577,7 +579,7 @@ mod tests {
             LanePlan::Unchanged
         );
 
-        h.clear_lanes(true);
+        h.clear_lanes(true, false);
         assert!(!matches!(
             h.lanes_with_vision(80, false, None, None, None, Some(true)),
             LanePlan::Publish(_)
