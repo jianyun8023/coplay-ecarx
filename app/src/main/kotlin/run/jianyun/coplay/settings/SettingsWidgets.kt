@@ -19,7 +19,6 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
-import androidx.appcompat.widget.SwitchCompat
 import androidx.core.graphics.ColorUtils
 import kotlin.math.roundToInt
 import android.annotation.SuppressLint
@@ -39,10 +38,10 @@ object SettingsWidgets {
 
     data class SwitchRowResult(
         val rowView: View,
-        val switch: SwitchCompat,
+        val switch: Switch,
     )
 
-    fun applyLargeSwitchStyle(switch: SwitchCompat, thumbOn: Int, thumbOff: Int, trackOn: Int, trackOff: Int) {
+    fun applyLargeSwitchStyle(switch: Switch, thumbOn: Int, thumbOff: Int, trackOn: Int, trackOff: Int) {
         val density = switch.resources.displayMetrics.density
         fun px(value: Int) = (value * density).roundToInt().coerceAtLeast(1)
         val thumbInset = px(3)
@@ -156,7 +155,7 @@ object SettingsWidgets {
         return SwitchRowResult(row, switch)
     }
 
-    private class RowOwnedSwitch(context: Context) : SwitchCompat(context) {
+    private class RowOwnedSwitch(context: Context) : Switch(context) {
         var hitTarget: View? = null
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean =

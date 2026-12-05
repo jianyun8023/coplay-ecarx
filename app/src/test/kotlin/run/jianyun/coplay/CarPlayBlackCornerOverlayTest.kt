@@ -6,7 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.RectF
 import android.os.Looper
-import androidx.appcompat.widget.SwitchCompat
+import android.widget.Switch
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -107,7 +107,7 @@ class CarPlayBlackCornerOverlayTest {
             activity.descendants(activity.window.decorView).single {
                 it.contentDescription == activity.getString(R.string.settings_open_category, activity.getString(R.string.settings_display))
             }.performClick()
-            val toggle = activity.descendants(activity.window.decorView).filterIsInstance<SwitchCompat>().single {
+            val toggle = activity.descendants(activity.window.decorView).filterIsInstance<Switch>().single {
                 it.contentDescription == activity.getString(R.string.settings_carplay_corner_mask)
             }
             assertTrue(toggle.isChecked)

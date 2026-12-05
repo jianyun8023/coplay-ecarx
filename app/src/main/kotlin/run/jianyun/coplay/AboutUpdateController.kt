@@ -442,7 +442,4 @@ internal fun CoPlayActivity.openAvailableUpdate(release: UpdateRelease) {
     openSettingsCategory(SettingsCategory.ABOUT)
 }
 
-internal fun CoPlayActivity.scheduleBackgroundUpdateChecks() {
-    runCatching { BackgroundUpdateScheduler.schedule(applicationContext) }
-        .onFailure { Log.w("CoPlayActivity", "Could not schedule background update checks", it) }
-}
+internal fun CoPlayActivity.scheduleBackgroundUpdateChecks() = BackgroundUpdateScheduler.scheduleAsync(this)

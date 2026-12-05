@@ -36,7 +36,6 @@ import run.jianyun.coplay.hud.EcarxSwKeyIntercept
 import run.jianyun.coplay.hud.NavigationOutputs
 import run.jianyun.coplay.navigation.AppCoordinator
 import run.jianyun.coplay.navigation.Screen
-import run.jianyun.coplay.network.CarHotspotSettings
 import run.jianyun.coplay.network.CarHotspotStatus
 import run.jianyun.coplay.network.CarHotspotTethering
 import run.jianyun.coplay.orchestration.CarPlayStartupTimeline
@@ -132,7 +131,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
 
     private var initialResume = true
     private var languageAtCreation = AppLocale.SYSTEM
-    private var lastNetworkReady: Boolean? = null
     private var homeHostStarted = false
     private var subscribedSession: CarPlaySessionGateway? = null
     private val refreshHome = Runnable {
@@ -157,14 +155,6 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
                 return
             }
             refreshStatus()
-            val screen = coordinator.screen
-            if ((screen == Screen.Home || screen == Screen.Connection || screen == Screen.Setup) && CarHotspotSettings.enabled(this@CoPlayActivity)) {
-                val ready = CarHotspotSetup.networkReady(this@CoPlayActivity)
-                if (ready != lastNetworkReady) {
-                    lastNetworkReady = ready
-                    render()
-                }
-            }
             handler.postDelayed(this, 1_000L)
         }
     }
@@ -430,6 +420,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         startAppearanceUpdates()
         if (!initialResume) return
         initialResume = false
+        handler.postDelayed({ AppCompilation.ensureAsync(applicationContext) }, COMPILE_DELAY_MILLIS)
         startCarHotspotOnLaunch()
         if (setupError != null || CarPlayBackgroundSession.hasSession() || !CoPlayPreferences.autoConnect(this) ||
             requestedPage(intent) != null || coordinator.screen == Screen.Setup
@@ -556,6 +547,7 @@ internal class CoPlayActivity : CoPlayViewBuilders(), AppAppearanceOwner {
         const val SETTINGS_SEARCH_RESULTS_SHORT_HEIGHT_DP = 200
         const val SETTINGS_SEARCH_RESULTS_HEIGHT_DP = 380
         const val SEARCH_HIGHLIGHT_MILLIS = 900L
+        const val COMPILE_DELAY_MILLIS = 2_000L
         const val SPACER = "spacer"
         const val SEGMENT_LABEL = "segment_label"
         const val CONTROL_HEIGHT_DP = 60

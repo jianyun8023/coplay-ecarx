@@ -79,6 +79,7 @@
 | 原厂导航停包 | `PackageManager.setApplicationEnabledSetting("ecarx.naviservice", DISABLED_USER)`；恢复后 2 s `startForegroundService(ecarx.naviservice.service.NaviService)` | 系统 API，需 `CHANGE_COMPONENT_ENABLED_STATE` | `EcarxFactoryNavigationRestore` | 台架重放、DCYTools 1.13 反编译 |
 | 原厂 HiCar 关闭 | 同上接口作用于 `com.ecarx.hmi` | 系统 API | `EcarxHicarControl` | 实车 |
 | 桌面启动批次 | 桌面首次 resume 后发 `com.ecarx.intent.action.EAS_LAUNCH_BAT_0ST`，之后批次陆续启动（含 `ecarx.xsf.inputservice`） | 接收广播后再打开 CarPlay | `EcarxLauncherStartup` | 实车 2026-11-06 / 11-07 |
+| 应用编译级别 | AOSP 隐藏接口 `IPackageManager.performDexOptMode(String, boolean, String, boolean, boolean, String)`（`ServiceManager.getService("package")`），过滤器 `speed`；Android 9 不检查调用方权限 | 更新后与首页首次 resume 后在后台线程反射调用，每次安装成功一次 | `AppCompilation` | OP3car／API 28 台架 2026-12-05：`dumpsys package dexopt` 由 `speed-profile` 变为 `speed`，耗时 4.4 s；待实车 |
 | 启动采样开机标识 | `Settings.Global.BOOT_COUNT`（只读）+ 进程 PID + controller owner + generation | 区分跨开机、进程重启及连接代次；读不到开机标识时仅保留原始事件 | `CarPlayStartupTimeline` | Robolectric；待实车 |
 | 音量 | `dumpsys car_service`：组 0 媒体、组 1 导航，每级 150 mB，-4800（0 级）到 +1050（39 级） | 读 `Settings.Global` | `CarNavigationVolume` | 实车 2026-11-07 |
 | 首屏车况（油量／续航／总里程） | `Car.create(context)`／`ICar.getSensorManager()` → `ISensor` 的 `1050112`（`SENSOR_TYPE_FUEL_LEVEL`，单位 mL ÷ 1000 → L）、`1050624`（`SENSOR_TYPE_ENDURANCE_MILEAGE`，km）、`1050368`（`SENSOR_TYPE_ODOMETER`，km）；`isSensorSupported` 为 `active` 后读取，使用默认速率订阅 | 纯反射后台线程只读，不引入 vendor JAR；NaN／负值／`Float.MIN_VALUE` 显示 `--` | `HomeVehicleTelemetry` | 2026-11-21 实车探针已确认 active；首屏卡片待实车复核 |

@@ -5,7 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.widget.SwitchCompat
+import android.widget.Switch
 import run.jianyun.coplay.media.AndroidMediaSink
 import run.jianyun.coplay.orchestration.CarPlayController
 import org.junit.After
@@ -124,8 +124,8 @@ class LocationReportingSettingsTest {
         activity.render()
     }
 
-    private fun locationSwitch(): SwitchCompat = descendants(activity.window.decorView)
-        .filterIsInstance<SwitchCompat>()
+    private fun locationSwitch(): Switch = descendants(activity.window.decorView)
+        .filterIsInstance<Switch>()
         .single { it.contentDescription == activity.getString(R.string.report_location_to_iphone) }
 
     private fun descendants(view: View): Sequence<View> = sequence {

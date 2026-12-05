@@ -10,7 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
-import androidx.appcompat.widget.SwitchCompat
+import android.widget.Switch
 import run.jianyun.coplay.airplay.AirPlayConfig
 import run.jianyun.coplay.airplay.AirPlayInfoPlist
 import run.jianyun.coplay.airplay.AirPlayInsets
@@ -80,7 +80,7 @@ class EcarxClusterSafeAreaFlowTest {
     @Test fun legacyMirrorPreferenceCannotDisableTheIndependentDisplay() {
         settings.getSharedPreferences("coplay_settings", 0).edit()
             .putBoolean("cluster_mirror_main", true).commit()
-        val controls = views(advancedSettings()).filterIsInstance<SwitchCompat>().toList()
+        val controls = views(advancedSettings()).filterIsInstance<Switch>().toList()
         assertFalse(controls.any {
             it.contentDescription.toString() == "Show cluster map when navigation starts"
         })

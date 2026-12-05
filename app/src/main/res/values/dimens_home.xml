@@ -3,10 +3,10 @@
     <dimen name="home_card_radius">24dp</dimen>
     <dimen name="home_inner_radius">16dp</dimen>
     <dimen name="home_button_radius">16dp</dimen>
+    <dimen name="picture_button_stroke">1dp</dimen>
     <dimen name="home_dark_card_radius">23dp</dimen>
     <dimen name="home_dark_tile_radius">19dp</dimen>
     <dimen name="home_dark_action_radius">20dp</dimen>
-    <dimen name="home_card_elevation">0dp</dimen>
     <dimen name="home_cta_elevation">4dp</dimen>
     <dimen name="home_card_padding">20dp</dimen>
     <dimen name="home_hit_target">64dp</dimen>

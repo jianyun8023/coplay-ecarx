@@ -97,6 +97,7 @@ class PermissionDiagnosticSnapshotTest {
             AppOpsManager.MODE_DEFAULT)
         shadowOf(app).grantPermissions(Manifest.permission.PACKAGE_USAGE_STATS)
         org.robolectric.Robolectric.buildContentProvider(CrashRecordInstaller::class.java).create()
+        Thread.getAllStackTraces().keys.filter { it.name == "coplay-permission-snapshot" }.forEach { it.join(5_000) }
         val lines = org.robolectric.shadows.ShadowLog.getLogsForTag("CoPlayPermissions").map { it.msg }
         assertTrue(lines.any { it.contains("granted=1 denied=1 unavailable=1 unknown=0") })
         assertTrue(lines.any { it.contains("Permission $denied=DENIED") })

@@ -16,7 +16,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.isNotEmpty
 import run.jianyun.coplay.CoPlayButton
@@ -304,7 +303,7 @@ internal object CoPlaySurfaceViews {
                     btn.setTextColor(if (active) palette.accent else palette.primaryText)
                     btn.background = CoPlayArtwork.settingsRowSurface(context, palette, selected = active)
                     val iconRes = if (active) run.jianyun.coplay.R.drawable.ic_cp_check else icons.getOrNull(idx)
-                    val icon = iconRes?.let { AppCompatResources.getDrawable(context, it)?.mutate() }?.apply {
+                    val icon = iconRes?.let { context.getDrawable(it)?.mutate() }?.apply {
                         val size = CoPlayUiTokens.dp(context, CoPlayUiTokens.INLINE_ICON_DP)
                         setBounds(0, 0, size, size)
                         setTint(if (active) palette.accent else palette.primaryText)

@@ -24,7 +24,6 @@ import android.widget.GridView
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
@@ -200,7 +199,7 @@ private class DialogRows(
             } else surface
         }) as TextView
         row.text = getItem(position)
-        val icon = icons.getOrNull(position)?.takeIf { it != 0 }?.let { AppCompatResources.getDrawable(context, it)?.mutate() }
+        val icon = icons.getOrNull(position)?.takeIf { it != 0 }?.let { context.getDrawable(it)?.mutate() }
         icon?.let {
             val size = Tokens.dp(context, Tokens.Icon.cardHeader)
             it.setBounds(0, 0, size, size)
@@ -279,7 +278,7 @@ internal fun CoPlayActivity.showDevicePicker(
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         background = CoPlayArtwork.settingsRowSurface(themed, colors)
         minHeight = Tokens.dp(themed, CoPlayUiTokens.SETTINGS_ROW_MIN_HEIGHT_DP)
-        val icon = AppCompatResources.getDrawable(themed, R.drawable.ic_settings_plus)!!.mutate().apply {
+        val icon = themed.getDrawable(R.drawable.ic_settings_plus)!!.mutate().apply {
             val size = Tokens.dp(themed, Tokens.Icon.cardHeader)
             setBounds(0, 0, size, size)
             setTint(colors.accent)

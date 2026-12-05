@@ -8,7 +8,6 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.content.res.ColorStateList
 import android.util.TypedValue
-import androidx.appcompat.content.res.AppCompatResources
 import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
@@ -170,7 +169,7 @@ internal class SettingButton(
             android.text.style.ForegroundColorSpan(muted), divider, formatted.length,
             android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
         )
-        val arrow = AppCompatResources.getDrawable(context, R.drawable.ic_dp_chevron)?.mutate()?.apply { setTint(accent) }
+        val arrow = context.getDrawable(R.drawable.ic_dp_chevron)?.mutate()?.apply { setTint(accent) }
         gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
         setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, arrow, null)
         super.setText(formatted, type)

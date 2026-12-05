@@ -238,6 +238,12 @@
 - 原因：libopus 只产出静态库，CMake 默认 probe 会尝试链接可执行文件，需要 API 级别的 crt object，部分 host 上这些对象缺失会让整个 `libopus_sys` 构建失败。NDK 自带的 GNU make 处理不了非 ASCII 路径，路径里一个中文字符就会让重建失败且难以定位。
 - 适用：`native/cmake/android-toolchain.cmake`、`shared/build.gradle`、`shared/src/main/jni/Android.mk`
 
+### APK 内 dex 与 .so 压缩存放，安装时解压
+- 决策：`app` 打开 `packaging.dex.useLegacyPackaging` 和 `packaging.jniLibs.useLegacyPackaging`，`classes.dex` 与 JNI 库以 deflate 存放，清单中 `extractNativeLibs=true`。打包时去掉 `kotlin/**` 内建元数据和 AndroidX 的 `META-INF/*.version` 标记。大于 8 KB 的扁平示意图和桌面组件预览图用无损 WebP，`raw/ic_car_home.png` 仍为 PNG。
+- 原因：下载包大小以 APK 为准。v10 正式包 7.2 MB 中，未压缩的 dex（2.9 MB）和 `libcarplay_media.so`（2.3 MB）占 72%，压缩后两者约 2.4 MB，整包降到 4.24 MB。Android 9 在安装时把 .so 解压到 `lib/arm64`、把 dex 编译进 oat，运行时不再读取 APK 里的这两项。2026-12-05 在 OP3car／API 28 台架上，同一代码的未压缩包和压缩包各安装两轮、每轮冷启动 6 次，首帧耗时分布重叠（0.50–0.80 s 与 0.50–0.74 s），没有测出代价。安装后多出解压的 .so（2.3 MB）和 vdex 中的 dex 副本（2.6 MB），扣除 APK 缩小的 2.8 MB，存储净增约 2.1 MB。`ic_car_home` 的原始字节会作为 PNG 图标发给 iPhone，所以不改格式。Kotlin 内建元数据只供 `kotlin-reflect` 使用，CoPlay 生产代码不依赖它。
+- 适用：`app/build.gradle.kts`、`app/src/main/res/drawable-*nodpi/`
+- 关联：[应用决策：更新后编译为 speed](app.zh-CN.md#更新后由-app-自己把代码编译为-speed)
+
 ## 八、测试与脚本护栏
 
 ### Android Lint 门禁与基线

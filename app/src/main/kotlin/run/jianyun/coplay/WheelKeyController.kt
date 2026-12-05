@@ -13,7 +13,7 @@ import android.view.Window
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import androidx.appcompat.widget.SwitchCompat
+import android.widget.Switch
 import androidx.lifecycle.lifecycleScope
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineDispatcher
@@ -69,7 +69,7 @@ internal fun CoPlayActivity.wheelKeysSettings(card: LinearLayout, dispatcher: Co
         if (state == null) return@settingsQuery
         val description = if (state.canChange) R.string.settings_disable_factory_hicar_description
             else R.string.settings_factory_hicar_permission_required
-        lateinit var control: SwitchCompat
+        lateinit var control: Switch
         control = toggle(slot, getString(R.string.settings_disable_factory_hicar), getString(description),
             state.disabled, enabled = state.canChange) { disabled ->
             val action = SettingsActionDiagnostics.Action.FACTORY_HICAR
