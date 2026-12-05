@@ -12,10 +12,15 @@ permissions:
 env:
   # Each job installs its own subset; tasks must not install the rest of the toolchain.
   MISE_TASK_RUN_AUTO_INSTALL: 'false'
+
+# Pull requests run the fast lane only: policy, Rust, Kotlin static rules, sharded JVM tests and
+# the ARM64 debug APK. Pushes and manual runs add the full suite (all ABIs, Debug and Release lint,
+# Release R8, type-aware Detekt, JNI contracts and coverage). The required `check` aggregates both.
 jobs:
-  # Classify the change set so docs-only runs skip the heavy work but still
-  # report a green required "check" (avoids the paths-ignore pending pitfall).
+  # Pushes classify the change set so docs-only commits skip the heavy work but still report a
+  # green `check` (avoids the paths-ignore pending pitfall). Pull requests skip classification.
   changes:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -26,24 +31,74 @@ jobs:
           fetch-depth: 0
       - uses: jdx/mise-action@v3
         with:
+          install_args: rust
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/hermes -> target
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.before }}
+          HEAD_COMMIT: ${{ github.sha }}
+        run: |
+          core=$(cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- classify "$EVENT" "$BASE" "$HEAD_COMMIT")
+          echo "core=$core" >> "$GITHUB_OUTPUT"
+
+  policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v3
+        with:
           install_args: java rust actionlint shellcheck ast-grep
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: tools/hermes -> target
       - name: Validate repository policy
         run: mise run check:policy
-      - id: decide
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          core=$(cargo run --quiet --locked --manifest-path tools/hermes/Cargo.toml -- classify "$EVENT" "$BASE" "$HEAD_COMMIT")
-          echo "core=$core" >> "$GITHUB_OUTPUT"
 
-  rust_tests:
+  rust_core:
     needs: changes
-    if: needs.changes.outputs.core == 'true'
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.changes.outputs.core == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Standalone builds use their own cached host target directories, never the Android one.
+      CORE_TARGET_DIR: ${{ github.workspace }}/native/target/core-host
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v3
+        with:
+          install_args: rust cmake ast-grep
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            native -> target/core-host
+            native/platform-smoke -> target
+          key: ${{ runner.os }}-carplay-core-standalone
+      - name: Standalone Rust core tests without Android SDK or NDK
+        # Clear variables after mise prepares its environment.
+        run: >
+          mise exec -- env -u ANDROID_HOME -u ANDROID_SDK_ROOT
+          -u ANDROID_NDK_HOME -u ANDROID_NDK -u NDK_HOME -u NDK_ROOT
+          -u CMAKE_TOOLCHAIN_FILE -u CARGO_BUILD_TARGET -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS
+          -u OPUS_ANDROID_ABI -u OPUS_ANDROID_PLATFORM
+          CARGO_TARGET_DIR="$CORE_TARGET_DIR"
+          cargo test --locked --manifest-path native/Cargo.toml -p carplay-core
+      - name: Independent non-Android platform adapter tests
+        # The adapter has its own workspace, lockfile and target directory.
+        run: >
+          mise exec -- env -u ANDROID_HOME -u ANDROID_SDK_ROOT
+          -u ANDROID_NDK_HOME -u ANDROID_NDK -u NDK_HOME -u NDK_ROOT
+          -u CMAKE_TOOLCHAIN_FILE -u CARGO_BUILD_TARGET -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS
+          -u OPUS_ANDROID_ABI -u OPUS_ANDROID_PLATFORM
+          cargo test --locked --manifest-path native/platform-smoke/Cargo.toml
+
+  rust_workspace:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.changes.outputs.core == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -54,17 +109,11 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: native -> target
+          workspaces: |
+            native -> target
+            native/platform-smoke -> target
+            tools/hermes -> target
           key: ${{ runner.os }}-carplay-media-host
-      - name: Standalone Rust core tests without Android SDK or NDK
-        # Clear variables after mise prepares its environment; use a fresh host target directory.
-        run: >
-          mise exec -- env -u ANDROID_HOME -u ANDROID_SDK_ROOT
-          -u ANDROID_NDK_HOME -u ANDROID_NDK -u NDK_HOME -u NDK_ROOT
-          -u CMAKE_TOOLCHAIN_FILE -u CARGO_BUILD_TARGET -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS
-          -u OPUS_ANDROID_ABI -u OPUS_ANDROID_PLATFORM
-          CARGO_TARGET_DIR="$RUNNER_TEMP/carplay-core-host"
-          cargo test --locked --manifest-path native/Cargo.toml -p carplay-core
       - name: Rust workspace tests including Linux NCM and receiver adapters
         run: >
           mise exec -- env -u ANDROID_HOME -u ANDROID_SDK_ROOT
@@ -74,19 +123,10 @@ jobs:
           cargo test --locked --manifest-path native/Cargo.toml --workspace --features lane-vision/image-io
       - name: Rust formatting and Clippy warnings
         run: mise run lint:rust
-      - name: Independent non-Android platform adapter tests
-        # The adapter has its own workspace, lockfile and fresh host target directory.
-        run: >
-          mise exec -- env -u ANDROID_HOME -u ANDROID_SDK_ROOT
-          -u ANDROID_NDK_HOME -u ANDROID_NDK -u NDK_HOME -u NDK_ROOT
-          -u CMAKE_TOOLCHAIN_FILE -u CARGO_BUILD_TARGET -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS
-          -u OPUS_ANDROID_ABI -u OPUS_ANDROID_PLATFORM
-          CARGO_TARGET_DIR="$RUNNER_TEMP/carplay-platform-smoke-host"
-          cargo test --locked --manifest-path native/platform-smoke/Cargo.toml
 
   kotlin_static:
     needs: changes
-    if: needs.changes.outputs.core == 'true'
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.changes.outputs.core == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -94,6 +134,9 @@ jobs:
       - uses: jdx/mise-action@v3
         with:
           install_args: java rust ast-grep github:detekt/detekt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/hermes -> target
       - name: Rust and Kotlin architecture rules
         run: mise run architecture
       - name: Rust core portability ratchet
@@ -110,9 +153,145 @@ jobs:
             build/reports/hermes/architecture.json
           if-no-files-found: ignore
 
+  # JVM tests are split into class shards (TEST_SHARD=<index>/<count>) balanced by the class
+  # timings in gradle/test-timings/; unknown classes fall back to a name hash. Each shard runs
+  # its classes in two forked JVMs. The host Rust library the tests load is cached by the
+  # content of its tracked inputs; a cache hit skips the Rust toolchain and the Cargo build.
+  unit_tests:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.changes.outputs.core == 'true') }}
+    name: unit_tests (${{ matrix.module }} ${{ matrix.shard }}/${{ matrix.shards }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { module: app, shard: 1, shards: 6 }
+          - { module: app, shard: 2, shards: 6 }
+          - { module: app, shard: 3, shards: 6 }
+          - { module: app, shard: 4, shards: 6 }
+          - { module: app, shard: 5, shards: 6 }
+          - { module: app, shard: 6, shards: 6 }
+          - { module: shared, shard: 1, shards: 2 }
+          - { module: shared, shard: 2, shards: 2 }
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - id: host-key
+        run: echo "key=$(bash scripts/ci_cache_key.sh host-core)" >> "$GITHUB_OUTPUT"
+      - id: host-core
+        uses: actions/cache/restore@v4
+        with:
+          path: build/native-core-tests/debug/libcarplay_media.so
+          key: ${{ steps.host-key.outputs.key }}
+      - uses: jdx/mise-action@v3
+        with:
+          install_args: ${{ steps.host-core.outputs.cache-hit == 'true' && 'java android-sdk' || 'java android-sdk rust cmake' }}
+      - name: Cache Android SDK packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platform-tools
+            ${{ env.ANDROID_HOME }}/platforms
+            ${{ env.ANDROID_HOME }}/build-tools
+          key: android-packages-v1-${{ hashFiles('mise.toml', 'scripts/install_android_packages.sh') }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          # One shard per module writes the Gradle caches; the rest restore them.
+          cache-read-only: ${{ github.event_name == 'pull_request' || matrix.shard != 1 }}
+          add-job-summary: on-failure
+      - name: Unit tests (${{ matrix.module }} ${{ matrix.shard }}/${{ matrix.shards }})
+        env:
+          TEST_FORKS: '2'
+          TEST_SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
+          COPLAY_HOST_CORE_PREBUILT: ${{ steps.host-core.outputs.cache-hit == 'true' }}
+        run: >
+          mise run gradle :${{ matrix.module }}:testDebugUnitTest
+          --parallel --max-workers=4 --build-cache --stacktrace
+      - name: Save the host Rust library
+        if: steps.host-core.outputs.cache-hit != 'true' && matrix.shard == 1
+        uses: actions/cache/save@v4
+        with:
+          path: build/native-core-tests/debug/libcarplay_media.so
+          key: ${{ steps.host-key.outputs.key }}
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports-${{ matrix.module }}-${{ matrix.shard }}
+          path: |
+            ${{ matrix.module }}/build/test-results/
+            ${{ matrix.module }}/build/reports/tests/
+            app/build/reports/album-artwork-ui/
+            app/build/reports/foreground-layout-ui/
+            app/build/reports/open-source-ui/
+            app/build/reports/side-panel-ui/
+          if-no-files-found: ignore
+
+  # ARM64 debug APK on every run. The verified Rust Android library is cached by the content of
+  # its tracked inputs; Gradle re-verifies its provenance against the checkout before packaging.
+  android_debug:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.changes.outputs.core == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COPLAY_JNI_LIBS_DIR: ${{ github.workspace }}/.native/ci-rust-android
+    steps:
+      - uses: actions/checkout@v4
+      - id: native-key
+        run: echo "key=$(bash scripts/ci_cache_key.sh rust-android arm64-v8a)" >> "$GITHUB_OUTPUT"
+      - id: native-libs
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.COPLAY_JNI_LIBS_DIR }}
+          key: ${{ steps.native-key.outputs.key }}
+      - uses: jdx/mise-action@v3
+        with:
+          install_args: ${{ steps.native-libs.outputs.cache-hit == 'true' && 'java rust android-sdk' || 'java rust android-sdk cmake' }}
+      - name: Cache Android SDK packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platform-tools
+            ${{ env.ANDROID_HOME }}/platforms
+            ${{ env.ANDROID_HOME }}/build-tools
+          key: android-packages-v1-${{ hashFiles('mise.toml', 'scripts/install_android_packages.sh') }}
+      - name: Cache Hermes and Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            tools/hermes -> target
+            native -> target
+          key: ${{ runner.os }}-carplay-media-arm64-v8a
+      - name: Build and verify the ARM64 runtime library (cache miss)
+        if: steps.native-libs.outputs.cache-hit != 'true'
+        run: |
+          mise exec -- rustup target add aarch64-linux-android
+          mise run native arm64-v8a
+      - name: Save the ARM64 runtime library
+        if: steps.native-libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.COPLAY_JNI_LIBS_DIR }}
+          key: ${{ steps.native-key.outputs.key }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          add-job-summary: on-failure
+      - name: Debug APK
+        run: mise run gradle :app:assembleDebug --parallel --max-workers=4 --build-cache --stacktrace
+      - name: Verify the Debug APK
+        run: |
+          set -euo pipefail
+          set -- app/build/outputs/apk/debug/*-arm64-v8a-debug.apk
+          test "$#" -eq 1
+          mise run check:apk debug arm64-v8a "$1"
+
   native:
     needs: changes
-    if: needs.changes.outputs.core == 'true'
+    if: ${{ github.event_name != 'pull_request' && needs.changes.outputs.core == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -125,88 +304,48 @@ jobs:
             rust_target: x86_64-linux-android
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      COPLAY_JNI_LIBS_DIR: ${{ github.workspace }}/.native/ci-rust-android
     steps:
       - uses: actions/checkout@v4
+      - id: native-key
+        run: echo "key=$(bash scripts/ci_cache_key.sh rust-android ${{ matrix.abi }})" >> "$GITHUB_OUTPUT"
       - uses: jdx/mise-action@v3
         with:
           install_args: java rust android-sdk cmake
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: native -> target
+          workspaces: |
+            native -> target
+            tools/hermes -> target
           key: ${{ runner.os }}-carplay-media-${{ matrix.abi }}
       - name: Build and verify ${{ matrix.abi }} runtime library
-        env:
-          COPLAY_JNI_LIBS_DIR: ${{ runner.temp }}/rust-android-libs
         run: |
           mise exec -- rustup target add ${{ matrix.rust_target }}
           mise run native ${{ matrix.abi }}
       - name: Verify checked-in prebuilt C JNI libraries
         if: matrix.abi == 'arm64-v8a'
         run: mise run native:prebuilt
-
+      - name: Share the ARM64 runtime library with the fast lane
+        if: matrix.abi == 'arm64-v8a'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.COPLAY_JNI_LIBS_DIR }}
+          key: ${{ steps.native-key.outputs.key }}
       - name: Upload ${{ matrix.abi }} runtime library
         uses: actions/upload-artifact@v4
         with:
           name: rust-lib-${{ matrix.abi }}
-          path: ${{ runner.temp }}/rust-android-libs/
+          path: ${{ env.COPLAY_JNI_LIBS_DIR }}/
           if-no-files-found: error
-
-  # The suite used to run every module in one serial job (~9-11 min, the pipeline's
-  # critical path). Split it into parallel legs so the slowest module alone bounds the
-  # time: `app` (largest UI/Robolectric suite) runs alone, `shared` runs in
-  # the other leg. Each leg runs its test classes in two forked JVMs (TEST_FORKS;
-  # Robolectric sandboxes each class, forks are isolated processes) while legs run
-  # concurrently. Build cache is enabled so repeated compiles are reused across runs.
-  unit_tests:
-    needs: changes
-    if: needs.changes.outputs.core == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - leg: app
-            tasks: ':app:testDebugUnitTest'
-          - leg: shared
-            tasks: ':shared:testDebugUnitTest'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v3
-        with:
-          install_args: java rust android-sdk cmake
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: native -> target
-          key: ${{ runner.os }}-carplay-media-host
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Unit tests (${{ matrix.leg }}; forked JVMs)
-        env:
-          # Two forked JVMs let the large app suite use the runner's cores.
-          TEST_FORKS: '2'
-        run: >
-          mise run gradle ${{ matrix.tasks }}
-          --no-parallel --max-workers=2 --build-cache --stacktrace
-      - name: Upload unit test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: unit-test-reports-${{ matrix.leg }}
-          path: |
-            shared/build/reports/tests/
-            app/build/reports/tests/
-            app/build/reports/album-artwork-ui/
-            app/build/reports/foreground-layout-ui/
-            app/build/reports/open-source-ui/
-            app/build/reports/side-panel-ui/
 
   # Non-blocking coverage (Kover). Deliberately not part of the required `check` aggregate:
   # it publishes trends without failing a PR on coverage thresholds.
   coverage:
     needs: changes
-    if: needs.changes.outputs.core == 'true'
+    if: ${{ github.event_name != 'pull_request' && needs.changes.outputs.core == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     continue-on-error: true
@@ -221,7 +360,11 @@ jobs:
           workspaces: native -> target
           key: ${{ runner.os }}-carplay-media-host
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
       - name: Kover coverage (shared + app)
+        env:
+          TEST_FORKS: '2'
         run: >
           mise run coverage
           --build-cache --stacktrace
@@ -237,7 +380,7 @@ jobs:
 
   build:
     needs: [changes, native]
-    if: needs.changes.outputs.core == 'true'
+    if: ${{ github.event_name != 'pull_request' && needs.changes.outputs.core == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -245,6 +388,9 @@ jobs:
       - uses: jdx/mise-action@v3
         with:
           install_args: java rust android-sdk github:detekt/detekt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/hermes -> target
       - uses: actions/download-artifact@v4
         with:
           name: rust-lib-arm64-v8a
@@ -259,6 +405,8 @@ jobs:
         run: echo "COPLAY_JNI_LIBS_DIR=$RUNNER_TEMP/rust-android-libs" >> "$GITHUB_ENV"
       - run: mise run sdk
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
       - name: Lint, debug APKs and release optimization (parallel)
         run: >
           mise run --skip-deps build:check
@@ -292,23 +440,20 @@ jobs:
             shared/build/reports/lint-results-*.xml
             build/reports/hermes/
 
-  # Single required status: green when every job succeeded or was skipped for a
-  # docs-only change; red if any job failed.
+  # Single required status: green when every job succeeded or was skipped (docs-only push, or
+  # the full-suite jobs on a pull request); red if any job failed or was cancelled.
   check:
-    needs: [changes, rust_tests, kotlin_static, native, unit_tests, build]
+    needs: [changes, policy, rust_core, rust_workspace, kotlin_static, unit_tests, android_debug, native, build]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Aggregate required result
+        env:
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          printf 'changes=%s rust-tests=%s kotlin-static=%s native=%s unit-tests=%s build=%s\n' \
-            '${{ needs.changes.result }}' '${{ needs.rust_tests.result }}' '${{ needs.kotlin_static.result }}' '${{ needs.native.result }}' '${{ needs.unit_tests.result }}' '${{ needs.build.result }}'
-          fail=0
-          for r in '${{ needs.changes.result }}' '${{ needs.rust_tests.result }}' '${{ needs.kotlin_static.result }}' '${{ needs.native.result }}' '${{ needs.unit_tests.result }}' '${{ needs.build.result }}'; do
-            case "$r" in
-              success|skipped) ;;
-              *) echo "A required job did not succeed: $r" >&2; fail=1 ;;
-            esac
-          done
-          exit "$fail"
+          printf '%s\n' "$RESULTS" | jq -r 'to_entries[] | "\(.key)=\(.value.result)"'
+          printf '%s\n' "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null || {
+            echo "A required job did not succeed" >&2
+            exit 1
+          }
