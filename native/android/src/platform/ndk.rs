@@ -130,3 +130,32 @@ pub fn set_async_notify_callback() -> Option<SetAsync> {
     });
     (address != 0).then(|| unsafe { std::mem::transmute::<usize, SetAsync>(address) })
 }
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct AndroidBitmapInfo {
+    pub width: u32,
+    pub height: u32,
+    pub stride: u32,
+    pub format: i32,
+    pub flags: u32,
+}
+
+pub const ANDROID_BITMAP_FORMAT_RGBA_8888: i32 = 1;
+pub const ANDROID_BITMAP_RESULT_SUCCESS: i32 = 0;
+
+#[cfg(target_os = "android")]
+#[link(name = "jnigraphics")]
+extern "C" {
+    pub fn AndroidBitmap_getInfo(
+        env: *mut jni_sys::JNIEnv,
+        bitmap: jni_sys::jobject,
+        info: *mut AndroidBitmapInfo,
+    ) -> i32;
+    pub fn AndroidBitmap_lockPixels(
+        env: *mut jni_sys::JNIEnv,
+        bitmap: jni_sys::jobject,
+        pixels: *mut *mut c_void,
+    ) -> i32;
+    pub fn AndroidBitmap_unlockPixels(env: *mut jni_sys::JNIEnv, bitmap: jni_sys::jobject) -> i32;
+}

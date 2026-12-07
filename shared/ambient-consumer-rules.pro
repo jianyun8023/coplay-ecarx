@@ -51,6 +51,9 @@
 -keep class run.jianyun.coplay.hud.NativeRouteGuidance {
     native <methods>;
 }
+-keep class run.jianyun.coplay.hud.NativeJunctionImage {
+    native <methods>;
+}
 -keep class run.jianyun.coplay.hud.AppleManeuver {
     public <init>(int, int, int, java.lang.String, java.lang.Long, java.lang.Long, java.lang.Long, java.lang.Long);
 }

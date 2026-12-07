@@ -11,8 +11,10 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import run.jianyun.coplay.hud.EcarxOutputSettings
+import run.jianyun.coplay.hud.JunctionImageCapture
 import run.jianyun.coplay.hud.NavigationOutputs
 import run.jianyun.coplay.media.AndroidMediaSink
+import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
 internal class LaneVisionCapture(
@@ -26,8 +28,16 @@ internal class LaneVisionCapture(
     private data class Request(val laneTicket: Long?, val junction: Boolean)
     private data class JunctionFrame(val bitmap: Bitmap, val receivedAt: Long)
     private class Capture(val ticket: Long?, val junctionRequested: Boolean, val reader: ImageReader) {
-        var previousBounds: AmapJunctionImage.Bounds? = null
+        var junctionImage: JunctionImageCapture? = null
+        var junctionUnavailable = false
         @Volatile var junction: JunctionFrame? = null
+
+        fun close() {
+            reader.close()
+            junctionImage?.close()
+            junctionImage = null
+            junction = null
+        }
     }
 
     private val host = Any()
@@ -109,19 +119,29 @@ internal class LaneVisionCapture(
                 if (ticket != null) {
                     NavigationOutputs.submitLaneVisionFrame(host, it.timestamp, sampleWidth, sampleHeight, stride, rgba)
                 }
-                if (junctionRequested) {
-                    val bounds = rgba?.let { pixels -> AmapJunctionImage.find(pixels, sampleWidth, sampleHeight, stride) }
-                    val confirmed = bounds != null && bounds == next.previousBounds
-                    next.previousBounds = bounds
-                    next.junction = if (confirmed) {
-                        JunctionFrame(AmapJunctionImage.bitmap(rgba, stride, bounds), SystemClock.uptimeMillis())
-                    } else null
-                }
+                if (junctionRequested) updateJunction(next, it.timestamp, rgba, sampleWidth, sampleHeight, stride)
             }
         }, handler)
         sink.setLaneVisionSurface(reader.surface)
         NavigationOutputs.diagnostic("lane vision capture requested stream=110 ticket=$ticket junction=$junctionRequested")
-        if (previous != null) handler.post { previous.reader.close() }
+        if (previous != null) handler.post { previous.close() }
+    }
+
+    private fun updateJunction(capture: Capture, timestamp: Long, rgba: ByteBuffer?, width: Int, height: Int, stride: Int) {
+        if (capture.junctionUnavailable) return
+        val junctionImage = capture.junctionImage ?: runCatching { JunctionImageCapture() }.getOrElse {
+            capture.junctionUnavailable = true
+            capture.junction = null
+            NavigationOutputs.diagnostic("junction image unavailable stream=110 stage=native")
+            Log.e("CoPlay-LaneVision", "Native junction image recognition is unavailable", it)
+            return
+        }.also { capture.junctionImage = it }
+        when (val update = junctionImage.sample(rgba, width, height, stride, timestamp, System.nanoTime())) {
+            JunctionImageCapture.Update.Keep -> Unit
+            JunctionImageCapture.Update.Hide -> capture.junction = null
+            JunctionImageCapture.Update.Refresh -> capture.junction = capture.junction?.copy(receivedAt = SystemClock.uptimeMillis())
+            is JunctionImageCapture.Update.Show -> capture.junction = JunctionFrame(update.bitmap, SystemClock.uptimeMillis())
+        }
     }
 
     private fun stop() {
@@ -131,7 +151,7 @@ internal class LaneVisionCapture(
         capture = null
         sink.setLaneVisionSurface(null)
         NavigationOutputs.diagnostic("lane vision capture stopped stream=110 ticket=${previous.ticket}")
-        worker?.let { Handler(it.looper).post { previous.reader.close() } }
+        worker?.let { Handler(it.looper).post { previous.close() } }
     }
 
     override fun close() {

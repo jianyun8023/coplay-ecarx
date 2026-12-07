@@ -50,7 +50,12 @@ internal class EcarxClusterPresentation(
 
     fun setLanePreview(preview: LaneVisionStatus?) { lanePreview?.setPreview(preview) }
 
-    fun setJunctionImage(image: Bitmap?) { junction?.image = image }
+    fun setJunctionImage(image: Bitmap?) {
+        val junction = junction ?: return
+        if (junction.image === image) return
+        junction.image = image
+        lanePreview?.setJunctionBottom(image?.let { clusterJunctionBounds(it.width, it.height, RectF()).bottom })
+    }
 
     fun guidanceText(): String = stripContent?.text ?: "none"
 
@@ -104,7 +109,21 @@ internal class EcarxClusterPresentation(
     }
 }
 
-private class ClusterJunctionView(context: Context) : View(context) {
+internal const val CLUSTER_JUNCTION_LEFT = 1340f
+internal const val CLUSTER_JUNCTION_TOP = 100f
+internal const val CLUSTER_JUNCTION_RIGHT = 1712f
+internal const val CLUSTER_JUNCTION_BOTTOM = 432f
+
+internal fun clusterJunctionBounds(imageWidth: Int, imageHeight: Int, out: RectF): RectF {
+    val scale = minOf((CLUSTER_JUNCTION_RIGHT - CLUSTER_JUNCTION_LEFT) / imageWidth,
+        (CLUSTER_JUNCTION_BOTTOM - CLUSTER_JUNCTION_TOP) / imageHeight)
+    val halfWidth = imageWidth * scale / 2f
+    val centerX = (CLUSTER_JUNCTION_LEFT + CLUSTER_JUNCTION_RIGHT) / 2f
+    out.set(centerX - halfWidth, CLUSTER_JUNCTION_TOP, centerX + halfWidth, CLUSTER_JUNCTION_TOP + imageHeight * scale)
+    return out
+}
+
+internal class ClusterJunctionView(context: Context) : View(context) {
     var image: Bitmap? = null
         set(value) {
             if (field === value) return
@@ -121,12 +140,11 @@ private class ClusterJunctionView(context: Context) : View(context) {
         val panelWidth = EcarxClusterSession.WIDTH.toFloat()
         val panelHeight = EcarxClusterSession.HEIGHT.toFloat()
         val unit = minOf(width / panelWidth, height / panelHeight)
-        val scale = minOf(292f / crop.width, 178f / crop.height) * unit
-        val cropWidth = crop.width * scale
-        val cropHeight = crop.height * scale
-        val centerX = (width - panelWidth * unit) / 2f + 1521f * unit
-        val bottom = (height - panelHeight * unit) / 2f + (CLUSTER_LANE_PREVIEW_TOP - 4f) * unit
-        destination.set(centerX - cropWidth / 2f, bottom - cropHeight, centerX + cropWidth / 2f, bottom)
-        canvas.drawBitmap(crop, null, destination, paint)
+        if (unit <= 0f) return
+        val base = canvas.save()
+        canvas.translate((width - panelWidth * unit) / 2f, (height - panelHeight * unit) / 2f)
+        canvas.scale(unit, unit)
+        canvas.drawBitmap(crop, null, clusterJunctionBounds(crop.width, crop.height, destination), paint)
+        canvas.restoreToCount(base)
     }
 }
