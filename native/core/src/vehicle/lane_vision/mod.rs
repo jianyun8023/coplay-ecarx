@@ -1,9 +1,8 @@
 pub mod glyph;
 
-pub use ::lane_vision::gray::Gray;
-use ::lane_vision::strip::Rect;
+use ::nav_vision::lane::strip::Rect;
 
-use crate::vehicle::{hud::Lane, lane_icon, route_guidance};
+use crate::vehicle::{frame::Gray, hud::Lane, lane_icon, route_guidance};
 use glyph::{Family, Slot};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -23,7 +22,7 @@ impl RecognizedLane {
         icon_id: i32,
     ) -> Self {
         let shape = if recommended {
-            ::lane_vision::split_code(code).map_or(code, |(shape, _)| shape)
+            ::nav_vision::lane::split_code(code).map_or(code, |(shape, _)| shape)
         } else {
             code
         };
@@ -265,7 +264,8 @@ impl LaneVision {
         for (family, code) in glyphs {
             match glyph::slot(*family, code) {
                 Some(Slot::Icon(icon_id)) => {
-                    let (directions, highlighted) = ::lane_vision::decode_semantics(*family, code);
+                    let (directions, highlighted) =
+                        ::nav_vision::lane::decode_semantics(*family, code);
                     lanes.push(RecognizedLane::new(
                         lanes.len() as i32,
                         code,
@@ -292,10 +292,10 @@ impl LaneVision {
         let result = image
             .ok_or(VisionReason::FrameUnavailable)
             .and_then(|image| {
-                ::lane_vision::recognize_detailed(image).map_err(|failure| match failure {
-                    ::lane_vision::RecognitionFailure::NoStrip => VisionReason::NoStrip,
-                    ::lane_vision::RecognitionFailure::Rejected => VisionReason::Rejected,
-                    ::lane_vision::RecognitionFailure::UnsupportedLane => {
+                ::nav_vision::lane::recognize_detailed(image).map_err(|failure| match failure {
+                    ::nav_vision::lane::RecognitionFailure::NoStrip => VisionReason::NoStrip,
+                    ::nav_vision::lane::RecognitionFailure::Rejected => VisionReason::Rejected,
+                    ::nav_vision::lane::RecognitionFailure::UnsupportedLane => {
                         VisionReason::UnsupportedLane
                     }
                 })
@@ -520,7 +520,7 @@ mod tests {
     #[test]
     fn standard_lane_fields_preserve_every_recognized_dim_icon() {
         let mut v = vision();
-        for glyph in &::lane_vision::table::GLYPHS_NIGHT {
+        for glyph in &::nav_vision::lane::table::GLYPHS_NIGHT {
             let Some(Slot::Icon(icon_id)) = glyph::slot(glyph.family, glyph.code) else {
                 continue;
             };

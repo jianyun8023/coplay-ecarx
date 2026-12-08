@@ -121,7 +121,7 @@ fn comment_policy_applies_to_owned_sources_and_skips_vendored_code() {
             Some("dp-source-comment-rust"),
         ),
         (
-            "native/lane-vision/src/lib.rs",
+            "native/nav-vision/src/lib.rs",
             "fn read() {} // tail",
             Some("dp-source-comment-rust"),
         ),
@@ -161,7 +161,7 @@ fn comment_policy_applies_to_owned_sources_and_skips_vendored_code() {
             None,
         ),
         (
-            "native/lane-vision/tools/eval.py",
+            "native/nav-vision/tools/eval.py",
             "\"\"\"Docstring.\"\"\"\nimport os",
             Some("dp-source-comment-python"),
         ),

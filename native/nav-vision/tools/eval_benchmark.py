@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 CRATE_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_BIN = CRATE_DIR.parent / "target/release/lane-vision"
+DEFAULT_BIN = CRATE_DIR.parent / "target/release/nav-vision"
 
 SKIPPED_GLYPHS = {("back", "16"), ("back", "64"), ("front", "6464")}
 STATE_DEFAULT_RECTS = {
@@ -39,7 +39,7 @@ def norm_roi(roi):
 
 
 def run_bin(bin_path: Path, img_path: Path, roi=None) -> dict:
-    cmd = [str(bin_path), str(img_path), "--json"]
+    cmd = [str(bin_path), "lane", str(img_path), "--json"]
     if roi is not None:
         r = norm_roi(roi)
         cmd.extend(["--roi", f"{r[0]},{r[1]},{r[2]},{r[3]}"])
@@ -270,7 +270,7 @@ def main() -> int:
         print(
             f"未找到可执行文件 {args.bin}，请先从仓库根目录运行：\n"
             "mise exec -- cargo build --locked --release --manifest-path native/Cargo.toml "
-            "-p lane-vision --features image-io --bin lane-vision",
+            "-p nav-vision --features image-io --bin nav-vision",
             file=sys.stderr,
         )
         return 1

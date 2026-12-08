@@ -1,25 +1,37 @@
-use carplay_core::vehicle::junction_image::{Decision, JunctionImageState, RgbaFrame};
-use jni_sys::{jboolean, jclass, jint, jlong, jobject, JNIEnv, JNI_FALSE, JNI_TRUE};
+use carplay_core::vehicle::frame::Rgba;
+use carplay_core::vehicle::junction_image::{Decision, JunctionImageState};
+use jni_sys::{jboolean, jclass, jint, jlong, jlongArray, jobject, JNIEnv, JNI_FALSE, JNI_TRUE};
 
-const IGNORE: jlong = 0;
-const HIDE: jlong = 1;
-const REUSE: jlong = 2;
-const RENDER: jlong = 3;
+const IGNORE: jint = 0;
+const HIDE: jint = 1;
+const REUSE: jint = 2;
+const RENDER: jint = 3;
+const RESULT_WORDS: usize = 3;
 
-fn pack(decision: Decision) -> jlong {
+fn encode(decision: Decision) -> (jint, [i64; RESULT_WORDS]) {
     match decision {
-        Decision::Ignore => IGNORE,
-        Decision::Hide => HIDE,
-        Decision::Reuse { .. } => REUSE,
-        Decision::Render { size, .. } => {
-            match (u16::try_from(size.width), u16::try_from(size.height)) {
-                (Ok(width), Ok(height)) => {
-                    RENDER | jlong::from(width) << 8 | jlong::from(height) << 24
-                }
-                _ => HIDE,
-            }
-        }
+        Decision::Ignore => (IGNORE, [0; RESULT_WORDS]),
+        Decision::Hide => (HIDE, [0; RESULT_WORDS]),
+        Decision::Reuse {
+            visible_until_ns, ..
+        } => (REUSE, [visible_until_ns, 0, 0]),
+        Decision::Render {
+            size,
+            visible_until_ns,
+            ..
+        } => match (i32::try_from(size.width), i32::try_from(size.height)) {
+            (Ok(width), Ok(height)) => (
+                RENDER,
+                [visible_until_ns, i64::from(width), i64::from(height)],
+            ),
+            _ => (HIDE, [0; RESULT_WORDS]),
+        },
     }
+}
+
+unsafe fn result_array(env: *mut JNIEnv, result: jlongArray) -> bool {
+    !result.is_null()
+        && unsafe { ((**env).GetArrayLength.unwrap())(env, result) } == RESULT_WORDS as jint
 }
 
 unsafe fn state<'a>(handle: jlong) -> Option<&'a mut JunctionImageState> {
@@ -45,10 +57,14 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeJunctionImage_sa
     stride: jint,
     sample_ns: jlong,
     now_ns: jlong,
-) -> jlong {
+    result: jlongArray,
+) -> jint {
     let Some(state) = (unsafe { state(handle) }) else {
         return HIDE;
     };
+    if !unsafe { result_array(env, result) } {
+        return HIDE;
+    }
     let layout = (
         usize::try_from(width),
         usize::try_from(height),
@@ -61,11 +77,23 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeJunctionImage_sa
     let frame = match (layout, pixels) {
         ((Ok(width), Ok(height), Ok(stride)), Some((address, capacity))) => {
             let data = unsafe { std::slice::from_raw_parts(address as *const u8, capacity) };
-            RgbaFrame::new(data, width, height, stride)
+            Rgba::new(data, width, height, stride)
         }
         _ => None,
     };
-    pack(state.sample(frame.as_ref(), sample_ns, now_ns))
+    let (code, words) = encode(state.sample(frame.as_ref(), sample_ns, now_ns));
+    if matches!(code, REUSE | RENDER) {
+        unsafe {
+            ((**env).SetLongArrayRegion.unwrap())(
+                env,
+                result,
+                0,
+                RESULT_WORDS as jint,
+                words.as_ptr(),
+            );
+        }
+    }
+    code
 }
 
 #[no_mangle]
@@ -155,10 +183,10 @@ pub extern "system" fn Java_run_jianyun_coplay_hud_NativeJunctionImage_destroy(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use carplay_core::vehicle::junction_image::{Bounds, Junction, JunctionKind, OutputSize};
+    use carplay_core::vehicle::junction_image::{Bounds, Junction, JunctionKind, Size};
 
     #[test]
-    fn packs_render_size_and_rejects_oversized_output() {
+    fn encodes_deadline_and_render_size() {
         let junction = Junction {
             kind: JunctionKind::StreetPhoto,
             bounds: Bounds {
@@ -169,30 +197,27 @@ mod tests {
             },
         };
         let render = |width, height| {
-            pack(Decision::Render {
+            encode(Decision::Render {
                 junction,
-                size: OutputSize { width, height },
-                visible_until_ns: 0,
+                size: Size { width, height },
+                visible_until_ns: 900,
             })
         };
-        let packed = render(330, 209);
-        assert_eq!(packed & 0xff, RENDER);
-        assert_eq!((packed >> 8) & 0xffff, 330);
-        assert_eq!((packed >> 24) & 0xffff, 209);
-        assert_eq!(render(330, 65_536), HIDE);
-        assert_eq!(pack(Decision::Ignore), IGNORE);
-        assert_eq!(pack(Decision::Hide), HIDE);
+        assert_eq!(render(330, 209), (RENDER, [900, 330, 209]));
+        assert_eq!(render(330, 1 << 31), (HIDE, [0; RESULT_WORDS]));
         assert_eq!(
-            pack(Decision::Reuse {
+            encode(Decision::Reuse {
                 junction,
-                visible_until_ns: 0
+                visible_until_ns: 700
             }),
-            REUSE
+            (REUSE, [700, 0, 0])
         );
+        assert_eq!(encode(Decision::Ignore).0, IGNORE);
+        assert_eq!(encode(Decision::Hide).0, HIDE);
     }
 
     #[test]
-    fn missing_handle_or_buffer_hides_without_reading() {
+    fn missing_handle_or_result_hides_without_reading() {
         unsafe {
             assert_eq!(
                 Java_run_jianyun_coplay_hud_NativeJunctionImage_sample(
@@ -205,6 +230,7 @@ mod tests {
                     2560,
                     1,
                     0,
+                    std::ptr::null_mut(),
                 ),
                 HIDE
             );
@@ -220,11 +246,12 @@ mod tests {
                     std::ptr::null_mut(),
                     handle,
                     std::ptr::null_mut(),
-                    -1,
+                    640,
                     360,
                     2560,
                     1,
                     0,
+                    std::ptr::null_mut(),
                 ),
                 HIDE
             );

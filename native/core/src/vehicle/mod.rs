@@ -1,3 +1,5 @@
+pub use ::nav_vision::frame;
+
 pub mod cluster_arrow;
 pub mod day_night;
 pub mod hid;

@@ -1,14 +1,15 @@
-use super::{Bounds, Junction, JunctionKind, RgbaFrame};
+use super::{Bounds, Junction, JunctionKind};
+use crate::frame::Rgba;
 
 type Color = fn(i32, i32, i32) -> bool;
 
-pub(super) fn find(frame: &RgbaFrame<'_>) -> Option<Junction> {
-    if frame.width < 320 || frame.height < 180 {
+pub(super) fn find(frame: &Rgba<'_>) -> Option<Junction> {
+    if frame.width() < 320 || frame.height() < 180 {
         return None;
     }
     let scan = Scan {
         frame,
-        step: (frame.width / 480).max(2),
+        step: (frame.width() / 480).max(2),
     };
     let diagram = |bounds| Junction {
         kind: JunctionKind::Diagram,
@@ -26,7 +27,7 @@ pub(super) fn find(frame: &RgbaFrame<'_>) -> Option<Junction> {
 }
 
 struct Scan<'f, 'a> {
-    frame: &'f RgbaFrame<'a>,
+    frame: &'f Rgba<'a>,
     step: usize,
 }
 
@@ -34,22 +35,22 @@ impl Scan<'_, '_> {
     fn is(&self, x: usize, y: usize, color: Color) -> bool {
         self.frame
             .rgb(x, y)
-            .is_some_and(|(red, green, blue)| color(red, green, blue))
+            .is_some_and(|[red, green, blue]| color(red.into(), green.into(), blue.into()))
     }
 
     fn is_not(&self, x: usize, y: usize, color: Color) -> bool {
         self.frame
             .rgb(x, y)
-            .is_some_and(|(red, green, blue)| !color(red, green, blue))
+            .is_some_and(|[red, green, blue]| !color(red.into(), green.into(), blue.into()))
     }
 
     fn diagram_rows(&self) -> impl Iterator<Item = usize> {
-        let height = self.frame.height;
+        let height = self.frame.height();
         (height / 11..height * 2 / 5).step_by(self.step)
     }
 
     fn diagram_span(&self, span: usize) -> bool {
-        (self.frame.width / 7..=self.frame.width / 3).contains(&span)
+        (self.frame.width() / 7..=self.frame.width() / 3).contains(&span)
     }
 
     fn diagram_bounds(&self, left: usize, y: usize, span: usize, image_height: usize) -> Bounds {
@@ -62,7 +63,7 @@ impl Scan<'_, '_> {
     }
 
     fn diagram_by_card(&self) -> Option<Bounds> {
-        let (width, height, step) = (self.frame.width, self.frame.height, self.step);
+        let (width, height, step) = (self.frame.width(), self.frame.height(), self.step);
         for y in self.diagram_rows() {
             let Some(header) = y.checked_sub(step) else {
                 continue;
@@ -111,7 +112,7 @@ impl Scan<'_, '_> {
     }
 
     fn diagram_by_color(&self) -> Option<Bounds> {
-        let (width, height, step) = (self.frame.width, self.frame.height, self.step);
+        let (width, height, step) = (self.frame.width(), self.frame.height(), self.step);
         for y in self.diagram_rows() {
             let Some(top_edge) = y.checked_sub(step) else {
                 continue;
@@ -170,7 +171,7 @@ impl Scan<'_, '_> {
     }
 
     fn street_photo(&self) -> Option<Bounds> {
-        let (width, height, step) = (self.frame.width, self.frame.height, self.step);
+        let (width, height, step) = (self.frame.width(), self.frame.height(), self.step);
         for y in (height / 4..height * 3 / 4).step_by(step) {
             let mut start = None;
             for x in (step * 2..width.saturating_sub(step * 2)).step_by(step) {

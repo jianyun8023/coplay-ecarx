@@ -37,8 +37,8 @@ pub(super) fn check() -> Result<()> {
     let roots = [
         Path::new("native/core/src"),
         Path::new("native/core/tests"),
-        Path::new("native/lane-vision/src"),
-        Path::new("native/lane-vision/tests"),
+        Path::new("native/nav-vision/src"),
+        Path::new("native/nav-vision/tests"),
     ];
     for root in roots {
         if !root.is_dir() {

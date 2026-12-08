@@ -1,6 +1,6 @@
 use crate::vehicle::hud::Lane;
 
-pub use ::lane_vision::glyph::{slot, Family, Slot};
+pub use ::nav_vision::lane::glyph::{slot, Family, Slot};
 
 pub fn lane_from_slot(number: i32, slot: Slot) -> Option<Lane> {
     match slot {

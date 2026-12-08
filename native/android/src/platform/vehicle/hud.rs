@@ -1,6 +1,7 @@
 use super::lane_frame;
+use carplay_core::vehicle::frame::Gray;
 use carplay_core::vehicle::hud::{Guidance, Hud, Lane, LanePlan, MapIntent, Refresh};
-use carplay_core::vehicle::lane_vision::{Gray, VisionPhase, VisionReason};
+use carplay_core::vehicle::lane_vision::{VisionPhase, VisionReason};
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jobject, jobjectArray,
     jstring, JNIEnv,

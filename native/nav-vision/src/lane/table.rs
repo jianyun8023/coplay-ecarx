@@ -1,4 +1,4 @@
-use crate::glyph::Family;
+use super::glyph::Family;
 
 pub const GRID: usize = 10;
 pub const DESC_LEN: usize = 200;

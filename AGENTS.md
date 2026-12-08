@@ -53,7 +53,7 @@
 | core/platform 边界 | 加跑 `mise run portability`，验证受影响的可移植性契约。 |
 | Android 模块依赖 | 加跑 `mise run check:android-deps`，覆盖编译和运行时依赖。 |
 
-纯 Rust core 用 `mise run test:core`。涉及 Android crate 或 lane-vision 的改动用 `mise run test:rust`，覆盖 core、android 和 lane-vision。优先复用 Hermes 的现有检查。未经用户明确要求，禁止修改检查工具、规则、基线、豁免和接线。
+纯 Rust core 用 `mise run test:core`。涉及 Android crate 或 nav-vision 的改动用 `mise run test:rust`，覆盖 core、android 和 nav-vision。优先复用 Hermes 的现有检查。未经用户明确要求，禁止修改检查工具、规则、基线、豁免和接线。
 
 不以完整套件拖延用户要求的提交或推送。交付时说明实际执行的验证及缺口。当前设备验收须有对应包、设备和场景的直接证据。
 

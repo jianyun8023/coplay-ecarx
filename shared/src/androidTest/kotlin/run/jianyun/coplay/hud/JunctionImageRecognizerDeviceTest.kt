@@ -1,14 +1,13 @@
-package run.jianyun.coplay.media
+package run.jianyun.coplay.hud
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Test
-import run.jianyun.coplay.hud.JunctionImageCapture
-import run.jianyun.coplay.hud.JunctionImageCapture.Update
+import run.jianyun.coplay.hud.JunctionImageRecognizer.Update
 import java.nio.ByteBuffer
 
-class JunctionImageCaptureDeviceTest {
+class JunctionImageRecognizerDeviceTest {
     @Test fun writesOpaqueRgbaAndReusesAnUnchangedCrop() {
         val frame = ByteBuffer.allocateDirect(STRIDE * (HEIGHT - 1) + WIDTH * 4)
         frame.fill(0, 0, WIDTH, HEIGHT, 0x283642)
@@ -19,15 +18,18 @@ class JunctionImageCaptureDeviceTest {
         frame.fill(408, 155, 152, 14, 0x030c20)
         frame.fill(408, 169, 152, 7, 0x104b96)
 
-        JunctionImageCapture().use { capture ->
+        JunctionImageRecognizer().use { capture ->
             assertSame(Update.Hide, capture.sample(frame, WIDTH, HEIGHT, STRIDE, 1, 1))
             assertSame(Update.Keep, capture.sample(frame, WIDTH, HEIGHT, STRIDE, 1, 2))
-            val first = (capture.sample(frame, WIDTH, HEIGHT, STRIDE, 2, 3) as Update.Show).bitmap
+            val shown = capture.sample(frame, WIDTH, HEIGHT, STRIDE, 2, 3) as Update.Show
+            assertEquals(3 + VISIBLE_NANOS, shown.visibleUntilNanos)
+            val first = shown.bitmap
             assertEquals(152, first.width)
             assertEquals(103, first.height)
             assertEquals(0xFF99B9C3.toInt(), first.getPixel(0, 0))
             assertEquals(0xFF3977D5.toInt(), first.getPixel(70, 80))
-            assertSame(Update.Refresh, capture.sample(frame, WIDTH, HEIGHT, STRIDE, 3, 4))
+            val extended = capture.sample(frame, WIDTH, HEIGHT, STRIDE, 3, 4) as Update.Extend
+            assertEquals(4 + VISIBLE_NANOS, extended.visibleUntilNanos)
 
             frame.fill(408, 52, 1, 1, 0x89a9b3)
             val next = (capture.sample(frame, WIDTH, HEIGHT, STRIDE, 4, 5) as Update.Show).bitmap
@@ -52,5 +54,6 @@ class JunctionImageCaptureDeviceTest {
         const val WIDTH = 640
         const val HEIGHT = 360
         const val STRIDE = WIDTH * 4 + 64
+        const val VISIBLE_NANOS = 800_000_000L
     }
 }

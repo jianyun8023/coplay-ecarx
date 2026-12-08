@@ -1,4 +1,4 @@
-use crate::table::{Glyph, DESC_LEN, GLYPHS_DAY, GLYPHS_NIGHT, GRID};
+use super::table::{Glyph, DESC_LEN, GLYPHS_DAY, GLYPHS_NIGHT, GRID};
 
 pub const NORM_H: usize = 44;
 pub const MAX_SLOT_DIST: f32 = 430.0;
