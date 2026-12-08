@@ -34,6 +34,7 @@ fn junction(args: &[String]) -> ExitCode {
     let kind = match found.kind {
         nav_vision::junction::JunctionKind::Diagram => "diagram",
         nav_vision::junction::JunctionKind::StreetPhoto => "street-photo",
+        nav_vision::junction::JunctionKind::Dashboard => "dashboard",
     };
     let b = found.bounds;
     if json {
@@ -99,16 +100,23 @@ fn lane(args: &[String]) -> ExitCode {
         }
     }
     let result = match roi {
-        Some(r) => nav_vision::lane::recognize_roi(&gray, r),
-        None => nav_vision::lane::recognize(&gray),
+        Some(r) => nav_vision::lane::recognize_roi(&gray, r).ok_or("no-strip-or-rejected"),
+        None => nav_vision::lane::recognize_detailed(&gray).map_err(|failure| match failure {
+            nav_vision::lane::RecognitionFailure::NoStrip => "no-strip",
+            nav_vision::lane::RecognitionFailure::Rejected => "rejected",
+            nav_vision::lane::RecognitionFailure::UnsupportedLane => "unsupported-lane",
+        }),
     };
-    let Some(bar) = result else {
-        if json {
-            println!("{{\"lanes\":[],\"reason\":\"no-strip-or-rejected\"}}");
-        } else {
-            println!("未识别到车道条");
+    let bar = match result {
+        Ok(bar) => bar,
+        Err(reason) => {
+            if json {
+                println!("{{\"lanes\":[],\"reason\":\"{reason}\"}}");
+            } else {
+                println!("未识别到车道条: {reason}");
+            }
+            return ExitCode::SUCCESS;
         }
-        return ExitCode::SUCCESS;
     };
     if json {
         let items: Vec<String> = bar

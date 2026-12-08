@@ -1,8 +1,10 @@
 pub mod glyph;
 
+use ::nav_vision::junction::{self, Bounds};
 use ::nav_vision::lane::strip::Rect;
 
-use crate::vehicle::{frame::Gray, hud::Lane, lane_icon, route_guidance};
+use crate::vehicle::frame::{Gray, Rgba};
+use crate::vehicle::{hud::Lane, lane_icon, route_guidance};
 use glyph::{Family, Slot};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -122,6 +124,30 @@ pub enum VisionReason {
     Rejected,
     UnsupportedLane,
     CandidateChanged,
+    Occluded,
+}
+
+pub struct LaneFrame {
+    pub image: Gray,
+    pub junction_window: Option<Bounds>,
+}
+
+impl LaneFrame {
+    pub fn new(image: Gray, source: &Rgba<'_>) -> Self {
+        Self {
+            image,
+            junction_window: junction::dashboard_window(source),
+        }
+    }
+}
+
+impl From<Gray> for LaneFrame {
+    fn from(image: Gray) -> Self {
+        Self {
+            image,
+            junction_window: None,
+        }
+    }
 }
 
 pub struct LaneVisionStatus {
@@ -178,6 +204,16 @@ impl LaneVisionPreview {
     }
 }
 
+fn covers(window: Bounds, strip: Rect) -> bool {
+    let width = (window.x + window.width)
+        .min(strip.x + strip.w)
+        .saturating_sub(window.x.max(strip.x));
+    let height = (window.y + window.height)
+        .min(strip.y + strip.h)
+        .saturating_sub(window.y.max(strip.y));
+    width * height * 5 >= strip.w * strip.h * 4
+}
+
 fn direction_bit(angle: i32) -> i32 {
     match angle {
         -90 => 1,
@@ -193,6 +229,7 @@ pub struct LaneVision {
     confirm_frames: u8,
     fresh_ns: i64,
     candidate: Vec<RecognizedLane>,
+    strip: Option<Rect>,
     hits: u8,
     last_frame_ns: Option<i64>,
     accepted_at_ns: Option<i64>,
@@ -210,6 +247,7 @@ impl LaneVision {
             confirm_frames: config.confirm_frames.max(1),
             fresh_ns: config.fresh_ns,
             candidate: Vec::new(),
+            strip: None,
             hits: 0,
             last_frame_ns: None,
             accepted_at_ns: None,
@@ -282,24 +320,39 @@ impl LaneVision {
             }
         }
         self.preview = None;
+        self.strip = None;
         self.confirm(at_ns, lanes, VisionReason::NoStrip)
     }
 
-    pub fn feed_image(&mut self, at_ns: i64, source_app: &str, image: Option<&Gray>) -> bool {
+    pub fn feed_image(&mut self, at_ns: i64, source_app: &str, frame: Option<&LaneFrame>) -> bool {
         if !self.start_frame(at_ns, source_app) {
             return false;
         }
-        let result = image
+        let window = frame.and_then(|frame| frame.junction_window);
+        let result = frame
             .ok_or(VisionReason::FrameUnavailable)
-            .and_then(|image| {
-                ::nav_vision::lane::recognize_detailed(image).map_err(|failure| match failure {
-                    ::nav_vision::lane::RecognitionFailure::NoStrip => VisionReason::NoStrip,
-                    ::nav_vision::lane::RecognitionFailure::Rejected => VisionReason::Rejected,
-                    ::nav_vision::lane::RecognitionFailure::UnsupportedLane => {
-                        VisionReason::UnsupportedLane
-                    }
-                })
+            .and_then(|frame| {
+                ::nav_vision::lane::recognize_detailed(&frame.image).map_err(
+                    |failure| match failure {
+                        ::nav_vision::lane::RecognitionFailure::NoStrip => VisionReason::NoStrip,
+                        ::nav_vision::lane::RecognitionFailure::Rejected => VisionReason::Rejected,
+                        ::nav_vision::lane::RecognitionFailure::UnsupportedLane => {
+                            VisionReason::UnsupportedLane
+                        }
+                    },
+                )
+            })
+            .and_then(|bar| match window {
+                Some(window) if covers(window, bar.rect) => Err(VisionReason::NoStrip),
+                _ => Ok(bar),
             });
+        if let (Err(VisionReason::NoStrip | VisionReason::Rejected), Some(window)) =
+            (&result, window)
+        {
+            if self.hold(at_ns, window) {
+                return false;
+            }
+        }
         let reason = result.as_ref().err().copied().unwrap_or(VisionReason::None);
         let bar = result.ok();
         let lanes = bar
@@ -321,14 +374,26 @@ impl LaneVision {
             })
             .unwrap_or_default();
         let confirmed = self.confirm(at_ns, lanes, reason);
+        self.strip = bar.as_ref().map(|bar| bar.rect);
         self.preview = if self.preview_enabled && confirmed {
-            image
-                .zip(bar.as_ref())
-                .map(|(image, bar)| LaneVisionPreview::from_crop(image, bar.rect, &self.candidate))
+            frame.zip(bar.as_ref()).map(|(frame, bar)| {
+                LaneVisionPreview::from_crop(&frame.image, bar.rect, &self.candidate)
+            })
         } else {
             None
         };
         confirmed
+    }
+
+    fn hold(&mut self, at_ns: i64, window: Bounds) -> bool {
+        if !self.strip.is_some_and(|strip| covers(window, strip)) || self.resolved(at_ns).is_none()
+        {
+            return false;
+        }
+        self.last_frame_ns = Some(at_ns);
+        self.accepted_at_ns = Some(at_ns);
+        self.reason = VisionReason::Occluded;
+        true
     }
 
     fn start_frame(&mut self, at_ns: i64, source_app: &str) -> bool {
@@ -424,6 +489,7 @@ impl LaneVision {
 
     pub fn clear(&mut self) {
         self.candidate.clear();
+        self.strip = None;
         self.hits = 0;
         self.last_frame_ns = None;
         self.accepted_at_ns = None;
@@ -544,6 +610,129 @@ mod tests {
         assert_eq!(lanes[1].guidance.highlight, Some(180));
         assert!(lanes[2].guidance.angles.is_empty());
         assert_eq!(lanes[2].guidance.highlight, None);
+    }
+
+    fn accepted_with_strip() -> LaneVision {
+        let mut v = vision();
+        assert!(!v.feed(10, "高德地图", &bar()));
+        assert!(v.feed(20, "高德地图", &bar()));
+        v.strip = Some(STRIP);
+        v
+    }
+
+    const STRIP: Rect = Rect {
+        x: 200,
+        y: 90,
+        w: 100,
+        h: 20,
+    };
+
+    fn covered_frame(window: Option<Bounds>) -> LaneFrame {
+        LaneFrame {
+            image: Gray {
+                width: 320,
+                height: 180,
+                data: vec![0; 320 * 180],
+            },
+            junction_window: window,
+        }
+    }
+
+    fn window_over_strip() -> Option<Bounds> {
+        Some(Bounds {
+            x: 205,
+            y: 40,
+            width: 100,
+            height: 90,
+        })
+    }
+
+    #[test]
+    fn dashboard_window_over_the_confirmed_strip_keeps_the_lanes() {
+        let mut v = accepted_with_strip();
+        let published = v.published();
+        let frame = covered_frame(window_over_strip());
+        assert!(!v.feed_image(30, "高德地图", Some(&frame)));
+        assert_eq!(v.resolved(31).map(<[_]>::len), Some(4));
+        assert_eq!(v.status(31).reason, VisionReason::Occluded);
+        assert!(!v.feed_image(FRESH, "高德地图", Some(&frame)));
+        assert!(v.resolved(FRESH + FRESH / 2).is_some());
+        assert_eq!(v.published(), published);
+
+        let uncovered = covered_frame(None);
+        assert!(!v.feed_image(FRESH + 1, "高德地图", Some(&uncovered)));
+        assert!(v.resolved(FRESH + 2).is_none());
+        assert_eq!(v.status(FRESH + 2).reason, VisionReason::NoStrip);
+    }
+
+    #[test]
+    fn lanes_are_only_kept_for_a_fresh_confirmed_strip_under_the_window() {
+        let elsewhere = Some(Bounds {
+            x: 0,
+            y: 0,
+            width: 150,
+            height: 90,
+        });
+        let partly = Some(Bounds {
+            x: 250,
+            y: 40,
+            width: 100,
+            height: 90,
+        });
+        for window in [None, elsewhere, partly] {
+            let mut v = accepted_with_strip();
+            assert!(!v.feed_image(30, "高德地图", Some(&covered_frame(window))));
+            assert!(v.resolved(31).is_none());
+        }
+
+        let mut stale = accepted_with_strip();
+        let late = 20 + FRESH;
+        assert!(!stale.feed_image(late, "高德地图", Some(&covered_frame(window_over_strip()))));
+        assert!(stale.resolved(late).is_none());
+
+        let mut pending = vision();
+        assert!(!pending.feed(10, "高德地图", &bar()));
+        pending.strip = Some(STRIP);
+        assert!(!pending.feed_image(20, "高德地图", Some(&covered_frame(window_over_strip()))));
+        assert!(pending.resolved(21).is_none());
+        assert_eq!(pending.status(21).candidate_lanes, 0);
+
+        let mut glyphs_only = vision();
+        assert!(!glyphs_only.feed(10, "高德地图", &bar()));
+        assert!(glyphs_only.feed(20, "高德地图", &bar()));
+        assert!(!glyphs_only.feed_image(30, "高德地图", Some(&covered_frame(window_over_strip()))));
+        assert!(glyphs_only.resolved(31).is_none());
+    }
+
+    #[test]
+    fn strip_counts_as_covered_when_most_of_it_is_inside_the_window() {
+        let window = Bounds {
+            x: 1349,
+            y: 217,
+            width: 545,
+            height: 347,
+        };
+        let right_pane_bar = Rect {
+            x: 1321,
+            y: 407,
+            w: 579,
+            h: 70,
+        };
+        let left_layout_bar = Rect {
+            x: 127,
+            y: 557,
+            w: 538,
+            h: 70,
+        };
+        let below_window = Rect {
+            x: 1321,
+            y: 560,
+            w: 579,
+            h: 70,
+        };
+        assert!(covers(window, right_pane_bar));
+        assert!(!covers(window, left_layout_bar));
+        assert!(!covers(window, below_window));
     }
 
     #[test]
@@ -701,7 +890,7 @@ mod tests {
             height: 64,
             data: vec![0; 128 * 64],
         };
-        v.feed_image(3, "AMap", Some(&blank));
+        v.feed_image(3, "AMap", Some(&LaneFrame::from(blank)));
         assert_eq!(v.status(4).reason, VisionReason::NoStrip);
         assert_eq!(v.status(4).phase, VisionPhase::Searching);
         v.feed(5, "AMap", &bar());

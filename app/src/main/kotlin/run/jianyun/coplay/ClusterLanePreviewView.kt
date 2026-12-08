@@ -86,6 +86,7 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
             LaneVisionStatus.Reason.REJECTED -> context.getString(R.string.cluster_lane_rejected)
             LaneVisionStatus.Reason.UNSUPPORTED_LANE -> context.getString(R.string.cluster_lane_unsupported_lane)
             LaneVisionStatus.Reason.CANDIDATE_CHANGED -> context.getString(R.string.cluster_lane_candidate_changed)
+            LaneVisionStatus.Reason.OCCLUDED -> context.getString(R.string.cluster_lane_occluded)
             LaneVisionStatus.Reason.IMAGE_READER -> context.getString(R.string.cluster_lane_image_reader)
             LaneVisionStatus.Reason.INVALID_TIMESTAMP -> context.getString(R.string.cluster_lane_invalid_timestamp)
         }

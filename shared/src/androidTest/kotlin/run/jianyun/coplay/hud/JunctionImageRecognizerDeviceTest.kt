@@ -11,12 +11,12 @@ class JunctionImageRecognizerDeviceTest {
     @Test fun writesOpaqueRgbaAndReusesAnUnchangedCrop() {
         val frame = ByteBuffer.allocateDirect(STRIDE * (HEIGHT - 1) + WIDTH * 4)
         frame.fill(0, 0, WIDTH, HEIGHT, 0x283642)
-        frame.fill(394, 18, 180, 158, 0)
-        frame.fill(408, 52, 152, 55, 0x99b9c3)
-        frame.fill(408, 107, 152, 48, 0x39404b)
-        frame.fill(460, 121, 48, 34, 0x3977d5)
-        frame.fill(408, 155, 152, 14, 0x030c20)
-        frame.fill(408, 169, 152, 7, 0x104b96)
+        frame.fill(136, 18, 180, 158, 0)
+        frame.fill(150, 52, 152, 55, 0x99b9c3)
+        frame.fill(150, 107, 152, 48, 0x39404b)
+        frame.fill(202, 121, 48, 34, 0x3977d5)
+        frame.fill(150, 155, 152, 14, 0x030c20)
+        frame.fill(150, 169, 152, 7, 0x104b96)
 
         JunctionImageRecognizer().use { capture ->
             assertSame(Update.Hide, capture.sample(frame, WIDTH, HEIGHT, STRIDE, 1, 1))
@@ -31,7 +31,7 @@ class JunctionImageRecognizerDeviceTest {
             val extended = capture.sample(frame, WIDTH, HEIGHT, STRIDE, 3, 4) as Update.Extend
             assertEquals(4 + VISIBLE_NANOS, extended.visibleUntilNanos)
 
-            frame.fill(408, 52, 1, 1, 0x89a9b3)
+            frame.fill(150, 52, 1, 1, 0x89a9b3)
             val next = (capture.sample(frame, WIDTH, HEIGHT, STRIDE, 4, 5) as Update.Show).bitmap
             assertNotSame(first, next)
             assertEquals(0xFF89A9B3.toInt(), next.getPixel(0, 0))

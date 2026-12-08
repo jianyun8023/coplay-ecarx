@@ -20,6 +20,7 @@
     <string name="cluster_lane_rejected">Lane match rejected</string>
     <string name="cluster_lane_unsupported_lane">Unsupported lane type</string>
     <string name="cluster_lane_candidate_changed">Lane candidate changed</string>
+    <string name="cluster_lane_occluded">Covered by the junction image</string>
     <string name="cluster_lane_image_reader">Could not start capture</string>
     <string name="cluster_lane_invalid_timestamp">Invalid sample timestamp</string>
     <string name="cluster_lane_sample_age">Last sample · %1$d ms ago</string>

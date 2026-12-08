@@ -6,11 +6,11 @@
 | --- | --- |
 | `frame` | 灰度帧 `Gray`、带行跨度的 RGBA 视图 `Rgba`，启用 `image-io` 时读取 PNG 和 JPEG |
 | `lane` | 高德车道条，输出车道数、方向、推荐分支和 ECARX 图标号 |
-| `junction` | 高德路口示意图和实景图的裁切框与缩采样 |
+| `junction` | 高德路口图的裁切框与缩采样，覆盖全屏布局和仪表盘右侧窗格 |
 
 `lane::recognize(&Gray)` 自动定位车道条，`lane::recognize_roi(&Gray, Rect)` 使用给定区域。首轮使用原始字形匹配，拒识后在可见推荐笔画、候选分差和车道完整性满足门限时，使用平滑特征重试。日夜字形表来自高德车道图标的量化对比度特征，仓库内保存数值表。
 
-`junction::find(&Rgba)` 返回路口图类型和裁切框，`junction::downsample` 按给定宽度上限缩采样。识别依据见[决策记录](../../docs/decisions/connection.zh-CN.md#高德路口放大图识别)。
+`junction::find(&Rgba)` 返回路口图类型和裁切框：全屏布局在左半边按示意图或实景图内容查找，仪表盘布局的右侧窗格按固定窗口边框查找。`junction::dashboard_window` 只查右侧窗口，供车道识别判断遮挡。`junction::downsample` 按给定宽度上限缩采样。识别依据见[决策记录](../../docs/decisions/connection.zh-CN.md#高德路口放大图识别)。
 
 ## 构建与测试
 

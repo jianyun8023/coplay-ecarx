@@ -4,12 +4,9 @@ use crate::frame::Rgba;
 type Color = fn(i32, i32, i32) -> bool;
 
 pub(super) fn find(frame: &Rgba<'_>) -> Option<Junction> {
-    if frame.width() < 320 || frame.height() < 180 {
-        return None;
-    }
     let scan = Scan {
         frame,
-        step: (frame.width() / 480).max(2),
+        step: super::scan_step(frame),
     };
     let diagram = |bounds| Junction {
         kind: JunctionKind::Diagram,
@@ -69,7 +66,7 @@ impl Scan<'_, '_> {
                 continue;
             };
             let mut start = None;
-            for x in (0..width).step_by(step) {
+            for x in (0..width / 2).step_by(step) {
                 if self.is(x, header, card_black) {
                     start.get_or_insert(x);
                     continue;
@@ -118,7 +115,7 @@ impl Scan<'_, '_> {
                 continue;
             };
             let mut start = None;
-            for x in (0..width).step_by(step) {
+            for x in (0..width / 2).step_by(step) {
                 if self.is(x, y, green) {
                     start.get_or_insert(x);
                     continue;
@@ -174,7 +171,7 @@ impl Scan<'_, '_> {
         let (width, height, step) = (self.frame.width(), self.frame.height(), self.step);
         for y in (height / 4..height * 3 / 4).step_by(step) {
             let mut start = None;
-            for x in (step * 2..width.saturating_sub(step * 2)).step_by(step) {
+            for x in (step * 2..width / 2).step_by(step) {
                 if self.is(x, y, footer_bright) {
                     start.get_or_insert(x);
                     continue;

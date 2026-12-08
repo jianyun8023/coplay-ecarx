@@ -377,10 +377,10 @@ impl Hud {
         &mut self,
         at_ns: i64,
         source_app: &str,
-        image: Option<&crate::vehicle::frame::Gray>,
+        frame: Option<&crate::vehicle::lane_vision::LaneFrame>,
     ) {
         if self.lane_vision_capture_active {
-            self.vision.feed_image(at_ns, source_app, image);
+            self.vision.feed_image(at_ns, source_app, frame);
         }
     }
 

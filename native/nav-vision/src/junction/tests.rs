@@ -79,8 +79,8 @@ fn photo_bounds(left: usize) -> Junction {
 }
 
 #[test]
-fn finds_diagram_in_left_and_right_panes() {
-    for (left, top) in [(40, 48), (10, 84), (398, 48)] {
+fn finds_full_screen_diagram_in_the_left_half() {
+    for (left, top) in [(40, 48), (10, 84), (140, 48)] {
         let junction = diagram(left, top, true).find().unwrap();
         assert_eq!(junction.kind, JunctionKind::Diagram);
         let bounds = junction.bounds;
@@ -115,8 +115,8 @@ fn finds_diagram_whose_green_top_edge_is_split_by_a_road() {
 }
 
 #[test]
-fn finds_street_photo_above_its_footer_in_either_pane() {
-    for left in [48, 408] {
+fn finds_full_screen_street_photo_above_its_footer() {
+    for left in [48, 150] {
         assert_eq!(
             street_photo(left, true, true).find(),
             Some(photo_bounds(left))
@@ -125,16 +125,22 @@ fn finds_street_photo_above_its_footer_in_either_pane() {
 }
 
 #[test]
+fn full_screen_cards_in_the_right_half_are_not_junctions() {
+    assert_eq!(diagram(398, 48, true).find(), None);
+    assert_eq!(street_photo(408, true, true).find(), None);
+}
+
+#[test]
 fn ignores_frames_without_every_cue() {
     assert_eq!(Canvas::new().find(), None);
     assert_eq!(diagram(40, 48, false).find(), None);
-    assert_eq!(street_photo(408, false, true).find(), None);
-    assert_eq!(street_photo(408, true, false).find(), None);
+    assert_eq!(street_photo(48, false, true).find(), None);
+    assert_eq!(street_photo(48, true, false).find(), None);
 }
 
 #[test]
 fn honors_row_stride_and_a_last_row_without_padding() {
-    let padded = street_photo(408, true, true);
+    let padded = street_photo(48, true, true);
     let mut tight = Canvas::with_stride(WIDTH * 4);
     for (source, row) in padded
         .data
@@ -143,11 +149,11 @@ fn honors_row_stride_and_a_last_row_without_padding() {
     {
         row.copy_from_slice(&source[..WIDTH * 4]);
     }
-    assert_eq!(tight.find(), Some(photo_bounds(408)));
+    assert_eq!(tight.find(), Some(photo_bounds(48)));
 
     let used = (HEIGHT - 1) * STRIDE + WIDTH * 4;
     let trimmed = Rgba::new(&padded.data[..used], WIDTH, HEIGHT, STRIDE).unwrap();
-    assert_eq!(find(&trimmed), Some(photo_bounds(408)));
+    assert_eq!(find(&trimmed), Some(photo_bounds(48)));
 }
 
 #[test]
@@ -210,4 +216,126 @@ fn downsample_copies_the_roi_with_opaque_alpha() {
         height: 10,
     };
     assert_eq!(downsample(&canvas.frame(), outside, 330, &mut out), None);
+}
+
+const PANE_LEFT: usize = 444;
+const BEZEL: usize = 5;
+const CONTENT_LEFT: usize = PANE_LEFT + BEZEL;
+const CONTENT_WIDTH: usize = 183;
+const PANE_TOP: usize = 72;
+const BEZEL_ROWS: usize = 111;
+const BEZEL_COLOR: u32 = 0x434862;
+
+fn dashboard(bezel_rows: usize, content_width: usize, content: fn(&mut Canvas, usize)) -> Canvas {
+    let mut canvas = Canvas::new();
+    canvas.fill(0, 0, WIDTH, HEIGHT, 0x1d2648);
+    let right = CONTENT_LEFT + content_width;
+    canvas.fill(
+        PANE_LEFT,
+        40,
+        right + BEZEL - PANE_LEFT,
+        PANE_TOP - 40,
+        0x2d314e,
+    );
+    canvas.fill(PANE_LEFT, PANE_TOP, BEZEL, bezel_rows, BEZEL_COLOR);
+    canvas.fill(right, PANE_TOP, BEZEL, bezel_rows, BEZEL_COLOR);
+    content(&mut canvas, content_width);
+    canvas
+}
+
+fn diagram_content(canvas: &mut Canvas, width: usize) {
+    let height = width * 16 / 25;
+    canvas.fill(CONTENT_LEFT, PANE_TOP, width, height, 0x4b977c);
+    canvas.fill(CONTENT_LEFT, PANE_TOP + height / 2, width, 30, 0x262933);
+    canvas.fill(
+        CONTENT_LEFT + width / 2,
+        PANE_TOP + 20,
+        12,
+        height - 20,
+        0xfac406,
+    );
+}
+
+fn photo_content(canvas: &mut Canvas, width: usize) {
+    let height = width * 16 / 25;
+    canvas.fill(CONTENT_LEFT, PANE_TOP, width, height / 2, 0x99b9c3);
+    canvas.fill(
+        CONTENT_LEFT,
+        PANE_TOP + height / 2,
+        width,
+        height - height / 2,
+        0x39404b,
+    );
+    canvas.fill(CONTENT_LEFT + 60, PANE_TOP + 70, 50, height - 70, 0x3977d5);
+}
+
+fn flat_content(canvas: &mut Canvas, width: usize) {
+    canvas.fill(CONTENT_LEFT, PANE_TOP, width, width * 16 / 25, 0x101018);
+}
+
+fn window_bounds() -> Bounds {
+    Bounds {
+        x: CONTENT_LEFT + 1,
+        y: PANE_TOP + 1,
+        width: CONTENT_WIDTH - 2,
+        height: CONTENT_WIDTH * 16 / 25 - 2,
+    }
+}
+
+#[test]
+fn dashboard_window_is_found_by_its_frame_whatever_it_shows() {
+    for content in [diagram_content as fn(&mut Canvas, usize), photo_content] {
+        let canvas = dashboard(BEZEL_ROWS, CONTENT_WIDTH, content);
+        assert_eq!(dashboard_window(&canvas.frame()), Some(window_bounds()));
+        assert_eq!(
+            canvas.find(),
+            Some(Junction {
+                kind: JunctionKind::Dashboard,
+                bounds: window_bounds(),
+            })
+        );
+    }
+}
+
+#[test]
+fn dashboard_bounds_ignore_bezel_coloured_picture_edges() {
+    let mut canvas = dashboard(BEZEL_ROWS, CONTENT_WIDTH, photo_content);
+    canvas.fill(CONTENT_LEFT, PANE_TOP, 3, 30, BEZEL_COLOR);
+    canvas.fill(
+        CONTENT_LEFT + CONTENT_WIDTH - 3,
+        PANE_TOP + 40,
+        3,
+        30,
+        BEZEL_COLOR,
+    );
+    assert_eq!(dashboard_window(&canvas.frame()), Some(window_bounds()));
+}
+
+#[test]
+fn dashboard_window_needs_the_fixed_frame_and_a_picture() {
+    let lane_card = dashboard(20, CONTENT_WIDTH, diagram_content);
+    let narrow = dashboard(BEZEL_ROWS, 150, diagram_content);
+    let empty = dashboard(BEZEL_ROWS, CONTENT_WIDTH, flat_content);
+    let mut no_header = dashboard(BEZEL_ROWS, CONTENT_WIDTH, diagram_content);
+    no_header.fill(PANE_LEFT, 40, BEZEL, PANE_TOP - 40, BEZEL_COLOR);
+    no_header.fill(
+        CONTENT_LEFT + CONTENT_WIDTH,
+        40,
+        BEZEL,
+        PANE_TOP - 40,
+        BEZEL_COLOR,
+    );
+    let mut tall = dashboard(BEZEL_ROWS, CONTENT_WIDTH, diagram_content);
+    tall.fill(PANE_LEFT, PANE_TOP, BEZEL, 160, BEZEL_COLOR);
+    tall.fill(
+        CONTENT_LEFT + CONTENT_WIDTH,
+        PANE_TOP,
+        BEZEL,
+        160,
+        BEZEL_COLOR,
+    );
+    for canvas in [lane_card, narrow, empty, no_header, tall] {
+        assert_eq!(dashboard_window(&canvas.frame()), None);
+        assert_eq!(canvas.find(), None);
+    }
 }

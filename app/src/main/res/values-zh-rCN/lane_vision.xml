@@ -20,6 +20,7 @@
     <string name="cluster_lane_rejected">车道匹配未通过</string>
     <string name="cluster_lane_unsupported_lane">包含不支持的车道类型</string>
     <string name="cluster_lane_candidate_changed">车道候选发生变化</string>
+    <string name="cluster_lane_occluded">被路口放大图遮挡</string>
     <string name="cluster_lane_image_reader">采样器创建失败</string>
     <string name="cluster_lane_invalid_timestamp">采样时间戳无效</string>
     <string name="cluster_lane_sample_age">最近采样 · %1$d 毫秒前</string>

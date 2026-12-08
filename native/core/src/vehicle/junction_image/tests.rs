@@ -94,7 +94,7 @@ fn rendered(state: &mut JunctionImageState, decision: Decision) -> Output {
 
 #[test]
 fn confirms_on_the_second_frame_and_reuses_identical_content() {
-    let canvas = street_photo(408);
+    let canvas = street_photo(150);
     let mut state = JunctionImageState::new();
     assert_eq!(state.sample(Some(&canvas.frame()), 1, 0), Decision::Hide);
 
@@ -102,7 +102,7 @@ fn confirms_on_the_second_frame_and_reuses_identical_content() {
     assert_eq!(
         decision,
         Decision::Render {
-            junction: photo_bounds(408),
+            junction: photo_bounds(150),
             size: Size {
                 width: 152,
                 height: 103
@@ -118,7 +118,7 @@ fn confirms_on_the_second_frame_and_reuses_identical_content() {
     assert_eq!(
         state.sample(Some(&canvas.frame()), 3, 400 * MS),
         Decision::Reuse {
-            junction: photo_bounds(408),
+            junction: photo_bounds(150),
             visible_until_ns: 1200 * MS,
         }
     );
@@ -167,7 +167,7 @@ fn hides_when_the_image_disappears_or_moves() {
         Decision::Render { .. }
     ));
 
-    let moved = street_photo(408);
+    let moved = street_photo(150);
     assert_eq!(
         state.sample(Some(&moved.frame()), 6, 1000 * MS),
         Decision::Hide

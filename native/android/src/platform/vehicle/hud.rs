@@ -1,7 +1,7 @@
 use super::lane_frame;
-use carplay_core::vehicle::frame::Gray;
+use carplay_core::vehicle::frame::{Gray, Rgba};
 use carplay_core::vehicle::hud::{Guidance, Hud, Lane, LanePlan, MapIntent, Refresh};
-use carplay_core::vehicle::lane_vision::{VisionPhase, VisionReason};
+use carplay_core::vehicle::lane_vision::{LaneFrame, VisionPhase, VisionReason};
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jobject, jobjectArray,
     jstring, JNIEnv,
@@ -263,10 +263,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
         && (width as usize).checked_mul(height as usize) == Some(jvm.array_len(pixels))
     {
         let mut data = vec![0; jvm.array_len(pixels)];
-        jvm.read_array(pixels, 0, &mut data).then_some(Gray {
-            width: width as usize,
-            height: height as usize,
-            data,
+        jvm.read_array(pixels, 0, &mut data).then(|| {
+            LaneFrame::from(Gray {
+                width: width as usize,
+                height: height as usize,
+                data,
+            })
         })
     } else {
         None
@@ -292,8 +294,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_c
         return 0;
     };
     let rgba = unsafe { std::slice::from_raw_parts(address, capacity) };
-    lane_frame::from_rgba(rgba, width, height, stride)
-        .map_or(0, |image| Box::into_raw(Box::new(image)) as jlong)
+    let Some(source) = Rgba::new(rgba, width, height, stride) else {
+        return 0;
+    };
+    lane_frame::from_rgba(rgba, width, height, stride).map_or(0, |image| {
+        Box::into_raw(Box::new(LaneFrame::new(image, &source))) as jlong
+    })
 }
 
 #[no_mangle]
@@ -308,7 +314,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_r
     let Some(target) = (unsafe { (handle as *mut Hud).as_mut() }) else {
         return;
     };
-    let image = unsafe { (frame as *const Gray).as_ref() };
+    let image = unsafe { (frame as *const LaneFrame).as_ref() };
     unsafe { apply_lane_image(env, target, frame_age_ns, source, image) };
 }
 
@@ -319,7 +325,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_r
     frame: jlong,
 ) {
     if frame != 0 {
-        drop(unsafe { Box::from_raw(frame as *mut Gray) });
+        drop(unsafe { Box::from_raw(frame as *mut LaneFrame) });
     }
 }
 
@@ -328,7 +334,7 @@ unsafe fn apply_lane_image(
     target: &mut Hud,
     frame_age_ns: jlong,
     source: jstring,
-    image: Option<&Gray>,
+    image: Option<&LaneFrame>,
 ) {
     let source = unsafe { text(env, source) }
         .map(|chars| String::from_utf16_lossy(&chars))
@@ -455,6 +461,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
                     VisionReason::Rejected => 3,
                     VisionReason::UnsupportedLane => 4,
                     VisionReason::CandidateChanged => 5,
+                    VisionReason::Occluded => 6,
                 },
                 status
                     .frame_age_ns
