@@ -24,6 +24,7 @@ internal class LaneVisionCapture(
     private data class Request(val laneTicket: Long?, val junction: Boolean)
     private class Capture(val ticket: Long?, val junctionRequested: Boolean, val reader: ImageReader) {
         val junction = if (junctionRequested) JunctionImageSampler() else null
+        var lastLaneTimestamp = 0L
 
         fun close() {
             reader.close()
@@ -100,15 +101,23 @@ internal class LaneVisionCapture(
                 }
                 return@setOnImageAvailableListener
             } ?: return@setOnImageAvailableListener
+            val timestamp = frame.timestamp
             frame.use {
-                if (capture !== next) return@use
+                if (capture !== next) return@setOnImageAvailableListener
                 val plane = it.planes.singleOrNull()?.takeIf { plane -> plane.pixelStride == 4 }
                 val stride = plane?.rowStride ?: 0
                 val rgba = plane?.buffer?.slice()
                 if (ticket != null) {
-                    NavigationOutputs.submitLaneVisionFrame(host, it.timestamp, sampleWidth, sampleHeight, stride, rgba)
+                    NavigationOutputs.submitLaneVisionFrame(host, timestamp, sampleWidth, sampleHeight, stride, rgba)
                 }
-                next.junction?.sample(it.timestamp, rgba, sampleWidth, sampleHeight, stride)
+                next.junction?.sample(timestamp, rgba, sampleWidth, sampleHeight, stride)
+            }
+            if (ticket != null && timestamp > next.lastLaneTimestamp) {
+                val previous = next.lastLaneTimestamp
+                next.lastLaneTimestamp = timestamp
+                val gapMs = (timestamp - previous) / 1_000_000
+                if (previous != 0L && gapMs >= 500) NavigationOutputs.diagnostic(
+                    "lane vision reader gap ticket=$ticket sampleNs=$timestamp gapMs=$gapMs")
             }
         }, handler)
         sink.setLaneVisionSurface(reader.surface)

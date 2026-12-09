@@ -1,4 +1,6 @@
-use super::{Bounds, Junction, JunctionKind};
+use super::{
+    card_black, diagram_green, has_yellow_route, street_photo, Bounds, Junction, JunctionKind,
+};
 use crate::frame::Rgba;
 
 type Color = fn(i32, i32, i32) -> bool;
@@ -16,9 +18,9 @@ pub(super) fn find(frame: &Rgba<'_>) -> Option<Junction> {
         .or_else(|| scan.diagram_by_color())
         .map(diagram)
         .or_else(|| {
-            scan.street_photo().map(|bounds| Junction {
+            street_photo::find(frame, street_photo::Layout::FullScreen).map(|photo| Junction {
                 kind: JunctionKind::StreetPhoto,
-                bounds,
+                bounds: photo.bounds,
             })
         })
 }
@@ -116,7 +118,7 @@ impl Scan<'_, '_> {
             };
             let mut start = None;
             for x in (0..width / 2).step_by(step) {
-                if self.is(x, y, green) {
+                if self.is(x, y, diagram_green) {
                     start.get_or_insert(x);
                     continue;
                 }
@@ -127,19 +129,19 @@ impl Scan<'_, '_> {
                 if !self.diagram_span(span) {
                     continue;
                 }
-                if self.is(left + span / 4, top_edge, green)
-                    || self.is(left + span * 3 / 4, top_edge, green)
+                if self.is(left + span / 4, top_edge, diagram_green)
+                    || self.is(left + span * 3 / 4, top_edge, diagram_green)
                 {
                     continue;
                 }
                 let image_height = span * 16 / 25;
                 let bottom = y + image_height;
-                if bottom >= height || !self.is(left + span / 2, y + step, green) {
+                if bottom >= height || !self.is(left + span / 2, y + step, diagram_green) {
                     continue;
                 }
                 let lower = bottom.saturating_sub(step * 2);
-                if !self.is(left + span / 8, lower, green)
-                    && !self.is(left + span * 7 / 8, lower, green)
+                if !self.is(left + span / 8, lower, diagram_green)
+                    && !self.is(left + span * 7 / 8, lower, diagram_green)
                 {
                     continue;
                 }
@@ -152,128 +154,15 @@ impl Scan<'_, '_> {
     }
 
     fn yellow_route(&self, x: usize, y: usize, w: usize, h: usize) -> bool {
-        let step = self.step;
-        let mut route_pixels = 0;
-        for row in (y + h / 6..y + h).step_by(step) {
-            for col in (x + step..(x + w).saturating_sub(step)).step_by(step) {
-                if self.is(col, row, yellow) {
-                    route_pixels += 1;
-                }
-            }
-            if route_pixels >= w / step {
-                return true;
-            }
-        }
-        false
+        has_yellow_route(
+            self.frame,
+            Bounds {
+                x,
+                y,
+                width: w,
+                height: h,
+            },
+            self.step,
+        )
     }
-
-    fn street_photo(&self) -> Option<Bounds> {
-        let (width, height, step) = (self.frame.width(), self.frame.height(), self.step);
-        for y in (height / 4..height * 3 / 4).step_by(step) {
-            let mut start = None;
-            for x in (step * 2..width / 2).step_by(step) {
-                if self.is(x, y, footer_bright) {
-                    start.get_or_insert(x);
-                    continue;
-                }
-                let Some(left) = start.take() else {
-                    continue;
-                };
-                let span = x - left;
-                if !(width / 10..=width / 3).contains(&span) {
-                    continue;
-                }
-                let center = left + span / 2;
-                if self.is(center, y + step, footer_bright) {
-                    continue;
-                }
-                let probes = [left + span / 4, center, x - span / 4];
-                let Some(last_bottom) = y.checked_sub(span / 10) else {
-                    continue;
-                };
-                let first_bottom = y.saturating_sub(span * 16 / 100);
-                let Some(photo_bottom) = (first_bottom..=last_bottom).find(|&row| {
-                    probes.iter().all(|&col| {
-                        self.is(col, row, footer_dark) && self.is(col, row + step, footer_dark)
-                    })
-                }) else {
-                    continue;
-                };
-                let Some(expected_top) = photo_bottom.checked_sub(span * 17 / 25) else {
-                    continue;
-                };
-                if expected_top < step * 3 {
-                    continue;
-                }
-                let Some(photo_top) =
-                    (expected_top - step * 2..=expected_top + step * 2).find(|&row| {
-                        probes
-                            .iter()
-                            .all(|&col| self.is(col, row - step, card_black))
-                            && probes
-                                .iter()
-                                .filter(|&&col| self.is_not(col, row, card_black))
-                                .count()
-                                >= 2
-                    })
-                else {
-                    continue;
-                };
-                let middle = (photo_top + photo_bottom) / 2;
-                if !self.is(left - step * 2, middle, card_black)
-                    || !self.is(x + step * 2, middle, card_black)
-                {
-                    continue;
-                }
-                let mut route_pixels = 0;
-                for route_y in (middle..photo_bottom).step_by(step) {
-                    for route_x in (left..x).step_by(step) {
-                        if self.is(route_x, route_y, blue_route) {
-                            route_pixels += 1;
-                        }
-                    }
-                    if route_pixels >= span / step {
-                        return Some(Bounds {
-                            x: left,
-                            y: photo_top,
-                            width: span,
-                            height: photo_bottom - photo_top,
-                        });
-                    }
-                }
-            }
-        }
-        None
-    }
-}
-
-fn card_black(red: i32, green: i32, blue: i32) -> bool {
-    red <= 15 && green <= 15 && blue <= 15
-}
-
-fn green(red: i32, green: i32, blue: i32) -> bool {
-    green >= 85
-        && (30..=120).contains(&(green - red))
-        && (15..=65).contains(&(green - blue))
-        && blue - red >= 10
-}
-
-fn yellow(red: i32, green: i32, blue: i32) -> bool {
-    red >= 175 && green >= 110 && red - blue >= 95 && green - blue >= 65
-}
-
-fn footer_bright(red: i32, green: i32, blue: i32) -> bool {
-    red <= 45 && green - red >= 20 && blue >= 100 && blue - green >= 50
-}
-
-fn footer_dark(red: i32, green: i32, blue: i32) -> bool {
-    red <= 18 && green <= 35 && (20..=65).contains(&blue) && blue - green >= 14
-}
-
-fn blue_route(red: i32, green: i32, blue: i32) -> bool {
-    (28..=105).contains(&red)
-        && (70..=165).contains(&green)
-        && blue >= 150
-        && green - red >= 25
-        && blue - green >= 65
 }

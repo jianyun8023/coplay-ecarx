@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Switch
@@ -235,16 +236,23 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
         }
     }
     ecarxPanel(SettingsSection.ECARX_CLUSTER_DISPLAY, StringId.settings_ecarx_cluster_display, Icon.ic_dp_display) { card ->
-        val title = StringId.settings_ecarx_cluster_safe_area
-        val current = if (prefs.loadClusterSafeAreaRect(this) == null) StringId.settings_ecarx_cluster_safe_area_default
-            else StringId.settings_ecarx_cluster_safe_area_custom
-        val editor = button(getString(title) + VALUE_SEPARATOR + getString(current), false) {}
-        editor.tag = title
-        editor.minHeight = dp(CoPlayActivity.CONTROL_HEIGHT_DP)
-        editor.setOnClickListener { openClusterSafeAreaEditor(editor) }
-        card.addView(editor, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-            topMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP)
-        })
+        fun editorButton(title: Int, custom: Boolean, open: (Button) -> Unit) {
+            val current = if (custom) StringId.settings_ecarx_cluster_safe_area_custom
+                else StringId.settings_ecarx_cluster_safe_area_default
+            val editor = button(getString(title) + VALUE_SEPARATOR + getString(current), false) {}
+            editor.tag = title
+            editor.minHeight = dp(CoPlayActivity.CONTROL_HEIGHT_DP)
+            editor.setOnClickListener { open(editor) }
+            card.addView(editor, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                topMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP)
+            })
+        }
+        editorButton(StringId.settings_ecarx_cluster_safe_area, prefs.loadClusterSafeAreaRect(this) != null) {
+            openClusterSafeAreaEditor(it)
+        }
+        editorButton(StringId.settings_cluster_junction_layout, prefs.loadClusterJunctionRect(this) != null) {
+            openClusterJunctionLayoutEditor(it)
+        }
     }
     panel(SettingsSection.EXPERIMENTAL_DISPLAY, StringId.settings_experimental_display, Icon.ic_dp_display) { card ->
         card.switch(StringId.settings_fps_counter, StringId.settings_fps_counter_description,

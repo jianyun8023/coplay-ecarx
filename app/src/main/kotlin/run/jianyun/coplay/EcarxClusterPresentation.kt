@@ -2,6 +2,7 @@ package run.jianyun.coplay
 
 import android.app.Presentation
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -28,6 +29,13 @@ internal class EcarxClusterPresentation(
     private var stripContent: ClusterGuidanceStrip.Line? = null
     private var stripNight = false
     private var videoSize = 1920 to 720
+    private val prefs = AirPlayPersistence.preferences(context)
+    private val junctionLayoutListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == AirPlayPersistence.KEY_CLUSTER_JUNCTION_RECT) {
+            junction?.layoutOverride = AirPlayPersistence.loadClusterJunctionRect(context)
+            updateLanePreviewLayout()
+        }
+    }
 
     fun setVideoSize(width: Int, height: Int) {
         if (videoSize.first == width && videoSize.second == height) return
@@ -51,7 +59,12 @@ internal class EcarxClusterPresentation(
         val junction = junction ?: return
         if (junction.image === image) return
         junction.image = image
-        lanePreview?.setJunctionBottom(image?.let { clusterJunctionBounds(it.width, it.height, RectF()).bottom })
+        updateLanePreviewLayout()
+    }
+
+    private fun updateLanePreviewLayout() {
+        val crop = junction?.takeIf { it.layoutOverride == null }?.image
+        lanePreview?.setJunctionBottom(crop?.let { clusterJunctionBounds(it.width, it.height, RectF()).bottom })
     }
 
     fun guidanceText(): String = stripContent?.text ?: "none"
@@ -90,13 +103,21 @@ internal class EcarxClusterPresentation(
         setContentView(FrameLayout(context).apply {
             setBackgroundColor(Color.BLACK)
             addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            addView(junctionView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(overlay, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(preview, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(junctionView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         })
     }
 
+    override fun onStart() {
+        super.onStart()
+        prefs.registerOnSharedPreferenceChangeListener(junctionLayoutListener)
+        junction?.layoutOverride = AirPlayPersistence.loadClusterJunctionRect(context)
+        updateLanePreviewLayout()
+    }
+
     override fun onStop() {
+        prefs.unregisterOnSharedPreferenceChangeListener(junctionLayoutListener)
         texture?.close()
         texture = null
         strip = null

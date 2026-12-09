@@ -169,6 +169,40 @@ class EcarxClusterSafeAreaFlowTest {
         assertEquals(460, config().cluster!!.safeArea!!.left)
     }
 
+    @Test fun junctionEditorMovesAndResizesTheExampleWithoutChangingTheSafeAreaOrReconnecting() {
+        val owner = backgroundSession()
+        AirPlayPersistence.saveClusterSafeAreaRect(settings, original)
+        val entry = entry(R.string.settings_cluster_junction_layout)
+        entry.performClick()
+        assertEquals(DEFAULT_CLUSTER_JUNCTION_RECT, editor().currentRectForSource())
+
+        drag(editor(), 760f, 130f, 560f, 180f)
+        assertEquals(SafeAreaRect(940, 200, 1312, 532), editor().currentRectForSource())
+        drag(editor(), 655f, 265f, 706f, 295f)
+        val edited = SafeAreaRect(940, 200, 1414, 592)
+        assertEquals(edited, editor().currentRectForSource())
+        assertNull(AirPlayPersistence.loadClusterJunctionRect(settings))
+        action(R.string.save).performClick()
+
+        assertEquals(edited, AirPlayPersistence.loadClusterJunctionRect(settings))
+        assertEquals(original, AirPlayPersistence.loadClusterSafeAreaRect(settings))
+        assertTrue(entry.text.toString().endsWith(settings.getString(R.string.settings_ecarx_cluster_safe_area_custom)))
+        assertFalse(PendingReconnect.isPending(owner))
+        verifyNoInteractions(owner)
+
+        entry.performClick()
+        assertEquals(edited, editor().currentRectForSource())
+        action(R.string.reset).performClick()
+        action(R.string.cancel).performClick()
+        assertEquals(edited, AirPlayPersistence.loadClusterJunctionRect(settings))
+        entry.performClick()
+        action(R.string.reset).performClick()
+        assertEquals(DEFAULT_CLUSTER_JUNCTION_RECT, editor().currentRectForSource())
+        action(R.string.save).performClick()
+        assertNull(AirPlayPersistence.loadClusterJunctionRect(settings))
+        assertFalse(PendingReconnect.isPending(owner))
+    }
+
     @Test fun mainMappingAndWindowDimensionsCannotChangeThePhysicalClusterMapping() {
         AirPlayPersistence.saveSafeAreaRect(settings, 1920, 720, SafeAreaRect(20, 30, 1900, 700))
         AirPlayPersistence.saveClusterSafeAreaRect(settings, original)
@@ -234,20 +268,21 @@ class EcarxClusterSafeAreaFlowTest {
         }
     }
 
-    private fun entry() = views(advancedSettings()).filterIsInstance<Button>().single {
-        it.text.toString().startsWith(settings.getString(R.string.settings_ecarx_cluster_safe_area) + " · ")
-    }
+    private fun entry(title: Int = R.string.settings_ecarx_cluster_safe_area) =
+        views(advancedSettings()).filterIsInstance<Button>().single { it.tag == title }
 
     private fun dialog() = checkNotNull(ReflectionHelpers.getField<Dialog?>(settings, "clusterSafeAreaDialog"))
     private fun editor() = views(dialog().window!!.decorView).filterIsInstance<SafeAreaEditorView>().single()
     private fun action(id: Int) = views(dialog().window!!.decorView).filterIsInstance<Button>()
         .single { it.text.toString() == settings.getString(id) }
 
-    private fun dragLeft(editor: SafeAreaEditorView, from: Float, to: Float) {
+    private fun dragLeft(editor: SafeAreaEditorView, from: Float, to: Float) = drag(editor, from, 180f, to, 180f)
+
+    private fun drag(editor: SafeAreaEditorView, fromX: Float, fromY: Float, toX: Float, toY: Float) {
         editor.layout(0, 0, 960, 360)
-        for ((action, x) in listOf(MotionEvent.ACTION_DOWN to from, MotionEvent.ACTION_MOVE to to,
-            MotionEvent.ACTION_UP to to)) {
-            val event = MotionEvent.obtain(0, 0, action, x, 180f, 0)
+        for ((action, x, y) in listOf(Triple(MotionEvent.ACTION_DOWN, fromX, fromY),
+            Triple(MotionEvent.ACTION_MOVE, toX, toY), Triple(MotionEvent.ACTION_UP, toX, toY))) {
+            val event = MotionEvent.obtain(0, 0, action, x, y, 0)
             editor.onTouchEvent(event)
             event.recycle()
         }

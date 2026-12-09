@@ -129,6 +129,34 @@ fn confirms_on_the_second_frame_and_reuses_identical_content() {
 }
 
 #[test]
+fn moving_a_verified_street_photo_keeps_the_current_image_until_confirmation() {
+    let first = street_photo(150);
+    let moved = street_photo(158);
+    let settled = street_photo(160);
+    let mut state = JunctionImageState::new();
+    assert_eq!(state.sample(Some(&first.frame()), 1, 0), Decision::Hide);
+    let decision = state.sample(Some(&first.frame()), 2, 200 * MS);
+    rendered(&mut state, decision);
+
+    assert_eq!(
+        state.sample(Some(&moved.frame()), 3, 400 * MS),
+        Decision::Ignore
+    );
+    assert_eq!(
+        state.sample(Some(&settled.frame()), 4, 600 * MS),
+        Decision::Ignore
+    );
+    assert_eq!(
+        state.sample(Some(&settled.frame()), 5, 800 * MS),
+        Decision::Reuse {
+            junction: photo_bounds(160),
+            visible_until_ns: 1600 * MS,
+        }
+    );
+    assert_eq!(state.sample(None, 6, 1000 * MS), Decision::Hide);
+}
+
+#[test]
 fn renders_again_when_content_changes_inside_the_same_bounds() {
     let mut canvas = street_photo(48);
     let mut state = JunctionImageState::new();

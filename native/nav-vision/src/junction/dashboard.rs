@@ -1,7 +1,7 @@
-use super::Bounds;
+use super::{diagram_green, has_yellow_route, street_photo::dashboard_backdrop, Bounds};
 use crate::frame::Rgba;
 
-pub(super) fn find(frame: &Rgba<'_>) -> Option<Bounds> {
+pub(super) fn find(frame: &Rgba<'_>) -> Option<(Bounds, Bounds)> {
     let pane = Pane {
         frame,
         step: super::scan_step(frame),
@@ -9,6 +9,8 @@ pub(super) fn find(frame: &Rgba<'_>) -> Option<Bounds> {
     (frame.height() / 8..frame.height() / 2)
         .step_by(pane.step)
         .find_map(|y| pane.window_at(y))
+        .map(|bounds| (bounds, bounds))
+        .or_else(|| pane.diagram_without_bezel())
 }
 
 struct Pane<'f, 'a> {
@@ -17,6 +19,86 @@ struct Pane<'f, 'a> {
 }
 
 impl Pane<'_, '_> {
+    fn diagram_without_bezel(&self) -> Option<(Bounds, Bounds)> {
+        let (width, height, step) = (self.frame.width(), self.frame.height(), self.step);
+        let probes = [width * 73 / 100, width * 95 / 100];
+        let green = |x, y| {
+            self.frame
+                .rgb(x, y)
+                .is_some_and(|[r, g, b]| diagram_green(r.into(), g.into(), b.into()))
+        };
+        let backdrop = |y| {
+            probes.iter().all(|&x| {
+                self.frame
+                    .rgb(x, y)
+                    .is_some_and(|[r, g, b]| dashboard_backdrop(r.into(), g.into(), b.into()))
+            })
+        };
+        let green_sides = |y| probes.iter().all(|&x| green(x, y));
+        for y in (height / 8..height * 2 / 5).step_by(step) {
+            let Some(header) = y.checked_sub(2 * step) else {
+                continue;
+            };
+            if !green_sides(y) || !backdrop(header) || green_sides(y - step) {
+                continue;
+            }
+            let Some(left) = (width * 66 / 100..probes[0])
+                .rev()
+                .find(|&x| !green(x, y))
+                .map(|x| x + 1)
+            else {
+                continue;
+            };
+            let Some(right) = (probes[1]..width).find(|&x| !green(x, y)) else {
+                continue;
+            };
+            let span = right - left;
+            if right < width * 98 / 100 || !(width * 27 / 100..=width * 31 / 100).contains(&span) {
+                continue;
+            }
+            let bezel_width = (width / 320).max(2);
+            if (0..bezel_width)
+                .all(|offset| self.bezel(left - 1 - offset, y) && self.bezel(right + offset, y))
+            {
+                continue;
+            }
+            let top = (y - step + 1..=y)
+                .find(|&row| green_sides(row))
+                .unwrap_or(y);
+            let expected_bottom = top + span * 16 / 25;
+            if expected_bottom + 3 * step >= height || !green_sides(expected_bottom - 2 * step) {
+                continue;
+            }
+            let Some(bottom) = (expected_bottom - step..=expected_bottom + 2 * step).find(|&row| {
+                probes.iter().all(|&x| {
+                    !green(x, row)
+                        && self
+                            .frame
+                            .rgb(x, row + step)
+                            .is_some_and(|[r, g, b]| b > g && b.saturating_sub(r) >= 13)
+                })
+            }) else {
+                continue;
+            };
+            let window = Bounds {
+                x: left,
+                y: top,
+                width: span,
+                height: bottom - top,
+            };
+            if has_yellow_route(self.frame, window, step) {
+                let crop = Bounds {
+                    x: window.x + step,
+                    y: window.y + step,
+                    width: window.width - 2 * step,
+                    height: window.height - 2 * step,
+                };
+                return Some((crop, window));
+            }
+        }
+        None
+    }
+
     fn bezel(&self, x: usize, y: usize) -> bool {
         self.frame.rgb(x, y).is_some_and(bezel)
     }

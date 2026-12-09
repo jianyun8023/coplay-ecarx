@@ -130,13 +130,16 @@ pub enum VisionReason {
 pub struct LaneFrame {
     pub image: Gray,
     pub junction_window: Option<Bounds>,
+    full_screen_junction: bool,
 }
 
 impl LaneFrame {
     pub fn new(image: Gray, source: &Rgba<'_>) -> Self {
+        let (junction, junction_window) = junction::find_with_dashboard_window(source);
         Self {
             image,
-            junction_window: junction::dashboard_window(source),
+            junction_window,
+            full_screen_junction: junction.is_some() && junction_window.is_none(),
         }
     }
 }
@@ -146,6 +149,7 @@ impl From<Gray> for LaneFrame {
         Self {
             image,
             junction_window: None,
+            full_screen_junction: false,
         }
     }
 }
@@ -225,11 +229,14 @@ fn direction_bit(angle: i32) -> i32 {
 }
 
 const MISSED_MATCH_GRACE_NS: i64 = 500_000_000;
+const JUNCTION_PROCESSING_GRACE_NS: i64 = 500_000_000;
 
 struct ConfirmedLanes {
     lanes: Vec<RecognizedLane>,
     strip: Option<Rect>,
     matched_at_ns: i64,
+    full_screen_junction: bool,
+    occluded_at_ns: Option<i64>,
 }
 
 pub struct LaneVision {
@@ -321,11 +328,17 @@ impl LaneVision {
                 }
                 Some(Slot::Skip) => {}
                 Some(Slot::Degrade) | None => {
-                    return self.confirm(at_ns, Vec::new(), None, VisionReason::UnsupportedLane);
+                    return self.confirm(
+                        at_ns,
+                        Vec::new(),
+                        None,
+                        false,
+                        VisionReason::UnsupportedLane,
+                    );
                 }
             }
         }
-        let confirmed = self.confirm(at_ns, lanes, None, VisionReason::NoStrip);
+        let confirmed = self.confirm(at_ns, lanes, None, false, VisionReason::NoStrip);
         if confirmed {
             self.preview = None;
         }
@@ -354,10 +367,10 @@ impl LaneVision {
                 Some(window) if covers(window, bar.rect) => Err(VisionReason::NoStrip),
                 _ => Ok(bar),
             });
-        if let (Err(VisionReason::NoStrip | VisionReason::Rejected), Some(window)) =
-            (&result, window)
+        if let (Err(VisionReason::NoStrip | VisionReason::Rejected), Some(window), Some(frame)) =
+            (&result, window, frame)
         {
-            if self.hold(at_ns, window) {
+            if self.hold(at_ns, window, frame.image.width) {
                 return false;
             }
         }
@@ -381,7 +394,11 @@ impl LaneVision {
                     .collect()
             })
             .unwrap_or_default();
-        let confirmed = self.confirm(at_ns, lanes, bar.as_ref().map(|bar| bar.rect), reason);
+        let strip = bar.as_ref().map(|bar| bar.rect);
+        let full_screen_junction = frame.zip(strip).is_some_and(|(frame, strip)| {
+            frame.full_screen_junction && strip.x + strip.w <= frame.image.width / 2
+        });
+        let confirmed = self.confirm(at_ns, lanes, strip, full_screen_junction, reason);
         if self.preview_enabled && confirmed {
             self.preview =
                 frame
@@ -394,13 +411,20 @@ impl LaneVision {
         confirmed
     }
 
-    fn hold(&mut self, at_ns: i64, window: Bounds) -> bool {
+    fn hold(&mut self, at_ns: i64, window: Bounds, frame_width: usize) -> bool {
         let strip = self
             .confirmed
             .as_ref()
             .and_then(|confirmed| confirmed.strip);
-        if !strip.is_some_and(|strip| covers(window, strip)) || self.resolved(at_ns).is_none() {
+        let covered = strip.is_some_and(|strip| {
+            covers(window, strip)
+                || (strip.x + strip.w <= frame_width / 2 && window.x >= frame_width * 3 / 5)
+        });
+        if !covered || self.resolved(at_ns).is_none() {
             return false;
+        }
+        if let Some(confirmed) = &mut self.confirmed {
+            confirmed.occluded_at_ns = Some(at_ns);
         }
         self.last_frame_ns = Some(at_ns);
         self.candidate.clear();
@@ -432,11 +456,13 @@ impl LaneVision {
         at_ns: i64,
         lanes: Vec<RecognizedLane>,
         strip: Option<Rect>,
+        full_screen_junction: bool,
         reason: VisionReason,
     ) -> bool {
         if self
             .last_frame_ns
             .is_some_and(|last| self.frame_deadline_ns(last).wrapping_sub(at_ns) <= 0)
+            && self.resolved(at_ns).is_none()
         {
             self.clear();
         }
@@ -463,6 +489,8 @@ impl LaneVision {
         {
             confirmed.strip = strip;
             confirmed.matched_at_ns = at_ns;
+            confirmed.full_screen_junction = full_screen_junction;
+            confirmed.occluded_at_ns = None;
             self.candidate.clear();
         } else {
             let same_candidate = lanes == self.candidate;
@@ -485,6 +513,8 @@ impl LaneVision {
                 lanes: std::mem::take(&mut self.candidate),
                 strip,
                 matched_at_ns: at_ns,
+                full_screen_junction,
+                occluded_at_ns: None,
             });
         }
         self.hits = 0;
@@ -495,9 +525,24 @@ impl LaneVision {
 
     fn confirmed_deadline_ns(&self) -> Option<i64> {
         let confirmed = self.confirmed.as_ref()?;
+        let junction_deadline = |at| {
+            self.frame_deadline_ns(at)
+                .wrapping_add(self.fresh_ns.min(JUNCTION_PROCESSING_GRACE_NS))
+        };
         match self.reason {
+            VisionReason::None | VisionReason::NoStrip | VisionReason::Rejected
+                if confirmed.full_screen_junction && confirmed.occluded_at_ns.is_none() =>
+            {
+                Some(junction_deadline(confirmed.matched_at_ns))
+            }
             VisionReason::None => Some(self.frame_deadline_ns(confirmed.matched_at_ns)),
-            VisionReason::Occluded => self.last_frame_ns.map(|at| self.frame_deadline_ns(at)),
+            VisionReason::Occluded => confirmed.occluded_at_ns.map(junction_deadline),
+            VisionReason::NoStrip | VisionReason::Rejected => Some(
+                confirmed
+                    .occluded_at_ns
+                    .unwrap_or(confirmed.matched_at_ns)
+                    .wrapping_add(self.fresh_ns.min(MISSED_MATCH_GRACE_NS)),
+            ),
             _ => Some(
                 confirmed
                     .matched_at_ns
@@ -707,6 +752,7 @@ mod tests {
                 data: vec![0; 320 * 180],
             },
             junction_window: window,
+            full_screen_junction: false,
         }
     }
 
@@ -733,8 +779,100 @@ mod tests {
 
         let uncovered = covered_frame(None);
         assert!(!v.feed_image(FRESH + 1, "高德地图", Some(&uncovered)));
-        assert!(v.resolved(FRESH + 2).is_none());
+        assert!(v.resolved(FRESH + MISSED_MATCH_GRACE_NS - 1).is_some());
+        assert!(v.resolved(FRESH + MISSED_MATCH_GRACE_NS).is_none());
         assert_eq!(v.status(FRESH + 2).reason, VisionReason::NoStrip);
+    }
+
+    #[test]
+    fn switching_from_a_left_strip_to_a_right_junction_keeps_same_turn_lanes() {
+        let mut v = accepted_with_strip();
+        v.confirmed.as_mut().unwrap().strip = Some(Rect { x: 25, ..STRIP });
+        let frame = covered_frame(window_over_strip());
+
+        assert!(!v.feed_image(30, "高德地图", Some(&frame)));
+        assert_eq!(v.status(30).reason, VisionReason::Occluded);
+        assert_eq!(v.status(30).confirmed_lanes, 4);
+
+        assert!(!v.feed_image(40, "高德地图", Some(&covered_frame(None))));
+        assert_eq!(v.status(40).reason, VisionReason::NoStrip);
+        assert!(v.resolved(30 + MISSED_MATCH_GRACE_NS).is_none());
+
+        v.clear();
+        assert!(!v.feed_image(50, "高德地图", Some(&frame)));
+        assert_eq!(v.status(50).confirmed_lanes, 0);
+    }
+
+    #[test]
+    fn full_screen_junction_survives_the_animation_until_the_right_window_is_seen() {
+        let mut v = accepted_with_strip();
+        let confirmed = v.confirmed.as_mut().unwrap();
+        confirmed.strip = Some(Rect { x: 25, ..STRIP });
+        confirmed.full_screen_junction = true;
+        let transition = covered_frame(None);
+        assert!(!v.feed_image(400_000_000, "AMap", Some(&transition)));
+        assert_eq!(v.status(600_000_000).confirmed_lanes, 4);
+        assert_eq!(
+            v.next_deadline_ns(1_450_000_000),
+            Some(20 + FRESH + JUNCTION_PROCESSING_GRACE_NS)
+        );
+
+        let dashboard = covered_frame(window_over_strip());
+        assert!(!v.feed_image(600_000_000, "AMap", Some(&dashboard)));
+        assert_eq!(v.status(600_000_000).reason, VisionReason::Occluded);
+    }
+
+    #[test]
+    fn full_screen_junction_survives_processing_delay_without_renewing_a_miss() {
+        let mut v = accepted_with_strip();
+        let confirmed = v.confirmed.as_mut().unwrap();
+        confirmed.strip = Some(Rect { x: 25, ..STRIP });
+        confirmed.full_screen_junction = true;
+
+        let deadline = 20 + FRESH + JUNCTION_PROCESSING_GRACE_NS;
+        assert!(v.resolved(1_396_000_000).is_some());
+        assert!(!v.feed_image(279_000_000, "AMap", Some(&covered_frame(None))));
+        assert!(!v.feed_image(971_000_000, "AMap", Some(&covered_frame(None))));
+        assert_eq!(v.next_deadline_ns(1_300_000_000), Some(deadline));
+        assert!(v.resolved(deadline - 1).is_some());
+        assert!(v.resolved(deadline).is_none());
+
+        v.clear();
+        let dashboard = covered_frame(window_over_strip());
+        assert!(!v.feed_image(1_100_000_000, "AMap", Some(&dashboard)));
+        assert!(v.resolved(1_100_000_000).is_none());
+    }
+
+    #[test]
+    fn confirmed_occlusion_can_resume_within_the_processing_grace() {
+        let mut v = accepted_with_strip();
+        let frame = covered_frame(window_over_strip());
+        assert!(!v.feed_image(100, "AMap", Some(&frame)));
+        let stalled = 100 + FRESH + 39_000_000;
+        assert!(v.resolved(stalled).is_some());
+        assert!(!v.feed_image(stalled, "AMap", Some(&frame)));
+        assert_eq!(
+            v.status(stalled + 425_000_000).reason,
+            VisionReason::Occluded
+        );
+        assert_eq!(v.status(stalled + 425_000_000).confirmed_lanes, 4);
+
+        let late = stalled + FRESH + JUNCTION_PROCESSING_GRACE_NS;
+        assert!(v.resolved(late).is_none());
+        assert!(!v.feed_image(late + 1, "AMap", Some(&frame)));
+        assert!(v.resolved(late + 1).is_none());
+    }
+
+    #[test]
+    fn matching_full_screen_lanes_can_resume_from_occlusion_after_a_gap() {
+        let mut v = accepted_with_strip();
+        let frame = covered_frame(window_over_strip());
+        assert!(!v.feed_image(100, "AMap", Some(&frame)));
+        let resumed = 100 + FRESH + 39_000_000;
+        assert!(v.feed(resumed, "AMap", &bar()));
+        assert_eq!(v.status(resumed).reason, VisionReason::None);
+        assert_eq!(v.status(resumed).confirmed_lanes, 4);
+        assert!(v.resolved(resumed + FRESH).is_none());
     }
 
     #[test]
@@ -928,7 +1066,7 @@ mod tests {
             let expires = SAMPLE_NS + MISSED_MATCH_GRACE_NS;
             for at in [2 * SAMPLE_NS, 3 * SAMPLE_NS] {
                 assert!(v.start_frame(at, "AMap"));
-                assert!(!v.confirm(at, Vec::new(), None, reason));
+                assert!(!v.confirm(at, Vec::new(), None, false, reason));
                 let status = v.status(at);
                 assert_eq!(status.confirmed_lanes, 4);
                 assert_eq!(status.matching_frames, 0);

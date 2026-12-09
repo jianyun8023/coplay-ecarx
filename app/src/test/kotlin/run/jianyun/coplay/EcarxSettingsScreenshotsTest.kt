@@ -32,6 +32,7 @@ class EcarxSettingsScreenshotsTest {
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         shadowOf(activity.packageManager).installPackage(PackageInfo().apply { packageName = "com.ecarx.xui.service" })
         AirPlayPersistence.clearClusterSafeAreaRect(activity)
+        val savedAppearance = AirPlayPersistence.loadAppAppearance(activity)
         val output = File("build/reports/ecarx-settings-ui").apply { mkdirs() }
         try {
             val configuration = activity.resources.configuration
@@ -46,41 +47,51 @@ class EcarxSettingsScreenshotsTest {
             activity.allSettingsSections(navigation)
             val cluster = navigation.getChildAt(0) as ViewGroup
             render(cluster, width, File(output, "cluster-controls-$name.png"))
-            views(cluster).filterIsInstance<Button>().single {
-                it.text.toString().startsWith(activity.getString(R.string.settings_ecarx_cluster_safe_area) + " · ")
-            }.performClick()
-            val dialog = ReflectionHelpers.getField<Dialog>(activity, "clusterSafeAreaDialog")
-            val panel = dialog.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
-            shadowOf(Looper.getMainLooper()).idle()
-            val window = dialog.window!!
-            val decor = window.decorView as ViewGroup
-            val available = Rect().also(decor::getWindowVisibleDisplayFrame)
-            assertTrue("$name: attached window must report available bounds", !available.isEmpty)
-            val windowWidth = minOf(window.attributes.width, available.width())
-            val windowHeight = minOf(window.attributes.height, available.height())
-            assertTrue("$name: production dialog must request a bounded size", windowWidth > 0 && windowHeight > 0)
-            decor.measure(View.MeasureSpec.makeMeasureSpec(windowWidth, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(windowHeight, View.MeasureSpec.EXACTLY))
-            decor.layout(0, 0, windowWidth, windowHeight)
-            capture(decor, File(output, "cluster-editor-$name.png"))
-            for (control in views(panel).filter { it is Button || it is SafeAreaEditorView }) {
-                val visible = Rect()
-                assertTrue("$name: ${control.javaClass.simpleName} must be reachable", control.getLocalVisibleRect(visible))
-                assertEquals("$name: control clipped by its real window", Rect(0, 0, control.width, control.height), visible)
-                assertTrue("$name: control must be enabled", control.isEnabled && control.isClickable)
+            val cases = listOf(
+                Triple("cluster-editor", AppAppearance.DARK, R.string.settings_ecarx_cluster_safe_area),
+                Triple("junction-editor-dark", AppAppearance.DARK, R.string.settings_cluster_junction_layout),
+                Triple("junction-editor-light", AppAppearance.LIGHT, R.string.settings_cluster_junction_layout),
+            )
+            for ((editorName, appearance, title) in cases) {
+                AirPlayPersistence.saveAppAppearance(activity, appearance)
+                activity.refreshAppearance()
+                views(cluster).filterIsInstance<Button>().single {
+                    it.tag == title
+                }.performClick()
+                val dialog = ReflectionHelpers.getField<Dialog>(activity, "clusterSafeAreaDialog")
+                val panel = dialog.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
+                shadowOf(Looper.getMainLooper()).idle()
+                val window = dialog.window!!
+                val decor = window.decorView as ViewGroup
+                val available = Rect().also(decor::getWindowVisibleDisplayFrame)
+                assertTrue("$name: attached window must report available bounds", !available.isEmpty)
+                val windowWidth = minOf(window.attributes.width, available.width())
+                val windowHeight = minOf(window.attributes.height, available.height())
+                assertTrue("$name: production dialog must request a bounded size", windowWidth > 0 && windowHeight > 0)
+                decor.measure(View.MeasureSpec.makeMeasureSpec(windowWidth, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(windowHeight, View.MeasureSpec.EXACTLY))
+                decor.layout(0, 0, windowWidth, windowHeight)
+                capture(decor, File(output, "$editorName-$name.png"))
+                for (control in views(panel).filter { it is Button || it is SafeAreaEditorView }) {
+                    val visible = Rect()
+                    assertTrue("$name: ${control.javaClass.simpleName} must be reachable", control.getLocalVisibleRect(visible))
+                    assertEquals("$name: control clipped by its real window", Rect(0, 0, control.width, control.height), visible)
+                    assertTrue("$name: control must be enabled", control.isEnabled && control.isClickable)
+                }
+                val editor = views(panel).filterIsInstance<SafeAreaEditorView>().single()
+                assertTrue("$name: editor must remain usable", editor.width > 0 && editor.height > 0)
+                assertEquals(editor.width * 720 / 1920, editor.height)
+                val actions = views(panel).filterIsInstance<Button>().filter {
+                    it.text.toString() == activity.getString(R.string.save) ||
+                        it.text.toString() == activity.getString(R.string.cancel)
+                }.toList()
+                assertEquals(2, actions.size)
+                assertEquals("$name: actions in one row keep equal heights", actions[0].height, actions[1].height)
+                dialog.dismiss()
             }
-            val editor = views(panel).filterIsInstance<SafeAreaEditorView>().single()
-            assertTrue("$name: editor must remain usable", editor.width > 0 && editor.height > 0)
-            assertEquals(editor.width * 720 / 1920, editor.height)
-            val actions = views(panel).filterIsInstance<Button>().filter {
-                it.text.toString() == activity.getString(R.string.save) ||
-                    it.text.toString() == activity.getString(R.string.cancel)
-            }.toList()
-            assertEquals(2, actions.size)
-            assertEquals("$name: actions in one row keep equal heights", actions[0].height, actions[1].height)
-            dialog.dismiss()
 
         } finally {
+            AirPlayPersistence.saveAppAppearance(activity, savedAppearance)
             shadowOf(activity.packageManager).removePackage("com.ecarx.xui.service")
             ReflectionHelpers.getField<Dialog?>(activity, "clusterSafeAreaDialog")?.dismiss()
             activity.finish()

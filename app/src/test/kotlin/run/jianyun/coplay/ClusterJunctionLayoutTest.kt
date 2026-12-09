@@ -3,6 +3,10 @@ package run.jianyun.coplay
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
+import android.hardware.display.DisplayManager
+import android.os.Looper
+import android.view.Display
+import android.view.ViewGroup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -10,8 +14,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
+import run.jianyun.coplay.airplay.SafeAreaRect
 import run.jianyun.coplay.hud.LaneVisionPreview
 import run.jianyun.coplay.hud.LaneVisionStatus
 
@@ -89,6 +96,48 @@ class ClusterJunctionLayoutTest {
         overlays.recycle()
     }
 
+    @Test fun savingACustomLayoutMovesTheLiveImageAndKeepsItAboveAnOverlappingDebugWindow() {
+        AirPlayPersistence.saveClusterJunctionRect(app, null)
+        val display = app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val panel = EcarxClusterPresentation(app, display, onSurface = {})
+        val photo = Bitmap.createBitmap(330, 228, Bitmap.Config.ARGB_8888).apply { eraseColor(PHOTO) }
+        panel.show()
+        try {
+            val junction = ReflectionHelpers.getField<ClusterJunctionView>(panel, "junction")
+            val preview = ReflectionHelpers.getField<ClusterLanePreviewView>(panel, "lanePreview")
+            junction.layout(0, 0, 1920, 720)
+            preview.layout(0, 0, 1920, 720)
+            val layers = junction.parent as ViewGroup
+            assertTrue(layers.indexOfChild(junction) > layers.indexOfChild(preview))
+            panel.setJunctionImage(photo)
+            render(junction, preview).also {
+                assertEquals(0, it.getPixel(1521, 404))
+                it.recycle()
+            }
+
+            val custom = SafeAreaRect(1300, 300, 1800, 560)
+            AirPlayPersistence.saveClusterJunctionRect(app, custom)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(custom, junction.layoutOverride)
+            panel.setLanePreview(confirmed())
+            render(junction, preview).also { withDebug ->
+                panel.setLanePreview(null)
+                render(junction, preview).also { withoutDebug ->
+                    assertEquals(PHOTO, withDebug.getPixel(1521, 404))
+                    for (y in 300 until 560) for (x in 1362 until 1737) {
+                        assertEquals(withoutDebug.getPixel(x, y), withDebug.getPixel(x, y))
+                    }
+                    withoutDebug.recycle()
+                }
+                withDebug.recycle()
+            }
+        } finally {
+            panel.dismiss()
+            AirPlayPersistence.saveClusterJunctionRect(app, null)
+            photo.recycle()
+        }
+    }
+
     private fun confirmed() = LaneVisionStatus(LaneVisionStatus.State.CONFIRMED, frameAgeMs = 30, confirmedLanes = 3,
         preview = LaneVisionPreview(320, 64, IntArray(320 * 64) { LANE_CROP }, listOf(
             LaneVisionPreview.Lane(15, 1, 0, false),
@@ -99,8 +148,8 @@ class ClusterJunctionLayoutTest {
     private fun render(junction: ClusterJunctionView, preview: ClusterLanePreviewView): Bitmap =
         Bitmap.createBitmap(1920, 720, Bitmap.Config.ARGB_8888).also {
             val canvas = Canvas(it)
-            junction.draw(canvas)
             preview.draw(canvas)
+            junction.draw(canvas)
         }
 
     private fun assertBlank(bitmap: Bitmap, left: Int, top: Int, right: Int, bottom: Int) {

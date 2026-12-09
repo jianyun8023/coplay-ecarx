@@ -3,6 +3,8 @@
     <string name="settings_lane_vision_fallback_description">Reads the CarPlay screen during active AMap guidance when the cluster has no lane data.</string>
     <string name="settings_cluster_junction_image">AMap junction images</string>
     <string name="settings_cluster_junction_image_description">Shows detected junction images on the cluster map. Requires AMap lane assistance.</string>
+    <string name="settings_cluster_junction_layout">Junction image layout</string>
+    <string name="settings_cluster_junction_layout_description">Drag the example to move it. Drag a corner to resize it.</string>
     <string name="settings_cluster_lane_preview">Cluster lane recognition preview</string>
     <string name="settings_cluster_lane_preview_description">Show the detected lane image and arrows in the instrument map during AMap navigation.</string>
     <string name="cluster_lane_preview_count">Recognized lanes · %1$d</string>
