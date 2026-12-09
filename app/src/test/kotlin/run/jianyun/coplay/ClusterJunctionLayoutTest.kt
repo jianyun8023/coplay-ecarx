@@ -28,66 +28,61 @@ import run.jianyun.coplay.hud.LaneVisionStatus
 class ClusterJunctionLayoutTest {
     private val app = RuntimeEnvironment.getApplication()
 
-    @Test fun junctionBoundsStayInsideTheRedBoxAndClearOfMenuAndArrivalStrip() {
+    @Test fun defaultBoundsMatchTheBenchLayoutAndPreserveAspectRatio() {
+        val frame = SafeAreaRect(1249, 246, 1727, 652)
+        assertEquals(frame, DEFAULT_CLUSTER_JUNCTION_RECT)
         for ((width, height) in listOf(330 to 228, 330 to 209, 200 to 330, 330 to 80)) {
             val bounds = clusterJunctionBounds(width, height, RectF())
-            assertTrue("$width×$height $bounds", bounds.left >= CLUSTER_JUNCTION_LEFT && bounds.top == CLUSTER_JUNCTION_TOP)
-            assertTrue("$width×$height $bounds", bounds.right <= CLUSTER_JUNCTION_RIGHT && bounds.bottom <= CLUSTER_JUNCTION_BOTTOM)
+            assertTrue("$width×$height $bounds", bounds.left >= frame.left && bounds.top == frame.top.toFloat())
+            assertTrue("$width×$height $bounds", bounds.right <= frame.right && bounds.bottom <= frame.bottom)
             assertEquals(width.toFloat() / height, bounds.width() / bounds.height(), 0.01f)
-            assertTrue(bounds.right < RIGHT_MENU_LEFT)
-            assertTrue(bounds.bottom + 8f + 100f <= ARRIVAL_STRIP_TOP - 8f)
         }
         val photo = clusterJunctionBounds(330, 228, RectF())
-        assertEquals(1340f, photo.left, 0.01f)
-        assertEquals(1712f, photo.right, 0.01f)
-        assertEquals(257.02f, photo.height(), 0.05f)
+        assertEquals(1249f, photo.left, 0.01f)
+        assertEquals(1727f, photo.right, 0.01f)
+        assertEquals(330.25f, photo.height(), 0.05f)
     }
 
-    @Test fun photoDrawsAtFullSizeWithOriginalColorsAndCompactLanesBelow() {
+    @Test fun defaultPhotoDrawsAtTheBenchLocationAboveTheDebugPreview() {
         val photo = Bitmap.createBitmap(330, 228, Bitmap.Config.ARGB_8888).apply { eraseColor(PHOTO) }
         val junction = ClusterJunctionView(app).apply { layout(0, 0, 1920, 720); image = photo }
         val preview = ClusterLanePreviewView(app).apply { layout(0, 0, 1920, 720) }
         preview.setPreview(confirmed())
-        preview.setJunctionBottom(clusterJunctionBounds(photo.width, photo.height, RectF()).bottom)
-
         val overlays = render(junction, preview)
-        assertEquals(PHOTO, overlays.getPixel(1342, 102))
-        assertEquals(PHOTO, overlays.getPixel(1710, 355))
-        assertEquals(PHOTO, overlays.getPixel(1526, 300))
-        assertNotEquals(0, overlays.getPixel(1350, 370))
-        assertNotEquals(LANE_CROP, overlays.getPixel(1521, 404))
-        assertEquals(0, overlays.getPixel(1350, 470))
-        assertBlank(overlays, 0, 0, 1338, 720)
-        assertBlank(overlays, 1713, 0, 1920, 720)
-        assertBlank(overlays, 0, (ARRIVAL_STRIP_TOP - 8f).toInt(), 1920, 720)
+        assertEquals(PHOTO, overlays.getPixel(1252, 248))
+        assertEquals(PHOTO, overlays.getPixel(1724, 574))
+        assertEquals(PHOTO, overlays.getPixel(1521, 404))
+        assertBlank(overlays, 0, 0, 1920, 246)
+        assertBlank(overlays, 0, 0, 1249, 720)
+        assertBlank(overlays, 1727, 0, 1920, 720)
+        assertBlank(overlays, 0, 577, 1920, 720)
         overlays.recycle()
     }
 
-    @Test fun tallDiagramKeepsTheStatusCardAboveTheArrivalStrip() {
+    @Test fun tallDiagramKeepsTheDebugStatusAtItsOwnPosition() {
         val diagram = Bitmap.createBitmap(200, 330, Bitmap.Config.ARGB_8888).apply { eraseColor(PHOTO) }
         val junction = ClusterJunctionView(app).apply { layout(0, 0, 1920, 720); image = diagram }
         val preview = ClusterLanePreviewView(app).apply { layout(0, 0, 1920, 720) }
         preview.setPreview(LaneVisionStatus(LaneVisionStatus.State.SEARCHING, LaneVisionStatus.Reason.NO_STRIP, 43))
-        preview.setJunctionBottom(clusterJunctionBounds(diagram.width, diagram.height, RectF()).bottom)
-
         val overlays = render(junction, preview)
-        assertEquals(PHOTO, overlays.getPixel(1526, 430))
-        assertNotEquals(0, overlays.getPixel(1350, 450))
-        assertBlank(overlays, 0, 485, 1920, 720)
-        assertBlank(overlays, 1713, 0, 1920, 720)
+        assertEquals(PHOTO, overlays.getPixel(1488, 650))
+        assertNotEquals(0, overlays.getPixel(1680, 320))
+        assertEquals(0, overlays.getPixel(1680, 450))
+        assertBlank(overlays, 0, 652, 1920, 720)
         overlays.recycle()
     }
 
-    @Test fun hidingTheImageRestoresTheDebugLaneLayout() {
+    @Test fun hidingTheImageRevealsTheDebugLanePreview() {
         val photo = Bitmap.createBitmap(330, 228, Bitmap.Config.ARGB_8888).apply { eraseColor(PHOTO) }
         val junction = ClusterJunctionView(app).apply { layout(0, 0, 1920, 720); image = photo }
         val preview = ClusterLanePreviewView(app).apply { layout(0, 0, 1920, 720) }
         preview.setPreview(confirmed())
-        preview.setJunctionBottom(clusterJunctionBounds(photo.width, photo.height, RectF()).bottom)
-        render(junction, preview).recycle()
+        render(junction, preview).also {
+            assertEquals(PHOTO, it.getPixel(1521, 404))
+            it.recycle()
+        }
 
         junction.image = null
-        preview.setJunctionBottom(null)
         val overlays = render(junction, preview)
         assertEquals(LANE_CROP, overlays.getPixel(1521, 404))
         assertNotEquals(0, overlays.getPixel(1521, 450))
@@ -111,7 +106,7 @@ class ClusterJunctionLayoutTest {
             assertTrue(layers.indexOfChild(junction) > layers.indexOfChild(preview))
             panel.setJunctionImage(photo)
             render(junction, preview).also {
-                assertEquals(0, it.getPixel(1521, 404))
+                assertEquals(PHOTO, it.getPixel(1252, 248))
                 it.recycle()
             }
 
@@ -123,6 +118,7 @@ class ClusterJunctionLayoutTest {
             render(junction, preview).also { withDebug ->
                 panel.setLanePreview(null)
                 render(junction, preview).also { withoutDebug ->
+                    assertEquals(0, withDebug.getPixel(1252, 248))
                     assertEquals(PHOTO, withDebug.getPixel(1521, 404))
                     for (y in 300 until 560) for (x in 1362 until 1737) {
                         assertEquals(withoutDebug.getPixel(x, y), withDebug.getPixel(x, y))
@@ -161,7 +157,5 @@ class ClusterJunctionLayoutTest {
     private companion object {
         const val PHOTO = 0xFF2266AA.toInt()
         const val LANE_CROP = 0xFF333333.toInt()
-        const val RIGHT_MENU_LEFT = 1730f
-        const val ARRIVAL_STRIP_TOP = 548f
     }
 }

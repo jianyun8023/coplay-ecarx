@@ -9,15 +9,7 @@ import android.util.Log
 import android.view.View
 import run.jianyun.coplay.airplay.SafeAreaRect
 
-internal const val CLUSTER_JUNCTION_LEFT = 1340f
-internal const val CLUSTER_JUNCTION_TOP = 100f
-internal const val CLUSTER_JUNCTION_RIGHT = 1712f
-internal const val CLUSTER_JUNCTION_BOTTOM = 432f
-
-internal val DEFAULT_CLUSTER_JUNCTION_RECT = SafeAreaRect(
-    CLUSTER_JUNCTION_LEFT.toInt(), CLUSTER_JUNCTION_TOP.toInt(),
-    CLUSTER_JUNCTION_RIGHT.toInt(), CLUSTER_JUNCTION_BOTTOM.toInt(),
-)
+internal val DEFAULT_CLUSTER_JUNCTION_RECT = SafeAreaRect(1249, 246, 1727, 652)
 
 internal fun clusterJunctionBounds(
     imageWidth: Int,

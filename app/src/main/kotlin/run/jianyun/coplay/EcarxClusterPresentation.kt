@@ -6,7 +6,6 @@ import android.content.SharedPreferences
 import android.os.Bundle
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.RectF
 import android.view.Display
 import android.view.Surface
 import android.view.View
@@ -33,7 +32,6 @@ internal class EcarxClusterPresentation(
     private val junctionLayoutListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == AirPlayPersistence.KEY_CLUSTER_JUNCTION_RECT) {
             junction?.layoutOverride = AirPlayPersistence.loadClusterJunctionRect(context)
-            updateLanePreviewLayout()
         }
     }
 
@@ -56,15 +54,7 @@ internal class EcarxClusterPresentation(
     fun setLanePreview(preview: LaneVisionStatus?) { lanePreview?.setPreview(preview) }
 
     fun setJunctionImage(image: Bitmap?) {
-        val junction = junction ?: return
-        if (junction.image === image) return
-        junction.image = image
-        updateLanePreviewLayout()
-    }
-
-    private fun updateLanePreviewLayout() {
-        val crop = junction?.takeIf { it.layoutOverride == null }?.image
-        lanePreview?.setJunctionBottom(crop?.let { clusterJunctionBounds(it.width, it.height, RectF()).bottom })
+        junction?.image = image
     }
 
     fun guidanceText(): String = stripContent?.text ?: "none"
@@ -113,7 +103,6 @@ internal class EcarxClusterPresentation(
         super.onStart()
         prefs.registerOnSharedPreferenceChangeListener(junctionLayoutListener)
         junction?.layoutOverride = AirPlayPersistence.loadClusterJunctionRect(context)
-        updateLanePreviewLayout()
     }
 
     override fun onStop() {
