@@ -1,11 +1,12 @@
-use lane_vision::{gray, recognize, recognize_roi, strip::Rect};
+use nav_vision::frame::load_gray;
+use nav_vision::lane::{recognize, recognize_roi, strip::Rect};
 
 fn frame(name: &str) -> String {
     let analysis = std::env::var("LANE_VISION_ANALYSIS_DIR").expect("set LANE_VISION_ANALYSIS_DIR");
     format!("{analysis}/dot-validation/run-02/frames/{name}.jpg")
 }
 
-fn codes(bar: &lane_vision::Bar) -> Vec<&'static str> {
+fn codes(bar: &nav_vision::lane::Bar) -> Vec<&'static str> {
     bar.lanes.iter().map(|l| l.code).collect()
 }
 
@@ -13,7 +14,7 @@ fn codes(bar: &lane_vision::Bar) -> Vec<&'static str> {
 #[ignore = "requires external run-02 benchmark frames"]
 fn two_right_lanes_from_a_known_card_roi_and_full_frame() {
     let path = frame("double-right-A");
-    let g = gray::load(&path).expect("load");
+    let g = load_gray(&path).expect("load");
     let bar = recognize_roi(
         &g,
         Rect {
@@ -39,7 +40,7 @@ fn two_right_lanes_from_a_known_card_roi_and_full_frame() {
 #[ignore = "requires external run-02 benchmark frames"]
 fn all_recommended_route_handles_border_adhesion_and_left_turn_dirs() {
     let path = frame("all-recommended-A");
-    let g = gray::load(&path).expect("load");
+    let g = load_gray(&path).expect("load");
     let bar = recognize_roi(
         &g,
         Rect {

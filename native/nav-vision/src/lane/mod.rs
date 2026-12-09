@@ -1,11 +1,10 @@
 pub mod glyph;
-pub mod gray;
 pub mod matcher;
 pub mod strip;
 pub mod table;
 
+use crate::frame::Gray;
 use glyph::{Family, Slot};
-use gray::Gray;
 use strip::Rect;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

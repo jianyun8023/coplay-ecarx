@@ -1,4 +1,4 @@
-use crate::gray::{percentile, Gray};
+use crate::frame::{percentile, Gray};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rect {

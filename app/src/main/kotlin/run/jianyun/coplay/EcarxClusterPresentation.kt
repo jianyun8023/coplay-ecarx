@@ -4,11 +4,8 @@ import android.app.Presentation
 import android.content.Context
 import android.os.Bundle
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.RectF
-import android.util.Log
 import android.view.Display
 import android.view.Surface
 import android.view.View
@@ -50,7 +47,12 @@ internal class EcarxClusterPresentation(
 
     fun setLanePreview(preview: LaneVisionStatus?) { lanePreview?.setPreview(preview) }
 
-    fun setJunctionImage(image: Bitmap?) { junction?.image = image }
+    fun setJunctionImage(image: Bitmap?) {
+        val junction = junction ?: return
+        if (junction.image === image) return
+        junction.image = image
+        lanePreview?.setJunctionBottom(image?.let { clusterJunctionBounds(it.width, it.height, RectF()).bottom })
+    }
 
     fun guidanceText(): String = stripContent?.text ?: "none"
 
@@ -101,32 +103,5 @@ internal class EcarxClusterPresentation(
         lanePreview = null
         junction = null
         super.onStop()
-    }
-}
-
-private class ClusterJunctionView(context: Context) : View(context) {
-    var image: Bitmap? = null
-        set(value) {
-            if (field === value) return
-            if ((field == null) != (value == null)) Log.i("CoPlay-Junction", "visible=${value != null}")
-            field = value
-            invalidate()
-        }
-
-    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val destination = RectF()
-
-    override fun onDraw(canvas: Canvas) {
-        val crop = image ?: return
-        val panelWidth = EcarxClusterSession.WIDTH.toFloat()
-        val panelHeight = EcarxClusterSession.HEIGHT.toFloat()
-        val unit = minOf(width / panelWidth, height / panelHeight)
-        val scale = minOf(292f / crop.width, 178f / crop.height) * unit
-        val cropWidth = crop.width * scale
-        val cropHeight = crop.height * scale
-        val centerX = (width - panelWidth * unit) / 2f + 1521f * unit
-        val bottom = (height - panelHeight * unit) / 2f + (CLUSTER_LANE_PREVIEW_TOP - 4f) * unit
-        destination.set(centerX - cropWidth / 2f, bottom - cropHeight, centerX + cropWidth / 2f, bottom)
-        canvas.drawBitmap(crop, null, destination, paint)
     }
 }

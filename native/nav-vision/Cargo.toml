@@ -1,9 +1,9 @@
 [package]
-name = "lane-vision"
+name = "nav-vision"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "从 CarPlay 截图识别高德车道条：定位条带、按周期网格切槽、逐槽匹配 81 个字形、输出车道图标号"
+description = "从投屏画面识别导航界面元素：车道条和路口放大图"
 
 [lints]
 workspace = true
@@ -20,7 +20,7 @@ png = { version = "0.18", optional = true }
 zune-jpeg = { version = "0.4", optional = true }
 
 [[bin]]
-name = "lane-vision"
+name = "nav-vision"
 path = "src/main.rs"
 required-features = ["image-io"]
 

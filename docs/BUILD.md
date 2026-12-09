@@ -254,11 +254,11 @@ mise exec -- env -u ANDROID_HOME -u ANDROID_SDK_ROOT -u ANDROID_NDK_HOME -u ANDR
 
 The workspace defaults to core. Use `mise run test:rust` or the following command to also run
 the Android adapter's host unit tests, including Linux NCM/receiver tests, plus contracts and doctests.
-Both enable `lane-vision/image-io`, so the lane-vision CLI and its `roi` test target are built
+Both enable `nav-vision/image-io`, so the nav-vision CLI and its `roi` test target are built
 (the `roi` cases themselves stay ignored without external frames):
 
 ```sh
-mise exec -- cargo test --locked --manifest-path native/Cargo.toml --workspace --features lane-vision/image-io
+mise exec -- cargo test --locked --manifest-path native/Cargo.toml --workspace --features nav-vision/image-io
 ```
 
 macOS tests do not execute Linux-only cases; host tests do not establish Android-only vpipe acceptance.

@@ -1,20 +1,11 @@
-use carplay_core::vehicle::lane_vision::Gray;
+use carplay_core::vehicle::frame::{Gray, Rgba};
 
 pub(super) fn from_rgba(rgba: &[u8], width: usize, height: usize, stride: usize) -> Option<Gray> {
-    let row_bytes = width.checked_mul(4)?;
-    if row_bytes == 0 || stride < row_bytes {
-        return None;
-    }
-    let used = height
-        .checked_sub(1)?
-        .checked_mul(stride)?
-        .checked_add(row_bytes)?;
-    let rgba = rgba.get(..used)?;
+    let rgba = Rgba::new(rgba, width, height, stride)?;
     let mut data = vec![0; width.checked_mul(height)?];
     #[cfg(target_arch = "aarch64")]
     let neon = std::arch::is_aarch64_feature_detected!("neon");
-    for (src, dst) in rgba.chunks(stride).zip(data.chunks_exact_mut(width)) {
-        let src = &src[..row_bytes];
+    for (src, dst) in rgba.rows().zip(data.chunks_exact_mut(width)) {
         #[cfg(target_arch = "aarch64")]
         if neon {
             unsafe { rgba_row_neon(src, dst) };

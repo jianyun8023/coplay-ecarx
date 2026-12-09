@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.View
+import run.jianyun.coplay.hud.LaneVisionPreview
 import run.jianyun.coplay.hud.LaneVisionStatus
 
 internal const val CLUSTER_LANE_PREVIEW_TOP = 286f
@@ -50,6 +51,14 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
         strokeJoin = Paint.Join.ROUND
     }
     private val path = Path()
+    private val compactCard = RectF()
+    private var junctionBottom: Float? = null
+
+    fun setJunctionBottom(bottom: Float?) {
+        if (bottom == junctionBottom) return
+        junctionBottom = bottom
+        invalidate()
+    }
 
     fun setPreview(status: LaneVisionStatus?) {
         if (status == content) return
@@ -77,6 +86,7 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
             LaneVisionStatus.Reason.REJECTED -> context.getString(R.string.cluster_lane_rejected)
             LaneVisionStatus.Reason.UNSUPPORTED_LANE -> context.getString(R.string.cluster_lane_unsupported_lane)
             LaneVisionStatus.Reason.CANDIDATE_CHANGED -> context.getString(R.string.cluster_lane_candidate_changed)
+            LaneVisionStatus.Reason.OCCLUDED -> context.getString(R.string.cluster_lane_occluded)
             LaneVisionStatus.Reason.IMAGE_READER -> context.getString(R.string.cluster_lane_image_reader)
             LaneVisionStatus.Reason.INVALID_TIMESTAMP -> context.getString(R.string.cluster_lane_invalid_timestamp)
         }
@@ -95,6 +105,12 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
         val base = canvas.save()
         canvas.translate((width - PANEL_WIDTH * unit) / 2f, (height - PANEL_HEIGHT * unit) / 2f)
         canvas.scale(unit, unit)
+        val junction = junctionBottom
+        if (junction != null) {
+            drawCompact(canvas, junction, if (crop == null) null else preview)
+            canvas.restoreToCount(base)
+            return
+        }
         val card = if (crop == null) STATUS_CARD else CARD
         canvas.drawRoundRect(card, 16f, 16f, surface)
         canvas.drawRoundRect(card, 16f, 16f, border)
@@ -114,15 +130,35 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
         imageArea.set(CARD.centerX() - cropWidth / 2f, CROP_CENTER_Y - cropHeight / 2f,
             CARD.centerX() + cropWidth / 2f, CROP_CENTER_Y + cropHeight / 2f)
         canvas.drawBitmap(crop, null, imageArea, imagePaint)
+        drawLanes(canvas, preview, CARD, 459f)
+        canvas.restoreToCount(base)
+    }
 
-        val rowWidth = CARD.width() - 30f
+    private fun drawCompact(canvas: Canvas, junctionBottom: Float, preview: LaneVisionPreview?) {
+        val top = junctionBottom + COMPACT_GAP
+        val lanes = preview?.takeIf { it.lanes.isNotEmpty() }
+        compactCard.set(CLUSTER_JUNCTION_LEFT, top, CLUSTER_JUNCTION_RIGHT,
+            top + if (lanes != null) COMPACT_LANE_HEIGHT else COMPACT_STATUS_HEIGHT)
+        canvas.drawRoundRect(compactCard, 12f, 12f, surface)
+        canvas.drawRoundRect(compactCard, 12f, 12f, border)
+        val baseline = top + 30f
+        canvas.drawText(label, compactCard.left + 16f, baseline, text)
+        val statusLeft = compactCard.left + 16f + text.measureText(label) + 12f
+        val status = detail.ifEmpty { sampling }
+        canvas.drawText(TextUtils.ellipsize(status, statusText, (compactCard.right - 16f - statusLeft).coerceAtLeast(0f),
+            TextUtils.TruncateAt.END).toString(), statusLeft, baseline, statusText)
+        if (lanes != null) drawLanes(canvas, lanes, compactCard, top + 66f)
+    }
+
+    private fun drawLanes(canvas: Canvas, preview: LaneVisionPreview, card: RectF, centerY: Float) {
+        val rowWidth = card.width() - 30f
         val laneWidth = minOf(68f, rowWidth / preview.lanes.size)
-        val left = CARD.centerX() - laneWidth * preview.lanes.size / 2f
+        val left = card.centerX() - laneWidth * preview.lanes.size / 2f
         for ((index, lane) in preview.lanes.withIndex()) {
             val x = left + laneWidth * index
-            if (index != 0) canvas.drawLine(x, 437f, x, 490f, divider)
+            if (index != 0) canvas.drawLine(x, centerY - 22f, x, centerY + 31f, divider)
             val translated = canvas.save()
-            canvas.translate(x + laneWidth / 2f, 459f)
+            canvas.translate(x + laneWidth / 2f, centerY)
             val scale = minOf(1f, laneWidth / 43f)
             canvas.scale(scale, scale)
             if (lane.directions == 0) {
@@ -142,7 +178,6 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
             }
             canvas.restoreToCount(translated)
         }
-        canvas.restoreToCount(base)
     }
 
     private fun drawArrow(canvas: Canvas, direction: Int, color: Int) {
@@ -192,6 +227,9 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
         const val CROP_WIDTH = 330f
         const val CROP_HEIGHT = 64f
         const val CROP_CENTER_Y = 404f
+        const val COMPACT_GAP = 8f
+        const val COMPACT_STATUS_HEIGHT = 44f
+        const val COMPACT_LANE_HEIGHT = 100f
         const val LEFT = 1
         const val STRAIGHT = 2
         const val RIGHT = 4

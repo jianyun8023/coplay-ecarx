@@ -7,7 +7,7 @@ from PIL import Image
 
 CRATE_DIR = Path(__file__).resolve().parent.parent
 ASSETS = Path(os.environ["LANE_VISION_ASSETS"])
-OUT = Path(os.environ.get("LANE_VISION_TABLE_OUT", str(CRATE_DIR / "src/table.rs")))
+OUT = Path(os.environ.get("LANE_VISION_TABLE_OUT", str(CRATE_DIR / "src/lane/table.rs")))
 
 GRID = 10
 NORM_H = 44
@@ -107,7 +107,7 @@ def main():
 
     desc_len = GRID * GRID * 2
     lines = [
-        "use crate::glyph::Family;",
+        "use super::glyph::Family;",
         "",
         f"pub const GRID: usize = {GRID};",
         f"pub const DESC_LEN: usize = {desc_len};",

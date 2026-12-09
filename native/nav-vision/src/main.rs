@@ -1,11 +1,54 @@
 use std::process::ExitCode;
 
+const USAGE: &str = "用法: nav-vision lane <截图.png|jpg> [--roi x,y,w,h] [--json] [--debug]\n      nav-vision junction <截图.png|jpg> [--json]";
+
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().collect();
-    if args.len() < 2 {
-        eprintln!("用法: lane-vision <截图.png|jpg> [--roi x,y,w,h] [--json] [--debug]");
-        return ExitCode::from(2);
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.split_first() {
+        Some((command, args)) if command == "lane" && !args.is_empty() => lane(args),
+        Some((command, args)) if command == "junction" && !args.is_empty() => junction(args),
+        _ => {
+            eprintln!("{USAGE}");
+            ExitCode::from(2)
+        }
     }
+}
+
+fn junction(args: &[String]) -> ExitCode {
+    let json = args.iter().any(|a| a == "--json");
+    let image = match nav_vision::frame::load_rgba(&args[0]) {
+        Ok(image) => image,
+        Err(e) => {
+            eprintln!("读取失败: {e}");
+            return ExitCode::from(1);
+        }
+    };
+    let Some(found) = nav_vision::junction::find(&image.frame()) else {
+        if json {
+            println!("{{\"junction\":null}}");
+        } else {
+            println!("未识别到路口放大图");
+        }
+        return ExitCode::SUCCESS;
+    };
+    let kind = match found.kind {
+        nav_vision::junction::JunctionKind::Diagram => "diagram",
+        nav_vision::junction::JunctionKind::StreetPhoto => "street-photo",
+        nav_vision::junction::JunctionKind::Dashboard => "dashboard",
+    };
+    let b = found.bounds;
+    if json {
+        println!(
+            "{{\"junction\":{{\"kind\":\"{kind}\",\"rect\":[{},{},{},{}]}}}}",
+            b.x, b.y, b.width, b.height
+        );
+    } else {
+        println!("{kind} [{},{},{}x{}]", b.x, b.y, b.width, b.height);
+    }
+    ExitCode::SUCCESS
+}
+
+fn lane(args: &[String]) -> ExitCode {
     let json = args.iter().any(|a| a == "--json");
     let roi = args
         .iter()
@@ -21,14 +64,14 @@ fn main() -> ExitCode {
                         .map(|v| v.round().max(0.0) as usize)
                 })
                 .collect();
-            (v.len() == 4).then(|| lane_vision::strip::Rect {
+            (v.len() == 4).then(|| nav_vision::lane::strip::Rect {
                 x: v[0],
                 y: v[1],
                 w: v[2],
                 h: v[3],
             })
         });
-    let gray = match lane_vision::gray::load(&args[1]) {
+    let gray = match nav_vision::frame::load_gray(&args[0]) {
         Ok(g) => g,
         Err(e) => {
             eprintln!("读取失败: {e}");
@@ -36,7 +79,7 @@ fn main() -> ExitCode {
         }
     };
     if args.iter().any(|a| a == "--debug") {
-        let cands = lane_vision::strip::find_strips(&gray);
+        let cands = nav_vision::lane::strip::find_strips(&gray);
         eprintln!(
             "image {}x{} candidates={}",
             gray.width,
@@ -44,7 +87,7 @@ fn main() -> ExitCode {
             cands.len()
         );
         for r in cands.iter().take(6) {
-            let m = lane_vision::strip::masks(&gray, *r);
+            let m = nav_vision::lane::strip::masks(&gray, *r);
             let ink: usize = m.ink.iter().filter(|v| **v).count();
             eprintln!(
                 "  rect {:?} dark={} bg={} ink={} ({:.2}%)",
@@ -57,16 +100,23 @@ fn main() -> ExitCode {
         }
     }
     let result = match roi {
-        Some(r) => lane_vision::recognize_roi(&gray, r),
-        None => lane_vision::recognize(&gray),
+        Some(r) => nav_vision::lane::recognize_roi(&gray, r).ok_or("no-strip-or-rejected"),
+        None => nav_vision::lane::recognize_detailed(&gray).map_err(|failure| match failure {
+            nav_vision::lane::RecognitionFailure::NoStrip => "no-strip",
+            nav_vision::lane::RecognitionFailure::Rejected => "rejected",
+            nav_vision::lane::RecognitionFailure::UnsupportedLane => "unsupported-lane",
+        }),
     };
-    let Some(bar) = result else {
-        if json {
-            println!("{{\"lanes\":[],\"reason\":\"no-strip-or-rejected\"}}");
-        } else {
-            println!("未识别到车道条");
+    let bar = match result {
+        Ok(bar) => bar,
+        Err(reason) => {
+            if json {
+                println!("{{\"lanes\":[],\"reason\":\"{reason}\"}}");
+            } else {
+                println!("未识别到车道条: {reason}");
+            }
+            return ExitCode::SUCCESS;
         }
-        return ExitCode::SUCCESS;
     };
     if json {
         let items: Vec<String> = bar
