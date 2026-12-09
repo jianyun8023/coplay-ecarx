@@ -236,13 +236,13 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
         }
     }
     ecarxPanel(SettingsSection.ECARX_CLUSTER_DISPLAY, StringId.settings_ecarx_cluster_display, Icon.ic_dp_display) { card ->
-        fun editorButton(title: Int, custom: Boolean, open: (Button) -> Unit) {
+        fun editorButton(title: Int, custom: Boolean, openEditor: (Button) -> Unit) {
             val current = if (custom) StringId.settings_ecarx_cluster_safe_area_custom
                 else StringId.settings_ecarx_cluster_safe_area_default
             val editor = button(getString(title) + VALUE_SEPARATOR + getString(current), false) {}
             editor.tag = title
             editor.minHeight = dp(CoPlayActivity.CONTROL_HEIGHT_DP)
-            editor.setOnClickListener { open(editor) }
+            editor.setOnClickListener { openEditor(editor) }
             card.addView(editor, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
                 topMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP)
             })

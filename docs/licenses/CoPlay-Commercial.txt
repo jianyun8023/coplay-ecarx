@@ -31,6 +31,7 @@ AppearanceController.kt
 AppearanceState.kt
 BootReceiverSettings.kt
 CarPlayHostActivity.kt
+ClusterRectEditor.kt
 CoPlayActivity.kt
 CoPlayBackPolicy.kt
 CoPlayControls.kt
