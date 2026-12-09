@@ -51,14 +51,6 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
         strokeJoin = Paint.Join.ROUND
     }
     private val path = Path()
-    private val compactCard = RectF()
-    private var junctionBottom: Float? = null
-
-    fun setJunctionBottom(bottom: Float?) {
-        if (bottom == junctionBottom) return
-        junctionBottom = bottom
-        invalidate()
-    }
 
     fun setPreview(status: LaneVisionStatus?) {
         if (status == content) return
@@ -105,12 +97,6 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
         val base = canvas.save()
         canvas.translate((width - PANEL_WIDTH * unit) / 2f, (height - PANEL_HEIGHT * unit) / 2f)
         canvas.scale(unit, unit)
-        val junction = junctionBottom
-        if (junction != null) {
-            drawCompact(canvas, junction, if (crop == null) null else preview)
-            canvas.restoreToCount(base)
-            return
-        }
         val card = if (crop == null) STATUS_CARD else CARD
         canvas.drawRoundRect(card, 16f, 16f, surface)
         canvas.drawRoundRect(card, 16f, 16f, border)
@@ -132,22 +118,6 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
         canvas.drawBitmap(crop, null, imageArea, imagePaint)
         drawLanes(canvas, preview, CARD, 459f)
         canvas.restoreToCount(base)
-    }
-
-    private fun drawCompact(canvas: Canvas, junctionBottom: Float, preview: LaneVisionPreview?) {
-        val top = junctionBottom + COMPACT_GAP
-        val lanes = preview?.takeIf { it.lanes.isNotEmpty() }
-        compactCard.set(CLUSTER_JUNCTION_LEFT, top, CLUSTER_JUNCTION_RIGHT,
-            top + if (lanes != null) COMPACT_LANE_HEIGHT else COMPACT_STATUS_HEIGHT)
-        canvas.drawRoundRect(compactCard, 12f, 12f, surface)
-        canvas.drawRoundRect(compactCard, 12f, 12f, border)
-        val baseline = top + 30f
-        canvas.drawText(label, compactCard.left + 16f, baseline, text)
-        val statusLeft = compactCard.left + 16f + text.measureText(label) + 12f
-        val status = detail.ifEmpty { sampling }
-        canvas.drawText(TextUtils.ellipsize(status, statusText, (compactCard.right - 16f - statusLeft).coerceAtLeast(0f),
-            TextUtils.TruncateAt.END).toString(), statusLeft, baseline, statusText)
-        if (lanes != null) drawLanes(canvas, lanes, compactCard, top + 66f)
     }
 
     private fun drawLanes(canvas: Canvas, preview: LaneVisionPreview, card: RectF, centerY: Float) {
@@ -227,9 +197,6 @@ internal class ClusterLanePreviewView(context: Context) : View(context) {
         const val CROP_WIDTH = 330f
         const val CROP_HEIGHT = 64f
         const val CROP_CENTER_Y = 404f
-        const val COMPACT_GAP = 8f
-        const val COMPACT_STATUS_HEIGHT = 44f
-        const val COMPACT_LANE_HEIGHT = 100f
         const val LEFT = 1
         const val STRAIGHT = 2
         const val RIGHT = 4

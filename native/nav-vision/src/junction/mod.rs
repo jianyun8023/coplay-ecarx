@@ -1,5 +1,6 @@
 mod dashboard;
 mod full_screen;
+mod street_photo;
 #[cfg(test)]
 mod tests;
 
@@ -39,22 +40,51 @@ impl Size {
 }
 
 pub fn find(frame: &Rgba<'_>) -> Option<Junction> {
-    dashboard_window(frame)
-        .map(|bounds| Junction {
-            kind: JunctionKind::Dashboard,
-            bounds,
-        })
-        .or_else(|| {
-            large_enough(frame)
-                .then(|| full_screen::find(frame))
-                .flatten()
-        })
+    find_with_dashboard_window(frame).0
+}
+
+pub fn find_with_dashboard_window(frame: &Rgba<'_>) -> (Option<Junction>, Option<Bounds>) {
+    if !large_enough(frame) {
+        return (None, None);
+    }
+    match find_dashboard(frame) {
+        Some((junction, window)) => (Some(junction), Some(window)),
+        None => (full_screen::find(frame), None),
+    }
 }
 
 pub fn dashboard_window(frame: &Rgba<'_>) -> Option<Bounds> {
     large_enough(frame)
-        .then(|| dashboard::find(frame))
+        .then(|| find_dashboard(frame).map(|(_, window)| window))
         .flatten()
+}
+
+fn find_dashboard(frame: &Rgba<'_>) -> Option<(Junction, Bounds)> {
+    if let Some(photo) = street_photo::find(frame, street_photo::Layout::Dashboard) {
+        let width = frame.width();
+        let window = Bounds {
+            x: width * 70 / 100,
+            y: photo.bounds.y,
+            width: width * 29 / 100,
+            height: photo.footer_bottom - photo.bounds.y,
+        };
+        return Some((
+            Junction {
+                kind: JunctionKind::StreetPhoto,
+                bounds: photo.bounds,
+            },
+            window,
+        ));
+    }
+    dashboard::find(frame).map(|(bounds, window)| {
+        (
+            Junction {
+                kind: JunctionKind::Dashboard,
+                bounds,
+            },
+            window,
+        )
+    })
 }
 
 fn large_enough(frame: &Rgba<'_>) -> bool {
@@ -63,6 +93,35 @@ fn large_enough(frame: &Rgba<'_>) -> bool {
 
 fn scan_step(frame: &Rgba<'_>) -> usize {
     (frame.width() / 480).max(2)
+}
+
+fn card_black(red: i32, green: i32, blue: i32) -> bool {
+    red <= 15 && green <= 15 && blue <= 15
+}
+
+fn diagram_green(red: i32, green: i32, blue: i32) -> bool {
+    green >= 85
+        && (30..=120).contains(&(green - red))
+        && (15..=65).contains(&(green - blue))
+        && blue - red >= 10
+}
+
+fn has_yellow_route(frame: &Rgba<'_>, area: Bounds, step: usize) -> bool {
+    let mut route_pixels = 0;
+    for row in (area.y + area.height / 6..area.y + area.height).step_by(step) {
+        for col in (area.x + step..(area.x + area.width).saturating_sub(step)).step_by(step) {
+            if frame.rgb(col, row).is_some_and(|[red, green, blue]| {
+                let (red, green, blue) = (i32::from(red), i32::from(green), i32::from(blue));
+                red >= 175 && green >= 110 && red - blue >= 95 && green - blue >= 65
+            }) {
+                route_pixels += 1;
+            }
+        }
+        if route_pixels >= area.width / step {
+            return true;
+        }
+    }
+    false
 }
 
 pub fn scaled_size(bounds: Bounds, max_width: usize) -> Option<Size> {

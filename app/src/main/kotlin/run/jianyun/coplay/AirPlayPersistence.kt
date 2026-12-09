@@ -91,6 +91,7 @@ object AirPlayPersistence {
     private const val KEY_CLUSTER_MAP_SCALE = "cluster_map_scale_percent"
     private const val KEY_CLUSTER_CONTENT = "cluster_content"
     private const val KEY_CLUSTER_SMALL_WINDOW_MODE = "cluster_small_window_mode"
+    internal const val KEY_CLUSTER_JUNCTION_RECT = "cluster_junction_rect_1920x720"
     private const val KEY_CLUSTER_TURN_CARD_OVERLAY_X = "cluster_turn_card_overlay_x_percent"
     private const val KEY_CLUSTER_TURN_CARD_OVERLAY_Y = "cluster_turn_card_overlay_y_percent"
     private const val KEY_SETTINGS_GESTURE_FINGERS = "settings_gesture_fingers"
@@ -1077,6 +1078,16 @@ object AirPlayPersistence {
     fun clearClusterSafeAreaRect(context: Context) {
         preferences(context).edit()
             .remove("cluster_safe_area_1920x720").apply()
+    }
+
+    internal fun loadClusterJunctionRect(context: Context): SafeAreaRect? =
+        SafeAreaCodec.decode(preferences(context).getString(KEY_CLUSTER_JUNCTION_RECT, null))
+            ?.clampTo(EcarxClusterSession.WIDTH, EcarxClusterSession.HEIGHT)
+
+    internal fun saveClusterJunctionRect(context: Context, rect: SafeAreaRect?) {
+        val value = rect?.clampTo(EcarxClusterSession.WIDTH, EcarxClusterSession.HEIGHT)
+            ?.let(SafeAreaCodec::encode)
+        preferences(context).edit().putString(KEY_CLUSTER_JUNCTION_RECT, value).apply()
     }
 
     fun loadRightHandDrive(context: Context): Boolean =

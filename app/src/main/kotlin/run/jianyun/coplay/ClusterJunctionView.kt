@@ -7,22 +7,31 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.util.Log
 import android.view.View
+import run.jianyun.coplay.airplay.SafeAreaRect
 
-internal const val CLUSTER_JUNCTION_LEFT = 1340f
-internal const val CLUSTER_JUNCTION_TOP = 100f
-internal const val CLUSTER_JUNCTION_RIGHT = 1712f
-internal const val CLUSTER_JUNCTION_BOTTOM = 432f
+internal val DEFAULT_CLUSTER_JUNCTION_RECT = SafeAreaRect(1249, 246, 1727, 652)
 
-internal fun clusterJunctionBounds(imageWidth: Int, imageHeight: Int, out: RectF): RectF {
-    val scale = minOf((CLUSTER_JUNCTION_RIGHT - CLUSTER_JUNCTION_LEFT) / imageWidth,
-        (CLUSTER_JUNCTION_BOTTOM - CLUSTER_JUNCTION_TOP) / imageHeight)
+internal fun clusterJunctionBounds(
+    imageWidth: Int,
+    imageHeight: Int,
+    out: RectF,
+    frame: SafeAreaRect = DEFAULT_CLUSTER_JUNCTION_RECT,
+): RectF {
+    val scale = minOf(frame.width.toFloat() / imageWidth, frame.height.toFloat() / imageHeight)
     val halfWidth = imageWidth * scale / 2f
-    val centerX = (CLUSTER_JUNCTION_LEFT + CLUSTER_JUNCTION_RIGHT) / 2f
-    out.set(centerX - halfWidth, CLUSTER_JUNCTION_TOP, centerX + halfWidth, CLUSTER_JUNCTION_TOP + imageHeight * scale)
+    val centerX = (frame.left + frame.right) / 2f
+    out.set(centerX - halfWidth, frame.top.toFloat(), centerX + halfWidth, frame.top + imageHeight * scale)
     return out
 }
 
 internal class ClusterJunctionView(context: Context) : View(context) {
+    var layoutOverride: SafeAreaRect? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     var image: Bitmap? = null
         set(value) {
             if (field === value) return
@@ -43,7 +52,8 @@ internal class ClusterJunctionView(context: Context) : View(context) {
         val base = canvas.save()
         canvas.translate((width - panelWidth * unit) / 2f, (height - panelHeight * unit) / 2f)
         canvas.scale(unit, unit)
-        canvas.drawBitmap(crop, null, clusterJunctionBounds(crop.width, crop.height, destination), paint)
+        canvas.drawBitmap(crop, null, clusterJunctionBounds(crop.width, crop.height, destination,
+            layoutOverride ?: DEFAULT_CLUSTER_JUNCTION_RECT), paint)
         canvas.restoreToCount(base)
     }
 }

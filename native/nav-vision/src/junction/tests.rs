@@ -339,3 +339,79 @@ fn dashboard_window_needs_the_fixed_frame_and_a_picture() {
         assert_eq!(canvas.find(), None);
     }
 }
+
+#[cfg(feature = "image-io")]
+fn replay_frame(name: &str) -> crate::frame::RgbaImage {
+    crate::frame::load_rgba(&format!(
+        "{}/tests/fixtures/{name}.png",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap()
+}
+
+#[cfg(feature = "image-io")]
+#[test]
+fn dashboard_street_photo_from_707_replay_excludes_the_footer() {
+    let photo = replay_frame("707-dashboard-photo");
+    let frame = photo.frame();
+    assert_eq!(
+        find(&frame),
+        Some(Junction {
+            kind: JunctionKind::StreetPhoto,
+            bounds: Bounds {
+                x: 704,
+                y: 76,
+                width: 214,
+                height: 146,
+            },
+        })
+    );
+    let window = dashboard_window(&frame).unwrap();
+    assert!(window.x < 704 && window.x + window.width > 918);
+    assert!(window.y + window.height >= 250);
+
+    for name in ["707-dashboard-before", "707-dashboard-after"] {
+        let view = replay_frame(name);
+        assert_eq!(find(&view.frame()), None, "{name}");
+        assert_eq!(dashboard_window(&view.frame()), None, "{name}");
+    }
+}
+
+#[cfg(feature = "image-io")]
+#[test]
+fn full_screen_street_photo_survives_the_narrower_bottom_footer_row() {
+    let photo = replay_frame("707-full-photo-no-top-bar");
+    let junction = find(&photo.frame()).unwrap();
+    assert_eq!(junction.kind, JunctionKind::StreetPhoto);
+    assert_eq!(junction.bounds.x, 168);
+    assert_eq!(junction.bounds.width, 452);
+    assert!((458..=462).contains(&(junction.bounds.y + junction.bounds.height)));
+}
+
+#[cfg(feature = "image-io")]
+#[test]
+fn wide_dashboard_diagram_with_no_bezel_uses_the_whole_card_for_occlusion() {
+    let dashboard = replay_frame("connector-dashboard-1080p");
+    let (junction, window) = find_with_dashboard_window(&dashboard.frame());
+    assert_eq!(
+        junction,
+        Some(Junction {
+            kind: JunctionKind::Dashboard,
+            bounds: Bounds {
+                x: 1338,
+                y: 168,
+                width: 568,
+                height: 362
+            },
+        })
+    );
+    assert_eq!(
+        window,
+        Some(Bounds {
+            x: 1334,
+            y: 164,
+            width: 576,
+            height: 370
+        })
+    );
+}

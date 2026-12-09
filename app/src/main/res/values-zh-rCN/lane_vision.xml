@@ -3,6 +3,8 @@
     <string name="settings_lane_vision_fallback_description">高德导航进行中，仪表缺少车道数据时，从 CarPlay 画面识别并补充车道提示。</string>
     <string name="settings_cluster_junction_image">高德路口放大图</string>
     <string name="settings_cluster_junction_image_description">在仪表地图上显示高德路口放大图。需要先开启高德车道辅助识别。</string>
+    <string name="settings_cluster_junction_layout">路口大图布局</string>
+    <string name="settings_cluster_junction_layout_description">拖动示例调整位置，拖动四角调整大小。</string>
     <string name="settings_cluster_lane_preview">仪表车道识别预览</string>
     <string name="settings_cluster_lane_preview_description">高德导航时，在仪表地图右侧显示识别到的车道裁图与推荐方向。</string>
     <string name="cluster_lane_preview_count">识别到 %1$d 条车道</string>

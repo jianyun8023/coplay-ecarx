@@ -511,6 +511,7 @@ internal object EcarxHudBridge {
             if (dropped == "invalid-timestamp") laneVisionCaptureFailure = LaneVisionStatus.Reason.INVALID_TIMESTAMP
             return@synchronized
         }
+        val gapMs = laneVisionLastFrameNanos?.let { (atNanos - it) / 1_000_000 } ?: 0L
         laneVisionLastFrameNanos = atNanos
         laneVisionCaptureFailure = null
         lastLaneVisionDrop = ""
@@ -526,8 +527,8 @@ internal object EcarxHudBridge {
         pushLaneLocked(false)
         val published = System.nanoTime()
         val changed = reportLaneVisionStatus()
-        if (timing != null && (changed || NavigationOutputs.debugLogsEnabled())) NavigationOutputs.diagnostic(
-            "route=$routeNumber lane vision timing ticket=$ticket sampleNs=$atNanos " +
+        if (timing != null && (changed || gapMs >= 500 || NavigationOutputs.debugLogsEnabled())) NavigationOutputs.diagnostic(
+            "route=$routeNumber lane vision timing ticket=$ticket sampleNs=$atNanos gapMs=$gapMs " +
                 "captureMs=${(timing.pixelsReadyAtNanos - atNanos) / 1_000_000} " +
                 "convertMs=${(timing.convertedAtNanos - timing.pixelsReadyAtNanos) / 1_000_000} " +
                 "queueMs=${(now - timing.convertedAtNanos) / 1_000_000} " +

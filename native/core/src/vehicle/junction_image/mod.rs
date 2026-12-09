@@ -59,10 +59,18 @@ impl JunctionImageState {
             .filter(|&(_, seen_at)| now_ns.saturating_sub(seen_at) < VISIBLE_NANOS)
             .map(|(junction, _)| junction);
         self.candidate = found.map(|(_, junction)| (junction, now_ns));
-        let Some((frame, junction)) = found.filter(|&(_, junction)| previous == Some(junction))
-        else {
+        let Some((frame, junction)) = found else {
             return self.hide();
         };
+        if previous != Some(junction) {
+            if self.published_size.is_some()
+                && junction.kind == JunctionKind::StreetPhoto
+                && previous.is_some_and(|previous| previous.kind == JunctionKind::StreetPhoto)
+            {
+                return Decision::Ignore;
+            }
+            return self.hide();
+        }
         let Some(size) =
             junction::downsample(frame, junction.bounds, MAX_OUTPUT_WIDTH, &mut self.scratch)
         else {
