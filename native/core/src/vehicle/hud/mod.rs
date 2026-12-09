@@ -613,7 +613,7 @@ mod tests {
     }
 
     #[test]
-    fn visual_lanes_clear_when_sampling_stops_and_require_new_frames_on_restart() {
+    fn visual_lanes_clear_at_the_miss_deadline_or_immediately_when_sampling_stops() {
         use crate::vehicle::lane_vision::glyph::Family::Front;
         let mut h = Hud::default();
         h.scalar[GUIDANCE] = 1;
@@ -645,16 +645,22 @@ mod tests {
                 panic!("expected a confirmed visual candidate");
             };
             h.applied_lanes = Some(data);
-            if stop_sampling {
-                h.set_lane_vision_capture_active(false);
-            } else {
-                h.lane_vision_frame(at + 2, "高德地图", &[]);
-            }
+            h.lane_vision_frame(at + 2, "高德地图", &[]);
             assert_eq!(
                 h.lanes_with_vision(at + 2, false, Some(0), showing, Some(0), Some(true)),
+                LanePlan::Unchanged
+            );
+            let clear_at = if stop_sampling {
+                h.set_lane_vision_capture_active(false);
+                at + 2
+            } else {
+                h.lane_vision_next_deadline_ns(at + 2).unwrap()
+            };
+            assert_eq!(
+                h.lanes_with_vision(clear_at, false, Some(0), showing, Some(0), Some(true)),
                 LanePlan::Clear
             );
-            assert_eq!(h.lane_vision_guidance(at + 2).count(), 0);
+            assert_eq!(h.lane_vision_guidance(clear_at).count(), 0);
             h.applied_lanes = None;
         }
     }
