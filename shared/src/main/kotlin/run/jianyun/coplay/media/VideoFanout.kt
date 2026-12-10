@@ -275,9 +275,14 @@ internal class GlVideoFanout(width: Int, height: Int, private val report: (Strin
                 val timestamp = surfaceTexture.timestamp
                 if (timestamp <= 0 || timestamp == target.sampledTimestamp || now - target.sampledAt < 200_000_000L) false
                 else {
+                    val previousSample = target.sampledAt
                     target.sampledAt = now
                     target.sampledTimestamp = timestamp
-                    !draw(target, pictureCapturedAt)
+                    val drawn = draw(target, pictureCapturedAt)
+                    if (drawn && previousSample != 0L && now - previousSample >= 500_000_000L) {
+                        report("video fanout lane vision mirror gap sampleNs=$pictureCapturedAt gapMs=${(now - previousSample) / 1_000_000}")
+                    }
+                    !drawn
                 }
             }
         }.keys

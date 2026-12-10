@@ -66,11 +66,17 @@ impl Pane<'_, '_> {
                 .find(|&row| green_sides(row))
                 .unwrap_or(y);
             let expected_bottom = top + span * 16 / 25;
-            if expected_bottom + 3 * step >= height || !green_sides(expected_bottom - 2 * step) {
+            let inset = span * 7 / 100;
+            let bottom_probes = [left + inset, right - 1 - inset];
+            if expected_bottom + 3 * step >= height
+                || !bottom_probes
+                    .iter()
+                    .all(|&x| green(x, expected_bottom - 2 * step))
+            {
                 continue;
             }
             let Some(bottom) = (expected_bottom - step..=expected_bottom + 2 * step).find(|&row| {
-                probes.iter().all(|&x| {
+                bottom_probes.iter().all(|&x| {
                     !green(x, row)
                         && self
                             .frame

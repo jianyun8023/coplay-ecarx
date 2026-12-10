@@ -20,6 +20,7 @@ internal class LaneVisionCapture(
     private val height: Int,
     private val sessionActive: () -> Boolean,
     private val junctionWanted: () -> Boolean,
+    private val onJunctionImageChanged: () -> Unit,
 ) : AutoCloseable {
     private data class Request(val laneTicket: Long?, val junction: Boolean)
     private class Capture(val ticket: Long?, val junctionRequested: Boolean, val reader: ImageReader) {
@@ -102,7 +103,7 @@ internal class LaneVisionCapture(
                 return@setOnImageAvailableListener
             } ?: return@setOnImageAvailableListener
             val timestamp = frame.timestamp
-            frame.use {
+            val junctionChanged = frame.use {
                 if (capture !== next) return@setOnImageAvailableListener
                 val plane = it.planes.singleOrNull()?.takeIf { plane -> plane.pixelStride == 4 }
                 val stride = plane?.rowStride ?: 0
@@ -110,8 +111,9 @@ internal class LaneVisionCapture(
                 if (ticket != null) {
                     NavigationOutputs.submitLaneVisionFrame(host, timestamp, sampleWidth, sampleHeight, stride, rgba)
                 }
-                next.junction?.sample(timestamp, rgba, sampleWidth, sampleHeight, stride)
+                next.junction?.sample(timestamp, rgba, sampleWidth, sampleHeight, stride) == true
             }
+            if (junctionChanged) onJunctionImageChanged()
             if (ticket != null && timestamp > next.lastLaneTimestamp) {
                 val previous = next.lastLaneTimestamp
                 next.lastLaneTimestamp = timestamp

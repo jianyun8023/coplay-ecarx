@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.util.Log
 import android.view.View
 import run.jianyun.coplay.airplay.SafeAreaRect
+import run.jianyun.coplay.hud.NavigationOutputs
 
 internal val DEFAULT_CLUSTER_JUNCTION_RECT = SafeAreaRect(1249, 246, 1727, 652)
 
@@ -25,6 +26,8 @@ internal fun clusterJunctionBounds(
 }
 
 internal class ClusterJunctionView(context: Context) : View(context) {
+    private var firstDrawPending = false
+
     var layoutOverride: SafeAreaRect? = null
         set(value) {
             if (field == value) return
@@ -35,7 +38,10 @@ internal class ClusterJunctionView(context: Context) : View(context) {
     var image: Bitmap? = null
         set(value) {
             if (field === value) return
-            if ((field == null) != (value == null)) Log.i("CoPlay-Junction", "visible=${value != null}")
+            if ((field == null) != (value == null)) {
+                firstDrawPending = value != null
+                Log.i("CoPlay-Junction", "visible=${value != null}")
+            }
             field = value
             invalidate()
         }
@@ -55,5 +61,9 @@ internal class ClusterJunctionView(context: Context) : View(context) {
         canvas.drawBitmap(crop, null, clusterJunctionBounds(crop.width, crop.height, destination,
             layoutOverride ?: DEFAULT_CLUSTER_JUNCTION_RECT), paint)
         canvas.restoreToCount(base)
+        if (firstDrawPending) {
+            firstDrawPending = false
+            NavigationOutputs.diagnostic("junction image first draw atNs=${System.nanoTime()}")
+        }
     }
 }

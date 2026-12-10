@@ -340,6 +340,43 @@ fn dashboard_window_needs_the_fixed_frame_and_a_picture() {
     }
 }
 
+#[test]
+fn wide_dashboard_diagram_accepts_road_widening_into_the_bottom_probes() {
+    let mut canvas = Canvas::new();
+    let (left, top, width, height) = (444, 55, 190, 121);
+    canvas.fill(0, 0, WIDTH, HEIGHT, 0x2d314e);
+    canvas.fill(left, top, width, height, 0x4b977c);
+    canvas.fill(465, top + 60, 22, height - 60, 0xcdd6e3);
+    canvas.fill(595, top + 60, 22, height - 60, 0xcdd6e3);
+    canvas.fill(529, top + 35, 8, height - 35, 0xfac406);
+
+    let (junction, window) = find_with_dashboard_window(&canvas.frame());
+    assert_eq!(
+        window,
+        Some(Bounds {
+            x: left,
+            y: top,
+            width,
+            height
+        })
+    );
+    assert_eq!(
+        junction,
+        Some(Junction {
+            kind: JunctionKind::Dashboard,
+            bounds: Bounds {
+                x: left + 2,
+                y: top + 2,
+                width: width - 4,
+                height: height - 4,
+            },
+        })
+    );
+
+    canvas.fill(529, top + 35, 8, height - 35, 0x262933);
+    assert_eq!(find_with_dashboard_window(&canvas.frame()), (None, None));
+}
+
 #[cfg(feature = "image-io")]
 fn replay_frame(name: &str) -> crate::frame::RgbaImage {
     crate::frame::load_rgba(&format!(
