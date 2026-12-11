@@ -8,8 +8,8 @@ use crate::vehicle::frame::Gray;
 
 const CAPACITY: usize = 4;
 const REUSE_NS: i64 = 1_000_000_000;
-const REGION_NS: i64 = 1_000_000_000;
-const FULL_SEARCH_NS: i64 = 2_000_000_000;
+const REGION_NS: i64 = 2_000_000_000;
+const FULL_SEARCH_NS: i64 = 3_000_000_000;
 
 pub type Outcome = Result<Bar, RecognitionFailure>;
 
@@ -422,8 +422,8 @@ mod tests {
         );
         assert_eq!(
             how,
-            Analysis::Full,
-            "no recent region and no reusable entry"
+            Analysis::Region,
+            "an expired reuse searches near the strip first"
         );
         let (_, how) = probe.run(
             &mut analyzer,
@@ -433,7 +433,41 @@ mod tests {
             Ok(bar(LEFT, "00")),
         );
         assert_eq!(how, Analysis::Reused);
-        assert_eq!(probe.counts(), (2, 1));
+        assert_eq!(probe.counts(), (1, 2));
+    }
+
+    #[test]
+    fn the_known_strip_is_only_searched_for_two_seconds() {
+        let mut analyzer = LaneAnalyzer::new();
+        let probe = Probe::new();
+        probe.feed(
+            &mut analyzer,
+            0,
+            &with_strip(LEFT, 250),
+            Ok(bar(LEFT, "00")),
+            Err(RecognitionFailure::Rejected),
+        );
+        let (_, how) = probe.run(
+            &mut analyzer,
+            1_999 * MS,
+            &with_strip(LEFT, 120),
+            Ok(bar(LEFT, "0")),
+            Err(RecognitionFailure::Rejected),
+        );
+        assert_eq!(how, Analysis::Full, "an undecided region search falls back");
+        let (_, how) = probe.run(
+            &mut analyzer,
+            3_999 * MS,
+            &with_strip(LEFT, 90),
+            Ok(bar(LEFT, "00")),
+            Ok(bar(LEFT, "00")),
+        );
+        assert_eq!(
+            how,
+            Analysis::Full,
+            "no strip was recognized in the last two seconds"
+        );
+        assert_eq!(probe.counts(), (3, 1));
     }
 
     #[test]
@@ -450,9 +484,9 @@ mod tests {
             Ok(bar(LEFT, "00")),
         );
         let mut hows = Vec::new();
-        for _ in 0..12 {
+        for _ in 0..18 {
             at += 200 * MS;
-            glyph += 10;
+            glyph += 5;
             let (_, how) = probe.run(
                 &mut analyzer,
                 at,
@@ -463,7 +497,11 @@ mod tests {
             hows.push(how);
         }
         assert_eq!(hows.iter().filter(|&&how| how == Analysis::Full).count(), 1);
-        assert_eq!(hows[9], Analysis::Full);
+        assert_eq!(
+            hows[14],
+            Analysis::Full,
+            "the full search is refreshed every three seconds"
+        );
     }
 
     #[test]
