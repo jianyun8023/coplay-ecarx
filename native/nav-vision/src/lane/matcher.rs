@@ -1,9 +1,7 @@
 use super::table::{Glyph, DESC_LEN, GLYPHS_DAY, GLYPHS_NIGHT, GRID};
 
-pub const NORM_H: usize = 44;
 pub const MAX_SLOT_DIST: f32 = 430.0;
 pub const MAX_MEAN_DIST: f32 = 350.0;
-const OCC_BOX_MIN: u8 = 38;
 
 #[derive(Clone)]
 pub struct Descriptor {
@@ -11,105 +9,68 @@ pub struct Descriptor {
     pub cells: [u8; DESC_LEN],
 }
 
-fn sample_bilinear(src: &[u8], w: usize, h: usize, x: f32, y: f32) -> f32 {
-    let x = x.clamp(0.0, (w - 1) as f32);
-    let y = y.clamp(0.0, (h - 1) as f32);
-    let x0 = x.floor() as usize;
-    let y0 = y.floor() as usize;
-    let x1 = (x0 + 1).min(w - 1);
-    let y1 = (y0 + 1).min(h - 1);
-    let fx = x - x0 as f32;
-    let fy = y - y0 as f32;
-    let p00 = src[y0 * w + x0] as f32 * (1.0 / 255.0);
-    let p10 = src[y0 * w + x1] as f32 * (1.0 / 255.0);
-    let p01 = src[y1 * w + x0] as f32 * (1.0 / 255.0);
-    let p11 = src[y1 * w + x1] as f32 * (1.0 / 255.0);
-    let top = p00 * (1.0 - fx) + p10 * fx;
-    let bottom = p01 * (1.0 - fx) + p11 * fx;
-    top * (1.0 - fy) + bottom * fy
-}
-
-fn normalized(
-    src: &[u8],
-    w: usize,
-    h: usize,
-    bx: (usize, usize, usize, usize),
-) -> (Vec<f32>, usize, usize) {
-    let (x0, y0, bw, bh) = bx;
-    let nh = NORM_H;
-    let nw = ((bw * nh + bh / 2) / bh).max(1);
-    let mut out = vec![0f32; nw * nh];
-    for y in 0..nh {
-        for x in 0..nw {
-            let sx = x0 as f32 + (x as f32 + 0.5) * bw as f32 / nw as f32 - 0.5;
-            let sy = y0 as f32 + (y as f32 + 0.5) * bh as f32 / nh as f32 - 0.5;
-            out[y * nw + x] = sample_bilinear(src, w, h, sx, sy);
-        }
-    }
-    (out, nw, nh)
-}
-
 pub fn descriptor_soft(occ: &[u8], rec: &[u8], width: usize, height: usize) -> Option<Descriptor> {
     if width == 0 || height == 0 {
         return None;
     }
-    let mut x0 = width;
-    let mut x1 = 0usize;
-    let mut y0 = height;
-    let mut y1 = 0usize;
-    let mut thr = OCC_BOX_MIN;
-    for candidate_thr in [OCC_BOX_MIN, 20u8] {
-        thr = candidate_thr;
-        x0 = width;
-        x1 = 0;
-        y0 = height;
-        y1 = 0;
-        for y in 0..height {
-            for x in 0..width {
-                if occ[y * width + x] >= thr {
-                    x0 = x0.min(x);
-                    x1 = x1.max(x);
-                    y0 = y0.min(y);
-                    y1 = y1.max(y);
-                }
-            }
-        }
-        if x0 <= x1 && y0 <= y1 {
-            break;
+    let mut mass = 0.0f32;
+    let mut sx = 0.0f32;
+    let mut sy = 0.0f32;
+    let mut sx2 = 0.0f32;
+    let mut sy2 = 0.0f32;
+    for y in 0..height {
+        for x in 0..width {
+            let value = f32::from(occ[y * width + x]);
+            let px = x as f32 + 0.5;
+            let py = y as f32 + 0.5;
+            mass += value;
+            sx += px * value;
+            sy += py * value;
+            sx2 += px * px * value;
+            sy2 += py * py * value;
         }
     }
-    let _ = thr;
-    if x0 > x1 || y0 > y1 {
+    if mass == 0.0 {
         return None;
     }
-    let bw = x1 - x0 + 1;
-    let bh = y1 - y0 + 1;
-    let aspect_q7 = ((bw as f32 / bh.max(1) as f32) * 128.0)
-        .round()
-        .clamp(1.0, 255.0) as u8;
-    let bx = (x0, y0, bw, bh);
-    let mut cells = [0u8; DESC_LEN];
-    let per_channel = GRID * GRID;
-    for channel in 0..2 {
-        let src = if channel == 0 { occ } else { rec };
-        let (grid, nw, nh) = normalized(src, width, height, bx);
-        for i in 0..GRID {
-            for j in 0..GRID {
-                let ya = i * nh / GRID;
-                let yb = ((i + 1) * nh / GRID).max(ya + 1);
-                let xa = j * nw / GRID;
-                let xb = ((j + 1) * nw / GRID).max(xa + 1);
-                let mut sum = 0f32;
-                let mut n = 0usize;
-                for y in ya..yb.min(nh) {
-                    for x in xa..xb.min(nw) {
-                        sum += grid[y * nw + x];
-                        n += 1;
-                    }
+    let cx = sx / mass;
+    let cy = sy / mass;
+    let sigma_x = (sx2 / mass - cx * cx).max(0.25).sqrt();
+    let sigma_y = (sy2 / mass - cy * cy).max(0.25).sqrt();
+    let aspect_q7 = (sigma_x / sigma_y * 128.0).round().clamp(1.0, 255.0) as u8;
+    let mut sums = [[0.0f32; GRID * GRID]; 2];
+    let cell_area = (4.0 * sigma_x / GRID as f32) * (4.0 * sigma_y / GRID as f32);
+    for y in 0..height {
+        let fy = (y as f32 + 0.5 - cy) * GRID as f32 / (4.0 * sigma_y) + GRID as f32 * 0.5 - 0.5;
+        let iy = fy.floor() as isize;
+        let dy = fy - iy as f32;
+        for x in 0..width {
+            let fx =
+                (x as f32 + 0.5 - cx) * GRID as f32 / (4.0 * sigma_x) + GRID as f32 * 0.5 - 0.5;
+            let ix = fx.floor() as isize;
+            let dx = fx - ix as f32;
+            let pixel = y * width + x;
+            for (gy, wy) in [(iy, 1.0 - dy), (iy + 1, dy)] {
+                if !(0..GRID as isize).contains(&gy) {
+                    continue;
                 }
-                let v = if n == 0 { 0.0 } else { sum / n as f32 };
-                cells[channel * per_channel + i * GRID + j] = (v * 255.0).round() as u8;
+                for (gx, wx) in [(ix, 1.0 - dx), (ix + 1, dx)] {
+                    if !(0..GRID as isize).contains(&gx) {
+                        continue;
+                    }
+                    let index = gy as usize * GRID + gx as usize;
+                    let weight = wy * wx;
+                    sums[0][index] += f32::from(occ[pixel]) * weight;
+                    sums[1][index] += f32::from(rec[pixel]) * weight;
+                }
             }
+        }
+    }
+    let mut cells = [0u8; DESC_LEN];
+    for channel in 0..2 {
+        for index in 0..GRID * GRID {
+            cells[channel * GRID * GRID + index] =
+                (sums[channel][index] / cell_area).round().clamp(0.0, 255.0) as u8;
         }
     }
     Some(Descriptor { aspect_q7, cells })
@@ -242,4 +203,40 @@ pub fn best(cells: &[u8; DESC_LEN]) -> Option<(&'static Glyph, f32)> {
         }
     }
     winner
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_padding_does_not_change_a_lane_descriptor() {
+        let (width, height) = (12, 18);
+        let mut occupancy = vec![0u8; width * height];
+        let mut recommended = occupancy.clone();
+        for y in 0..height {
+            for x in 0..width {
+                if (5..=6).contains(&x) || (y < 5 && x.abs_diff(6) <= y) {
+                    occupancy[y * width + x] = 255;
+                    recommended[y * width + x] = 255;
+                } else if (7..=9).contains(&y) && x > 6 {
+                    occupancy[y * width + x] = 192;
+                }
+            }
+        }
+        let original = descriptor_soft(&occupancy, &recommended, width, height).unwrap();
+        let (padded_width, padded_height) = (27, 31);
+        let mut padded_occ = vec![0; padded_width * padded_height];
+        let mut padded_rec = padded_occ.clone();
+        for y in 0..height {
+            let from = y * width;
+            let to = (y + 5) * padded_width + 7;
+            padded_occ[to..to + width].copy_from_slice(&occupancy[from..from + width]);
+            padded_rec[to..to + width].copy_from_slice(&recommended[from..from + width]);
+        }
+        let padded =
+            descriptor_soft(&padded_occ, &padded_rec, padded_width, padded_height).unwrap();
+        assert_eq!(original.aspect_q7, padded.aspect_q7);
+        assert_eq!(original.cells, padded.cells);
+    }
 }

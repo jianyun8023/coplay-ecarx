@@ -281,10 +281,13 @@ fn evaluate_roi_scored(
     softened: bool,
     context: &[Rect],
 ) -> RoiMatch {
-    const SOFT_SLOT_LIMIT: f32 = 390.0;
-    const SOFT_MEAN_LIMIT: f32 = 330.0;
+    const SOFT_SLOT_LIMIT: f32 = 400.0;
+    const SOFT_MEAN_LIMIT: f32 = 360.0;
     const SOFT_MATCH_MARGIN: f32 = 29.0;
+    const STRICT_SKIP_LIMIT: f32 = 360.0;
     const SOFT_SKIP_LIMIT: f32 = 285.0;
+    const MAX_CENTER_OFFSET: f32 = 0.20;
+    const MIN_VISIBLE_CONTRAST: f32 = 0.28;
 
     if rect.w < 24 || rect.h < 20 || rect.x + rect.w > g.width || rect.y + rect.h > g.height {
         return RoiMatch::Rejected;
@@ -312,6 +315,13 @@ fn evaluate_roi_scored(
     };
 
     for cand in candidates {
+        let bx_lo = cand.boxes.first().map(|b| b.x).unwrap_or(0) as f32;
+        let bx_hi = cand.boxes.last().map(|b| b.x + b.w).unwrap_or(rect.w) as f32;
+        let center_off =
+            (((bx_lo + bx_hi) * 0.5) - (rect.w as f32 * 0.5)).abs() / rect.w.max(1) as f32;
+        if center_off > MAX_CENTER_OFFSET {
+            continue;
+        }
         if debug {
             eprintln!(
                 "  grid cand slots={} c0={:.1} boxes={:?}",
@@ -329,6 +339,7 @@ fn evaluate_roi_scored(
         let mut number = 0;
         let mut dist_sum = 0f32;
         let mut matched_slots = 0usize;
+        let mut visible_ink = false;
         let mut rejected = false;
 
         for b in &cand.boxes {
@@ -372,8 +383,8 @@ fn evaluate_roi_scored(
             let (glyph, dist, margin) = hit;
             if debug {
                 eprintln!(
-                    "    slot {:?} -> {:?} {} d={:.1}",
-                    b, glyph.family, glyph.code, dist
+                    "    slot {:?} -> {:?} {} d={:.1} margin={:.1}",
+                    b, glyph.family, glyph.code, dist, margin
                 );
             }
             if dist > slot_limit || (softened && margin < SOFT_MATCH_MARGIN) {
@@ -395,6 +406,23 @@ fn evaluate_roi_scored(
 
             match glyph::slot(glyph.family, glyph.code) {
                 Some(Slot::Icon(icon_id)) => {
+                    if !visible_ink {
+                        let minimum = (b.h / 4).max(4);
+                        let contrast = MIN_VISIBLE_CONTRAST * m.denom;
+                        let strong = (b.y..b.y + b.h)
+                            .flat_map(|y| &g.row(rect.y + y)[rect.x + b.x..rect.x + b.x + b.w])
+                            .filter(|&&v| {
+                                let difference = if m.dark {
+                                    f32::from(v) - f32::from(m.bg)
+                                } else {
+                                    f32::from(m.bg) - f32::from(v)
+                                };
+                                difference >= contrast
+                            })
+                            .take(minimum)
+                            .count();
+                        visible_ink = strong == minimum;
+                    }
                     number += 1;
                     let (dirs, highlight) = decode_semantics(glyph.family, glyph.code);
                     lanes.push(Lane {
@@ -412,7 +440,13 @@ fn evaluate_roi_scored(
                     });
                 }
                 Some(Slot::Skip) => {
-                    if softened && dist > SOFT_SKIP_LIMIT {
+                    if dist
+                        > if softened {
+                            SOFT_SKIP_LIMIT
+                        } else {
+                            STRICT_SKIP_LIMIT
+                        }
+                    {
                         rejected = true;
                         break;
                     }
@@ -430,6 +464,7 @@ fn evaluate_roi_scored(
         if rejected
             || matched_slots == 0
             || lanes.is_empty()
+            || !visible_ink
             || (softened && !lanes.iter().any(|lane| lane.recommended))
         {
             continue;
@@ -453,10 +488,6 @@ fn evaluate_roi_scored(
             }
             continue;
         }
-        let bx_lo = cand.boxes.first().map(|b| b.x).unwrap_or(0) as f32;
-        let bx_hi = cand.boxes.last().map(|b| b.x + b.w).unwrap_or(rect.w) as f32;
-        let center_off =
-            (((bx_lo + bx_hi) * 0.5) - (rect.w as f32 * 0.5)).abs() / rect.w.max(1) as f32;
         let cost = mean_dist + cand.resid * 45.0 + center_off * 90.0;
         if best_bar.as_ref().is_none_or(|(_, best_c)| cost < *best_c) {
             best_bar = Some((
@@ -666,7 +697,7 @@ mod tests {
         }
     }
 
-    fn stamp_glyph_from_table(
+    fn stamp_fixture_glyph(
         img: &mut Gray,
         code: &str,
         fam: Family,
@@ -674,12 +705,24 @@ mod tests {
         y_top: usize,
         fg_white: u8,
     ) {
-        let g = table::GLYPHS_NIGHT
-            .iter()
-            .find(|g| g.family == fam && g.code == code)
-            .expect("glyph in table");
+        let index = match (fam, code) {
+            (Family::Back, "0") => 0,
+            (Family::Back, "1") => 1,
+            (Family::Back, "3") => 2,
+            (Family::Front, "00") => 3,
+            (Family::Front, "11") => 4,
+            (Family::Front, "33") => 5,
+            (Family::Front, "61") => 6,
+            _ => panic!("missing fixture glyph"),
+        };
+        let glyphs: &[u8; 7 * (table::DESC_LEN + 1)] =
+            include_bytes!("../../tests/fixtures/lane-test-glyphs.bin");
+        let stride = table::DESC_LEN + 1;
+        let glyph = &glyphs[index * stride..(index + 1) * stride];
+        let aspect = glyph[0];
+        let cells = &glyph[1..];
         let bh = 43usize;
-        let bw = ((bh as f32 * g.aspect_q7 as f32 / 128.0).round() as usize).max(8);
+        let bw = ((bh as f32 * aspect as f32 / 128.0).round() as usize).max(8);
         let x0 = cx - bw / 2;
         for dy in 0..bh {
             let gy = ((dy as f32 + 0.5) * table::GRID as f32 / bh as f32 - 0.5)
@@ -694,10 +737,10 @@ mod tests {
                 let x1i = (x0i + 1).min(table::GRID - 1);
                 let fx = gx - x0i as f32;
                 let bilerp = |off: usize| -> f32 {
-                    let p00 = g.cells[off + y0i * table::GRID + x0i] as f32 / 255.0;
-                    let p10 = g.cells[off + y0i * table::GRID + x1i] as f32 / 255.0;
-                    let p01 = g.cells[off + y1i * table::GRID + x0i] as f32 / 255.0;
-                    let p11 = g.cells[off + y1i * table::GRID + x1i] as f32 / 255.0;
+                    let p00 = cells[off + y0i * table::GRID + x0i] as f32 / 255.0;
+                    let p10 = cells[off + y0i * table::GRID + x1i] as f32 / 255.0;
+                    let p01 = cells[off + y1i * table::GRID + x0i] as f32 / 255.0;
+                    let p11 = cells[off + y1i * table::GRID + x1i] as f32 / 255.0;
                     (p00 * (1.0 - fx) + p10 * fx) * (1.0 - fy) + (p01 * (1.0 - fx) + p11 * fx) * fy
                 };
                 let occ = bilerp(0);
@@ -725,7 +768,7 @@ mod tests {
             data: vec![0; rect.w * rect.h],
         };
         for (code, cx) in [("0", 97), ("1", 140), ("3", 183)] {
-            stamp_glyph_from_table(&mut frame, code, Family::Back, cx, 15, 252);
+            stamp_fixture_glyph(&mut frame, code, Family::Back, cx, 15, 252);
         }
         let night = recognize_roi(&frame, rect).expect("night lane bar");
         for pixel in &mut frame.data {
@@ -743,7 +786,67 @@ mod tests {
     }
 
     #[test]
-    fn blurred_bar_recovers_only_with_visible_recommendation() {
+    fn faded_recommendations_are_not_republished_as_gray_lanes() {
+        let rect = Rect {
+            x: 0,
+            y: 20,
+            w: 280,
+            h: 69,
+        };
+        let mut frame = Gray {
+            width: 280,
+            height: 100,
+            data: vec![0; 280 * 100],
+        };
+        frame.data[..280 * 10].fill(255);
+        for center in [97, 140, 183] {
+            stamp_fixture_glyph(&mut frame, "00", Family::Front, center, 35, 252);
+        }
+        let initial = recognize_roi(&frame, rect).expect("visible recommendations");
+        assert_eq!(initial.lanes.len(), 3);
+        assert!(initial.lanes.iter().all(|lane| lane.recommended));
+        for pixel in &mut frame.data[280 * 20..] {
+            *pixel /= 4;
+        }
+        assert!(recognize_roi(&frame, rect).is_none());
+        frame.data[50 * 280 + 140] = 255;
+        assert!(recognize_roi(&frame, rect).is_none());
+    }
+
+    #[test]
+    fn moving_bar_cannot_publish_its_first_visible_lane() {
+        let rect = Rect {
+            x: 0,
+            y: 0,
+            w: 280,
+            h: 69,
+        };
+        let mut frame = Gray {
+            width: 280,
+            height: 69,
+            data: vec![0; 280 * 69],
+        };
+        for center in [97, 140, 183] {
+            stamp_fixture_glyph(&mut frame, "00", Family::Front, center, 15, 252);
+        }
+        assert_eq!(
+            recognize_roi(&frame, rect)
+                .expect("complete bar")
+                .lanes
+                .len(),
+            3
+        );
+        let original = frame.data.clone();
+        frame.data.fill(0);
+        for y in 0..frame.height {
+            frame.data[y * 280 + 160..(y + 1) * 280]
+                .copy_from_slice(&original[y * 280..y * 280 + 120]);
+        }
+        assert!(recognize_roi(&frame, rect).is_none());
+    }
+
+    #[test]
+    fn blurred_bar_keeps_lane_semantics_and_rejects_a_faded_retry() {
         let rect = Rect {
             x: 0,
             y: 0,
@@ -760,7 +863,7 @@ mod tests {
             ("11", Family::Front, 140),
             ("61", Family::Front, 183),
         ] {
-            stamp_glyph_from_table(&mut frame, code, family, center, 15, 252);
+            stamp_fixture_glyph(&mut frame, code, family, center, 15, 252);
         }
 
         for _ in 0..3 {
@@ -778,11 +881,6 @@ mod tests {
             }
         }
 
-        let refs = strip::frame_refs(&frame);
-        assert!(matches!(
-            evaluate_roi_scored(&frame, rect, refs, false, &[]),
-            RoiMatch::Rejected
-        ));
         let recovered = recognize_roi(&frame, rect).expect("blurred lane bar");
         let codes: Vec<_> = recovered.lanes.iter().map(|lane| lane.code).collect();
         assert_eq!(codes, ["0", "11", "61"]);
@@ -811,7 +909,7 @@ mod tests {
             ("00", Family::Front, 183),
             ("3", Family::Back, 226),
         ] {
-            stamp_glyph_from_table(&mut frame, code, family, center, 15, 252);
+            stamp_fixture_glyph(&mut frame, code, family, center, 15, 252);
         }
         let full = recognize_roi(
             &frame,
@@ -860,9 +958,9 @@ mod tests {
             }
         }
         let c0 = 272usize - 43;
-        stamp_glyph_from_table(&mut frame, "0", Family::Back, c0, 194, 252);
-        stamp_glyph_from_table(&mut frame, "00", Family::Front, c0 + 43, 194, 252);
-        stamp_glyph_from_table(&mut frame, "33", Family::Front, c0 + 86, 194, 252);
+        stamp_fixture_glyph(&mut frame, "0", Family::Back, c0, 194, 252);
+        stamp_fixture_glyph(&mut frame, "00", Family::Front, c0 + 43, 194, 252);
+        stamp_fixture_glyph(&mut frame, "33", Family::Front, c0 + 86, 194, 252);
 
         let strips = strip::find_strips(&frame);
         assert!(
