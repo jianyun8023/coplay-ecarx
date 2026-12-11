@@ -66,7 +66,8 @@ const WEAK_EDGE: u8 = 6;
 pub fn frame_refs(g: &Gray) -> (u8, u8) {
     let mut hist = [0usize; 256];
     let mut total = 0usize;
-    let (step_x, step_y) = refs_step(g.width, g.height);
+    let step_y = (g.height / 240).max(1);
+    let step_x = (g.width / 320).max(1);
     let mut y = 0;
     while y < g.height {
         let mut x = 0;
@@ -382,17 +383,12 @@ fn push_dedup(out: &mut Vec<Rect>, cand: Rect) {
     out.push(cand);
 }
 
-fn strip_heights(scale: f32) -> (usize, usize, usize) {
-    let min_h = ((52.0 * scale).round() as usize).max(28);
-    let max_h = ((84.0 * scale).round() as usize).max(min_h + 4);
-    let nom_h = ((70.0 * scale).round() as usize).clamp(min_h, max_h);
-    (min_h, max_h, nom_h)
-}
-
 fn strips_in_corridor(g: &Gray, corridor: Rect, scale: f32, out: &mut Vec<Rect>) {
     let min_w = ((195.0 * scale).round() as usize).max(80);
     let max_w = ((610.0 * scale).round() as usize).min(corridor.w);
-    let (min_h, max_h, nom_h) = strip_heights(scale);
+    let min_h = ((52.0 * scale).round() as usize).max(28);
+    let max_h = ((84.0 * scale).round() as usize).max(min_h + 4);
+    let nom_h = ((70.0 * scale).round() as usize).clamp(min_h, max_h);
     if max_w < min_w || corridor.h <= min_h + 4 {
         return;
     }
@@ -493,79 +489,37 @@ fn strips_in_corridor(g: &Gray, corridor: Rect, scale: f32, out: &mut Vec<Rect>)
     }
 }
 
-fn scale_for(width: usize) -> f32 {
-    (width as f32 / 1920.0).clamp(0.45, 2.5)
-}
-
 fn search_scale(g: &Gray) -> f32 {
-    scale_for(g.width)
+    (g.width as f32 / 1920.0).clamp(0.45, 2.5)
 }
 
-fn corridors_for(width: usize, height: usize) -> Vec<Rect> {
-    if width < 240 || height < 120 {
+fn search_corridors(g: &Gray) -> Vec<Rect> {
+    if g.width < 240 || g.height < 120 {
         return Vec::new();
     }
     [
         Rect {
-            x: width / 100,
-            y: height * 7 / 100,
-            w: width * 46 / 100,
-            h: height * 69 / 100,
+            x: g.width / 100,
+            y: g.height * 7 / 100,
+            w: g.width * 46 / 100,
+            h: g.height * 69 / 100,
         },
         Rect {
-            x: width * 54 / 100,
-            y: height * 20 / 100,
-            w: width * 45 / 100,
-            h: height * 46 / 100,
+            x: g.width * 54 / 100,
+            y: g.height * 20 / 100,
+            w: g.width * 45 / 100,
+            h: g.height * 46 / 100,
         },
     ]
     .into_iter()
     .map(|c| Rect {
-        w: c.w.min(width.saturating_sub(c.x)),
-        h: c.h.min(height.saturating_sub(c.y)),
+        w: c.w.min(g.width.saturating_sub(c.x)),
+        h: c.h.min(g.height.saturating_sub(c.y)),
         ..c
     })
     .filter(|c| c.w > 100 && c.h > 50)
     .collect()
 }
-
-fn search_corridors(g: &Gray) -> Vec<Rect> {
-    corridors_for(g.width, g.height)
-}
-
-pub struct PixelsRead {
-    pub regions: Vec<Rect>,
-    pub sample_step: (usize, usize),
-}
-
-pub fn pixels_read(width: usize, height: usize) -> PixelsRead {
-    let scale = scale_for(width);
-    let (_, max_h, _) = strip_heights(scale);
-    let margin = ((16.0 * scale).ceil() as usize).max(max_h / 8 + EDGE_REACH);
-    let below = max_h + margin;
-    PixelsRead {
-        regions: corridors_for(width, height)
-            .into_iter()
-            .map(|c| {
-                let x = c.x.saturating_sub(margin);
-                let y = c.y.saturating_sub(margin);
-                Rect {
-                    x,
-                    y,
-                    w: (c.x + c.w + margin).min(width) - x,
-                    h: (c.y + c.h + below).min(height) - y,
-                }
-            })
-            .collect(),
-        sample_step: refs_step(width, height),
-    }
-}
-
-fn refs_step(width: usize, height: usize) -> (usize, usize) {
-    ((width / 320).max(1), (height / 240).max(1))
-}
-
-const EDGE_REACH: usize = 2;
 
 pub fn find_strips(g: &Gray) -> Vec<Rect> {
     let scale = search_scale(g);

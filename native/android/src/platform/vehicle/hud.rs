@@ -299,7 +299,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_c
     let Some(source) = Rgba::new(rgba, width, height, stride) else {
         return 0;
     };
-    lane_frame::for_lanes(rgba, width, height, stride).map_or(0, |image| {
+    lane_frame::from_rgba(rgba, width, height, stride).map_or(0, |image| {
         Box::into_raw(Box::new(LaneFrame::new(image, &source))) as jlong
     })
 }

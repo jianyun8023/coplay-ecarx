@@ -27,7 +27,3 @@ required-features = ["image-io"]
 [[test]]
 name = "roi"
 required-features = ["image-io"]
-
-[[test]]
-name = "pixels_read"
-required-features = ["image-io"]

@@ -1,7 +1,6 @@
 pub mod analysis;
 pub mod glyph;
 
-pub use ::nav_vision::lane::strip::{pixels_read, PixelsRead};
 pub use analysis::{Analysis, LaneAnalyzer};
 
 use ::nav_vision::junction::{self, Bounds};
