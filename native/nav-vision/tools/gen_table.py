@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import glob
 import os
+import subprocess
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -10,12 +11,11 @@ ASSETS = Path(os.environ["LANE_VISION_ASSETS"])
 OUT = Path(os.environ.get("LANE_VISION_TABLE_OUT", str(CRATE_DIR / "src/lane/table.rs")))
 
 GRID = 10
-NORM_H = 44
 RENDER_CELL = 44
 
 
 def soft_channels(path: str, is_day: bool):
-    im = Image.open(path).convert("RGBA").resize((RENDER_CELL, RENDER_CELL), Image.BILINEAR)
+    im = Image.open(path).convert("RGBA").resize((RENDER_CELL, RENDER_CELL), Image.Resampling.BILINEAR)
     a = np.asarray(im).astype(np.float32)
     alpha = a[:, :, 3] / 255.0
     luma = a[:, :, :3].max(axis=2)
@@ -23,43 +23,9 @@ def soft_channels(path: str, is_day: bool):
         contrast = alpha * np.clip((245.0 - luma) / 245.0, 0.0, 1.0)
     else:
         contrast = alpha * (luma / 255.0)
-    occ = np.clip((contrast - 0.11) / 0.14, 0.0, 1.0)
+    occ = np.clip((contrast - 0.10) / 0.14, 0.0, 1.0)
     rec = np.clip((contrast - 0.38) / 0.34, 0.0, 1.0)
     return occ, rec
-
-
-def build_descriptor(occ: np.ndarray, rec: np.ndarray):
-    ys, xs = np.nonzero(occ > 0.20)
-    if len(ys) == 0:
-        return None
-    y0, y1 = int(ys.min()), int(ys.max()) + 1
-    x0, x1 = int(xs.min()), int(xs.max()) + 1
-    bh, bw = y1 - y0, x1 - x0
-    aspect_q7 = int(np.clip(round((bw / max(1, bh)) * 128.0), 1, 255))
-
-    box_o = occ[y0:y1, x0:x1]
-    box_r = rec[y0:y1, x0:x1]
-
-    def norm_channel(ch: np.ndarray) -> np.ndarray:
-        h, w = ch.shape
-        nh = NORM_H
-        nw = max(1, round(w * nh / h))
-        img = Image.fromarray(np.clip(np.round(ch * 255.0), 0, 255).astype(np.uint8))
-        resized = img.resize((nw, nh), Image.BILINEAR)
-        return np.asarray(resized).astype(np.float32) / 255.0
-
-    no, nr = norm_channel(box_o), norm_channel(box_r)
-    out = []
-    for ch in (no, nr):
-        h, w = ch.shape
-        for i in range(GRID):
-            ya = int(i * h / GRID)
-            yb = max(ya + 1, int((i + 1) * h / GRID))
-            for j in range(GRID):
-                xa = int(j * w / GRID)
-                xb = max(xa + 1, int((j + 1) * w / GRID))
-                out.append(int(round(float(ch[ya:yb, xa:xb].mean()) * 255.0)))
-    return aspect_q7, out
 
 
 def load_bank(is_day: bool):
@@ -79,11 +45,11 @@ def load_bank(is_day: bool):
         if not family or not code:
             continue
         occ, rec = soft_channels(path, is_day)
-        built = build_descriptor(occ, rec)
-        if built is None:
-            continue
-        aspect_q7, cells = built
-        entries.append((family, code, aspect_q7, cells))
+        channels = b"".join(
+            np.floor(channel * 255.0 + 0.5).astype(np.uint8).tobytes()
+            for channel in (occ, rec)
+        )
+        entries.append((family, code, channels))
     entries.sort(key=lambda e: (e[0], len(e[1]), e[1]))
     return entries
 
@@ -104,6 +70,24 @@ def main():
     day = load_bank(is_day=True)
     assert len(night) == 81, f"expected 81 night glyphs, got {len(night)}"
     assert len(day) == 81, f"expected 81 day glyphs, got {len(day)}"
+
+    entries = night + day
+    payload = b"".join(channels for _, _, channels in entries)
+    descriptors = subprocess.check_output(
+        [
+            "mise", "exec", "--", "cargo", "run", "--quiet", "--locked", "--release",
+            "--manifest-path", str(CRATE_DIR.parent / "Cargo.toml"),
+            "-p", "nav-vision", "--bin", "lane-descriptor",
+        ],
+        input=payload,
+        cwd=CRATE_DIR.parent.parent,
+    ).decode().splitlines()
+    generated = []
+    for (family, code, _), line in zip(entries, descriptors, strict=True):
+        aspect, values = line.split(";")
+        cells = [int(value) for value in values.split(",")]
+        generated.append((family, code, int(aspect), cells))
+    night, day = generated[:len(night)], generated[len(night):]
 
     desc_len = GRID * GRID * 2
     lines = [

@@ -59,3 +59,57 @@ fn all_recommended_route_handles_border_adhesion_and_left_turn_dirs() {
     let auto = recognize(&g).expect("bar full-frame");
     assert_eq!(codes(&auto), vec!["11", "00", "00", "33"]);
 }
+
+#[test]
+fn sharp_lane_edges_keep_all_directions_and_highlights_in_each_search_path() {
+    let card = load_gray(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/sharp-lane-card.png"
+    ))
+    .expect("load original lane card");
+    for (x, y) in [(120, 210), (1340, 400)] {
+        for dark in [true, false] {
+            let mut image = nav_vision::frame::Gray {
+                width: 1920,
+                height: 1080,
+                data: vec![45; 1920 * 1080],
+            };
+            for row in 0..card.height {
+                let start = (y + row) * image.width + x;
+                image.data[start..start + card.width].copy_from_slice(card.row(row));
+            }
+            if !dark {
+                for pixel in &mut image.data {
+                    *pixel = 255 - *pixel;
+                }
+            }
+            let rect = Rect {
+                x: x + 7,
+                y: y + 30,
+                w: 531,
+                h: 70,
+            };
+            let roi = recognize_roi(&image, rect).expect("known lane card");
+            let full = recognize(&image).expect("full-frame lane search");
+            let near = nav_vision::lane::recognize_near(&image, rect)
+                .expect("nearby lane card")
+                .expect("nearby lane search");
+            for bar in [roi, full, near] {
+                assert_eq!(bar.slots, 3);
+                assert_eq!(codes(&bar), ["00", "00", "40"], "x={x} y={y} dark={dark}");
+                assert_eq!(bar.lanes[0].dirs, ["straight"]);
+                assert_eq!(bar.lanes[1].dirs, ["straight"]);
+                assert_eq!(bar.lanes[2].dirs, ["straight", "right"]);
+                for (index, lane) in bar.lanes.iter().enumerate() {
+                    assert_eq!(lane.number, index as i32 + 1);
+                    assert_eq!(lane.family, "front");
+                    assert!(lane.recommended);
+                    assert_eq!(lane.highlight, ["straight"]);
+                }
+                assert_eq!(bar.lanes[0].icon_id, 15);
+                assert_eq!(bar.lanes[1].icon_id, 15);
+                assert_eq!(bar.lanes[2].icon_id, 32);
+            }
+        }
+    }
+}

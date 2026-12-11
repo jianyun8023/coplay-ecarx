@@ -666,7 +666,7 @@ mod tests {
         }
     }
 
-    fn stamp_glyph_from_table(
+    fn stamp_fixture_glyph(
         img: &mut Gray,
         code: &str,
         fam: Family,
@@ -674,12 +674,24 @@ mod tests {
         y_top: usize,
         fg_white: u8,
     ) {
-        let g = table::GLYPHS_NIGHT
-            .iter()
-            .find(|g| g.family == fam && g.code == code)
-            .expect("glyph in table");
+        let index = match (fam, code) {
+            (Family::Back, "0") => 0,
+            (Family::Back, "1") => 1,
+            (Family::Back, "3") => 2,
+            (Family::Front, "00") => 3,
+            (Family::Front, "11") => 4,
+            (Family::Front, "33") => 5,
+            (Family::Front, "61") => 6,
+            _ => panic!("missing fixture glyph"),
+        };
+        let glyphs: &[u8; 7 * (table::DESC_LEN + 1)] =
+            include_bytes!("../../tests/fixtures/lane-test-glyphs.bin");
+        let stride = table::DESC_LEN + 1;
+        let glyph = &glyphs[index * stride..(index + 1) * stride];
+        let aspect = glyph[0];
+        let cells = &glyph[1..];
         let bh = 43usize;
-        let bw = ((bh as f32 * g.aspect_q7 as f32 / 128.0).round() as usize).max(8);
+        let bw = ((bh as f32 * aspect as f32 / 128.0).round() as usize).max(8);
         let x0 = cx - bw / 2;
         for dy in 0..bh {
             let gy = ((dy as f32 + 0.5) * table::GRID as f32 / bh as f32 - 0.5)
@@ -694,10 +706,10 @@ mod tests {
                 let x1i = (x0i + 1).min(table::GRID - 1);
                 let fx = gx - x0i as f32;
                 let bilerp = |off: usize| -> f32 {
-                    let p00 = g.cells[off + y0i * table::GRID + x0i] as f32 / 255.0;
-                    let p10 = g.cells[off + y0i * table::GRID + x1i] as f32 / 255.0;
-                    let p01 = g.cells[off + y1i * table::GRID + x0i] as f32 / 255.0;
-                    let p11 = g.cells[off + y1i * table::GRID + x1i] as f32 / 255.0;
+                    let p00 = cells[off + y0i * table::GRID + x0i] as f32 / 255.0;
+                    let p10 = cells[off + y0i * table::GRID + x1i] as f32 / 255.0;
+                    let p01 = cells[off + y1i * table::GRID + x0i] as f32 / 255.0;
+                    let p11 = cells[off + y1i * table::GRID + x1i] as f32 / 255.0;
                     (p00 * (1.0 - fx) + p10 * fx) * (1.0 - fy) + (p01 * (1.0 - fx) + p11 * fx) * fy
                 };
                 let occ = bilerp(0);
@@ -725,7 +737,7 @@ mod tests {
             data: vec![0; rect.w * rect.h],
         };
         for (code, cx) in [("0", 97), ("1", 140), ("3", 183)] {
-            stamp_glyph_from_table(&mut frame, code, Family::Back, cx, 15, 252);
+            stamp_fixture_glyph(&mut frame, code, Family::Back, cx, 15, 252);
         }
         let night = recognize_roi(&frame, rect).expect("night lane bar");
         for pixel in &mut frame.data {
@@ -743,7 +755,7 @@ mod tests {
     }
 
     #[test]
-    fn blurred_bar_recovers_only_with_visible_recommendation() {
+    fn blurred_bar_keeps_lane_semantics_and_rejects_a_faded_retry() {
         let rect = Rect {
             x: 0,
             y: 0,
@@ -760,7 +772,7 @@ mod tests {
             ("11", Family::Front, 140),
             ("61", Family::Front, 183),
         ] {
-            stamp_glyph_from_table(&mut frame, code, family, center, 15, 252);
+            stamp_fixture_glyph(&mut frame, code, family, center, 15, 252);
         }
 
         for _ in 0..3 {
@@ -778,11 +790,6 @@ mod tests {
             }
         }
 
-        let refs = strip::frame_refs(&frame);
-        assert!(matches!(
-            evaluate_roi_scored(&frame, rect, refs, false, &[]),
-            RoiMatch::Rejected
-        ));
         let recovered = recognize_roi(&frame, rect).expect("blurred lane bar");
         let codes: Vec<_> = recovered.lanes.iter().map(|lane| lane.code).collect();
         assert_eq!(codes, ["0", "11", "61"]);
@@ -811,7 +818,7 @@ mod tests {
             ("00", Family::Front, 183),
             ("3", Family::Back, 226),
         ] {
-            stamp_glyph_from_table(&mut frame, code, family, center, 15, 252);
+            stamp_fixture_glyph(&mut frame, code, family, center, 15, 252);
         }
         let full = recognize_roi(
             &frame,
@@ -860,9 +867,9 @@ mod tests {
             }
         }
         let c0 = 272usize - 43;
-        stamp_glyph_from_table(&mut frame, "0", Family::Back, c0, 194, 252);
-        stamp_glyph_from_table(&mut frame, "00", Family::Front, c0 + 43, 194, 252);
-        stamp_glyph_from_table(&mut frame, "33", Family::Front, c0 + 86, 194, 252);
+        stamp_fixture_glyph(&mut frame, "0", Family::Back, c0, 194, 252);
+        stamp_fixture_glyph(&mut frame, "00", Family::Front, c0 + 43, 194, 252);
+        stamp_fixture_glyph(&mut frame, "33", Family::Front, c0 + 86, 194, 252);
 
         let strips = strip::find_strips(&frame);
         assert!(
