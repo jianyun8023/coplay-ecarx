@@ -1,4 +1,7 @@
+pub mod analysis;
 pub mod glyph;
+
+pub use analysis::{Analysis, LaneAnalyzer};
 
 use ::nav_vision::junction::{self, Bounds};
 use ::nav_vision::lane::strip::Rect;
@@ -147,16 +150,25 @@ impl LaneFrame {
         }
     }
 
-    pub fn analyze(&mut self) {
-        if self.recognition.is_none() {
-            self.recognition = Some(recognize(&self.image));
+    pub fn analyze(&mut self, analyzer: Option<&mut LaneAnalyzer>, at_ns: i64) -> Option<Analysis> {
+        if self.recognition.is_some() {
+            return None;
         }
+        let (outcome, analysis) = match analyzer {
+            Some(analyzer) => analyzer.analyze(at_ns, &self.image),
+            None => (
+                ::nav_vision::lane::recognize_detailed(&self.image),
+                Analysis::Full,
+            ),
+        };
+        self.recognition = Some(outcome.map_err(reason));
+        Some(analysis)
     }
 
     fn recognition(&self) -> Recognition {
         self.recognition
             .clone()
-            .unwrap_or_else(|| recognize(&self.image))
+            .unwrap_or_else(|| ::nav_vision::lane::recognize_detailed(&self.image).map_err(reason))
     }
 }
 
@@ -171,12 +183,12 @@ impl From<Gray> for LaneFrame {
     }
 }
 
-fn recognize(image: &Gray) -> Recognition {
-    ::nav_vision::lane::recognize_detailed(image).map_err(|failure| match failure {
+fn reason(failure: ::nav_vision::lane::RecognitionFailure) -> VisionReason {
+    match failure {
         ::nav_vision::lane::RecognitionFailure::NoStrip => VisionReason::NoStrip,
         ::nav_vision::lane::RecognitionFailure::Rejected => VisionReason::Rejected,
         ::nav_vision::lane::RecognitionFailure::UnsupportedLane => VisionReason::UnsupportedLane,
-    })
+    }
 }
 
 pub struct LaneVisionStatus {
@@ -819,13 +831,20 @@ mod tests {
         let mut lazy = vision();
         let mut eager = vision();
         let mut analyzed = covered_frame(None);
-        analyzed.analyze();
+        assert_eq!(analyzed.analyze(None, 0), Some(Analysis::Full));
         assert!(matches!(
             analyzed.recognition,
             Some(Err(VisionReason::NoStrip))
         ));
+        let mut cached = covered_frame(None);
+        let mut analyzer = LaneAnalyzer::new();
+        assert_eq!(cached.analyze(Some(&mut analyzer), 0), Some(Analysis::Full));
+        assert!(matches!(
+            cached.recognition,
+            Some(Err(VisionReason::NoStrip))
+        ));
         let mut stored = analyzed_frame(&[("00", true)]);
-        stored.analyze();
+        assert_eq!(stored.analyze(Some(&mut analyzer), 1), None);
         assert!(matches!(&stored.recognition, Some(Ok(bar)) if bar.lanes.len() == 1));
         for at in [10, 20] {
             lazy.feed_image(at, "AMap", Some(&covered_frame(None)));

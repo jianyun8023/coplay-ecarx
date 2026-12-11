@@ -76,9 +76,11 @@ class HudPublicationTest {
             val height = 240
             val frame = NativeHudPublication.captureLaneFrame(ByteBuffer.allocateDirect(width * height * 4), width, height, width * 4)
             assertNotEquals(0L, frame)
+            val analyzer = NativeHudPublication.createLaneAnalyzer()
+            assertNotEquals(0L, analyzer)
             try {
-                NativeHudPublication.analyzeLaneFrame(frame)
-                NativeHudPublication.analyzeLaneFrame(frame)
+                assertEquals(1, NativeHudPublication.analyzeLaneFrame(analyzer, frame, 0))
+                assertEquals("an analyzed frame keeps its result", 0, NativeHudPublication.analyzeLaneFrame(analyzer, frame, 0))
                 publication.recognizeLaneFrame(System.nanoTime(), "高德地图", frame)
                 val status = publication.laneVisionStatus()
                 assertEquals(LaneVisionStatus.State.SEARCHING, status.state)
@@ -86,7 +88,17 @@ class HudPublicationTest {
             } finally {
                 NativeHudPublication.releaseLaneFrame(frame)
             }
-            NativeHudPublication.analyzeLaneFrame(0L)
+            val uncached = NativeHudPublication.captureLaneFrame(ByteBuffer.allocateDirect(width * height * 4), width, height, width * 4)
+            try {
+                NativeHudPublication.resetLaneAnalyzer(analyzer)
+                assertEquals(1, NativeHudPublication.analyzeLaneFrame(0L, uncached, 0))
+            } finally {
+                NativeHudPublication.releaseLaneFrame(uncached)
+                NativeHudPublication.releaseLaneAnalyzer(analyzer)
+            }
+            assertEquals(0, NativeHudPublication.analyzeLaneFrame(0L, 0L, 0))
+            NativeHudPublication.resetLaneAnalyzer(0L)
+            NativeHudPublication.releaseLaneAnalyzer(0L)
         }
     }
 

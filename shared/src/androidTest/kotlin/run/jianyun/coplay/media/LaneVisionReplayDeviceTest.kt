@@ -35,14 +35,16 @@ class LaneVisionReplayDeviceTest {
         val confirmed: Int,
         val state: String,
         val reason: String,
+        val analysis: String,
     )
 
     @Test fun replayRecordedNavigationVideo() {
         val arguments = InstrumentationRegistry.getArguments()
         val path = arguments.getString("laneVideo")
         assumeNotNull(path)
-        val split = arguments.getString("laneMode") != "inline"
-        val mode = if (split) "split" else "inline"
+        val mode = arguments.getString("laneMode") ?: "cached"
+        val split = mode != "inline"
+        val cached = mode == "cached"
         val seconds = arguments.getString("laneSeconds")?.toLongOrNull() ?: 120L
         val width = 1920
         val height = 1080
@@ -59,8 +61,9 @@ class LaneVisionReplayDeviceTest {
         output.start {}
         analysis.start {}
         val samples = ConcurrentLinkedQueue<Sample>()
+        val analyzer = if (cached) NativeHudPublication.createLaneAnalyzer() else 0L
 
-        fun apply(at: Long, frame: Long, pixelsReady: Long, converted: Long, started: Long, analyzed: Long) {
+        fun apply(at: Long, frame: Long, pixelsReady: Long, converted: Long, started: Long, analyzed: Long, kind: String) {
             val entered: Long
             val done: Long
             val status = synchronized(lock) {
@@ -70,7 +73,7 @@ class LaneVisionReplayDeviceTest {
                 publication.laneVisionStatus()
             }
             samples += Sample(at, pixelsReady - at, converted - pixelsReady, started - converted, analyzed - started,
-                entered - analyzed, done - entered, done - at, status.confirmedLanes, status.state.name, status.reason.name)
+                entered - analyzed, done - entered, done - at, status.confirmedLanes, status.state.name, status.reason.name, kind)
         }
 
         val capture = HandlerThread("replay-capture").apply { start() }
@@ -86,13 +89,17 @@ class LaneVisionReplayDeviceTest {
                 if (split) {
                     var started = converted
                     var analyzed = converted
+                    var kind = "none"
                     analysis.handOffLatest(output, release, prepare = {
                         started = System.nanoTime()
-                        if (frame != 0L) NativeHudPublication.analyzeLaneFrame(frame)
+                        if (frame != 0L) {
+                            val code = NativeHudPublication.analyzeLaneFrame(analyzer, frame, System.nanoTime() - at)
+                            kind = listOf("none", "full", "region", "reused").getOrElse(code) { "none" }
+                        }
                         analyzed = System.nanoTime()
-                    }) { apply(at, frame, pixelsReady, converted, started, analyzed) }
+                    }) { apply(at, frame, pixelsReady, converted, started, analyzed, kind) }
                 } else {
-                    output.submit(release, latestOnly = true) { apply(at, frame, pixelsReady, converted, converted, converted) }
+                    output.submit(release, latestOnly = true) { apply(at, frame, pixelsReady, converted, converted, converted, "inline") }
                 }
             }
         }, Handler(capture.looper))
@@ -175,7 +182,9 @@ class LaneVisionReplayDeviceTest {
             assertTrue(stopped.await(3, TimeUnit.SECONDS))
             capture.quitSafely()
             capture.join(3_000)
-            analysis.clear {}
+            val analysisClosed = CountDownLatch(1)
+            analysis.clear { NativeHudPublication.releaseLaneAnalyzer(analyzer); analysisClosed.countDown() }
+            assertTrue(analysisClosed.await(3, TimeUnit.SECONDS))
             val closed = CountDownLatch(1)
             output.clear { publication.close(); closed.countDown() }
             assertTrue(closed.await(3, TimeUnit.SECONDS))
@@ -188,10 +197,10 @@ class LaneVisionReplayDeviceTest {
         val directory = checkNotNull(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null))
         val table = File(directory, "lane-replay-$mode.tsv")
         table.printWriter().use { out ->
-            out.println("sampleNs\tcaptureUs\tconvertUs\tqueueUs\trecognizeUs\thandoffUs\tapplyUs\ttotalUs\tconfirmed\tstate\treason")
+            out.println("sampleNs\tcaptureUs\tconvertUs\tqueueUs\trecognizeUs\thandoffUs\tapplyUs\ttotalUs\tconfirmed\tstate\treason\tanalysis")
             rows.forEach {
                 out.println("${it.at}\t${it.capture / 1000}\t${it.convert / 1000}\t${it.queue / 1000}\t${it.recognize / 1000}\t" +
-                    "${it.handoff / 1000}\t${it.apply / 1000}\t${it.total / 1000}\t${it.confirmed}\t${it.state}\t${it.reason}")
+                    "${it.handoff / 1000}\t${it.apply / 1000}\t${it.total / 1000}\t${it.confirmed}\t${it.state}\t${it.reason}\t${it.analysis}")
             }
         }
         fun summary(name: String, values: List<Long>) {
@@ -204,6 +213,7 @@ class LaneVisionReplayDeviceTest {
         summary("convert", rows.map { it.convert })
         summary("queue", rows.map { it.queue })
         summary("recognize", rows.map { it.recognize })
+        for (kind in listOf("full", "region", "reused")) summary("recognize-$kind", rows.filter { it.analysis == kind }.map { it.recognize })
         summary("handoff", rows.map { it.handoff })
         summary("apply", rows.map { it.apply })
         summary("total", rows.map { it.total })
@@ -212,7 +222,7 @@ class LaneVisionReplayDeviceTest {
         summary("routeEventWait", routeWaits.toList())
         summary("lockPollWait", pollWaits.toList())
         Log.i(TAG, "mode=$mode wallMs=$wallMs cpuMs=$cpuMs rendered=$rendered applied=${rows.size} " +
-            "confirmedSamples=${rows.count { it.confirmed > 0 }} gapsOver1s=${gaps.count { it >= 1_000_000_000L }} table=$table")
+            "analysis=${rows.groupingBy { it.analysis }.eachCount()} confirmedSamples=${rows.count { it.confirmed > 0 }} gapsOver1s=${gaps.count { it >= 1_000_000_000L }} table=$table")
     }
 
     private companion object {

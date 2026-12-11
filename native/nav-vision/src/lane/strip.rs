@@ -489,12 +489,15 @@ fn strips_in_corridor(g: &Gray, corridor: Rect, scale: f32, out: &mut Vec<Rect>)
     }
 }
 
-pub fn find_strips(g: &Gray) -> Vec<Rect> {
+fn search_scale(g: &Gray) -> f32 {
+    (g.width as f32 / 1920.0).clamp(0.45, 2.5)
+}
+
+fn search_corridors(g: &Gray) -> Vec<Rect> {
     if g.width < 240 || g.height < 120 {
         return Vec::new();
     }
-    let scale = (g.width as f32 / 1920.0).clamp(0.45, 2.5);
-    let corridors = [
+    [
         Rect {
             x: g.width / 100,
             y: g.height * 7 / 100,
@@ -507,25 +510,72 @@ pub fn find_strips(g: &Gray) -> Vec<Rect> {
             w: g.width * 45 / 100,
             h: g.height * 46 / 100,
         },
-    ];
+    ]
+    .into_iter()
+    .map(|c| Rect {
+        w: c.w.min(g.width.saturating_sub(c.x)),
+        h: c.h.min(g.height.saturating_sub(c.y)),
+        ..c
+    })
+    .filter(|c| c.w > 100 && c.h > 50)
+    .collect()
+}
+
+pub fn find_strips(g: &Gray) -> Vec<Rect> {
+    let scale = search_scale(g);
     let mut out = Vec::new();
-    for c in corridors {
-        let w = c.w.min(g.width.saturating_sub(c.x));
-        let h = c.h.min(g.height.saturating_sub(c.y));
-        if w > 100 && h > 50 {
-            strips_in_corridor(
-                g,
-                Rect {
-                    x: c.x,
-                    y: c.y,
-                    w,
-                    h,
-                },
-                scale,
-                &mut out,
-            );
-        }
+    for corridor in search_corridors(g) {
+        strips_in_corridor(g, corridor, scale, &mut out);
     }
+    without_nested(out)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Neighbourhood {
+    area: Rect,
+    corridor: Rect,
+}
+
+impl Neighbourhood {
+    pub fn around(g: &Gray, previous: Rect) -> Option<Self> {
+        let corridor = search_corridors(g).into_iter().find(|c| {
+            previous.x >= c.x
+                && previous.y >= c.y
+                && previous.x + previous.w <= c.x + c.w
+                && previous.y + previous.h <= c.y + c.h
+        })?;
+        let pad_x = previous.h * 2;
+        let pad_y = previous.h;
+        let x0 = previous.x.saturating_sub(pad_x).max(corridor.x);
+        let y0 = previous.y.saturating_sub(pad_y).max(corridor.y);
+        let x1 = (previous.x + previous.w + pad_x).min(corridor.x + corridor.w);
+        let y1 = (previous.y + previous.h + pad_y).min(corridor.y + corridor.h);
+        let area = Rect {
+            x: x0,
+            y: y0,
+            w: x1 - x0,
+            h: y1 - y0,
+        };
+        (area.w > 100 && area.h > 50).then_some(Self { area, corridor })
+    }
+
+    pub fn strips(&self, g: &Gray) -> Vec<Rect> {
+        let mut out = Vec::new();
+        strips_in_corridor(g, self.area, search_scale(g), &mut out);
+        without_nested(out)
+    }
+
+    pub fn reaches_cut_edge(&self, rect: Rect) -> bool {
+        let margin = (rect.h / 8).max(2);
+        let (a, c) = (self.area, self.corridor);
+        (a.x > c.x && rect.x <= a.x + margin)
+            || (a.y > c.y && rect.y <= a.y + margin)
+            || (a.x + a.w < c.x + c.w && rect.x + rect.w + margin >= a.x + a.w)
+            || (a.y + a.h < c.y + c.h && rect.y + rect.h + margin >= a.y + a.h)
+    }
+}
+
+fn without_nested(out: Vec<Rect>) -> Vec<Rect> {
     out.iter()
         .copied()
         .filter(|r| {

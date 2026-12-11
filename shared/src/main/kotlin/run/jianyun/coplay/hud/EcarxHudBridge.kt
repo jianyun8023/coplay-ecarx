@@ -533,6 +533,7 @@ internal object EcarxHudBridge {
                 "convertMs=${(timing.convertedAtNanos - timing.pixelsReadyAtNanos) / 1_000_000} " +
                 "queueMs=${(timing.analysisStartedAtNanos - timing.convertedAtNanos) / 1_000_000} " +
                 "recognizeMs=${(timing.analyzedAtNanos - timing.analysisStartedAtNanos) / 1_000_000} " +
+                "analysis=${timing.analysis.name.lowercase()} " +
                 "handoffMs=${(now - timing.analyzedAtNanos) / 1_000_000} " +
                 "applyMs=${(applied - applyStarted) / 1_000_000} " +
                 "publishMs=${(published - applied) / 1_000_000} totalMs=${(published - atNanos) / 1_000_000}")

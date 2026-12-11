@@ -11,6 +11,7 @@ internal data class LaneVisionFrameTiming(
     val convertedAtNanos: Long,
     val analysisStartedAtNanos: Long = convertedAtNanos,
     val analyzedAtNanos: Long = analysisStartedAtNanos,
+    val analysis: LaneFrameAnalysis.Kind = LaneFrameAnalysis.Kind.NONE,
 )
 
 object NavigationOutputs {
@@ -74,6 +75,7 @@ object NavigationOutputs {
 
     private val mqtt = EcarxNavigationMqttObserver({ diagnostic(it) }, debugLogsEnabled = { debugLogsEnabled() })
     private val ecarx = NavigationOutputWorker("coplay-ecarx-output", EcarxHudBridge::clear)
+    private val laneFrameAnalysis = LaneFrameAnalysis()
     private val laneAnalysis = NavigationOutputWorker("coplay-lane-analysis") {}
 
     internal fun scopedClear(clear: () -> Unit = EcarxHudBridge::clear): () -> Unit {
@@ -139,8 +141,10 @@ object NavigationOutputs {
         var timing = LaneVisionFrameTiming(pixelsReady, converted)
         laneAnalysis.handOffLatest(ecarx, release, prepare = {
             val started = System.nanoTime()
-            if (frame != 0L && EcarxHudBridge.laneVisionSampleTicket(host) == ticket) NativeHudPublication.analyzeLaneFrame(frame)
-            timing = LaneVisionFrameTiming(pixelsReady, converted, started, System.nanoTime())
+            val kind = if (EcarxHudBridge.laneVisionSampleTicket(host) == ticket) {
+                laneFrameAnalysis.analyze(ticket, frame, capturedAt)
+            } else LaneFrameAnalysis.Kind.NONE
+            timing = LaneVisionFrameTiming(pixelsReady, converted, started, System.nanoTime(), kind)
         }) { EcarxHudBridge.laneVisionFrame(ticket, capturedAt, frame, timing) }
     }
 
@@ -201,7 +205,7 @@ object NavigationOutputs {
         requestNavigationExit = null
         debugLogsEnabled = { false }
         currentSession = null
-        laneAnalysis.clear {}
+        laneAnalysis.clear(laneFrameAnalysis::close)
         ecarx.clear(scopedClear { try { EcarxHudBridge.clear() } finally { mqtt.stop() } })
     }
 }
