@@ -1,3 +1,4 @@
+pub mod fingerprint;
 pub mod glyph;
 pub mod matcher;
 pub mod strip;
@@ -528,13 +529,33 @@ pub fn recognize_detailed(g: &Gray) -> Result<Bar, RecognitionFailure> {
             );
         }
     }
-    let refs = strip::frame_refs(g);
+    recognize_strips(g, strip::frame_refs(g), &strip::find_strips(g))
+}
+
+pub fn recognize_near(g: &Gray, previous: Rect) -> Option<Result<Bar, RecognitionFailure>> {
+    let near = strip::Neighbourhood::around(g, previous)?;
+    let row = 2 * previous.y + previous.h;
+    let strips: Vec<Rect> = near
+        .strips(g)
+        .into_iter()
+        .filter(|rect| (2 * rect.y + rect.h).abs_diff(row) <= previous.h * 2 / 3)
+        .collect();
+    if strips.is_empty() || strips.iter().any(|&rect| near.reaches_cut_edge(rect)) {
+        return None;
+    }
+    match recognize_strips(g, strip::frame_refs(g), &strips) {
+        Ok(bar) => Some(Ok(bar)),
+        Err(RecognitionFailure::UnsupportedLane) => Some(Err(RecognitionFailure::UnsupportedLane)),
+        Err(_) => None,
+    }
+}
+
+fn recognize_strips(g: &Gray, refs: (u8, u8), all: &[Rect]) -> Result<Bar, RecognitionFailure> {
     let debug = std::env::var_os("LANE_VISION_DEBUG").is_some();
-    let all = strip::find_strips(g);
     if all.is_empty() {
         return Err(RecognitionFailure::NoStrip);
     }
-    let mut candidates = all.clone();
+    let mut candidates = all.to_vec();
     for softened in [false, true] {
         let mut winner: Option<(Bar, f32)> = None;
         let mut retry = Vec::new();
@@ -543,7 +564,7 @@ pub fn recognize_detailed(g: &Gray) -> Result<Bar, RecognitionFailure> {
             if debug {
                 eprintln!("candidate {:?} softened={softened}", rect);
             }
-            match evaluate_roi_scored(g, rect, refs, softened, &all) {
+            match evaluate_roi_scored(g, rect, refs, softened, all) {
                 RoiMatch::Recognized(bar, cost) => {
                     let rank_cost = cost - (bar.lanes.len().min(6) as f32) * 8.0;
                     if winner

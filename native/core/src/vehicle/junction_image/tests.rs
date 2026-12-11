@@ -129,10 +129,22 @@ fn confirms_on_the_second_frame_and_reuses_identical_content() {
 }
 
 #[test]
+fn confirms_when_the_crop_moves_by_one_scan_step() {
+    let first = street_photo(150);
+    let shifted = street_photo(152);
+    let mut state = JunctionImageState::new();
+    assert_eq!(state.sample(Some(&first.frame()), 1, 0), Decision::Hide);
+    assert!(matches!(
+        state.sample(Some(&shifted.frame()), 2, 200 * MS),
+        Decision::Render { junction, .. } if junction == photo_bounds(152)
+    ));
+}
+
+#[test]
 fn moving_a_verified_street_photo_keeps_the_current_image_until_confirmation() {
     let first = street_photo(150);
     let moved = street_photo(158);
-    let settled = street_photo(160);
+    let settled = street_photo(162);
     let mut state = JunctionImageState::new();
     assert_eq!(state.sample(Some(&first.frame()), 1, 0), Decision::Hide);
     let decision = state.sample(Some(&first.frame()), 2, 200 * MS);
@@ -149,7 +161,7 @@ fn moving_a_verified_street_photo_keeps_the_current_image_until_confirmation() {
     assert_eq!(
         state.sample(Some(&settled.frame()), 5, 800 * MS),
         Decision::Reuse {
-            junction: photo_bounds(160),
+            junction: photo_bounds(162),
             visible_until_ns: 1600 * MS,
         }
     );
@@ -204,16 +216,35 @@ fn hides_when_the_image_disappears_or_moves() {
 }
 
 #[test]
-fn needs_both_frames_inside_the_visibility_window() {
+fn confirms_after_a_slow_capture_and_keeps_the_display_deadline() {
+    let canvas = street_photo(48);
+    let mut state = JunctionImageState::new();
+    let second_sample = 971 * MS;
+    assert_eq!(state.sample(Some(&canvas.frame()), 1, 0), Decision::Hide);
+    let decision = state.sample(Some(&canvas.frame()), 2, second_sample);
+    assert!(matches!(
+        decision,
+        Decision::Render { visible_until_ns, .. }
+            if visible_until_ns == second_sample + 800 * MS
+    ));
+    rendered(&mut state, decision);
+    assert_eq!(
+        state.sample(None, 3, second_sample + 200 * MS),
+        Decision::Hide
+    );
+}
+
+#[test]
+fn needs_both_frames_inside_the_confirmation_window() {
     let canvas = street_photo(48);
     let mut state = JunctionImageState::new();
     state.sample(Some(&canvas.frame()), 1, 0);
     assert_eq!(
-        state.sample(Some(&canvas.frame()), 2, VISIBLE_NANOS),
+        state.sample(Some(&canvas.frame()), 2, CONFIRMATION_NANOS),
         Decision::Hide
     );
     assert!(matches!(
-        state.sample(Some(&canvas.frame()), 3, VISIBLE_NANOS + 200 * MS),
+        state.sample(Some(&canvas.frame()), 3, CONFIRMATION_NANOS + 200 * MS),
         Decision::Render { .. }
     ));
 }

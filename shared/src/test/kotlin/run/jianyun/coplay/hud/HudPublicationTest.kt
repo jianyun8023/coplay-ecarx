@@ -66,6 +66,42 @@ class HudPublicationTest {
         }
     }
 
+    @Test fun analyzedFrameIsAppliedWithTheSameOutcome() {
+        HudPublicationState().use { publication ->
+            publication.guidanceActive = true
+            publication.hudActive = true
+            publication.setLaneVisionActive(true)
+            publication.setLaneVisionOutputs(true, true)
+            val width = 320
+            val height = 240
+            val frame = NativeHudPublication.captureLaneFrame(ByteBuffer.allocateDirect(width * height * 4), width, height, width * 4)
+            assertNotEquals(0L, frame)
+            val analyzer = NativeHudPublication.createLaneAnalyzer()
+            assertNotEquals(0L, analyzer)
+            try {
+                assertEquals(1, NativeHudPublication.analyzeLaneFrame(analyzer, frame, 0))
+                assertEquals("an analyzed frame keeps its result", 0, NativeHudPublication.analyzeLaneFrame(analyzer, frame, 0))
+                publication.recognizeLaneFrame(System.nanoTime(), "高德地图", frame)
+                val status = publication.laneVisionStatus()
+                assertEquals(LaneVisionStatus.State.SEARCHING, status.state)
+                assertEquals(LaneVisionStatus.Reason.NO_STRIP, status.reason)
+            } finally {
+                NativeHudPublication.releaseLaneFrame(frame)
+            }
+            val uncached = NativeHudPublication.captureLaneFrame(ByteBuffer.allocateDirect(width * height * 4), width, height, width * 4)
+            try {
+                NativeHudPublication.resetLaneAnalyzer(analyzer)
+                assertEquals(1, NativeHudPublication.analyzeLaneFrame(0L, uncached, 0))
+            } finally {
+                NativeHudPublication.releaseLaneFrame(uncached)
+                NativeHudPublication.releaseLaneAnalyzer(analyzer)
+            }
+            assertEquals(0, NativeHudPublication.analyzeLaneFrame(0L, 0L, 0))
+            NativeHudPublication.resetLaneAnalyzer(0L)
+            NativeHudPublication.releaseLaneAnalyzer(0L)
+        }
+    }
+
     @Test fun statusAndNextDeadlineRemainAvailableWithoutARecognizedCrop() {
         HudPublicationState().use { publication ->
             publication.setLaneVisionActive(true)

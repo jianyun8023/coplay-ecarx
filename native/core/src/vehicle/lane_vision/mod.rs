@@ -1,4 +1,7 @@
+pub mod analysis;
 pub mod glyph;
+
+pub use analysis::{Analysis, LaneAnalyzer};
 
 use ::nav_vision::junction::{self, Bounds};
 use ::nav_vision::lane::strip::Rect;
@@ -127,10 +130,13 @@ pub enum VisionReason {
     Occluded,
 }
 
+type Recognition = Result<::nav_vision::lane::Bar, VisionReason>;
+
 pub struct LaneFrame {
     pub image: Gray,
     pub junction_window: Option<Bounds>,
     full_screen_junction: bool,
+    recognition: Option<Recognition>,
 }
 
 impl LaneFrame {
@@ -140,7 +146,29 @@ impl LaneFrame {
             image,
             junction_window,
             full_screen_junction: junction.is_some() && junction_window.is_none(),
+            recognition: None,
         }
+    }
+
+    pub fn analyze(&mut self, analyzer: Option<&mut LaneAnalyzer>, at_ns: i64) -> Option<Analysis> {
+        if self.recognition.is_some() {
+            return None;
+        }
+        let (outcome, analysis) = match analyzer {
+            Some(analyzer) => analyzer.analyze(at_ns, &self.image),
+            None => (
+                ::nav_vision::lane::recognize_detailed(&self.image),
+                Analysis::Full,
+            ),
+        };
+        self.recognition = Some(outcome.map_err(reason));
+        Some(analysis)
+    }
+
+    fn recognition(&self) -> Recognition {
+        self.recognition
+            .clone()
+            .unwrap_or_else(|| ::nav_vision::lane::recognize_detailed(&self.image).map_err(reason))
     }
 }
 
@@ -150,7 +178,16 @@ impl From<Gray> for LaneFrame {
             image,
             junction_window: None,
             full_screen_junction: false,
+            recognition: None,
         }
+    }
+}
+
+fn reason(failure: ::nav_vision::lane::RecognitionFailure) -> VisionReason {
+    match failure {
+        ::nav_vision::lane::RecognitionFailure::NoStrip => VisionReason::NoStrip,
+        ::nav_vision::lane::RecognitionFailure::Rejected => VisionReason::Rejected,
+        ::nav_vision::lane::RecognitionFailure::UnsupportedLane => VisionReason::UnsupportedLane,
     }
 }
 
@@ -352,17 +389,7 @@ impl LaneVision {
         let window = frame.and_then(|frame| frame.junction_window);
         let result = frame
             .ok_or(VisionReason::FrameUnavailable)
-            .and_then(|frame| {
-                ::nav_vision::lane::recognize_detailed(&frame.image).map_err(
-                    |failure| match failure {
-                        ::nav_vision::lane::RecognitionFailure::NoStrip => VisionReason::NoStrip,
-                        ::nav_vision::lane::RecognitionFailure::Rejected => VisionReason::Rejected,
-                        ::nav_vision::lane::RecognitionFailure::UnsupportedLane => {
-                            VisionReason::UnsupportedLane
-                        }
-                    },
-                )
-            })
+            .and_then(LaneFrame::recognition)
             .and_then(|bar| match window {
                 Some(window) if covers(window, bar.rect) => Err(VisionReason::NoStrip),
                 _ => Ok(bar),
@@ -753,6 +780,77 @@ mod tests {
             },
             junction_window: window,
             full_screen_junction: false,
+            recognition: None,
+        }
+    }
+
+    fn analyzed_frame(lanes: &[(&'static str, bool)]) -> LaneFrame {
+        let mut frame = LaneFrame::from(Gray {
+            width: 320,
+            height: 180,
+            data: vec![0; 320 * 180],
+        });
+        frame.recognition = Some(Ok(::nav_vision::lane::Bar {
+            rect: STRIP,
+            slots: lanes.len(),
+            lanes: lanes
+                .iter()
+                .enumerate()
+                .map(|(index, &(code, recommended))| ::nav_vision::lane::Lane {
+                    number: index as i32 + 1,
+                    icon_id: if recommended { 15 } else { 0 },
+                    family: if recommended { "front" } else { "back" },
+                    code,
+                    dirs: vec!["straight"],
+                    highlight: if recommended {
+                        vec!["straight"]
+                    } else {
+                        Vec::new()
+                    },
+                    recommended,
+                })
+                .collect(),
+        }));
+        frame
+    }
+
+    #[test]
+    fn analyzed_frames_feed_the_stored_result() {
+        let mut v = vision();
+        let frame = analyzed_frame(&[("00", true), ("0", false)]);
+        assert!(!v.feed_image(10, "AMap", Some(&frame)));
+        assert!(v.feed_image(20, "AMap", Some(&frame)));
+        let lanes = v.resolved(20).unwrap();
+        assert_eq!(lanes.len(), 2);
+        assert_eq!(lanes[0].guidance().status, 2);
+        assert_eq!(lanes[1].guidance().status, 0);
+    }
+
+    #[test]
+    fn analysis_matches_recognition_at_feed_time() {
+        let mut lazy = vision();
+        let mut eager = vision();
+        let mut analyzed = covered_frame(None);
+        assert_eq!(analyzed.analyze(None, 0), Some(Analysis::Full));
+        assert!(matches!(
+            analyzed.recognition,
+            Some(Err(VisionReason::NoStrip))
+        ));
+        let mut cached = covered_frame(None);
+        let mut analyzer = LaneAnalyzer::new();
+        assert_eq!(cached.analyze(Some(&mut analyzer), 0), Some(Analysis::Full));
+        assert!(matches!(
+            cached.recognition,
+            Some(Err(VisionReason::NoStrip))
+        ));
+        let mut stored = analyzed_frame(&[("00", true)]);
+        assert_eq!(stored.analyze(Some(&mut analyzer), 1), None);
+        assert!(matches!(&stored.recognition, Some(Ok(bar)) if bar.lanes.len() == 1));
+        for at in [10, 20] {
+            lazy.feed_image(at, "AMap", Some(&covered_frame(None)));
+            eager.feed_image(at, "AMap", Some(&analyzed));
+            let (a, b) = (lazy.status(at), eager.status(at));
+            assert_eq!((a.phase, a.reason), (b.phase, b.reason));
         }
     }
 

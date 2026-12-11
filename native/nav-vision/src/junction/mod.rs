@@ -91,7 +91,7 @@ fn large_enough(frame: &Rgba<'_>) -> bool {
     frame.width() >= 320 && frame.height() >= 180
 }
 
-fn scan_step(frame: &Rgba<'_>) -> usize {
+pub fn scan_step(frame: &Rgba<'_>) -> usize {
     (frame.width() / 480).max(2)
 }
 

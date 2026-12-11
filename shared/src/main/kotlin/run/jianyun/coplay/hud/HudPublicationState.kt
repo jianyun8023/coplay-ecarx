@@ -155,6 +155,10 @@ internal object NativeHudPublication {
     @JvmStatic external fun cache(handle: Long, index: Int, lanes: IntArray?, turn: Int, cursor: Int)
     @JvmStatic external fun laneImage(handle: Long, frameAgeNanos: Long, source: String, width: Int, height: Int, pixels: ByteArray?)
     @JvmStatic external fun captureLaneFrame(rgba: ByteBuffer, width: Int, height: Int, rowStride: Int): Long
+    @JvmStatic external fun createLaneAnalyzer(): Long
+    @JvmStatic external fun resetLaneAnalyzer(analyzer: Long)
+    @JvmStatic external fun releaseLaneAnalyzer(analyzer: Long)
+    @JvmStatic external fun analyzeLaneFrame(analyzer: Long, frame: Long, frameAgeNanos: Long): Int
     @JvmStatic external fun recognizeLaneFrame(handle: Long, frameAgeNanos: Long, source: String, frame: Long)
     @JvmStatic external fun releaseLaneFrame(frame: Long)
     @JvmStatic external fun lanePlan(handle: Long, force: Boolean, cursor: Int, showing: Int, hasTurn: Boolean, turn: Int, enabled: Int): IntArray

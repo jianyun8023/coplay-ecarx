@@ -3,6 +3,7 @@ package run.jianyun.coplay.hud
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal class NavigationOutputWorker(name: String, private val clearOutput: () -> Unit) {
     private val executor = ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
@@ -44,6 +45,25 @@ internal class NavigationOutputWorker(name: String, private val clearOutput: () 
             pending.discard()
             clear()
         }
+    }
+
+    fun handOffLatest(next: NavigationOutputWorker, release: (() -> Unit)?, prepare: () -> Unit, action: () -> Unit) {
+        val owner = HandOff(release)
+        submit(owner::releaseUnlessHandedOff, latestOnly = true) {
+            if (!synchronized(next) { next.accepting }) return@submit
+            prepare()
+            owner.handedOff = true
+            next.submit(owner::release, latestOnly = true, action)
+        }
+    }
+
+    private class HandOff(private val onRelease: (() -> Unit)?) {
+        private val released = AtomicBoolean(onRelease == null)
+        @Volatile var handedOff = false
+
+        fun releaseUnlessHandedOff() { if (!handedOff) release() }
+
+        fun release() { if (released.compareAndSet(false, true)) onRelease?.invoke() }
     }
 
     @Synchronized fun clear(clear: () -> Unit = clearOutput) {

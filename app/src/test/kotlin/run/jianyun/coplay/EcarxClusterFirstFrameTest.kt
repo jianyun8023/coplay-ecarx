@@ -2,6 +2,7 @@ package run.jianyun.coplay
 
 import android.content.pm.PackageInfo
 import android.hardware.display.DisplayManager
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.media.ImageReader
 import android.os.Handler
@@ -239,6 +240,46 @@ class EcarxClusterFirstFrameTest {
         idle()
         verify(controller).clearClusterOutputStateListener(ReflectionHelpers.getField(output, "stateListener"))
         assertNull(ReflectionHelpers.getField(CarPlayBackgroundSession, "clusterOutput"))
+    }
+
+    @Test fun junctionImageChangesReachThePanelBeforeTheNextGuidanceTick() {
+        val bridgeType = Class.forName("run.jianyun.coplay.hud.EcarxHudBridge")
+        val bridge = bridgeType.getField("INSTANCE").get(null)
+        val onFrame = bridgeType.getMethod("onFrame", Iap2Frame::class.java, String::class.java)
+        val previousSession = ReflectionHelpers.getStaticField<Any?>(bridgeType, "currentSession")
+        val previousEcarx = ReflectionHelpers.getStaticField<Boolean>(NavigationOutputs::class.java, "useEcarx")
+        ReflectionHelpers.setStaticField(bridgeType, "currentSession", { true })
+        ReflectionHelpers.setStaticField(NavigationOutputs::class.java, "useEcarx", true)
+        try {
+            onFrame.invoke(bridge, Iap2Messages.buildRaw(0x5202) { u16(1, 7); u8(3, 2) }, "test")
+            onFrame.invoke(bridge, Iap2Messages.buildRaw(0x5201) {
+                u8(1, 1); u16List(0x0d, listOf(7)); u32(0x0a, 350); string(0x13, "AMap")
+            }, "test")
+            EcarxOutputSettings.setLaneVisionFallbackEnabled(app, true)
+            EcarxOutputSettings.setClusterJunctionImageEnabled(app, true)
+            var currentImage: Bitmap? = null
+            ReflectionHelpers.setField(output, "junctionImage", { currentImage })
+            openHost()
+            assertTrue(output.updateJunctionEligibility())
+
+            val panel = panels.constructed().single()
+            val photo = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+            clearInvocations(panel)
+            currentImage = photo
+            output.onJunctionImageChanged()
+            verify(panel, never()).setJunctionImage(photo)
+            idle()
+            verify(panel).setJunctionImage(photo)
+
+            currentImage = null
+            output.onJunctionImageChanged()
+            idle()
+            verify(panel).setJunctionImage(null)
+        } finally {
+            EcarxOutputSettings.setClusterJunctionImageEnabled(app, false)
+            ReflectionHelpers.setStaticField(bridgeType, "currentSession", previousSession)
+            ReflectionHelpers.setStaticField(NavigationOutputs::class.java, "useEcarx", previousEcarx)
+        }
     }
 
     @Test fun hidingAndRestoringReusesTheLiveMapAndAnnouncesItsReadinessAgain() {

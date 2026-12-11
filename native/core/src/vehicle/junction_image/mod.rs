@@ -8,6 +8,7 @@ use ::nav_vision::junction;
 
 pub const MAX_OUTPUT_WIDTH: usize = 330;
 pub const VISIBLE_NANOS: i64 = 800_000_000;
+const CONFIRMATION_NANOS: i64 = 1_250_000_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Decision {
@@ -56,13 +57,22 @@ impl JunctionImageState {
         let previous = self
             .candidate
             .take()
-            .filter(|&(_, seen_at)| now_ns.saturating_sub(seen_at) < VISIBLE_NANOS)
+            .filter(|&(_, seen_at)| now_ns.saturating_sub(seen_at) < CONFIRMATION_NANOS)
             .map(|(junction, _)| junction);
         self.candidate = found.map(|(_, junction)| (junction, now_ns));
         let Some((frame, junction)) = found else {
             return self.hide();
         };
-        if previous != Some(junction) {
+        let tolerance = junction::scan_step(frame);
+        if !previous.is_some_and(|previous| {
+            let a = previous.bounds;
+            let b = junction.bounds;
+            previous.kind == junction.kind
+                && a.x.abs_diff(b.x) <= tolerance
+                && a.y.abs_diff(b.y) <= tolerance
+                && a.width.abs_diff(b.width) <= tolerance
+                && a.height.abs_diff(b.height) <= tolerance
+        }) {
             if self.published_size.is_some()
                 && junction.kind == JunctionKind::StreetPhoto
                 && previous.is_some_and(|previous| previous.kind == JunctionKind::StreetPhoto)

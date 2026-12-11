@@ -1202,7 +1202,7 @@ class EcarxLaneGuidanceFlowTest {
         EcarxHudBridge.laneVisionFrame(ticket, at, 0, LaneVisionFrameTiming(ready, converted))
         val timing = reports.single { "lane vision timing" in it }
         assertTrue(timing.contains("sampleNs=$at"))
-        for (part in listOf("captureMs", "convertMs", "queueMs", "recognizeMs", "publishMs", "totalMs")) {
+        for (part in listOf("captureMs", "convertMs", "queueMs", "recognizeMs", "handoffMs", "applyMs", "publishMs", "totalMs")) {
             assertTrue("missing nonnegative stage $part in $timing", Regex("$part=\\d+").containsMatchIn(timing))
         }
         val next = System.nanoTime()

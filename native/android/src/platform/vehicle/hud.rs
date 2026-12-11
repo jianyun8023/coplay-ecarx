@@ -1,7 +1,9 @@
 use super::lane_frame;
 use carplay_core::vehicle::frame::{Gray, Rgba};
 use carplay_core::vehicle::hud::{Guidance, Hud, Lane, LanePlan, MapIntent, Refresh};
-use carplay_core::vehicle::lane_vision::{LaneFrame, VisionPhase, VisionReason};
+use carplay_core::vehicle::lane_vision::{
+    Analysis, LaneAnalyzer, LaneFrame, VisionPhase, VisionReason,
+};
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jobject, jobjectArray,
     jstring, JNIEnv,
@@ -300,6 +302,53 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_c
     lane_frame::from_rgba(rgba, width, height, stride).map_or(0, |image| {
         Box::into_raw(Box::new(LaneFrame::new(image, &source))) as jlong
     })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_createLaneAnalyzer(
+    _: *mut JNIEnv,
+    _: jclass,
+) -> jlong {
+    Box::into_raw(Box::new(LaneAnalyzer::new())) as jlong
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_resetLaneAnalyzer(
+    _: *mut JNIEnv,
+    _: jclass,
+    analyzer: jlong,
+) {
+    if let Some(analyzer) = unsafe { (analyzer as *mut LaneAnalyzer).as_mut() } {
+        analyzer.clear();
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_releaseLaneAnalyzer(
+    _: *mut JNIEnv,
+    _: jclass,
+    analyzer: jlong,
+) {
+    if analyzer != 0 {
+        drop(unsafe { Box::from_raw(analyzer as *mut LaneAnalyzer) });
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_analyzeLaneFrame(
+    _: *mut JNIEnv,
+    _: jclass,
+    analyzer: jlong,
+    frame: jlong,
+    frame_age_ns: jlong,
+) -> jint {
+    let Some(frame) = (unsafe { (frame as *mut LaneFrame).as_mut() }) else {
+        return 0;
+    };
+    let analyzer = unsafe { (analyzer as *mut LaneAnalyzer).as_mut() };
+    frame
+        .analyze(analyzer, lane_clock_ns() - frame_age_ns.max(0))
+        .map_or(0, Analysis::code)
 }
 
 #[no_mangle]

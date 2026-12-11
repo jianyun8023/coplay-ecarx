@@ -60,6 +60,8 @@ const CELL_PER_STRIP_H: f32 = 43.25 / 69.0;
 const PAD_PER_CELL: f32 = 8.5 / 43.25;
 pub const MAX_LANES: usize = 8;
 const GRID_RESID_MAX: f32 = 0.45;
+const STRONG_EDGE: u8 = 16;
+const WEAK_EDGE: u8 = 6;
 
 pub fn frame_refs(g: &Gray) -> (u8, u8) {
     let mut hist = [0usize; 256];
@@ -234,28 +236,34 @@ fn margins_flat_and_consistent(g: &Gray, r: Rect) -> bool {
     top_iqr <= 18 && bot_iqr <= 18 && (top_med - bot_med).abs() <= 18
 }
 
-fn runs_of_edge_row(
-    g: &Gray,
-    cx0: usize,
-    cw: usize,
-    y: usize,
-    thr: i32,
-    min_len: usize,
-) -> Vec<(usize, usize)> {
+fn edge_peaks(g: &Gray, cx0: usize, y: usize, out: &mut [u8]) {
     if y < 2 || y + 2 >= g.height {
-        return Vec::new();
+        out.fill(0);
+        return;
     }
+    let span = cx0..cx0 + out.len();
+    let above2 = &g.row(y - 2)[span.clone()];
+    let above = &g.row(y - 1)[span.clone()];
+    let center = &g.row(y)[span.clone()];
+    let below = &g.row(y + 1)[span.clone()];
+    let below2 = &g.row(y + 2)[span];
+    for (i, peak) in out.iter_mut().enumerate() {
+        let cur = center[i]
+            .abs_diff(above[i])
+            .max(below[i].abs_diff(above[i]));
+        let prev = above[i].abs_diff(above2[i]);
+        let next = below2[i].abs_diff(below[i]);
+        *peak = if cur >= prev && cur >= next { cur } else { 0 };
+    }
+}
+
+fn edge_runs(peaks: &[u8], thr: u8, min_len: usize) -> Vec<(usize, usize)> {
+    let cw = peaks.len();
     let mut out = Vec::new();
     let mut start: Option<usize> = None;
     let mut gap = 0usize;
-    for dx in 0..cw {
-        let x = cx0 + dx;
-        let cur = (g.at(x, y) as i32 - g.at(x, y - 1) as i32)
-            .abs()
-            .max((g.at(x, y + 1) as i32 - g.at(x, y - 1) as i32).abs());
-        let prev = (g.at(x, y - 1) as i32 - g.at(x, y - 2) as i32).abs();
-        let next = (g.at(x, y + 2) as i32 - g.at(x, y + 1) as i32).abs();
-        if cur >= thr && cur >= prev && cur >= next {
+    for (dx, &peak) in peaks.iter().enumerate() {
+        if peak >= thr {
             if start.is_none() {
                 start = Some(dx);
             }
@@ -279,6 +287,22 @@ fn runs_of_edge_row(
         }
     }
     out
+}
+
+fn edge_runs_within(
+    peaks: &[u8],
+    spans: &[(usize, usize)],
+    thr: u8,
+    min_len: usize,
+) -> Vec<(usize, usize)> {
+    spans
+        .iter()
+        .flat_map(|&(s, e)| {
+            edge_runs(&peaks[s..=e], thr, min_len)
+                .into_iter()
+                .map(move |(a, b)| (s + a, s + b))
+        })
+        .collect()
 }
 
 fn expand_card_x(g: &Gray, cand: Rect, cx0: usize, cx1: usize, max_w: usize) -> Rect {
@@ -369,11 +393,20 @@ fn strips_in_corridor(g: &Gray, corridor: Rect, scale: f32, out: &mut Vec<Rect>)
         return;
     }
 
-    for thr in [16i32, 6i32] {
-        let rows: Vec<Vec<(usize, usize)>> = (0..corridor.h)
-            .map(|dy| runs_of_edge_row(g, corridor.x, corridor.w, corridor.y + dy, thr, min_w))
-            .collect();
-
+    let mut peaks = vec![0u8; corridor.w * corridor.h];
+    for (dy, row) in peaks.chunks_exact_mut(corridor.w).enumerate() {
+        edge_peaks(g, corridor.x, corridor.y + dy, row);
+    }
+    let weak: Vec<Vec<(usize, usize)>> = peaks
+        .chunks_exact(corridor.w)
+        .map(|row| edge_runs(row, WEAK_EDGE, min_w))
+        .collect();
+    let strong: Vec<Vec<(usize, usize)>> = peaks
+        .chunks_exact(corridor.w)
+        .zip(&weak)
+        .map(|(row, spans)| edge_runs_within(row, spans, STRONG_EDGE, min_w))
+        .collect();
+    for rows in [strong, weak] {
         for y0 in 0..corridor.h.saturating_sub(min_h) {
             if rows[y0].is_empty() {
                 continue;
@@ -456,12 +489,15 @@ fn strips_in_corridor(g: &Gray, corridor: Rect, scale: f32, out: &mut Vec<Rect>)
     }
 }
 
-pub fn find_strips(g: &Gray) -> Vec<Rect> {
+fn search_scale(g: &Gray) -> f32 {
+    (g.width as f32 / 1920.0).clamp(0.45, 2.5)
+}
+
+fn search_corridors(g: &Gray) -> Vec<Rect> {
     if g.width < 240 || g.height < 120 {
         return Vec::new();
     }
-    let scale = (g.width as f32 / 1920.0).clamp(0.45, 2.5);
-    let corridors = [
+    [
         Rect {
             x: g.width / 100,
             y: g.height * 7 / 100,
@@ -474,25 +510,72 @@ pub fn find_strips(g: &Gray) -> Vec<Rect> {
             w: g.width * 45 / 100,
             h: g.height * 46 / 100,
         },
-    ];
+    ]
+    .into_iter()
+    .map(|c| Rect {
+        w: c.w.min(g.width.saturating_sub(c.x)),
+        h: c.h.min(g.height.saturating_sub(c.y)),
+        ..c
+    })
+    .filter(|c| c.w > 100 && c.h > 50)
+    .collect()
+}
+
+pub fn find_strips(g: &Gray) -> Vec<Rect> {
+    let scale = search_scale(g);
     let mut out = Vec::new();
-    for c in corridors {
-        let w = c.w.min(g.width.saturating_sub(c.x));
-        let h = c.h.min(g.height.saturating_sub(c.y));
-        if w > 100 && h > 50 {
-            strips_in_corridor(
-                g,
-                Rect {
-                    x: c.x,
-                    y: c.y,
-                    w,
-                    h,
-                },
-                scale,
-                &mut out,
-            );
-        }
+    for corridor in search_corridors(g) {
+        strips_in_corridor(g, corridor, scale, &mut out);
     }
+    without_nested(out)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Neighbourhood {
+    area: Rect,
+    corridor: Rect,
+}
+
+impl Neighbourhood {
+    pub fn around(g: &Gray, previous: Rect) -> Option<Self> {
+        let corridor = search_corridors(g).into_iter().find(|c| {
+            previous.x >= c.x
+                && previous.y >= c.y
+                && previous.x + previous.w <= c.x + c.w
+                && previous.y + previous.h <= c.y + c.h
+        })?;
+        let pad_x = previous.h * 2;
+        let pad_y = previous.h;
+        let x0 = previous.x.saturating_sub(pad_x).max(corridor.x);
+        let y0 = previous.y.saturating_sub(pad_y).max(corridor.y);
+        let x1 = (previous.x + previous.w + pad_x).min(corridor.x + corridor.w);
+        let y1 = (previous.y + previous.h + pad_y).min(corridor.y + corridor.h);
+        let area = Rect {
+            x: x0,
+            y: y0,
+            w: x1 - x0,
+            h: y1 - y0,
+        };
+        (area.w > 100 && area.h > 50).then_some(Self { area, corridor })
+    }
+
+    pub fn strips(&self, g: &Gray) -> Vec<Rect> {
+        let mut out = Vec::new();
+        strips_in_corridor(g, self.area, search_scale(g), &mut out);
+        without_nested(out)
+    }
+
+    pub fn reaches_cut_edge(&self, rect: Rect) -> bool {
+        let margin = (rect.h / 8).max(2);
+        let (a, c) = (self.area, self.corridor);
+        (a.x > c.x && rect.x <= a.x + margin)
+            || (a.y > c.y && rect.y <= a.y + margin)
+            || (a.x + a.w < c.x + c.w && rect.x + rect.w + margin >= a.x + a.w)
+            || (a.y + a.h < c.y + c.h && rect.y + rect.h + margin >= a.y + a.h)
+    }
+}
+
+fn without_nested(out: Vec<Rect>) -> Vec<Rect> {
     out.iter()
         .copied()
         .filter(|r| {
@@ -780,4 +863,110 @@ pub fn grid_slots(ink: &[bool], w: usize, h: usize) -> Option<(Vec<Rect>, usize)
         .into_iter()
         .next()
         .map(|g| (g.boxes, g.slots))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reference_runs(
+        g: &Gray,
+        cx0: usize,
+        cw: usize,
+        y: usize,
+        thr: i32,
+        min_len: usize,
+    ) -> Vec<(usize, usize)> {
+        if y < 2 || y + 2 >= g.height {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        let mut start: Option<usize> = None;
+        let mut gap = 0usize;
+        for dx in 0..cw {
+            let x = cx0 + dx;
+            let cur = (g.at(x, y) as i32 - g.at(x, y - 1) as i32)
+                .abs()
+                .max((g.at(x, y + 1) as i32 - g.at(x, y - 1) as i32).abs());
+            let prev = (g.at(x, y - 1) as i32 - g.at(x, y - 2) as i32).abs();
+            let next = (g.at(x, y + 2) as i32 - g.at(x, y + 1) as i32).abs();
+            if cur >= thr && cur >= prev && cur >= next {
+                if start.is_none() {
+                    start = Some(dx);
+                }
+                gap = 0;
+            } else if let Some(s0) = start {
+                gap += 1;
+                if gap > 4 {
+                    let end = dx - gap;
+                    if end + 1 >= s0 + min_len {
+                        out.push((s0, end));
+                    }
+                    start = None;
+                    gap = 0;
+                }
+            }
+        }
+        if let Some(s0) = start {
+            let end = cw - 1 - gap.min(cw - 1);
+            if end >= s0 && end + 1 >= s0 + min_len {
+                out.push((s0, end));
+            }
+        }
+        out
+    }
+
+    fn cards_with_noise(width: usize, height: usize, seed: u32) -> Gray {
+        let mut state = seed;
+        let mut data = Vec::with_capacity(width * height);
+        for y in 0..height {
+            for x in 0..width {
+                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let noise = (state >> 27) as u8;
+                let card = (x / 37 + y / 23 + seed as usize).is_multiple_of(5);
+                let edge = y % 41 < 2 || x.is_multiple_of(59);
+                let base = match (card, edge) {
+                    (true, _) => 210,
+                    (false, true) => 30 + (x % 200) as u8,
+                    _ => 60,
+                };
+                data.push(base.saturating_add(noise));
+            }
+        }
+        Gray {
+            width,
+            height,
+            data,
+        }
+    }
+
+    #[test]
+    fn edge_runs_match_the_per_pixel_scan() {
+        for seed in 0..6 {
+            let g = cards_with_noise(331, 97, seed);
+            for (cx0, cw) in [(0, 331), (7, 260), (120, 211)] {
+                let mut peaks = vec![0; cw];
+                for y in 0..g.height {
+                    edge_peaks(&g, cx0, y, &mut peaks);
+                    for min_len in [1, 5, 80] {
+                        for thr in [1u8, WEAK_EDGE, STRONG_EDGE, 40] {
+                            assert_eq!(
+                                edge_runs(&peaks, thr, min_len),
+                                reference_runs(&g, cx0, cw, y, thr as i32, min_len),
+                                "seed={seed} cx0={cx0} y={y} thr={thr} min_len={min_len}"
+                            );
+                        }
+                        let weak = edge_runs(&peaks, WEAK_EDGE, min_len);
+                        for thr in [WEAK_EDGE, STRONG_EDGE, 40] {
+                            assert_eq!(
+                                edge_runs_within(&peaks, &weak, thr, min_len),
+                                edge_runs(&peaks, thr, min_len),
+                                "seed={seed} cx0={cx0} y={y} thr={thr} min_len={min_len}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

@@ -203,7 +203,8 @@ internal object CarPlayBackgroundSession {
         laneVisionCapture = LaneVisionCapture(
             app, output, size.width, size.height,
             sessionActive = { expected.activeAirPlaySession() != null },
-            junctionWanted = cluster::wantsJunctionImage,
+            junctionWanted = cluster::updateJunctionEligibility,
+            onJunctionImageChanged = cluster::onJunctionImageChanged,
         )
     }
 

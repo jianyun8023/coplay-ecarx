@@ -31,6 +31,7 @@ internal class EcarxClusterSession(
     private var firstFrameObserved = false
     private var projectionRequested = false
     private var showFailure: String? = null
+    private var junctionEligible = false
     @Volatile private var intent = ClusterMapIntent.NO_ROUTE
     private val wanted get() = intent == ClusterMapIntent.SHOWN
     @Volatile private var closed = false
@@ -138,10 +139,22 @@ internal class EcarxClusterSession(
         refreshGuidance()
     }
 
-    fun wantsJunctionImage(): Boolean =
-        !closed && wanted && !mirrorMain && presentation?.isShowing == true &&
+    fun updateJunctionEligibility(): Boolean {
+        junctionEligible = !closed && wanted && !mirrorMain && presentation?.isShowing == true &&
             EcarxOutputSettings.laneVisionFallbackEnabled(app) && EcarxOutputSettings.clusterJunctionImageEnabled(app) &&
             NavigationOutputs.hasActiveAmapGuidance()
+        return junctionEligible
+    }
+
+    fun onJunctionImageChanged() {
+        main.post {
+            if (!closed) presentation?.let(::refreshJunctionImage)
+        }
+    }
+
+    private fun refreshJunctionImage(panel: EcarxClusterPresentation) {
+        panel.setJunctionImage(if (junctionEligible) junctionImage() else null)
+    }
 
     private fun refreshGuidance() {
         main.removeCallbacks(guidanceTick)
@@ -155,13 +168,14 @@ internal class EcarxClusterSession(
         )
         val previewEnabled = !mirrorMain && this.wanted && EcarxOutputSettings.clusterLanePreviewEnabled(app)
         panel.setLanePreview(if (previewEnabled) NavigationOutputs.laneVisionStatus() else null)
-        val showJunction = wantsJunctionImage()
-        panel.setJunctionImage(if (showJunction) junctionImage() else null)
+        val showJunction = updateJunctionEligibility()
+        refreshJunctionImage(panel)
         main.postDelayed(guidanceTick, if (previewEnabled || showJunction) PREVIEW_TICK_MILLIS else GUIDANCE_TICK_MILLIS)
     }
 
     private fun hide() {
         main.removeCallbacks(guidanceTick)
+        junctionEligible = false
         controller.setClusterOutputVisible(false)
         val panel = presentation ?: return
         presentation = null
