@@ -303,6 +303,17 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_c
 }
 
 #[no_mangle]
+pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_analyzeLaneFrame(
+    _: *mut JNIEnv,
+    _: jclass,
+    frame: jlong,
+) {
+    if let Some(frame) = unsafe { (frame as *mut LaneFrame).as_mut() } {
+        frame.analyze();
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_recognizeLaneFrame(
     env: *mut JNIEnv,
     _: jclass,

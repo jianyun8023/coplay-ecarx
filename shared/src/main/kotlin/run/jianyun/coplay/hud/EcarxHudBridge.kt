@@ -521,9 +521,9 @@ internal object EcarxHudBridge {
             NavigationOutputs.diagnostic("route=$routeNumber lane vision first sample ticket=$ticket fresh=${frame != 0L} publish=$publish ageMs=${(now - atNanos) / 1_000_000}")
         }
         publication.setLaneVisionOutputs(preview, publish)
-        val recognitionStarted = System.nanoTime()
+        val applyStarted = System.nanoTime()
         publication.recognizeLaneFrame(atNanos, route.sourceApp, frame)
-        val recognized = System.nanoTime()
+        val applied = System.nanoTime()
         pushLaneLocked(false)
         val published = System.nanoTime()
         val changed = reportLaneVisionStatus()
@@ -531,9 +531,11 @@ internal object EcarxHudBridge {
             "route=$routeNumber lane vision timing ticket=$ticket sampleNs=$atNanos gapMs=$gapMs " +
                 "captureMs=${(timing.pixelsReadyAtNanos - atNanos) / 1_000_000} " +
                 "convertMs=${(timing.convertedAtNanos - timing.pixelsReadyAtNanos) / 1_000_000} " +
-                "queueMs=${(now - timing.convertedAtNanos) / 1_000_000} " +
-                "recognizeMs=${(recognized - recognitionStarted) / 1_000_000} " +
-                "publishMs=${(published - recognized) / 1_000_000} totalMs=${(published - atNanos) / 1_000_000}")
+                "queueMs=${(timing.analysisStartedAtNanos - timing.convertedAtNanos) / 1_000_000} " +
+                "recognizeMs=${(timing.analyzedAtNanos - timing.analysisStartedAtNanos) / 1_000_000} " +
+                "handoffMs=${(now - timing.analyzedAtNanos) / 1_000_000} " +
+                "applyMs=${(applied - applyStarted) / 1_000_000} " +
+                "publishMs=${(published - applied) / 1_000_000} totalMs=${(published - atNanos) / 1_000_000}")
         scheduleLaneVisionExpiry()
     }
 

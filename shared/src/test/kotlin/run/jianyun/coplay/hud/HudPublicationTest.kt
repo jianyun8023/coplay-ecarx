@@ -66,6 +66,30 @@ class HudPublicationTest {
         }
     }
 
+    @Test fun analyzedFrameIsAppliedWithTheSameOutcome() {
+        HudPublicationState().use { publication ->
+            publication.guidanceActive = true
+            publication.hudActive = true
+            publication.setLaneVisionActive(true)
+            publication.setLaneVisionOutputs(true, true)
+            val width = 320
+            val height = 240
+            val frame = NativeHudPublication.captureLaneFrame(ByteBuffer.allocateDirect(width * height * 4), width, height, width * 4)
+            assertNotEquals(0L, frame)
+            try {
+                NativeHudPublication.analyzeLaneFrame(frame)
+                NativeHudPublication.analyzeLaneFrame(frame)
+                publication.recognizeLaneFrame(System.nanoTime(), "高德地图", frame)
+                val status = publication.laneVisionStatus()
+                assertEquals(LaneVisionStatus.State.SEARCHING, status.state)
+                assertEquals(LaneVisionStatus.Reason.NO_STRIP, status.reason)
+            } finally {
+                NativeHudPublication.releaseLaneFrame(frame)
+            }
+            NativeHudPublication.analyzeLaneFrame(0L)
+        }
+    }
+
     @Test fun statusAndNextDeadlineRemainAvailableWithoutARecognizedCrop() {
         HudPublicationState().use { publication ->
             publication.setLaneVisionActive(true)

@@ -60,7 +60,7 @@
 
 在仓库根目录运行 `mise run portability`。它检查 `native/core/src/`、`native/core/tests/` 以及被 core 静态链接的 `native/nav-vision/src/`、`native/nav-vision/tests/` 的源根、入口和 Rust 文件，并要求 [allowlist](../../tools/hermes/portability/core-portability-allowlist.txt) 为空。ast-grep 检查 JNI、反向平台引用、`target_os` 条件及宏定义。Hermes 的 Rust AST 检查器识别 `libc`、`std::os`、`std::env::consts::OS`、`std::sync::Condvar`、`ring::rand::SystemRandom` 和 `getrandom` 的直接路径及导入。阻塞等待由平台执行，OS 熵由平台回调提供。Cargo 按全 feature 解析普通依赖闭包，拒绝 JNI、Android 平台 crate 和 core 直接依赖 libc，允许第三方传递依赖 libc。报告的规则 ID：ast-grep 的 `core-jni`、`core-platform`、`core-target-os`、`core-macro-definition`、`core-parse-error`，Rust AST 的 `core-libc`、`core-os-api`、`core-os-wait`、`core-os-entropy`、`core-public-raw-pointer`、`core-public-i64-layout`。独立编译、具名 API 和换 OS 时 core diff 为空仍按本节验收条件验证。 [Hermes](../../tools/hermes/README.md)
 
-`mise run lint` 和 CI 的 `kotlin_static` 都调用可移植性任务。`mise run native` 另行校验 ARM64 JNI 导出，把 602 个 `Java_*` 和 `JNI_OnLoad` 的符号名与基线逐行比对，增删都会失败。参数签名与运行行为按入口契约单独验证。 [JNI 导出基线](../../tools/hermes/portability/android-jni-baseline.txt)
+`mise run lint` 和 CI 的 `kotlin_static` 都调用可移植性任务。`mise run native` 另行校验 ARM64 JNI 导出，把 607 个 `Java_*` 和 `JNI_OnLoad` 的符号名与基线逐行比对，增删都会失败。参数签名与运行行为按入口契约单独验证。 [JNI 导出基线](../../tools/hermes/portability/android-jni-baseline.txt)
 
 ## 6.1 库与构建
 

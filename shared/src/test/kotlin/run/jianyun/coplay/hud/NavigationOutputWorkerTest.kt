@@ -185,4 +185,52 @@ class NavigationOutputWorkerTest {
             assertEquals(listOf(1, 1), released.map { it.get() })
         } finally { release.countDown(); worker.clear() }
     }
+
+    @Test fun `hand-off prepares on the first worker and releases once after the next worker runs`() {
+        val analysis = NavigationOutputWorker("test-analysis") {}
+        val output = NavigationOutputWorker("test-output") {}
+        analysis.start {}
+        output.start {}
+        try {
+            val threads = java.util.concurrent.CopyOnWriteArrayList<String>()
+            val released = AtomicInteger()
+            val done = CountDownLatch(1)
+            analysis.handOffLatest(output, { released.incrementAndGet(); done.countDown() },
+                prepare = { threads += Thread.currentThread().name }) { threads += Thread.currentThread().name }
+            await(done)
+            assertEquals(listOf("test-analysis", "test-output"), threads)
+            assertEquals(1, released.get())
+        } finally { analysis.clear(); output.clear() }
+    }
+
+    @Test fun `hand-off releases replaced, refused and failed samples exactly once`() {
+        val entered = CountDownLatch(1)
+        val proceed = CountDownLatch(1)
+        val refused = CountDownLatch(1)
+        val failed = CountDownLatch(1)
+        val released = AtomicInteger()
+        val ran = AtomicInteger()
+        val analysis = NavigationOutputWorker("test-analysis") {}
+        val output = NavigationOutputWorker("test-output") {}
+        analysis.start {}
+        try {
+            analysis.submit { entered.countDown(); proceed.await(3, TimeUnit.SECONDS) }
+            await(entered)
+            analysis.handOffLatest(output, { released.incrementAndGet() }, prepare = {}) { ran.incrementAndGet() }
+            val prepared = AtomicInteger()
+            analysis.handOffLatest(output, { released.incrementAndGet(); refused.countDown() },
+                prepare = { prepared.incrementAndGet() }) { ran.incrementAndGet() }
+            assertEquals(1, released.get())
+            proceed.countDown()
+            await(refused)
+            assertEquals(2, released.get())
+            assertEquals("a stopped next stage must not cost an analysis", 0, prepared.get())
+            output.start {}
+            analysis.handOffLatest(output, { released.incrementAndGet(); failed.countDown() },
+                prepare = { error("analysis failed") }) { ran.incrementAndGet() }
+            await(failed)
+            assertEquals(3, released.get())
+            assertEquals(0, ran.get())
+        } finally { proceed.countDown(); analysis.clear(); output.clear() }
+    }
 }
