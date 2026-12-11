@@ -305,7 +305,7 @@ fn edge_runs_within(
         .collect()
 }
 
-fn expand_card_x(g: &Gray, cand: Rect, cx0: usize, cx1: usize, max_w: usize) -> Rect {
+fn expand_card_x(g: &Gray, cand: Rect, max_w: usize) -> Rect {
     let dy = (cand.h / 10).clamp(5, 9);
     let yt1 = (cand.y + dy).min(g.height - 1);
     let yt2 = (cand.y + dy + 2).min(g.height - 1);
@@ -337,7 +337,7 @@ fn expand_card_x(g: &Gray, cand: Rect, cx0: usize, cx1: usize, max_w: usize) -> 
     let mut x1 = cand.x + cand.w - 1;
     let mut bad = 0usize;
     let mut x = x0;
-    while x > cx0 && (x1 - x + 1) < max_w {
+    while x > 0 && (x1 - x + 1) < max_w {
         x -= 1;
         if col_ok(x) {
             x0 = x;
@@ -351,7 +351,7 @@ fn expand_card_x(g: &Gray, cand: Rect, cx0: usize, cx1: usize, max_w: usize) -> 
     }
     bad = 0;
     x = x1;
-    while x + 1 < cx1 && (x + 1 - x0 + 1) <= max_w {
+    while x + 1 < g.width && (x + 1 - x0 + 1) <= max_w {
         x += 1;
         if col_ok(x) {
             x1 = x;
@@ -385,7 +385,7 @@ fn push_dedup(out: &mut Vec<Rect>, cand: Rect) {
 
 fn strips_in_corridor(g: &Gray, corridor: Rect, scale: f32, out: &mut Vec<Rect>) {
     let min_w = ((195.0 * scale).round() as usize).max(80);
-    let max_w = ((610.0 * scale).round() as usize).min(corridor.w);
+    let max_w = ((610.0 * scale).round() as usize).min(g.width);
     let min_h = ((52.0 * scale).round() as usize).max(28);
     let max_h = ((84.0 * scale).round() as usize).max(min_h + 4);
     let nom_h = ((70.0 * scale).round() as usize).clamp(min_h, max_h);
@@ -443,8 +443,7 @@ fn strips_in_corridor(g: &Gray, corridor: Rect, scale: f32, out: &mut Vec<Rect>)
                             w: ow,
                             h: y1 - y0 + 1,
                         };
-                        let cand =
-                            expand_card_x(g, raw_cand, corridor.x, corridor.x + corridor.w, max_w);
+                        let cand = expand_card_x(g, raw_cand, max_w);
                         if margins_flat_and_consistent(g, cand) {
                             push_dedup(out, cand);
                         }
@@ -466,8 +465,7 @@ fn strips_in_corridor(g: &Gray, corridor: Rect, scale: f32, out: &mut Vec<Rect>)
                         w: ow,
                         h: nom_h,
                     };
-                    let down =
-                        expand_card_x(g, raw_down, corridor.x, corridor.x + corridor.w, max_w);
+                    let down = expand_card_x(g, raw_down, max_w);
                     if margins_flat_and_consistent(g, down) {
                         push_dedup(out, down);
                     }
@@ -479,7 +477,7 @@ fn strips_in_corridor(g: &Gray, corridor: Rect, scale: f32, out: &mut Vec<Rect>)
                         w: ow,
                         h: nom_h,
                     };
-                    let up = expand_card_x(g, raw_up, corridor.x, corridor.x + corridor.w, max_w);
+                    let up = expand_card_x(g, raw_up, max_w);
                     if margins_flat_and_consistent(g, up) {
                         push_dedup(out, up);
                     }

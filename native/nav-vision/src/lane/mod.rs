@@ -281,10 +281,13 @@ fn evaluate_roi_scored(
     softened: bool,
     context: &[Rect],
 ) -> RoiMatch {
-    const SOFT_SLOT_LIMIT: f32 = 390.0;
-    const SOFT_MEAN_LIMIT: f32 = 330.0;
+    const SOFT_SLOT_LIMIT: f32 = 400.0;
+    const SOFT_MEAN_LIMIT: f32 = 360.0;
     const SOFT_MATCH_MARGIN: f32 = 29.0;
+    const STRICT_SKIP_LIMIT: f32 = 360.0;
     const SOFT_SKIP_LIMIT: f32 = 285.0;
+    const MAX_CENTER_OFFSET: f32 = 0.20;
+    const MIN_VISIBLE_CONTRAST: f32 = 0.28;
 
     if rect.w < 24 || rect.h < 20 || rect.x + rect.w > g.width || rect.y + rect.h > g.height {
         return RoiMatch::Rejected;
@@ -312,6 +315,13 @@ fn evaluate_roi_scored(
     };
 
     for cand in candidates {
+        let bx_lo = cand.boxes.first().map(|b| b.x).unwrap_or(0) as f32;
+        let bx_hi = cand.boxes.last().map(|b| b.x + b.w).unwrap_or(rect.w) as f32;
+        let center_off =
+            (((bx_lo + bx_hi) * 0.5) - (rect.w as f32 * 0.5)).abs() / rect.w.max(1) as f32;
+        if center_off > MAX_CENTER_OFFSET {
+            continue;
+        }
         if debug {
             eprintln!(
                 "  grid cand slots={} c0={:.1} boxes={:?}",
@@ -329,6 +339,7 @@ fn evaluate_roi_scored(
         let mut number = 0;
         let mut dist_sum = 0f32;
         let mut matched_slots = 0usize;
+        let mut visible_ink = false;
         let mut rejected = false;
 
         for b in &cand.boxes {
@@ -372,8 +383,8 @@ fn evaluate_roi_scored(
             let (glyph, dist, margin) = hit;
             if debug {
                 eprintln!(
-                    "    slot {:?} -> {:?} {} d={:.1}",
-                    b, glyph.family, glyph.code, dist
+                    "    slot {:?} -> {:?} {} d={:.1} margin={:.1}",
+                    b, glyph.family, glyph.code, dist, margin
                 );
             }
             if dist > slot_limit || (softened && margin < SOFT_MATCH_MARGIN) {
@@ -395,6 +406,23 @@ fn evaluate_roi_scored(
 
             match glyph::slot(glyph.family, glyph.code) {
                 Some(Slot::Icon(icon_id)) => {
+                    if !visible_ink {
+                        let minimum = (b.h / 4).max(4);
+                        let contrast = MIN_VISIBLE_CONTRAST * m.denom;
+                        let strong = (b.y..b.y + b.h)
+                            .flat_map(|y| &g.row(rect.y + y)[rect.x + b.x..rect.x + b.x + b.w])
+                            .filter(|&&v| {
+                                let difference = if m.dark {
+                                    f32::from(v) - f32::from(m.bg)
+                                } else {
+                                    f32::from(m.bg) - f32::from(v)
+                                };
+                                difference >= contrast
+                            })
+                            .take(minimum)
+                            .count();
+                        visible_ink = strong == minimum;
+                    }
                     number += 1;
                     let (dirs, highlight) = decode_semantics(glyph.family, glyph.code);
                     lanes.push(Lane {
@@ -412,7 +440,13 @@ fn evaluate_roi_scored(
                     });
                 }
                 Some(Slot::Skip) => {
-                    if softened && dist > SOFT_SKIP_LIMIT {
+                    if dist
+                        > if softened {
+                            SOFT_SKIP_LIMIT
+                        } else {
+                            STRICT_SKIP_LIMIT
+                        }
+                    {
                         rejected = true;
                         break;
                     }
@@ -430,6 +464,7 @@ fn evaluate_roi_scored(
         if rejected
             || matched_slots == 0
             || lanes.is_empty()
+            || !visible_ink
             || (softened && !lanes.iter().any(|lane| lane.recommended))
         {
             continue;
@@ -453,10 +488,6 @@ fn evaluate_roi_scored(
             }
             continue;
         }
-        let bx_lo = cand.boxes.first().map(|b| b.x).unwrap_or(0) as f32;
-        let bx_hi = cand.boxes.last().map(|b| b.x + b.w).unwrap_or(rect.w) as f32;
-        let center_off =
-            (((bx_lo + bx_hi) * 0.5) - (rect.w as f32 * 0.5)).abs() / rect.w.max(1) as f32;
         let cost = mean_dist + cand.resid * 45.0 + center_off * 90.0;
         if best_bar.as_ref().is_none_or(|(_, best_c)| cost < *best_c) {
             best_bar = Some((
@@ -752,6 +783,66 @@ mod tests {
                 .iter()
                 .all(|lane| !lane.recommended && lane.highlight.is_empty()));
         }
+    }
+
+    #[test]
+    fn faded_recommendations_are_not_republished_as_gray_lanes() {
+        let rect = Rect {
+            x: 0,
+            y: 20,
+            w: 280,
+            h: 69,
+        };
+        let mut frame = Gray {
+            width: 280,
+            height: 100,
+            data: vec![0; 280 * 100],
+        };
+        frame.data[..280 * 10].fill(255);
+        for center in [97, 140, 183] {
+            stamp_fixture_glyph(&mut frame, "00", Family::Front, center, 35, 252);
+        }
+        let initial = recognize_roi(&frame, rect).expect("visible recommendations");
+        assert_eq!(initial.lanes.len(), 3);
+        assert!(initial.lanes.iter().all(|lane| lane.recommended));
+        for pixel in &mut frame.data[280 * 20..] {
+            *pixel /= 4;
+        }
+        assert!(recognize_roi(&frame, rect).is_none());
+        frame.data[50 * 280 + 140] = 255;
+        assert!(recognize_roi(&frame, rect).is_none());
+    }
+
+    #[test]
+    fn moving_bar_cannot_publish_its_first_visible_lane() {
+        let rect = Rect {
+            x: 0,
+            y: 0,
+            w: 280,
+            h: 69,
+        };
+        let mut frame = Gray {
+            width: 280,
+            height: 69,
+            data: vec![0; 280 * 69],
+        };
+        for center in [97, 140, 183] {
+            stamp_fixture_glyph(&mut frame, "00", Family::Front, center, 15, 252);
+        }
+        assert_eq!(
+            recognize_roi(&frame, rect)
+                .expect("complete bar")
+                .lanes
+                .len(),
+            3
+        );
+        let original = frame.data.clone();
+        frame.data.fill(0);
+        for y in 0..frame.height {
+            frame.data[y * 280 + 160..(y + 1) * 280]
+                .copy_from_slice(&original[y * 280..y * 280 + 120]);
+        }
+        assert!(recognize_roi(&frame, rect).is_none());
     }
 
     #[test]

@@ -113,3 +113,33 @@ fn sharp_lane_edges_keep_all_directions_and_highlights_in_each_search_path() {
         }
     }
 }
+
+#[test]
+fn complete_lane_card_can_cross_the_search_corridor_boundary() {
+    let card = load_gray(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/moving-lane-card.png"
+    ))
+    .expect("load moving lane card");
+    for (x, y) in [(833, 443), (600, 180)] {
+        let mut image = nav_vision::frame::Gray {
+            width: 1920,
+            height: 1080,
+            data: vec![0; 1920 * 1080],
+        };
+        for row in 0..card.height {
+            let start = (y + row) * image.width + x;
+            image.data[start..start + card.width].copy_from_slice(card.row(row));
+        }
+        let bar = recognize(&image).expect("complete card across search boundary");
+        assert_eq!(bar.slots, 4);
+        assert_eq!(codes(&bar), ["00", "00", "00"]);
+        assert!(bar.rect.w > 540);
+        for lane in bar.lanes {
+            assert_eq!(lane.family, "front");
+            assert_eq!(lane.dirs, ["straight"]);
+            assert_eq!(lane.highlight, ["straight"]);
+            assert!(lane.recommended);
+        }
+    }
+}
