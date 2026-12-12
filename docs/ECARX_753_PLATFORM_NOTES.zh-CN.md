@@ -98,7 +98,7 @@
 
 - 冷启动 `BOOT_COMPLETED` 在 52.1 s，桌面约 26.7 s 可见（issue #48）。台架 Android 9：`LOCKED_BOOT_COMPLETED` 比 `BOOT_COMPLETED` 早 2.3 s。
 - `android:persistent` 在 `/data/app` 应用上被 PackageManager 清除；`sharedUserId=android.uid.system` 只改 UID，不是系统应用，且会导致覆盖安装失败。
-- 固件自己不在开机恢复 Wi-Fi；车机设置应用进程每次启动时按 `wifi_on` 调 `setWifiEnabled`，该进程在 `LOCKED_BOOT_COMPLETED` 后 6–10 s 启动。因此解锁时开的热点会被关掉、4–5 s 后再起（实车 2026-10-31、11-06、11-07）。Android 9 客户端与 AP 互斥，DiPlay 用 `CarWifiClientGuard` 持久写 `wifi_on=0`，副作用是车机不再自动连其他 Wi-Fi（设置里可关）。
+- 固件自己不在开机恢复 Wi-Fi；车机设置应用进程每次启动时按 `wifi_on` 调 `setWifiEnabled`，该进程在 `LOCKED_BOOT_COMPLETED` 后 6–10 s 启动。因此解锁时开的热点会被关掉、4–5 s 后再起（实车 2026-10-31、11-06、11-07）。Android 9 客户端与 AP 互斥，CoPlay 用 `CarWifiClientGuard` 持久写 `wifi_on=0`，副作用是车机不再自动连其他 Wi-Fi（设置里可关）。
 - 桌面没 resume 就不会发启动批次；解锁即开 CarPlay 盖住桌面会让 `ecarx.xsf.inputservice` 不启动，语音键失效（11-07 桌面 1.3 s 创建、从未 resume；11-06 1.7 s resume 并发批次 0）。现实现最多等 5 s。
 - 开机 90 s 内蓝牙可能为 `STATE_OFF`，只观察不 `enable()`，最多等 8 s。
 - 熄火开门后车机关热点和蓝牙；点亮屏幕后依次恢复蓝牙、热点。重连要等两者都回来（小米 8 台架复现，v143 实现）。
@@ -211,8 +211,8 @@ stateDiagram-v2
 | USB 连接（插线只充电 / 开关后切有线） | 实车 | v122 2026-11-04 | 当时观察到卡顿、取消授权回退问题；2026-11-14 更新：用户确认当前状态 OK、本轮收尾停止补测，不再作为待核项（同排 Rust 原生 NCM 行）。 |
 | Rust 原生 NCM FD 快路径／重连 | 台架 | v149／#104，2026-11-13，小米 8＋真实 iPhone | native USB I/O、历史 4 次拔插及修复后 3 轮重启已有证据；原 CSV 另确认 156 秒有线采样。2026-11-14 用户确认当前状态 OK，本轮已收尾（见[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)）；本轮不追加补测。 |
 | 电话接打、通话中音乐导航暂停与恢复 | 实车 | 2026-11-01 | 通话音质实验选项不在内 |
-| Rust AAudio 音乐／导航与关闭时序 | 实车 | v149 含 `d16ed0a1`，2026-11-13 | [实车审计](https://github.com/jianyun8023/diplay-ecarx/issues/96#issuecomment-6841704520)确认正常关闭、无 PAUSING flush 错误；不覆盖后来 #111 的通话输出失败恢复／真实 AEC 瞬态。 |
-| Rust Siri／通话与 echo 恢复 | 台架部分 | v149，2026-11-12／13，小米 8＋真实 iPhone | [真实 Siri 与运营商通话已过](https://github.com/jianyun8023/diplay-ecarx/issues/96#issuecomment-6842219271)；#111 已由用户确认 OK，停止补验；312 采样帧欠载仅保留历史观察，方控 Siri 属单列场景。 |
+| Rust AAudio 音乐／导航与关闭时序 | 实车 | v149 含 `d16ed0a1`，2026-11-13 | [实车审计](https://github.com/jianyun8023/coplay-ecarx/issues/96#issuecomment-6841704520)确认正常关闭、无 PAUSING flush 错误；不覆盖后来 #111 的通话输出失败恢复／真实 AEC 瞬态。 |
+| Rust Siri／通话与 echo 恢复 | 台架部分 | v149，2026-11-12／13，小米 8＋真实 iPhone | [真实 Siri 与运营商通话已过](https://github.com/jianyun8023/coplay-ecarx/issues/96#issuecomment-6842219271)；#111 已由用户确认 OK，停止补验；312 采样帧欠载仅保留历史观察，方控 Siri 属单列场景。 |
 | 仪表封面图片、导航车道、可视区域 | 实车 | v108 及之前 | 历史批次只记录隐藏路径；2026-11-14 用户确认 HUD／车道及双屏生命周期 OK，停止补验 |
 | 仪表显隐三指手势 / `stopUI`·`showUI` | 实车 | v110 2026-11-01 | 17 次请求 15 次状态变化对应 |
 | 导航接管（停包 / 恢复 / 异常退出恢复） | 模拟器 | v109 | 历史模拟器证据保留；HUD／车道已由用户确认 OK，不再追加核验 |
@@ -230,7 +230,7 @@ stateDiagram-v2
 | 方向盘键 HY 模式（READ_LOGS） | 实车 | 2026-11-01 | 155/303 并发，312/303 缺对照 |
 | 麦克风 Policy 生命周期 | 待验 | | 本车预期拒绝后直接录音 |
 | RFCOMM 预连接并行、局部恢复 | 待验 | v124+ | 预期省约 235 ms，需 A/B |
-| 高通低延迟解码 | 实车功能通过；无可测收益 | v150，2026-11-14，默认关闭 | [#99 实车对照](https://github.com/jianyun8023/diplay-ecarx/issues/99#issuecomment-6872722131)：下发／撤销和起播正常；驱动未回报生效，延迟无可测收益，不承诺硬件低延迟能力。 |
+| 高通低延迟解码 | 实车功能通过；无可测收益 | v150，2026-11-14，默认关闭 | [#99 实车对照](https://github.com/jianyun8023/coplay-ecarx/issues/99#issuecomment-6872722131)：下发／撤销和起播正常；驱动未回报生效，延迟无可测收益，不承诺硬件低延迟能力。 |
 | 保留系统栏时的前台布局 | 待验 | | Robolectric 截图，非车机 |
 | 公开 Release 应用内更新 | 实车 | v143→v144 2026-11-09 | |
 | 开机 `BOOT_COMPLETED` 恢复 DiPlay 暂停的原厂导航 | 模拟器 | PR #70 2026-11-10，Android 9 模拟器 | 覆盖自启关闭、解锁后已导航两条路径；广播 `goAsync` 持有仅有单测；实车待验；桌面卡片绑定不恢复 |

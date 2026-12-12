@@ -19,14 +19,17 @@ class NightModeResourcesTest {
     }
 
     @Test fun customSettingsFollowEverySupportedResourceLocale() {
-        val expected = mapOf("en" to "Transition delay", "zh-CN" to "切换延迟",
-            "zh-TW" to "切換延遲")
-        for ((tag, title) in expected) {
+        val expected = listOf(
+            Triple("en", "Transition delay", "2 s"),
+            Triple("zh-CN", "切换延迟", "2 秒"),
+            Triple("zh-TW", "切換延遲", "2 秒"),
+        )
+        for ((tag, title, summary) in expected) {
             val c = context(tag)
             assertEquals(tag, title, c.getString(R.string.ambient_delay_title))
-            assertFalse(c.getString(R.string.carplay_night_time_note).isBlank())
-            assertTrue(c.getString(R.string.ambient_light_threshold_summary, 30).endsWith(" lux"))
-            assertFalse(c.getString(R.string.ambient_delay_title).contains("("))
+            assertEquals(tag, summary, c.getString(R.string.ambient_delay_summary, 2))
+            assertTrue(tag, c.getString(R.string.carplay_night_time_note).isNotBlank())
+            assertEquals(tag, "30 lux", c.getString(R.string.ambient_light_threshold_summary, 30))
         }
     }
 
@@ -34,15 +37,5 @@ class NightModeResourcesTest {
         for (tag in listOf("ar", "ru", "es", "uk", "ja", "it")) {
             assertEquals(tag, "Transition delay", context(tag).getString(R.string.ambient_delay_title))
         }
-    }
-
-    @Test fun traditionalChineseHasNoPartialCustomOverride() {
-        val c = context("zh-TW")
-        val baselineChinese = c.getString(R.string.resolution).any { it.code in 0x4e00..0x9fff }
-        val customChinese = c.getString(R.string.ambient_delay_title).any { it.code in 0x4e00..0x9fff }
-        assertEquals(baselineChinese, customChinese)
-        val english = context("en")
-        assertEquals("Transition delay", english.getString(R.string.ambient_delay_title))
-        assertEquals("2 s", english.getString(R.string.ambient_delay_summary, 2))
     }
 }

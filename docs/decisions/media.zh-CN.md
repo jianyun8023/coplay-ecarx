@@ -41,7 +41,7 @@
 
 - 决策：导航提示的衰减按 native PCM 处理时的 dB 缩放实现，不用 `AudioTrack.setVolume`；提示混在音乐流上时，用 `Settings.Global` 里 CarAudioService 的音量组差值缩放；通话音频播放前过四阶 Butterworth 高通，削掉车机把通话当音乐播时加的低频。
 - 原因：#719 的车机上 track 接受了每一次 `setVolume`，但 14 号流上的导航声始终一样响；这些调整只应改这条渲染的相对增益，绝不能动车机的系统流音量。ECARX dcy11 上组 0 是 media、组 1 是 navigation，步进 150 millibel（-4800…+1050，0…39，`dumpsys car_service` 2026-11-07 实测），提示混进音乐天然按音乐的音量播，不缩放就让车机的导航音量设置失效，而 PCM 只能降不能升。部分车机把第三方通话按音乐播、带上音乐 EQ 的低频提升，人声轰鸣；语音在 200 Hz 以下信息很少（电话本身止于 300 Hz），高通还让回灌给麦克风的能量更少。
-- 适用：`shared/src/main/kotlin/run/jianyun/coplay/media/AudioRenderer.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/CarNavigationVolume.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/NavigationAudioGain.kt`、`shared/src/testCore/kotlin/run/jianyun/coplay/media/VoiceFilter.kt`
+- 适用：`shared/src/main/kotlin/run/jianyun/coplay/media/AudioRenderer.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/CarNavigationVolume.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/NavigationAudioGain.kt`、`native/core/src/media/audio/pcm.rs`
 
 ## 音频路由、焦点与回声消除
 

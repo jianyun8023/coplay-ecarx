@@ -149,50 +149,29 @@ class WirelessBootstrapRecoveryTest {
         val rejected = Iap2IdentificationException.Rejected(setOf(1, 2))
         assertNoRecovery(rejected, Stage.BOOTSTRAP)
         assertNoRecovery(IOException("wrapped identification rejection", rejected), Stage.BOOTSTRAP)
-        assertNoRecovery(Iap2MfiAuthenticationException("iPhone rejected authentication"), Stage.BOOTSTRAP)
+        val mfi = Iap2MfiAuthenticationException("iPhone rejected authentication")
+        assertNoRecovery(mfi, Stage.BOOTSTRAP)
+        assertNoRecovery(IOException("bootstrap stream closed", mfi), Stage.BOOTSTRAP)
         assertNoRecovery(MfiAuthenticationFailedException(1), Stage.BOOTSTRAP)
         assertNoRecovery(IOException("wrapped chip rejection", MfiAuthenticationFailedException(1)), Stage.BOOTSTRAP)
     }
 
-    @Test fun mfiTimeoutRetriesBootstrapWithFreshAttempt() {
-        val fixture = Fixture()
+    @Test fun directAndWrappedMfiTimeoutRetryBootstrapWithAFreshAttempt() {
         val timeout = Iap2MfiAuthenticationException("timed out waiting for authentication", retryable = true)
-        assertTrue(WirelessBootstrapRecovery.retryable(timeout))
-
-        fixture.run { _, attempt ->
-            attempt.stage = Stage.BOOTSTRAP
-            if (attempt.number == 1) throw timeout
-            assertStale(fixture.attempts.first())
+        for (failure in listOf(timeout, IOException("bootstrap stream closed", timeout))) {
+            val fixture = Fixture()
+            val name = failure.javaClass.simpleName
+            assertTrue(name, WirelessBootstrapRecovery.retryable(failure))
+            fixture.run { _, attempt ->
+                attempt.stage = Stage.BOOTSTRAP
+                if (attempt.number == 1) throw failure
+                assertStale(fixture.attempts.first())
+            }
+            assertEquals(name, listOf("phone-a", "phone-a"), fixture.targets)
+            assertEquals(name, 2, fixture.attempts.size)
+            assertEquals(name, WirelessBootstrapRecovery.BOOTSTRAP_BACKOFF_MILLIS, fixture.pauses.sum())
+            assertTrue(name, fixture.fallbackTargets.isEmpty())
         }
-
-        assertEquals(listOf("phone-a", "phone-a"), fixture.targets)
-        assertEquals(WirelessBootstrapRecovery.BOOTSTRAP_BACKOFF_MILLIS, fixture.pauses.sum())
-        assertTrue(fixture.fallbackTargets.isEmpty())
-    }
-
-    @Test fun wrappedMfiTimeoutStillRetriesBootstrapOnce() {
-        val fixture = Fixture()
-        val wrapped = IOException(
-            "bootstrap stream closed",
-            Iap2MfiAuthenticationException("timed out waiting for authentication", retryable = true),
-        )
-        assertTrue(WirelessBootstrapRecovery.retryable(wrapped))
-
-        fixture.run { _, attempt ->
-            attempt.stage = Stage.BOOTSTRAP
-            if (attempt.number == 1) throw wrapped
-            assertStale(fixture.attempts.first())
-        }
-
-        assertEquals(2, fixture.attempts.size)
-        assertEquals(WirelessBootstrapRecovery.BOOTSTRAP_BACKOFF_MILLIS, fixture.pauses.sum())
-    }
-
-    @Test fun wrappedMfiRejectionNeverRetries() {
-        assertNoRecovery(
-            IOException("bootstrap stream closed", Iap2MfiAuthenticationException("iPhone sent AuthenticationFailed")),
-            Stage.BOOTSTRAP,
-        )
     }
 
     @Test fun retryableMfiFlagCannotOverridePermissionFailureInCauseChain() {

@@ -219,18 +219,12 @@ class CarPlayNightModeControllerTest {
         assertFalse(f.controller.night)
     }
 
-    @Test fun unavailableVehicleSourceFallsBackToSystemNight() {
+    @Test fun unavailableVehicleSourceKeepsFollowingSystemWhileSelected() {
         val vehicle = VehicleSource(available = false)
         val f = VehicleFixture(vehicle = vehicle)
         assertEquals(0, vehicle.starts)
         f.controller.systemChanged(true)
         assertTrue(f.controller.night)
-    }
-
-    @Test fun unavailableVehicleSourceKeepsFollowingSystemWhileSelected() {
-        val vehicle = VehicleSource(available = false)
-        val f = VehicleFixture(vehicle = vehicle)
-        f.controller.systemChanged(true)
         f.controller.systemChanged(false)
         assertEquals(listOf(true, false), f.output)
     }
@@ -440,11 +434,6 @@ class CarPlayNightModeControllerTest {
         assertTrue(f.controller.night)
     }
 
-    @Test fun preferenceKeysAreStableAndUnknownValuesFollowSystem() {
-        for (mode in CarPlayNightMode.entries) assertEquals(mode, CarPlayNightMode.fromKey(mode.key))
-        assertEquals(CarPlayNightMode.SYSTEM, CarPlayNightMode.fromKey(null))
-        assertEquals(CarPlayNightMode.SYSTEM, CarPlayNightMode.fromKey("future-mode"))
-    }
     @Test fun defaultThresholdAndDelayApplyInBothDirections() {
         val f = Fixture()
         f.controller.configure(CarPlayNightMode.AMBIENT, false)

@@ -37,7 +37,7 @@
 
 ## 下载前必读：820A 车机只下载 ARMv8
 
-**当前适配的 ECARX 753 / Qualcomm 820A 车机为 ARMv8（64 位，Android ABI：`arm64-v8a`）。本车机只推荐下载并安装 [DiPlay-v150-arm64-v8a-release.apk](https://github.com/jianyun8023/diplay-ecarx/releases/download/v150/DiPlay-v150-arm64-v8a-release.apk)。不要下载或安装 `armeabi-v7a`（ARMv7 / 32 位）或 `x86_64` 的 APK。**
+**当前适配的 ECARX 753 / Qualcomm 820A 车机为 ARMv8（64 位，Android ABI：`arm64-v8a`）。本车机只推荐下载并安装 [DiPlay-v150-arm64-v8a-release.apk](https://github.com/jianyun8023/coplay-ecarx/releases/download/v150/DiPlay-v150-arm64-v8a-release.apk)。不要下载或安装 `armeabi-v7a`（ARMv7 / 32 位）或 `x86_64` 的 APK。**
 
 其他架构的 APK 保留兼容性兜底或模拟器开发测试用途，不是当前适配的 820A 车机推荐安装包。应用内更新按设备自身 ABI 选择，ARM64 设备更新到 ARM64 包。
 

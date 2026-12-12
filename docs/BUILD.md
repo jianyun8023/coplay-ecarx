@@ -369,13 +369,13 @@ That opt-in embeds the runtime identity in the APK, where recipients can extract
 ### GitHub Release automation
 
 The [Android checks workflow](../.github/workflows/android.yml) has a fast lane and a full suite.
-Every run, including pull requests, runs repository policy, standalone core, both Rust packages,
+Pull requests run repository policy, standalone core, all three Rust workspace packages,
 the independent non-Android adapter, architecture/portability/Detekt rules, the JVM tests and the
 ARM64 Debug APK with its APK check. Pushes to `coplay`, `dev` and `main` and manual runs add the
-full suite: Rust Android libraries for ARM64, ARMv7 and x86_64, Debug and Release Lint, Release R8,
-type-aware Detekt, JNI contracts before and after R8, and Kover coverage. Pull requests therefore
-report Lint, R8 and JNI regressions only after merge; run `mise run lint:android` or `mise run check`
-locally when a change touches those areas. Documentation-only pushes skip the heavy jobs and still
+full suite with Rust Android libraries for ARM64, ARMv7 and x86_64, Debug and Release Lint, Release R8,
+type-aware Detekt, JNI contracts before and after R8, and non-blocking Kover coverage. To catch
+Lint, type-aware Detekt, R8 and JNI regressions before merging, run `mise run check`
+locally. Documentation-only pushes skip the heavy jobs and still
 report the aggregate `check` result.
 
 The Rust jobs install only Rust/CMake/ast-grep and clear Android variables after mise prepares the

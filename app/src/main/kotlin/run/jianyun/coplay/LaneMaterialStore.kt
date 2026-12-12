@@ -12,9 +12,8 @@ internal class LaneMaterialStore(
 ) {
     class LowSpace : IOException("Insufficient space for lane samples")
 
-    class Event(val directory: File, val files: List<File>) {
-        val trip = directory.parentFile!!.name
-        val name = directory.name
+    class Event(val trip: String, val directory: File, val files: List<File>) {
+        val name: String = directory.name
         val bytes = files.sumOf { it.length() }
         val manual = name.endsWith("-manual")
     }
@@ -30,7 +29,7 @@ internal class LaneMaterialStore(
             val events = trip.listFiles() ?: throw IOException("Cannot read lane trip")
             events.filter(File::isDirectory).map { dir ->
                 val files = dir.listFiles() ?: throw IOException("Cannot read lane event")
-                Event(dir, files.sortedBy(File::getName))
+                Event(trip.name, dir, files.sortedBy(File::getName))
             }
         }.sortedBy { it.name }
     }
@@ -55,9 +54,9 @@ internal class LaneMaterialStore(
                 }
                 File(pending, name).writeBytes(bytes)
             }
-            val destination = File(File(root, trip), event)
-            destination.parentFile!!.mkdirs()
-            if (!pending.renameTo(destination)) throw IOException("Cannot finish lane event")
+            val tripDirectory = File(root, trip)
+            tripDirectory.mkdirs()
+            if (!pending.renameTo(File(tripDirectory, event))) throw IOException("Cannot finish lane event")
         } finally {
             if (pending.exists()) pending.deleteRecursively()
         }

@@ -65,6 +65,7 @@ class MapEmbedService : Service() {
     }
 
     private fun handle(message: Message) {
+        if (destroyed) return
         val client = message.replyTo ?: return
         val caller = packageManager.getNameForUid(message.sendingUid) ?: "uid ${message.sendingUid}"
         when (message.what) {
@@ -87,7 +88,8 @@ class MapEmbedService : Service() {
             return refuse(client, caller, ERROR_BAD_REQUEST)
         }
         if (directSurface == null && hostToken == null) return refuse(client, caller, ERROR_BAD_REQUEST)
-        embeds.remove(client.binder)?.release()
+        val binder = client.binder
+        embeds.remove(binder)?.release()
         if (embeds.size >= MAX_EMBEDS || embeds.values.count { it.uid == uid } >= MAX_EMBEDS_PER_UID) {
             directSurface?.release()
             return refuse(client, caller, ERROR_TOO_MANY)
@@ -100,7 +102,7 @@ class MapEmbedService : Service() {
             val embed = Embed(createDisplayContext(display), client, key, hostToken!!, display,
                 data.getInt(KEY_WIDTH), data.getInt(KEY_HEIGHT))
             response.putParcelable(KEY_SURFACE_PACKAGE, embed.surfacePackage)
-            Attachment(uid, embed::resize, embed::release)
+            Attachment(binder, uid, embed::resize, embed::release)
         } else {
             val surface = directSurface!!
             val streamListener: (Boolean) -> Unit = { active -> sendStreamState(client, active) }
@@ -108,15 +110,20 @@ class MapEmbedService : Service() {
             MapMirrors.addStreamListener(streamListener)
             MapMirrors.addAspectListener(aspectListener)
             MapMirrors.set(key, surface)
-            Attachment(uid) {
+            Attachment(binder, uid) {
                 MapMirrors.removeStreamListener(streamListener)
                 MapMirrors.removeAspectListener(aspectListener)
                 MapMirrors.set(key, null)
                 surface.release()
             }
         }
-        embeds[client.binder] = attachment
-        runCatching { client.binder.linkToDeath({ main.post { embeds.remove(client.binder)?.release() } }, 0) }
+        try {
+            binder.linkToDeath(attachment, 0)
+        } catch (_: RemoteException) {
+            attachment.dispose()
+            return
+        }
+        embeds[binder] = attachment
         Log.i(TAG, "$caller shows the map ${data.getInt(KEY_WIDTH)}x${data.getInt(KEY_HEIGHT)}")
         send(client, MSG_ATTACHED, response)
     }
@@ -143,11 +150,21 @@ class MapEmbedService : Service() {
         }
     }
 
-    private class Attachment(
+    private inner class Attachment(
+        private val binder: IBinder,
         val uid: Int,
         val resize: ((Int, Int) -> Unit)? = null,
-        val release: () -> Unit,
-    )
+        val dispose: () -> Unit,
+    ) : IBinder.DeathRecipient {
+        override fun binderDied() {
+            main.post { if (embeds.remove(binder, this)) dispose() }
+        }
+
+        fun release() {
+            binder.unlinkToDeath(this, 0)
+            dispose()
+        }
+    }
 
     @RequiresApi(Build.VERSION_CODES.R)
     private inner class Embed(

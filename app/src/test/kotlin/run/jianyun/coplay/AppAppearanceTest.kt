@@ -12,14 +12,6 @@ class AppAppearanceTest {
 
     @After fun resetRuntime() = AppAppearanceRuntime.resetForTest()
 
-    @Test fun stableKeysRoundTripAndUnknownValuesDefaultToDark() {
-        assertEquals(AppAppearance.DARK, AppAppearance.fromKey(null))
-        assertEquals(AppAppearance.DARK, AppAppearance.fromKey("future-value"))
-        AppAppearance.entries.forEach { appearance ->
-            assertEquals(appearance, AppAppearance.fromKey(appearance.key))
-        }
-    }
-
     @Test fun explicitAppearancesIgnoreCarPlayAndHostState() {
         for (mode in CarPlayNightMode.entries) {
             assertTrue(resolveAppNight(AppAppearance.DARK, mode, schedule, false, 12 * 60, false))

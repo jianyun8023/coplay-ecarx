@@ -15,7 +15,7 @@ class EcarxAdaptapiAbiTest {
     private class VendorFirst(jar: File, parent: ClassLoader) : URLClassLoader(arrayOf(jar.toURI().toURL()), parent) {
         override fun loadClass(name: String, resolve: Boolean): Class<*> = synchronized(this) {
             if (!name.startsWith("com.ecarx.")) return super.loadClass(name, resolve)
-            findLoadedClass(name) ?: runCatching { findClass(name) }.getOrElse { super.loadClass(name, resolve) }
+            findLoadedClass(name) ?: findClass(name)
         }
     }
 
@@ -43,7 +43,7 @@ class EcarxAdaptapiAbiTest {
 
             val missing = mutableListOf<String>()
             fun expect(owner: Class<*>, name: String, vararg params: Class<*>) {
-                if (runCatching { owner.getMethod(name, *params) }.isFailure) {
+                if (owner.methods.none { it.name == name && it.parameterTypes.contentEquals(params) }) {
                     missing += "${owner.name}.$name(${params.joinToString { it.simpleName }})"
                 }
             }
@@ -97,7 +97,7 @@ class EcarxAdaptapiAbiTest {
             expect(connectWatcher, "onConnected")
             expect(connectWatcher, "onDisConnected")
             for (status in listOf("active", "notactive", "notavailable", "error")) {
-                if (runCatching { functionStatus.getField(status) }.isFailure) missing += "FunctionStatus.$status"
+                if (functionStatus.fields.none { it.name == status }) missing += "FunctionStatus.$status"
             }
             expect(audio, "create", Context::class.java)
             expect(audio, "getAudioState")

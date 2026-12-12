@@ -4,6 +4,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class VideoTimingContractTest {
+    @Test fun nativeWorkerPollsFastOnlyWhileDrainingWithin500MillisOfAFrame() {
+        val now = 1_000_000_000L
+        assertEquals(5L, NativeVideoPolicy.workerWait(true, now - 1_000_000L, now))
+        assertEquals(5L, NativeVideoPolicy.workerWait(true, now - 499_999_999L, now))
+        assertEquals(50L, NativeVideoPolicy.workerWait(true, now - 500_000_000L, now))
+        assertEquals(50L, NativeVideoPolicy.workerWait(true, 0L, 1L))
+        assertEquals(50L, NativeVideoPolicy.workerWait(false, now, now))
+    }
+
     @Test fun recoveryPreservesStartupAcrossResetAndWrappedNanoTimes() {
         val reference = KotlinVideoBacklogRecovery()
         val actual = VideoBacklogRecovery()

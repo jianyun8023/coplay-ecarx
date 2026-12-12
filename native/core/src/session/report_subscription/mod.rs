@@ -1,5 +1,3 @@
-#[cfg(test)]
-const WORDS: usize = 4;
 #[derive(Clone, Copy, Debug)]
 pub struct Subscription {
     vehicle: bool,
@@ -54,30 +52,6 @@ impl Subscription {
             last: 0,
             logged: false,
         }
-    }
-    #[cfg(test)]
-    fn from_words(words: [i64; WORDS]) -> Option<Self> {
-        if !(0..=1).contains(&words[0])
-            || !(0..=1).contains(&words[1])
-            || !(0..=1).contains(&words[3])
-        {
-            return None;
-        }
-        Some(Self {
-            vehicle: words[0] != 0,
-            active: words[1] != 0,
-            last: words[2],
-            logged: words[3] != 0,
-        })
-    }
-    #[cfg(test)]
-    fn words(self) -> [i64; WORDS] {
-        [
-            self.vehicle as i64,
-            self.active as i64,
-            self.last,
-            self.logged as i64,
-        ]
     }
     pub fn start(&mut self, active: bool) {
         self.active = active;
@@ -145,7 +119,7 @@ mod tests {
         for last in [i64::MIN, -1, 0, i64::MAX] {
             let mut state = Subscription::new(ReportKind::Location);
             state.last = last;
-            assert_eq!(Subscription::from_words(state.words()).unwrap().last, last);
+            assert_eq!(Subscription::from_snapshot(state.snapshot()).last, last);
         }
         let mut state = Subscription::new(ReportKind::Location);
         state.last = i64::MAX - 500_000_000;
@@ -155,6 +129,5 @@ mod tests {
             1_001
         );
         assert!(!state.due(state.last.wrapping_sub(2_000_000_000)));
-        assert!(Subscription::from_words([0, 2, 0, 0]).is_none());
     }
 }

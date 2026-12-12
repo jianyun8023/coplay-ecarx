@@ -744,6 +744,8 @@ mod session {
         }
         #[test]
         fn identification_retries_once_and_authentication_accepts_success_without_extra_ordering() {
+            use carplay_core::session::iap2_handshake::{omittable_messages, OmissionFacts};
+
             let mut state = Handshake::new(Kind::Identification);
             assert_eq!(
                 state.on_message(0x1d00),
@@ -751,10 +753,16 @@ mod session {
             );
             state.apply(Event::LinkReady);
             assert_eq!(state.on_message(0x1d00), MessageAction::IdentificationInfo);
-            assert!(state.rejected(Some(vec![0x4300])));
+            assert!(!state.rejected(None));
+            assert!(state.rejected(omittable_messages(
+                &[6, 7],
+                &[0x4300, 0x4301, 0x4300],
+                OmissionFacts::default(),
+            )));
             state = Handshake::from_snapshot(state.snapshot());
-            assert!(!state.rejected(Some(vec![0x4301])));
-            assert_eq!(state.omitted(), Some([0x4300].as_slice()));
+            assert!(!state.rejected(Some(vec![0x4154])));
+            assert_eq!(state.omitted(), Some([0x4300, 0x4301].as_slice()));
+            assert_eq!(state.on_message(0x1d00), MessageAction::IdentificationInfo);
             assert_eq!(
                 state.on_message(0x1d02),
                 MessageAction::IdentificationAccepted
@@ -797,6 +805,12 @@ mod session {
                 );
                 let mut wireless = Deadline::new(DeadlineKind::Wireless, 20);
                 wireless.start(-1);
+                assert_eq!(
+                    wireless.snapshot().clock,
+                    DeadlineClock::Started {
+                        deadline_nanos: 19_999_999
+                    }
+                );
                 assert_eq!(wireless.remaining_at(-1), DeadlineEffect::Remaining(20));
                 let unlimited = Deadline::new(DeadlineKind::Wireless, i64::MAX);
                 assert!(!unlimited.needs_start());
@@ -817,11 +831,17 @@ mod session {
                     deadline.next(),
                     DeadlineEffect::KeepAlive(KeepAlivePlan::Extended)
                 );
+                assert_eq!(deadline.keep(KeepAlivePlan::Extended, false), 0);
+                assert_eq!(deadline.keep(KeepAlivePlan::Extended, true), 300_000);
                 let wait = TransportWait::new(2, i64::MAX - 10);
                 assert_eq!(wait.bound(30_000, 0, false, i64::MAX - 10), 2);
                 assert!(wait.expired(0, false, (i64::MAX - 10).wrapping_add(2_000_000)));
                 assert!(!wait.needs_clock(1, false));
                 assert!(!wait.needs_clock(0, true));
+                assert_eq!(wait.bound(30_000, 1, false, 0), 30_000);
+                let disabled = TransportWait::new(i64::MAX, i64::MIN);
+                assert!(!disabled.needs_clock(0, false));
+                assert!(!disabled.expired(0, false, i64::MAX));
             }
             #[test]
             fn rejected_messages_preserve_duplicates_and_separate_malformed_and_omitted_counts() {
@@ -843,6 +863,10 @@ mod session {
                         id: 7,
                         payload: &[],
                     },
+                    RejectionParameter {
+                        id: 7,
+                        payload: &[0x43, 1],
+                    },
                 ]);
                 assert_eq!(metadata.parameters, vec![6, 7]);
                 let sent = metadata.sent.unwrap();
@@ -850,7 +874,15 @@ mod session {
                 assert_eq!(sent.malformed_payloads, 1);
                 assert_eq!(sent.omitted_messages, 2);
                 assert_eq!(&sent.messages[..2], &[0x4300, 0x4300]);
-                assert_eq!(metadata.received.unwrap().empty_payloads, 1);
+                assert_eq!(sent.messages.len(), 32);
+                let received = metadata.received.unwrap();
+                assert_eq!(received.occurrences, 2);
+                assert_eq!(received.empty_payloads, 1);
+                assert_eq!(received.messages, [0x4301]);
+                assert_eq!(
+                    omittable_messages(&[6, 8], &[0x4300], OmissionFacts::default()),
+                    None
+                );
                 assert_eq!(
                     omittable_messages(&[6], &[0x4300, 0x4300], OmissionFacts::default()),
                     Some(vec![0x4300])

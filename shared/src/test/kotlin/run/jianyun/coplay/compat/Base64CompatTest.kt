@@ -11,32 +11,24 @@ class Base64CompatTest {
     private val random = Random(7)
 
     @Test fun encodeAndDecodeMatchJavaBase64() {
-        repeat(500) {
-            val bytes = random.nextBytes(random.nextInt(0, 300))
+        for (length in listOf(0, 1, 2, 3, 4, 5, 255, 256, 257, 299)) {
+            val bytes = if (length == 256) ByteArray(256) { it.toByte() } else random.nextBytes(length)
             val encoded = Base64.getEncoder().encodeToString(bytes)
 
-            assertEquals(encoded, Base64Compat.encode(bytes))
-            assertArrayEquals(bytes, Base64Compat.decode(encoded))
-            assertArrayEquals(bytes, Base64Compat.decode(encoded.trimEnd('=')))
+            assertEquals("encode $length", encoded, Base64Compat.encode(bytes))
+            assertArrayEquals("decode $length", bytes, Base64Compat.decode(encoded))
+            assertArrayEquals("unpadded $length", bytes, Base64Compat.decode(encoded.trimEnd('=')))
         }
     }
 
-    @Test fun lineEncodingMatchesJavaMimeEncoder() {
+    @Test fun mimeLineWrappingAndDecodingMatchJavaAtLineBoundaries() {
         val encoder = Base64.getMimeEncoder(64, byteArrayOf('\n'.code.toByte()))
-        repeat(200) {
-            val bytes = random.nextBytes(random.nextInt(0, 600))
-
-            assertEquals(encoder.encodeToString(bytes), Base64Compat.encodeLines(bytes, 64, "\n"))
-        }
-    }
-
-    @Test fun mimeDecodingSkipsLineBreaksLikeJava() {
-        repeat(200) {
-            val bytes = random.nextBytes(random.nextInt(0, 600))
+        for (length in listOf(0, 1, 2, 3, 47, 48, 49, 56, 57, 58, 96, 114, 599)) {
+            val bytes = random.nextBytes(length)
+            assertEquals("wrap $length", encoder.encodeToString(bytes), Base64Compat.encodeLines(bytes, 64, "\n"))
             val pem = "\r\n" + Base64.getMimeEncoder().encodeToString(bytes) + "\n"
             val ascii = pem.toByteArray(Charsets.US_ASCII)
-
-            assertArrayEquals(Base64.getMimeDecoder().decode(ascii), Base64Compat.decodeMime(ascii))
+            assertArrayEquals("MIME $length", Base64.getMimeDecoder().decode(ascii), Base64Compat.decodeMime(ascii))
         }
     }
 

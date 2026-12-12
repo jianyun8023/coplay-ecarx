@@ -30,7 +30,6 @@ import java.time.Duration
 @LooperMode(LooperMode.Mode.PAUSED)
 class ChooseIphoneBluetoothDialogTest {
     private val context: Context = RuntimeEnvironment.getApplication()
-    private var activity: CoPlayActivity? = null
     private var controller: ActivityController<CoPlayActivity>? = null
     private var previousChoreographerPaused = false
 
@@ -45,28 +44,22 @@ class ChooseIphoneBluetoothDialogTest {
         ShadowBluetoothAdapter.setIsBluetoothSupported(true)
         AppAppearanceRuntime.resetForTest()
         context.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
-        context.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
     }
 
     private fun open(): CoPlayActivity {
         previousChoreographerPaused = ShadowChoreographer.isPaused()
         ShadowChoreographer.setPaused(true)
         return Robolectric.buildActivity(CoPlayActivity::class.java).setup()
-            .also { controller = it }.get().also { activity = it }
+            .also { controller = it }.get()
     }
 
     private fun settle() {
-        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16))
-    }
-
-    private fun frames(count: Int = 2) {
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16L * count))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
     }
 
     private fun choosePhone(screen: CoPlayActivity): AlertDialog {
         screen.choosePhone()
-        settle()
-        frames()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(48))
         return ShadowAlertDialog.getLatestAlertDialog()
     }
 
@@ -90,49 +83,33 @@ class ChooseIphoneBluetoothDialogTest {
         assertEquals(View.GONE, dialog.getButton(AlertDialog.BUTTON_NEGATIVE).visibility)
     }
 
-    @Test fun bluetoothThatIsOffIsAskedForAsBefore() {
-        shadowOf(context.getSystemService(BluetoothManager::class.java).adapter).setEnabled(false)
-        val screen = open()
-        val dialog = choosePhone(screen)
-        val shown = texts(dialog)
-        assertTrue(shown.toString(), screen.getString(R.string.turn_on_bluetooth) in shown)
-        assertTrue(shown.toString(), screen.getString(R.string.enable_the_car_s_bluetooth_and_pair_your_iphone_first) in shown)
-        assertEquals(screen.getString(R.string.open_bluetooth), dialog.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
-    }
-
-    @Test fun bluetoothStillOffAfterAVisitToItsSettingsGetsTheHint() {
+    @Test fun disabledBluetoothAddsAHintOnlyAfterVisitingSettings() {
         shadowOf(context.getSystemService(BluetoothManager::class.java).adapter).setEnabled(false)
         val screen = open()
         val hint = screen.getString(R.string.bluetooth_will_not_stay_on_hint)
+        val instructions = screen.getString(R.string.enable_the_car_s_bluetooth_and_pair_your_iphone_first)
+        val openBluetooth = screen.getString(R.string.open_bluetooth)
         val first = choosePhone(screen)
-        assertFalse(texts(first).toString(), texts(first).any { hint in it })
-        first.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        val shown = texts(first)
+        assertTrue(shown.toString(), screen.getString(R.string.turn_on_bluetooth) in shown)
+        assertTrue(shown.toString(), instructions in shown)
+        assertFalse(shown.toString(), shown.any { hint in it })
+        assertEquals(openBluetooth, first.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
+        first.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
         settle()
-        frames()
-        assertFalse("first dialog should be dismissed after Open Bluetooth", first.isShowing)
 
-        val second = choosePhone(screen)
-        val message = texts(second).single { screen.getString(R.string.enable_the_car_s_bluetooth_and_pair_your_iphone_first) in it }
+        val again = choosePhone(screen)
+        val afterLater = texts(again)
+        assertTrue(afterLater.toString(), instructions in afterLater)
+        assertFalse("Later must not add a warning", afterLater.any { hint in it })
+        again.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(48))
+        assertFalse("Open Bluetooth should dismiss the dialog", again.isShowing)
+
+        val afterSettings = choosePhone(screen)
+        val message = texts(afterSettings).single { instructions in it }
         assertTrue(message, message.endsWith(hint))
-        assertEquals(screen.getString(R.string.open_bluetooth), second.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
-    }
-
-    @Test fun choosingLaterDoesNotBringTheHint() {
-        shadowOf(context.getSystemService(BluetoothManager::class.java).adapter).setEnabled(false)
-        val screen = open()
-        choosePhone(screen).getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
-        settle()
-        frames()
-        val again = texts(choosePhone(screen))
-        assertFalse(again.toString(), again.any { screen.getString(R.string.bluetooth_will_not_stay_on_hint) in it })
-    }
-
-    @Test fun bluetoothThatIsOnGoesOnToPairing() {
-        shadowOf(context.getSystemService(BluetoothManager::class.java).adapter).setEnabled(true)
-        val screen = open()
-        val shown = texts(choosePhone(screen))
-        assertTrue(shown.toString(), screen.getString(R.string.pair_your_iphone) in shown)
-        assertFalse(shown.toString(), screen.getString(R.string.turn_on_bluetooth) in shown)
+        assertEquals(openBluetooth, afterSettings.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
     }
 
     @Test fun selectingADeviceWaitsForConfirmationAndCancelKeepsTheSavedPhone() {
@@ -186,13 +163,15 @@ class ChooseIphoneBluetoothDialogTest {
         assertFalse(dialog.isShowing)
     }
 
-
     @Test fun anEmptyPickerKeepsPairingAvailableAndCannotConfirm() {
         val adapter = context.getSystemService(BluetoothManager::class.java).adapter
         shadowOf(adapter).setEnabled(true)
         shadowOf(adapter).setBondedDevices(emptySet())
         val screen = open()
         val dialog = choosePhone(screen)
+        val shown = texts(dialog)
+        assertTrue(shown.toString(), screen.getString(R.string.pair_your_iphone) in shown)
+        assertFalse(shown.toString(), screen.getString(R.string.turn_on_bluetooth) in shown)
         assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
         assertEquals(1, dialog.listView.adapter.count)
         val footer = dialog.listView.adapter.getView(0, null, dialog.listView)

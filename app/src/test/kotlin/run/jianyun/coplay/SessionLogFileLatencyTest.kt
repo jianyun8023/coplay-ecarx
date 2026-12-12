@@ -3,6 +3,7 @@ package run.jianyun.coplay
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.*
 import org.junit.Test
@@ -24,15 +25,25 @@ class SessionLogFileLatencyTest {
 
     private fun SessionLogFile.flushed() = assertTrue("writer did not drain", awaitIdle(30_000))
 
-    private fun stallWriter(log: SessionLogFile, holdMillis: Long): Thread {
+    private fun withStalledWriter(log: SessionLogFile, block: () -> Unit) {
         val lock = checkNotNull(SessionLogFile::class.java.getDeclaredField("lock").apply { isAccessible = true }.get(log))
         val held = CountDownLatch(1)
+        val release = CountDownLatch(1)
         val holder = Thread {
-            synchronized(lock) { held.countDown(); Thread.sleep(holdMillis) }
+            synchronized(lock) {
+                held.countDown()
+                release.await(5, TimeUnit.SECONDS)
+            }
         }
         holder.start()
-        assertTrue(held.await(5, java.util.concurrent.TimeUnit.SECONDS))
-        return holder
+        try {
+            assertTrue("writer lock not acquired", held.await(5, TimeUnit.SECONDS))
+            block()
+            assertTrue("writer lock timed out", holder.isAlive)
+        } finally {
+            release.countDown()
+            holder.join(5_000)
+        }
     }
 
     private fun fillWithArchives(folder: File): SessionLogFile {
@@ -152,13 +163,13 @@ class SessionLogFileLatencyTest {
         try {
             val log = SessionLogFile(folder.resolve("coplay.log"))
             log.reset("header")
-            val stall = stallWriter(log, 1_000)
-            log.append("first")
             val legit = (0 until 100).map { "legit $it" }
-            legit.forEach(log::append)
-            repeat(5_000) { log.append("TRACE tx $it") }
-            repeat(5_000) { log.append("PHONE rx $it") }
-            stall.join()
+            withStalledWriter(log) {
+                log.append("first")
+                legit.forEach(log::append)
+                repeat(5_000) { log.append("TRACE tx $it") }
+                repeat(5_000) { log.append("PHONE rx $it") }
+            }
             log.flushed()
             log.close()
             assertEquals(listOf("header", "first") + legit, folder.resolve("coplay.log").readLines())
@@ -170,10 +181,10 @@ class SessionLogFileLatencyTest {
         try {
             val log = SessionLogFile(folder.resolve("coplay.log"))
             log.reset("header")
-            val stall = stallWriter(log, 1_000)
             val sent = 5_000
-            repeat(sent) { log.append("legit $it") }
-            stall.join()
+            withStalledWriter(log) {
+                repeat(sent) { log.append("legit $it") }
+            }
             log.flushed()
             log.close()
             val lines = folder.resolve("coplay.log").readLines()
@@ -187,30 +198,17 @@ class SessionLogFileLatencyTest {
         } finally { folder.deleteRecursively() }
     }
 
-    @Test fun closeReturnsWithinItsCapWhileTheDiskIsStalled() {
-        val folder = Files.createTempDirectory("coplay-close-time").toFile()
-        try {
-            val log = SessionLogFile(folder.resolve("coplay.log"))
-            log.reset("header")
-            val stall = stallWriter(log, 1_500)
-            log.append("Activity destroyed")
-            val elapsed = nanosOf { log.close() }
-            stall.join()
-            println("SESSIONLOG close with stalled disk ms=${elapsed / 1_000_000}")
-            assertTrue("close took ${elapsed / 1_000_000} ms", elapsed < 700_000_000)
-        } finally { folder.deleteRecursively() }
-    }
-
-    @Test fun linesStillQueuedWhenCloseGivesUpAreWrittenWhenTheDiskRecovers() {
+    @Test fun closeReturnsWithinItsCapAndQueuedLinesAreWrittenWhenTheDiskRecovers() {
         val folder = Files.createTempDirectory("coplay-close-flush").toFile()
         try {
             val log = SessionLogFile(folder.resolve("coplay.log"))
             log.reset("header")
-            val stall = stallWriter(log, 1_500)
-            log.append("one")
-            log.append("Activity destroyed")
-            log.close()
-            stall.join()
+            withStalledWriter(log) {
+                log.append("one")
+                log.append("Activity destroyed")
+                val elapsed = nanosOf { log.close() }
+                assertTrue("close took ${elapsed / 1_000_000} ms", elapsed < 700_000_000)
+            }
             log.flushed()
             assertEquals(listOf("header", "one", "Activity destroyed"), folder.resolve("coplay.log").readLines())
         } finally { folder.deleteRecursively() }
@@ -265,14 +263,14 @@ class SessionLogFileLatencyTest {
         try {
             val log = SessionLogFile(folder.resolve("coplay.log"))
             log.reset("header")
-            val stall = stallWriter(log, 1_500)
-            log.append("still queued")
-            val started = System.nanoTime()
-            val health = SessionLogFile.exportHealth(folder)
-            val elapsed = System.nanoTime() - started
-            assertTrue(health, health.contains("fileFlushed=false"))
-            assertTrue("export health took ${elapsed / 1_000_000} ms", elapsed < 700_000_000)
-            stall.join()
+            withStalledWriter(log) {
+                log.append("still queued")
+                val started = System.nanoTime()
+                val health = SessionLogFile.exportHealth(folder)
+                val elapsed = System.nanoTime() - started
+                assertTrue(health, health.contains("fileFlushed=false"))
+                assertTrue("export health took ${elapsed / 1_000_000} ms", elapsed < 700_000_000)
+            }
             log.flushed()
             assertTrue(SessionLogFile.exportHealth(folder).contains("fileFlushed=true"))
             log.close()

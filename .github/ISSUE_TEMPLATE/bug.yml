@@ -10,7 +10,7 @@ body:
         Test while parked. Reports are public: review diagnostic files and remove personal information before attaching them. Never post credentials.
   - type: input
     id: version
-    attributes: {label: CoPlay version, placeholder: 'Exact version from Settings → About'}
+    attributes: {label: CoPlay version, placeholder: 'Exact version from Settings → System & about'}
     validations: {required: true}
   - type: input
     id: car
@@ -36,4 +36,4 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostic report or recording
-      description: 'Reproduce on the latest official release, then Settings → Diagnostics → Save diagnostic report. Android 10+ normally saves to Downloads/CoPlay; Android 7.1–9 uses a document picker. If saving is unavailable, use View report or Share in the confirmation. Review the text before attaching it and never include your hotspot password. Include the approximate failure time. For installation failures, attach the installer error and Android/API version; an in-app report may not be available.'
+      description: 'Reproduce on the latest official release, then open Settings → System & about → Diagnostics → Save diagnostic report. Use the path shown in the confirmation or choose Share for the full TXT file. Remove personal information and hotspot passwords. Keep lane sample ZIP files private. Include the approximate failure time. For installation failures, attach the installer error and Android/API version.'

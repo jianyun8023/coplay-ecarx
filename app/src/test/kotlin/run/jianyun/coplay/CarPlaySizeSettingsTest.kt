@@ -34,22 +34,30 @@ class CarPlaySizeSettingsTest {
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
     }
 
-    @Test fun savedCustomLengthIsSelectedWhenOpeningSettings() {
+    @Test fun savedCustomLengthOpensAtItsCurrentValueAndSlidesToTheMaximum() {
         AirPlayPersistence.saveWidthPhysicalMm(activity, 275)
-        assertEquals("CarPlay size · Custom · 275 mm", sizeControl().text.toString())
-        sizeControl().performClick()
+        val control = sizeControl()
+        assertEquals("CarPlay size · Custom · 275 mm", control.text.toString())
+        control.performClick()
         val dialog = ShadowAlertDialog.getLatestAlertDialog()
         assertEquals(listOf("Large · 250 mm", "Medium · 300 mm", "Small · 350 mm", "Custom · 275 mm"), items(dialog))
         assertEquals(3, dialog.listView.checkedItemPosition)
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
+        val slider = lengthSlider()
         assertEquals(275, AirPlayPersistence.loadWidthPhysicalMm(activity))
-        assertEquals("CarPlay size · Custom · 275 mm", sizeControl().text.toString())
+        assertEquals((275 - 100) / 5, slider.progress)
+        assertTrue(texts(ShadowAlertDialog.getLatestAlertDialog()).contains("275 mm"))
+        drag(slider, slider.max)
+        ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(400, AirPlayPersistence.loadWidthPhysicalMm(activity))
+        assertEquals("CarPlay size · Custom · 400 mm", control.text.toString())
     }
 
-    @Test fun everyPresetShowsItsLengthAndPickingOneSavesIt() {
-        assertEquals("CarPlay size · Medium · 300 mm", sizeControl().text.toString())
-        sizeControl().performClick()
+    @Test fun choosingAPresetReplacesTheDefaultLength() {
+        val control = sizeControl()
+        assertEquals("CarPlay size · Medium · 300 mm", control.text.toString())
+        control.performClick()
         val dialog = ShadowAlertDialog.getLatestAlertDialog()
         assertEquals(listOf("Large · 250 mm", "Medium · 300 mm", "Small · 350 mm", "Custom…"), items(dialog))
         assertEquals(1, dialog.listView.checkedItemPosition)
@@ -57,18 +65,7 @@ class CarPlaySizeSettingsTest {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(250, AirPlayPersistence.loadWidthPhysicalMm(activity))
-    }
-
-    @Test fun pickingAPresetReplacesTheCustomLength() {
-        AirPlayPersistence.saveWidthPhysicalMm(activity, 275)
-        val control = sizeControl()
-        control.performClick()
-        val dialog = ShadowAlertDialog.getLatestAlertDialog()
-        dialog.listView.performItemClick(null, 1, 1L)
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(300, AirPlayPersistence.loadWidthPhysicalMm(activity))
-        assertEquals("CarPlay size · Medium · 300 mm", control.text.toString())
+        assertEquals("CarPlay size · Large · 250 mm", control.text.toString())
     }
 
     @Test fun savedPhysicalWidthsAreShownByTheSizeControl() {
@@ -80,7 +77,7 @@ class CarPlaySizeSettingsTest {
         }
     }
 
-    @Test fun customLengthIsSetWithASliderInFiveMillimetreSteps() {
+    @Test fun customLengthCanBeAdjustedInFiveMillimetreStepsAndReplacedWithAPreset() {
         val control = sizeControl()
         control.performClick()
         val dialog = ShadowAlertDialog.getLatestAlertDialog()
@@ -97,7 +94,14 @@ class CarPlaySizeSettingsTest {
         assertEquals(285, AirPlayPersistence.loadWidthPhysicalMm(activity))
         assertEquals("CarPlay size · Custom · 285 mm", control.text.toString())
         control.performClick()
-        assertEquals(listOf("Large · 250 mm", "Medium · 300 mm", "Small · 350 mm", "Custom · 285 mm"), items(ShadowAlertDialog.getLatestAlertDialog()))
+        val reopened = ShadowAlertDialog.getLatestAlertDialog()
+        assertEquals("Custom · 285 mm", items(reopened)[3])
+        assertEquals(3, reopened.listView.checkedItemPosition)
+        reopened.listView.performItemClick(null, 1, 1L)
+        reopened.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(300, AirPlayPersistence.loadWidthPhysicalMm(activity))
+        assertEquals("CarPlay size · Medium · 300 mm", control.text.toString())
     }
 
     @Test fun cancellingTheLengthSliderKeepsTheSavedLength() {
@@ -111,20 +115,6 @@ class CarPlaySizeSettingsTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(300, AirPlayPersistence.loadWidthPhysicalMm(activity))
         assertEquals("CarPlay size · Medium · 300 mm", control.text.toString())
-    }
-
-    @Test fun theLengthSliderStartsAtASavedCustomLengthAndReachesBothEnds() {
-        AirPlayPersistence.saveWidthPhysicalMm(activity, 275)
-        sizeControl().performClick()
-        val dialog = ShadowAlertDialog.getLatestAlertDialog()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-        val slider = lengthSlider()
-        assertEquals((275 - 100) / 5, slider.progress)
-        assertTrue(texts(ShadowAlertDialog.getLatestAlertDialog()).contains("275 mm"))
-        drag(slider, slider.max)
-        ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(400, AirPlayPersistence.loadWidthPhysicalMm(activity))
     }
 
     private fun lengthSlider(): SeekBar {
@@ -151,12 +141,6 @@ class CarPlaySizeSettingsTest {
     private fun sizeControl(): Button {
         val parent = LinearLayout(activity)
         activity.carPlaySizeControl(parent)
-        return find(parent)!!
-    }
-
-    private fun find(view: View): Button? {
-        if (view is Button && view.text.startsWith("CarPlay size")) return view
-        if (view is ViewGroup) for (index in 0 until view.childCount) find(view.getChildAt(index))?.let { return it }
-        return null
+        return views(parent).filterIsInstance<Button>().single { it.text.startsWith("CarPlay size") }
     }
 }

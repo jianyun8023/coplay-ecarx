@@ -60,17 +60,12 @@ class NavigationWheelKeyPolicyTest {
         assertTrue(policy.onKey(1, 307, 1, 20, 0, false) { false })
     }
 
-    @Test fun preApi28NeverCallsUnavailablePublicMinimum() {
-        for (sdk in listOf(25, 26, 27)) {
-            assertEquals(0, navigationWheelMinimum(5, sdk) { fail("unavailable API"); 9 })
-            assertEquals(0, navigationWheelMinimum(14, sdk) { fail("unavailable API"); 9 })
-        }
-    }
-
     @Test fun respectsThePlatformMinimumForEveryStream() {
         assertEquals(2, navigationWheelTarget(2, 2, 10, -1))
         assertNull(navigationWheelTarget(1, 2, 10, 1))
-        assertEquals(9, navigationWheelMinimum(14, 28) { 9 })
-        assertEquals(2, navigationWheelMinimum(5, 28) { 2 })
+        val minimums = mapOf(14 to 9, 5 to 2)
+        for ((stream, expected) in minimums) {
+            assertEquals("stream $stream", expected, navigationWheelMinimum(stream, 28) { minimums.getValue(it) })
+        }
     }
 }

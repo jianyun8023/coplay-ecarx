@@ -14,69 +14,49 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
 class AudioFocusSettingsTest {
-    @Test fun transientMuteIsOneDependentOptionAndRetainsPreferenceWhenFocusIsOff() {
-        val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()
-        activity.setTheme(android.R.style.Theme_Material_NoActionBar)
-        activity.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
-        assertFalse(AirPlayPersistence.loadDisableMediaKeyAudioFocus(activity))
-        AirPlayPersistence.saveAudioFocusEnabled(activity, false)
-        AirPlayPersistence.saveAudioFocusAutoYield(activity, false)
-        val page = LinearLayout(activity)
-        activity.audioFocusControls(page)
-        activity.setContentView(page)
-        val switches = views(page).filterIsInstance<Switch>().toList()
-        assertEquals(4, switches.size)
-        val disableMediaKeyFocus = switches.single {
-            it.contentDescription == activity.getString(R.string.settings_disable_media_key_audio_focus)
-        }
-        val focus = switches.single { it.contentDescription == activity.getString(R.string.contrib_audio_home_toggle_audio_focus) }
-        val mute = switches.single { it.contentDescription == activity.getString(R.string.audio_focus_auto_yield) }
-        val dependent = mute.parent.parent as View
-        assertEquals(View.GONE, dependent.visibility)
-        disableMediaKeyFocus.isChecked = true
-        assertTrue(AirPlayPersistence.loadDisableMediaKeyAudioFocus(activity))
-        assertEquals(View.GONE, dependent.visibility)
-        focus.isChecked = true
-        assertEquals(View.VISIBLE, dependent.visibility)
-        assertFalse(mute.isChecked)
-        mute.isChecked = true
-        focus.isChecked = false
-        assertEquals(View.GONE, dependent.visibility)
-        assertTrue(AirPlayPersistence.loadAudioFocusAutoYield(activity))
-        assertFalse(AirPlayPersistence.loadAudioFocusEnabled(activity))
-        focus.isChecked = true
-        assertTrue(mute.isChecked)
-    }
-
-    @Test fun audioRoutingAndFocusDefaultOnAndPreserveExplicitOptOut() {
+    @Test fun audioFocusTogglesRetainDependentPreferencesAndLeaveMediaKeysIndependent() {
         val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         activity.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
         assertTrue(AirPlayPersistence.loadAdvancedAudioChannelMapping(activity))
-        assertTrue(AirPlayPersistence.loadAudioFocusEnabled(activity))
-        assertTrue(AirPlayPersistence.loadNavigationPromptAudioFocus(activity))
         assertEquals(0, AirPlayPersistence.loadMediaAudioChannel(activity))
         assertEquals(0, AirPlayPersistence.loadNavigationAudioChannel(activity))
+        AirPlayPersistence.saveAudioFocusAutoYield(activity, false)
         val page = LinearLayout(activity)
         activity.audioFocusControls(page)
-        activity.setContentView(page)
         val switches = views(page).filterIsInstance<Switch>().toList()
-        val focus = switches.single { it.contentDescription == activity.getString(R.string.contrib_audio_home_toggle_audio_focus) }
-        val prompts = switches.single {
-            it.contentDescription == activity.getString(R.string.settings_navigation_prompt_audio_focus)
-        }
-        val mute = switches.single { it.contentDescription == activity.getString(R.string.audio_focus_auto_yield) }
-        assertSame(mute.parent.parent, prompts.parent.parent)
-        assertEquals(View.VISIBLE, (prompts.parent.parent as View).visibility)
+        fun control(title: Int) = switches.single { it.contentDescription == activity.getString(title) }
+        fun View.visibleInPage() = generateSequence(this) { it.parent as? View }
+            .firstOrNull { it === page || it.visibility != View.VISIBLE } === page
+        val focus = control(R.string.contrib_audio_home_toggle_audio_focus)
+        val mute = control(R.string.audio_focus_auto_yield)
+        val prompts = control(R.string.settings_navigation_prompt_audio_focus)
+        val mediaKeys = control(R.string.settings_disable_media_key_audio_focus)
         assertTrue(focus.isChecked)
         assertTrue(prompts.isChecked)
+        assertFalse(mediaKeys.isChecked)
+        assertFalse(mute.isChecked)
+        assertTrue(mute.visibleInPage() && prompts.visibleInPage())
+
+        mute.isChecked = true
         focus.isChecked = false
+        assertFalse(AirPlayPersistence.loadAudioFocusEnabled(activity))
+        assertFalse(mute.visibleInPage())
+        assertFalse(prompts.visibleInPage())
+        assertTrue(AirPlayPersistence.loadAudioFocusAutoYield(activity))
         assertTrue(AirPlayPersistence.loadNavigationPromptAudioFocus(activity))
+        assertTrue(mediaKeys.visibleInPage())
+        mediaKeys.isChecked = true
+        assertTrue(AirPlayPersistence.loadDisableMediaKeyAudioFocus(activity))
+        assertFalse(mute.visibleInPage())
+
+        focus.isChecked = true
+        assertTrue(mute.visibleInPage() && mute.isChecked)
+        assertTrue(prompts.visibleInPage() && prompts.isChecked)
         prompts.isChecked = false
         assertFalse(AirPlayPersistence.loadNavigationPromptAudioFocus(activity))
         AirPlayPersistence.saveAdvancedAudioChannelMapping(activity, false)
         assertFalse(AirPlayPersistence.loadAdvancedAudioChannelMapping(activity))
-        assertFalse(AirPlayPersistence.loadAudioFocusEnabled(activity))
     }
 
     private fun views(view: View): Sequence<View> = sequence {

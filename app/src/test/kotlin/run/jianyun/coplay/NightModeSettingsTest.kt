@@ -9,7 +9,6 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.GridView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import org.junit.Assert.*
 import org.junit.After
@@ -27,7 +26,7 @@ import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.shadows.ShadowChoreographer
 import java.time.Duration
 import org.robolectric.shadows.ShadowToast
-import org.robolectric.util.ReflectionHelpers
+import run.jianyun.coplay.network.CarHotspotSettings
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
@@ -35,7 +34,7 @@ import org.robolectric.util.ReflectionHelpers
 class NightModeSettingsTest {
     private lateinit var controller: ActivityController<CoPlayActivity>
     private lateinit var activity: CoPlayActivity
-    private lateinit var page: LinearLayout
+    private lateinit var page: View
     private var previouslyPaused = false
     private val choices = carPlayNightModeChoices(ecarx = false)
 
@@ -48,6 +47,7 @@ class NightModeSettingsTest {
         activity = controller.get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         activity.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
+        CarHotspotSettings.setEnabled(activity, false)
         CarPlayBackgroundSession.clear()
         controller.setup()
     }
@@ -59,16 +59,6 @@ class NightModeSettingsTest {
         } finally {
             ShadowChoreographer.setPaused(previouslyPaused)
             CarPlayBackgroundSession.clear()
-        }
-    }
-
-    @Test fun savedModesShowAmbientSettingsOnlyForAmbientLight() {
-        for (mode in CarPlayNightMode.entries) {
-            AirPlayPersistence.saveCarPlayNightMode(activity, mode)
-            renderSettings()
-            assertAmbientVisible(mode == CarPlayNightMode.AMBIENT)
-            assertEquals(mode == CarPlayNightMode.SCHEDULE, button(R.string.carplay_night_start).isShown)
-            assertEquals(mode == CarPlayNightMode.SCHEDULE, button(R.string.carplay_night_end).isShown)
         }
     }
 
@@ -85,15 +75,14 @@ class NightModeSettingsTest {
             confirmNightChoice(selectMode(mode))
 
             assertEquals(mode, AirPlayPersistence.loadCarPlayNightMode(activity))
-            assertAmbientVisible(mode == CarPlayNightMode.AMBIENT)
-            assertScheduleVisible(mode == CarPlayNightMode.SCHEDULE)
+            assertModeVisibility(mode)
             assertSame(threshold, button(R.string.ambient_light_threshold_title))
             assertSame(delay, button(R.string.ambient_delay_title))
             assertEquals(75, AirPlayPersistence.loadAmbientLightThreshold(activity).lux)
             assertEquals(7, AirPlayPersistence.loadAmbientDelaySeconds(activity))
         }
         renderSettings()
-        assertAmbientVisible(true)
+        assertModeVisibility(CarPlayNightMode.AMBIENT)
         assertTrue(button(R.string.ambient_light_threshold_title).text.toString().endsWith("75 lux"))
         assertTrue(button(R.string.ambient_delay_title).text.toString().endsWith("7 s"))
     }
@@ -139,13 +128,12 @@ class NightModeSettingsTest {
             renderSettings()
             val target = if (mode == CarPlayNightMode.SYSTEM) CarPlayNightMode.AMBIENT else CarPlayNightMode.SYSTEM
             val dialog = selectMode(target)
-            assertAmbientVisible(mode == CarPlayNightMode.AMBIENT)
-            assertScheduleVisible(mode == CarPlayNightMode.SCHEDULE)
+            assertModeVisibility(mode)
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
 
             assertEquals(mode, AirPlayPersistence.loadCarPlayNightMode(activity))
-            assertAmbientVisible(mode == CarPlayNightMode.AMBIENT)
+            assertModeVisibility(mode)
         }
     }
 
@@ -185,6 +173,7 @@ class NightModeSettingsTest {
             AirPlayPersistence.saveCarPlayNightMode(activity, mode)
             renderDisplayPage()
 
+            assertModeVisibility(mode)
             assertEquals(appearanceSummary(mode), button(R.string.carplay_night_mode).text.toString())
             button(R.string.carplay_night_mode).performClick()
             val dialog = ShadowAlertDialog.getLatestAlertDialog()
@@ -203,17 +192,14 @@ class NightModeSettingsTest {
         AirPlayPersistence.saveCarPlayNightMode(activity, CarPlayNightMode.SYSTEM)
         renderDisplayPage()
 
-        val dialog = selectMode(CarPlayNightMode.SCHEDULE)
-        assertEquals(activity.getString(R.string.carplay_night_schedule),
-            dialog.modeGrid.adapter.getItem(choices.indexOf(CarPlayNightMode.SCHEDULE)))
-        confirmNightChoice(dialog)
+        confirmNightChoice(selectMode(CarPlayNightMode.SCHEDULE))
 
         assertEquals(CarPlayNightMode.SCHEDULE, AirPlayPersistence.loadCarPlayNightMode(activity))
         assertEquals(schedule, AirPlayPersistence.loadCarPlayNightSchedule(activity))
         assertEquals(appearanceSummary(CarPlayNightMode.SCHEDULE), button(R.string.carplay_night_mode).text.toString())
         renderSettings()
         assertEquals(appearanceSummary(CarPlayNightMode.SCHEDULE), button(R.string.carplay_night_mode).text.toString())
-        assertScheduleVisible(true)
+        assertModeVisibility(CarPlayNightMode.SCHEDULE)
         assertTrue(button(R.string.carplay_night_start).text.toString().endsWith("20:15"))
         assertTrue(button(R.string.carplay_night_end).text.toString().endsWith("05:45"))
     }
@@ -228,11 +214,8 @@ class NightModeSettingsTest {
             it.title == activity.getString(R.string.carplay_night_mode) && it.category == SettingsCategory.DISPLAY
         })
         assertEquals(CarPlayNightMode.SCHEDULE, AirPlayPersistence.loadCarPlayNightMode(activity))
-        val current = ReflectionHelpers.getField<SettingsViewState>(activity, "settingsState").rootScroll!!
-        val appearance = views(current).filterIsInstance<Button>().single {
-            it.text.startsWith(activity.getString(R.string.carplay_night_mode) + " · ")
-        }
-        assertEquals(appearanceSummary(CarPlayNightMode.SCHEDULE), appearance.text.toString())
+        page = activity.settingsState.rootScroll!!
+        assertEquals(appearanceSummary(CarPlayNightMode.SCHEDULE), button(R.string.carplay_night_mode).text.toString())
     }
 
     private fun modeLabel(mode: CarPlayNightMode): Int = when (mode) {
@@ -248,32 +231,26 @@ class NightModeSettingsTest {
         activity.getString(R.string.carplay_night_mode) + " · " + activity.getString(modeLabel(mode))
 
     private fun renderDisplayPage() {
-        activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
-        activity.coordinator.updateSettingsCategory(SettingsCategory.DISPLAY)
-        activity.render()
-        page = ReflectionHelpers.getField<SettingsViewState>(activity, "settingsState").rootScroll!!.getChildAt(0) as LinearLayout
+        activity.openSettingsCategory(SettingsCategory.DISPLAY)
+        page = activity.settingsState.rootScroll!!
     }
 
     private fun renderSettings() {
-        page = LinearLayout(activity)
-        activity.displaySettings(page)
+        page = LinearLayout(activity).also { activity.displaySettings(it) }
         activity.setContentView(page)
     }
 
-
-    private fun assertAmbientVisible(expected: Boolean) {
+    private fun assertModeVisibility(mode: CarPlayNightMode) {
+        val ambient = mode == CarPlayNightMode.AMBIENT
         for (id in listOf(R.string.ambient_light_threshold_title, R.string.ambient_delay_title)) {
-            assertEquals(activity.getString(id), expected, button(id).isShown)
+            assertEquals(activity.getString(id), ambient, button(id).isShown)
         }
-        assertEquals(expected, label(R.string.carplay_night_ambient_hint).isShown)
-        val nightHint = activity.getString(R.string.carplay_night_time_note)
-        assertTrue(nightHint, views(page).filterIsInstance<TextView>().single { it.text == nightHint }.isShown)
-        assertTrue(activity.getString(R.string.picture_adjustments), label(R.string.picture_adjustments).isShown)
-    }
-
-    private fun assertScheduleVisible(expected: Boolean) {
+        assertEquals(ambient, label(R.string.carplay_night_ambient_hint).isShown)
         for (id in listOf(R.string.carplay_night_start, R.string.carplay_night_end)) {
-            assertEquals(activity.getString(id), expected, button(id).isShown)
+            assertEquals(activity.getString(id), mode == CarPlayNightMode.SCHEDULE, button(id).isShown)
+        }
+        for (id in listOf(R.string.carplay_night_time_note, R.string.picture_adjustments)) {
+            assertTrue(activity.getString(id), label(id).isShown)
         }
     }
 

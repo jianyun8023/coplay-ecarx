@@ -1,7 +1,6 @@
 package run.jianyun.coplay
 
 import android.content.Intent
-import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import org.junit.After
@@ -37,37 +36,40 @@ class DiagnosticReportViewTest {
         }
     }
 
-    private fun showReport(report: String): Pair<String, Long> {
+    private fun showReport(report: String): String {
         val screen = Robolectric.buildActivity(
             CoPlayActivity::class.java,
             Intent(RuntimeEnvironment.getApplication(), CoPlayActivity::class.java).putExtra("page", "settings"),
         ).setup().get().also { activity = it }
-        val started = System.nanoTime()
         screen.showDiagnosticReport(report)
         awaitSettingsWork { ShadowAlertDialog.getLatestAlertDialog()?.isShowing == true }
-        val millis = (System.nanoTime() - started) / 1_000_000
         val dialog = ShadowAlertDialog.getLatestAlertDialog()
         val views = generateSequence(listOf(dialog.window!!.decorView)) { level ->
             level.flatMap { v -> if (v is ViewGroup) (0 until v.childCount).map { v.getChildAt(it) } else emptyList() }
                 .takeIf { it.isNotEmpty() }
         }.flatten()
         val reportView = views.filterIsInstance<TextView>().single { it.isTextSelectable }
-        return reportView.text.toString() to millis
+        return reportView.text.toString()
     }
 
     @Test fun viewShowsOnlyTheNewestPartOfALargeReport() {
         val report = maxSizeReport()
-        val (shown, millis) = showReport(report)
-        println("REPORT_VIEW reportChars=${report.length} viewChars=${shown.length} showMs=$millis")
+        val shown = showReport(report)
+        assertEquals(tail(report), shown)
+        assertTrue(shown.contains("\n…\n"))
+        val body = shown.substringAfter("\n…\n").substringBeforeLast("\n…\n")
+        val current = report.substringBefore("\n--- previous.log ---")
+        assertEquals('\n', current[current.length - body.length - 1])
+        assertTrue(current.endsWith(body))
         assertTrue("view holds ${shown.length} of ${report.length} chars", shown.length <= 250_000)
-        assertTrue(shown.contains(report.substringBefore("\n--- previous.log ---").takeLast(1_000)))
+        assertTrue(body.length >= 1_000)
         assertTrue(!shown.contains("previous-7.log line="))
         assertTrue(shown.endsWith("History retained in the full exported report."))
     }
 
     @Test fun smallReportIsShownInFull() {
         val report = "CoPlay 1.0\n--- coplay.log ---\n12:00:00.000  CarPlay connected\n"
-        assertEquals(report, showReport(report).first)
+        assertEquals(report, showReport(report))
     }
 
     @Test fun smallReportKeepsItsHistoryAndLargeHistoryCannotHideTheCurrentRun() {
@@ -78,7 +80,6 @@ class DiagnosticReportViewTest {
         val shown = tail(large)
         assertTrue(shown.startsWith(current.trimEnd()))
         assertTrue(!shown.contains("old failure"))
-        assertTrue(large.contains("old failure"))
     }
 
     @Test fun trimmedCurrentLogKeepsItsVersionAndCaptureIdentityVisible() {
@@ -96,31 +97,15 @@ class DiagnosticReportViewTest {
 
     private fun tail(report: String): String = DiagnosticsReportFormatter.tail(report)
 
-    @Test fun reportOfExactlyTheLimitIsUnchangedAndOneMoreIsCut() {
+    @Test fun tailHonorsTheLimitAndHandlesLineBreaksAtTheCut() {
         val exact = "a".repeat(max)
-        assertEquals(exact, tail(exact))
-        assertEquals("…\n" + "a".repeat(max), tail("a".repeat(max + 1)))
-    }
-
-    @Test fun newlineJustBeforeTheCutStartsTheTailThere() {
-        val report = "x".repeat(max - 1) + "\n" + "y".repeat(max)
-        assertEquals("…\n" + "y".repeat(max), tail(report))
-    }
-
-    @Test fun newlineAtTheCutStartsTheTailAfterIt() {
-        val report = "x".repeat(max) + "\n" + "y".repeat(max - 1)
-        assertEquals("…\n" + "y".repeat(max - 1), tail(report))
-    }
-
-    @Test fun tailWithoutAnyNewlineIsCutAtTheLimit() {
-        val report = "x".repeat(50_000) + "y".repeat(max + 100)
-        assertEquals("…\n" + "y".repeat(max), tail(report))
-    }
-
-    @Test fun onlyTrailingNewlineStillShowsTheEndOfTheReport() {
-        val report = "a".repeat(399_999) + "\n"
-        val shown = tail(report)
-        assertEquals("…\n" + report.takeLast(max), shown)
+        assertEquals("exact limit", exact, tail(exact))
+        assertEquals("one over", "…\n" + exact, tail("x" + exact))
+        assertEquals("newline before cut", "…\n" + exact, tail("x\n" + exact))
+        val shorter = exact.drop(1)
+        assertEquals("newline at cut", "…\n" + shorter, tail("x\n" + shorter))
+        assertEquals("trailing newline", "…\n" + shorter + "\n", tail(exact + "\n"))
+        assertEquals("surrogate pair at cut", "…\n" + shorter, tail("😀" + shorter))
     }
 
     @Test fun crlfReportStartsOnALineBoundary() {
@@ -130,22 +115,6 @@ class DiagnosticReportViewTest {
         assertTrue(body.startsWith("12:00:00.000"))
         assertTrue(body.length <= max)
         assertEquals('\n', report[report.length - body.length - 1])
-    }
-
-    @Test fun surrogatePairAcrossTheCutIsNotSplit() {
-        val report = "x".repeat(max - 1) + "\uD83D\uDE00" + "y".repeat(max - 1)
-        assertEquals("…\n" + "y".repeat(max - 1), tail(report))
-    }
-
-    @Test fun largeReportViewStartsAtALineBoundaryAndKeepsTheEnd() {
-        val report = maxSizeReport()
-        val shown = showReport(report).first
-        assertEquals(tail(report), shown)
-        assertTrue(shown.contains("\n…\n"))
-        val body = shown.substringAfter("\n…\n").substringBeforeLast("\n…\n")
-        val current = report.substringBefore("\n--- previous.log ---")
-        assertEquals('\n', current[current.length - body.length - 1])
-        assertTrue(current.endsWith(body))
     }
 
     private fun headLines(count: Int) = (1 until count + 1).joinToString("") { "header line $it\n" }
@@ -177,7 +146,6 @@ class DiagnosticReportViewTest {
 
     @Test fun aHeaderThatTheTailAlreadyReachesIsNotRepeated() {
         val report = headLines(1_000) + "--- coplay.log ---\n" + "12:00:01.000  filler\n".repeat(9_000)
-        assertTrue(report.length > max)
         assertEquals(report, tail(report))
     }
 

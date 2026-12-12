@@ -5,24 +5,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoiceKeyPairTest {
-    @Test fun theGenericKeyAfterACarPlayKeyIsTheSamePress() {
+    @Test fun keysFromDifferentSourcesAreSuppressedForLessThan1500Millis() {
         val pair = VoiceKeyPair()
         assertTrue(pair.allowCarPlayKey(10_000))
-        assertFalse(pair.allowGenericKey(10_460))
-    }
-
-    @Test fun theCarPlayKeyAfterAGenericKeyIsTheSamePress() {
-        val pair = VoiceKeyPair()
-        assertTrue(pair.allowGenericKey(10_000))
-        assertFalse(pair.allowCarPlayKey(10_300))
-    }
-
-    @Test fun aLaterPressOpensSiriAgain() {
-        val pair = VoiceKeyPair()
-        assertTrue(pair.allowCarPlayKey(10_000))
-        assertFalse(pair.allowGenericKey(10_460))
-        assertTrue(pair.allowCarPlayKey(10_000 + VoiceKeyPair.WINDOW_MILLIS))
-        assertFalse(pair.allowGenericKey(10_000 + VoiceKeyPair.WINDOW_MILLIS + 460))
+        assertFalse(pair.allowGenericKey(11_499))
+        assertTrue(pair.allowGenericKey(11_500))
+        assertFalse(pair.allowCarPlayKey(12_999))
+        assertTrue(pair.allowCarPlayKey(13_000))
     }
 
     @Test fun pressesOfOneFamilyAreNotSuppressedByEachOther() {

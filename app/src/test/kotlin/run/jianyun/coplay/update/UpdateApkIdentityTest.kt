@@ -4,11 +4,10 @@ import android.content.pm.PackageInfo
 import android.content.pm.Signature
 import java.io.IOException
 import org.junit.Assert.assertEquals
-import org.junit.Assert.fail
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class UpdateApkIdentityTest {
@@ -20,27 +19,20 @@ class UpdateApkIdentityTest {
             signatures = arrayOf(Signature(signature))
         }
 
-    private fun refused(archive: PackageInfo): String = try {
-        UpdateApkIdentity.check(archive, info(versionCode = 136), 136)
-        fail("The update must be refused")
-        ""
-    } catch (error: IOException) {
-        error.message.orEmpty()
-    }
-
     @Test fun acceptsANewerBuildOfThisAppWithTheSameSignature() {
         UpdateApkIdentity.check(info(), info(versionCode = 136), 136)
     }
 
-    @Test fun refusesAnotherSignature() {
-        assertEquals("Downloaded update is not signed like this app", refused(info(signature = "0c0d")))
-    }
-
-    @Test fun refusesAnotherApp() {
-        assertEquals("Downloaded update is for another app", refused(info(packageName = "com.example.other")))
-    }
-
-    @Test fun refusesABuildThatIsNotNewer() {
-        assertEquals("Downloaded update is not newer", refused(info(versionCode = 136)))
+    @Test fun refusesMismatchedPackagesSignaturesAndNonNewerBuilds() {
+        val installed = info(versionCode = 136)
+        val refused = listOf(
+            info(signature = "0c0d") to "Downloaded update is not signed like this app",
+            info(packageName = "com.example.other") to "Downloaded update is for another app",
+            info(versionCode = 136) to "Downloaded update is not newer",
+        )
+        for ((archive, reason) in refused) {
+            val error = assertThrows(reason, IOException::class.java) { UpdateApkIdentity.check(archive, installed, 136) }
+            assertEquals(reason, error.message)
+        }
     }
 }

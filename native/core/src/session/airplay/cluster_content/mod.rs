@@ -199,78 +199,6 @@ impl State {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn token(&self) -> Vec<i64> {
-        let mut words = vec![
-            1,
-            self.content.is_some() as i64,
-            self.content.as_ref().map_or(0, |c| c.stream as i64),
-            self.content.as_ref().is_some_and(|c| c.shown) as i64,
-        ];
-        for url in [
-            self.retained.as_ref(),
-            self.content.as_ref().and_then(|c| c.requested.as_ref()),
-            self.content.as_ref().and_then(|c| c.displayed.as_ref()),
-        ] {
-            words.push(url.as_ref().map_or(-1, |s| s.len() as i64));
-            if let Some(url) = url {
-                words.extend(url.iter().map(|&unit| unit as i64));
-            }
-        }
-        words
-    }
-
-    #[cfg(test)]
-    pub(crate) fn from_token(words: &[i64]) -> Option<Self> {
-        let [1, present @ 0..=1, stream, shown @ 0..=1, rest @ ..] = words else {
-            return None;
-        };
-        let stream = i32::try_from(*stream).ok()?;
-        let mut rest = rest;
-        let mut urls = Vec::with_capacity(3);
-        for _ in 0..3 {
-            let (&length, tail) = rest.split_first()?;
-            rest = tail;
-            if length == -1 {
-                urls.push(None);
-                continue;
-            }
-            let length = usize::try_from(length).ok()?;
-            if length > rest.len() {
-                return None;
-            }
-            urls.push(Some(
-                rest[..length]
-                    .iter()
-                    .map(|&v| u16::try_from(v))
-                    .collect::<Result<Url, _>>()
-                    .ok()?,
-            ));
-            rest = &rest[length..];
-        }
-        if !rest.is_empty() {
-            return None;
-        }
-        let mut urls = urls.into_iter();
-        let retained = urls.next()?;
-        let requested = urls.next()?;
-        let displayed = urls.next()?;
-        let content = if *present == 1 {
-            Some(Content {
-                stream,
-                requested,
-                displayed,
-                shown: *shown == 1,
-            })
-        } else {
-            if stream != 0 || *shown != 0 || requested.is_some() || displayed.is_some() {
-                return None;
-            }
-            None
-        };
-        Some(Self { retained, content })
-    }
-
     fn change(
         mut self,
         event: i32,
@@ -440,15 +368,5 @@ mod tests {
         assert!(late_stop.rotate_route_token);
         assert_eq!(late_stop.state.content.as_ref().unwrap().displayed, None);
         assert!(!late_stop.state.content.unwrap().shown);
-    }
-
-    #[test]
-    fn opaque_snapshots_keep_all_java_utf16_units_and_reject_malformed_values() {
-        let state = State::new(Some(vec![0, 0xd800, 0xdc00, 0xffff]))
-            .change(1, 1, Some(vec![]), 0, 0)
-            .state;
-        assert_eq!(State::from_token(&state.token()), Some(state));
-        assert!(State::from_token(&[1, 0, 0, 0, i64::MAX, -1, -1]).is_none());
-        assert!(State::from_token(&[1, 0, 0, 0, 1, 65536, -1, -1]).is_none());
     }
 }

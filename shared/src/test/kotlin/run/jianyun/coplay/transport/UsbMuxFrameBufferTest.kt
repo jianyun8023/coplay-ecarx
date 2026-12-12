@@ -4,6 +4,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.After
 
@@ -13,12 +14,19 @@ class UsbMuxFrameBufferTest {
     private fun framer(diagnostic: (String) -> Unit = {}): UsbMuxFrameBuffer =
         UsbMuxFrameBuffer(diagnostic).also { owners.add(it) }
 
-    @Test fun versionPaddingWorksAcrossEveryTransferSplit() {
-        assertEverySplitPreservesFrames(version, zeroPadding, tcp(data = data))
-    }
-
-    @Test fun synAckPaddingWorksAcrossEveryTransferSplit() {
-        assertEverySplitPreservesFrames(synAck, capturedPadding, tcp(data = data))
+    @Test fun paddedVersionAndTcpRepliesPreservePayloadAcrossEveryTransferSplit() {
+        val next = tcp(data = data)
+        assertEverySplitPreservesFrames("version", version + zeroPadding + next, listOf(version, next))
+        assertEverySplitPreservesFrames("SYN-ACK", synAck + capturedPadding + next, listOf(synAck, next))
+        for ((name, first) in listOf(
+            "data" to next,
+            "ACK" to tcp(flags = 0x10),
+            "SYN-ACK with data" to tcp(flags = 0x12, data = data),
+        )) {
+            assertEverySplitPreservesFrames(name, first + reportedPadding + next, listOf(first, next))
+        }
+        val options = tcp(data = data, headerBytes = 24)
+        assertEverySplitPreservesFrames("TCP options", options + reportedPadding + options, listOf(options, options))
     }
 
     @Test fun unpaddedFramesAndUnknownNormalProtocolsArePreserved() {
@@ -87,36 +95,17 @@ class UsbMuxFrameBufferTest {
         assertEquals(0, buffer.bufferedBytes)
     }
 
-    @Test fun incorrectMagicIsNotAcceptedAsAPaddingRecoveryTarget() {
-        rejectAfter(version, capturedPadding + tcp(data = data, magic = 0xfeedface.toInt()))
-    }
-
-    @Test fun unknownProtocolIsNotAcceptedAsAPaddingRecoveryTarget() {
-        rejectAfter(version, capturedPadding + mux(7, ByteArray(20)))
-    }
-
-    @Test fun invalidTcpPortsDoNotQualifyAsARecoveryTarget() {
-        val invalid = tcp(data = data).also { it[18] = 0; it[19] = 0 }
-        rejectAfter(version, capturedPadding + invalid)
-    }
-
-    @Test fun unrecognizedSynAckMagicDoesNotEnableRecovery() {
-        rejectAfter(tcp(flags = 0x12, magic = 7), capturedPadding + tcp(data = data))
-    }
-
-    @Test fun tooShortTcpHeaderIsNotAcceptedAsAPaddingRecoveryTarget() {
-        val invalid = tcp(data = data).also { it[28] = 0x30 }
-        rejectAfter(synAck, capturedPadding + invalid)
-    }
-
-    @Test fun tcpHeaderBeyondDeclaredLengthIsNotAcceptedAsAPaddingRecoveryTarget() {
-        val invalid = synAck.copyOf().also { it[28] = 0xf0.toByte() }
-        rejectAfter(synAck, capturedPadding + invalid)
-    }
-
-    @Test fun overlargeNextFrameIsNotAcceptedAsAPaddingRecoveryTarget() {
-        val invalid = synAck.copyOf().also { putU32(it, 4, 65_537) }
-        rejectAfter(version, capturedPadding + invalid)
+    @Test fun malformedTargetsAfterPaddingAreRejectedWithoutDiscardingBytes() {
+        for ((name, invalid) in listOf(
+            "bad magic" to tcp(data = data, magic = 0xfeedface.toInt()),
+            "unknown protocol" to mux(7, ByteArray(20)),
+            "zero port" to tcp(data = data).also { it[18] = 0; it[19] = 0 },
+            "oversized frame" to synAck.copyOf().also { putU32(it, 4, 65_537) },
+        )) {
+            rejectAfter(version, capturedPadding + invalid, name)
+        }
+        rejectAfter(synAck, capturedPadding + tcp(data = data).also { it[28] = 0x30 }, "short TCP header")
+        rejectAfter(synAck, capturedPadding + synAck.copyOf().also { it[28] = 0xf0.toByte() }, "TCP header beyond frame")
     }
 
     @Test fun invalidNormalTcpLengthStillFailsImmediately() {
@@ -127,28 +116,11 @@ class UsbMuxFrameBufferTest {
     @Test fun arbitraryLeadingJunkDoesNotTriggerResynchronization() {
         val buffer = framer()
         buffer.append(capturedPadding + tcp(data = data))
-        assertProtocolFailure { buffer.takeFrame() }
+        assertThrows(IphoneUsbException.Protocol::class.java) { buffer.takeFrame() }
     }
 
     @Test fun eightPaddingBytesAreNotScannedForANextFrame() {
         rejectAfter(synAck, zeroPadding + capturedPadding + tcp(data = data))
-    }
-
-    @Test fun payloadReplyPaddingWorksAcrossEveryTransferSplit() {
-        assertEverySplitPreservesFrames(tcp(data = data), reportedPadding, tcp(data = data))
-    }
-
-    @Test fun payloadFreeAckPaddingWorksAcrossEveryTransferSplit() {
-        assertEverySplitPreservesFrames(tcp(flags = 0x10), reportedPadding, tcp(data = data))
-    }
-
-    @Test fun synAckWithDataAllowsBoundedPaddingRecovery() {
-        assertEverySplitPreservesFrames(tcp(flags = 0x12, data = data), reportedPadding, tcp(data = data))
-    }
-
-    @Test fun payloadReplyWithTcpOptionsAllowsBoundedPaddingRecovery() {
-        assertEverySplitPreservesFrames(tcp(data = data, headerBytes = 24), reportedPadding,
-            tcp(data = data, headerBytes = 24))
     }
 
     @Test fun reportedLockdownReplyLengthsKeepAllPayloadsAcrossEveryTransferSplit() {
@@ -158,19 +130,7 @@ class UsbMuxFrameBufferTest {
         val replies = listOf(version, synAck, tcp(data = ByteArray(4) { it.toByte() }),
             tcp(data = ByteArray(360) { (it % 251).toByte() }), tcp(data = lastPayload))
         val wire = replies.reduce { all, next -> all + reportedPadding + next }
-        for (split in 0..wire.size) {
-            val buffer = framer()
-            val parsed = mutableListOf<UsbMuxFrame>()
-            fun drain() { while (true) parsed.add(buffer.takeFrame() ?: break) }
-            buffer.append(wire.copyOfRange(0, split)); drain()
-            buffer.append(wire.copyOfRange(split, wire.size)); drain()
-            assertEquals("transfer split at $split", replies.size, parsed.size)
-            replies.indices.forEach { index ->
-                assertArrayEquals("reply $index at split $split",
-                    replies[index].copyOfRange(16, replies[index].size), parsed[index].payload)
-            }
-            assertEquals(0, buffer.bufferedBytes)
-        }
+        assertEverySplitPreservesFrames("lockdown", wire, replies)
     }
 
     @Test fun dataReplyTrailerAndIncompleteNextFrameRemainBuffered() {
@@ -187,25 +147,18 @@ class UsbMuxFrameBufferTest {
         assertEquals(0, buffer.bufferedBytes)
     }
 
-    @Test fun unknownPreviousProtocolDoesNotEnablePaddingRecovery() {
-        rejectAfter(mux(73, data), reportedPadding + tcp(data = data))
-    }
-
-    @Test fun truncatedPreviousTcpHeaderDoesNotEnablePaddingRecovery() {
-        rejectAfter(mux(6, ByteArray(19)), reportedPadding + tcp(data = data))
-    }
-
-    @Test fun invalidPreviousTcpDataOffsetDoesNotEnablePaddingRecovery() {
-        listOf(0x30, 0xf0).forEach { offset ->
-            val invalid = tcp(data = data).also { it[28] = offset.toByte() }
-            rejectAfter(invalid, reportedPadding + tcp(data = data))
+    @Test fun invalidPreviousReplyDoesNotEnablePaddingRecovery() {
+        val next = tcp(data = data)
+        rejectAfter(tcp(flags = 0x12, magic = 7), capturedPadding + next, "SYN-ACK magic")
+        rejectAfter(version.copyOf().also { putU32(it, 8, 1) }, capturedPadding + next, "version 1")
+        val suffix = reportedPadding + next
+        rejectAfter(mux(73, data), suffix, "unknown protocol")
+        rejectAfter(mux(6, ByteArray(19)), suffix, "truncated TCP header")
+        for (offset in listOf(0x30, 0xf0)) {
+            rejectAfter(next.copyOf().also { it[28] = offset.toByte() }, suffix, "TCP offset=$offset")
         }
-    }
-
-    @Test fun zeroPreviousTcpPortsDoNotEnablePaddingRecovery() {
-        listOf(16, 18).forEach { port ->
-            val invalid = tcp(data = data).also { it[port] = 0; it[port + 1] = 0 }
-            rejectAfter(invalid, reportedPadding + tcp(data = data))
+        for (port in listOf(16, 18)) {
+            rejectAfter(next.copyOf().also { it[port] = 0; it[port + 1] = 0 }, suffix, "zero port at $port")
         }
     }
 
@@ -225,16 +178,11 @@ class UsbMuxFrameBufferTest {
         assertEquals(suffix.size, buffer.bufferedBytes)
     }
 
-    @Test fun nonVersionTwoReplyDoesNotEnablePaddingRecovery() {
-        val invalidVersion = version.copyOf().also { putU32(it, 8, 1) }
-        rejectAfter(invalidVersion, capturedPadding + tcp(data = data))
-    }
-
     @Test fun invalidLengthWithoutAnEligibleReplyStillFails() {
         val invalid = ByteArray(16)
         val buffer = framer()
         buffer.append(invalid)
-        assertProtocolFailure { buffer.takeFrame() }
+        assertThrows(IphoneUsbException.Protocol::class.java) { buffer.takeFrame() }
     }
 
     @Test fun aMaximumSizeDataFrameRemainsIntact() {
@@ -263,7 +211,7 @@ class UsbMuxFrameBufferTest {
     }
 
     @Test fun aDiagnosticCallbackFailureDoesNotBreakFraming() {
-        val buffer = UsbMuxFrameBuffer { throw IllegalStateException("logger unavailable") }
+        val buffer = framer { throw IllegalStateException("logger unavailable") }
         buffer.append(version + zeroPadding + tcp(data = data))
         buffer.takeFrame()
         assertArrayEquals(data, buffer.takeFrame()!!.payload.copyOfRange(20, 20 + data.size))
@@ -272,8 +220,8 @@ class UsbMuxFrameBufferTest {
     @Test fun capturedProtocolOneBoundaryWorksAcrossEveryTransferSplit() {
         assertEquals(187, capturedTcpTransfer.size)
         assertEquals(73, capturedDiagnosticTransfer.size)
-        assertEverySplitPreservesFrames(capturedTcpTransfer.copyOfRange(0, 183),
-            capturedTcpTransfer.copyOfRange(183, 187), capturedDiagnostic)
+        assertEverySplitPreservesFrames("captured diagnostic", capturedTcpTransfer + capturedDiagnostic,
+            listOf(capturedTcpTransfer.copyOfRange(0, 183), capturedDiagnostic))
 
         val buffer = framer()
         buffer.append(capturedTcpTransfer + capturedDiagnosticTransfer)
@@ -292,19 +240,7 @@ class UsbMuxFrameBufferTest {
         val frames = listOf(capturedTcpTransfer.copyOfRange(0, 183), capturedDiagnostic,
             secondCapturedDiagnostic, following)
         val wire = capturedTcpTransfer + capturedDiagnosticTransfer + secondCapturedDiagnosticTransfer + following
-        for (split in 0..wire.size) {
-            val buffer = framer()
-            val parsed = mutableListOf<UsbMuxFrame>()
-            fun drain() { while (true) parsed.add(buffer.takeFrame() ?: break) }
-            buffer.append(wire.copyOfRange(0, split)); drain()
-            buffer.append(wire.copyOfRange(split, wire.size)); drain()
-            assertEquals("transfer split at $split", frames.size, parsed.size)
-            frames.indices.forEach { index ->
-                assertArrayEquals("reply $index at split $split",
-                    frames[index].copyOfRange(16, frames[index].size), parsed[index].payload)
-            }
-            assertEquals(0, buffer.bufferedBytes)
-        }
+        assertEverySplitPreservesFrames("repeated diagnostics", wire, frames)
     }
 
     @Test fun incompleteDiagnosticDoesNotConsumeTrailerOrAnyPayloadBytes() {
@@ -353,7 +289,7 @@ class UsbMuxFrameBufferTest {
         rejectAfter(capturedDiagnostic, reportedPadding + mux(7, ByteArray(20)))
         val buffer = framer()
         buffer.append(reportedPadding + capturedDiagnostic)
-        assertProtocolFailure { buffer.takeFrame() }
+        assertThrows(IphoneUsbException.Protocol::class.java) { buffer.takeFrame() }
     }
 
     @Test fun normalProtocolOnePayloadIsPreservedWithoutRecoveryValidation() {
@@ -387,8 +323,8 @@ class UsbMuxFrameBufferTest {
     }
 
     @Test fun aVersionReplyAfterATrailerWorksAcrossEveryTransferSplit() {
-        assertEverySplitPreservesFrames(version, zeroPadding, version)
-        assertEverySplitPreservesFrames(synAck, capturedPadding, version)
+        assertEverySplitPreservesFrames("version after version", version + zeroPadding + version, listOf(version, version))
+        assertEverySplitPreservesFrames("version after SYN-ACK", synAck + capturedPadding + version, listOf(synAck, version))
     }
 
     @Test fun theReportedVersionTransferAfterALeftoverTrailerIsRead() {
@@ -413,18 +349,26 @@ class UsbMuxFrameBufferTest {
         rejectAfter(synAck, capturedPadding + mux(0, byteArrayOf(0x49, 0x28, 0x73, 0), magic = 0xfaceface.toInt()))
     }
 
-    private fun assertEverySplitPreservesFrames(first: ByteArray, padding: ByteArray, next: ByteArray) {
-        val wire = first + padding + next
+    private fun assertEverySplitPreservesFrames(name: String, wire: ByteArray, frames: List<ByteArray>) {
+        val payloads = frames.map { it.copyOfRange(16, it.size) }
         for (split in 0..wire.size) {
-            val buffer = framer()
-            val frames = mutableListOf<UsbMuxFrame>()
-            fun drain() { while (true) frames.add(buffer.takeFrame() ?: break) }
-            buffer.append(wire.copyOfRange(0, split)); drain()
-            buffer.append(wire.copyOfRange(split, wire.size)); drain()
-            assertEquals("transfer split at $split", 2, frames.size)
-            assertArrayEquals(first.copyOfRange(16, first.size), frames[0].payload)
-            assertArrayEquals(next.copyOfRange(16, next.size), frames[1].payload)
-            assertEquals(0, buffer.bufferedBytes)
+            UsbMuxFrameBuffer().use { buffer ->
+                var index = 0
+                fun feed(transfer: ByteArray) {
+                    buffer.append(transfer)
+                    while (true) {
+                        val frame = buffer.takeFrame() ?: break
+                        val detail = "$name reply=$index split=$split"
+                        assertTrue(detail, index < payloads.size)
+                        assertArrayEquals(detail, payloads[index], frame.payload)
+                        index++
+                    }
+                }
+                feed(wire.copyOfRange(0, split))
+                feed(wire.copyOfRange(split, wire.size))
+                assertEquals("$name split=$split", payloads.size, index)
+                assertEquals("$name split=$split", 0, buffer.bufferedBytes)
+            }
         }
     }
 
@@ -432,16 +376,11 @@ class UsbMuxFrameBufferTest {
         it.append(frame); assertEquals(frame.size, it.takeFrame()!!.length)
     }
 
-    private fun rejectAfter(previous: ByteArray, suffix: ByteArray) {
+    private fun rejectAfter(previous: ByteArray, suffix: ByteArray, name: String = "invalid frame") {
         val buffer = after(previous)
         buffer.append(suffix)
-        assertProtocolFailure { buffer.takeFrame() }
-        assertEquals(suffix.size, buffer.bufferedBytes)
-    }
-
-    private fun assertProtocolFailure(block: () -> Unit) {
-        try { block(); throw AssertionError("Expected malformed framing to remain a protocol error") }
-        catch (_: IphoneUsbException.Protocol) { }
+        assertThrows(name, IphoneUsbException.Protocol::class.java) { buffer.takeFrame() }
+        assertEquals(name, suffix.size, buffer.bufferedBytes)
     }
 
     private companion object {

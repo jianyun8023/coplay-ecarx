@@ -11,7 +11,6 @@ import android.view.View
 import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
 import androidx.core.app.ActivityOptionsCompat
 import java.io.File
 import java.lang.reflect.InvocationTargetException
@@ -67,7 +66,7 @@ class CarPlayVpnConsentTest {
         CarPlayBackgroundSession.clear()
     }
 
-    @Test fun missingConsentDialogDoesNotCrashOrLeaveAuthorizationPending() {
+    @Test fun missingDialogClearsStaleAuthorizationAndIgnoresLateSuccess() {
         ReflectionHelpers.setField(activity, "vpnReady", true)
         replaceLauncher { throw ActivityNotFoundException("Missing OEM VPN dialog") }
 
@@ -76,6 +75,12 @@ class CarPlayVpnConsentTest {
         assertUnavailable()
         assertTrue(log().contains("failureClass=ActivityNotFoundException"))
         assertTrue(log().contains("component=com.android.vpndialogs/com.android.vpndialogs.ConfirmDialog"))
+
+        ReflectionHelpers.callInstanceMethod<Unit>(activity, "onVpnConsentResult",
+            ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, Activity.RESULT_OK))
+        assertFalse(field("vpnReady"))
+        assertFalse(field("awaitingVpnConsent"))
+        assertNull(ReflectionHelpers.getField<Any?>(activity, "controller"))
     }
 
     @Test fun deniedConsentLaunchDoesNotCrashOrUnlockUsb() {
@@ -103,13 +108,6 @@ class CarPlayVpnConsentTest {
         assertEquals(0, launches)
     }
 
-    @Test fun pendingAuthorizationDoesNotLaunchTwice() {
-        repeat(2) { invoke("requestVpnConsent") }
-        assertFalse(field("vpnReady"))
-        assertTrue(field("awaitingVpnConsent"))
-        assertEquals(1, launches)
-    }
-
     @Test fun failedLaunchCanBeRetried() {
         replaceLauncher { throw ActivityNotFoundException("Missing OEM VPN dialog") }
         invoke("requestVpnConsent")
@@ -120,18 +118,11 @@ class CarPlayVpnConsentTest {
         assertEquals(1, launches)
     }
 
-    @Test fun lateSuccessfulResultAfterFailedLaunchDoesNotUnlockUsb() {
-        replaceLauncher { throw ActivityNotFoundException("Missing OEM VPN dialog") }
-        invoke("requestVpnConsent")
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "onVpnConsentResult",
-            ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, Activity.RESULT_OK))
-        assertFalse(field("vpnReady"))
-        assertFalse(field("awaitingVpnConsent"))
-        assertNull(ReflectionHelpers.getField<Any?>(activity, "controller"))
-    }
-
     @Test fun resultOfPendingConsentCompletesOrDeniesAuthorization() {
-        invoke("requestVpnConsent")
+        repeat(2) { invoke("requestVpnConsent") }
+        assertEquals(1, launches)
+        assertFalse(field("vpnReady"))
+        assertTrue(field("awaitingVpnConsent"))
         ReflectionHelpers.callInstanceMethod<Unit>(activity, "onVpnConsentResult",
             ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, Activity.RESULT_OK))
         assertTrue(field("vpnReady"))
@@ -143,7 +134,7 @@ class CarPlayVpnConsentTest {
         assertFalse(field("awaitingVpnConsent"))
     }
 
-    @Test fun aMissingPlatformGrantExplainsTheInstallationRequirement() {
+    @Test fun installationHelpForAMissingPlatformGrantClearsAfterConsent() {
         consentScreenMissing(false)
         assertEquals(activity.getString(R.string.vpn_authorization_platform_missing), stage())
         assertEquals(View.GONE, instructions.visibility)
@@ -151,6 +142,12 @@ class CarPlayVpnConsentTest {
         assertFalse(help.text.contains("adb", ignoreCase = true))
         assertFalse(field("vpnReady"))
         assertTrue(log().contains("VPN platform consent authorized=false granted=false"))
+
+        VpnConsentTestShadow.consent = null
+        invoke("requestVpnConsent")
+        assertTrue(field("vpnReady"))
+        assertEquals(View.VISIBLE, instructions.visibility)
+        assertEquals(View.GONE, help.visibility)
     }
 
     @Test @Config(qualifiers = "zh-rTW") fun thePlatformFailureIsTranslated() {
@@ -164,15 +161,6 @@ class CarPlayVpnConsentTest {
         assertEquals(View.VISIBLE, instructions.visibility)
         assertEquals(View.GONE, help.visibility)
         assertTrue(log().contains("VPN platform consent authorized=true granted=true"))
-    }
-
-    @Test fun theHelpDisappearsWhenTheNextAttemptHasConsent() {
-        consentScreenMissing(false)
-        VpnConsentTestShadow.consent = null
-        invoke("requestVpnConsent")
-        assertTrue(field("vpnReady"))
-        assertEquals(View.VISIBLE, instructions.visibility)
-        assertEquals(View.GONE, help.visibility)
     }
 
     private fun consentScreenMissing(allowed: Boolean) {

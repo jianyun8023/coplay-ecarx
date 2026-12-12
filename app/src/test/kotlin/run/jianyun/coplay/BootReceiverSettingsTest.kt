@@ -31,7 +31,7 @@ class BootReceiverSettingsTest {
         }
     }
 
-    @Test fun enablingExplicitlyRepairsTheReceiverWithoutChangingOtherComponents() {
+    @Test fun enablingRepairsOnlyTheBootReceiverAndTurningOffKeepsItAvailable() {
         val manager = context.packageManager
         val other = ComponentName(context, CoPlayActivity::class.java)
         manager.setComponentEnabledSetting(other, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
@@ -43,10 +43,7 @@ class BootReceiverSettingsTest {
             assertTrue(AirPlayPersistence.loadAutoStartOnBoot(context))
             assertTrue(BootStartupPreferences.loadAutoStartOnBoot(context))
         }
-    }
 
-    @Test fun turningOffAutomaticLaunchKeepsTheReceiverAvailableForRecovery() {
-        AirPlayPersistence.saveAutoStartOnBoot(context, true)
         AirPlayPersistence.saveAutoStartOnBoot(context, false)
         assertFalse(AirPlayPersistence.loadAutoStartOnBoot(context))
         assertFalse(BootStartupPreferences.loadAutoStartOnBoot(context))

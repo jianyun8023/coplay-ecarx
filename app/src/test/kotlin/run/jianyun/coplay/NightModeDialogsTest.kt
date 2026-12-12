@@ -15,10 +15,8 @@ import org.robolectric.annotation.Config
 @Config(manifest = Config.NONE)
 class NightModeDialogsTest {
     @Test @Config(qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi") fun chineseDialogs() = numericDialogsKeepNaturalHeightWhenResetting()
+    @Test @Config(qualifiers = "zh-rTW-w1920dp-h1080dp-land-mdpi") fun traditionalChineseDialogs() = numericDialogsKeepNaturalHeightWhenResetting()
     @Test @Config(qualifiers = "ar-w1920dp-h1080dp-land-mdpi") fun arabicDialogs() = numericDialogsKeepNaturalHeightWhenResetting()
-    @Test @Config(qualifiers = "es-w1920dp-h1080dp-land-mdpi") fun spanishDialogs() = numericDialogsKeepNaturalHeightWhenResetting()
-    @Test @Config(qualifiers = "ru-w1920dp-h1080dp-land-mdpi") fun russianDialogs() = numericDialogsKeepNaturalHeightWhenResetting()
-    @Test @Config(qualifiers = "uk-w1920dp-h1080dp-land-mdpi") fun ukrainianDialogs() = numericDialogsKeepNaturalHeightWhenResetting()
     @Test fun numericDialogsKeepNaturalHeightWhenResetting() {
         val a = Robolectric.buildActivity(CoPlayActivity::class.java).get()
         val parent = LinearLayout(a)

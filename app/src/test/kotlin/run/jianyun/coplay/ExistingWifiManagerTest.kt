@@ -145,7 +145,7 @@ class ExistingWifiManagerTest {
         manager().use { assertEquals("192.0.2.10", start(it).hostAddress!!.hostAddress) }
     }
 
-    @Test fun publishesIpv4AndKeepsTheScopedLinkLocalAsSecondary() {
+    @Test fun prefersIpv4AndRestartsOnItsLossEvenIfScopedIpv6Remains() {
         properties.setLinkAddresses(properties.linkAddresses + linkAddress("fe80::1234/64"))
         manager().use {
             val result = start(it)
@@ -155,13 +155,7 @@ class ExistingWifiManagerTest {
             val secondary = result.hostAddresses.last() as Inet6Address
             assertTrue(secondary.isLinkLocalAddress)
             assertEquals(iface.index, secondary.scopeId)
-        }
-    }
 
-    @Test fun lossOfIpv4AddressRestartsEvenWhenLinkLocalRemains() {
-        properties.setLinkAddresses(properties.linkAddresses + linkAddress("fe80::1234/64"))
-        manager().use {
-            start(it)
             properties.setLinkAddresses(listOf(linkAddress("fe80::1234/64")))
             callback.onLinkPropertiesChanged(network, properties)
             assertEquals(1, changes)
@@ -177,6 +171,7 @@ class ExistingWifiManagerTest {
         manager().use {
             val result = start(it)
             assertNotNull(result.accessPointBssid)
+            assertEquals(Iap2WirelessSecurity.WPA_WPA2, result.security)
             val line = diagnostics.single { line -> line.contains("Existing Wi-Fi attached") }
             val exported = DiagnosticRedactor.redact(line)!!
             assertTrue(exported.contains("networkNameReadable=true"))
@@ -201,17 +196,8 @@ class ExistingWifiManagerTest {
     @Test fun invalidOrMulticastApAddressIsNeverAdvertised() {
         for (address in listOf("invalid", "00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff", "01:00:5e:00:00:fb")) {
             `when`(info.bssid).thenReturn(address)
-            manager().use { assertNull(start(it).accessPointBssid) }
+            manager().use { assertNull(address, start(it).accessPointBssid) }
         }
-    }
-
-    @Test @Config(sdk = [33]) fun modernStationFallbackWorksWithObservedWpa2() {
-        val redacted = mock(WifiInfo::class.java)
-        `when`(redacted.ssid).thenReturn(WifiManager.UNKNOWN_SSID)
-        val caps = capabilities(NetworkCapabilities.TRANSPORT_WIFI)
-        `when`(caps.transportInfo).thenReturn(redacted)
-        doReturn(caps).`when`(connectivity).getNetworkCapabilities(network)
-        manager().use { assertEquals(Iap2WirelessSecurity.WPA_WPA2, start(it).security) }
     }
 
     @Test @Config(sdk = [33]) fun rejectsObservedOpenSecuredAndEnterpriseConfigurationMismatch() {

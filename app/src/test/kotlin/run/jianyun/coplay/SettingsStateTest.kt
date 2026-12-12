@@ -11,28 +11,22 @@ class SettingsStateTest {
 
     @Test fun readinessReportsTheMostUrgentStateFirst() {
         fun of(error: Boolean = false, active: Boolean = false, running: Boolean = false,
-            wireless: Boolean = true, phone: Boolean = true) =
-            SettingsReadiness.of(error, active, running, wireless, phone)
+            wireless: Boolean = true, phone: Boolean = true, hotspotSetup: Boolean = false) =
+            SettingsReadiness.of(error, active, running, wireless, phone, hotspotSetupNeeded = hotspotSetup)
 
         assertEquals(SettingsReadiness.SETUP_ERROR, of(error = true, active = true))
         assertEquals(SettingsReadiness.CONNECTED, of(active = true, running = true, phone = false))
         assertEquals(SettingsReadiness.CONNECTING, of(running = true, phone = false))
-        assertEquals(SettingsReadiness.CHOOSE_IPHONE, of(phone = false))
-        assertEquals(SettingsReadiness.READY_WIRELESS, of())
         assertEquals(SettingsReadiness.READY_USB, of(wireless = false, phone = false))
+        assertEquals(SettingsReadiness.CONNECTED, of(active = true, hotspotSetup = true))
+        assertEquals(SettingsReadiness.CONNECTING, of(running = true, hotspotSetup = true))
+        assertEquals(SettingsReadiness.READY_USB, of(wireless = false, hotspotSetup = true))
+        assertEquals(SettingsReadiness.CHOOSE_IPHONE, of(phone = false))
+        assertEquals(SettingsReadiness.HOTSPOT_SETUP, of(hotspotSetup = true))
+        assertEquals(SettingsReadiness.READY_WIRELESS, of())
         assertTrue(SettingsReadiness.CHOOSE_IPHONE.needsAction)
-        assertFalse(SettingsReadiness.READY_USB.needsAction)
-    }
-
-    @Test fun missingHotspotSetupNeedsActionWithoutHidingAnActiveSession() {
-        fun of(active: Boolean = false, running: Boolean = false, wireless: Boolean = true) =
-            SettingsReadiness.of(false, active, running, wireless, phoneChosen = true, hotspotSetupNeeded = true)
-
-        assertEquals(SettingsReadiness.HOTSPOT_SETUP, of())
         assertTrue(SettingsReadiness.HOTSPOT_SETUP.needsAction)
-        assertEquals(SettingsReadiness.CONNECTED, of(active = true))
-        assertEquals(SettingsReadiness.CONNECTING, of(running = true))
-        assertEquals(SettingsReadiness.READY_USB, of(wireless = false))
+        assertFalse(SettingsReadiness.READY_USB.needsAction)
     }
 
     @Test fun pendingReconnectBelongsToTheSessionThatSavedIt() {

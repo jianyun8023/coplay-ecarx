@@ -1,20 +1,5 @@
 pub mod dashboard;
 
-#[cfg(test)]
-pub(crate) const HEADER: usize = 14;
-#[cfg(test)]
-const CLOSED: i64 = 1;
-#[cfg(test)]
-const PERMISSION: i64 = 2;
-#[cfg(test)]
-const VPN_BOUND: i64 = 4;
-#[cfg(test)]
-const RADIO_RETURN: i64 = 8;
-#[cfg(test)]
-const PREREQUISITE_FAILED: i64 = 16;
-#[cfg(test)]
-const WIRED_ACTIVE: i64 = 32;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
     Initial,
@@ -24,34 +9,6 @@ pub enum Phase {
     Reenumeration,
     DataPaths,
     WiredControl,
-}
-
-#[cfg(test)]
-impl Phase {
-    fn code(self) -> i64 {
-        match self {
-            Phase::Initial => 0,
-            Phase::Mfi => 1,
-            Phase::Wireless => 2,
-            Phase::Iphone => 3,
-            Phase::Reenumeration => 4,
-            Phase::DataPaths => 5,
-            Phase::WiredControl => 6,
-        }
-    }
-
-    fn from_code(code: i64) -> Option<Self> {
-        Some(match code {
-            0 => Phase::Initial,
-            1 => Phase::Mfi,
-            2 => Phase::Wireless,
-            3 => Phase::Iphone,
-            4 => Phase::Reenumeration,
-            5 => Phase::DataPaths,
-            6 => Phase::WiredControl,
-            _ => return None,
-        })
-    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -115,148 +72,12 @@ pub(crate) enum EventCode {
     IphoneNotListed,
 }
 
-#[cfg(test)]
-impl EventCode {
-    const ALL: [EventCode; 23] = [
-        EventCode::BeginMfi,
-        EventCode::BeginIphone,
-        EventCode::BeginWireless,
-        EventCode::BeginClose,
-        EventCode::BeginReenumeration,
-        EventCode::BeginDataPaths,
-        EventCode::BeginWiredControl,
-        EventCode::ResetIphoneDiscovery,
-        EventCode::ResetPermissionClaim,
-        EventCode::ClaimPermission,
-        EventCode::PermissionDenied,
-        EventCode::InvalidateAvailability,
-        EventCode::InvalidatePermission,
-        EventCode::InvalidateWireless,
-        EventCode::AwaitRadioReturn,
-        EventCode::ConsumeRadioReturn,
-        EventCode::ReportPrerequisiteFailure,
-        EventCode::SessionActive,
-        EventCode::StartSent,
-        EventCode::BeginVpnBind,
-        EventCode::VpnBindFailed,
-        EventCode::BeginVpnUnbind,
-        EventCode::IphoneNotListed,
-    ];
-
-    fn code(self) -> i64 {
-        match self {
-            EventCode::BeginMfi => 1,
-            EventCode::BeginIphone => 2,
-            EventCode::BeginWireless => 3,
-            EventCode::BeginClose => 4,
-            EventCode::BeginReenumeration => 5,
-            EventCode::BeginDataPaths => 6,
-            EventCode::BeginWiredControl => 7,
-            EventCode::ResetIphoneDiscovery => 8,
-            EventCode::ResetPermissionClaim => 9,
-            EventCode::ClaimPermission => 10,
-            EventCode::PermissionDenied => 11,
-            EventCode::InvalidateAvailability => 12,
-            EventCode::InvalidatePermission => 13,
-            EventCode::InvalidateWireless => 14,
-            EventCode::AwaitRadioReturn => 15,
-            EventCode::ConsumeRadioReturn => 16,
-            EventCode::ReportPrerequisiteFailure => 17,
-            EventCode::SessionActive => 18,
-            EventCode::StartSent => 19,
-            EventCode::BeginVpnBind => 20,
-            EventCode::VpnBindFailed => 21,
-            EventCode::BeginVpnUnbind => 22,
-            EventCode::IphoneNotListed => 23,
-        }
-    }
-
-    pub(crate) fn from_code(code: i64) -> Option<Self> {
-        Self::ALL.into_iter().find(|&event| event.code() == code)
-    }
-}
-
-#[cfg(test)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum DecisionCode {
-    WiredCurrent,
-    CanStartWireless,
-    CanRestartWireless,
-    PermissionPollCurrent,
-    AvailabilityPollCurrent,
-    ReenumerationCurrent,
-    PlatformGrantCurrent,
-    FailureCurrent,
-    StatusCurrent,
-    ControlLoopTimeout,
-}
-
-#[cfg(test)]
-impl DecisionCode {
-    const ALL: [DecisionCode; 10] = [
-        DecisionCode::WiredCurrent,
-        DecisionCode::CanStartWireless,
-        DecisionCode::CanRestartWireless,
-        DecisionCode::PermissionPollCurrent,
-        DecisionCode::AvailabilityPollCurrent,
-        DecisionCode::ReenumerationCurrent,
-        DecisionCode::PlatformGrantCurrent,
-        DecisionCode::FailureCurrent,
-        DecisionCode::StatusCurrent,
-        DecisionCode::ControlLoopTimeout,
-    ];
-
-    fn code(self) -> i64 {
-        match self {
-            DecisionCode::WiredCurrent => 0,
-            DecisionCode::CanStartWireless => 1,
-            DecisionCode::CanRestartWireless => 2,
-            DecisionCode::PermissionPollCurrent => 3,
-            DecisionCode::AvailabilityPollCurrent => 4,
-            DecisionCode::ReenumerationCurrent => 5,
-            DecisionCode::PlatformGrantCurrent => 6,
-            DecisionCode::FailureCurrent => 7,
-            DecisionCode::StatusCurrent => 8,
-            DecisionCode::ControlLoopTimeout => 9,
-        }
-    }
-
-    pub(crate) fn from_code(code: i64) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|&decision| decision.code() == code)
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyEventCode {
     GrantPending,
     ClaimPlatformGrant,
     PlatformGrantStarted,
     PlatformGrantFinished,
-}
-
-#[cfg(test)]
-impl KeyEventCode {
-    const ALL: [KeyEventCode; 4] = [
-        KeyEventCode::GrantPending,
-        KeyEventCode::ClaimPlatformGrant,
-        KeyEventCode::PlatformGrantStarted,
-        KeyEventCode::PlatformGrantFinished,
-    ];
-
-    fn code(self) -> i64 {
-        match self {
-            KeyEventCode::GrantPending => 0,
-            KeyEventCode::ClaimPlatformGrant => 1,
-            KeyEventCode::PlatformGrantStarted => 2,
-            KeyEventCode::PlatformGrantFinished => 3,
-        }
-    }
-
-    pub(crate) fn from_code(code: i64) -> Option<Self> {
-        Self::ALL.into_iter().find(|&event| event.code() == code)
-    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -485,138 +306,6 @@ impl ControllerState {
         }
     }
 
-    #[cfg(test)]
-    fn valid_header(h: &[i64; HEADER]) -> bool {
-        (0..4).contains(&h[0])
-            && (0..64).contains(&h[1])
-            && (0..=6).contains(&h[2])
-            && h[3..8].iter().all(|&v| v == v as i32 as i64)
-            && (0..=1).contains(&h[8])
-            && (0..=1).contains(&h[10])
-            && h[12] >= 0
-            && h[13] >= 0
-    }
-
-    #[cfg(test)]
-    fn from_header(
-        header: &[i64; HEADER],
-        grant_attempts: Vec<Vec<u16>>,
-        pending_grants: Vec<Vec<u16>>,
-    ) -> Option<Self> {
-        Some(Self {
-            wireless: header[0] & 1 != 0,
-            location: header[0] & 2 != 0,
-            closed: header[1] & CLOSED != 0,
-            permission: header[1] & PERMISSION != 0,
-            vpn_bound: header[1] & VPN_BOUND != 0,
-            radio_return: header[1] & RADIO_RETURN != 0,
-            prerequisite_failed: header[1] & PREREQUISITE_FAILED != 0,
-            wired_active: header[1] & WIRED_ACTIVE != 0,
-            phase: Phase::from_code(header[2])?,
-            diagnostic_run: header[3] as i32,
-            wireless_generation: header[4] as i32,
-            availability_generation: header[5] as i32,
-            permission_generation: header[6] as i32,
-            reenumeration_attempts: header[7] as i32,
-            wired_start_sent: header[8] != 0,
-            wired_start_sent_at_nanos: header[9],
-            reenumeration_waiting: header[10] != 0,
-            reenumeration_started_at: header[11],
-            grant_attempts,
-            pending_grants,
-        })
-    }
-
-    #[cfg(test)]
-    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
-        let header: [i64; HEADER] = words.get(..HEADER)?.try_into().ok()?;
-        if !Self::valid_header(&header) {
-            return None;
-        }
-        let mut cursor = HEADER;
-        let mut sets = [Vec::new(), Vec::new()];
-        for (set, &count) in sets.iter_mut().zip(&header[12..14]) {
-            if count as u64 > words.len().saturating_sub(cursor) as u64 {
-                return None;
-            }
-            for _ in 0..count {
-                let length = *words.get(cursor)?;
-                cursor += 1;
-                if length < 0 || length as u64 > words.len().saturating_sub(cursor) as u64 {
-                    return None;
-                }
-                let end = cursor + length as usize;
-                let mut key = Vec::new();
-                for &unit in &words[cursor..end] {
-                    key.push(u16::try_from(unit).ok()?);
-                }
-                if set.contains(&key) {
-                    return None;
-                }
-                set.push(key);
-                cursor = end;
-            }
-        }
-        if cursor != words.len() {
-            return None;
-        }
-        let [grant_attempts, pending_grants] = sets;
-        Self::from_header(&header, grant_attempts, pending_grants)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn decode_header(words: &[i64]) -> Option<Self> {
-        let header: [i64; HEADER] = words.get(..HEADER)?.try_into().ok()?;
-        if !Self::valid_header(&header) {
-            return None;
-        }
-        Self::from_header(&header, Vec::new(), Vec::new())
-    }
-
-    #[cfg(test)]
-    pub(crate) fn encode(&self) -> Vec<i64> {
-        let mut header = [0; HEADER];
-        header[0] = self.wireless as i64 | ((self.location as i64) << 1);
-        let mut flags = 0;
-        if self.closed {
-            flags |= CLOSED;
-        }
-        if self.permission {
-            flags |= PERMISSION;
-        }
-        if self.vpn_bound {
-            flags |= VPN_BOUND;
-        }
-        if self.radio_return {
-            flags |= RADIO_RETURN;
-        }
-        if self.prerequisite_failed {
-            flags |= PREREQUISITE_FAILED;
-        }
-        if self.wired_active {
-            flags |= WIRED_ACTIVE;
-        }
-        header[1] = flags;
-        header[2] = self.phase.code();
-        header[3] = i64::from(self.diagnostic_run);
-        header[4] = i64::from(self.wireless_generation);
-        header[5] = i64::from(self.availability_generation);
-        header[6] = i64::from(self.permission_generation);
-        header[7] = i64::from(self.reenumeration_attempts);
-        header[8] = self.wired_start_sent as i64;
-        header[9] = self.wired_start_sent_at_nanos;
-        header[10] = self.reenumeration_waiting as i64;
-        header[11] = self.reenumeration_started_at;
-        header[12] = self.grant_attempts.len() as i64;
-        header[13] = self.pending_grants.len() as i64;
-        let mut words = header.to_vec();
-        for key in self.grant_attempts.iter().chain(&self.pending_grants) {
-            words.push(key.len() as i64);
-            words.extend(key.iter().map(|&unit| unit as i64));
-        }
-        words
-    }
-
     fn bump(field: &mut i32) -> i64 {
         *field = field.wrapping_add(1);
         i64::from(*field)
@@ -626,24 +315,6 @@ impl ControllerState {
         !self.closed
             && i64::from(self.diagnostic_run) == run
             && matches!(self.phase, Phase::DataPaths | Phase::WiredControl)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn query(&self, field: i32) -> i64 {
-        match field {
-            0 => self.closed as i64,
-            1 => self.phase.code(),
-            2 => i64::from(self.diagnostic_run),
-            3 => i64::from(self.wireless_generation),
-            4 => i64::from(self.availability_generation),
-            5 => i64::from(self.permission_generation),
-            6 => i64::from(self.reenumeration_attempts),
-            7 => self.wired_active as i64,
-            8 => self.wired_start_sent as i64,
-            9 => self.wired_start_sent_at_nanos,
-            10 => self.vpn_bound as i64,
-            _ => 0,
-        }
     }
 
     pub fn apply(&mut self, event: Event) -> EventResult {
@@ -1015,31 +686,6 @@ pub enum VpnEffect {
     Matches(bool),
 }
 
-#[cfg(test)]
-impl VpnEvent {
-    const ALL: [VpnEvent; 5] = [
-        VpnEvent::PrepareAttach,
-        VpnEvent::BeginAttach,
-        VpnEvent::Release,
-        VpnEvent::Current,
-        VpnEvent::Matches,
-    ];
-
-    fn code(self) -> i64 {
-        match self {
-            VpnEvent::PrepareAttach => 0,
-            VpnEvent::BeginAttach => 1,
-            VpnEvent::Release => 2,
-            VpnEvent::Current => 3,
-            VpnEvent::Matches => 4,
-        }
-    }
-
-    pub(crate) fn from_code(code: i64) -> Option<Self> {
-        Self::ALL.into_iter().find(|&event| event.code() == code)
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VpnSnapshot {
     pub active: bool,
@@ -1077,23 +723,6 @@ impl Vpn {
             active: false,
             generation: 0,
         }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
-        let [active, generation] = words.get(..2)?.try_into().ok()?;
-        if !(0..=1).contains(&active) || generation != generation as i32 as i64 {
-            return None;
-        }
-        Some(Self {
-            active: active != 0,
-            generation: generation as i32,
-        })
-    }
-
-    #[cfg(test)]
-    pub(crate) fn encode(&self) -> [i64; 2] {
-        [self.active as i64, i64::from(self.generation)]
     }
 
     pub fn apply(&mut self, event: VpnEvent, generation: i32, current: bool) -> VpnEffect {
@@ -1148,37 +777,6 @@ pub enum ProofEvent {
     HasRenderedFrame,
 }
 
-#[cfg(test)]
-impl ProofEvent {
-    const ALL: [ProofEvent; 8] = [
-        ProofEvent::Begin,
-        ProofEvent::Activate,
-        ProofEvent::Authenticated,
-        ProofEvent::Rendered,
-        ProofEvent::End,
-        ProofEvent::Clear,
-        ProofEvent::HasActiveSession,
-        ProofEvent::HasRenderedFrame,
-    ];
-
-    fn code(self) -> i64 {
-        match self {
-            ProofEvent::Begin => 0,
-            ProofEvent::Activate => 1,
-            ProofEvent::Authenticated => 2,
-            ProofEvent::Rendered => 3,
-            ProofEvent::End => 4,
-            ProofEvent::Clear => 5,
-            ProofEvent::HasActiveSession => 6,
-            ProofEvent::HasRenderedFrame => 7,
-        }
-    }
-
-    pub(crate) fn from_code(code: i64) -> Option<Self> {
-        Self::ALL.into_iter().find(|&event| event.code() == code)
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProofSnapshot {
     pub generation: i32,
@@ -1231,39 +829,6 @@ impl Proof {
             authenticated: false,
             rendered: false,
         }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
-        let [generation, flags] = words.get(..2)?.try_into().ok()?;
-        if generation != generation as i32 as i64 || !(0..16).contains(&flags) {
-            return None;
-        }
-        Some(Self {
-            generation: generation as i32,
-            opened: flags & 8 != 0,
-            active_session: flags & 1 != 0,
-            authenticated: flags & 2 != 0,
-            rendered: flags & 4 != 0,
-        })
-    }
-
-    #[cfg(test)]
-    pub(crate) fn encode(&self) -> [i64; 2] {
-        let mut flags = 0;
-        if self.opened {
-            flags |= 8;
-        }
-        if self.active_session {
-            flags |= 1;
-        }
-        if self.authenticated {
-            flags |= 2;
-        }
-        if self.rendered {
-            flags |= 4;
-        }
-        [i64::from(self.generation), flags]
     }
 
     pub fn event(&mut self, event: ProofEvent, generation: i32, same_session: bool) -> bool {
@@ -1342,108 +907,33 @@ mod tests {
         assert_eq!(timing_policy(TimingPolicy::WiredStartHold), 45_000);
     }
 
-    #[test]
-    fn enum_codes_map_both_ways_and_reject_unknown_codes() {
-        for code in 1..=23 {
-            let event = EventCode::from_code(code).expect("known event code");
-            assert_eq!(event.code(), code);
-        }
-        assert_eq!(EventCode::from_code(0), None);
-        assert_eq!(EventCode::from_code(24), None);
-        assert_eq!(EventCode::from_code(-1), None);
-
-        for code in 0..=9 {
-            let decision = DecisionCode::from_code(code).expect("known decision code");
-            assert_eq!(decision.code(), code);
-        }
-        assert_eq!(DecisionCode::from_code(10), None);
-        assert_eq!(DecisionCode::from_code(-1), None);
-
-        for code in 0..=3 {
-            let event = KeyEventCode::from_code(code).expect("known key-event code");
-            assert_eq!(event.code(), code);
-        }
-        assert_eq!(KeyEventCode::from_code(4), None);
-        assert_eq!(KeyEventCode::from_code(-1), None);
-
-        for code in 0..=6 {
-            let phase = Phase::from_code(code).expect("known phase code");
-            assert_eq!(phase.code(), code);
-        }
-        assert_eq!(Phase::from_code(7), None);
-    }
+    const PHASES: [Phase; 7] = [
+        Phase::Initial,
+        Phase::Mfi,
+        Phase::Wireless,
+        Phase::Iphone,
+        Phase::Reenumeration,
+        Phase::DataPaths,
+        Phase::WiredControl,
+    ];
 
     #[test]
-    fn encode_decode_roundtrip_preserves_every_field() {
-        let mut state = ControllerState::new(true, true);
-        state.event(EventCode::BeginMfi, 0, false);
-        state.event(EventCode::BeginWireless, 0, false);
-        state.event(EventCode::BeginDataPaths, 0, false);
-        state.event(EventCode::SessionActive, 0, true);
-        state.event(EventCode::StartSent, 12345, true);
-        state.event(EventCode::AwaitRadioReturn, 0, false);
-        state.event(EventCode::ReportPrerequisiteFailure, 0, false);
-        state.event(EventCode::BeginVpnBind, 0, false);
-        state.event(EventCode::InvalidateAvailability, 0, false);
-        state.event(EventCode::InvalidatePermission, 0, false);
-        state.key(
-            KeyEventCode::ClaimPlatformGrant,
-            "grant".encode_utf16().collect(),
-        );
-        state.key(
-            KeyEventCode::PlatformGrantStarted,
-            "pending".encode_utf16().collect(),
-        );
-
-        let words = state.encode();
-        let decoded = ControllerState::decode(&words).expect("valid token");
-        assert_eq!(decoded.encode(), words, "encode(decode(x)) must equal x");
-        assert!(decoded.wireless);
-        assert!(decoded.location);
-        assert!(decoded.wired_active);
-        assert!(decoded.wired_start_sent);
-        assert_eq!(decoded.wired_start_sent_at_nanos, 12345);
-        assert!(decoded.radio_return);
-        assert!(decoded.prerequisite_failed);
-        assert!(decoded.vpn_bound);
-        assert_eq!(decoded.phase, Phase::DataPaths);
-        assert_eq!(
-            decoded.grant_attempts,
-            vec!["grant".encode_utf16().collect::<Vec<_>>()]
-        );
-        assert_eq!(
-            decoded.pending_grants,
-            vec!["pending".encode_utf16().collect::<Vec<_>>()]
-        );
-
-        let header_only = ControllerState::decode_header(&words).expect("valid header");
-        assert_eq!(header_only.phase.code(), decoded.phase.code());
-        assert_eq!(header_only.query(1), decoded.query(1));
-        assert_eq!(header_only.query(2), decoded.query(2));
-    }
-
-    #[test]
-    fn generation_bumps_wrap_as_i32_and_unknown_phase_is_rejected() {
+    fn invalidation_wraps_the_open_controller_generation() {
         let mut state = ControllerState::new(false, false);
         state.wireless_generation = i32::MAX;
         assert_eq!(
             state.event(EventCode::InvalidateWireless, 0, false),
             i64::from(i32::MIN)
         );
-        assert_eq!(state.query(3), i64::from(i32::MIN));
-
-        let mut words = ControllerState::new(false, false).encode();
-        words[2] = 7;
-        assert!(ControllerState::decode(&words).is_none());
-        assert!(ControllerState::decode_header(&words).is_none());
+        assert_eq!(state.snapshot().wireless_generation, i32::MIN);
     }
 
     #[test]
     fn closed_controller_rejects_repeated_startup_events_in_every_phase() {
         for wireless in [false, true] {
-            for phase in 0..=6 {
+            for phase in PHASES {
                 let mut state = ControllerState::new(wireless, true);
-                state.phase = Phase::from_code(phase).unwrap();
+                state.phase = phase;
                 state.diagnostic_run = i32::MAX;
                 state.wireless_generation = i32::MAX;
                 state.availability_generation = i32::MAX;
@@ -1459,7 +949,7 @@ mod tests {
                 state.grant_attempts.push(vec![1]);
                 state.pending_grants.push(vec![1]);
                 assert_eq!(state.event(EventCode::BeginClose, 0, false), 1);
-                let closed = state.encode();
+                let closed = state.snapshot();
 
                 for event in [
                     EventCode::BeginMfi,
@@ -1472,7 +962,11 @@ mod tests {
                 ] {
                     for _ in 0..2 {
                         assert_eq!(state.event(event, i64::from(i32::MAX), true), 0);
-                        assert_eq!(state.encode(), closed, "{event:?} after close in {phase}");
+                        assert_eq!(
+                            state.snapshot(),
+                            closed,
+                            "{event:?} after close in {phase:?}"
+                        );
                     }
                 }
             }
@@ -1481,9 +975,9 @@ mod tests {
 
     #[test]
     fn open_startup_events_preserve_phase_transitions_and_wrapping_counters() {
-        let max = i64::from(i32::MAX);
-        let min = i64::from(i32::MIN);
-        for phase in 0..=6 {
+        let max = i32::MAX;
+        let min = i32::MIN;
+        for phase in PHASES {
             for (event, next_phase, result, counters) in [
                 (EventCode::BeginMfi, Phase::Mfi, 1, [max; 5]),
                 (
@@ -1507,30 +1001,36 @@ mod tests {
                 (EventCode::BeginDataPaths, Phase::DataPaths, 1, [max; 5]),
             ] {
                 let mut state = ControllerState::new(false, false);
-                state.phase = Phase::from_code(phase).unwrap();
+                state.phase = phase;
                 state.diagnostic_run = i32::MAX;
                 state.wireless_generation = i32::MAX;
                 state.availability_generation = i32::MAX;
                 state.permission_generation = i32::MAX;
                 state.reenumeration_attempts = i32::MAX;
-                let mut expected = state.encode();
-                expected[2] = next_phase.code();
-                expected[3..8].copy_from_slice(&counters);
-                assert_eq!(state.event(event, 0, false), result);
-                assert_eq!(state.encode(), expected, "{event:?} from phase {phase}");
+                let mut expected = state.snapshot();
+                expected.phase = next_phase;
+                [
+                    expected.diagnostic_run,
+                    expected.wireless_generation,
+                    expected.availability_generation,
+                    expected.permission_generation,
+                    expected.reenumeration_attempts,
+                ] = counters;
+                assert_eq!(state.event(event, 0, false), i64::from(result));
+                assert_eq!(state.snapshot(), expected, "{event:?} from phase {phase:?}");
             }
         }
     }
 
     #[test]
     fn open_wired_control_and_vpn_bind_keep_their_existing_gates() {
-        for phase in 0..=6 {
+        for phase in PHASES {
             let mut state = ControllerState::new(false, false);
-            state.phase = Phase::from_code(phase).unwrap();
+            state.phase = phase;
             state.diagnostic_run = 7;
-            let before = state.encode();
+            let before = state.snapshot();
             assert_eq!(state.event(EventCode::BeginWiredControl, 6, false), 0);
-            assert_eq!(state.encode(), before, "stale run in phase {phase}");
+            assert_eq!(state.snapshot(), before, "stale run in phase {phase:?}");
 
             let accepted = matches!(state.phase, Phase::DataPaths | Phase::WiredControl);
             for _ in 0..2 {
@@ -1541,15 +1041,15 @@ mod tests {
                 if accepted {
                     assert_eq!(state.phase, Phase::WiredControl);
                 } else {
-                    assert_eq!(state.encode(), before);
+                    assert_eq!(state.snapshot(), before);
                 }
             }
 
             assert_eq!(state.event(EventCode::BeginVpnBind, 0, false), 1);
             assert!(state.vpn_bound);
-            let bound = state.encode();
+            let bound = state.snapshot();
             assert_eq!(state.event(EventCode::BeginVpnBind, 0, false), 0);
-            assert_eq!(state.encode(), bound);
+            assert_eq!(state.snapshot(), bound);
         }
     }
 
@@ -1561,16 +1061,23 @@ mod tests {
         state.availability_generation = i32::MAX;
         state.permission_generation = i32::MAX;
         state.event(EventCode::BeginClose, 0, false);
-        let mut expected = state.encode();
-        for (event, field) in [
-            (EventCode::InvalidateWireless, 4),
-            (EventCode::InvalidateAvailability, 5),
-            (EventCode::InvalidatePermission, 6),
+        let mut expected = state.snapshot();
+        for event in [
+            EventCode::InvalidateWireless,
+            EventCode::InvalidateAvailability,
+            EventCode::InvalidatePermission,
         ] {
             for generation in [i32::MIN, i32::MIN + 1] {
-                expected[field] = i64::from(generation);
+                match event {
+                    EventCode::InvalidateWireless => expected.wireless_generation = generation,
+                    EventCode::InvalidateAvailability => {
+                        expected.availability_generation = generation
+                    }
+                    EventCode::InvalidatePermission => expected.permission_generation = generation,
+                    _ => unreachable!(),
+                }
                 assert_eq!(state.event(event, 0, false), i64::from(generation));
-                assert_eq!(state.encode(), expected);
+                assert_eq!(state.snapshot(), expected);
             }
         }
     }
@@ -1594,9 +1101,9 @@ mod tests {
             state.key(KeyEventCode::PlatformGrantStarted, vec![1]);
             state.key(KeyEventCode::PlatformGrantStarted, vec![2]);
             assert_eq!(state.event(EventCode::BeginClose, 0, false), 1);
-            let closed = state.encode();
+            let closed = state.snapshot();
             assert_eq!(state.event(EventCode::BeginClose, 0, false), 0);
-            assert_eq!(state.encode(), closed);
+            assert_eq!(state.snapshot(), closed);
 
             for (event, result) in [
                 (vpn_cleanup, first_result),
@@ -1606,9 +1113,9 @@ mod tests {
                 (EventCode::StartSent, 0),
             ] {
                 assert_eq!(state.event(event, 0, false), result);
-                let cleaned = state.encode();
+                let cleaned = state.snapshot();
                 assert_eq!(state.event(event, 0, false), 0);
-                assert_eq!(state.encode(), cleaned, "repeat {event:?}");
+                assert_eq!(state.snapshot(), cleaned, "repeat {event:?}");
             }
             assert!(!state.vpn_bound);
             assert!(!state.permission);
@@ -1627,77 +1134,11 @@ mod tests {
             assert!(state.pending_grants.is_empty());
             assert_eq!(state.reenumeration_attempts, 0);
             assert!(!state.reenumeration_waiting);
-            let cleaned = state.encode();
+            let cleaned = state.snapshot();
             assert_eq!(state.event(EventCode::ResetIphoneDiscovery, 0, false), 0);
-            assert_eq!(state.encode(), cleaned);
+            assert_eq!(state.snapshot(), cleaned);
             assert!(state.closed);
             assert_eq!(state.phase, Phase::Reenumeration);
-        }
-    }
-
-    #[test]
-    fn vpn_and_proof_enum_codes_map_both_ways() {
-        for code in 0..=4 {
-            let event = VpnEvent::from_code(code).expect("known vpn code");
-            assert_eq!(event.code(), code);
-        }
-        assert_eq!(VpnEvent::from_code(5), None);
-        assert_eq!(VpnEvent::from_code(-1), None);
-
-        for code in 0..=7 {
-            let event = ProofEvent::from_code(code).expect("known proof code");
-            assert_eq!(event.code(), code);
-        }
-        assert_eq!(ProofEvent::from_code(8), None);
-        assert_eq!(ProofEvent::from_code(-1), None);
-    }
-
-    #[test]
-    fn proof_flag_encoding_matches_the_original_bitfield() {
-        let mut proof = Proof::new();
-        assert_eq!(proof.encode(), [-1, 0]);
-        assert!(proof.event(ProofEvent::Begin, 5, false));
-        assert_eq!(proof.encode(), [5, 8]);
-        assert!(!proof.event(ProofEvent::Authenticated, 5, false));
-        assert_eq!(proof.encode(), [5, 8]);
-        assert!(proof.event(ProofEvent::Activate, 5, false));
-        assert_eq!(proof.encode(), [5, 9]);
-        assert!(!proof.event(ProofEvent::Authenticated, 5, false));
-        assert_eq!(proof.encode(), [5, 11]);
-        assert!(proof.event(ProofEvent::Rendered, 5, true));
-        assert_eq!(proof.encode(), [5, 7]);
-        assert!(proof.event(ProofEvent::HasActiveSession, 5, false));
-        assert!(proof.event(ProofEvent::HasRenderedFrame, 5, false));
-        assert!(proof.event(ProofEvent::End, 5, true));
-        assert_eq!(proof.encode(), [5, 0]);
-        assert!(proof.event(ProofEvent::Clear, 0, false));
-        assert_eq!(proof.encode(), [-1, 0]);
-        assert_eq!(
-            Proof::decode(&proof.encode()).unwrap().encode(),
-            proof.encode()
-        );
-    }
-
-    #[test]
-    fn vpn_token_roundtrips_and_matches_original_generation_rules() {
-        let mut vpn = Vpn::new();
-        assert_eq!(vpn.encode(), [0, 0]);
-        assert_eq!(vpn.event(VpnEvent::PrepareAttach, 0, false), 0);
-        assert_eq!(vpn.event(VpnEvent::PrepareAttach, 0, true), 1);
-        assert_eq!(vpn.event(VpnEvent::BeginAttach, 0, true), 1);
-        assert_eq!(vpn.encode(), [1, 1]);
-        assert_eq!(vpn.event(VpnEvent::PrepareAttach, 0, true), 2);
-        assert_eq!(vpn.event(VpnEvent::Current, 1, true), 1);
-        assert_eq!(vpn.event(VpnEvent::Current, 2, true), 0);
-        assert_eq!(vpn.event(VpnEvent::Release, 0, true), 2);
-        assert_eq!(vpn.encode(), [0, 2]);
-        assert_eq!(Vpn::decode(&vpn.encode()).unwrap().encode(), vpn.encode());
-
-        vpn.generation = i32::MAX - 1;
-        assert_eq!(vpn.event(VpnEvent::BeginAttach, 0, true), i32::MAX);
-        for generation in [i32::MIN, i32::MIN + 1] {
-            assert_eq!(vpn.event(VpnEvent::Release, 0, false), generation);
-            assert_eq!(vpn.encode(), [0, i64::from(generation)]);
         }
     }
 }

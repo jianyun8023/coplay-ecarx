@@ -11,56 +11,8 @@ const AUTO_PLAY_INITIAL_MILLIS: i64 = 3_000;
 const AUTO_PLAY_RETRY_MILLIS: i64 = 2_000;
 
 #[cfg(test)]
-fn auto_play_transition(token: i64, event: i32) -> i64 {
-    let checks = token as u32 as i32;
-    let (checks, action) = match event {
-        0 => (0, 0),
-        1 => {
-            let next = checks.wrapping_add(1);
-            (next, if next <= AUTO_PLAY_MAX_CHECKS { 0 } else { 2 })
-        }
-        2 => (checks, 1),
-        _ => (checks, 2),
-    };
-    (u64::from(checks as u32) | ((action as u64) << 32)) as i64
-}
-
-#[cfg(test)]
-fn auto_play_query(token: i64, field: i32) -> i64 {
-    match field {
-        0 => token as u32 as i32 as i64,
-        1 => ((token as u64 >> 32) & 3) as i64,
-        2 => AUTO_PLAY_MAX_CHECKS as i64,
-        3 => AUTO_PLAY_INITIAL_MILLIS,
-        4 => AUTO_PLAY_RETRY_MILLIS,
-        _ => 0,
-    }
-}
-
-#[cfg(test)]
 mod auto_play_tests {
     use super::*;
-
-    #[test]
-    fn check_budget_stays_relative_and_preserves_wrapping() {
-        let mut token = 0;
-        assert_eq!(auto_play_query(token, 3), 3_000);
-        assert_eq!(auto_play_query(token, 4), 2_000);
-        for check in 1..=5 {
-            token = auto_play_transition(token, 1);
-            assert_eq!(auto_play_query(token, 0), check);
-            assert_eq!(auto_play_query(token, 1), 0);
-        }
-        assert_eq!(auto_play_query(auto_play_transition(token, 2), 1), 1);
-        token = auto_play_transition(token, 1);
-        assert_eq!(auto_play_query(token, 1), 2);
-        assert_eq!(
-            auto_play_query(auto_play_transition(i32::MAX as i64, 1), 0),
-            i32::MIN as i64
-        );
-        assert_eq!(auto_play_query(auto_play_transition(token, -1), 1), 2);
-        assert_eq!(auto_play_transition(token, 0), 0);
-    }
 
     fn checked(
         snapshot: AutoPlaySnapshot,
@@ -252,58 +204,6 @@ impl NowPlaying {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn encode(&self) -> Vec<i64> {
-        let mut out: Vec<i64> = self.numbers.iter().map(|v| v.unwrap_or(-1)).collect();
-        out.push(self.playing as i64);
-        for value in &self.text {
-            out.push(value.as_ref().map_or(-1, |v| v.len() as i64));
-            if let Some(value) = value {
-                out.extend(value.iter().map(|&v| v as i64));
-            }
-        }
-        out
-    }
-    #[cfg(test)]
-    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
-        if words.len() < 8
-            || !(-1..=255).contains(&words[0])
-            || words[1..3]
-                .iter()
-                .any(|&v| !(-1..=u32::MAX as i64).contains(&v))
-            || !(0..=1).contains(&words[3])
-        {
-            return None;
-        }
-        let mut state = Self {
-            numbers: [None; 3],
-            playing: words[3] != 0,
-            ..Self::default()
-        };
-        for (to, &value) in state.numbers.iter_mut().zip(words) {
-            *to = (value >= 0).then_some(value);
-        }
-        let mut cursor = 4;
-        for text in &mut state.text {
-            let length = *words.get(cursor)?;
-            cursor += 1;
-            if length == -1 {
-                continue;
-            }
-            if length < 0 || length as u64 > words.len().saturating_sub(cursor) as u64 {
-                return None;
-            }
-            let end = cursor + length as usize;
-            *text = Some(
-                words[cursor..end]
-                    .iter()
-                    .map(|&v| u16::try_from(v).ok())
-                    .collect::<Option<_>>()?,
-            );
-            cursor = end;
-        }
-        (cursor == words.len()).then_some(state)
-    }
     pub fn accept(
         &mut self,
         id: i32,
@@ -388,54 +288,6 @@ impl GlanceSong {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn encode(&self) -> Vec<i64> {
-        let mut out = Vec::new();
-        for value in [&self.title, &self.artist] {
-            match value {
-                Some(units) => {
-                    out.push(units.len() as i64);
-                    out.extend(units.iter().map(|&v| v as i64));
-                }
-                None => out.push(-1),
-            }
-        }
-        out.push(self.playing as i64);
-        out
-    }
-    #[cfg(test)]
-    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
-        let mut cursor = 0;
-        let mut parts = [None, None];
-        for part in &mut parts {
-            let length = *words.get(cursor)?;
-            cursor += 1;
-            if length == -1 {
-                continue;
-            }
-            if length < 0 || length as u64 > words.len().saturating_sub(cursor) as u64 {
-                return None;
-            }
-            let end = cursor + length as usize;
-            *part = Some(
-                words[cursor..end]
-                    .iter()
-                    .map(|&v| u16::try_from(v).ok())
-                    .collect::<Option<_>>()?,
-            );
-            cursor = end;
-        }
-        let playing = *words.get(cursor)?;
-        cursor += 1;
-        if cursor != words.len() || !(0..=1).contains(&playing) {
-            return None;
-        }
-        Some(Self {
-            title: parts[0].take(),
-            artist: parts[1].take(),
-            playing: playing != 0,
-        })
-    }
     pub fn accept(
         &mut self,
         id: i32,
@@ -571,46 +423,6 @@ impl Navigation {
         );
     }
 
-    #[cfg(test)]
-    pub(crate) fn encode(&self) -> Vec<i64> {
-        let mut words = vec![self.next];
-        for entry in &self.entries {
-            words.extend([
-                entry.id,
-                entry.stream.map_or(i64::MIN, i64::from),
-                entry.until,
-                entry.priority as i64,
-                entry.played as i64,
-            ]);
-        }
-        words
-    }
-    #[cfg(test)]
-    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
-        if words.is_empty() || !(words.len() - 1).is_multiple_of(5) {
-            return None;
-        }
-        let mut entries = Vec::new();
-        for row in words[1..].chunks_exact(5) {
-            if row[1] != i64::MIN && row[1] != row[1] as i32 as i64
-                || !(0..=1).contains(&row[3])
-                || !(0..=1).contains(&row[4])
-            {
-                return None;
-            }
-            entries.push(Entry {
-                id: row[0],
-                stream: (row[1] != i64::MIN).then_some(row[1] as i32),
-                until: row[2],
-                priority: row[3] != 0,
-                played: row[4] != 0,
-            });
-        }
-        Some(Self {
-            next: words[0],
-            entries,
-        })
-    }
     pub fn open(&mut self) -> i64 {
         let id = self.next;
         self.next = self.next.wrapping_add(1);
@@ -697,7 +509,7 @@ mod tests {
             ]),
             decode
         ));
-        assert_eq!(NowPlaying::decode(&state.encode()), Some(state.clone()));
+        assert_eq!(NowPlaying::from_snapshot(state.snapshot()), state);
         assert!(state.accept(0x5001, &body(vec![(1, b"A\0B\0".to_vec())]), decode));
         assert_eq!(state.text[0], Some(vec![65, 0, 66]));
         assert!(state.clear(true));
@@ -766,7 +578,7 @@ mod tests {
             &encode_parameter_list(&[(0, vec![1])]).unwrap(),
             decode
         ));
-        assert_eq!(GlanceSong::decode(&state.encode()).as_ref(), Some(&state));
+        assert_eq!(GlanceSong::from_snapshot(state.snapshot()), state);
         assert!(state.clear());
         assert_eq!(state, GlanceSong::default());
         assert!(!state.clear());
@@ -793,7 +605,7 @@ mod tests {
         assert!(!state.contains(second));
         assert_eq!(state.snapshot(1400), [1, 1, 14, 0]);
         assert_eq!(
-            Navigation::decode(&state.encode()).unwrap().snapshot(1400),
+            Navigation::from_snapshot(state.state_snapshot()).snapshot(1400),
             [1, 1, 14, 0]
         );
     }

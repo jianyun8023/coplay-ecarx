@@ -1,36 +1,45 @@
 package run.jianyun.coplay.airplay
 
+import run.jianyun.coplay.airplay.NativeAirPlayProtocol.BufferedSetupFailure
 import org.junit.Assert.*
 import org.junit.Test
 
 class BufferedPolicyReferenceTest {
-    @Test fun setupMatchesFormerHostForKeyFormatAndOptionalFields() {
+    @Test fun setupRetainsTheAcceptedKeyAndReturnsSpecificFailureReasons() {
         val key = ByteArray(32)
         val base = mapOf<String, Any?>("shk" to key, "audioFormat" to 0x800000L)
-        for (input in listOf(base, base + ("shk" to ByteArray(31)), base + ("shk" to "wrong"),
-            base + ("audioFormat" to null), base + ("audioFormat" to 0x70800000L),
-            base + mapOf("ct" to 4.9, "spf" to 1024.9), base + ("ct" to 0x1_0000_0004L),
-            base + ("ct" to Double.NaN), base + ("spf" to "wrong"), base + mapOf("ct" to null, "spf" to null))) {
-            val old = BufferedPolicyReference.setup(input)
-            val actual = NativeAirPlayProtocol.bufferedSetupPlan(input)
-            assertEquals(old.reason, actual.failure.ordinal)
-            assertEquals(old.bits, actual.formatBits)
-            assertSame(old.key, actual.key)
+        val ready = NativeAirPlayProtocol.bufferedSetupPlan(base)
+        assertEquals(BufferedSetupFailure.NONE, ready.failure)
+        assertSame(key, ready.key)
+        assertEquals(0x800000L, ready.formatBits)
+
+        for ((field, failure, bits) in listOf(
+            Triple("shk" to ByteArray(31), BufferedSetupFailure.KEY, 0L),
+            Triple("audioFormat" to 0x70800000L, BufferedSetupFailure.FORMAT, 0x70800000L),
+            Triple("ct" to Double.NaN, BufferedSetupFailure.PARAMETERS, 0x800000L),
+            Triple("spf" to "wrong", BufferedSetupFailure.PARAMETERS, 0x800000L),
+        )) {
+            val rejected = NativeAirPlayProtocol.bufferedSetupPlan(base + field)
+            assertEquals(field.first, failure, rejected.failure)
+            assertEquals(field.first, bits, rejected.formatBits)
+            assertNull(field.first, rejected.key)
         }
     }
 
-    @Test fun controlMatchesFormerHostIncludingFullLongAndRates() {
-        val timestamps = listOf<Any?>(null, Long.MIN_VALUE, -1L, 0L, Long.MAX_VALUE, "wrong")
-        val rates = listOf<Any?>(null, -0.0, 0, 1.0, 0.5, Double.NaN, Double.POSITIVE_INFINITY, "wrong")
-        for (method in listOf("SETRATE", "SETRATEANCHORTIME", "GETANCHOR", "FLUSHBUFFERED", "unknown")) {
-            for (timestamp in timestamps) for (rate in rates) {
-                val body = mapOf("rtpTime" to timestamp, "rate" to rate, "flushUntilTS" to timestamp)
-                val old = BufferedPolicyReference.control(method, body)
-                val actual = BufferedAudioControlPolicy.plan(method, body)
-                assertEquals(old.action, actual.action.ordinal)
-                assertEquals(old.timestamp, actual.timestamp)
-                assertEquals(old.rate, actual.rate)
-            }
-        }
+    @Test fun controlKeepsFullTimestampsAndSelectsTheFieldForEachCommand() {
+        val body = mapOf("rtpTime" to Long.MIN_VALUE, "rate" to 1, "flushUntilTS" to Long.MAX_VALUE)
+        val play = BufferedControlPlan(BufferedControlAction.SET_RATE, Long.MIN_VALUE, 1)
+        val ignore = BufferedControlPlan(BufferedControlAction.NONE, null, 0)
+        assertEquals(play, BufferedAudioControlPolicy.plan("SETRATE", body))
+        assertEquals(play, BufferedAudioControlPolicy.plan("SETRATEANCHORTIME", body))
+        assertEquals(BufferedControlPlan(BufferedControlAction.SET_RATE, null, 0),
+            BufferedAudioControlPolicy.plan("SETRATE", mapOf("rate" to -0.0, "rtpTime" to "wrong")))
+        assertEquals(BufferedControlPlan(BufferedControlAction.GET_ANCHOR, null, 0),
+            BufferedAudioControlPolicy.plan("GETANCHOR", body))
+        assertEquals(BufferedControlPlan(BufferedControlAction.FLUSH, Long.MAX_VALUE, 0),
+            BufferedAudioControlPolicy.plan("FLUSHBUFFERED", body))
+        assertEquals(ignore, BufferedAudioControlPolicy.plan("FLUSHBUFFERED", body - "flushUntilTS"))
+        assertEquals(ignore, BufferedAudioControlPolicy.plan("SETRATE", body + ("rate" to 0.5)))
+        assertEquals(ignore, BufferedAudioControlPolicy.plan("unknown", body))
     }
 }

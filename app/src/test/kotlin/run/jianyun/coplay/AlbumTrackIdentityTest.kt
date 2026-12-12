@@ -9,36 +9,29 @@ class AlbumTrackIdentityTest {
         sourceApp = "Music", durationMillis = 180_000, artworkTransferId = 1,
         elapsedMillis = 60_000, playing = true)
 
-    @Test fun titleAndArtistLyricUpdatesDoNotChangeTrackIdentity() {
-        repeat(200) {
-            assertFalse(albumTrackChanged(track, track.copy(
-                title = "title lyric $it", artist = "artist lyric $it",
-                elapsedMillis = 60_000L + it * 500,
-            )))
-        }
-        assertFalse(albumTrackChanged(track, track.copy(title = "lyric", artist = "lyric")))
+    @Test fun lyricsProgressAndArtworkUpdatesKeepTheCurrentTrack() {
+        val updates = listOf(
+            "title" to track.copy(title = "another title"),
+            "artist" to track.copy(artist = "another artist"),
+            "lyrics" to track.copy(title = "lyric", artist = "lyric"),
+            "lyrics with progress" to track.copy(title = "next line", artist = "translation", elapsedMillis = 60_500),
+            "replacement artwork" to track.copy(artworkTransferId = 2),
+            "cleared artwork" to track.copy(artworkTransferId = null),
+        )
+        for ((reason, next) in updates) assertFalse(reason, albumTrackChanged(track, next))
     }
-    @Test fun artworkTransferIdChangesDoNotInvalidateTheCurrentTrack() {
-        repeat(200) { id ->
-            assertFalse(albumTrackChanged(track, track.copy(artworkTransferId = id)))
-        }
-        assertFalse(albumTrackChanged(track, track.copy(artworkTransferId = null)))
-    }
+
     @Test fun playbackRestartAndStableMetadataChangesIdentifyANewTrack() {
-        assertTrue(albumTrackChanged(track, track.copy(elapsedMillis = 0)))
-        assertTrue(albumTrackChanged(track, track.copy(album = "other")))
-        assertTrue(albumTrackChanged(track, track.copy(sourceApp = "other")))
-        assertTrue(albumTrackChanged(track, track.copy(durationMillis = 240_000)))
+        val changes = listOf(
+            "restart" to track.copy(elapsedMillis = 0),
+            "restart with title" to track.copy(title = "next", elapsedMillis = 0),
+            "album" to track.copy(album = "other"),
+            "source" to track.copy(sourceApp = "other"),
+            "duration" to track.copy(durationMillis = 240_000),
+        )
+        for ((reason, next) in changes) assertTrue(reason, albumTrackChanged(track, next))
     }
-    @Test fun titleAndArtistChangesDoNotBecomeIdentityEvenWithNoOtherChanges() {
-        assertFalse(albumTrackChanged(track, track.copy(title = "another title")))
-        assertFalse(albumTrackChanged(track, track.copy(artist = "another artist")))
-    }
-    @Test fun realTrackChangesInvalidateOldCover() {
-        assertTrue(albumTrackChanged(track, track.copy(album = "other")))
-        assertTrue(albumTrackChanged(track, track.copy(durationMillis = 240_000)))
-        assertTrue(albumTrackChanged(track, track.copy(title = "next", elapsedMillis = 0)))
-    }
+
     @Test fun delayedFirstReferenceAndSourceAreAccepted() {
         assertFalse(albumTrackChanged(CarPlayNowPlaying(), track.copy(artworkTransferId = null)))
         assertFalse(albumTrackChanged(track.copy(artworkTransferId = null), track))

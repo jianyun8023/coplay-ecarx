@@ -57,13 +57,8 @@ class SimplifiedSettingsUiTest {
         assertTrue(hasTitle(root, R.string.backup_open))
         assertFalse(hasTitle(root, R.string.update_check))
         assertFalse(hasTitle(root, R.string.settings_background_update_checks))
+        assertFalse(hasTitle(root, R.string.settings_hotspot_probe_title))
         screenshot(root, "about-upstream-updates-disabled")
-    }
-
-    @Test fun engineeringLabShowsHotspotProbeAtHeadUnitSize() {
-        val lab = settings(SettingsCategory.ADVANCED)
-        assertTrue(hasTitle(lab, R.string.settings_hotspot_probe_title))
-        assertFalse(hasTitle(settings(SettingsCategory.ABOUT), R.string.settings_hotspot_probe_title))
     }
 
     @Test fun wheelKeyCardKeepsTheSiriSwitchAndDropsTheLearningList() {
@@ -104,6 +99,7 @@ class SimplifiedSettingsUiTest {
         assertTrue(visible(channel))
         screenshot(audio, "audio-expanded")
         val advanced = settings(SettingsCategory.ADVANCED)
+        assertTrue(hasTitle(advanced, R.string.settings_hotspot_probe_title))
         assertFalse(hasTitle(advanced, R.string.settings_bluetooth_media_yield))
         assertTrue(hasTitle(advanced, R.string.mfi_certificate_signing_target))
         assertFalse(hasTitle(advanced, R.string.settings_ecarx_cluster_safe_area))
@@ -116,11 +112,11 @@ class SimplifiedSettingsUiTest {
         assertTrue(hasTitle(advanced, R.string.settings_ecarx_cluster_mirror_main))
         assertFalse(hasTitle(navigation, R.string.settings_ecarx_cluster_mirror_main))
         assertTrue(hasTitle(navigation, R.string.settings_cluster_map_mode))
+        assertTrue(hasTitle(navigation, R.string.report_location_to_iphone))
         assertFalse(hasTitle(advanced, "开始导航时自动显示仪表地图"))
         screenshot(advanced, "advanced-cluster-mirror")
         screenshot(navigation, "navigation-output-controls")
         assertFalse(hasTitle(settings(SettingsCategory.CONNECTION), R.string.mfi_certificate_signing_target))
-        assertTrue(hasTitle(settings(SettingsCategory.NAVIGATION), R.string.report_location_to_iphone))
     }
 
     @Test fun navigationAndTheThreeMapModesSaveIndependentChoices() {
@@ -261,7 +257,6 @@ class SimplifiedSettingsUiTest {
     }
 
     @Test fun searchFindsTheSiriSwitchWithoutTheLearningList() {
-        ReflectionHelpers.setField(activity, "settingsSectionFilter", null)
         val result = SettingsSearchResult(
             activity.getString(R.string.wheel_siri_key), SettingsCategory.VEHICLE)
         activity.openSearchResult(result)
@@ -309,7 +304,7 @@ class SimplifiedSettingsUiTest {
         autoStart.performClick()
         assertTrue(run.jianyun.coplay.network.CarHotspotSettings.enabled(activity))
         assertEquals(run.jianyun.coplay.network.CarHotspotTethering.Result.PERMISSION_REQUIRED,
-            ReflectionHelpers.getField<run.jianyun.coplay.network.CarHotspotTethering.Result>(activity, "hotspotStartupResult"))
+            activity.hotspotStartupResult)
     }
 
     @Test @Config(sdk = [28, 33]) fun carHotspotOffersStandardControlsWithoutExperimentalRepair() {
@@ -324,19 +319,15 @@ class SimplifiedSettingsUiTest {
 
     private fun settings(category: SettingsCategory): LinearLayout {
         activity.coordinator.updateSettingsCategory(category)
-        ReflectionHelpers.setField(activity, "settingsSectionFilter",
-            SettingsInformationArchitecture.sectionsByCategory.getValue(category))
         return LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 16, 24, 16)
             setBackgroundColor(CoPlayPalette.DARK.surface)
-            activity.allSettingsSections(this)
+            activity.renderSections(this, SettingsInformationArchitecture.sectionsByCategory.getValue(category))
         }
     }
 
-    private fun hasTitle(root: View, title: Int): Boolean = views(root).filterIsInstance<TextView>().any {
-        it.contentDescription == activity.getString(title) || it.text.startsWith(activity.getString(title))
-    }
+    private fun hasTitle(root: View, title: Int): Boolean = hasTitle(root, activity.getString(title))
 
     private fun hasTitle(root: View, title: String): Boolean = views(root).filterIsInstance<TextView>().any {
         it.contentDescription == title || it.text.startsWith(title)

@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Installation and connection help
-    url: https://github.com/jianyun8023/coplay-ecarx/blob/coplay/docs/INSTALL.md
+    url: https://github.com/jianyun8023/coplay-ecarx/blob/dev/docs/INSTALL.md
     about: Read setup and troubleshooting steps first.

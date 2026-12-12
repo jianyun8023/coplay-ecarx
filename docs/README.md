@@ -6,7 +6,7 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 ## 使用说明（车主与安装者）
 
 - [车主使用说明](USER-GUIDE.zh-CN.md) — 当前 CoPlay 的连接、日常设置、排错与升级。
-- [功能与使用说明](FEATURES.zh-CN.md) — 继承自 DiPlay 的 ECARX 功能、各地图在仪表上的差异及带版本的实车截图；操作正文分在 [features/](features/) 的连接、仪表导航、音频、语音、显示与诊断六册。
+- [功能与使用说明](FEATURES.zh-CN.md) — CoPlay 的 ECARX 功能、各地图在仪表上的差异及带版本的实车截图；操作正文分在 [features/](features/) 的连接、仪表导航、音频、语音、显示与诊断六册。
 - [Install and connect](INSTALL.md) — 英文安装与首次连接指南。
 - [Built-in car hotspot setup](CONNECTION_SETUP.md) — 车机热点连接方式。
 - [Existing Wi-Fi / Same LAN](EXISTING_WIFI.md) — 现有 Wi-Fi 同网段连接。
@@ -22,10 +22,11 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 - [代码决策记录](DECISIONS.zh-CN.md) — 注释清理后保留的“为什么”决策索引，按 App／连接／媒体／原生构建分册。
 - [开发 Cookbook](COOKBOOK.zh-CN.md) — 需求/方案与可重复工程操作的分目录维护入口。
 - [踩坑记录](pitfalls/README.md) — 已经踩过的坑：现象、触发条件、根因、避坑做法与证据。
+  - [热点回调使界面测试持有旧视图](pitfalls/001-hotspot-ui-test-repaint.md)
 - [Rust 核心验收矩阵](RUST_CORE_REMAINING.zh-CN.md) — 当前已验证范围与剩余待验项；已关闭的 issue 不作为当前待办清单。
 - [协议样本与黄金向量](PROTOCOL_VECTORS.zh-CN.md) — 样本来源、独立预期、测试入口和外部证据缺口。
 - [领克 01 / ECARX 753 平台笔记](ECARX_753_PLATFORM_NOTES.zh-CN.md) — 厂商接口、固件行为、权限、验证矩阵与证据索引，长期维护；新接口先登记再使用。
-- [分支模型](BRANCHING.md) — 默认分支 `coplay`、检查触发条件与发布标签。
+- [分支模型](BRANCHING.md) — 默认分支 `dev`、检查触发条件与发布标签。
 - [构建 CoPlay 领克 01 / ECARX 753 移植版](../BUILD.md) — 本移植版特有的平台签名、`.env` 与 MFi 身份；通用构建流程见下一条。
 - [Build CoPlay](BUILD.md) — mise 工具链与任务、Rust 原生构建、Android Studio、单测、lint 与 CI 的通用流程。
 - [753 车机权限与无 ADB 实施清单](ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md) — 平台权限与不依赖 ADB 的实施、验收基准。

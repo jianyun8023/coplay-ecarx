@@ -46,14 +46,11 @@ class LauncherBubbleLayoutTest {
         assertEquals(1 to 1, LauncherBubbleLayout.area(100, 100, 60, 60, 60, 60))
     }
 
-    @Test fun theHoldPromptSitsAboveTheBubbleAndCentresOnIt() {
+    @Test fun theHoldPromptPrefersAboveAndFallsBackBelowWithinTheScreen() {
         assertEquals(
             LauncherBubbleLayout.Box(200, 40, 1720, 276),
             LauncherBubbleLayout.labelBox(LauncherBubbleLayout.Box(126, 72, 1770, 324), 200, 40, 8, 1920),
         )
-    }
-
-    @Test fun theHoldPromptGoesBelowWhenThereIsNoRoomAbove() {
         assertEquals(
             LauncherBubbleLayout.Box(200, 40, 63, 100),
             LauncherBubbleLayout.labelBox(LauncherBubbleLayout.Box(126, 72, 100, 20), 200, 40, 8, 1920),
@@ -69,13 +66,8 @@ class LauncherBubbleLayoutTest {
 
     @Test fun theSizeSettingOnlyOffersItsOwnSteps() {
         assertEquals(listOf(8, 10, 12, 16), LauncherBubbleLayout.sizePercents)
-        assertEquals(10, LauncherBubbleLayout.snapSizePercent(10))
-        assertEquals(12, LauncherBubbleLayout.snapSizePercent(12))
-        assertEquals(8, LauncherBubbleLayout.snapSizePercent(9))
-        assertEquals(10, LauncherBubbleLayout.snapSizePercent(11))
-        assertEquals(16, LauncherBubbleLayout.snapSizePercent(15))
-        assertEquals(8, LauncherBubbleLayout.snapSizePercent(0))
-        assertEquals(16, LauncherBubbleLayout.snapSizePercent(1000))
-        assertEquals(8, LauncherBubbleLayout.snapSizePercent(-4))
+        for ((input, expected) in listOf(-4 to 8, 0 to 8, 9 to 8, 10 to 10, 11 to 10, 12 to 12, 15 to 16, 1000 to 16)) {
+            assertEquals("size $input", expected, LauncherBubbleLayout.snapSizePercent(input))
+        }
     }
 }

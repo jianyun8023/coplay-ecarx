@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class UpdateCatalogTest {
@@ -58,34 +57,21 @@ class UpdateCatalogTest {
         assertNull(UpdateCatalog.parse("<html>rate limited</html>"))
     }
 
-    private fun perAbiManifest() = JSONObject()
-        .put("tag", "v149")
-        .put("apk", "CoPlay-v149-arm64-v8a-release.apk")
-        .put("apks", JSONObject()
+    @Test
+    fun deviceAbiSelectsItsPackageOrFallsBackToTheTopLevelApk() {
+        val apks = JSONObject()
             .put("arm64-v8a", "CoPlay-v149-arm64-v8a-release.apk")
             .put("armeabi-v7a", "CoPlay-v149-armeabi-v7a-release.apk")
-            .put("x86_64", "CoPlay-v149-x86_64-release.apk"))
-        .put("notes", "")
-        .toString()
-
-    @Test
-    fun eachAbiDownloadsItsOwnPackage() {
-        val arm64 = UpdateCatalog.parse(perAbiManifest(), "arm64-v8a")!!
-        val armv7 = UpdateCatalog.parse(perAbiManifest(), "armeabi-v7a")!!
-        val x86 = UpdateCatalog.parse(perAbiManifest(), "x86_64")!!
-        assertEquals("CoPlay-v149-arm64-v8a-release.apk", arm64.apkName)
-        assertEquals("CoPlay-v149-armeabi-v7a-release.apk", armv7.apkName)
-        assertEquals("CoPlay-v149-x86_64-release.apk", x86.apkName)
-        assertEquals(
-            "https://github.com/jianyun8023/coplay-ecarx/releases/download/v149/CoPlay-v149-x86_64-release.apk",
-            x86.apkUrl,
-        )
-    }
-
-    @Test
-    fun fallsBackToTheTopLevelApkWhenTheAbiEntryIsMissing() {
-        val release = UpdateCatalog.parse(manifest(apk = "CoPlay-v137-release.apk"), "x86_64")!!
-        assertEquals("CoPlay-v137-release.apk", release.apkName)
+            .put("x86_64", "CoPlay-v149-x86_64-release.apk")
+        val json = JSONObject(manifest(tag = "v149", apk = "fallback.apk")).put("apks", apks).toString()
+        for (abi in listOf("arm64-v8a", "armeabi-v7a", "x86_64")) {
+            val release = checkNotNull(UpdateCatalog.parse(json, abi)) { abi }
+            val name = "CoPlay-v149-$abi-release.apk"
+            assertEquals(abi, name, release.apkName)
+            assertEquals(abi, "https://github.com/jianyun8023/coplay-ecarx/releases/download/v149/$name", release.apkUrl)
+        }
+        assertEquals("fallback.apk", UpdateCatalog.parse(json, "x86")!!.apkName)
+        assertEquals("CoPlay-v137-release.apk", UpdateCatalog.parse(manifest(), "x86_64")!!.apkName)
     }
 
     @Test

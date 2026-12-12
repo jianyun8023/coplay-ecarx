@@ -147,9 +147,8 @@ class NativeLocationReportingDeviceTest {
         assertFalse(NativeIap2ReportSubscription.firstSent(location))
         NativeIap2ReportSubscription.stop(location)
         assertFalse(NativeIap2ReportSubscription.active(location))
-        try {
-            NativeIap2ReportSubscription.active(longArrayOf())
-            fail("invalid carrier expected")
-        } catch (_: IllegalArgumentException) { }
+        for (invalid in listOf(longArrayOf(), longArrayOf(0, 2, 0, 0))) {
+            assertThrows(IllegalArgumentException::class.java) { NativeIap2ReportSubscription.active(invalid) }
+        }
     }
 }

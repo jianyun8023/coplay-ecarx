@@ -1,5 +1,8 @@
 package run.jianyun.coplay.orchestration
 
+import run.jianyun.coplay.orchestration.ConnectionRecovery.MenuExit
+import run.jianyun.coplay.orchestration.ConnectionRecovery.MenuFailureDecision
+import run.jianyun.coplay.orchestration.HostUsbRecovery.FallbackAction
 import run.jianyun.coplay.transport.ConnectionFailureCause
 import run.jianyun.coplay.network.WirelessStartupFailure
 import run.jianyun.coplay.transport.TransportFailure
@@ -9,87 +12,102 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ConnectionRecoveryTest {
-    @Test fun usbRecoveryMatchesFormerHostForPolicyAndEvents() {
-        val old = HostUsbRecoveryReference()
-        val actual = HostUsbRecovery()
-        for (bits in 0 until 16) {
-            val f = (0..3).map { bits and (1 shl it) != 0 }
-            assertEquals(old.shouldTakeOver(f[0], f[1], f[2], f[3]),
-                HostUsbRecovery.shouldTakeOver(f[0], f[1], f[2], f[3]))
-        }
-        for (bits in 0 until 8) {
-            val f = (0..2).map { bits and (1 shl it) != 0 }
-            assertEquals(old.fallback(f[0], f[1], f[2]), actual.fallbackAction(f[0], f[1], f[2]))
-        }
-        assertEquals(old.delay(false), actual.delayMillis(false))
-        assertEquals(old.delay(true), actual.delayMillis(true))
-        old.reenumerating = true; actual.waiting()
-        assertEquals(old.reenumerating, actual.reenumerating)
-        assertEquals(old.delay(true), actual.delayMillis(true))
-        old.reenumerating = false; actual.failed()
-        assertEquals(old.reenumerating, actual.reenumerating)
-        actual.waiting(); actual.running()
-        assertEquals(old.delay(true), actual.delayMillis(true))
-        actual.waiting(); actual.disconnected()
-        assertEquals(old.delay(true), actual.delayMillis(true))
+    @Test fun usbTakeoverHonorsWirelessPreferenceAndFallbackPriority() {
+        assertFalse(HostUsbRecovery.shouldTakeOver(true, true, false, false))
+        assertTrue(HostUsbRecovery.shouldTakeOver(false, true, false, false))
+        assertTrue(HostUsbRecovery.shouldTakeOver(true, false, false, false))
+        assertTrue(HostUsbRecovery.shouldTakeOver(true, true, true, false))
+        assertTrue(HostUsbRecovery.shouldTakeOver(true, true, false, true))
+
+        val usb = HostUsbRecovery()
+        assertEquals(FallbackAction.DEFER, usb.fallbackAction(true, false, false))
+        assertEquals(FallbackAction.DEFER, usb.fallbackAction(true, true, false))
+        assertEquals(FallbackAction.STOP, usb.fallbackAction(false, false, false))
+        assertEquals(FallbackAction.RESTART, usb.fallbackAction(false, true, true))
+        assertEquals(FallbackAction.START, usb.fallbackAction(false, true, false))
+        assertNull(usb.delayMillis(false))
+        assertEquals(2_000L, usb.delayMillis(true))
+        usb.waiting()
+        assertTrue(usb.reenumerating)
+        assertEquals(10_000L, usb.delayMillis(true))
+        usb.failed()
+        assertFalse(usb.reenumerating)
+        usb.waiting()
+        usb.running()
+        assertEquals(2_000L, usb.delayMillis(true))
+        usb.waiting()
+        usb.disconnected()
+        assertEquals(2_000L, usb.delayMillis(true))
     }
-    @Test fun hostFailureLatchesMatchFormerHostForIndependentTransitions() {
-        val old = HostFailureReference()
-        val actual = HostFailureState()
-        for (generation in listOf(-1, Int.MIN_VALUE, 0, Int.MAX_VALUE, -1)) {
-            assertEquals(old.duplicateStartup(generation), actual.duplicateStartup(generation))
-            assertEquals(old.duplicateStartup(generation), actual.duplicateStartup(generation))
-            old.stopUsb(generation); actual.stopUsb(generation)
-            assertEquals(old.stopped, actual.stopped)
-            assertEquals(old.usbBlocks(generation), actual.usbBlocks(generation))
-            old.resume(); actual.resume()
-            assertEquals(old.stopped, actual.stopped)
-            assertEquals(old.usbBlocks(generation), actual.usbBlocks(generation))
-            old.usbFallback(); actual.usbFallback()
-            assertEquals(old.usbBlocks(generation), actual.usbBlocks(generation))
-            assertEquals(old.duplicateStartup(generation), actual.duplicateStartup(generation))
-        }
-    }
-    @Test fun backgroundAttemptTransitionsMatchFormerHostMarker() {
-        val actual = BackgroundAttemptState()
-        val old = BackgroundAttemptReference()
-        assertEquals(old.consumeFailure(), actual.consumeFailure())
-        old.keep(); actual.keep()
-        old.keep(); actual.keep()
-        assertEquals(old.consumeFailure(), actual.consumeFailure())
-        assertEquals(old.consumeFailure(), actual.consumeFailure())
-        old.keep(); actual.keep()
-        old.foreground(); actual.foreground()
-        assertEquals(old.consumeFailure(), actual.consumeFailure())
-    }
-    @Test fun menuDecisionsMatchFormerHostBranchesForAllFacts() {
-        for (existing in listOf(false, true)) for (incoming in listOf(false, true)) {
-            val old = MenuRecoveryReference.failure(existing, incoming)
-            val actual = ConnectionRecovery.menuFailure(existing, incoming)
-            assertEquals(old.first, actual.replace)
-            assertEquals(old.second, actual.stop)
-        }
-        for (bits in 0 until 128) {
-            val f = (0..6).map { bits and (1 shl it) != 0 }
-            assertEquals("facts=$bits", MenuRecoveryReference.exit(f[0], f[1], f[2], f[3], f[4], f[5], f[6]),
-                ConnectionRecovery.menuExit(f[0], f[1], f[2], f[3], f[4], f[5], f[6]))
+
+    @Test fun resumingDoesNotReleaseTheUsbBlockOrForgetStartupFailures() {
+        val state = HostFailureState()
+        assertTrue(state.duplicateStartup(-1))
+        for (generation in listOf(Int.MIN_VALUE, 0, Int.MAX_VALUE, -1)) {
+            assertFalse("generation=$generation", state.duplicateStartup(generation))
+            assertTrue(state.duplicateStartup(generation))
+            state.stopUsb(generation)
+            assertTrue(state.stopped)
+            assertTrue(state.usbBlocks(generation))
+            assertFalse(state.usbBlocks(generation.inv()))
+            state.resume()
+            assertFalse(state.stopped)
+            assertTrue(state.usbBlocks(generation))
+            state.usbFallback()
+            assertFalse(state.usbBlocks(generation))
+            assertTrue(state.duplicateStartup(generation))
         }
     }
-    @Test fun controlRecoveryMatchesFormerHostAcrossSnapshotsAndLosses() {
-        val actual = ControlRecoveryState()
-        val old = ControlRecoveryReference()
-        val initial = actual.snapshot() to old.snapshot()
-        actual.loss(); old.loss()
-        assertEquals(old.recoveredSince(initial.second), actual.recoveredSince(initial.first))
-        val afterLoss = actual.snapshot() to old.snapshot()
-        actual.running(); old.running()
-        assertEquals(old.recoveredSince(initial.second), actual.recoveredSince(initial.first))
-        assertEquals(old.recoveredSince(afterLoss.second), actual.recoveredSince(afterLoss.first))
-        actual.loss(); old.loss()
-        assertEquals(old.recoveredSince(initial.second), actual.recoveredSince(initial.first))
-        actual.running(); old.running()
-        assertEquals(old.recoveredSince(initial.second), actual.recoveredSince(initial.first))
+
+    @Test fun retainedBackgroundFailureIsConsumedOnceOrClearedByForeground() {
+        val state = BackgroundAttemptState()
+        assertFalse(state.consumeFailure())
+        state.keep()
+        state.keep()
+        assertTrue(state.consumeFailure())
+        assertFalse(state.consumeFailure())
+        state.keep()
+        state.foreground()
+        assertFalse(state.consumeFailure())
     }
+
+    @Test fun menuExitPrioritizesDeferredFailureThenHandshakeThenRestart() {
+        assertEquals(MenuFailureDecision(true, false), ConnectionRecovery.menuFailure(false, false))
+        assertEquals(MenuFailureDecision(true, true), ConnectionRecovery.menuFailure(false, true))
+        assertEquals(MenuFailureDecision(false, false), ConnectionRecovery.menuFailure(true, false))
+        assertEquals(MenuFailureDecision(false, true), ConnectionRecovery.menuFailure(true, true))
+
+        fun exit(hasFailure: Boolean = false, startup: Boolean = false, manual: Boolean = false,
+            reconnect: Boolean = false, handshake: Boolean = false, pending: Boolean = hasFailure, controller: Boolean = false) =
+            ConnectionRecovery.menuExit(hasFailure, startup, manual, reconnect, handshake, pending, controller)
+
+        assertEquals(MenuExit.REPLAY_FAILURE, exit(hasFailure = true, startup = true, handshake = true))
+        assertEquals(MenuExit.REPLAY_FAILURE, exit(hasFailure = true, manual = true))
+        assertEquals(MenuExit.HANDSHAKE_IN_PROGRESS, exit(reconnect = true, handshake = true))
+        assertEquals(MenuExit.RESTART, exit(hasFailure = true, manual = true, reconnect = true, controller = true))
+        assertEquals(MenuExit.RESTART, exit(hasFailure = true, controller = true))
+        assertEquals(MenuExit.RESTART, exit(reconnect = true, controller = true))
+        assertEquals(MenuExit.RESTART, exit(pending = true, controller = true))
+        assertEquals(MenuExit.START_IF_READY, exit(pending = true))
+        assertEquals(MenuExit.START_IF_READY, exit(reconnect = true))
+        assertEquals(MenuExit.START_IF_READY, exit(controller = true))
+    }
+
+    @Test fun recoveryRequiresProgressSinceSnapshotWithoutAnotherLoss() {
+        val state = ControlRecoveryState()
+        val initial = state.snapshot()
+        state.loss()
+        assertFalse(state.recoveredSince(initial))
+        val afterLoss = state.snapshot()
+        state.running()
+        assertTrue(state.recoveredSince(initial))
+        assertTrue(state.recoveredSince(afterLoss))
+        state.loss()
+        assertFalse(state.recoveredSince(initial))
+        state.running()
+        assertTrue(state.recoveredSince(initial))
+    }
+
     @Test fun startupFailuresKeepTheirSeparateBudgetEligibility() {
         for (cause in WirelessStartupFailure.entries) {
             val expected = when (cause) {

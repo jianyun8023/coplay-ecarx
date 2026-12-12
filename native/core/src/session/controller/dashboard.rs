@@ -40,63 +40,11 @@ pub(crate) enum DashboardTransition {
     Close,
 }
 
-#[cfg(test)]
-impl DashboardTransition {
-    const ALL: [DashboardTransition; 6] = [
-        DashboardTransition::CommitSelection,
-        DashboardTransition::CommitRestore,
-        DashboardTransition::BeginVisibility,
-        DashboardTransition::CommitVisibility,
-        DashboardTransition::SetPhysicalVisible,
-        DashboardTransition::Close,
-    ];
-
-    fn code(self) -> i64 {
-        match self {
-            DashboardTransition::CommitSelection => 0,
-            DashboardTransition::CommitRestore => 1,
-            DashboardTransition::BeginVisibility => 2,
-            DashboardTransition::CommitVisibility => 3,
-            DashboardTransition::SetPhysicalVisible => 4,
-            DashboardTransition::Close => 5,
-        }
-    }
-
-    pub(crate) fn from_code(code: i64) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|&operation| operation.code() == code)
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DashboardQuery {
     Selection,
     Visibility,
     CommitResult,
-}
-
-#[cfg(test)]
-impl DashboardQuery {
-    const ALL: [DashboardQuery; 3] = [
-        DashboardQuery::Selection,
-        DashboardQuery::Visibility,
-        DashboardQuery::CommitResult,
-    ];
-
-    fn code(self) -> i64 {
-        match self {
-            DashboardQuery::Selection => 0,
-            DashboardQuery::Visibility => 1,
-            DashboardQuery::CommitResult => 3,
-        }
-    }
-
-    pub(crate) fn from_code(code: i64) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|&operation| operation.code() == code)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -193,38 +141,6 @@ impl Dashboard {
             physical: false,
             epoch: 0,
         }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn encode(&self) -> Vec<i64> {
-        let mut words = vec![
-            self.epoch as i64,
-            self.shown as i64,
-            self.physical as i64,
-            self.accepted_url.is_some() as i64,
-        ];
-        if let Some(url) = &self.accepted_url {
-            words.extend(url.iter().map(|&unit| unit as i64));
-        }
-        words
-    }
-
-    #[cfg(test)]
-    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
-        if words.len() < 4
-            || words[0] != words[0] as i32 as i64
-            || !words[1..4].iter().all(|v| (0..=1).contains(v))
-            || (words[3] == 0 && words.len() != 4)
-            || !words[4..].iter().all(|v| (0..=65535).contains(v))
-        {
-            return None;
-        }
-        Some(Self {
-            epoch: words[0] as i32,
-            shown: words[1] != 0,
-            physical: words[2] != 0,
-            accepted_url: (words[3] != 0).then(|| words[4..].iter().map(|&v| v as u16).collect()),
-        })
     }
 
     pub fn accepted_url(&self) -> Option<&[u16]> {
@@ -338,7 +254,7 @@ mod tests {
             1,
         );
         assert_eq!(
-            Dashboard::decode(&state.encode()).unwrap().accepted_url(),
+            Dashboard::from_snapshot(state.snapshot()).accepted_url(),
             Some(url.as_slice())
         );
         state.transition(
@@ -391,26 +307,5 @@ mod tests {
             1,
         );
         assert_eq!(state.epoch, i32::MIN);
-    }
-
-    #[test]
-    fn dashboard_operation_codes_map_both_ways() {
-        for code in 0..=5 {
-            let operation = DashboardTransition::from_code(code).expect("known transition code");
-            assert_eq!(operation.code(), code);
-        }
-        assert_eq!(DashboardTransition::from_code(6), None);
-        assert_eq!(DashboardTransition::from_code(-1), None);
-
-        for (code, expected) in [
-            (0, DashboardQuery::Selection),
-            (1, DashboardQuery::Visibility),
-            (3, DashboardQuery::CommitResult),
-        ] {
-            assert_eq!(DashboardQuery::from_code(code), Some(expected));
-            assert_eq!(expected.code(), code);
-        }
-        assert_eq!(DashboardQuery::from_code(2), None);
-        assert_eq!(DashboardQuery::from_code(4), None);
     }
 }

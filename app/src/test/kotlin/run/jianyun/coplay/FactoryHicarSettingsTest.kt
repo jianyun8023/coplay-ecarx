@@ -29,7 +29,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
@@ -47,9 +46,7 @@ class FactoryHicarSettingsTest {
             applicationInfo = ApplicationInfo().apply { enabled = true }
         })
         shadowOf(application).grantPermissions(EcarxHicarControl.PERMISSION)
-        activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
-        activity.coordinator.updateSettingsCategory(SettingsCategory.VEHICLE)
-        ReflectionHelpers.setField(activity, "settingsSectionFilter", setOf(SettingsSection.WHEEL_KEYS))
+        activity.coordinator.openSettings(SettingsCategory.VEHICLE)
     }
 
     @After fun cleanup() {
@@ -60,7 +57,7 @@ class FactoryHicarSettingsTest {
 
     private fun settings(): LinearLayout = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
-        activity.allSettingsSections(this)
+        activity.renderSections(this, setOf(SettingsSection.WHEEL_KEYS))
         awaitSettingsWork {
             activity.lifecycleScope.coroutineContext[Job]!!.children.none { it.isActive }
         }
@@ -146,8 +143,8 @@ class FactoryHicarSettingsTest {
         assertFalse(EcarxHicarControl.state(context)!!.disabled)
     }
 
-    @Test fun backgroundBuiltHicarRowKeepsTheCardSpacing() {
-        val root = settings()
+    @Test fun currentHeadUnitScreenFitsHicarControl() {
+        val root = settings().apply { setBackgroundColor(CoPlayPalette.DARK.surface) }
         val hicar = control(root).parent as View
         val siri = views(root).filterIsInstance<Switch>().single {
             it.contentDescription == activity.getString(R.string.wheel_siri_key)
@@ -159,16 +156,12 @@ class FactoryHicarSettingsTest {
         assertEquals(siri.paddingEnd, hicar.paddingEnd)
         assertEquals((siri.layoutParams as LinearLayout.LayoutParams).bottomMargin,
             (hicar.layoutParams as LinearLayout.LayoutParams).bottomMargin)
-    }
 
-    @Test fun currentHeadUnitScreenFitsHicarControl() {
-        val root = settings().apply { setBackgroundColor(CoPlayPalette.DARK.surface) }
         root.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY))
         root.layout(0, 0, 1920, 1080)
-        val row = control(root).parent as View
-        val bounds = Rect(0, 0, row.width, row.height)
-        root.offsetDescendantRectToMyCoords(row, bounds)
+        val bounds = Rect(0, 0, hicar.width, hicar.height)
+        root.offsetDescendantRectToMyCoords(hicar, bounds)
         assertTrue("HiCar control must fit the 1920×1080 head-unit screen",
             Rect(0, 0, 1920, 1080).contains(bounds))
         val bitmap = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)

@@ -13,18 +13,15 @@ import run.jianyun.coplay.CarPlayDock
 import run.jianyun.coplay.MediaSessionSettings
 import run.jianyun.coplay.MusicPauseSettings
 import run.jianyun.coplay.MusicPauseTrigger
-import run.jianyun.coplay.CarPlayPicture
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import run.jianyun.coplay.network.CarHotspotSettings
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.*
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class SettingsBackupCodecTest {
@@ -33,15 +30,8 @@ class SettingsBackupCodecTest {
     private fun prefs(name: String) = context.getSharedPreferences(name, Context.MODE_PRIVATE)
 
     @Test
-    fun navigationPromptAudioFocusTravelsWithTheAudioFocusSettings() {
+    fun exportIncludesPortableSettingsAndOmitsPrivateAndUnknownValues() {
         AirPlayPersistence.saveNavigationPromptAudioFocus(context, true)
-        val document = JSONObject(String(SettingsBackupCodec.export(context, "0.2.22")))
-        val airplay = document.getJSONObject("settings").getJSONObject("coplay_settings")
-        assertTrue(airplay.getBoolean("navigation_prompt_audio_focus"))
-    }
-
-    @Test
-    fun exportOmitsSensitiveAndNavigationKeys() {
         prefs("coplay_settings").edit()
             .putInt("display_fps", 60)
             .putInt("black_corner_radius_dp", 24)
@@ -53,13 +43,13 @@ class SettingsBackupCodecTest {
             .putString("manual_hotspot_ssid", "car-ap")
             .putString("mfi_target", "REMOTE")
             .putString("cluster_map_mode", "ALWAYS")
-            .apply()
-        prefs("coplay_settings").edit()
+            .putBoolean("auto_enable", true)
+            .putInt("brightness", 80)
+            .putString("stray", "x")
             .putString("app_open_action", "wireless")
             .putString("page", "settings")
             .putString("phone_name", "iphone-of-owner")
             .apply()
-        prefs("coplay_settings").edit().putInt("brightness", 80).apply()
         val document = JSONObject(String(SettingsBackupCodec.export(context, "0.2.17")))
         assertEquals(SettingsBackupCodec.FORMAT, document.getString("format"))
         assertEquals(SettingsBackupCodec.VERSION, document.getInt("version"))
@@ -67,17 +57,14 @@ class SettingsBackupCodecTest {
         assertEquals(60, airplay.getInt("display_fps"))
         assertEquals(24, airplay.getInt("black_corner_radius_dp"))
         assertEquals("ALWAYS", airplay.getString("cluster_map_mode"))
-        assertFalse(airplay.has("native_wired_data_path"))
-        assertFalse(airplay.has("manual_hotspot_ssid"))
-        assertFalse(airplay.has("pairing.0F7A"))
-        assertFalse(airplay.has("mfi_target"))
-        assertFalse(airplay.has("identity_private"))
-        assertFalse(airplay.has("manual_hotspot_passphrase"))
-        assertFalse(airplay.has("pairing_ids"))
+        assertTrue(airplay.getBoolean("navigation_prompt_audio_focus"))
+        assertTrue(airplay.getBoolean("auto_enable"))
         assertEquals("wireless", airplay.getString("app_open_action"))
-        assertFalse(airplay.has("page"))
-        assertFalse(airplay.has("phone_name"))
         assertEquals(80, airplay.getInt("brightness"))
+        for (key in listOf("native_wired_data_path", "manual_hotspot_ssid", "pairing.0F7A", "mfi_target",
+            "identity_private", "manual_hotspot_passphrase", "pairing_ids", "page", "phone_name", "stray")) {
+            assertFalse(key, airplay.has(key))
+        }
         assertEquals(setOf("coplay_settings"), document.getJSONObject("settings").keys().asSequence().toSet())
     }
 
@@ -152,57 +139,42 @@ class SettingsBackupCodecTest {
     }
 
     @Test
-    fun anImportedPictureValueOfAnotherTypeNeverReachesTheReaderOfThatKey() {
-        for (wrong in listOf("\"x\"", "1.5", "99999999999", "true")) {
-            prefs("coplay_settings").edit().clear().commit()
-            SettingsBackupCodec.import(context, """{"format": "coplay-settings", "version": 1, "settings": {"coplay_settings": {"brightness": $wrong}}}""".toByteArray())
-            CarPlayPicture.value(prefs("coplay_settings"), "brightness")
+    fun wrongTypesAreSkippedBeforeTheyReachPictureAndHotspotSettings() {
+        val settings = prefs("coplay_settings")
+        for (value in listOf("\"x\"", "1.5", "99999999999", "true", "1")) {
+            val fields = when (value) {
+                "true" -> setOf("brightness")
+                "1" -> setOf("auto_enable", "config_write")
+                else -> setOf("brightness", "auto_enable", "config_write")
+            }
+            val body = fields.joinToString { "\"$it\":$value" }
+            val document = """{"format":"coplay-settings","version":1,"settings":{"coplay_settings":{$body}}}"""
+            val outcome = SettingsBackupCodec.import(context, document.toByteArray())
+            assertEquals(body, SettingsImportOutcome(0, fields.size, false), outcome)
+            for (key in fields) assertFalse(body, settings.contains(key))
         }
     }
 
     @Test
-    fun anImportedHotspotValueOfAnotherTypeNeverReachesTheReaderOfThatKey() {
-        for (wrong in listOf("\"yes\"", "1", "1.5")) {
-            prefs("coplay_settings").edit().clear().commit()
-            SettingsBackupCodec.import(context, """{"format": "coplay-settings", "version": 1, "settings": {"coplay_settings": {"auto_enable": $wrong, "config_write": $wrong}}}""".toByteArray())
-            CarHotspotSettings.enabled(context)
-            CarHotspotSettings.configWrite(context)
-        }
-    }
-
-    @Test
-    fun exportKeepsUnlistedKeysOfPictureAndHotspotFilesOut() {
-        prefs("coplay_settings").edit().putInt("brightness", 5).putString("stray", "x").apply()
-        prefs("coplay_settings").edit().putBoolean("auto_enable", true).putString("stray", "x").apply()
-        val settings = JSONObject(String(SettingsBackupCodec.export(context, "0.2.22"))).getJSONObject("settings")
-        assertEquals(5, settings.getJSONObject("coplay_settings").getInt("brightness"))
-        assertTrue(settings.getJSONObject("coplay_settings").getBoolean("auto_enable"))
-        assertFalse(settings.getJSONObject("coplay_settings").has("stray"))
-    }
-
-    @Test
-    fun oldBackupFormatIsRejectedBeforeWritingSettings() {
+    fun malformedForeignAndUnsupportedBackupsLeaveBothStoresUntouched() {
         val boot = context.createDeviceProtectedStorageContext().getSharedPreferences("coplay_boot", Context.MODE_PRIVATE)
-        prefs("coplay_settings").edit().putInt("display_fps", 60).commit()
+        val settings = prefs("coplay_settings")
+        settings.edit().putInt("display_fps", 60).commit()
         boot.edit().putBoolean("auto_start_on_boot", true).commit()
-        val document = """
-            {"format":"diplay-settings","version":1,"settings":{
-                "diplay_airplay":{"display_fps":30,"auto_start_on_boot":false},
-                "coplay_settings":{"display_fps":30,"auto_start_on_boot":false}
-            }}
-        """.trimIndent().toByteArray()
+        val values = """{"coplay_settings":{"display_fps":30,"auto_start_on_boot":false}}"""
+        val invalid = listOf(
+            "not json", "{}",
+            """{"format":"other","version":1,"settings":$values}""",
+            """{"format":"coplay-settings","settings":$values}""",
+            """{"format":"coplay-settings","version":1}""",
+        ) + listOf(-1, 0, 99).map { """{"format":"coplay-settings","version":$it,"settings":$values}""" }
 
-        assertEquals(SettingsImportOutcome(0, 0, invalid = true), SettingsBackupCodec.import(context, document))
-        assertEquals(60, prefs("coplay_settings").getInt("display_fps", 0))
-        assertTrue(boot.getBoolean("auto_start_on_boot", false))
-    }
-
-    @Test
-    fun importRejectsForeignOrNewerDocuments() {
-        assertTrue(SettingsBackupCodec.import(context, "{\"format\":\"other\",\"version\":1,\"settings\":{}}".toByteArray()).invalid)
-        assertTrue(SettingsBackupCodec.import(context, "{\"format\":\"coplay-settings\",\"version\":99,\"settings\":{}}".toByteArray()).invalid)
-        assertTrue(SettingsBackupCodec.import(context, "not json".toByteArray()).invalid)
-        assertTrue(SettingsBackupCodec.import(context, "{}".toByteArray()).invalid)
+        for (document in invalid) {
+            val outcome = SettingsBackupCodec.import(context, document.toByteArray())
+            assertEquals(document, SettingsImportOutcome(0, 0, invalid = true), outcome)
+            assertEquals(document, 60, settings.getInt("display_fps", 0))
+            assertTrue(document, boot.getBoolean("auto_start_on_boot", false))
+        }
     }
 
     @Test
@@ -219,13 +191,6 @@ class SettingsBackupCodecTest {
         assertEquals(60, prefs("coplay_settings").getInt("display_fps", 0))
         assertEquals(true, prefs("coplay_settings").getBoolean("hevc_enabled", true))
         assertEquals(85, prefs("coplay_settings").getInt("display_scale_percent", 0))
-    }
-
-    @Test
-    fun importRejectsMissingOrUnsupportedVersions() {
-        assertTrue(SettingsBackupCodec.import(context, "{\"format\":\"coplay-settings\",\"settings\":{}}".toByteArray()).invalid)
-        assertTrue(SettingsBackupCodec.import(context, "{\"format\":\"coplay-settings\",\"version\":0,\"settings\":{}}".toByteArray()).invalid)
-        assertTrue(SettingsBackupCodec.import(context, "{\"format\":\"coplay-settings\",\"version\":-1,\"settings\":{}}".toByteArray()).invalid)
     }
 
     @Test
@@ -255,16 +220,16 @@ class SettingsBackupCodecTest {
             .putBoolean("temporary_system_bars", true)
             .putBoolean("hevc_enabled", true)
             .putString("manual_hotspot_ssid", "car-ap")
+            .putBoolean("auto_enable", true)
             .apply()
-        prefs("coplay_settings").edit().putBoolean("auto_enable", true).apply()
         val document = SettingsBackupCodec.export(context, "0.2.17")
         prefs("coplay_settings").edit()
             .putInt("display_fps", 30)
             .putBoolean("temporary_system_bars", false)
             .putBoolean("hevc_enabled", false)
             .putString("manual_hotspot_ssid", "changed")
+            .putBoolean("auto_enable", false)
             .apply()
-        prefs("coplay_settings").edit().putBoolean("auto_enable", false).apply()
         val outcome = SettingsBackupCodec.import(context, document)
         assertEquals(false, outcome.invalid)
         val airplay = prefs("coplay_settings")

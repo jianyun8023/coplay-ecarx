@@ -39,12 +39,13 @@ class CoPlayAuthenticationTest {
         assertThrows(Exception::class.java) { CoPlayBootstrap.ensure(context, MfiTarget.LOCAL) }
     }
 
-    @Test fun savedUsbChoiceSurvivesBootstrapWithoutLocalAssets() {
+    @Test fun savedUsbChoiceStartsWithoutLocalAssetsButSwitchingBackRequiresThem() {
         AirPlayPersistence.saveMfiTarget(context, MfiTarget.USB_CH341)
         CoPlayBootstrap.ensure(context, AirPlayPersistence.loadMfiTarget(context))
         assertEquals(MfiTarget.USB_CH341, AirPlayPersistence.loadMfiTarget(context))
         assertFalse(directory.exists())
         assertFalse(File(context.noBackupFilesDir, "offline-mfi-staging").exists())
+        assertThrows(Exception::class.java) { CoPlayBootstrap.ensure(context, MfiTarget.LOCAL) }
     }
 
     @Test fun usbBootstrapDoesNotReadAnExistingBrokenLocalIdentity() {
@@ -53,11 +54,6 @@ class CoPlayAuthenticationTest {
         CoPlayBootstrap.ensure(context, MfiTarget.USB_CH341)
         assertEquals("invalid local identity", File(directory, "identity.pk8").readText())
         assertFalse(File(directory, "certificate.p7b").exists())
-        assertThrows(Exception::class.java) { CoPlayBootstrap.ensure(context, MfiTarget.LOCAL) }
-    }
-
-    @Test fun switchingFromUsbToLocalStillRequiresLocalIdentity() {
-        CoPlayBootstrap.ensure(context, MfiTarget.USB_CH341)
         assertThrows(Exception::class.java) { CoPlayBootstrap.ensure(context, MfiTarget.LOCAL) }
     }
 

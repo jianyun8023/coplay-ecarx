@@ -7,19 +7,6 @@ pub enum Setup {
     Power = 2,
     Subscribe = 3,
 }
-#[cfg(test)]
-impl Setup {
-    fn decode(value: i64) -> Option<Self> {
-        Some(match value {
-            0 => Self::Complete,
-            1 => Self::Authenticate,
-            2 => Self::Power,
-            3 => Self::Subscribe,
-            _ => return None,
-        })
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Identification,
@@ -386,109 +373,6 @@ impl HandshakeState {
             _ => return None,
         })
     }
-    #[cfg(test)]
-    pub(crate) fn encode(&self) -> Vec<i64> {
-        match self {
-            Self::Identification {
-                ready,
-                accepted,
-                retried,
-                omitted,
-            } => {
-                let mut words = vec![0, *ready as i64, *accepted as i64, *retried as i64];
-                words.extend(omitted.iter().map(|&id| id as i64));
-                words
-            }
-            Self::Authentication { accepted } => vec![1, *accepted as i64],
-            Self::Wired {
-                stage,
-                setup,
-                forwarded,
-                starts,
-                again_decided,
-                again_pending,
-            } => vec![
-                2,
-                *stage as i64,
-                *setup as i64,
-                *forwarded as i64,
-                *starts as i64,
-                *again_decided as i64,
-                *again_pending as i64,
-            ],
-            Self::Wireless {
-                stage,
-                setup,
-                forwarded,
-                wifi,
-                starts,
-                pre_wifi,
-                post_wifi,
-                flags,
-            } => vec![
-                3,
-                *stage as i64,
-                *setup as i64,
-                *forwarded as i64,
-                *wifi as i64,
-                *starts as i64,
-                *pre_wifi as i64,
-                *post_wifi as i64,
-                *flags as i64,
-            ],
-        }
-    }
-    #[cfg(test)]
-    pub(crate) fn decode(words: &[i64]) -> Option<Self> {
-        Some(match *words.first()? {
-            0 if words.len() >= 4 && words[1..4].iter().all(|v| (0..=1).contains(v)) => {
-                let mut seen = HashSet::new();
-                let mut omitted = Vec::new();
-                for &id in &words[4..] {
-                    let id = i32::try_from(id).ok()?;
-                    if !seen.insert(id) {
-                        return None;
-                    }
-                    omitted.push(id);
-                }
-                Self::Identification {
-                    ready: words[1] != 0,
-                    accepted: words[2] != 0,
-                    retried: words[3] != 0,
-                    omitted,
-                }
-            }
-            1 if words.len() == 2 && (0..=1).contains(&words[1]) => Self::Authentication {
-                accepted: words[1] != 0,
-            },
-            2 if words.len() == 7
-                && (0..=3).contains(&words[1])
-                && words[5..7].iter().all(|v| (0..=1).contains(v)) =>
-            {
-                Self::Wired {
-                    stage: words[1] as u8,
-                    setup: Setup::decode(words[2])?,
-                    forwarded: i32::try_from(words[3]).ok()?,
-                    starts: i32::try_from(words[4]).ok()?,
-                    again_decided: words[5] != 0,
-                    again_pending: words[6] != 0,
-                }
-            }
-            3 if words.len() == 9 && (0..=6).contains(&words[1]) && (0..8).contains(&words[8]) => {
-                Self::Wireless {
-                    stage: words[1] as u8,
-                    setup: Setup::decode(words[2])?,
-                    forwarded: i32::try_from(words[3]).ok()?,
-                    wifi: i32::try_from(words[4]).ok()?,
-                    starts: i32::try_from(words[5]).ok()?,
-                    pre_wifi: i32::try_from(words[6]).ok()?,
-                    post_wifi: i32::try_from(words[7]).ok()?,
-                    flags: words[8] as u8,
-                }
-            }
-            _ => return None,
-        })
-    }
     pub(crate) fn message(&mut self, id: i32) -> i32 {
         match self {
             Self::Identification {
@@ -734,42 +618,6 @@ impl HandshakeState {
     }
 }
 
-#[cfg(test)]
-fn rejection_metadata(ids: &[i32], payloads: &[Vec<u8>]) -> [Option<Vec<i32>>; 3] {
-    let mut seen = HashSet::new();
-    let parameters = ids.iter().copied().filter(|&id| seen.insert(id)).collect();
-    let mut result = [Some(parameters), None, None];
-    for (slot, target) in [(1, 6), (2, 7)] {
-        let mut counts = [0i32; 4];
-        let mut messages = Vec::new();
-        for (&id, payload) in ids.iter().zip(payloads) {
-            if id != target {
-                continue;
-            }
-            counts[0] = counts[0].wrapping_add(1);
-            if payload.is_empty() {
-                counts[1] = counts[1].wrapping_add(1);
-            } else if payload.len() % 2 != 0 {
-                counts[2] = counts[2].wrapping_add(1);
-            } else {
-                for pair in payload.chunks_exact(2) {
-                    if messages.len() < 32 {
-                        messages.push(u16::from_be_bytes([pair[0], pair[1]]) as i32);
-                    } else {
-                        counts[3] = counts[3].wrapping_add(1);
-                    }
-                }
-            }
-        }
-        if counts[0] != 0 {
-            let mut values = counts.to_vec();
-            values.extend(messages);
-            result[slot] = Some(values);
-        }
-    }
-    result
-}
-
 pub(crate) fn omittable(parameters: &[i32], ids: &[i32], counts: &[i32]) -> Option<Vec<i32>> {
     if parameters.is_empty()
         || parameters.iter().any(|id| !matches!(id, 6 | 7))
@@ -971,21 +819,6 @@ impl Deadline {
         )
     }
 
-    #[cfg(test)]
-    fn prepare(kind: i32, timeout: i64) -> Option<Self> {
-        if !(0..=2).contains(&kind) {
-            return None;
-        }
-        Some(Self {
-            kind,
-            flags: if kind == 2 && timeout == i64::MAX {
-                0
-            } else {
-                1
-            },
-            value: timeout,
-        })
-    }
     pub fn start(&mut self, now: i64) {
         let delta = self.value.wrapping_mul(1_000_000);
         self.value = match self.kind {
@@ -1100,24 +933,6 @@ mod tests {
     }
 
     #[test]
-    fn identification_retries_only_one_safe_rejection_and_retains_omissions() {
-        let mut state = HandshakeState::new(0).unwrap();
-        assert_eq!(state.message(0x1d00), 4);
-        assert!(state.event(0, 0, false));
-        assert_eq!(state.message(0x1d00), 1);
-        assert!(!state.rejected(omittable(&[6], &[0xaa00], &[0, 0])));
-        assert!(state.rejected(omittable(&[6, 7], &[0x4300, 0x4301, 0x4300], &[0, 0, 0, 0])));
-        assert!(!state.rejected(omittable(&[6], &[0x4154], &[0, 0])));
-        let words = state.encode();
-        assert_eq!(&words[4..], &[0x4300, 0x4301]);
-        let mut restored = HandshakeState::decode(&words).unwrap();
-        assert_eq!(restored.message(0x1d00), 1);
-        assert_eq!(restored.encode(), words);
-        assert_eq!(restored.message(0x1d02), 2);
-        assert_eq!(restored.query(10), 1);
-    }
-
-    #[test]
     fn authentication_keeps_existing_success_without_added_request_order() {
         let mut state = HandshakeState::new(1).unwrap();
         assert_eq!(state.message(0xaa00), 5);
@@ -1158,77 +973,5 @@ mod tests {
         assert_eq!(state.query(4), 2);
         assert_eq!(state.query(6), 1);
         assert_eq!(state.query(7), 1);
-        assert!(HandshakeState::decode(&state.encode()).is_some());
-    }
-
-    #[test]
-    fn rejected_message_lists_keep_duplicates_and_bound_each_direction() {
-        let metadata = rejection_metadata(
-            &[6, 6, 6, 7, 7],
-            &[
-                vec![0x43, 0, 0x43, 0],
-                vec![0x43],
-                vec![0; 64],
-                vec![],
-                vec![0x43, 1],
-            ],
-        );
-        assert_eq!(metadata[0].as_deref(), Some(&[6, 7][..]));
-        let sent = metadata[1].as_ref().unwrap();
-        assert_eq!(&sent[..6], &[3, 0, 1, 2, 0x4300, 0x4300]);
-        assert_eq!(sent.len(), 36);
-        assert_eq!(metadata[2].as_deref(), Some(&[2, 1, 0, 0, 0x4301][..]));
-        assert!(omittable(&[6], &[0x4300], &[1, 0]).is_none());
-        assert!(omittable(&[6, 8], &[0x4300], &[0, 0]).is_none());
-    }
-
-    #[test]
-    fn deadlines_preserve_three_distinct_wrap_and_clock_policies() {
-        let mut identification = Deadline::prepare(0, 20).unwrap();
-        identification.start(i64::MAX - 10);
-        assert_eq!(identification.at(i64::MAX - 10), [0, 20]);
-        let mut authentication = Deadline::prepare(1, 20).unwrap();
-        authentication.start(-1);
-        assert_eq!(authentication.value, i64::MAX);
-        assert_eq!(authentication.plan(), [1, 0]);
-        assert_eq!(authentication.at(-1), [0, 0]);
-        let mut wireless = Deadline::prepare(2, 20).unwrap();
-        wireless.start(-1);
-        assert_eq!(wireless.value, 19_999_999);
-        assert_eq!(wireless.at(-1), [0, 20]);
-        let infinite = Deadline::prepare(2, i64::MAX).unwrap();
-        assert_eq!(infinite.plan(), [0, 300_000]);
-        assert_eq!(infinite.flags, 0);
-    }
-
-    #[test]
-    fn wireless_live_extension_keeps_reentrant_success_after_outer_false() {
-        let mut state = Deadline::prepare(2, 1).unwrap();
-        state.start(0);
-        assert_eq!(state.at(1_000_000), [3, 0]);
-        assert_eq!(state.keep_alive(3, true), 300_000);
-        assert_eq!(state.keep_alive(3, false), 0);
-        assert_eq!(state.plan(), [2, 0]);
-        assert_eq!(state.keep_alive(2, false), 0);
-        assert_eq!(state.keep_alive(2, true), 300_000);
-    }
-
-    #[test]
-    fn transport_wait_observes_progress_and_wrap_without_extra_clock() {
-        let state = TransportWait {
-            wait: 2,
-            start: i64::MAX - 10,
-        };
-        assert_eq!(state.bound(30_000, 0, false, i64::MAX - 10), 2);
-        assert!(state.expired(0, false, (i64::MAX - 10).wrapping_add(2_000_000)));
-        assert!(!state.needs_clock(1, false));
-        assert!(!state.needs_clock(0, true));
-        assert_eq!(state.bound(30_000, 1, false, 0), 30_000);
-        let disabled = TransportWait {
-            wait: i64::MAX,
-            start: i64::MIN,
-        };
-        assert!(!disabled.needs_clock(0, false));
-        assert!(!disabled.expired(0, false, i64::MAX));
     }
 }

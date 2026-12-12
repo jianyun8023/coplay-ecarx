@@ -129,9 +129,7 @@ class EcarxLaneGuidanceFlowTest {
         DimInteraction.reset()
     }
 
-    @Test fun laneFramesReachTypedDimArrayDespiteLegacyLanePreference() {
-        context.getSharedPreferences("coplay_settings", Context.MODE_PRIVATE).edit()
-            .putBoolean("dim_lane_guidance_enabled", false).commit()
+    @Test fun laneFramesReachTypedDimArrayAndIgnoreDuplicateOrMalformedFrames() {
         val frame = Iap2Frame(0x5204, hex(
             "00 06 00 00 00 2a 00 06 00 01 00 00" +
                 " 00 15 00 02 00 06 00 00 00 00 00 05 00 01 00 00 06 00 02 ff a6" +
@@ -635,7 +633,7 @@ class EcarxLaneGuidanceFlowTest {
         assertEquals(EcarxOutputSettings.MapMode.GUIDANCE, EcarxOutputSettings.mapMode(context))
         assertFalse(publication.clusterVisibleWanted)
         repeat(12) { tick() }
-        assertTrue(calls("setPresentationToDimSwitch").none { it.payload["show"] == true })
+        assertTrue(calls("setPresentationToDimSwitch").isEmpty())
         assertFalse(EcarxOutputSettings.presentationReleasePending(context))
         assertTrue(panelRequests.isEmpty())
     }
@@ -853,12 +851,6 @@ class EcarxLaneGuidanceFlowTest {
         assertEquals(stopped + 1, calls("notifyTurnByTurnStopped").size)
         assertFalse(panelRequests.last())
         assertFalse(publication.clusterVisibleWanted)
-    }
-
-    @Test fun startupWithoutResidueDoesNotTouchProjection() {
-        NavigationOutputs.onAppOpened(context)
-        repeat(12) { tick() }
-        assertTrue(calls("setPresentationToDimSwitch").isEmpty())
     }
 
     @Test fun startupReleaseWorksWithNavigationDisabledAndWaitsForDim() {

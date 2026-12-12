@@ -20,7 +20,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
-import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [32])
@@ -38,29 +37,11 @@ class LocationReportingSettingsTest {
         controller?.pause()?.stop()?.destroy()
     }
 
-    @Test fun currentSettingsExposeLocationSwitchWithDefaultOff() {
+    @Test fun reportingDefaultsOffAndWaitsForPrecisePermissionEvenWhenApproximateIsGranted() {
         openSettings()
-
         assertFalse(locationSwitch().isChecked)
         assertFalse(AirPlayPersistence.loadLocationReportingEnabled(context))
-    }
 
-    @Test fun grantedSettingSurvivesRecreationAndCanBeDisabled() {
-        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
-        openSettings()
-
-        locationSwitch().performClick()
-        assertTrue(AirPlayPersistence.loadLocationReportingEnabled(context))
-        requireNotNull(controller).recreate()
-        assertTrue(locationSwitch().isChecked)
-
-        locationSwitch().performClick()
-        assertFalse(locationSwitch().isChecked)
-        assertFalse(AirPlayPersistence.loadLocationReportingEnabled(context))
-    }
-
-    @Test fun enablingWaitsForPrecisePermissionAndRejectsApproximateOnly() {
-        openSettings()
         locationSwitch().performClick()
 
         assertFalse(locationSwitch().isChecked)
@@ -77,7 +58,7 @@ class LocationReportingSettingsTest {
         assertFalse(AirPlayPersistence.loadLocationReportingEnabled(context))
     }
 
-    @Test fun precisePermissionResultEnablesReporting() {
+    @Test fun precisePermissionEnablesReportingAcrossRecreationUntilDisabled() {
         openSettings()
         locationSwitch().performClick()
         val request = shadowOf(activity).lastRequestedPermission
@@ -89,13 +70,18 @@ class LocationReportingSettingsTest {
 
         assertTrue(locationSwitch().isChecked)
         assertTrue(AirPlayPersistence.loadLocationReportingEnabled(context))
+        requireNotNull(controller).recreate()
+        assertTrue(locationSwitch().isChecked)
+        locationSwitch().performClick()
+        assertFalse(locationSwitch().isChecked)
+        assertFalse(AirPlayPersistence.loadLocationReportingEnabled(context))
     }
 
     @Test fun eitherToggleDirectionStopsTheOldSessionAndOpensANewHostWithSavedSetting() {
         shadowOf(context).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         AirPlayPersistence.saveWirelessEnabled(context, false)
         openSettings()
-        ReflectionHelpers.setField(activity, "setupError", null)
+        activity.setupError = null
         val stoppedWithSettings = mutableListOf<Boolean>()
 
         for (enabled in listOf(true, false)) {
@@ -120,8 +106,7 @@ class LocationReportingSettingsTest {
     private fun openSettings() {
         controller = Robolectric.buildActivity(CoPlayActivity::class.java,
             Intent(context, CoPlayActivity::class.java).putExtra("page", "settings")).setup()
-        activity.coordinator.updateSettingsCategory(SettingsCategory.NAVIGATION)
-        activity.render()
+        activity.openSettingsCategory(SettingsCategory.NAVIGATION)
     }
 
     private fun locationSwitch(): Switch = descendants(activity.window.decorView)

@@ -70,56 +70,6 @@ impl Metadata {
         }
     }
 
-    #[cfg(test)]
-    pub(super) fn decode(words: &[i64]) -> Option<Self> {
-        if words.len() < 11 {
-            return None;
-        }
-        let mut value = Self::default();
-        for i in 0..3 {
-            if !(0..=1).contains(&words[i * 2]) {
-                return None;
-            }
-            value.numbers[i] = (words[i * 2] != 0).then_some(words[i * 2 + 1]);
-        }
-        if !(0..=1).contains(&words[6]) {
-            return None;
-        }
-        value.playing = words[6] != 0;
-        let mut at = 7;
-        for text in &mut value.text {
-            let len = *words.get(at)?;
-            at += 1;
-            if len == -1 {
-                continue;
-            }
-            let len = usize::try_from(len).ok()?;
-            let end = at.checked_add(len)?;
-            let part = words.get(at..end)?;
-            *text = Some(
-                part.iter()
-                    .map(|&v| u16::try_from(v).ok())
-                    .collect::<Option<_>>()?,
-            );
-            at = end;
-        }
-        (at == words.len()).then_some(value)
-    }
-    #[cfg(test)]
-    pub(super) fn encode(&self) -> Vec<i64> {
-        let mut out = Vec::new();
-        for value in self.numbers {
-            out.extend([value.is_some() as i64, value.unwrap_or(0)]);
-        }
-        out.push(self.playing as i64);
-        for text in &self.text {
-            out.push(text.as_ref().map_or(-1, |s| s.len() as i64));
-            if let Some(s) = text {
-                out.extend(s.iter().map(|&v| v as i64));
-            }
-        }
-        out
-    }
     pub fn track_changed(&self, next: &Self) -> bool {
         (self.text[3].is_some() && self.text[3] != next.text[3])
             || (self.text[1].is_some() && self.text[1] != next.text[1])
@@ -205,53 +155,6 @@ impl Recovery {
         )
     }
 
-    #[cfg(test)]
-    fn encode(&self) -> Vec<i64> {
-        let metadata = self
-            .observed
-            .as_ref()
-            .map(Metadata::encode)
-            .unwrap_or_default();
-        let mut out = vec![
-            self.generation,
-            self.bound as i64,
-            self.color as i64,
-            self.attempted as i64,
-            self.scheduled as i64,
-            self.in_flight as i64,
-            metadata.len() as i64,
-        ];
-        out.extend(metadata);
-        out.extend(&self.events);
-        out
-    }
-    #[cfg(test)]
-    fn decode(words: &[i64]) -> Option<Self> {
-        if words.len() < 7 || words[1..6].iter().any(|v| !(0..=1).contains(v)) {
-            return None;
-        }
-        let len = usize::try_from(words[6]).ok()?;
-        let end = 7usize.checked_add(len)?;
-        let metadata = words.get(7..end)?;
-        let events = words.get(end..)?.to_vec();
-        if events.iter().any(|v| !(1..=4).contains(v)) {
-            return None;
-        }
-        Some(Self {
-            generation: words[0],
-            bound: words[1] != 0,
-            color: words[2] != 0,
-            attempted: words[3] != 0,
-            scheduled: words[4] != 0,
-            in_flight: words[5] != 0,
-            observed: if len == 0 {
-                None
-            } else {
-                Some(Metadata::decode(metadata)?)
-            },
-            events,
-        })
-    }
     pub fn scheduled(&self) -> bool {
         self.scheduled
     }
@@ -366,6 +269,10 @@ mod tests {
         assert!(s.prepare(3, next, track(), false));
         assert!(s.complete(3, next, true));
         assert!(!s.prepare(0, 0, track(), false));
-        assert_eq!(Recovery::decode(&s.encode()).unwrap().encode(), s.encode());
+        let snapshot = s.snapshot();
+        assert_eq!(
+            Recovery::from_snapshot(snapshot.clone()).snapshot(),
+            snapshot
+        );
     }
 }

@@ -40,8 +40,8 @@ class SettingsBackupServerTest {
         server.stop()
     }
 
-    private fun get(path: String, method: String = "GET", body: ByteArray? = null): Pair<Int, String> {
-        val connection = URL("http://127.0.0.1:${endpoint.port}$path").openConnection() as HttpURLConnection
+    private fun get(path: String, method: String = "GET", body: ByteArray? = null, port: Int = endpoint.port): Pair<Int, String> {
+        val connection = URL("http://127.0.0.1:$port$path").openConnection() as HttpURLConnection
         connection.requestMethod = method
         connection.connectTimeout = 5000
         connection.readTimeout = 5000
@@ -190,24 +190,8 @@ class SettingsBackupServerTest {
             import = { SettingsImportOutcome(0, 0, invalid = false) }, codePage = "<html>code-page</html>".toByteArray())
         typed.typedPort = 0
         val started = typed.start()!!
-        fun request(path: String, method: String, body: ByteArray?): Pair<Int, String> {
-            val connection = URL("http://127.0.0.1:${started.port}$path").openConnection() as HttpURLConnection
-            connection.requestMethod = method
-            connection.connectTimeout = 5000
-            connection.readTimeout = 5000
-            if (body != null) {
-                connection.doOutput = true
-                connection.setFixedLengthStreamingMode(body.size)
-                connection.getOutputStream().use { it.write(body) }
-            }
-            val status = connection.responseCode
-            val text = (if (status < 400) connection.inputStream else connection.errorStream)?.readBytes()?.toString(Charsets.UTF_8).orEmpty()
-            connection.disconnect()
-            return status to text
-        }
         try {
-            test(typed, started) { code -> request("/code", "POST", code.toByteArray()) }
-            assertEquals(200, request("/b/${started.token}/", "GET", null).first)
+            test(typed, started) { code -> get("/code", "POST", code.toByteArray(), started.port) }
         } finally {
             typed.stop()
         }
@@ -248,6 +232,7 @@ class SettingsBackupServerTest {
         val spaced = endpoint.code.chunked(3).joinToString(" ")
         assertEquals(200 to "{\"path\":\"/b/${endpoint.token}/#report\"}", enter(spaced))
         assertTrue(typed.codeEntryOpen)
+        assertEquals(200, get("/b/${endpoint.token}/", port = endpoint.port).first)
     }
 
     @Test
@@ -260,7 +245,7 @@ class SettingsBackupServerTest {
     }
 
     @Test
-    fun afterFiveWrongCodesNoCodeIsAcceptedNotEvenTheRightOne() = withTypedCode { typed, endpoint, enter ->
+    fun fiveWrongCodesLockCodeEntryUntilTheServerRestarts() = withTypedCode { typed, endpoint, enter ->
         val closed = java.util.concurrent.atomic.AtomicInteger()
         typed.onCodeEntryClosed = { closed.incrementAndGet() }
         repeat(4) { assertTrue(enter(wrong(endpoint.code)).second.contains("left")) }
@@ -268,23 +253,14 @@ class SettingsBackupServerTest {
         assertEquals(403 to "{\"locked\":true}", enter(endpoint.code))
         assertEquals(403 to "{\"locked\":true}", enter(wrong(endpoint.code)))
         assertEquals(1, closed.get())
-        assertTrue(!typed.codeEntryOpen)
-    }
+        assertFalse(typed.codeEntryOpen)
+        assertEquals(200, get("/b/${endpoint.token}/", port = endpoint.port).first)
 
-    @Test
-    fun aNewStartGivesTheCodeItsTriesBack() {
-        val typed = SettingsBackupServer(page = ByteArray(0), export = { ByteArray(0) },
-            import = { SettingsImportOutcome(0, 0, invalid = false) }, codePage = ByteArray(0))
-        typed.typedPort = 0
-        try {
-            typed.start()!!
-            assertTrue(typed.codeEntryOpen)
-            typed.stop()
-            assertNotNull(typed.start())
-            assertTrue(typed.codeEntryOpen)
-        } finally {
-            typed.stop()
-        }
+        typed.stop()
+        val restarted = checkNotNull(typed.start())
+        assertTrue(typed.codeEntryOpen)
+        assertEquals(403 to "{\"left\":4}", get("/code", "POST", wrong(restarted.code).toByteArray(), restarted.port))
+        assertEquals(200, get("/code", "POST", restarted.code.toByteArray(), restarted.port).first)
     }
 
     private fun typedServer() = SettingsBackupServer(page = ByteArray(0), export = { ByteArray(0) },
@@ -422,17 +398,12 @@ class SettingsBackupServerTest {
     }
 
     @Test
-    fun stopClosesTheListener() {
-        server.stop()
-        assertTrue("the page still answered after stop", !pageStillAnswered(endpoint.port, endpoint.token))
-    }
-
-    @Test
-    fun stopReturnsOnlyOnceTheAcceptLoopHasEnded() {
+    fun stopClosesTheListenerAndWaitsForTheAcceptLoopToEnd() {
         val accepting = SettingsBackupServer::class.java.getDeclaredField("thread").apply { isAccessible = true }
             .get(server) as Thread
         server.stop()
         assertFalse(accepting.isAlive)
+        assertFalse("the page still answered after stop", pageStillAnswered(endpoint.port, endpoint.token))
     }
 
     @Test
