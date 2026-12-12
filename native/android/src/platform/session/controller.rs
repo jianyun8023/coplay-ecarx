@@ -1315,3 +1315,145 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_orchestration_NativeContro
         closed != 0,
     ) as jboolean
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn controller_token_preserves_the_header_and_utf16_grants() {
+        let mut state = ControllerState::new(true, true);
+        for event in [
+            Event::BeginMfi,
+            Event::BeginWireless,
+            Event::BeginDataPaths,
+            Event::SessionActive { active: true },
+            Event::StartSent {
+                at_nanos: 12345,
+                sent: true,
+            },
+            Event::AwaitRadioReturn,
+            Event::ReportPrerequisiteFailure,
+            Event::BeginVpnBind,
+            Event::InvalidateAvailability,
+            Event::InvalidatePermission,
+        ] {
+            state.apply(event);
+        }
+        state.key(KeyEventCode::ClaimPlatformGrant, vec![0, 0xd800]);
+        state.key(KeyEventCode::PlatformGrantStarted, vec![0xdc00, 0xffff]);
+
+        let mut words = state.encode();
+        assert_eq!(&words[..3], &[3, 60, 5]);
+        assert_eq!(&words[8..10], &[1, 12345]);
+        assert_eq!(&words[12..], &[1, 1, 2, 0, 0xd800, 2, 0xdc00, 0xffff]);
+        let mut expected = state.snapshot();
+        assert_eq!(
+            ControllerState::decode(&words).unwrap().snapshot(),
+            expected
+        );
+        expected.grant_attempts.clear();
+        expected.pending_grants.clear();
+        assert_eq!(
+            ControllerState::decode_header(&words).unwrap().snapshot(),
+            expected
+        );
+
+        words[2] = 7;
+        assert!(ControllerState::decode(&words).is_none());
+        assert!(ControllerState::decode_header(&words).is_none());
+    }
+
+    #[test]
+    fn dashboard_query_codes_keep_the_reserved_slot() {
+        assert!(matches!(
+            DashboardQuery::from_code(0),
+            Some(DashboardQuery::Selection)
+        ));
+        assert!(matches!(
+            DashboardQuery::from_code(1),
+            Some(DashboardQuery::Visibility)
+        ));
+        assert!(DashboardQuery::from_code(2).is_none());
+        assert!(matches!(
+            DashboardQuery::from_code(3),
+            Some(DashboardQuery::CommitResult)
+        ));
+        assert!(DashboardQuery::from_code(4).is_none());
+    }
+
+    #[test]
+    fn proof_flag_encoding_matches_the_original_bitfield() {
+        let mut proof = Proof::new();
+        assert_eq!(proof.encode(), [-1, 0]);
+        assert!(proof.event(ProofEvent::Begin, 5, false));
+        assert_eq!(proof.encode(), [5, 8]);
+        assert!(!proof.event(ProofEvent::Authenticated, 5, false));
+        assert_eq!(proof.encode(), [5, 8]);
+        assert!(proof.event(ProofEvent::Activate, 5, false));
+        assert_eq!(proof.encode(), [5, 9]);
+        assert!(!proof.event(ProofEvent::Authenticated, 5, false));
+        assert_eq!(proof.encode(), [5, 11]);
+        assert!(proof.event(ProofEvent::Rendered, 5, true));
+        assert_eq!(proof.encode(), [5, 7]);
+        assert!(proof.event(ProofEvent::HasActiveSession, 5, false));
+        assert!(proof.event(ProofEvent::HasRenderedFrame, 5, false));
+        assert!(proof.event(ProofEvent::End, 5, true));
+        assert_eq!(proof.encode(), [5, 0]);
+        assert!(proof.event(ProofEvent::Clear, 0, false));
+        assert_eq!(proof.encode(), [-1, 0]);
+        assert_eq!(
+            Proof::decode(&proof.encode()).unwrap().encode(),
+            proof.encode()
+        );
+    }
+
+    #[test]
+    fn vpn_token_preserves_the_active_flag_and_wrapping_generation() {
+        let mut vpn = Vpn::new();
+        assert_eq!(vpn.encode(), [0, 0]);
+        assert_eq!(
+            vpn.apply(VpnEvent::PrepareAttach, 0, false),
+            VpnEffect::Prepare(VpnAttach::StaleOwner)
+        );
+        assert_eq!(
+            vpn.apply(VpnEvent::PrepareAttach, 0, true),
+            VpnEffect::Prepare(VpnAttach::Attach)
+        );
+        assert_eq!(
+            vpn.apply(VpnEvent::BeginAttach, 0, true),
+            VpnEffect::Generation(1)
+        );
+        assert_eq!(vpn.encode(), [1, 1]);
+        assert_eq!(
+            vpn.apply(VpnEvent::PrepareAttach, 0, true),
+            VpnEffect::Prepare(VpnAttach::AlreadyAttached)
+        );
+        assert_eq!(
+            vpn.apply(VpnEvent::Current, 1, true),
+            VpnEffect::Matches(true)
+        );
+        assert_eq!(
+            vpn.apply(VpnEvent::Current, 2, true),
+            VpnEffect::Matches(false)
+        );
+        assert_eq!(
+            vpn.apply(VpnEvent::Release, 0, true),
+            VpnEffect::Generation(2)
+        );
+        assert_eq!(vpn.encode(), [0, 2]);
+
+        let mut vpn = Vpn::decode(&[0, i64::from(i32::MAX - 1)]).unwrap();
+        assert_eq!(
+            vpn.apply(VpnEvent::BeginAttach, 0, true),
+            VpnEffect::Generation(i32::MAX)
+        );
+        for generation in [i32::MIN, i32::MIN + 1] {
+            assert_eq!(
+                vpn.apply(VpnEvent::Release, 0, false),
+                VpnEffect::Generation(generation)
+            );
+            assert_eq!(vpn.encode(), [0, i64::from(generation)]);
+        }
+    }
+}

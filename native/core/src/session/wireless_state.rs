@@ -180,40 +180,6 @@ impl RunState {
         }
         true
     }
-
-    #[cfg(test)]
-    fn encode(&self, accepted: bool) -> i64 {
-        self.lifecycle as i64
-            | ((self.handoff as i64) << 2)
-            | ((self.tunnel_ready as i64) << 4)
-            | ((self.failed_once as i64) << 5)
-            | self.signals as i64
-            | ((accepted as i64) << 8)
-    }
-
-    #[cfg(test)]
-    fn decode(token: i64) -> Option<Self> {
-        if token < 0 || token & !0xfff != 0 {
-            return None;
-        }
-        Some(Self {
-            lifecycle: match token & 3 {
-                0 => Lifecycle::Running,
-                1 => Lifecycle::Retired,
-                2 => Lifecycle::Closing,
-                _ => Lifecycle::Closed,
-            },
-            handoff: match (token >> 2) & 3 {
-                0 => Handoff::Bootstrap,
-                1 => Handoff::Pending,
-                2 => Handoff::BluetoothFallback,
-                _ => Handoff::TunnelActive,
-            },
-            tunnel_ready: token & 0x10 != 0,
-            failed_once: token & 0x20 != 0,
-            signals: (token & 0xec0) as u16,
-        })
-    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -326,7 +292,7 @@ mod tests {
         assert!(state.transition(Event::BeginClose));
         assert!(!state.transition(Event::BeginClose));
         assert!(state.transition(Event::FinishClose));
-        let mut restored = RunState::decode(state.encode(true)).unwrap();
+        let mut restored = RunState::from_snapshot(state.snapshot());
         assert!(restored.transition(Event::Fail));
         assert!(restored.transition(Event::Retire));
         assert_eq!(restored.lifecycle, Lifecycle::Closed);

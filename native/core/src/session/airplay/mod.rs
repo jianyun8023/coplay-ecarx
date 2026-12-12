@@ -16,8 +16,6 @@ mod event_command_tests {
     }
 }
 
-#[cfg(test)]
-pub(crate) const WORDS: usize = 53;
 const CLOSED: u32 = 1;
 const NOTIFIED: u32 = 2;
 const CONNECTING: u32 = 4;
@@ -337,85 +335,6 @@ impl Session {
             navigation_request: None,
             navigation_entity: None,
         }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn token(&self) -> [i64; WORDS] {
-        let mut words = [0; WORDS];
-        words[..7].copy_from_slice(&[
-            self.flags as i64,
-            self.capabilities as i64,
-            self.cluster_setups as i64,
-            self.cluster_stream as i64,
-            self.timing_port as i64,
-            self.main_epoch,
-            self.streams.len() as i64,
-        ]);
-        for (target, stream) in words[7..14].iter_mut().zip(&self.streams) {
-            *target = *stream as i64;
-        }
-        words[14] = self.event_cseq as i64;
-        words[15] = self.pending_night.map(|v| v as i64).unwrap_or(-1);
-        words[16] = self.night_requests.len() as i64;
-        for (target, &(seq, night)) in words[17..49].chunks_exact_mut(2).zip(&self.night_requests) {
-            target.copy_from_slice(&[seq as i64, night as i64]);
-        }
-        words[49] = self.navigation_request.is_some() as i64;
-        words[50] = self.navigation_request.unwrap_or(0);
-        words[51] = self.navigation_entity.is_some() as i64;
-        words[52] = self.navigation_entity.unwrap_or(0) as i64;
-        words
-    }
-
-    #[cfg(test)]
-    pub(crate) fn from_token(words: [i64; WORDS]) -> Option<Self> {
-        if !(0..256).contains(&words[0])
-            || !(0..32).contains(&words[1])
-            || !(0..=7).contains(&words[6])
-            || words[2..5].iter().any(|&v| v != v as i32 as i64)
-            || words[14] != words[14] as i32 as i64
-            || !(-1..=1).contains(&words[15])
-            || !(0..=16).contains(&words[16])
-            || !(0..=1).contains(&words[49])
-            || !(0..=1).contains(&words[51])
-            || words[52] != words[52] as i32 as i64
-        {
-            return None;
-        }
-        let mut streams = Vec::new();
-        for &word in &words[7..7 + words[6] as usize] {
-            if word != word as i32 as i64
-                || kind(word as i32) == 0
-                || streams.contains(&(word as i32))
-            {
-                return None;
-            }
-            streams.push(word as i32);
-        }
-        let mut night_requests = Vec::new();
-        for pair in words[17..17 + words[16] as usize * 2].chunks_exact(2) {
-            if pair[0] != pair[0] as i32 as i64
-                || !(0..=1).contains(&pair[1])
-                || night_requests.iter().any(|&(seq, _)| seq == pair[0] as i32)
-            {
-                return None;
-            }
-            night_requests.push((pair[0] as i32, pair[1] != 0));
-        }
-        Some(Self {
-            flags: words[0] as u32,
-            capabilities: words[1] as u32,
-            cluster_setups: words[2] as i32,
-            cluster_stream: words[3] as i32,
-            timing_port: words[4] as i32,
-            main_epoch: words[5],
-            streams,
-            event_cseq: words[14] as i32,
-            pending_night: (words[15] >= 0).then_some(words[15] != 0),
-            night_requests,
-            navigation_request: (words[49] != 0).then_some(words[50]),
-            navigation_entity: (words[51] != 0).then_some(words[52] as i32),
-        })
     }
 
     pub fn streams(&self) -> &[i32] {
@@ -740,7 +659,7 @@ mod tests {
         let mut closed = Session::new(Capabilities::default());
         closed.event(1, 0);
         assert_eq!(closed.after_response(true), 0);
-        let reopened = Session::from_token(session.token()).unwrap();
+        let reopened = Session::from_snapshot(session.snapshot());
         assert_eq!(reopened.flags & CIPHER_ENABLED, CIPHER_ENABLED);
     }
 }

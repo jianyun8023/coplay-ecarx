@@ -315,3 +315,21 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeClusterConte
     });
     array(env, &[boxed(env, content.stream, false), displayed])
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opaque_snapshots_keep_all_java_utf16_units_and_reject_malformed_values() {
+        let state = State::new(Some(vec![0, 0xd800, 0xdc00, 0xffff]))
+            .apply(Event::Accepted {
+                stream: 1,
+                initial: Some(vec![]),
+            })
+            .state;
+        assert_eq!(State::from_token(&state.token()), Some(state));
+        assert!(State::from_token(&[1, 0, 0, 0, i64::MAX, -1, -1]).is_none());
+        assert!(State::from_token(&[1, 0, 0, 0, 1, 65536, -1, -1]).is_none());
+    }
+}

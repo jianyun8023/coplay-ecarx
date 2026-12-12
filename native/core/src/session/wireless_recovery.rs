@@ -174,25 +174,6 @@ impl Budget {
         self.query(4)
     }
 
-    #[cfg(test)]
-    pub(crate) fn decode(token: i64) -> Option<Self> {
-        if token < 0 || token & !0x3ff737 != 0 || ((token >> 8) & 7) > 4 || token >> 12 > 800 {
-            return None;
-        }
-        Some(Self {
-            flags: (token & 7) as u8,
-            number: ((token >> 8) & 7) as u8,
-            action: ((token >> 4) & 3) as u8,
-            remaining: (token >> 12) as u16,
-        })
-    }
-    #[cfg(test)]
-    pub(crate) fn encode(self) -> i64 {
-        self.flags as i64
-            | ((self.action as i64) << 4)
-            | ((self.number as i64) << 8)
-            | ((self.remaining as i64) << 12)
-    }
     pub(crate) fn advance(&mut self, stage: i32) -> bool {
         if stage == -2 {
             self.remaining = self.remaining.saturating_sub(100);
@@ -441,7 +422,7 @@ mod tests {
                 (budget.query(1), budget.query(3), budget.query(2)),
                 (action, delay, fallback)
             );
-            budget = Budget::decode(budget.encode()).unwrap();
+            budget = Budget::from_snapshot(budget.snapshot());
         }
         assert_eq!(budget.query(0), 4);
         assert!(!budget.advance(-1));
