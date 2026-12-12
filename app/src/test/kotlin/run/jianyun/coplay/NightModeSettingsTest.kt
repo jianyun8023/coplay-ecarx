@@ -28,6 +28,7 @@ import org.robolectric.shadows.ShadowChoreographer
 import java.time.Duration
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
+import run.jianyun.coplay.network.CarHotspotSettings
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
@@ -48,6 +49,7 @@ class NightModeSettingsTest {
         activity = controller.get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         activity.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
+        CarHotspotSettings.setEnabled(activity, false)
         CarPlayBackgroundSession.clear()
         controller.setup()
     }

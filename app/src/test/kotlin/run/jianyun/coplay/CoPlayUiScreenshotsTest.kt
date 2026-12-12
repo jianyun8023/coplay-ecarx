@@ -1169,6 +1169,7 @@ class CoPlayUiScreenshotsTest {
             (if (viewport.width < viewport.configuredHeight) "port" else "land") + "-mdpi")
         RuntimeEnvironment.setFontScale(viewport.fontScale)
         AirPlayPersistence.saveAppAppearance(app, viewport.appearance)
+        CarHotspotSettings.setEnabled(app, false)
         AppAppearanceRuntime.resetForTest()
         phase2Output.mkdirs()
         val controller = Robolectric.buildActivity(
