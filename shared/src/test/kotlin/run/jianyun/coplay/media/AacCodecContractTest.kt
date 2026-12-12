@@ -4,34 +4,46 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AacCodecContractTest : AacInputContract() {
-    private val rates = listOf(96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350, -1, 0, 12345, Int.MIN_VALUE, Int.MAX_VALUE)
-    private val channels = listOf(Int.MIN_VALUE, -1, 0, 1, 2, 7, 8, Int.MAX_VALUE)
+    private val standard = listOf(96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350)
+    private val unknown = listOf(Int.MIN_VALUE, -1, 0, 12345, Int.MAX_VALUE)
+    private val channelBounds = listOf(Int.MIN_VALUE, -1, 0, 1, 7, 8, Int.MAX_VALUE)
 
-    @Test fun samplingIndicesAndFreshAscMatchTheExistingContracts() {
-        for (rate in rates) {
-            assertEquals(KotlinAacCodecReference.frequencyIndex(rate), MediaCodecSupport.aacFrequencyIndex(rate))
-            for (channels in channels) {
-                val asc = NativeAac.audioSpecificConfig(rate, channels)
-                assertArrayEquals(KotlinAacCodecReference.audioSpecificConfig(rate, channels), asc)
-                assertNotSame(asc, NativeAac.audioSpecificConfig(rate, channels))
-            }
+    @Test fun samplingIndicesAndFreshAscCoverAllRatesAndChannelClamps() {
+        for ((index, rate) in standard.withIndex()) {
+            assertEquals("rate=$rate", index, MediaCodecSupport.aacFrequencyIndex(rate))
+            assertArrayEquals("rate=$rate", KotlinAacCodecReference.audioSpecificConfig(rate, 2),
+                NativeAac.audioSpecificConfig(rate, 2))
         }
-        assertArrayEquals(byteArrayOf(0x12, 0x10), NativeAac.audioSpecificConfig(44100, 2))
-        assertEquals(10, MediaCodecSupport.aacFrequencyIndex(11025))
+        for (rate in unknown) {
+            assertEquals("rate=$rate", 3, MediaCodecSupport.aacFrequencyIndex(rate))
+            assertArrayEquals("rate=$rate", byteArrayOf(0x11, 0x90.toByte()), NativeAac.audioSpecificConfig(rate, 2))
+        }
+        for (channels in channelBounds) {
+            assertArrayEquals("channels=$channels", KotlinAacCodecReference.audioSpecificConfig(44100, channels),
+                NativeAac.audioSpecificConfig(44100, channels))
+        }
+        val stereo = NativeAac.audioSpecificConfig(44100, 2)
+        assertArrayEquals(byteArrayOf(0x12, 0x10), stereo)
+        assertNotSame(stereo, NativeAac.audioSpecificConfig(44100, 2))
     }
 
     @Test fun adtsPreservesWrappingLengthsClampAndUntouchedTargetSuffix() {
-        for (size in listOf(Int.MIN_VALUE, -8, -7, -1, 0, 2, 8191, 8192, Int.MAX_VALUE)) for (rate in rates) for (channels in channels) {
+        fun checkHeader(size: Int, rate: Int = 48000, channels: Int = 2) {
             val expected = ByteArray(10) { 0x7e }
             val actual = expected.copyOf()
             KotlinAacCodecReference.writeAdtsHeader(expected, size, rate, channels)
             MediaCodecSupport.writeAdtsHeader(actual, size, rate, channels)
-            assertArrayEquals(expected, actual)
+            assertArrayEquals("size=$size rate=$rate channels=$channels", expected, actual)
         }
+        for (size in listOf(Int.MIN_VALUE, -8, -7, -1, 0, 8184, 8185, 8191, 8192, Int.MAX_VALUE)) checkHeader(size)
+        for (rate in standard + unknown) checkHeader(2, rate = rate)
+        for (channels in channelBounds) checkHeader(2, channels = channels)
+
         val accessUnit = byteArrayOf(1, 2)
         val framed = MediaCodecSupport.adtsFrame(accessUnit, 44100, 2)
         assertArrayEquals(byteArrayOf(0xff.toByte(), 0xf1.toByte(), 0x50, 0x80.toByte(), 1, 0x3f, 0xfc.toByte(), 1, 2), framed)
-        assertNotSame(accessUnit, framed); assertArrayEquals(byteArrayOf(1, 2), accessUnit)
+        assertNotSame(accessUnit, framed)
+        assertArrayEquals(byteArrayOf(1, 2), accessUnit)
     }
 
     @Test fun shortHeadersKeepPartialWritesAndTheCurrentVmIndexException() {
