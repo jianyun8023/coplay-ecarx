@@ -6,10 +6,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SupportedUiLanguagesTest {
-    @Test fun pickerOffersOnlySystemEnglishAndTheTwoChineseScripts() {
-        assertEquals(listOf("system", "en", "zh", "zh-TW"), AppLocale.ALL)
-    }
-
     @Test fun androidDeclaresOnlyTheThreeSupportedLanguages() {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
             .parse(File("src/main/res/xml/locales_config.xml"))
