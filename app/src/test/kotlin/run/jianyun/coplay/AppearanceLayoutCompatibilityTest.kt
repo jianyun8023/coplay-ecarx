@@ -36,6 +36,10 @@ class AppearanceLayoutCompatibilityTest {
                 AirPlayPersistence.saveAppAppearance(activity, appearance)
                 activity.checkForAppearanceChange()
                 shadowOf(Looper.getMainLooper()).idle()
+                if (appearance != AppAppearance.AUTO) {
+                    assertEquals(appearance == AppAppearance.DARK, activity.currentAppNight)
+                }
+                assertEquals(activity.palette.systemBar, activity.window.statusBarColor)
                 assertEquals("settings", activity.page)
                 assertEquals(selected, activity.settingsCategory)
                 assertFalse(AirPlayPersistence.loadHideTopBar(activity))

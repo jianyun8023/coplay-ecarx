@@ -155,14 +155,14 @@ mod tests {
             (1000.0, 1.0, 0.02),
             (3000.0, 1.0, 0.02),
         ] {
-            let step = 2.0 * PI * hz / 16000.0;
-            let stereo: Vec<i16> = (0..4000)
+            let step = 2.0 * PI * hz / 48_000.0;
+            let stereo: Vec<i16> = (0..12_000)
                 .flat_map(|n| [8000, ((n as f64 * step).sin() * 8000.0) as i16])
                 .collect();
             let mut data = pcm(&stereo);
-            VoiceFilter::new(16_000, 2, DEFAULT_CUTOFF_HZ).process(&mut data);
+            VoiceFilter::new(48_000, 2, DEFAULT_CUTOFF_HZ).process(&mut data);
             let filtered = samples(&data);
-            let steady = &filtered[4000..];
+            let steady = &filtered[12_000..];
             assert!(steady.iter().step_by(2).all(|s| s.abs() < 50), "{hz} Hz");
             let power = |frames: &[i16]| {
                 frames
@@ -170,7 +170,7 @@ mod tests {
                     .map(|f| f64::from(f[1]).powi(2))
                     .sum::<f64>()
             };
-            let gain = (power(steady) / power(&stereo[4000..])).sqrt();
+            let gain = (power(steady) / power(&stereo[12_000..])).sqrt();
             assert!((gain - expected).abs() < tolerance, "{hz} Hz: {gain}");
         }
     }
