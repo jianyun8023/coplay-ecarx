@@ -6,7 +6,7 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 ## 使用说明（车主与安装者）
 
 - [车主使用说明](USER-GUIDE.zh-CN.md) — 当前 CoPlay 的连接、日常设置、排错与升级。
-- [功能与使用说明](FEATURES.zh-CN.md) — 继承自 DiPlay 的 ECARX 功能、各地图在仪表上的差异及带版本的实车截图；操作正文分在 [features/](features/) 的连接、仪表导航、音频、语音、显示与诊断六册。
+- [功能与使用说明](FEATURES.zh-CN.md) — CoPlay 的 ECARX 功能、各地图在仪表上的差异及带版本的实车截图；操作正文分在 [features/](features/) 的连接、仪表导航、音频、语音、显示与诊断六册。
 - [Install and connect](INSTALL.md) — 英文安装与首次连接指南。
 - [Built-in car hotspot setup](CONNECTION_SETUP.md) — 车机热点连接方式。
 - [Existing Wi-Fi / Same LAN](EXISTING_WIFI.md) — 现有 Wi-Fi 同网段连接。

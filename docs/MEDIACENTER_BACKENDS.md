@@ -38,9 +38,9 @@ ECARX 模式由车机分发原始播放、暂停、上一曲和下一曲键，Co
 
 **Siri 接管不再独立于媒体接管方**（`c8f087ac` 之后）：两条语音键通道都以“直接接管”为前提——
 `GeelyWheelKeys.start()` 走 `shouldHandleSiriKey()`，ECARX 广播通道走 `usesMediaCenter()`，
-两者在已识别的 ECARX 车机使用 Android 标准（HY 代理）模式时均为假，DiPlay **不接管语音键**，
-按键由 HY 处理。独立的 DiPlay Siri 启动器已移除，不能再通过选择该应用来配置转发。
-主应用仍接受显式的 `run.jianyun.coplay.action.SIRI` Intent，不会把 DiPlay 界面带到前台；
+两者在已识别的 ECARX 车机使用 Android 标准（HY 代理）模式时均为假，CoPlay **不接管语音键**，
+按键由 HY 处理。旧版独立 Siri 启动器已移除，不能再通过选择该应用来配置转发。
+主应用仍接受显式的 `run.jianyun.coplay.action.SIRI` Intent，不会把 CoPlay 界面带到前台；
 只有支持发送该 Intent 的外部调用方才能使用这条入口。
 `requestSiriFromAction()` 本身不检查接管方，所以显式 Intent 在两种模式下都可用。
 不恢复“打开应用唤醒 Siri”，也不调整导航、声音路由或声道配置。
@@ -74,9 +74,9 @@ HY 未运行或接收条件不满足时，广播不会缓存重放；后续封�
 
 ## 实车配置边界
 
-直接接管时必须确保 HY 不再代理车机媒体。DiPlay 不主动发 HY 消息，但 HY 若仍轮询标准会话，
+直接接管时必须确保 HY 不再代理车机媒体。CoPlay 不主动发 HY 消息，但 HY 若仍轮询标准会话，
 就可能主动注册或更新自己的亿咖通媒体源。不能假定 HY 的 mode=0 已完全退出，必须结合实际版本、
-授权、启动注册与运行日志验证。DiPlay 不修改 HY APK，也不停止第三方服务。
+授权、启动注册与运行日志验证。CoPlay 不修改 HY APK，也不停止第三方服务。
 Android 标准模式配合 HY 使用时，则需要 HY 的媒体代理、授权和相应仪表功能实际可用。
 
 标准会话消费者需自行具备 Android 所要求的会话读取权限。软件测试不证明嘟嘟/HY 已取得权限，

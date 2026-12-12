@@ -8,7 +8,7 @@
 
 ## 当前 Rust 核心与平台边界
 
-PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carplay-core`／`feat/rust-protocol-media-all` 和已关闭的 [#96](https://github.com/jianyun8023/diplay-ecarx/issues/96) 仅作历史入口，不再指定工作分支或当前待办。源码归属与设备／实车验收分别记录；当前剩余项以[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)为准，不能由 #96／#98／#99 的关闭状态推定全部通过。
+PR #97 已完成 Rust 核心与 Kotlin Android 薄宿主集成；`feat/rust-carplay-core`／`feat/rust-protocol-media-all` 和已关闭的 [#96](https://github.com/jianyun8023/coplay-ecarx/issues/96) 仅作历史入口，不再指定工作分支或当前待办。源码归属与设备／实车验收分别记录；当前剩余项以[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)为准，不能由 #96／#98／#99 的关闭状态推定全部通过。
 
 | 当前归属 | 职责 |
 | --- | --- |

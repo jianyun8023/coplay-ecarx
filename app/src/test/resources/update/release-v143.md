@@ -9,7 +9,7 @@
 - 日夜模式精简为 5 项，默认「跟随车机」；「跟随车外光线」使用车身光线传感器，冷启动时即正确。
 - 诊断报告补充屏幕、整车电源、车门与媒体命令记录，以及日夜模式来源与耗时。
 
-[车主使用说明](https://github.com/jianyun8023/diplay-ecarx/blob/v143/docs/USER-GUIDE.zh-CN.md) · [完整更新记录](https://github.com/jianyun8023/diplay-ecarx/blob/v143/CHANGELOG.md)
+[车主使用说明](https://github.com/jianyun8023/coplay-ecarx/blob/v143/docs/USER-GUIDE.zh-CN.md) · [完整更新记录](https://github.com/jianyun8023/coplay-ecarx/blob/v143/CHANGELOG.md)
 
 ### 安装与使用提醒
 

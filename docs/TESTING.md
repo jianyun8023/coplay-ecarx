@@ -109,10 +109,6 @@ or a simulated microphone grant does not establish support on this head unit.
 init script or dynamic agent attachment is required on JDK 21.
 
 Run the complete unit-test, lint and debug-build command from [BUILD.md](BUILD.md#mise-tasks).
-The USB permission command tests need a POSIX shell: `sh` on Linux/macOS, or Git for Windows.
-On Windows the tests find the standard `%ProgramFiles%/Git/bin/sh.exe` installation automatically;
-set `DIPLAY_TEST_SHELL` to the executable path for a custom installation.
-Scripts are sent through stdin so the host cannot reinterpret their embedded quotes.
 
 Robolectric runs every test at API 28 unless the class or method sets `@Config(sdk = ...)`.
 Set another level only when the code under test branches on it; the app's minSdk is 28, so
@@ -132,7 +128,7 @@ On a parked head unit, test a supported setting above 100% with Default, Smaller
 
 ## Diagnostic export without a picker
 
-On an Android 9 emulator or head unit without a document picker, open **Settings → Diagnostics → Save diagnostic report**. Confirm that no picker is required and that the success dialog shows a TXT file under `Android/data/<package>/files/diagnostic-reports/`. Read that file and verify the app/device information and UTF-8 text. Use **View** and **Share** from the confirmation. Export twice and confirm that the reports have distinct file names and the earlier file is not overwritten. On Android 10+, normal exports should still use `Downloads/DiPlay`; **Choose save location** should still open a working picker, and cancelling it should not export anything. If external storage is unavailable, confirm that the private in-app fallback can still be viewed and shared. Do not disable system components on a car to simulate the missing-picker case; use an emulator for that simulation.
+On an Android 9 emulator or head unit without a document picker, open **Settings → Diagnostics → Save diagnostic report**. Confirm that no picker is required and that the success dialog shows a TXT file under `Android/data/<package>/files/diagnostic-reports/`. Read that file and verify the app/device information and UTF-8 text. Use **View** and **Share** from the confirmation. Export twice and confirm that the reports have distinct file names and the earlier file is not overwritten. On Android 10+, normal exports should still use `Downloads/CoPlay`; **Choose save location** should still open a working picker, and cancelling it should not export anything. If external storage is unavailable, confirm that the private in-app fallback can still be viewed and shared. Do not disable system components on a car to simulate the missing-picker case; use an emulator for that simulation.
 
 Include head-unit model, ECARX/Android, iPhone/iOS, wired/wireless, app version and exact steps. Do not post credentials or unreviewed personal information. See [compatibility](COMPATIBILITY.md) for remaining limitations.
 
@@ -184,7 +180,7 @@ With the car parked, open **Settings → Location → Report location to iPhone*
 
 - On a fresh installation, the switch is off. Enabling it requests precise location if needed; denying the request or granting only approximate location leaves it off.
 - Grant precise location, enable the switch, then reopen Settings to confirm the saved state. With no connection running, the setting applies to the next connection.
-- During wired and wireless CarPlay, enabling or disabling the switch reconnects the session. When enabled and requested by the iPhone, check for `start-location-information` and `location-information` in the DiPlay diagnostics; on wireless, also verify that reporting continues after the Bluetooth-to-Wi-Fi handoff.
+- During wired and wireless CarPlay, enabling or disabling the switch reconnects the session. When enabled and requested by the iPhone, check for `start-location-information` and `location-information` in the CoPlay diagnostics; on wireless, also verify that reporting continues after the Bluetooth-to-Wi-Fi handoff.
 - Disable the switch and confirm the next session does not advertise location reporting. These checks verify the accessory reporting path; they do not establish which inputs iOS uses in each fused location result.
 
 ## Host lifecycle device probe

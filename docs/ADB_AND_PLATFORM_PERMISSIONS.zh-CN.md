@@ -1,6 +1,6 @@
 # 753 车机权限与无 ADB 实施清单
 
-更新：2026-11-02。需求与后续验收统一维护于 [issue #21](https://github.com/jianyun8023/diplay-ecarx/issues/21)。本轮从 `origin/dev` 的 `a7d93709` 新建独立 worktree 实施，随后 rebase 到包含 #19、#22 的 `af00f223`。ADB 移除测试包使用 versionCode **114**；另一会话的 v115 不属于本轮产物。
+更新：2026-11-02。需求与后续验收统一维护于 [issue #21](https://github.com/jianyun8023/coplay-ecarx/issues/21)。本轮从 `origin/dev` 的 `a7d93709` 新建独立 worktree 实施，随后 rebase 到包含 #19、#22 的 `af00f223`。ADB 移除测试包使用 versionCode **114**；另一会话的 v115 不属于本轮产物。
 
 ## 1. 正式环境与结论
 
@@ -60,7 +60,7 @@ Android 的签名权限规则见 [protectionLevel](https://developer.android.com
 
 ```text
 开启“车机启动后打开” → 保存设置
-BOOT_COMPLETED → BootReceiver 读取设置 → 请求打开 DiPlay
+BOOT_COMPLETED → BootReceiver 读取设置 → 请求打开 CoPlay
 应用打开后 → 按独立设置打开热点／连接 CarPlay
 ```
 
@@ -106,7 +106,7 @@ BOOT_COMPLETED → BootReceiver 读取设置 → 请求打开 DiPlay
 
 本轮验证包括仓库规定的 shared／common／home 单元测试、mobile／home／maphost／siribridge 的 Lint 与 Debug 构建；同时静态检查 APK ABI、新增权限声明和 ADB 客户端缺失。已收到实车权限检查截图，完整重启与功能调用验收待进行。按用户要求，rebase 后只补跑 4 个测试类共 13 项，全部通过，未重复全量单测。
 
-PR [#23](https://github.com/jianyun8023/diplay-ecarx/pull/23) 提交后，已从源码 `d18a1b58` 构建 **v114 Release**（`0.2-car-test-noadb-v114`，包名 `run.jianyun.coplay`）。Release Lint、Android 9 验签、zipalign、ARM ABI、五项 API 28 权限声明及 ADB 客户端缺失检查通过，签名与认证输入均与 v113 一致。
+PR [#23](https://github.com/jianyun8023/coplay-ecarx/pull/23) 提交后，已从源码 `d18a1b58` 构建 **v114 Release**（`0.2-car-test-noadb-v114`，包名 `run.jianyun.coplay`）。Release Lint、Android 9 验签、zipalign、ARM ABI、五项 API 28 权限声明及 ADB 客户端缺失检查通过，签名与认证输入均与 v113 一致。
 
 - APK：`DiPlay-noadb-release-v114.apk`，17,909,257 字节；比本地 v113 小 218,522 字节，该整体变化不只来自 ABI 删除。
 - SHA-256：`b22580ca8252cc226ddba0e82951bb1130e0bd45f46fcf0a3f99f05067c01d96`。
@@ -115,7 +115,7 @@ PR [#23](https://github.com/jianyun8023/diplay-ecarx/pull/23) 提交后，已从
 待实车验收（安装本车平台签名的新包后，关闭网络调试；不先用电脑授权）：
 
 - [x] 实车截图回读五项新增权限，记录可见的既有权限与功能访问状态。
-- [ ] 完整重启：分别记录广播、DiPlay 页面、热点和 CarPlay 连接结果；另测休眠唤醒。
+- [ ] 完整重启：分别记录广播、CoPlay 页面、热点和 CarPlay 连接结果；另测休眠唤醒。
 - [ ] USB／地图权限配置：首次启用、已有授权、缺失权限、取消，其他无障碍服务不丢失。
 - [ ] 方向盘服务：首次启用、崩溃恢复、应用更新、关闭与开机后的实际绑定。
 - [ ] 缺少 USB／VPN 授权页面时，确认平台接口实际生效；普通页面存在时仍可授权。
