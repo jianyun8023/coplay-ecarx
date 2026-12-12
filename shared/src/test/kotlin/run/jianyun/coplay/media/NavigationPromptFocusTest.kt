@@ -259,17 +259,6 @@ class NavigationPromptFocusTest {
         assertNull(shadowOf(manager).lastAudioFocusRequest)
     }
 
-    @Test fun audibleDetectionIgnoresDigitalSilenceAndDither() {
-        fun pcm(vararg samples: Int) = ByteArray(samples.size * 2).also { bytes ->
-            samples.forEachIndexed { i, v -> bytes[2 * i] = v.toByte(); bytes[2 * i + 1] = (v shr 8).toByte() }
-        }
-        assertFalse(isAudiblePcm16(pcm(0, 0, 0, 0), 0, 8, 64))
-        assertFalse(isAudiblePcm16(pcm(3, -2, 63, -63), 0, 8, 64))
-        assertTrue(isAudiblePcm16(pcm(0, 0, -64, 0), 0, 8, 64))
-        assertTrue(isAudiblePcm16(pcm(0, 12000), 0, 4, 64))
-        assertFalse(isAudiblePcm16(pcm(12000, 0, 0), 2, 4, 64))
-    }
-
     private fun focus(enabled: Boolean = true, audioFocus: Boolean = true, channel: Int = 0) =
         NavigationPromptFocus(context, enabled, audioFocus, { AudioRouteAttributes.navigation(channel) }, reports::add)
             .also(helpers::add)

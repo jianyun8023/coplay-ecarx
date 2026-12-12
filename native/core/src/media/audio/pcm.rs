@@ -128,7 +128,10 @@ mod tests {
     }
 
     #[test]
-    fn attenuation_rounds_like_kotlin() {
+    fn attenuation_clamps_decibels_and_rounds_like_kotlin() {
+        assert_eq!(linear_gain(20), 1.0);
+        assert_eq!(linear_gain(-100), linear_gain(-20));
+        assert!((linear_gain(-6) - 0.501187).abs() < 0.0001);
         let mut data = pcm(&[1000, -1000, 5, -5, 0]);
         attenuate(&mut data, -20);
         assert_eq!(samples(&data), vec![100, -100, 1, 0, 0]);
@@ -145,22 +148,31 @@ mod tests {
     }
 
     #[test]
-    fn the_high_pass_removes_dc_and_keeps_a_voice_band_tone() {
-        let mut filter = VoiceFilter::new(16_000, 1, DEFAULT_CUTOFF_HZ);
-        let mut dc = pcm(&[8000; 4000]);
-        filter.process(&mut dc);
-        assert!(samples(&dc)[3000..].iter().all(|s| s.abs() < 50));
-        let tone: Vec<i16> = (0..4000)
-            .map(|n| ((n as f64 * 2.0 * PI * 1000.0 / 16000.0).sin() * 8000.0) as i16)
-            .collect();
-        let mut voice = pcm(&tone);
-        VoiceFilter::new(16_000, 1, DEFAULT_CUTOFF_HZ).process(&mut voice);
-        let peak = samples(&voice)[3000..]
-            .iter()
-            .map(|s| s.abs())
-            .max()
-            .unwrap();
-        assert!(peak > 7500, "{peak}");
+    fn the_high_pass_rejects_dc_and_filters_each_channel_independently() {
+        for (hz, expected, tolerance) in [
+            (60.0, 0.0, 0.05),
+            (200.0, std::f64::consts::FRAC_1_SQRT_2, 0.05),
+            (1000.0, 1.0, 0.02),
+            (3000.0, 1.0, 0.02),
+        ] {
+            let step = 2.0 * PI * hz / 16000.0;
+            let stereo: Vec<i16> = (0..4000)
+                .flat_map(|n| [8000, ((n as f64 * step).sin() * 8000.0) as i16])
+                .collect();
+            let mut data = pcm(&stereo);
+            VoiceFilter::new(16_000, 2, DEFAULT_CUTOFF_HZ).process(&mut data);
+            let filtered = samples(&data);
+            let steady = &filtered[4000..];
+            assert!(steady.iter().step_by(2).all(|s| s.abs() < 50), "{hz} Hz");
+            let power = |frames: &[i16]| {
+                frames
+                    .chunks_exact(2)
+                    .map(|f| f64::from(f[1]).powi(2))
+                    .sum::<f64>()
+            };
+            let gain = (power(steady) / power(&stereo[4000..])).sqrt();
+            assert!((gain - expected).abs() < tolerance, "{hz} Hz: {gain}");
+        }
     }
 
     #[test]
@@ -185,6 +197,8 @@ mod tests {
     fn audible_and_swap() {
         assert!(!is_audible(&pcm(&[63, -63]), 64));
         assert!(is_audible(&pcm(&[0, -64]), 64));
+        assert!(is_audible(&pcm(&[64, 0]), 64));
+        assert!(!is_audible(&pcm(&[12000, 0, 0])[2..], 64));
         let mut out = [0u8; 4];
         assert_eq!(copy_swapped(&[0x12, 0x34, 0x56, 0x78, 0x9a], &mut out), 4);
         assert_eq!(out, [0x34, 0x12, 0x78, 0x56]);
