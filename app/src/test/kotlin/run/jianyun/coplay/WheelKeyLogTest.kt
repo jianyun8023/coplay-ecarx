@@ -16,7 +16,7 @@ class WheelKeyLogTest {
     private val zone = TimeZone.getDefault()
 
     @Before fun setUp() {
-        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+        TimeZone.setDefault(TimeZone.getTimeZone("GMT+08:00"))
         WheelKeyLog.reset()
     }
 
@@ -50,9 +50,9 @@ class WheelKeyLogTest {
         assertEquals(
             listOf(
                 "Wheel keys since CoPlay started: presses=2 kept=1 leftToHeadUnit=1 textKeysNotListed=0 boundForMs=70000",
-                "Wheel keys: 00:00:00.000  wheel key service connected",
-                "Wheel keys: 00:01:01.001  key 24/115 device 3 left to the head unit: navigation volume not used: no guidance is speaking",
-                "Wheel keys: 00:01:02.002  key 292/114 device 3 kept: navigation volume",
+                "Wheel keys: 1970-01-01T00:00:00.000Z  wheel key service connected",
+                "Wheel keys: 1970-01-01T00:01:01.001Z  key 24/115 device 3 left to the head unit: navigation volume not used: no guidance is speaking",
+                "Wheel keys: 1970-01-01T00:01:02.002Z  key 292/114 device 3 kept: navigation volume",
             ),
             WheelKeyLog.report(bound = true, nowMillis = 70_000),
         )
@@ -108,9 +108,9 @@ class WheelKeyLogTest {
         assertEquals(
             listOf(
                 "Wheel keys since CoPlay started: presses=7 kept=0 leftToHeadUnit=7 textKeysNotListed=0 boundForMs=800",
-                "Wheel keys: 00:00:00.100  key 24/0 device 3 left to the head unit x5, last 00:00:00.500",
-                "Wheel keys: 00:00:00.600  key 25/0 device 3 left to the head unit",
-                "Wheel keys: 00:00:00.700  key 24/0 device 3 left to the head unit",
+                "Wheel keys: 1970-01-01T00:00:00.100Z  key 24/0 device 3 left to the head unit x5, last 1970-01-01T00:00:00.500Z",
+                "Wheel keys: 1970-01-01T00:00:00.600Z  key 25/0 device 3 left to the head unit",
+                "Wheel keys: 1970-01-01T00:00:00.700Z  key 24/0 device 3 left to the head unit",
             ),
             WheelKeyLog.report(bound = true, nowMillis = 800),
         )
@@ -138,7 +138,7 @@ class WheelKeyLogTest {
                 tag,
                 listOf(
                     "Wheel keys since CoPlay started: presses=2 kept=0 leftToHeadUnit=2 textKeysNotListed=0 boundForMs=3723006",
-                    "Wheel keys: 01:02:03.004  key 24/115 device 3 left to the head unit x2, last 01:02:03.005",
+                    "Wheel keys: 1970-01-01T01:02:03.004Z  key 24/115 device 3 left to the head unit x2, last 1970-01-01T01:02:03.005Z",
                 ),
                 WheelKeyLog.report(bound = true, nowMillis = 3_723_006),
             )
