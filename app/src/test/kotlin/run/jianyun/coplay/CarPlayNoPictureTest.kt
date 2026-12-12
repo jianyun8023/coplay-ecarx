@@ -60,7 +60,7 @@ class CarPlayNoPictureTest {
         CarPlayBackgroundSession.clear()
     }
 
-    @Test fun tenSecondsOfKeepalivesAloneAskToRestartTheIphone() {
+    @Test fun missingPicturePromptsOnceAfterTenSecondsAndALateFrameDismissesIt() {
         val host = host()
         val sink = sessionSink(host)
         sink.onScreenStreamActive(MAIN_SCREEN, true)
@@ -70,25 +70,6 @@ class CarPlayNoPictureTest {
         assertAsksToRestartTheIphone(host)
         idle(30_000)
         assertEquals("one report line per stream", 1, reportLines())
-    }
-
-    @Test fun aFirstFrameInTimeSaysNothing() {
-        val host = host()
-        val sink = sessionSink(host)
-        sink.onScreenStreamActive(MAIN_SCREEN, true)
-        idle(300)
-        frame(sink)
-        idle(60_000)
-        assertPictureUncovered(host)
-        assertEquals(0, reportLines())
-    }
-
-    @Test fun aLateFirstFrameTakesTheTextAway() {
-        val host = host()
-        val sink = sessionSink(host)
-        sink.onScreenStreamActive(MAIN_SCREEN, true)
-        idle(10_000)
-        assertAsksToRestartTheIphone(host)
         frame(sink)
         idle(300)
         assertPictureUncovered(host)
@@ -112,10 +93,11 @@ class CarPlayNoPictureTest {
         assertEquals(host.getString(R.string.reconnecting_to_your_iphone), stage(host))
     }
 
-    @Test fun aStillScreenAfterThePictureCameIsNeverTakenForAStuckIphone() {
+    @Test fun aTimelyFirstFramePreventsWarningsEvenIfTheStreamStaysStill() {
         val host = host()
         val sink = sessionSink(host)
         sink.onScreenStreamActive(MAIN_SCREEN, true)
+        idle(300)
         frame(sink)
         idle(60_000)
         assertPictureUncovered(host)

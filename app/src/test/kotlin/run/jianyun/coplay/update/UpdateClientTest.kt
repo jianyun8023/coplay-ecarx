@@ -2,12 +2,14 @@ package run.jianyun.coplay.update
 
 import com.sun.net.httpserver.HttpServer
 import java.io.File
+import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -25,7 +27,6 @@ class UpdateClientTest {
     fun startServer() {
         server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
         root = "http://${server.address.hostString}:${server.address.port}"
-        server.executor = Executors.newSingleThreadExecutor()
         server.start()
     }
 
@@ -35,32 +36,19 @@ class UpdateClientTest {
     }
 
     @Test
-    fun fetchTextReturnsTheBody() {
-        val body = "[{\"tag_name\": \"v0.2.14\"}]"
-        server.createContext("/releases") { exchange ->
+    fun fetchTextReadsTheResponseFromTheSelectedNetwork() {
+        val body = "[{\"tag_name\": \"v137\"}]"
+        server.createContext("/selected-network") { exchange ->
             val bytes = body.toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(200, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
         }
-        assertEquals(body, UpdateClient.fetchText("$root/releases", "application/vnd.github+json", "CoPlay/test"))
-    }
-
-    @Test
-    fun fetchTextUsesTheSuppliedNetworkConnectionFactory() {
-        server.createContext("/selected-network") { exchange ->
-            val bytes = "[]".toByteArray()
-            exchange.sendResponseHeaders(200, bytes.size.toLong())
-            exchange.responseBody.use { it.write(bytes) }
+        val actual = UpdateClient.fetchText("$root/releases", "application/vnd.github+json", "CoPlay/test") { url ->
+            assertEquals("/releases", url.path)
+            java.net.URL("$root/selected-network").openConnection()
         }
-        val selected = AtomicBoolean()
-
-        UpdateClient.fetchText("$root/selected-network", null, "CoPlay/test") { url ->
-            selected.set(true)
-            url.openConnection()
-        }
-
-        assertTrue(selected.get())
+        assertEquals(body, actual)
     }
 
     @Test
@@ -69,12 +57,10 @@ class UpdateClientTest {
             exchange.sendResponseHeaders(403, -1)
             exchange.close()
         }
-        try {
+        val error = assertThrows(IOException::class.java) {
             UpdateClient.fetchText("$root/releases", null, "CoPlay/test")
-            throw AssertionError("expected an IOException")
-        } catch (expected: java.io.IOException) {
-            assertTrue(expected.message!!.contains("403"))
         }
+        assertTrue(error.message.orEmpty().contains("403"))
     }
 
     @Test
@@ -87,7 +73,7 @@ class UpdateClientTest {
         val destination = File(temporaryFolder.root, "update/CoPlay.apk")
         val reports = mutableListOf<Pair<Long, Long?>>()
         UpdateClient.download("$root/apk", destination) { written, total -> reports.add(written to total) }
-        assertEquals(payload.toList(), destination.readBytes().toList())
+        assertArrayEquals(payload, destination.readBytes())
         assertEquals(payload.size.toLong(), reports.last().first)
         assertEquals(payload.size.toLong(), reports.last().second)
     }
@@ -100,31 +86,24 @@ class UpdateClientTest {
             exchange.close()
         }
         val destination = File(temporaryFolder.root, "update/CoPlay.apk")
-        try {
-            UpdateClient.download("$root/apk", destination) { _, _ -> }
-            throw AssertionError("expected an IOException")
-        } catch (expected: java.io.IOException) {
-            assertTrue(!destination.exists())
-        }
+        assertThrows(IOException::class.java) { UpdateClient.download("$root/apk", destination) { _, _ -> } }
+        assertFalse(destination.exists())
     }
-    private fun assertRefusedAsTooLarge(path: String, length: Long) {
+
+    @Test
+    fun oversizedDownloadsFailWithOrWithoutAContentLengthAndLeaveNoFile() {
         val chunk = ByteArray(1024 * 1024)
-        server.createContext(path) { exchange ->
-            exchange.sendResponseHeaders(200, length)
-            exchange.responseBody.use { out -> repeat(70) { out.write(chunk) } }
-        }
-        val destination = File(temporaryFolder.root, "update/CoPlay.apk")
-        try {
-            UpdateClient.download("$root$path", destination) { _, _ -> }
-            throw AssertionError("expected an IOException, got ${destination.length()} bytes")
-        } catch (expected: java.io.IOException) {
-            assertTrue(!destination.exists())
+        for ((path, length) in listOf("/big" to 70L * chunk.size, "/chunked" to 0L)) {
+            server.createContext(path) { exchange ->
+                exchange.sendResponseHeaders(200, length)
+                exchange.responseBody.use { out -> repeat(70) { out.write(chunk) } }
+            }
+            val destination = File(temporaryFolder.root, "update/CoPlay.apk")
+            val error = assertThrows(path, IOException::class.java) {
+                UpdateClient.download("$root$path", destination) { _, _ -> }
+            }
+            assertTrue("$path failed with $error", error.message.orEmpty().contains("too large"))
+            assertFalse(path, destination.exists())
         }
     }
-
-    @Test
-    fun downloadRefusesABodyBeyondTheLimitWhenItsLengthIsKnown() = assertRefusedAsTooLarge("/big", 70L * 1024 * 1024)
-
-    @Test
-    fun downloadRefusesABodyBeyondTheLimitWhenItsLengthIsNotKnown() = assertRefusedAsTooLarge("/chunked", 0L)
 }

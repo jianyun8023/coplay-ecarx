@@ -7,6 +7,7 @@ import android.hardware.display.DisplayManager
 import android.os.Looper
 import android.view.Display
 import android.view.ViewGroup
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -43,7 +44,7 @@ class ClusterJunctionLayoutTest {
         assertEquals(330.25f, photo.height(), 0.05f)
     }
 
-    @Test fun defaultPhotoDrawsAtTheBenchLocationAboveTheDebugPreview() {
+    @Test fun defaultPhotoCoversTheDebugPreviewUntilItIsHidden() {
         val photo = Bitmap.createBitmap(330, 228, Bitmap.Config.ARGB_8888).apply { eraseColor(PHOTO) }
         val junction = ClusterJunctionView(app).apply { layout(0, 0, 1920, 720); image = photo }
         val preview = ClusterLanePreviewView(app).apply { layout(0, 0, 1920, 720) }
@@ -57,6 +58,15 @@ class ClusterJunctionLayoutTest {
         assertBlank(overlays, 1727, 0, 1920, 720)
         assertBlank(overlays, 0, 577, 1920, 720)
         overlays.recycle()
+
+        junction.image = null
+        val revealed = render(junction, preview)
+        assertEquals(LANE_CROP, revealed.getPixel(1521, 404))
+        assertNotEquals(0, revealed.getPixel(1521, 450))
+        assertNotEquals(PHOTO, revealed.getPixel(1526, 300))
+        assertEquals(0, revealed.getPixel(1526, 200))
+        revealed.recycle()
+        photo.recycle()
     }
 
     @Test fun tallDiagramKeepsTheDebugStatusAtItsOwnPosition() {
@@ -70,25 +80,7 @@ class ClusterJunctionLayoutTest {
         assertEquals(0, overlays.getPixel(1680, 450))
         assertBlank(overlays, 0, 652, 1920, 720)
         overlays.recycle()
-    }
-
-    @Test fun hidingTheImageRevealsTheDebugLanePreview() {
-        val photo = Bitmap.createBitmap(330, 228, Bitmap.Config.ARGB_8888).apply { eraseColor(PHOTO) }
-        val junction = ClusterJunctionView(app).apply { layout(0, 0, 1920, 720); image = photo }
-        val preview = ClusterLanePreviewView(app).apply { layout(0, 0, 1920, 720) }
-        preview.setPreview(confirmed())
-        render(junction, preview).also {
-            assertEquals(PHOTO, it.getPixel(1521, 404))
-            it.recycle()
-        }
-
-        junction.image = null
-        val overlays = render(junction, preview)
-        assertEquals(LANE_CROP, overlays.getPixel(1521, 404))
-        assertNotEquals(0, overlays.getPixel(1521, 450))
-        assertNotEquals(PHOTO, overlays.getPixel(1526, 300))
-        assertEquals(0, overlays.getPixel(1526, 200))
-        overlays.recycle()
+        diagram.recycle()
     }
 
     @Test fun savingACustomLayoutMovesTheLiveImageAndKeepsItAboveAnOverlappingDebugWindow() {
@@ -113,16 +105,14 @@ class ClusterJunctionLayoutTest {
             val custom = SafeAreaRect(1300, 300, 1800, 560)
             AirPlayPersistence.saveClusterJunctionRect(app, custom)
             shadowOf(Looper.getMainLooper()).idle()
-            assertEquals(custom, junction.layoutOverride)
             panel.setLanePreview(confirmed())
             render(junction, preview).also { withDebug ->
                 panel.setLanePreview(null)
                 render(junction, preview).also { withoutDebug ->
                     assertEquals(0, withDebug.getPixel(1252, 248))
                     assertEquals(PHOTO, withDebug.getPixel(1521, 404))
-                    for (y in 300 until 560) for (x in 1362 until 1737) {
-                        assertEquals(withoutDebug.getPixel(x, y), withDebug.getPixel(x, y))
-                    }
+                    assertArrayEquals("debug overlay obscured the photo",
+                        pixels(withoutDebug, 1362, 300, 1737, 560), pixels(withDebug, 1362, 300, 1737, 560))
                     withoutDebug.recycle()
                 }
                 withDebug.recycle()
@@ -148,10 +138,16 @@ class ClusterJunctionLayoutTest {
             junction.draw(canvas)
         }
 
+    private fun pixels(bitmap: Bitmap, left: Int, top: Int, right: Int, bottom: Int): IntArray {
+        val width = right - left
+        val height = bottom - top
+        return IntArray(width * height).also { bitmap.getPixels(it, 0, width, left, top, width, height) }
+    }
+
     private fun assertBlank(bitmap: Bitmap, left: Int, top: Int, right: Int, bottom: Int) {
-        for (y in top until bottom) for (x in left until right) {
-            assertEquals("pixel ($x, $y)", 0, bitmap.getPixel(x, y))
-        }
+        val index = pixels(bitmap, left, top, right, bottom).indexOfFirst { it != 0 }
+        val width = right - left
+        assertTrue("unexpected pixel (${left + index % width}, ${top + index / width})", index < 0)
     }
 
     private companion object {

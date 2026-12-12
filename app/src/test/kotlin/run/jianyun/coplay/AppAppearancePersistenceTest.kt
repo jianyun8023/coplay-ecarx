@@ -17,13 +17,11 @@ class AppAppearancePersistenceTest {
 
     @Before fun clearPreferences() = prefs.edit().clear().apply()
 
-    @Test fun freshInstallAndUnknownValuesDefaultToDark() {
+    @Test fun appearanceDefaultsToDarkAndSavesOnlyItsStableKey() {
         assertEquals(AppAppearance.DARK, AirPlayPersistence.loadAppAppearance(context))
         prefs.edit().putString("app_appearance", "future-value").apply()
         assertEquals(AppAppearance.DARK, AirPlayPersistence.loadAppAppearance(context))
-    }
 
-    @Test fun allAppearancesRoundTripWithoutChangingOtherPreferences() {
         AirPlayPersistence.saveFps(context, 60)
         for (appearance in AppAppearance.entries) {
             AirPlayPersistence.saveAppAppearance(context, appearance)

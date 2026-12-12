@@ -20,8 +20,11 @@ class AppLocaleTest {
     private val removedLanguages = listOf("ar", "ru", "es", "uk", "ja", "it")
 
     @Test fun pickerAndSystemSettingsShareTheSamePreference() {
-        AppLocale.save(context, AppLocale.ENGLISH)
-        assertEquals("en", manager.applicationLocales.toLanguageTags())
+        for (language in listOf(AppLocale.ENGLISH, AppLocale.TRADITIONAL_CHINESE)) {
+            AppLocale.save(context, language)
+            assertEquals(language, manager.applicationLocales.toLanguageTags())
+            assertEquals(language, AppLocale.preference(context))
+        }
         manager.applicationLocales = LocaleList.forLanguageTags("zh-CN")
         assertEquals(AppLocale.SIMPLIFIED_CHINESE, AppLocale.preference(context))
         assertSame(context, AppLocale.wrap(context))
@@ -31,13 +34,19 @@ class AppLocaleTest {
     }
 
     @Test fun oldPreferenceMigratesOnceAndCannotOverrideLaterSystemChanges() {
-        context.getSharedPreferences("coplay_settings", Context.MODE_PRIVATE).edit()
-            .putString("app_language", "en").commit()
-        AppLocale.wrap(context)
-        assertEquals("en", manager.applicationLocales.toLanguageTags())
-        manager.applicationLocales = LocaleList.getEmptyLocaleList()
-        AppLocale.wrap(context)
-        assertEquals(AppLocale.SYSTEM, AppLocale.preference(context))
+        val prefs = context.getSharedPreferences("coplay_settings", Context.MODE_PRIVATE)
+        for ((legacy, later) in listOf("en" to "", "zh-TW" to "zh-HK")) {
+            prefs.edit().clear().putString("app_language", legacy).commit()
+            manager.applicationLocales = LocaleList.getEmptyLocaleList()
+            AppLocale.wrap(context)
+            assertEquals(legacy, manager.applicationLocales.toLanguageTags())
+
+            manager.applicationLocales = LocaleList.forLanguageTags(later)
+            AppLocale.wrap(context)
+            assertEquals(legacy, later, manager.applicationLocales.toLanguageTags())
+            val expected = if (later.isEmpty()) AppLocale.SYSTEM else AppLocale.TRADITIONAL_CHINESE
+            assertEquals(legacy, expected, AppLocale.preference(context))
+        }
     }
 
     @Test fun existingSystemChoiceWinsOverLegacyPreference() {
@@ -61,12 +70,6 @@ class AppLocaleTest {
         assertSame(context, AppLocale.wrap(context))
     }
 
-    @Test fun traditionalChineseUsesItsOwnLocaleOnAndroid13() {
-        AppLocale.save(context, AppLocale.TRADITIONAL_CHINESE)
-        assertEquals("zh-TW", manager.applicationLocales.toLanguageTags())
-        assertEquals(AppLocale.TRADITIONAL_CHINESE, AppLocale.preference(context))
-    }
-
     @Test fun chinesePlatformLocalesPreferScriptThenRegion() {
         val locales = mapOf(
             AppLocale.TRADITIONAL_CHINESE to listOf("zh-HK", "zh-MO", "zh-Hant-HK", "zh-Hant", "zh-Hant-CN"),
@@ -78,17 +81,6 @@ class AppLocaleTest {
                 assertEquals(tag, expected, AppLocale.preference(context))
             }
         }
-    }
-
-    @Test fun legacyTraditionalChoiceMigratesOnceWithoutOverridingSystemChoice() {
-        context.getSharedPreferences("coplay_settings", Context.MODE_PRIVATE).edit()
-            .putString("app_language", AppLocale.TRADITIONAL_CHINESE).commit()
-        AppLocale.wrap(context)
-        assertEquals("zh-TW", manager.applicationLocales.toLanguageTags())
-        manager.applicationLocales = LocaleList.forLanguageTags("zh-HK")
-        AppLocale.wrap(context)
-        assertEquals("zh-HK", manager.applicationLocales.toLanguageTags())
-        assertEquals(AppLocale.TRADITIONAL_CHINESE, AppLocale.preference(context))
     }
 
     @Test @Config(sdk = [28, 29, 30, 31, 32])
@@ -155,29 +147,20 @@ class AppLocaleTest {
     }
 
     @Test @Config(sdk = [28, 32])
-    fun systemDefaultKeepsRightToLeftLayoutSupport() {
+    fun systemDefaultKeepsLayoutDirectionAndTraditionalChineseResources() {
         AppLocale.save(context, AppLocale.SYSTEM)
-        val systemContext = context.createConfigurationContext(
-            android.content.res.Configuration(context.resources.configuration).apply {
-                setLocale(Locale.forLanguageTag("ar"))
-                setLayoutDirection(Locale.forLanguageTag("ar"))
-            },
-        )
-        assertSame(systemContext, AppLocale.wrap(systemContext))
-        assertEquals(View.LAYOUT_DIRECTION_RTL, systemContext.resources.configuration.layoutDirection)
-    }
-
-    @Test @Config(sdk = [28, 32])
-    fun systemTraditionalRegionsResolveTraditionalResourcesWithoutAnOverride() {
-        AppLocale.save(context, AppLocale.SYSTEM)
-        for (tag in listOf("zh-TW", "zh-HK", "zh-MO", "zh-Hant")) {
+        for (tag in listOf("ar", "zh-TW", "zh-HK", "zh-MO", "zh-Hant")) {
             val systemContext = context.createConfigurationContext(
                 android.content.res.Configuration(context.resources.configuration).apply {
                     setLocale(Locale.forLanguageTag(tag))
                 },
             )
-            assertSame(systemContext, AppLocale.wrap(systemContext))
-            assertEquals(tag, "應用程式語言", systemContext.getString(R.string.language_app_language))
+            assertSame(tag, systemContext, AppLocale.wrap(systemContext))
+            if (tag == "ar") {
+                assertEquals(tag, View.LAYOUT_DIRECTION_RTL, systemContext.resources.configuration.layoutDirection)
+            } else {
+                assertEquals(tag, "應用程式語言", systemContext.getString(R.string.language_app_language))
+            }
         }
     }
 }

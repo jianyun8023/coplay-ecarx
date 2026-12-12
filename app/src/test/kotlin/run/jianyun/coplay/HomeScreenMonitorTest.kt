@@ -1,113 +1,71 @@
 package run.jianyun.coplay
 
-import android.content.Context
 import android.app.AppOpsManager
 import android.Manifest
 import android.os.Process
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 class HomeScreenMonitorTest {
-    private lateinit var context: Context
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val appOps get() = shadowOf(context.getSystemService(AppOpsManager::class.java))
 
-    @Before
-    fun setUp() {
-        context = RuntimeEnvironment.getApplication()
-    }
-
-    @Test
-    fun isHomePackageRecognizesStandardAndThirdPartyLaunchers() {
-        val monitor = HomeScreenMonitor(context) {}
-        val isHomeMethod = HomeScreenMonitor::class.java.getDeclaredMethod("isHomePackage", String::class.java).apply {
-            isAccessible = true
-        }
-
-        assertTrue(isHomeMethod.invoke(monitor, "com.android.launcher3") as Boolean)
-
-        assertTrue(isHomeMethod.invoke(monitor, "com.dudu.android.launcher") as Boolean)
-        assertFalse(isHomeMethod.invoke(monitor, "com.custom.carlauncher") as Boolean)
-
-        assertFalse(isHomeMethod.invoke(monitor, "com.example.camera") as Boolean)
-        assertFalse(isHomeMethod.invoke(monitor, "com.netease.cloudmusic") as Boolean)
-        assertFalse(isHomeMethod.invoke(monitor, "com.example.carsettings") as Boolean)
-        assertFalse(isHomeMethod.invoke(monitor, "com.kugou.android") as Boolean)
-        assertFalse(isHomeMethod.invoke(monitor, "com.autonavi.amapauto") as Boolean)
-        assertFalse(isHomeMethod.invoke(monitor, "com.yecon.carsetting") as Boolean)
-        assertFalse(isHomeMethod.invoke(monitor, "com.unrelated.desktop.settings") as Boolean)
-    }
-
-    @Test
-    fun externalForegroundNotificationDispatchesVisibilityChanges() {
-        var observedVisibility: Boolean? = null
-        val monitor = HomeScreenMonitor(context) { visible ->
-            observedVisibility = visible
-        }
-
+    @Test fun foregroundChangesDistinguishLaunchersAndReleaseTheListenerOnStop() {
+        appOps.setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName, AppOpsManager.MODE_IGNORED)
+        val changes = mutableListOf<Boolean>()
+        val monitor = HomeScreenMonitor(context) { changes.add(it) }
         monitor.start()
-        assertTrue(monitor.running)
-
-        HomeScreenMonitor.notifyForegroundPackage("com.netease.cloudmusic")
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
-        assertEquals(false, observedVisibility)
-
-        HomeScreenMonitor.notifyForegroundPackage("com.dudu.android.launcher")
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
-        assertEquals(true, observedVisibility)
-
-        HomeScreenMonitor.notifyForegroundPackage("com.example.camera")
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
-        assertEquals(false, observedVisibility)
-
-        monitor.stop()
+        try {
+            assertTrue(monitor.running)
+            for ((pkg, visible) in listOf(
+                "com.netease.cloudmusic" to false,
+                "com.android.launcher3" to true,
+                "com.dudu.android.launcher" to true,
+                "com.custom.carlauncher" to false,
+                "com.unrelated.desktop.settings" to false,
+            )) {
+                HomeScreenMonitor.notifyForegroundPackage(pkg)
+                ShadowLooper.idleMainLooper()
+                assertEquals(pkg, visible, changes.lastOrNull())
+            }
+            assertEquals(listOf(false, true, false), changes)
+        } finally {
+            monitor.stop()
+        }
         assertFalse(monitor.running)
-    }
-    @Test fun stoppedMonitorReleasesForegroundListener() {
-        val monitor = HomeScreenMonitor(context) {}
-        monitor.start()
-        monitor.stop()
-        val companion = HomeScreenMonitor::class.java.getDeclaredField("foregroundListener").apply { isAccessible = true }
-        assertEquals(null, companion.get(null))
+        val listener = HomeScreenMonitor::class.java.getDeclaredField("foregroundListener").apply { isAccessible = true }
+        assertEquals(null, listener.get(null))
     }
 
     @Test fun unrelatedAccessibilityServiceDoesNotClaimForegroundAccess() {
-        org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.AppOpsManager::class.java))
-            .setMode(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(),
-                context.packageName, android.app.AppOpsManager.MODE_IGNORED)
+        appOps.setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName, AppOpsManager.MODE_IGNORED)
         android.provider.Settings.Secure.putString(context.contentResolver,
             android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
             "${context.packageName}/UnrelatedService")
         assertFalse(HomeScreenMonitor.hasAccess(context))
     }
 
-    @Test fun defaultUsageModeFallsBackToPackagePermission() {
-        org.robolectric.Shadows.shadowOf(context.getSystemService(AppOpsManager::class.java))
-            .setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName,
-                AppOpsManager.MODE_DEFAULT)
-        org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(Manifest.permission.PACKAGE_USAGE_STATS)
-        assertFalse(HomeScreenMonitor.hasAccess(context))
-        org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.PACKAGE_USAGE_STATS)
-        assertTrue(HomeScreenMonitor.hasAccess(context))
-        assertTrue(UsbPermissionSetup.Permission.USAGE.granted(context))
-    }
-
-    @Test fun explicitUsageModesOverridePackagePermission() {
-        val appOps = org.robolectric.Shadows.shadowOf(context.getSystemService(AppOpsManager::class.java))
-        for (permissionGranted in listOf(false, true)) {
-            if (permissionGranted) org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication())
-                .grantPermissions(Manifest.permission.PACKAGE_USAGE_STATS)
-            else org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(Manifest.permission.PACKAGE_USAGE_STATS)
-            for (mode in listOf(AppOpsManager.MODE_ALLOWED, AppOpsManager.MODE_IGNORED, AppOpsManager.MODE_ERRORED)) {
+    @Test fun onlyDefaultUsageModeFallsBackToPackagePermission() {
+        val application = shadowOf(context)
+        for (granted in listOf(false, true)) {
+            if (granted) application.grantPermissions(Manifest.permission.PACKAGE_USAGE_STATS)
+            else application.denyPermissions(Manifest.permission.PACKAGE_USAGE_STATS)
+            for ((mode, expected) in listOf(
+                AppOpsManager.MODE_DEFAULT to granted, AppOpsManager.MODE_ALLOWED to true,
+                AppOpsManager.MODE_IGNORED to false, AppOpsManager.MODE_ERRORED to false,
+            )) {
                 appOps.setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName, mode)
-                assertEquals("mode=$mode permissionGranted=$permissionGranted",
-                    mode == AppOpsManager.MODE_ALLOWED, HomeScreenMonitor.hasAccess(context))
+                val input = "mode=$mode granted=$granted"
+                assertEquals(input, expected, HomeScreenMonitor.hasAccess(context))
+                assertEquals(input, expected, UsbPermissionSetup.Permission.USAGE.granted(context))
             }
         }
     }

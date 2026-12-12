@@ -3,7 +3,6 @@ package run.jianyun.coplay.update
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpdateVersionTest {
@@ -14,18 +13,10 @@ class UpdateVersionTest {
     }
 
     @Test
-    fun higherBuildIsAnUpdate() {
-        assertTrue(UpdateVersion.isNewer("v137", 136))
-    }
-
-    @Test
-    fun sameBuildIsNotAnUpdate() {
-        assertFalse(UpdateVersion.isNewer("v136", 136))
-    }
-
-    @Test
-    fun lowerBuildIsIgnored() {
-        assertFalse(UpdateVersion.isNewer("v134", 136))
+    fun onlyStrictlyHigherBuildsAreUpdates() {
+        for ((tag, expected) in listOf("v134" to false, "v136" to false, "v137" to true)) {
+            assertEquals(tag, expected, UpdateVersion.isNewer(tag, 136))
+        }
     }
 
     @Test

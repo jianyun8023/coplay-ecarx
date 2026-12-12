@@ -22,13 +22,7 @@ class CarPlayNightModePersistenceTest {
 
     @Before fun clearPreferences() { prefs.edit().clear().apply() }
 
-    @Test fun freshInstallAndUnknownValuesFollowSystem() {
-        assertEquals(CarPlayNightMode.SYSTEM, AirPlayPersistence.loadCarPlayNightMode(context))
-        prefs.edit().putString("carplay_night_mode", "future-mode").apply()
-        assertEquals(CarPlayNightMode.SYSTEM, AirPlayPersistence.loadCarPlayNightMode(context))
-    }
-
-    @Test fun thresholdDefaultAndCustomValuePersist() {
+    @Test fun ambientThresholdPersistsValidValuesAndDefaultsForInvalidOnes() {
         assertEquals(AmbientLightThreshold(30), AirPlayPersistence.loadAmbientLightThreshold(context))
         AirPlayPersistence.saveCarPlayNightMode(context, CarPlayNightMode.AMBIENT)
         AirPlayPersistence.saveAmbientLightThreshold(context, AmbientLightThreshold(200))
@@ -36,6 +30,10 @@ class CarPlayNightModePersistenceTest {
         assertEquals(CarPlayNightMode.AMBIENT, AirPlayPersistence.loadCarPlayNightMode(context))
         AirPlayPersistence.saveAmbientLightThreshold(context, AmbientLightThreshold())
         assertEquals(AmbientLightThreshold(), AirPlayPersistence.loadAmbientLightThreshold(context))
+        for (lux in listOf(-1, 0, 200_001)) {
+            prefs.edit().putInt("ambient_lux_threshold", lux).apply()
+            assertEquals("stored lux $lux", AmbientLightThreshold(), AirPlayPersistence.loadAmbientLightThreshold(context))
+        }
     }
 
     @Test fun manualSelectionsRememberThePreviousAutomaticRuleIncludingOlderSettings() {
@@ -57,14 +55,11 @@ class CarPlayNightModePersistenceTest {
         assertEquals(CarPlayNightMode.VEHICLE, AirPlayPersistence.automaticCarPlayNightMode(context, CarPlayNightMode.DAY))
     }
 
-    @Test fun invalidStoredThresholdRestoresTheDefault() {
-        for (lux in listOf(-1, 0, 200_001)) {
-            prefs.edit().putInt("ambient_lux_threshold", lux).apply()
-            assertEquals(AmbientLightThreshold(), AirPlayPersistence.loadAmbientLightThreshold(context))
-        }
-    }
+    @Test fun modeDefaultsToSystemAndSavesOnlyItsStableKey() {
+        assertEquals(CarPlayNightMode.SYSTEM, AirPlayPersistence.loadCarPlayNightMode(context))
+        prefs.edit().putString("carplay_night_mode", "future-mode").apply()
+        assertEquals(CarPlayNightMode.SYSTEM, AirPlayPersistence.loadCarPlayNightMode(context))
 
-    @Test fun allModesRoundTripWithoutChangingOtherPreferences() {
         AirPlayPersistence.saveFps(context, 60)
         for (mode in CarPlayNightMode.entries) {
             AirPlayPersistence.saveCarPlayNightMode(context, mode)
@@ -104,20 +99,15 @@ class CarPlayNightModePersistenceTest {
         assertEquals(0, AirPlayPersistence.loadAmbientDelaySeconds(context))
     }
 
-    @Test fun ecarxHidesAndroidThemeAndAppliesItsSavedValueAsTheHeadUnit() {
+    @Test fun ecarxOffersVehicleInsteadOfSystemWithoutRewritingTheStoredKey() {
         assertEquals(
             listOf(CarPlayNightMode.VEHICLE, CarPlayNightMode.AMBIENT, CarPlayNightMode.SCHEDULE,
                 CarPlayNightMode.DAY, CarPlayNightMode.NIGHT),
             carPlayNightModeChoices(ecarx = true),
         )
         assertEquals(CarPlayNightMode.SYSTEM, carPlayNightModeChoices(ecarx = false).first())
-        assertEquals(CarPlayNightMode.VEHICLE, effectiveCarPlayNightMode(null, ecarx = true))
-        assertEquals(CarPlayNightMode.VEHICLE, effectiveCarPlayNightMode("system", ecarx = true))
         assertEquals(CarPlayNightMode.AMBIENT, effectiveCarPlayNightMode("ambient", ecarx = true))
         assertEquals(CarPlayNightMode.SYSTEM, effectiveCarPlayNightMode("system", ecarx = false))
-    }
-
-    @Test fun ecarxHeadUnitLoadsTheMigratedChoiceWithoutRewritingTheStoredKey() {
         shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = "com.ecarx.xui.service" })
         assertEquals(CarPlayNightMode.VEHICLE, AirPlayPersistence.loadCarPlayNightMode(context))
         AirPlayPersistence.saveCarPlayNightMode(context, CarPlayNightMode.SYSTEM)

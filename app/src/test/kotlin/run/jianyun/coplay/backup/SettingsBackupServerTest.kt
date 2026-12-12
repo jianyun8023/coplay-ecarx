@@ -398,17 +398,12 @@ class SettingsBackupServerTest {
     }
 
     @Test
-    fun stopClosesTheListener() {
-        server.stop()
-        assertTrue("the page still answered after stop", !pageStillAnswered(endpoint.port, endpoint.token))
-    }
-
-    @Test
-    fun stopReturnsOnlyOnceTheAcceptLoopHasEnded() {
+    fun stopClosesTheListenerAndWaitsForTheAcceptLoopToEnd() {
         val accepting = SettingsBackupServer::class.java.getDeclaredField("thread").apply { isAccessible = true }
             .get(server) as Thread
         server.stop()
         assertFalse(accepting.isAlive)
+        assertFalse("the page still answered after stop", pageStillAnswered(endpoint.port, endpoint.token))
     }
 
     @Test

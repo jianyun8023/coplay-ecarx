@@ -14,8 +14,6 @@ import run.jianyun.coplay.network.WirelessHotspotMode
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.After
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -37,9 +35,6 @@ class LauncherIntentTest {
     @Before fun setup() {
         val app = RuntimeEnvironment.getApplication()
         app.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
-        app.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
-        app.getSharedPreferences("diplay_hy_compatibility", 0).edit().clear().commit()
-        app.getSharedPreferences("diplay_external_siri", 0).edit().clear().commit()
         CarPlayBackgroundSession.clear()
         ReflectionHelpers.setField(CarPlayScreen, "open", null)
         val stop: ((() -> Unit) -> Unit) = { done -> stops++; done() }
@@ -53,7 +48,6 @@ class LauncherIntentTest {
         controller?.destroy()
         CarPlayBackgroundSession.clear()
         ReflectionHelpers.setField(CarPlayScreen, "open", null)
-        RuntimeEnvironment.getApplication().getSharedPreferences("diplay_hy_compatibility", 0).edit().clear().apply()
     }
     private fun launcher() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
 
@@ -114,19 +108,15 @@ class LauncherIntentTest {
         }
     }
 
-    private fun sessionWithRetiredLauncherSiriEnabled(): CarPlayController {
-        val app = RuntimeEnvironment.getApplication()
-        app.getSharedPreferences("diplay_external_siri", 0).edit().putBoolean("enabled", true).commit()
-        app.getSharedPreferences("diplay_hy_compatibility", 0).edit()
-            .putBoolean("enabled", true).putBoolean("siri_on_launch", true).commit()
+    private fun activeSession(): CarPlayController {
         val session = mock(CarPlayController::class.java)
         CarPlayBackgroundSession.store(session, mock(AndroidMediaSink::class.java), 800, 480, Any(),
             CarPlaySessionDisplay(800, 480, 0, false, false, 800, 480)) { stops++; it() }
         return session
     }
 
-    @Test fun freshLauncherRestoresProjectionWithoutSiriEvenWithRetiredSettingsEnabled() {
-        val session = sessionWithRetiredLauncherSiriEnabled()
+    @Test fun freshLauncherRestoresActiveProjectionWithoutSiri() {
+        val session = activeSession()
         controller = Robolectric.buildActivity(CoPlayActivity::class.java, launcher()).create()
         val activity = controller!!.get()
         verify(session, never()).requestSiri()
@@ -138,20 +128,8 @@ class LauncherIntentTest {
         assertEquals(0, stops)
     }
 
-    @Test fun existingLauncherRestoresProjectionWithoutSiriEvenWithRetiredSettingsEnabled() {
-        controller = Robolectric.buildActivity(CoPlayActivity::class.java,
-            Intent().putExtra("page", "settings")).create()
-        val session = sessionWithRetiredLauncherSiriEnabled()
-        controller!!.newIntent(launcher())
-        verify(session, never()).requestSiri()
-        assertEquals(CarPlayHostActivity::class.java.name,
-            shadowOf(controller!!.get()).nextStartedActivity?.component?.className)
-        assertTrue(CarPlayBackgroundSession.hasSession())
-        assertEquals(0, stops)
-    }
-
-    @Test fun explicitSettingsIntentWithRetiredSiriEnabledStillOpensManagement() {
-        val session = sessionWithRetiredLauncherSiriEnabled()
+    @Test fun explicitSettingsIntentLeavesTheActiveSessionAlone() {
+        val session = activeSession()
         controller = Robolectric.buildActivity(CoPlayActivity::class.java,
             launcher().putExtra("page", "settings")).create()
         assertFalse(controller!!.get().isFinishing)
@@ -181,7 +159,7 @@ class LauncherIntentTest {
         assertFalse(CoPlayActivity.isLauncherIntent(Intent().putExtra("page", "connection")))
     }
 
-    @Test fun freshLauncherReturnsToTheExistingHostWithoutStoppingTheSession() {
+    @Test fun freshLauncherReturnsToTheHostWhileSessionSetupIsPending() {
         controller = Robolectric.buildActivity(CoPlayActivity::class.java, launcher()).create()
         val activity = controller!!.get()
         assertTrue(activity.isFinishing)
@@ -196,15 +174,16 @@ class LauncherIntentTest {
             Intent().putExtra("page", "settings")).create()
         val activity = controller!!.get()
         activity.setupState.connectionSettingsReturnCategory = SettingsCategory.ADVANCED
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "onNewIntent",
-            ReflectionHelpers.ClassParameter(Intent::class.java, launcher()))
+        val session = activeSession()
+        controller!!.newIntent(launcher())
+        verify(session, never()).requestSiri()
+        assertTrue(CarPlayBackgroundSession.hasSession())
         assertEquals("home", activity.page)
         assertNull(activity.setupState.connectionSettingsReturnCategory)
         assertEquals(CarPlayHostActivity::class.java.name,
             shadowOf(activity).nextStartedActivity?.component?.className)
         assertEquals(0, stops)
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "onNewIntent",
-            ReflectionHelpers.ClassParameter(Intent::class.java, launcher().putExtra("page", "settings")))
+        controller!!.newIntent(launcher().putExtra("page", "settings"))
         assertEquals("settings", activity.page)
         assertNull(shadowOf(activity).nextStartedActivity)
     }

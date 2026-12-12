@@ -63,28 +63,16 @@ class DiagnosticExportFallbackTest {
         assertEquals("report", read(saved.uri))
     }
 
-    @Test fun publicDownloadsWriteSucceedsDirectly() {
-        val saved = DiagnosticExportStore.saveToPublicDownloads(context, "CoPlay-direct.txt", "report")
-        assertEquals("report", File(publicReports, "CoPlay-direct.txt").readText())
-        assertEquals("report", read(saved.uri))
-    }
-
-    @Test fun androidNineWithStorageAccessSavesToTheVisibleDownloadsFolder() {
+    @Test fun androidNineWithStorageAccessKeepsBothPublicDownloadsReadable() {
         shadowOf(context).grantPermissions(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        val saved = DiagnosticExportStore.saveWithoutPicker(context, "CoPlay-test.txt", "report")
-        val file = File(publicReports, "CoPlay-test.txt")
-        assertEquals("report", file.readText())
-        assertEquals(file.absolutePath, saved.savedPath)
-        assertFalse(saved.savedInApp)
-        assertEquals("report", read(saved.uri))
-    }
-
-    @Test fun repeatedPublicExportsNeverOverwriteAnEarlierReport() {
-        shadowOf(context).grantPermissions(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        DiagnosticExportStore.saveWithoutPicker(context, "CoPlay-test.txt", "first")
+        val first = DiagnosticExportStore.saveWithoutPicker(context, "CoPlay-test.txt", "first")
         val second = DiagnosticExportStore.saveWithoutPicker(context, "CoPlay-test.txt", "second")
-        assertEquals("first", File(publicReports, "CoPlay-test.txt").readText())
+        val original = File(publicReports, "CoPlay-test.txt")
+        assertEquals(original.absolutePath, first.savedPath)
+        assertFalse(first.savedInApp)
+        assertEquals("first", original.readText())
         assertEquals("second", File(publicReports, "CoPlay-test-1.txt").readText())
+        assertEquals("first", read(first.uri))
         assertEquals("second", read(second.uri))
     }
 
@@ -106,19 +94,15 @@ class DiagnosticExportFallbackTest {
         assertFalse(DiagnosticExportStore.needsStoragePermission(context, sdkInt = 28))
     }
 
-    @Test fun anEarlierShareUriCannotReadALaterExport() {
+    @Test fun externalSharesKeepDistinctContentsAndRetainOnlyTheLatestEight() {
         val first = DiagnosticExportStore.saveWithoutPicker(context, "CoPlay-test.txt", "first")
         val second = DiagnosticExportStore.saveWithoutPicker(context, "CoPlay-test.txt", "second")
         assertNotEquals(first.uri, second.uri)
         assertEquals("first", read(first.uri))
         assertEquals("second", read(second.uri))
-    }
-
-    @Test fun onlyEightExternalExportsAreRetained() {
-        var latest: Uri? = null
-        repeat(12) { latest = DiagnosticExportStore.saveWithoutPicker(context, "CoPlay-test.txt", "report $it").uri }
+        val latest = (2..11).map { DiagnosticExportStore.saveWithoutPicker(context, "CoPlay-test.txt", "report $it") }.last()
         assertEquals(8, reports.listFiles()!!.size)
-        assertEquals("report 11", read(latest!!))
+        assertEquals("report 11", read(latest.uri))
     }
 
     @Test fun providerCannotExposeSessionLogsOrOtherPrivateFiles() {
@@ -146,12 +130,15 @@ class DiagnosticExportFallbackTest {
         assertEquals("report", privateReports.listFiles()!!.single().readText())
     }
 
-    @Test fun unwritableExternalStorageStillSavesPrivately() {
+    @Test fun unwritableExternalStorageFallsBackToEightPrivateReports() {
         reports.writeText("blocks directory creation")
         val saved = DiagnosticExportStore.saveWithoutPicker(context, "CoPlay-test.txt", "report")
         assertTrue(saved.savedInApp)
         assertEquals("report", read(saved.uri))
         assertEquals("blocks directory creation", reports.readText())
+        val latest = (1..11).map { DiagnosticExportStore.saveWithoutPicker(context, "CoPlay-test.txt", "report $it") }.last()
+        assertEquals(8, privateReports.listFiles()!!.size)
+        assertEquals("report 11", read(latest.uri))
     }
 
     @Test fun unavailableExternalAndPrivateStorageDoesNotReportSuccess() {
@@ -160,14 +147,6 @@ class DiagnosticExportFallbackTest {
         assertThrows(IOException::class.java) {
             DiagnosticExportStore.saveWithoutPicker(context, "CoPlay-test.txt", "report")
         }
-    }
-
-    @Test fun onlyEightPrivateExportsAreRetainedWhenExternalStorageIsUnavailable() {
-        reports.writeText("blocks directory creation")
-        var latest: Uri? = null
-        repeat(12) { latest = DiagnosticExportStore.saveWithoutPicker(context, "CoPlay-test.txt", "report $it").uri }
-        assertEquals(8, privateReports.listFiles()!!.size)
-        assertEquals("report 11", read(latest!!))
     }
 
     private fun read(uri: Uri) = context.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }

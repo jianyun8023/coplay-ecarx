@@ -14,15 +14,19 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class ConnectionFailureGuidanceTest {
     @Test fun phoneTrustOutcomesNeverSuggestAndroidPermissions() {
-        for (reason in UsbPairingFailure.entries) {
-            assertEquals(ConnectionFailureGuidance.pairingMessage(reason),
-                ConnectionFailureGuidance.message(CarPlayStatus.Failed("USB permission denied",
-                    usbPairingFailure = reason), false))
+        val messages = mapOf(
+            UsbPairingFailure.TRUST_REFUSED to R.string.usb_trust_refused,
+            UsbPairingFailure.PHONE_LOCKED to R.string.usb_trust_phone_locked,
+            UsbPairingFailure.TIMED_OUT to R.string.usb_trust_timed_out,
+            UsbPairingFailure.CANCELLED to R.string.usb_trust_cancelled,
+        )
+        for ((reason, expected) in messages) {
+            val failed = CarPlayStatus.Failed("USB permission denied", usbPairingFailure = reason)
+            assertEquals(reason.name, expected, ConnectionFailureGuidance.message(failed, false))
         }
         assertEquals(R.string.connection_help_permissions, guide("USB permission denied", wireless = false))
     }
@@ -38,45 +42,25 @@ class ConnectionFailureGuidanceTest {
             guide("unknown", startup = WirelessStartupFailure.FIRST_TCP_TIMEOUT))
     }
 
-    @Test fun aKnownCauseNamesItsOwnHelp() {
-        assertEquals(R.string.connection_help_chosen_iphone_not_paired, guide(
-            "The selected iPhone is no longer paired. Choose it again in CoPlay.", known = ConnectionFailureCause.CHOSEN_IPHONE_NOT_PAIRED))
-        assertEquals(R.string.on_your_iphone_open_settings_bluetooth_and_pair_with_the_c, guide(
-            "No unambiguous bonded iPhone found; pair one iPhone and retry", known = ConnectionFailureCause.NO_PAIRED_IPHONE))
-        assertEquals(R.string.connection_help_choose_iphone, guide(
-            "No unambiguous bonded iPhone found; pair one iPhone and retry", known = ConnectionFailureCause.IPHONE_NOT_CHOSEN))
-    }
-
-    @Test fun bootstrapCausesNameTheirOwnHelp() {
-        assertEquals(R.string.connection_help_wireless_bluetooth_link_failed,
-            guide("bt", known = ConnectionFailureCause.WIRELESS_BLUETOOTH_LINK_FAILED))
-        assertEquals(R.string.connection_help_wireless_phone_not_responding,
-            guide("silent", known = ConnectionFailureCause.WIRELESS_PHONE_NOT_RESPONDING))
-        assertEquals(R.string.connection_help_wireless_authentication_failed,
-            guide("auth", known = ConnectionFailureCause.WIRELESS_AUTHENTICATION_FAILED))
-        assertEquals(R.string.connection_help_wireless_tunnel_not_started,
-            guide("tunnel", known = ConnectionFailureCause.WIRELESS_TUNNEL_NOT_STARTED))
-    }
-
-    @Test fun aHotspotCauseNamesItsOwnHelp() {
-        assertEquals(R.string.connection_help_car_hotspot_off, guide(carHotspotOff,
-            startup = WirelessStartupFailure.HOTSPOT_CONFIGURATION, known = ConnectionFailureCause.CAR_HOTSPOT_OFF))
-        assertEquals(R.string.connection_help_car_hotspot_details_differ,
-            guide("Manual hotspot SSID does not match the active local AP configuration: 'Other'",
-                startup = WirelessStartupFailure.HOTSPOT_CONFIGURATION, known = ConnectionFailureCause.CAR_HOTSPOT_DETAILS_DIFFER))
-        assertEquals(R.string.connection_help_hotspot_interface_not_found, guide(hotspotNotReady,
-            startup = WirelessStartupFailure.HOTSPOT_NOT_READY, known = ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND))
-        assertEquals(R.string.connection_help_hotspot, guide("Timed out waiting for the car hotspot",
-            startup = WirelessStartupFailure.HOTSPOT_NOT_READY, known = ConnectionFailureCause.CAR_HOTSPOT_START_TIMED_OUT))
-        assertEquals(R.string.connection_help_hotspot, guide("The car could not start its hotspot",
-            startup = WirelessStartupFailure.HOTSPOT_NOT_READY, known = ConnectionFailureCause.CAR_HOTSPOT_START_FAILED))
-    }
-
-    @Test fun aKnownCauseComesBeforeAStartupFailure() {
-        assertEquals(R.string.connection_help_hotspot,
-            guide(carHotspotOff, startup = WirelessStartupFailure.HOTSPOT_CONFIGURATION))
-        assertEquals(R.string.connection_help_car_hotspot_off, guide(carHotspotOff,
-            startup = WirelessStartupFailure.HOTSPOT_CONFIGURATION, known = ConnectionFailureCause.CAR_HOTSPOT_OFF))
+    @Test fun knownCausesOverrideStartupAndMessageHints() {
+        val messages = mapOf(
+            ConnectionFailureCause.CHOSEN_IPHONE_NOT_PAIRED to R.string.connection_help_chosen_iphone_not_paired,
+            ConnectionFailureCause.NO_PAIRED_IPHONE to R.string.on_your_iphone_open_settings_bluetooth_and_pair_with_the_c,
+            ConnectionFailureCause.IPHONE_NOT_CHOSEN to R.string.connection_help_choose_iphone,
+            ConnectionFailureCause.WIRELESS_BLUETOOTH_LINK_FAILED to R.string.connection_help_wireless_bluetooth_link_failed,
+            ConnectionFailureCause.WIRELESS_PHONE_NOT_RESPONDING to R.string.connection_help_wireless_phone_not_responding,
+            ConnectionFailureCause.WIRELESS_AUTHENTICATION_FAILED to R.string.connection_help_wireless_authentication_failed,
+            ConnectionFailureCause.WIRELESS_TUNNEL_NOT_STARTED to R.string.connection_help_wireless_tunnel_not_started,
+            ConnectionFailureCause.CAR_HOTSPOT_OFF to R.string.connection_help_car_hotspot_off,
+            ConnectionFailureCause.CAR_HOTSPOT_DETAILS_DIFFER to R.string.connection_help_car_hotspot_details_differ,
+            ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND to R.string.connection_help_hotspot_interface_not_found,
+            ConnectionFailureCause.CAR_HOTSPOT_START_TIMED_OUT to R.string.connection_help_hotspot,
+            ConnectionFailureCause.CAR_HOTSPOT_START_FAILED to R.string.connection_help_hotspot,
+        )
+        for ((cause, expected) in messages) {
+            assertEquals(cause.name, expected,
+                guide("permission denied", startup = WirelessStartupFailure.FIRST_TCP_TIMEOUT, known = cause))
+        }
     }
 
     @Test fun messageHintsAreTransportAwareAndSafeForUnknownErrors() {
@@ -108,11 +92,6 @@ class ConnectionFailureGuidanceTest {
         assertEquals(R.string.connection_help_permissions, guide("Hotspot control permission is missing"))
     }
 
-    @Test fun thePermissionTipDoesNotAskForUsbTrustPrompts() {
-        val app = org.robolectric.RuntimeEnvironment.getApplication()
-        assertFalse(app.getString(R.string.connection_help_permissions).contains("Trust"))
-    }
-
     @Test fun recoveryMessageReplacesSetupTipAndClearsOnNextStage() {
         val activity = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
         try {
@@ -128,6 +107,7 @@ class ConnectionFailureGuidanceTest {
             assertEquals(View.VISIBLE, help.visibility)
             assertEquals(activity.getString(R.string.connection_help_permissions), help.text.toString())
             assertTrue(help.text.isNotEmpty())
+            assertFalse(help.text.contains("Trust"))
 
             method.invoke(activity, null)
             assertEquals(View.VISIBLE, normal.visibility)
@@ -139,9 +119,6 @@ class ConnectionFailureGuidanceTest {
             }
         }
     }
-
-    private val carHotspotOff = "The car hotspot is off. Turn it on in the car settings and connect again."
-    private val hotspotNotReady = "Could not establish MANUAL hotspot: Hotspot network is not ready"
 
     private fun guide(
         message: String,

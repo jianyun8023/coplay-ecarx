@@ -25,20 +25,13 @@ class WheelZoomKeysTest {
     }
 
     @Test
-    fun joystickKeysNeverZoom() {
+    fun joystickAndUnassignedKeysPassThroughWithoutEndingZoom() {
         val keys = WheelZoomKeys()
         keys.press(Role.MODE)
-        for (role in listOf(Role.JOYSTICK, Role.PREVIOUS, Role.NEXT, Role.SELECT)) {
-            assertEquals(Action.PASS to Action.PASS, keys.press(role))
+        for (role in listOf(Role.JOYSTICK, Role.PREVIOUS, Role.NEXT, Role.SELECT, null)) {
+            assertEquals("role=$role", Action.PASS to Action.PASS, keys.press(role))
+            assertTrue("role=$role", keys.zoomMode)
         }
-        assertTrue(keys.zoomMode)
-    }
-
-    @Test
-    fun otherKeysAlwaysPass() {
-        val keys = WheelZoomKeys()
-        keys.press(Role.MODE)
-        assertEquals(Action.PASS to Action.PASS, keys.press(null))
     }
 
     @Test

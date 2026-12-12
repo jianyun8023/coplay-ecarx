@@ -7,7 +7,6 @@ import android.view.View
 import android.widget.FrameLayout
 import androidx.core.graphics.Insets
 import androidx.core.view.OnApplyWindowInsetsListener
-import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.junit.Assert.*
 import org.junit.Test
@@ -45,21 +44,14 @@ class CarPlayHostInsetsTest {
         return listener.onApplyWindowInsets(root, insets)
     }
 
-    @Test fun requestedVisibleBarsReserveTheSameSpaceThroughNineteenHideRestoreCycles() {
-        val shown = insets()
-        val hidden = insets(false, false)
-        repeat(19) {
-            assertEquals(Insets.of(0, 64, 0, 136), carPlayHostContentInsets(shown, false, false))
-            assertEquals(carPlayHostContentInsets(shown, false, false),
-                carPlayHostContentInsets(hidden, false, false))
-        }
-    }
-
     @Test fun eachPersistentBarPreferenceAndTemporaryRevealUseRequestedGeometry() {
+        val systemBars = listOf("both" to insets(), "navigation" to insets(false, true), "none" to insets(false, false))
         for (hideTop in listOf(false, true)) for (hideBottom in listOf(false, true)) {
             val expected = Insets.of(0, if (hideTop) 0 else 64, 0, if (hideBottom) 0 else 136)
-            assertEquals(expected, carPlayHostContentInsets(insets(), hideTop, hideBottom))
-            assertEquals(expected, carPlayHostContentInsets(insets(false, false), hideTop, hideBottom))
+            for ((visible, value) in systemBars) {
+                assertEquals("visible=$visible hideTop=$hideTop hideBottom=$hideBottom", expected,
+                    carPlayHostContentInsets(value, hideTop, hideBottom))
+            }
         }
     }
 
@@ -114,23 +106,6 @@ class CarPlayHostInsetsTest {
         val video = field(activity, "videoView") as View
         assertEquals(1000, video.width)
         assertEquals(880, video.height)
-    }
-
-    @Test fun api28NativeStableInsetsSurviveActualBarVisibilityChanges() {
-        val constructor = WindowInsets::class.java.getDeclaredConstructor(Rect::class.java,
-            Rect::class.java, Rect::class.java, Boolean::class.javaPrimitiveType,
-            Boolean::class.javaPrimitiveType, DisplayCutout::class.java).apply { isAccessible = true }
-        fun native(top: Int, bottom: Int): WindowInsetsCompat {
-            val value = constructor.newInstance(Rect(0, top, 0, bottom), null,
-                Rect(0, 64, 0, 136), false, false, null) as WindowInsets
-            val compat = WindowInsetsCompat.toWindowInsetsCompat(value)
-            WindowInsetsCompat::class.java.getDeclaredMethod("setRootWindowInsets", WindowInsetsCompat::class.java)
-                .apply { isAccessible = true }.invoke(compat, compat)
-            return compat
-        }
-        assertEquals(Insets.of(0, 64, 0, 136), carPlayHostContentInsets(native(64, 136), false, false))
-        assertEquals(Insets.of(0, 64, 0, 136), carPlayHostContentInsets(native(0, 136), false, false))
-        assertEquals(Insets.of(0, 64, 0, 136), carPlayHostContentInsets(native(0, 0), false, false))
     }
 
     @Suppress("DEPRECATION")

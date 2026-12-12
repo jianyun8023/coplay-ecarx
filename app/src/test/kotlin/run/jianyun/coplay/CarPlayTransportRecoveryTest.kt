@@ -22,7 +22,6 @@ import org.mockito.Mockito.*
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter.from
@@ -309,7 +308,7 @@ class CarPlayTransportRecoveryTest {
         set("wirelessEnabled", true)
     }
 
-    @Test fun defaultOffWithConfiguredWirelessKeepsWirelessOnAttach() {
+    @Test fun configuredWirelessRejectsUsbUntilTheDriverEnablesTakeover() {
         AirPlayPersistence.saveUsbAutoTakeover(host, false)
         configureWireless()
 
@@ -317,13 +316,18 @@ class CarPlayTransportRecoveryTest {
 
         assertTrue(wireless())
         assertFalse(CarPlayBackgroundSession.usbTakeover)
+
+        AirPlayPersistence.saveUsbAutoTakeover(host, true)
+        attached()
+        assertFalse(wireless())
+        assertTrue(CarPlayBackgroundSession.usbTakeover)
     }
 
     @Test fun defaultOffWithExplicitWiredStillTakesOver() {
         AirPlayPersistence.saveUsbAutoTakeover(host, false)
         configureWireless()
+        CoPlayPreferences.saveDefaultConnectionMode(host, DefaultConnectionMode.LAST_USED)
         AirPlayPersistence.saveWirelessEnabled(host, false)
-        set("wirelessEnabled", false)
 
         attached()
 
@@ -342,16 +346,6 @@ class CarPlayTransportRecoveryTest {
         assertFalse(wireless())
     }
 
-    @Test fun usbAutoTakeoverSwitchRestoresTakeoverForConfiguredWireless() {
-        AirPlayPersistence.saveUsbAutoTakeover(host, true)
-        configureWireless()
-
-        attached()
-
-        assertFalse(wireless())
-        assertTrue(CarPlayBackgroundSession.usbTakeover)
-    }
-
     @Test fun defaultModeUsbAllowsTakeoverEvenWithWirelessPreference() {
         AirPlayPersistence.saveUsbAutoTakeover(host, false)
         configureWireless()
@@ -360,21 +354,5 @@ class CarPlayTransportRecoveryTest {
         attached()
 
         assertTrue(CarPlayBackgroundSession.usbTakeover)
-    }
-
-    @Test fun policyInputsAreReadFromPersistenceForColdStart() {
-        AirPlayPersistence.saveWirelessEnabled(host, true)
-        CoPlayPreferences.savePhone(host, "00:11:22:33:44:55", "iPhone")
-        CoPlayPreferences.saveDefaultConnectionMode(host, DefaultConnectionMode.LAST_USED)
-
-        AirPlayPersistence.saveUsbAutoTakeover(host, false)
-        assertFalse(call("shouldTakeOverUsb") as Boolean)
-
-        AirPlayPersistence.saveUsbAutoTakeover(host, true)
-        assertTrue(call("shouldTakeOverUsb") as Boolean)
-
-        AirPlayPersistence.saveUsbAutoTakeover(host, false)
-        AirPlayPersistence.saveWirelessEnabled(host, false)
-        assertTrue(call("shouldTakeOverUsb") as Boolean)
     }
 }

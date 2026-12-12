@@ -46,21 +46,16 @@ class CarHotspotSecuritySettingsTest {
         }
     }
 
-    @Test fun selectingWpa3SavesOnlyWhenTheCredentialsAreSaved() {
+    @Test fun changingSecurityIsDiscardedOnCancelAndCommittedOnSave() {
         AirPlayPersistence.saveManualHotspotSecurity(app, ManualHotspotSecurity.WPA2)
-        val dialog = editCredentials()
-        chooseSecurity(dialog, "WPA3")
-        assertEquals(ManualHotspotSecurity.WPA2, AirPlayPersistence.loadManualHotspotSecurity(app))
-        save(dialog)
-        assertEquals(ManualHotspotSecurity.WPA3, AirPlayPersistence.loadManualHotspotSecurity(app))
-    }
-
-    @Test fun cancellingCredentialsDoesNotSaveTheSecurityChoice() {
-        AirPlayPersistence.saveManualHotspotSecurity(app, ManualHotspotSecurity.WPA2)
-        val dialog = editCredentials()
-        chooseSecurity(dialog, "WPA3")
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
-        assertEquals(ManualHotspotSecurity.WPA2, AirPlayPersistence.loadManualHotspotSecurity(app))
+        for (action in listOf(AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_POSITIVE)) {
+            val dialog = editCredentials()
+            chooseSecurity(dialog, "WPA3")
+            assertEquals("draft", ManualHotspotSecurity.WPA2, AirPlayPersistence.loadManualHotspotSecurity(app))
+            dialog.getButton(action).performClick()
+            val expected = if (action == AlertDialog.BUTTON_POSITIVE) ManualHotspotSecurity.WPA3 else ManualHotspotSecurity.WPA2
+            assertEquals("action $action", expected, AirPlayPersistence.loadManualHotspotSecurity(app))
+        }
     }
 
     @Test fun emptyPasswordUsesOpenAndRetypingPreservesTheProtectedMode() {

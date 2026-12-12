@@ -22,7 +22,6 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowChoreographer
-import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi", shadows = [CarHotspotOffConnectTest.HotspotState::class])
@@ -56,7 +55,7 @@ class HomeLastConnectionProblemTest {
     }
 
     private fun clearSettings() {
-        for (name in listOf("coplay_settings", "coplay_settings", "coplay_settings", "coplay_diagnostics")) {
+        for (name in listOf("coplay_settings", "coplay_diagnostics")) {
             context.getSharedPreferences(name, 0).edit().clear().commit()
         }
     }
@@ -75,24 +74,11 @@ class HomeLastConnectionProblemTest {
         if (view is ViewGroup) for (index in 0 until view.childCount) yieldAll(descendants(view.getChildAt(index)))
     }
 
-    private fun refresh(home: CoPlayActivity) = home.refreshStatus()
-
-    private fun reportLines(): List<String> {
-        val activity = Robolectric.buildActivity(CoPlayActivity::class.java).get()
-        val setupReady = ReflectionHelpers.getField<Any?>(activity, "setupError") == null
-        return java.util.concurrent.CompletableFuture.supplyAsync {
-            diagnosticReportText(context, setupReady)
-        }.get().lines()
-    }
+    private fun reportLines(): List<String> = java.util.concurrent.CompletableFuture.supplyAsync {
+        diagnosticReportText(context, setupReady = true)
+    }.get().lines()
 
     private val time = "[^()（）]*\\d{1,2}:\\d{2}[^()（）]*"
-
-    @Test fun homeSaysWhatTheLastAttemptRanInto() {
-        fail(ConnectionFailureCause.CHOSEN_IPHONE_NOT_PAIRED)
-        val shown = shown(openHome())
-        val line = Regex("Last connection attempt \\($time\\): The iPhone chosen in CoPlay is no longer paired with the car")
-        assertEquals(shown.toString(), 1, shown.count(line::matches))
-    }
 
     @Test @Config(qualifiers = "zh-rTW-w1920dp-h1080dp-land-mdpi") fun homeSaysItInTraditionalChinese() {
         fail(ConnectionFailureCause.CHOSEN_IPHONE_NOT_PAIRED)
@@ -101,23 +87,25 @@ class HomeLastConnectionProblemTest {
         assertEquals(shown.toString(), 1, shown.count(line::matches))
     }
 
-    @Test fun nothingRememberedAddsNothing() {
-        val shown = shown(openHome())
-        assertTrue(shown.toString(), shown.none { it.startsWith("Last connection attempt") })
-    }
-
-    @Test fun itHidesWhileCarPlayIsConnectedAndOnceTheProblemIsForgotten() {
-        fail(ConnectionFailureCause.CHOSEN_IPHONE_NOT_PAIRED)
+    @Test fun homeShowsTheLastFailureOnlyWhileDisconnectedAndUntilCleared() {
         val home = openHome()
+        val line = Regex("Last connection attempt \\($time\\): The iPhone chosen in CoPlay is no longer paired with the car")
+        fun checkProblem(expected: Boolean) {
+            home.refreshStatus()
+            val messages = shown(home).filter { it.startsWith("Last connection attempt") }
+            assertEquals(messages.toString(), if (expected) 1 else 0, messages.size)
+            if (expected) assertTrue(messages.toString(), line.matches(messages.single()))
+        }
+
+        checkProblem(false)
+        fail(ConnectionFailureCause.CHOSEN_IPHONE_NOT_PAIRED)
+        checkProblem(true)
         CarPlayBackgroundSession.active = true
-        refresh(home)
-        assertTrue(shown(home).toString(), shown(home).none { it.startsWith("Last connection attempt") })
+        checkProblem(false)
         CarPlayBackgroundSession.active = false
-        refresh(home)
-        assertEquals(shown(home).toString(), 1, shown(home).count { it.startsWith("Last connection attempt") })
+        checkProblem(true)
         LastConnectionProblem.clear(context)
-        refresh(home)
-        assertTrue(shown(home).toString(), shown(home).none { it.startsWith("Last connection attempt") })
+        checkProblem(false)
     }
 
     @Test fun withTheCarHotspotOffHomeKeepsItsOneHotspotWarning() {

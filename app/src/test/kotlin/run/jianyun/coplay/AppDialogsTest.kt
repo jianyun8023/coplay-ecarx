@@ -20,21 +20,13 @@ class AppDialogsTest {
         AppAppearanceRuntime.resetForTest()
     }
 
-    @Test fun dialogThemesUseTheResolvedAppAppearance() {
-        AirPlayPersistence.saveAppAppearance(context, AppAppearance.DARK)
-        assertDialogColors(context.appDialogContext(), CoPlayPalette.DARK)
-
+    @Test fun newlyOpenedDialogsFollowThePreferenceAndExistingDialogsKeepTheirAppearance() {
         AirPlayPersistence.saveAppAppearance(context, AppAppearance.LIGHT)
-        assertDialogColors(context.appDialogContext(), CoPlayPalette.LIGHT)
-    }
-
-    @Test fun anExistingDialogContextKeepsItsAppearanceAfterThePreferenceChanges() {
-        AirPlayPersistence.saveAppAppearance(context, AppAppearance.LIGHT)
-        val existingContext = context.appDialogBuilder().context
+        val existing = context.appDialogBuilder().context
+        assertDialogColors(existing, CoPlayPalette.LIGHT)
 
         AirPlayPersistence.saveAppAppearance(context, AppAppearance.DARK)
-
-        assertDialogColors(existingContext, CoPlayPalette.LIGHT)
+        assertDialogColors(existing, CoPlayPalette.LIGHT)
         assertDialogColors(context.appDialogBuilder().context, CoPlayPalette.DARK)
     }
 

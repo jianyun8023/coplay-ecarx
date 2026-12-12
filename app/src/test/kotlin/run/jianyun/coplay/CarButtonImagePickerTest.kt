@@ -5,7 +5,6 @@ import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.res.Resources
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.os.Looper
@@ -44,11 +43,17 @@ import java.time.Duration
 @Config(qualifiers = "en-w1920dp-h1080dp-land-mdpi", manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class CarButtonImagePickerTest {
-    @Test fun carButtonHasOneImageChoiceThatOpensDocumentLocations() = withHome { activity ->
-        val buttons = homeButtons(activity)
-        val choose = buttons.single { it.text == activity.getString(R.string.choose_image) }
-        choose.performClick()
-        assertDocumentFilter(shadowOf(activity).nextStartedActivityForResult.intent)
+    @Test fun defaultIconOffersASingleImageChoiceThatOpensDocumentLocations() = withHome { activity ->
+        AirPlayPersistence.clearCustomAirPlayIcon(activity)
+        val controls = carButtonControls(activity)
+        val preview = controls.filterIsInstance<ImageView>().single()
+        val icon = (preview.drawable as BitmapDrawable).bitmap
+        assertTrue(icon.sameAs(BitmapFactory.decodeResource(activity.resources, R.raw.ic_car_home)))
+        controls.filterIsInstance<Button>().single { it.text == activity.getString(R.string.choose_image) }.performClick()
+        val intent = shadowOf(activity).nextStartedActivityForResult.intent
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.action)
+        assertEquals(listOf("image/*"), intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList())
+        assertFalse(intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false))
         assertNull(shadowOf(activity).nextStartedActivityForResult)
     }
 
@@ -64,7 +69,9 @@ class CarButtonImagePickerTest {
             events.add("content")
             if (contentMissing) throw ActivityNotFoundException("No content picker")
         })
-        val choose = homeButtons(activity).single { it.text == activity.getString(R.string.choose_image) }
+        val choose = carButtonControls(activity).filterIsInstance<Button>().single {
+            it.text == activity.getString(R.string.choose_image)
+        }
         choose.performClick()
         assertEquals(listOf("document", "content"), events)
         contentMissing = true
@@ -118,17 +125,6 @@ class CarButtonImagePickerTest {
         })
     }
 
-    @Test fun vehicleSettingsUseThePackagedDefaultIcon() {
-        withHome { activity ->
-            AirPlayPersistence.clearCustomAirPlayIcon(activity)
-            val controls = LinearLayout(activity)
-            activity.carButtonControls(controls)
-            val preview = views(controls).filterIsInstance<ImageView>().single()
-            assertPackagedDefaultIcon(activity.resources, preview)
-        }
-
-    }
-
     @Test fun savingCarButtonNameMarksTheActiveSessionWithoutStoppingIt() = withHome { activity ->
         val session = mock(CarPlayController::class.java)
         val sink = mock(AndroidMediaSink::class.java)
@@ -169,22 +165,10 @@ class CarButtonImagePickerTest {
         }
     }
 
-    private fun assertPackagedDefaultIcon(resources: Resources, preview: ImageView) {
-        val actual = (preview.drawable as BitmapDrawable).bitmap
-        val expected = BitmapFactory.decodeResource(resources, R.raw.ic_car_home)
-        assertTrue(actual.sameAs(expected))
-    }
-
-    private fun assertDocumentFilter(intent: Intent) {
-        assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.action)
-        assertEquals(listOf("image/*"), intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList())
-        assertTrue(!intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false))
-    }
-
-    private fun homeButtons(activity: CoPlayActivity): List<Button> {
+    private fun carButtonControls(activity: CoPlayActivity): Sequence<View> {
         val controls = LinearLayout(activity)
         activity.carButtonControls(controls)
-        return views(controls).filterIsInstance<Button>().toList()
+        return views(controls)
     }
 
     private fun <I, O> launcher(contract: ActivityResultContract<I, O>, onLaunch: (I) -> Unit) =
