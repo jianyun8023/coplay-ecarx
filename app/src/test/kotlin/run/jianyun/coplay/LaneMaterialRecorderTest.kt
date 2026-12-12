@@ -26,8 +26,10 @@ class LaneMaterialRecorderTest {
     private val recorder by lazy { LaneMaterialRecorder(store, Executor { jobs.addLast(it) }, { throw it }, { now }) }
     private val straight = listOf(LaneGuidanceLane(1, 2, emptyList(), 0))
 
-    private fun sample(red: Int, state: State, ticket: Long = 1L, lanes: List<LaneGuidanceLane> = straight) {
-        now += 500_000_000
+    private fun sample(red: Int, state: State, ticket: Long = 1L, lanes: List<LaneGuidanceLane> = straight,
+        intervalNs: Long = 500_000_000, delayNs: Long = 0) {
+        now += intervalNs
+        val captured = now
         val rgba = ByteBuffer.allocateDirect(20)
         repeat(2) { row ->
             rgba.position(row * 12)
@@ -37,7 +39,8 @@ class LaneMaterialRecorderTest {
         recorder.capture(ticket, now, 2, 2, 12, rgba)
         assertEquals(0, rgba.position())
         rgba.put(0, 0)
-        recorder.onResult(ticket, now, LaneVisionStatus(state), if (state == State.CONFIRMED) lanes else emptyList())
+        now += delayNs
+        recorder.onResult(ticket, captured, LaneVisionStatus(state), if (state == State.CONFIRMED) lanes else emptyList())
     }
 
     private fun write() {
@@ -89,6 +92,42 @@ class LaneMaterialRecorderTest {
         assertTrue(text.contains("sampleNs=null gapMs=1500 state=STALLED"))
         assertTrue(text.contains("image=unavailable"))
         assertEquals(2, loss.files.count { it.extension == "png" })
+    }
+
+    @Test fun aStallRetainsLossEvidenceButCannotBeMarkedAsLive() {
+        recorder.poll(1)
+        sample(10, State.CONFIRMED)
+        write()
+        now += 1_500_000_000
+        recorder.onResult(1, null, LaneVisionStatus(State.STALLED), emptyList())
+        assertFalse(recorder.receiving)
+        assertFalse(recorder.mark())
+        sample(20, State.CONFIRMED)
+        assertTrue(recorder.receiving)
+        assertTrue(recorder.mark())
+        recorder.close()
+        write()
+        val events = store.snapshot()
+        val loss = events.single { it.name.endsWith("-loss") }
+        assertEquals(2, loss.files.count { it.extension == "png" })
+        assertTrue(loss.directory.resolve("event.txt").readText().contains("state=STALLED"))
+        val marked = events.single { it.manual }
+        assertEquals(Color.rgb(20, 32, 8), BitmapFactory.decodeFile(marked.directory.resolve("0.png").path).getPixel(0, 0))
+    }
+
+    @Test fun recognitionDelayDoesNotShortenTheManualFrameInterval() {
+        recorder.poll(1)
+        sample(10, State.SEARCHING)
+        assertTrue(recorder.mark())
+        sample(20, State.SEARCHING, intervalNs = 200_000_000, delayNs = 350_000_000)
+        sample(30, State.SEARCHING, intervalNs = 50_000_000)
+        recorder.close()
+        write()
+        val manual = store.snapshot().single()
+        val colors = manual.files.filter { it.extension == "png" }.map {
+            BitmapFactory.decodeFile(it.path).getPixel(0, 0)
+        }
+        assertEquals(listOf(Color.rgb(10, 32, 8), Color.rgb(30, 32, 8)), colors)
     }
 
     @Test fun manualCaptureDeduplicatesFramesAndFlushesOnStop() {

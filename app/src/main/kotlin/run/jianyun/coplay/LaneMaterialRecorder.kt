@@ -134,12 +134,16 @@ internal class LaneMaterialRecorder(
         val sample = Sample(wall - (time - (sampleNs ?: time)) / 1_000_000, sampleNs, frame, status, lanes,
             before?.ns?.let { ((sampleNs ?: time) - it) / 1_000_000 })
         val confirmed = status.state == State.CONFIRMED
+        when {
+            status.state == State.STALLED -> latest = null
+            frame != null -> latest = sample
+        }
         if (event?.let { time - it.startNs >= WINDOW_NS } == true) finish()
         val active = event
         if (active != null) {
             if (frame == null) return
             if (active.mode == "manual") {
-                if (time - (active.samples.last().ns ?: active.startNs) >= 500_000_000L) active.samples.add(sample)
+                if (frame.ns - (active.samples.last().ns ?: active.startNs) >= 500_000_000L) active.samples.add(sample)
             } else if (!active.after || confirmed) {
                 active.samples.add(sample)
                 active.after = true
@@ -159,7 +163,6 @@ internal class LaneMaterialRecorder(
             event = Event("reference", ticket, time, wall).apply { samples.add(sample) }
             finish()
         }
-        if (frame != null) latest = sample
     }
 
     @Synchronized
