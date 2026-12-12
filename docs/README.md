@@ -25,7 +25,7 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 - [Rust 核心验收矩阵](RUST_CORE_REMAINING.zh-CN.md) — 当前已验证范围与剩余待验项；已关闭的 issue 不作为当前待办清单。
 - [协议样本与黄金向量](PROTOCOL_VECTORS.zh-CN.md) — 样本来源、独立预期、测试入口和外部证据缺口。
 - [领克 01 / ECARX 753 平台笔记](ECARX_753_PLATFORM_NOTES.zh-CN.md) — 厂商接口、固件行为、权限、验证矩阵与证据索引，长期维护；新接口先登记再使用。
-- [分支模型](BRANCHING.md) — 默认分支 `coplay`、检查触发条件与发布标签。
+- [分支模型](BRANCHING.md) — 默认分支 `dev`、检查触发条件与发布标签。
 - [构建 CoPlay 领克 01 / ECARX 753 移植版](../BUILD.md) — 本移植版特有的平台签名、`.env` 与 MFi 身份；通用构建流程见下一条。
 - [Build CoPlay](BUILD.md) — mise 工具链与任务、Rust 原生构建、Android Studio、单测、lint 与 CI 的通用流程。
 - [753 车机权限与无 ADB 实施清单](ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md) — 平台权限与不依赖 ADB 的实施、验收基准。

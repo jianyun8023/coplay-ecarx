@@ -18,7 +18,7 @@ Hermes 的命令通过一个 Rust 工具分派到各自的职责模块。固定�
 
 分层检查用 Tree-sitter 解析 Kotlin 的包、导入、限定名和类型别名，用 syn 检查 Rust 协议代码对媒体模块的引用。发现分层违规即使 CI 失败。 [规则说明](../../docs/architecture/rules.md#可执行的架构规则)
 
-常规 PR 始终运行工作流、配对向量、公开源码和许可证清单检查。纯文档改动跳过 Android 构建。`app/`、`shared/`、`native/` 中的 Markdown 属于模块输入，覆盖打包声明、测试资源和原生回执输入。仓库根目录的许可证、NOTICE 与 `docs/licenses/`、第三方声明变动也会触发构建。PR 使用 merge base，push 使用两端差异。无法读取差异时执行构建。许可证检查列出历史例外供复核，新增范围差异会失败。
+[Android 检查](../../.github/workflows/android.yml)在 PR 上运行快速检查，包括仓库策略、Rust、Kotlin 静态检查、JVM 测试及 ARM64 Debug APK 验证。推送时用两端差异决定是否跳过构建，无法读取差异时执行构建。`app/`、`shared/`、`native/` 中的 Markdown 属于模块输入。仓库根目录的许可证、NOTICE 与 `docs/licenses/`、第三方声明变动也会触发构建。许可证检查列出历史例外供复核，新增范围差异会失败。
 
 公开 APK 校验除 ABI、ELF 和凭据外，还逐字节核对 `shared/build.gradle` 中的许可证打包来源：9 份固定材料与 `docs/licenses/dependencies/` 的全部文件。缺失和内容不一致均报出具体资产。`native-inputs` 的 `fingerprint` 接受 `--root`，`stamp` 接受 `--root/--inputs/--abi/--source`，`verify` 接受 `--root/--inputs/--abis`，`stage` 另接受 `--output`；错误子命令参数会被拒绝，`--abis` 使用逗号分隔。
 
@@ -40,7 +40,7 @@ Logcat 的 `--serial` 支持 USB/模拟器序列号和 `host:port`；网络端�
 
 `mise run quality:baseline-audit` 使用 build 目录中的空基线运行 app/shared 的 Debug/Release Lint，生成 `lint-full-*.xml` 和 `*-lint-baseline.json`，不修改签入基线。每条基线按规则、消息和路径与各变体完整报告作精确比较，标记 observed-exact、not-observed-exact 或 unverified。Lint 自身还有模糊匹配，因此 not-observed-exact 仅是复核候选；两个变体均完整后才讨论清理。该任务编译和扫描 Android 输入；发现存量告警不阻断，执行或输入失败仍返回失败。
 
-`mise run quality:detekt-typed` 从实际 Kotlin 编译任务取得三个模块 Debug/Release 的源码、类路径与 JVM target，用固定的 Detekt 2.0.0-alpha.6 K2 分析，输出 `detekt-typed.json`、逐变体 Checkstyle XML、SARIF 和日志。`mise run check:detekt-typed` 在同一报告上拦截 [8 条已清理的规则](quality/typed.rs)，Android 与 Release CI 均执行此门禁。`UnsafeCallOnNullableType` 继续随报告复核。`mise run detekt` 使用同版轻量分析，阻断生产、JVM 测试和设备测试源集中的缺陷级规则告警。
+`mise run quality:detekt-typed` 从实际 Kotlin 编译任务取得 `app` 和 `shared` 两个模块 Debug/Release 的源码、类路径与 JVM target，用固定的 Detekt 2.0.0-alpha.6 K2 分析，输出 `detekt-typed.json`、逐变体 Checkstyle XML、SARIF 和日志。`mise run check:detekt-typed` 在同一报告上拦截 [8 条已清理的规则](quality/typed.rs)，Android 完整构建和 Release CI 执行此门禁，PR 的快速检查不执行。`UnsafeCallOnNullableType` 继续随报告复核。`mise run detekt` 使用同版轻量分析，阻断生产、JVM 测试和设备测试源集中的缺陷级规则告警。
 
 `mise run check:jni` 编译 shared Debug/Release 和 `testCore` 的 `NativeVideoTiming`，用 JDK `javap` 描述符双向核对 JVM 声明与 Rust 导出，分别输出 `jni-debug.json`、`jni-release.json`。检查同时核对 Rust 字面量引用的项目类名、`jni_member!` 声明的构造器、方法和字段，以及 `jni_throw_class!` 的异常类名和构造器。C JNI 的 JVM 方法通过现有 C 声明确认归属，ABI 另由 `native:prebuilt` 验证。无 JVM 声明的 Rust 导出作为 P2 报告，导出基线独立约束删除。宿主专用 ncm fixture 不参与 Android 契约。
 
