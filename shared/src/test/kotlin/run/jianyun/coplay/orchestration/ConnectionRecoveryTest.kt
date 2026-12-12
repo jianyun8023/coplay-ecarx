@@ -20,9 +20,9 @@ class ConnectionRecoveryTest {
         assertTrue(HostUsbRecovery.shouldTakeOver(true, true, false, true))
 
         val usb = HostUsbRecovery()
-        assertEquals(FallbackAction.DEFER, usb.fallbackAction(true, false, true))
-        assertEquals(FallbackAction.DEFER, usb.fallbackAction(true, true, true))
-        assertEquals(FallbackAction.STOP, usb.fallbackAction(false, false, true))
+        assertEquals(FallbackAction.DEFER, usb.fallbackAction(true, false, false))
+        assertEquals(FallbackAction.DEFER, usb.fallbackAction(true, true, false))
+        assertEquals(FallbackAction.STOP, usb.fallbackAction(false, false, false))
         assertEquals(FallbackAction.RESTART, usb.fallbackAction(false, true, true))
         assertEquals(FallbackAction.START, usb.fallbackAction(false, true, false))
         assertNull(usb.delayMillis(false))
@@ -78,17 +78,19 @@ class ConnectionRecoveryTest {
         assertEquals(MenuFailureDecision(false, true), ConnectionRecovery.menuFailure(true, true))
 
         fun exit(hasFailure: Boolean = false, startup: Boolean = false, manual: Boolean = false,
-            reconnect: Boolean = false, handshake: Boolean = false, pending: Boolean = false, controller: Boolean = false) =
+            reconnect: Boolean = false, handshake: Boolean = false, pending: Boolean = hasFailure, controller: Boolean = false) =
             ConnectionRecovery.menuExit(hasFailure, startup, manual, reconnect, handshake, pending, controller)
 
         assertEquals(MenuExit.REPLAY_FAILURE, exit(hasFailure = true, startup = true, handshake = true))
         assertEquals(MenuExit.REPLAY_FAILURE, exit(hasFailure = true, manual = true))
-        assertEquals(MenuExit.HANDSHAKE_IN_PROGRESS, exit(reconnect = true, handshake = true, controller = true))
+        assertEquals(MenuExit.HANDSHAKE_IN_PROGRESS, exit(reconnect = true, handshake = true))
         assertEquals(MenuExit.RESTART, exit(hasFailure = true, manual = true, reconnect = true, controller = true))
+        assertEquals(MenuExit.RESTART, exit(hasFailure = true, controller = true))
+        assertEquals(MenuExit.RESTART, exit(reconnect = true, controller = true))
         assertEquals(MenuExit.RESTART, exit(pending = true, controller = true))
-        assertEquals(MenuExit.START_IF_READY, exit(startup = true, manual = true, pending = true))
+        assertEquals(MenuExit.START_IF_READY, exit(pending = true))
         assertEquals(MenuExit.START_IF_READY, exit(reconnect = true))
-        assertEquals(MenuExit.START_IF_READY, exit(hasFailure = true, controller = true))
+        assertEquals(MenuExit.START_IF_READY, exit(controller = true))
     }
 
     @Test fun recoveryRequiresProgressSinceSnapshotWithoutAnotherLoss() {

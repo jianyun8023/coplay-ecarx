@@ -1365,7 +1365,23 @@ mod tests {
     }
 
     #[test]
-    fn dashboard_query_codes_keep_the_reserved_slot() {
+    fn android_operation_codes_preserve_boundaries_and_the_reserved_dashboard_query() {
+        macro_rules! bounds {
+            ($kind:ident, $low:literal => $first:ident, $high:literal => $last:ident) => {
+                assert!($kind::from_code($low - 1).is_none());
+                assert!(matches!($kind::from_code($low), Some($kind::$first)));
+                assert!(matches!($kind::from_code($high), Some($kind::$last)));
+                assert!($kind::from_code($high + 1).is_none());
+            };
+        }
+        bounds!(EventCode, 1 => BeginMfi, 23 => IphoneNotListed);
+        bounds!(DecisionCode, 0 => WiredCurrent, 9 => ControlLoopTimeout);
+        bounds!(KeyEventCode, 0 => GrantPending, 3 => PlatformGrantFinished);
+        bounds!(VpnEvent, 0 => PrepareAttach, 4 => Matches);
+        bounds!(ProofEvent, 0 => Begin, 7 => HasRenderedFrame);
+        bounds!(Phase, 0 => Initial, 6 => WiredControl);
+        bounds!(DashboardTransition, 0 => CommitSelection, 5 => Close);
+
         assert!(matches!(
             DashboardQuery::from_code(0),
             Some(DashboardQuery::Selection)

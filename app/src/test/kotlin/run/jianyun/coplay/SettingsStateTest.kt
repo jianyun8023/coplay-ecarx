@@ -15,11 +15,12 @@ class SettingsStateTest {
             SettingsReadiness.of(error, active, running, wireless, phone, hotspotSetupNeeded = hotspotSetup)
 
         assertEquals(SettingsReadiness.SETUP_ERROR, of(error = true, active = true))
-        for (hotspot in listOf(false, true)) {
-            assertEquals(SettingsReadiness.CONNECTED, of(active = true, running = true, phone = false, hotspotSetup = hotspot))
-            assertEquals(SettingsReadiness.CONNECTING, of(running = true, phone = false, hotspotSetup = hotspot))
-            assertEquals(SettingsReadiness.READY_USB, of(wireless = false, phone = false, hotspotSetup = hotspot))
-        }
+        assertEquals(SettingsReadiness.CONNECTED, of(active = true, running = true, phone = false))
+        assertEquals(SettingsReadiness.CONNECTING, of(running = true, phone = false))
+        assertEquals(SettingsReadiness.READY_USB, of(wireless = false, phone = false))
+        assertEquals(SettingsReadiness.CONNECTED, of(active = true, hotspotSetup = true))
+        assertEquals(SettingsReadiness.CONNECTING, of(running = true, hotspotSetup = true))
+        assertEquals(SettingsReadiness.READY_USB, of(wireless = false, hotspotSetup = true))
         assertEquals(SettingsReadiness.CHOOSE_IPHONE, of(phone = false))
         assertEquals(SettingsReadiness.HOTSPOT_SETUP, of(hotspotSetup = true))
         assertEquals(SettingsReadiness.READY_WIRELESS, of())
