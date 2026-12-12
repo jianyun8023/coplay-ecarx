@@ -49,7 +49,6 @@ import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSystemProperties
-import org.robolectric.util.ReflectionHelpers
 import run.jianyun.coplay.glance.CarPlayGlance
 import run.jianyun.coplay.connection.ConnectionPhase
 import run.jianyun.coplay.connection.FailureReason
@@ -65,7 +64,6 @@ import run.jianyun.coplay.transport.VehicleGear
 import run.jianyun.coplay.ui.home.MediaCard
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import run.jianyun.coplay.ui.home.NavigationCard
-import run.jianyun.coplay.ui.home.HomeVehicleController
 import run.jianyun.coplay.ui.home.HomeVehicleMetric
 import run.jianyun.coplay.hud.EcarxVehicleSignalProbe.Door
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
@@ -201,16 +199,16 @@ class CoPlayUiScreenshotsTest {
             ).setup()
             try {
                 val activity = homeController.get()
-                (ReflectionHelpers.getField(activity, "homeVehicle") as HomeVehicleController).bindSnapshotForTest(sampleVehicle)
+                activity.homeVehicle.bindSnapshotForTest(sampleVehicle)
                 val root = activity.window.decorView
                 layout(root, 1920, 944)
                 capture(root, File(outputDir, "home-${appearance.key}-1920x944.png"))
                 assertFitsInViewport(root.findViewById(R.id.homeDeviceCell), 1920, 944)
                 assertFitsInViewport(root.findViewById(R.id.homeLinkCell), 1920, 944)
-                assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "39.4" })
-                assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "L" })
-                assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "400" })
-                assertTrue(views(root).filterIsInstance<TextView>().any { it.text == "km" })
+                val readings = views(root).filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }.toSet()
+                for (expected in listOf("39.4", "L", "400", "km")) {
+                    assertTrue("Missing vehicle reading $expected", expected in readings)
+                }
                 for (tileId in listOf(R.id.vehicleTile0, R.id.vehicleTile1, R.id.vehicleTile2)) {
                     val reading = root.findViewById<View>(tileId).findViewById<LinearLayout>(R.id.tileReading)
                     assertEquals("Tile $tileId reading should stay inline on 1920x944 at fontScale=1.0", LinearLayout.HORIZONTAL, reading.orientation)
@@ -228,7 +226,7 @@ class CoPlayUiScreenshotsTest {
             ).setup()
             try {
                 val activity = connectedController.get()
-                (ReflectionHelpers.getField(activity, "homeVehicle") as HomeVehicleController).bindSnapshotForTest(sampleVehicle)
+                activity.homeVehicle.bindSnapshotForTest(sampleVehicle)
                 val liveGlance = CarPlayGlance.Snapshot(
                     connected = true,
                     maneuverType = 2,
@@ -255,8 +253,8 @@ class CoPlayUiScreenshotsTest {
                     artworkId = 1,
                     connected = true,
                 )
-                ReflectionHelpers.getField<run.jianyun.coplay.ui.home.HomeViewState>(activity, "homeState").homeNavigationCard!!.bind(liveGlance, sampleLanes())
-                ReflectionHelpers.getField<run.jianyun.coplay.ui.home.HomeViewState>(activity, "homeState").homeMusicCard!!.bind(liveMedia, liveGlance)
+                activity.homeState.homeNavigationCard!!.bind(liveGlance, sampleLanes())
+                activity.homeState.homeMusicCard!!.bind(liveMedia, liveGlance)
                 val root = activity.window.decorView
                 layout(root, 1920, 944)
                 capture(root, File(outputDir, "home-connected-live-${appearance.key}-1920x944.png"))
@@ -307,11 +305,11 @@ class CoPlayUiScreenshotsTest {
                         artwork = null,
                         connected = true,
                     )
-                    ReflectionHelpers.getField<run.jianyun.coplay.ui.home.HomeViewState>(activity, "homeState").homeNavigationCard!!.bind(standbyGlance)
-                    ReflectionHelpers.getField<run.jianyun.coplay.ui.home.HomeViewState>(activity, "homeState").homeMusicCard!!.bind(standbyMedia, standbyGlance)
+                    activity.homeState.homeNavigationCard!!.bind(standbyGlance)
+                    activity.homeState.homeMusicCard!!.bind(standbyMedia, standbyGlance)
                     layout(root, 1920, 944)
                     capture(root, File(outputDir, "home-connected-standby-dark-1920x944.png"))
-                    val standbyTexts = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
+                    val standbyTexts = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }.toSet()
                     assertTrue(activity.getString(R.string.home_nav_footer_connected) in standbyTexts)
                     assertTrue("夜曲" in standbyTexts)
                     assertTrue("周杰伦" in standbyTexts)
@@ -349,8 +347,8 @@ class CoPlayUiScreenshotsTest {
                     }.performClick()
                 val root = activity.window.decorView
                 layout(root, 1920, 944)
-                capture(root, File(outputDir, "settings-display-${appearance.key}-1920x944.png"))
-                val settingsTexts = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }
+                capture(root, File(outputDir, "settings-display-connected-${appearance.key}-1920x944.png"))
+                val settingsTexts = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.map { it.text.toString() }.toSet()
                 assertTrue(activity.getString(R.string.open_carplay) in settingsTexts)
                 assertTrue("Q-iPhone" in settingsTexts)
                 views(root).filterIsInstance<Button>().single {
@@ -475,7 +473,7 @@ class CoPlayUiScreenshotsTest {
                 .single { it.text == activity.getString(R.string.home_vehicle_customize) }
             customize.performClick()
             shadowOf(Looper.getMainLooper()).idle()
-            val dialog = (ReflectionHelpers.getField(activity, "homeVehicle") as HomeVehicleController).pickerForTest()!!
+            val dialog = activity.homeVehicle.pickerForTest()!!
             assertTrue(dialog.isShowing)
             assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
 
@@ -566,15 +564,13 @@ class CoPlayUiScreenshotsTest {
             try {
                 val activity = controller.get()
                 for (category in SettingsCategory.entries) {
-                    activity.coordinator.updateSettingsCategory(category)
-                    activity.render()
-                    shadowOf(Looper.getMainLooper()).idle()
+                    activity.openSettingsCategory(category)
                     val root = activity.window.decorView
                     layout(root, 1920, 944)
                     val key = category.name.lowercase()
                     capture(root, File(outputDir, "settings-$key-${appearance.key}-1920x944.png"))
-                    val texts = views(root).filterIsInstance<TextView>()
-                        .filter { it.visibility == View.VISIBLE }.map { it.text.toString() }.toList()
+                    val texts = views(activity.settingsState.rootScroll!!).filterIsInstance<TextView>()
+                        .filter { it.isShown }.map { it.text.toString() }.toList()
                     val expectedTitle = activity.getString(categoryTitleRes(category))
                     assertTrue(
                         "Category $category should render page title '$expectedTitle'; got ${texts.take(14)}",
@@ -599,8 +595,8 @@ class CoPlayUiScreenshotsTest {
             layout(root, 1920, 944)
             capture(root, File(outputDir, "setup-guide-dark-1920x944.png"))
             assertTrue(
-                "Setup guide should render some non-empty text",
-                views(root).filterIsInstance<TextView>().any { it.visibility == View.VISIBLE && it.text.isNotBlank() },
+                "Setup guide should show the connection step",
+                views(root).filterIsInstance<TextView>().any { it.isShown && it.text == activity.getString(R.string.setup_connection_title) },
             )
         } finally {
             controller.pause().stop().destroy()

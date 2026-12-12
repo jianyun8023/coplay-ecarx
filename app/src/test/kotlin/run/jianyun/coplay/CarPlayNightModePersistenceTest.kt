@@ -68,6 +68,15 @@ class CarPlayNightModePersistenceTest {
         AirPlayPersistence.saveFps(context, 60)
         for (mode in CarPlayNightMode.entries) {
             AirPlayPersistence.saveCarPlayNightMode(context, mode)
+            val storedKey = when (mode) {
+                CarPlayNightMode.SYSTEM -> "system"
+                CarPlayNightMode.AMBIENT -> "ambient"
+                CarPlayNightMode.VEHICLE -> "vehicle"
+                CarPlayNightMode.DAY -> "day"
+                CarPlayNightMode.NIGHT -> "night"
+                CarPlayNightMode.SCHEDULE -> "schedule"
+            }
+            assertEquals(storedKey, prefs.getString("carplay_night_mode", null))
             assertEquals(mode, AirPlayPersistence.loadCarPlayNightMode(context))
             assertEquals(60, AirPlayPersistence.loadFps(context))
         }

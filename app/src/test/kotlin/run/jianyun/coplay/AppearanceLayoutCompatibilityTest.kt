@@ -1,6 +1,5 @@
 package run.jianyun.coplay
 
-import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Looper
@@ -13,28 +12,32 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.util.ReflectionHelpers
+import run.jianyun.coplay.network.CarHotspotSettings
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28, 33], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
 class AppearanceLayoutCompatibilityTest {
     @Test fun appearanceChangesKeepNavigationAndVisibleSystemBarsOnOlderAndroid() {
-        val context = RuntimeEnvironment.getApplication() as Context
+        val context = RuntimeEnvironment.getApplication()
+        CarHotspotSettings.setEnabled(context, false)
         AirPlayPersistence.saveHideTopBar(context, false)
         AirPlayPersistence.saveHideBottomBar(context, false)
         val controller = Robolectric.buildActivity(CoPlayActivity::class.java,
             Intent(context, CoPlayActivity::class.java).putExtra("page", "settings")).setup()
         val activity = controller.get()
         try {
+            for (category in SettingsInformationArchitecture.primaryCategories) {
+                activity.openSettingsCategory(category)
+                assertEquals("settings", activity.page)
+                assertEquals(category, activity.settingsCategory)
+            }
+            val selected = activity.settingsCategory
             for (appearance in AppAppearance.entries) {
                 AirPlayPersistence.saveAppAppearance(activity, appearance)
                 activity.checkForAppearanceChange()
                 shadowOf(Looper.getMainLooper()).idle()
-                for (category in SettingsInformationArchitecture.primaryCategories) {
-                    activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
-                    activity.openSettingsCategory(category)
-                    assertEquals("settings", activity.page)
-                }
+                assertEquals("settings", activity.page)
+                assertEquals(selected, activity.settingsCategory)
                 assertFalse(AirPlayPersistence.loadHideTopBar(activity))
                 assertFalse(AirPlayPersistence.loadHideBottomBar(activity))
                 @Suppress("DEPRECATION")

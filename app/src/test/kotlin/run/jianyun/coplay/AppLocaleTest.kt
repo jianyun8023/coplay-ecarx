@@ -17,6 +17,7 @@ import java.util.Locale
 class AppLocaleTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val manager get() = context.getSystemService(LocaleManager::class.java)
+    private val removedLanguages = listOf("ar", "ru", "es", "uk", "ja", "it")
 
     @Test fun pickerAndSystemSettingsShareTheSamePreference() {
         AppLocale.save(context, AppLocale.ENGLISH)
@@ -64,23 +65,18 @@ class AppLocaleTest {
         AppLocale.save(context, AppLocale.TRADITIONAL_CHINESE)
         assertEquals("zh-TW", manager.applicationLocales.toLanguageTags())
         assertEquals(AppLocale.TRADITIONAL_CHINESE, AppLocale.preference(context))
-        for (tag in listOf("zh-TW", "zh-HK", "zh-MO", "zh-Hant-HK")) {
-            manager.applicationLocales = LocaleList.forLanguageTags(tag)
-            assertEquals(tag, AppLocale.TRADITIONAL_CHINESE, AppLocale.preference(context))
-        }
     }
 
-    @Test fun explicitTraditionalScriptIsRecognizedWithoutATraditionalRegion() {
-        for (tag in listOf("zh-Hant", "zh-Hant-CN")) {
-            manager.applicationLocales = LocaleList.forLanguageTags(tag)
-            assertEquals(tag, AppLocale.TRADITIONAL_CHINESE, AppLocale.preference(context))
-        }
-    }
-
-    @Test fun explicitSimplifiedScriptTakesPrecedenceOverTraditionalRegion() {
-        for (tag in listOf("zh-Hans-TW", "zh-Hans-HK", "zh-Hans-MO")) {
-            manager.applicationLocales = LocaleList.forLanguageTags(tag)
-            assertEquals(tag, AppLocale.SIMPLIFIED_CHINESE, AppLocale.preference(context))
+    @Test fun chinesePlatformLocalesPreferScriptThenRegion() {
+        val locales = mapOf(
+            AppLocale.TRADITIONAL_CHINESE to listOf("zh-HK", "zh-MO", "zh-Hant-HK", "zh-Hant", "zh-Hant-CN"),
+            AppLocale.SIMPLIFIED_CHINESE to listOf("zh-Hans-TW", "zh-Hans-HK", "zh-Hans-MO"),
+        )
+        for ((expected, tags) in locales) {
+            for (tag in tags) {
+                manager.applicationLocales = LocaleList.forLanguageTags(tag)
+                assertEquals(tag, expected, AppLocale.preference(context))
+            }
         }
     }
 
@@ -101,6 +97,7 @@ class AppLocaleTest {
         val wrapped = AppLocale.wrap(context)
         assertEquals("zh-TW", wrapped.resources.configuration.locales.toLanguageTags())
         assertEquals("應用程式語言", wrapped.getString(R.string.language_app_language))
+        assertEquals("解析度", wrapped.getString(R.string.resolution))
     }
 
     @Test fun pickerContainsOnlySystemEnglishAndChineseVariants() {
@@ -108,7 +105,7 @@ class AppLocaleTest {
         assertEquals("English", AppLocale.displayName(context, AppLocale.ENGLISH))
         assertEquals("简体中文", AppLocale.displayName(context, AppLocale.SIMPLIFIED_CHINESE))
         assertEquals("繁體中文", AppLocale.displayName(context, AppLocale.TRADITIONAL_CHINESE))
-        for (removed in listOf("ar", "ru", "es", "uk", "ja", "it")) {
+        for (removed in removedLanguages) {
             assertThrows(IllegalArgumentException::class.java) { AppLocale.save(context, removed) }
         }
     }
@@ -116,7 +113,7 @@ class AppLocaleTest {
     @Test fun removedPlatformLocalesReturnToSystemEvenAfterMigration() {
         val prefs = context.getSharedPreferences("coplay_settings", Context.MODE_PRIVATE)
         prefs.edit().putBoolean("app_language_platform_migrated", true).commit()
-        for (removed in listOf("ar", "ru", "es", "uk", "ja", "it")) {
+        for (removed in removedLanguages) {
             manager.applicationLocales = LocaleList.forLanguageTags(removed)
             assertEquals(AppLocale.SYSTEM, AppLocale.preference(context))
             assertSame(context, AppLocale.wrap(context))
@@ -126,7 +123,7 @@ class AppLocaleTest {
 
     @Test fun unsupportedLegacyPreferencesAreNeverMigrated() {
         val prefs = context.getSharedPreferences("coplay_settings", Context.MODE_PRIVATE)
-        for (removed in listOf("ar", "ru", "es", "uk", "ja", "it")) {
+        for (removed in removedLanguages) {
             prefs.edit().clear().putString("app_language", removed).commit()
             manager.applicationLocales = LocaleList.getEmptyLocaleList()
             AppLocale.wrap(context)
@@ -149,7 +146,7 @@ class AppLocaleTest {
     fun unsupportedLegacyPreferencesUseSystemWithoutChangingGlobalResources() {
         val original = context.resources.configuration.locales.toLanguageTags()
         val prefs = context.getSharedPreferences("coplay_settings", Context.MODE_PRIVATE)
-        for (removed in listOf("ar", "ru", "es", "uk", "ja", "it")) {
+        for (removed in removedLanguages) {
             prefs.edit().putString("app_language", removed).commit()
             assertEquals(AppLocale.SYSTEM, AppLocale.preference(context))
             assertSame(context, AppLocale.wrap(context))

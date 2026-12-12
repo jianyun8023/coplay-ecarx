@@ -19,7 +19,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -38,8 +37,7 @@ class NightModeSettingsScreenshotTest {
                 setBackgroundColor(CoPlayPalette.DARK.surface)
             }
             activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
-            ReflectionHelpers.setField(activity, "settingsSectionFilter", setOf(SettingsSection.DISPLAY_AND_PERFORMANCE))
-            activity.allSettingsSections(page)
+            activity.renderSections(page, setOf(SettingsSection.DISPLAY_AND_PERFORMANCE))
             page.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
             page.layout(0, 0, width, page.measuredHeight)
@@ -49,10 +47,9 @@ class NightModeSettingsScreenshotTest {
             val delay = button(page, activity.getString(R.string.ambient_delay_title))
             assertTrue(visible(delay))
             val twilightHint = activity.getString(R.string.settings_carplay_night_outside_twilight_hint)
-            val usesTwilight = run.jianyun.coplay.hud.EcarxTwilightSensor.supported(activity)
-            assertTrue("the ECARX frame must show the body twilight sensor variant", usesTwilight)
-            assertEquals(usesTwilight, views(page).any { it is TextView && it.text == twilightHint && visible(it) })
-            assertEquals(!usesTwilight, views(page).any {
+            assertTrue("the ECARX frame must show the body twilight sensor variant",
+                views(page).any { it is TextView && it.text == twilightHint && visible(it) })
+            assertTrue(views(page).none {
                 it is Button && visible(it) && it.text.startsWith(activity.getString(R.string.ambient_light_threshold_title) + " · ")
             })
             assertEquals("controls in one row keep the setting-row height", mode.height, delay.height)
