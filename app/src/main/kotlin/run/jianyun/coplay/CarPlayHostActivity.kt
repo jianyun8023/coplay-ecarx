@@ -1969,7 +1969,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             reloadNightSettings()
         }, { showCoPlayHome("settings", false) }, { showCoPlayHome("home", false) }, {
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
-        }, ::exitApplication, { finishSettingsMenu("Settings closed", false) }, darkMode, useWirelessTransport)
+        }, ::exitApplication, { finishSettingsMenu("Settings closed", false) }, darkMode, useWirelessTransport,
+        markLane = if (LaneMaterials.active != null) ({ LaneMaterials.mark(this) }) else null)
 
     private fun replaceSheet(): FrameLayout? {
         val old = settingsMenu ?: return null

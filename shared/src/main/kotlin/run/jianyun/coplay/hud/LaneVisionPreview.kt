@@ -1,5 +1,11 @@
 package run.jianyun.coplay.hud
 
+import run.jianyun.coplay.iap2.message.LaneGuidanceLane
+
+fun interface LaneVisionObserver {
+    fun onResult(ticket: Long, sampleNs: Long?, status: LaneVisionStatus, lanes: List<LaneGuidanceLane>)
+}
+
 class LaneVisionPreview(
     val width: Int,
     val height: Int,

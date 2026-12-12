@@ -44,6 +44,7 @@ internal class QuickControlSheet(
     private val close: () -> Unit,
     nightActive: Boolean = true,
     wirelessTransport: Boolean = true,
+    markLane: (() -> Unit)? = null,
 ) : FrameLayout(context) {
     private val colors = CoPlayTokens.Color.quickControls(palette)
     private val edge = dp(Tokens.PAGE_EDGE_DP)
@@ -138,6 +139,12 @@ internal class QuickControlSheet(
 
         actions.apply {
             addView(grid, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            if (markLane != null) addView(ActionButton(wrapHomeMaterialContext(context, colors), colors,
+                ActionButton.Kind.SECONDARY, radiusDp = CoPlayTokens.Radius.tile).apply {
+                text = context.getText(R.string.lane_samples_mark)
+                applyAutomotiveText(AutomotiveText.ACTION)
+                setOnClickListener { dismiss(markLane) }
+            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(Tokens.AUTOMOTIVE_GAP_DP) })
             addView(ActionButton(wrapHomeMaterialContext(context, colors), colors, ActionButton.Kind.DANGER,
                 radiusDp = CoPlayTokens.Radius.tile).apply {
                 id = R.id.quickTile5

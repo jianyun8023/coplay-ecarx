@@ -114,6 +114,7 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
             getString(StringId.nothing_is_sent_automatically_protocol_payloads_and_creden), 14, MUTED).apply {
             setPadding(0, dp(12), 0, 0)
         })
+        if (EcarxCapabilities.detect(this).identified) laneMaterialControls(card)
     }
     panel(SettingsSection.AUTOMATIC_CONNECTION, StringId.automatic_connection, Icon.ic_dp_automation) { card ->
         card.switch(StringId.open_after_the_car_starts, StringId.availability_depends_on_your_head_unit_s_startup_settings,

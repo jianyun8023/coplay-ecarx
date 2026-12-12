@@ -33,6 +33,12 @@ Run the full checks below, then use the vehicle checklist for actual HUD/panel o
 cleanup, background/reconnect and wake-up behavior. Audio adaptation is unchanged. Siri request-failure
 and complete call-state coverage remain separate gaps; USB instability is not addressed here.
 
+## Lane sample collection
+
+Use an ECARX device with AMap guidance and start with capture off. Check that the switch is off on startup and resets after a CarPlay disconnect. With capture on, compare sample intervals, processing delay and peak memory against the same drive recording with capture off. Review both full-screen and split-screen PNGs against the event timelines, including manual marks, a lost lane, a gap without a frame and recovery. Check that HUD and cluster preview settings are unchanged.
+
+While parked, use a phone on the same network. Select one of two trips, interrupt the transfer, then retry and open the ZIP. Cancel removal once and verify both trips remain. Confirm removal on the phone and verify the other trip and diagnostic logs remain. Repeat for all trips. Check the 256 MiB limit across restarts, rotation of whole events and the 1 GiB free space stop on a test volume.
+
 ## Media session coordination
 
 `CarPlayMediaSession` owns Android media controls, metadata/artwork and the MediaCenter lifecycle.

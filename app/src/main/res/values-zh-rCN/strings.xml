@@ -694,4 +694,20 @@
 
     <string name="widget_style">桌面卡片风格</string>
     <string name="widget_style_factory">原车风格</string>
+    <string name="lane_samples">本次行程采集车道素材</string>
+    <string name="lane_samples_hint">高德导航时保存 CarPlay 完整画面，可能包含隐私信息。断开连接后停止，达到 256 MiB 时覆盖旧素材。</string>
+    <string name="lane_samples_mark">标记车道画面</string>
+    <string name="lane_samples_marked">已标记车道画面</string>
+    <string name="lane_samples_waiting">等待车道识别</string>
+    <string name="lane_samples_usage">%1$d 组 · %2$.1f / 256 MiB</string>
+    <string name="lane_samples_evicted">已轮换 %1$d 组 · 跳过 %2$d 次</string>
+    <string name="lane_samples_stop_export">停止采集并扫码下载</string>
+    <string name="lane_samples_export">扫码下载车道素材</string>
+    <string name="lane_samples_space">剩余空间不足，已停止采集以预留 1 GiB。请下载并清理素材。</string>
+    <string name="lane_samples_error">车道素材读写失败，请检查存储空间。</string>
+    <string name="lane_samples_empty">暂无车道素材</string>
+    <string name="lane_samples_download_hint">请用同一网络中的手机扫码。保存并检查 ZIP 后，在手机上确认清除本批素材。完成前请保持本页打开。</string>
+    <string name="lane_samples_released">本批已清除 · 释放 %1$.1f MiB</string>
+    <string name="lane_samples_trip">%1$s · %2$d 组 · %3$.1f MiB</string>
+    <string name="lane_samples_all">全部行程</string>
 </resources>

@@ -1123,6 +1123,30 @@ class EcarxLaneGuidanceFlowTest {
         assertNull(EcarxHudBridge.laneVisionTicket(host))
     }
 
+    @Test fun diagnosticSamplingReceivesAcceptedFramesWithoutEnablingPreviewOrPublication() {
+        initialize()
+        EcarxHudBridge.setCurrentSession { true }
+        maneuver()
+        send(0x5201) {
+            u8(1, 1); u16List(0x0d, listOf(7)); u32(0x0a, 350); string(0x13, "AMap")
+        }
+        val host = Any()
+        val samples = mutableListOf<Pair<Long, Long?>>()
+        val observer = LaneVisionObserver { ticket, time, _, _ -> samples.add(ticket to time) }
+        assertNull(EcarxHudBridge.laneVisionTicket(host))
+        val ticket = EcarxHudBridge.laneVisionTicket(host, observer)!!
+        val ns = System.nanoTime()
+        EcarxHudBridge.laneVisionFrame(ticket, ns, 0)
+        EcarxHudBridge.laneVisionFrame(ticket, ns, 0)
+        EcarxHudBridge.laneVisionFrame(ticket - 1, System.nanoTime(), 0)
+        assertEquals(listOf(ticket to ns), samples)
+        assertNull(EcarxHudBridge.laneVisionStatus())
+        assertFalse(EcarxOutputSettings.laneVisionFallbackEnabled(context))
+        assertFalse(EcarxOutputSettings.clusterLanePreviewEnabled(context))
+        assertNull(EcarxHudBridge.laneVisionTicket(host))
+        EcarxHudBridge.detachLaneVision(host)
+    }
+
     @Test fun captureRejectsOldFramesAndReportsSamplingFailuresAcrossTurnAndSessionChanges() {
         initialize()
         EcarxOutputSettings.setClusterLanePreviewEnabled(context, true)

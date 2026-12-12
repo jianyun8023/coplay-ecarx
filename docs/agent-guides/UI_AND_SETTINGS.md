@@ -50,6 +50,7 @@ The Home page is built with native Android Views composed in Kotlin. The current
 - Use an inline selector for two or three options. Use named dp dimensions for control heights and gaps, and keep controls reachable when the OEM dock reduces the window height.
 - After saving a setting that needs a new connection, call `markReconnectNeeded()`. Reconnect a live session only after the driver's explicit confirmation.
 - Add settings strings to the default, Simplified Chinese and Traditional Chinese resource directories. `SettingsTranslationsTest` checks key coverage.
+- On ECARX, Diagnostics hosts the session-only lane capture switch and batch picker. The quick control sheet offers a mark action while capture is active. Keep this switch out of preferences and settings backups. The QR screen serves only the selected batch until exit or timeout.
 - Verify layout using the 1920×1080 landscape screenshot test in both appearances. Confirm all six rail destinations fit above the target device's dock.
 
 ## Device picker and asset pack v2
