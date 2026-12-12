@@ -43,7 +43,7 @@ class EcarxAdaptapiAbiTest {
 
             val missing = mutableListOf<String>()
             fun expect(owner: Class<*>, name: String, vararg params: Class<*>) {
-                if (runCatching { owner.getMethod(name, *params) }.isFailure) {
+                if (owner.methods.none { it.name == name && it.parameterTypes.contentEquals(params) }) {
                     missing += "${owner.name}.$name(${params.joinToString { it.simpleName }})"
                 }
             }
