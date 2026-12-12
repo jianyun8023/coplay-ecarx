@@ -45,9 +45,8 @@ internal class MediaCenterSessionEngine(
     fun canSelect(owner: Any): Boolean = ownsCallbacks(owner) && operation == "NONE"
     fun select(owner: Any) { if (canSelect(owner)) { selectionOwner = owner; queue() } }
     fun reclaim(owner: Any) { selectionOwner = owner; queue() }
-    fun ownsCallbacks(owner: Any): Boolean = registeredOwner === owner && desired?.let {
-        it.owner === owner && runCatching(it.valid).getOrDefault(false)
-    } == true && !status.uncertain && transport?.connected == true
+    fun ownsCallbacks(owner: Any): Boolean = registeredOwner === owner && currentFrame(owner) != null &&
+        transport?.connected == true
 
     fun tick() {
         synchronized(operationLock) {
@@ -73,45 +72,42 @@ internal class MediaCenterSessionEngine(
         }
     }
 
-    private fun usable(value: Desired?): Boolean = value != null &&
-        runCatching(value.valid).getOrDefault(false)
+    private fun currentFrame(owner: Any): Desired? = desired?.takeIf {
+        it.owner === owner && runCatching(it.valid).getOrDefault(false) && !status.uncertain
+    }
 
     private fun reconcile() {
-        val target = desired
-        if (transport != null && !transport!!.connected) {
+        if (transport?.connected == false) {
             failedOwner = currentOwner
             status = status.copy(phase = "UNAVAILABLE", detail = "SERVICE_DISCONNECTED", accepted = false, claimed = false)
             cleanup()
         }
-        if (transport != null && (!usable(target) || target?.owner !== currentOwner || status.uncertain)) {
-            cleanup()
-        }
-        if (status.uncertain) return
-        if (!usable(target)) return
-        target!!
-        if (failedOwner === target.owner || uncertainOwner === target.owner || timedOutOwner === target.owner) return
+        val previous = currentOwner
+        if (previous != null && currentFrame(previous) == null) cleanup()
+        val owner = desired?.owner ?: return
+        if (status.uncertain || failedOwner === owner || uncertainOwner === owner || timedOutOwner === owner) return
         if (transport == null) {
-            val owner = target.owner
+            if (currentFrame(owner) == null) return
             currentOwner = owner
             publication = PlaybackMetadataCore.publicationCreate()
             try {
                 phase("CONNECTING")
-                transport = factory(owner) { desired?.let { it.owner === owner && usable(it) } == true }
-                transport!!.connect()
+                val connection = factory(owner) { currentFrame(owner) != null }
+                transport = connection
+                connection.connect()
                 finishOperation()
-                if (desired?.owner !== owner || !usable(desired) || status.uncertain) { cleanup(); return }
-                val frame = desired!!
+                val frame = currentFrame(owner) ?: return cleanup()
                 phase("REGISTERING")
-                transport!!.register(frame.now, frame.artwork)
+                connection.register(frame.now, frame.artwork)
                 finishOperation()
-                if (!transport!!.registered) {
+                if (!connection.registered) {
                     uncertainOwner = owner
                     status = Status("REGISTRATION_UNCERTAIN", "NO_TOKEN", false, false, true)
                     cleanup(); return
                 }
                 registeredOwner = owner
-                if (desired?.owner !== owner || !usable(desired) || status.uncertain) { cleanup(); return }
-                status = Status("REGISTERED", "NONE", true, false, false, artworkSupported = transport!!.artworkSupported)
+                if (currentFrame(owner) == null) return cleanup()
+                status = Status("REGISTERED", "NONE", true, false, false, artworkSupported = connection.artworkSupported)
             } catch (error: Exception) {
                 val attempted = operation == "REGISTERING"
                 finishOperation()
@@ -127,26 +123,31 @@ internal class MediaCenterSessionEngine(
                 cleanup(); return
             }
         }
-        val frame = desired ?: return
-        if (frame.owner !== currentOwner || !usable(frame)) { cleanup(); return }
+        val connection = transport ?: return
+        if (currentOwner !== owner) return cleanup()
+        val frame = currentFrame(owner) ?: return cleanup()
         try {
             val selected = selectionOwner === frame.owner
             selectionOwner = null
             val plan = PlaybackMetadataCore.publicationPlan(publication, frame.now, frame.artwork?.toString(), selected, frame.view)
             val published = frame.now.copy(playing = plan.publishPlaying)
-            if (plan.requestPlay) {
+            val claimed = if (plan.requestPlay) {
                 phase("REQUEST_PLAY")
-                val claimed = transport!!.requestPlay()
+                val granted = connection.requestPlay()
                 finishOperation()
-                status = status.copy(claimed = claimed, detail = if (claimed) "PLAY_GRANTED" else "PLAY_NOT_GRANTED")
+                granted
+            } else null
+            if (currentFrame(owner) == null) return cleanup()
+            if (claimed != null) {
+                status = status.copy(phase = "REGISTERED", claimed = claimed,
+                    detail = if (claimed) "PLAY_GRANTED" else "PLAY_NOT_GRANTED")
             }
-            if (desired?.owner !== frame.owner || !usable(desired) || status.uncertain) { cleanup(); return }
             if (plan.publishMetadata) {
                 phase("PUBLISHING")
-                val accepted = transport!!.publish(published, frame.artwork)
+                val accepted = connection.publish(published, frame.artwork)
                 finishOperation()
-                if (desired?.owner !== frame.owner || !usable(desired) || status.uncertain) { cleanup(); return }
-                status = Status("REGISTERED", if (accepted) "PLAYBACK_ACCEPTED" else "PLAYBACK_REJECTED", true, accepted, false, status.claimed, transport!!.artworkSupported)
+                if (currentFrame(owner) == null) return cleanup()
+                status = Status("REGISTERED", if (accepted) "PLAYBACK_ACCEPTED" else "PLAYBACK_REJECTED", true, accepted, false, status.claimed, connection.artworkSupported)
                 PlaybackMetadataCore.publicationCommit(publication, published, frame.artwork?.toString())
             }
         } catch (error: Exception) {

@@ -154,6 +154,26 @@ class MediaCenterSessionEngineTest {
         assertEquals(2, f.instances.getValue(a).claims)
         assertTrue(f.queue.tasks.isEmpty())
     }
+    @Test fun selectingAnUnchangedTrackFinishesTheClaimWithoutRepublishing() {
+        val f = Fixture()
+        val owner = f.fake("a")
+        f.update(f.frame(owner))
+        val transport = f.instances.getValue(owner)
+        for (granted in listOf(false, true)) {
+            transport.granted = granted
+            f.engine.select(owner)
+            f.queue.drain()
+            val status = f.engine.snapshot()
+            assertEquals("REGISTERED", status.phase)
+            assertEquals(if (granted) "PLAY_GRANTED" else "PLAY_NOT_GRANTED", status.detail)
+            assertEquals(granted, status.claimed)
+            assertTrue(status.accepted)
+            assertTrue(f.engine.canSelect(owner))
+            assertEquals(1, transport.publishes)
+        }
+        assertEquals(3, transport.claims)
+    }
+
     @Test fun switchingOwnersUnregistersOriginalBeforeRegisteringNext() {
         val f = Fixture(); val a = f.fake("a"); val b = f.fake("b")
         f.update(f.frame(a)); f.update(f.frame(b))
