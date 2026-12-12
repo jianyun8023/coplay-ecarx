@@ -172,9 +172,18 @@ internal fun CoPlayActivity.openBackup(from: SettingsCategory = SettingsCategory
 }
 
 internal fun CoPlayActivity.backup(content: LinearLayout) {
+    val batch = diagnosticsState.laneTransfer
     val reportPage = backupOpenedFrom == SettingsCategory.DIAGNOSTICS
-    val title = if (reportPage) R.string.settings_report_on_phone else R.string.backup_title
-    val hint = if (reportPage) R.string.settings_report_on_phone_hint else R.string.backup_page_hint
+    val title = when {
+        batch != null -> R.string.lane_samples_export
+        reportPage -> R.string.settings_report_on_phone
+        else -> R.string.backup_title
+    }
+    val hint = when {
+        batch != null -> R.string.lane_samples_download_hint
+        reportPage -> R.string.settings_report_on_phone_hint
+        else -> R.string.backup_page_hint
+    }
     val landing = if (reportPage) "#report" else ""
     settingsPageTitle(content, getString(title))
     val preferred = when (AirPlayPersistence.loadWirelessHotspotMode(this)) {
@@ -201,7 +210,10 @@ internal fun CoPlayActivity.backup(content: LinearLayout) {
     } else {
         val app = applicationContext
         val version = appVersionName()
-        val candidate = SettingsBackupServer(
+        val codePage = app.assets.open("settings-code.html").use { it.readBytes() }
+        val candidate = if (batch != null) SettingsBackupServer(
+            page = laneMaterialPage(batch), laneTransfer = batch, codePage = codePage,
+        ) else SettingsBackupServer(
             page = backupPageHtml(),
             export = { SettingsBackupCodec.export(app, version) },
             import = { bytes ->
@@ -211,7 +223,7 @@ internal fun CoPlayActivity.backup(content: LinearLayout) {
                 diagnosticReportText(app, setupReady = setupError == null, connectionPhase = connectionMachine.phase.reportLabel())
                     .toByteArray(Charsets.UTF_8)
             },
-            codePage = app.assets.open("settings-code.html").use { it.readBytes() },
+            codePage = codePage,
         )
         candidate.landing = landing
         candidate.onCodeEntryClosed = {
@@ -332,6 +344,7 @@ internal fun CoPlayActivity.importMfiIdentity(picked: List<Uri>) {
 }
 
 internal fun CoPlayActivity.stopBackupServer() {
+    diagnosticsState.laneTransfer = null
     backupServer?.stop()
     backupServer = null
     backupEndpoint = null

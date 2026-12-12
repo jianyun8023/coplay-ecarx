@@ -52,6 +52,8 @@ class CarPlayStartupTimelineTest {
         CarPlayStartupTimeline.record(app, Stage.VIDEO_FIRST_FRAME,
             WirelessHotspotMode.MANUAL, generation = 1, owner = 23)
         val report = CarPlayStartupTimeline.report(app)
+        val recordedAt = Regex(""" recordedAt=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z""")
+        assertEquals(2, recordedAt.findAll(report).count())
         assertTrue(report, report.contains("bootCount=12 process=${Process.myPid()} mode=MANUAL owner=23 generation=1 outcome=FIRST_FRAME"))
     }
 

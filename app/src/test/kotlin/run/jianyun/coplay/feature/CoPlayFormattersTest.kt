@@ -1,10 +1,8 @@
 package run.jianyun.coplay.feature
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Date
-import java.util.Locale
+import run.jianyun.coplay.BuildConfig
 
 class CoPlayFormattersTest {
     @Test fun gearLetterMapsCodes() {
@@ -19,8 +17,7 @@ class CoPlayFormattersTest {
         assertEquals("7", CoPlayFormatters.channelLabel(7))
     }
 
-    @Test fun reportFileNameHasExpectedShape() {
-        val name = CoPlayFormatters.reportFileName(Date(0L), Locale.US)
-        assertTrue("got $name", Regex("""CoPlay-\d{8}-\d{6}-\d{3}\.txt""").matches(name))
+    @Test fun reportFileNameUsesTheBuildNumberAndUtcTime() {
+        assertEquals("CoPlay-v${BuildConfig.VERSION_CODE}-19700101T000000.005Z.txt", CoPlayFormatters.reportFileName(5L))
     }
 }

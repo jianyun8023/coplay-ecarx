@@ -224,12 +224,12 @@ class MediaOutputRoutingTest {
         assertTrue(CarPlayMediaSession.diagnosticReport().contains(
             "attempts=${dispatchCounts[1].toLong() + 4} sent=${dispatchCounts[2].toLong() + 4}"))
         assertTrue(CarPlayMediaSession.diagnosticReport().contains("source=previous"))
-        assertTrue(CarPlayMediaSession.diagnosticReport().contains("sent=true atEpochMs="))
+        assertTrue(CarPlayMediaSession.diagnosticReport().contains("sent=true at="))
         `when`(attached.controller.sendMediaButton(CarPlayMediaButton.NEXT)).thenReturn(false)
         callback.onSkipToNext()
         assertTrue(CarPlayMediaSession.diagnosticReport().contains(
             "attempts=${dispatchCounts[1].toLong() + 5} sent=${dispatchCounts[2].toLong() + 4}"))
-        assertTrue(CarPlayMediaSession.diagnosticReport().contains("sent=false atEpochMs="))
+        assertTrue(CarPlayMediaSession.diagnosticReport().contains("sent=false at="))
         `when`(attached.controller.requestSiri()).thenReturn(true)
         `when`(attached.controller.activeAirPlaySession()).thenReturn(mock(run.jianyun.coplay.airplay.AirPlaySession::class.java))
         assertTrue(CarPlayMediaSession.onExternalSiriKey())

@@ -26,12 +26,13 @@ data class SettingsBackupEndpoint(val port: Int, val token: String, val code: St
     fun typedAddress(address: String) = "$address:$port"
 }
 
-class SettingsBackupServer(
+internal class SettingsBackupServer(
     private val page: ByteArray,
-    private val export: () -> ByteArray,
-    private val `import`: (ByteArray) -> SettingsImportOutcome,
+    private val export: (() -> ByteArray)? = null,
+    private val `import`: ((ByteArray) -> SettingsImportOutcome)? = null,
     private val report: (() -> ByteArray)? = null,
     private val codePage: ByteArray? = null,
+    private val laneTransfer: LaneMaterialTransfer? = null,
 ) {
     private var server: ServerSocket? = null
     private var thread: Thread? = null
@@ -101,6 +102,7 @@ class SettingsBackupServer(
                 server?.accept()
             } catch (_: SocketTimeoutException) {
                 if (closed) break
+                if (laneTransfer != null) lastConnection = maxOf(lastConnection, laneTransfer.lastProgressNanos)
                 if (System.nanoTime() - lastConnection < TimeUnit.MILLISECONDS.toNanos(idleTimeoutMillis.toLong())) continue
                 stop()
                 onIdle?.invoke()
@@ -133,6 +135,11 @@ class SettingsBackupServer(
                 it.soTimeout = 10_000
                 it.tcpNoDelay = true
                 val request = readRequest(it.getInputStream()) ?: return
+                if (laneTransfer != null && request.method == "GET" &&
+                    request.path.substringBefore('?') == "/b/$token/download" && laneTransfer.begin()) {
+                    laneTransfer.send(it.getOutputStream())
+                    return
+                }
                 val (status, headers, body) = synchronized(answering) {
                     runCatching { respond(request) }.getOrElse { failed() }
                 }
@@ -181,7 +188,17 @@ class SettingsBackupServer(
         return when {
             route.isEmpty() && request.method == "GET" ->
                 Triple(200, mapOf("Content-Type" to "text/html; charset=utf-8", "Cache-Control" to "no-store"), page)
-            route == "export" && request.method == "GET" -> Triple(
+            laneTransfer != null -> {
+                val headers = mapOf("Content-Type" to "text/plain", "Cache-Control" to "no-store")
+                when {
+                    route == "status" && request.method == "GET" ->
+                        Triple(200, headers, laneTransfer.state.name.toByteArray())
+                    route == "clear" && request.method == "POST" && request.body.decodeToString() == "saved" ->
+                        Triple(if (laneTransfer.confirmSaved()) 200 else 409, headers, laneTransfer.state.name.toByteArray())
+                    else -> notFound()
+                }
+            }
+            route == "export" && request.method == "GET" && export != null -> Triple(
                 200,
                 mapOf(
                     "Content-Type" to "application/json",
@@ -199,7 +216,7 @@ class SettingsBackupServer(
                 ),
                 report(),
             )
-            route == "import" && request.method == "POST" -> {
+            route == "import" && request.method == "POST" && `import` != null -> {
                 val outcome = `import`(request.body)
                 onImported?.invoke(outcome)
                 Triple(

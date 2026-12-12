@@ -83,7 +83,7 @@ internal object EcarxHudBridge {
     private var displayWatchRegistered = false
 
     private val publication = HudPublicationState()
-    private data class LaneVisionCaptureBinding(val host: Any, val ticket: Long)
+    private data class LaneVisionCaptureBinding(val host: Any, val ticket: Long, val observer: LaneVisionObserver?)
     @Volatile private var laneVisionCapture: LaneVisionCaptureBinding? = null
     private var laneVisionEpoch = 0L
     private var laneVisionProtocolSeen = false
@@ -439,9 +439,9 @@ internal object EcarxHudBridge {
             laneVisionRouteReady()
     }
 
-    private fun canPreviewLaneVision(): Boolean {
+    private fun canPreviewLaneVision(observer: LaneVisionObserver? = laneVisionCapture?.observer): Boolean {
         val app = context ?: return false
-        return EcarxOutputSettings.clusterLanePreviewEnabled(app) && laneVisionRouteReady()
+        return (observer != null || EcarxOutputSettings.clusterLanePreviewEnabled(app)) && laneVisionRouteReady()
     }
 
     fun laneVisionStatus(): LaneVisionStatus? = synchronized(lock) {
@@ -466,8 +466,8 @@ internal object EcarxHudBridge {
         if (host === laneVisionCapture?.host) laneVisionCaptureFailure = LaneVisionStatus.Reason.IMAGE_READER
     }
 
-    fun laneVisionTicket(host: Any): Long? = synchronized(lock) {
-        if (!canUseLaneVision() && !canPreviewLaneVision()) {
+    fun laneVisionTicket(host: Any, observer: LaneVisionObserver? = null): Long? = synchronized(lock) {
+        if (!canUseLaneVision() && !canPreviewLaneVision(observer)) {
             if (laneVisionActive) {
                 invalidateLaneVision("route-unavailable")
                 dimHandler.post { synchronized(lock) { pushLaneLocked(false) } }
@@ -475,7 +475,7 @@ internal object EcarxHudBridge {
             return@synchronized null
         }
         if (host !== laneVisionCapture?.host) invalidateLaneVision("host-changed")
-        laneVisionCapture = LaneVisionCaptureBinding(host, laneVisionEpoch)
+        laneVisionCapture = LaneVisionCaptureBinding(host, laneVisionEpoch, observer)
         laneVisionEpoch
     }
 
@@ -526,7 +526,7 @@ internal object EcarxHudBridge {
         val applied = System.nanoTime()
         pushLaneLocked(false)
         val published = System.nanoTime()
-        val changed = reportLaneVisionStatus()
+        val changed = reportLaneVisionStatus(atNanos)
         if (timing != null && (changed || gapMs >= 500 || NavigationOutputs.debugLogsEnabled())) NavigationOutputs.diagnostic(
             "route=$routeNumber lane vision timing ticket=$ticket sampleNs=$atNanos gapMs=$gapMs " +
                 "captureMs=${(timing.pixelsReadyAtNanos - atNanos) / 1_000_000} " +
@@ -540,9 +540,10 @@ internal object EcarxHudBridge {
         scheduleLaneVisionExpiry()
     }
 
-    private fun reportLaneVisionStatus(): Boolean {
+    private fun reportLaneVisionStatus(sampleNs: Long? = null): Boolean {
         if (!laneVisionActive) return false
         val status = publication.laneVisionStatus()
+        laneVisionCapture?.observer?.onResult(laneVisionEpoch, sampleNs, status, publication.laneVisionGuidance())
         val shape = "state=${status.state} reason=${status.reason} matching=${status.matchingFrames}/${status.requiredFrames} candidates=${status.candidateLanes} confirmed=${status.confirmedLanes}"
         val changed = shape != lastLaneVisionStatus
         if (changed) NavigationOutputs.diagnostic(

@@ -3,15 +3,13 @@ package run.jianyun.coplay
 import run.jianyun.coplay.storage.PreferenceFiles
 
 import android.content.Context
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 import java.util.UUID
 
 internal object DisplayDiagnosticSnapshot {
     private const val PREFS = PreferenceFiles.DIAGNOSTICS
     private val fields = listOf("request", "capability", "effective", "phone", "decoder", "output")
-    private fun stamp() = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
+    private val legacyLocalTimestamp = Regex("""^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} """)
 
     @Synchronized
     fun begin(context: Context, request: String, capability: String, effective: String): String {
@@ -19,8 +17,9 @@ internal object DisplayDiagnosticSnapshot {
         val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
         fields.forEach(editor::remove)
         editor.putString("attempt", attempt)
+        val timestamp = diagnosticTimestamp()
         for ((key, line) in listOf("request" to request, "capability" to capability, "effective" to effective)) {
-            DiagnosticRedactor.redact(line)?.let { editor.putString(key, "${stamp()} $it") }
+            DiagnosticRedactor.redact(line)?.let { editor.putString(key, "$timestamp $it") }
         }
         editor.apply()
         return attempt
@@ -41,13 +40,14 @@ internal object DisplayDiagnosticSnapshot {
             else -> return
         }
         val safe = DiagnosticRedactor.redact(message) ?: return
-        prefs.edit().putString(field, "${stamp()} $safe").apply()
+        prefs.edit().putString(field, "${diagnosticTimestamp()} $safe").apply()
     }
 
     @Synchronized
     fun report(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return fields.mapNotNull { prefs.getString(it, null)?.let(DiagnosticRedactor::redact) }
+            .map { if (legacyLocalTimestamp.containsMatchIn(it)) "[legacy local time] $it" else it }
             .joinToString("\n").ifEmpty { "No display negotiation recorded yet." }
     }
 }

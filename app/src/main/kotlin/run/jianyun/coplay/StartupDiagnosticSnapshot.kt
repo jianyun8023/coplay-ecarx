@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothAdapter
 import android.os.Process
 import android.os.UserManager
 import android.os.SystemClock
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 
 internal object StartupDiagnosticSnapshot {
     private const val PREFS = PreferenceFiles.DIAGNOSTICS
@@ -18,7 +19,7 @@ internal object StartupDiagnosticSnapshot {
         val unlocked: String,
         val bluetoothState: Int,
     ) {
-        fun summary() = " lockedBootReceivedAtEpochMs=$receivedAt lockedBootElapsedMs=$elapsed" +
+        fun summary() = " lockedBootReceivedAt=${diagnosticTimestamp(receivedAt)} lockedBootElapsedMs=$elapsed" +
             " lockedBootPid=$pid lockedLaunchEnabled=$launchEnabled lockedUserUnlocked=$unlocked" +
             " lockedBluetoothState=$bluetoothState"
     }
@@ -86,7 +87,7 @@ internal object StartupDiagnosticSnapshot {
         val receivedAt = prefs.getLong("receivedAt", 0)
         val lockedAt = prefs.getLong("lockedBootReceivedAt", 0)
         val lockedDetails = if (lockedAt > 0) {
-            " lockedBootReceivedAtEpochMs=$lockedAt" +
+            " lockedBootReceivedAt=${diagnosticTimestamp(lockedAt)}" +
                 " lockedBootElapsedMs=${prefs.getLong("lockedBootElapsedMs", -1L)}" +
                 " lockedBootPid=${prefs.getInt("lockedBootPid", -1)}" +
                 " lockedLaunchEnabled=${prefs.getBoolean("lockedLaunchEnabled", false)}" +
@@ -106,7 +107,7 @@ internal object StartupDiagnosticSnapshot {
                 " sameProcessAtBoot=${receivedPid == prefs.getInt("lockedBootPid", -1)}" +
                     " lockedToNormalBootMs=${(receivedElapsed - prefs.getLong("lockedBootElapsedMs", receivedElapsed)).coerceAtLeast(0L)}"
             } else ""
-            "Boot diagnostics received=true receivedAtEpochMs=$receivedAt " +
+            "Boot diagnostics received=true receivedAt=${diagnosticTimestamp(receivedAt)} " +
                 "launchEnabledAtBoot=${prefs.getBoolean("launchEnabled", false)} " +
                 "launchResult=${prefs.getString("launchResult", "unknown")} " +
                 "failureClass=${prefs.getString("failureClass", "none") ?: "none"}" +

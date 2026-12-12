@@ -32,6 +32,11 @@ internal fun statusBarHiddenByAnotherWindow(display: CarPlaySessionDisplay, widt
 internal object CarPlayBackgroundSession {
     @Volatile var usbTakeover = false
     @Volatile var active = false
+        set(value) {
+            val ended = field && !value
+            field = value
+            if (ended) LaneMaterials.stop()
+        }
     @Volatile var callPopupReady = false
     @Volatile var hotspotReady: CarPlayStatus.HotspotReady? = null
     private class SessionHandle(val controller: CarPlayController, var stopAction: (() -> Unit) -> Unit) {
@@ -89,6 +94,12 @@ internal object CarPlayBackgroundSession {
     private var sink: AndroidMediaSink? = null
     private var clusterOutput: EcarxClusterSession? = null
     private var laneVisionCapture: LaneVisionCapture? = null
+
+    @Synchronized
+    fun updateLaneSampling() {
+        laneVisionCapture?.configurePolling()
+    }
+
     private var width = 0
     private var height = 0
     private var display: CarPlaySessionDisplay? = null

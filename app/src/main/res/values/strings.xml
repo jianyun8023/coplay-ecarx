@@ -721,4 +721,20 @@
 
     <string name="widget_style">Home screen widget style</string>
     <string name="widget_style_factory">Factory style</string>
+    <string name="lane_samples">Capture lane samples for this trip</string>
+    <string name="lane_samples_hint">Saves full CarPlay images during AMap guidance. Images may contain private information. Stops on disconnect and replaces old samples at 256 MiB.</string>
+    <string name="lane_samples_mark">Mark lane sample</string>
+    <string name="lane_samples_marked">Lane sample marked</string>
+    <string name="lane_samples_waiting">Waiting for lane recognition</string>
+    <string name="lane_samples_usage">%1$d events · %2$.1f / 256 MiB</string>
+    <string name="lane_samples_evicted">%1$d replaced · %2$d skipped</string>
+    <string name="lane_samples_stop_export">Stop and share by QR</string>
+    <string name="lane_samples_export">Download lane samples by QR</string>
+    <string name="lane_samples_space">Capture stopped to keep 1 GiB free. Download and clear samples.</string>
+    <string name="lane_samples_error">Could not read or save lane samples. Check storage.</string>
+    <string name="lane_samples_empty">No samples yet</string>
+    <string name="lane_samples_download_hint">Scan with a phone on the same network. Keep this page open until you have saved the ZIP and confirmed removal on your phone.</string>
+    <string name="lane_samples_released">Samples cleared · %1$.1f MiB freed</string>
+    <string name="lane_samples_trip">%1$s · %2$d events · %3$.1f MiB</string>
+    <string name="lane_samples_all">All trips</string>
 </resources>

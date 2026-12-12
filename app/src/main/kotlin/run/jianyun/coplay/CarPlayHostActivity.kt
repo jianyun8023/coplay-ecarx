@@ -28,6 +28,7 @@ import androidx.core.graphics.Insets
 import androidx.core.view.*
 import run.jianyun.coplay.airplay.*
 import run.jianyun.coplay.bluetooth.CarBluetoothProfileGuard
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 import run.jianyun.coplay.hud.*
 import run.jianyun.coplay.media.MediaKeyRoute
 import run.jianyun.coplay.media.*
@@ -36,8 +37,6 @@ import run.jianyun.coplay.orchestration.*
 import run.jianyun.coplay.transport.*
 import run.jianyun.coplay.ui.overlay.QuickControlSheet
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -176,14 +175,10 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun appendLog(line: String) = logTo(sessionLog, diagnosticLimiter, line)
     private fun initializeSessionLog() {
         val now = System.currentTimeMillis()
-        val packageInfo = packageManager.getPackageInfo(packageName, 0)
-        val version = packageInfo.versionName.orEmpty()
-        val revision = Regex("[0-9a-f]{7,40}").find(version)?.value ?: "unknown"
         val boot = runCatching { Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
         sessionLog = SessionLogFile(File(filesDir, "logs/coplay.log")).also {
-            it.reset("CoPlay log started " + Date(now) + " pid=" + android.os.Process.myPid() + " version=" + version +
-                " buildNumber=" + packageInfo.versionCode + " revision=" + revision + " bootCount=" + boot +
-                " logId=" + now + " process64Bit=" + android.os.Process.is64Bit())
+            it.reset("CoPlay log started ${diagnosticTimestamp(now)} pid=${android.os.Process.myPid()} " +
+                "${DiagnosticBuild.description} bootCount=$boot logId=$now process64Bit=${android.os.Process.is64Bit()}")
         }
         diagnosticLimiter = SessionLogRepeatLimiter(SystemClock::elapsedRealtime)
         PermissionDiagnosticSnapshot.log(this, ::appendLog)
@@ -1974,7 +1969,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             reloadNightSettings()
         }, { showCoPlayHome("settings", false) }, { showCoPlayHome("home", false) }, {
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
-        }, ::exitApplication, { finishSettingsMenu("Settings closed", false) }, darkMode, useWirelessTransport)
+        }, ::exitApplication, { finishSettingsMenu("Settings closed", false) }, darkMode, useWirelessTransport,
+        markLane = if (LaneMaterials.active != null) ({ LaneMaterials.mark(this) }) else null)
 
     private fun replaceSheet(): FrameLayout? {
         val old = settingsMenu ?: return null
@@ -2234,5 +2230,7 @@ open class CarPlayHostActivity : ComponentActivity() {
 private fun logSessionLine(file: SessionLogFile?, limiter: SessionLogRepeatLimiter, line: String, debugLogs: Boolean) {
     if (file == null) return
     val lines = if (debugLogs) listOf(line) else limiter.filter(line)
-    for (message in lines) file.append(SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date()) + "  " + message)
+    if (lines.isEmpty()) return
+    val timestamp = diagnosticTimestamp()
+    for (message in lines) file.append("$timestamp  $message")
 }

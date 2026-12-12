@@ -5,6 +5,8 @@ import run.jianyun.coplay.storage.PreferenceFiles
 import android.content.Context
 import android.os.SystemClock
 import run.jianyun.coplay.bluetooth.CarBluetoothProfileGuard
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
+import run.jianyun.coplay.diagnostics.formatLegacyDiagnosticTimestamps
 
 internal object ConnectionDiagnostics {
     private const val PREFS = PreferenceFiles.DIAGNOSTICS
@@ -25,11 +27,12 @@ internal object ConnectionDiagnostics {
     fun record(context: Context, source: Source, event: Event, generation: Int? = null, delayMillis: Long? = null) {
         runCatching {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val line = "at=${System.currentTimeMillis()} elapsed=${SystemClock.elapsedRealtime()} " +
+            val line = "at=${diagnosticTimestamp()} elapsed=${SystemClock.elapsedRealtime()} " +
                 "source=$source event=$event ownerPresent=${CarPlayBackgroundSession.hasSession()} " +
                 "active=${CarPlayBackgroundSession.active}" +
                 (generation?.let { " generation=$it" } ?: "") +
-                (delayMillis?.let { " delayMs=$it" } ?: "")
+                (delayMillis?.let { " delayMs=$it" } ?: "") +
+                " ${DiagnosticBuild.description}"
             val previous = prefs.getString(KEY, "").orEmpty().lineSequence().filter { it.isNotBlank() }.toList()
             prefs.edit().putString(KEY, (previous.takeLast(LIMIT - 1) + line).joinToString("\n")).apply()
         }
@@ -43,6 +46,6 @@ internal object ConnectionDiagnostics {
             "selectedPhonePresent=${CoPlayPreferences.phoneAddress(context) != null} " +
             "carBluetoothAudio=${AirPlayPersistence.loadCarBluetoothAudio(context)} " +
             "headUnitAdapterYield=${CarBluetoothProfileGuard.adapterEnabled(context)}\n" +
-            events.ifBlank { "No decisions recorded; this does not prove an ACL event was absent." }
+            formatLegacyDiagnosticTimestamps(events).ifBlank { "No decisions recorded; this does not prove an ACL event was absent." }
     }.getOrDefault("Connection decisions unavailable")
 }

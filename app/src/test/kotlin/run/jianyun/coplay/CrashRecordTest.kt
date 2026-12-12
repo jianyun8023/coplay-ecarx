@@ -23,7 +23,7 @@ class CrashRecordTest {
         val record = CrashRecord.format("main", crash, 1_000L)
 
         val lines = record.lines()
-        assertEquals("crash atEpochMs=1000 thread=main", lines[0])
+        assertEquals("crash at=1970-01-01T00:00:01.000Z thread=main ${DiagnosticBuild.description}", lines[0])
         assertEquals("java.lang.RuntimeException: Unable to start activity", lines[1])
         assertEquals("  at run.jianyun.coplay.CoPlayActivity.onCreate0(CoPlayActivity.kt:0)", lines[2])
         assertTrue(record.contains("  at run.jianyun.coplay.CoPlayActivity.onCreate17(CoPlayActivity.kt:17)"))
@@ -63,8 +63,8 @@ class CrashRecordTest {
         assertEquals("No crash recorded by this version.", CrashRecord.report(context))
 
         file.parentFile?.mkdirs()
-        file.writeText(CrashRecord.format("main", IllegalStateException("surface released at 192.168.1.20"), 5L))
+        file.writeText("crash atEpochMs=5 thread=main\njava.lang.IllegalStateException: surface released at 192.168.1.20\n")
         val report = CrashRecord.report(context)
-        assertTrue(report, report.startsWith("crash atEpochMs=5 thread=main\njava.lang.IllegalStateException: surface released at [ip]"))
+        assertTrue(report, report.startsWith("crash at=1970-01-01T00:00:00.005Z thread=main\njava.lang.IllegalStateException: surface released at [ip]"))
     }
 }

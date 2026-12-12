@@ -1,6 +1,8 @@
 package run.jianyun.coplay.hud
 
 import run.jianyun.coplay.storage.PreferenceFiles
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
+import run.jianyun.coplay.diagnostics.formatLegacyDiagnosticTimestamps
 
 import android.app.ActivityManager
 import android.content.Context
@@ -98,7 +100,7 @@ object EcarxFactoryNavigationRestore {
     fun restorationDiagnostic(context: Context): String {
         val store = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return "journalPending=${store.getBoolean(KEY_OWNED, false)} " +
-            "last=${store.getString(KEY_DIAGNOSTIC, "not-recorded")}"
+            "last=${formatLegacyDiagnosticTimestamps(store.getString(KEY_DIAGNOSTIC, "not-recorded").orEmpty())}"
     }
 
     @Synchronized
@@ -149,7 +151,7 @@ object EcarxFactoryNavigationRestore {
 
     private fun record(context: Context, message: String, failed: Boolean = false): String {
         lastResult = message
-        val diagnostic = "$message operationId=${Process.myPid()}/$generation observedAtEpochMs=${System.currentTimeMillis()}"
+        val diagnostic = "$message operationId=${Process.myPid()}/$generation observedAt=${diagnosticTimestamp()}"
         val store = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (message != "factoryNavigation restore=not-owned" || !store.contains(KEY_DIAGNOSTIC)) {
             val editor = store.edit().putString(KEY_DIAGNOSTIC, diagnostic)

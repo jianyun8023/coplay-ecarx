@@ -71,7 +71,7 @@ class StartupDiagnosticSnapshotTest {
         BootReceiver().onReceive(context, Intent(Intent.ACTION_LOCKED_BOOT_COMPLETED))
         assertFalse(launched)
         val report = StartupDiagnosticSnapshot.report(app)
-        assertTrue(report.contains("lockedBootReceivedAtEpochMs="))
+        assertTrue(report.contains("lockedBootReceivedAt="))
         assertTrue(report.contains("lockedLaunchEnabled=true"))
         assertTrue(report.contains("lockedUserUnlocked="))
         assertTrue(report.contains("lockedBluetoothState="))
@@ -108,7 +108,7 @@ class StartupDiagnosticSnapshotTest {
             .commit()
         StartupDiagnosticSnapshot.received(app, false)
         val report = StartupDiagnosticSnapshot.report(app)
-        assertFalse(report.contains("lockedBootReceivedAtEpochMs"))
+        assertFalse(report.contains("lockedBootReceivedAt="))
         assertFalse(report.contains("lockedBootPid="))
         assertTrue(report.contains("launchResult=disabled"))
     }

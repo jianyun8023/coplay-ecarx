@@ -33,6 +33,17 @@ val localAuthenticationAssets = localInput("COPLAY_AUTH_ASSETS_DIR")
 val coplayAbis: List<String> = (providers.gradleProperty("coplayAbis").orNull ?: "arm64-v8a")
     .split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
+val sourceRevision = if (rootProject.file(".git").exists()) {
+    runCatching {
+        providers.exec {
+            workingDir(rootProject.projectDir)
+            commandLine("git", "rev-parse", "--verify", "HEAD")
+            isIgnoreExitValue = true
+        }.standardOutput.asText.get().trim()
+            .takeIf { it.matches(Regex("[0-9a-f]{40}")) }?.take(12)
+    }.getOrNull()
+} else null
+
 val mockitoAgent by configurations.creating {
     isTransitive = false
 }
@@ -49,6 +60,7 @@ android {
         targetSdk = 37
         versionCode = 15
         versionName = "1.0.1"
+        buildConfigField("String", "SOURCE_REVISION", "\"${sourceRevision ?: "unknown"}\"")
         testInstrumentationRunner = "run.jianyun.coplay.BluetoothMediaProbeInstrumentation"
     }
 
@@ -105,6 +117,7 @@ android {
         }
     }
     buildFeatures {
+        buildConfig = true
         viewBinding = true
     }
 

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
 package run.jianyun.coplay
 
-import run.jianyun.coplay.update.appVersionName
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.hardware.usb.UsbManager
@@ -9,6 +8,7 @@ import android.os.Build
 import android.os.Looper
 import run.jianyun.coplay.airplay.CarPlaySize
 import run.jianyun.coplay.bluetooth.CarBluetoothProfileGuard
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 import run.jianyun.coplay.hud.EcarxCapabilities
 import run.jianyun.coplay.hud.EcarxHicarControl
 import run.jianyun.coplay.hud.EcarxSwKeyIntercept
@@ -22,6 +22,8 @@ import run.jianyun.coplay.orchestration.CarPlayStartupTimeline
 import run.jianyun.coplay.ui.home.HomeVehicleTelemetry
 import run.jianyun.coplay.update.UpdateAvailability
 import java.io.File
+
+private val utcLogHeader = Regex("""^CoPlay log started \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z """)
 
 internal fun diagnosticReportText(
     appContext: Context,
@@ -39,12 +41,12 @@ internal fun diagnosticReportText(
     val ecarx = EcarxCapabilities.detect(appContext)
 
     return buildString {
-        appendLine("CoPlay ${appContext.appVersionName()} · private beta diagnostic report")
+        appendLine("CoPlay ${BuildConfig.VERSION_NAME} · private beta diagnostic report")
         appendLine(LastConnectionProblem.report(appContext))
-        appendLine("Report createdAtEpochMs=$createdAt")
+        appendLine("Report createdAt=${diagnosticTimestamp(createdAt)}")
         appendLine("Android ${Build.VERSION.RELEASE} / API $sdk")
         val debuggable = appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        appendLine("App: package=${appContext.packageName} debuggable=$debuggable")
+        appendLine("App: package=${appContext.packageName} debuggable=$debuggable ${DiagnosticBuild.description}")
         appendLine(PermissionDiagnosticSnapshot.read(appContext).report())
         appendLine(runCatching {
             val manager = appContext.getSystemService(UsbManager::class.java)
@@ -152,25 +154,30 @@ internal fun diagnosticReportText(
 
         val directory = File(appContext.filesDir, "logs")
         appendLine(SessionLogFile.exportHealth(directory))
-        appendLine("Logs are marked as current or historical, files without an identity are marked unknown, " +
-            "and the current log may grow during export.")
+        appendLine("The latest log may grow during export.")
         for ((index, name) in SessionLogFile.REPORT_NAMES.withIndex()) {
             val file = File(directory, name)
-            if (file.isFile) appendReportLog(file, current = index == 0)
+            if (file.isFile) appendReportLog(file, latest = index == 0)
         }
-        appendLine("Log export finishedAtEpochMs=${System.currentTimeMillis()}")
+        appendLine("Log export finishedAt=${diagnosticTimestamp()}")
     }
 }
 
-private fun StringBuilder.appendReportLog(file: File, current: Boolean) {
+private fun StringBuilder.appendReportLog(file: File, latest: Boolean) {
     appendLine()
     appendLine("--- ${file.name} ---")
-    val scope = if (current) "current" else "history"
     runCatching {
-        appendLine("Log file scope=$scope modifiedAtEpochMs=${file.lastModified()} bytesAtReadStart=${file.length()}")
+        val modifiedAt = file.lastModified()
+        val bytes = file.length()
         file.bufferedReader().use { reader ->
             val first = reader.readLine()?.let(DiagnosticRedactor::redact)
-            if (first == null || !first.startsWith("CoPlay log started ") || " version=" !in first) {
+            val header = first?.takeIf { it.startsWith("CoPlay log started ") }
+            val scope = if (latest) "latest" else "history"
+            val buildMatch = header?.let(DiagnosticBuild::relationToLog) ?: "unknown"
+            val timestamps = if (header != null && utcLogHeader.containsMatchIn(header)) "UTC" else "legacy"
+            appendLine("Log file scope=$scope buildMatch=$buildMatch timestamps=$timestamps " +
+                "modifiedAt=${diagnosticTimestamp(modifiedAt)} bytesAtReadStart=$bytes")
+            if (header == null || " version=" !in header) {
                 appendLine("Log identity: version=unknown revision=unknown (legacy file; report version does not apply)")
             }
             first?.let { appendLine(it) }

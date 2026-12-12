@@ -13,6 +13,7 @@ import android.util.Log
 import run.jianyun.coplay.CarPlayNightMode
 import run.jianyun.coplay.port.SettingsRepository
 import run.jianyun.coplay.R
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 import run.jianyun.coplay.hud.EcarxCapabilities
 import run.jianyun.coplay.hud.EcarxVehicleSignalProbe
 import run.jianyun.coplay.hud.EcarxVehicleSignalProbe.Door
@@ -497,7 +498,7 @@ internal class HomeVehicleTelemetry(
             Log.i(TAG, "Home gear $message")
             synchronized(gearDiagnosticEntries) {
                 if (gearDiagnosticEntries.size == 64) gearDiagnosticEntries.removeFirst()
-                gearDiagnosticEntries.addLast("atEpochMs=${System.currentTimeMillis()} $message")
+                gearDiagnosticEntries.addLast("at=${diagnosticTimestamp()} $message")
             }
         }
 

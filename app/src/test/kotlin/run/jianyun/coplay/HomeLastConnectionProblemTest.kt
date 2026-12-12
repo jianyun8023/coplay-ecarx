@@ -135,8 +135,8 @@ class HomeLastConnectionProblemTest {
         val lines = reportLines()
         assertTrue(lines[0], lines[0].startsWith("CoPlay ") && lines[0].endsWith(" · private beta diagnostic report"))
         assertTrue(lines[1], lines[1].matches(Regex(
-            "Last problem: Car hotspot is off \\(cause:CAR_HOTSPOT_OFF\\) at \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2} [+-]\\d{4}")))
-        assertTrue(lines[2], lines[2].startsWith("Report createdAtEpochMs="))
+            """Last problem: Car hotspot is off \(cause:CAR_HOTSPOT_OFF\) at \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z""")))
+        assertTrue(lines[2], lines[2].startsWith("Report createdAt="))
         assertTrue(lines[3], lines[3].startsWith("Android "))
         LastConnectionProblem.clear(context)
         assertEquals("Last problem: none recorded", reportLines()[1])

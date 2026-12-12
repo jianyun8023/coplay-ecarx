@@ -1,6 +1,8 @@
 package run.jianyun.coplay.bluetooth
 
 import run.jianyun.coplay.storage.PreferenceFiles
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
+import run.jianyun.coplay.diagnostics.formatLegacyDiagnosticTimestamps
 
 import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothAdapter
@@ -204,7 +206,7 @@ public object CarBluetoothProfileGuard {
                 store.edit().putLong(KEY_RESTORE_REVISION, revision)
                     .remove(KEY_MEDIA_RESTORE_DIAGNOSTIC)
                     .putString(KEY_RESTORE_DIAGNOSTIC,
-                        "operationId=$operationId phase=pending observedAtEpochMs=${System.currentTimeMillis()}")
+                        "operationId=$operationId phase=pending observedAt=${diagnosticTimestamp()}")
                     .apply()
             }
         }
@@ -226,7 +228,7 @@ public object CarBluetoothProfileGuard {
                         val radioState = runCatching { adapter(app)?.state }.getOrNull()
                         val diagnostic = "operationId=$operationId phase=$phase mode=$mode " +
                             "elapsedMs=${SystemClock.elapsedRealtime() - started} " +
-                            "observedAtEpochMs=${System.currentTimeMillis()} journalPending=${applied(app)} " +
+                            "observedAt=${diagnosticTimestamp()} journalPending=${applied(app)} " +
                             "radioState=${radioState ?: "unknown"} connectionCompletion=not-awaited " +
                             "lastMediaObservation=${store.getString(KEY_MEDIA_RESTORE_DIAGNOSTIC, "none")}"
                         store.edit().putString(KEY_RESTORE_DIAGNOSTIC, diagnostic).commit()
@@ -240,7 +242,7 @@ public object CarBluetoothProfileGuard {
     fun restorationDiagnostic(context: Context): String {
         val store = preferences(context)
         return "journalPending=${store.getBoolean(KEY_APPLIED, false)} " +
-            "last=${store.getString(KEY_RESTORE_DIAGNOSTIC, "not-recorded")}"
+            "last=${formatLegacyDiagnosticTimestamps(store.getString(KEY_RESTORE_DIAGNOSTIC, "not-recorded").orEmpty())}"
     }
 
     fun recoverIfStale(context: Context, log: (String) -> Unit = logcat) {

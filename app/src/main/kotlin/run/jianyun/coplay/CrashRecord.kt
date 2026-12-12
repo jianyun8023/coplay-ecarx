@@ -5,6 +5,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
+import run.jianyun.coplay.diagnostics.formatLegacyDiagnosticTimestamps
 import java.io.File
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -32,7 +34,7 @@ internal object CrashRecord {
     }
 
     internal fun format(threadName: String, error: Throwable, atMillis: Long): String = buildString {
-        appendLine("crash atEpochMs=$atMillis thread=${threadName.take(40)}")
+        appendLine("crash at=${diagnosticTimestamp(atMillis)} thread=${threadName.take(40)} ${DiagnosticBuild.description}")
         val seen = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
         var current: Throwable? = error
         while (current != null && seen.size < MAX_CAUSES && seen.add(current)) {
@@ -57,8 +59,11 @@ internal object CrashRecord {
     fun report(context: Context): String {
         val file = File(context.filesDir, FILE)
         if (!file.isFile) return "No crash recorded by this version."
-        return runCatching { file.readLines().mapNotNull(DiagnosticRedactor::redact).joinToString("\n") }
-            .getOrElse { "Crash record unreadable: ${it.javaClass.simpleName}" }
+        return runCatching {
+            file.readLines().mapIndexedNotNull { index, line ->
+                DiagnosticRedactor.redact(if (index == 0) formatLegacyDiagnosticTimestamps(line) else line)
+            }.joinToString("\n")
+        }.getOrElse { "Crash record unreadable: ${it.javaClass.simpleName}" }
     }
 }
 

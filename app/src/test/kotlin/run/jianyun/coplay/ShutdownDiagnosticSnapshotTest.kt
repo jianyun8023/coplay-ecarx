@@ -71,7 +71,7 @@ class ShutdownDiagnosticSnapshotTest {
         assertTrue(ShutdownDiagnosticSnapshot.recordMediaFinal(app, completed))
         val prefs = app.getSharedPreferences("coplay_diagnostics", 0)
         val saved = prefs.getString("media_completion", null)!!
-        assertTrue(saved, Regex("observedAtEpochMs=\\d+ ").containsMatchIn(saved))
+        assertTrue(saved, Regex("""^observedAt=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z """).containsMatchIn(saved))
         assertTrue(saved, saved.contains("owner=31/7 pendingWorkers=0 closing=true final=true"))
         assertFalse(saved.contains("AA:BB:CC:DD:EE:FF"))
         assertEquals(pending, prefs.getString("media", null))

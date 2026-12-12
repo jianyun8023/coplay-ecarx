@@ -55,20 +55,22 @@ internal class LaneVisionCapture(
         configurePolling()
     }
 
-    private fun configurePolling() {
+    fun configurePolling() {
         main.removeCallbacks(poll)
-        if (EcarxOutputSettings.laneVisionCaptureEnabled(context)) main.post(poll) else stop()
+        if (LaneMaterials.active != null || EcarxOutputSettings.laneVisionCaptureEnabled(context)) main.post(poll) else stop()
     }
 
     fun junctionImage() = capture?.junction?.image()
 
     private fun update() {
-        if (!EcarxOutputSettings.laneVisionCaptureEnabled(context) ||
+        val recorder = LaneMaterials.active
+        if ((recorder == null && !EcarxOutputSettings.laneVisionCaptureEnabled(context)) ||
             width <= 0 || height <= 0 || !sessionActive() || !sink.mainScreenReceiving) {
             stop()
             return
         }
-        val ticket = NavigationOutputs.laneVisionTicket(host)
+        val ticket = NavigationOutputs.laneVisionTicket(host, recorder)
+        recorder?.poll(ticket)
         val junctionRequested = junctionWanted()
         if (ticket == null && !junctionRequested) {
             stop()
@@ -85,7 +87,7 @@ internal class LaneVisionCapture(
         val reader = runCatching { ImageReader.newInstance(sampleWidth, sampleHeight, PixelFormat.RGBA_8888, 2) }
             .getOrElse {
                 stop()
-                val reboundTicket = if (ticket != null) NavigationOutputs.laneVisionTicket(host) else null
+                val reboundTicket = if (ticket != null) NavigationOutputs.laneVisionTicket(host, recorder) else null
                 if (reboundTicket != null) NavigationOutputs.laneVisionCaptureUnavailable(host)
                 failedRequest = Request(reboundTicket, junctionRequested)
                 NavigationOutputs.diagnostic("lane vision capture unavailable stream=110 stage=image-reader")
@@ -109,6 +111,7 @@ internal class LaneVisionCapture(
                 val stride = plane?.rowStride ?: 0
                 val rgba = plane?.buffer?.slice()
                 if (ticket != null) {
+                    if (rgba != null) LaneMaterials.active?.capture(ticket, timestamp, sampleWidth, sampleHeight, stride, rgba)
                     NavigationOutputs.submitLaneVisionFrame(host, timestamp, sampleWidth, sampleHeight, stride, rgba)
                 }
                 next.junction?.sample(timestamp, rgba, sampleWidth, sampleHeight, stride) == true
@@ -129,6 +132,7 @@ internal class LaneVisionCapture(
 
     private fun stop() {
         failedRequest = null
+        LaneMaterials.active?.poll(null)
         NavigationOutputs.detachLaneVision(host)
         val previous = capture ?: return
         capture = null

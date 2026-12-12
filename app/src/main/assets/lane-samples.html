@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>CoPlay</title>
+  <style>
+    :root { color-scheme: light dark; --bg:#f1f4f8; --panel:white; --fg:#132133; --dim:#536275; --accent:#195bd2; --danger:#ba3030; }
+    @media (prefers-color-scheme:dark) {
+      :root { --bg:#0d131b; --panel:#182230; --fg:#edf3ff; --dim:#adbbcc; --accent:#245eca; --danger:#ff9995; }
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--fg); font:1rem/1.5 system-ui,sans-serif; }
+    main { max-width:32rem; margin:auto; padding:2.5rem 1.25rem; }
+    header { display:flex; justify-content:space-between; align-items:center; font-weight:700; }
+    select { font:inherit; font-size:.875rem; background:transparent; border:0; color:var(--dim); padding:.5rem; }
+    h1 { font-size:1.55rem; letter-spacing:-.03em; margin:1.5rem 0 1rem; }
+    section { background:var(--panel); padding:1.25rem; border-radius:1rem; }
+    strong { font-size:1.4rem; }
+    p { color:var(--dim); margin:.5rem 0; overflow-wrap:anywhere; }
+    #range { font-variant-numeric:tabular-nums; font-size:.9rem; }
+    a,button { display:block; text-align:center; font:inherit; font-weight:600; padding:.88rem; width:100%;
+      border-radius:.75rem; text-decoration:none; margin-top:1rem; border:0; cursor:pointer; }
+    a { background:var(--accent); color:white; }
+    button { background:transparent; color:var(--danger); border:1px solid currentColor; }
+    [hidden] { display:none; }
+    [aria-disabled=true],button:disabled { opacity:.5; pointer-events:none; }
+    #status { margin:1rem .25rem; }
+  </style>
+</head>
+<body>
+<main>
+  <header>CoPlay
+    <select id="language" aria-label="Language">
+      <option value="en">English</option><option value="zh-CN">简体中文</option><option value="zh-TW">繁體中文</option>
+    </select>
+  </header>
+  <h1></h1>
+  <section>
+    <strong id="counts"></strong>
+    <p>{{builds}}</p>
+    <p id="range">{{first}}<br>{{last}}</p>
+    <a id="download" href="download" download></a>
+  </section>
+  <p role="status" id="status"></p>
+  <button id="clear" hidden></button>
+</main>
+<script>
+  const messages = {
+    "zh-CN": {
+      title:"车道识别素材", events:"组", download:"下载 ZIP", clear:"已保存，清除车机上的本批素材",
+      READY:"下载期间请保持车机扫码页面开启。", SENDING:"正在传输，请保持网络连接。", FAILED:"传输中断，素材已保留。请重新下载。",
+      SENT:"车机已发送文件。请先确认手机已保存 ZIP 且能正常打开，再清除车机上的本批素材。",
+      CLEARED:"已清除车机上的本批素材。可以关闭此页。", error:"无法确认传输状态。请检查车机扫码页面和网络连接，然后刷新。",
+      confirm:"已检查 ZIP 可以打开？清除后无法从车机恢复这批素材。"
+    },
+    "zh-TW": {
+      title:"車道辨識素材", events:"組", download:"下載 ZIP", clear:"已儲存，清除車機上的本批素材",
+      READY:"下載期間請保持車機掃碼頁面開啟。", SENDING:"正在傳輸，請保持網路連線。", FAILED:"傳輸中斷，已保留素材。請重新下載。",
+      SENT:"車機已傳送檔案。請先確認手機已儲存 ZIP 且能正常開啟，再清除車機上的本批素材。",
+      CLEARED:"已清除車機上的本批素材。可以關閉此頁。", error:"無法確認傳輸狀態。請檢查車機掃碼頁面和網路連線，然後重新整理。",
+      confirm:"已檢查 ZIP 可以開啟？清除後無法從車機復原這批素材。"
+    },
+    en: {
+      title:"Lane samples", events:"events", download:"Download ZIP", clear:"Saved. Remove this batch from the car",
+      READY:"Keep the QR screen open on the head unit.", SENDING:"Sending files. Stay connected.", FAILED:"Transfer interrupted. The files are still on the car. Download again.",
+      SENT:"The car has sent the files. Check that the ZIP is saved on your phone and opens correctly before removing this batch.",
+      CLEARED:"Batch removed from the car. You can close this page.", error:"Status unavailable. Check the QR screen and your connection, then refresh.",
+      confirm:"Have you checked that the ZIP opens? Removing these files from the car cannot be undone."
+    }
+  };
+  const language = document.querySelector("#language");
+  const download = document.querySelector("#download");
+  const clear = document.querySelector("#clear");
+  const preferred = new URL(location.href).searchParams.get("lang") || navigator.language;
+  language.value = /^zh-(TW|HK|Hant)/i.test(preferred) ? "zh-TW" : /^zh/i.test(preferred) ? "zh-CN" : "en";
+  let state = "READY";
+  let waitingUntil = 0;
+  let timer;
+  function show(next) {
+    state = next;
+    const text = messages[language.value];
+    document.title = document.querySelector("h1").textContent = text.title;
+    document.querySelector("#counts").textContent = "{{count}} " + text.events + " · {{size}} MiB";
+    document.querySelector("#status").textContent = text[state];
+    download.textContent = text.download;
+    download.hidden = state === "CLEARED";
+    download.setAttribute("aria-disabled", String(state === "SENDING"));
+    clear.textContent = text.clear;
+    clear.hidden = state !== "SENT";
+  }
+  async function refresh() {
+    try {
+      const response = await fetch("status", {cache:"no-store"});
+      if (!response.ok) throw new Error();
+      const next = await response.text();
+      show(next);
+      if (next === "SENDING" || (next === "READY" && Date.now() < waitingUntil)) {
+        timer = setTimeout(refresh, 1500);
+      }
+    } catch { show("error"); }
+  }
+  language.onchange = () => show(state);
+  download.onclick = event => {
+    if (state === "SENDING") return event.preventDefault();
+    clearTimeout(timer);
+    waitingUntil = Date.now() + 30000;
+    show("SENDING");
+    timer = setTimeout(refresh, 1500);
+  };
+  clear.onclick = async () => {
+    if (state !== "SENT" || !confirm(messages[language.value].confirm)) return;
+    clear.disabled = true;
+    try {
+      const response = await fetch("clear", {method:"POST", body:"saved"});
+      if (!response.ok) throw new Error();
+      show(await response.text());
+    } catch { show("error"); }
+    finally { clear.disabled = false; }
+  };
+  show(state);
+  refresh();
+</script>
+</body>
+</html>

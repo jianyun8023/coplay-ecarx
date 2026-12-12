@@ -119,7 +119,8 @@ object NavigationOutputs {
 
     fun hasActiveAmapGuidance(): Boolean = useEcarx && EcarxHudBridge.hasActiveAmapGuidance()
 
-    fun laneVisionTicket(host: Any): Long? = if (useEcarx) EcarxHudBridge.laneVisionTicket(host) else null
+    fun laneVisionTicket(host: Any, observer: LaneVisionObserver? = null): Long? =
+        if (useEcarx) EcarxHudBridge.laneVisionTicket(host, observer) else null
 
     fun laneVisionStatus(): LaneVisionStatus? = if (useEcarx) EcarxHudBridge.laneVisionStatus() else null
 
