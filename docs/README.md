@@ -22,6 +22,7 @@ CoPlay 领克 01 / ECARX 753 移植版的全部文档。新增文档时在这里
 - [代码决策记录](DECISIONS.zh-CN.md) — 注释清理后保留的“为什么”决策索引，按 App／连接／媒体／原生构建分册。
 - [开发 Cookbook](COOKBOOK.zh-CN.md) — 需求/方案与可重复工程操作的分目录维护入口。
 - [踩坑记录](pitfalls/README.md) — 已经踩过的坑：现象、触发条件、根因、避坑做法与证据。
+  - [热点回调使界面测试持有旧视图](pitfalls/001-hotspot-ui-test-repaint.md)
 - [Rust 核心验收矩阵](RUST_CORE_REMAINING.zh-CN.md) — 当前已验证范围与剩余待验项；已关闭的 issue 不作为当前待办清单。
 - [协议样本与黄金向量](PROTOCOL_VECTORS.zh-CN.md) — 样本来源、独立预期、测试入口和外部证据缺口。
 - [领克 01 / ECARX 753 平台笔记](ECARX_753_PLATFORM_NOTES.zh-CN.md) — 厂商接口、固件行为、权限、验证矩阵与证据索引，长期维护；新接口先登记再使用。

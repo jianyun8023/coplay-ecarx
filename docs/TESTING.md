@@ -82,6 +82,14 @@ ARMv7 fallback and x86_64 emulator coverage do not substitute for ARM64 device r
 
 ## Host unit tests
 
+Before adding a case, identify a production change that would make it fail. Keep a Kotlin
+reference when a test compares it with the production implementation or an independent
+protocol vector. Exercise algorithm boundaries in their owning module and use Android tests
+for platform behavior such as rendering, JNI conversion and persistence. When cases share
+the same setup and expectation, report the failing input in a single table-driven test.
+
+For appearance and layout tests, see [hotspot callbacks and detached views](pitfalls/001-hotspot-ui-test-repaint.md).
+
 Lane-vision regressions cover the 500 ms grace period after the last matching capture, recovery during the grace period, two-sample confirmation for replacements, immediate withdrawal for unsupported lanes, the one-second sampling deadline, duplicate and out-of-order rejection, and immediate route, session and native-lane invalidation. `HudPublicationTest` and `EcarxLaneGuidanceFlowTest` cover JNI status and deadline transport and rejection of old tickets and frames. `EcarxClusterFirstFrameTest` verifies that a turn change replaces the ImageReader and stopping the stream detaches it. `ClusterLanePreviewViewTest` covers the pending, failure and timeout views without a recognized crop.
 
 `LaneVisionTimestampDeviceTest` checks the actual EGL-to-ImageReader timestamp and verifies that reapplying a mirror does not replay a texture. It passed on the fixed-landscape ARM64/API 28 bench on 2026-12-04. This validates timestamp transport and sample identity, not recognition accuracy or live vehicle output; actual navigation video is still needed to assess recognition accuracy and live capture latency.
