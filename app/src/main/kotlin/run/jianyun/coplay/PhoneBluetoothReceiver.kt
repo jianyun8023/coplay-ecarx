@@ -1,6 +1,7 @@
 package run.jianyun.coplay
 
 import run.jianyun.coplay.storage.PreferenceFiles
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 
 import android.Manifest
 import android.bluetooth.BluetoothDevice
@@ -87,7 +88,7 @@ internal object PhoneWakeDiagnostics {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val at = prefs.getLong("phone_wake_at", 0)
         return if (at == 0L) "Phone Bluetooth wake: no matching event recorded"
-        else "Phone Bluetooth wake: matchedAtEpochMs=$at result=${prefs.getString("phone_wake_result", "unknown")} " +
+        else "Phone Bluetooth wake: matchedAt=${diagnosticTimestamp(at)} result=${prefs.getString("phone_wake_result", "unknown")} " +
             "failureClass=${prefs.getString("phone_wake_failure", "none")}; " +
             "startActivity-returned does not prove the car displayed CoPlay."
     }

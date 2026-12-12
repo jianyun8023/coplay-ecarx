@@ -46,24 +46,44 @@ class DiagnosticExportUiTest {
         val legacy = File(folder, "previous.log")
         legacy.writeText("CoPlay log started 2026-11-14 13:33:05.000 pid=21672\n13:33:10.000  old connection timeout\n")
         val current = File(folder, "coplay.log")
-        current.writeText("CoPlay log started 2026-11-15 14:17:46.233 pid=7042 version=0.2-v151 revision=c16beb57\n14:20:00.000  current connected\n")
+        current.writeText("CoPlay log started 2026-11-15T14:17:46.233Z pid=7042 ${DiagnosticBuild.description}\n" +
+            "2026-11-15T14:20:00.000Z  current connected\n")
+        val earlierBuild = File(folder, "previous-2.log")
+        earlierBuild.writeText("CoPlay log started 2026-11-14T09:00:00.000Z pid=703 version=${BuildConfig.VERSION_NAME} " +
+            "buildNumber=${BuildConfig.VERSION_CODE - 1} revision=b32044005af8\n" +
+            "2026-11-14T09:05:00.000Z  earlier build connected\n")
         try {
             val task = FutureTask { diagnosticReportText(context, setupReady = false) }
             Thread(task).start()
             val report = task.get(5, TimeUnit.SECONDS)
             assertTrue(report.indexOf("--- coplay.log ---") < report.indexOf("--- previous.log ---"))
-            val history = report.substringAfter("--- previous.log ---")
-            assertTrue(history.contains("scope=history"))
+            val history = report.substringAfter("--- previous.log ---").substringBefore("--- previous-2.log ---")
+            assertTrue(history.contains("scope=history buildMatch=unknown timestamps=legacy"))
             assertTrue(history.contains("version=unknown revision=unknown (legacy file; report version does not apply)"))
-            assertTrue(report.contains("version=0.2-v151 revision=c16beb57"))
-            assertTrue(report.contains("old connection timeout"))
-            assertTrue(report.contains("Log capture observedAtEpochMs="))
-            assertTrue(report.contains("Log export finishedAtEpochMs="))
+            assertTrue(history.contains("13:33:10.000  old connection timeout"))
+            val latest = report.substringAfter("--- coplay.log ---").substringBefore("--- previous.log ---")
+            val match = if (BuildConfig.SOURCE_REVISION == "unknown") "unknown" else "same"
+            assertTrue(latest.contains("scope=latest buildMatch=$match timestamps=UTC"))
+            assertTrue(latest.contains(DiagnosticBuild.description))
+            assertTrue(latest.contains("2026-11-15T14:20:00.000Z  current connected"))
+            val different = report.substringAfter("--- previous-2.log ---")
+            assertTrue(different.contains("scope=history buildMatch=different timestamps=UTC"))
+            assertTrue(different.contains("buildNumber=${BuildConfig.VERSION_CODE - 1} revision=b32044005af8"))
+            assertTrue(report.contains("Log capture observedAt="))
+            assertTrue(report.contains("Log export finishedAt="))
         } finally {
             current.delete()
             legacy.delete()
+            earlierBuild.delete()
             controller.pause().stop().destroy()
         }
+    }
+
+    @Test fun commitDistinguishesLogsWithTheSameVersionAndBuildNumber() {
+        val current = BuildConfig.SOURCE_REVISION
+        val otherRevision = if (current == "b32044005af8") "a2aaf7b0b2a4" else "b32044005af8"
+        val earlier = DiagnosticBuild.description.substringBefore(" revision=") + " revision=$otherRevision"
+        assertEquals(if (current == "unknown") "unknown" else "different", DiagnosticBuild.relationToLog(" $earlier"))
     }
 
     @Test fun missingPickerSavesAReportAndProvidesSelectableTextInsideCoPlay() {
@@ -97,7 +117,7 @@ class DiagnosticExportUiTest {
                 .any { it.text.contains(file.absolutePath) })
             assertTrue(file.readText().contains("Android 9 / API 28"))
             val report = file.readText()
-            assertTrue(report.contains("Report createdAtEpochMs="))
+            assertTrue(report.contains("Report createdAt="))
             assertTrue(report.contains("Media integration savedMode="))
             assertTrue(report.contains("Wheel Siri enabled="))
             assertTrue(report.contains("--- Home gear (CarPropertyManager, area 0) ---"))

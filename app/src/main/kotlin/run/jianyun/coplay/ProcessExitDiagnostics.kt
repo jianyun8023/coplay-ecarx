@@ -3,6 +3,7 @@ package run.jianyun.coplay
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 
 internal object ProcessExitDiagnostics {
     private const val MAX_RECORDS = 3
@@ -41,10 +42,11 @@ internal object ProcessExitDiagnostics {
         return buildString {
             append("Process exits available=true count=${records.size}; historical records may predate this session.")
             records.forEachIndexed { index, record ->
+                val at = record.timestampMillis.takeIf { it > 0 }?.let(::diagnosticTimestamp) ?: "unknown"
                 val age = if (record.timestampMillis > 0 && record.timestampMillis <= nowMillis) {
                     (nowMillis - record.timestampMillis).toString()
                 } else "unknown"
-                append("\nProcess exit index=$index ageMs=$age reason=${reason(record.reason)} " +
+                append("\nProcess exit index=$index at=$at ageMs=$age reason=${reason(record.reason)} " +
                     "reasonCode=${record.reason} status=${record.status} importance=${record.importance} " +
                     "pssKiB=${record.pssKiB.coerceAtLeast(0)} rssKiB=${record.rssKiB.coerceAtLeast(0)}")
             }

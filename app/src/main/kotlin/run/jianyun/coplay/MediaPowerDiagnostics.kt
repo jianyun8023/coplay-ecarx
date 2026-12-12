@@ -12,9 +12,7 @@ import android.util.Log
 import android.view.Display
 import androidx.core.content.ContextCompat
 import run.jianyun.coplay.hud.EcarxVehicleSignalProbe
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 
 internal object MediaPowerDiagnostics {
     private const val TAG = "CoPlayMediaPower"
@@ -83,7 +81,7 @@ internal object MediaPowerDiagnostics {
         Log.i(TAG, message)
         val target = synchronized(this) {
             if (entries.size == ENTRIES) entries.removeFirst()
-            entries.addLast("${SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date(nowMillis))}  $message")
+            entries.addLast("${diagnosticTimestamp(nowMillis)}  $message")
             sink
         }
         target?.let { runCatching { it("Media power: $message") } }

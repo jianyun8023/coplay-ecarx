@@ -1,5 +1,6 @@
 package run.jianyun.coplay
 
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 import java.io.Closeable
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -43,7 +44,7 @@ internal class SessionLogFile(val file: File) : Closeable {
     private fun drain(line: String): Unit = synchronized(lock) {
         val dropped = writer.droppedCount
         if (dropped > reportedDrops) {
-            write("${dropped - reportedDrops} lines dropped")
+            write("${diagnosticTimestamp()}  ${dropped - reportedDrops} lines dropped")
             reportedDrops = dropped
         }
         write(line)
@@ -107,7 +108,7 @@ internal class SessionLogFile(val file: File) : Closeable {
             val asyncFlushed = AsyncDiagnosticLog.awaitIdle(CLOSE_FLUSH_MILLIS)
             val log = current[File(directory, "coplay.log").absoluteFile]
             val flushed = log?.awaitIdle(CLOSE_FLUSH_MILLIS)
-            return "Log capture observedAtEpochMs=${System.currentTimeMillis()} asyncFlushed=$asyncFlushed " +
+            return "Log capture observedAt=${diagnosticTimestamp()} asyncFlushed=$asyncFlushed " +
                 "fileFlushed=${flushed ?: "unknown"} pending=${log?.writer?.pendingCount ?: "unknown"} " +
                 "dropped=${log?.writer?.droppedCount ?: "unknown"} writeFailures=${log?.writeFailures ?: "unknown"} " +
                 "lastFailure=${log?.lastFailure ?: "unknown"} rejectedAfterClose=${log?.rejectedAfterClose?.get() ?: "unknown"} " +

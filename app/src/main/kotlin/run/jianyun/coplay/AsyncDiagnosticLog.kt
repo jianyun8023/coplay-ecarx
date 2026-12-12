@@ -1,8 +1,6 @@
 package run.jianyun.coplay
 
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 
 internal object AsyncDiagnosticLog {
     private data class Entry(val target: SessionLogFile, val line: String)
@@ -11,7 +9,7 @@ internal object AsyncDiagnosticLog {
     fun append(target: SessionLogFile?, message: String, nowMillis: Long = System.currentTimeMillis()) {
         if (target == null) return
         val safe = DiagnosticRedactor.redact(message) ?: return
-        val timestamp = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date(nowMillis))
+        val timestamp = diagnosticTimestamp(nowMillis)
         runCatching { writer.enqueue(Entry(target, "$timestamp  $safe")) }
     }
 

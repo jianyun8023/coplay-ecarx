@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.util.Log
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
@@ -195,7 +196,8 @@ object EcarxSwKeyIntercept {
         return "ECARX Input activeHandles=$active recent=$recentLabel lastReceiverResult=$receiverResult " +
             "initialAttempts=$initialAttempts initialResult=$initialResult READYAttempts=$readyAttempts READYResult=$readyResult " +
             "requested=${oneOsKey.joinToString("|") { nameFor(it) }} lastSDKAccepted=$accepted " +
-            "received=${downCount + upCount} DOWN=$downCount UP=$upCount lastKey=$lastKey lastAction=$lastAction lastEpochMs=$lastEpochMs; " +
+            "received=${downCount + upCount} DOWN=$downCount UP=$upCount lastKey=$lastKey lastAction=$lastAction " +
+            "lastAt=${lastEpochMs.takeIf { it > 0 }?.let(::diagnosticTimestamp) ?: "unknown"}; " +
             "counts are process-lifetime; SDKAccepted is whitelist only, not exclusive delivery; received=0 cannot establish HY interception"
     }
 

@@ -4,6 +4,8 @@ import run.jianyun.coplay.storage.PreferenceFiles
 
 import android.content.Context
 import android.os.SystemClock
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
+import run.jianyun.coplay.diagnostics.formatLegacyDiagnosticTimestamps
 
 internal object SettingsActionDiagnostics {
     private const val PREFS = PreferenceFiles.DIAGNOSTICS
@@ -15,8 +17,8 @@ internal object SettingsActionDiagnostics {
         val safe = DiagnosticRedactor.redact(detail) ?: return
         runCatching {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val line = "at=${System.currentTimeMillis()} elapsed=${SystemClock.elapsedRealtime()} " +
-                "action=$action $safe"
+            val line = "at=${diagnosticTimestamp()} elapsed=${SystemClock.elapsedRealtime()} " +
+                "action=$action $safe ${DiagnosticBuild.description}"
             val previous = prefs.getString("settings_events", "").orEmpty().lineSequence().filter { it.isNotBlank() }.toList()
             prefs.edit().putString("settings_events", (previous.takeLast(LIMIT - 1) + line).joinToString("\n")).apply()
         }
@@ -25,6 +27,6 @@ internal object SettingsActionDiagnostics {
     fun report(context: Context): String = runCatching {
         val events = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("settings_events", "").orEmpty()
         "--- Settings actions (last $LIMIT; requests are not confirmed system changes) ---\n" +
-            events.ifBlank { "No settings actions recorded by this version." }
+            formatLegacyDiagnosticTimestamps(events).ifBlank { "No settings actions recorded by this version." }
     }.getOrDefault("Settings actions unavailable")
 }

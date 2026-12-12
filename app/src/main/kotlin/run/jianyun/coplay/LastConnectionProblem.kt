@@ -6,13 +6,12 @@ import android.content.Context
 import android.content.res.Configuration
 import android.text.format.DateUtils
 import androidx.annotation.StringRes
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 import run.jianyun.coplay.network.WirelessStartupFailure
 import run.jianyun.coplay.orchestration.UsbPairingFailure
 import run.jianyun.coplay.orchestration.CarPlayStatus
 import run.jianyun.coplay.transport.ConnectionFailureCause
 import java.text.DateFormat
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 internal sealed interface ConnectionProblem {
@@ -86,8 +85,7 @@ internal object LastConnectionProblem {
         val english = context.createConfigurationContext(
             Configuration(context.resources.configuration).apply { setLocale(Locale.ENGLISH) },
         ).resources
-        val at = SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date(record.atMillis))
-        return "Last problem: ${english.getString(record.problem.line())} (${record.problem.token}) at $at"
+        return "Last problem: ${english.getString(record.problem.line())} (${record.problem.token}) at ${diagnosticTimestamp(record.atMillis)}"
     }
 
     private fun parse(token: String): ConnectionProblem? {

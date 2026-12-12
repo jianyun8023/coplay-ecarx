@@ -27,6 +27,7 @@ import android.util.Log
 import android.view.KeyEvent
 import run.jianyun.coplay.airplay.CarPlayMediaButton
 import run.jianyun.coplay.airplay.AirPlaySession
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 import run.jianyun.coplay.hud.EcarxCapabilities
 import run.jianyun.coplay.hud.EcarxKeyBroadcasts
 import run.jianyun.coplay.compat.AudioFocusRequestCompat
@@ -321,7 +322,7 @@ internal object CarPlayMediaSession {
     @Synchronized
     private fun onArtworkChanged(expected: CarPlayController, id: Int, bytes: ByteArray) {
         if (controller !== expected) return
-        lastArtworkReceived = "id=$id bytes=${bytes.size} atEpochMs=${System.currentTimeMillis()}"
+        lastArtworkReceived = "id=$id bytes=${bytes.size} at=${diagnosticTimestamp()}"
         artworkOwner?.let { artworkQueue.submit(it, id, bytes) }
     }
 
@@ -658,7 +659,7 @@ internal object CarPlayMediaSession {
         synchronized(this) {
             commandAttempts++
             if (sent) commandsSent++
-            lastCommand = "source=$source index=$index sent=$sent atEpochMs=${System.currentTimeMillis()}"
+            lastCommand = "source=$source index=$index sent=$sent at=${diagnosticTimestamp()}"
         }
         Log.i(TAG, "media key $source -> CarPlay $index sent=$sent")
         MediaPowerDiagnostics.note("Media command source=$source index=$index sent=$sent " +

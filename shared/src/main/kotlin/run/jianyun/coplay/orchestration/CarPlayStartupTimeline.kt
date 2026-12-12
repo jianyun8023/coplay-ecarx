@@ -1,5 +1,6 @@
 package run.jianyun.coplay.orchestration
 
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 import run.jianyun.coplay.network.WirelessHotspotMode
 import run.jianyun.coplay.storage.PreferenceFiles
 
@@ -79,9 +80,11 @@ object CarPlayStartupTimeline {
         decoderEpoch: Long? = null,
     ) {
         if (!isMeasuredMode(mode)) return
-        val line = format(elapsedMs, stage, mode, bootCount(context),
-            Process.myPid(), generation, owner, attempt) +
-            if (decoderId != null && decoderEpoch != null) " decoderId=$decoderId decoderEpoch=$decoderEpoch" else ""
+        val line = buildString {
+            append(format(elapsedMs, stage, mode, bootCount(context), Process.myPid(), generation, owner, attempt))
+            if (decoderId != null && decoderEpoch != null) append(" decoderId=$decoderId decoderEpoch=$decoderEpoch")
+            append(" recordedAt=").append(diagnosticTimestamp())
+        }
         Log.i(TAG, line)
         runCatching {
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -116,7 +119,8 @@ object CarPlayStartupTimeline {
         val runs = linkedMapOf<Run, MutableList<Checkpoint>>()
         val measuredModes = WirelessHotspotMode.values().filter(::isMeasuredMode).joinToString("|")
         val pattern = Regex("elapsedSinceBootMs=(\\d+) stage=(WIRELESS_RUN_START|VIDEO_FIRST_FRAME|VIDEO_DECODER_FIRST_FRAME|TUNNEL_START_SESSION_SENT|TUNNEL_VIDEO_FRAME|HOST_START|HOST_STOP|WIRELESS_FAILED) " +
-            "mode=($measuredModes) generation=(\\d+) owner=(-?\\d+)(?: attempt=\\d+)? bootCount=(\\d+) process=(\\d+)(?: decoderId=-?\\d+ decoderEpoch=\\d+)?")
+            "mode=($measuredModes) generation=(\\d+) owner=(-?\\d+)(?: attempt=\\d+)? bootCount=(\\d+) process=(\\d+)" +
+            "(?: decoderId=-?\\d+ decoderEpoch=\\d+)?(?: recordedAt=\\S+)?")
         for (line in lines) {
             val values = pattern.matchEntire(line)?.groupValues ?: continue
             val elapsed = values[1].toLongOrNull() ?: continue

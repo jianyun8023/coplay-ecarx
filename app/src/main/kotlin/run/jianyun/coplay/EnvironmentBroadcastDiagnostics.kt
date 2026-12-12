@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 
 internal object EnvironmentBroadcastDiagnostics {
     private const val HY_MEDIA_ACTION = "com.hyphp.hywebview.HyMediaReceiver"
@@ -56,7 +57,7 @@ internal object EnvironmentBroadcastDiagnostics {
                 (intent.extras?.get("NAVI_STATUS") as? Int)?.takeIf { it == 0 || it == 1 } else null
             "keys=${present.joinToString(",")} naviStatus=${naviStatus?.toString() ?: "unknown"}"
         }.getOrElse { "extras-unreadable:${it.javaClass.simpleName}" }
-        val event = "elapsedMs=${SystemClock.elapsedRealtime()} epochMs=${System.currentTimeMillis()} action=$action sender=unknown $fields"
+        val event = "at=${diagnosticTimestamp()} elapsedMs=${SystemClock.elapsedRealtime()} action=$action sender=unknown $fields"
         while (events.size >= 64) events.removeFirst()
         events.addLast(event)
     }
