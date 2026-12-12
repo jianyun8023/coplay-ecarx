@@ -181,6 +181,52 @@ class MapEmbedServiceTest {
         }
     }
 
+    private class LauncherBinder(private val disconnected: Boolean = false) : Binder() {
+        val recipients = mutableSetOf<IBinder.DeathRecipient>()
+        override fun linkToDeath(recipient: IBinder.DeathRecipient, flags: Int) {
+            if (disconnected) throw android.os.RemoteException()
+            assertTrue(recipients.add(recipient))
+        }
+
+        override fun unlinkToDeath(recipient: IBinder.DeathRecipient, flags: Int): Boolean =
+            recipients.remove(recipient)
+    }
+
+    @Test fun mapAttachmentOwnsOnlyOneDeathRecipientUntilReleased() {
+        val binder = LauncherBinder()
+        val client = Messenger(binder)
+        withService { launcher ->
+            launcher.attach(client)
+            assertEquals(1, binder.recipients.size)
+            launcher.attach(client)
+            assertEquals(1, binder.recipients.size)
+            launcher.endpoint.send(Message.obtain(null, MapEmbedService.MSG_DETACH).apply { replyTo = client })
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(binder.recipients.isEmpty())
+            launcher.attach(client)
+            AirPlayPersistence.saveLauncherMapSharing(launcher.service, false)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(binder.recipients.isEmpty())
+            AirPlayPersistence.saveLauncherMapSharing(launcher.service, true)
+            launcher.attach(client)
+            assertEquals(1, binder.recipients.size)
+        }
+        assertTrue(binder.recipients.isEmpty())
+    }
+
+    @Test fun launcherThatDiesDuringAttachLeavesNoMap() = withService { launcher ->
+        launcher.attach(Messenger(LauncherBinder(disconnected = true)))
+        assertTrue(launcher.embeds.isEmpty())
+    }
+
+    @Test fun deadLauncherReleasesItsMap() = withService { launcher ->
+        val binder = LauncherBinder()
+        launcher.attach(Messenger(binder))
+        binder.recipients.single().binderDied()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(launcher.embeds.isEmpty())
+    }
+
     @Test fun oneAppCannotHoldManyMaps() = withService { launcher ->
         repeat(40) { launcher.attach() }
         assertEquals("One app holds ${launcher.embeds.size} decoders", 4, launcher.embeds.size)
