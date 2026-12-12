@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
+// SPDX-License-Identifier: AGPL-3.0-only
 package run.jianyun.coplay.diagnostics
 
 import java.time.Instant
