@@ -248,12 +248,10 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
                 topMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP)
             })
         }
-        editorButton(StringId.settings_ecarx_cluster_safe_area, prefs.loadClusterSafeAreaRect(this) != null) {
-            openClusterSafeAreaEditor(it)
-        }
-        editorButton(StringId.settings_cluster_junction_layout, prefs.loadClusterJunctionRect(this) != null) {
-            openClusterJunctionLayoutEditor(it)
-        }
+        editorButton(StringId.settings_ecarx_cluster_safe_area, prefs.loadClusterSafeAreaRect(this) != null,
+            ::openClusterSafeAreaEditor)
+        editorButton(StringId.settings_cluster_junction_layout, prefs.loadClusterJunctionRect(this) != null,
+            ::openClusterJunctionLayoutEditor)
     }
     panel(SettingsSection.EXPERIMENTAL_DISPLAY, StringId.settings_experimental_display, Icon.ic_dp_display) { card ->
         card.switch(StringId.settings_fps_counter, StringId.settings_fps_counter_description,

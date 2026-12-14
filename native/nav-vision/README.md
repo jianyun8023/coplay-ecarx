@@ -38,7 +38,7 @@ uv run native/nav-vision/tools/eval_benchmark.py --analysis-dir "<analysis-dir>"
 
 评测脚本在 `REAL_INDEX_OVERRIDES` 中修正 `capture-20261129/index.json` 的 3 处已人工核实的旧采集器标签，原始标注文件保持不变。`f_20261129-210555.png` 实为 4 条白色直行，旧采集器左边界裁掉了第 1 条；`f_20261129-210928.png` 与 `f_20261129-210958.png` 实有 5 条车道，旧采集器未定位到车道条。ROI 模式兼容旧标注框，`210555` 的旧框截断第 1 条车道，识别器按截断规则拒识，计为 1 次 miss。
 
-生成字形表需要已有的日夜字形素材。提供素材目录后运行 `LANE_VISION_ASSETS="<glyph-dir>" uv run --with numpy --with pillow native/nav-vision/tools/gen_table.py`，然后用 `mise exec -- cargo fmt --manifest-path native/Cargo.toml -p nav-vision` 格式化。
+生成字形表需要已有的日夜字形素材。提供素材目录后运行 `LANE_VISION_ASSETS="<glyph-dir>" uv run --with numpy --with pillow native/nav-vision/tools/gen_table.py`，同时生成字形索引 `table.rs` 与按夜间、日间交错排列的描述数据 `table.bin`。然后用 `mise exec -- cargo fmt --manifest-path native/Cargo.toml -p nav-vision` 格式化。
 
 生成器通过 `mise exec -- cargo run` 调用 `lane-descriptor`，一次传入全部字形的 44×44 占用和推荐通道，避免 Python 与运行时各自实现归一化。生成器使用与运行时相同的占用对比度起点 0.10，并在调用 Rust 前量化为 u8。
 

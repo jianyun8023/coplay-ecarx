@@ -54,15 +54,62 @@ def load_bank(is_day: bool):
     return entries
 
 
-def format_bank(const_name: str, entries):
-    lines = [f"pub static {const_name}: [Glyph; {len(entries)}] = ["]
-    for family, code, aspect_q7, cells in entries:
-        c_str = ",".join(str(v) for v in cells)
-        lines.append(
-            f'    Glyph {{ family: Family::{family}, code: "{code}", aspect_q7: {aspect_q7}, cells: [{c_str}] }},'
-        )
-    lines.append("];")
-    return lines
+def write_banks(night, day):
+    assert len(night) == len(day) == 81
+    rows = []
+    data = bytearray()
+    for (family, code, aspect, cells), (other, key, day_aspect, day_cells) in zip(night, day):
+        assert (family, code) == (other, key)
+        assert len(cells) == len(day_cells) == GRID * GRID * 2
+        rows.append(f'    (Family::{family}, "{code}", [{aspect}, {day_aspect}]),')
+        data.extend(cells)
+        data.extend(day_cells)
+    binary = OUT.with_suffix(".bin")
+    binary.write_bytes(data)
+    keys = "\n".join(rows)
+    OUT.write_text(f"""use super::glyph::Family;
+
+pub const GRID: usize = {GRID};
+pub const DESC_LEN: usize = GRID * GRID * 2;
+
+#[derive(Clone, Copy)]
+pub struct Glyph {{
+    pub family: Family,
+    pub code: &'static str,
+    pub aspect_q7: u8,
+    pub cells: [u8; DESC_LEN],
+}}
+
+const KEYS: [(Family, &str, [u8; 2]); {len(rows)}] = [
+{keys}
+];
+
+const fn bank(theme: usize) -> [Glyph; KEYS.len()] {{
+    let cells: &[u8; KEYS.len() * 2 * DESC_LEN] = include_bytes!("{binary.name}");
+    let mut glyphs = [Glyph {{
+        family: Family::Back,
+        code: "",
+        aspect_q7: 0,
+        cells: [0; DESC_LEN],
+    }}; KEYS.len()];
+    let mut i = 0;
+    while i < KEYS.len() {{
+        let (family, code, aspects) = KEYS[i];
+        let offset = (2 * i + theme) * DESC_LEN;
+        let (_, remaining) = cells.split_at(offset);
+        let (descriptor, _) = remaining.split_at(DESC_LEN);
+        let mut values = [0; DESC_LEN];
+        values.copy_from_slice(descriptor);
+        glyphs[i] = Glyph {{ family, code, aspect_q7: aspects[theme], cells: values }};
+        i += 1;
+    }}
+    glyphs
+}}
+
+pub static GLYPHS_NIGHT: [Glyph; KEYS.len()] = bank(0);
+pub static GLYPHS_DAY: [Glyph; KEYS.len()] = bank(1);
+pub use GLYPHS_NIGHT as GLYPHS;
+""")
 
 
 def main():
@@ -89,28 +136,7 @@ def main():
         generated.append((family, code, int(aspect), cells))
     night, day = generated[:len(night)], generated[len(night):]
 
-    desc_len = GRID * GRID * 2
-    lines = [
-        "use super::glyph::Family;",
-        "",
-        f"pub const GRID: usize = {GRID};",
-        f"pub const DESC_LEN: usize = {desc_len};",
-        "",
-        "pub struct Glyph {",
-        "    pub family: Family,",
-        "    pub code: &'static str,",
-        "    pub aspect_q7: u8,",
-        f"    pub cells: [u8; {desc_len}],",
-        "}",
-        "",
-        *format_bank("GLYPHS_NIGHT", night),
-        "",
-        *format_bank("GLYPHS_DAY", day),
-        "",
-        "pub use GLYPHS_NIGHT as GLYPHS;",
-    ]
-    OUT.write_text("\n".join(lines) + "\n")
-    print(f"generated night={len(night)} day={len(day)} desc_len={desc_len} -> {OUT}")
+    write_banks(night, day)
 
 
 if __name__ == "__main__":

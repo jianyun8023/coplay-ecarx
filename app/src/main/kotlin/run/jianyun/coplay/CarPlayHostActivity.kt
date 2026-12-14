@@ -106,7 +106,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         helpVisible?.let { connectionHelpView?.visibility = it }
         retry?.let { startupRetryButton?.visibility = it }
         if (menuOpen) replaceSheet()
-        safeArea.applyPalette()
     }
     private fun recordTheme(source: ThemeModeDiagnostics.Source) {
         themeDiagnostics.observe(source, lastConfiguration?.uiMode ?: resources.configuration.uiMode, nightSync.night,
@@ -177,7 +176,6 @@ open class CarPlayHostActivity : ComponentActivity() {
             override fun handleOnBackPressed() {
                 when {
                     picturePanel != null -> closePicture()
-                    safeArea.editorActive -> safeArea.close()
                     menuOpen -> finishSettingsMenu("Back", false)
                     else -> showCoPlayHome()
                 }
@@ -380,8 +378,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         hideTopBar = p.loadHideTopBar(this)
         hideBottomBar = p.loadHideBottomBar(this)
         reloadBlackCornerSettings()
-        safeArea.drawOutside = p.loadSafeAreaDrawOutside(this)
-        safeArea.mainDisplayDisableSafeArea = p.loadMainDisplayDisableSafeArea(this)
+        drawOutsideSafeArea = p.loadSafeAreaDrawOutside(this)
+        mainDisplayDisableSafeArea = p.loadMainDisplayDisableSafeArea(this)
         gestureFingerCount = p.loadSettingsGestureFingers(this)
         advancedMapping = resources.getBoolean(R.bool.config_advanced_audio_channel_mapping) && p.loadAdvancedAudioChannelMapping(this)
         debugLogs = p.loadDebugLogsEnabled(this)
@@ -460,8 +458,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         vehicleSpeedSupported = locationReportingEnabled && EcarxVehicleSpeedSource.supported(this),
         existingWifiSsid = existingWifiSsid, existingWifiPassphrase = existingWifiPassphrase, existingWifiInterface = existingWifiInterface,
         displayScalePercent = displayScalePercent, fps = fps, hevcEnabled = hevcEnabled,
-        blackCornerRadiusDp = blackCornerRadiusDp, disableSafeArea = safeArea.mainDisplayDisableSafeArea,
-        drawOutside = safeArea.drawOutside, advancedMapping = advancedMapping,
+        blackCornerRadiusDp = blackCornerRadiusDp, disableSafeArea = mainDisplayDisableSafeArea,
+        drawOutside = drawOutsideSafeArea, advancedMapping = advancedMapping,
         microphone = granted(Manifest.permission.RECORD_AUDIO), bluetoothAddress = CoPlayBluetooth.localAddress(this),
         knobInput = AndroidTvInputMode.shouldUseKnobAsPrimaryInput(this), appName = getString(R.string.app_name),
     )
@@ -937,7 +935,6 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun finishSettingsMenu(reason: String, reconnect: Boolean) {
         if (!menuOpen) return
         mainHandler.removeCallbacks(menuCheck)
-        safeArea.hide()
         settingsMenu?.visibility = View.GONE
         gestureOverlay?.visibility = View.VISIBLE
         menuOpen = false
@@ -1753,9 +1750,9 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
     }
 
-    private val safeArea = CarPlaySafeAreaEditor(this, { CoPlayPalette.of(appNight) },
-        { activeDisplaySize }, {}, { visible -> settingsMenu?.visibility = if (visible) View.VISIBLE else View.GONE },
-        {}, { appendLog(it) })
+    private var drawOutsideSafeArea = true
+    private var mainDisplayDisableSafeArea = false
+
     private fun dp(value: Int) = (resources.displayMetrics.density * value).roundToInt()
 
     private fun buildContentView(): View {
@@ -1796,7 +1793,6 @@ open class CarPlayHostActivity : ComponentActivity() {
             })
         }
         settingsMenu = quickSheet().also { it.visibility = View.GONE; root.addView(it) }
-        root.addView(safeArea.buildEditor().apply { visibility = View.GONE })
         return root
     }
 
@@ -1937,8 +1933,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         menuOpenedAt = SystemClock.uptimeMillis()
         gestureOverlay?.visibility = View.GONE
         sheet.visibility = View.VISIBLE
-        safeArea.hide()
-        safeArea.updateSummary()
         mainHandler.removeCallbacks(menuCheck)
         mainHandler.postDelayed(menuCheck, 1500)
     }

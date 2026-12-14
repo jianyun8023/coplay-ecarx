@@ -37,7 +37,6 @@ class ExternalIntentExtrasTest {
 
     @Before fun reset() {
         app.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
-        app.getSharedPreferences("coplay_settings", 0).edit().clear().commit()
         app.getSharedPreferences("coplay_runtime", Context.MODE_PRIVATE).edit().clear().commit()
         CarPlayBackgroundSession.clear()
     }

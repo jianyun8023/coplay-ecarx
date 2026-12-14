@@ -66,15 +66,19 @@ fn street_photo(left: usize, route: bool, footer: bool) -> Canvas {
     canvas
 }
 
+fn rect(x: usize, y: usize, width: usize, height: usize) -> Bounds {
+    Bounds {
+        x,
+        y,
+        width,
+        height,
+    }
+}
+
 fn photo_bounds(left: usize) -> Junction {
     Junction {
         kind: JunctionKind::StreetPhoto,
-        bounds: Bounds {
-            x: left,
-            y: 52,
-            width: 152,
-            height: 103,
-        },
+        bounds: rect(left, 52, 152, 103),
     }
 }
 
@@ -104,12 +108,7 @@ fn finds_diagram_whose_green_top_edge_is_split_by_a_road() {
         canvas.find(),
         Some(Junction {
             kind: JunctionKind::Diagram,
-            bounds: Bounds {
-                x: 42,
-                y: 48,
-                width: 172,
-                height: 108,
-            },
+            bounds: rect(42, 48, 172, 108),
         })
     );
 }
@@ -172,31 +171,10 @@ fn rejects_invalid_frame_layouts() {
 
 #[test]
 fn limits_output_width_and_keeps_aspect() {
-    let size = |width, height| {
-        scaled_size(
-            Bounds {
-                x: 0,
-                y: 0,
-                width,
-                height,
-            },
-            330,
-        )
-    };
-    assert_eq!(
-        size(152, 103),
-        Some(Size {
-            width: 152,
-            height: 103
-        })
-    );
-    assert_eq!(
-        size(536, 340),
-        Some(Size {
-            width: 330,
-            height: 209
-        })
-    );
+    let size =
+        |width, height| scaled_size(rect(0, 0, width, height), 330).map(|s| (s.width, s.height));
+    assert_eq!(size(152, 103), Some((152, 103)));
+    assert_eq!(size(536, 340), Some((330, 209)));
     assert_eq!(size(0, 10), None);
 }
 
@@ -209,12 +187,7 @@ fn downsample_copies_the_roi_with_opaque_alpha() {
     assert_eq!(&out[..4], &[0x99, 0xb9, 0xc3, 0xff]);
     let route = (121 - 52) * size.width * 4 + 52 * 4;
     assert_eq!(&out[route..route + 4], &[0x39, 0x77, 0xd5, 0xff]);
-    let outside = Bounds {
-        x: WIDTH - 10,
-        y: 0,
-        width: 20,
-        height: 10,
-    };
+    let outside = rect(WIDTH - 10, 0, 20, 10);
     assert_eq!(downsample(&canvas.frame(), outside, 330, &mut out), None);
 }
 
@@ -274,12 +247,12 @@ fn flat_content(canvas: &mut Canvas, width: usize) {
 }
 
 fn window_bounds() -> Bounds {
-    Bounds {
-        x: CONTENT_LEFT + 1,
-        y: PANE_TOP + 1,
-        width: CONTENT_WIDTH - 2,
-        height: CONTENT_WIDTH * 16 / 25 - 2,
-    }
+    rect(
+        CONTENT_LEFT + 1,
+        PANE_TOP + 1,
+        CONTENT_WIDTH - 2,
+        CONTENT_WIDTH * 16 / 25 - 2,
+    )
 }
 
 #[test]
@@ -317,23 +290,11 @@ fn dashboard_window_needs_the_fixed_frame_and_a_picture() {
     let narrow = dashboard(BEZEL_ROWS, 150, diagram_content);
     let empty = dashboard(BEZEL_ROWS, CONTENT_WIDTH, flat_content);
     let mut no_header = dashboard(BEZEL_ROWS, CONTENT_WIDTH, diagram_content);
-    no_header.fill(PANE_LEFT, 40, BEZEL, PANE_TOP - 40, BEZEL_COLOR);
-    no_header.fill(
-        CONTENT_LEFT + CONTENT_WIDTH,
-        40,
-        BEZEL,
-        PANE_TOP - 40,
-        BEZEL_COLOR,
-    );
     let mut tall = dashboard(BEZEL_ROWS, CONTENT_WIDTH, diagram_content);
-    tall.fill(PANE_LEFT, PANE_TOP, BEZEL, 160, BEZEL_COLOR);
-    tall.fill(
-        CONTENT_LEFT + CONTENT_WIDTH,
-        PANE_TOP,
-        BEZEL,
-        160,
-        BEZEL_COLOR,
-    );
+    for x in [PANE_LEFT, CONTENT_LEFT + CONTENT_WIDTH] {
+        no_header.fill(x, 40, BEZEL, PANE_TOP - 40, BEZEL_COLOR);
+        tall.fill(x, PANE_TOP, BEZEL, 160, BEZEL_COLOR);
+    }
     for canvas in [lane_card, narrow, empty, no_header, tall] {
         assert_eq!(dashboard_window(&canvas.frame()), None);
         assert_eq!(canvas.find(), None);
@@ -395,12 +356,7 @@ fn dashboard_street_photo_from_707_replay_excludes_the_footer() {
         find(&frame),
         Some(Junction {
             kind: JunctionKind::StreetPhoto,
-            bounds: Bounds {
-                x: 704,
-                y: 76,
-                width: 214,
-                height: 146,
-            },
+            bounds: rect(704, 76, 214, 146),
         })
     );
     let window = dashboard_window(&frame).unwrap();
@@ -434,21 +390,8 @@ fn wide_dashboard_diagram_with_no_bezel_uses_the_whole_card_for_occlusion() {
         junction,
         Some(Junction {
             kind: JunctionKind::Dashboard,
-            bounds: Bounds {
-                x: 1338,
-                y: 168,
-                width: 568,
-                height: 362
-            },
+            bounds: rect(1338, 168, 568, 362),
         })
     );
-    assert_eq!(
-        window,
-        Some(Bounds {
-            x: 1334,
-            y: 164,
-            width: 576,
-            height: 370
-        })
-    );
+    assert_eq!(window, Some(rect(1334, 164, 576, 370)));
 }

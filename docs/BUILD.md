@@ -291,6 +291,7 @@ libraries and receipts as an Actions artifact; it and the release workflow selec
 directory through `COPLAY_JNI_LIBS_DIR`. The source-only workflow uses `.native/rust-android/`.
 None of these workflows overwrites the checked-in Rust libraries or depends on byte-for-byte
 equality with them.
+The first JVM or shared device test build downloads the [pinned Concentus sources](../shared/src/testCore/java/org/concentus/README.md) from GitHub. Gradle verifies the ZIP checksum and builds a test-only JAR.
 Shared-only contracts that access internal core owners live in `shared/src/testCoreInternal/kotlin`
 and are included only in shared JVM/Android tests. App tests reuse the general test references and
 real-host JNI shadows without compiling those internal contracts.

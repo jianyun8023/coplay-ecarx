@@ -27,8 +27,6 @@
     <string name="choose_iphone_prefix">Choose iPhone ·\u0020</string>
     <string name="about_ecarx_edition_version">Lynk &amp; Co edition\u0020·\u0020%1$s</string>
     <string name="edit_saved_hotspot_prefix">Edit saved hotspot ·\u0020</string>
-    <string name="safe_area_full_screen_at">Safe area: full screen at\u0020</string>
-    <string name="safe_area_mapping_summary">Safe area: %1$d x %2$d at (%3$d, %4$d) in %5$d x %6$d</string>
     <string name="app_name">CoPlay</string>
     <string name="language_section_title">Language</string>
     <string name="language_app_language">App language</string>
@@ -37,7 +35,6 @@
     <string name="language_apply">Apply</string>
     <string name="common_cancel">Cancel</string>
     <string name="advanced_audio_channel_mapping">Advanced audio channel mapping</string>
-    <string name="allow_carplay_ui_outside_the_safe_area">Allow CarPlay UI outside the safe area</string>
     <string name="permission_nearby_devices_hint">Allow Nearby devices for CoPlay in the head unit’s app permissions.</string>
     <string name="permission_nearby_devices_pairing_hint">Allow Nearby devices so CoPlay can connect to your paired iPhone.</string>
     <string name="permission_precise_location_hint">Allow precise Location for CoPlay in the head unit’s app permissions.</string>
@@ -104,10 +101,6 @@
     <string name="display_and_performance">Display and performance</string>
     <string name="done">Done</string>
     <string name="drag_to_move_pinch_to_zoom">Drag to move, pinch to zoom</string>
-    <string name="draw_outside_safe_area">Draw outside safe area</string>
-    <string name="rect_fill_disable_safe_area">Square corners, no safe area</string>
-    <string name="rect_fill_disable_safe_area_description">Asks the iPhone for a full-screen picture with square corners. Try it when CarPlay leaves a strip at an edge or shows the wallpaper color in its rounded corners. The safe area above is not used while this is on. Applies after Save and reconnect.</string>
-    <string name="safe_area_disabled_rect_fill_summary">Safe area: off (square corners, full screen)</string>
     <string name="efficient_video">Efficient video (HEVC)</string>
     <string name="enable_the_car_s_bluetooth_and_pair_your_iphone_first">Enable the car’s Bluetooth and pair your iPhone first.</string>
     <string name="frame_rate">Frame rate</string>
@@ -170,8 +163,6 @@
     <string name="settings_music_buffer_ms">%1$d ms</string>
     <string name="settings_music_buffer_wireless">Music buffer (wireless CarPlay)</string>
     <string name="settings_music_buffer_wired">Music buffer (USB cable)</string>
-    <string name="safe_area">Safe area</string>
-    <string name="safe_area_waiting_for_activity_size">Safe area: waiting for activity size</string>
     <string name="save">Save</string>
     <string name="save_1_1">Save 1:1</string>
     <string name="save_diagnostic_report">Save diagnostic report</string>
@@ -183,7 +174,6 @@
     <string name="security">Security</string>
     <string name="selecting_carplay_configuration">Selecting CarPlay configuration</string>
     <string name="sends_precise_android_location_as_carplay_gps_data_when_th">When the iPhone requests it, sends precise Android location as CarPlay GPS data; supported vehicles also report wheel speed and gear.</string>
-    <string name="set">Set</string>
     <string name="settings">Settings</string>
     <string name="settings_overview">Overview</string>
     <string name="settings_display">Display</string>
@@ -483,7 +473,6 @@
     <string name="settings_write_settings_allow">Allow access</string>
     <string name="wheel_key_role_media_play_pause">Play/pause</string>
     <string name="wheel_media_navigation_reserved">TV remote navigation, Home, volume, voice-assistant and media buttons keep their original functions. Choose a spare key.</string>
-    <string name="black_corner_overlay_description">Cover CarPlay picture corners in black. Choose Off, a manual radius, or the iPhone mask (experimental). The iPhone mode needs a new connection and falls back to 24 dp if no valid mask arrives. Manual changes preview immediately; Save preserves the selection.</string>
     <string name="settings_launcher_bubble">Home-screen bubble (experimental)</string>
     <string name="settings_launcher_bubble_description">Use the floating CoPlay shortcut on the car launcher to return to CarPlay. Drag it to move it or press and hold to lock or unlock its position. It hides inside CoPlay and returns when you leave. Grant permission to display over other apps.</string>
     <string name="settings_launcher_bubble_size">Bubble size</string>

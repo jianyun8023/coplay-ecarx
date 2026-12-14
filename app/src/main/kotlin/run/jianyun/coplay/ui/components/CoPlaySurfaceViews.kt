@@ -143,49 +143,6 @@ internal object CoPlaySurfaceViews {
         }
     }
 
-    fun overlayTileDrawable(
-        context: Context,
-        palette: CoPlayPalette,
-        active: Boolean = false,
-        danger: Boolean = false,
-        radiusDp: Int = 18,
-    ): android.graphics.drawable.LayerDrawable {
-        val isDark = ColorUtils.calculateLuminance(palette.surface) < 0.5
-        val r = CoPlayUiTokens.dpf(context, radiusDp.toFloat())
-        val strokePx = CoPlayUiTokens.dp(context, 1).coerceAtLeast(1)
-        val topFill = when {
-            danger -> ColorUtils.blendARGB(palette.panelTop, palette.danger, if (isDark) 0.28f else 0.12f)
-            active -> ColorUtils.blendARGB(palette.panelTop, palette.accent, if (isDark) 0.22f else 0.10f)
-            else -> palette.panelTop
-        }
-        val bottomFill = when {
-            danger -> ColorUtils.blendARGB(palette.panel, palette.danger, if (isDark) 0.18f else 0.08f)
-            active -> ColorUtils.blendARGB(palette.panel, palette.accent, if (isDark) 0.14f else 0.06f)
-            else -> palette.panel
-        }
-        val rimColor = when {
-            danger -> ColorUtils.setAlphaComponent(palette.danger, if (isDark) 0x85 else 0x62)
-            active -> ColorUtils.setAlphaComponent(palette.accent, if (isDark) 0x85 else 0x60)
-            else -> ColorUtils.setAlphaComponent(palette.border, if (isDark) 0xCC else 0x99)
-        }
-        val outer = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(topFill, bottomFill)).apply {
-            cornerRadius = r
-            setStroke(strokePx, rimColor)
-        }
-        val inner = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(
-                ColorUtils.blendARGB(topFill, if (isDark) Color.WHITE else Color.WHITE, if (isDark) 0.015f else 0f),
-                bottomFill,
-            ),
-        ).apply {
-            cornerRadius = (r - strokePx).coerceAtLeast(0f)
-        }
-        return android.graphics.drawable.LayerDrawable(arrayOf(outer, inner)).apply {
-            setLayerInset(1, strokePx, (strokePx * 1.5f).toInt().coerceAtLeast(1), strokePx, strokePx)
-        }
-    }
-
     fun glassTileDrawable(
         context: Context,
         palette: CoPlayPalette,
@@ -419,44 +376,5 @@ internal object CoPlaySurfaceViews {
                 setSingleLine(true)
             },
         )
-    }
-
-    fun createTagChip(
-        context: Context,
-        palette: CoPlayPalette,
-        label: String,
-        textColor: Int = palette.secondaryText,
-        fillColor: Int = palette.button,
-        strokeColor: Int? = palette.outline,
-        onClick: (() -> Unit)? = null,
-    ): TextView = TextView(context).apply {
-        text = label
-        textSize = 13f
-        setTextColor(textColor)
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        gravity = Gravity.CENTER
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-        val padH = CoPlayUiTokens.dp(context, if (onClick != null) 16 else 13)
-        val padV = CoPlayUiTokens.dp(context, 6)
-        setPadding(padH, padV, padH, padV)
-        val shape = surfaceDrawable(context, fillColor, strokeColor, radiusDp = CoPlayUiTokens.CHIP_RADIUS_DP)
-        if (onClick != null) {
-            isClickable = true
-            isFocusable = true
-            minHeight = CoPlayUiTokens.dp(context, 42)
-            background = RippleDrawable(
-                ColorStateList.valueOf(palette.ripple),
-                shape,
-                GradientDrawable().apply {
-                    setColor(Color.WHITE)
-                    cornerRadius = CoPlayUiTokens.dp(context, CoPlayUiTokens.CHIP_RADIUS_DP).toFloat()
-                },
-            )
-            foreground = focusRingDrawable(context, palette, CoPlayUiTokens.CHIP_RADIUS_DP)
-            setOnClickListener { onClick() }
-        } else {
-            background = shape
-        }
     }
 }

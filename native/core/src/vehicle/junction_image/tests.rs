@@ -5,31 +5,34 @@ const HEIGHT: usize = 360;
 const STRIDE: usize = WIDTH * 4 + 64;
 const MS: i64 = 1_000_000;
 
-struct Canvas {
-    data: Vec<u8>,
-    stride: usize,
-}
+struct Canvas(Vec<u8>);
 
 impl Canvas {
     fn new() -> Self {
-        Self {
-            data: vec![0; STRIDE * HEIGHT],
-            stride: STRIDE,
-        }
+        Self(vec![0; STRIDE * HEIGHT])
     }
 
     fn fill(&mut self, x: usize, y: usize, width: usize, height: usize, color: u32) {
         let [_, red, green, blue] = color.to_be_bytes();
         for row in y..y + height {
             for col in x..x + width {
-                let index = row * self.stride + col * 4;
-                self.data[index..index + 4].copy_from_slice(&[red, green, blue, u8::MAX]);
+                let index = row * STRIDE + col * 4;
+                self.0[index..index + 4].copy_from_slice(&[red, green, blue, u8::MAX]);
             }
         }
     }
 
-    fn frame(&self) -> Rgba<'_> {
-        Rgba::new(&self.data, WIDTH, HEIGHT, self.stride).unwrap()
+    fn sample(&self, state: &mut JunctionImageState, index: i64, now_ns: i64) -> Decision {
+        let frame = Rgba::new(&self.0, WIDTH, HEIGHT, STRIDE).unwrap();
+        state.sample(Some(&frame), index, now_ns)
+    }
+
+    fn publish(&self) -> JunctionImageState {
+        let mut state = JunctionImageState::new();
+        assert_eq!(self.sample(&mut state, 1, 0), Decision::Hide);
+        let decision = self.sample(&mut state, 2, 200 * MS);
+        rendered(&mut state, decision);
+        state
     }
 }
 
@@ -96,9 +99,9 @@ fn rendered(state: &mut JunctionImageState, decision: Decision) -> Output {
 fn confirms_on_the_second_frame_and_reuses_identical_content() {
     let canvas = street_photo(150);
     let mut state = JunctionImageState::new();
-    assert_eq!(state.sample(Some(&canvas.frame()), 1, 0), Decision::Hide);
+    assert_eq!(canvas.sample(&mut state, 1, 0), Decision::Hide);
 
-    let decision = state.sample(Some(&canvas.frame()), 2, 200 * MS);
+    let decision = canvas.sample(&mut state, 2, 200 * MS);
     assert_eq!(
         decision,
         Decision::Render {
@@ -116,16 +119,13 @@ fn confirms_on_the_second_frame_and_reuses_identical_content() {
     assert_eq!(&output.pixels[padding..output.stride], &[0xee; 12]);
 
     assert_eq!(
-        state.sample(Some(&canvas.frame()), 3, 400 * MS),
+        canvas.sample(&mut state, 3, 400 * MS),
         Decision::Reuse {
             junction: photo_bounds(150),
             visible_until_ns: 1200 * MS,
         }
     );
-    assert_eq!(
-        state.sample(Some(&canvas.frame()), 3, 500 * MS),
-        Decision::Ignore
-    );
+    assert_eq!(canvas.sample(&mut state, 3, 500 * MS), Decision::Ignore);
 }
 
 #[test]
@@ -133,9 +133,9 @@ fn confirms_when_the_crop_moves_by_one_scan_step() {
     let first = street_photo(150);
     let shifted = street_photo(152);
     let mut state = JunctionImageState::new();
-    assert_eq!(state.sample(Some(&first.frame()), 1, 0), Decision::Hide);
+    assert_eq!(first.sample(&mut state, 1, 0), Decision::Hide);
     assert!(matches!(
-        state.sample(Some(&shifted.frame()), 2, 200 * MS),
+        shifted.sample(&mut state, 2, 200 * MS),
         Decision::Render { junction, .. } if junction == photo_bounds(152)
     ));
 }
@@ -145,21 +145,12 @@ fn moving_a_verified_street_photo_keeps_the_current_image_until_confirmation() {
     let first = street_photo(150);
     let moved = street_photo(158);
     let settled = street_photo(162);
-    let mut state = JunctionImageState::new();
-    assert_eq!(state.sample(Some(&first.frame()), 1, 0), Decision::Hide);
-    let decision = state.sample(Some(&first.frame()), 2, 200 * MS);
-    rendered(&mut state, decision);
+    let mut state = first.publish();
 
+    assert_eq!(moved.sample(&mut state, 3, 400 * MS), Decision::Ignore);
+    assert_eq!(settled.sample(&mut state, 4, 600 * MS), Decision::Ignore);
     assert_eq!(
-        state.sample(Some(&moved.frame()), 3, 400 * MS),
-        Decision::Ignore
-    );
-    assert_eq!(
-        state.sample(Some(&settled.frame()), 4, 600 * MS),
-        Decision::Ignore
-    );
-    assert_eq!(
-        state.sample(Some(&settled.frame()), 5, 800 * MS),
+        settled.sample(&mut state, 5, 800 * MS),
         Decision::Reuse {
             junction: photo_bounds(162),
             visible_until_ns: 1600 * MS,
@@ -171,17 +162,14 @@ fn moving_a_verified_street_photo_keeps_the_current_image_until_confirmation() {
 #[test]
 fn renders_again_when_content_changes_inside_the_same_bounds() {
     let mut canvas = street_photo(48);
-    let mut state = JunctionImageState::new();
-    state.sample(Some(&canvas.frame()), 1, 0);
-    let first = state.sample(Some(&canvas.frame()), 2, 200 * MS);
-    rendered(&mut state, first);
+    let mut state = canvas.publish();
 
     canvas.fill(48, 52, 152, 20, 0x98b8c2);
-    let changed = state.sample(Some(&canvas.frame()), 3, 400 * MS);
+    let changed = canvas.sample(&mut state, 3, 400 * MS);
     let output = rendered(&mut state, changed);
     assert_eq!(&output.pixels[..4], &[0x98, 0xb8, 0xc2, 0xff]);
     assert!(matches!(
-        state.sample(Some(&canvas.frame()), 4, 600 * MS),
+        canvas.sample(&mut state, 4, 600 * MS),
         Decision::Reuse { .. }
     ));
 }
@@ -189,29 +177,20 @@ fn renders_again_when_content_changes_inside_the_same_bounds() {
 #[test]
 fn hides_when_the_image_disappears_or_moves() {
     let canvas = street_photo(48);
-    let mut state = JunctionImageState::new();
-    state.sample(Some(&canvas.frame()), 1, 0);
-    let first = state.sample(Some(&canvas.frame()), 2, 200 * MS);
-    rendered(&mut state, first);
+    let mut state = canvas.publish();
 
     assert_eq!(
-        state.sample(Some(&Canvas::new().frame()), 3, 400 * MS),
+        Canvas::new().sample(&mut state, 3, 400 * MS),
         Decision::Hide
     );
-    assert_eq!(
-        state.sample(Some(&canvas.frame()), 4, 600 * MS),
-        Decision::Hide
-    );
+    assert_eq!(canvas.sample(&mut state, 4, 600 * MS), Decision::Hide);
     assert!(matches!(
-        state.sample(Some(&canvas.frame()), 5, 800 * MS),
+        canvas.sample(&mut state, 5, 800 * MS),
         Decision::Render { .. }
     ));
 
     let moved = street_photo(150);
-    assert_eq!(
-        state.sample(Some(&moved.frame()), 6, 1000 * MS),
-        Decision::Hide
-    );
+    assert_eq!(moved.sample(&mut state, 6, 1000 * MS), Decision::Hide);
     assert_eq!(state.sample(None, 7, 1200 * MS), Decision::Hide);
 }
 
@@ -220,8 +199,8 @@ fn confirms_after_a_slow_capture_and_keeps_the_display_deadline() {
     let canvas = street_photo(48);
     let mut state = JunctionImageState::new();
     let second_sample = 971 * MS;
-    assert_eq!(state.sample(Some(&canvas.frame()), 1, 0), Decision::Hide);
-    let decision = state.sample(Some(&canvas.frame()), 2, second_sample);
+    assert_eq!(canvas.sample(&mut state, 1, 0), Decision::Hide);
+    let decision = canvas.sample(&mut state, 2, second_sample);
     assert!(matches!(
         decision,
         Decision::Render { visible_until_ns, .. }
@@ -238,13 +217,13 @@ fn confirms_after_a_slow_capture_and_keeps_the_display_deadline() {
 fn needs_both_frames_inside_the_confirmation_window() {
     let canvas = street_photo(48);
     let mut state = JunctionImageState::new();
-    state.sample(Some(&canvas.frame()), 1, 0);
+    canvas.sample(&mut state, 1, 0);
     assert_eq!(
-        state.sample(Some(&canvas.frame()), 2, CONFIRMATION_NANOS),
+        canvas.sample(&mut state, 2, CONFIRMATION_NANOS),
         Decision::Hide
     );
     assert!(matches!(
-        state.sample(Some(&canvas.frame()), 3, CONFIRMATION_NANOS + 200 * MS),
+        canvas.sample(&mut state, 3, CONFIRMATION_NANOS + 200 * MS),
         Decision::Render { .. }
     ));
 }
@@ -253,8 +232,8 @@ fn needs_both_frames_inside_the_confirmation_window() {
 fn failed_or_skipped_render_is_not_reused() {
     let canvas = street_photo(48);
     let mut state = JunctionImageState::new();
-    state.sample(Some(&canvas.frame()), 1, 0);
-    let Decision::Render { size, .. } = state.sample(Some(&canvas.frame()), 2, 200 * MS) else {
+    canvas.sample(&mut state, 1, 0);
+    let Decision::Render { size, .. } = canvas.sample(&mut state, 2, 200 * MS) else {
         panic!("expected render");
     };
     let mut wrong = Output::new(Size {
@@ -263,15 +242,15 @@ fn failed_or_skipped_render_is_not_reused() {
     });
     assert!(!state.render(Some(wrong.target())));
     assert!(matches!(
-        state.sample(Some(&canvas.frame()), 3, 400 * MS),
+        canvas.sample(&mut state, 3, 400 * MS),
         Decision::Render { .. }
     ));
     assert!(!state.render(None));
-    let decision = state.sample(Some(&canvas.frame()), 4, 600 * MS);
+    let decision = canvas.sample(&mut state, 4, 600 * MS);
     rendered(&mut state, decision);
     assert!(!state.render(Some(Output::new(size).target())));
     assert!(matches!(
-        state.sample(Some(&canvas.frame()), 5, 800 * MS),
+        canvas.sample(&mut state, 5, 800 * MS),
         Decision::Render { .. }
     ));
 }
