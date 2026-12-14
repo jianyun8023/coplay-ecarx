@@ -1,6 +1,6 @@
 # App 模块决策
 
-2026-11-25 · 本文档记录从 `app/` 的界面、设置、更新、权限与生命周期源码注释中迁移的“为什么”决策。`适用` 路径相对仓库根。
+[返回决策索引](../DECISIONS.zh-CN.md) · [界面与设置](../agent-guides/UI_AND_SETTINGS.md)
 
 ## 一、平台与厂商兼容
 
@@ -231,7 +231,7 @@
 - 决策：同时提供三种承载：标准导航 widget（`RemoteViews`）、App 自绘的桌面气泡、以及供 launcher 内嵌实时地图的 `MapEmbedService`（Android 9/10 的 launcher 可直接发 Surface，新版本回传 `SurfaceControlViewHost.SurfacePackage`）；DCY11 另给 610×415 与 610×830 dp 两种尺寸，并保留原全高 provider 组件名。
 - 原因：车机首页只接受它自己列出的 widget，所以标准 widget 只能由支持 widget 的 launcher 承载；某些车机 launcher 只放自己的卡片、永远不会列出已安装 App（#650），图标气泡只能由 App 自己画在 launcher 之上，且绝不能盖住 CoPlay 自己的屏幕。widget 放不了视频，实时地图只能靠内嵌服务，每个内嵌视图各有一路解码器。DCY11 在 resize 时沿用原 provider 与 ID，且成对的 provider 组件名只差最后三个字符，因此必须保留原全高组件名，已有摆放位置才能获得缩放手柄。
 - 适用：`app/src/main/kotlin/run/jianyun/coplay/NavigationWidget.kt`、`app/src/main/kotlin/run/jianyun/coplay/LauncherBubble.kt`、`app/src/main/kotlin/run/jianyun/coplay/MapEmbedService.kt`、`app/src/main/res/xml/navigation_widget_large_info.xml`、`app/src/main/res/values-sw1080dp/widget_large.xml`
-- 关联：docs/LAUNCHER_INTEGRATION.md
+- 关联：[桌面集成](../LAUNCHER_INTEGRATION.md)
 
 ## 宿主销毁与后台会话交接
 

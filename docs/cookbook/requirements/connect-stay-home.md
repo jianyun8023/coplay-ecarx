@@ -1,11 +1,10 @@
 # 连接时停留在首页，连接成功后再进入投屏窗口
 
-- **状态**：调研完成 / 待决策（未实施）
+- **状态**：待决策（已完成调研，尚未实施）
 - **日期**：2026-11-25
 - **范围**：首页「连接 iPhone」入口；Android 9 / API 28、ECARX 753；第一期建议只覆盖无线常规路径
 - **相关决策**：待实施后写入 [代码决策记录](../../DECISIONS.zh-CN.md)
 - **证据级别**：源码与文档调研；没有新增台架或实车验证
-- **详细证据**：本地工作区 `reports/20261125-connect-stay-home-preconnect/`（不随仓库分发）
 
 > 本文是需求/方案页，不代表当前行为。当前连接行为以 [功能说明](../../FEATURES.zh-CN.md) 为准，职责归属以 [架构说明](../../ARCHITECTURE.zh-CN.md) 为准。
 
@@ -34,17 +33,19 @@
 | 投屏窗口内的整页等待界面 | `CarPlayHostActivity.buildWaitingPanel()` | 首页点击连接、USB 插入、开机直启、蓝牙唤醒等打开投屏窗口的路径 |
 | 首页应用内的「正在打开 CarPlay…」页 | `Screen.CarPlayStarting` | 应用启动自动连接时先显示，再打开投屏窗口 |
 
-首页点击连接看到的是第一页。自动连接路径会连续看到两页。
+首页手动连接时，[SessionController](../../../app/src/main/kotlin/run/jianyun/coplay/SessionController.kt) 的 `connectWithSource` 可先启动热点，`connectPreparedWithSource` 检查设置和手机选择。通过后，如有旧会话则等它停止，再由 `openProjection()` 请求打开投屏窗口并等待首帧。[自动连接](../../features/connection.md#22-自动连接)还可能先显示首页启动页。
+
+[无线 RFCOMM 预连接](../../../shared/src/main/kotlin/run/jianyun/coplay/orchestration/RfcommPreconnect.kt)处理蓝牙链路。这里提议的首页预连接还要改变窗口打开时机和宿主交接流程。
 
 ### 3.2 入口
 
 | 入口 | 当前结果 | 第一期 |
 | --- | --- | --- |
-| 首页主按钮（无线） | 打开投屏窗口并显示整页等待 | ✅ 目标 |
+| 首页主按钮（无线） | 前置检查通过后打开投屏窗口并显示整页等待 | ✅ 目标 |
 | 首页 USB 按钮 | 同上 | 第二期 |
 | 应用启动自动连接 | `CarPlayStarting` 页 → 投屏窗口等待页 | 第二期 |
 | 开机直启 | 直接打开投屏窗口 | 保持现状 |
-| 手机蓝牙 ACL 唤醒 | 首页 → 连接 → 投屏窗口等待页 | 随无线一起受益 |
+| 手机蓝牙 ACL 唤醒 | 首页 → 连接 → 投屏窗口等待页 | 需单独确认，首期保持现状 |
 | USB 插入、通知、设置画面调节、`MapEmbedService` | 无会话时仍会走投屏窗口等待页 | 保持现状 |
 
 ### 3.3 为什么一定先出现等待页
@@ -55,6 +56,8 @@
 4. **任务栈**：投屏窗口使用 `taskAffinity=".carplay"` + `singleTask`，与首页不在同一 task；透明窗口盖住首页不可靠。
 
 ## 4. 方案与决策
+
+以下均为候选设计。`CarPlayPreconnect` 和 `markSessionActive(session)` 是拟议名称。现有的[后台交接与重试规则](../../architecture/session-lifecycle.md)继续适用。
 
 ### 4.1 方案矩阵
 
@@ -141,6 +144,8 @@
 
 ## 6. 验证
 
+下列用例用于评估方案，尚未作为首页预连接验收执行。现有[宿主交接探针](../../RUST_CORE_REMAINING.zh-CN.md#连接宿主与-usb)只覆盖合成会话到启动重建的过程。
+
 ### 6.1 自动化
 
 - 预连接状态机：准备→发布→就绪、取消、失败、缺权限、离开首页。
@@ -170,16 +175,17 @@
 - [会话与传输指南](../../agent-guides/SESSION_AND_TRANSPORT.md)
 - [代码决策记录](../../DECISIONS.zh-CN.md)
 - [车机首页设计](../../../DESIGN.md)
-- `app/src/main/kotlin/run/jianyun/coplay/SessionController.kt`
-- `app/src/main/kotlin/run/jianyun/coplay/CoPlayActivity.kt`
-- `app/src/main/kotlin/run/jianyun/coplay/CarPlayHostActivity.kt`
-- `app/src/main/kotlin/run/jianyun/coplay/CarPlayHostSessionFactory.kt`
-- `app/src/main/kotlin/run/jianyun/coplay/CarPlayBackgroundSession.kt`
-- `shared/src/main/kotlin/run/jianyun/coplay/orchestration/CarPlayController.kt`
-- `shared/src/main/kotlin/run/jianyun/coplay/media/AndroidMediaSink.kt`
+- [SessionController.kt](../../../app/src/main/kotlin/run/jianyun/coplay/SessionController.kt)
+- [CoPlayActivity.kt](../../../app/src/main/kotlin/run/jianyun/coplay/CoPlayActivity.kt)
+- [CarPlayHostActivity.kt](../../../app/src/main/kotlin/run/jianyun/coplay/CarPlayHostActivity.kt)
+- [CarPlayHostSessionFactory.kt](../../../app/src/main/kotlin/run/jianyun/coplay/CarPlayHostSessionFactory.kt)
+- [CarPlayBackgroundSession.kt](../../../app/src/main/kotlin/run/jianyun/coplay/CarPlayBackgroundSession.kt)
+- [CarPlayController.kt](../../../shared/src/main/kotlin/run/jianyun/coplay/orchestration/CarPlayController.kt)
+- [AndroidMediaSink.kt](../../../shared/src/main/kotlin/run/jianyun/coplay/media/AndroidMediaSink.kt)
 
 ## 9. 变更记录
 
 | 日期 | 变化 |
 | --- | --- |
 | 2026-11-25 | 建立需求页；完成源码/文档调研，推荐后台预连接 + R2 切换点，等待产品决策 |
+| 2026-12-14 | 复核首页连接前置条件与投屏入口，区分 RFCOMM 预连接和拟议的窗口切换，维持待决策状态 |

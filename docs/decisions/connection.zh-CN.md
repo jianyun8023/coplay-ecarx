@@ -1,6 +1,6 @@
 # 连接与传输决策
 
-2026-11-25 · 本文档记录从蓝牙、热点、USB、VPN、iAP2 与 MFi 源码注释中迁移的“为什么”决策。`适用` 路径相对仓库根。
+[返回决策索引](../DECISIONS.zh-CN.md) · [会话与传输](../agent-guides/SESSION_AND_TRANSPORT.md)
 
 ## 车机与固件差异
 
@@ -8,7 +8,7 @@
 - 决策：A2DP_SINK 用隐藏的 `BluetoothProfile` id 11；策略调用先找 `setConnectionPolicy`，找不到再退回 `setPriority`，并把实际命中的那个 API 名称作为探测结果一起上报。
 - 原因：AOSP Android 9 的 `A2DP_SINK` 不在公开 SDK stub 中；Android 9 用 priority，更新的协议栈用 connection policy，两者取值相同（`setPriority` 的 `PRIORITY_OFF`/`ON` 与 `CONNECTION_POLICY_*` 数值一致）。API 28 的 setter 只能还原 OFF/ON，读到的 `AUTO_CONNECT=1000` 或 unknown=-1 无法安全还原，因此这类原值不能被当作可恢复策略使用。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/bluetooth/A2dpSinkPolicy.kt`、`shared/src/main/kotlin/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt`
-- 关联：`docs/BLUETOOTH_MEDIA_YIELD.md`
+- 关联：[蓝牙媒体让位](../BLUETOOTH_MEDIA_YIELD.md)
 
 ### profile 服务的可达性不能从 ServiceManager 的空搜索结果推断
 - 决策：优先用公开的 `getProfileProxy` 探测（请求从主线程发出、由 guard 的 worker 等在 latch 上），`ServiceManager` 列举只用于 legacy 恢复路径；同时把 ROM 实际注册的服务名整表写进日志。
@@ -19,7 +19,7 @@
 - 决策：自动启动车机热点之前，先 `setWifiEnabled(false)` 并把 `Settings.Global "wifi_on"` 置 0；该行为只在 CoPlay 自己启动车机热点的路径上生效（默认开启）。
 - 原因：Android 9 上 Wi-Fi client 与热点互斥，client 被打开就会把热点停掉。`WifiServiceImpl.checkAndStartWifi` 跳过 `dcy11`，所以系统开机不自行恢复 Wi-Fi；真正恢复它的是车机设置 app 的 `MyApplication.enableWifi()`——其进程在 `LOCKED_BOOT_COMPLETED` 后 6–10 s 启动，读 `Settings.Global "wifi_on"`（Android 9 把旧的 `Settings.System` 键重定向到这里）再调 `setWifiEnabled`。于是用户解锁时启动的热点会被停掉、4–5 s 后再被重开（2026-10-31、11-06、11-07 实车）。`setWifiEnabled(false)` 会把 0 持久化到同一处，设置 app 之后便不再打开 client。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/network/CarWifiClientGuard.kt`
-- 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`
+- 关联：[平台笔记](../ECARX_753_PLATFORM_NOTES.zh-CN.md)
 
 ### 系统 tethering 直呼只在一个明确的 Android 区间内提供
 - 决策：`IConnectivityManager.startTethering` 只作为 Android 8.0–10 上"直接启动车机热点"的实现；成员查找依次尝试接口、proxy（强制可访问），最后才考虑 Android 9/10 的 hidden API 豁免（见权限一节）。每次尝试都上报结果，以便区分"固件拒绝"与"调用根本没到系统"。
@@ -34,14 +34,14 @@
 ### 厂商热点接口、热点状态报告与热点名都不可信
 - 决策：热点接口除平台 tether 列表外，还接受"显式配置的接口"和"推断出的候选"；推断规则（已 up、非无线、非上游、非默认路由、非虚拟/modem 接口、持有可发布 IPv4）刻意比显式路径更严。状态读到 null 时不阻断连接；允许驱动在 Android 报 off 时仍尝试连接，但找不到热点就撤销该选择。发布地址前重新采样，ifindex/scopeId 不跨热点 on/off 缓存。iPhone 找不到的热点名与 WPA2/WPA3 变体只警告、不改写。
 - 原因：有的车机把热点跑在平台从不命名为 tether 的 Wi-Fi 芯片上，并通过有线接口的 VLAN（参考 QUALCOMM CS11 单元的 `eth0.3`，#573）把客户端交给 Android，而 tethering 检测只命名 Wi-Fi 接口，VLAN 就永远进不了 AP 集合、readiness 判成 `not_platform_ap`。该单元在 `eth0.3` 上发 198.18.34.x，`isSiteLocalAddress()` 会否掉，所以放宽规则只适用于"已被命名为热点"的接口；裸 `fe80::` 在内部有线接口（eth0、tam0 等）上很常见，曾把这类接口漏进候选集，因此自动推断必须要求可发布 IPv4，而真正的 IPv6 热点仍可经平台 tether 报告或显式配置接入。状态方面：Geely Galaxy E8 固件报 off 而车机自己的热点实际开着（#604），CoPlay 因此拒绝每次连接；另一些车机热点开关是 on、但热点要等自家热点界面打开后才真正启动（#809），此时"报 off"其实是对的；接口 flags 也不能用，车机在关闭 tethering 时仍让 wlan1 带地址。命名方面：曾因热点名不是英文，CarPlay 卡在 "Getting CarPlay ready" 直到改名（#303），但其他车机没有该限制；有的车机另广播同密码的 `..._5G` 伴随网络（#617），而 Android 只知道配置里的第一个；部分厂商 supplicant 报出框架无法分类的 AKM（表现为 UNKNOWN 而非具体 cipher），组本身却仍是默认 WPA2-PSK，不能因此中止一次已解析出 SSID、band、接口与主机地址的建链。
-- 适用：`shared/src/main/kotlin/run/jianyun/coplay/network/ManualHotspotInterfaces.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/ManualHotspotReadiness.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/CarHotspotSettings.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/CarHotspotStatus.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/ManualHotspotValidation.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/ManualHotspotManager.kt`
-- 关联：`docs/WIRELESS_DIAGNOSTICS.md`
+- 适用：`shared/src/main/kotlin/run/jianyun/coplay/network/ManualHotspotInterfaces.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/ManualHotspotReadiness.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/CarHotspotSettings.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/CarHotspotStatus.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/ManualHotspotValidation.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/ManualHotspotManager.kt`
+- 关联：[无线诊断](../WIRELESS_DIAGNOSTICS.md)
 
 ### USB CarPlay 配置按 descriptor 识别，CarPlay mode 请求优先
 - 决策：不看 configuration id，按"USBMUX + NCM/Ethernet"这组接口识别 CarPlay 配置；缺 Apple Ethernet 的配置只在 CarPlay mode 请求被拒后才使用。请求被拒时诊断日志记录 usbmuxd 读回的当前 mode 字节：初始模式为 `3:3:3:0`，设置过模式后为 `5:3:3:0`，读不全时标出实际长度。
 - 原因：configuration id 因 iPhone 机型而异。iOS 17+ 在非 CarPlay 模式下也给 USBMUX 与 NCM，但没有 Apple Ethernet（#634）：用这种配置时 iAP2 与 StartSession 都会成功，iPhone 却永远不打开 AirPlay；同一台 iPhone 走一次 CarPlay mode 请求、重新枚举为配置 6 后就正常。而 iOS 12/15 以及锁屏 iPhone 会拒绝该请求（#509、#455、#100），这些情况下仍按它已提供的配置继续连接。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/transport/IphoneCarPlayConfiguration.kt`、`shared/src/main/kotlin/run/jianyun/coplay/transport/NcmFunctionDiscovery.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/WiredConfigurationAction.kt`
-- 关联：`docs/COMPATIBILITY.md`
+- 关联：[兼容性](../COMPATIBILITY.md)
 
 ### USB 读循环必须按各版本平台事实设计
 - 决策：API 26/27 的 `queue(ByteBuffer)` 在 16 KiB 处封顶，Android 7.x 用 helper 线程收割阻塞的 `requestWait()`；CH341 的 bulk 读必须停在 32 字节整包边界；端点 halt 用 `CLEAR_FEATURE(ENDPOINT_HALT)` 显式清除；一次超时取消之后仍要 drain，并把已到达的字节返回。
@@ -52,7 +52,7 @@
 - 决策：方向盘键走车机自己的 input service，通过逆向得到的 `IInputManager`/`IInputListener` AIDL 订阅；全部相关路径由机型检测 gate，未命中的车机保持原生行为（单测里 Robolectric 的 `Build` 永不走这条路）。
 - 原因：该车机（`geely_fx11`、`CS11_A4`、DesaySV、Android 11）把方向盘键映射成厂商私有 key code，只经自己的 input service 分发，标准 `KeyEvent` 既到不了 media session 也到不了无障碍服务；同一固件下也只有 voice-communication 音频源被允许打开麦克风。这两个 AIDL 是从车机 `com.geely.inputservice` 逆向出来的，transaction 顺序必须与之一致，否则调用错位。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/network/GeelyHeadUnit.kt`、`shared/src/main/aidl/com/geely/lib/oneosapi/input/IInputManager.aidl`、`shared/src/main/aidl/com/geely/lib/oneosapi/input/IInputListener.aidl`
-- 关联：`docs/ECARX_SDK_CONTEXT.zh-CN.md`
+- 关联：[车机 SDK](../ECARX_SDK_CONTEXT.zh-CN.md)
 
 ## 连接状态机、重试与超时
 
@@ -60,12 +60,12 @@
 - 决策：把 bootstrap 拆成 RFCOMM→CSM→MFi→可用等进度检查点，每个检查点只允许从上一个检查点起算的一段预算；一旦发出 StartSession，判断握手就交给 FirstTcpWatchdog 与无线 handoff 看门狗，本看门狗不再起表。预算表只在 Rust 的 `session::watchdog::budget` 一处维护。
 - 原因：这项握手没有单一有意义的预算——RFCOMM 建链、CSM 协商、MFi 认证与手机驱动的传输交换速度相差很大，卡在不同阶段含义完全不同：只用一个总超时无法区分"蓝牙链路没变成 iAP2""手机没回 identification/MFi""认证后手机停止推进"。健康握手通常远不到 1 s，但实车上 CSM 曾到 34.6 s，所以 RFCOMM→CSM 取 45 s 覆盖长尾，又仍远早于 5 分钟控制预算。`schedule`/`nowNanos` 注入以便脱离线程做单测。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/orchestration/Iap2BootstrapWatchdog.kt`、`shared/src/main/kotlin/run/jianyun/coplay/transport/Iap2BootstrapPhase.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/WirelessBootstrapRecovery.kt`
-- 关联：`docs/RFCOMM_LOCAL_RECOVERY.zh-CN.md`
+- 关联：[局部恢复](../RFCOMM_LOCAL_RECOVERY.zh-CN.md)
 
 ### 对端的明确否定按终态处理，只让可恢复失败进入有界恢复
 - 决策：iPhone 回 `WirelessCarPlayUpdate` available=false、MFi 被拒、或前置条件（radio、配对、Wi-Fi 服务）已判定不成立时，立即结束这次尝试并给出类型化原因；只有"传输静默/已关闭"这类可恢复失败才进入有界本地恢复。恢复预算属于一次无线 run，不属于每个手机或每个 socket。
 - 原因：回 available=false 的手机永远不会请求 Wi-Fi 传输，继续轮询只会让屏幕一直显示"正在连接"；手机对 MFi 的拒绝不可恢复，只有静默或已关闭的传输可恢复。且不能把终态的"前置条件不满足/被拒"变成整栈重试循环——那只会让车主反复看到同一次失败。
-- 适用：`shared/src/main/kotlin/run/jianyun/coplay/transport/Iap2WirelessControlClient.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/ConnectionFailureCause.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/WirelessBootstrapRecovery.kt`、`shared/src/main/kotlin/run/jianyun/coplay/mfi/Iap2MfiAuthenticationClient.kt`
+- 适用：`shared/src/main/kotlin/run/jianyun/coplay/transport/Iap2WirelessControlClient.kt`、`shared/src/main/kotlin/run/jianyun/coplay/transport/ConnectionFailureCause.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/WirelessBootstrapRecovery.kt`、`shared/src/main/kotlin/run/jianyun/coplay/mfi/Iap2MfiAuthenticationClient.kt`
 
 ### 切换首选热点地址族需要两个正向证据
 - 决策：只有"Bonjour `_airplay._tcp` 通告证明 iPhone 确实在这个热点上"且"当前地址族已被证明可达"（Bonjour 解析成功、iAP2 隧道建立，或看到 AirPlay 会话）时，才把首次 TCP 超时认定为该地址族失败，并持久化相反的偏好。
@@ -78,7 +78,7 @@
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/orchestration/WiredStartAgain.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/WiredSessionMemory.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/WiredStartWatchdog.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/CarPlayController.kt`
 
 ### 一旦把 CarPlayStartSession 发给手机，就不能在成功路径上收回对应端点
-- 决策：无线尝试在发出带 Wi-Fi 端点的 `CarPlayStartSession` 之后，即使随后超时也不立刻拆 listener，只有该次尝试被判定失败后才释放；相应地，handoff 完成后主动关闭 RFCOMM 造成的 CSM IOException 按"预期的交接"处理，不算 bootstrap 失败。
+- 决策：无线尝试在发出带 Wi-Fi 端点的 `CarPlayStartSession` 之后，即使随后超时也不立刻拆 listener，只有该次尝试被判定失败后才释放；隧道就绪后主动关闭 RFCOMM 引起的 CSM IOException 按预期交接处理。隧道未就绪、已渲染画面时的[回退分支](../WIRELESS_DIAGNOSTICS.md#蓝牙与隧道交接)仍保留蓝牙控制链路。
 - 原因：从发出那一刻起 iPhone 就在加入这个 listener，拆掉它会把手机留在一个已不存在的端点上——07:04 的实车测试里，此后连续四次尝试都收不到 AirPlay TCP，直到车机重启。失败的尝试（例如首次 TCP 超时）已无可保留，才应释放。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/orchestration/CarPlayController.kt`
 
@@ -86,7 +86,7 @@
 - 决策：熄火再开车门会让车机同时关掉蓝牙与热点，唤醒屏幕时两者又在没有固定顺序的情况下恢复；这种场景下（冷启动 worker，以及"车机自己关热点后的重启"）按最长 30 分钟预算被动等待，等待期间只观察、从不主动 enable，并用可取消的短切片保持响应。"车机把 radio 关了"这一事实用进程级记忆跨控制器重建保留。
 - 原因：立刻放弃的运行永远看不到 radio 回来，CarPlay 会一直停到车主手动重连（v140 实车报告，2026-11-08）。等待必须跨控制器：host 在隧道断开 15 s 后重建整个控制器，新控制器仍要知道车机把 radio 关了。冷启动是例外——开机热点已经起来，而车机在解锁后重启蓝牙（实测 6 s），那期间热点、listener、Bonjour 都排在它后面等（2026-11-07 实车）；这些步骤不需要 radio，所以先走，等待前移到"选中 iPhone 之前"。车机也可能先恢复蓝牙再恢复热点，未自行启动热点时必须等车机（Mi 8 台架，2026-11-08）。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/network/CarHotspotReturn.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/CarPlayController.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/WirelessBootstrapRecovery.kt`
-- 关联：`docs/CARPLAY_STARTUP_SAMPLING.zh-CN.md`
+- 关联：[启动采样](../CARPLAY_STARTUP_SAMPLING.zh-CN.md)
 
 ## 线程、顺序与所有权
 
@@ -94,7 +94,7 @@
 - 决策：所有阻塞 USB/I2C 工作跑在唯一 worker executor 上，状态回调投递回主线程；vendor Wi-Fi Binder 调用、连接探测、transport close、Bonjour 拆除都不得在控制器资源锁内执行，慢 teardown（如 SoftAP stop）放到锁外。
 - 原因：慢的 SoftAP stop 会拖住状态上报，阻塞的探测可能占满一个完整 connect 预算，而期间 close/restart 必须仍能作废并取消这次尝试；在共享 timer 上做 transport close 会被一个卡住的关闭拖死，而关闭旧 socket 本身又正是解除控制循环阻塞的手段。`getProfileProxy` 的回调由平台在主线程派发，所以请求必须从主线程发出、由 worker 等在 latch 上。诊断回调同样不得改变传输或关闭行为。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/network/Android9SoftApClientObserver.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/CarPlayController.kt`、`shared/src/main/kotlin/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt`
-- 关联：`docs/agent-guides/SESSION_AND_TRANSPORT.md`
+- 关联：[会话与传输](../agent-guides/SESSION_AND_TRANSPORT.md)
 
 ### 读所有权：先把两条流都取到，再允许唯一的 reader 启动
 - 决策：RFCOMM 连接成功后先取得输入与输出两条流，再启动 reader 或任何 iAP2 协议线程；一条链路的读由一个 daemon reader 独占（Android RFCOMM 没有单次读超时）；CSM 层由唯一 receiver 拥有有状态 framer，并发 sender 串行化。
@@ -105,7 +105,7 @@
 - 决策：有线收尾按 core 返回的紧凑有序计划执行：先停控制与 USBMUX，再把 NCM 还给内核驱动；abort 路径先 detach VPN，最后才释放 CSM/MUX；`CLOSE_NCM` 表示服务从未接管桥，没有 VPN 需要 detach。
 - 原因：NCM-close 与 VPN-detach 谁先谁后属于 core 的策略而不是平台细节，顺序错了会释放仍被使用的传输；把顺序编码成一个值传下来，宿主只执行动作并回报门禁事实，避免宿主与核心各存一份状态。已发布的引用只被借用，只有 executor 或它交出的 release 权限才能关闭它们；未发布的 USB/NCM/open 结果留在 worker 上，直到下一个 core 门禁，包括 `Controller.close()` 之后。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/orchestration/WiredRunExecutor.kt`、`shared/src/main/kotlin/run/jianyun/coplay/orchestration/WiredStack.kt`
-- 关联：`docs/ARCHITECTURE.zh-CN.md`
+- 关联：[技术架构](../ARCHITECTURE.zh-CN.md)
 
 ## 热点 / USB / VPN
 
@@ -128,7 +128,7 @@
 - 决策：只在 AP 关闭时改写保存的 `WifiConfiguration.apBand`（0=2.4 GHz、1=5 GHz），保留 SSID、密码与安全设置；信道值 0 表示让驱动自己选 5 GHz 信道；运行中的 AP 不碰，radio 不支持双频时不写，读写失败只报告原因并让调用方沿用车上原本的 band。凭据写入只改凭据，保留车上其余 radio/security 设置。
 - 原因：车机自己的设置 app 也是用同样的方式改 band（逆向得到 `com.ecarx.settings.wifiap.WifiAPManager.setCurrentFrequencyMode` 与 `IWifiAPHost.setFrequencyMode`），且只写保存的配置，所以改动要生效必须让 AP 处于关闭状态。Android 7.1 保存的是未加引号的原始 SSID 与密码（与框架自带的默认 AP 配置一致）；`apBand` 在 API 27 被移出公开 SDK，但 7.1 上仍存在。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/network/CarHotspotBand.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/CarHotspotConfigWrite.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/CarHotspotConfigRead.kt`
-- 关联：`docs/CONNECTION_SETUP.md`
+- 关联：[连接设置](../CONNECTION_SETUP.md)
 
 ### 切 USB 配置要先摘掉挡住它的内核驱动，并且不能靠 releaseInterface 摘
 - 决策：切到 CarPlay 配置前，对目标配置的每个接口号发起强制 claim 把内核驱动摘掉，改为通过关闭连接让 usbfs 释放 claim；每次开新的 USBMUX/NCM 会话前都重新 SET_CONFIGURATION，即使目标配置已是当前配置。
@@ -147,7 +147,7 @@
 - 决策：可选"媒体让位"只操作车机自己的 A2DP_SINK（id 11），不碰 HFP、不动 radio、不猜 Binder 服务、不涉及其他已配对手机；改动前先把选中手机的原策略写进 journal，恢复失败则保留 journal 供开机恢复；只恢复"我们真的打断过的连接"，从不恢复用户自己关掉的媒体链路。
 - 原因：早先的 fix9 实验请求的是手机侧角色 A2DP/HEADSET（2/1），既超时也找不到匹配的 ServiceManager Binder，但那并不能证明车机侧 Sink 服务不存在，因为 AOSP 是通过绑定服务获取它的。策略会持久化在车机的蓝牙配置里：上一个进程可能死在"策略被禁用"的状态，所以启动时要主动恢复（并发请求合并，但超时或被拒后允许再试；活动会话仍拥有该状态）。`commit()` 可能在更新内存后失败，因此每次重试都必须在改动之前先让 journal 落盘；journal 里的目标都从 ALLOWED 起步，用户关掉的或未知的策略永不写入。广播来源也不可靠——可能来自特权 Bluetooth UID 而非 system_server；对不投递广播的 ROM，用 30 s 定时 re-assert 收敛。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/bluetooth/CarBluetoothProfileGuard.kt`、`shared/src/main/kotlin/run/jianyun/coplay/bluetooth/NativeBtProfileGuard.kt`
-- 关联：`docs/BLUETOOTH_MEDIA_YIELD.md`
+- 关联：[蓝牙媒体让位](../BLUETOOTH_MEDIA_YIELD.md)
 
 ### 蓝牙 radio 的开关权归本 app，但开机阶段只被动观察
 - 决策：`adapter-off` 模式默认关闭（它持有期间会杀掉无线握手，所以保持 opt-in）；无线连接前（绝不为 USB）先恢复我们自己关掉的 adapter；真实冷启动或车机把 radio 关掉后的重启阶段，只观察 radio 变为 ON、从不调用 `enable()`，被动等待有预算（0 表示立刻拒绝），且只有真实开机前 90 s 内才允许观察到"OEM 自己把 radio 打开"。
@@ -165,13 +165,15 @@
 - 决策：蓝牙 identification 只用短生命周期身份，长期 accessory 数据（LocationInformation、VehicleStatus 等）只在 Wi-Fi 隧道的 iAP2 链路上宣告；`0xFFFA` 这类订阅归属收到它的那条链路。identification 只做标识：它既不触发 MFi，也不自己启动 CarPlay、订阅、电源、媒体或 UI 服务。
 - 原因：iOS 可能把 Location 或 Vehicle 绑定到蓝牙端点，并在 RFCOMM 关闭后拒绝 Wi-Fi 上同样的数据；同理，在蓝牙链路上收到的订阅请求绝不能授权 Wi-Fi 隧道的输出。一次无线连接里的两条 iAP2 链路职责不同：RFCOMM 只用于认证并把 Wi-Fi 端点交给手机，长期数据走 Wi-Fi AirPlay 会话里的 iAP2 DataStream。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/transport/Iap2IdentificationClient.kt`、`shared/src/main/kotlin/run/jianyun/coplay/transport/Iap2LocationClient.kt`、`shared/src/main/kotlin/run/jianyun/coplay/transport/Iap2VehicleStatus.kt`
-- 关联：`docs/agent-guides/PROTOCOLS.md`
+- 关联：[协议指南](../agent-guides/PROTOCOLS.md)
 
 ### 不声明容量就拿不到路名与 lane guidance；旧 iOS 拒收时要省略重发
 - 决策：identification 必须声明 `MaxCurrentRoadNameLength`、`MaxAfterManeuverRoadNameLength`、`MaxLaneGuidanceDescriptionLength` 与 `MaxLaneGuidanceStorageCapacity`；若 iPhone 只拒收它不认识的 CarPlay 消息（旧 iOS 拒 0x4300/0x4301 这一对），就按 iAP2 允许的方式去掉这两条再发一次 identification。
 - 原因：没有前两个上限，iPhone 会从 0x5201/0x5202 里省掉路名；只有 accessory 表示能存储时 iPhone 才发送 0x5204 lane guidance，否则完全不发，仪表上一条车道数据都收不到。重发只在这种"仅拒收消息列表"的形态下允许：只有两个消息列表参数被拒、各 ID 完整、且不含任何认证消息，否则不能这样修正。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/transport/Iap2IdentificationClient.kt`、`shared/src/main/kotlin/run/jianyun/coplay/iap2/catalog/Iap2Endpoint.kt`
-- 关联：`docs/PROTOCOL_VECTORS.zh-CN.md`
+- 关联：[协议向量](../PROTOCOL_VECTORS.zh-CN.md)
+
+## 路线、车道与路口图
 
 ### 途经点到达时保留后续转向与原生车道
 
@@ -253,7 +255,7 @@
 
 补抽试验在已确认车道出现候选变化、未找到条带或拒识时，用 600 ms 窗口临时缩短到 50 ms，触发间隔至少 1 秒。它只改善上述 10 次切换中的 2 次，最坏确认延迟仍为 485 ms，14 段片段的识别次数从 750 增到 847（约 13%）。始终密集采样可把最坏值降到 269 ms，但识别次数升到 2000（约 2.67 倍）。失败原因不是可靠的动画信号，首次出现车道时也未必触发短时补抽。因此生产仍保持 200 ms 采样和现有双帧、过期及遮挡规则，补抽方案未启用。这些时间只到 core 确认，实际仪表绘制和显示延迟未测。
 
-适用文件：`native/nav-vision/src/lane/matcher.rs`、`src/lane/mod.rs`、`src/lane/strip.rs`、`src/lane/table.rs`、`src/bin/lane-descriptor.rs`、`tools/gen_table.py`。构建、回归入口及测试素材来源见 [nav-vision](../../native/nav-vision/README.md)。
+适用文件：`native/nav-vision/src/lane/matcher.rs`、`native/nav-vision/src/lane/mod.rs`、`native/nav-vision/src/lane/strip.rs`、`native/nav-vision/src/lane/table.rs`、`native/nav-vision/src/bin/lane-descriptor.rs`、`native/nav-vision/tools/gen_table.py`。构建、回归入口及测试素材来源见 [nav-vision](../../native/nav-vision/README.md)。
 
 ### 高德路口放大图识别
 
@@ -265,11 +267,13 @@ CarPlay 分栏右侧路口图优先按左右窄蓝灰边框定位。两条边框
 
 Rust 在 ImageReader 回调内借用同一张 RGBA 图像。nav-vision 负责查框和缩采样，core 负责双帧确认、显示截止时间和缓冲复用。两次连续的有效识别须在 1.25 秒内给出同一类型，裁切位置和尺寸各允许一个识别取样步长的变化。成图后按 800 毫秒有效期刷新。中控工具栏收起时，仍能识别到实景图便在原显示期限内保留已发布的位图，等待新裁切框确认。两块可复用缓冲只存放宽度上限为 330 像素的裁切结果，逐字节比较以识别相同画面。像素变化时 Android 分配新位图，Rust 直接写入其像素区。采样线程在位图更新或检测到无图后通知仪表主线程更新视图。相同画面延长显示截止时间，过期后再次续期也通知仪表更新。仪表周期检查负责无后续采样时的到期清除和显示条件变更。车机诊断记录首次成图的识别用时、位图就绪时间和仪表视图首次绘制，使用单调时钟关联。车道队列使用独立的灰度帧，帧内附带同一张图上找到的右侧窗口位置。诊断还记录至少 500 毫秒的采样镜像间隔，可用帧时间戳与读取、处理日志对照。
 
+## iAP2 链路、MFi 与 Lockdown
+
 ### iAP2 线上约束：CSM 参数是有序表，同步发起方与 ack 模式随传输不同
 - 决策：CSM body 保持有序参数列表（允许重复 parameter id、保留线序），调用方用"取第一个/取全部"而不是把 body 转成 map；未知或无 schema 的端点仍要能按通用方式构造与读取，不允许凭空发明字段 ID。链路开启时，无线 RFCOMM 由手机发起同步并保留 ack（为蓝牙），AirPlay type-130 隧道由 accessory 发起同步并使用零 ack（匹配 Wi-Fi）。
 - 原因：CSM 允许重复的参数 ID 且线序有意义，映射成 map 会静默丢数据；端点注册表刻意保存在源码里而不是运行时读 markdown，以保持构建确定并让类型化消息能引用具名端点。发起方与 ack 模式是实测的对端行为：蓝牙一侧让手机发起同步并保留确认，Wi-Fi 一侧由 accessory 发起并使用零确认，反过来就建立不了会话。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/iap2/wire/Iap2Wire.kt`、`shared/src/main/kotlin/run/jianyun/coplay/iap2/body/Iap2BodyBuilder.kt`、`shared/src/main/kotlin/run/jianyun/coplay/iap2/catalog/Iap2Endpoint.kt`、`shared/src/main/kotlin/run/jianyun/coplay/transport/Iap2LinkChannel.kt`
-- 关联：`docs/PROTOCOL_VECTORS.zh-CN.md`
+- 关联：[协议向量](../PROTOCOL_VECTORS.zh-CN.md)
 
 ### MFi 寄存器访问的时序与 CH341 命令形态都是硬件事实
 - 决策：一次寄存器读拆成"先只写选择寄存器（带 STOP）"加"另一段纯读事务"；写入总线的每个字节各发一条裸 `0x80` 命令，而分段读里"只发地址"那一步用一条批量 `0x80|n`；STOP 与随后的 START 之间保持总线空闲约 3 ms；复位时 RST 必须主动驱动而不是浮空释放；探测按 `0x10` 再到 `0x11` 的顺序，允许首次 NACK 只是唤醒睡着的协处理器。
@@ -287,10 +291,10 @@ Rust 在 ImageReader 回调内借用同一张 RGBA 图像。nav-vision 负责查
 - 决策：所有平台操作都走 app 自身获得的权限，不用 ADB/shell 兜底、不改凭据、不重复重试写入、不豁免 hidden API 限制；确有需要时豁免只加在该次调用实际使用的签名前缀上；USB 权限结果用 manifest 里声明的签名权限接收。
 - 原因：豁免在进程整个生命周期内有效，而 CoPlay 的进程同时跑着 CarPlay，多豁免任何成员都会影响别的调用，所以只能放行必要的那几个。Android 13 才引入 `RECEIVER_NOT_EXPORTED`；此前运行时注册的 receiver 接受任意 app 的广播，而 USB 对话框结果正是经由本 app 自己的 PendingIntent 发出、带本 app 身份，用只有本 app 能持有的签名权限界定是这一版上唯一可靠的来源约束。手动热点这条路径也刻意保留边界：只做一次显式请求，不授予权限、不重试写入。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/network/ManualHotspotControl.kt`、`shared/src/main/kotlin/run/jianyun/coplay/network/PlatformTetheringStart.kt`、`shared/src/main/kotlin/run/jianyun/coplay/transport/UsbPermissionBroadcast.kt`
-- 关联：`docs/ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md`
+- 关联：[平台权限](../ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md)
 
 ### 部署配置不内建 Apple/CH341 身份，设备访问权限由构建授予
 - 决策：成品里不内建 Apple 或 CH341 的 VID/PID；CH341 只匹配部署配置显式允许的身份，iPhone 只接受部署配置里的 Apple USB 身份。Linux `/dev/i2c-N` 的访问由目标构建授予，代码不改也不绕开 SELinux 策略与设备权限。
 - 原因：接到目标车机上的实际硬件必须先被识别出来，内建 ID 一旦猜错就是全程匹配失败；`/dev/i2c-N` 的权限属于构建与系统镜像，是前提而不是运行时可绕过项。协议行为上已知的固定点（Apple vendor request `0x52`、value `0`、index `4`，随后选择配置 `6`）同样由部署配置约束，而不是在代码里凭空假设。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/orchestration/CarPlayRuntimeConfig.kt`、`shared/src/main/kotlin/run/jianyun/coplay/transport/Ch341DeviceMatcher.kt`、`shared/src/main/kotlin/run/jianyun/coplay/transport/IphoneUsbHost.kt`、`shared/src/main/kotlin/run/jianyun/coplay/transport/LinuxI2cTransport.kt`
-- 关联：`docs/BUILD.md`
+- 关联：[构建指南](../BUILD.md)

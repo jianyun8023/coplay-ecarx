@@ -7,8 +7,8 @@
 
 ## 导出与采样
 
-- 车机：CoPlay → 设置 → 诊断 → 保存诊断报告，查看 `Wireless startup timeline` 和紧随其后的 `Wireless startup metrics`，保留最近 80 个阶段事件并从中计算各代次指标。每轮结束立即导出，避免后续重连挤掉本轮证据。时间线还写入 `CoPlay-Startup` logcat 标签；不保存 SSID、设备地址、密码、MFi 内容或异常消息。
-- 开发台架可执行 `adb logcat -v threadtime -s CoPlay-Startup:I`，但量产运行**不依赖 ADB**。
+- 车机：CoPlay → 设置 → 系统与关于 → 诊断 → 保存诊断报告，查看 `Wireless startup timeline` 和紧随其后的 `Wireless startup metrics`，保留最近 80 个阶段事件并从中计算各代次指标。每轮结束立即导出，避免后续重连挤掉本轮证据。时间线还写入 `CoPlay-Startup` logcat 标签；不保存 SSID、设备地址、密码、MFi 内容或异常消息。
+- 开发台架可执行 `mise exec -- adb logcat -v threadtime -s CoPlay-Startup:I`，但量产运行**不依赖 ADB**。
 - 分别测试整车冷启动、ACC 唤醒、应用冷启动。关闭/开启热点自启动、已有热点、已有同 LAN 为不同实验条件；固定设备、iOS、频段和版本，交错至少 10 轮，所有超时/失败均保留。
 - `BOOT_BROADCAST` 仅表示 `BOOT_COMPLETED` 已被应用收到，**不等于 ACC 上电时刻**；ACC 真实起点需外部摄像/车辆信号。设备若只休眠唤醒，可能根本没有此广播。
 - `VIDEO_FIRST_FRAME` 表示主屏视频解码首次回调；`UI_FIRST_FRAME_CALLBACK` 表示 Host 主线程处理该回调，**均不是物理屏幕首次可操作/可见时刻**。最终应配合外部录像验证画面出现与输入可操作。

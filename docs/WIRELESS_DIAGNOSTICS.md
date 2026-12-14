@@ -1,51 +1,57 @@
-# Wireless startup diagnostics
+<a id="wireless-startup-diagnostics"></a>
 
-When a wireless connection stalls, reproduce it once and export CoPlay's diagnostic report while it is still connecting. Startup observations are emitted immediately after Bonjour starts, every ten seconds, and at session activation or teardown. They observe the connection without changing its address family, handshake, timeouts or retries.
+# 无线启动诊断
 
-The report includes:
+连接卡住时，尽量在等待期间[保存诊断报告](features/diagnostics.md#71-保存诊断报告)。先按[连接定位步骤](cookbook/recipes/trace-connection.md)选定版本、日志段和代次，再查 `wireless startup`。[WirelessStartupDiagnostics](../shared/src/main/kotlin/run/jianyun/coplay/network/WirelessStartupDiagnostics.kt) 在 Bonjour 启动后开始采样，默认间隔 10 秒，会话激活或拆除时另有结束记录。
 
-| Field or event | Meaning |
+<a id="interpreting-an-incomplete-connection"></a>
+
+## 按等待阶段定位
+
+`waitingFor` 表示这条摘要生成时还缺哪一步。先查同一轮的最后一条摘要，再向前找失败记录。
+
+| waitingFor | 已观察到的进展 | 接下来查什么 |
+| --- | --- | --- |
+| `Bluetooth_iAP2_authentication` | 尚无认证完成记录 | `bootstrap phase=` 和 `bootstrap stall`，对照[握手阶段与重试预算](RFCOMM_LOCAL_RECOVERY.zh-CN.md#阶段与预算) |
+| `WiFi_configuration_or_start_request` | 已认证，尚未记录启动请求 | `wifiConfigs`、`iap2 availability`、手机是否明确拒绝无线 |
+| `WiFi_discovery_or_AirPlay_TCP` | 已发出启动请求，尚未接收 AirPlay TCP | 热点关联、Bonjour 解析、监听地址族和控制端点探测 |
+| `AirPlay_protocol` | 有入站 TCP，尚未激活会话 | 认证、SETUP 和 `airplay control request/response` 的状态码 |
+| `none` | 会话已激活 | 核对[首帧与稳定帧](CARPLAY_STARTUP_SAMPLING.zh-CN.md)，再查隧道交接 |
+
+## 发现与控制端点
+
+| 字段或事件 | 可以判断什么 |
 | --- | --- |
-| `authenticated`, `wifiConfigs`, `startRequests` | Completed Bluetooth authentication and sent Wi-Fi/start-session messages. Sending does not prove the iPhone accepted the configuration. |
-| `ipv4Usable`, `ipv6LinkLocal`, `ipv6Scoped` | Addresses currently available on the hotspot interface; address literals are omitted. |
-| `wireless endpoint` | Address count, chosen family, actual listener port, channel and security sent in the wireless start request. |
-| `softApClients`, `softApState`, `softApCallbackAgeMs`, `softApObservation` | Android 9 **manual/tethered** hotspot: system-reported total associated stations, AP state, age of the latest count callback and registration status. `unknown` means no count callback was received; `unavailable` includes a redacted failure class. Both differ from a real zero. |
-| `bonjourAdded`, `bonjourResolved`, `bonjourAddressMismatch` | Discovered CarPlay control services, resolved endpoints, and endpoints without an address matching the selected listener family. Zeros indicate no observed service events; they do not prove no multicast packets arrived. |
-| `control probe stage` | Attempt to connect to the iPhone's control endpoint, established TCP, and sent `/connect` request. |
-| `control probe failed after` | Last completed probe stage and exception class for each failed attempt. Exception messages and endpoint identities are omitted. |
-| `connectProbe2xx`, `lastProbe` | Successful HTTP response count and latest probe outcome. |
-| `airplay TCP accepted`, `tcpAccepted` | Incoming TCP reached CoPlay's AirPlay listener. This alone does not prove CarPlay negotiation succeeded or identify the peer as the selected iPhone. |
-| `airplay control request/response` | Fixed method/route category, byte counts and response status for protocol negotiation. Payloads, headers, query strings and unknown path values are omitted. Frequent feedback/command traffic is excluded. |
-| `iap2 availability` | Decoded wired/wireless/theme availability flags, without transport identifiers. Malformed metadata is logged without changing the existing reply behavior. |
-| `sessionActive`, `waitingFor` | Whether AirPlay established a session and the next startup milestone still missing. |
+| `authenticated`、`wifiConfigs`、`startRequests` | 蓝牙认证结果、Wi-Fi 配置和启动消息发送次数。手机是否接受要另看应答 |
+| `iap2 availability` | 有线、无线和主题可用标记。异常元数据只做记录 |
+| `ipv4Usable`、`ipv6LinkLocal`、`ipv6Scoped`、`wireless endpoint` | 热点接口可用地址、选用的地址族、监听端口、信道和安全模式 |
+| `bonjourAdded`、`bonjourResolved`、`bonjourAddressMismatch` | 控制服务发现、解析及地址族不匹配次数。全部为零时无法区分未入网、组播不可见和地址不可达 |
+| `control probe stage`、`control probe failed after` | 已解析但卡在 `CONNECTING` 时查 TCP 可达性和源接口。到 `REQUEST_SENT` 才超时，说明已发出 `/connect`，尚未得到可用响应 |
+| `connectProbe2xx`、`lastProbe` | 控制端点返回成功响应的次数与最近结果 |
+| `airplay TCP accepted`、`tcpAccepted` | 有连接到达监听端口。仅凭此项无法识别对端或确认协商成功 |
+| `airplay control request/response` | 方法、路径类别、字节数与响应状态。省略高频反馈、载荷、请求头、查询串和未知路径 |
 
-## Interpreting an incomplete connection
+## 蓝牙与隧道交接
 
-- Authentication and start messages, with zero Bonjour resolution and zero AirPlay TCP: inspect Wi-Fi association, multicast discovery and selected address-family reachability. These logs do not distinguish those causes conclusively.
-- Resolved control endpoint, followed by `CONNECTING` failure: inspect TCP reachability and source-interface/address-family binding.
-- `REQUEST_SENT`, followed by a response timeout: TCP worked, but the control endpoint did not return a usable response in time.
-- Incoming AirPlay TCP, followed by an authentication or SETUP error: use the safe request/response milestones to identify the failing protocol exchange.
+发出交接请求后，等待隧道就绪的预算为 45 秒。[控制器](../shared/src/main/kotlin/run/jianyun/coplay/orchestration/CarPlayController.kt) 会结合当前会话和本代渲染记录处理超时。
 
-After a requested Bluetooth handoff, the 45-second watchdog requires a rendered
-video frame before preserving a session whose tunneled iAP2 channel never became
-ready. Session establishment alone can also occur with a black screen and does
-not prevent timeout recovery. A proven video fallback releases the Bluetooth
-bootstrap and reports `STEP handoff/fallback`, explicitly recording that tunneled
-iAP2 is unavailable; `STEP handoff/complete` remains reserved for the normal
-tunnel-ready path. The fallback does not confirm the connection in saved history
-without the existing authenticated-tunnel proof.
+- `STEP handoff/complete` 表示隧道 iAP2 已就绪，蓝牙引导链路释放。此时预期的 CSM EOF 可记录为 `stage=CONTROL handoff-completed`。提前断开或明确拒绝仍按失败处理。
+- `STEP handoff/fallback` 表示已有画面但隧道未就绪。控制器保留 AirPlay 和蓝牙引导链路，继续通过蓝牙处理 iAP2。后续隧道就绪时仍可[切换到隧道](../native/core/src/session/wireless_state.rs)。写入已确认连接历史还需要原有的隧道认证证据。
+- 只有会话激活、没有本代渲染证据时，不能靠激活状态保留黑屏会话。查 `WIRELESS_TUNNEL_NOT_STARTED` 和后续恢复记录。
 
-## Association limits
+<a id="association-limits"></a>
 
-Wireless CarPlay's local Wi-Fi transport can coexist with cellular internet. A missing Wi-Fi indicator/checkmark is not proof of failed association, and manually joining the hotspot is not required for normal CarPlay.
+## 热点关联的判读限制
 
-Manual and local-only hotspots report `association=not_exposed`. On Android 9, CoPlay additionally *attempts* to register the hidden, read-only `WifiManager.registerSoftApCallback(SoftApCallback, Handler)` when a manual hotspot is attached. The callback reports `wireless SoftAP associatedClients=<count>` on count changes, including zero. Its registration/unregistration runs off the connection thread; no hotspot restart or Wi-Fi setting change is performed. The observer is closed with its own manual hotspot manager so late callbacks cannot contaminate a new connection run.
+无线 CarPlay 可以同时使用蜂窝网络上网。手机状态栏没有 Wi-Fi 图标时仍可能已接入，无需为此手动加入热点。
 
-`softApClients=0` is the framework's snapshot of the **system hotspot** client count, not proof that the selected iPhone was never associated. The result may be delayed or incomplete on OEM firmware; in particular, a car with 2.4/5 GHz companion networks may expose an aggregate count. `softApClients>0` does not identify a specific station. `softApClients=unknown` means no callback yet; `softApClients=unavailable` means registration was blocked or unsupported. No SSID, password, client MAC or IP is exported. This data is diagnostic only: the existing first-TCP timeout (30 s), address-family preference, wireless retry and wired startup paths remain unchanged.
+手动热点和本地热点可能显示 `association=not_exposed`。Android 9 手动热点还会尝试注册只读 SoftAP 回调，记录 `wireless SoftAP associatedClients=<count>`、`softApState`、`softApCallbackAgeMs` 和 `softApObservation`。注册和注销在连接线程外执行，观察器随热点管理器关闭，不重启热点或更改设置。
 
-Conclusive per-phone association or raw multicast diagnosis may still need device-side AP diagnostics or a packet capture supplied separately; this logger does not claim to capture packets.
+| softApClients | 含义 |
+| --- | --- |
+| `unknown` | 尚未收到数量回调 |
+| `unavailable` | 回调不可用或注册失败，检查脱敏后的异常类型 |
+| `0` | 系统最近一次报告零个客户端，无法排除延迟或此前已接入 |
+| 正数 | 系统热点的客户端总数，可能合并多个频段，无法指认所选手机 |
 
-All new report events use counts, fixed categories and exception classes. The existing credential/payload redaction remains enabled.
-
-
-After a startup observer ends, `wireless snapshot cached=true` retains the historical 10-second sample. A separate `wireless snapshot fresh=true association=... softApClients=...` line reads the current in-memory AP count before the hotspot owner closes; these are distinct timestamps, and neither count identifies a specific iPhone. During a successful Wi-Fi tunnel handoff, an expected CSM EOF is logged as `stage=CONTROL handoff-completed` rather than `stage=CONTROL failed`. A premature or explicitly rejected control session still reports failure.
+`wireless snapshot cached=true` 保留上次周期样本，`fresh=true` 在热点持有者关闭前读取当时的内存计数。两者采样时间不同。诊断不导出热点凭据、客户端 MAC 或 IP。要确认某台手机的关联或组播收发，需要单独的接入点记录或抓包证据。

@@ -4,7 +4,7 @@ Original contribution: 寒叙 (@Hanxu4131). This document describes the current 
 
 ## Enable and use
 
-Under **Settings → Advanced**, enable **Wheel volume during navigation guidance (experimental)**. It defaults to off and uses the existing wheel-key accessibility service. Enable that service from Android settings or the application's platform-permission button; this port does not require ADB. See [platform permissions](ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md).
+Under **Settings → System & about → Engineering lab**, enable **Wheel volume during navigation guidance (experimental)**. It defaults to off and uses the existing wheel-key accessibility service. Enable that service from Android settings or the application's platform-permission button; this port does not require ADB. See [platform permissions](ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md).
 
 The setting only redirects volume keys while an active CarPlay navigation prompt has an identifiable separate legacy audio stream. Automatic/usage routing, a rejected legacy route, ambiguous simultaneous routes and media stream 3 pass through to the car. Changes to the selected audio route use the existing reconnect flow. This control does not create a separate navigation stream.
 

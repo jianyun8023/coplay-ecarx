@@ -1,6 +1,8 @@
 # 迁移开销与阶段验收
 
-[返回技术架构](../ARCHITECTURE.zh-CN.md)
+[返回技术架构](../ARCHITECTURE.zh-CN.md) · [当前验收矩阵](../RUST_CORE_REMAINING.zh-CN.md) · [当前实现](ownership.md)
+
+本页保留迁移前的测量和各批次的验收目标。复查某项结论时，请对照当时的设备、版本和采样条件。
 
 ## 5. 迁移前的开销与测量依据
 
@@ -57,3 +59,25 @@
 包含原生视频解码循环的 C 版本比 A 基线低约 10.16 个百分点（20.0%）；主要线程下降与视频循环变化相符，但这不是单一改动的隔离实验。D 版本约为 41.45%，比 C 均值高约 0.87 个百分点，没有测出 AAudio 带来的 CPU 改善。台架日志观察到 AAudio 使用 AudioStreamTrack，尚不能推断 753 车机的 MMAP 能力或实际延迟。台架 GC 线程 CPU 接近计数精度下限，没有测得明确的 GC 收益。当前验收边界见[验收矩阵](../RUST_CORE_REMAINING.zh-CN.md)。
 
 测量方法：接收线程 CPU 取 `/proc/<pid>/task/*/stat` 的 utime/stime，会话日志里的 `Receive:` 心跳行给出每包读、处理与解密耗时；A/B 为同一流程构建的两个 release 车测包交替安装，脚本与原始结果放在本地工作区，结论回填到本节或平台笔记。
+
+## 版本与来源记录
+
+### v150 实车路径
+
+实车日志中，18 次首输入和 18 次首渲染均走原生视频路径。接收统计为 `impl=rust`，PCM 为 `native=true`，Siri 发送端为 `native encoder=libopus`。这些记录只覆盖当时实际运行的路径。[平台能力分支](ownership.md#编解码与平台能力)仍按运行条件选择。
+
+### RTSP 兼容性
+
+首次 Rust 迁移时对照 LIVI `6ac88bab7351a39b0cffac20c5dcf92ca848319b` 的 rtsp.rs／ts_vectors：其 16 MiB body、leading-digit 长度解析、非 ASCII 等规则与本项目不同，因此当时移植本仓库行为，保留 16 KiB header／1 MiB body 上限；标准 RTSP／500 响应与其向量逐字节相同。没有复制 LIVI 文件或导入依赖。2026-11-24 按兼容契约独立替换 bplist/RTSP 的 Rust、JNI 和 Kotlin 门面，旧测试单独保留原许可；过程与限定范围见[来源记录](../licenses/CoPlay-source-provenance.md#bplist-与-rtsp)，当前职责见[协议指南](../agent-guides/PROTOCOLS.md#control-framing-plist-and-iap2)。
+
+### 迁移时的代码规模
+
+历史基线：2026-11-24 在 `coplay` 的 `00a69260`（`build(native): add a portability ratchet for the Rust core`）复核；当时扫描范围为 `native/src/**/*.rs`，核心债务按排除 `native/src/platform/` 后的脚本口径计数：
+
+| 指标 | 基线 | 口径 |
+| --- | --- | --- |
+| 核心债务文件数 | 77 | 命中 `jni_sys\|JNIEnv` 或 `cfg\([^)]*target_os` 的文件去重并集；其中 JNI 74 个、cfg 5 个，二者重叠 2 个。 |
+| `platform/` 外的 `cfg(...target_os...)` 属性数 | 19 | 按属性计数，不按 `target_os` 出现次数或文件数；复核包含跨行属性。 |
+| `platform/` 行数 | 815 | 该目录全部 4 个 `.rs` 文件的物理行数，包含注释和空行。 |
+
+当前约束见[可移植性检查](rust-core.md#现状基线与棘轮)。

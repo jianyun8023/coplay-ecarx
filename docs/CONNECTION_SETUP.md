@@ -5,30 +5,16 @@ Production scope: Android 9 / ECARX 753 / 820A, ARM64 (`arm64-v8a`) by default (
 Install the matching CoPlay APK on the car, not on the iPhone. Update in place with a matching package and signing certificate to preserve settings. Built-in car hotspot is the default; Same LAN and USB remain available. Save the car's actual hotspot credentials before connecting.
 
 ## In-session settings and authentication
-In CarPlay, swipe down with the configured number of fingers (2, 3 or 4;
-default 3) to open the hidden settings menu. Opening or cancelling the menu
-keeps a healthy session connected. **Save and reconnect** applies the edits.
-**Back** or **X** discards them. If the connection drops while the menu is
-open, closing it lets CoPlay resume recovery or show a deferred error.
+Swipe down in CarPlay with the configured number of fingers (three by default) and choose **CoPlay settings**. For changes that require a new session, select **Reconnect now** when ready or wait until the next connection.
 
-The hidden menu offers Local offline and USB/CH341 authentication. Local is
-the default and requires a provisioned identity for the first connection.
-Selecting USB/CH341 and saving uses the configured CH341 bridge for this and
-subsequent connections, without installing or loading local identity files,
-even if they already exist. Allow Android's USB permission prompt. A missing
-bridge waits for hardware; it does not fall back to local authentication.
-Connecting the CH341 bridge does not change wireless CarPlay to wired mode.
-Switching back to Local validates the identity before saving; failure keeps
-the menu open and preserves the previously saved authentication choice.
+- **Local offline** is the default. Import the matching identity files under **Settings → System & about → MFi identity** before the first connection.
+- If the car uses a CH341 adapter, select **USB/CH341** under **Settings → System & about → Engineering lab → MFI certificate & signing target**. The selection applies at the next connection. Allow USB access when prompted. Connecting this adapter does not switch the iPhone to wired CarPlay.
 
 ## Built-in hotspot setup
 1. In the car's settings, turn on its built-in Wi-Fi hotspot. Select 5 GHz
    if available. Note the hotspot name and password exactly.
-2. Open CoPlay on the car. Go to Settings → Connection setup
-   (tap Open connection setup if shown).
-3. Select Built-in car hotspot. Tap Save hotspot details and use this mode
-   (or Edit saved hotspot), enter the car's hotspot name and password, and
-   save. Use Hide keyboard if needed. Leave the car hotspot on.
+2. Open **Settings → Connection → Connection setup** in CoPlay and choose **Built-in car hotspot (recommended)**.
+3. Choose **Read the car hotspot** when available. Otherwise, use **Save and use car hotspot** to enter the existing name and password. Editing the saved details changes the CoPlay copy. To change the hotspot itself, turn it off first and choose **Modify the car hotspot** under **More hotspot settings**.
 4. Turn on Bluetooth and Wi-Fi on your phone. Pair it with the car's
    Bluetooth. Allow the app permissions requested on the car.
 5. Return to the app and tap Connect phone. Select your phone when asked.
@@ -61,6 +47,4 @@ Check first connection, reconnect after restarting the app/car, maps,
 music/audio, and any instrument-map features supported by your car.
 If something fails, note the time and steps, car model, ECARX/Android
 version, iPhone/iOS version, and the CoPlay build. Export a diagnostic report
-from Settings → Diagnostics → Save diagnostic report. Use the location shown in the export confirmation; see the
-[installation guide](INSTALL.md) for storage fallbacks. Share the report with your test
-feedback; do not include your hotspot password.
+from **Settings → System & about → Diagnostics → Save diagnostic report**. Use the location shown in the confirmation. Review the report before sharing it and remove sensitive details. See [privacy and storage locations](PRIVACY.md).

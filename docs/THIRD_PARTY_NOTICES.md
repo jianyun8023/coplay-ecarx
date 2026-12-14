@@ -21,12 +21,13 @@ paths in [CoPlay-Commercial.txt](licenses/CoPlay-Commercial.txt) offer
 `GPL-3.0-only OR LicenseRef-CoPlay-Commercial`. Implementers did not read the
 replaced target bodies or history; reviewers did and checked compatibility.
 This process record is not certified clean-room or whole-application clearance.
-The retained `native/src/protocols/{bplist,rtsp}/tests.rs`, Kotlin test references
+The retained `native/core/src/protocols/{bplist,rtsp}/tests.rs`, Kotlin test references
 and LIVI vectors remain outside the commercial scope, with their original terms
 and attribution. Called owners retain their own provenance.
 
 The later ControlCipher replacement covers exactly
-`native/src/protocols/control_cipher/{mod,jni}.rs` and
+`native/core/src/protocols/control_cipher/mod.rs`,
+`native/android/src/platform/protocols/control_cipher.rs`, and
 `shared/src/main/kotlin/run/jianyun/coplay/airplay/{ControlCipher,NativeControlCipher}.kt`.
 Its implementers used reviewed behavior contracts and public APIs without reading
 the replaced target bodies or history. The core implementer also inspected the
@@ -208,7 +209,7 @@ Concentus uses the Opus BSD-style license. The full copyright notices, redistrib
 
 The CarPlay control, event, screen and audio streams use ChaCha20-Poly1305 in `libcarplay_media.so` from [ring 0.17.14](https://github.com/briansmith/ring)
 by Brian Smith, which carries ChaCha20 and Poly1305 assembly from Google's [BoringSSL](https://boringssl.googlesource.com/boringssl)
-and, through it, OpenSSL. They are compiled with this repository's `carplay-media` crate into `libcarplay_media.so`, built and verified from current source via `scripts/check_rust_android_native.sh` (ARM64 default; ARMv7 and x86_64 are opt-in local targets). The crate also links jni-sys, libc, cfg-if
+and, through it, OpenSSL. They are compiled with the [carplay-android crate](../native/android/Cargo.toml) into `libcarplay_media.so`, built and verified from current source via `scripts/check_rust_android_native.sh` (ARM64 default; ARMv7 and x86_64 are opt-in local targets). The crate also links jni-sys, libc, cfg-if
 and getrandom, each dual-licensed MIT or Apache-2.0.
 
 ring's own code and `untrusted` use ISC-style licenses. Code taken from BoringSSL keeps its Apache-2.0, ISC or

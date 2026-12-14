@@ -1,5 +1,7 @@
 # SECTION 7：Release 只读审计取证
 
+> **历史审计**　结论限于下述提交和当时可读的产物。文末未决项保留当时缺少的证据。核对其他版本时，按[发布构建](../BUILD.md#build-a-release-apk)确认包身份，并查阅[第三方声明](../THIRD_PARTY_NOTICES.md)及[来源记录](../licenses/CoPlay-source-provenance.md)。
+
 审计日期：2026-11-24（Asia/Singapore）。仓库：`coplay-ecarx` 本地检出；分支：`coplay`；主要取证基线（开始读取时 HEAD）：`35fd40904dbbeab9c7472a8d3f48e12861370df4`。下文“当前 HEAD”均指该取证基线，避免与并发提交混淆。
 
 本次唯一写入为本文件。未修改代码、依赖、许可证正文、构建配置或 `docs/TESTING.md`；未运行 Gradle、构建、测试、依赖解析、联网请求或 Git 写命令。证据来自当前文件、只读 Git 历史及审计前已有的本地构建产物。下文命令以仓库根目录为工作目录；“后续取证”命令均未执行。

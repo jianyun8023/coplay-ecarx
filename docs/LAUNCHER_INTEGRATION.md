@@ -9,7 +9,7 @@ CoPlay can put CarPlay information on a launcher's home screen in four ways:
 | [Embedded map](#3-embedded-live-map-for-launcher-developers) | The live CarPlay map inside the launcher's own layout | Launchers that add support for it | Launcher code, Android 9+ |
 | [Home-screen bubble](#4-home-screen-bubble) | The CoPlay icon as a shortcut back to CarPlay | Any launcher, including ones that list only their own cards | Display over other apps |
 
-The live map is CarPlay's instrument-cluster map: the map the iPhone draws for the dashboard. The map card and the embedded map need **CarPlay map on instrument cluster** turned on in CoPlay. Without it, the iPhone does not send that map.
+The map card and embedded map use the instrument-cluster video stream from the iPhone. On ECARX 753, choose **When navigating** or **Always** under **Settings → Navigation & cluster → ECARX navigation → Instrument map**. With **When navigating**, start a route to see the map.
 
 Why the live map is not a widget: Android widgets are drawn by the launcher from a fixed set of views (text, images, buttons, lists). An app cannot run a video decoder inside another app's widget. So the widget shows text and arrows, and the live map needs the card or the embedding protocol.
 
@@ -42,7 +42,7 @@ Use the card:
 
 Size and place are remembered. The card goes when you open another app and comes back on the home screen. It also goes when CarPlay disconnects.
 
-In CoPlay settings, turn on **Show CarPlay map on the car home screen** under **Settings → Navigation → ECARX navigation** on ECARX 753 head units (or **Dashboard map on the centre screen** under **Settings → Advanced → Display (experimental)** on other head units; off by default) and give two permissions:
+On ECARX 753, enable **Show CarPlay map on the car home screen** under **Settings → Navigation & cluster → ECARX navigation** and grant these two permissions:
 
 - **Draw over other apps**: the settings screen offers it, or over ADB:
 
@@ -67,7 +67,7 @@ On Android 11+, CoPlay returns a [`SurfaceControlViewHost.SurfacePackage`](https
 Requirements:
 
 - Android 9 (API 28) or newer on the head unit;
-- **Settings → Advanced → Display (experimental) → Share the live map with other launchers** turned on in CoPlay;
+- **Settings → System & about → Engineering lab → Display (experimental) → Share the live map with other launchers** turned on in CoPlay;
 - CarPlay connected and sending the dashboard map. Devices without a physical cluster must connect after enabling sharing so CoPlay requests a virtual dashboard stream.
 
 ### Protocol
@@ -155,7 +155,7 @@ drag it anywhere. It is an overlay window, not a widget and not a launcher entry
 on a head unit whose launcher lists only its own cards and would never show a normally installed app
 (#650).
 
-Turn it on under **Advanced → Home-screen bubble (experimental)** and allow **Display over other
+Turn it on under **Settings → System & about → Engineering lab → Home-screen bubble (experimental)** and allow **Display over other
 apps**. The settings card says whether that permission is granted, and it can be given over ADB:
 
 ```bash
@@ -182,6 +182,6 @@ Behaviour:
 | Card shows over every app | Usage Access is not allowed for CoPlay. |
 | Card missing on a launcher | Make that launcher the default home; CoPlay reads the default home when the card starts. |
 | Embedded map says `disabled` | Turn on "Share the live map with other launchers" in CoPlay. |
-| Embedded map stays on "waiting" | CarPlay is not connected, or "CarPlay map on instrument cluster" is off. |
+| Embedded map stays on "waiting" | Check the CarPlay connection and the instrument map setting. Start a route if the map is set to **When navigating**. |
 | Widget says "CarPlay is not connected" while CarPlay works | Open CoPlay once after installing it; the widget follows the running session. |
 | Bubble is missing | "Home-screen bubble" is on, "Draw over other apps" is allowed, and no CoPlay screen is in front. |

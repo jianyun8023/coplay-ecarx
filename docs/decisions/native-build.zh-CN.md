@@ -1,6 +1,6 @@
 # 原生与构建决策
 
-2026-11-25 · 本文档记录从 Rust core/android、JNI C、Gradle、CMake 与脚本源码注释中迁移的“为什么”决策。`适用` 路径相对仓库根。
+[返回决策索引](../DECISIONS.zh-CN.md) · [核心与平台约束](../architecture/rust-core.md)
 
 ## 一、Rust crate 边界与可移植性
 
@@ -9,21 +9,21 @@
 - 决策：`carplay-core` 只组装 `protocols`/`session`/`media`/`transport`/`vehicle`，JNI、NDK、OS 适配全部放在 `carplay-android`；依赖方向只能是 platform → core。`native/platform-smoke` 作为纯 host crate 只依赖 core 的公共 API，不引入 Android 或 Java 资源。
 - 原因：core 必须在 host 上独立编译和跑契约测试，一旦反向引用 platform 或 `jni`，host 测试和 Android 构建会同时失去可移植性。移植性脚本除了 ast-grep 源码扫描，还走 `cargo metadata` 的完整依赖闭包，因为 Cargo rename 或传递依赖可以绕过纯文本扫描。架构夹具同时拒绝 crate 根兼容 re-export 与 `#[path]` 别名：它们会让同一份源码在两处编译、两套 `cfg` 生效，使依赖方向和扫描结果失真。host adapter 还证明公共契约不是 JNI 的私有形状；host 没有 calling-thread CPU clock 时返回 -1 表示“未知”，不能用 wall clock 冒充，否则统计会被假数据污染。
 - 适用：`native/core/src/lib.rs`、`native/android/src/lib.rs`、`native/platform-smoke/src/lib.rs`、`tools/hermes/portability/mod.rs`、`tools/hermes/architecture/path_tests.rs`
-- 关联：`docs/ARCHITECTURE.zh-CN.md`
+- 关联：[技术架构](../ARCHITECTURE.zh-CN.md)
 
 ### 可移植性 allowlist 必须永久为空，core 禁止定义宏和 `cfg(target_os)`
 
 - 决策：core 源码内直接出现 `jni`/`JNIEnv`/`Java_*`、`libc`、`platform`/`carplay_android` 命名空间或 `target_os` 选择即失败；`tools/hermes/portability/core-portability-allowlist.txt` 只允许为空；core 内禁止 `macro_rules!` 和 `macro` 2.0。
 - 原因：allowlist 一旦开口子，“core 无平台依赖”就退化成逐条人工判断。宏的 token tree 无法被检查出隐藏的 `cfg` 或 `#[path]`，所以只能在 core 禁止定义宏；无法解析的源码也按失败处理，避免规则被 `macro` 2.0 之类语法悄悄绕过。依赖闭包里允许 `ring`/`getrandom` 带进来的传递 `libc`，但 `jni` 和 platform crate 不允许出现。
 - 适用：`tools/hermes/portability/mod.rs`、`tools/hermes/portability/dependencies.rs`、`native/core/src`、`native/core/tests`
-- 关联：`docs/architecture/rust-core.md#rust-核心可移植性不变量`
+- 关联：[核心约束](../architecture/rust-core.md#rust-核心可移植性不变量)
 
 ### 平台桥只做 JNI ABI 编解码，策略、状态和资源留在 core 或 Kotlin
 
 - 决策：`native/android/src/platform/` 下每个桥只把 JNI 整数、数组、Java 对象解码成命名事实，调用 core 的具名 API，再按既有 Kotlin 契约编码结果；不持有 owner、不复制状态、不做会话/媒体决策。
 - 原因：JNI 的 token/数组布局是已有 Kotlin 契约，必须逐位保留（未知码、wrapping、越界都维持旧行为），这些解释只应存在一个薄边界；否则平台层会形成第二份状态，恢复、生命周期和焦点判断会分叉。Java 集合的布局属于 DTO 适配器，不能泄漏进公共 core 契约。
 - 适用：`native/android/src/platform/session/wired_stack.rs`、`native/android/src/platform/media/buffered.rs`、`native/android/src/platform/protocols/airplay.rs`、`native/android/src/platform`
-- 关联：`docs/architecture/rules.md#可执行的架构规则`
+- 关联：[架构规则](../architecture/rules.md#可执行的架构规则)
 
 ## 二、JNI 与 FFI 安全
 
@@ -84,7 +84,7 @@
 - 决策：集合惰性遍历、未知子树原样保留；`Long`/`Integer`/`BigInteger` 的 unsigned decimal 表示、负值转 unsigned、非 Number 值缺失等规则逐项按旧 Kotlin 实现；reply 里的连接对象以原对象类别跨回对端。
 - 原因：对端会发未知类型和未访问子树，必须原样带回，不能提前解析或丢弃。Android 9 的 `BigInteger` 负位行为和 ICU regex 与桌面 JDK 不同，若按桌面行为“修正”，测试通过但车机行为会变；unsigned 语义曾是 Kotlin 以 `BigInteger` 构造的线上值，改类型会让对端解析失败。
 - 适用：`native/android/src/platform/protocols/airplay.rs`、`native/android/src/platform/protocols/bplist.rs`、`native/core/src/protocols/bplist/mod.rs`
-- 关联：`docs/agent-guides/PROTOCOLS.md`
+- 关联：[协议指南](../agent-guides/PROTOCOLS.md)
 
 ### AirPlay 控制通道先完整解析再消费，且 AEAD 每帧成功即提交方向状态
 
@@ -103,7 +103,7 @@
 - 决策：SRP-6a 使用 RFC 5054 附录 A 的 3072 位模数和 g=5；M5 阶段挂起等待平台保存配对，本次的密钥随请求传递，保存回调返回后再完成。M3 即使 agreement 失败也使用最近一次交换的公钥。
 - 原因：SRP 群是协议协商的固定参数，RFC 5054 附录 A 选择 3072 位模数，换群会改变 transcript 并与对端不兼容。持久化回调期间平台可能重入并协商新会话，M5 之后再从 owner 读密钥会读到新会话的；密钥必须随请求快照。M3 用最近公钥是为了让失败路径与对端 transcript 保持可复算。
 - 适用：`native/core/src/protocols/pair_setup/srp.rs`、`native/core/src/protocols/pair_setup/mod.rs`、`native/core/src/protocols/pair_verify/mod.rs`
-- 关联：`docs/PROTOCOL_VECTORS.zh-CN.md`
+- 关联：[协议向量](../PROTOCOL_VECTORS.zh-CN.md)
 
 ### crypto 的失败模式必须显式处理：原地擦除、随机半填充、BER 仅外层可 indefinite
 
@@ -144,7 +144,7 @@
 - 决策：NDK MediaCodec 的异步回调和 receiver 只把工作入队，由 per-pipe feeder 线程在锁外执行所有 input/output 调用；事件由单独 attach 的线程按序投递给 Kotlin。音频接收线程设为 `android.os.Process.THREAD_PRIORITY_AUDIO`。
 - 原因：MediaCodec 的 callback 与 codec 在同一 looper，回调里再调 codec 会等待自己而死锁；codec 回调线程也不能直接调 Java。车机的 360° 全景相机会抢占默认优先级线程，音频线程用默认优先级会持续 underrun（#737）。
 - 适用：`native/android/src/platform/media/vpipe.rs`、`native/android/src/platform/media/receiver.rs`
-- 关联：`docs/agent-guides/MEDIA.md`
+- 关联：[媒体指南](../agent-guides/MEDIA.md)
 
 ### 播放头按 unsigned 32-bit 处理 wrap 和 reset，flush 后开新的 input epoch
 
@@ -157,7 +157,7 @@
 - 决策：入队/出队只在锁内改状态，通知 Kotlin 和 worker 放到解锁后；持续 RTP backlog 进入 recovery 后一直追到 live edge，不额外给 grace period，也不重复刷日志。
 - 原因：持锁回调 Kotlin 会让 worker/route 在同一把锁上死锁（回调可能暂停或关闭）。按包恢复会在数秒内反复“追—停”，造成音频断续；一次追平才能让延迟回到稳定值，同时保留原有十秒异常限流以免日志风暴。
 - 适用：`native/core/src/media/audio/queue.rs`
-- 关联：`docs/BUFFERED_AUDIO.md`
+- 关联：[缓冲音频](../BUFFERED_AUDIO.md)
 
 ### AAudio 缺少的能力在 PCM 层补齐，时钟微调沿用车辆标定的 PI 控制器
 
@@ -196,35 +196,35 @@
 - 决策：Rust/NDK 按 android-28 编译；`shared` 的 `minSdk` 保持 24、`Application.mk` 用 `APP_PLATFORM := android-24`；AAudio（API 26）和 `AMediaCodec_setAsyncNotifyCallback`（API 28）通过 `dlopen`/函数指针在运行时查找。
 - 原因：直接链接 API 28 才有的符号会把 `libcarplay_media.so` 的加载下限抬到 28，旧调试机连库都加载不了（AAudio usage/content type 也是 28 才有）。运行时查找让旧机仍能加载，只是对应 pipe 不能启动；生产 APK 仍是 API 28 车机，shared 的 24 只为保留 legacy adapter 回归夹具。
 - 适用：`native/android/src/platform/media/aaudio.rs`、`native/android/src/platform/ndk.rs`、`shared/build.gradle`、`shared/src/main/jni/Application.mk`
-- 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`
+- 关联：[平台笔记](../ECARX_753_PLATFORM_NOTES.zh-CN.md)
 
 ### 工具链版本固定，默认只产出 ARM64
 
 - 决策：构建脚本断言 Android NDK 恰为 `28.2.13676358`、Rust 恰为 `1.97.1`，使用 `aarch64-linux-android28-clang` 等 API 28 编译器；默认 ABI 只有 `arm64-v8a`，ARMv7/x86_64 需显式指定。JDK 与 detekt 版本由 `mise.toml` 统一管理。
 - 原因：NDK 的 crt/libc++ 和默认 API level 会改变 .so 依赖的 Android 版本，Rust 的 android target 在编译期固定 API 级别；机器上碰巧存在的其他 NDK/Rust 会产出不可复现、在车机上加载失败的库。生产车机是 ARM64，额外 ABI 只增加包体和更新选择分支，所以只作为显式 opt-in。
 - 适用：`scripts/check_rust_android_native.sh`、`shared/build.gradle`、`tools/hermes/quality/run_detekt.sh`
-- 关联：`docs/BUILD.md#prepare-rust-android-inputs`
+- 关联：[构建指南](../BUILD.md#prepare-rust-android-inputs)
 
 ### 每个产物的 JNI 导出集都按完整集合比对：Rust .so 跨 ABI 一致，C prebuilt 与源码一致
 
 - 决策：Rust 构建先扫源码声明生成期望导出集，再与每个 ABI 的实际 `Java_*` 比对，并与 `tools/hermes/portability/android-jni-baseline.txt` 逐字节比较；签入的 C JNI 库校验 ELF class/machine、与 `.c` 源码完全一致的导出集、无历史 fork 符号前缀、SHA-256 与 `NOTICE.md` 一致。
 - 原因：只比数量会因“多一个少一个”而漏；声明 diff 和跨 ABI 比较也可能出现“名字和导出一起消失”而同时通过，固定 baseline 是独立的单点契约。C prebuilt 由 `ndk-build` 生成后签入，Gradle 不再编译它，架构或符号错了只有运行期 `UnsatisfiedLinkError`；历史 fork 的 `Java_com_shilapi_xcertplay`/`shihab_diplay` 符号必须不存在，否则错误版本会被加载。
 - 适用：`scripts/check_rust_android_native.sh`、`tools/hermes/portability/android-jni-baseline.txt`、`scripts/check_prebuilt_jni_libs.sh`、`shared/src/main/jni/Android.mk`、`shared/src/main/jniLibs/NOTICE.md`
-- 关联：`docs/BUILD.md#prepare-rust-android-inputs`
+- 关联：[构建指南](../BUILD.md#prepare-rust-android-inputs)
 
 ### Rust JNI 实现按 `Java_*` 名称导出，不在运行时动态注册
 
 - 决策：Kotlin `external` 方法的 Rust 实现一律用 `#[no_mangle] pub unsafe extern "system" fn Java_<类>_<方法>` 导出，由运行时按名称绑定；新增或删除导出时同步评审并更新 `tools/hermes/portability/android-jni-baseline.txt`。不在 `create()` 等业务入口里调用 `RegisterNatives`，也不能为了避开基线差异而改用动态注册。唯一例外是给方法加 `@FastNative` 或 `@CriticalNative`：API 28 要求这类方法在 `JNI_OnLoad` 里显式注册，需先扩展 `check:jni` 覆盖注册表再单独评审。已退役的 parked video 入口 `NativeAirPlayNegotiation.remoteControlStream` 与 `NativeAirPlayProtocol.video` 仍保留 Kotlin 声明和 Rust 导出，维持二进制兼容；删除它们属于 ABI 变更，需同步评审基线。
 - 原因：`mise run check:jni` 在构建时按导出名比对编译后的 JVM 描述符、参数和 static/instance 接收者，基线逐行固定 ABI。签名错误在 CI 就会失败，不用等到库加载或首次调用。动态注册的方法没有导出符号，这两道检查都看不到它；放在业务入口里还会每次创建 owner 都重复注册，查不到方法时清除异常后跳过，把签名错误推迟成运行时的 `UnsatisfiedLinkError`。Android 官方推荐在 `JNI_OnLoad` 里集中注册并隐藏其余符号，但本库其余导出都按名称绑定，单独给少数方法做注册既不能缩减导出表，又多出一种绑定方式。
 - 适用：`native/android/src/platform/**`、`shared/src/main/kotlin/**` 的 `external` 声明、`tools/hermes/portability/jni.rs`、`tools/hermes/portability/android-jni-baseline.txt`
-- 关联：`docs/architecture/rules.md`（`dp-jni-signature`）、[Android JNI tips](https://developer.android.com/training/articles/perf-jni#native-libraries)
+- 关联：[架构规则](../architecture/rules.md)（`dp-jni-signature`）、[Android JNI tips](https://developer.android.com/training/articles/perf-jni#native-libraries)
 
 ### 用内容指纹 provenance receipt 绑定 .so，Gradle 只能走唯一 staging 入口
 
 - 决策：每次 native 构建为每个 ABI 生成 `provenance.json`，记录所有构建输入（两 crate 源码/清单、`core/build.rs`、根 `Cargo.lock`、`rust-toolchain.toml`、`.cargo/config.toml`、构建脚本、Gradle staging 脚本、Speex 源）和 `.so` 的 SHA-256；Gradle 每次打包前强制重验并只从生成的 verified JNI 目录取库。重建失败先删除旧 receipt。
 - 原因：只跑 Gradle 很容易把上一次的 .so 打进 APK（尤其改了 Rust 却忘了 native 构建）。receipt 把“源码—脚本—库字节”绑定，缺失、过期或字节不符都在打包前失败并提示重建；不用 git revision 是因为 dirty tree 和源码归档也必须遵守同一契约。若失败重建保留旧 receipt，它会继续为旧产物背书。
 - 适用：`tools/hermes/artifacts/native_inputs.rs`、`shared/rust-android-inputs.gradle`、`gradle/native-core-tests.gradle`
-- 关联：`docs/BUILD.md#prepare-rust-android-inputs`
+- 关联：[构建指南](../BUILD.md#prepare-rust-android-inputs)
 
 ### Gradle 的 JVM 测试单独编译 host 版 `libcarplay_media`
 
@@ -266,7 +266,7 @@
 - 决策：`Test` 任务默认 `maxParallelForks=1`，`TEST_FORKS` 环境变量大于 1 时才并行；shared 的测试堆默认 4g（可用 `SHARED_TEST_MAX_HEAP` 覆盖），app 固定 4g。
 - 原因：Robolectric 每个测试类有独立 classloader sandbox，单 fork 能复用 SDK/资源配置、Android 资源表和覆盖率数据，省掉重复启动；但 live 数据即使 Full GC 后也会耗尽 Gradle 默认 512m，必须给 4g 余量。fork 是独立进程，CI 提高 fork 数安全且能缩短长套件，本地保持单 fork 避免额外启动开销。
 - 适用：`gradle/native-core-tests.gradle`、`shared/build.gradle`
-- 关联：`docs/TESTING.md`
+- 关联：[测试清单](../TESTING.md)
 
 ### 凭据容器和私钥块不得进入公共树
 
@@ -285,7 +285,7 @@
 - 决策：Hermes 的 pair-transcripts example 使用独立密码库和已签入的 SRP golden，保留固定种子和标识，输出 byte-exact 的 `.properties` 期望值，并明确声明不派生自 Rust/Kotlin 生产代码。
 - 原因：用被测实现生成期望值只能证明“自己和自己一致”，无法发现 wire 层偏差。独立实现 + 固定种子既能逐字节对照，又能复现；SRP 值来自独立重算的 golden 文件，避免把生产实现的口径带进测试。
 - 适用：`tools/hermes/fixtures/pair_transcripts.rs`、`native/core/src/protocols/pair_verify/tests.rs`
-- 关联：`docs/PROTOCOL_VECTORS.zh-CN.md`
+- 关联：[协议向量](../PROTOCOL_VECTORS.zh-CN.md)
 
 ### 安装与取证脚本必须自证成功且不改变现场
 

@@ -6,7 +6,7 @@
 
 | 需求 | 状态 | 范围 | 入口 |
 | --- | --- | --- | --- |
-| 连接时停留在首页，连接成功后再进入投屏窗口 | 调研完成 / 待决策 | Android 9 / ECARX 753，无线连接优先 | [connect-stay-home.md](connect-stay-home.md) |
+| 连接时停留在首页，连接成功后再进入投屏窗口 | 待决策 | Android 9 / ECARX 753，无线连接优先 | [connect-stay-home.md](connect-stay-home.md) |
 
 ## 页面模板
 

@@ -1,8 +1,6 @@
 # 车机媒体接管方（设置里的「车机媒体集成」）
 
-> **术语**：本文的「HY」指 **HYWebview**（`com.hyphp.hywebview`，versionCode 28），
-> 适配并验证的版本是 **3.6.1**。文中的 HY dashboard、HY 媒体代理、HY 方向盘设置均指该应用。
-> 设置入口：**设置 → 音频 → 车机媒体集成**（旧版本位于「高级」）。
+设置路径和使用建议见[车机媒体集成](features/media-audio.md#41-车机媒体集成)。文中的 HY 指 [HYWebview](FEATURES.zh-CN.md)，记录基于 3.6.1（versionCode 28）。
 
 两种模式都发布标准 Android MediaSession，供嘟嘟等安卓桌面读取歌名、歌手、专辑、真实时长、
 封面 Bitmap/URI、进度及播放状态，并通过标准播放、暂停、上下曲回调控制 iPhone。
@@ -13,14 +11,8 @@
 | CoPlay 直接接管 | 发布 | CoPlay 的 MediaCenterSessionEngine 注册、发布和清理 | 不发送 |
 | Android 标准（v145 前称「HY 代理」） | 发布 | HY 或其他桌面读取标准会话后代理；CoPlay 不注册、不申请播放归属 | 默认关闭；手动开启后定向发送歌曲信息，封面就绪时补发 |
 
-使用 `coplay_settings/ecarx` 偏好：原“亿咖通”（true / ECARX）对应“CoPlay 直接接管”；
-原“标准安卓”（false / ANDROID）对应“Android 标准”（v145 前称“HY 代理”）。没有新增模式枚举或改变旧值；
-v145 起在“Android 标准”模式下新增独立的「给 HY 补发封面通知」开关（CoPlay 默认关闭，偏好键 `hy_artwork_broadcast`），
-用于控制是否向 HY 发送 `dashboard` 封面广播。
+[MediaSessionSettings.mode()](../app/src/main/kotlin/run/jianyun/coplay/MediaSessionSettings.kt) 读取 `ecarx` 布尔值。旧「亿咖通」对应 `true`，旧「标准安卓」对应 `false`。提交 `d19750f6` 将缺省值改为 `true`，已保存的选择继续生效。`hy_artwork_broadcast` 单独控制 HY 封面补发。
 
-**默认值是“CoPlay 直接接管”（true）**：`d19750f6` 把 `MediaSessionSettings.mode()` 的缺省从
-ANDROID 改成 ECARX，本文早先写的“ANDROID 也是默认值”已不成立。老用户的选择不受影响，
-只有从未设置过的机器会拿到新默认。
 “Android 标准”默认通过标准媒体会话发布歌曲和封面。使用 HY 仪表且切歌后封面未更新时，可手动开启补发。封面开关无需重连，切换媒体集成模式在下次连接生效。
 已有 `EcarxOutputSettings.mediaEnabled` 继续约束 CoPlay 的直接输出。
 
@@ -89,7 +81,7 @@ HTTP 成功次数不能识别请求者或证明仪表已显示。
 旧会话回调、相同时长/尺寸封面、复用引用、缓存及先后到达、快速切歌、播放态变化和进度去重。
 `HyMediaDisplayTest` 验证定向广播字段、缺省值和失败隔离；焦点与 Siri 使用原有专项回归。
 设置截图由 `SimplifiedSettingsUiTest.mediaModeLivesInAudioOnly` 生成，尺寸 1920×1080。
-按 `AGENTS.md` 运行 `shared` 测试及 `app` lint、Debug 构建。
+按[改动范围](../AGENTS.md#检查)选择验证项。设置页与备份恢复的测试范围见[验收矩阵](RUST_CORE_REMAINING.zh-CN.md#界面设置与配件身份)。
 
 实车待验：两模式下嘟嘟读取信息及控制；HY 同尺寸/同时长换曲封面；延迟封面和快速切歌；
 后台、暂停、通话结束恢复；每个物理键只执行一次；重连及模式交接没有遗留媒体源。

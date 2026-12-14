@@ -1,7 +1,7 @@
 # Existing Wi-Fi / Same LAN
 
 Connect the Android receiver and iPhone to the same third-party router or portable
-Wi-Fi in system settings. In CoPlay → Connection setup → Wireless, select
+Wi-Fi in system settings. In CoPlay → Settings → Connection → Connection setup, select
 **Existing Wi-Fi / Same LAN**, enter the exact SSID and WPA2 password, and save.
 For an open network, leave the password empty. Keep Bluetooth enabled and the iPhone
 paired with the receiver, then start wireless CarPlay as usual.
@@ -65,7 +65,7 @@ Bonjour control-service events alone does not prove that CarPlay discovery faile
 
 ## Builds
 
-A source-only debug APK omits runtime accessory authentication. Use the existing
+A source-only debug APK has no bundled accessory identity. For local authentication, import the matching identity in [System & about](INSTALL.md) or use the
 `:app:assembleStandaloneDebug` task with the explicit external assets described in
 [BUILD.md](BUILD.md), following [SECURITY.md](../SECURITY.md). Authentication inputs and
 Android signing material must remain outside Git. The app signing key is separate

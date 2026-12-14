@@ -1,5 +1,7 @@
 # CarPlay 期间仅停用原车蓝牙媒体
 
+设置入口、默认值和冲突选项见[蓝牙媒体让位](features/media-audio.md#42-蓝牙媒体让位默认开启)。2026-11-14 用户已确认该项收尾，范围见[平台验证矩阵](ECARX_753_PLATFORM_NOTES.zh-CN.md#7-验证矩阵)。本页保留策略选择依据、恢复条件与历史探测结果。
+
 ## 旧方案为什么没成功
 
 提交 `4646e739` 的说明记录：旧版 `getProfileProxy` 等不到回调，随后用
@@ -11,8 +13,7 @@ ServiceManager 查找对应 Binder 也没有找到，因此根本没有执行到
 车机接收手机媒体对应 **`A2DP_SINK=11`**，电话客户端对应 `HEADSET_CLIENT=16`。
 因此旧版 1/2 的获取失败，并不能证明车机的 11 不可用。AOSP 的 Sink 代理通过
 `Context.bindServiceAsUser` 获取，通常不是 ServiceManager 的全局服务；旧 Binder 兜底也不能证明
-车机没有蓝牙媒体服务。2026-11-14 更新：实车收尾已完成，用户确认让位行为 OK、默认开启，不再追加实车验证（见
-[平台笔记验证矩阵](ECARX_753_PLATFORM_NOTES.zh-CN.md#7-验证矩阵)）。
+车机没有蓝牙媒体服务。
 
 参考：
 
@@ -21,11 +22,9 @@ ServiceManager 查找对应 Binder 也没有找到，因此根本没有执行到
 - [AOSP 新版 A2dpSinkService](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/android/app/src/com/android/bluetooth/a2dpsink/A2dpSinkService.java)
 - [DiPlay 社区案例 #207](https://github.com/shihabal3amri/DiPlay/issues/207)：原车取消 iPhone“媒体音频”后改善播放暂停，不能代替本车型验证。
 
-## 本次实现
+<a id="本次实现"></a>
 
-设置 → 音频 → 音频路由 → 声音异常排查 → **CarPlay 期间停用蓝牙媒体（实验性）**（旧版曾位于「声音 → 蓝牙音频」），默认开启；保留用户已保存的选择，修改后下次连接生效。
-先关闭“通过车辆蓝牙播放 CarPlay 音频”，否则两个选项的目的冲突。
-开启新选项会关闭旧的“关闭整个蓝牙”选项，但不立即改变正在运行的会话。
+## 如何让位与恢复
 
 CarPlay 报告会话 active 后，只查找已配对列表中与当前所选手机地址相同的设备；
 不扫描全部 iPhone，也不操作其他配对设备。随后请求 Sink profile 11：
@@ -44,7 +43,7 @@ CarPlay 报告会话 active 后，只查找已配对列表中与当前所选手�
 
 全程不调用 HFP/HEADSET_CLIENT，不调用蓝牙 enable/disable；接口不可用不会退回关闭整个蓝牙。
 电话 profile 保留，但电话最终走原车还是 CarPlay，仍由系统、手机路由选择和现有电话音频设置决定。
-本次不处理热点导致的蓝牙重连问题。
+热点与无线连接的恢复另见[会话生命周期](architecture/session-lifecycle.md#蓝牙平台策略恢复)。
 
 恢复记录保存在应用私有 `coplay_runtime` 中。媒体模式按目标保留恢复责任，兼容旧版单手机记录；
 同一手机不会用让位后的 `0` 覆盖原始策略。旧手机暂不能恢复时，新手机仍能独立让位。
@@ -64,7 +63,7 @@ CarPlay 报告会话 active 后，只查找已配对列表中与当前所选手�
 - `mediaDisconnected=true`：策略已确认禁用且即时状态为断开；请求获准但尚未断开时为 `false`。
 - `policyRestored=true`：原策略已回读确认。`keeping recovery pending` 表示还要重试，不能判定已恢复。
 
-建议一次采集以下完整流程，记录车型、ROM、iOS 版本、手机路由选择和设置页媒体/电话状态：
+下表是历史验证方案，便于按车型、ROM、iOS 版本和手机路由选择解释现有记录。表中场景不代表全部执行过。
 
 | 场景 | 需要确认 |
 |---|---|
@@ -82,16 +81,18 @@ CarPlay 报告会话 active 后，只查找已配对列表中与当前所选手�
 自动化覆盖 Android 9/13 两代策略接口、真实高级设置保存/冲突状态、简中/繁中/英文大字体与 RTL 截图。
 实车访问权限、iPhone 最终输出路由和 HFP 通话需要上述实测；主机测试不能确认这些结果。
 
-### 本次主机验证
+<a id="本次主机验证"></a>
+
+### 2026-10-28 主机验证
 
 2026-10-28，基于 `dev` 的 `8620921d` 加本次工作区改动：
 
-- 仓库规定的九个 Gradle 任务全部成功：shared/common/home 单测，mobile/home/maphost lint 与 debug 构建。
+- 当时多模块工程的九个 Gradle 任务全部成功：shared/common/home 单测，mobile/home/maphost lint 与 debug 构建。
 - 2350 项通过、0 项失败，1 项因主机允许通配和指定地址 socket 监听重叠而跳过，与本次改动无关。
 - 新增蓝牙专项 58 项（29 个场景 × Android 9/13），设置和截图 6 项，均通过。
 - 公共源码树凭据检查与 `git diff --check` 通过。
 - 截图：`mobile/build/reports/bluetooth-media-yield-ui/`；验证汇总：`build/bluetooth-media-yield/verification.json`。
-- 未进行实车验证（本批）。2026-11-14 更新：蓝牙媒体让位已随用户收尾确认 OK、默认开启，不再列为待验项。
+- 该批没有进行实车验证。
 
 ### BOOX NoteX2 实机探测（Android 11 / API 30）
 
@@ -114,16 +115,18 @@ CarPlay 报告会话 active 后，只查找已配对列表中与当前所选手�
 结论：**这台设备以当前普通应用权限无法完成媒体策略控制**。没有执行成功的策略写入，
 不能把探针正常退出理解为功能成功。Sink 服务有声明和配置，也不等于应用能够取得它的 Binder。
 Source 的权限拒绝是独立观测，不能据此断言 Sink 超时一定也是同一个权限原因。
-本结果不能代替 ECARX Android 9 车机验证；车机需要单独核对实际服务、接口版本及签名/授权。
+上述权限与 Binder 结论只适用于 BOOX NoteX2。ECARX 753 的验证结果见页首。
 
 本地独立 APK：`build/bluetooth-media-yield/diplay-dev-bluetooth-media-debug.apk`。
 测试 APK：`build/bluetooth-media-yield/diplay-bluetooth-device-probe.apk`。
 实机原始输出：`build/bluetooth-media-yield/device-note-x2/{inspect,cycle}.txt`。
 
-重复只读检查（先安装应用 APK 和测试 APK）：
+### 开发设备探针
+
+在已安装匹配的 CoPlay 调试包与测试包的台架上，先按[固定横屏检查](TESTING.md#fixed-landscape-orientation)确认目标设备。以下命令使用[当前探针](../app/src/androidTest/kotlin/run/jianyun/coplay/BluetoothMediaProbeInstrumentation.kt)，将 `<serial>` 替换为设备序列号。先只读检查。
 
 ```sh
-adb shell am instrument -w -e action inspect \
+mise exec -- adb -s <serial> shell am instrument -w -e action inspect \
   run.jianyun.coplay.dev.test/run.jianyun.coplay.BluetoothMediaProbeInstrumentation
 ```
 
@@ -131,6 +134,6 @@ adb shell am instrument -w -e action inspect \
 有旧恢复记录时拒绝覆盖，不会对 Source profile 写策略：
 
 ```sh
-adb shell am instrument -w -e action cycle -e peerAddress '<已配对 iPhone 地址>' \
+mise exec -- adb -s <serial> shell am instrument -w -e action cycle -e peerAddress '<已配对 iPhone 地址>' \
   run.jianyun.coplay.dev.test/run.jianyun.coplay.BluetoothMediaProbeInstrumentation
 ```

@@ -14,9 +14,7 @@ These rules apply with [AGENTS.md](../../AGENTS.md). For recovery and reconnect 
 
 The Home page is built with native Android Views composed in Kotlin. The current layout, artwork, text roles and rendered examples are maintained in [DESIGN.md](../../DESIGN.md).
 
-- `ui/tokens/CoPlayTokens.kt` is the single source of style: colour, typography, spacing, radius,
-  surface finishes, border, icon, component size and touch-target tokens. Components must not carry literal
-  colours, radii, sizes or font sizes; a token edit has to change every component.
+- [CoPlayTokens.kt](../../app/src/main/kotlin/run/jianyun/coplay/ui/tokens/CoPlayTokens.kt) defines shared style values. [CoPlayUiTokens.kt](../../app/src/main/kotlin/run/jianyun/coplay/ui/tokens/CoPlayUiTokens.kt) holds dimensions for controls, spacing and corners. Use the shared tokens and [automotive text roles](../../app/src/main/kotlin/run/jianyun/coplay/ui/components/CoPlayAutomotiveText.kt) instead of literal colours, sizes or radii in components.
 - `CoPlayTheme` resolves the shared palette and persists appearance changes. The existing host
   appearance lifecycle rebuilds the view tree, restores focus and binds the current snapshots.
 - `HomeCockpitScreen` owns the measured viewport, column proportions and row heights.

@@ -21,7 +21,7 @@
 
 `native/core`（`carplay-core`）持有协议、状态和决策，`native/android`（`carplay-android`）持有 `src/platform/` 下对应领域的 JNI／NDK／OS 适配。平台通过 `carplay_core` 调用核心的具名契约；依赖方向为平台 → 核心，核心不反向依赖平台。
 
-`native/core/src/lib.rs` 只装配 `protocols`、`session`、`media`、`vehicle`、`transport` 五个 namespace；`native/android/src/lib.rs` 只声明 `platform`。核心只生成 rlib，Android crate 的库名仍为 `carplay_media`，生成 cdylib + rlib，并将核心静态链入同一个 `libcarplay_media.so`。JNI/C ABI、平台行为、资源寿命和封装边界保持不变。
+核心通过 `nav-vision` 处理单帧像素，跨帧确认由 `vehicle` 管理。模块入口和链接方式见[库与构建](#61-库与构建)。
 
 ### 修改代码前先判断：这段逻辑属于核心还是平台
 
@@ -50,21 +50,15 @@
 
 ### 现状基线与棘轮
 
-历史基线：2026-11-24 在 `coplay` 的 `00a69260`（`build(native): add a portability ratchet for the Rust core`）复核；当时扫描范围为 `native/src/**/*.rs`，核心债务按排除 `native/src/platform/` 后的脚本口径计数：
-
-| 指标 | 基线 | 口径 |
-| --- | --- | --- |
-| 核心债务文件数 | 77 | 命中 `jni_sys\|JNIEnv` 或 `cfg\([^)]*target_os` 的文件去重并集；其中 JNI 74 个、cfg 5 个，二者重叠 2 个。 |
-| `platform/` 外的 `cfg(...target_os...)` 属性数 | 19 | 按属性计数，不按 `target_os` 出现次数或文件数；复核包含跨行属性。 |
-| `platform/` 行数 | 815 | 该目录全部 4 个 `.rs` 文件的物理行数，包含注释和空行。 |
+迁移时的行数和文件数量见[历史基线](history.md#迁移时的代码规模)。当前约束以检查脚本及其基线为准。
 
 在仓库根目录运行 `mise run portability`。它检查 `native/core/src/`、`native/core/tests/` 以及被 core 静态链接的 `native/nav-vision/src/`、`native/nav-vision/tests/` 的源根、入口和 Rust 文件，并要求 [allowlist](../../tools/hermes/portability/core-portability-allowlist.txt) 为空。ast-grep 检查 JNI、反向平台引用、`target_os` 条件及宏定义。Hermes 的 Rust AST 检查器识别 `libc`、`std::os`、`std::env::consts::OS`、`std::sync::Condvar`、`ring::rand::SystemRandom` 和 `getrandom` 的直接路径及导入。阻塞等待由平台执行，OS 熵由平台回调提供。Cargo 按全 feature 解析普通依赖闭包，拒绝 JNI、Android 平台 crate 和 core 直接依赖 libc，允许第三方传递依赖 libc。报告的规则 ID：ast-grep 的 `core-jni`、`core-platform`、`core-target-os`、`core-macro-definition`、`core-parse-error`，Rust AST 的 `core-libc`、`core-os-api`、`core-os-wait`、`core-os-entropy`、`core-public-raw-pointer`、`core-public-i64-layout`。独立编译、具名 API 和换 OS 时 core diff 为空仍按本节验收条件验证。 [Hermes](../../tools/hermes/README.md)
 
-`mise run lint` 和 CI 的 `kotlin_static` 都调用可移植性任务。`mise run native` 另行校验 ARM64 JNI 导出，把 607 个 `Java_*` 和 `JNI_OnLoad` 的符号名与基线逐行比对，增删都会失败。参数签名与运行行为按入口契约单独验证。 [JNI 导出基线](../../tools/hermes/portability/android-jni-baseline.txt)
+`mise run lint` 和 CI 的 `kotlin_static` 都调用可移植性任务。`mise run native` 另行校验 ARM64 JNI 导出，把所有 `Java_*` 和 `JNI_OnLoad` 的符号名与基线逐行比对，增删都会失败。参数签名与运行行为按入口契约单独验证。 [JNI 导出基线](../../tools/hermes/portability/android-jni-baseline.txt)
 
 ## 6.1 库与构建
 
-- `native/` 是虚拟 workspace，成员为 `native/core`（`carplay-core`，rlib）与 `native/android`（`carplay-android`，库名 `carplay_media`，cdylib + rlib），默认成员仅 core。Android 产物仍为 `libcarplay_media.so`。
+- [Rust 工作区](../../native/Cargo.toml)包含三个成员，默认成员为 `carplay-core`。依赖方向为 [carplay-android](../../native/android/Cargo.toml) → [carplay-core](../../native/core/Cargo.toml) → [nav-vision](../../native/nav-vision/Cargo.toml)。生产构建使用识别库的像素接口，无需启用 `image-io`。
 - 源码按职责组织，[core 入口](../../native/core/src/lib.rs) 只组装五个核心 namespace，[Android 入口](../../native/android/src/lib.rs) 只声明 `platform`，不保留平铺兼容导出或 `#[path]` 别名：
 
 | 目录（相对 `native/`） | 职责 |
@@ -73,10 +67,11 @@
 | `core/src/session/` | controller／VPN／wireless 代际、recovery／deadline／watchdog、AirPlay 协商、iAP2 握手与位置／EV 订阅；NowPlaying／导航播放状态、热点地址／readiness／radio-return 决策。 |
 | `core/src/media/audio/`、`core/src/media/video/` | 音频接收／直连队列／buffered／时钟／AAC／PCM／输出／上行与 scheduler；视频接收／Annex B／pacing／flow／selection／vpipe。`media/packet` 和 `media/stats` 为媒体共享设施。 |
 | `core/src/vehicle/` | HID／touch_slots、EV／identification／vehicle_speed／NMEA、导航状态及 cluster_arrow／lane_icon／day_night 转换。 |
+| [nav-vision/src/](../../native/nav-vision/README.md) | 从投屏帧识别高德车道条和路口放大图。跨帧确认、时限和发布由 `core/src/vehicle/` 下的 `lane_vision` 和 `junction_image` 负责。 |
 | `android/src/platform/` | 各领域 JNI／JVM／NDK／OS 适配、共享 stream 句柄与关闭生命周期，包含 stop JNI、receiver I/O 和 USB／tun engine。 |
 | `core/src/transport/` | USBMUX framing／TCP／队列、Lockdown XML／会话流程、NCM 编解码及 bulk I/O 策略。 |
 
-测试入口见 [BUILD 的 mise 任务](../BUILD.md#mise-tasks)：`test:core` 只需 host Rust／C／CMake，`test:rust` 覆盖两个包并保留平台单测。
+[测试任务](../BUILD.md#mise-tasks)中，`mise run test:core` 只需主机 Rust、C 和 CMake 工具链。`mise run test:rust` 覆盖三个包，并启用 `nav-vision/image-io` 以读取图片样本。独立的非 Android 适配测试使用 `mise run test:platform-smoke`。
 
 `mise run lint:rust` 在主 workspace、platform-smoke 和 Hermes 拒绝 rustc 与默认 Clippy 告警。core 和 Android 的 `jvm`、`ndk`、`stream`、`media::packet` 以及已迁移的车辆模块启用 `unsafe_op_in_unsafe_fn`，把指针解引用、FFI 及所有权转换限制在显式 `unsafe` 块内。其余 Android 模块按职责逐步接入该规则。
 
@@ -84,7 +79,7 @@
 
 核心通过具名公开契约供平台调用，私有状态和 JNI 模块保持封装。Android／Linux receiver、stream、NCM engine 与 Android-only NDK／vpipe 的目标 cfg 位于 `native/android/src/platform/`，保留各自目标行为；纯算法和 AAudio 状态可独立 host 编译。NCM engine 沿用媒体 stats 的 clock，不新增通用时间层。
 
-当前 Android 产物将两 crate 链入同一发布库，无额外应用运行时。依赖版本由共享的 `native/Cargo.lock` 锁定，release profile 只定义在 workspace 根 `native/Cargo.toml`，许可证保存在 docs/licenses。bplist 保留 32 层解码与工作／载荷预算，生产与测试参考编码统一限制为 128 层；Java 类型／畸形 UTF-16 替换留在 JNI 平台边界。导航两个进程级输出各持独立 owner，Kotlin 仅提供时钟、当前会话存活和 SDK 输出。
+Android 将核心和识别库静态链入 `libcarplay_media.so`。依赖版本由共享的 `native/Cargo.lock` 锁定，release profile 只定义在 workspace 根 `native/Cargo.toml`，许可证保存在 docs/licenses。bplist 保留 32 层解码与工作／载荷预算，生产与测试参考编码统一限制为 128 层；Java 类型／畸形 UTF-16 替换留在 JNI 平台边界。导航两个进程级输出各持独立 owner，Kotlin 仅提供时钟、当前会话存活和 SDK 输出。
 - Opus 由 core 直接依赖的 [libopus](https://github.com/xiph/opus)（经 [libopus_sys 0.3.3](https://crates.io/crates/libopus_sys/0.3.3) 的 bundled 源码静态链接）编解码，编进同一 `.so`；不再携带单独的 `libopus.so` 与 JNI 桥。现有测试覆盖本项目的编码回解与 PCM 黄金向量，没有在这里重新验证上游的全部一致性声明。SpeexDSP 及 PCM 字节桥由 `native/core/build.rs` 唯一编译，经 core rlib 静态链接到同一库，不再发布独立 `libspeex_echo.so`；其源文件和头文件纳入来源校验，许可继续随 APK 打包。
   麦克风上行按 20 ms／1275 字节的单帧预算验证 Opus 缓冲，保留码率与 VoIP 校准。当前台架／实车覆盖见[验收矩阵](../RUST_CORE_REMAINING.zh-CN.md)。
 - 构建工具链版本、ABI 选择、`mise run native`、JNI 导出校验、`provenance.json` receipt、Gradle staging 与 `COPLAY_JNI_LIBS_DIR` 的完整规则由[构建文档](../BUILD.md#prepare-rust-android-inputs)维护；本节只保留 crate 布局、链接方式与运行时边界。

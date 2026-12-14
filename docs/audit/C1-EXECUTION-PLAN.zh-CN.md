@@ -1,6 +1,8 @@
 # C1 执行计划：独立核心与 Android 平台 crate
 
-状态：**只读规划，未实施；不是 C1 PASS。** 本轮唯一新增文件为本计划。下文的修改和验证命令均供后续实施，不表示已经执行。
+> **历史计划**　下文保留 `019b120a` 时的拆分设计、文件预算与拟执行命令。编写时仅做规划。单 crate 路径和 `test:python` 等旧任务仅供追溯。
+
+查当时的执行情况见[媒体准备记录](C1-MEDIA-PREPARATION-RESULTS.zh-CN.md)。查当前依赖与检查方式见[Rust 工作区](../architecture/rust-core.md#61-库与构建)、[Hermes](../../tools/hermes/README.md)和[构建任务](../BUILD.md#mise-tasks)。
 
 ## 0. 基准、结论与执行前提
 

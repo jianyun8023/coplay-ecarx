@@ -20,9 +20,9 @@
 3. 失败和宽容样本均应记录：截断、非法长度、认证失败及畸形 UTF-16 可能被拒绝、替换或忽略，以实际合同为准。
 4. 桌面 JDK 与 Android 行为不一致时，各自保留独立黄金值，不互相覆盖（例：`ED A0 80` 替换字节数）。
 
-bplist/RTSP 独立替换后，既有 Rust 测试分别保留在 `native/src/protocols/bplist/tests.rs` 和 `native/src/protocols/rtsp/tests.rs`，通过 `#[cfg(test)]` 引入。原测试与 LIVI 向量不在生产源码的商业选项中，保持原许可及署名；实现来源与限定范围见[来源记录](licenses/CoPlay-source-provenance.md#bplist-与-rtsp)。
+bplist/RTSP 独立替换后，既有 Rust 测试分别保留在 [bplist 测试](../native/core/src/protocols/bplist/tests.rs) 和 [rtsp 测试](../native/core/src/protocols/rtsp/tests.rs)，通过 `#[cfg(test)]` 引入。原测试与 LIVI 向量不在生产源码的商业选项中，保持原许可及署名；实现来源与限定范围见[来源记录](licenses/CoPlay-source-provenance.md#bplist-与-rtsp)。
 
-ControlCipher 独立替换同样将原七项 Rust 测试保留在 `native/src/protocols/control_cipher/tests.rs`，只用于测试构建。LIVI 黄金字节与原断言不纳入新生产实现的商业选项，原 Kotlin 参考仍为 GPL 测试材料；过程见[ControlCipher 来源记录](licenses/CoPlay-source-provenance.md#controlcipher)。
+ControlCipher 独立替换同样将原七项 Rust 测试保留在 [control_cipher 测试](../native/core/src/protocols/control_cipher/tests.rs)，只用于测试构建。LIVI 黄金字节与原断言不纳入新生产实现的商业选项，原 Kotlin 参考仍为 GPL 测试材料；过程见[ControlCipher 来源记录](licenses/CoPlay-source-provenance.md#controlcipher)。
 
 ## 2. 当前向量登记
 

@@ -275,8 +275,9 @@ mise run build:check
 
 Check that Gradle reports `BUILD SUCCESSFUL`.
 JVM test tasks build and load the host Rust JNI library with `cargo build --locked -p carplay-android --lib`
-from `native/`, using `build/native-core-tests` as the target directory; the separate
-`cargo test --workspace` command executes both packages' Rust tests. Prepare the current Android native inputs
+from `native/`, using `build/native-core-tests` as the target directory. From the repository root,
+`mise run test:rust` runs the Rust tests for `carplay-core`, `carplay-android` and `nav-vision`
+with `nav-vision/image-io` enabled. Prepare the current Android native inputs
 as described above before running tasks that package an APK/AAR. To run the repository tooling suite
 without installing the Android toolchain (also works from a source archive):
 
@@ -336,7 +337,7 @@ Different signing keys cannot update the same installed application.
 ## Build a release APK
 
 Release automation signs the APK without bundling MFi authentication files.
-For a local build, set these signing variables and leave `COPLAY_AUTH_ASSETS_DIR` unset:
+Set the signing variables below. For a local release without a bundled identity, explicitly pass an empty `COPLAY_AUTH_ASSETS_DIR`. If the variable is unset, [Gradle](../app/build.gradle.kts) reads the value from the root `.env`, including for ordinary Debug and Release builds.
 
 | Variable | Value |
 | --- | --- |
@@ -349,8 +350,8 @@ Keep the keystore and passwords outside Git.
 Run the release checks and build:
 
 ```sh
-mise run test:android
-mise run build:release
+COPLAY_AUTH_ASSETS_DIR="" mise run test:android
+COPLAY_AUTH_ASSETS_DIR="" mise run build:release
 ```
 
 The default output is a single ARM64 APK under `app/build/outputs/apk/release/`:
@@ -376,7 +377,7 @@ ARM64 Debug APK with its APK check. Pushes to `coplay`, `dev` and `main` and man
 full suite with Rust Android libraries for ARM64, ARMv7 and x86_64, Debug and Release Lint, Release R8,
 type-aware Detekt, JNI contracts before and after R8, and non-blocking Kover coverage. To catch
 Lint, type-aware Detekt, R8 and JNI regressions before merging, run `mise run check`
-locally. Documentation-only pushes skip the heavy jobs and still
+locally. Pushes limited to [ordinary documentation](BRANCHING.md#检查范围) skip the heavy jobs and still
 report the aggregate `check` result.
 
 The Rust jobs install only Rust/CMake/ast-grep and clear Android variables after mise prepares the
@@ -450,6 +451,6 @@ archive does not establish correspondence for extracted native binaries.
 | Gradle cannot find the Android SDK | Run through mise; align `sdk.dir` in `local.properties` with `mise where android-sdk`. |
 | A required SDK or NDK package is absent | Run `mise run ndk` from the repository root. |
 | Java or Gradle JDK version is incorrect | Run through mise; select the `mise exec -- printenv JAVA_HOME` directory in Android Studio. |
-| Source APK cannot start standalone CarPlay | Supply runtime authentication assets. Use `:app:assembleStandaloneDebug`. |
+| Local authentication is missing on a fresh install | [Import the matching identity](INSTALL.md) on the head unit. For a private test APK with a bundled identity, see [standalone builds](#build-a-standalone-car-test-apk). |
 | Standalone task reports missing authentication files | Check the external directory path and both required files. |
 | Android rejects an app update | Use the same application ID and signing key as the installed app. |

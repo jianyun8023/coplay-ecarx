@@ -101,7 +101,7 @@ SHA256: C8:A2:E9:BC:CF:59:7C:2F:B6:DC:66:BE:E2:93:FC:13:F2:FC:47:EC:77:BC:6B:2B:
 
 ### 为什么必需
 
-CarPlay 需要可用的认证后端。下面是可选的离线身份输入：只有显式设置 `COPLAY_AUTH_ASSETS_DIR` 时，构建才把它加入 APK 的 `assets/offline-mfi/`。**普通源码构建及当前公开 Actions Release 均不注入这些文件。**
+CarPlay 需要可用的认证后端。使用公开 APK 时，可在安装后[导入本地身份](docs/FEATURES.zh-CN.md#14-安装升级与认证身份)。只有本地车测需要预置身份时，才为该次构建指定 `COPLAY_AUTH_ASSETS_DIR`。收到这类 APK 的人可以提取身份文件。
 
 身份只在首次启动时从 APK 复制到应用私有目录 `no_backup/offline-mfi/`，之后一律从磁盘读取。所以同包名、同签名的公开 Release 覆盖升级会保留它，见下文「首装与升级」。全新安装或清除应用数据后，需要重新首装带身份的本地包，或在「设置 › 高级 › MFi 证书与签名目标」中导入 `identity.pk8` 与 `certificate.p7b`（应用会先校验私钥与证书匹配，再原子替换）。身份和签名密钥应位于仓库外，并由提供者核对其使用、再分发权限。
 
@@ -135,40 +135,37 @@ runtime-assets/
    `:app:assembleDebug` 和 `:app:assembleRelease` 不要求身份输入；Release 仍需要 Android 签名配置。
 2. `rejectBundledCredentials` 白名单：APK 打包时会拒绝白名单之外的一切凭据容器
    （`*.pk8` / `*.p7b` / `*.key` / …），防止凭据被误塞进仓库或产物。
-3. 只请求 `test*` 或 `kover*` 任务时忽略 `COPLAY_AUTH_ASSETS_DIR`（含 `.env`），JVM 单测始终在无本地身份的资产上运行。
+3. 只请求 `test*` 或 `kover*` 任务时忽略 `COPLAY_AUTH_ASSETS_DIR`（含 `.env`）。同时请求组装或其他任务时，这条例外不适用。
 
-普通源码构建不需要绕过这些检查；保持身份环境变量未设置即可。
+**普通 Debug 和 Release 任务也会读取身份目录。** [应用构建脚本](app/build.gradle.kts)先读环境变量，未设置时回退到根目录的 `.env`。若其中已有路径，`unset COPLAY_AUTH_ASSETS_DIR` 会重新启用该路径。构建无内置身份的包时，给命令显式传入空字符串。
 
 ### 用 `.env` 保存本地输入
 
 签名与 MFi 身份也可以写进仓库根目录的 `.env`，省去每次 `export`。`.env` 已被 `.gitignore` 忽略，提交的模板是 [`.env.example`](.env.example)：
 
 ```sh
-cp .env.example .env
+cp -n .env.example .env
 # 填好绝对路径后直接构建，不用再设环境变量
 mise run gradle :app:assembleStandaloneRelease
 ```
 
-同名环境变量优先于 `.env`；两者都没有时构建保持无身份、未签名，与 CI 和公开 Release 一致。
+Android 签名与 MFi 输入独立配置。Debug 默认使用调试签名，Release 需要有效签名配置。公开发布工作流签署 APK，并显式清空 MFi 输入。
 
 ---
 
 ## 4. 第三步：构建
 
 ```sh
-# 公开 Release / 源码构建不内置认证身份
-unset COPLAY_AUTH_ASSETS_DIR
-
 # Release：使用与已安装车测包一致的平台签名
 export ANDROID_KEYSTORE_PATH=/absolute/path/to/platform.jks
 export ANDROID_KEYSTORE_PASSWORD=android
 export ANDROID_KEY_ALIAS=aosp-platform
 export ANDROID_KEY_PASSWORD=android
-mise run gradle :app:assembleRelease
+COPLAY_AUTH_ASSETS_DIR="" mise run gradle :app:assembleRelease
 # → app/build/outputs/apk/release/CoPlay-v<versionCode>-arm64-v8a-release.apk（默认仅 ARM64；加 -PcoplayAbis=arm64-v8a,armeabi-v7a,x86_64 可按需打出多 ABI）
 
 # 普通源码 Debug
-mise run gradle :app:assembleDebug
+COPLAY_AUTH_ASSETS_DIR="" mise run gradle :app:assembleDebug
 # → app/build/outputs/apk/debug/CoPlay-v<versionCode>-arm64-v8a-debug.apk
 
 # 仅在本地独立车测时显式注入身份
@@ -186,17 +183,14 @@ GitHub Release 附带 `CoPlay-v<versionCode>-mapping.txt`，并将它纳入 `SHA
 
 ### 首装与升级
 
-1. 用 `assembleStandaloneRelease` 打首装包，覆盖安装到车机，**打开一次 CoPlay**，身份才写入 `no_backup/offline-mfi/`。
-2. 此后在「设置 › 关于」检查更新，或手动安装 GitHub Release 中对应本机 ABI 的 `CoPlay-v<versionCode>-<abi>-release.apk`。公开包不含身份，沿用磁盘上的那份。
-3. 应用内更新只对 Release 包名 `run.jianyun.coplay` 开启，读取 `jianyun8023/coplay-ecarx` 最新 Release 的 `coplay-update.json`（CI 生成，含 tag、各 ABI 的 APK 名与 Release 正文作为更新说明；按本机 ABI 选对应平台的包）。Release tag 必须是 `v<versionCode>`（CI 会校验），比安装的 versionCode 大才算新版本。发布后再改 Release 正文不会更新 `coplay-update.json`，需重新运行发布任务。国内网络可在「设置 › 关于 › 下载来源」选加速站或自动切换。
+1. 使用公开 Release 时，安装后按[车主手册](docs/USER-GUIDE.zh-CN.md#安装mfi-与备份)配置认证。若使用含身份的本地 `assembleStandaloneRelease` 首装包，先打开一次 CoPlay，让应用将身份写入 `no_backup/offline-mfi/`。
+2. 此后在「设置 → 系统与关于」检查更新，或手动安装 GitHub Release 中对应本机 ABI 的 `CoPlay-v<versionCode>-<abi>-release.apk`。公开包不含身份，沿用磁盘上的那份。
+3. 应用内更新只对 Release 包名 `run.jianyun.coplay` 开启，读取 `jianyun8023/coplay-ecarx` 最新 Release 的 `coplay-update.json`（CI 生成，含 tag、各 ABI 的 APK 名与 Release 正文作为更新说明；按本机 ABI 选对应平台的包）。Release tag 必须是 `v<versionCode>`（CI 会校验），比安装的 versionCode 大才算新版本。发布后再改 Release 正文不会更新 `coplay-update.json`，需重新生成并上传清单，手动运行工作流只生成 Actions 产物。国内网络可在「设置 → 系统与关于 → 下载来源」选加速站或自动切换。
 4. 首装包的 versionCode 不能高于随后要装的公开 Release，否则 Android 拒绝降级。
 5. 不要卸载或清除数据；身份丢失时用设置里的导入功能恢复。
 
 - 应用包名：release = `run.jianyun.coplay`；debug = `run.jianyun.coplay.dev`（**两个是不同应用，可共存**）。
-- 首次构建约 1.5–2.5 分钟（有缓存后更快）。
-- ⚠️ **不要在 Gradle 运行期间修改源码**——Kotlin 增量缓存会被锁死，
-  需 `mise run gradle --stop` 并删除 `build/` 下的 `built_in_kotlinc` 才能恢复。
-- ⚠️ **构建路径请用纯 ASCII**。包含中文的路径会让 `dexdump` / `apktool` **静默失败**
+- ⚠️ **构建路径优先用纯 ASCII**。包含中文的路径会让 `dexdump` / `apktool` **静默失败**
   （返回码 0 但没有输出），也会触发 AGP 的路径检查。
 
 ---

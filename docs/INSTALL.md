@@ -3,7 +3,7 @@
 1. Park the car. Install this fork’s Android 9 / ECARX 753 / 820A vehicle build with the matching platform signature. Releases ship the ARM64 APK by default (the in-app updater downloads it); ARMv7 and x86_64 are opt-in builds (`-PcoplayAbis=...`) and are not built or tested by default. Android 10/13 and other releases are development/debug environments. The app needs no network ADB, debugging key or computer authorization step. See [permissions and validation](ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md).
 2. Install on the Android head unit using its supported APK installation method. Do not install on the iPhone. Use the same package/variant and a matching signing certificate for an in-place update that preserves settings and pairing records. Do not infer update compatibility from the filename.
 3. Open CoPlay. Inspect current grants in **Settings → System & about → Diagnostics → Permission check**; Refresh is read-only. Grant the permissions requested for the features you use: Bluetooth/Nearby devices, Wi-Fi/Location on older Android, and microphone for Siri/calls. Allow notifications for connection controls.
-4. On a fresh installation of the public build, import the matching MFi identity in **Settings → System & about**. Close other phone-projection apps before connecting.
+4. On a fresh installation of the public build, import the matching MFi identity under **Settings → System & about → MFi identity → Import identity files**. Close other phone-projection apps before connecting.
 
 ## Wireless
 
@@ -15,7 +15,7 @@ Automatic built-in-hotspot startup is enabled when no saved preference exists; a
 
 ## USB
 
-Connect the iPhone to a USB **data** port with a data-capable cable and choose **Connect with USB**. Approve USB access, Trust/CarPlay and the local VPN permission if requested. The local VPN carries the USB network link; it is not an internet VPN service. Charge-only ports/cables cannot work. If wired CarPlay drops every few seconds and the iPhone reconnects by itself, try **Settings → Connection → USB connection → iPhone charging → Reduced**, then **Low**; the iPhone then charges more slowly.
+Connect the iPhone to a USB **data** port with a data-capable cable and choose **Connect with USB**. Approve USB access, Trust/CarPlay and the local VPN permission if requested. The local VPN carries the USB network link; it is not an internet VPN service. Charge-only ports/cables cannot work. For automatic takeover and USB authorization, see **Settings → Connection → Automatic connection → USB connection options**. With wireless configured, plugging in a cable does not take over the session by default.
 
 ## Settings
 
@@ -25,7 +25,7 @@ Swipe down with three fingers in CarPlay for day/night mode, CoPlay settings, Co
 
 **Settings → Display** contains icon and text size, resolution, frame rate, CarPlay day/night appearance, picture adjustments, dock position and system bars.
 
-**Settings → Audio** contains media/navigation audio routing and the music-buffer choice. **Settings → Navigation & cluster** contains location reporting and ECARX navigation controls. **Settings → Vehicle & controls** contains CarPlay gestures, wheel keys and car-button customization. Connection setup, automatic connection and permissions are under **Settings → Connection**; reports are under **Settings → System & about → Diagnostics**.
+**Settings → Audio** contains media and navigation audio routing. For [buffered music](BUFFERED_AUDIO.md), open **Settings → System & about → Engineering lab → Video and audio**. **Settings → Navigation & cluster** contains location reporting and ECARX navigation controls. **Settings → Vehicle & controls** contains CarPlay gestures, wheel keys and car-button customization. Connection setup, automatic connection and permissions are under **Settings → Connection**; reports are under **Settings → System & about → Diagnostics**.
 
 On the ECARX 753, select the steering-wheel Siri action under **Settings → Vehicle & controls → Wheel keys**. In direct media mode, choose a short or long press. With HYWebview, select the matching simulated key on both sides. See the [owner’s guide](USER-GUIDE.zh-CN.md).
 

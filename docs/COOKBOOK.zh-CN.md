@@ -1,34 +1,29 @@
 # CoPlay 开发 Cookbook
 
-- **用途**：维护可重复使用的需求/方案记录与工程操作步骤。
-- **入口**：本页是索引；具体内容放在 `cookbook/requirements/` 与 `cookbook/recipes/`。
-- **状态**：2026-11-25 建立。当前行为、职责归属和验收结论仍分别以 [功能说明](FEATURES.zh-CN.md)、[架构说明](ARCHITECTURE.zh-CN.md) 和 [验收矩阵](RUST_CORE_REMAINING.zh-CN.md) 为准。
+查现有行为看[功能说明](FEATURES.zh-CN.md)，查实现边界看[技术架构](ARCHITECTURE.zh-CN.md)，查验证结果看[验收矩阵](RUST_CORE_REMAINING.zh-CN.md)。
 
 ## 目录
 
 ### 需求与方案
 
-每条需求/方案一页，记录背景、当前行为、候选方案、决策、实施步骤、验收、回退和代码入口。
+需求页保留候选方案和决策依据。实施状态见[需求索引](cookbook/requirements/README.md)。
 
-- [需求索引](cookbook/requirements/README.md)
 - [连接时停留在首页，连接成功后再进入投屏窗口](cookbook/requirements/connect-stay-home.md)
 
 ### 操作步骤
 
-每个 recipe 只记录最短可执行路径和本仓库特有注意事项，完整流程链接到 [BUILD.md](BUILD.md)、[TESTING.md](TESTING.md) 等权威文档，避免多份正文各自演进。
+完整列表和新增模板见[操作索引](cookbook/recipes/README.md)。
 
-- [操作索引](cookbook/recipes/README.md)
+- [从诊断报告定位一次连接](cookbook/recipes/trace-connection.md)
+- [登记验证证据](cookbook/recipes/record-verification.md)
 - [新增或修改用户可见字符串](cookbook/recipes/user-visible-strings.md)
 
 ## 写作规则
 
-- **需求页**：写“要解决什么、现在怎样、为什么这样改、怎么验收、怎么回退”，不把已完成的一次性任务继续列为待办。状态必须显式标注：`调研中`、`待决策`、`已实施`、`已验收`、`已回退`。
-- **Recipe**：只写可重复执行的步骤；命令、路径、前置条件和失败处理必须可在当前仓库核对。已有权威文档覆盖的完整流程用链接，不复制。
-- **决策依据**：长期“为什么”写入 [代码决策记录](DECISIONS.zh-CN.md) 对应分册；需求页只摘要并链接，不替代决策记录。
-- **证据**：源码实现、自动化、手机台架、目标车机分别标注；台架/单测不能写成实车验收。原始日志、APK、认证资产和一次性调研留在本地工作区，不进入仓库。
-- **代码引用**：用仓库相对路径和符号名，例如 `app/src/main/kotlin/run/jianyun/coplay/SessionController.kt`；行号容易漂移，放在证据链接或调研记录里，正文优先写函数/类名。
-- **用户可见字符串**：按 [字符串 recipe](cookbook/recipes/user-visible-strings.md) 维护；源码不新增解释性注释（只保留 SPDX、第三方归属和工具指令）。
-- **模板**：需求页模板见[需求索引](cookbook/requirements/README.md)，recipe 模板见[操作索引](cookbook/recipes/README.md)。
+- 使用[需求模板](cookbook/requirements/README.md#页面模板)记录目标、当前行为、候选方案、验收和回退。状态选用 `调研中`、`待决策`、`已实施`、`已验收` 或 `已回退`。长期取舍写入[决策记录](DECISIONS.zh-CN.md)。
+- 操作指南写清前置条件、最短步骤、预期结果和失败处理。完整构建与测试流程链接到[构建指南](BUILD.md)和[测试清单](TESTING.md)。
+- 引用源码时用相对链接和符号名，固定行号仅用于特定版本的证据。按[证据登记步骤](cookbook/recipes/record-verification.md)说明设备与覆盖范围。
+- 修改用户可见文案时遵循[多语言操作指南](cookbook/recipes/user-visible-strings.md)。源码只保留 SPDX、第三方归属和工具指令。
 
 ## 维护
 

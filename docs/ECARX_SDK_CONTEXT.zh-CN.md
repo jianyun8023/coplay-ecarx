@@ -22,7 +22,11 @@ PR #13 曾将上述适配改为 AdaptAPI 编译库直调，依赖方式为 `comp
 - PR #13：改为以音频策略对象非空作为申请条件。但未调用 `PolicyAPI.init()`，所以本车会拿到没有远端连接的包装对象，`requestMic()` 返回 `false`，然后仍直接录音。
 - 因此，“未初始化”是原有集成缺口；不能仅凭这个缺口认定 PR #13 将原先成功的仲裁改坏。
 
-## 本次补齐的流程
+<a id="本次补齐的流程"></a>
+
+## 通话麦克风的申请与释放
+
+[AndroidMediaSink](../shared/src/main/kotlin/run/jianyun/coplay/media/AndroidMediaSink.kt) 发起仲裁，[EcarxMicPolicy](../shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxMicPolicy.kt) 负责厂商接口和授权回调。
 
 只对通话（`telephony`）执行以下流程；Siri（`speechrecognition`）保留原来的直接录音入口。
 
@@ -69,4 +73,4 @@ Policy 初始化回调按进程只注册一次。SDK 会长期保存初始化回
 
 `shared/src/test/java` 下的厂商类是独立测试替身，只复刻目标车机和随车 753 导航插件中观察到的二进制类名、嵌套接口名和方法签名，不包含厂商实现。`FixtureLog` 记录各替身收到的调用，并按 getter 逐项读回应用传入的动态代理，测试据此断言仪表服务看到的字段映射。`IMediaInteraction` 的嵌套载荷接口按厂商二进制名分开保留。`INavigationInfo` 列出目标运行时的 getter，旧固件只读取最初的 13 个。`NaviFixture` 复刻 SDK 行为：`firstFrameReady` 保留激活状态但替换缓存的导航事件；导航数据按 SDK 去重并只补发一次，与 DIM 状态无关；转向图标写入抛出 `RemoteException` 时不回滚缓存，调用方也收不到错误；类型 3 的地址在 753 上不读取坐标、不缓存可选地址。`PolicyAPI` 替身在初始化完成前也返回策略对象，但没有远端服务并拒绝申请。
 
-实车仍需分别验证 Siri、普通通话、原厂助手工作时来电、连续挂断重拨以及回到媒体后的声音和麦克风路由。记录 `initializing`、`onAPIReady`、`accepted`、`onResume/onAbort`、`fallback` 和 `released`；在当前车机上预期看到初始化后的拒绝回退。模拟授权成功的单测不能作为本车真正获得麦克风的证明。
+基础电话接打和声音避让已有[实车记录](features/voice-controls.md#54-电话接听挂断与声音避让实车已验证)。核对[麦克风 Policy 生命周期](ECARX_753_PLATFORM_NOTES.zh-CN.md#7-验证矩阵)时，区分 Siri 直接录音、通话仲裁、原厂助手工作时来电、连续挂断重拨与返回媒体后的路由。记录 `initializing`、`onAPIReady`、`accepted`、`onResume/onAbort`、`fallback` 和 `released`；在当前车机上预期看到初始化后的拒绝回退。模拟授权成功的单测不能作为本车真正获得麦克风的证明。

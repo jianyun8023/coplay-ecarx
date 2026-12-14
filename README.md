@@ -74,7 +74,8 @@ CoPlay 使用独立应用包名 `run.jianyun.coplay`（调试包 `.dev`），可
 
 | 场景需求 | 设置路径与操作 |
 | --- | --- |
-| **仪表和 HUD 导航提示** | **设置 → 导航与仪表 → 亿咖通导航**，开启「HUD／仪表导航提示」（有效车道指引随此开关自动输出，无需单独开关；仅需文字／箭头与歌名时保持「整屏镜像到仪表」关闭） |
+| **仪表和 HUD 导航提示** | **设置 → 导航与仪表 → 亿咖通导航**，开启「HUD／仪表导航提示」。手机提供的车道指引随提示输出，仪表地图可单独关闭 |
+| **高德车道与路口放大图** | **系统与关于 → 工程实验室 → 显示（实验性）**，开启「高德车道辅助识别」补充缺失的车道提示。如需在仪表地图显示大图，再开启「高德路口放大图」。见[识别与排查](docs/features/cluster-navigation.md#高德车道辅助识别与路口放大图) |
 | **仪表歌曲信息与封面** | **设置 → 音频 → 车机媒体集成**，选择「CoPlay 直接接管」或「Android 标准」，歌曲信息与封面随所选后端输出 |
 | **日夜模式自动切换** | 亿咖通车机默认「跟随车机」；需按环境光切换可在 **设置 → 显示 → 显示与性能** 选择「跟随车外光线」（App 自身外观可在 **系统与关于**独立设置） |
 | **音乐走 CarPlay、保留原车蓝牙电话** | **设置 → 音频 → 音频路由 → 声音异常排查**，开启「CarPlay 期间停用蓝牙媒体」，关闭「通过车辆蓝牙播放 CarPlay 音频」 |
@@ -139,7 +140,8 @@ CoPlay uses the independent application ID `run.jianyun.coplay` (`.dev` for debu
 
 | Feature | Settings Path |
 | --- | --- |
-| **Cluster & HUD navigation** | **Settings → Navigation & cluster → ECARX navigation**: enable “HUD and cluster guidance” (lane guidance follows automatically; keep “Mirror the full screen to the instrument cluster” off unless needed) |
+| **Cluster & HUD navigation** | Enable “HUD and cluster guidance” under **Settings → Navigation & cluster → ECARX navigation**. Phone-provided lane guidance follows this setting independently of the instrument map. |
+| **AMap lanes and junctions** | Under **System & about → Engineering lab → Display (experimental)**, enable “AMap lane assistance” to fill gaps in lane data. Then enable “AMap junction images” to see junctions on the instrument map. |
 | **Song info & artwork** | **Settings → Audio → Vehicle media integration**: choose “CoPlay direct” or “Android standard” |
 | **Day/night appearance** | Defaults to “Follow the head unit” on ECARX; choose “Follow outside light” under **Settings → Display → Display and performance** |
 | **CarPlay music + factory BT calls** | **Settings → Audio → Audio routing → Sound troubleshooting**: enable “Pause Bluetooth media for CarPlay” and disable “CarPlay audio over the car's Bluetooth” |

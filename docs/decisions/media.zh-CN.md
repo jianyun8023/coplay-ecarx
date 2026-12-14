@@ -1,6 +1,6 @@
 # 媒体与车辆决策
 
-2026-11-25 · 本文档记录从音频、视频、时钟、DSP、HUD、仪表与车辆信号源码注释中迁移的“为什么”决策。`适用` 路径相对仓库根。
+[返回决策索引](../DECISIONS.zh-CN.md) · [媒体指南](../agent-guides/MEDIA.md) · [车辆指南](../agent-guides/VEHICLE.md)
 
 ## 音频时钟、缓冲与 DSP
 
@@ -9,7 +9,7 @@
 - 决策：`MediaAudioBuffer.plan` 只给 media 通道大缓冲（默认 300 ms），calls、Siri 和导航提示保留小的低延迟缓冲；无线与有线 USB 各有一套预设。`startBytesFor` 用设备实际授予的容量与写块大小把起播字节数钳下来。
 - 原因：无线 CarPlay 的音频和视频共用一条 Wi-Fi 链路，数百毫秒的射频空隙是常态，音乐需要能撑过空隙的缓冲，而通话与提示音需要低延迟。有线 USB 没有射频空隙，所以额外提供短预设让音乐更快起播和暂停，但设备最小 AudioTrack 容量仍可能让真实缓冲比短预设更长。起播水位若不低于真实容量，`play()` 永远不会执行：track 暂停且写满时写入会阻塞。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/media/MediaAudioBuffer.kt`、`shared/src/testCore/kotlin/run/jianyun/coplay/media/reference/KotlinMediaAudioBuffer.kt`
-- 关联：`docs/agent-guides/MEDIA.md`
+- 关联：[媒体指南](../agent-guides/MEDIA.md)
 
 ### 音乐时钟用 PI 控制器微调播放速率，并跨流沿用学到的手机会
 
@@ -22,14 +22,14 @@
 - 决策：缓冲队列低于 15 s 下限时全速填充，超过后把接收速率限制在约 4 倍实时；缓冲以 8 MiB 与两分钟双重上限约束，满时用 TCP 背压；播放锚点固定在首帧后约 400 ms，交付给渲染器保持在听觉位置前约 1 s。
 - 原因：支持 buffered 的应用（Apple Music）会在几秒内发来一两分钟音乐，照 TCP 允许的速度读完就是数兆比特的突发，会饿死共用链路的实时音频和视频。起播锚点是固定的，所以限速填充不会推迟音乐；队列被播放或 flush 抽回下限以下时又会恢复全速填充，空隙后的补数据不会被拖慢。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/airplay/BufferedAudioStream.kt`、`shared/src/testCore/kotlin/run/jianyun/coplay/airplay/KotlinBufferedAudioStream.kt`
-- 关联：`docs/BUFFERED_AUDIO.md`
+- 关联：[缓冲音频](../BUFFERED_AUDIO.md)
 
 ### 上行麦克风的包长由链路 MTU 决定，RTP 时钟跟随协商格式
 
 - 决策：iPhone 未指定 framesPerPacket 时，取 20、10、5 ms 中最长且密封包能装进单条 1500 字节链路 MTU（扣 40 字节 IPv6 与 8 字节 UDP 头）的那个，因此 48 kHz 单声道发 10 ms；Opus 的 RTP 时钟按 audioFormat 位取 48/24/16 kHz，而采集与编码始终跑在 48 kHz。
 - 原因：20 ms 的 48 kHz 单声道是 1956 字节包，会出成 IP 分片。#1094 报告里 USB 下 48 kHz 录音全部静音，而同批 24 kHz Siri 包（996 字节）正常，无线本身又发小 Opus 包（#718、#1017）。实测 Siri 包（0x20000000）每 20 ms 前进 480、通话（0x40000000）前进 960，所以时钟必须跟随协商格式的速率，不能统一按 48 kHz 计；报告里的 “Audio: rtp clock” 行是给每条流测 iPhone 自己的时钟用的。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/airplay/MicrophonePacketizer.kt`、`shared/src/testCore/kotlin/run/jianyun/coplay/airplay/KotlinMicrophonePacketizer.kt`
-- 关联：`docs/PROTOCOL_VECTORS.zh-CN.md`
+- 关联：[协议向量](../PROTOCOL_VECTORS.zh-CN.md)
 
 ### 独立 Opus 编码入口使用固定大小的栈缓冲
 
@@ -50,7 +50,7 @@
 - 决策：通话 track 一旦被路由到听筒，就按“通话走扬声器”的方式搬到扬声器，每次通话一次；车机蓝牙收音机关掉（没有 SCO）时，CarPlay 的 telephony 流改走媒体扬声器；Android 12+ 用 communication device 选择，更早版本用 speakerphone 标志。
 - 原因：#782 的 Podofo SM4250（手机芯片车机）把整个通话连同通话期间的导航提示都路由到听筒（routeType=1），车里没人听得见；真正的车机把通话路由到扬声器（routeType=2），不会走到这里。手机或平板当车机用时同理：通讯模式在听筒上播、用手持麦克风录，#701 只有贴近屏幕才听得见。没有 SCO 时若仍按 phone usage 播放，通话就是无声的。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/media/CallSpeaker.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/AndroidMediaSink.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/AudioRenderer.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/AudioChannelMapping.kt`
-- 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`
+- 关联：[平台笔记](../ECARX_753_PLATFORM_NOTES.zh-CN.md)
 
 ### 录音源的选择与录音器的失败恢复
 
@@ -63,7 +63,7 @@
 - 决策：创建 `AudioRecord` 之前先选 HAL 通讯模式并写入 820A（HiCar）的 vendor audio 参数，采集结束后撤回；会话结束时用 `MODE_NORMAL` 撤销我们自己的请求，不保留别的进程留下的旧 mode。成功按“写入不抛异常”判定，不按参数回读。
 - 原因：820A 通过 vendor 参数路由麦克风，而车机的原厂语音助手或导航可能已经占着麦克风资源，两者都必须在 `AudioRecord` 存在之前申请。这些值就是参考 app 在这台车机上写过的原字符串；本车机的参数回读始终为空，所以 `getParameters` 判断不出成功，只能看写入有没有抛异常。`MODE_NORMAL` 是撤回我们自己的请求，否则会把上一个进程的旧 mode 保留下来（#987）。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/media/AndroidMediaSink.kt`
-- 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`、`docs/ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md`
+- 关联：[平台笔记](../ECARX_753_PLATFORM_NOTES.zh-CN.md)、[平台权限](../ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md)
 
 ### 两个回声抵消器不能叠加，降噪要排在抵消之后
 
@@ -110,7 +110,7 @@
 - 决策：导航音频默认不取焦点（叠在音乐上不闪避它）；打开选项后，每个提示持有一个可 duck 的临时焦点请求，从 iPhone 的 `duckAudio` 到 `unduckAudio` 或提示真的安静下来。提示的“有声/静默”用 `NAVIGATION_AUDIBLE_PEAK = 64`（约 -54 dBFS）与 `NAVIGATION_SILENCE_NS = 600 ms` 判定。`duckAudio` 直接按协议消息驱动，Android 的焦点回调只作兜底；音乐流已经持有焦点时不再为提示重复请求，但完全没有任何焦点时仍然请求。
 - 原因：只听焦点持有者声音的车机会把提示静音；AMap 设为“共存”时 iPhone 根本不发 `duckAudio`，那时只能靠提示确实有声这一事实来持有焦点（v129 实车 2026-11-07：56 个没有焦点的提示全部没被听见）。iPhone 在 2 s 的提示结束后仍可能把导航流开 32 s，所以焦点必须跟随声音，不能跟随打开的流。-54 dBFS 在抖动噪声之上、任何语音提示之下；600 ms 要覆盖 track 的播出延迟，否则提示的尾巴会在释放焦点时被切掉。820A 上 Android 的焦点回调有 2–3 s 延迟，提示常在媒体被 duck 之前就播完了，所以以协议消息为准。音乐已持焦点时再请求，ECARX 车机会重发功放音源、造成音乐卡顿（2026-11-07 实车）；但冷启动后功放没有音源，第一个提示会静默，所以无焦点时不跳过。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/media/NavigationPromptFocus.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/AudioRenderer.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/AndroidMediaSink.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/AirPlaySession.kt`
-- 关联：`docs/agent-guides/MEDIA.md`
+- 关联：[媒体指南](../agent-guides/MEDIA.md)
 
 ## 视频解码与渲染
 
@@ -119,14 +119,14 @@
 - 决策：不走 `createDecoderByType`，而是按 MediaCodecList 顺序选出第一个非 alias 的硬件解码器再按名字创建；API 28 没有 `MediaCodecInfo.isSoftwareOnly`，软件解码器在那里只能按名字识别；创建失败按 100/200/400 ms 重试之后才退到软件解码。因硬件忙而落到软件解码的流，worker 会周期性探测硬件能否重建，每失败一次等待翻倍到上限，能在下一个关键帧重建时切回硬件。
 - 原因：在 ECARX 753（API 28）上 Qualcomm 的 HEVC 解码器回了 `InsufficientResources`，`createDecoderByType` 就继续往下换、悄悄落到 `OMX.google.hevc.decoder`（实车日志 2026-11-09 22:09:38、2026-11-10 22:24:52）——只有按名字创建才不会让忙着的硬件解码器静默变成软件解码。Qualcomm 驱动异步释放已释放解码器的 session，紧接一次释放创建的解码器会被短暂拒绝，所以创建要带重试。软件解码只是硬件忙时的临时状态，不重试就永远停在软件解码上，而每次立刻重试又会不断在忙着的驱动上制造失败。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/media/VideoDecoderSelection.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/VideoDecoder.kt`
-- 关联：`docs/QUALCOMM_LOW_LATENCY.zh-CN.md`
+- 关联：[低延迟解码](../QUALCOMM_LOW_LATENCY.zh-CN.md)
 
 ### 高通低延迟参数被拒一次后，整个 sink 之后的解码器都不再带它
 
 - 决策：识别到 `OMX.qcom.*` 或 `c2.qti.*` 时才提交 `vendor.qti-ext-dec-low-latency.enable=1`；配置或启动失败、运行中出现 `IllegalStateException` 都要撤掉私有参数重建；一旦某个解码器不得不放弃这个请求，这个 sink 之后建的解码器（包括 cluster 的）都从没有它开始。
 - 原因：同一个 sink 里已经因为该参数被拒、失败或卡住过一次，再请求只会再卡一次。另 `vendor.qti-ext-dec-picture-order.enable` 会改变画序，不能当作低延迟的同义参数；没有“不会重排帧”的保证就不请求它。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/media/VideoDecoder.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/AndroidMediaSink.kt`
-- 关联：`docs/QUALCOMM_LOW_LATENCY.zh-CN.md`
+- 关联：[低延迟解码](../QUALCOMM_LOW_LATENCY.zh-CN.md)
 
 ### operating rate 只给主屏请求
 
@@ -165,7 +165,7 @@
 - 决策：/info 始终带 display、audio formats/latencies、CarPlay resource modes 与 HID 输入设备；有 `mainBuffered` 会话特性时带 `mainBufferedInfo`（空字典可接受）。音频 offer 按平台事实裁剪：`callAtCallRate` 时通话输出与麦克风 offer 都只给 8/16/24/32 kHz PCM（0x154），USB 下用 `speechWithout8And16Khz` 去掉 default/alert 的 8/16 kHz，是否提供 Opus 取决于内置编码器的实测结果。
 - 原因：缺声明的 /info 会让 iPhone 中止会话；`mainBuffered` 特性下 iPhone 要求这个 key。测试车上通话是窄带 vocoder 流（8 kHz，`vocoderInfo`），不限制的话 CoPlay 会用 48 kHz Opus 播它，而原厂 CarPlay 接收端就是让 iPhone 选通话自己的速率；iPhone 对通话双向只选一个 audioFormat，所以麦克风必须同样限制，否则 48 kHz 的麦克风 offer 会让它继续选 48 kHz。USB 上 iPhone 会用 8 kHz PCM 发导航提示，这是默认流 offer 的最低速率（#148、#341）。平台 codec 列表不足以证明能编码 Opus，必须探测管线实际用的编码器，且探测不能打开麦克风或改 audio mode；PCM-only 无线协商不是通用回退。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/airplay/AirPlayInfoPlist.kt`、`shared/src/testCoreInternal/kotlin/run/jianyun/coplay/airplay/KotlinAirPlayInfoPlist.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/AirPlayConfig.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/OpusEncoderSupport.kt`
-- 关联：`docs/agent-guides/PROTOCOLS.md`
+- 关联：[协议指南](../agent-guides/PROTOCOLS.md)
 
 ### 对端决定数值，所以 bplist 与 RTSP 解析必须有界
 
@@ -178,21 +178,21 @@
 - 决策：输出身份按 lease 记账（音轨与麦克风是两种 lease 类型），只有最后一个持有者释放时平台才允许停止；同一类型可以被两个会话同时持有（registry key 不同），但只有该类型“最新”的流可以投递；会话没有 TEARDOWN 就结束（无线重启）时也要按 stream id 释放它自己的 renderer；TEARDOWN 先 detach/close 各源再释放 lease，且只关 body 点名的类型。
 - 原因：sink 的解码器、镜像和保存的配置都按类型共享，两个会话可以同时持同一类型，只有最新的流能投递——这是给已有 native route 永久退休补上的准入检查。一个会话 re-SETUP 若停掉共享输出，会把另一个还活着的会话的输出一起停掉；反过来不释放 renderer，它们会一直握着 codec、track 和焦点直到 sink 关闭。先 detach 再 release，最后的 flush 才落在还活着的 renderer 上。只有 body 不点名类型的 TEARDOWN 才是整会话。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/airplay/CarPlayMediaEngine.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/AirPlaySession.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeMedia.kt`
-- 关联：`docs/agent-guides/MEDIA.md`
+- 关联：[媒体指南](../agent-guides/MEDIA.md)
 
 ### 显示声明按 iOS 的布局行为裁剪
 
 - 决策：主屏可以声明多个 `viewAreas`，用 `updateViewArea` 在会话内切换而不重连；会话 SETUP 响应会启用 `viewAreas`，所以 /info 必须始终声明一个；广告 corner mask 时不再声明 `safeArea` 以免冲突；物理宽度以 5 mm 步进；instrument cluster 流用 83% 缩放，高度取 8 的倍数、宽度跟随它以保持面板宽高比。
 - 原因：多个 view area 让车机在另一个 dock 边或分屏之间移动 CarPlay 而不用重连，固定 dock 声明的两个区域尺寸与原点相同，切换区域只换 dock 边、不换视频与触摸几何。有 corner mask 时 iOS 会发带 mask PNG 的无裁剪矩形视频流，矩形屏上声明它就能让视频以直角填满整屏，而 safeArea 与 cornerMasks 会互相冲突。iOS 在少数几个物理尺寸上改变布局，50 mm 步进会跳过去（#489），5 mm 让所有早前的 25 mm 值仍在网格上（#913）。cluster 自己会把这条流放大，所以更小的流给更大的地图：超过 100% 是请求比面板更大的流让 cluster 缩小显示，设置里的“更小”意味着更多内容而不是放大视图；cluster 没有输入，没有 initial URL 时 iPhone 会送黑帧；Apple Maps 在 safe area 内保持车位置而地图仍铺满面板，所以 safe area 取面板没被 cluster 盖住的那部分。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/airplay/AirPlayConfig.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/AirPlayInfoPlist.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/SafeArea.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/AirPlayDisplaySettings.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/CarPlayClusterDisplay.kt`
-- 关联：`docs/VIEW_AREAS.md`、`docs/FOREGROUND_VIDEO_LAYOUT.zh-CN.md`
+- 关联：[显示区域](../VIEW_AREAS.md)、[前台布局](../FOREGROUND_VIDEO_LAYOUT.zh-CN.md)
 
 ### 输入映射：手指固定槽位，媒体键用 toggle，方向盘只接管上下曲
 
 - 决策：一个手指从按下到抬起固定在同一触控 report 槽（槽 id 就是 Android pointer id）；硬件播放键与暂停键都映射到 CarPlay 的 toggle，只有 media controller 的显式命令用 `PLAY`/`PAUSE`；CarPlay 屏只接管 next/prev 两个键，play/pause 放过去，会话外和通话中不接管。
 - 原因：手指若在移动中换槽会被识别成另一个手指。车机按自己以为的播放状态选 `PLAY` 或 `PAUSE`，猜错会让按键什么都不做，所以硬件键走 toggle。车机把方向盘的 next/prev 交给最前面的窗口，而 CarPlay 屏就是那个窗口，在这里接管才能让方向盘换曲而不必开 accessibility service——一台没有 ADB 的车机打不开它。play/pause 车机自己会处理，方向盘键服务在 media-session 路线上也拥有它；会话外或通话中接管会与车机自己的通话处理冲突。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/airplay/AirPlayTouchSlots.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/CarPlayTouchMapper.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/CarPlayMediaButton.kt`
-- 关联：`docs/agent-guides/VEHICLE.md`
+- 关联：[车辆指南](../agent-guides/VEHICLE.md)
 
 ## 仪表（DIM）与车辆信号
 
@@ -201,7 +201,7 @@
 - 决策：按 `navi.updateNavigationInfo(info); navi.updateTurnByTurnArrow(v++)` 的字段顺序和 1 s 节奏推送，`updateNavigationInfo` 用 15 个 getter 的 `INavigationInfo` 载荷；箭头先走数字 id 通道，SVG 与本地绘制的 bitmap 只作为缺少 `updateTurnByTurnArrow(int)` 时的回退；`drivingDirection` 恒为 0。
 - 原因：这套序列和一致性节奏是从出厂 ECARX 投屏工具的字节码里恢复的（它的一个 Runnable 每 1000 ms post 一次），字段顺序和 1 s 节奏不是发明的；`INavigationInfo` 的 getter 集合是穷举的，工具的实现类正好实现这些。所有 `updateTurnByTurnArrow` 重载都返回 void，可能去重或吞掉 Binder 错误，`ok` 只证明方法返回；若把绘制通道排在前面，一个“被接受但被静默忽略”的调用就会终止整个级联——这正是本项目花了几周追的问题，而实车观察渲染的是数字 id 通道（101–143）。`drivingDirection` 在 `s1/r` 里是个裸 int，源值是工具自己的，量纲从未恢复，把 Apple 的左右舵标志填进去就是把猜测当数据。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxHudBridge.kt`
-- 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`
+- 关联：[平台笔记](../ECARX_753_PLATFORM_NOTES.zh-CN.md)
 
 ### 箭头 id 映射由两路独立证据交叉验证，命名不了就退回 0
 
@@ -232,7 +232,7 @@
 - 决策：主后端是 AdaptAPI `IDayNightMode` 的推送加启动时读一次；早期后端是车辆属性 0x21400305（`TwliBriSts`，车身 twilight 传感器）；回退后端是车机 AMap 标准广播（`AUTONAVI_STANDARD_BROADCAST_SEND`，`KEY_TYPE` 10019，`EXTRA_STATE` 30 日 / 32 夜）。所有投递到达主线程。
 - 原因：冷启动时 AdaptAPI 在自身服务连上之前返回 0，目标车机约 8 s，所以 twilight 读数先顶上，等 AdaptAPI 给出合法值再释放；AdaptAPI 仍是权威，因为它还应用司机强制的白天/夜间偏好，而 twilight 属性只报日/夜、从不报 lux，也忽略强制偏好。AMap 广播没有当前状态查询，第一次投递只能等地图 app 宣布变化，控制器在那之前保持初始状态。AdaptAPI 的码是 1=日、2=夜、0 或未知无效（契约从车机 `com.ecarx.xcvehicle` 的字节码恢复）；twilight 属性每次变化后毫秒内会跟一次同决定的 AdaptAPI 回调。厂商接口一律运行时解析，任何失败都让 CarPlay 回到配置的回退。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxDayNight.kt`
-- 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`
+- 关联：[平台笔记](../ECARX_753_PLATFORM_NOTES.zh-CN.md)
 
 ### ECARX 方控音乐键由车机分发
 
@@ -259,14 +259,14 @@ MediaCenter 尚未注册或暂时断开时适用同一规则，避免 CoPlay 在
 - 原因：这些属性 id 是 ECARX 私有的，没有文档可依，只能以固件用的名字和已在此车运行的 app 为准；诊断保留原始 OEM 值，而消费者拿到的是有类型的读数（信号不可用时为 null）。给旧档采集的样本换成新档的标签，会让换挡期间的车速是错的。DIM 类在车机系统镜像里、从不打包进 APK，所以每个探针都必须是 `Class.forName` 且每个调用点都要容忍缺失；Build 与包名匹配只让 ECARX 控件和校准过的显示参数保持启用，不证明任何接口存在。
 - 适用：`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSignalProbe.kt`、`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxVehicleSpeedSource.kt`、`shared/src/main/kotlin/run/jianyun/coplay/hud/EcarxCapabilities.kt`
 - 首页挡位显示选挡杆位置。Android 9 的 `CURRENT_GEAR` 表示变速器当前挡位，因此仅在首页车辆诊断中与 `GEAR_SELECTION` 同时取证。两路独立注册、读取，缺失的选挡信号按不可用显示。
-- 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`
+- 关联：[平台笔记](../ECARX_753_PLATFORM_NOTES.zh-CN.md)
 
 ### 车机媒体中心用真实包名注册 CoPlay 自己的 IMusicClient Binder
 
 - 决策：MediaCenter 注册优先走 `registerInMusic(context.packageName, 自有 IMusicClient Binder)`。Binder 只用 descriptor 标识接口，每个已定义事务都回复无异常和默认值。播放/暂停/上下曲和选源 6 在 Binder 线程上同步交给 transport 原有的命令回调，回复的布尔值就是回调的接受结果；回调只检查回调归属和引擎是否空闲，真正的处理投递到主线程。选源被拒时回 false，MediaCenter 才会把选择交给默认播放器，不能先回 true 再在主线程丢弃。`onMediaCenterFocusChanged`、`onSourceChanged` 和 `onExit` 只记诊断。每次注册新建 Binder，注销或关闭后旧实例回默认值并丢弃命令。契约类或方法缺失、`asInterface` 无法包装时，同一 transport 改走 `registerMusic`，此时还没有发出任何注册。`registerInMusic` 抛异常或没有 token 时，按注册不确定处理，不回退，也不再尝试注册；engine 现有的不确定状态会阻止本进程再建 transport，直到进程重启。同一会话不会同时使用两种注册。焦点与按键在 MediaCenter 回调里按 `HeadUnit*` 输入交给 core 路由，选源 6 在被顶替时算作用户恢复。
 - 原因：旧 `registerMusic` 以空包名登记。CoPlay 成为当前源后，服务端会把选源 6 转给 WeCarFlow；SDK 的 `MusicClientWrapper` 对旧接口也会丢掉焦点变化和源切换回调。服务端以同步事务回调，回调期间持有自己的锁，所以 `onTransact` 不取 CoPlay 媒体会话或引擎的监视器，也不同步调用服务；接受判断只读取会话有效性，与旧客户端路径相同。服务端对注册调用方的包名不做校验，抛异常或没有 token 时可能已经登记，此时再调用 `registerMusic` 会留下两个条目。焦点变化在 news/video 客户端 requestPlay 时也会触发，不能当作确认的顶替事件。
 - 适用：`app/src/main/kotlin/run/jianyun/coplay/mediacenter/EcarxMusicClientBinder.kt`、`app/src/main/kotlin/run/jianyun/coplay/mediacenter/EcarxMediaCenterTransport.kt`、`app/src/main/kotlin/run/jianyun/coplay/mediacenter/MediaCenterProbe.kt`
-- 关联：`docs/ECARX_753_PLATFORM_NOTES.zh-CN.md`、`docs/MEDIACENTER_BACKENDS.md`
+- 关联：[平台笔记](../ECARX_753_PLATFORM_NOTES.zh-CN.md)、[媒体集成](../MEDIACENTER_BACKENDS.md)
 
 ## 测试参考实现与生产 Rust 实现的分工
 
@@ -275,14 +275,14 @@ MediaCenter 尚未注册或暂时断开时适用同一规则，避免 CoPlay 在
 - 决策：`shared/src/testCore` 只保留迁移前的 Kotlin 实现（`Kotlin*` 命名、注释标为独立参考），只编进 test source set；`shared/src/testCoreInternal` 放仅 shared JVM 与 androidTest 可见的内部 owner 契约。
 - 原因：迁到 Rust 之后需要一份独立实现当对照——同一批帧和随机输入同时驱动两个实现逐帧比对，才不会变成“照着 Rust 抄一遍的测试”自证。内部 owner 契约单独放在 `testCoreInternal`，是为了不为了让不相关模块编译 fixture 而把生产 internal API 公开；`testCoreShadows` 继续供 app 测试使用。这些参考实现从不进入任何 app 变体。
 - 适用：`shared/src/testCore/kotlin/run/jianyun/coplay/media/KotlinMediaClockTrim.kt`、`shared/src/testCore/kotlin/run/jianyun/coplay/airplay/KotlinBufferedAudioStream.kt`、`shared/src/testCore/kotlin/run/jianyun/coplay/media/KotlinVideoBacklogRecovery.kt`、`shared/src/testCoreInternal/kotlin/run/jianyun/coplay/media/reference/KotlinEchoReference.kt`
-- 关联：`docs/ARCHITECTURE.zh-CN.md`、`docs/agent-guides/MEDIA.md`
+- 关联：[技术架构](../ARCHITECTURE.zh-CN.md)、[媒体指南](../agent-guides/MEDIA.md)
 
 ### 测试专用第三方库之外，生产侧必须“失败即失败”
 
 - 决策：Bouncy Castle（`BouncyCryptoOracle`，BC 1.79）与 Concentus（`SoftwareOpusEncoder`）只存在于测试源，既不打包也从不被生产选中；生产核心调用者用 `NativeMedia.requireAvailable()` 传播原始加载失败，而不是退回 Kotlin 代码。
 - 原因：BC 是独立的密码学 oracle，用第二套实现验证 Rust 的配对与加密。Concentus 会在每个构建里检查参考库的 debug 断言并抛 `Error`，曾结束麦克风线程并连带结束 CoPlay（#865）；测试里 complexity 5 的语音已经匹配 complexity 10，而 CPU 时间只有约四分之三，所以它只能当对照。生产侧必须失败即失败：协议、配对、NTP、会话状态、媒体队列与时钟、DSP、导航/HUD 和车辆转换都已迁到 native，留一条静默的 Kotlin 回退会让“现在跑的是哪套实现”不可知，车上的行为也就无从解释。
 - 适用：`shared/src/testCore/kotlin/run/jianyun/coplay/airplay/BouncyCryptoOracle.kt`、`shared/src/testCore/kotlin/run/jianyun/coplay/media/SoftwareOpusEncoder.kt`、`shared/src/main/kotlin/run/jianyun/coplay/airplay/NativeMedia.kt`
-- 关联：`docs/ARCHITECTURE.zh-CN.md`、`docs/RUST_CORE_REMAINING.zh-CN.md`
+- 关联：[技术架构](../ARCHITECTURE.zh-CN.md)、[验收矩阵](../RUST_CORE_REMAINING.zh-CN.md)
 
 ## 视频 NAL 遍历与音频 JNI 缓存
 
