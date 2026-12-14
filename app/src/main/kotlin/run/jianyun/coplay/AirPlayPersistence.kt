@@ -119,17 +119,13 @@ object AirPlayPersistence {
     const val DEFAULT_MFI_I2C_PATH = "/dev/i2c-1"
 
     fun loadAmbientDelaySeconds(context: Context): Int =
-        preferences(context)
-            .getInt(KEY_AMBIENT_DELAY_SECONDS, 0).coerceIn(0, 60)
+        preferences(context).getInt(KEY_AMBIENT_DELAY_SECONDS, 0).coerceIn(0, 60)
 
-    fun saveAmbientDelaySeconds(context: Context, seconds: Int) {
-        preferences(context).edit()
-            .putInt(KEY_AMBIENT_DELAY_SECONDS, seconds.coerceIn(0, 60)).apply()
-    }
+    fun saveAmbientDelaySeconds(context: Context, seconds: Int) =
+        saveInt(context, KEY_AMBIENT_DELAY_SECONDS, seconds.coerceIn(0, 60))
 
     fun loadDisplayScalePercent(context: Context): Int =
-        preferences(context)
-            .getInt("display_scale_percent", 100)
+        preferences(context).getInt("display_scale_percent", 100)
             .coerceIn(CarPlayDisplayScale.MIN_PERCENT, CarPlayDisplayScale.MAX_PERCENT)
 
     fun saveDisplayScalePercent(context: Context, percent: Int) {
@@ -154,49 +150,41 @@ object AirPlayPersistence {
     private const val KEY_CLUSTER_SMALL_WINDOW_CARD_Y = "cluster_small_window_card_y"
     private const val KEY_CLUSTER_SMALL_WINDOW_CARD_OPACITY = "cluster_small_window_card_opacity_percent"
 
-    fun loadHevcEnabled(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_HEVC_ENABLED, false)
+    private fun saveBoolean(context: Context, key: String, value: Boolean) =
+        preferences(context).edit().putBoolean(key, value).apply()
 
-    fun saveHevcEnabled(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_HEVC_ENABLED, enabled)
-            .apply()
-    }
+    private fun saveInt(context: Context, key: String, value: Int) =
+        preferences(context).edit().putInt(key, value).apply()
+
+    private fun saveString(context: Context, key: String, value: String?) =
+        preferences(context).edit().putString(key, value).apply()
+
+    fun loadHevcEnabled(context: Context): Boolean =
+        preferences(context).getBoolean(KEY_HEVC_ENABLED, false)
+
+    fun saveHevcEnabled(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_HEVC_ENABLED, enabled)
 
     fun loadAdvancedAudioChannelMapping(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_ADVANCED_AUDIO_CHANNEL_MAPPING, true)
+        preferences(context).getBoolean(KEY_ADVANCED_AUDIO_CHANNEL_MAPPING, true)
 
-    fun saveAdvancedAudioChannelMapping(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_ADVANCED_AUDIO_CHANNEL_MAPPING, enabled)
-            .apply()
-    }
+    fun saveAdvancedAudioChannelMapping(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_ADVANCED_AUDIO_CHANNEL_MAPPING, enabled)
 
     fun loadAudioFocusEnabled(context: Context): Boolean = loadNavigationFollowsIphone(context) ||
-        preferences(context)
-            .getBoolean(KEY_AUDIO_FOCUS_ENABLED, true)
+        preferences(context).getBoolean(KEY_AUDIO_FOCUS_ENABLED, true)
 
-    fun saveAudioFocusEnabled(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_AUDIO_FOCUS_ENABLED, enabled)
-            .apply()
-    }
+    fun saveAudioFocusEnabled(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_AUDIO_FOCUS_ENABLED, enabled)
 
     fun loadAudioFocusAutoYield(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_AUDIO_FOCUS_AUTO_YIELD, true)
+        preferences(context).getBoolean(KEY_AUDIO_FOCUS_AUTO_YIELD, true)
 
-    fun saveAudioFocusAutoYield(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_AUDIO_FOCUS_AUTO_YIELD, enabled)
-            .apply()
-    }
+    fun saveAudioFocusAutoYield(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_AUDIO_FOCUS_AUTO_YIELD, enabled)
 
     fun loadNavigationPromptAudioFocus(context: Context): Boolean = loadNavigationFollowsIphone(context) ||
-        preferences(context)
-            .getBoolean(KEY_NAVIGATION_PROMPT_AUDIO_FOCUS, true)
+        preferences(context).getBoolean(KEY_NAVIGATION_PROMPT_AUDIO_FOCUS, true)
 
     @Volatile private var ecarxHeadUnit: Boolean? = null
 
@@ -206,53 +194,36 @@ object AirPlayPersistence {
         return ecarxHeadUnit ?: run.jianyun.coplay.hud.EcarxCapabilities.detect(context).identified.also { ecarxHeadUnit = it }
     }
 
-    fun saveNavigationFollowsIphone(context: Context, follows: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_NAVIGATION_FOLLOWS_IPHONE, follows).apply()
-    }
+    fun saveNavigationFollowsIphone(context: Context, follows: Boolean) =
+        saveBoolean(context, KEY_NAVIGATION_FOLLOWS_IPHONE, follows)
 
-    fun saveNavigationPromptAudioFocus(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_NAVIGATION_PROMPT_AUDIO_FOCUS, enabled)
-            .apply()
-    }
+    fun saveNavigationPromptAudioFocus(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_NAVIGATION_PROMPT_AUDIO_FOCUS, enabled)
 
     fun loadDisableMediaKeyAudioFocus(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_DISABLE_MEDIA_KEY_AUDIO_FOCUS, false)
+        preferences(context).getBoolean(KEY_DISABLE_MEDIA_KEY_AUDIO_FOCUS, false)
 
-    fun saveDisableMediaKeyAudioFocus(context: Context, disabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_DISABLE_MEDIA_KEY_AUDIO_FOCUS, disabled)
-            .apply()
-    }
+    fun saveDisableMediaKeyAudioFocus(context: Context, disabled: Boolean) =
+        saveBoolean(context, KEY_DISABLE_MEDIA_KEY_AUDIO_FOCUS, disabled)
 
     fun loadMediaAudioChannel(context: Context): Int {
         val default = if (loadAdvancedAudioChannelMapping(context)) 0 else 3
-        return preferences(context)
-            .getInt(KEY_MEDIA_AUDIO_CHANNEL, default)
+        return preferences(context).getInt(KEY_MEDIA_AUDIO_CHANNEL, default)
             .takeIf { it in AUDIO_CHANNELS } ?: default
     }
 
-    fun saveMediaAudioChannel(context: Context, channel: Int) {
-        preferences(context).edit()
-            .putInt(KEY_MEDIA_AUDIO_CHANNEL, channel.takeIf { it in AUDIO_CHANNELS } ?: 0)
-            .apply()
-    }
+    fun saveMediaAudioChannel(context: Context, channel: Int) =
+        saveInt(context, KEY_MEDIA_AUDIO_CHANNEL, channel.takeIf { it in AUDIO_CHANNELS } ?: 0)
 
     fun loadNavigationAudioChannel(context: Context): Int =
         preferences(context).getInt(KEY_NAVIGATION_AUDIO_CHANNEL, 0).takeIf { it in AUDIO_CHANNELS } ?: 0
 
-    fun saveNavigationAudioChannel(context: Context, channel: Int) {
-        preferences(context).edit()
-            .putInt(KEY_NAVIGATION_AUDIO_CHANNEL, channel.takeIf { it in AUDIO_CHANNELS } ?: 0)
-            .apply()
-    }
+    fun saveNavigationAudioChannel(context: Context, channel: Int) =
+        saveInt(context, KEY_NAVIGATION_AUDIO_CHANNEL, channel.takeIf { it in AUDIO_CHANNELS } ?: 0)
 
     fun loadNavigationAudioAttenuationDb(context: Context): Int =
         run.jianyun.coplay.media.NavigationAudioGain.clamp(
-            preferences(context)
-                .getInt(KEY_NAVIGATION_AUDIO_ATTENUATION, 0),
+            preferences(context).getInt(KEY_NAVIGATION_AUDIO_ATTENUATION, 0),
         )
 
     fun saveNavigationAudioAttenuationDb(context: Context, db: Int) {
@@ -263,38 +234,26 @@ object AirPlayPersistence {
     }
 
     fun loadWirelessEnabled(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_WIRELESS_ENABLED, true)
+        preferences(context).getBoolean(KEY_WIRELESS_ENABLED, true)
 
-    fun saveWirelessEnabled(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_WIRELESS_ENABLED, enabled)
-            .apply()
-    }
+    fun saveWirelessEnabled(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_WIRELESS_ENABLED, enabled)
 
     fun loadMfiTarget(context: Context): MfiTarget {
-        val stored = preferences(context)
-            .getString(KEY_MFI_TARGET, null)
+        val stored = preferences(context).getString(KEY_MFI_TARGET, null)
         return MfiTarget.entries.firstOrNull { it.name == stored } ?: MfiTarget.LOCAL
     }
 
-    fun saveMfiTarget(context: Context, target: MfiTarget) {
-        preferences(context).edit()
-            .putString(KEY_MFI_TARGET, target.name)
-            .apply()
-    }
+    fun saveMfiTarget(context: Context, target: MfiTarget) =
+        saveString(context, KEY_MFI_TARGET, target.name)
 
     fun loadMfiI2cPath(context: Context): String =
-        preferences(context)
-            .getString(KEY_MFI_I2C_PATH, null)
+        preferences(context).getString(KEY_MFI_I2C_PATH, null)
             ?.takeIf { it.isNotBlank() }
             ?: DEFAULT_MFI_I2C_PATH
 
-    fun saveMfiI2cPath(context: Context, path: String) {
-        preferences(context).edit()
-            .putString(KEY_MFI_I2C_PATH, path.trim())
-            .apply()
-    }
+    fun saveMfiI2cPath(context: Context, path: String) =
+        saveString(context, KEY_MFI_I2C_PATH, path.trim())
 
     fun loadRemoteMfiServer(context: Context): String =
         context.getSharedPreferences(PreferenceFiles.IDENTITY, Context.MODE_PRIVATE)
@@ -327,9 +286,8 @@ object AirPlayPersistence {
         return wirelessHotspotModes.firstOrNull { it.name == stored } ?: WirelessHotspotMode.MANUAL
     }
 
-    fun saveWirelessHotspotMode(context: Context, mode: WirelessHotspotMode) {
-        preferences(context).edit().putString(KEY_WIRELESS_HOTSPOT_MODE, mode.name).apply()
-    }
+    fun saveWirelessHotspotMode(context: Context, mode: WirelessHotspotMode) =
+        saveString(context, KEY_WIRELESS_HOTSPOT_MODE, mode.name)
 
     fun loadExistingWifiSsid(context: Context): String =
         context.getSharedPreferences(PreferenceFiles.IDENTITY, Context.MODE_PRIVATE)
@@ -346,13 +304,10 @@ object AirPlayPersistence {
     }
 
     fun loadExistingWifiInterface(context: Context): String =
-        preferences(context)
-            .getString("existing_wifi_interface", null).orEmpty()
+        preferences(context).getString("existing_wifi_interface", null).orEmpty()
 
-    fun saveExistingWifiInterface(context: Context, interfaceName: String) {
-        preferences(context).edit()
-            .putString("existing_wifi_interface", interfaceName.trim()).apply()
-    }
+    fun saveExistingWifiInterface(context: Context, interfaceName: String) =
+        saveString(context, "existing_wifi_interface", interfaceName.trim())
 
     fun loadManualHotspotSsid(context: Context): String =
         context.getSharedPreferences(PreferenceFiles.IDENTITY, Context.MODE_PRIVATE)
@@ -377,28 +332,20 @@ object AirPlayPersistence {
     }
 
     fun loadManualHotspotBand(context: Context): ManualHotspotBand {
-        val stored = preferences(context)
-            .getString(KEY_MANUAL_HOTSPOT_BAND, null)
+        val stored = preferences(context).getString(KEY_MANUAL_HOTSPOT_BAND, null)
         return ManualHotspotBand.entries.firstOrNull { it.name == stored }
             ?: ManualHotspotBand.AUTO
     }
 
-    fun saveManualHotspotBand(context: Context, band: ManualHotspotBand) {
-        preferences(context).edit()
-            .putString(KEY_MANUAL_HOTSPOT_BAND, band.name)
-            .apply()
-    }
+    fun saveManualHotspotBand(context: Context, band: ManualHotspotBand) =
+        saveString(context, KEY_MANUAL_HOTSPOT_BAND, band.name)
 
     fun loadManualHotspotChannel(context: Context): Int =
-        preferences(context)
-            .getInt(KEY_MANUAL_HOTSPOT_CHANNEL, 0)
+        preferences(context).getInt(KEY_MANUAL_HOTSPOT_CHANNEL, 0)
             .coerceIn(0, 196)
 
-    fun saveManualHotspotChannel(context: Context, channel: Int) {
-        preferences(context).edit()
-            .putInt(KEY_MANUAL_HOTSPOT_CHANNEL, channel.coerceIn(0, 196))
-            .apply()
-    }
+    fun saveManualHotspotChannel(context: Context, channel: Int) =
+        saveInt(context, KEY_MANUAL_HOTSPOT_CHANNEL, channel.coerceIn(0, 196))
 
     fun loadManualHotspotSecurity(context: Context): ManualHotspotSecurity {
         val prefs = preferences(context)
@@ -411,125 +358,86 @@ object AirPlayPersistence {
             }
     }
 
-    fun saveManualHotspotSecurity(context: Context, security: ManualHotspotSecurity) {
-        preferences(context).edit()
-            .putString(KEY_MANUAL_HOTSPOT_SECURITY, security.name)
-            .apply()
-    }
+    fun saveManualHotspotSecurity(context: Context, security: ManualHotspotSecurity) =
+        saveString(context, KEY_MANUAL_HOTSPOT_SECURITY, security.name)
 
     fun loadManualHotspotInterface(context: Context): String =
-        preferences(context)
-            .getString(KEY_MANUAL_HOTSPOT_INTERFACE, null)
+        preferences(context).getString(KEY_MANUAL_HOTSPOT_INTERFACE, null)
             .orEmpty()
 
-    fun saveManualHotspotInterface(context: Context, interfaceName: String) {
-        preferences(context).edit()
-            .putString(KEY_MANUAL_HOTSPOT_INTERFACE, interfaceName.trim())
-            .apply()
-    }
+    fun saveManualHotspotInterface(context: Context, interfaceName: String) =
+        saveString(context, KEY_MANUAL_HOTSPOT_INTERFACE, interfaceName.trim())
 
     fun loadDebugLogsEnabled(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_DEBUG_LOGS_ENABLED, false)
+        preferences(context).getBoolean(KEY_DEBUG_LOGS_ENABLED, false)
 
-    fun saveDebugLogsEnabled(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_DEBUG_LOGS_ENABLED, enabled)
-            .apply()
-    }
+    fun saveDebugLogsEnabled(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_DEBUG_LOGS_ENABLED, enabled)
 
     fun loadAutoStartOnBoot(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_AUTO_START_ON_BOOT, true)
+        preferences(context).getBoolean(KEY_AUTO_START_ON_BOOT, true)
 
     fun saveAutoStartOnBoot(context: Context, enabled: Boolean) {
         if (enabled) BootReceiverSettings.enable(context)
         BootStartupPreferences.saveAutoStartOnBoot(context, enabled)
-        preferences(context).edit()
-            .putBoolean(KEY_AUTO_START_ON_BOOT, enabled)
-            .apply()
+        saveBoolean(context, KEY_AUTO_START_ON_BOOT, enabled)
     }
 
     fun loadUsbAutoTakeover(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_USB_AUTO_TAKEOVER, false)
+        preferences(context).getBoolean(KEY_USB_AUTO_TAKEOVER, false)
 
-    fun saveUsbAutoTakeover(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_USB_AUTO_TAKEOVER, enabled)
-            .apply()
-    }
+    fun saveUsbAutoTakeover(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_USB_AUTO_TAKEOVER, enabled)
 
     fun loadLocationReportingEnabled(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_LOCATION_REPORTING_ENABLED, false)
+        preferences(context).getBoolean(KEY_LOCATION_REPORTING_ENABLED, false)
 
-    fun saveLocationReportingEnabled(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_LOCATION_REPORTING_ENABLED, enabled)
-            .apply()
-    }
+    fun saveLocationReportingEnabled(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_LOCATION_REPORTING_ENABLED, enabled)
 
     fun loadManufacturer(context: Context): String =
         loadBrandSetting(context, KEY_MANUFACTURER, DEFAULT_MANUFACTURER)
 
-    fun saveManufacturer(context: Context, manufacturer: String) {
-        preferences(context).edit()
-            .putString(KEY_MANUFACTURER, manufacturer)
-            .apply()
-    }
+    fun saveManufacturer(context: Context, manufacturer: String) =
+        saveString(context, KEY_MANUFACTURER, manufacturer)
 
     fun loadModel(context: Context): String =
         loadBrandSetting(context, KEY_MODEL, DEFAULT_MODEL)
 
-    fun saveModel(context: Context, model: String) {
-        preferences(context).edit()
-            .putString(KEY_MODEL, model)
-            .apply()
-    }
+    fun saveModel(context: Context, model: String) =
+        saveString(context, KEY_MODEL, model)
 
     fun loadOemLabel(context: Context): String =
-        preferences(context)
-            .getString(KEY_OEM_LABEL, DEFAULT_OEM_LABEL)
+        preferences(context).getString(KEY_OEM_LABEL, DEFAULT_OEM_LABEL)
             ?.takeIf { it.isNotBlank() }
             ?: DEFAULT_OEM_LABEL
 
     private fun loadBrandSetting(context: Context, key: String, defaultValue: String): String =
-        preferences(context)
-            .getString(key, null)
+        preferences(context).getString(key, null)
             ?.takeIf { it.isNotBlank() }
             ?: defaultValue
 
-    fun saveOemLabel(context: Context, oemLabel: String) {
-        preferences(context).edit()
-            .putString(KEY_OEM_LABEL, oemLabel)
-            .apply()
-    }
+    fun saveOemLabel(context: Context, oemLabel: String) =
+        saveString(context, KEY_OEM_LABEL, oemLabel)
 
     fun loadAmbientLightThreshold(context: Context): AmbientLightThreshold = AmbientLightThreshold.fromStored(
-        preferences(context)
-            .getInt(KEY_AMBIENT_LUX_THRESHOLD, AmbientLightThreshold.DEFAULT_LUX),
+        preferences(context).getInt(KEY_AMBIENT_LUX_THRESHOLD, AmbientLightThreshold.DEFAULT_LUX),
     )
 
-    fun saveAmbientLightThreshold(context: Context, threshold: AmbientLightThreshold) {
-        preferences(context).edit()
-            .putInt(KEY_AMBIENT_LUX_THRESHOLD, threshold.lux).apply()
-    }
+    fun saveAmbientLightThreshold(context: Context, threshold: AmbientLightThreshold) =
+        saveInt(context, KEY_AMBIENT_LUX_THRESHOLD, threshold.lux)
 
     fun loadAppAppearance(context: Context): AppAppearance = AppAppearance.fromKey(
         preferences(context).getString(KEY_APP_APPEARANCE, null),
     )
 
-    fun saveAppAppearance(context: Context, appearance: AppAppearance) {
-        preferences(context).edit()
-            .putString(KEY_APP_APPEARANCE, appearance.key).apply()
-    }
+    fun saveAppAppearance(context: Context, appearance: AppAppearance) =
+        saveString(context, KEY_APP_APPEARANCE, appearance.key)
 
     fun factoryWidgetStyle(context: Context) = preferences(context).getBoolean(KEY_FACTORY_WIDGET_STYLE, false)
 
-    fun saveFactoryWidgetStyle(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_FACTORY_WIDGET_STYLE, enabled).apply()
-    }
+    fun saveFactoryWidgetStyle(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_FACTORY_WIDGET_STYLE, enabled)
 
     fun preferences(context: Context): SharedPreferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -605,8 +513,7 @@ object AirPlayPersistence {
     }
 
     fun loadFps(context: Context): Int = AirPlayDisplaySettings.sanitizeFps(
-        preferences(context)
-            .getInt(KEY_FPS, 30),
+        preferences(context).getInt(KEY_FPS, 30),
     )
 
     fun loadMediaBufferMillis(context: Context, wireless: Boolean): Int {
@@ -622,51 +529,44 @@ object AirPlayPersistence {
     fun loadMainBufferedAudio(context: Context): Boolean =
         preferences(context).getBoolean(KEY_MAIN_BUFFERED_AUDIO, false)
 
-    fun saveMainBufferedAudio(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_MAIN_BUFFERED_AUDIO, enabled).apply()
-    }
+    fun saveMainBufferedAudio(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_MAIN_BUFFERED_AUDIO, enabled)
 
     fun loadSpeechWithout8And16Khz(context: Context): Boolean =
         preferences(context).getBoolean(KEY_SPEECH_WITHOUT_8_16_KHZ, false)
 
-    fun saveSpeechWithout8And16Khz(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_SPEECH_WITHOUT_8_16_KHZ, enabled).apply()
-    }
+    fun saveSpeechWithout8And16Khz(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_SPEECH_WITHOUT_8_16_KHZ, enabled)
 
     fun loadCallAtCallRate(context: Context): Boolean =
         preferences(context).getBoolean(KEY_CALL_AT_CALL_RATE, false)
 
-    fun saveCallAtCallRate(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_CALL_AT_CALL_RATE, enabled).apply()
-    }
+    fun saveCallAtCallRate(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_CALL_AT_CALL_RATE, enabled)
 
     fun loadCarBluetoothAudio(context: Context): Boolean =
         preferences(context).getBoolean(KEY_CAR_BLUETOOTH_AUDIO, false)
 
-    fun saveCarBluetoothAudio(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_CAR_BLUETOOTH_AUDIO, enabled).apply()
-    }
+    fun saveCarBluetoothAudio(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_CAR_BLUETOOTH_AUDIO, enabled)
 
     fun loadDirectVideoOutput(context: Context): Boolean =
         preferences(context).getBoolean(KEY_DIRECT_VIDEO_OUTPUT, true)
 
-    fun saveDirectVideoOutput(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_DIRECT_VIDEO_OUTPUT, enabled).apply()
-    }
+    fun saveDirectVideoOutput(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_DIRECT_VIDEO_OUTPUT, enabled)
 
     fun loadFpsCounter(context: Context): Boolean =
         preferences(context).getBoolean(KEY_FPS_COUNTER, false)
 
-    fun saveFpsCounter(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_FPS_COUNTER, enabled).apply()
-    }
+    fun saveFpsCounter(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_FPS_COUNTER, enabled)
 
     fun loadLowLatencyDecoder(context: Context): Boolean =
         preferences(context).getBoolean(KEY_LOW_LATENCY_DECODER, false)
 
-    fun saveLowLatencyDecoder(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_LOW_LATENCY_DECODER, enabled).apply()
-    }
+    fun saveLowLatencyDecoder(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_LOW_LATENCY_DECODER, enabled)
 
     fun saveMediaBufferMillis(context: Context, wireless: Boolean, millis: Int) {
         val prefs = preferences(context)
@@ -686,29 +586,23 @@ object AirPlayPersistence {
     fun loadCallEchoCancellation(context: Context): Boolean =
         preferences(context).getBoolean(KEY_CALL_ECHO_CANCELLATION, false)
 
-    fun saveCallEchoCancellation(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_CALL_ECHO_CANCELLATION, enabled).apply()
-    }
+    fun saveCallEchoCancellation(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_CALL_ECHO_CANCELLATION, enabled)
 
     fun loadCallVoiceFilter(context: Context): Boolean =
         preferences(context).getBoolean(KEY_CALL_VOICE_FILTER, false)
 
-    fun saveCallVoiceFilter(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_CALL_VOICE_FILTER, enabled).apply()
-    }
+    fun saveCallVoiceFilter(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_CALL_VOICE_FILTER, enabled)
 
     fun loadCallSpeakerphone(context: Context): Boolean =
         preferences(context).getBoolean(KEY_CALL_SPEAKERPHONE, false)
 
-    fun saveCallSpeakerphone(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_CALL_SPEAKERPHONE, enabled).apply()
-    }
+    fun saveCallSpeakerphone(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_CALL_SPEAKERPHONE, enabled)
 
-    fun saveFps(context: Context, fps: Int) {
-        preferences(context).edit()
-            .putInt(KEY_FPS, AirPlayDisplaySettings.sanitizeFps(fps))
-            .apply()
-    }
+    fun saveFps(context: Context, fps: Int) =
+        saveInt(context, KEY_FPS, AirPlayDisplaySettings.sanitizeFps(fps))
 
     fun loadWidthPhysicalMm(context: Context): Int =
         AirPlayDisplaySettings.sanitizeWidthPhysicalMm(
@@ -733,49 +627,39 @@ object AirPlayPersistence {
     fun loadCenterMapAutoHide(context: Context): Boolean =
         preferences(context).getBoolean(KEY_CENTER_MAP_AUTO_HIDE, true)
 
-    fun saveCenterMapAutoHide(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_CENTER_MAP_AUTO_HIDE, enabled).apply()
-    }
+    fun saveCenterMapAutoHide(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_CENTER_MAP_AUTO_HIDE, enabled)
 
     fun loadLauncherMapSharing(context: Context): Boolean =
         preferences(context).getBoolean(KEY_LAUNCHER_MAP_SHARING, false)
 
-    fun saveLauncherMapSharing(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_LAUNCHER_MAP_SHARING, enabled).apply()
-    }
+    fun saveLauncherMapSharing(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_LAUNCHER_MAP_SHARING, enabled)
 
     fun loadLauncherBubble(context: Context): Boolean =
         preferences(context).getBoolean(KEY_LAUNCHER_BUBBLE, false)
 
-    fun saveLauncherBubble(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_LAUNCHER_BUBBLE, enabled).apply()
-    }
+    fun saveLauncherBubble(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_LAUNCHER_BUBBLE, enabled)
 
     fun loadLauncherBubbleSize(context: Context): Int = LauncherBubbleLayout.snapSizePercent(
-        preferences(context)
-            .getInt(KEY_LAUNCHER_BUBBLE_SIZE, LauncherBubbleLayout.DEFAULT_SIZE_PERCENT),
+        preferences(context).getInt(KEY_LAUNCHER_BUBBLE_SIZE, LauncherBubbleLayout.DEFAULT_SIZE_PERCENT),
     )
 
-    fun saveLauncherBubbleSize(context: Context, percent: Int) {
-        preferences(context).edit()
-            .putInt(KEY_LAUNCHER_BUBBLE_SIZE, LauncherBubbleLayout.snapSizePercent(percent)).apply()
-    }
+    fun saveLauncherBubbleSize(context: Context, percent: Int) =
+        saveInt(context, KEY_LAUNCHER_BUBBLE_SIZE, LauncherBubbleLayout.snapSizePercent(percent))
 
     fun loadClusterSpeedometerEnabled(context: Context): Boolean =
         preferences(context).getBoolean("cluster_speedometer_enabled", false)
 
-    fun saveClusterSpeedometerEnabled(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean("cluster_speedometer_enabled", enabled).apply()
-    }
+    fun saveClusterSpeedometerEnabled(context: Context, enabled: Boolean) =
+        saveBoolean(context, "cluster_speedometer_enabled", enabled)
 
     fun loadClusterSpeedometerAlbumColor(context: Context): Boolean =
         preferences(context).getBoolean("cluster_speedometer_album_color", false)
 
-    fun saveClusterSpeedometerAlbumColor(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean("cluster_speedometer_album_color", enabled).apply()
-    }
+    fun saveClusterSpeedometerAlbumColor(context: Context, enabled: Boolean) =
+        saveBoolean(context, "cluster_speedometer_album_color", enabled)
 
     internal fun observeClusterSpeedometer(context: Context, changed: () -> Unit): () -> Unit {
         val prefs = preferences(context)
@@ -787,40 +671,28 @@ object AirPlayPersistence {
     }
 
     fun loadClusterSpeedometerX(context: Context): Int =
-        ClusterSpeedometerOverlay.snap(preferences(context)
-            .getInt("cluster_speedometer_x", ClusterSpeedometerOverlay.DEFAULT_X_PERCENT), ClusterSpeedometerOverlay.xPercents)
+        ClusterSpeedometerOverlay.snap(preferences(context).getInt("cluster_speedometer_x", ClusterSpeedometerOverlay.DEFAULT_X_PERCENT), ClusterSpeedometerOverlay.xPercents)
 
-    fun saveClusterSpeedometerX(context: Context, value: Int) {
-        preferences(context).edit()
-            .putInt("cluster_speedometer_x", ClusterSpeedometerOverlay.snap(value, ClusterSpeedometerOverlay.xPercents)).apply()
-    }
+    fun saveClusterSpeedometerX(context: Context, value: Int) =
+        saveInt(context, "cluster_speedometer_x", ClusterSpeedometerOverlay.snap(value, ClusterSpeedometerOverlay.xPercents))
 
     fun loadClusterSpeedometerY(context: Context): Int =
-        ClusterSpeedometerOverlay.snap(preferences(context)
-            .getInt("cluster_speedometer_y", ClusterSpeedometerOverlay.DEFAULT_Y_PERCENT), ClusterSpeedometerOverlay.yPercents)
+        ClusterSpeedometerOverlay.snap(preferences(context).getInt("cluster_speedometer_y", ClusterSpeedometerOverlay.DEFAULT_Y_PERCENT), ClusterSpeedometerOverlay.yPercents)
 
-    fun saveClusterSpeedometerY(context: Context, value: Int) {
-        preferences(context).edit()
-            .putInt("cluster_speedometer_y", ClusterSpeedometerOverlay.snap(value, ClusterSpeedometerOverlay.yPercents)).apply()
-    }
+    fun saveClusterSpeedometerY(context: Context, value: Int) =
+        saveInt(context, "cluster_speedometer_y", ClusterSpeedometerOverlay.snap(value, ClusterSpeedometerOverlay.yPercents))
 
     fun loadClusterSpeedometerSize(context: Context): Int =
-        ClusterSpeedometerOverlay.snap(preferences(context)
-            .getInt("cluster_speedometer_size", ClusterSpeedometerOverlay.DEFAULT_SIZE_PERCENT), ClusterSpeedometerOverlay.sizePercents)
+        ClusterSpeedometerOverlay.snap(preferences(context).getInt("cluster_speedometer_size", ClusterSpeedometerOverlay.DEFAULT_SIZE_PERCENT), ClusterSpeedometerOverlay.sizePercents)
 
-    fun saveClusterSpeedometerSize(context: Context, value: Int) {
-        preferences(context).edit()
-            .putInt("cluster_speedometer_size", ClusterSpeedometerOverlay.snap(value, ClusterSpeedometerOverlay.sizePercents)).apply()
-    }
+    fun saveClusterSpeedometerSize(context: Context, value: Int) =
+        saveInt(context, "cluster_speedometer_size", ClusterSpeedometerOverlay.snap(value, ClusterSpeedometerOverlay.sizePercents))
 
     fun loadClusterSpeedometerOpacity(context: Context): Int =
-        ClusterSpeedometerOverlay.snap(preferences(context)
-            .getInt("cluster_speedometer_opacity", ClusterSpeedometerOverlay.DEFAULT_OPACITY_PERCENT), ClusterSpeedometerOverlay.opacityPercents)
+        ClusterSpeedometerOverlay.snap(preferences(context).getInt("cluster_speedometer_opacity", ClusterSpeedometerOverlay.DEFAULT_OPACITY_PERCENT), ClusterSpeedometerOverlay.opacityPercents)
 
-    fun saveClusterSpeedometerOpacity(context: Context, value: Int) {
-        preferences(context).edit()
-            .putInt("cluster_speedometer_opacity", ClusterSpeedometerOverlay.snap(value, ClusterSpeedometerOverlay.opacityPercents)).apply()
-    }
+    fun saveClusterSpeedometerOpacity(context: Context, value: Int) =
+        saveInt(context, "cluster_speedometer_opacity", ClusterSpeedometerOverlay.snap(value, ClusterSpeedometerOverlay.opacityPercents))
 
     internal fun observeLauncherMapSharing(context: Context, changed: (Boolean) -> Unit): () -> Unit {
         val prefs = preferences(context)
@@ -831,9 +703,8 @@ object AirPlayPersistence {
         return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    fun saveCenterMapOverlay(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_CENTER_MAP_OVERLAY, enabled).apply()
-    }
+    fun saveCenterMapOverlay(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_CENTER_MAP_OVERLAY, enabled)
 
     fun loadClusterContent(context: Context): CarPlayClusterDisplay.Content =
         preferences(context).getString(KEY_CLUSTER_CONTENT, null)
@@ -841,18 +712,15 @@ object AirPlayPersistence {
             ?: CarPlayClusterDisplay.Content.MAP
 
     fun saveClusterContent(context: Context, content: CarPlayClusterDisplay.Content) {
-        preferences(context).edit().putString(KEY_CLUSTER_CONTENT, content.name).apply()
+        saveString(context, KEY_CLUSTER_CONTENT, content.name)
         overlaySettingsListener?.invoke()
     }
 
     fun loadSettingsGestureFingers(context: Context): Int =
-        preferences(context)
-            .getInt(KEY_SETTINGS_GESTURE_FINGERS, 3).let { if (it == 0) 0 else it.coerceIn(2, 4) }
+        preferences(context).getInt(KEY_SETTINGS_GESTURE_FINGERS, 3).let { if (it == 0) 0 else it.coerceIn(2, 4) }
 
-    fun saveSettingsGestureFingers(context: Context, fingers: Int) {
-        preferences(context).edit()
-            .putInt(KEY_SETTINGS_GESTURE_FINGERS, if (fingers == 0) 0 else fingers.coerceIn(2, 4)).apply()
-    }
+    fun saveSettingsGestureFingers(context: Context, fingers: Int) =
+        saveInt(context, KEY_SETTINGS_GESTURE_FINGERS, if (fingers == 0) 0 else fingers.coerceIn(2, 4))
 
     fun loadClusterTurnCardOverlaySizePercent(context: Context): Int =
         ClusterTurnCardOverlay.snap(
@@ -870,8 +738,7 @@ object AirPlayPersistence {
     }
 
     fun loadClusterTurnCardOpacityPercent(context: Context): Int =
-        preferences(context)
-            .getInt(KEY_CLUSTER_TURN_CARD_OPACITY, ClusterTurnCardOverlay.DEFAULT_OPACITY_PERCENT)
+        preferences(context).getInt(KEY_CLUSTER_TURN_CARD_OPACITY, ClusterTurnCardOverlay.DEFAULT_OPACITY_PERCENT)
             .coerceIn(20, 100)
 
     fun loadClusterMarkerXPercent(context: Context): Int =
@@ -923,12 +790,10 @@ object AirPlayPersistence {
     }
 
     fun loadClusterSmallWindowCardTheme(context: Context): Int =
-        preferences(context)
-            .getInt(KEY_CLUSTER_SMALL_WINDOW_CARD_THEME, 0).coerceIn(0, 2)
+        preferences(context).getInt(KEY_CLUSTER_SMALL_WINDOW_CARD_THEME, 0).coerceIn(0, 2)
 
     fun saveClusterSmallWindowCardTheme(context: Context, theme: Int) {
-        preferences(context).edit()
-            .putInt(KEY_CLUSTER_SMALL_WINDOW_CARD_THEME, theme.coerceIn(0, 2)).apply()
+        saveInt(context, KEY_CLUSTER_SMALL_WINDOW_CARD_THEME, theme.coerceIn(0, 2))
         overlaySettingsListener?.invoke()
     }
 
@@ -944,8 +809,7 @@ object AirPlayPersistence {
     }
 
     fun saveClusterSmallWindowCardSizePercent(context: Context, percent: Int) {
-        preferences(context).edit()
-            .putInt(KEY_CLUSTER_SMALL_WINDOW_CARD_SIZE, ClusterTurnCardOverlay.snap(percent, ClusterTurnCardOverlay.sizePercents)).apply()
+        saveInt(context, KEY_CLUSTER_SMALL_WINDOW_CARD_SIZE, ClusterTurnCardOverlay.snap(percent, ClusterTurnCardOverlay.sizePercents))
         overlaySettingsListener?.invoke()
     }
 
@@ -961,8 +825,7 @@ object AirPlayPersistence {
     }
 
     fun saveClusterSmallWindowCardXPercent(context: Context, percent: Int) {
-        preferences(context).edit()
-            .putInt(KEY_CLUSTER_SMALL_WINDOW_CARD_X, ClusterTurnCardOverlay.snap(percent, ClusterTurnCardOverlay.smallWindowXPercents)).apply()
+        saveInt(context, KEY_CLUSTER_SMALL_WINDOW_CARD_X, ClusterTurnCardOverlay.snap(percent, ClusterTurnCardOverlay.smallWindowXPercents))
         overlaySettingsListener?.invoke()
     }
 
@@ -977,8 +840,7 @@ object AirPlayPersistence {
     }
 
     fun saveClusterSmallWindowCardYPercent(context: Context, percent: Int) {
-        preferences(context).edit()
-            .putInt(KEY_CLUSTER_SMALL_WINDOW_CARD_Y, ClusterTurnCardOverlay.snap(percent, ClusterTurnCardOverlay.smallWindowYPercents)).apply()
+        saveInt(context, KEY_CLUSTER_SMALL_WINDOW_CARD_Y, ClusterTurnCardOverlay.snap(percent, ClusterTurnCardOverlay.smallWindowYPercents))
         overlaySettingsListener?.invoke()
     }
 
@@ -991,24 +853,20 @@ object AirPlayPersistence {
     }
 
     fun saveClusterSmallWindowCardOpacityPercent(context: Context, percent: Int) {
-        preferences(context).edit()
-            .putInt(KEY_CLUSTER_SMALL_WINDOW_CARD_OPACITY, percent.coerceIn(20, 100)).apply()
+        saveInt(context, KEY_CLUSTER_SMALL_WINDOW_CARD_OPACITY, percent.coerceIn(20, 100))
         overlaySettingsListener?.invoke()
     }
 
     fun loadClusterTurnCardTheme(context: Context): Int =
-        preferences(context)
-            .getInt(KEY_CLUSTER_TURN_CARD_THEME, 0).coerceIn(0, 2)
+        preferences(context).getInt(KEY_CLUSTER_TURN_CARD_THEME, 0).coerceIn(0, 2)
 
     fun saveClusterTurnCardTheme(context: Context, theme: Int) {
-        preferences(context).edit()
-            .putInt(KEY_CLUSTER_TURN_CARD_THEME, theme.coerceIn(0, 2)).apply()
+        saveInt(context, KEY_CLUSTER_TURN_CARD_THEME, theme.coerceIn(0, 2))
         overlaySettingsListener?.invoke()
     }
 
     fun saveClusterTurnCardOpacityPercent(context: Context, percent: Int) {
-        preferences(context).edit()
-            .putInt(KEY_CLUSTER_TURN_CARD_OPACITY, percent.coerceIn(20, 100)).apply()
+        saveInt(context, KEY_CLUSTER_TURN_CARD_OPACITY, percent.coerceIn(20, 100))
         overlaySettingsListener?.invoke()
     }
 
@@ -1054,26 +912,20 @@ object AirPlayPersistence {
 
     fun saveClusterMapScalePercent(context: Context, percent: Int) {
         if (percent !in CarPlayClusterDisplay.scalePresets) return
-        preferences(context).edit().putInt(KEY_CLUSTER_MAP_SCALE, percent).apply()
+        saveInt(context, KEY_CLUSTER_MAP_SCALE, percent)
     }
 
     fun loadClusterSmallWindowMode(context: Context): Int =
-        preferences(context)
-            .getInt(KEY_CLUSTER_SMALL_WINDOW_MODE, 0).coerceIn(0, 2)
+        preferences(context).getInt(KEY_CLUSTER_SMALL_WINDOW_MODE, 0).coerceIn(0, 2)
 
-    fun saveClusterSmallWindowMode(context: Context, mode: Int) {
-        preferences(context).edit()
-            .putInt(KEY_CLUSTER_SMALL_WINDOW_MODE, mode.coerceIn(0, 2)).apply()
-    }
+    fun saveClusterSmallWindowMode(context: Context, mode: Int) =
+        saveInt(context, KEY_CLUSTER_SMALL_WINDOW_MODE, mode.coerceIn(0, 2))
 
     fun loadClusterSafeAreaRect(context: Context): SafeAreaRect? =
-        SafeAreaCodec.decode(preferences(context)
-            .getString("cluster_safe_area_1920x720", null))?.clampTo(1920, 720)
+        SafeAreaCodec.decode(preferences(context).getString("cluster_safe_area_1920x720", null))?.clampTo(1920, 720)
 
-    fun saveClusterSafeAreaRect(context: Context, rect: SafeAreaRect) {
-        preferences(context).edit()
-            .putString("cluster_safe_area_1920x720", SafeAreaCodec.encode(rect.clampTo(1920, 720))).apply()
-    }
+    fun saveClusterSafeAreaRect(context: Context, rect: SafeAreaRect) =
+        saveString(context, "cluster_safe_area_1920x720", SafeAreaCodec.encode(rect.clampTo(1920, 720)))
 
     fun clearClusterSafeAreaRect(context: Context) {
         preferences(context).edit()
@@ -1087,38 +939,26 @@ object AirPlayPersistence {
     internal fun saveClusterJunctionRect(context: Context, rect: SafeAreaRect?) {
         val value = rect?.clampTo(EcarxClusterSession.WIDTH, EcarxClusterSession.HEIGHT)
             ?.let(SafeAreaCodec::encode)
-        preferences(context).edit().putString(KEY_CLUSTER_JUNCTION_RECT, value).apply()
+        saveString(context, KEY_CLUSTER_JUNCTION_RECT, value)
     }
 
     fun loadRightHandDrive(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_RIGHT_HAND_DRIVE, false)
+        preferences(context).getBoolean(KEY_RIGHT_HAND_DRIVE, false)
 
-    fun saveRightHandDrive(context: Context, rightHandDrive: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_RIGHT_HAND_DRIVE, rightHandDrive)
-            .apply()
-    }
+    fun saveRightHandDrive(context: Context, rightHandDrive: Boolean) =
+        saveBoolean(context, KEY_RIGHT_HAND_DRIVE, rightHandDrive)
 
     fun loadHideTopBar(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_HIDE_TOP_BAR, true)
+        preferences(context).getBoolean(KEY_HIDE_TOP_BAR, true)
 
-    fun saveHideTopBar(context: Context, hide: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_HIDE_TOP_BAR, hide)
-            .apply()
-    }
+    fun saveHideTopBar(context: Context, hide: Boolean) =
+        saveBoolean(context, KEY_HIDE_TOP_BAR, hide)
 
     fun loadHideBottomBar(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_HIDE_BOTTOM_BAR, true)
+        preferences(context).getBoolean(KEY_HIDE_BOTTOM_BAR, true)
 
-    fun saveHideBottomBar(context: Context, hide: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_HIDE_BOTTOM_BAR, hide)
-            .apply()
-    }
+    fun saveHideBottomBar(context: Context, hide: Boolean) =
+        saveBoolean(context, KEY_HIDE_BOTTOM_BAR, hide)
 
     fun saveHideSystemBars(context: Context, hide: Boolean) {
         preferences(context).edit()
@@ -1128,51 +968,36 @@ object AirPlayPersistence {
     }
 
     fun loadTemporarySystemBars(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_TEMPORARY_SYSTEM_BARS, false)
+        preferences(context).getBoolean(KEY_TEMPORARY_SYSTEM_BARS, false)
 
-    fun saveTemporarySystemBars(context: Context, enabled: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_TEMPORARY_SYSTEM_BARS, enabled)
-            .apply()
-    }
+    fun saveTemporarySystemBars(context: Context, enabled: Boolean) =
+        saveBoolean(context, KEY_TEMPORARY_SYSTEM_BARS, enabled)
 
     fun loadSafeAreaDrawOutside(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_SAFE_AREA_DRAW_OUTSIDE, true)
+        preferences(context).getBoolean(KEY_SAFE_AREA_DRAW_OUTSIDE, true)
 
-    fun saveSafeAreaDrawOutside(context: Context, drawOutside: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_SAFE_AREA_DRAW_OUTSIDE, drawOutside)
-            .apply()
-    }
+    fun saveSafeAreaDrawOutside(context: Context, drawOutside: Boolean) =
+        saveBoolean(context, KEY_SAFE_AREA_DRAW_OUTSIDE, drawOutside)
 
     fun loadMainDisplayDisableSafeArea(context: Context): Boolean =
-        preferences(context)
-            .getBoolean(KEY_MAIN_DISPLAY_DISABLE_SAFE_AREA, false)
+        preferences(context).getBoolean(KEY_MAIN_DISPLAY_DISABLE_SAFE_AREA, false)
 
-    fun saveMainDisplayDisableSafeArea(context: Context, disable: Boolean) {
-        preferences(context).edit()
-            .putBoolean(KEY_MAIN_DISPLAY_DISABLE_SAFE_AREA, disable)
-            .apply()
-    }
+    fun saveMainDisplayDisableSafeArea(context: Context, disable: Boolean) =
+        saveBoolean(context, KEY_MAIN_DISPLAY_DISABLE_SAFE_AREA, disable)
 
     fun loadBlackCornerRadiusDp(context: Context): Int =
-        preferences(context)
-            .getInt(KEY_BLACK_CORNER_RADIUS, CarPlayBlackCornerOverlay.OP3CAR_MASK)
+        preferences(context).getInt(KEY_BLACK_CORNER_RADIUS, CarPlayBlackCornerOverlay.OP3CAR_MASK)
             .takeIf { it in CarPlayBlackCornerOverlay.MODES } ?: 0
 
     fun saveBlackCornerRadiusDp(context: Context, value: Int) {
         require(value in CarPlayBlackCornerOverlay.MODES)
-        preferences(context).edit()
-            .putInt(KEY_BLACK_CORNER_RADIUS, value).apply()
+        saveInt(context, KEY_BLACK_CORNER_RADIUS, value)
     }
 
     fun loadSafeAreaRect(context: Context, widthPixels: Int, heightPixels: Int): SafeAreaRect? {
         require(widthPixels > 0 && heightPixels > 0) { "Activity dimensions must be positive" }
         return SafeAreaCodec.decode(
-            preferences(context)
-                .getString(safeAreaKey(widthPixels, heightPixels), null),
+            preferences(context).getString(safeAreaKey(widthPixels, heightPixels), null),
         )
     }
 
@@ -1317,9 +1142,8 @@ object AirPlayPersistence {
     fun loadHomeVehicleMetrics(context: Context): String? =
         preferences(context).getString(KEY_HOME_VEHICLE_METRICS, null)
 
-    fun saveHomeVehicleMetrics(context: Context, encoded: String) {
-        preferences(context).edit().putString(KEY_HOME_VEHICLE_METRICS, encoded).apply()
-    }
+    fun saveHomeVehicleMetrics(context: Context, encoded: String) =
+        saveString(context, KEY_HOME_VEHICLE_METRICS, encoded)
 
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(Locale.ROOT, it.toInt() and 0xff) }
 

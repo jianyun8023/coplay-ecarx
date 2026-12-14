@@ -138,23 +138,6 @@ internal object HomeKit {
         setPadding(dp(context, paddingH), dp(context, paddingV), dp(context, paddingH), dp(context, paddingV))
     }
 
-    fun sectionHeader(
-        context: Context,
-        palette: CoPlayPalette,
-        titleRes: Int,
-        iconRes: Int? = null,
-        trailing: View? = null,
-    ): LinearLayout = row(context).apply {
-        iconRes?.let { addView(icon(context, it, 22, palette.accent)) }
-        addView(
-            label(context, context.getString(titleRes), CoPlayTokens.Type.cardTitle, palette.primaryText, medium = true),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (iconRes != null) marginStart = dp(context, 10)
-            },
-        )
-        trailing?.let { addView(it) }
-    }
-
     fun chip(
         context: Context,
         text: CharSequence,
@@ -204,25 +187,7 @@ internal object HomeKit {
         view.foreground = CoPlaySurfaceViews.focusRingDrawable(view.context, palette, radiusDp)
     }
 
-    fun primaryFill(context: Context, palette: CoPlayPalette, radiusDp: Int = CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP): GradientDrawable =
-        CoPlaySurfaceViews.primaryGradientDrawable(
-            context,
-            palette,
-            dpf(context, radiusDp.toFloat()),
-        )
-
-    fun controlFill(context: Context, palette: CoPlayPalette, radiusDp: Int = CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP): GradientDrawable =
-        CoPlaySurfaceViews.surfaceDrawable(
-            context,
-            palette.button,
-            blendBorder(palette),
-            radiusDp,
-        )
-
     fun blendBorder(palette: CoPlayPalette): Int = ColorUtils.setAlphaComponent(palette.border, 0xCC)
-
-    fun dangerFill(context: Context, palette: CoPlayPalette, radiusDp: Int = CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP): GradientDrawable =
-        CoPlaySurfaceViews.surfaceDrawable(context, palette.dangerSoft, palette.danger, radiusDp)
 
     fun isDark(palette: CoPlayPalette): Boolean = ColorUtils.calculateLuminance(palette.surface) < 0.5
 }

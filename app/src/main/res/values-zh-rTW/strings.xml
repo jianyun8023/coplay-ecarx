@@ -27,9 +27,7 @@
     <string name="choose_iphone_prefix">選擇 iPhone ·\u0020</string>
     <string name="about_ecarx_edition_version">領克適配專版\u0020·\u0020%1$s</string>
     <string name="edit_saved_hotspot_prefix">編輯已儲存的熱點 ·\u0020</string>
-    <string name="safe_area_full_screen_at">安全區域：全螢幕，</string>
     <string name="advanced_audio_channel_mapping">進階音訊聲道對應</string>
-    <string name="allow_carplay_ui_outside_the_safe_area">允許 CarPlay 介面超出安全區域</string>
     <string name="permission_nearby_devices_hint">請在車機的 App 權限中允許 CoPlay 存取附近的裝置。</string>
     <string name="permission_nearby_devices_pairing_hint">請允許 CoPlay 存取附近的裝置，以連線已配對的 iPhone。</string>
     <string name="permission_precise_location_hint">請在車機的 App 權限中允許 CoPlay 使用精確位置資訊。</string>
@@ -98,10 +96,6 @@
     <string name="display_and_performance">顯示方式與效能</string>
     <string name="done">完成</string>
     <string name="drag_to_move_pinch_to_zoom">拖曳以移動，雙指縮放</string>
-    <string name="draw_outside_safe_area">允許繪製到安全區域外</string>
-    <string name="rect_fill_disable_safe_area">直角鋪滿，不使用安全區域</string>
-    <string name="rect_fill_disable_safe_area_description">請求 iPhone 傳送直角的全螢幕畫面。若 CarPlay 在螢幕邊緣留下空白條，或在圓角處顯示桌布顏色，可以嘗試開啟。開啟時不使用上方的安全區域。儲存並重新連線後生效。</string>
-    <string name="safe_area_disabled_rect_fill_summary">安全區域：已關閉（直角鋪滿）</string>
     <string name="efficient_video">高效率影片（HEVC）</string>
     <string name="enable_the_car_s_bluetooth_and_pair_your_iphone_first">請先開啟車機藍牙並配對 iPhone。</string>
     <string name="frame_rate">影格率</string>
@@ -169,8 +163,6 @@
     <string name="settings_music_buffer_ms">%1$d 毫秒</string>
     <string name="settings_music_buffer_wireless">音樂快取（無線）</string>
     <string name="settings_music_buffer_wired">音樂快取（USB 有線）</string>
-    <string name="safe_area">安全區域</string>
-    <string name="safe_area_waiting_for_activity_size">安全區域：正在等待活動視窗尺寸</string>
     <string name="save">儲存</string>
     <string name="save_1_1">儲存 1:1 圖片</string>
     <string name="save_diagnostic_report">儲存診斷報告</string>
@@ -182,7 +174,6 @@
     <string name="security">安全類型</string>
     <string name="selecting_carplay_configuration">正在選擇 CarPlay 設定</string>
     <string name="sends_precise_android_location_as_carplay_gps_data_when_th">iPhone 要求時，會將 Android 精確位置作為 CarPlay GPS 資料傳送；支援的車輛也會回報車輪速度與檔位。</string>
-    <string name="set">設定</string>
     <string name="settings">設定</string>
     <string name="setup_needs_attention">設定需要處理</string>
     <string name="share">分享</string>
@@ -232,7 +223,6 @@
     <string name="connectors_gb_t">GB/T · 中國</string>
     <string name="connectors_ccs1_j1772">CCS1 和 J1772 · 北美</string>
     <string name="percent_value">%1$d%%</string>
-    <string name="safe_area_mapping_summary">安全區域：%1$d x %2$d，位於 (%3$d, %4$d)，畫面 %5$d x %6$d</string>
     <string name="navigation_widget_label">CarPlay 導航</string>
     <string name="widget_open_coplay">開啟 CoPlay</string>
     <string name="navigation_widget_description">來自 CarPlay 的下一個轉彎、距離、到達時間和歌曲</string>
@@ -458,7 +448,6 @@
     <string name="settings_write_settings_allow">允許權限</string>
     <string name="wheel_key_role_media_play_pause">播放／暫停</string>
     <string name="wheel_media_navigation_reserved">遙控器的導覽、首頁、音量、語音助理及既有媒體按鍵保留原有功能。請選擇其他可用按鍵。</string>
-    <string name="black_corner_overlay_description">將 CarPlay 畫面四角遮成黑色。可選擇關閉、手動圓角半徑或 iPhone 遮罩（實驗性）。iPhone 模式需要重新連線；若未收到有效遮罩，則使用 24 dp 近似值。手動調整可立即預覽，儲存後保留設定。</string>
     <string name="settings_launcher_bubble">桌面懸浮球（實驗性）</string>
     <string name="settings_launcher_bubble_description">點選車機主畫面上的浮動 CoPlay 圖示可回到 CarPlay。拖曳可調整位置，長按可鎖定或解鎖。進入 CoPlay 時會隱藏，離開後再次出現。需要允許顯示在其他 App 上層。</string>
     <string name="settings_launcher_bubble_size">懸浮球大小</string>

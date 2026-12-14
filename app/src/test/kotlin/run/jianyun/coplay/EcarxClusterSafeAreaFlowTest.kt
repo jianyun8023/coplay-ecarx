@@ -301,7 +301,7 @@ class EcarxClusterSafeAreaFlowTest {
         val host = Robolectric.buildActivity(CarPlayHostActivity::class.java).get().also(hosts::add)
         ReflectionHelpers.setField(host, "hevcEnabled", false)
         ReflectionHelpers.setField(host, "blackCornerRadiusDp", 0)
-        ReflectionHelpers.setField(ReflectionHelpers.getField<Any>(host, "safeArea"), "mainDisplayDisableSafeArea", false)
+        ReflectionHelpers.setField(host, "mainDisplayDisableSafeArea", false)
         return HostStartupTestAccess.display(host, width, height)
     }
 
