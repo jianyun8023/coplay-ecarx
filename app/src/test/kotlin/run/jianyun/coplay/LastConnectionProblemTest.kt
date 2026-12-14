@@ -48,7 +48,7 @@ class LastConnectionProblemTest {
         for (host in hosts) {
             ReflectionHelpers.getField<AtomicBoolean>(host, "shuttingDown").set(true)
             ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
-            for (name in listOf("teardownExecutor", "airPlayCommandExecutor"))
+            for (name in listOf("teardownExecutor"))
                 ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
         }
         CarPlayBackgroundSession.clear()

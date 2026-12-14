@@ -39,7 +39,6 @@ class CarPlayHostMenuGestureTest {
         ReflectionHelpers.getField<AtomicBoolean>(activity, "shuttingDown").set(true)
         ReflectionHelpers.getField<Handler>(activity, "mainHandler").removeCallbacksAndMessages(null)
         ReflectionHelpers.getField<ExecutorService>(activity, "teardownExecutor").shutdownNow()
-        ReflectionHelpers.getField<ExecutorService>(activity, "airPlayCommandExecutor").shutdownNow()
     }
 
     @Test fun threeFingerSwipeOpensMeasuredMenuAfterTouchDispatch() {
@@ -138,7 +137,7 @@ class CarPlayHostMenuGestureTest {
             menu.descendants.filterIsInstance<CoPlayButton>().single { it.text == activity.getString(label) }.performClick()
             assertFalse(ReflectionHelpers.getField(activity, "menuOpen"))
             assertEquals(expected, AirPlayPersistence.loadCarPlayNightMode(activity))
-            assertEquals(expected, ReflectionHelpers.getField<CarPlayNightMode>(activity, "carPlayNightMode"))
+            assertEquals(expected, CarPlayNightSync.of(activity).mode)
         }
     }
 }

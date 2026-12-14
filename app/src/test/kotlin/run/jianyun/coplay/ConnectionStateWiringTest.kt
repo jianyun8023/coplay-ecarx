@@ -52,7 +52,7 @@ class ConnectionStateWiringTest {
         pendingHost?.let { host ->
             CarPlayScreen.destroyed(host)
             ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
-            for (name in listOf("preparationExecutor", "teardownExecutor", "airPlayCommandExecutor"))
+            for (name in listOf("preparationExecutor", "teardownExecutor"))
                 ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
         }
     }

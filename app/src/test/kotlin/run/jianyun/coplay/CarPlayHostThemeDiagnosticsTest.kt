@@ -1,9 +1,12 @@
 package run.jianyun.coplay
 
 import android.content.res.Configuration
+import android.os.Looper
 import run.jianyun.coplay.airplay.AirPlaySession
+import run.jianyun.coplay.orchestration.CarPlayController
 import java.io.File
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executor
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -15,91 +18,100 @@ import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.`when`
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.android.util.concurrent.PausedExecutorService
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "night")
 class CarPlayHostThemeDiagnosticsTest {
+    private object NoLight : CarPlayNightModeController.LightSource {
+        override val available = false
+        override fun start(onLux: (Float) -> Unit) = false
+        override fun stop() = Unit
+    }
+
+    private object NoTimer : CarPlayNightModeController.Scheduler {
+        override fun postDelayed(task: Runnable, delayMillis: Long) = Unit
+        override fun remove(task: Runnable) = Unit
+    }
+
     @get:Rule val folder = TemporaryFolder()
     private lateinit var activity: CarPlayHostActivity
     private lateinit var logFile: File
-    private lateinit var commands: PausedExecutorService
+    private lateinit var sync: CarPlayNightSync
 
     @Before fun setUp() {
+        sync = CarPlayNightSync(RuntimeEnvironment.getApplication(), Executor(Runnable::run)) {
+            CarPlayNightSync.Sources(NoLight, NoTimer, null, null)
+        }
+        CarPlayNightSync.installForTest(sync)
         activity = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
-        (getField("airPlayCommandExecutor") as ExecutorService).shutdownNow()
-        commands = PausedExecutorService()
-        setField("airPlayCommandExecutor", commands)
         logFile = folder.newFile("coplay.log")
         setField("sessionLog", SessionLogFile(logFile))
-        setField("darkMode", true)
         setField("lastConfiguration", configuration(Configuration.UI_MODE_NIGHT_YES))
+        sync.attachLog(activity) { line ->
+            activity.javaClass.getDeclaredMethod("appendLog", String::class.java)
+                .apply { isAccessible = true }.invoke(activity, line)
+        }
+        sync.reloadSettings()
     }
 
     @After fun tearDown() {
-        commands.shutdownNow()
+        CarPlayNightSync.installForTest(null)
+        AppAppearanceRuntime.resetForTest()
         (getField("teardownExecutor") as ExecutorService).shutdownNow()
         (getField("sessionLog") as SessionLogFile).close()
     }
 
     @Test fun undefinedSignalKeepsThePreviousModeAndIsRecordedWithoutASend() {
         refresh(Configuration.UI_MODE_TYPE_CAR, ThemeModeDiagnostics.Source.POLL)
-        commands.runAll()
 
-        assertEquals(true, getField("darkMode"))
+        assertEquals(true, sync.night)
         assertTrue(savedLog().contains("reported=undefined applied=dark sessionActive=false"))
         assertTrue(!savedLog().contains("THEME_DIAGNOSTIC send"))
     }
 
     @Test fun changedThemeIsSentOnceAndTheUnavailableEventChannelIsInTheSavedReport() {
-        val session = mock(AirPlaySession::class.java)
-        setField("activeAirPlaySession", session)
+        val session = connect()
         refresh(Configuration.UI_MODE_NIGHT_NO, ThemeModeDiagnostics.Source.CALLBACK)
-        commands.runAll()
         refresh(Configuration.UI_MODE_NIGHT_NO, ThemeModeDiagnostics.Source.POLL)
-        commands.runAll()
 
-        assertEquals(false, getField("darkMode"))
+        assertEquals(false, sync.night)
         verify(session, times(1)).setNightMode(false)
         val log = savedLog()
-        assertTrue(log.contains("source=configuration-callback"))
-        assertTrue(log.contains("reported=light applied=light sessionActive=true"))
-        assertTrue(log.contains("THEME_DIAGNOSTIC send source=configuration-callback applied=light commandWritten=false"))
+        assertTrue(log, log.contains("source=configuration-callback"))
+        assertTrue(log, log.contains("reported=light applied=light sessionActive=true"))
+        assertTrue(log, log.contains("THEME_DIAGNOSTIC send source=configuration-callback applied=light commandWritten=false"))
     }
 
     @Test fun fixedDayIsNotOverriddenBySystemNightAndDiagnosticsKeepBothStates() {
-        val session = mock(AirPlaySession::class.java)
-        setField("activeAirPlaySession", session)
-        val controller = activity.javaClass.getDeclaredMethod("getNightModeController")
-            .apply { isAccessible = true }.invoke(activity) as CarPlayNightModeController
-        controller.configure(CarPlayNightMode.DAY, true)
-        commands.runAll()
+        val session = connect()
+        AirPlayPersistence.saveCarPlayNightMode(activity, CarPlayNightMode.DAY)
+        sync.reloadSettings()
         refresh(Configuration.UI_MODE_NIGHT_NO, ThemeModeDiagnostics.Source.CALLBACK)
         refresh(Configuration.UI_MODE_NIGHT_YES, ThemeModeDiagnostics.Source.CALLBACK)
-        commands.runAll()
-        assertEquals(false, getField("darkMode"))
+
+        assertEquals(false, sync.night)
         verify(session, times(1)).setNightMode(false)
         verify(session, times(0)).setNightMode(true)
         assertTrue(savedLog().contains("reported=dark applied=light sessionActive=true"))
     }
 
-    @Test fun savingTheChoiceInSettingsReachesTheIphoneWhileTheHostIsInTheBackground() {
+    private fun connect(): AirPlaySession {
         val session = mock(AirPlaySession::class.java)
+        val controller = mock(CarPlayController::class.java)
+        `when`(controller.activeAirPlaySession()).thenReturn(session)
         setField("activeAirPlaySession", session)
-        AirPlayPersistence.saveCarPlayNightMode(activity, CarPlayNightMode.DAY)
-        (getField("settingsListener") as android.content.SharedPreferences.OnSharedPreferenceChangeListener)
-            .onSharedPreferenceChanged(AirPlayPersistence.preferences(activity), "carplay_night_mode")
-        commands.runAll()
-        assertEquals(false, getField("darkMode"))
-        verify(session, times(1)).setNightMode(false)
-        val log = savedLog()
-        assertTrue(log, log.contains("Night mode settings applied setting=day"))
-        assertTrue(log, log.contains("CarPlay switched to day mode setting=day reason=fixed"))
+        sync.follow(controller)
+        return session
     }
 
     private fun savedLog(): String {
+        shadowOf(Looper.getMainLooper()).idle()
         assertTrue((getField("sessionLog") as SessionLogFile).awaitIdle(2_000))
         return logFile.readText()
     }

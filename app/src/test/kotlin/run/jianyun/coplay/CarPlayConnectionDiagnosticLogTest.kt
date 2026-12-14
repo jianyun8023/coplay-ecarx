@@ -32,7 +32,7 @@ class CarPlayConnectionDiagnosticLogTest {
         assertTrue(AsyncDiagnosticLog.awaitIdle(2_000))
         activity.javaClass.getDeclaredField("sessionLog").apply { isAccessible = true }
             .get(activity).let { (it as Closeable).close() }
-        for (field in listOf("teardownExecutor", "airPlayCommandExecutor")) {
+        for (field in listOf("teardownExecutor")) {
             (activity.javaClass.getDeclaredField(field).apply { isAccessible = true }
                 .get(activity) as ExecutorService).shutdownNow()
         }

@@ -14,6 +14,11 @@
 - 原因：目标车机把 Android 主题锁成夜间，跟随它永远得到“夜间”；启动早期跟随源还没数据，若把 Android 主题当猜测会在屏幕上闪一次错误配色，夜间还会刺眼。
 - 适用：`app/src/main/kotlin/run/jianyun/coplay/CarPlayNightMode.kt`、`app/src/main/kotlin/run/jianyun/coplay/AppAppearance.kt`、`app/src/main/kotlin/run/jianyun/coplay/WaitingScreenColors.kt`
 
+### 日夜判定跟着 CarPlay 连接走，不跟着投屏界面走
+- 决策：`CarPlayNightSync` 在进程内只保留一份日夜判定，投屏界面在前台或 `CarPlayBackgroundSession` 持有连接时都保持监听，变化直接发给当前会话，并作为 App 外观「自动」的依据；投屏界面只订阅结果刷新配色。
+- 原因：原先判定归投屏界面所有，界面一暂停就停止监听。车测中出现过 CarPlay 在后台期间车外光线已变暗、回到投屏界面才切到夜间的情况；仪表上的 CarPlay 地图在这段时间会一直保持日间配色。
+- 适用：`app/src/main/kotlin/run/jianyun/coplay/CarPlayNightSync.kt`、`app/src/main/kotlin/run/jianyun/coplay/CarPlayBackgroundSession.kt`、`app/src/main/kotlin/run/jianyun/coplay/CarPlayHostActivity.kt`
+
 ### 权限按 Android 版本与平台签名授予，不依赖 ADB
 - 决策：signature 权限与无障碍白名单在 Android 9 上用车辆平台授权完成；运行时权限按版本分别申请（Android 17 起无线与有线都要 `ACCESS_LOCAL_NETWORK`）；只有 Android 9 才申请写外部存储；报告导出四级回退到可写目录。
 - 原因：本机 ADB 不可依赖，平台授权是这些 signature 权限的唯一来源。Android 17 上 iPhone 从 link-local 地址发往 `[fe80::2]:7000` 的 SYN 一直未被应答，直到授予本地网络权限——某个 ROM 上 link-local IPv6 恰好可用，不能据此认定 IPv6 有普遍豁免。Android 10+ 走 MediaStore 导出不需要写权限，只有 Android 9 需要。

@@ -32,8 +32,8 @@ class WaitingScreenAppearanceTest {
         ReflectionHelpers.getField<AtomicBoolean>(activity, "shuttingDown").set(true)
         ReflectionHelpers.getField<Handler>(activity, "mainHandler").removeCallbacksAndMessages(null)
         ReflectionHelpers.getField<ExecutorService>(activity, "teardownExecutor").shutdownNow()
-        ReflectionHelpers.getField<ExecutorService>(activity, "airPlayCommandExecutor").shutdownNow()
         CarPlayBackgroundSession.clear()
+        CarPlayNightSync.installForTest(null)
     }
 
     @Test fun darkAppThemeKeepsTheConnectionScreenDarkWhileCarPlayIsInDayMode() {
@@ -45,8 +45,10 @@ class WaitingScreenAppearanceTest {
     }
 
     private fun waitingBackground(appNight: Boolean, carPlayNight: Boolean): Int {
+        AirPlayPersistence.saveCarPlayNightMode(activity, if (carPlayNight) CarPlayNightMode.NIGHT else CarPlayNightMode.DAY)
+        CarPlayNightSync.of(activity).reloadSettings()
+        assertEquals(carPlayNight, CarPlayNightSync.of(activity).night)
         ReflectionHelpers.setField(activity, "appNight", appNight)
-        ReflectionHelpers.setField(activity, "darkMode", carPlayNight)
         val root = CarPlayHostActivity::class.java.getDeclaredMethod("buildContentView")
             .apply { isAccessible = true }.invoke(activity) as ViewGroup
         val expected = setOf(WaitingScreenColors.of(true).background, WaitingScreenColors.of(false).background)

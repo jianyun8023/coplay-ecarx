@@ -76,7 +76,7 @@ class CarPlayHostSessionIdentityTest {
 
     @After fun cleanup() {
         ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
-        for (name in listOf("teardownExecutor", "airPlayCommandExecutor"))
+        for (name in listOf("teardownExecutor"))
             ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
         ReflectionHelpers.setField(CarPlayMediaSession, "activePhoneSession", null)
         ReflectionHelpers.setField(CarPlayMediaSession, "controller", null)
@@ -129,7 +129,7 @@ class CarPlayHostSessionIdentityTest {
             assertEquals(1, newPlayed)
         } finally {
             newHandler.removeCallbacksAndMessages(null)
-            for (name in listOf("teardownExecutor", "airPlayCommandExecutor"))
+            for (name in listOf("teardownExecutor"))
                 ReflectionHelpers.getField<ExecutorService>(newOwner, name).shutdownNow()
         }
     }
@@ -301,7 +301,7 @@ class CarPlayHostSessionIdentityTest {
 
     private fun releaseTestHost(candidate: CarPlayHostActivity) {
         ReflectionHelpers.getField<Handler>(candidate, "mainHandler").removeCallbacksAndMessages(null)
-        for (name in listOf("preparationExecutor", "teardownExecutor", "airPlayCommandExecutor"))
+        for (name in listOf("preparationExecutor", "teardownExecutor"))
             ReflectionHelpers.getField<ExecutorService>(candidate, name).shutdownNow()
     }
 

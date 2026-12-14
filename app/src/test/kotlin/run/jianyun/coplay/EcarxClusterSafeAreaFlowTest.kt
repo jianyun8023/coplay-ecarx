@@ -58,7 +58,6 @@ class EcarxClusterSafeAreaFlowTest {
         hosts.forEach { host ->
             ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
             ReflectionHelpers.getField<ExecutorService>(host, "teardownExecutor").shutdownNow()
-            ReflectionHelpers.getField<ExecutorService>(host, "airPlayCommandExecutor").shutdownNow()
         }
         shadowOf(settings.packageManager).removePackage("com.ecarx.xui.service")
         CarPlayBackgroundSession.clear()

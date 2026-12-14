@@ -61,7 +61,7 @@ class CarPlayTransportRecoveryTest {
         ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
         assertTrue(AsyncDiagnosticLog.awaitIdle(2_000))
         ReflectionHelpers.getField<SessionLogFile>(host, "sessionLog").close()
-        for (name in listOf("teardownExecutor", "airPlayCommandExecutor"))
+        for (name in listOf("teardownExecutor"))
             ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
         CarPlayBackgroundSession.clear()
         host.getSharedPreferences("coplay_runtime", 0).edit().clear().commit()

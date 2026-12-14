@@ -127,7 +127,7 @@ class EcarxClusterFirstFrameTest {
         assertSame(panel, panels.constructed().single())
         verify(panel, never()).dismiss()
         verify(sink, never()).clearSurface(111, surface)
-        for (name in listOf("teardownExecutor", "airPlayCommandExecutor")) {
+        for (name in listOf("teardownExecutor")) {
             ReflectionHelpers.getField<ExecutorService>(oldHost, name).shutdownNow()
         }
         ReflectionHelpers.getField<Handler>(oldHost, "mainHandler").removeCallbacksAndMessages(null)
@@ -143,7 +143,7 @@ class EcarxClusterFirstFrameTest {
             .apply { isAccessible = true }.invoke(host, main)
         verify(sink).setSurface(110, main)
         verifyNoMoreInteractions(sink)
-        for (name in listOf("teardownExecutor", "airPlayCommandExecutor")) {
+        for (name in listOf("teardownExecutor")) {
             ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
         }
     }

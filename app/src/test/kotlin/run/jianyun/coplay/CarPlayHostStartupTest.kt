@@ -51,7 +51,7 @@ class CarPlayHostStartupTest {
         get<Handler>("mainHandler").removeCallbacksAndMessages(null)
         get<CarPlayController?>("controller")?.let(CarPlayMediaSession::detach)
         get<AndroidMediaSink?>("sink")?.close()
-        for (name in listOf("preparationExecutor", "teardownExecutor", "airPlayCommandExecutor"))
+        for (name in listOf("preparationExecutor", "teardownExecutor"))
             get<ExecutorService>(name).shutdownNow()
         CarPlayBackgroundSession.clear()
         controllers.close()
