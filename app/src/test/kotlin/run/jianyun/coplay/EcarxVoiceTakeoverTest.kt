@@ -246,7 +246,7 @@ internal class EcarxVoiceTakeoverTest {
         } finally {
             serviceController.destroy()
             ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
-            for (name in listOf("teardownExecutor", "airPlayCommandExecutor")) {
+            for (name in listOf("teardownExecutor")) {
                 ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
             }
         }
@@ -275,7 +275,7 @@ internal class EcarxVoiceTakeoverTest {
             verify(controller).requestSiri()
         } finally {
             ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
-            for (name in listOf("teardownExecutor", "airPlayCommandExecutor")) {
+            for (name in listOf("teardownExecutor")) {
                 ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
             }
         }
@@ -299,7 +299,7 @@ internal class EcarxVoiceTakeoverTest {
             assertEquals(0, factoryPresses)
         } finally {
             ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
-            for (name in listOf("teardownExecutor", "airPlayCommandExecutor")) {
+            for (name in listOf("teardownExecutor")) {
                 ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
             }
         }
@@ -353,7 +353,7 @@ internal class EcarxVoiceTakeoverTest {
         } finally {
             serviceController.destroy()
             ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
-            for (name in listOf("teardownExecutor", "airPlayCommandExecutor")) {
+            for (name in listOf("teardownExecutor")) {
                 ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
             }
         }
@@ -461,7 +461,7 @@ internal class EcarxVoiceTakeoverTest {
         } finally {
             serviceController.destroy()
             ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
-            for (name in listOf("teardownExecutor", "airPlayCommandExecutor")) {
+            for (name in listOf("teardownExecutor")) {
                 ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
             }
         }
@@ -477,7 +477,7 @@ internal class EcarxVoiceTakeoverTest {
             verify(controller, never()).requestSiri()
         } finally {
             ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
-            for (name in listOf("teardownExecutor", "airPlayCommandExecutor")) {
+            for (name in listOf("teardownExecutor")) {
                 ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
             }
         }

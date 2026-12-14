@@ -35,9 +35,9 @@
 
 **实测延迟**：车身光线传感器自身判断约 3–4 秒；车机日夜结果在传感器变化后约 14 ms 跟上，DiPlay 再约 10 ms 发给 iPhone。车机日夜为「自动」时，两种跟随方式一样快；「跟随车外光线」的切换延迟只会再加时间，用来防抖。
 
-**生效时机**：在设置里修改后立即生效，CarPlay 在后台时也会马上发给 iPhone。跟随类选项先用最近一次的结果，回到 CarPlay 后继续实时跟随。
+**生效时机**：在设置里修改后立即生效。只要 CarPlay 连接还在，跟随类选项就持续跟随，CarPlay 投屏界面退到后台、回到车机桌面或只在仪表上显示时，变化也会马上发给 iPhone；没有连接时只在投屏界面打开期间跟随。App 外观选「自动」时，CoPlay 主页同样跟随这个结果。
 
-**边界**：后端都靠反射调用，任何一步失败都不抛异常，只会退回下一层；诊断报告的 `CarPlay switched … reason=` 和 `Vehicle day/night …`、`Outside light …` 记录了实际依据和耗时。
+**边界**：后端都靠反射调用，任何一步失败都不抛异常，只会退回下一层；诊断报告的 `CarPlay switched … reason=` 和 `Vehicle day/night …`、`Outside light …` 记录了实际依据和耗时，`THEME_DIAGNOSTIC tx cseq=…` 与 `THEME_DIAGNOSTIC rx cseq=…` 记录命令发出和 iPhone 的回应。
 
 **注意**：CarPlay 自身设置里若选了"自动"，它还会参考 iPhone 时间；即使你选了"固定日间"，夜间也可能显示为深色。
 

@@ -34,7 +34,6 @@ class CarPlayHostResolutionTest {
     @After fun tearDown() {
         (get("mainHandler") as Handler).removeCallbacksAndMessages(null)
         (get("teardownExecutor") as ExecutorService).shutdownNow()
-        (get("airPlayCommandExecutor") as ExecutorService).shutdownNow()
         ShadowMediaCodecList.reset()
     }
 

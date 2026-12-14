@@ -45,7 +45,7 @@ class WirelessPermissionRefusalTest {
     @After fun tearDown() {
         controller?.let { host ->
             runCatching { host.pause().stop().destroy() }
-            for (field in listOf("teardownExecutor", "airPlayCommandExecutor")) {
+            for (field in listOf("teardownExecutor")) {
                 ReflectionHelpers.getField<java.util.concurrent.ExecutorService>(host.get(), field).shutdownNow()
             }
         }

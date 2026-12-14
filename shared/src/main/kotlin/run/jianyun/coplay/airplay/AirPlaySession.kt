@@ -400,8 +400,8 @@ class AirPlaySession(
         val sent = sendCommandLocked(
             AirPlayCommands.night(night),
         )
-        if (sent) negotiation.nightModeDelivered()
-        if (sent && listener.debugLogsEnabled) {
+        if (sent) {
+            negotiation.nightModeDelivered()
             val sequence = negotiation.trackNightMode(night)
             debugLog("THEME_DIAGNOSTIC tx cseq=$sequence night=$night")
         }
@@ -902,7 +902,6 @@ class AirPlaySession(
                 }
                 for (message in messages) {
                     if (message.method.startsWith("RTSP/") || message.method.startsWith("HTTP/")) {
-                        if (!listener.debugLogsEnabled) continue
                         val seq = message.headers["cseq"]?.toIntOrNull() ?: continue
                         val night = synchronized(eventWriteLock) { negotiation.nightModeResponse(seq) } ?: continue
                         val status = if (message.body.size in 1..4096) runCatching {

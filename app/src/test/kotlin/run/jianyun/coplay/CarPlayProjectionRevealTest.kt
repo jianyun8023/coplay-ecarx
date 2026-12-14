@@ -59,7 +59,7 @@ class CarPlayProjectionRevealTest {
     @After fun cleanup() {
         ReflectionHelpers.getField<AtomicBoolean>(host, "shuttingDown").set(true)
         ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
-        for (name in listOf("preparationExecutor", "teardownExecutor", "airPlayCommandExecutor"))
+        for (name in listOf("preparationExecutor", "teardownExecutor"))
             ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
         CarPlayMediaSession.detach(controller)
         CarPlayScreen.destroyed(host)

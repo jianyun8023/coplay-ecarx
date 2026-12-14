@@ -50,7 +50,6 @@ class HostMenuRecoveryContractTest {
     @After fun cleanup() {
         ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
         ReflectionHelpers.getField<ExecutorService>(host, "teardownExecutor").shutdownNow()
-        ReflectionHelpers.getField<ExecutorService>(host, "airPlayCommandExecutor").shutdownNow()
         CarPlayBackgroundSession.clear()
     }
 

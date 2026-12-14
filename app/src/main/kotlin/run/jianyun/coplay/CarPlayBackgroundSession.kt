@@ -94,6 +94,8 @@ internal object CarPlayBackgroundSession {
     private var sink: AndroidMediaSink? = null
     private var clusterOutput: EcarxClusterSession? = null
     private var laneVisionCapture: LaneVisionCapture? = null
+    private var nightFollower: CarPlayNightSync? = null
+    private var nightTarget: CarPlayController? = null
 
     @Synchronized
     fun updateLaneSampling() {
@@ -146,6 +148,7 @@ internal object CarPlayBackgroundSession {
                         active = true
                         callPopupReady = true
                         CarPlayMediaSession.onSessionActive(current, session)
+                        CarPlayNightSync.of(app).sessionActive(session)
                     }
                 }
             }
@@ -223,22 +226,38 @@ internal object CarPlayBackgroundSession {
     fun clusterDiagnostics(expected: CarPlayController?): String =
         if (controller === expected) clusterOutput?.diagnostics() ?: "clusterOwner=false" else "clusterOwner=another-session"
 
-    @Synchronized
+    fun followNight(context: Context, expected: CarPlayController) {
+        val sync = CarPlayNightSync.of(context)
+        synchronized(this) {
+            if (controller !== expected) return
+            nightFollower = sync
+            nightTarget = expected
+        }
+        sync.follow(expected)
+    }
+
     fun clear(expected: CarPlayController? = null, keepOwner: Boolean = false) {
-        if (expected != null && controller !== expected) return
-        clusterOutput?.close()
-        clusterOutput = null
-        laneVisionCapture?.close()
-        laneVisionCapture = null
-        controller = null
-        sink = null
-        if (!keepOwner) { handle = null; owner = null; usbTakeover = false }
-        active = false
-        callPopupReady = false
-        hotspotReady = null
-        width = 0
-        height = 0
-        display = null
+        val night = synchronized(this) {
+            if (expected != null && controller !== expected) return
+            clusterOutput?.close()
+            clusterOutput = null
+            laneVisionCapture?.close()
+            laneVisionCapture = null
+            controller = null
+            sink = null
+            if (!keepOwner) { handle = null; owner = null; usbTakeover = false }
+            active = false
+            callPopupReady = false
+            hotspotReady = null
+            width = 0
+            height = 0
+            display = null
+            val followed = nightTarget?.let { target -> nightFollower?.let { it to target } }
+            nightFollower = null
+            nightTarget = null
+            followed
+        }
+        night?.let { (sync, target) -> sync.unfollow(target) }
     }
 }
 

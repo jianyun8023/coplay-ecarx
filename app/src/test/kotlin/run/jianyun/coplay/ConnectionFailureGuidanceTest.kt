@@ -113,7 +113,7 @@ class ConnectionFailureGuidanceTest {
             assertEquals(View.VISIBLE, normal.visibility)
             assertEquals(View.GONE, help.visibility)
         } finally {
-            for (field in listOf("teardownExecutor", "airPlayCommandExecutor")) {
+            for (field in listOf("teardownExecutor")) {
                 (activity.javaClass.getDeclaredField(field).apply { isAccessible = true }
                     .get(activity) as java.util.concurrent.ExecutorService).shutdownNow()
             }

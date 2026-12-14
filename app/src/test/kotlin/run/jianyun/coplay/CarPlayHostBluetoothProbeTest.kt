@@ -39,7 +39,7 @@ class CarPlayHostBluetoothProbeTest {
 
     @After fun cleanup() {
         ReflectionHelpers.getField<Handler>(host, "mainHandler").removeCallbacksAndMessages(null)
-        for (name in listOf("teardownExecutor", "airPlayCommandExecutor"))
+        for (name in listOf("teardownExecutor"))
             ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
         CarPlayBackgroundSession.clear()
     }

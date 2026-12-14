@@ -65,7 +65,6 @@ class ManualHotspotHostGateTest {
         (field("controller") as? CarPlayController)?.let(CarPlayMediaSession::detach)
         (field("sink") as? AndroidMediaSink)?.let { it.close(); it.awaitVideoReleased(5_000) }
         (field("teardownExecutor") as ExecutorService).shutdownNow()
-        (field("airPlayCommandExecutor") as ExecutorService).shutdownNow()
         (field("preparationExecutor") as ExecutorService).shutdownNow()
         CarPlayBackgroundSession.clear()
         controllers.close()

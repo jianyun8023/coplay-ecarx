@@ -74,7 +74,6 @@ class CarPlayHostVideoLifecycleTest {
         ShadowMediaCodec.clearCodecs()
         surfaces.forEach { (texture, surface) -> surface.release(); texture.release() }
         (getField("teardownExecutor") as ExecutorService).shutdownNow()
-        (getField("airPlayCommandExecutor") as ExecutorService).shutdownNow()
         (getField("preparationExecutor") as ExecutorService).shutdownNow()
         CarPlayBackgroundSession.clear()
         AirPlayPersistence.saveDirectVideoOutput(activity, false)
@@ -166,7 +165,6 @@ class CarPlayHostVideoLifecycleTest {
             (getField(rebuilt, "controller") as? CarPlayController)?.let { CarPlayMediaSession.detach(it) }
             (getField(rebuilt, "sink") as? AndroidMediaSink)?.close()
             (getField(rebuilt, "teardownExecutor") as ExecutorService).shutdownNow()
-            (getField(rebuilt, "airPlayCommandExecutor") as ExecutorService).shutdownNow()
             (getField(rebuilt, "preparationExecutor") as ExecutorService).shutdownNow()
         }
     }

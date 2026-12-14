@@ -1134,7 +1134,7 @@ class MediaOutputRoutingTest {
         } finally {
             service.onDestroy()
             (field(host, "mainHandler").get(host) as android.os.Handler).removeCallbacksAndMessages(null)
-            for (name in listOf("teardownExecutor", "airPlayCommandExecutor")) {
+            for (name in listOf("teardownExecutor")) {
                 (field(host, name).get(host) as java.util.concurrent.ExecutorService).shutdownNow()
             }
         }

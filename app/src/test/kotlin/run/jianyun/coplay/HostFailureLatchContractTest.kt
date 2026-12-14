@@ -53,7 +53,6 @@ class HostFailureLatchContractTest {
     @After fun cleanup() {
         get<Handler>("mainHandler").removeCallbacksAndMessages(null)
         get<ExecutorService>("teardownExecutor").shutdownNow()
-        get<ExecutorService>("airPlayCommandExecutor").shutdownNow()
         CarPlayBackgroundSession.clear()
     }
 

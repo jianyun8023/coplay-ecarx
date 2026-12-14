@@ -59,31 +59,18 @@ open class CarPlayHostActivity : ComponentActivity() {
         get() = waitingForFirstFrame &&
             startupRetryButton?.visibility == View.VISIBLE
     private val teardownExecutor = Executors.newSingleThreadExecutor()
-    private val airPlayCommandExecutor = Executors.newSingleThreadExecutor()
 
-    private var darkMode = false
     private var appNight = false
-    private var carPlayNightMode = CarPlayNightMode.SYSTEM
     private var lastConfiguration: Configuration? = null
-    private var themeSource = ThemeModeDiagnostics.Source.CARPLAY_MODE
     private val themeDiagnostics = ThemeModeDiagnostics()
-    private var appearanceResumed = false
     private var initialLanguage: String? = null
     private val powerLog: (String) -> Unit = ::appendLog
     private var receiversRegistered = false
     private var preferencesRegistered = false
-    private val nightModeController: CarPlayNightModeController by lazy {
-        CarPlayNightModeController(AndroidAmbientLight(this), MainThreadNightModeScheduler(), darkMode, ::nightChanged,
-            vehicle = EcarxVehicleDayNight(this, ::appendLog), diagnostic = ::appendLog,
-            twilight = EcarxTwilightSensor(this, "Outside light twilight", ::appendLog),
-            recentNight = { AirPlayPersistence.loadRecentNight(this, it, System.currentTimeMillis()) },
-            rememberNight = { mode, value -> AirPlayPersistence.saveRecentNight(this, mode, value, System.currentTimeMillis()) })
-    }
+    private val nightSync: CarPlayNightSync by lazy { CarPlayNightSync.of(this) }
+    private var stopObservingNight: (() -> Unit)? = null
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        when {
-            key == AirPlayPersistence.KEY_BLACK_CORNER_RADIUS -> reloadBlackCornerSettings()
-            AirPlayPersistence.isCarPlayNightSettingKey(key) -> reloadNightSettings()
-        }
+        if (key == AirPlayPersistence.KEY_BLACK_CORNER_RADIUS) reloadBlackCornerSettings()
     }
     private val pollConfiguration = object : Runnable {
         override fun run() {
@@ -91,41 +78,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             mainHandler.postDelayed(this, 2000)
         }
     }
-    private data class NightSettings(val mode: CarPlayNightMode, val threshold: AmbientLightThreshold,
-        val delay: Int, val schedule: CarPlayNightSchedule)
-    private var lastNightSettings: NightSettings? = null
-    private fun reloadNightSettings() {
-        carPlayNightMode = AirPlayPersistence.loadCarPlayNightMode(this)
-        val chosen = NightSettings(carPlayNightMode, AirPlayPersistence.loadAmbientLightThreshold(this),
-            AirPlayPersistence.loadAmbientDelaySeconds(this), AirPlayPersistence.loadCarPlayNightSchedule(this))
-        if (chosen == lastNightSettings) return
-        lastNightSettings = chosen
-        appendLog("Night mode settings applied setting=" + carPlayNightMode.key)
-        nightModeController.configure(chosen.mode, nightModeOrNull(resources.configuration.uiMode) ?: darkMode,
-            chosen.threshold, chosen.delay, chosen.schedule)
-    }
-    private fun nightChanged(value: Boolean) {
-        darkMode = value
-        if (appearanceResumed) AppAppearanceRuntime.publishHost(this, value)
-        refreshAppearance()
-        appendLog("CarPlay switched to " + (if (value) "night" else "day") + " mode setting=" + carPlayNightMode.key +
-            " reason=" + nightModeController.reason)
-        sendNight(themeSource)
-    }
-    private fun sendNight(source: ThemeModeDiagnostics.Source) {
-        val session = activeAirPlaySession ?: return
-        val value = darkMode
-        val mode = if (value) "dark" else "light"
-        val target = sessionLog
-        if (airPlayCommandExecutor.isShutdown) return
-        airPlayCommandExecutor.execute {
-            val result = runCatching { session.setNightMode(value) }
-            target?.append("THEME_DIAGNOSTIC send source=" + source.label + " applied=" + mode + " commandWritten=" +
-                result.getOrDefault(false) + (result.exceptionOrNull()?.let { " failureClass=" + it.javaClass.simpleName } ?: ""))
-        }
-    }
     private fun refreshAppearance() {
-        val next = resolveAppNightNow(darkMode)
+        val next = resolveAppNightNow(nightSync.night)
         if (next == appNight) return
         appNight = next
         picturePanel?.applyPalette(CoPlayPalette.of(next))
@@ -155,17 +109,13 @@ open class CarPlayHostActivity : ComponentActivity() {
         safeArea.applyPalette()
     }
     private fun recordTheme(source: ThemeModeDiagnostics.Source) {
-        themeDiagnostics.observe(source, lastConfiguration?.uiMode ?: resources.configuration.uiMode, darkMode,
+        themeDiagnostics.observe(source, lastConfiguration?.uiMode ?: resources.configuration.uiMode, nightSync.night,
             activeAirPlaySession != null, SystemClock.elapsedRealtime())?.let(::appendLog)
     }
     private fun refreshConfiguration(newConfig: Configuration = resources.configuration, source: ThemeModeDiagnostics.Source) {
         val before = lastConfiguration?.uiMode
         lastConfiguration = Configuration(newConfig)
-        if (before != newConfig.uiMode) nightModeOrNull(newConfig.uiMode)?.let {
-            themeSource = source
-            nightModeController.systemChanged(it)
-            themeSource = ThemeModeDiagnostics.Source.CARPLAY_MODE
-        }
+        if (before != newConfig.uiMode) nightModeOrNull(newConfig.uiMode)?.let { nightSync.systemChanged(it, source) }
         recordTheme(source)
     }
     private var sessionLog: SessionLogFile? = null
@@ -210,16 +160,16 @@ open class CarPlayHostActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         initializeSessionLog()
         lastConfiguration = Configuration(resources.configuration)
-        darkMode = savedInstanceState?.getBoolean("carplay_night_active", nightModeOrNull(resources.configuration.uiMode) ?: false)
-            ?: (nightModeOrNull(resources.configuration.uiMode) ?: false)
-        appNight = resolveAppNightNow(darkMode)
+        nightSync.attachLog(this, ::appendLog)
+        nightSync.reloadSettings()
+        stopObservingNight = nightSync.observe { refreshAppearance() }
+        appNight = resolveAppNightNow(nightSync.night)
         loadPersistedSettings()
         directVideoOutput = AirPlayPersistence.loadDirectVideoOutput(this)
         AirPlayPersistence.preferences(this).registerOnSharedPreferenceChangeListener(settingsListener)
         preferencesRegistered = true
         MediaPowerDiagnostics.attach(powerLog)
         MediaPowerDiagnostics.start(applicationContext)
-        reloadNightSettings()
         setContentView(buildContentView())
         applyFullscreenMode()
         recordTheme(ThemeModeDiagnostics.Source.CREATE)
@@ -257,10 +207,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         WheelKeyService.restoreIfNeeded(this)
-        appearanceResumed = true
-        reloadNightSettings()
-        nightModeController.resume(nightModeOrNull(resources.configuration.uiMode) ?: darkMode)
-        AppAppearanceRuntime.publishHost(this, darkMode)
+        nightSync.hold(this)
         refreshAppearance()
         if (!menuOpen) displayScalePercent = AirPlayPersistence.loadDisplayScalePercent(this)
         if (intent?.getBooleanExtra("picture_controls", false) == true) {
@@ -293,10 +240,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         applyFullscreenMode()
         videoView?.let { v -> v.post { scheduleDisplaySize(v.width, v.height) } }
     }
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean("carplay_night_active", darkMode)
-        super.onSaveInstanceState(outState)
-    }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) { refreshConfiguration(source = ThemeModeDiagnostics.Source.WINDOW_FOCUS); applyFullscreenMode() }
@@ -319,9 +262,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
     override fun onPause() {
         cancelTemporaryBars()
-        appearanceResumed = false
-        AppAppearanceRuntime.clearHost(this)
-        nightModeController.pause()
+        nightSync.release(this)
         super.onPause()
     }
     override fun onStop() {
@@ -350,8 +291,10 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         unregisterEcarxSteeringWheel()
         if (!CarPlayBackgroundSession.active) restoreCarBluetooth()
-        AppAppearanceRuntime.clearHost(this)
-        nightModeController.pause()
+        nightSync.release(this)
+        stopObservingNight?.invoke()
+        stopObservingNight = null
+        nightSync.detachLog(this)
         if (preferencesRegistered) AirPlayPersistence.preferences(this).unregisterOnSharedPreferenceChangeListener(settingsListener)
         MediaPowerDiagnostics.detach(powerLog)
         closePicture()
@@ -367,7 +310,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         output.clear()
         centerMap.close()
         CarPlayBackgroundSession.detachHost(this, applicationContext)
-        airPlayCommandExecutor.shutdown()
         teardownExecutor.shutdown()
         listOf(restoreBars, menuCheck, sendHeldTouch, pollConfiguration, applySize, noPictureCheck, usbWirelessFallback).forEach(mainHandler::removeCallbacks)
         mainHandler.removeCallbacks(carBluetoothAudioProbe)
@@ -441,7 +383,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         safeArea.drawOutside = p.loadSafeAreaDrawOutside(this)
         safeArea.mainDisplayDisableSafeArea = p.loadMainDisplayDisableSafeArea(this)
         gestureFingerCount = p.loadSettingsGestureFingers(this)
-        carPlayNightMode = p.loadCarPlayNightMode(this)
         advancedMapping = resources.getBoolean(R.bool.config_advanced_audio_channel_mapping) && p.loadAdvancedAudioChannelMapping(this)
         debugLogs = p.loadDebugLogsEnabled(this)
     }
@@ -641,6 +582,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             runOnUiThread { shutdown(false, "CoPlay disconnect", done); finish() }
         }
         CarPlayBackgroundSession.bindEcarxOutputs(this, next)
+        CarPlayBackgroundSession.followNight(this, next)
     }
     private fun adoptBackgroundSession(): Boolean {
         val saved = CarPlayBackgroundSession.snapshotForAdoption() ?: return false
@@ -760,7 +702,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         clearLastPicture()
         teardownExecutor.execute {
             val closed = retire(old, previous, log)
-            airPlayCommandExecutor.shutdown()
             if (terminateProcess) stopService(Intent(this, CarPlayVpnService::class.java))
             val exit = ShutdownDiagnosticSnapshot.record(this, reason, terminateProcess, wall, elapsed, closed,
                 previous?.diagnosticReport() ?: "no media sink")
@@ -1323,7 +1264,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                 if (EcarxCapabilities.detect(this@CarPlayHostActivity).identified) registerEcarxSteeringWheel()
                 startupRetryBudget.sessionActive()
                 recordTheme(ThemeModeDiagnostics.Source.SESSION_ACTIVE)
-                sendNight(ThemeModeDiagnostics.Source.SESSION_ACTIVE)
+                nightSync.sessionActive(session)
                 yieldCarBluetooth()
                 scheduleAutoPlayAfterYield()
                 if (!menuOpen) appendLog("CarPlay session active")
@@ -1963,13 +1904,13 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun gestureInstructions() = if (gestureFingerCount <= 0) getString(R.string.settings_gesture_disabled_hint)
         else getString(R.string.quick_menu_gesture_hint, gestureFingerCount)
 
-    private fun quickSheet() = QuickControlSheet(this, CoPlayPalette.of(appNight), carPlayNightMode,
-        AirPlayPersistence.automaticCarPlayNightMode(this, carPlayNightMode), { mode ->
+    private fun quickSheet() = QuickControlSheet(this, CoPlayPalette.of(appNight), nightSync.mode,
+        AirPlayPersistence.automaticCarPlayNightMode(this, nightSync.mode), { mode ->
             AirPlayPersistence.saveCarPlayNightMode(this, mode)
-            reloadNightSettings()
+            nightSync.reloadSettings()
         }, { showCoPlayHome("settings", false) }, { showCoPlayHome("home", false) }, {
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
-        }, ::exitApplication, { finishSettingsMenu("Settings closed", false) }, darkMode, useWirelessTransport,
+        }, ::exitApplication, { finishSettingsMenu("Settings closed", false) }, nightSync.night, useWirelessTransport,
         markLane = if (LaneMaterials.active != null) ({ LaneMaterials.mark(this) }) else null)
 
     private fun replaceSheet(): FrameLayout? {
