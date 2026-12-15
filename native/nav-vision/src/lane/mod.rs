@@ -280,7 +280,6 @@ fn evaluate_roi_scored(
     rect: Rect,
     refs: (u8, u8),
     softened: bool,
-    compensate: bool,
     context: &[Rect],
 ) -> RoiMatch {
     const SOFT_SLOT_LIMIT: f32 = 400.0;
@@ -295,19 +294,11 @@ fn evaluate_roi_scored(
     if rect.w < 24 || rect.h < 20 || rect.x + rect.w > g.width || rect.y + rect.h > g.height {
         return RoiMatch::Rejected;
     }
-    let m = strip::masks_for_match(g, rect, refs, compensate);
-    if compensate && m.dark {
-        return RoiMatch::Rejected;
-    }
+    let m = strip::masks_with_refs(g, rect, refs.0, refs.1);
     if softened && !m.rec.iter().any(|&pixel| pixel) {
         return RoiMatch::Rejected;
     }
-    let nominal_h = if compensate {
-        (g.width * 70 + 960) / 1920
-    } else {
-        rect.h
-    };
-    let candidates = strip::grid_candidates_scaled(&m.occ_u8, rect.w, rect.h, nominal_h);
+    let candidates = strip::grid_candidates(&m.occ_u8, rect.w, rect.h);
     if candidates.is_empty() {
         return RoiMatch::Rejected;
     }
@@ -651,19 +642,13 @@ fn recognize_strips(g: &Gray, refs: (u8, u8), all: &[Rect]) -> Result<Bar, Recog
         return Err(RecognitionFailure::NoStrip);
     }
     let mut candidates = all.to_vec();
-    for (compensate, softened) in [(false, false), (false, true), (true, false), (true, true)] {
-        if compensate && g.width * 70 >= 58 * 1920 {
-            break;
-        }
+    for softened in [false, true] {
         let mut winner: Option<(Bar, f32)> = None;
         for &rect in &candidates {
             if debug {
-                eprintln!(
-                    "candidate {:?} softened={softened} compensate={compensate}",
-                    rect
-                );
+                eprintln!("candidate {:?} softened={softened}", rect);
             }
-            match evaluate_roi_scored(g, rect, refs, softened, compensate, all) {
+            match evaluate_roi_scored(g, rect, refs, softened, all) {
                 RoiMatch::Recognized(bar, cost) => {
                     let rank_cost = cost - (bar.lanes.len().min(6) as f32) * 8.0;
                     if winner
@@ -680,8 +665,8 @@ fn recognize_strips(g: &Gray, refs: (u8, u8), all: &[Rect]) -> Result<Bar, Recog
         if let Some((bar, _)) = winner {
             return Ok(bar);
         }
-        if softened || compensate {
-            continue;
+        if softened {
+            break;
         }
         candidates = all
             .iter()
@@ -1039,7 +1024,7 @@ mod tests {
         }
         let refs = strip::frame_refs(&frame);
         assert!(matches!(
-            evaluate_roi_scored(&frame, rect, refs, true, false, &[]),
+            evaluate_roi_scored(&frame, rect, refs, true, &[]),
             RoiMatch::Rejected
         ));
     }

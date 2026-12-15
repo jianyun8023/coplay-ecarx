@@ -112,15 +112,6 @@ pub fn masks(g: &Gray, r: Rect) -> Masks {
 }
 
 pub fn masks_with_refs(g: &Gray, r: Rect, global_lo: u8, global_hi: u8) -> Masks {
-    masks_for_match(g, r, (global_lo, global_hi), false)
-}
-
-pub(super) fn masks_for_match(
-    g: &Gray,
-    r: Rect,
-    (global_lo, global_hi): (u8, u8),
-    compensate: bool,
-) -> Masks {
     let w = r.w.min(g.width.saturating_sub(r.x));
     let h = r.h.min(g.height.saturating_sub(r.y));
     let total = w * h;
@@ -170,17 +161,7 @@ pub(super) fn masks_for_match(
         bg as f32 - fg
     };
     let denom = observed_contrast.max(100.0).max(headroom * 0.88);
-    let base_gain = occupancy_gain(bg, denom);
-    let gain = if compensate && !dark {
-        let factor = if f32::from(bg - local_lo) < 0.38 * denom {
-            1.4
-        } else {
-            1.2
-        };
-        (base_gain * factor).min(2.0)
-    } else {
-        base_gain
-    };
+    let gain = occupancy_gain(bg, denom);
 
     let mut ink = vec![false; total];
     let mut rec = vec![false; total];
@@ -219,7 +200,7 @@ pub(super) fn masks_for_match(
         }
     }
 
-    if base_gain > 1.0 && pad_x > 0 {
+    if gain > 1.0 && pad_x > 0 {
         for left in [true, false] {
             let mut limit = (h / 3).min(w / 2 - pad_x);
             for y in (h / 3..h - pad_y).rev() {
@@ -797,24 +778,10 @@ fn slice_for_phase(
 }
 
 pub fn grid_candidates(occ_u8: &[u8], w: usize, h: usize) -> Vec<GridCandidate> {
-    grid_candidates_scaled(occ_u8, w, h, h)
-}
-
-pub(super) fn grid_candidates_scaled(
-    occ_u8: &[u8],
-    w: usize,
-    h: usize,
-    nominal_h: usize,
-) -> Vec<GridCandidate> {
     if w < 24 || h < 20 || occ_u8.len() < w * h {
         return Vec::new();
     }
-    let pitch_height = if h > nominal_h && h - nominal_h <= h / 10 {
-        nominal_h
-    } else {
-        h
-    };
-    let cell = pitch_height as f32 * CELL_PER_STRIP_H;
+    let cell = h as f32 * CELL_PER_STRIP_H;
     let pad = cell * PAD_PER_CELL;
     let mut prof = vec![0f64; w];
     for x in 0..w {
@@ -998,30 +965,6 @@ pub fn grid_slots(ink: &[bool], w: usize, h: usize) -> Option<(Vec<Rect>, usize)
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn compact_day_retry_only_strengthens_occupancy() {
-        let rect = Rect {
-            x: 0,
-            y: 0,
-            w: 240,
-            h: 47,
-        };
-        let mut frame = Gray {
-            width: rect.w,
-            height: rect.h,
-            data: vec![240; rect.w * rect.h],
-        };
-        for y in 10..37 {
-            frame.data[y * rect.w + 90..y * rect.w + 94].fill(202);
-            frame.data[y * rect.w + 119..y * rect.w + 123].fill(0);
-        }
-        let plain = masks_with_refs(&frame, rect, 0, 255);
-        let retry = masks_for_match(&frame, rect, (0, 255), true);
-        assert!(retry.occ_u8[15 * rect.w + 90] > plain.occ_u8[15 * rect.w + 90]);
-        assert_eq!(retry.rec_u8, plain.rec_u8);
-        assert_eq!(retry.rec, plain.rec);
-    }
 
     #[test]
     fn weak_slots_between_strong_groups_are_kept_in_the_grid() {
