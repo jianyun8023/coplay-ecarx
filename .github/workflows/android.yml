@@ -205,6 +205,14 @@ jobs:
         with:
           path: build/native-core-tests/debug/libcarplay_media.so
           key: ${{ steps.host-key.outputs.key }}
+      - id: robolectric-key
+        run: echo "key=$(bash scripts/ci_cache_key.sh robolectric)" >> "$GITHUB_OUTPUT"
+      - name: Restore Robolectric Android runtime jars
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.robolectric-key.outputs.key }}
+          restore-keys: robolectric-${{ runner.os }}-
       - uses: jdx/mise-action@v3
         with:
           install_args: ${{ steps.host-core.outputs.cache-hit == 'true' && 'java android-sdk' || 'java android-sdk rust cmake' }}
@@ -375,6 +383,14 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+      - id: robolectric-key
+        run: echo "key=$(bash scripts/ci_cache_key.sh robolectric)" >> "$GITHUB_OUTPUT"
+      - id: robolectric
+        name: Restore Robolectric Android runtime jars
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.robolectric-key.outputs.key }}
       - uses: jdx/mise-action@v3
         with:
           install_args: java rust android-sdk cmake
@@ -394,6 +410,14 @@ jobs:
         run: >
           mise run coverage
           --build-cache --stacktrace
+      # Coverage runs every JVM test class from an exact-key restore, so after it passes the saved
+      # repository holds exactly the Robolectric jars the current versions and SDK levels need.
+      - name: Save Robolectric Android runtime jars
+        if: steps.robolectric.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.robolectric-key.outputs.key }}
       - name: Upload coverage reports
         if: always()
         uses: actions/upload-artifact@v4

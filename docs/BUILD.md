@@ -395,6 +395,11 @@ Git content of their inputs (`scripts/ci_cache_key.sh`); with `COPLAY_HOST_CORE_
 `prepareHostCoreForTests` reuses the restored library instead of running Cargo. The restored Android
 library still passes the provenance check against the checkout before packaging. Gradle's
 configuration cache is kept between runs with the `GRADLE_ENCRYPTION_KEY` repository secret.
+Robolectric downloads its Android runtime jars from Maven Central into `~/.m2/repository` at test
+time, and Maven Central rate-limits runners that fetch them on every run (HTTP 429). The
+`robolectric` key in `scripts/ci_cache_key.sh` hashes the Robolectric versions and the SDK levels
+the tests request. The unit test, coverage and Release jobs restore that cache; only a passing
+coverage run on a push saves it, because coverage runs every JVM test class.
 
 The build job summarizes available Android Lint XML even when the build step fails.
 Its `build-reports` artifact includes the original XML, HTML and Hermes Markdown reports;
