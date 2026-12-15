@@ -16,11 +16,16 @@ pub struct Masks {
     pub dark: bool,
     pub bg: u8,
     pub denom: f32,
+    gain: f32,
 }
 
 impl Masks {
     pub fn occ_of(&self, v: u8) -> u8 {
-        (((self.contrast_of(v) - 0.10) / 0.14).clamp(0.0, 1.0) * 255.0).round() as u8
+        occupancy(self.contrast_of(v) * self.gain)
+    }
+
+    pub(super) fn thin_ink(&self, v: u8) -> u8 {
+        occupancy(self.contrast_of(v) * 1.2)
     }
 
     pub fn rec_of(&self, v: u8) -> u8 {
@@ -33,6 +38,20 @@ impl Masks {
         let diff = if self.dark { v - bg } else { bg - v };
         (diff / self.denom).clamp(0.0, 1.0)
     }
+}
+
+fn occupancy(contrast: f32) -> u8 {
+    (((contrast - 0.10) / 0.14).clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
+fn occupancy_gain(bg: u8, denom: f32) -> f32 {
+    const DAY_GRAY: f32 = 169.0;
+    const DAY_BACKGROUND: f32 = 245.0;
+    if f32::from(bg) <= DAY_GRAY {
+        return 1.0;
+    }
+    let gray_contrast = (DAY_BACKGROUND - DAY_GRAY) / DAY_BACKGROUND;
+    (gray_contrast * denom / (f32::from(bg) - DAY_GRAY)).clamp(1.0, 2.0)
 }
 
 pub fn mask_pad(w: usize, h: usize) -> (usize, usize) {
@@ -105,6 +124,7 @@ pub fn masks_with_refs(g: &Gray, r: Rect, global_lo: u8, global_hi: u8) -> Masks
             dark: true,
             bg: 0,
             denom: 1.0,
+            gain: 1.0,
         };
     }
 
@@ -141,6 +161,7 @@ pub fn masks_with_refs(g: &Gray, r: Rect, global_lo: u8, global_hi: u8) -> Masks
         bg as f32 - fg
     };
     let denom = observed_contrast.max(100.0).max(headroom * 0.88);
+    let gain = occupancy_gain(bg, denom);
 
     let mut ink = vec![false; total];
     let mut rec = vec![false; total];
@@ -156,10 +177,9 @@ pub fn masks_with_refs(g: &Gray, r: Rect, global_lo: u8, global_hi: u8) -> Masks
             } else {
                 ((bg as f32 - v) / denom).clamp(0.0, 1.0)
             };
-            let occ_f = ((contrast - 0.10) / 0.14).clamp(0.0, 1.0);
             let rec_f = ((contrast - 0.38) / 0.34).clamp(0.0, 1.0);
             let idx = y * w + x;
-            let ou = (occ_f * 255.0).round() as u8;
+            let ou = occupancy(contrast * gain);
             let ru = (rec_f * 255.0).round() as u8;
             occ_u8[idx] = ou;
             rec_u8[idx] = ru;
@@ -180,6 +200,32 @@ pub fn masks_with_refs(g: &Gray, r: Rect, global_lo: u8, global_hi: u8) -> Masks
         }
     }
 
+    if gain > 1.0 && pad_x > 0 {
+        for left in [true, false] {
+            let mut limit = (h / 3).min(w / 2 - pad_x);
+            for y in (h / 3..h - pad_y).rev() {
+                let mut span = 0;
+                while span < limit {
+                    let inset = pad_x + span;
+                    let x = if left { inset } else { w - 1 - inset };
+                    let i = y * w + x;
+                    if !ink[i] {
+                        break;
+                    }
+                    ink[i] = false;
+                    rec[i] = false;
+                    occ_u8[i] = 0;
+                    rec_u8[i] = 0;
+                    span += 1;
+                }
+                if span == 0 {
+                    break;
+                }
+                limit = span;
+            }
+        }
+    }
+
     Masks {
         ink,
         rec,
@@ -188,6 +234,7 @@ pub fn masks_with_refs(g: &Gray, r: Rect, global_lo: u8, global_hi: u8) -> Masks
         dark,
         bg,
         denom,
+        gain,
     }
 }
 
@@ -397,7 +444,7 @@ fn strips_in_corridor(g: &Gray, corridor: Rect, scale: f32, out: &mut Vec<Rect>)
     for (dy, row) in peaks.chunks_exact_mut(corridor.w).enumerate() {
         edge_peaks(g, corridor.x, corridor.y + dy, row);
     }
-    let weak: Vec<Vec<(usize, usize)>> = peaks
+    let mut weak: Vec<Vec<(usize, usize)>> = peaks
         .chunks_exact(corridor.w)
         .map(|row| edge_runs(row, WEAK_EDGE, min_w))
         .collect();
@@ -406,6 +453,24 @@ fn strips_in_corridor(g: &Gray, corridor: Rect, scale: f32, out: &mut Vec<Rect>)
         .zip(&weak)
         .map(|(row, spans)| edge_runs_within(row, spans, STRONG_EDGE, min_w))
         .collect();
+    if g.height * 2 < g.width {
+        let mut band = vec![0u8; corridor.w];
+        for (dy, block) in peaks
+            .windows(3 * corridor.w)
+            .step_by(corridor.w)
+            .enumerate()
+        {
+            if weak[dy..dy + 3].iter().any(|r| !r.is_empty()) {
+                continue;
+            }
+            for (x, value) in band.iter_mut().enumerate() {
+                *value = block[x]
+                    .max(block[x + corridor.w])
+                    .max(block[x + corridor.w * 2]);
+            }
+            weak[dy + 1] = edge_runs(&band, WEAK_EDGE, min_w);
+        }
+    }
     for rows in [strong, weak] {
         for y0 in 0..corridor.h.saturating_sub(min_h) {
             if rows[y0].is_empty() {
@@ -500,7 +565,7 @@ fn search_corridors(g: &Gray) -> Vec<Rect> {
             x: g.width / 100,
             y: g.height * 7 / 100,
             w: g.width * 46 / 100,
-            h: g.height * 69 / 100,
+            h: (g.height * 76 / 100).max(g.width * 3 / 8) - g.height * 7 / 100,
         },
         Rect {
             x: g.width * 54 / 100,
@@ -726,6 +791,29 @@ pub fn grid_candidates(occ_u8: &[u8], w: usize, h: usize) -> Vec<GridCandidate> 
         }
         prof[x] = c;
     }
+    let (pad_x, _) = mask_pad(w, h);
+    for left in [true, false] {
+        let col = |i: usize| if left { i } else { w - 1 - i };
+        let mut end = pad_x;
+        let mut top = false;
+        let mut bottom = false;
+        for i in pad_x..h.min(w / 2) {
+            if i > end + 2 {
+                break;
+            }
+            let x = col(i);
+            if prof[x] >= 1.0 {
+                end = i + 1;
+                top |= occ_u8[(h / 10) * w + x] >= 38;
+                bottom |= occ_u8[(h - h / 10 - 1) * w + x] >= 38;
+            }
+        }
+        if top && bottom && end + h / 2 < w / 2 && (end..end + h / 2).all(|i| prof[col(i)] < 1.0) {
+            for i in pad_x..end {
+                prof[col(i)] = 0.0;
+            }
+        }
+    }
     let peak = prof.iter().cloned().fold(0.0f64, f64::max);
     if peak < 2.5 {
         return Vec::new();
@@ -781,14 +869,10 @@ pub fn grid_candidates(occ_u8: &[u8], w: usize, h: usize) -> Vec<GridCandidate> 
     }
 
     let half = cell / 2.0;
-    let slot_mass = |cx: f32| -> f64 {
+    let slot_span = |cx: f32| {
         let a = (cx - half).round().max(0.0) as usize;
         let b = ((cx + half).round() as usize).min(w);
-        if b <= a {
-            0.0
-        } else {
-            prof[a..b].iter().sum()
-        }
+        a.min(b)..b
     };
 
     let mut out = Vec::new();
@@ -799,24 +883,39 @@ pub fn grid_candidates(occ_u8: &[u8], w: usize, h: usize) -> Vec<GridCandidate> 
         let mut n = base_n;
         let mut c_base = c_snap_init;
         let mut masses: Vec<f64> = (0..n)
-            .map(|i| slot_mass(c_base + i as f32 * cell))
+            .map(|i| prof[slot_span(c_base + i as f32 * cell)].iter().sum())
             .collect();
         masses.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         let reference = masses[masses.len() / 2];
         if reference > 0.0 {
-            while n < MAX_LANES
-                && c_base - cell - half > 1.0
-                && slot_mass(c_base - cell) >= 0.18 * reference
-            {
-                c_base -= cell;
-                n += 1;
-            }
-            while n < MAX_LANES
-                && c_base + n as f32 * cell + half < w as f32 - 1.0
-                && slot_mass(c_base + n as f32 * cell) >= 0.18 * reference
-            {
-                n += 1;
-            }
+            let extend = |edge: f32, step: f32, remaining: usize| {
+                let mut count = 0;
+                for i in 1..=remaining {
+                    let cx = edge + i as f32 * step;
+                    if cx - half <= 1.0 || cx + half >= w as f32 - 1.0 {
+                        break;
+                    }
+                    let span = slot_span(cx);
+                    let mass = prof[span.clone()].iter().sum::<f64>();
+                    if mass >= 0.18 * reference {
+                        count = i;
+                    } else if mass < 0.12 * reference
+                        || occ_u8
+                            .chunks_exact(w)
+                            .filter(|row| row[span.clone()].iter().any(|&v| v >= 38))
+                            .take(h / 4)
+                            .count()
+                            < h / 4
+                    {
+                        break;
+                    }
+                }
+                count
+            };
+            let left = extend(c_base, -cell, MAX_LANES - n);
+            let right = extend(c_base + (n - 1) as f32 * cell, cell, MAX_LANES - n - left);
+            c_base -= left as f32 * cell;
+            n += left + right;
         }
         let c_snap = best_internal_phase(&prof, c_base, n, cell);
         let c_geo = if n == base_n { c_geo_init } else { c_base };
@@ -866,6 +965,41 @@ pub fn grid_slots(ink: &[bool], w: usize, h: usize) -> Option<(Vec<Rect>, usize)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn weak_slots_between_strong_groups_are_kept_in_the_grid() {
+        let (w, h) = (320, 69);
+        for reversed in [false, true] {
+            let mut ink = vec![0u8; w * h];
+            for (i, center) in [74, 117, 160, 203, 246].into_iter().enumerate() {
+                let center = if reversed { w - center } else { center };
+                let (half, value) = if i == 1 || i == 2 { (7, 50) } else { (9, 255) };
+                for y in 14..55 {
+                    ink[y * w + center - half..y * w + center + half].fill(value);
+                }
+            }
+            let grids = grid_candidates(&ink, w, h);
+            assert!(!grids.is_empty());
+            assert!(grids.iter().all(|grid| grid.slots == 5));
+        }
+    }
+
+    #[test]
+    fn thin_horizontal_streak_does_not_connect_separate_groups() {
+        let (w, h) = (320, 69);
+        let mut ink = vec![0u8; w * h];
+        for center in [74, 117, 203] {
+            for y in 14..55 {
+                ink[y * w + center - 9..y * w + center + 9].fill(255);
+            }
+        }
+        for y in 32..36 {
+            ink[y * w + 140..y * w + 180].fill(165);
+        }
+        let grids = grid_candidates(&ink, w, h);
+        assert!(!grids.is_empty());
+        assert!(grids.iter().all(|grid| grid.slots == 2));
+    }
 
     fn reference_runs(
         g: &Gray,
