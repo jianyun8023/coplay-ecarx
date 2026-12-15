@@ -281,6 +281,7 @@ pub struct LaneVision {
     confirm_frames: u8,
     fresh_ns: i64,
     candidate: Vec<RecognizedLane>,
+    candidate_grid: Option<(usize, isize)>,
     hits: u8,
     last_frame_ns: Option<i64>,
     confirmed: Option<ConfirmedLanes>,
@@ -298,6 +299,7 @@ impl LaneVision {
             confirm_frames: config.confirm_frames.max(1),
             fresh_ns: config.fresh_ns,
             candidate: Vec::new(),
+            candidate_grid: None,
             hits: 0,
             last_frame_ns: None,
             confirmed: None,
@@ -402,7 +404,7 @@ impl LaneVision {
                         )
                     })
                     .collect();
-                return self.confirm(at_ns, lanes, Some((frame, bar.rect)));
+                return self.confirm(at_ns, lanes, Some((frame, &bar)));
             }
         };
         if let (Some(w), Some(c)) = (window, &mut self.confirmed) {
@@ -422,6 +424,7 @@ impl LaneVision {
             self.preview = None;
         }
         self.candidate.clear();
+        self.candidate_grid = None;
         self.hits = 0;
         self.reason = reason;
         false
@@ -456,10 +459,20 @@ impl LaneVision {
         &mut self,
         at_ns: i64,
         lanes: Vec<RecognizedLane>,
-        crop: Option<(&LaneFrame, Rect)>,
+        crop: Option<(&LaneFrame, &::nav_vision::lane::Bar)>,
     ) -> bool {
         if self.confirmed.as_ref().is_none_or(|c| c.lanes != lanes) {
-            let same = lanes == self.candidate;
+            let stable = match (self.candidate_grid, crop) {
+                (Some((slots, offset_x)), Some((_, bar))) => {
+                    let tolerance = bar.rect.h / 3;
+                    slots == bar.slots
+                        && (bar.offset_x.unsigned_abs() <= tolerance
+                            || offset_x.abs_diff(bar.offset_x) <= tolerance)
+                }
+                (None, None) => true,
+                _ => false,
+            };
+            let same = stable && lanes == self.candidate;
             self.reason = if self.confirmed.is_some() || (!same && !self.candidate.is_empty()) {
                 VisionReason::CandidateChanged
             } else {
@@ -467,11 +480,14 @@ impl LaneVision {
             };
             self.hits = if same { self.hits.saturating_add(1) } else { 1 };
             if self.hits < self.confirm_frames {
+                self.candidate_grid = crop.map(|(_, bar)| (bar.slots, bar.offset_x));
                 self.candidate = lanes;
                 return false;
             }
         }
         self.candidate.clear();
+        self.candidate_grid = None;
+        let crop = crop.map(|(frame, bar)| (frame, bar.rect));
         self.preview = crop
             .filter(|_| self.preview_enabled)
             .map(|(frame, rect)| LaneVisionPreview::from_crop(&frame.image, rect, &lanes));
@@ -565,6 +581,7 @@ impl LaneVision {
 
     pub fn clear(&mut self) {
         self.candidate.clear();
+        self.candidate_grid = None;
         self.hits = 0;
         self.last_frame_ns = None;
         self.confirmed = None;
@@ -725,6 +742,7 @@ mod tests {
         });
         frame.recognition = Some(Ok(::nav_vision::lane::Bar {
             rect: STRIP,
+            offset_x: 0,
             slots: lanes.len(),
             lanes: lanes
                 .iter()
@@ -757,6 +775,47 @@ mod tests {
         assert_eq!(lanes.len(), 2);
         assert_eq!(lanes[0].guidance().status, 2);
         assert_eq!(lanes[1].guidance().status, 0);
+    }
+
+    fn grid(frame: &mut LaneFrame) -> &mut ::nav_vision::lane::Bar {
+        frame.recognition.as_mut().unwrap().as_mut().unwrap()
+    }
+
+    #[test]
+    fn slide_ending_at_card_center_confirms_without_an_extra_sample() {
+        let mut v = vision();
+        let mut frame = analyzed_frame(&[("00", true), ("0", false)]);
+        grid(&mut frame).offset_x = -21;
+        assert!(!v.feed_image(0, "AMap", Some(&frame)));
+        grid(&mut frame).offset_x = 1;
+        assert!(v.feed_image(200_000_000, "AMap", Some(&frame)));
+    }
+
+    #[test]
+    fn sliding_partial_group_does_not_replace_confirmed_lanes() {
+        let mut v = vision();
+        let full = analyzed_frame(&[("00", true), ("0", false), ("0", false)]);
+        let mut shorter = analyzed_frame(&[("00", true), ("0", false)]);
+        assert!(!v.feed_image(0, "AMap", Some(&full)));
+        assert!(v.feed_image(200_000_000, "AMap", Some(&full)));
+        assert!(!v.feed_image(400_000_000, "AMap", Some(&shorter)));
+        grid(&mut shorter).offset_x += 12;
+        assert!(!v.feed_image(600_000_000, "AMap", Some(&shorter)));
+        assert_eq!(v.resolved(600_000_000).unwrap().len(), 3);
+        grid(&mut shorter).offset_x += 2;
+        assert!(v.feed_image(800_000_000, "AMap", Some(&shorter)));
+        assert_eq!(v.resolved(800_000_000).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn changed_skip_slots_restart_confirmation() {
+        let mut v = vision();
+        let mut frame = analyzed_frame(&[("00", true), ("0", false)]);
+        assert!(!v.feed_image(0, "AMap", Some(&frame)));
+        grid(&mut frame).slots += 1;
+        assert!(!v.feed_image(200_000_000, "AMap", Some(&frame)));
+        assert!(v.resolved(200_000_000).is_none());
+        assert!(v.feed_image(400_000_000, "AMap", Some(&frame)));
     }
 
     #[test]

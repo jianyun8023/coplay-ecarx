@@ -199,6 +199,7 @@ mod tests {
     fn bar(rect: Rect, code: &'static str) -> Bar {
         Bar {
             rect,
+            offset_x: 0,
             slots: 1,
             lanes: vec![Lane {
                 number: 1,
