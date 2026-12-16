@@ -213,7 +213,7 @@ class LaneVisionReplayDeviceTest {
         summary("convert", rows.map { it.convert })
         summary("queue", rows.map { it.queue })
         summary("recognize", rows.map { it.recognize })
-        for (kind in listOf("full", "region", "reused")) summary("recognize-$kind", rows.filter { it.analysis == kind }.map { it.recognize })
+        for (kind in listOf("full", "region", "reused", "skipped")) summary("recognize-$kind", rows.filter { it.analysis == kind }.map { it.recognize })
         summary("handoff", rows.map { it.handoff })
         summary("apply", rows.map { it.apply })
         summary("total", rows.map { it.total })

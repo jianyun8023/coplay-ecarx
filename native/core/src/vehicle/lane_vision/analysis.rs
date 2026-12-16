@@ -18,6 +18,7 @@ pub enum Analysis {
     Full,
     Region,
     Reused,
+    Skipped,
 }
 
 impl Analysis {
@@ -26,6 +27,7 @@ impl Analysis {
             Self::Full => 1,
             Self::Region => 2,
             Self::Reused => 3,
+            Self::Skipped => 4,
         }
     }
 }

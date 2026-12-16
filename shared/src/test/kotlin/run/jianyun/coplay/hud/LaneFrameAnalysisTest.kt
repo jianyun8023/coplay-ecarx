@@ -48,6 +48,10 @@ class LaneFrameAnalysisTest {
         )
     }
 
+    @Test fun `a frame skipped under the junction pane is reported as skipped`() {
+        assertEquals(LaneFrameAnalysis.Kind.SKIPPED, LaneFrameAnalysis(FakeNative(result = 4)).analyze(1, 5, System.nanoTime()))
+    }
+
     @Test fun `unknown result codes are reported as no analysis`() {
         val analysis = LaneFrameAnalysis(FakeNative(result = 9))
         assertEquals(LaneFrameAnalysis.Kind.NONE, analysis.analyze(1, 5, System.nanoTime()))
