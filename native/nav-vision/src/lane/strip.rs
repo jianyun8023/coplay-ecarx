@@ -601,12 +601,24 @@ pub struct Neighbourhood {
 
 impl Neighbourhood {
     pub fn around(g: &Gray, previous: Rect) -> Option<Self> {
-        let corridor = search_corridors(g).into_iter().find(|c| {
-            previous.x >= c.x
-                && previous.y >= c.y
-                && previous.x + previous.w <= c.x + c.w
-                && previous.y + previous.h <= c.y + c.h
-        })?;
+        let corridor = search_corridors(g)
+            .into_iter()
+            .map(|c| {
+                if c.x > g.width / 2 {
+                    Rect {
+                        w: g.width - c.x,
+                        ..c
+                    }
+                } else {
+                    c
+                }
+            })
+            .find(|c| {
+                previous.x >= c.x
+                    && previous.y >= c.y
+                    && previous.x + previous.w <= c.x + c.w
+                    && previous.y + previous.h <= c.y + c.h
+            })?;
         let pad_x = previous.h * 2;
         let pad_y = previous.h;
         let x0 = previous.x.saturating_sub(pad_x).max(corridor.x);

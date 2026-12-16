@@ -16,7 +16,7 @@ internal class LaneFrameAnalysis(private val native: Native = Native.Jni) {
         }
     }
 
-    enum class Kind { NONE, FULL, REGION, REUSED }
+    enum class Kind { NONE, FULL, REGION, REUSED, SKIPPED }
 
     private var analyzer = 0L
     private var ticket: Long? = null

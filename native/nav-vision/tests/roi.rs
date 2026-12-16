@@ -67,7 +67,7 @@ fn sharp_lane_edges_keep_all_directions_and_highlights_in_each_search_path() {
         "/tests/fixtures/sharp-lane-card.png"
     ))
     .expect("load original lane card");
-    for (x, y) in [(120, 210), (1340, 400)] {
+    for (x, y) in [(120, 210), (1340, 400), (1920 - card.width, 400)] {
         for dark in [true, false] {
             let mut image = nav_vision::frame::Gray {
                 width: 1920,

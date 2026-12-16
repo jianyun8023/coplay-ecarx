@@ -154,6 +154,19 @@ impl LaneFrame {
         if self.recognition.is_some() {
             return None;
         }
+        let (recognition, analysis) = self.recognize(analyzer, at_ns);
+        self.recognition = Some(recognition);
+        Some(analysis)
+    }
+
+    fn recognize(
+        &self,
+        analyzer: Option<&mut LaneAnalyzer>,
+        at_ns: i64,
+    ) -> (Recognition, Analysis) {
+        if self.junction_window.is_some() {
+            return (Err(VisionReason::NoStrip), Analysis::Skipped);
+        }
         let (outcome, analysis) = match analyzer {
             Some(analyzer) => analyzer.analyze(at_ns, &self.image),
             None => (
@@ -161,14 +174,13 @@ impl LaneFrame {
                 Analysis::Full,
             ),
         };
-        self.recognition = Some(outcome.map_err(reason));
-        Some(analysis)
+        (outcome.map_err(reason), analysis)
     }
 
     fn recognition(&self) -> Recognition {
         self.recognition
             .clone()
-            .unwrap_or_else(|| ::nav_vision::lane::recognize_detailed(&self.image).map_err(reason))
+            .unwrap_or_else(|| self.recognize(None, 0).0)
     }
 }
 
@@ -388,7 +400,6 @@ impl LaneVision {
         let reason = match frame.recognition() {
             Err(reason @ (Rejected | NoStrip)) => reason,
             Err(reason) => return self.miss(reason),
-            Ok(bar) if window.is_some_and(|w| covers(w, bar.rect)) => NoStrip,
             Ok(bar) => {
                 let lanes = bar
                     .lanes
@@ -844,6 +855,26 @@ mod tests {
             let (a, b) = (lazy.status(at), eager.status(at));
             assert_eq!((a.phase, a.reason), (b.phase, b.reason));
         }
+    }
+
+    #[test]
+    fn a_junction_pane_is_not_searched_for_lanes() {
+        let pane = Some(window(205, 40, 100, 90));
+        let mut analyzer = LaneAnalyzer::new();
+        for analyzer in [Some(&mut analyzer), None] {
+            let mut frame = covered_frame(pane);
+            assert_eq!(frame.analyze(analyzer, 0), Some(Analysis::Skipped));
+            assert!(matches!(
+                frame.recognition,
+                Some(Err(VisionReason::NoStrip))
+            ));
+        }
+        let mut v = accepted_strip(200, false);
+        let mut skipped = covered_frame(pane);
+        skipped.analyze(None, 30);
+        assert!(!v.feed_image(30, "AMap", Some(&skipped)));
+        assert_eq!(v.status(31).reason, VisionReason::Occluded);
+        assert_eq!(v.status(31).confirmed_lanes, 4);
     }
 
     fn window(x: usize, y: usize, width: usize, height: usize) -> Bounds {
