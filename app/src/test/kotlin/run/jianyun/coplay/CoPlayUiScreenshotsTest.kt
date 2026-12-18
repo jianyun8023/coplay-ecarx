@@ -261,9 +261,9 @@ class CoPlayUiScreenshotsTest {
 
                 val texts = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.toList()
                 assertTrue(texts.any { it.text == activity.getString(R.string.home_badge_connected) })
-                assertTrue(texts.any { it.text == activity.getString(R.string.home_identity_ready) })
+                assertFalse(texts.any { it.text == activity.getString(R.string.home_identity_ready) })
                 assertTrue(texts.any { it.text == activity.getString(R.string.home_connected_subtitle) })
-                assertTrue(texts.any { it.text == "Q-iPhone" })
+                assertEquals(1, texts.count { it.text == "Q-iPhone" })
                 assertTrue(texts.any { it.text.toString().contains("AndroidAP_2645") })
                 assertFalse(texts.any { it.text == activity.getString(R.string.home_identity_missing) })
                 val openCarPlayBtn = texts.filterIsInstance<Button>().single { it.text == activity.getString(R.string.open_carplay) }
@@ -690,9 +690,9 @@ class CoPlayUiScreenshotsTest {
         for (appearance in listOf(AppAppearance.LIGHT, AppAppearance.DARK)) {
             val day = appearance == AppAppearance.LIGHT
             val cases = listOf(
-                Triple("128", "01", if (day) R.drawable.art_home_car_01_light else R.drawable.art_home_car_01_matte),
-                Triple("133", "05", if (day) R.drawable.art_home_car_05_light else R.drawable.art_home_car_05_matte),
-                Triple("", "unknown", if (day) R.drawable.art_home_car_light else null),
+                Triple("128", "01", R.drawable.art_home_car_01_matte),
+                Triple("133", "05", R.drawable.art_home_car_05_matte),
+                Triple("", "unknown", null),
             )
             val viewport = HomeViewport("zh-rCN", appearance, 944, 1f)
             for ((config, model, resource) in cases) {
@@ -711,7 +711,8 @@ class CoPlayUiScreenshotsTest {
                         val car = art.getDrawable(1)
                         assertTrue(lighting.bounds.left < car.bounds.left)
                         assertEquals(resource, shadowOf(car).createdFromResId)
-                        assertEquals(introduction.height, car.bounds.bottom)
+                        assertTrue(kotlin.math.abs(introduction.height / 2 - car.bounds.centerY()) <= 1)
+                        assertTrue(car.bounds.top >= 0 && car.bounds.bottom <= introduction.height)
                         assertEquals(introduction.width, car.bounds.right)
                     }
                     assertHitTarget(root.findViewById(R.id.homePrimaryButton))
@@ -755,6 +756,7 @@ class CoPlayUiScreenshotsTest {
             assertEquals(4, metrics.size)
             assertTrue(metrics.map { (it as TextView).text.toString() }.none { it == "0" || it == "0.0" })
             metrics.forEach(::assertVisibleAtFullSize)
+            assertFalse(views(root.findViewById(R.id.homeVehicleCard)).any { it.id == R.id.tileUnit && it.isShown })
             capture(root, File(phase2Output, viewport.captureName("idle")))
 
             machine.begin()

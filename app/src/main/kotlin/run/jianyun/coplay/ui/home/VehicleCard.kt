@@ -300,7 +300,7 @@ internal class VehicleCard @JvmOverloads constructor(
             tile.value.setTextColor(if (metric == HomeVehicleMetric.DOORS) toneColor(tone) else CoPlayTokens.Color.instrumentText(palette))
             tile.value.text = if (number == "--") "—" else number
             tile.unit.text = unit
-            tile.unit.visibility = if (unit == null) View.GONE else View.VISIBLE
+            tile.unit.visibility = if (number == "--" || unit == null) View.GONE else View.VISIBLE
         }
         if (singleRowMode) updateColumnWeights()
     }
@@ -353,7 +353,7 @@ internal class VehicleCard @JvmOverloads constructor(
                 tile.root.background = LayerDrawable(arrayOf(tile.root.background, ColorDrawable(palette.divider))).apply {
                     setLayerWidth(1, dp(CoPlayTokens.Border.width))
                     setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
-                    val inset = dp(CoPlayTokens.Space.sectionGap)
+                    val inset = dp(CoPlayTokens.Space.cardPaddingH)
                     setLayerInset(1, 0, inset, 0, inset)
                 }
             }

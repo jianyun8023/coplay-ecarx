@@ -574,7 +574,7 @@
     <string name="settings_rail_status_standby">待连接</string>
     <string name="home_badge_connected">已连接</string>
     <string name="home_badge_connecting">连接中</string>
-    <string name="home_badge_ready">就绪</string>
+    <string name="home_badge_ready">等待连接</string>
     <string name="home_badge_attention">需处理</string>
     <string name="home_detail_device">当前设备</string>
     <string name="home_detail_link">连接方式</string>
@@ -585,12 +585,12 @@
     <string name="home_device_unselected">未选择 iPhone</string>
     <string name="home_glance_live_badge">实时同步</string>
     <string name="home_glance_idle_badge">未投屏</string>
-    <string name="home_glance_idle_headline">等待 CarPlay 投屏</string>
-    <string name="home_glance_idle_detail">连接 iPhone 后显示转向和剩余里程</string>
+    <string name="home_glance_idle_headline">等待导航</string>
+    <string name="home_glance_idle_detail">连接后显示转向和剩余里程</string>
     <string name="home_glance_no_route_headline">CarPlay 运行中</string>
     <string name="home_glance_playing">正在播放</string>
     <string name="home_glance_paused">已暂停</string>
-    <string name="home_vehicle_title">车辆基本信息</string>
+    <string name="home_vehicle_title">车辆状态</string>
     <string name="home_vehicle_customize">自定义</string>
     <string name="home_vehicle_picker_title">选择并排序车辆信息</string>
     <string name="home_vehicle_picker_count">已选 %1$d / 4 项</string>
@@ -663,7 +663,7 @@
     <string name="quick_control_subtitle_day">当前：日间</string>
     <string name="quick_control_subtitle_picture">亮度与画面参数</string>
     <string name="quick_control_header_title">快捷控制</string>
-    <string name="home_connected_subtitle">CarPlay 正在后台运行，随时可一键返回投屏。</string>
+    <string name="home_connected_subtitle">CarPlay 正在后台运行</string>
     <string name="home_nav_title">投屏导航</string>
     <string name="home_nav_guiding_badge">导航中</string>
     <string name="home_nav_destination_prefix">前往 %1$s</string>
@@ -673,8 +673,8 @@
     <string name="home_nav_footer_connected">点击卡片一键返回 CarPlay 导航</string>
     <string name="home_music_title">媒体播放</string>
     <string name="home_music_idle_badge">未播放</string>
-    <string name="home_music_idle_headline">暂无播放内容</string>
-    <string name="home_music_idle_artist">连接 CarPlay 后同步音乐信息</string>
+    <string name="home_music_idle_headline">暂无播放</string>
+    <string name="home_music_idle_artist">连接后可控制音乐播放</string>
     <string name="home_music_connected_hint">在 iPhone 上播放音乐或播客</string>
     <string name="home_music_prev">上一首</string>
     <string name="home_music_play_pause">播放或暂停</string>

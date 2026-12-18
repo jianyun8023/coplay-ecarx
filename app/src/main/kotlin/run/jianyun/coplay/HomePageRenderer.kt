@@ -76,12 +76,10 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
         homeConnectedHint = hero.homeConnectedHint
         homeBannersContainer = hero.heroBannersContainer
         homeDeviceValue = hero.homeDeviceValue
-        homeDeviceSummary = hero.homeDeviceSummary
         homeLinkValue = hero.homeLinkValue
         homeLinkIcon = hero.homeLinkIcon
     }
     val identityInstalled = MfiIdentityStore.installed(noBackupFilesDir)
-    hero.homeIdentityReadyBadge.visibility = if (identityInstalled && !compact) View.VISIBLE else View.GONE
 
     fun banner(
         title: String,

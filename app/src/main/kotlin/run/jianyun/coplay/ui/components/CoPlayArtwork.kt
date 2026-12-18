@@ -31,8 +31,8 @@ import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 
 internal object CoPlayArtwork {
     fun headerPanorama(context: Context, palette: CoPlayPalette): Drawable {
-        if (palette.systemBarIconsAreDark) return context.getDrawable(R.drawable.art_home_scenic_light)!!.mutate().apply { alpha = 115 }
-        val facet = context.getDrawable(R.drawable.art_cockpit_header_facet)!!
+        if (palette.systemBarIconsAreDark) return context.getDrawable(R.drawable.art_home_scenic_light)!!.mutate().apply { alpha = 78 }
+        val facet = context.getDrawable(R.drawable.art_cockpit_header_facet)!!.mutate().apply { alpha = 145 }
         return LayerDrawable(arrayOf(ColorDrawable(palette.backgroundTop), facet)).apply {
             setLayerWidth(1, CoPlayTokens.dp(context, CoPlayTokens.HomeDesign.headerFacetWidth))
             setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
@@ -166,7 +166,7 @@ internal object CoPlayArtwork {
 
     fun connectionIllustration(context: Context, palette: CoPlayPalette, widthFraction: Float): Drawable? {
         val light = palette.systemBarIconsAreDark
-        val imageResource = vehicleIllustrationResource(light, matte = !light)
+        val imageResource = vehicleIllustrationResource(light = false, matte = true)
         if (imageResource == 0) return null
         val image = context.getDrawable(imageResource)!!.mutate()
         if (!light) image.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0.45f) })
@@ -185,8 +185,9 @@ internal object CoPlayArtwork {
                 val height = (image.intrinsicHeight * scale).roundToInt()
                 val lightWidth = (width * 1.46f).roundToInt()
                 val lightHeight = (height * 1.19f).roundToInt().coerceAtMost(bounds.height())
-                lighting.setBounds(bounds.right - lightWidth, bounds.bottom - lightHeight, bounds.right, bounds.bottom)
-                image.setBounds(bounds.right - width, bounds.bottom - height, bounds.right, bounds.bottom)
+                val bottom = bounds.centerY() + height / 2
+                lighting.setBounds(bounds.right - lightWidth, bottom - lightHeight, bounds.right, bottom)
+                image.setBounds(bounds.right - width, bottom - height, bounds.right, bottom)
             }
         }
     }

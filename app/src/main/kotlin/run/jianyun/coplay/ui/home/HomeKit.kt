@@ -69,6 +69,7 @@ internal object HomeKit {
             val compact = resources.configuration.fontScale >= 1.25f || resources.configuration.screenHeightDp < 800
             val height = if (compact) CoPlayTokens.HomeDesign.idleArtShort else CoPlayTokens.HomeDesign.idleArtHeight
             addView(icon(context, iconRes, height, palette.accent).apply {
+                alpha = CoPlayTokens.HomeDesign.idleArtAlpha
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, height)))
             addView(gap(context, CoPlayTokens.Space.gapSmall))

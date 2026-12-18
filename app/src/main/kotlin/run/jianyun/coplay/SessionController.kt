@@ -270,7 +270,6 @@ internal fun CoPlayActivity.refreshStatus() {
     val phone = CoPlayPreferences.phoneAddress(this)?.let { CoPlayPreferences.phoneName(this) }
     val deviceName = phone ?: getString(R.string.home_device_unselected)
     homeState.homeDeviceValue?.setTextIfChanged(deviceName)
-    homeState.homeDeviceSummary?.setTextIfChanged(deviceName)
     val connectionBrand = if (palette.systemBarIconsAreDark) R.drawable.art_home_connection_brand else R.drawable.art_home_connection_brand_matte
     val failureColor = if (palette.systemBarIconsAreDark) WARNING else palette.danger
     val (caption, icon, color) = when {

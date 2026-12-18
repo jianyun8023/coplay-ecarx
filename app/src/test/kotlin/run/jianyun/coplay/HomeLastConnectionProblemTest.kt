@@ -83,7 +83,7 @@ class HomeLastConnectionProblemTest {
     @Test @Config(qualifiers = "zh-rTW-w1920dp-h1080dp-land-mdpi") fun homeSaysItInTraditionalChinese() {
         fail(ConnectionFailureCause.CHOSEN_IPHONE_NOT_PAIRED)
         val shown = shown(openHome())
-        val line = Regex("上次連線嘗試（$time）：在 CoPlay 選擇的 iPhone 已不再與車機配對")
+        val line = Regex("上次連線嘗試（$time）：所選的 iPhone 已取消配對")
         assertEquals(shown.toString(), 1, shown.count(line::matches))
     }
 

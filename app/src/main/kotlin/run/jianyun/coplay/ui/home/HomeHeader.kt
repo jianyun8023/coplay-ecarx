@@ -84,7 +84,7 @@ internal class HomeHeader(
             stateListAnimator = null
         }
         val headerSettingsButton = pillButton(
-            R.id.headerSettingsButton, R.string.settings, if (matte) R.drawable.ic_dp_advanced else R.drawable.ic_cp_settings,
+            R.id.headerSettingsButton, R.string.settings, R.drawable.ic_cp_settings,
         ).apply { setOnClickListener { onSettings() } }
         val headerCarHomeButton = pillButton(R.id.headerCarHomeButton, R.string.car_home, R.drawable.ic_cp_car_home).apply { setOnClickListener { onCarHome() } }
         val brandWidth = HomeKit.dp(context, if (!compact) HomeDesign.headerBrandIcon else CoPlayTokens.Size.headerBrandIcon)
@@ -97,9 +97,10 @@ internal class HomeHeader(
                 marginEnd = HomeKit.dp(context, 18)
             },
         )
+        val target = HomeKit.dp(context, if (compact) CoPlayTokens.Touch.minimum else HomeDesign.headerTarget)
         addView(
             appearanceButton,
-            LinearLayout.LayoutParams(HomeKit.dp(context, CoPlayTokens.Touch.minimum), HomeKit.dp(context, CoPlayTokens.Touch.minimum)).apply {
+            LinearLayout.LayoutParams(target, target).apply {
                 marginEnd = HomeKit.dp(context, 10)
             },
         )
@@ -108,7 +109,7 @@ internal class HomeHeader(
             headerSettingsButton,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                HomeKit.dp(context, CoPlayTokens.Size.headerAction),
+                target,
             ).apply {
                 marginEnd = HomeKit.dp(context, 10)
             },
@@ -118,7 +119,7 @@ internal class HomeHeader(
             headerCarHomeButton,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                HomeKit.dp(context, CoPlayTokens.Size.headerAction),
+                target,
             ),
         )
     }

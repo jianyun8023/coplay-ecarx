@@ -374,7 +374,7 @@ class HomeConnectedStateTest {
             activity.render()
             assertNull(activity.homeState.homeCardTitle)
             assertNull(activity.homeState.homeStatusIcon)
-            assertNull(activity.homeState.homeDeviceSummary)
+            assertNull(activity.homeState.homeDeviceValue)
             activity.page = "home"
             activity.render()
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
@@ -444,7 +444,7 @@ class HomeConnectedStateTest {
             val activity = controller.get()
             val state = activity.homeState
             val labels = listOf(state.homeCardTitle, state.homeLinkValue, state.homeConnectionHint,
-                state.homeDeviceValue, state.homeDeviceSummary, state.homeStatusBadgeText)
+                state.homeDeviceValue, state.homeStatusBadgeText)
             var writes = 0
             labels.forEach { checkNotNull(it).doOnTextChanged { _, _, _, _ -> writes++ } }
             val link = checkNotNull(state.homeLinkIcon)

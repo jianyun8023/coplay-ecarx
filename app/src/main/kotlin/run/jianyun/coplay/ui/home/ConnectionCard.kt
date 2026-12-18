@@ -35,13 +35,9 @@ internal class ConnectionCard(
     }
     val homeStatusIcon: ImageView
     val homeTransportChip: TextView
-    val homeIdentityReadyBadge: LinearLayout
-    val homeIdentityReadyDot: View
-    val homeIdentityReadyText: TextView
     private val homeStatusBadge: LinearLayout
     val homeStatusDot: View
     val homeStatusBadgeText: TextView
-    val homeDeviceSummary: TextView
     val homeConnectionHint: TextView
     val homeConnectedHint: TextView
     val heroBannersContainer: LinearLayout
@@ -81,7 +77,7 @@ internal class ConnectionCard(
             else -> 0.44f
         }
         if (!compact) introduction.background = CoPlayArtwork.connectionIllustration(context, palette, carWidthFraction)
-        addView(introduction, LinearLayout.LayoutParams(-1, -2, if (wideHero) 1f else 0.85f).apply { marginEnd = dp(CoPlayTokens.Material.side) - paddingRight })
+        addView(introduction, LinearLayout.LayoutParams(-1, -2, if (wideHero) 1f else 0.85f))
 
         val badgeSize = dp(when {
             compact -> CoPlayTokens.Touch.minimum
@@ -98,34 +94,6 @@ internal class ConnectionCard(
         homeTransportChip = HomeKit.label(context, "", CoPlayTokens.Type.heroTransport, palette.secondaryText, medium = true, maxLines = 2).apply {
             id = R.id.homeTransportChip
             text = context.getString(R.string.home_wireless_carplay)
-        }
-        homeIdentityReadyDot = HomeKit.statusDot(context, palette.success, 10).apply {
-            id = R.id.homeIdentityReadyDot
-        }
-        homeIdentityReadyText = HomeKit.label(
-            context,
-            context.getString(R.string.home_identity_ready),
-            CoPlayTokens.Type.chip,
-            if (matte) palette.accent else palette.success,
-            medium = true,
-        ).apply { id = R.id.homeIdentityReadyText }
-        homeIdentityReadyBadge = LinearLayout(context).apply {
-            id = R.id.homeIdentityReadyBadge
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-            background = CoPlaySurfaceViews.surfaceDrawable(
-                context,
-                if (matte) palette.accentSoft else palette.successSoft,
-                null,
-                CoPlayUiTokens.PILL_RADIUS_DP,
-            )
-            addView(
-                homeIdentityReadyDot.apply { if (matte) visibility = GONE },
-                LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(7) },
-            )
-            addView(homeIdentityReadyText)
-            visibility = GONE
         }
         val headerColumn = HomeKit.column(context).apply {
             addView(homeTransportChip)
@@ -161,26 +129,6 @@ internal class ConnectionCard(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = dp(CoPlayTokens.Space.gapHairline) })
-
-        homeDeviceSummary = HomeKit.label(
-            context,
-            context.getString(R.string.home_device_unselected),
-            if (wideHero) HomeDesign.connectionSummary else 19f,
-            palette.primaryText,
-            medium = true,
-        ).apply { id = R.id.homeDeviceSummary }
-        val deviceRow = HomeKit.row(context).apply {
-            addView(HomeKit.icon(context, R.drawable.ic_cp_phone, CoPlayTokens.Icon.phone, if (matte) palette.primaryText else palette.accent))
-            addView(
-                homeDeviceSummary,
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, -2).apply { marginStart = dp(10) },
-            )
-            addView(
-                homeIdentityReadyBadge,
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, -2).apply { marginStart = dp(CoPlayTokens.Space.gapSmall) },
-            )
-        }
-        introduction.addView(deviceRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
         homeConnectionHint = HomeKit.label(context, "", if (wideHero) HomeDesign.connectionHint else CoPlayTokens.Type.meta, palette.secondaryText, maxLines = 2).apply {
             id = R.id.homeConnectionHint
@@ -273,7 +221,7 @@ internal class ConnectionCard(
         })
 
         homeDeviceCell = connectionCell(R.id.homeDeviceCell, R.id.homeDeviceIcon, R.drawable.ic_cp_phone, R.string.home_detail_device)
-        homeDeviceValue = homeDeviceCell.findViewWithTag(TAG_CELL_VALUE) as TextView
+        homeDeviceValue = homeDeviceCell.findViewWithTag<TextView>(TAG_CELL_VALUE).apply { id = R.id.homeDeviceSummary }
         homeLinkCell = connectionCell(R.id.homeLinkCell, R.id.homeLinkIcon, R.drawable.ic_cp_wifi, R.string.home_detail_link)
         homeLinkValue = homeLinkCell.findViewWithTag(TAG_CELL_VALUE) as TextView
         homeLinkIcon = homeLinkCell.findViewWithTag(TAG_CELL_ICON) as ImageView

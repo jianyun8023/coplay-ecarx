@@ -23,7 +23,6 @@ internal class HomeViewState {
     var homeStatusIcon: ImageView? = null
     var homeStatusBadgeText: TextView? = null
     var homeDeviceValue: TextView? = null
-    var homeDeviceSummary: TextView? = null
     var homeLinkValue: TextView? = null
     var homeLinkIcon: ImageView? = null
     var homeNavigationCard: NavigationCard? = null

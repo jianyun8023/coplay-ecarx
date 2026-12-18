@@ -599,7 +599,7 @@
     <string name="settings_rail_status_standby">Standby</string>
     <string name="home_badge_connected">Connected</string>
     <string name="home_badge_connecting">Connecting</string>
-    <string name="home_badge_ready">Ready</string>
+    <string name="home_badge_ready">Waiting</string>
     <string name="home_badge_attention">Attention</string>
     <string name="home_detail_device">Device</string>
     <string name="home_detail_link">Link</string>
@@ -610,12 +610,12 @@
     <string name="home_device_unselected">Not selected</string>
     <string name="home_glance_live_badge">Live CarPlay</string>
     <string name="home_glance_idle_badge">Idle</string>
-    <string name="home_glance_idle_headline">No active projection</string>
-    <string name="home_glance_idle_detail">Connect iPhone for turns and trip distance</string>
+    <string name="home_glance_idle_headline">Awaiting route</string>
+    <string name="home_glance_idle_detail">Connect iPhone for directions</string>
     <string name="home_glance_no_route_headline">CarPlay active</string>
     <string name="home_glance_playing">Playing</string>
     <string name="home_glance_paused">Paused</string>
-    <string name="home_vehicle_title">Vehicle basics</string>
+    <string name="home_vehicle_title">Vehicle status</string>
     <string name="home_vehicle_customize">Customize</string>
     <string name="home_vehicle_picker_title">Choose and order vehicle items</string>
     <string name="home_vehicle_picker_count">Selected %1$d / 4</string>
@@ -690,7 +690,7 @@
     <string name="quick_control_subtitle_day">Currently day</string>
     <string name="quick_control_subtitle_picture">Brightness &amp; contrast</string>
     <string name="quick_control_header_title">Quick Controls</string>
-    <string name="home_connected_subtitle">CarPlay is active in the background. Return anytime.</string>
+    <string name="home_connected_subtitle">CarPlay is running in the background.</string>
     <string name="home_nav_title">Navigation</string>
     <string name="home_nav_guiding_badge">Guiding</string>
     <string name="home_nav_destination_prefix">To %1$s</string>
@@ -701,7 +701,7 @@
     <string name="home_music_title">Media</string>
     <string name="home_music_idle_badge">Idle</string>
     <string name="home_music_idle_headline">Nothing playing</string>
-    <string name="home_music_idle_artist">Connect CarPlay to sync music</string>
+    <string name="home_music_idle_artist">Connect iPhone for playback controls</string>
     <string name="home_music_connected_hint">Start music or podcasts on iPhone</string>
     <string name="home_music_prev">Previous track</string>
     <string name="home_music_play_pause">Play or pause</string>

@@ -1,12 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="160dp" android:height="120dp"
     android:viewportWidth="600" android:viewportHeight="450">
-    <group android:scaleY="0.13" android:pivotY="425">
-        <path android:pathData="M0,145H600V637H0Z">
+    <group android:scaleY="0.105" android:pivotY="417">
+        <path android:pathData="M0,130H600V704H0Z">
             <aapt:attr name="android:fillColor">
-                <gradient android:type="radial" android:centerX="418" android:centerY="404"
-                    android:gradientRadius="352" android:startColor="#A6000000" android:endColor="#00000000" />
+                <gradient android:type="radial" android:centerX="369" android:centerY="417"
+                    android:gradientRadius="230" android:startColor="#CF000000" android:endColor="#00000000" />
             </aapt:attr>
         </path>
     </group>

@@ -61,15 +61,16 @@ internal object CoPlayTokens {
     }
 
     object HomeDesign {
-        const val idleArtHeight = 166
+        const val idleArtHeight = 150
+        const val idleArtAlpha = 0.74f
+        const val headerTarget = 76
         const val idleArtShort = 112
         const val connectionStart = 32
         const val connectionEnd = 32
         const val connectionTop = 39
         const val connectionBottom = 15
         const val connectionIntroTop = 10
-        const val connectionBadge = 116
-        const val connectionSummary = 23f
+        const val connectionBadge = 104
         const val connectionHint = 21f
         const val connectionPrimary = 81
         const val connectionSecondary = 74
@@ -82,7 +83,7 @@ internal object CoPlayTokens {
         const val navigationFooterHeight = 54
         const val navigationHeadline = 36f
         const val navigationFooterText = 21f
-        const val headerStart = 55
+        const val headerStart = 38
         const val headerFacetWidth = 410
         const val headerBrandIcon = 64
         const val headerBrandGap = 24
@@ -113,9 +114,9 @@ internal object CoPlayTokens {
         const val status = 46f
         const val navDistance = 58f
         const val navRoad = 31f
-        const val keyValue = 56f
+        const val keyValue = 60f
         const val keyValueLong = 40f
-        const val unit = 25f
+        const val unit = 22f
         const val navUnit = 24f
         const val body = 24f
         const val meta = 18f
