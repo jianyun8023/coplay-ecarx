@@ -287,6 +287,28 @@ class CoPlayUiScreenshotsTest {
                 assertTrue(texts.any { it.text == "62" })
                 assertNull(root.findViewById<View>(R.id.tileGearBadge))
 
+                val noRoute = CarPlayGlance.Snapshot(connected = true)
+                activity.homeState.homeNavigationCard!!.bind(noRoute)
+                activity.homeState.homeMusicCard!!.bind(liveMedia.copy(playing = false), noRoute)
+                layout(root, 1920, 944)
+                val paused = views(root).filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }
+                assertEquals(1, paused.count { it == activity.getString(R.string.home_glance_paused) })
+                assertTrue(root.findViewById<View>(R.id.musicProgressBar).isShown)
+                capture(root, File(outputDir, "home-paused-${appearance.key}-1920x944.png"))
+                activity.homeState.homeNavigationCard!!.bind(noRoute)
+                activity.homeState.homeMusicCard!!.bind(liveMedia.copy(
+                    title = null, artist = null, album = null, sourceApp = null, playing = false, artwork = null,
+                ), noRoute)
+                layout(root, 1920, 944)
+                val emptyLabels = views(root).filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }.toSet()
+                assertTrue(activity.getString(R.string.home_glance_idle_headline) in emptyLabels)
+                assertTrue(activity.getString(R.string.home_music_idle_headline) in emptyLabels)
+                assertFalse(activity.getString(R.string.home_music_idle_artist) in emptyLabels)
+                assertFalse(activity.getString(R.string.home_glance_idle_detail) in emptyLabels)
+                assertFalse(root.findViewById<View>(R.id.musicProgressBar).isShown)
+                assertHitTarget(root.findViewById(R.id.musicPlayPauseButton))
+                capture(root, File(outputDir, "home-connected-empty-${appearance.key}-1920x944.png"))
+
                 if (appearance == AppAppearance.DARK) {
                     val standbyGlance = CarPlayGlance.Snapshot(
                         connected = true,

@@ -81,8 +81,8 @@ internal object CoPlayTokens {
         const val navigationTextureWidth = 303
         const val navigationTextureHeight = 242
         const val navigationFooterHeight = 54
-        const val navigationHeadline = 36f
-        const val navigationFooterText = 21f
+        const val trackTitle = 34f
+        const val navigationFooterText = 24f
         const val headerStart = 38
         const val headerFacetWidth = 410
         const val headerBrandIcon = 64
@@ -206,7 +206,7 @@ internal object CoPlayTokens {
         const val vehicleBand = 304
         const val vehicleHeader = 88
         const val navHeroBox = 72
-        const val artwork = 124
+        const val artwork = 156
         const val artworkShort = 104
         const val artworkCompact = 80
         const val mediaButton = 68

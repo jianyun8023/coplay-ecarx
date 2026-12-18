@@ -670,7 +670,7 @@
     <string name="home_nav_metric_eta">预计到达</string>
     <string name="home_nav_metric_distance">剩余里程</string>
     <string name="home_nav_metric_time">剩余时间</string>
-    <string name="home_nav_footer_connected">点击卡片一键返回 CarPlay 导航</string>
+    <string name="home_nav_footer_connected">返回 CarPlay</string>
     <string name="home_music_title">媒体播放</string>
     <string name="home_music_idle_badge">未播放</string>
     <string name="home_music_idle_headline">暂无播放</string>

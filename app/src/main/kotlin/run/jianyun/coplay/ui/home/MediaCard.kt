@@ -35,7 +35,7 @@ private const val ICON_GRID_DP = CoPlayTokens.Icon.sheet
 
 private val SIDE_TARGET_DP = CoPlayTokens.Size.mediaButton
 private val MAIN_TARGET_DP = CoPlayTokens.Size.mediaPrimaryButton
-private const val TRANSPORT_GAP_DP = CoPlayTokens.Space.cardPaddingH
+private const val TRANSPORT_GAP_DP = CoPlayTokens.Size.mediaButton
 
 internal class MediaCard @JvmOverloads constructor(
     context: Context,
@@ -48,8 +48,8 @@ internal class MediaCard @JvmOverloads constructor(
     private var onReturnToCarPlay: () -> Unit = {}
     private var onMediaCommand: (Int) -> Unit = {}
     private val idlePanel by lazy {
-        HomeKit.idlePanel(context, palette, R.drawable.art_home_record_idle, R.string.home_music_idle_headline, R.string.home_music_idle_artist)
-            .also { surface.addView(it) }
+        HomeKit.IdlePanel(context, palette, R.drawable.art_home_record_idle, R.string.home_music_idle_headline, R.string.home_music_idle_artist)
+            .also { surface.addView(it, 1) }
     }
     private var currentlyConnected = false
     private var playActiveBackground: Drawable? = null
@@ -119,7 +119,7 @@ internal class MediaCard @JvmOverloads constructor(
         addView(
             artwork,
             LayoutParams(artworkEdge, artworkEdge).apply {
-                marginEnd = HomeKit.dp(context, 16)
+                marginEnd = HomeKit.dp(context, CoPlayTokens.Space.cardPaddingV)
             },
         )
         addView(
@@ -152,28 +152,14 @@ internal class MediaCard @JvmOverloads constructor(
     private val durationView: TextView =
         HomeKit.value(context, IDLE_TIME, CoPlayTokens.Type.meta, palette.secondaryText).apply { id = R.id.musicDurationView }
 
-    private val hintView: TextView =
-        HomeKit.label(context, "", CoPlayTokens.Type.meta, palette.secondaryText, maxLines = 1).apply {
-            id = R.id.musicTransportHintView
-            gravity = Gravity.CENTER
-        }
-
     private val timeRow: LinearLayout = HomeKit.row(context).apply {
         id = R.id.musicTimeRow
-        addView(elapsedView, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(
-            hintView,
-            LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginStart = HomeKit.dp(context, 8)
-                marginEnd = HomeKit.dp(context, 8)
-            },
-        )
-        addView(
-            durationView,
-            LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                gravity = Gravity.END
-            },
-        )
+        addView(elapsedView)
+        addView(progressBar, LayoutParams(0, HomeKit.dp(context, CoPlayTokens.Size.progress), 1f).apply {
+            marginStart = HomeKit.dp(context, CoPlayTokens.Space.gapSmall)
+            marginEnd = marginStart
+        })
+        addView(durationView)
     }
 
     private val prevButton: ImageButton =
@@ -216,19 +202,7 @@ internal class MediaCard @JvmOverloads constructor(
                 topMargin = HomeKit.dp(context, 12)
             },
         )
-        surface.addView(
-            progressBar,
-            LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                HomeKit.dp(context, CoPlayTokens.Size.progress),
-            ).apply { topMargin = HomeKit.dp(context, 12) },
-        )
-        surface.addView(
-            timeRow,
-            LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = HomeKit.dp(context, 2)
-            },
-        )
+        surface.addView(timeRow, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         surface.addView(
             transportRow,
             LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -262,6 +236,9 @@ internal class MediaCard @JvmOverloads constructor(
         this.onReturnToCarPlay = onReturnToCarPlay
         this.onMediaCommand = onMediaCommand
         applyPalette()
+        val short = compact || resources.configuration.fontScale >= 1.25f
+        titleView.textSize = if (short) CoPlayTokens.Type.mediaTitle else CoPlayTokens.HomeDesign.trackTitle
+        titleView.maxLines = if (short) 1 else 2
         sizeArtwork(
             HomeKit.dp(
                 context,
@@ -284,7 +261,8 @@ internal class MediaCard @JvmOverloads constructor(
         val durationMs = media.durationMillis?.takeIf { connected && it > 0L }
         val elapsedMs = if (connected && hasTrack) media.currentElapsedMillis() else null
         val showProgress = hasTrack && (durationMs != null || elapsedMs != null)
-        progressBar.visibility = if (showProgress) View.VISIBLE else View.GONE
+        timeRow.isVisible = showProgress
+        progressBar.isVisible = showProgress
         val fraction = if (durationMs != null && elapsedMs != null) {
             elapsedMs.toFloat() / durationMs.toFloat()
         } else {
@@ -306,10 +284,6 @@ internal class MediaCard @JvmOverloads constructor(
     fun bind(media: CarPlayMediaSession.NowPlayingUiSnapshot, glance: CarPlayGlance.Snapshot) {
         val connected = media.connected || glance.connected
         currentlyConnected = connected
-        idlePanel.isVisible = !connected
-        stage.isVisible = connected
-        timeRow.isVisible = connected
-        statusBadge.isVisible = connected
         isClickable = connected
         isFocusable = connected
 
@@ -322,11 +296,15 @@ internal class MediaCard @JvmOverloads constructor(
         val resolvedSource = media.sourceApp?.takeIf { connected && it.isNotBlank() }
         val playing = connected && (media.playing || glance.playing)
         val hasTrack = resolvedTitle != null
+        val hasContent = hasTrack || playing
+        idlePanel.bind(connected, hasContent)
+        stage.isVisible = hasContent
+        statusBadge.isVisible = hasContent
 
         statusText.text = when {
+            hasTrack && !playing -> context.getString(R.string.home_glance_paused)
             resolvedSource != null -> resolvedSource
             playing -> context.getString(R.string.home_glance_playing)
-            hasTrack -> context.getString(R.string.home_glance_paused)
             else -> context.getString(R.string.home_music_idle_badge)
         }
 
@@ -338,12 +316,13 @@ internal class MediaCard @JvmOverloads constructor(
         if (hasTrack) {
             titleView.text = resolvedTitle
             titleView.setTextColor(palette.primaryText)
-            artistView.text = resolvedArtist ?: resolvedSource ?: context.getString(R.string.home_glance_playing)
-            artistView.visibility = View.VISIBLE
-            albumView.text = resolvedAlbum ?: ""
-            albumView.visibility = if (resolvedAlbum == null) View.GONE else View.VISIBLE
+            val artist = resolvedArtist ?: resolvedSource?.takeUnless { it == statusText.text }
+            artistView.text = artist
+            artistView.isVisible = artist != null
+            albumView.text = resolvedAlbum
+            albumView.isVisible = resolvedAlbum != null && resolvedAlbum != resolvedTitle && resolvedAlbum != artist
         } else {
-            titleView.text = context.getString(R.string.home_music_idle_headline)
+            titleView.text = context.getString(if (playing) R.string.home_glance_playing else R.string.home_music_idle_headline)
             titleView.setTextColor(palette.secondaryText)
             artistView.visibility = View.GONE
             albumView.visibility = View.GONE
@@ -352,13 +331,6 @@ internal class MediaCard @JvmOverloads constructor(
         elapsedView.visibility = if (hasTrack) View.VISIBLE else View.GONE
         durationView.visibility = elapsedView.visibility
         refreshProgress(media)
-
-        hintView.text = when {
-            playing -> context.getString(R.string.home_glance_playing)
-            hasTrack -> context.getString(R.string.home_glance_paused)
-            else -> context.getString(R.string.home_music_connected_hint)
-        }
-        hintView.visibility = if (playing) View.GONE else View.VISIBLE
 
         val controlsAvailable = connected
         transportRow.visibility = if (controlsAvailable) View.VISIBLE else View.GONE
@@ -392,12 +364,6 @@ internal class MediaCard @JvmOverloads constructor(
         val x = HomeKit.dp(context, CoPlayTokens.Space.cardPaddingV)
         val top = HomeKit.dp(context, if (resources.configuration.fontScale >= 1.25f) CoPlayTokens.Space.gapHairline else CoPlayTokens.Space.gapSmall)
         surface.setPadding(x, top, x, top)
-        durationView.layoutParams = if (matte) {
-            LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        } else {
-            LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END }
-        }
-        durationView.gravity = if (matte) Gravity.END or Gravity.CENTER_VERTICAL else Gravity.CENTER_VERTICAL
         HomeKit.applyFocus(this, palette, if (matte) DarkMaterial.cardRadius else CoPlayUiTokens.HOME_HERO_RADIUS_DP)
 
         headerIcon.imageTintList = ColorStateList.valueOf(palette.accent)
@@ -418,7 +384,6 @@ internal class MediaCard @JvmOverloads constructor(
         albumView.setTextColor(palette.subtle)
         elapsedView.setTextColor(palette.secondaryText)
         durationView.setTextColor(palette.secondaryText)
-        hintView.setTextColor(palette.secondaryText)
 
         progressBar.fillColor = palette.accent
         progressBar.trackColor = palette.trackOff

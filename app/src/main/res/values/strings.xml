@@ -697,7 +697,7 @@
     <string name="home_nav_metric_eta">ETA</string>
     <string name="home_nav_metric_distance">Distance</string>
     <string name="home_nav_metric_time">Remaining</string>
-    <string name="home_nav_footer_connected">Tap card to return to CarPlay Maps</string>
+    <string name="home_nav_footer_connected">Back to CarPlay</string>
     <string name="home_music_title">Media</string>
     <string name="home_music_idle_badge">Idle</string>
     <string name="home_music_idle_headline">Nothing playing</string>

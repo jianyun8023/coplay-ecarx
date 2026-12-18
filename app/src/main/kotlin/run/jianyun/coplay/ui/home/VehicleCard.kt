@@ -264,6 +264,7 @@ internal class VehicleCard @JvmOverloads constructor(
             tile.detail.text = display.detail
             tile.detail.visibility = when {
                 allWaiting -> View.GONE
+                display.detail == signalHint.text -> View.INVISIBLE
                 display.detail.isNotBlank() -> View.VISIBLE
                 else -> View.INVISIBLE
             }
