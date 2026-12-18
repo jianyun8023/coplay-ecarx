@@ -181,10 +181,10 @@ internal class CarPlayPicturePanel(
             radiusDp = CoPlayUiTokens.PILL_RADIUS_DP,
         )
 
-        val innerGlassRes = if (isDark) R.drawable.bg_inner_glass_dark else R.drawable.bg_inner_glass_light
+        val rowFill = ColorUtils.setAlphaComponent(palette.overlayPrimaryText, if (isDark) 15 else 10)
         val trackBgColor = if (isDark) 0x33FFFFFF else 0x26102030
         sliderRows.forEach { (key, holder) ->
-            holder.binding.pictureSliderCard.setBackgroundResource(innerGlassRes)
+            holder.binding.pictureSliderCard.background = CoPlaySurfaceViews.surfaceDrawable(context, rowFill, null, CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP)
             holder.binding.pictureSliderLabel.setTextColor(palette.overlayPrimaryText)
             val seekBar = holder.binding.pictureSliderSeekBar
             seekBar.progressTintList = ColorStateList.valueOf(palette.overlayAccent)
@@ -195,7 +195,7 @@ internal class CarPlayPicturePanel(
             updateValueBadge(holder.binding.pictureSliderValueBadge, key, currentVal)
         }
 
-        binding.pictureOriginalRow.setBackgroundResource(innerGlassRes)
+        binding.pictureOriginalRow.background = CoPlaySurfaceViews.automotiveRipple(context, palette, rowFill, null)
         binding.pictureOriginalRow.foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, 16)
         binding.pictureOriginalTitle.setTextColor(palette.overlayPrimaryText)
         binding.pictureOriginalSubtitle.setTextColor(palette.overlaySecondaryText)

@@ -31,7 +31,7 @@ import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 
 internal object CoPlayArtwork {
     fun headerPanorama(context: Context, palette: CoPlayPalette): Drawable {
-        if (palette.systemBarIconsAreDark) return context.getDrawable(R.drawable.art_home_scenic_light)!!
+        if (palette.systemBarIconsAreDark) return context.getDrawable(R.drawable.art_home_scenic_light)!!.mutate().apply { alpha = 115 }
         val facet = context.getDrawable(R.drawable.art_cockpit_header_facet)!!
         return LayerDrawable(arrayOf(ColorDrawable(palette.backgroundTop), facet)).apply {
             setLayerWidth(1, CoPlayTokens.dp(context, CoPlayTokens.HomeDesign.headerFacetWidth))
@@ -41,7 +41,8 @@ internal object CoPlayArtwork {
 
     fun pageBackground(context: Context, palette: CoPlayPalette): Drawable {
         if (!palette.systemBarIconsAreDark) return ColorDrawable(palette.background)
-        return LayerDrawable(arrayOf(CoPlaySurfaceViews.canvasDrawable(palette), headerPanorama(context, palette))).apply {
+        val sky = headerPanorama(context, palette)
+        return LayerDrawable(arrayOf(CoPlaySurfaceViews.canvasDrawable(palette), sky)).apply {
             setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL)
             setLayerHeight(1, CoPlayTokens.dp(context, CoPlayTokens.Size.headerHeight))
         }
@@ -58,15 +59,12 @@ internal object CoPlayArtwork {
     }
 
     fun settingsRowSurface(context: Context, palette: CoPlayPalette, selected: Boolean = false): Drawable {
-        val radius = if (palette.systemBarIconsAreDark) CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP else DarkMaterial.controlRadius
-        val face = CoPlaySurfaceViews.panelTileDrawable(context, palette, radius).apply {
-            if (selected) {
-                colors = intArrayOf(ColorUtils.blendARGB(palette.panelTop, palette.accentSoft, 0.65f), palette.accentSoft)
-                setStroke(CoPlayTokens.dp(context, CoPlayTokens.Border.width), palette.accent)
-            }
-        }
-        return RippleDrawable(ColorStateList.valueOf(palette.ripple), face,
-            CoPlaySurfaceViews.surfaceDrawable(context, palette.primaryText, null, radius))
+        val radius = CoPlayUiTokens.AUTOMOTIVE_CONTROL_RADIUS_DP
+        val fill = if (selected) palette.accentSoft else ColorUtils.blendARGB(
+            palette.surfaceTop, palette.primaryText, if (palette.systemBarIconsAreDark) 0.04f else 0.055f,
+        )
+        val stroke = if (selected) ColorUtils.setAlphaComponent(palette.accent, 155) else null
+        return CoPlaySurfaceViews.automotiveRipple(context, palette, fill, stroke, radius)
     }
 
     fun tileSurface(context: Context, palette: CoPlayPalette, selected: Boolean = false): Drawable {

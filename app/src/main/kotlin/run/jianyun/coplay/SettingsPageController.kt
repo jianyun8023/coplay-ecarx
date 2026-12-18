@@ -117,8 +117,7 @@ internal fun CoPlayActivity.settingsRailDestination(category: SettingsCategory):
         minimumHeight = dp(settingsState.settingsRailSpacing.itemDp)
         isFocusable = true
         contentDescription = getString(R.string.settings_open_category, name)
-        background = if (selected) CoPlayArtwork.settingsRowSurface(context, palette, selected = true)
-            else CoPlaySurfaceViews.automotiveRipple(context, palette, Color.TRANSPARENT, null)
+        background = CoPlaySurfaceViews.automotiveRipple(context, palette, if (selected) palette.accentSoft else Color.TRANSPARENT, null)
         foreground = focusRing(Ui.AUTOMOTIVE_CONTROL_RADIUS_DP)
         val marker = View(context).apply {
             background = CoPlaySurfaceViews.surfaceDrawable(context, color, null, CoPlayTokens.Radius.pill)
@@ -129,7 +128,9 @@ internal fun CoPlayActivity.settingsRailDestination(category: SettingsCategory):
             marginStart = dp(Ui.COMPACT_GAP_DP)
             marginEnd = dp(Ui.CONTROL_GAP_DP)
         })
-        addView(HomeKit.icon(context, settingsCategoryIcon(category), Ui.INLINE_ICON_DP, color))
+        addView(HomeKit.icon(context, settingsCategoryIcon(category), Ui.INLINE_ICON_DP, color).apply {
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        })
         addView(settingsLabel(name, AutomotiveText.CATEGORY, color), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
             marginStart = dp(Ui.CONTROL_GAP_DP)
             marginEnd = dp(Ui.COMPACT_GAP_DP)
@@ -522,7 +523,10 @@ internal fun CoPlayActivity.showSettingsSearchResults() {
         empty.setPadding(inset, inset, inset, inset)
         list.addView(empty)
     } else {
-        for (result in results) list.addView(settingsSearchRow(result))
+        for (result in results) {
+            if (list.childCount > 0) list.addView(CoPlaySurfaceViews.dividerView(this, palette))
+            list.addView(settingsSearchRow(result))
+        }
     }
     val scroller = ScrollView(this).apply { addView(list) }
     val popup = PopupWindow(scroller, anchor.width, WRAP_CONTENT, false).apply {
@@ -562,7 +566,7 @@ internal fun CoPlayActivity.settingsSearchRow(result: SettingsSearchResult): Vie
     foreground = focusRing(Ui.AUTOMOTIVE_CONTROL_RADIUS_DP)
     addView(settingsLabel(result.title, AutomotiveText.ROW_TITLE))
     val category = settingsCategoryTitle(result.category)
-    if (category != result.title) addView(settingsLabel(category, AutomotiveText.DETAIL, MUTED))
+    if (category != result.title) addView(settingsLabel(category, AutomotiveText.DETAIL, ACCENT))
     isFocusable = true
     setOnClickListener { openSearchResult(result) }
 }

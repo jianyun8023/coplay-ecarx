@@ -47,6 +47,10 @@ internal class MediaCard @JvmOverloads constructor(
     private val matte get() = !palette.systemBarIconsAreDark
     private var onReturnToCarPlay: () -> Unit = {}
     private var onMediaCommand: (Int) -> Unit = {}
+    private val idlePanel by lazy {
+        HomeKit.idlePanel(context, palette, R.drawable.art_home_record_idle, R.string.home_music_idle_headline, R.string.home_music_idle_artist)
+            .also { surface.addView(it) }
+    }
     private var currentlyConnected = false
     private var playActiveBackground: Drawable? = null
     private var playIdleBackground: Drawable? = null
@@ -302,6 +306,10 @@ internal class MediaCard @JvmOverloads constructor(
     fun bind(media: CarPlayMediaSession.NowPlayingUiSnapshot, glance: CarPlayGlance.Snapshot) {
         val connected = media.connected || glance.connected
         currentlyConnected = connected
+        idlePanel.isVisible = !connected
+        stage.isVisible = connected
+        timeRow.isVisible = connected
+        statusBadge.isVisible = connected
         isClickable = connected
         isFocusable = connected
 
@@ -348,8 +356,7 @@ internal class MediaCard @JvmOverloads constructor(
         hintView.text = when {
             playing -> context.getString(R.string.home_glance_playing)
             hasTrack -> context.getString(R.string.home_glance_paused)
-            connected -> context.getString(R.string.home_music_connected_hint)
-            else -> context.getString(R.string.home_music_idle_artist)
+            else -> context.getString(R.string.home_music_connected_hint)
         }
         hintView.visibility = if (playing) View.GONE else View.VISIBLE
 
@@ -382,10 +389,9 @@ internal class MediaCard @JvmOverloads constructor(
 
     private fun applyPalette() {
         surface.background = CoPlayArtwork.cardSurface(context, palette)
-        val x = HomeKit.dp(context, if (matte) CoPlayTokens.Space.cardPaddingH - CoPlayTokens.Material.side else CoPlayTokens.Space.cardPaddingH)
-        val top = HomeKit.dp(context, if (matte) CoPlayTokens.Space.gapSmall else CoPlayTokens.Space.cardPaddingV)
-        val bottom = HomeKit.dp(context, if (matte) CoPlayTokens.Space.cardPaddingCompact + CoPlayTokens.Space.gapHairline else CoPlayTokens.Space.cardPaddingV)
-        surface.setPadding(x, top, x, bottom)
+        val x = HomeKit.dp(context, CoPlayTokens.Space.cardPaddingV)
+        val top = HomeKit.dp(context, if (resources.configuration.fontScale >= 1.25f) CoPlayTokens.Space.gapHairline else CoPlayTokens.Space.gapSmall)
+        surface.setPadding(x, top, x, top)
         durationView.layoutParams = if (matte) {
             LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         } else {

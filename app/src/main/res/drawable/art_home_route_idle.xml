@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="352dp" android:height="156dp"
+    android:viewportWidth="352" android:viewportHeight="156">
+    <path android:fillColor="#FFFFFF" android:fillAlpha=".055"
+        android:pathData="M34,97 L95,37 L152,50 L229,18 L313,61 L259,121 L195,111 L127,141 Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha=".16" android:strokeWidth="1.6" android:strokeLineCap="round"
+        android:pathData="M15,86 L91,23 L154,39 L215,13 M37,115 L119,143 L196,114 L252,129 L335,60 M63,49 L138,69 L209,39 L298,68 M118,31 L53,102 M152,40 L117,86 L88,132 M172,32 L227,123 M253,31 L195,114 M275,45 L217,123 M31,88 L123,113 L177,92 L268,113 M271,90 L323,47 M197,54 L248,72 M132,140 L105,103" />
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha=".28" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M9,106 L90,79 Q105,73 122,78 L250,102 Q270,105 283,92 L342,43 M80,20 L152,55 Q164,61 170,75 L202,147" />
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha=".18" android:strokeWidth="13" android:strokeLineCap="round"
+        android:pathData="M107,103 L145,66 Q152,59 163,63 L192,73 Q201,76 209,69 L238,45" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M107,103 L145,66 Q152,59 163,63 L192,73 Q201,76 209,69 L238,45" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha=".13"
+        android:pathData="M69,105 a36,36 0,1 0,72 0 a36,36 0,1 0,-72 0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M84,104 L126,85 Q129,84 128,88 L110,129 Q108,133 106,129 L101,112 L84,108 Q80,106 84,104 Z" />
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M238,48 C234,43 222,32 222,23 A16,16 0,1 1,254 23 C254,32 242,43 238,48 Z M232,23 a6,6 0,1 0,12 0 a6,6 0,1 0,-12 0" />
+</vector>

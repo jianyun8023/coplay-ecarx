@@ -584,22 +584,30 @@ class CoPlayUiScreenshotsTest {
     }
 
     @Test fun setupGuidePageRenders() {
-        AirPlayPersistence.saveAppAppearance(app, AppAppearance.DARK)
-        val controller = Robolectric.buildActivity(
-            CoPlayActivity::class.java,
-            Intent(app, CoPlayActivity::class.java).putExtra("page", "setup"),
-        ).setup()
-        try {
-            val activity = controller.get()
-            val root = activity.window.decorView
-            layout(root, 1920, 944)
-            capture(root, File(outputDir, "setup-guide-dark-1920x944.png"))
-            assertTrue(
-                "Setup guide should show the connection step",
-                views(root).filterIsInstance<TextView>().any { it.isShown && it.text == activity.getString(R.string.setup_connection_title) },
-            )
-        } finally {
-            controller.pause().stop().destroy()
+        for (appearance in listOf(AppAppearance.DARK, AppAppearance.LIGHT)) {
+            AirPlayPersistence.saveAppAppearance(app, appearance)
+            val controller = Robolectric.buildActivity(
+                CoPlayActivity::class.java,
+                Intent(app, CoPlayActivity::class.java).putExtra("page", "setup"),
+            ).setup()
+            try {
+                val activity = controller.get()
+                val root = activity.window.decorView
+                layout(root, 1920, 944)
+                capture(root, File(outputDir, "setup-guide-${appearance.key}-1920x944.png"))
+                assertTrue(
+                    "Setup guide should show the connection step",
+                    views(root).filterIsInstance<TextView>().any { it.isShown && it.text == activity.getString(R.string.setup_connection_title) },
+                )
+                for (step in 1..run.jianyun.coplay.setup.SetupGuide.STEP_DONE) {
+                    activity.setupState.setupStep = step
+                    activity.render()
+                    layout(root, 1920, 944)
+                    capture(root, File(outputDir, "setup-step-$step-${appearance.key}-1920x944.png"))
+                }
+            } finally {
+                controller.pause().stop().destroy()
+            }
         }
     }
 
@@ -651,6 +659,11 @@ class CoPlayUiScreenshotsTest {
                         assertEquals(hero.bottom, vehicle.bottom)
                         assertEquals(hero.top, navigation.top)
                         assertEquals(navigation.top, media.top)
+                        val visible = views(home).filterIsInstance<TextView>().filter { it.isShown }
+                        for (id in listOf(R.string.home_glance_idle_headline, R.string.home_glance_idle_detail,
+                            R.string.home_music_idle_headline, R.string.home_music_idle_artist, R.string.existing_wifi_hint)) {
+                            assertFullyVisibleText(visible.single { it.text == activity.getString(id) })
+                        }
                         add(Geometry(bounds, primaryBounds.centerY()))
                         capture(home, File(phase2Output, viewport.copy(appearance = appearance, height = height).captureName("shared-home")))
                     }
@@ -962,6 +975,8 @@ class CoPlayUiScreenshotsTest {
                         vehicle.bindSnapshotForTest(HomeVehicleTelemetry.Snapshot())
                         layout(root, 1920, viewport.height)
                         assertEquals(View.GONE, power.visibility)
+                        val waiting = activity.getString(R.string.home_vehicle_signal_unavailable)
+                        assertFullyVisibleText(views(vehicleCard).filterIsInstance<TextView>().single { it.isShown && it.text == waiting })
                         val doors = vehicleCard.findViewById<View>(R.id.vehicleTile3)
                         assertEquals(View.GONE, doors.findViewById<View>(R.id.tileDoorConfirmation).visibility)
                         for (detail in views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileDetail && it.isShown }) {

@@ -5,50 +5,28 @@
     android:layout_height="wrap_content"
     android:layout_marginBottom="8dp"
     android:background="?attr/coplayInnerGlassBackground"
-    android:orientation="vertical"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
     android:paddingStart="16dp"
-    android:paddingTop="10dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="8dp">
+    android:paddingEnd="16dp">
 
-    <LinearLayout
-        android:layout_width="match_parent"
+    <TextView
+        android:id="@+id/pictureSliderLabel"
+        android:layout_width="112dp"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/pictureSliderLabel"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="10dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
-            android:textColor="?attr/coplayTextPrimary"
-            android:textSize="15sp" />
-
-        <TextView
-            android:id="@+id/pictureSliderValueBadge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-medium"
-            android:fontFeatureSettings="tnum"
-            android:gravity="center"
-            android:minWidth="54dp"
-            android:paddingStart="10dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="2dp"
-            android:textSize="13sp" />
-    </LinearLayout>
+        android:layout_marginEnd="10dp"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="2"
+        android:textColor="?attr/coplayTextPrimary"
+        android:textSize="20sp" />
 
     <SeekBar
         android:id="@+id/pictureSliderSeekBar"
-        android:layout_width="match_parent"
-        android:layout_height="34dp"
-        android:layout_marginTop="2dp"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="64dp"
+        android:layout_marginEnd="10dp"
         android:maxHeight="6dp"
         android:minHeight="6dp"
         android:paddingStart="12dp"
@@ -56,4 +34,18 @@
         android:progressDrawable="@drawable/bg_cockpit_seekbar_progress"
         android:splitTrack="false"
         android:thumbOffset="12dp" />
+
+    <TextView
+        android:id="@+id/pictureSliderValueBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
+        android:fontFeatureSettings="tnum"
+        android:gravity="center"
+        android:minWidth="74dp"
+        android:paddingStart="10dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="2dp"
+        android:textSize="18sp" />
 </LinearLayout>

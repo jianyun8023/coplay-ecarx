@@ -42,7 +42,7 @@ internal class HomeHeader(
         if (matte) background = CoPlayArtwork.headerPanorama(context, palette)
         gravity = Gravity.CENTER_VERTICAL
         val inset = HomeKit.dp(context, CoPlayTokens.Space.pageH)
-        setPaddingRelative(if (matte && !compact) HomeKit.dp(context, HomeDesign.headerStart) else inset, 0, inset, 0)
+        setPaddingRelative(if (!compact) HomeKit.dp(context, HomeDesign.headerStart) else inset, 0, inset, 0)
         val brandIcon = ImageView(context).apply {
             id = R.id.headerBrandIcon
             setImageResource(R.drawable.ic_cp_brand)
@@ -58,14 +58,14 @@ internal class HomeHeader(
             setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) CoPlayTokens.Type.body else CoPlayTokens.Type.headerBrand)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER_VERTICAL
-            setPaddingRelative(HomeKit.dp(context, if (matte && !compact) HomeDesign.headerBrandGap else CoPlayTokens.Space.tilePaddingV), 0, 0, 0)
+            setPaddingRelative(HomeKit.dp(context, if (!compact) HomeDesign.headerBrandGap else CoPlayTokens.Space.tilePaddingV), 0, 0, 0)
         }
         val headerClock = TextClock(context).apply {
             id = R.id.headerClock
             setTextColor(palette.primaryText)
             format12Hour = "HH:mm"
             format24Hour = "HH:mm"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (matte && !compact) HomeDesign.headerClock else CoPlayTokens.Type.headerClock)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (!compact) HomeDesign.headerClock else CoPlayTokens.Type.headerClock)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             fontFeatureSettings = "tnum"
             gravity = Gravity.CENTER_VERTICAL
@@ -77,7 +77,7 @@ internal class HomeHeader(
             val light = palette.systemBarIconsAreDark
             setImageResource(if (light) R.drawable.ic_cp_moon else R.drawable.ic_cp_sun)
             contentDescription = context.getString(if (light) R.string.settings_switch_to_dark_appearance else R.string.settings_switch_to_light_appearance)
-            imageTintList = ColorStateList.valueOf(if (matte) palette.secondaryText else palette.accent)
+            imageTintList = ColorStateList.valueOf(palette.accent)
             foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, CoPlayTokens.Radius.pill)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(HomeKit.dp(context, 12), HomeKit.dp(context, 12), HomeKit.dp(context, 12), HomeKit.dp(context, 12))
@@ -87,7 +87,7 @@ internal class HomeHeader(
             R.id.headerSettingsButton, R.string.settings, if (matte) R.drawable.ic_dp_advanced else R.drawable.ic_cp_settings,
         ).apply { setOnClickListener { onSettings() } }
         val headerCarHomeButton = pillButton(R.id.headerCarHomeButton, R.string.car_home, R.drawable.ic_cp_car_home).apply { setOnClickListener { onCarHome() } }
-        val brandWidth = HomeKit.dp(context, if (matte && !compact) HomeDesign.headerBrandIcon else CoPlayTokens.Size.headerBrandIcon)
+        val brandWidth = HomeKit.dp(context, if (!compact) HomeDesign.headerBrandIcon else CoPlayTokens.Size.headerBrandIcon)
         val brandHeight = HomeKit.dp(context, CoPlayTokens.Size.headerBrandIcon)
         addView(brandIcon, LinearLayout.LayoutParams(brandWidth, brandHeight))
         addView(headerBrandTitle, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -103,7 +103,7 @@ internal class HomeHeader(
                 marginEnd = HomeKit.dp(context, 10)
             },
         )
-        if (matte && !compact) addDivider()
+        if (!compact) addDivider()
         addView(
             headerSettingsButton,
             LinearLayout.LayoutParams(
@@ -113,7 +113,7 @@ internal class HomeHeader(
                 marginEnd = HomeKit.dp(context, 10)
             },
         )
-        if (matte && !compact) addDivider()
+        if (!compact) addDivider()
         addView(
             headerCarHomeButton,
             LinearLayout.LayoutParams(
@@ -134,7 +134,7 @@ internal class HomeHeader(
         id = viewId
         isAllCaps = false
         text = context.getString(labelRes)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (matte && !compact) HomeDesign.headerAction else CoPlayTokens.Type.actionCompact)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (!compact) HomeDesign.headerAction else CoPlayTokens.Type.actionCompact)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         compoundDrawablePadding = HomeKit.dp(context, 8)
         setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)
@@ -156,12 +156,7 @@ internal class HomeHeader(
         button.compoundDrawablesRelative.forEach { it?.setTint(palette.primaryText) }
         button.background = android.graphics.drawable.RippleDrawable(
             ColorStateList.valueOf(palette.ripple),
-            if (matte) null else CoPlaySurfaceViews.surfaceDrawable(
-                context,
-                palette.panel,
-                HomeKit.blendBorder(palette),
-                CoPlayUiTokens.PILL_RADIUS_DP,
-            ),
+            null,
             CoPlaySurfaceViews.surfaceDrawable(context, Color.WHITE, null, CoPlayUiTokens.PILL_RADIUS_DP),
         )
         button.foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, CoPlayUiTokens.PILL_RADIUS_DP)

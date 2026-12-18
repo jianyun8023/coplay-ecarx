@@ -152,9 +152,12 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
 
     internal fun compactActionButton(title: String, primary: Boolean, click: () -> Unit): SettingButton =
         actionButton(title, primary, click).apply {
-            textSize = 15f
-            minHeight = dp(46)
-            setPadding(dp(20), 0, dp(20), 0)
+            applyAutomotiveStyle(palette)
+            applyAutomotiveText(AutomotiveText.STATUS)
+            minHeight = dp(CoPlayUiTokens.HIT_TARGET_DP)
+            minimumHeight = minHeight
+            val inset = dp(CoPlayUiTokens.AUTOMOTIVE_GAP_DP)
+            setPaddingRelative(inset, dp(CoPlayUiTokens.COMPACT_GAP_DP), inset, dp(CoPlayUiTokens.COMPACT_GAP_DP))
         }
 
     internal fun iconButton(icon: Int, description: String, click: () -> Unit): ImageButton =
@@ -211,7 +214,7 @@ internal abstract class CoPlayViewBuilders : ComponentActivity() {
             return iconButton(icon, title, click).apply {
                 imageTintList = ColorStateList.valueOf(TEXT)
                 background = CoPlaySurfaceViews.automotiveRipple(
-                    context, palette, palette.panel, palette.border, CoPlayUiTokens.PILL_RADIUS_DP,
+                    context, palette, android.graphics.Color.TRANSPARENT, null, CoPlayUiTokens.PILL_RADIUS_DP,
                 )
                 minimumWidth = dp(CoPlayUiTokens.HIT_TARGET_DP)
                 minimumHeight = minimumWidth

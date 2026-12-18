@@ -20,7 +20,7 @@ internal object CoPlayUiTokens {
     const val CONTROL_GAP_DP = 12
     const val COMPACT_GAP_DP = 8
 
-    const val SETTINGS_MAX_CONTENT_WIDTH_DP = 1360
+    const val SETTINGS_MAX_CONTENT_WIDTH_DP = 1536
     const val SETTINGS_ROW_MIN_HEIGHT_DP = 88
     const val SETTINGS_CHOICE_TEXT_MIN_WIDTH_DP = 208
     const val SETTINGS_RAIL_WIDTH_DP = 280

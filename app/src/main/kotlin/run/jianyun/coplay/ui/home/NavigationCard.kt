@@ -40,6 +40,10 @@ internal class NavigationCard @JvmOverloads constructor(
 
     private var palette: CoPlayPalette = resolvePaletteFromContext(context)
     private var onReturnToCarPlay: () -> Unit = {}
+    private val idlePanel by lazy {
+        HomeKit.idlePanel(context, palette, R.drawable.art_home_route_idle, R.string.home_glance_idle_headline, R.string.home_glance_idle_detail)
+            .also { card.addView(it) }
+    }
     private var currentlyConnected = false
     private var compactMode = false
     private val matte get() = !palette.systemBarIconsAreDark
@@ -398,12 +402,20 @@ internal class NavigationCard @JvmOverloads constructor(
         lanes: List<LaneGuidanceLane> = emptyList(),
     ) {
         currentlyConnected = snapshot.connected
+        idlePanel.isVisible = !snapshot.connected
+        heroStage.isVisible = snapshot.connected
+        tripDetails.isVisible = snapshot.connected
+        statusPill.isVisible = snapshot.connected
         isClickable = snapshot.connected
         isFocusable = snapshot.connected
 
         val maneuver = snapshot.maneuverType
         val guiding = snapshot.connected && maneuver != null
-        if (!matte) mapArt.visibility = if (guiding && !compactMode && !largeText) VISIBLE else GONE
+        if (matte) {
+            mapArt.alpha = if (snapshot.connected) 1f else 0.42f
+        } else {
+            mapArt.isVisible = guiding && !compactMode && !largeText
+        }
 
         val badgeColor = when {
             guiding || (snapshot.connected && matte) -> palette.success
@@ -433,11 +445,6 @@ internal class NavigationCard @JvmOverloads constructor(
 
         when {
             !snapshot.connected -> {
-                arrowIcon.imageTintList = ColorStateList.valueOf(palette.secondaryText)
-                arrowIcon.setImageResource(R.drawable.ic_dp_navigation)
-                setHeadline(context.getString(R.string.home_glance_idle_headline))
-                setDetail(context.getString(R.string.home_glance_idle_detail), palette.secondaryText)
-                primaryUnit.visibility = View.GONE
                 destinationText.visibility = View.GONE
                 applyLanes(emptyList())
                 metricsBar.visibility = View.GONE
@@ -500,7 +507,7 @@ internal class NavigationCard @JvmOverloads constructor(
             }
         }
 
-        updateContentDescription()
+        if (snapshot.connected) updateContentDescription() else contentDescription = null
     }
 
     private fun applyPaletteStyles() {

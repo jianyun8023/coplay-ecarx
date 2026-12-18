@@ -61,7 +61,9 @@ internal object CoPlayTokens {
     }
 
     object HomeDesign {
-        const val connectionStart = 41
+        const val idleArtHeight = 166
+        const val idleArtShort = 112
+        const val connectionStart = 32
         const val connectionEnd = 32
         const val connectionTop = 39
         const val connectionBottom = 15
@@ -90,6 +92,7 @@ internal object CoPlayTokens {
 
     object Dialog {
         const val maxWidth = 860
+        const val metricPickerWidth = 1120
         const val viewportFraction = 0.88f
         const val inset = 24
         const val scrim = 0.6f

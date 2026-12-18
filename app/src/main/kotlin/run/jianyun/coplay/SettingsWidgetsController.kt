@@ -39,7 +39,15 @@ internal fun CoPlayActivity.section(
     val panel = card().apply { tag = title }
     val heading = row().apply {
         gravity = Gravity.CENTER_VERTICAL
-        icon?.let { addView(HomeKit.icon(context, it, Ui.INLINE_ICON_DP, ACCENT)) }
+        icon?.let {
+            val edge = Ui.INLINE_ICON_DP + Ui.COMPACT_GAP_DP * 2
+            addView(HomeKit.icon(context, it, edge, ACCENT).apply {
+                val inset = dp(Ui.COMPACT_GAP_DP)
+                setPadding(inset, inset, inset, inset)
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                background = CoPlaySurfaceViews.surfaceDrawable(context, palette.accentSoft, null, Ui.CONTROL_GAP_DP)
+            })
+        }
         addView(settingsLabel(title, AutomotiveText.SECTION_TITLE), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
             if (icon != null) marginStart = dp(Ui.CONTROL_GAP_DP)
         })
@@ -117,7 +125,7 @@ internal fun CoPlayActivity.segments(
 ) {
     searchIndexSink?.invoke(title)
     if (title != parent.tag) parent.addView(settingsLabel(title, AutomotiveText.ROW_TITLE).apply { tag = CoPlayActivity.SEGMENT_LABEL })
-    parent.addView(CoPlaySurfaceViews.createSegmentedTrack(this, palette, options, value, automotive = page == "settings",
+    parent.addView(CoPlaySurfaceViews.createSegmentedTrack(this, palette, options, value, automotive = usesSettingsLayout,
         onSelected = save))
 }
 
@@ -172,7 +180,7 @@ internal fun CoPlayActivity.normalizeSpacing(container: LinearLayout, isCard: Bo
     container.children.filter { it.tag == CoPlayActivity.SPACER }.toList().forEach(container::removeView)
     val items = container.children.toList()
     val lastVisible = items.indexOfLast { it.visibility != View.GONE }
-    val automotive = page == "settings"
+    val automotive = usesSettingsLayout
     var afterControl = false
     fun isNote(view: View?) = view is TextView && view !is Button && view.tag != CoPlayActivity.SEGMENT_LABEL
     for ((index, child) in items.withIndex()) {

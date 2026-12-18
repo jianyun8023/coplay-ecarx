@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="352dp" android:height="156dp"
+    android:viewportWidth="352" android:viewportHeight="156">
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha=".16" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M5,79 C43,79 55,32 91,58 L113,74 M239,82 C278,113 292,71 346,77 M8,78 C53,78 54,115 100,91 L115,83 M240,76 C280,44 296,85 345,78" />
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha=".44" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M15,77 v2 M25,74 v8 M35,68 v20 M45,60 v36 M55,69 v18 M65,52 v52 M75,41 v74 M85,56 v44 M95,64 v28 M105,72 v12 M247,70 v16 M257,62 v32 M267,47 v62 M277,55 v46 M287,68 v20 M297,59 v38 M307,66 v24 M317,72 v12 M327,74 v8 M337,77 v2" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha=".08"
+        android:pathData="M111,78 a65,65 0,1 0,130 0 a65,65 0,1 0,-130 0" />
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha=".28" android:strokeWidth="1.6"
+        android:pathData="M111,78 a65,65 0,1 0,130 0 a65,65 0,1 0,-130 0 M119,78 a57,57 0,1 0,114 0 a57,57 0,1 0,-114 0 M126,78 a50,50 0,1 0,100 0 a50,50 0,1 0,-100 0 M133,78 a43,43 0,1 0,86 0 a43,43 0,1 0,-86 0" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha=".16" android:pathData="M176,78 L117,51 A65,65 0,0 1,153 17 Z M176,78 L235,105 A65,65 0,0 1,199 139 Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha=".8" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M122,60 A57,57 0,0 1,161 23 M230,96 A57,57 0,0 1,191 133" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha=".18" android:pathData="M141,78 a35,35 0,1 0,70 0 a35,35 0,1 0,-70 0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M167,63 L192,57 Q194,57 194,60 L194,86 C194,96 178,99 178,90 C178,85 184,82 189,83 L189,68 L171,72 L171,92 C171,102 155,104 155,96 C155,90 161,88 166,89 L166,65 Q166,63 167,63 Z" />
+</vector>

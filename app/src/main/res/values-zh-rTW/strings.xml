@@ -1,6 +1,6 @@
 <resources>
     <string name="existing_wifi_title">現有 Wi-Fi / 同一區域網路</string>
-    <string name="existing_wifi_hint">現有 Wi-Fi · 兩部裝置保持連線同一 Wi-Fi，藍牙保持開啟，無需開啟車機熱點。</string>
+    <string name="existing_wifi_hint">連線同一 Wi-Fi，保持藍牙開啟。</string>
     <string name="existing_wifi_instructions">先在車機和 iPhone 的系統設定中連到同一個路由器網路，再在此輸入正確的網路名稱和密碼。只有開放網路可留空密碼。請在路由器上選用 WPA2 或 WPA2/WPA3 混合模式，關閉用戶端隔離。CoPlay 會直接使用這個網路。</string>
     <string name="existing_wifi_details">外部 Wi-Fi 詳細資訊</string>
     <string name="existing_wifi_ssid">外部 Wi-Fi 名稱（SSID）</string>
@@ -8,7 +8,7 @@
     <string name="existing_wifi_attaching">正在接入現有 Wi-Fi</string>
     <string name="existing_wifi_ready">現有 Wi-Fi 就緒：%1$s · %2$s · 頻道 %3$d · %4$s</string>
     <string name="settings_built_in_car_hotspot_recommended">車載熱點（建議）</string>
-    <string name="hotspot_hint_manual">車載熱點 · 保持車載熱點、藍牙和 iPhone 的 Wi-Fi 開啟。</string>
+    <string name="hotspot_hint_manual">開啟車載熱點、藍牙和手機 Wi-Fi</string>
     <string name="hotspot_hint_local">開啟「連線設定」以儲存車載熱點資訊。</string>
     <string name="marker_centre_default">置中 · 預設</string>
     <string name="hotspot_mode_manual_desc">車機熱點通常能提供更穩定的無線連線。CoPlay 會透過藍牙將熱點資訊交給 iPhone，讓手機自動加入。若車機可以選擇頻段，建議使用 5 GHz。</string>
@@ -359,6 +359,7 @@
     <string name="update_verifying">正在驗證…</string>
     <string name="update_install">安裝 %1$s</string>
     <string name="update_failed">更新失敗</string>
+    <string name="update_view_release">查看 %1$s</string>
     <string name="update_available_home">有可用更新</string>
     <string name="update_saved_to">已儲存至 %1$s</string>
     <string name="backup_title">備份設定</string>
@@ -444,7 +445,7 @@
     <string name="settings_keep_car_wifi_off_restored">車機 Wi-Fi 已重新開啟。</string>
     <string name="settings_keep_car_wifi_off_restored_later">車機 Wi-Fi 將在下次車輛啟動時恢復。現在開啟會關閉 CarPlay 正在使用的熱點。</string>
     <string name="settings_keep_car_wifi_off_restore_failed">無法重新開啟車機 Wi-Fi，請在車機的 Wi-Fi 設定中手動開啟。</string>
-    <string name="settings_write_settings_missing">尚未允許「修改系統設定」權限。請允許，讓 CoPlay 能開啟熱點。</string>
+    <string name="settings_write_settings_missing">請允許修改系統設定，以便開啟熱點。</string>
     <string name="settings_write_settings_allow">允許權限</string>
     <string name="wheel_key_role_media_play_pause">播放／暫停</string>
     <string name="wheel_media_navigation_reserved">遙控器的導覽、首頁、音量、語音助理及既有媒體按鍵保留原有功能。請選擇其他可用按鍵。</string>
@@ -585,7 +586,7 @@
     <string name="home_glance_live_badge">即時同步</string>
     <string name="home_glance_idle_badge">未投螢幕</string>
     <string name="home_glance_idle_headline">等待 CarPlay 投螢幕</string>
-    <string name="home_glance_idle_detail">連線 iPhone 後，將在此即時顯示路口轉向與剩餘路程。</string>
+    <string name="home_glance_idle_detail">連線 iPhone 後顯示轉向與剩餘里程</string>
     <string name="home_glance_no_route_headline">CarPlay 執行中</string>
     <string name="home_glance_playing">播放中</string>
     <string name="home_glance_paused">已暫停</string>
@@ -670,7 +671,7 @@
     <string name="home_nav_metric_distance">剩餘里程</string>
     <string name="home_nav_metric_time">剩餘時間</string>
     <string name="home_nav_footer_connected">點擊卡片一鍵返回 CarPlay 導航</string>
-    <string name="home_music_title">正在播放</string>
+    <string name="home_music_title">媒體播放</string>
     <string name="home_music_idle_badge">未播放</string>
     <string name="home_music_idle_headline">暫無播放內容</string>
     <string name="home_music_idle_artist">連線 CarPlay 後同步音樂資訊</string>
