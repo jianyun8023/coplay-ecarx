@@ -301,7 +301,7 @@ internal class VehicleCard @JvmOverloads constructor(
             )
             tile.value.setTextColor(
                 when {
-                    number == "--" -> palette.secondaryText
+                    number == "--" -> palette.subtle
                     metric == HomeVehicleMetric.DOORS -> toneColor(tone)
                     else -> CoPlayTokens.Color.instrumentText(palette)
                 },
@@ -325,12 +325,17 @@ internal class VehicleCard @JvmOverloads constructor(
         val bottom = if (compactMode) padV else dp(CoPlayTokens.Space.cardPaddingV)
         surface.setPaddingRelative(padH, padV, padH, bottom)
 
-        grid.background = if (compactMode) null else CoPlaySurfaceViews.surfaceDrawable(
-            context, ColorUtils.setAlphaComponent(palette.primaryText, if (matte) 8 else 7), null, CoPlayTokens.Radius.tile,
-        )
         val ink = CoPlayTokens.Color.instrumentText(palette)
         signalHint.setTextColor(CoPlayTokens.Color.instrumentUnit(palette))
-        powerState.setTextColor(CoPlayTokens.Color.instrumentUnit(palette))
+        powerState.apply {
+            setTextColor(palette.secondaryText)
+            val x = dp(CoPlayTokens.Space.tilePaddingV)
+            val y = dp(CoPlayTokens.Space.gapHairline)
+            setPaddingRelative(x, y, x, y)
+            background = CoPlaySurfaceViews.surfaceDrawable(
+                context, ColorUtils.setAlphaComponent(palette.primaryText, if (matte) 18 else 12), null, CoPlayTokens.Radius.pill,
+            )
+        }
         titleIcon.imageTintList = ColorStateList.valueOf(instrumentIconAccent)
         titleView.setTextColor(ink)
         customizeChipLabel.setTextColor(ink)
@@ -513,7 +518,7 @@ internal class VehicleCard @JvmOverloads constructor(
             val headerRow = HomeKit.row(context).apply {
                 addView(
                     icon,
-                    LinearLayout.LayoutParams(dp(TILE_ICON_DP), dp(TILE_ICON_DP)).apply { marginEnd = dp(8) },
+                    LinearLayout.LayoutParams(dp(TILE_ICON_DP), dp(TILE_ICON_DP)).apply { marginEnd = dp(CoPlayTokens.Space.gapTiny) },
                 )
                 addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(tireUnit)

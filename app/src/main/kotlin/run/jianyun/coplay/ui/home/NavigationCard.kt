@@ -30,7 +30,6 @@ import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 import run.jianyun.coplay.ui.components.LaneGuidanceStripView
-import java.util.Date
 
 internal class NavigationCard @JvmOverloads constructor(
     context: Context,
@@ -188,7 +187,7 @@ internal class NavigationCard @JvmOverloads constructor(
         )
         heroRow.addView(primaryReading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val guidance = HomeKit.column(context)
-        heroStage.addView(guidance, LinearLayout.LayoutParams(0, -2, 69f))
+        heroStage.addView(guidance, LinearLayout.LayoutParams(0, -2, 67f))
         mapArt = ImageView(context).apply {
             id = R.id.navMapArt
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -196,7 +195,7 @@ internal class NavigationCard @JvmOverloads constructor(
             adjustViewBounds = true
             maxHeight = dp(CoPlayTokens.Size.navigationArtHeight)
         }
-        heroStage.addView(mapArt, LinearLayout.LayoutParams(0, -1, 31f))
+        heroStage.addView(mapArt, LinearLayout.LayoutParams(0, -1, 33f))
         guidance.addView(
             heroRow,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
@@ -464,7 +463,7 @@ internal class NavigationCard @JvmOverloads constructor(
                     snapshot.remainingMeters != null || snapshot.remainingSeconds != null
                 if (hasTripMetrics) {
                     etaValue.text = snapshot.arrivalEpochSeconds?.let {
-                        DateFormat.getTimeFormat(context).format(Date(it * 1000))
+                        DateFormat.format("HH:mm", it * 1000L)
                     } ?: TRIP_EMPTY
                     distanceValue.text = snapshot.remainingMeters?.let { GlanceText.distance(context, it) } ?: TRIP_EMPTY
                     timeValue.text = snapshot.remainingSeconds?.let { GlanceText.duration(context, it) } ?: TRIP_EMPTY
@@ -494,11 +493,13 @@ internal class NavigationCard @JvmOverloads constructor(
             clipToOutline = false
             card.background = CoPlayArtwork.cardSurface(context, palette)
             mapArt.setImageResource(R.drawable.art_home_streets)
+            mapArt.alpha = 0.76f
             CoPlayArtwork.clipToOutline(card)
         }
         val horizontal = dp(CoPlayTokens.Space.cardPaddingV)
         val vertical = dp(if (largeText) CoPlayTokens.Space.gapHairline else CoPlayTokens.Space.gapSmall)
-        card.setPadding(horizontal, vertical, horizontal, vertical)
+        val bottom = if (largeText || compactMode) vertical else dp(CoPlayTokens.Space.cardPaddingV)
+        card.setPadding(horizontal, vertical, horizontal, bottom)
         headerIcon.setImageResource(if (matte) R.drawable.ic_dp_navigation else R.drawable.ic_cp_nav_turn)
         headerIcon.imageTintList = ColorStateList.valueOf(palette.accent)
         headerTitle.setTextColor(palette.primaryText)

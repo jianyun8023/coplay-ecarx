@@ -185,7 +185,7 @@ internal object CoPlayTokens {
         const val control = 26
         const val cardHeader = 28
         const val vehicleTitle = 34
-        const val navHero = 72
+        const val navHero = 82
         const val phone = 32
         const val sheet = 40
     }
@@ -211,7 +211,7 @@ internal object CoPlayTokens {
         const val mediaButton = 68
         const val mediaPrimaryButton = 84
         const val laneStrip = 56
-        const val progress = 14
+        const val progress = 16
         const val tireCarWidth = 52
         const val tireDiagramHeight = 96
         const val vehicleShield = 88

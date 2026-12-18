@@ -128,7 +128,7 @@ internal class MediaCard @JvmOverloads constructor(
                 addView(
                     artistView,
                     LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        topMargin = HomeKit.dp(context, 8)
+                        topMargin = HomeKit.dp(context, CoPlayTokens.Space.tilePaddingV)
                     },
                 )
                 addView(
@@ -147,10 +147,10 @@ internal class MediaCard @JvmOverloads constructor(
     }
 
     private val elapsedView: TextView =
-        HomeKit.value(context, IDLE_TIME, CoPlayTokens.Type.meta, palette.secondaryText).apply { id = R.id.musicElapsedView }
+        HomeKit.value(context, IDLE_TIME, CoPlayTokens.Type.mediaAlbum, palette.secondaryText).apply { id = R.id.musicElapsedView }
 
     private val durationView: TextView =
-        HomeKit.value(context, IDLE_TIME, CoPlayTokens.Type.meta, palette.secondaryText).apply { id = R.id.musicDurationView }
+        HomeKit.value(context, IDLE_TIME, CoPlayTokens.Type.mediaAlbum, palette.secondaryText).apply { id = R.id.musicDurationView }
 
     private val timeRow: LinearLayout = HomeKit.row(context).apply {
         id = R.id.musicTimeRow
@@ -301,8 +301,13 @@ internal class MediaCard @JvmOverloads constructor(
         stage.isVisible = hasContent
         statusBadge.isVisible = hasContent
 
+        val paused = hasTrack && !playing
+        val badgeInk = if (paused) palette.secondaryText else palette.blue
+        statusText.setTextColor(badgeInk)
+        statusIcon.imageTintList = ColorStateList.valueOf(badgeInk)
+        (statusBadge.background as? GradientDrawable)?.setColor(if (paused) palette.button else palette.accentSoft)
         statusText.text = when {
-            hasTrack && !playing -> context.getString(R.string.home_glance_paused)
+            paused -> context.getString(R.string.home_glance_paused)
             resolvedSource != null -> resolvedSource
             playing -> context.getString(R.string.home_glance_playing)
             else -> context.getString(R.string.home_music_idle_badge)
@@ -375,8 +380,6 @@ internal class MediaCard @JvmOverloads constructor(
             null,
             CoPlayUiTokens.PILL_RADIUS_DP,
         )
-        statusIcon.imageTintList = ColorStateList.valueOf(palette.blue)
-        statusText.setTextColor(palette.blue)
 
         artwork.applyPalette(palette)
         titleView.setTextColor(palette.primaryText)
@@ -388,8 +391,10 @@ internal class MediaCard @JvmOverloads constructor(
         progressBar.fillColor = palette.accent
         progressBar.trackColor = palette.trackOff
 
-        styleTransportButton(prevButton, palette.panelTop, palette.border)
-        styleTransportButton(nextButton, palette.panelTop, palette.border)
+        for (button in listOf(prevButton, nextButton)) {
+            HomeKit.applyRipple(button, palette, ColorUtils.setAlphaComponent(palette.primaryText, if (matte) 18 else 13), null, CoPlayTokens.Radius.pill)
+            HomeKit.applyFocus(button, palette, CoPlayTokens.Radius.pill)
+        }
         playActiveBackground = styleTransportButton(playPauseButton, palette.accent, null)
         playIdleBackground = styleTransportButton(playPauseButton, palette.panelTop, palette.border)
         playPauseButton.background = playActiveBackground

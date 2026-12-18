@@ -31,7 +31,7 @@ import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 
 internal object CoPlayArtwork {
     fun headerPanorama(context: Context, palette: CoPlayPalette): Drawable {
-        if (palette.systemBarIconsAreDark) return context.getDrawable(R.drawable.art_home_scenic_light)!!.mutate().apply { alpha = 78 }
+        if (palette.systemBarIconsAreDark) return context.getDrawable(R.drawable.art_home_scenic_light)!!.mutate().apply { alpha = 46 }
         val facet = context.getDrawable(R.drawable.art_cockpit_header_facet)!!.mutate().apply { alpha = 145 }
         return LayerDrawable(arrayOf(ColorDrawable(palette.backgroundTop), facet)).apply {
             setLayerWidth(1, CoPlayTokens.dp(context, CoPlayTokens.HomeDesign.headerFacetWidth))
@@ -49,11 +49,16 @@ internal object CoPlayArtwork {
     }
 
     fun cardSurface(context: Context, palette: CoPlayPalette): Drawable {
-        if (!palette.systemBarIconsAreDark) return CoPlaySurfaceViews.cockpitCardDrawable(context, palette, DarkMaterial.cardRadius)
+        if (!palette.systemBarIconsAreDark) {
+            return CoPlaySurfaceViews.cockpitCardDrawable(context, palette, DarkMaterial.cardRadius).apply {
+                orientation = GradientDrawable.Orientation.TL_BR
+                colors = intArrayOf(ColorUtils.blendARGB(palette.surfaceTop, palette.primaryText, 0.024f), palette.surface)
+            }
+        }
         val face = CoPlaySurfaceViews.cockpitCardDrawable(context, palette, CoPlayTokens.Radius.card).apply {
             orientation = GradientDrawable.Orientation.TL_BR
             colors = intArrayOf(palette.surfaceTop, palette.surface, ColorUtils.blendARGB(palette.surface, palette.blue, 0.035f))
-            setStroke(CoPlayTokens.dp(context, CoPlayTokens.Border.width), ColorUtils.blendARGB(palette.border, palette.surfaceTop, 0.46f))
+            setStroke(CoPlayTokens.dp(context, CoPlayTokens.Border.width), ColorUtils.blendARGB(palette.border, palette.surfaceTop, 0.68f))
         }
         return material(context, palette, face, CoPlayTokens.Radius.card, grain = true)
     }
@@ -90,7 +95,7 @@ internal object CoPlayArtwork {
         if (!palette.systemBarIconsAreDark) return face
         val shadow = context.getDrawable(if (circular) R.drawable.art_home_round_shadow else R.drawable.art_home_soft_shadow)!!.mutate()
         val shadowColor = if (accentShadow) palette.accent else palette.shadow
-        shadow.setTint(ColorUtils.setAlphaComponent(shadowColor, if (accentShadow) 74 else 83))
+        shadow.setTint(ColorUtils.setAlphaComponent(shadowColor, if (accentShadow) 64 else 55))
         val layers = mutableListOf(shadow, face)
         val radius = CoPlayTokens.dpf(context, radiusDp.toFloat())
         if (grain) {
@@ -125,7 +130,7 @@ internal object CoPlayArtwork {
     fun connectionSurface(context: Context, palette: CoPlayPalette): Drawable {
         if (!palette.systemBarIconsAreDark) return cardSurface(context, palette)
         val glow = context.getDrawable(R.drawable.art_home_ambient_light)!!
-        glow.alpha = 148
+        glow.alpha = 84
         return object : LayerDrawable(arrayOf(cardSurface(context, palette), glow)) {
             override fun getMinimumWidth() = 0
             override fun getMinimumHeight() = 0

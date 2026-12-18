@@ -334,7 +334,7 @@ internal class AlbumArtworkView @JvmOverloads constructor(
 
         if (!isDark) {
             shadowRect.set(boundsF.left + 1f * d, boundsF.top + 4f * d, boundsF.right - 1f * d, boundsF.bottom + 4.5f * d)
-            shadowPaint.color = 0x22101A28
+            shadowPaint.color = 0x16101A28
             canvas.drawRoundRect(shadowRect, radius, radius, shadowPaint)
         }
 
@@ -361,10 +361,10 @@ internal class AlbumArtworkView @JvmOverloads constructor(
         }
         canvas.restoreToCount(saveCount)
 
+        if (bmp != null) return
         val stroke = (1.1f * d).coerceAtLeast(1f)
         rimPaint.strokeWidth = stroke
         rimPaint.color = when {
-            bmp != null -> if (isDark) 0x3CFFFFFF else 0x24000000
             isDark -> palette.border
             active -> ColorUtils.setAlphaComponent(palette.accent, 0x5A)
             else -> 0x18000000

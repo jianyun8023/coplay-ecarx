@@ -9,7 +9,7 @@ import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
+import androidx.core.graphics.ColorUtils
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -51,7 +51,6 @@ internal class ConnectionCard(
     val homeLinkIcon: ImageView
     val homeLinkValue: TextView
     private val introduction: LinearLayout
-    private val homePrimaryChevron: ImageView
     private val secondaryRow: LinearLayout
 
     init {
@@ -168,24 +167,8 @@ internal class ConnectionCard(
             id = R.id.homePrimaryButton
             bind(context.getString(R.string.connect_phone), R.drawable.ic_cp_brand)
         }
-        homePrimaryChevron = ImageView(context).apply {
-            setImageResource(R.drawable.ic_cp_chevron_right)
-            imageTintList = ColorStateList.valueOf(palette.onAccent)
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            isClickable = false
-            isFocusable = false
-        }
-        val primaryStage = FrameLayout(context).apply {
-            addView(homePrimaryButton, FrameLayout.LayoutParams(-1, -1))
-            addView(
-                homePrimaryChevron,
-                FrameLayout.LayoutParams(dp(22), dp(22), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-                    marginEnd = dp(CoPlayTokens.Space.gapSmall)
-                },
-            )
-        }
         addView(
-            primaryStage,
+            homePrimaryButton,
             LinearLayout.LayoutParams(-1, dp(if (wideHero) HomeDesign.connectionPrimary else CoPlayTokens.Size.primaryAction)).apply {
                 topMargin = dp(CoPlayTokens.Space.gapSmall)
             },
@@ -232,7 +215,7 @@ internal class ConnectionCard(
         for (cell in listOf(homeDeviceCell, homeLinkCell)) {
             addView(CoPlaySurfaceViews.dividerView(context, palette))
             val params = if (wideHero) {
-                LinearLayout.LayoutParams(-1, dp(HomeDesign.connectionDetails), 0.5f)
+                LinearLayout.LayoutParams(-1, dp(HomeDesign.connectionDetails), 0.32f)
             } else {
                 LinearLayout.LayoutParams(-1, -2)
             }
@@ -249,8 +232,12 @@ internal class ConnectionCard(
             homeConnectionHint.visibility = GONE
         }
         homePrimaryButton.applyTheme(palette)
-        homeUsbButton.applyTheme(palette)
-        homeDisconnectButton.applyTheme(palette)
+        val secondaryPalette = palette.copy(
+            button = ColorUtils.blendARGB(palette.button, palette.surface, 0.35f),
+            dangerSoft = ColorUtils.blendARGB(palette.dangerSoft, palette.surface, 0.55f),
+        )
+        homeUsbButton.applyTheme(secondaryPalette)
+        homeDisconnectButton.applyTheme(secondaryPalette)
         if (matte) {
             val medium = Typeface.create(Typeface.DEFAULT, 500, false)
             homePrimaryButton.typeface = HomeKit.semibold
