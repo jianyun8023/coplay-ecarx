@@ -47,6 +47,6 @@ class PreparationLayoutTest {
             assertTrue("bottom height=$heightDp", top + panel.height * panel.scaleY <= viewport.height + 1f)
         }
         assertEquals(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 34f, activity.resources.displayMetrics),
-            (panel.getChildAt(1) as TextView).textSize, 0.01f)
+            ((panel.getChildAt(0) as LinearLayout).getChildAt(0) as TextView).textSize, 0.01f)
     }
 }

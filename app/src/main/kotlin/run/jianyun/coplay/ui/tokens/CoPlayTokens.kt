@@ -90,6 +90,13 @@ internal object CoPlayTokens {
         const val headerAction = 25f
     }
 
+    object Startup {
+        const val splitWidth = 1120
+        const val splitHeight = 560
+        const val maxWidth = 1580
+        const val maxHeight = 680
+    }
+
     object Dialog {
         const val maxWidth = 860
         const val metricPickerWidth = 1120

@@ -1,13 +1,18 @@
 package run.jianyun.coplay
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.drawable.ColorDrawable
 import android.os.Handler
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
+import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,6 +20,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
@@ -42,6 +48,49 @@ class WaitingScreenAppearanceTest {
 
     @Test fun lightAppThemeKeepsTheConnectionScreenLightWhileCarPlayIsInNightMode() {
         assertEquals(WaitingScreenColors.of(false).background, waitingBackground(appNight = false, carPlayNight = true))
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w1920dp-h1080dp-land-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun startupAndRetryFitBothThemes() {
+        val output = File("build/reports/coplay-oem-ui").apply { mkdirs() }
+        ReflectionHelpers.setField(activity, "wirelessEnabled", true)
+        for (night in listOf(false, true)) {
+            ReflectionHelpers.setField(activity, "appNight", night)
+            val root = ReflectionHelpers.callInstanceMethod<ViewGroup>(activity, "buildWaitingPanel")
+            val retry = ReflectionHelpers.getField<View>(activity, "startupRetryButton")
+            val status = ReflectionHelpers.getField<TextView>(activity, "stageStatusView")
+            val instructions = ReflectionHelpers.getField<TextView>(activity, "connectionInstructionsView")
+            val help = ReflectionHelpers.getField<TextView>(activity, "connectionHelpView")
+            val theme = if (night) "dark" else "light"
+            for (state in listOf("startup", "retry")) {
+                if (state == "retry") {
+                    status.setText(R.string.allow_the_connection_permission_to_continue)
+                    instructions.visibility = View.GONE
+                    help.setText(R.string.vpn_authorization_platform_missing)
+                    help.visibility = View.VISIBLE
+                    retry.visibility = View.VISIBLE
+                }
+                for ((width, height) in listOf(1024 to 600, 1280 to 720, 1920 to 944)) {
+                    root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                    root.layout(0, 0, width, height)
+                    val panel = root.getChildAt(0)
+                    assertTrue(panel.top >= 0 && panel.bottom <= root.height)
+                    assertEquals(1f, panel.scaleY, 0.01f)
+                    for (label in descendants(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }) {
+                        assertTrue(label.layout.height <= label.height - label.compoundPaddingTop - label.compoundPaddingBottom)
+                    }
+                }
+                val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+                root.draw(Canvas(bitmap))
+                File(output, "$state-$theme.png").outputStream().use {
+                    assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                }
+                bitmap.recycle()
+            }
+        }
     }
 
     private fun waitingBackground(appNight: Boolean, carPlayNight: Boolean): Int {

@@ -35,7 +35,10 @@ import run.jianyun.coplay.media.*
 import run.jianyun.coplay.network.*
 import run.jianyun.coplay.orchestration.*
 import run.jianyun.coplay.transport.*
+import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.overlay.QuickControlSheet
+import run.jianyun.coplay.ui.tokens.CoPlayTokens
+import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
@@ -1797,40 +1800,51 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     private fun buildWaitingPanel(): FrameLayout {
-        val palette = CoPlayPalette.of(appNight)
+        val palette = CoPlayTokens.Color.dashboard(CoPlayPalette.of(appNight))
         val colors = WaitingScreenColors.of(appNight)
         val panel = LinearLayout(this).apply {
+            background = CoPlayArtwork.connectionSurface(context, palette)
+            CoPlayArtwork.clipToOutline(this)
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
+            panel.addView(this, LinearLayout.LayoutParams(0, -2, 1f))
         }
         fun label(value: String, color: Int): TextView = TextView(this).apply {
             text = value
-            gravity = Gravity.CENTER
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setTextColor(color)
-            panel.addView(this, LinearLayout.LayoutParams(-1, -2))
+            column.addView(this, LinearLayout.LayoutParams(-1, -2))
         }
-        fun button(label: Int, kind: CoPlayButtonKind, action: () -> Unit): CoPlayButton =
-            CoPlayButton(this).apply {
-                setText(label)
-                style(kind, palette, overlay = false)
-                setOnClickListener { action() }
-                panel.addView(this, LinearLayout.LayoutParams(dp(300), dp(64)))
-            }
-
-        val logo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_coplay)
-            contentDescription = getString(R.string.carplay)
-            panel.addView(this, LinearLayout.LayoutParams(dp(88), dp(88)))
+        val illustration = ImageView(this).apply {
+            setImageResource(R.drawable.art_coplay_startup)
+            setColorFilter(palette.accent)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            panel.addView(this, LinearLayout.LayoutParams(0, -2))
         }
-        val title = label(getString(R.string.app_name), colors.text)
-        title.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        val stage = label(getString(R.string.getting_carplay_ready), colors.text)
+        val title = label(getString(R.string.app_name), colors.text).apply {
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            val mark = context.getDrawable(R.drawable.ic_cp_brand)!!.mutate().apply { setTint(palette.accent) }
+            setCompoundDrawablesWithIntrinsicBounds(mark, null, null, null)
+            compoundDrawablePadding = dp(CoPlayTokens.Space.gapTiny)
+        }
+        val stage = label(getString(R.string.getting_carplay_ready), palette.accent).apply { typeface = title.typeface }
         stageStatusView = stage
         val instructions = label(getString(normalInstructions()), colors.secondary)
         connectionInstructionsView = instructions
         val help = label("", colors.secondary).apply { visibility = View.GONE }
         connectionHelpView = help
-        val retry = button(R.string.retry_carplay_connection, CoPlayButtonKind.SECONDARY) {
+        val actions = LinearLayout(this).apply { column.addView(this, LinearLayout.LayoutParams(-1, -2)) }
+        fun button(label: Int, kind: CoPlayButtonKind, action: () -> Unit): CoPlayButton =
+            CoPlayButton(this).apply {
+                setText(label)
+                style(kind, palette, overlay = false)
+                setOnClickListener { action() }
+                actions.addView(this, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+        val retry = button(R.string.retry_carplay_connection, CoPlayButtonKind.PRIMARY) {
             if (CarPlayBackgroundSession.isOwner(this) && !shuttingDown.get() && !menuOpen && !handshakeResetInProgress) {
                 startupRetryBudget.manualRetry()
                 startupRetryBudget.resetAttempts()
@@ -1840,7 +1854,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             }
         }.apply { visibility = View.GONE }
         startupRetryButton = retry
-        val back = button(R.string.back_to_coplay, CoPlayButtonKind.PRIMARY) { showCoPlayHome("home", true) }
+        val back = button(R.string.back_to_coplay, CoPlayButtonKind.SECONDARY) { showCoPlayHome("home", true) }
         val hint = label(gestureInstructions(), colors.secondary)
         gestureHint = hint
 
@@ -1868,25 +1882,36 @@ open class CarPlayHostActivity : ComponentActivity() {
                         it.bottomMargin = bottom
                     }
                 }
-                panel.setPadding(dp(24), distance(16, 32), dp(24), distance(16, 32))
-                logo.layoutParams.apply { width = distance(54, 88); height = width }
+                val wide = w >= dp(CoPlayTokens.Startup.splitWidth) && h >= dp(CoPlayTokens.Startup.splitHeight)
+                val edge = dp(if (wide) CoPlayTokens.Space.pageH else CoPlayTokens.Space.gapSmall)
+                val limit = if (wide) CoPlayTokens.Startup.maxWidth else CoPlayTokens.Dialog.maxWidth
+                val cardWidth = (w - 2 * edge).coerceIn(0, dp(limit))
+                panel.layoutParams.width = cardWidth
+                panel.minimumHeight = if (wide) minOf(h - 2 * edge, dp(CoPlayTokens.Startup.maxHeight)) else 0
+                val inset = if (wide) cardWidth / 18 else distance(CoPlayTokens.Space.gapSmall, CoPlayTokens.Space.cardPaddingH)
+                val vertical = distance(CoPlayTokens.Space.gapSmall, CoPlayTokens.Space.cardPaddingH)
+                panel.setPadding(inset, vertical, inset, vertical)
+                illustration.visibility = if (wide) View.VISIBLE else View.GONE
+                illustration.layoutParams.width = (cardWidth - 2 * inset).coerceAtLeast(0) / 2
+                illustration.layoutParams.height = (panel.minimumHeight - 2 * vertical).coerceAtLeast(0)
                 title.textSize = interpolate(26f, 34f)
-                margins(title, distance(8, 18), distance(6, 14))
-                stage.textSize = interpolate(19f, 22f)
+                margins(title, 0, if (wide) dp(48) else distance(6, 14))
+                stage.textSize = if (wide) CoPlayTokens.Type.status else interpolate(CoPlayTokens.Type.mediaAlbum, CoPlayTokens.Type.cardTitle)
                 listOf(instructions, help).forEach {
-                    margins(it, distance(8, 14), distance(12, 24))
-                    it.textSize = interpolate(15f, 17f)
+                    margins(it, distance(8, 16), 0)
+                    it.textSize = if (wide) CoPlayTokens.Type.body else interpolate(CoPlayTokens.Type.meta, CoPlayTokens.Type.mediaAlbum)
                 }
+                actions.layoutParams.width = if (retry.visibility == View.VISIBLE) -1 else minOf(dp(320), (cardWidth - 2 * inset).coerceAtLeast(0))
+                margins(actions, if (wide) dp(44) else distance(12, 24), 0)
+                (retry.layoutParams as LinearLayout.LayoutParams).marginEnd = dp(CoPlayTokens.Space.gapSmall)
                 listOf(retry, back).forEach {
-                    it.layoutParams.width = minOf(dp(300), maxOf(dp(48), w - dp(48)))
-                    it.layoutParams.height = distance(50, 64)
-                    it.textSize = interpolate(17f, 18f)
+                    it.layoutParams.height = distance(CoPlayUiTokens.HIT_TARGET_DP, CoPlayTokens.Size.secondaryAction)
+                    it.textSize = interpolate(CoPlayTokens.Type.actionCompact, CoPlayTokens.Type.body)
                 }
-                margins(retry, 0, dp(12))
                 margins(hint, distance(10, 20), 0)
-                hint.textSize = interpolate(12.5f, 13f)
+                hint.textSize = CoPlayTokens.Type.meta
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-                panel.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED)
+                panel.measure(MeasureSpec.makeMeasureSpec(cardWidth, MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED)
                 val zoom = if (w > h && panel.measuredHeight > h) h.toFloat() / panel.measuredHeight else 1f
                 panel.scaleX = zoom
                 panel.scaleY = zoom
