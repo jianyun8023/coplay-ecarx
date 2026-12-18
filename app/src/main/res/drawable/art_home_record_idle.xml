@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="352dp" android:height="156dp"
+    android:width="176dp" android:height="78dp"
     android:viewportWidth="352" android:viewportHeight="156">
     <path android:strokeColor="#FFFFFF" android:strokeAlpha=".16" android:strokeWidth="2" android:strokeLineCap="round"
         android:pathData="M5,79 C43,79 55,32 91,58 L113,74 M239,82 C278,113 292,71 346,77 M8,78 C53,78 54,115 100,91 L115,83 M240,76 C280,44 296,85 345,78" />

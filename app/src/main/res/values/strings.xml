@@ -60,7 +60,6 @@
     <string name="car_home">Car home</string>
     <string name="car_hotspot_details">Car hotspot details</string>
     <string name="car_hotspot_is_off">Car hotspot is off</string>
-    <string name="carplay">CarPlay</string>
     <string name="carplay_connected">CarPlay connected</string>
     <string name="carplay_control_running">CarPlay control running</string>
     <string name="carplay_control_window_ended">CarPlay control window ended</string>
@@ -608,7 +607,6 @@
     <string name="home_link_existing_wifi">Existing Wi-Fi</string>
     <string name="home_link_usb">USB wired</string>
     <string name="home_device_unselected">Not selected</string>
-    <string name="home_glance_live_badge">Live CarPlay</string>
     <string name="home_glance_idle_badge">Idle</string>
     <string name="home_glance_idle_headline">Awaiting route</string>
     <string name="home_glance_idle_detail">Connect iPhone for directions</string>
@@ -702,7 +700,6 @@
     <string name="home_music_idle_badge">Idle</string>
     <string name="home_music_idle_headline">Nothing playing</string>
     <string name="home_music_idle_artist">Connect iPhone for playback controls</string>
-    <string name="home_music_connected_hint">Start music or podcasts on iPhone</string>
     <string name="home_music_prev">Previous track</string>
     <string name="home_music_play_pause">Play or pause</string>
     <string name="home_music_next">Next track</string>
