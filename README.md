@@ -16,6 +16,7 @@
     <strong>简体中文</strong> · <a href="README.zh-TW.md">繁體中文</a> · <a href="#english">English</a>
   </p>
   <p>
+    <a href="https://github.com/jianyun8023/coplay-ecarx/releases/latest"><strong>下载最新版</strong></a> ·
     <a href="docs/USER-GUIDE.zh-CN.md">车主使用说明</a> ·
     <a href="docs/FEATURES.zh-CN.md">功能与使用说明</a> ·
     <a href="BUILD.md">移植版构建与签名</a> ·
@@ -27,21 +28,26 @@
 
 ---
 
+**安装提示**　首次安装请先准备 MFi 认证身份，公开 APK 不内置认证文件。已安装同签名 CoPlay 的用户可直接覆盖升级，保留设置和认证身份。
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/cockpit-home-dark-api28.webp">
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/cockpit-home-light-api28.webp">
   <img alt="CoPlay 座舱主页预览" src="docs/screenshots/cockpit-home-dark-api28.webp" width="100%">
 </picture>
 
-| 双栏行车设置（夜间 · 炭灰／香槟金） | 双栏行车设置（日间 · 冷白／亮蓝） |
-| :---: | :---: |
-| ![CoPlay 设置夜间模式](docs/screenshots/settings-connection-dark-api28.webp) | ![CoPlay 设置日间模式](docs/screenshots/settings-connection-light-api28.webp) |
+首页同时显示连接状态、转向和车道、音乐进度与四项车辆读数。点击「打开 CarPlay」即可回到投屏。
 
-> **预览说明**：以上界面由当前源码在 Android 9（API 28，1920×944 横屏视口）下自动渲染生成（另见[座舱主页日／夜同框大图](docs/screenshots/cockpit-home-api28.webp)与[界面设计规范](DESIGN.md)），用于展示座舱布局与双主题视觉，不替代 ECARX 753 实车拍摄验收。各模块的实车与台架验证进度见[当前验收矩阵](docs/RUST_CORE_REMAINING.zh-CN.md)。
+| 日间 | 夜间 |
+| :---: | :---: |
+| ![启动与连接 · 日间](docs/screenshots/startup-light-api28.webp) | ![启动与连接 · 夜间](docs/screenshots/startup-dark-api28.webp) |
+| ![连接设置 · 日间](docs/screenshots/settings-connection-light-api28.webp) | ![连接设置 · 夜间](docs/screenshots/settings-connection-dark-api28.webp) |
+
+首页为 OP3Car 台架实机截图（Android 9，1920 × 1080）。启动页与设置页由 Android 9 界面测试生成（1920 × 944）。 [对比日夜首页](docs/screenshots/cockpit-home-api28.webp) · [实车验证进度](docs/RUST_CORE_REMAINING.zh-CN.md)
 
 ## 项目简介
 
-**CoPlay** 让你在领克车机上使用 iPhone 的无线／有线 CarPlay 导航、音乐、Siri 与通话。项目专为**亿咖通（ECARX）753 系统版本**（领克高通骁龙 820A 平台，Android 9 / API 28）定制，当前在 **2021 款领克 01** 上验证，同平台的 753 车机理论上通用。
+**CoPlay** 让你在领克车机上使用 iPhone 的无线／有线 CarPlay 导航、音乐、Siri 与通话。项目专为**亿咖通（ECARX）753 系统版本**（领克高通骁龙 820A 平台，Android 9 / API 28）定制，当前在 **2021 款领克 01** 上验证，其他同平台车机的适配情况请查看[验收矩阵](docs/RUST_CORE_REMAINING.zh-CN.md)。
 
 CoPlay 使用独立应用包名 `run.jianyun.coplay`（调试包 `.dev`），可与旧版 DiPlay 并排安装共存。[GitHub Releases](https://github.com/jianyun8023/coplay-ecarx/releases) 提供公开发布包及历史 DiPlay 版本记录。
 
@@ -118,9 +124,13 @@ mise run test     # 顺序运行工具链、Rust 核心与 Android/JVM 单元测
 
 ## English
 
-**CoPlay** brings wireless and wired Apple CarPlay (navigation, music, Siri and calls) to Lynk & Co head units running **ECARX system version 753** (Qualcomm Snapdragon 820A, Android 9 / API 28). Validated on the **2021 Lynk & Co 01**; other 753 head units on the same 820A platform should work.
+**CoPlay** brings wireless and wired Apple CarPlay (navigation, music, Siri and calls) to Lynk & Co head units running **ECARX system version 753** (Qualcomm Snapdragon 820A, Android 9 / API 28). Validated on the **2021 Lynk & Co 01**; compatibility with other 753 head units may vary.
 
 CoPlay uses the independent application ID `run.jianyun.coplay` (`.dev` for debug builds) and can be installed side-by-side with prior DiPlay installations. Public packages and historical DiPlay releases are available on [GitHub Releases](https://github.com/jianyun8023/coplay-ecarx/releases); ongoing hardware validation is tracked in the [acceptance matrix](docs/RUST_CORE_REMAINING.zh-CN.md).
+
+[Download the latest ARM64 release](https://github.com/jianyun8023/coplay-ecarx/releases/latest) · [Compare the day and night dashboards](docs/screenshots/cockpit-home-api28.webp)
+
+The day and night dashboards were captured on the OP3Car test bench running Android 9. Startup and settings previews come from UI tests. Public APKs require your own MFi identity. To keep your settings and identity, install the same-signed update over the existing app.
 
 ### Key Highlights
 

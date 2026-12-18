@@ -16,6 +16,7 @@
     <a href="README.md">简体中文</a> · <strong>繁體中文</strong> · <a href="README.md#english">English</a>
   </p>
   <p>
+    <a href="https://github.com/jianyun8023/coplay-ecarx/releases/latest"><strong>下載最新版</strong></a> ·
     <a href="docs/USER-GUIDE.zh-CN.md">車主使用說明（簡中）</a> ·
     <a href="docs/FEATURES.zh-CN.md">功能與使用說明（簡中）</a> ·
     <a href="BUILD.md">移植版建置與簽章</a> ·
@@ -27,21 +28,26 @@
 
 ---
 
+**安裝提示**　首次安裝請先準備 MFi 認證身分，公開 APK 未內含認證檔。已安裝相同簽章 CoPlay 的使用者可直接覆蓋升級，保留設定與認證身分。
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/cockpit-home-dark-api28.webp">
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/cockpit-home-light-api28.webp">
   <img alt="CoPlay 座艙主頁預覽" src="docs/screenshots/cockpit-home-dark-api28.webp" width="100%">
 </picture>
 
-| 雙欄行車設定（夜間 · 炭灰／香檳金） | 雙欄行車設定（日間 · 冷白／亮藍） |
-| :---: | :---: |
-| ![CoPlay 設定夜間模式](docs/screenshots/settings-connection-dark-api28.webp) | ![CoPlay 設定日間模式](docs/screenshots/settings-connection-light-api28.webp) |
+首頁同時顯示連線狀態、轉向與車道、音樂進度及四項車輛讀數。點選「開啟 CarPlay」即可回到投影畫面。
 
-> **預覽說明**：以上畫面由目前原始碼於 Android 9（API 28，1920×944 橫向視窗）自動渲染產生（另見[座艙主頁日／夜同框大圖](docs/screenshots/cockpit-home-api28.webp)與[介面設計規範](DESIGN.md)），用於展示座艙佈局與雙主題視覺，不替代 ECARX 753 實車拍攝驗收。實車與測試台架驗證進度見[目前驗收矩陣](docs/RUST_CORE_REMAINING.zh-CN.md)。
+| 日間 | 夜間 |
+| :---: | :---: |
+| ![啟動與連線 · 日間](docs/screenshots/startup-light-api28.webp) | ![啟動與連線 · 夜間](docs/screenshots/startup-dark-api28.webp) |
+| ![連線設定 · 日間](docs/screenshots/settings-connection-light-api28.webp) | ![連線設定 · 夜間](docs/screenshots/settings-connection-dark-api28.webp) |
+
+首頁為 OP3Car 測試機實際截圖（Android 9，1920 × 1080）。啟動頁與設定頁由 Android 9 介面測試產生（1920 × 944）。 [比較日夜首頁](docs/screenshots/cockpit-home-api28.webp) · [實車驗證進度](docs/RUST_CORE_REMAINING.zh-CN.md)
 
 ## 專案簡介
 
-**CoPlay** 讓你在領克車機上使用 iPhone 的無線／有線 CarPlay 導航、音樂、Siri 與通話。專為**億咖通（ECARX）753 系統版本**（領克高通驍龍 820A 平台，Android 9 / API 28）打造，目前於 **2021 款領克 01** 驗證，同平台的 753 車機理論上通用。
+**CoPlay** 讓你在領克車機上使用 iPhone 的無線／有線 CarPlay 導航、音樂、Siri 與通話。專為**億咖通（ECARX）753 系統版本**（領克高通驍龍 820A 平台，Android 9 / API 28）打造，目前於 **2021 款領克 01** 驗證，其他同平台車機的相容性請參閱[驗收矩陣](docs/RUST_CORE_REMAINING.zh-CN.md)。
 
 CoPlay 使用獨立套件名稱 `run.jianyun.coplay`（除錯版 `.dev`），可與舊版 DiPlay 並存安裝。[GitHub Releases](https://github.com/jianyun8023/coplay-ecarx/releases) 提供公開發佈包與舊版 DiPlay 歷史發行紀錄。
 
