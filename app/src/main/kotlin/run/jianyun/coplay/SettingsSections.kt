@@ -33,6 +33,7 @@ import run.jianyun.coplay.telecom.PhoneAudioRoute
 import run.jianyun.coplay.telecom.PhoneAudioRouteSettings
 import run.jianyun.coplay.ui.components.AutomotiveText
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
+import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.tokens.CoPlayUiTokens as Ui
 
 internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
@@ -92,16 +93,16 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
             addView(compactActionButton(getString(StringId.settings_mfi_identity_import), !installed) {
                 pendingMfiIdentityFile = null
                 chooseMfiIdentityFiles()
-            }, LinearLayout.LayoutParams(WRAP_CONTENT, dp(48)).apply { marginStart = dp(12) })
+            }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(Ui.CONTROL_GAP_DP) })
         })
     }
     panel(SettingsSection.DIAGNOSTICS, StringId.diagnostics, Icon.ic_dp_diagnostics) { card ->
         fun pair(left: Int, onLeft: () -> Unit, right: Int, onRight: () -> Unit): SettingButton {
             val line = row()
-            val first = button(getString(left), false, onLeft).apply { textSize = 16f }
-            val second = button(getString(right), false, onRight).apply { textSize = 16f }
-            line.addView(first, LinearLayout.LayoutParams(0, dp(52), 1f))
-            line.addView(second, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(12) })
+            val first = compactActionButton(getString(left), false, onLeft)
+            val second = compactActionButton(getString(right), false, onRight)
+            line.addView(first, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            line.addView(second, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
             card.addView(line)
             return second
         }
@@ -200,7 +201,7 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
             val inset = dp(Ui.AUTOMOTIVE_INSET_DP)
             val gap = dp(Ui.CONTROL_GAP_DP)
             setPaddingRelative(inset, gap, inset, gap)
-            background = CoPlaySurfaceViews.automotiveRipple(context, palette, palette.surface)
+            background = CoPlayArtwork.settingsRowSurface(context, palette)
             foreground = focusRing(Ui.AUTOMOTIVE_CONTROL_RADIUS_DP)
             isFocusable = true
             setOnClickListener {
@@ -437,9 +438,9 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
         card.note(StringId.nearby_devices_connects_your_iphone_microphone_enables_sir, size = 15)
         val actions = row()
         fun action(id: Int, click: () -> Unit) {
-            val layout = LinearLayout.LayoutParams(0, dp(52), 1f)
+            val layout = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
             if (actions.isNotEmpty()) layout.marginStart = dp(10)
-            actions.addView(button(getString(id), false, click).apply { textSize = 15f }, layout)
+            actions.addView(compactActionButton(getString(id), false, click), layout)
         }
         action(StringId.app_permissions) {
             openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))

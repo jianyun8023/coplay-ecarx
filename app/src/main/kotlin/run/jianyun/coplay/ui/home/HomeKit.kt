@@ -62,6 +62,34 @@ internal object HomeKit {
         }
     }
 
+    class IdlePanel(context: Context, palette: CoPlayPalette, iconRes: Int, title: Int, detail: Int) : LinearLayout(context) {
+        private val instructions = label(context, context.getString(detail), CoPlayTokens.Type.mediaAlbum, palette.secondaryText, maxLines = 2)
+
+        init {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            val compact = resources.configuration.fontScale >= 1.25f || resources.configuration.screenHeightDp < 800
+            val height = if (compact) CoPlayTokens.HomeDesign.idleArtShort else CoPlayTokens.HomeDesign.idleArtHeight
+            addView(icon(context, iconRes, height, palette.accent).apply {
+                alpha = CoPlayTokens.HomeDesign.idleArtAlpha
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, height)))
+            addView(gap(context, CoPlayTokens.Space.gapSmall))
+            addView(label(context, context.getString(title), if (compact) CoPlayTokens.Type.cardTitle else CoPlayTokens.Type.mediaTitle, palette.primaryText, medium = true).apply {
+                gravity = Gravity.CENTER
+            })
+            instructions.gravity = Gravity.CENTER
+            instructions.setPadding(0, dp(context, CoPlayTokens.Space.gapHairline), 0, 0)
+            addView(instructions)
+        }
+
+        fun bind(connected: Boolean, hasContent: Boolean) {
+            visibility = if (hasContent) GONE else VISIBLE
+            instructions.visibility = if (connected) GONE else VISIBLE
+        }
+    }
+
     fun weightGap(context: Context): View = View(context).apply {
         layoutParams = LinearLayout.LayoutParams(1, 0, 1f)
     }

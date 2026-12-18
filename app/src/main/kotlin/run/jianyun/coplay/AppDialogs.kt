@@ -156,7 +156,8 @@ private class CockpitDialogBuilder(themed: Context) : AlertDialog.Builder(themed
         for (button in visible) {
             val kind = if (button == positive) ActionButton.Kind.PRIMARY else ActionButton.Kind.SECONDARY
             button.applyCockpitAction(palette, kind, controlRadius)
-            val enabledBackground = button.background
+            val enabledBackground = if (button == positive) button.background else
+                CoPlaySurfaceViews.automotiveRipple(context, palette, palette.button, null, controlRadius)
             button.background = CoPlaySurfaceViews.stateSurface(
                 context,
                 CoPlaySurfaceViews.surfaceDrawable(context, palette.panel, palette.border, controlRadius),
@@ -240,7 +241,7 @@ internal fun CoPlayActivity.showDevicePicker(
                 contentDescription = getString(R.string.close)
                 setImageResource(R.drawable.ic_cp_close)
                 imageTintList = ColorStateList.valueOf(colors.primaryText)
-                background = CoPlaySurfaceViews.automotiveRipple(themed, colors, Color.TRANSPARENT, null)
+                background = CoPlaySurfaceViews.automotiveRipple(themed, colors, colors.panel, null, Tokens.Radius.pill)
                 foreground = CoPlaySurfaceViews.focusRingDrawable(themed, colors, Tokens.Radius.inner)
                 setPadding(gap, gap, gap, gap)
                 setOnClickListener { dialog.cancel() }

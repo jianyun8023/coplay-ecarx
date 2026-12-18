@@ -30,7 +30,6 @@ import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 import run.jianyun.coplay.ui.components.LaneGuidanceStripView
-import java.util.Date
 
 internal class NavigationCard @JvmOverloads constructor(
     context: Context,
@@ -40,6 +39,10 @@ internal class NavigationCard @JvmOverloads constructor(
 
     private var palette: CoPlayPalette = resolvePaletteFromContext(context)
     private var onReturnToCarPlay: () -> Unit = {}
+    private val idlePanel by lazy {
+        HomeKit.IdlePanel(context, palette, R.drawable.art_home_route_idle, R.string.home_glance_idle_headline, R.string.home_glance_idle_detail)
+            .also { card.addView(it, 1) }
+    }
     private var currentlyConnected = false
     private var compactMode = false
     private val matte get() = !palette.systemBarIconsAreDark
@@ -147,7 +150,6 @@ internal class NavigationCard @JvmOverloads constructor(
 
         arrowBox = FrameLayout(context).apply {
             id = R.id.navArrowBox
-            background = null
         }
         arrowIcon = HomeKit.icon(context, R.drawable.ic_dp_navigation, HERO_ICON_DP, palette.accent).apply {
             id = R.id.navArrowIcon
@@ -185,7 +187,7 @@ internal class NavigationCard @JvmOverloads constructor(
         )
         heroRow.addView(primaryReading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val guidance = HomeKit.column(context)
-        heroStage.addView(guidance, LinearLayout.LayoutParams(0, -2, 64f))
+        heroStage.addView(guidance, LinearLayout.LayoutParams(0, -2, 67f))
         mapArt = ImageView(context).apply {
             id = R.id.navMapArt
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -193,7 +195,7 @@ internal class NavigationCard @JvmOverloads constructor(
             adjustViewBounds = true
             maxHeight = dp(CoPlayTokens.Size.navigationArtHeight)
         }
-        heroStage.addView(mapArt, LinearLayout.LayoutParams(0, -1, 36f))
+        heroStage.addView(mapArt, LinearLayout.LayoutParams(0, -1, 33f))
         guidance.addView(
             heroRow,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
@@ -349,9 +351,10 @@ internal class NavigationCard @JvmOverloads constructor(
         }
         footerHintBar = HomeKit.row(context).apply {
             id = R.id.navFooterHintBar
+            gravity = Gravity.CENTER
             setPadding(dp(14), dp(10), dp(14), dp(10))
             visibility = View.GONE
-            addView(footerHintText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(footerHintText)
             addView(footerHintIcon)
         }
         card.addView(
@@ -398,61 +401,34 @@ internal class NavigationCard @JvmOverloads constructor(
         lanes: List<LaneGuidanceLane> = emptyList(),
     ) {
         currentlyConnected = snapshot.connected
+        val maneuver = snapshot.maneuverType
+        val guiding = snapshot.connected && maneuver != null
+        idlePanel.bind(snapshot.connected, guiding)
+        heroStage.isVisible = guiding
+        tripDetails.isVisible = guiding
+        statusPill.isVisible = guiding
         isClickable = snapshot.connected
         isFocusable = snapshot.connected
 
-        val maneuver = snapshot.maneuverType
-        val guiding = snapshot.connected && maneuver != null
-        if (!matte) mapArt.visibility = if (guiding && !compactMode && !largeText) VISIBLE else GONE
+        if (matte) {
+            mapArt.alpha = if (guiding) 1f else 0.42f
+        } else {
+            mapArt.isVisible = guiding && !compactMode && !largeText
+        }
 
-        val badgeColor = when {
-            guiding || (snapshot.connected && matte) -> palette.success
-            snapshot.connected -> palette.accent
-            else -> palette.secondaryText
+        if (guiding) {
+            (statusDot.background as? GradientDrawable)?.setColor(palette.success)
+            statusText.setText(R.string.home_nav_guiding_badge)
+            statusText.setTextColor(palette.success)
+            statusPill.background = CoPlaySurfaceViews.surfaceDrawable(context, palette.successSoft, null, CoPlayUiTokens.PILL_RADIUS_DP)
         }
-        val badgeFill = when {
-            guiding || (snapshot.connected && matte) -> palette.successSoft
-            snapshot.connected -> palette.accentSoft
-            else -> palette.button
-        }
-        (statusDot.background as? GradientDrawable)?.setColor(badgeColor)
-        statusText.text = context.getString(
-            when {
-                guiding -> R.string.home_nav_guiding_badge
-                snapshot.connected -> R.string.home_glance_live_badge
-                else -> R.string.home_glance_idle_badge
-            },
-        )
-        statusText.setTextColor(badgeColor)
-        statusPill.background = CoPlaySurfaceViews.surfaceDrawable(
-            context,
-            fill = badgeFill,
-            stroke = null,
-            radiusDp = CoPlayUiTokens.PILL_RADIUS_DP,
-        )
 
         when {
-            !snapshot.connected -> {
-                arrowIcon.imageTintList = ColorStateList.valueOf(palette.secondaryText)
-                arrowIcon.setImageResource(R.drawable.ic_dp_navigation)
-                setHeadline(context.getString(R.string.home_glance_idle_headline))
-                setDetail(context.getString(R.string.home_glance_idle_detail), palette.secondaryText)
-                primaryUnit.visibility = View.GONE
+            !snapshot.connected || maneuver == null -> {
                 destinationText.visibility = View.GONE
                 applyLanes(emptyList())
                 metricsBar.visibility = View.GONE
-                footerHintBar.visibility = View.GONE
-            }
-            maneuver == null -> {
-                arrowIcon.imageTintList = ColorStateList.valueOf(palette.accent)
-                arrowIcon.setImageResource(R.drawable.ic_dp_navigation)
-                setHeadline(context.getString(R.string.home_glance_no_route_headline))
-                setDetail(context.getString(R.string.widget_no_route), palette.secondaryText)
-                primaryUnit.visibility = View.GONE
-                destinationText.visibility = View.GONE
-                applyLanes(emptyList())
-                metricsBar.visibility = View.GONE
-                showFooterHint()
+                if (snapshot.connected) showFooterHint(false) else footerHintBar.visibility = View.GONE
             }
             else -> {
                 arrowIcon.imageTintList = ColorStateList.valueOf(palette.accent)
@@ -487,7 +463,7 @@ internal class NavigationCard @JvmOverloads constructor(
                     snapshot.remainingMeters != null || snapshot.remainingSeconds != null
                 if (hasTripMetrics) {
                     etaValue.text = snapshot.arrivalEpochSeconds?.let {
-                        DateFormat.getTimeFormat(context).format(Date(it * 1000))
+                        DateFormat.format("HH:mm", it * 1000L)
                     } ?: TRIP_EMPTY
                     distanceValue.text = snapshot.remainingMeters?.let { GlanceText.distance(context, it) } ?: TRIP_EMPTY
                     timeValue.text = snapshot.remainingSeconds?.let { GlanceText.duration(context, it) } ?: TRIP_EMPTY
@@ -495,12 +471,16 @@ internal class NavigationCard @JvmOverloads constructor(
                     footerHintBar.visibility = View.GONE
                 } else {
                     metricsBar.visibility = View.GONE
-                    showFooterHint()
+                    showFooterHint(true)
                 }
             }
         }
 
-        updateContentDescription()
+        when {
+            guiding -> updateContentDescription()
+            snapshot.connected -> contentDescription = context.getString(R.string.home_glance_idle_headline) + " " + footerHintText.text
+            else -> contentDescription = null
+        }
     }
 
     private fun applyPaletteStyles() {
@@ -512,15 +492,18 @@ internal class NavigationCard @JvmOverloads constructor(
             background = null
             clipToOutline = false
             card.background = CoPlayArtwork.cardSurface(context, palette)
-            mapArt.setImageResource(R.drawable.art_home_map_light)
+            mapArt.setImageResource(R.drawable.art_home_streets)
+            mapArt.alpha = 0.76f
             CoPlayArtwork.clipToOutline(card)
         }
         val horizontal = dp(CoPlayTokens.Space.cardPaddingV)
         val vertical = dp(if (largeText) CoPlayTokens.Space.gapHairline else CoPlayTokens.Space.gapSmall)
-        card.setPadding(horizontal, vertical, horizontal, vertical)
+        val bottom = if (largeText || compactMode) vertical else dp(CoPlayTokens.Space.cardPaddingV)
+        card.setPadding(horizontal, vertical, horizontal, bottom)
         headerIcon.setImageResource(if (matte) R.drawable.ic_dp_navigation else R.drawable.ic_cp_nav_turn)
         headerIcon.imageTintList = ColorStateList.valueOf(palette.accent)
         headerTitle.setTextColor(palette.primaryText)
+        arrowBox.background = CoPlaySurfaceViews.surfaceDrawable(context, palette.accentSoft, null, 24)
         primaryText.setTextColor(palette.primaryText)
         primaryUnit.setTextColor(palette.secondaryText)
         secondaryText.setTextColor(palette.primaryText)
@@ -538,22 +521,13 @@ internal class NavigationCard @JvmOverloads constructor(
         } else {
             CoPlaySurfaceViews.surfaceDrawable(context, palette.accentSoft, null, FOOTER_RADIUS_DP)
         }
-        footerHintBar.minimumHeight = if (matte) dp(HomeDesign.navigationFooterHeight) else 0
-        footerHintText.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (matte) HomeDesign.navigationFooterText else FOOTER_SP)
+        footerHintText.setTextSize(TypedValue.COMPLEX_UNIT_SP, HomeDesign.navigationFooterText)
         HomeKit.applyFocus(this, palette, if (matte) DarkMaterial.cardRadius else CoPlayUiTokens.HOME_HERO_RADIUS_DP)
     }
 
     private fun applyLayoutMetrics() {
         (heroStage.layoutParams as LinearLayout.LayoutParams).topMargin = dp(if (largeText || compactMode) CoPlayTokens.Space.gapHairline else CoPlayTokens.Space.gapTiny)
         heroStage.requestLayout()
-    }
-
-    private fun setHeadline(text: CharSequence) {
-        primaryText.text = text
-        primaryText.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (matte) HomeDesign.navigationHeadline else HEADLINE_SP)
-        primaryText.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        primaryText.fontFeatureSettings = null
-        primaryText.setTextColor(palette.primaryText)
     }
 
     private fun setDetail(text: CharSequence, color: Int) {
@@ -567,11 +541,12 @@ internal class NavigationCard @JvmOverloads constructor(
         laneStage.visibility = laneStrip.visibility
     }
 
-    private fun showFooterHint() {
+    private fun showFooterHint(guiding: Boolean) {
+        footerHintBar.minimumHeight = dp(if (guiding) HomeDesign.navigationFooterHeight else CoPlayTokens.Size.mediaPrimaryButton)
         footerHintBar.visibility = View.VISIBLE
         footerHintIcon.imageTintList = ColorStateList.valueOf(if (matte) palette.primaryText else palette.accent)
         footerHintText.text = context.getString(R.string.home_nav_footer_connected)
-        footerHintText.setTextColor(if (matte) palette.secondaryText else palette.accent)
+        footerHintText.setTextColor(if (matte) palette.primaryText else palette.accent)
     }
 
     private fun updateContentDescription() {
@@ -597,7 +572,6 @@ internal class NavigationCard @JvmOverloads constructor(
         val HERO_VALUE_SP = CoPlayTokens.Type.navDistance
         val HERO_UNIT_SP = CoPlayTokens.Type.navUnit
         val HERO_DETAIL_SP = CoPlayTokens.Type.navRoad
-        val HEADLINE_SP = CoPlayTokens.Type.status
         val LANE_STRIP_HEIGHT_DP = CoPlayTokens.Size.laneStrip
         val DESTINATION_SP = CoPlayTokens.Type.navDestination
         val TRIP_TILE_RADIUS_DP = CoPlayTokens.Radius.inner

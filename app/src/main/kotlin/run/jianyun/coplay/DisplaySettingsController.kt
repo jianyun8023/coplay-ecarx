@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import java.util.Locale
 import run.jianyun.coplay.airplay.AirPlayDisplaySettings
 import run.jianyun.coplay.ui.components.AutomotiveText
+import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 
 internal fun CoPlayActivity.textInput(title: String, current: String, secret: Boolean, save: (String) -> Unit) {
@@ -194,7 +195,7 @@ internal fun CoPlayActivity.carButtonControls(parent: LinearLayout) {
     val preview = row().apply {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(14), dp(12), dp(14), dp(12))
-        background = rounded(palette.surfaceElevated, palette.divider).apply { cornerRadius = dp(12).toFloat() }
+        background = CoPlayArtwork.settingsRowSurface(context, palette)
     }
     val image = ImageView(this).apply {
         setImageBitmap(bitmap ?: BitmapFactory.decodeResource(resources, R.raw.ic_car_home))
@@ -205,13 +206,13 @@ internal fun CoPlayActivity.carButtonControls(parent: LinearLayout) {
     }
     preview.addView(image, LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginEnd = dp(16) })
     preview.addView(column().apply {
-        addView(label(getString(R.string.car_button_icon), 17, TEXT, bold = true))
-        addView(label(getString(if (bitmap != null) R.string.car_button_icon_custom else R.string.default_icon), 14, MUTED)
+        addView(settingsLabel(getString(R.string.car_button_icon), AutomotiveText.CURRENT_VALUE))
+        addView(settingsLabel(getString(if (bitmap != null) R.string.car_button_icon_custom else R.string.default_icon), AutomotiveText.DETAIL, MUTED)
             .apply { setPadding(0, dp(4), 0, 0) })
     }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
     fun imageAction(title: Int, run: () -> Unit) {
-        preview.addView(compactActionButton(getString(title), false, run),
-            LinearLayout.LayoutParams(WRAP_CONTENT, dp(46)).apply { marginStart = dp(10) })
+        preview.addView(compactActionButton(getString(title), false, run).apply { setTextColor(ACCENT) },
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(10) })
     }
     if (bitmap != null) imageAction(R.string.default_icon) {
         AirPlayPersistence.clearCustomAirPlayIcon(this)

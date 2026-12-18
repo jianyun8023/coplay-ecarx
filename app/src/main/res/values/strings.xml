@@ -1,6 +1,6 @@
 <resources>
     <string name="existing_wifi_title">Existing Wi-Fi / Same LAN</string>
-    <string name="existing_wifi_hint">Existing Wi-Fi · Keep both devices on the same Wi-Fi and Bluetooth on. No car hotspot is needed.</string>
+    <string name="existing_wifi_hint">Keep Bluetooth on and use the same Wi-Fi.</string>
     <string name="existing_wifi_instructions">On the head unit and iPhone, join the same router network in system settings. Enter the exact network name and its password here, leaving the password blank only for an open network. On the router, use WPA2 or WPA2/WPA3 mixed mode and turn off client isolation. CoPlay uses that network directly.</string>
     <string name="existing_wifi_details">External Wi-Fi details</string>
     <string name="existing_wifi_ssid">External Wi-Fi name (SSID)</string>
@@ -8,7 +8,7 @@
     <string name="existing_wifi_attaching">Attaching to existing Wi-Fi</string>
     <string name="existing_wifi_ready">Existing Wi-Fi ready: %1$s · %2$s · channel %3$d · %4$s</string>
     <string name="settings_built_in_car_hotspot_recommended">Built-in car hotspot (recommended)</string>
-    <string name="hotspot_hint_manual">Built-in car hotspot · Keep the car hotspot, Bluetooth and your iPhone’s Wi-Fi on.</string>
+    <string name="hotspot_hint_manual">Keep the hotspot, Bluetooth and iPhone Wi-Fi on.</string>
     <string name="hotspot_hint_local">Open Connection setup to save your built-in car hotspot details.</string>
     <string name="marker_centre_default">Centre · default</string>
     <string name="hotspot_mode_manual_desc">Use the vehicle hotspot for a more stable wireless connection. CoPlay gives the iPhone the network details over Bluetooth, so the phone can join on its own. In the car settings, choose 5 GHz if available.</string>
@@ -386,6 +386,7 @@
     <string name="update_verifying">Verifying…</string>
     <string name="update_install">Install %1$s</string>
     <string name="update_failed">Update failed</string>
+    <string name="update_view_release">View %1$s</string>
     <string name="update_available_home">Update available</string>
     <string name="update_saved_to">Saved to %1$s</string>
     <string name="backup_title">Back up settings</string>
@@ -469,7 +470,7 @@
     <string name="settings_keep_car_wifi_off_restored">The car Wi-Fi is on again.</string>
     <string name="settings_keep_car_wifi_off_restored_later">The car Wi-Fi comes back the next time the car starts. Turning it on now would stop the CarPlay hotspot.</string>
     <string name="settings_keep_car_wifi_off_restore_failed">The car Wi-Fi could not be turned back on. Turn it on in the car\'s Wi-Fi settings.</string>
-    <string name="settings_write_settings_missing">“Modify system settings” access is not allowed yet. Allow it so CoPlay can turn on the hotspot.</string>
+    <string name="settings_write_settings_missing">Allow “Modify system settings” to start the hotspot.</string>
     <string name="settings_write_settings_allow">Allow access</string>
     <string name="wheel_key_role_media_play_pause">Play/pause</string>
     <string name="wheel_media_navigation_reserved">TV remote navigation, Home, volume, voice-assistant and media buttons keep their original functions. Choose a spare key.</string>
@@ -598,7 +599,7 @@
     <string name="settings_rail_status_standby">Standby</string>
     <string name="home_badge_connected">Connected</string>
     <string name="home_badge_connecting">Connecting</string>
-    <string name="home_badge_ready">Ready</string>
+    <string name="home_badge_ready">Waiting</string>
     <string name="home_badge_attention">Attention</string>
     <string name="home_detail_device">Device</string>
     <string name="home_detail_link">Link</string>
@@ -609,12 +610,12 @@
     <string name="home_device_unselected">Not selected</string>
     <string name="home_glance_live_badge">Live CarPlay</string>
     <string name="home_glance_idle_badge">Idle</string>
-    <string name="home_glance_idle_headline">No active projection</string>
-    <string name="home_glance_idle_detail">Connect your iPhone to mirror live turns, roads, and trip ETA.</string>
+    <string name="home_glance_idle_headline">Awaiting route</string>
+    <string name="home_glance_idle_detail">Connect iPhone for directions</string>
     <string name="home_glance_no_route_headline">CarPlay active</string>
     <string name="home_glance_playing">Playing</string>
     <string name="home_glance_paused">Paused</string>
-    <string name="home_vehicle_title">Vehicle basics</string>
+    <string name="home_vehicle_title">Vehicle status</string>
     <string name="home_vehicle_customize">Customize</string>
     <string name="home_vehicle_picker_title">Choose and order vehicle items</string>
     <string name="home_vehicle_picker_count">Selected %1$d / 4</string>
@@ -689,18 +690,18 @@
     <string name="quick_control_subtitle_day">Currently day</string>
     <string name="quick_control_subtitle_picture">Brightness &amp; contrast</string>
     <string name="quick_control_header_title">Quick Controls</string>
-    <string name="home_connected_subtitle">CarPlay is active in the background. Return anytime.</string>
+    <string name="home_connected_subtitle">CarPlay is running in the background.</string>
     <string name="home_nav_title">Navigation</string>
     <string name="home_nav_guiding_badge">Guiding</string>
     <string name="home_nav_destination_prefix">To %1$s</string>
     <string name="home_nav_metric_eta">ETA</string>
     <string name="home_nav_metric_distance">Distance</string>
     <string name="home_nav_metric_time">Remaining</string>
-    <string name="home_nav_footer_connected">Tap card to return to CarPlay Maps</string>
-    <string name="home_music_title">Now Playing</string>
+    <string name="home_nav_footer_connected">Back to CarPlay</string>
+    <string name="home_music_title">Media</string>
     <string name="home_music_idle_badge">Idle</string>
     <string name="home_music_idle_headline">Nothing playing</string>
-    <string name="home_music_idle_artist">Connect CarPlay to sync music</string>
+    <string name="home_music_idle_artist">Connect iPhone for playback controls</string>
     <string name="home_music_connected_hint">Start music or podcasts on iPhone</string>
     <string name="home_music_prev">Previous track</string>
     <string name="home_music_play_pause">Play or pause</string>

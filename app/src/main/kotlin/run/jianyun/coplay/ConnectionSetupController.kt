@@ -296,35 +296,44 @@ internal fun CoPlayActivity.closeSetupGuide(connectNow: Boolean = false) {
     if (connectNow) connect(AirPlayPersistence.loadWirelessEnabled(this))
 }
 
-internal fun CoPlayActivity.setupGuide(content: LinearLayout) {
+internal fun CoPlayActivity.setupGuide(content: LinearLayout, root: LinearLayout) {
     setupState.setupStep = setupState.setupStep.coerceIn(SetupGuide.STEP_CONNECTION, SetupGuide.STEP_DONE)
-    val progress = row()
-    repeat(SetupGuide.STEP_COUNT) { step ->
-        progress.addView(View(this).apply { setBackgroundColor(if (step <= setupState.setupStep) ACCENT else BORDER) },
-            LinearLayout.LayoutParams(0, dp(CoPlayTokens.Border.focusWidth), 1f).apply { if (step > 0) marginStart = dp(CoPlayTokens.Space.gapHairline) })
+    if (setupState.setupStep == SetupGuide.STEP_DONE) {
+        setupDoneStep(content)
+        return
     }
-    content.addView(progress)
+    val progress = row()
+    progress.addView(settingsLabel(getString(R.string.setup_step_of, setupState.setupStep + 1, SetupGuide.STEP_COUNT), AutomotiveText.STATUS, ACCENT))
+    repeat(SetupGuide.STEP_COUNT) { step ->
+        progress.addView(View(this).apply {
+            background = CoPlaySurfaceViews.surfaceDrawable(context, if (step <= setupState.setupStep) ACCENT else BORDER, null, CoPlayTokens.Radius.pill)
+        }, LinearLayout.LayoutParams(0, dp(CoPlayTokens.Space.gapHairline), 1f).apply {
+            marginStart = dp(if (step == 0) CoPlayTokens.Space.sectionGap else CoPlayTokens.Space.gapTiny)
+        })
+    }
+    content.addView(progress, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(CoPlayTokens.Space.gapTiny) })
     when (setupState.setupStep) {
         SetupGuide.STEP_CONNECTION -> setupConnectionStep(content)
         SetupGuide.STEP_IPHONE -> setupIphoneStep(content)
         SetupGuide.STEP_FEATURES -> setupFeaturesStep(content)
-        else -> { setupDoneStep(content); return }
     }
-    val actions = row()
-    val height = dp(CoPlayActivity.CONTROL_HEIGHT_DP)
-    actions.addView(button(getString(R.string.setup_skip), false) { closeSetupGuide() },
-        LinearLayout.LayoutParams(0, height, 1f))
+    val actions = row().apply {
+        val inset = dp(CoPlayTokens.Space.gapSmall)
+        setPaddingRelative(content.paddingStart, inset, content.paddingEnd, inset)
+    }
+    actions.addView(button(getString(R.string.setup_skip), false) { closeSetupGuide() }.apply {
+        applyAutomotiveStyle(palette)
+    }, LinearLayout.LayoutParams(0, -2, 1f))
     actions.addView(actionButton(getString(R.string.setup_next), true) {
         setupState.setupStep++
         render()
-    }, LinearLayout.LayoutParams(0, height, 1f).apply { marginStart = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP) })
-    content.addView(actions, matchButton(top = CoPlayActivity.CONTROL_GAP_DP, height = CoPlayActivity.CONTROL_HEIGHT_DP))
+    }.apply { applyAutomotiveStyle(palette) }, LinearLayout.LayoutParams(0, -2, 1f).apply {
+        marginStart = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP)
+    })
+    root.addView(actions, LinearLayout.LayoutParams(-1, -2))
 }
 
 internal fun CoPlayActivity.setupTitle(content: LinearLayout, title: Int, description: String) {
-    if (setupState.setupStep < SetupGuide.STEP_COUNT) {
-        content.addView(settingsLabel(getString(R.string.setup_step_of, setupState.setupStep + 1, SetupGuide.STEP_COUNT), AutomotiveText.DETAIL, ACCENT))
-    }
     settingsPageTitle(content, getString(title))
     content.addView(settingsLabel(description, AutomotiveText.BODY, MUTED))
     content.addView(space(CoPlayActivity.SETTINGS_BLOCK_GAP_DP))
@@ -332,7 +341,7 @@ internal fun CoPlayActivity.setupTitle(content: LinearLayout, title: Int, descri
 
 internal fun CoPlayActivity.setupConnectionStep(content: LinearLayout) {
     setupTitle(content, R.string.setup_connection_title, getString(R.string.setup_connection_description))
-    section(content, getString(R.string.connection_setup)) { panel ->
+    section(content, getString(R.string.connection_setup), R.drawable.ic_settings_network) { panel ->
         checkHotspotOnEntry()
         wirelessLinkControls(panel)
     }
@@ -344,7 +353,7 @@ internal fun CoPlayActivity.chooseIphoneTitle(): String = if (CoPlayPreferences.
 
 internal fun CoPlayActivity.setupIphoneStep(content: LinearLayout) {
     setupTitle(content, R.string.setup_iphone_title, getString(R.string.keep_bluetooth_and_wi_fi_on_your_iphone_pair_with_the_car))
-    section(content, getString(R.string.pair_your_iphone)) { panel ->
+    section(content, getString(R.string.pair_your_iphone), R.drawable.ic_settings_phone) { panel ->
         panel.addView(settingsLabel(CoPlayPreferences.phoneAddress(this)?.let { CoPlayPreferences.phoneName(this) }
             ?: getString(R.string.setup_iphone_none), AutomotiveText.BODY))
         panel.addView(button(chooseIphoneTitle(), true, ::choosePhone), matchButton())
@@ -382,27 +391,54 @@ internal fun CoPlayActivity.setupBadges(entry: SetupGuide.Entry): LinearLayout =
 }
 
 internal fun CoPlayActivity.setupDoneStep(content: LinearLayout) {
-    setupTitle(content, R.string.setup_done_title, getString(R.string.setup_done_description))
-    content.addView(actionButton(getString(R.string.connect_phone), true) { closeSetupGuide(true) }, matchButton())
-    content.addView(button(getString(R.string.settings), false) {
-        setupState.setupFromSettings = true
-        closeSetupGuide()
-    }, matchButton(top = CoPlayActivity.CONTROL_GAP_DP))
-    content.addView(button(getString(R.string.done), false) { closeSetupGuide() }, matchButton(top = CoPlayActivity.CONTROL_GAP_DP))
+    val width = minOf(resources.displayMetrics.widthPixels - content.paddingStart - content.paddingEnd, dp(CoPlayTokens.Dialog.maxWidth))
+    val panel = card().apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        val edge = dp(CoPlayTokens.Size.secondaryAction)
+        addView(HomeKit.icon(context, R.drawable.ic_cp_check, CoPlayTokens.Size.secondaryAction, READY).apply {
+            background = CoPlaySurfaceViews.surfaceDrawable(context, palette.successSoft, null, CoPlayTokens.Radius.pill)
+            val inset = dp(CoPlayTokens.Space.gapSmall)
+            setPadding(inset, inset, inset, inset)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(edge, edge))
+        addView(settingsLabel(getString(R.string.setup_done_title), AutomotiveText.PAGE_TITLE).apply {
+            gravity = Gravity.CENTER
+            isAccessibilityHeading = true
+        })
+        addView(settingsLabel(getString(R.string.setup_done_description), AutomotiveText.BODY, MUTED).apply {
+            gravity = Gravity.CENTER
+        })
+        addView(actionButton(getString(R.string.connect_phone), true) { closeSetupGuide(true) }.apply {
+            applyAutomotiveStyle(palette)
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CoPlayTokens.Space.sectionGap) })
+        addView(row().apply {
+            addView(button(getString(R.string.settings), false) {
+                setupState.setupFromSettings = true
+                closeSetupGuide()
+            }.apply { applyAutomotiveStyle(palette) }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(button(getString(R.string.done), false) { closeSetupGuide() }.apply {
+                applyAutomotiveStyle(palette)
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(CoPlayActivity.CONTROL_GAP_DP) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CoPlayActivity.CONTROL_GAP_DP) })
+    }
+    content.addView(panel, LinearLayout.LayoutParams(width, -2).apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        topMargin = dp(CoPlayTokens.Space.gap)
+    })
 }
 
 internal fun CoPlayActivity.connectionSetup(content: LinearLayout) {
     settingsPageTitle(content, getString(R.string.connection_setup))
-    section(content, getString(R.string.s_1_choose_your_connection)) { panel ->
+    section(content, getString(R.string.s_1_choose_your_connection), R.drawable.ic_settings_network) { panel ->
         checkHotspotOnEntry()
         wirelessLinkControls(panel)
     }
-    section(content, getString(R.string.s_2_pair_your_iphone)) { panel ->
+    section(content, getString(R.string.s_2_pair_your_iphone), R.drawable.ic_settings_phone) { panel ->
         panel.addView(settingsLabel(getString(R.string.keep_bluetooth_and_wi_fi_on_your_iphone_pair_with_the_car), AutomotiveText.BODY))
         panel.addView(button(getString(R.string.open_bluetooth), false, ::openBluetoothSettings), matchButton())
         panel.addView(button(chooseIphoneTitle(), false, ::choosePhone), matchButton())
     }
-    section(content, getString(R.string.s_3_connect)) { panel ->
+    section(content, getString(R.string.s_3_connect), R.drawable.ic_cp_link) { panel ->
         panel.addView(button(getString(R.string.connect_phone), true) { connect(true) }, matchButton())
         panel.addView(button(getString(R.string.connect_with_usb), false) { connect(false) }, matchButton())
     }
@@ -488,7 +524,7 @@ internal fun CoPlayActivity.wirelessLinkControls(parent: LinearLayout) {
     }
     if (coordinator.screen is Screen.Settings || resources.configuration.screenWidthDp >= 850) {
         parent.addView(CoPlaySurfaceViews.createSegmentedTrack(this, palette, names, modes.indexOf(mode),
-            automotive = coordinator.screen is Screen.Settings, selectOnClick = false,
+            automotive = usesSettingsLayout, selectOnClick = false,
             icons = listOf(R.drawable.ic_settings_hotspot, R.drawable.ic_settings_network),
             onSelected = ::choose))
     } else {

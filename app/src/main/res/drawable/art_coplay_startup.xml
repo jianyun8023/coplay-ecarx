@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="400dp" android:height="144dp"
+    android:viewportWidth="400" android:viewportHeight="144">
+    <path android:fillColor="#FFFFFF" android:fillAlpha=".055"
+        android:pathData="M15,72a68,68 0,1 0,136 0a68,68 0,1 0,-136 0 M249,72a68,68 0,1 0,136 0a68,68 0,1 0,-136 0" />
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha=".25" android:strokeWidth="1.5"
+        android:pathData="M24,72a59,59 0,1 0,118 0a59,59 0,1 0,-118 0 M258,72a59,59 0,1 0,118 0a59,59 0,1 0,-118 0" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M71,31h24q10,0 10,10v62q0,10 -10,10h-24q-10,0 -10,-10v-62q0,-10 10,-10Z M78,39h10 M76,105h14" />
+    <path android:fillColor="#FFFFFF" android:pathData="M92,62a14,14 0,1 0,0 20l-4,-4a8,8 0,1 1,0 -12Z M82,66l11,6 -11,6Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M278,91v-14q0,-5 7,-12l7,-17q2,-5 9,-5h32q7,0 9,5l7,17q7,7 7,12v14q0,4 -4,4h-70q-4,0 -4,-4Z M285,65q32,-4 64,0 M275,60h11 M348,60h11 M287,77l12,2 M335,79l12,-2 M309,86h16 M283,96v6h10v-6 M341,96v6h10v-6" />
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha=".3" android:strokeWidth="2"
+        android:pathData="M142,72h116" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha=".2" android:pathData="M184,72a16,16 0,1 0,32 0a16,16 0,1 0,-32 0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M193,72a7,7 0,1 0,14 0a7,7 0,1 0,-14 0 M165,72a4,4 0,1 0,8 0a4,4 0,1 0,-8 0 M227,72a4,4 0,1 0,8 0a4,4 0,1 0,-8 0" />
+</vector>

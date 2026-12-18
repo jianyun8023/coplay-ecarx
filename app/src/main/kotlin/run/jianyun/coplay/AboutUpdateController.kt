@@ -37,8 +37,8 @@ import java.net.URI
 internal fun CoPlayActivity.advancedSettings(content: LinearLayout) {
     settingsPageTitle(content, getString(R.string.settings_engineering_lab))
     val caution = card().apply {
-        addView(label(getString(R.string.settings_advanced_caution_title), Tokens.Type.meta.toInt(), WARNING, bold = true))
-        addView(label(getString(R.string.settings_advanced_caution_description), 14, MUTED),
+        addView(settingsLabel(getString(R.string.settings_advanced_caution_title), AutomotiveText.STATUS, WARNING))
+        addView(settingsLabel(getString(R.string.settings_advanced_caution_description), AutomotiveText.BODY, MUTED),
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(Tokens.Space.gapHairline) })
     }
     content.addView(caution, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
@@ -65,12 +65,12 @@ internal fun CoPlayActivity.about(content: LinearLayout) {
             val idle = updates.updateStage in setOf(CoPlayUpdates.Stage.IDLE, CoPlayUpdates.Stage.FAILED)
             if (idle && updates.updateMessage == null && !updates.installedNotesShown) {
                 val actionRow = row()
-                actionRow.addView(button(getString(R.string.update_check), false) {
+                actionRow.addView(compactActionButton(getString(R.string.update_check), false) {
                     updates.checkForUpdates()
-                }.apply { textSize = 16f }, LinearLayout.LayoutParams(0, dp(52), 1f))
-                actionRow.addView(button(getString(R.string.settings_installed_notes), false) {
+                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                actionRow.addView(compactActionButton(getString(R.string.settings_installed_notes), false) {
                     updates.showInstalledNotes()
-                }.apply { textSize = 16f }, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
                     marginStart = dp(CONTROL_GAP_DP)
                 })
                 panel.addView(actionRow)
@@ -118,8 +118,8 @@ internal fun CoPlayActivity.about(content: LinearLayout) {
 
     fun descriptionAction(description: Int, actionTitle: Int, action: () -> Unit): LinearLayout = row().apply {
         gravity = Gravity.CENTER_VERTICAL
-        addView(label(getString(description), 15, MUTED), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        addView(compactActionButton(getString(actionTitle), false, action), LinearLayout.LayoutParams(WRAP_CONTENT, dp(48)).apply {
+        addView(settingsLabel(getString(description), AutomotiveText.BODY, MUTED), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        addView(compactActionButton(getString(actionTitle), false, action), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
             marginStart = dp(SETTINGS_BLOCK_GAP_DP)
         })
     }
@@ -133,7 +133,7 @@ internal fun CoPlayActivity.about(content: LinearLayout) {
                 .setItems(files.toTypedArray()) { _, index ->
                     val name = files[index]
                     val text = assets.open("licenses/$name").bufferedReader().use { it.readText() }
-                    val document = label(text, 14, TEXT).apply {
+                    val document = settingsLabel(text, AutomotiveText.DETAIL).apply {
                         val padding = dp(SETTINGS_BLOCK_GAP_DP)
                         setPadding(padding, padding, padding, padding)
                         setTextIsSelectable(true)
@@ -157,10 +157,10 @@ internal fun CoPlayActivity.about(content: LinearLayout) {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         addView(icon, LinearLayout.LayoutParams(dp(Tokens.Icon.inline), dp(Tokens.Icon.inline)).apply { marginEnd = dp(CONTROL_GAP_DP) })
-        addView(label(getString(R.string.settings_advanced_caution_title), 15, MUTED), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        addView(settingsLabel(getString(R.string.settings_advanced_caution_title), AutomotiveText.DETAIL, MUTED), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         addView(compactActionButton(getString(R.string.settings_engineering_lab), false) {
             openSettingsCategory(SettingsCategory.ADVANCED)
-        }, LinearLayout.LayoutParams(WRAP_CONTENT, dp(46)).apply { marginStart = dp(CONTROL_GAP_DP) })
+        }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(CONTROL_GAP_DP) })
     }
     content.addView(engineering, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(CONTROL_GAP_DP) })
 }
@@ -264,7 +264,7 @@ internal fun CoPlayActivity.backup(content: LinearLayout) {
     val imageSide = qrSide + dp(Tokens.Space.cardPaddingV)
     val qr = SettingsQrCode.encode(endpoint.url(address) + landing, qrSide)
     val panel = card().apply {
-        addView(settingsLabel(getString(hint), AutomotiveText.BODY, MUTED))
+        addView(settingsLabel(getString(hint), AutomotiveText.BODY, MUTED).apply { gravity = Gravity.CENTER })
         addView(ImageView(context).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageBitmap(qr)
@@ -273,17 +273,17 @@ internal fun CoPlayActivity.backup(content: LinearLayout) {
             topMargin = dp(SETTINGS_BLOCK_GAP_DP)
         })
         backupSummary?.let {
-            addView(label(it, 15, TEXT), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
+            addView(settingsLabel(it, AutomotiveText.BODY).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
         }
         val codeHint = if (server.codeEntryOpen) {
             getString(R.string.backup_type_address, endpoint.typedAddress(address), endpoint.code.chunked(3).joinToString(" "))
         } else {
             getString(R.string.backup_code_entry_closed)
         }
-        addView(label(codeHint, 16, TEXT), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
+        addView(settingsLabel(codeHint, AutomotiveText.CURRENT_VALUE).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
         if (addresses.size > 1) {
             val alternates = addresses.drop(1).joinToString("\n") { getString(R.string.backup_other_addresses, it) }
-            addView(label(alternates, 14, MUTED),
+            addView(settingsLabel(alternates, AutomotiveText.DETAIL, MUTED).apply { gravity = Gravity.CENTER },
                 LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
         }
     }

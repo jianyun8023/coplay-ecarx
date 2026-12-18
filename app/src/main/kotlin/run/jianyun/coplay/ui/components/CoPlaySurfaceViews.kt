@@ -370,7 +370,7 @@ internal object CoPlaySurfaceViews {
         addView(
             TextView(context).apply {
                 text = label
-                textSize = 13f
+                applyAutomotiveText(AutomotiveText.DETAIL)
                 setTextColor(textColor)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setSingleLine(true)

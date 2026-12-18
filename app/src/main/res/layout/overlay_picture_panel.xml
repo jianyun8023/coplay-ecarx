@@ -62,7 +62,7 @@
                     android:maxLines="1"
                     android:text="@string/picture_adjustments"
                     android:textColor="?attr/coplayTextPrimary"
-                    android:textSize="18.5sp" />
+                    android:textSize="24sp" />
 
                 <LinearLayout
                     android:id="@+id/pictureStatusBadge"
@@ -89,7 +89,7 @@
                         android:fontFamily="sans-serif-medium"
                         android:maxLines="1"
                         android:text="@string/picture_badge_live"
-                        android:textSize="12sp" />
+                        android:textSize="16sp" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -103,7 +103,7 @@
                 android:lineSpacingExtra="2dp"
                 android:text="@string/picture_live_hint"
                 android:textColor="?attr/coplayTextSecondary"
-                android:textSize="12sp" />
+                android:textSize="16sp" />
 
             <View
                 android:id="@+id/pictureHeaderDivider"
@@ -171,7 +171,7 @@
                         android:maxLines="1"
                         android:text="@string/picture_show_original"
                         android:textColor="?attr/coplayTextPrimary"
-                        android:textSize="15sp" />
+                        android:textSize="20sp" />
 
                     <TextView
                         android:id="@+id/pictureOriginalSubtitle"
@@ -182,7 +182,7 @@
                         android:maxLines="1"
                         android:text="@string/picture_show_original_subtitle"
                         android:textColor="?attr/coplayTextSecondary"
-                        android:textSize="12sp" />
+                        android:textSize="16sp" />
                 </LinearLayout>
 
                 <Switch
@@ -207,20 +207,20 @@
                     android:id="@+id/pictureResetButton"
                     style="@style/Widget.CoPlay.PanelButton.Tonal"
                     android:layout_width="0dp"
-                    android:layout_height="48dp"
+                    android:layout_height="64dp"
                     android:layout_marginEnd="10dp"
                     android:layout_weight="1"
                     android:text="@string/picture_reset"
-                    android:textSize="15sp" />
+                    android:textSize="20sp" />
 
                 <Button
                     android:id="@+id/pictureDoneButton"
                     style="@style/Widget.CoPlay.PanelButton.Primary"
                     android:layout_width="0dp"
-                    android:layout_height="48dp"
+                    android:layout_height="64dp"
                     android:layout_weight="1.15"
                     android:text="@string/picture_done"
-                    android:textSize="15sp" />
+                    android:textSize="20sp" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>

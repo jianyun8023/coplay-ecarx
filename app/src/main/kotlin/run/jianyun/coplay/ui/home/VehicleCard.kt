@@ -6,6 +6,9 @@ import run.jianyun.coplay.ui.tokens.CoPlayTokens.DarkMaterial
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.util.AttributeSet
@@ -54,6 +57,7 @@ internal class VehicleCard @JvmOverloads constructor(
     private val heading: LinearLayout
     private val titleView: TextView
     private val powerState: TextView
+    private val signalHint: TextView
     private val titleIcon: ImageView
     private val customizeChipLabel: TextView
     private val customizeChipChevron: ImageView
@@ -125,8 +129,13 @@ internal class VehicleCard @JvmOverloads constructor(
             id = R.id.vehiclePowerState
             visibility = View.GONE
         }
+        signalHint = HomeKit.label(
+            context, context.getString(R.string.home_vehicle_signal_unavailable),
+            CoPlayTokens.Type.mediaAlbum, CoPlayTokens.Color.instrumentUnit(palette),
+        ).apply { visibility = View.GONE }
         heading = HomeKit.row(context).apply {
             addView(titleView)
+            addView(signalHint)
             addView(powerState)
         }
         val headerRow = HomeKit.row(context).apply {
@@ -216,13 +225,17 @@ internal class VehicleCard @JvmOverloads constructor(
         nightNow: Boolean,
     ) {
         val power = HomeVehicleTelemetry.usageModeLabel(context, snapshot.usageMode)
+        val displays = HomeVehicleMetric.normalize(selectedMetrics).map {
+            HomeVehicleTelemetry.formatTile(settings, context, it, snapshot, nightNow)
+        }
+        val allWaiting = !compactMode && power == null && displays.all { it.detail == signalHint.text }
+        signalHint.visibility = if (allWaiting) View.VISIBLE else View.GONE
         powerState.text = power?.let { context.getString(R.string.home_vehicle_power_state, it) }
-        powerState.visibility = if (power == null) View.GONE else View.VISIBLE
-        val normalized = HomeVehicleMetric.normalize(selectedMetrics)
-        normalized.forEachIndexed { index, metric ->
+        powerState.visibility = if (power != null) View.VISIBLE else View.GONE
+        displays.forEachIndexed { index, display ->
             val tile = tiles.getOrNull(index) ?: return@forEachIndexed
+            val metric = display.metric
             boundMetrics[index] = metric
-            val display = HomeVehicleTelemetry.formatTile(settings, context, metric, snapshot, nightNow)
             val tone = display.tone
 
             tile.icon.setImageResource(metricIconRes(metric, nightNow))
@@ -235,7 +248,8 @@ internal class VehicleCard @JvmOverloads constructor(
 
             val showTires = metric == HomeVehicleMetric.TIRE_PRESSURE
             val insetH = if (showTires && compactMode) dp(CoPlayTokens.Space.gapTiny) else tile.contentInset
-            tile.root.setPaddingRelative(insetH, tile.root.paddingTop, insetH, tile.root.paddingBottom)
+            val insetV = if (allWaiting) dp(CoPlayTokens.Space.gap) else tile.verticalInset
+            tile.root.setPaddingRelative(insetH, insetV, insetH, insetV)
             tile.tireUnit.visibility = if (showTires) View.VISIBLE else View.GONE
             tile.reading.visibility = if (showTires) View.GONE else View.VISIBLE
             if (showTires && tile.tireDiagram == null) {
@@ -248,7 +262,12 @@ internal class VehicleCard @JvmOverloads constructor(
             tile.detail.gravity = if (showTires) Gravity.CENTER else Gravity.START or Gravity.CENTER_VERTICAL
             tile.detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (showTires) CoPlayTokens.Type.meta else DETAIL_SIZE_SP)
             tile.detail.text = display.detail
-            tile.detail.visibility = if (display.detail.isNotBlank()) View.VISIBLE else View.INVISIBLE
+            tile.detail.visibility = when {
+                allWaiting -> View.GONE
+                display.detail == signalHint.text -> View.INVISIBLE
+                display.detail.isNotBlank() -> View.VISIBLE
+                else -> View.INVISIBLE
+            }
             tile.detail.setTextColor(
                 if (tone == HomeVehicleTelemetry.Tone.WARNING || tone == HomeVehicleTelemetry.Tone.DANGER) {
                     toneColor(tone)
@@ -274,15 +293,22 @@ internal class VehicleCard @JvmOverloads constructor(
                 TypedValue.COMPLEX_UNIT_SP,
                 when {
                     metric == HomeVehicleMetric.DOORS && tone == HomeVehicleTelemetry.Tone.SUCCESS && number.length <= 5 -> CoPlayTokens.Type.vehicleStatus
+                    number == "--" -> CoPlayTokens.Type.vehicleStatus
                     !hasDigits -> STATUS_VALUE_SIZE_SP
                     number.length > 4 -> LONG_VALUE_SIZE_SP
                     else -> VALUE_SIZE_SP
                 },
             )
-            tile.value.setTextColor(if (metric == HomeVehicleMetric.DOORS) toneColor(tone) else CoPlayTokens.Color.instrumentText(palette))
-            tile.value.text = number
+            tile.value.setTextColor(
+                when {
+                    number == "--" -> palette.subtle
+                    metric == HomeVehicleMetric.DOORS -> toneColor(tone)
+                    else -> CoPlayTokens.Color.instrumentText(palette)
+                },
+            )
+            tile.value.text = if (number == "--") "—" else number
             tile.unit.text = unit
-            tile.unit.visibility = if (unit == null) View.GONE else View.VISIBLE
+            tile.unit.visibility = if (number == "--" || unit == null) View.GONE else View.VISIBLE
         }
         if (singleRowMode) updateColumnWeights()
     }
@@ -296,11 +322,20 @@ internal class VehicleCard @JvmOverloads constructor(
             else -> CoPlayTokens.Space.sectionGap + CoPlayTokens.Space.gapHairline
         })
         val padV = dp(if (compactMode || matte || resources.configuration.fontScale >= 1.25f) CoPlayTokens.Space.gapTiny else CoPlayTokens.Space.gapSmall)
-        val bottom = dp(if (matte && !compactMode) CoPlayTokens.Space.cardPaddingV else CoPlayTokens.Space.gapTiny)
-        surface.setPaddingRelative(padH, padV, padH, if (matte) bottom else padV)
+        val bottom = if (compactMode) padV else dp(CoPlayTokens.Space.cardPaddingV)
+        surface.setPaddingRelative(padH, padV, padH, bottom)
 
         val ink = CoPlayTokens.Color.instrumentText(palette)
-        powerState.setTextColor(CoPlayTokens.Color.instrumentUnit(palette))
+        signalHint.setTextColor(CoPlayTokens.Color.instrumentUnit(palette))
+        powerState.apply {
+            setTextColor(palette.secondaryText)
+            val x = dp(CoPlayTokens.Space.tilePaddingV)
+            val y = dp(CoPlayTokens.Space.gapHairline)
+            setPaddingRelative(x, y, x, y)
+            background = CoPlaySurfaceViews.surfaceDrawable(
+                context, ColorUtils.setAlphaComponent(palette.primaryText, if (matte) 18 else 12), null, CoPlayTokens.Radius.pill,
+            )
+        }
         titleIcon.imageTintList = ColorStateList.valueOf(instrumentIconAccent)
         titleView.setTextColor(ink)
         customizeChipLabel.setTextColor(ink)
@@ -323,10 +358,22 @@ internal class VehicleCard @JvmOverloads constructor(
 
     private fun styleTile(tile: VehicleMetricCard) {
         val radiusDp = if (palette.systemBarIconsAreDark) CoPlayTokens.Radius.tile else DarkMaterial.tileRadius
-        tile.root.background = CoPlayArtwork.tileSurface(context, palette)
+        if (compactMode) {
+            tile.root.background = CoPlayArtwork.tileSurface(context, palette)
+        } else {
+            HomeKit.applyRipple(tile.root, palette, Color.TRANSPARENT, null, radiusDp)
+            if (tile !== tiles.first()) {
+                tile.root.background = LayerDrawable(arrayOf(tile.root.background, ColorDrawable(palette.divider))).apply {
+                    setLayerWidth(1, dp(CoPlayTokens.Border.width))
+                    setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
+                    val inset = dp(CoPlayTokens.Space.cardPaddingH)
+                    setLayerInset(1, 0, inset, 0, inset)
+                }
+            }
+        }
         tile.root.foreground = CoPlaySurfaceViews.focusRingDrawable(context, palette, radiusDp)
         val ink = CoPlayTokens.Color.instrumentText(palette)
-        tile.label.setTextColor(if (HomeKit.isDark(palette)) ColorUtils.blendARGB(ink, CoPlayTokens.Color.instrumentUnit(palette), 0.52f) else ink)
+        tile.label.setTextColor(CoPlayTokens.Color.instrumentUnit(palette))
         tile.value.setTextColor(ink)
         tile.value.typeface = if (palette.systemBarIconsAreDark) Typeface.DEFAULT_BOLD else HomeKit.semibold
         tile.unit.setTextColor(CoPlayTokens.Color.instrumentUnit(palette))
@@ -426,6 +473,7 @@ internal class VehicleCard @JvmOverloads constructor(
         val icon: ImageView
         val label: TextView
         private val largeText = context.resources.configuration.fontScale >= 1.25f
+        val verticalInset = dp(if (largeText) CoPlayTokens.Space.gapHairline else CoPlayTokens.Space.tilePaddingV)
         val contentInset = dp(if (largeText) CoPlayTokens.Space.tilePaddingV else CoPlayTokens.Space.vehicleTileInset)
         val confirmationIcon = HomeKit.icon(
             context, R.drawable.ic_vehicle_confirmation,
@@ -448,8 +496,7 @@ internal class VehicleCard @JvmOverloads constructor(
         init {
             root.apply {
                 id = R.id.tileCardRoot
-                val insetV = dp(if (largeText) CoPlayTokens.Space.gapHairline else CoPlayTokens.Space.tilePaddingV)
-                setPaddingRelative(contentInset, insetV, contentInset, insetV)
+                setPaddingRelative(contentInset, verticalInset, contentInset, verticalInset)
                 minimumHeight = dp(CoPlayUiTokens.HIT_TARGET_DP)
                 isClickable = true
                 isFocusable = true
@@ -471,7 +518,7 @@ internal class VehicleCard @JvmOverloads constructor(
             val headerRow = HomeKit.row(context).apply {
                 addView(
                     icon,
-                    LinearLayout.LayoutParams(dp(TILE_ICON_DP), dp(TILE_ICON_DP)).apply { marginEnd = dp(8) },
+                    LinearLayout.LayoutParams(dp(TILE_ICON_DP), dp(TILE_ICON_DP)).apply { marginEnd = dp(CoPlayTokens.Space.gapTiny) },
                 )
                 addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(tireUnit)

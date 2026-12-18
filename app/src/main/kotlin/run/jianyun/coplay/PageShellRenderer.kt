@@ -99,7 +99,7 @@ internal fun CoPlayActivity.render(appearanceOnly: Boolean, preferredFocusTag: A
         } else {
             if (usesSettingsLayout) root.addView(header) else content.addView(header)
             root.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-            val pad = dp(if (compact) 12 else 32)
+            val pad = dp(if (compact) CoPlayTokens.Space.gapSmall else CoPlayTokens.Space.pageH)
             content.setPaddingRelative(pad, dp(if (compact) 10 else 24), pad, pad)
         }
         when (screen) {
@@ -110,14 +110,18 @@ internal fun CoPlayActivity.render(appearanceOnly: Boolean, preferredFocusTag: A
                 }
                 settingsCategoryContent(content)
             }
-            Screen.Setup -> setupGuide(content)
+            Screen.Setup -> setupGuide(content, root)
             Screen.Connection -> connectionSetup(content)
             Screen.Backup -> backup(content)
             Screen.CarPlayStarting -> {
                 content.gravity = Gravity.CENTER
                 content.addView(ImageView(this).apply { setImageResource(R.drawable.ic_coplay) },
                     dp(CoPlayTokens.Size.brandBadge), dp(CoPlayTokens.Size.brandBadge))
-                content.addView(settingsLabel(getString(R.string.opening_carplay), AutomotiveText.PAGE_TITLE))
+                content.addView(settingsLabel(getString(R.string.opening_carplay), AutomotiveText.PAGE_TITLE).apply {
+                    gravity = Gravity.CENTER
+                    val gap = dp(CoPlayTokens.Space.gapSmall)
+                    setPadding(0, gap, 0, gap)
+                })
                 if (!Build.FINGERPRINT.contains("robolectric", ignoreCase = true)) content.addView(ProgressBar(this))
             }
             Screen.Home -> Unit
@@ -224,7 +228,7 @@ internal fun CoPlayActivity.settingsHeader(compact: Boolean): LinearLayout = row
 }
 
 internal fun CoPlayActivity.appearanceButton(): ImageButton =
-    iconButton(if (appNight) R.drawable.ic_dp_night else R.drawable.ic_dp_day,
+    iconButton(if (appNight) R.drawable.ic_cp_sun else R.drawable.ic_cp_moon,
         getString(if (appNight) R.string.settings_switch_to_light_appearance else R.string.settings_switch_to_dark_appearance)) {
         CoPlayTheme.toggle(this)
         rememberLaunchAppearance()

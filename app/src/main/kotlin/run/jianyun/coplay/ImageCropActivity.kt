@@ -52,22 +52,24 @@ class ImageCropActivity : Activity() {
             return
         }
 
-        val palette = CoPlayTokens.Color.dashboard(CoPlayTheme.colors(this))
+        val palette = CoPlayTokens.Color.settings(CoPlayTheme.colors(this))
         val controlsContext = wrapHomeMaterialContext(this, palette)
         cropView = SquareCropView(this)
         statusView = TextView(this).apply {
             setTextColor(palette.primaryText)
             applyAutomotiveText(AutomotiveText.BODY)
-            background = CoPlaySurfaceViews.surfaceDrawable(context, palette.surface, palette.border, CoPlayTokens.Radius.inner)
+            background = CoPlaySurfaceViews.surfaceDrawable(context, palette.surface, null, CoPlayTokens.Radius.pill)
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(dp(CoPlayTokens.Space.sectionGap), dp(CoPlayTokens.Space.gapTiny), dp(CoPlayTokens.Space.sectionGap), dp(CoPlayTokens.Space.gapTiny))
             text = getString(R.string.loading_image)
         }
 
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(16), dp(10), dp(16), dp(16))
+            val inset = dp(CoPlayTokens.Space.gapSmall)
+            setPadding(inset, inset, inset, inset)
+            setBackgroundColor(palette.background)
         }
         controls.addView(
             ActionButton(controlsContext, palette, ActionButton.Kind.SECONDARY).apply {
@@ -77,26 +79,26 @@ class ImageCropActivity : Activity() {
                     finish()
                 }
             },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            LinearLayout.LayoutParams(0, dp(CoPlayTokens.Touch.minimum), 1f),
         )
         controls.addView(
             ActionButton(controlsContext, palette, ActionButton.Kind.PRIMARY).apply {
                 text = getString(R.string.save_1_1)
                 setOnClickListener { saveCrop() }
             },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            LinearLayout.LayoutParams(0, dp(CoPlayTokens.Touch.minimum), 1f).apply {
                 marginStart = dp(12)
             },
         )
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(palette.background)
             addView(
                 cropView,
                 FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                ),
+                ).apply { bottomMargin = dp(CoPlayTokens.Touch.minimum + 2 * CoPlayTokens.Space.gapSmall) },
             )
             addView(
                 statusView,

@@ -261,9 +261,9 @@ class CoPlayUiScreenshotsTest {
 
                 val texts = views(root).filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.toList()
                 assertTrue(texts.any { it.text == activity.getString(R.string.home_badge_connected) })
-                assertTrue(texts.any { it.text == activity.getString(R.string.home_identity_ready) })
+                assertFalse(texts.any { it.text == activity.getString(R.string.home_identity_ready) })
                 assertTrue(texts.any { it.text == activity.getString(R.string.home_connected_subtitle) })
-                assertTrue(texts.any { it.text == "Q-iPhone" })
+                assertEquals(1, texts.count { it.text == "Q-iPhone" })
                 assertTrue(texts.any { it.text.toString().contains("AndroidAP_2645") })
                 assertFalse(texts.any { it.text == activity.getString(R.string.home_identity_missing) })
                 val openCarPlayBtn = texts.filterIsInstance<Button>().single { it.text == activity.getString(R.string.open_carplay) }
@@ -286,6 +286,41 @@ class CoPlayUiScreenshotsTest {
                 assertTrue(texts.any { it.text == "04:29" })
                 assertTrue(texts.any { it.text == "62" })
                 assertNull(root.findViewById<View>(R.id.tileGearBadge))
+
+                val nearTurn = liveGlance.copy(distanceMeters = 41, road = "进入 无名道路", destination = "")
+                activity.homeState.homeNavigationCard!!.bind(nearTurn, sampleLanes())
+                activity.homeState.homeMusicCard!!.bind(liveMedia.copy(title = "位置 - 庄心妍", artist = "我会比较安静", album = ""), nearTurn)
+                layout(root, 1920, 1080)
+                val eta = root.findViewById<TextView>(R.id.navEtaValue)
+                assertTrue(eta.text.matches(Regex("[0-2][0-9]:[0-5][0-9]")))
+                assertVisibleAtFullSize(root.findViewById(R.id.navLaneStrip))
+                assertFullyVisibleText(root.findViewById(R.id.navPrimaryText))
+                assertFullyVisibleText(root.findViewById(R.id.navPrimaryUnit))
+                assertFullyVisibleText(root.findViewById(R.id.navSecondaryText))
+                assertFullyVisibleText(root.findViewById(R.id.musicTitleView))
+                capture(root, File(outputDir, "home-near-turn-${appearance.key}-1920x1080.png"))
+
+                val noRoute = CarPlayGlance.Snapshot(connected = true)
+                activity.homeState.homeNavigationCard!!.bind(noRoute)
+                activity.homeState.homeMusicCard!!.bind(liveMedia.copy(playing = false), noRoute)
+                layout(root, 1920, 944)
+                val paused = views(root).filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }
+                assertEquals(1, paused.count { it == activity.getString(R.string.home_glance_paused) })
+                assertTrue(root.findViewById<View>(R.id.musicProgressBar).isShown)
+                capture(root, File(outputDir, "home-paused-${appearance.key}-1920x944.png"))
+                activity.homeState.homeNavigationCard!!.bind(noRoute)
+                activity.homeState.homeMusicCard!!.bind(liveMedia.copy(
+                    title = null, artist = null, album = null, sourceApp = null, playing = false, artwork = null,
+                ), noRoute)
+                layout(root, 1920, 944)
+                val emptyLabels = views(root).filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }.toSet()
+                assertTrue(activity.getString(R.string.home_glance_idle_headline) in emptyLabels)
+                assertTrue(activity.getString(R.string.home_music_idle_headline) in emptyLabels)
+                assertFalse(activity.getString(R.string.home_music_idle_artist) in emptyLabels)
+                assertFalse(activity.getString(R.string.home_glance_idle_detail) in emptyLabels)
+                assertFalse(root.findViewById<View>(R.id.musicProgressBar).isShown)
+                assertHitTarget(root.findViewById(R.id.musicPlayPauseButton))
+                capture(root, File(outputDir, "home-connected-empty-${appearance.key}-1920x944.png"))
 
                 if (appearance == AppAppearance.DARK) {
                     val standbyGlance = CarPlayGlance.Snapshot(
@@ -584,22 +619,30 @@ class CoPlayUiScreenshotsTest {
     }
 
     @Test fun setupGuidePageRenders() {
-        AirPlayPersistence.saveAppAppearance(app, AppAppearance.DARK)
-        val controller = Robolectric.buildActivity(
-            CoPlayActivity::class.java,
-            Intent(app, CoPlayActivity::class.java).putExtra("page", "setup"),
-        ).setup()
-        try {
-            val activity = controller.get()
-            val root = activity.window.decorView
-            layout(root, 1920, 944)
-            capture(root, File(outputDir, "setup-guide-dark-1920x944.png"))
-            assertTrue(
-                "Setup guide should show the connection step",
-                views(root).filterIsInstance<TextView>().any { it.isShown && it.text == activity.getString(R.string.setup_connection_title) },
-            )
-        } finally {
-            controller.pause().stop().destroy()
+        for (appearance in listOf(AppAppearance.DARK, AppAppearance.LIGHT)) {
+            AirPlayPersistence.saveAppAppearance(app, appearance)
+            val controller = Robolectric.buildActivity(
+                CoPlayActivity::class.java,
+                Intent(app, CoPlayActivity::class.java).putExtra("page", "setup"),
+            ).setup()
+            try {
+                val activity = controller.get()
+                val root = activity.window.decorView
+                layout(root, 1920, 944)
+                capture(root, File(outputDir, "setup-guide-${appearance.key}-1920x944.png"))
+                assertTrue(
+                    "Setup guide should show the connection step",
+                    views(root).filterIsInstance<TextView>().any { it.isShown && it.text == activity.getString(R.string.setup_connection_title) },
+                )
+                for (step in 1..run.jianyun.coplay.setup.SetupGuide.STEP_DONE) {
+                    activity.setupState.setupStep = step
+                    activity.render()
+                    layout(root, 1920, 944)
+                    capture(root, File(outputDir, "setup-step-$step-${appearance.key}-1920x944.png"))
+                }
+            } finally {
+                controller.pause().stop().destroy()
+            }
         }
     }
 
@@ -651,6 +694,11 @@ class CoPlayUiScreenshotsTest {
                         assertEquals(hero.bottom, vehicle.bottom)
                         assertEquals(hero.top, navigation.top)
                         assertEquals(navigation.top, media.top)
+                        val visible = views(home).filterIsInstance<TextView>().filter { it.isShown }
+                        for (id in listOf(R.string.home_glance_idle_headline, R.string.home_glance_idle_detail,
+                            R.string.home_music_idle_headline, R.string.home_music_idle_artist, R.string.existing_wifi_hint)) {
+                            assertFullyVisibleText(visible.single { it.text == activity.getString(id) })
+                        }
                         add(Geometry(bounds, primaryBounds.centerY()))
                         capture(home, File(phase2Output, viewport.copy(appearance = appearance, height = height).captureName("shared-home")))
                     }
@@ -677,9 +725,9 @@ class CoPlayUiScreenshotsTest {
         for (appearance in listOf(AppAppearance.LIGHT, AppAppearance.DARK)) {
             val day = appearance == AppAppearance.LIGHT
             val cases = listOf(
-                Triple("128", "01", if (day) R.drawable.art_home_car_01_light else R.drawable.art_home_car_01_matte),
-                Triple("133", "05", if (day) R.drawable.art_home_car_05_light else R.drawable.art_home_car_05_matte),
-                Triple("", "unknown", if (day) R.drawable.art_home_car_light else null),
+                Triple("128", "01", R.drawable.art_home_car_01_matte),
+                Triple("133", "05", R.drawable.art_home_car_05_matte),
+                Triple("", "unknown", null),
             )
             val viewport = HomeViewport("zh-rCN", appearance, 944, 1f)
             for ((config, model, resource) in cases) {
@@ -698,7 +746,8 @@ class CoPlayUiScreenshotsTest {
                         val car = art.getDrawable(1)
                         assertTrue(lighting.bounds.left < car.bounds.left)
                         assertEquals(resource, shadowOf(car).createdFromResId)
-                        assertEquals(introduction.height, car.bounds.bottom)
+                        assertTrue(kotlin.math.abs(introduction.height / 2 - car.bounds.centerY()) <= 1)
+                        assertTrue(car.bounds.top >= 0 && car.bounds.bottom <= introduction.height)
                         assertEquals(introduction.width, car.bounds.right)
                     }
                     assertHitTarget(root.findViewById(R.id.homePrimaryButton))
@@ -742,6 +791,7 @@ class CoPlayUiScreenshotsTest {
             assertEquals(4, metrics.size)
             assertTrue(metrics.map { (it as TextView).text.toString() }.none { it == "0" || it == "0.0" })
             metrics.forEach(::assertVisibleAtFullSize)
+            assertFalse(views(root.findViewById(R.id.homeVehicleCard)).any { it.id == R.id.tileUnit && it.isShown })
             capture(root, File(phase2Output, viewport.captureName("idle")))
 
             machine.begin()
@@ -962,6 +1012,8 @@ class CoPlayUiScreenshotsTest {
                         vehicle.bindSnapshotForTest(HomeVehicleTelemetry.Snapshot())
                         layout(root, 1920, viewport.height)
                         assertEquals(View.GONE, power.visibility)
+                        val waiting = activity.getString(R.string.home_vehicle_signal_unavailable)
+                        assertFullyVisibleText(views(vehicleCard).filterIsInstance<TextView>().single { it.isShown && it.text == waiting })
                         val doors = vehicleCard.findViewById<View>(R.id.vehicleTile3)
                         assertEquals(View.GONE, doors.findViewById<View>(R.id.tileDoorConfirmation).visibility)
                         for (detail in views(vehicleCard).filterIsInstance<TextView>().filter { it.id == R.id.tileDetail && it.isShown }) {

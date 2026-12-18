@@ -213,12 +213,12 @@ internal class QuickControlSheet(
 
     private fun tile(action: Action) = LinearLayout(context).apply {
         id = action.id
-        orientation = LinearLayout.VERTICAL
+        orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(Tokens.QUICK_TILE_MIN_HEIGHT_DP)
         setPaddingRelative(panelPadding, compactEdge, panelPadding, compactEdge)
         isFocusable = true
-        val tint = if (action.status != null) colors.accent else colors.primaryText
+        val tint = colors.accent
         val radius = CoPlayTokens.Radius.tile
         val face = CoPlaySurfaceViews.panelTileDrawable(context, colors, radius)
         background = RippleDrawable(
@@ -227,19 +227,27 @@ internal class QuickControlSheet(
             CoPlaySurfaceViews.surfaceDrawable(context, colors.primaryText, radiusDp = radius),
         )
         foreground = CoPlaySurfaceViews.focusRingDrawable(context, colors, radius)
+        val edge = dp(Tokens.HIT_TARGET_DP)
         addView(ImageView(context).apply {
             setImageResource(action.icon)
             imageTintList = ColorStateList.valueOf(tint)
+            val inset = (edge - dp(Tokens.ACTION_ICON_DP)) / 2
+            setPadding(inset, inset, inset, inset)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = CoPlaySurfaceViews.surfaceDrawable(context, colors.accentSoft, null, CoPlayTokens.Radius.pill)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(dp(Tokens.ACTION_ICON_DP), dp(Tokens.ACTION_ICON_DP)))
-        addView(text(action.title, AutomotiveText.ACTION, colors.primaryText).apply {
-            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(Tokens.COMPACT_GAP_DP) })
-        action.status?.let { status ->
-            addView(text(status, AutomotiveText.STATUS, tint).apply {
+        }, LinearLayout.LayoutParams(edge, edge))
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text(action.title, AutomotiveText.ACTION, colors.primaryText).apply {
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        }
+            })
+            action.status?.let { status ->
+                addView(text(status, AutomotiveText.STATUS, tint).apply {
+                    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                })
+            }
+        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(Tokens.AUTOMOTIVE_GAP_DP) })
         val title = context.getString(action.title)
         contentDescription = action.status?.let { "$title. ${context.getString(it)}" } ?: title
         accessibilityDelegate = object : View.AccessibilityDelegate() {

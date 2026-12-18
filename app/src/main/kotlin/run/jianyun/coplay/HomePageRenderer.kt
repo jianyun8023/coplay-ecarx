@@ -76,12 +76,10 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
         homeConnectedHint = hero.homeConnectedHint
         homeBannersContainer = hero.heroBannersContainer
         homeDeviceValue = hero.homeDeviceValue
-        homeDeviceSummary = hero.homeDeviceSummary
         homeLinkValue = hero.homeLinkValue
         homeLinkIcon = hero.homeLinkIcon
     }
     val identityInstalled = MfiIdentityStore.installed(noBackupFilesDir)
-    hero.homeIdentityReadyBadge.visibility = if (identityInstalled && !compact) View.VISIBLE else View.GONE
 
     fun banner(
         title: String,
@@ -92,7 +90,7 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
         action: (() -> Unit)? = null,
     ) {
         val inlineAction = horizontalBanners && actionTitle != null
-        val stroke = ColorUtils.setAlphaComponent(ink, if (appNight) 0x70 else 0x55)
+        val stroke = ColorUtils.setAlphaComponent(ink, if (appNight) 0x42 else 0x30)
         val panel = (if (inlineAction) row() else column()).apply {
             gravity = Gravity.CENTER_VERTICAL
             background = CoPlaySurfaceViews.surfaceDrawable(context, fill, stroke, Tokens.Radius.inner)
@@ -115,7 +113,8 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
                 minimumHeight = dp(CoPlayUiTokens.HIT_TARGET_DP)
                 minHeight = minimumHeight
                 setPadding(dp(14), dp(8), dp(14), dp(8))
-                background = CoPlaySurfaceViews.automotiveRipple(context, palette, SURFACE, stroke)
+                setTextColor(ink)
+                background = CoPlaySurfaceViews.automotiveRipple(context, palette, ColorUtils.setAlphaComponent(ink, 24), null)
             }
             panel.addView(control, LinearLayout.LayoutParams(if (inlineAction) WRAP_CONTENT else MATCH_PARENT, WRAP_CONTENT).apply {
                 if (inlineAction) marginStart = dp(Tokens.Space.gapTiny) else topMargin = dp(Tokens.Space.gapTiny)
@@ -192,7 +191,7 @@ internal fun CoPlayActivity.inflateHomeCockpitScreen(compact: Boolean): View {
     updates.availableUpdate?.let { release ->
         banner(
             title = getString(R.string.update_available_home),
-            actionTitle = getString(R.string.update_available_home),
+            actionTitle = getString(R.string.update_view_release, release.tagName),
             ink = ACCENT,
             fill = palette.accentSoft,
         ) { openAvailableUpdate(release) }

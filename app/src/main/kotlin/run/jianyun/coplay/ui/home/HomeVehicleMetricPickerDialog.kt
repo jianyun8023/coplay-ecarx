@@ -4,10 +4,9 @@ package run.jianyun.coplay.ui.home
 import android.app.AlertDialog
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
+import run.jianyun.coplay.ui.components.CoPlayArtwork
+import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -19,7 +18,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import run.jianyun.coplay.CoPlayPalette
-import run.jianyun.coplay.appDialogWidth
 import run.jianyun.coplay.R
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
@@ -43,7 +41,7 @@ internal object HomeVehicleMetricPickerDialog {
         fun dp(value: Int) = CoPlayUiTokens.dp(context, value)
         val chosen = HomeVehicleMetric.normalize(currentSelection).toMutableList()
         val counterView = TextView(context).apply {
-            textSize = 14f
+            textSize = CoPlayTokens.Type.meta
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             val ph = dp(12)
             val pv = dp(5)
@@ -59,7 +57,7 @@ internal object HomeVehicleMetricPickerDialog {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), 0, dp(20), dp(10))
         }
-        val targetWidth = context.appDialogWidth()
+        val targetWidth = minOf(dp(CoPlayTokens.Dialog.metricPickerWidth), (context.resources.displayMetrics.widthPixels * CoPlayTokens.Dialog.viewportFraction).toInt())
         val columns = if (targetWidth >= dp(710) && context.resources.configuration.fontScale < 1.3f) 2 else 1
         val tileHolders = linkedMapOf<HomeVehicleMetric, ChoiceTile>()
         var displayedOrder = emptyList<HomeVehicleMetric>()
@@ -110,20 +108,8 @@ internal object HomeVehicleMetricPickerDialog {
                 val enabled = isSelected || !atLimit
                 box.isEnabled = enabled
                 tile.isEnabled = enabled
-                tile.alpha = if (enabled) 1f else 0.48f
-                tile.background = RippleDrawable(
-                    ColorStateList.valueOf(palette.ripple),
-                    CoPlaySurfaceViews.glassTileDrawable(
-                        context,
-                        palette,
-                        active = isSelected,
-                        radiusDp = 14,
-                    ),
-                    GradientDrawable().apply {
-                        setColor(Color.WHITE)
-                        cornerRadius = dp(14).toFloat()
-                    },
-                )
+                tile.alpha = if (enabled) 1f else 0.68f
+                tile.background = CoPlayArtwork.settingsRowSurface(context, palette, isSelected)
             }
             if (focused != null && !focused.isInTouchMode) {
                 if (focused.isEnabled && focused.isShown) focused.requestFocus()
@@ -147,19 +133,19 @@ internal object HomeVehicleMetricPickerDialog {
                 addView(
                     TextView(context).apply {
                         text = context.getString(metric.labelRes)
-                        textSize = 16f
+                        textSize = CoPlayTokens.Type.infoRowTitle
                         setTextColor(palette.primaryText)
                         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                        maxLines = 1
+                        maxLines = 2
                         ellipsize = TextUtils.TruncateAt.END
                     },
                 )
                 addView(
                     TextView(context).apply {
                         text = context.getString(metric.descriptionRes)
-                        textSize = 13f
+                        textSize = CoPlayTokens.Type.meta
                         setTextColor(palette.automotiveSecondaryText)
-                        maxLines = 1
+                        maxLines = 2
                         ellipsize = TextUtils.TruncateAt.END
                     },
                     LinearLayout.LayoutParams(
@@ -195,14 +181,14 @@ internal object HomeVehicleMetricPickerDialog {
             }
             fun moveButton(step: Int): ImageButton {
                 val earlier = step < 0
-                val edge = dp(48)
+                val edge = dp(CoPlayUiTokens.HIT_TARGET_DP)
                 return ImageButton(context).apply {
                     setImageResource(R.drawable.ic_cp_chevron_right)
                     rotation = if (columns == 1) {
                         if (earlier) -90f else 90f
                     } else if (earlier != (context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL)) 180f else 0f
                     imageTintList = ColorStateList.valueOf(palette.accent)
-                    background = CoPlaySurfaceViews.automotiveRipple(context, palette, palette.accentSoft)
+                    background = CoPlaySurfaceViews.automotiveRipple(context, palette, palette.accentSoft, null)
                     isFocusable = true
                     contentDescription = context.getString(
                         if (earlier) R.string.home_vehicle_move_earlier else R.string.home_vehicle_move_later,
