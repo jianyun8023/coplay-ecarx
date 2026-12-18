@@ -151,7 +151,6 @@ internal class NavigationCard @JvmOverloads constructor(
 
         arrowBox = FrameLayout(context).apply {
             id = R.id.navArrowBox
-            background = null
         }
         arrowIcon = HomeKit.icon(context, R.drawable.ic_dp_navigation, HERO_ICON_DP, palette.accent).apply {
             id = R.id.navArrowIcon
@@ -189,7 +188,7 @@ internal class NavigationCard @JvmOverloads constructor(
         )
         heroRow.addView(primaryReading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val guidance = HomeKit.column(context)
-        heroStage.addView(guidance, LinearLayout.LayoutParams(0, -2, 64f))
+        heroStage.addView(guidance, LinearLayout.LayoutParams(0, -2, 69f))
         mapArt = ImageView(context).apply {
             id = R.id.navMapArt
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -197,7 +196,7 @@ internal class NavigationCard @JvmOverloads constructor(
             adjustViewBounds = true
             maxHeight = dp(CoPlayTokens.Size.navigationArtHeight)
         }
-        heroStage.addView(mapArt, LinearLayout.LayoutParams(0, -1, 36f))
+        heroStage.addView(mapArt, LinearLayout.LayoutParams(0, -1, 31f))
         guidance.addView(
             heroRow,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
@@ -494,7 +493,7 @@ internal class NavigationCard @JvmOverloads constructor(
             background = null
             clipToOutline = false
             card.background = CoPlayArtwork.cardSurface(context, palette)
-            mapArt.setImageResource(R.drawable.art_home_map_light)
+            mapArt.setImageResource(R.drawable.art_home_streets)
             CoPlayArtwork.clipToOutline(card)
         }
         val horizontal = dp(CoPlayTokens.Space.cardPaddingV)
@@ -503,6 +502,7 @@ internal class NavigationCard @JvmOverloads constructor(
         headerIcon.setImageResource(if (matte) R.drawable.ic_dp_navigation else R.drawable.ic_cp_nav_turn)
         headerIcon.imageTintList = ColorStateList.valueOf(palette.accent)
         headerTitle.setTextColor(palette.primaryText)
+        arrowBox.background = CoPlaySurfaceViews.surfaceDrawable(context, palette.accentSoft, null, 24)
         primaryText.setTextColor(palette.primaryText)
         primaryUnit.setTextColor(palette.secondaryText)
         secondaryText.setTextColor(palette.primaryText)

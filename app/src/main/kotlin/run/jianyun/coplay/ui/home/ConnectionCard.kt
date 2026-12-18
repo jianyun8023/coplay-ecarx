@@ -68,12 +68,16 @@ internal class ConnectionCard(
         }
         introduction = HomeKit.column(context).apply {
             clipChildren = true
-            setPadding(if (wideHero) 0 else dp(CoPlayTokens.Space.gapTiny), dp(if (wideHero) HomeDesign.connectionIntroTop else CoPlayTokens.Space.gapSmall), 0, 0)
+            if (wideHero) {
+                gravity = Gravity.CENTER_VERTICAL
+            } else {
+                setPadding(dp(CoPlayTokens.Space.gapTiny), dp(CoPlayTokens.Space.gapSmall), 0, 0)
+            }
         }
         val carWidthFraction = when {
             compact -> 0f
             resources.configuration.fontScale >= 1.25f -> 0.34f
-            wideHero -> 0.46f
+            wideHero -> 0.48f
             else -> 0.44f
         }
         if (!compact) introduction.background = CoPlayArtwork.connectionIllustration(context, palette, carWidthFraction)

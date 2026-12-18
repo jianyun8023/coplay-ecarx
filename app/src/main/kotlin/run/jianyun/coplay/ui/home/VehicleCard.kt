@@ -293,12 +293,19 @@ internal class VehicleCard @JvmOverloads constructor(
                 TypedValue.COMPLEX_UNIT_SP,
                 when {
                     metric == HomeVehicleMetric.DOORS && tone == HomeVehicleTelemetry.Tone.SUCCESS && number.length <= 5 -> CoPlayTokens.Type.vehicleStatus
+                    number == "--" -> CoPlayTokens.Type.vehicleStatus
                     !hasDigits -> STATUS_VALUE_SIZE_SP
                     number.length > 4 -> LONG_VALUE_SIZE_SP
                     else -> VALUE_SIZE_SP
                 },
             )
-            tile.value.setTextColor(if (metric == HomeVehicleMetric.DOORS) toneColor(tone) else CoPlayTokens.Color.instrumentText(palette))
+            tile.value.setTextColor(
+                when {
+                    number == "--" -> palette.secondaryText
+                    metric == HomeVehicleMetric.DOORS -> toneColor(tone)
+                    else -> CoPlayTokens.Color.instrumentText(palette)
+                },
+            )
             tile.value.text = if (number == "--") "—" else number
             tile.unit.text = unit
             tile.unit.visibility = if (number == "--" || unit == null) View.GONE else View.VISIBLE

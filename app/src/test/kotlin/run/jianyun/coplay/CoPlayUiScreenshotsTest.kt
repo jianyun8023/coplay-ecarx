@@ -287,6 +287,16 @@ class CoPlayUiScreenshotsTest {
                 assertTrue(texts.any { it.text == "62" })
                 assertNull(root.findViewById<View>(R.id.tileGearBadge))
 
+                val nearTurn = liveGlance.copy(distanceMeters = 41, road = "进入 无名道路", destination = "")
+                activity.homeState.homeNavigationCard!!.bind(nearTurn, sampleLanes())
+                activity.homeState.homeMusicCard!!.bind(liveMedia.copy(title = "位置 - 庄心妍", artist = "我会比较安静", album = ""), nearTurn)
+                layout(root, 1920, 1080)
+                assertFullyVisibleText(root.findViewById(R.id.navPrimaryText))
+                assertFullyVisibleText(root.findViewById(R.id.navPrimaryUnit))
+                assertFullyVisibleText(root.findViewById(R.id.navSecondaryText))
+                assertFullyVisibleText(root.findViewById(R.id.musicTitleView))
+                capture(root, File(outputDir, "home-near-turn-${appearance.key}-1920x1080.png"))
+
                 val noRoute = CarPlayGlance.Snapshot(connected = true)
                 activity.homeState.homeNavigationCard!!.bind(noRoute)
                 activity.homeState.homeMusicCard!!.bind(liveMedia.copy(playing = false), noRoute)

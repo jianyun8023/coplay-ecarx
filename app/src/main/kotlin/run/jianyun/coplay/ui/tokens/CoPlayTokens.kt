@@ -69,7 +69,6 @@ internal object CoPlayTokens {
         const val connectionEnd = 32
         const val connectionTop = 39
         const val connectionBottom = 15
-        const val connectionIntroTop = 10
         const val connectionBadge = 104
         const val connectionHint = 21f
         const val connectionPrimary = 81
@@ -112,12 +111,12 @@ internal object CoPlayTokens {
         const val headerClock = 24f
         const val cardTitle = 28f
         const val status = 46f
-        const val navDistance = 58f
+        const val navDistance = 68f
         const val navRoad = 31f
         const val keyValue = 60f
         const val keyValueLong = 40f
         const val unit = 22f
-        const val navUnit = 24f
+        const val navUnit = 26f
         const val body = 24f
         const val meta = 18f
         const val chip = 17f
@@ -205,8 +204,8 @@ internal object CoPlayTokens {
         const val navRow = 456
         const val vehicleBand = 304
         const val vehicleHeader = 88
-        const val navHeroBox = 72
-        const val artwork = 156
+        const val navHeroBox = 88
+        const val artwork = 176
         const val artworkShort = 104
         const val artworkCompact = 80
         const val mediaButton = 68
