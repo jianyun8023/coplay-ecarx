@@ -114,6 +114,75 @@ fn finds_diagram_whose_green_top_edge_is_split_by_a_road() {
 }
 
 #[test]
+fn daytime_left_diagram_needs_green_on_both_sides_of_the_route() {
+    let mut canvas = Canvas::new();
+    canvas.fill(0, 0, WIDTH, HEIGHT, 0xf4f8ff);
+    canvas.fill(40, 20, 176, 170, 0x040b24);
+    canvas.fill(40, 48, 176, 112, 0x262933);
+    canvas.fill(120, 79, 12, 81, 0xfac406);
+    assert_eq!(canvas.find(), None);
+    canvas.fill(40, 48, 60, 112, 0x78d380);
+    assert_eq!(canvas.find(), None);
+    canvas.fill(148, 48, 68, 112, 0x78d380);
+    assert_eq!(
+        canvas.find(),
+        Some(Junction {
+            kind: JunctionKind::Diagram,
+            bounds: rect(42, 48, 172, 108),
+        })
+    );
+    canvas.fill(120, 79, 12, 81, 0x262933);
+    assert_eq!(canvas.find(), None);
+}
+
+#[test]
+fn daytime_street_photo_requires_route_and_footer_in_both_layouts() {
+    for (left, backdrop) in [(56, 0x040b24), (465, 0xe8ebf5), (465, 0x040b24)] {
+        for (route, footer) in [(true, true), (true, false), (false, true)] {
+            let mut canvas = street_photo(left, route, footer);
+            canvas.fill(left - 14, 18, 180, 34, backdrop);
+            canvas.fill(left - 14, 52, 14, 103, backdrop);
+            canvas.fill(left + 152, 52, 14, 103, backdrop);
+            let (found, window) = find_with_dashboard_window(&canvas.frame());
+            assert_eq!(found, (route && footer).then(|| photo_bounds(left)));
+            assert_eq!(window.is_some(), left > WIDTH / 2 && route && footer);
+        }
+    }
+}
+
+#[test]
+fn dashboard_photo_survives_a_blended_sky_edge_and_muted_footer() {
+    let left = 465;
+    let mut canvas = street_photo(left, true, true);
+    canvas.fill(left - 14, 18, 180, 34, 0x3a3d53);
+    canvas.fill(left - 14, 52, 14, 103, 0x3a3d53);
+    canvas.fill(left + 152, 52, 14, 103, 0x3a3d53);
+    canvas.fill(left, 50, 50, 2, 0xbacfe6);
+    canvas.fill(left, 155, 152, 14, 0x040d19);
+    assert_eq!(canvas.find(), Some(photo_bounds(left)));
+    canvas.fill(left - 14, 52, 14, 103, 0x76bd81);
+    assert_eq!(canvas.find(), None);
+}
+
+#[test]
+fn daytime_right_diagram_excludes_the_header_and_requires_a_route() {
+    let mut canvas = Canvas::new();
+    canvas.fill(444, 0, 196, 200, 0xe8ebf5);
+    canvas.fill(444, 55, 190, 121, 0x78d380);
+    assert_eq!(find_with_dashboard_window(&canvas.frame()), (None, None));
+    canvas.fill(529, 90, 8, 86, 0xfac406);
+    let (found, window) = find_with_dashboard_window(&canvas.frame());
+    assert_eq!(window, Some(rect(444, 55, 190, 121)));
+    assert_eq!(
+        found,
+        Some(Junction {
+            kind: JunctionKind::Dashboard,
+            bounds: rect(446, 57, 186, 117),
+        })
+    );
+}
+
+#[test]
 fn finds_full_screen_street_photo_above_its_footer() {
     for left in [48, 150] {
         assert_eq!(

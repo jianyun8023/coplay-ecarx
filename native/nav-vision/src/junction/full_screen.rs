@@ -1,5 +1,6 @@
 use super::{
-    card_black, diagram_green, has_yellow_route, street_photo, Bounds, Junction, JunctionKind,
+    card_background, card_black, day_diagram_green, diagram_green, has_yellow_route, street_photo,
+    Bounds, Junction, JunctionKind,
 };
 use crate::frame::Rgba;
 
@@ -14,8 +15,9 @@ pub(super) fn find(frame: &Rgba<'_>) -> Option<Junction> {
         kind: JunctionKind::Diagram,
         bounds,
     };
-    scan.diagram_by_card()
+    scan.diagram_by_card(false)
         .or_else(|| scan.diagram_by_color())
+        .or_else(|| scan.diagram_by_card(true))
         .map(diagram)
         .or_else(|| {
             street_photo::find(frame, street_photo::Layout::FullScreen).map(|photo| Junction {
@@ -61,15 +63,24 @@ impl Scan<'_, '_> {
         }
     }
 
-    fn diagram_by_card(&self) -> Option<Bounds> {
+    fn diagram_by_card(&self, daytime: bool) -> Option<Bounds> {
+        let backdrop: Color = if daytime { card_background } else { card_black };
         let (width, height, step) = (self.frame.width(), self.frame.height(), self.step);
         for y in self.diagram_rows() {
+            let green_row = y + 2 * step;
+            if daytime
+                && !(0..width / 2)
+                    .step_by(width / 32)
+                    .any(|x| self.is(x, green_row, day_diagram_green))
+            {
+                continue;
+            }
             let Some(header) = y.checked_sub(step) else {
                 continue;
             };
             let mut start = None;
             for x in (0..width / 2).step_by(step) {
-                if self.is(x, header, card_black) {
+                if self.is(x, header, backdrop) {
                     start.get_or_insert(x);
                     continue;
                 }
@@ -90,17 +101,22 @@ impl Scan<'_, '_> {
                 let columns = (1..=7).map(|part| left + span * part / 8);
                 let picture_at_top = columns
                     .clone()
-                    .filter(|&col| self.is_not(col, y + step, card_black))
+                    .filter(|&col| self.is_not(col, y + step, backdrop))
                     .count();
                 let picture_at_bottom = columns
                     .clone()
-                    .filter(|&col| self.is_not(col, lower, card_black))
+                    .filter(|&col| self.is_not(col, lower, backdrop))
                     .count();
-                let black_below = columns
-                    .filter(|&col| self.is(col, below, card_black))
-                    .count();
-                if picture_at_top < 5 || picture_at_bottom < 4 || black_below < 6 {
+                let dark_below = columns.filter(|&col| self.is(col, below, backdrop)).count();
+                if picture_at_top < 5 || picture_at_bottom < 4 || dark_below < 6 {
                     continue;
+                }
+                if daytime {
+                    let green =
+                        |i: usize| self.is(left + span * i / 8, green_row, day_diagram_green);
+                    if !(1..=3).any(green) || !(5..=7).any(green) {
+                        continue;
+                    }
                 }
                 if self.yellow_route(left, y, span, image_height) {
                     return Some(self.diagram_bounds(left, y, span, image_height));

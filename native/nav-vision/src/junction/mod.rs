@@ -99,11 +99,22 @@ fn card_black(red: i32, green: i32, blue: i32) -> bool {
     red <= 15 && green <= 15 && blue <= 15
 }
 
+fn card_background(red: i32, green: i32, blue: i32) -> bool {
+    red <= 15 && green <= 23 && blue <= 50
+}
+
 fn diagram_green(red: i32, green: i32, blue: i32) -> bool {
     green >= 85
         && (30..=120).contains(&(green - red))
         && (15..=65).contains(&(green - blue))
         && blue - red >= 10
+}
+
+fn day_diagram_green(red: i32, green: i32, blue: i32) -> bool {
+    green >= 175
+        && (65..=115).contains(&(green - red))
+        && (60..=105).contains(&(green - blue))
+        && (0..=25).contains(&(blue - red))
 }
 
 fn has_yellow_route(frame: &Rgba<'_>, area: Bounds, step: usize) -> bool {

@@ -1,4 +1,6 @@
-use super::{diagram_green, has_yellow_route, street_photo::dashboard_backdrop, Bounds};
+use super::{
+    day_diagram_green, diagram_green, has_yellow_route, street_photo::dashboard_backdrop, Bounds,
+};
 use crate::frame::Rgba;
 
 pub(super) fn find(frame: &Rgba<'_>) -> Option<(Bounds, Bounds)> {
@@ -23,9 +25,10 @@ impl Pane<'_, '_> {
         let (width, height, step) = (self.frame.width(), self.frame.height(), self.step);
         let probes = [width * 73 / 100, width * 95 / 100];
         let green = |x, y| {
-            self.frame
-                .rgb(x, y)
-                .is_some_and(|[r, g, b]| diagram_green(r.into(), g.into(), b.into()))
+            self.frame.rgb(x, y).is_some_and(|[r, g, b]| {
+                diagram_green(r.into(), g.into(), b.into())
+                    || day_diagram_green(r.into(), g.into(), b.into())
+            })
         };
         let backdrop = |y| {
             probes.iter().all(|&x| {
@@ -78,10 +81,10 @@ impl Pane<'_, '_> {
             let Some(bottom) = (expected_bottom - step..=expected_bottom + 2 * step).find(|&row| {
                 bottom_probes.iter().all(|&x| {
                     !green(x, row)
-                        && self
-                            .frame
-                            .rgb(x, row + step)
-                            .is_some_and(|[r, g, b]| b > g && b.saturating_sub(r) >= 13)
+                        && self.frame.rgb(x, row + step).is_some_and(|[r, g, b]| {
+                            (b > g && b.saturating_sub(r) >= 13)
+                                || dashboard_backdrop(r.into(), g.into(), b.into())
+                        })
                 })
             }) else {
                 continue;
