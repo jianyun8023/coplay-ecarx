@@ -66,12 +66,20 @@ class EcarxClusterSafeAreaFlowTest {
     }
 
     @Test fun advancedCardOpensThePhysicalDefaultEditorWithoutChangingPreferences() {
+        val owner = backgroundSession()
         val entry = entry()
-        assertTrue(entry.text.toString().endsWith(settings.getString(R.string.settings_ecarx_cluster_safe_area_default)))
+        assertTrue(entry.text.toString().endsWith(settings.getString(R.string.settings_cluster_safe_area_standard)))
         entry.performClick()
         assertTrue(dialog().isShowing)
+        assertTrue(action(R.string.settings_cluster_safe_area_standard).isSelected)
+        assertFalse(action(R.string.settings_cluster_safe_area_amap).isSelected)
         assertEquals(R.drawable.cluster_safe_area_background, shadowOf(editor().background).createdFromResId)
         assertEquals(defaultRect, editor().currentRectForSource())
+        action(R.string.settings_cluster_safe_area_amap).performClick()
+        action(R.string.settings_cluster_safe_area_standard).performClick()
+        assertEquals(defaultRect, editor().currentRectForSource())
+        action(R.string.save).performClick()
+        assertFalse(PendingReconnect.isPending(owner))
         assertNull(AirPlayPersistence.loadClusterSafeAreaRect(settings))
         assertEquals(defaultInsets, config().cluster!!.safeArea)
     }
@@ -128,40 +136,71 @@ class EcarxClusterSafeAreaFlowTest {
         assertEquals(1920, next.cluster!!.widthPixels)
         assertEquals(720, next.cluster!!.heightPixels)
         assertEquals(AirPlayInsets(top = 100, bottom = 100, left = 200, right = 420), next.cluster!!.safeArea)
-        val displays = AirPlayInfoPlist.build(next)["displays"] as List<*>
-        val cluster = displays.map { it as Map<*, *> }.single { it["type"] == 111 }
-        val area = (cluster["viewAreas"] as List<*>).single() as Map<*, *>
         assertEquals(mapOf("widthPixels" to 1300, "heightPixels" to 520,
-            "originXPixels" to 200, "originYPixels" to 100, "drawUIOutsideSafeArea" to true), area["safeArea"])
+            "originXPixels" to 200, "originYPixels" to 100, "drawUIOutsideSafeArea" to true), advertisedArea(next))
         assertNull(shadowOf(settings).nextStartedActivity)
     }
 
-    @Test fun resetIsOnlyADraftUntilSavedAndRestoresTheDefault() {
+    private fun advertisedArea(config: AirPlayConfig): Any? {
+        val displays = AirPlayInfoPlist.build(config)["displays"] as List<*>
+        val cluster = displays.map { it as Map<*, *> }.single { it["type"] == 111 }
+        val area = (cluster["viewAreas"] as List<*>).single() as Map<*, *>
+        return area["safeArea"]
+    }
+
+    @Test fun amapPresetIsAdvertisedOnlyAfterSavingAndCanBeFineTuned() {
+        val owner = backgroundSession()
+        val amap = R.string.settings_cluster_safe_area_amap
+        entry().performClick()
+        action(amap).performClick()
+        assertEquals(SafeAreaRect(682, 274, 1238, 620), editor().currentRectForSource())
+        assertNull(AirPlayPersistence.loadClusterSafeAreaRect(settings))
+        action(R.string.save).performClick()
+        assertTrue(PendingReconnect.isPending(owner))
+        assertEquals(mapOf("widthPixels" to 556, "heightPixels" to 346,
+            "originXPixels" to 682, "originYPixels" to 274, "drawUIOutsideSafeArea" to true), advertisedArea(config()))
+
+        val reopened = entry()
+        assertTrue(reopened.text.toString().endsWith(settings.getString(amap)))
+        reopened.performClick()
+        assertTrue(action(amap).isSelected)
+        dragLeft(editor(), from = 341f, to = 310f)
+        assertFalse(action(amap).isSelected)
+        assertFalse(action(R.string.settings_cluster_safe_area_standard).isSelected)
+        action(R.string.save).performClick()
+        assertEquals(SafeAreaRect(620, 274, 1238, 620), AirPlayPersistence.loadClusterSafeAreaRect(settings))
+        assertTrue(reopened.text.toString().endsWith(settings.getString(R.string.settings_ecarx_cluster_safe_area_custom)))
+    }
+
+    @Test fun standardModeIsOnlyADraftUntilSavedAndRestoresTheDefault() {
         AirPlayPersistence.saveClusterSafeAreaRect(settings, original)
         val owner = backgroundSession()
         val entry = entry()
         entry.performClick()
-        action(R.string.reset).performClick()
+        assertFalse(action(R.string.settings_cluster_safe_area_standard).isSelected)
+        assertFalse(action(R.string.settings_cluster_safe_area_amap).isSelected)
+        action(R.string.settings_cluster_safe_area_standard).performClick()
         assertEquals(defaultRect, editor().currentRectForSource())
         assertEquals(original, AirPlayPersistence.loadClusterSafeAreaRect(settings))
+        action(R.string.settings_cluster_safe_area_amap).performClick()
         dialog().cancel()
         assertEquals(original, AirPlayPersistence.loadClusterSafeAreaRect(settings))
         assertFalse(PendingReconnect.isPending(owner))
 
         entry.performClick()
-        action(R.string.reset).performClick()
+        action(R.string.settings_cluster_safe_area_standard).performClick()
         action(R.string.save).performClick()
         assertNull(AirPlayPersistence.loadClusterSafeAreaRect(settings))
         assertEquals(defaultInsets, config().cluster!!.safeArea)
         assertTrue(PendingReconnect.isPending(owner))
-        assertTrue(entry.text.toString().endsWith(settings.getString(R.string.settings_ecarx_cluster_safe_area_default)))
+        assertTrue(entry.text.toString().endsWith(settings.getString(R.string.settings_cluster_safe_area_standard)))
         verifyNoInteractions(owner)
     }
 
-    @Test fun editingAfterResetSavesTheNewDraftInsteadOfClearingIt() {
+    @Test fun editingAfterSelectingStandardSavesTheNewDraftInsteadOfClearingIt() {
         AirPlayPersistence.saveClusterSafeAreaRect(settings, original)
         entry().performClick()
-        action(R.string.reset).performClick()
+        action(R.string.settings_cluster_safe_area_standard).performClick()
         dragLeft(editor(), from = 247f, to = 230f)
         action(R.string.save).performClick()
         assertEquals(SafeAreaRect(460, 274, 1426, 620), AirPlayPersistence.loadClusterSafeAreaRect(settings))
@@ -172,7 +211,11 @@ class EcarxClusterSafeAreaFlowTest {
         val owner = backgroundSession()
         AirPlayPersistence.saveClusterSafeAreaRect(settings, original)
         val entry = entry(R.string.settings_cluster_junction_layout)
+        assertTrue(entry.text.toString().endsWith(settings.getString(R.string.settings_ecarx_cluster_safe_area_default)))
         entry.performClick()
+        assertFalse(views(dialog().window!!.decorView).filterIsInstance<Button>().any {
+            it.text == settings.getString(R.string.settings_cluster_safe_area_amap)
+        })
         assertEquals(DEFAULT_CLUSTER_JUNCTION_RECT, editor().currentRectForSource())
 
         drag(editor(), 750f, 195f, 550f, 155f)

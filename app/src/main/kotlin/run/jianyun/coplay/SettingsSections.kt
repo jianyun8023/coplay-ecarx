@@ -21,6 +21,7 @@ import kotlin.concurrent.thread
 import run.jianyun.coplay.R.drawable as Icon
 import run.jianyun.coplay.R.string as StringId
 import run.jianyun.coplay.airplay.CarPlayDisplayScale
+import run.jianyun.coplay.airplay.SafeAreaRect
 import run.jianyun.coplay.bluetooth.CarBluetoothProfileGuard
 import run.jianyun.coplay.hud.EcarxCapabilities
 import run.jianyun.coplay.hud.EcarxOutputSettings
@@ -238,9 +239,8 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
         }
     }
     ecarxPanel(SettingsSection.ECARX_CLUSTER_DISPLAY, StringId.settings_ecarx_cluster_display, Icon.ic_dp_display) { card ->
-        fun editorButton(title: Int, custom: Boolean, openEditor: (Button) -> Unit) {
-            val current = if (custom) StringId.settings_ecarx_cluster_safe_area_custom
-                else StringId.settings_ecarx_cluster_safe_area_default
+        fun editorButton(title: Int, rect: SafeAreaRect?, openEditor: (Button) -> Unit) {
+            val current = clusterRectSummary(title, rect)
             val editor = button(getString(title) + VALUE_SEPARATOR + getString(current), false) {}
             editor.tag = title
             editor.minHeight = dp(CoPlayActivity.CONTROL_HEIGHT_DP)
@@ -249,9 +249,9 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
                 topMargin = dp(CoPlayActivity.SETTINGS_BLOCK_GAP_DP)
             })
         }
-        editorButton(StringId.settings_ecarx_cluster_safe_area, prefs.loadClusterSafeAreaRect(this) != null,
+        editorButton(StringId.settings_ecarx_cluster_safe_area, prefs.loadClusterSafeAreaRect(this),
             ::openClusterSafeAreaEditor)
-        editorButton(StringId.settings_cluster_junction_layout, prefs.loadClusterJunctionRect(this) != null,
+        editorButton(StringId.settings_cluster_junction_layout, prefs.loadClusterJunctionRect(this),
             ::openClusterJunctionLayoutEditor)
     }
     panel(SettingsSection.EXPERIMENTAL_DISPLAY, StringId.settings_experimental_display, Icon.ic_dp_display) { card ->
