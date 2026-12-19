@@ -40,7 +40,7 @@ impl Scan<'_, '_> {
                 height / 4..height * 3 / 4,
                 step * 2..width / 2,
                 width / 10..=width / 3,
-                super::card_black,
+                super::card_background,
             ),
             Layout::Dashboard => (
                 height * 42 / 100..height * 55 / 100,
@@ -86,17 +86,19 @@ impl Scan<'_, '_> {
                 let Some(expected_top) = photo_bottom.checked_sub(span * 17 / 25) else {
                     continue;
                 };
-                if expected_top < step * 3 {
+                if expected_top < step * 4 {
                     continue;
                 }
                 let Some(photo_top) =
                     (expected_top - step * 2..=expected_top + step * 2).find(|&row| {
-                        probes.iter().all(|&col| self.is(col, row - step, backdrop))
-                            && probes
-                                .iter()
-                                .filter(|&&col| !self.is(col, row, backdrop))
-                                .count()
-                                >= 2
+                        probes.iter().all(|&col| {
+                            self.is(col, row - step, backdrop)
+                                || self.is(col, row - 2 * step, backdrop)
+                        }) && probes
+                            .iter()
+                            .filter(|&&col| !self.is(col, row, backdrop))
+                            .count()
+                            >= 2
                     })
                 else {
                     continue;
@@ -133,7 +135,11 @@ impl Scan<'_, '_> {
 }
 
 pub(super) fn dashboard_backdrop(red: i32, green: i32, blue: i32) -> bool {
-    (24..=100).contains(&red) && (13..=46).contains(&(blue - red)) && (green - red).abs() <= 18
+    let shaded =
+        (24..=100).contains(&red) && (13..=46).contains(&(blue - red)) && (green - red).abs() <= 18;
+    let light = red.min(green).min(blue) >= 180
+        && red.max(green).max(blue) - red.min(green).min(blue) <= 40;
+    shaded || light || (blue - red >= 13 && super::card_background(red, green, blue))
 }
 
 fn footer_bright(red: i32, green: i32, blue: i32) -> bool {
@@ -141,7 +147,7 @@ fn footer_bright(red: i32, green: i32, blue: i32) -> bool {
 }
 
 fn footer_dark(red: i32, green: i32, blue: i32) -> bool {
-    red <= 18 && green <= 35 && (20..=65).contains(&blue) && blue - green >= 14
+    red <= 18 && green <= 35 && (20..=65).contains(&blue) && blue - green >= 12
 }
 
 fn blue_route(red: i32, green: i32, blue: i32) -> bool {
