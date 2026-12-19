@@ -479,7 +479,9 @@
     <string name="ecarx_sw_key_press">現在按方向盤上用於%1$s的按鍵…</string>
     <string name="ecarx_sw_key_title">億咖通方向盤按鍵</string>
     <string name="settings_ecarx_cluster_safe_area">儀表安全區</string>
-    <string name="settings_ecarx_cluster_safe_area_description">拖曳邊界，避開儀表讀數。重設可還原原有區域。儲存並重新連線後生效。</string>
+    <string name="settings_ecarx_cluster_safe_area_description">高德車標偏右時，可試用高德模式。也可拖曳邊界微調。儲存並重新連線後，所有地圖都會使用此區域。</string>
+    <string name="settings_cluster_safe_area_standard">標準模式</string>
+    <string name="settings_cluster_safe_area_amap">高德模式</string>
     <string name="settings_ecarx_cluster_safe_area_default">預設</string>
     <string name="settings_ecarx_cluster_safe_area_custom">自訂</string>
     <string name="usb_trust_waiting">請在 iPhone 上點一下「信任」</string>

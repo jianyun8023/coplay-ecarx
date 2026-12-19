@@ -589,6 +589,39 @@ class CoPlayUiScreenshotsTest {
         }
     }
 
+    @Test fun clusterSafeAreaPresetsFitInDarkAndLight() {
+        for (appearance in listOf(AppAppearance.DARK, AppAppearance.LIGHT)) {
+            AirPlayPersistence.saveAppAppearance(app, appearance)
+            val controller = Robolectric.buildActivity(CoPlayActivity::class.java).setup()
+            try {
+                val activity = controller.get()
+                activity.openClusterSafeAreaEditor(Button(activity))
+                val root = activity.clusterSafeAreaDialog!!.window!!.decorView
+                val buttons = views(root).filterIsInstance<Button>().toList()
+                for ((mode, label) in listOf("standard" to R.string.settings_cluster_safe_area_standard,
+                    "amap" to R.string.settings_cluster_safe_area_amap)) {
+                    val selected = buttons.single { it.text == activity.getString(label) }
+                    selected.performClick()
+                    for (height in listOf(944, 1080)) {
+                        layout(root, (1920 * 0.90).toInt(), (height * 0.85).toInt())
+                        assertEquals(selected, buttons.single { it.isSelected })
+                        for (button in buttons) {
+                            assertHitTarget(button)
+                            assertFullyVisibleText(button)
+                            assertFitsInViewport(button, root.width, root.height)
+                        }
+                        val preview = views(root).filterIsInstance<SafeAreaEditorView>().single()
+                        assertTrue(preview.height > 0)
+                        assertFitsInViewport(preview, root.width, root.height)
+                        capture(root, File(outputDir, "cluster-$mode-${appearance.key}-1920x$height.png"))
+                    }
+                }
+            } finally {
+                controller.pause().stop().destroy()
+            }
+        }
+    }
+
     @Test fun settingsCategoryPagesRenderInDarkAndLight() {
         for (appearance in listOf(AppAppearance.DARK, AppAppearance.LIGHT)) {
             AirPlayPersistence.saveAppAppearance(app, appearance)

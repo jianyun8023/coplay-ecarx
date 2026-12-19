@@ -479,7 +479,9 @@
     <string name="ecarx_sw_key_learnt">已学习 · 键值 %1$d</string>
     <string name="ecarx_sw_key_press">现在按方向盘上用于%1$s的按键…</string>
     <string name="settings_ecarx_cluster_safe_area">仪表安全区</string>
-    <string name="settings_ecarx_cluster_safe_area_description">拖动边界，避开仪表读数。重置可恢复原有区域。保存并重新连接后生效。</string>
+    <string name="settings_ecarx_cluster_safe_area_description">高德车标偏右时，可试用高德模式。也可拖动边界微调。保存并重新连接后，所有地图都会使用这一区域。</string>
+    <string name="settings_cluster_safe_area_standard">标准模式</string>
+    <string name="settings_cluster_safe_area_amap">高德模式</string>
     <string name="settings_ecarx_cluster_safe_area_default">默认</string>
     <string name="settings_ecarx_cluster_safe_area_custom">自定义</string>
     <string name="usb_trust_waiting">请在 iPhone 上轻点“信任”</string>
