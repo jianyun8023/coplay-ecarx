@@ -115,29 +115,90 @@ fn finds_diagram_whose_green_top_edge_is_split_by_a_road() {
 
 #[test]
 fn daytime_left_diagram_needs_green_on_both_sides_of_the_route() {
+    for backdrop in [0x040b24, 0x121a2d, 0x131c2d, 0x1c2437, 0x2a344b] {
+        let mut canvas = Canvas::new();
+        canvas.fill(0, 0, WIDTH, HEIGHT, 0xf4f8ff);
+        canvas.fill(40, 20, 176, 170, backdrop);
+        canvas.fill(40, 48, 176, 112, 0x262933);
+        canvas.fill(120, 79, 12, 81, 0xfac406);
+        assert_eq!(canvas.find(), None);
+        canvas.fill(40, 48, 60, 112, 0x78d380);
+        assert_eq!(canvas.find(), None);
+        canvas.fill(148, 48, 68, 112, 0x78d380);
+        assert_eq!(
+            canvas.find(),
+            Some(Junction {
+                kind: JunctionKind::Diagram,
+                bounds: rect(42, 48, 172, 108),
+            }),
+            "backdrop {backdrop:#08x}"
+        );
+        canvas.fill(120, 79, 12, 81, 0x262933);
+        assert_eq!(canvas.find(), None);
+    }
+}
+
+#[test]
+fn daytime_left_diagram_recovers_the_first_card_column_between_samples() {
     let mut canvas = Canvas::new();
     canvas.fill(0, 0, WIDTH, HEIGHT, 0xf4f8ff);
-    canvas.fill(40, 20, 176, 170, 0x040b24);
-    canvas.fill(40, 48, 176, 112, 0x262933);
+    canvas.fill(40, 20, 176, 170, 0x121a2d);
+    canvas.fill(40, 20, 1, 28, 0x0d1d23);
+    canvas.fill(40, 48, 176, 112, 0x78d380);
     canvas.fill(120, 79, 12, 81, 0xfac406);
-    assert_eq!(canvas.find(), None);
-    canvas.fill(40, 48, 60, 112, 0x78d380);
-    assert_eq!(canvas.find(), None);
-    canvas.fill(148, 48, 68, 112, 0x78d380);
     assert_eq!(
         canvas.find(),
         Some(Junction {
             kind: JunctionKind::Diagram,
-            bounds: rect(42, 48, 172, 108),
+            bounds: rect(43, 48, 171, 108),
         })
     );
-    canvas.fill(120, 79, 12, 81, 0x262933);
+}
+
+#[test]
+fn daytime_left_diagram_rejects_map_colors_and_blended_edges_as_the_card_border() {
+    for backdrop in [0x14191f, 0x101624, 0x131726, 0x1f2732, 0x616b88] {
+        let mut canvas = Canvas::new();
+        canvas.fill(0, 0, WIDTH, HEIGHT, 0xf4f8ff);
+        canvas.fill(40, 20, 176, 170, backdrop);
+        canvas.fill(40, 48, 176, 112, 0x78d380);
+        canvas.fill(120, 79, 12, 81, 0xfac406);
+        assert_eq!(canvas.find(), None, "backdrop {backdrop:#08x}");
+    }
+}
+
+#[test]
+fn sampled_diagram_needs_a_matching_or_known_dark_lower_border() {
+    let mut canvas = Canvas::new();
+    canvas.fill(0, 0, WIDTH, HEIGHT, 0xf4f8ff);
+    canvas.fill(40, 20, 176, 28, 0x1c2437);
+    canvas.fill(40, 48, 176, 112, 0x78d380);
+    canvas.fill(120, 79, 12, 81, 0xfac406);
+    canvas.fill(40, 160, 176, 30, 0x2a344b);
     assert_eq!(canvas.find(), None);
+    canvas.fill(40, 160, 176, 30, 0x1e263a);
+    assert_eq!(canvas.find().unwrap().bounds, rect(42, 48, 172, 108));
+    canvas.fill(40, 20, 176, 28, 0x2a344b);
+    assert_eq!(canvas.find(), None);
+    canvas.fill(40, 160, 176, 30, 0x2a344b);
+    assert_eq!(canvas.find().unwrap().bounds, rect(42, 48, 172, 108));
+    canvas.fill(40, 160, 176, 30, 0x020711);
+    assert_eq!(canvas.find().unwrap().bounds, rect(42, 48, 172, 108));
+    canvas.fill(18, 20, 5, 28, 0x1c2437);
+    canvas.fill(18, 48, 5, 12, 0x78d380);
+    assert_eq!(canvas.find().unwrap().bounds, rect(42, 48, 172, 108));
 }
 
 #[test]
 fn daytime_street_photo_requires_route_and_footer_in_both_layouts() {
-    for (left, backdrop) in [(56, 0x040b24), (465, 0xe8ebf5), (465, 0x040b24)] {
+    for (left, backdrop) in [
+        (56, 0x040b24),
+        (56, 0x121a2d),
+        (56, 0x1c2437),
+        (56, 0x2a344b),
+        (465, 0xe8ebf5),
+        (465, 0x040b24),
+    ] {
         for (route, footer) in [(true, true), (true, false), (false, true)] {
             let mut canvas = street_photo(left, route, footer);
             canvas.fill(left - 14, 18, 180, 34, backdrop);
@@ -148,6 +209,31 @@ fn daytime_street_photo_requires_route_and_footer_in_both_layouts() {
             assert_eq!(window.is_some(), left > WIDTH / 2 && route && footer);
         }
     }
+}
+
+#[test]
+fn sampled_photo_uses_one_background_for_both_margins() {
+    let mut canvas = street_photo(56, true, true);
+    canvas.fill(42, 18, 180, 34, 0x1c2437);
+    canvas.fill(42, 52, 14, 103, 0x1c2437);
+    canvas.fill(208, 52, 14, 103, 0x2a344b);
+    assert_eq!(canvas.find(), None);
+    canvas.fill(208, 52, 14, 103, 0x192339);
+    assert_eq!(canvas.find(), Some(photo_bounds(56)));
+    canvas.fill(56, 50, 152, 2, 0x040b24);
+    assert_eq!(canvas.find(), Some(photo_bounds(56)));
+    canvas.fill(208, 52, 14, 103, 0x040b24);
+    assert_eq!(canvas.find(), None);
+    canvas.fill(42, 52, 14, 103, 0x040b24);
+    assert_eq!(canvas.find(), Some(photo_bounds(56)));
+}
+
+#[test]
+fn sampled_photo_keeps_a_gray_blue_sky_at_the_top_edge() {
+    let mut canvas = street_photo(56, true, true);
+    canvas.fill(42, 18, 180, 34, 0x242c40);
+    canvas.fill(56, 52, 152, 1, 0x2a323b);
+    assert_eq!(canvas.find(), Some(photo_bounds(56)));
 }
 
 #[test]

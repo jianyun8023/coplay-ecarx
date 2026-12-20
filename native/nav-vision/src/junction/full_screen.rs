@@ -1,6 +1,6 @@
 use super::{
-    card_background, card_black, day_diagram_green, diagram_green, has_yellow_route, street_photo,
-    Bounds, Junction, JunctionKind,
+    day_diagram_green, diagram_green, has_yellow_route, street_photo, Bounds, CardBackground,
+    Junction, JunctionKind,
 };
 use crate::frame::Rgba;
 
@@ -39,12 +39,6 @@ impl Scan<'_, '_> {
             .is_some_and(|[red, green, blue]| color(red.into(), green.into(), blue.into()))
     }
 
-    fn is_not(&self, x: usize, y: usize, color: Color) -> bool {
-        self.frame
-            .rgb(x, y)
-            .is_some_and(|[red, green, blue]| !color(red.into(), green.into(), blue.into()))
-    }
-
     fn diagram_rows(&self) -> impl Iterator<Item = usize> {
         let height = self.frame.height();
         (height / 11..height * 2 / 5).step_by(self.step)
@@ -64,63 +58,91 @@ impl Scan<'_, '_> {
     }
 
     fn diagram_by_card(&self, daytime: bool) -> Option<Bounds> {
-        let backdrop: Color = if daytime { card_background } else { card_black };
-        let (width, height, step) = (self.frame.width(), self.frame.height(), self.step);
+        let fixed = if daytime {
+            CardBackground::FullScreen
+        } else {
+            CardBackground::Black
+        };
+        let (width, step) = (self.frame.width(), self.step);
         for y in self.diagram_rows() {
-            let green_row = y + 2 * step;
-            if daytime
-                && !(0..width / 2)
-                    .step_by(width / 32)
-                    .any(|x| self.is(x, green_row, day_diagram_green))
-            {
-                continue;
-            }
             let Some(header) = y.checked_sub(step) else {
                 continue;
             };
-            let mut start = None;
-            for x in (0..width / 2).step_by(step) {
-                if self.is(x, header, backdrop) {
-                    start.get_or_insert(x);
-                    continue;
-                }
-                let Some(left) = start.take() else {
-                    continue;
-                };
-                let span = x - left;
-                if !self.diagram_span(span) {
-                    continue;
-                }
-                let image_height = span * 16 / 25;
-                let bottom = y + image_height;
-                if bottom + step * 2 >= height {
-                    continue;
-                }
-                let lower = bottom.saturating_sub(step * 2);
-                let below = bottom + step * 2;
-                let columns = (1..=7).map(|part| left + span * part / 8);
-                let picture_at_top = columns
+            let mut green_columns = (0..width / 2)
+                .step_by(width / 32)
+                .filter(|&x| self.is(x, y + 2 * step, day_diagram_green));
+            if daytime && green_columns.clone().next().is_none() {
+                continue;
+            }
+            if let Some(bounds) = self.diagram_at(y, header, fixed) {
+                return Some(bounds);
+            }
+            if !daytime {
+                continue;
+            }
+            let sampled =
+                green_columns.find_map(|x| CardBackground::sample(self.frame, x, header, step));
+            if let Some(bounds) = sampled.and_then(|card| self.diagram_at(y, header, card)) {
+                return Some(bounds);
+            }
+        }
+        None
+    }
+
+    fn diagram_at(&self, y: usize, header: usize, card: CardBackground) -> Option<Bounds> {
+        let (width, height, step) = (self.frame.width(), self.frame.height(), self.step);
+        let daytime = !matches!(card, CardBackground::Black);
+        let green_row = y + 2 * step;
+        let backdrop = |x, row| card.matches(self.frame, x, row);
+        let mut start = None;
+        for x in (0..width / 2).step_by(step) {
+            if backdrop(x, header) {
+                start.get_or_insert(x);
+                continue;
+            }
+            let Some(mut left) = start.take() else {
+                continue;
+            };
+            while daytime && left > 0 && backdrop(left - 1, header) {
+                left -= 1;
+            }
+            let span = x - left;
+            if !self.diagram_span(span) {
+                continue;
+            }
+            let image_height = span * 16 / 25;
+            let bottom = y + image_height;
+            if bottom + step * 2 >= height {
+                continue;
+            }
+            let lower = bottom.saturating_sub(step * 2);
+            let below = bottom + step * 2;
+            let columns = (1..=7).map(|part| left + span * part / 8);
+            let picture_at_top = columns
+                .clone()
+                .filter(|&col| !backdrop(col, y + step))
+                .count();
+            let picture_at_bottom = columns.clone().filter(|&col| !backdrop(col, lower)).count();
+            if picture_at_top < 5 || picture_at_bottom < 4 {
+                continue;
+            }
+            if !card.confirms_border(|border| {
+                columns
                     .clone()
-                    .filter(|&col| self.is_not(col, y + step, backdrop))
-                    .count();
-                let picture_at_bottom = columns
-                    .clone()
-                    .filter(|&col| self.is_not(col, lower, backdrop))
-                    .count();
-                let dark_below = columns.filter(|&col| self.is(col, below, backdrop)).count();
-                if picture_at_top < 5 || picture_at_bottom < 4 || dark_below < 6 {
+                    .filter(|&col| border.matches(self.frame, col, below))
+                    .count()
+                    >= 6
+            }) {
+                continue;
+            }
+            if daytime {
+                let green = |i: usize| self.is(left + span * i / 8, green_row, day_diagram_green);
+                if !(1..=3).any(green) || !(5..=7).any(green) {
                     continue;
                 }
-                if daytime {
-                    let green =
-                        |i: usize| self.is(left + span * i / 8, green_row, day_diagram_green);
-                    if !(1..=3).any(green) || !(5..=7).any(green) {
-                        continue;
-                    }
-                }
-                if self.yellow_route(left, y, span, image_height) {
-                    return Some(self.diagram_bounds(left, y, span, image_height));
-                }
+            }
+            if self.yellow_route(left, y, span, image_height) {
+                return Some(self.diagram_bounds(left, y, span, image_height));
             }
         }
         None
