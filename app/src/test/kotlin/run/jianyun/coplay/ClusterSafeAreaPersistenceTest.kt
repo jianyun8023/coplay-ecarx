@@ -20,7 +20,7 @@ class ClusterSafeAreaPersistenceTest {
         assertEquals(main, AirPlayPersistence.loadSafeAreaRect(context, 1920, 720))
         assertEquals(cluster, AirPlayPersistence.loadClusterSafeAreaRect(context))
         AirPlayPersistence.clearClusterSafeAreaRect(context)
-        assertNull(AirPlayPersistence.loadClusterSafeAreaRect(context))
+        assertEquals(SafeAreaRect(682, 274, 1238, 620), AirPlayPersistence.loadClusterSafeAreaRect(context))
         assertEquals(main, AirPlayPersistence.loadSafeAreaRect(context, 1920, 720))
     }
 

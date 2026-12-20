@@ -504,7 +504,7 @@
     <string name="ecarx_sw_key_learnt">learnt · key %1$d</string>
     <string name="ecarx_sw_key_press">Press the wheel key for %1$s now…</string>
     <string name="settings_ecarx_cluster_safe_area">Instrument cluster safe area</string>
-    <string name="settings_ecarx_cluster_safe_area_description">Try AMap mode if the car icon sits too far right. Drag the edges to fine-tune the area. Save and reconnect to apply it to all maps.</string>
+    <string name="settings_ecarx_cluster_safe_area_description">AMap mode is the default. For a wider area, select Standard mode or drag the edges. Save and reconnect to apply the area to all maps.</string>
     <string name="settings_cluster_safe_area_standard">Standard mode</string>
     <string name="settings_cluster_safe_area_amap">AMap mode</string>
     <string name="settings_ecarx_cluster_safe_area_default">Default</string>

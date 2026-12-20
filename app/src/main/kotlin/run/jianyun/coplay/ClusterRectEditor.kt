@@ -10,31 +10,26 @@ import android.view.Window
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import run.jianyun.coplay.airplay.CarPlayClusterDisplay
+import run.jianyun.coplay.airplay.CarPlayClusterDisplay.ECARX_AMAP_RECT
+import run.jianyun.coplay.airplay.CarPlayClusterDisplay.ECARX_STANDARD_RECT
 import run.jianyun.coplay.airplay.SafeAreaRect
 import run.jianyun.coplay.ui.components.ActionButton
 import run.jianyun.coplay.ui.components.CoPlayArtwork
 
-private val AMAP_CLUSTER_SAFE_AREA = SafeAreaRect(682, 274, 1238, 620)
-
 internal fun clusterRectSummary(titleId: Int, rect: SafeAreaRect?): Int = when {
-    titleId == R.string.settings_ecarx_cluster_safe_area && rect == null ->
+    titleId == R.string.settings_ecarx_cluster_safe_area && rect == ECARX_STANDARD_RECT ->
         R.string.settings_cluster_safe_area_standard
-    titleId == R.string.settings_ecarx_cluster_safe_area && rect == AMAP_CLUSTER_SAFE_AREA ->
+    titleId == R.string.settings_ecarx_cluster_safe_area && rect == ECARX_AMAP_RECT ->
         R.string.settings_cluster_safe_area_amap
     rect == null -> R.string.settings_ecarx_cluster_safe_area_default
     else -> R.string.settings_ecarx_cluster_safe_area_custom
 }
 
 internal fun CoPlayActivity.openClusterSafeAreaEditor(setting: Button) {
-    val (width, height) = EcarxClusterSession.WIDTH to EcarxClusterSession.HEIGHT
-    val default = CarPlayClusterDisplay.ECARX_SAFE_AREA.run {
-        SafeAreaRect(left, top, width - right, height - bottom)
-    }
     openClusterRectEditor(setting, R.string.settings_ecarx_cluster_safe_area,
         R.string.settings_ecarx_cluster_safe_area_description,
-        default, AirPlayPersistence.loadClusterSafeAreaRect(this)) { rect ->
-        if (rect == null) AirPlayPersistence.clearClusterSafeAreaRect(this)
+        ECARX_AMAP_RECT, AirPlayPersistence.loadClusterSafeAreaRect(this)) { rect ->
+        if (rect == null || rect == ECARX_AMAP_RECT) AirPlayPersistence.clearClusterSafeAreaRect(this)
         else AirPlayPersistence.saveClusterSafeAreaRect(this, rect)
         markReconnectNeeded()
     }
@@ -90,7 +85,7 @@ private fun CoPlayActivity.openClusterRectEditor(
     })
     if (titleId == R.string.settings_ecarx_cluster_safe_area) {
         val presets = row()
-        val buttons = mutableMapOf<SafeAreaRect?, ActionButton>()
+        val buttons = mutableMapOf<SafeAreaRect, ActionButton>()
         fun select(rect: SafeAreaRect?) {
             draft = rect
             for ((preset, button) in buttons) {
@@ -102,9 +97,9 @@ private fun CoPlayActivity.openClusterRectEditor(
                 button.icon = if (selected) getDrawable(R.drawable.ic_cp_check) else null
             }
         }
-        for (rect in listOf(null, AMAP_CLUSTER_SAFE_AREA)) {
+        for (rect in listOf(ECARX_STANDARD_RECT, ECARX_AMAP_RECT)) {
             val button = dialogAction(getString(clusterRectSummary(titleId, rect))) {
-                editor.setRect(rect ?: default, sourceWidth, sourceHeight)
+                editor.setRect(rect, sourceWidth, sourceHeight)
                 select(rect)
             }
             buttons[rect] = button
@@ -113,8 +108,7 @@ private fun CoPlayActivity.openClusterRectEditor(
             })
         }
         editor.onRectChanged = { rect ->
-            val next = rect.takeUnless { it == default }
-            if (draft in buttons || next in buttons) select(next) else draft = next
+            if (draft in buttons || rect in buttons) select(rect) else draft = rect
         }
         select(saved)
         content.addView(presets, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
