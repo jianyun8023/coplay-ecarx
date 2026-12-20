@@ -198,9 +198,10 @@ internal class CarPlayHostSessionFactory(
             EcarxCapabilities.detect(context).identified -> {
                 streamAspect = MapMirrors.PHYSICAL_STREAM_ASPECT
                 val rect = p.loadClusterSafeAreaRect(context)
-                CarPlayClusterDisplay.config(1920, 720, 100, content = content).copy(safeArea = rect?.let {
-                    AirPlaySafeArea.toInsets(it, 1920, 720, 1920, 720)
-                } ?: CarPlayClusterDisplay.ECARX_SAFE_AREA)
+                val insets = if (rect == CarPlayClusterDisplay.ECARX_STANDARD_RECT) {
+                    CarPlayClusterDisplay.ECARX_STANDARD_INSETS
+                } else AirPlaySafeArea.toInsets(rect, 1920, 720, 1920, 720)
+                CarPlayClusterDisplay.config(1920, 720, 100, content = content).copy(safeArea = insets)
             }
             p.loadLauncherMapSharing(context) -> {
                 streamAspect = MapMirrors.VIRTUAL_STREAM_ASPECT

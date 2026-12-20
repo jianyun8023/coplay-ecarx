@@ -921,8 +921,9 @@ object AirPlayPersistence {
     fun saveClusterSmallWindowMode(context: Context, mode: Int) =
         saveInt(context, KEY_CLUSTER_SMALL_WINDOW_MODE, mode.coerceIn(0, 2))
 
-    fun loadClusterSafeAreaRect(context: Context): SafeAreaRect? =
+    fun loadClusterSafeAreaRect(context: Context): SafeAreaRect =
         SafeAreaCodec.decode(preferences(context).getString("cluster_safe_area_1920x720", null))?.clampTo(1920, 720)
+            ?: CarPlayClusterDisplay.ECARX_AMAP_RECT
 
     fun saveClusterSafeAreaRect(context: Context, rect: SafeAreaRect) =
         saveString(context, "cluster_safe_area_1920x720", SafeAreaCodec.encode(rect.clampTo(1920, 720)))

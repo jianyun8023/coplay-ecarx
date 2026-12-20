@@ -22,7 +22,11 @@ object CarPlayClusterDisplay {
 
     val SAFE_AREA_PERCENT = AirPlayInsets(top = 16, bottom = 25, left = 35, right = 36)
 
-    val ECARX_SAFE_AREA = AirPlayInsets(top = 273, bottom = 100, left = 494, right = 494)
+    val ECARX_AMAP_RECT = SafeAreaRect(682, 274, 1238, 620)
+    val ECARX_STANDARD_INSETS = AirPlayInsets(top = 273, bottom = 100, left = 494, right = 494)
+    val ECARX_STANDARD_RECT = ECARX_STANDARD_INSETS.run {
+        SafeAreaRect(left, top, 1920 - right, 720 - bottom)
+    }
 
     val VIRTUAL_SAFE_AREA_PERCENT = AirPlayInsets(top = 8, bottom = 8, left = 8, right = 8)
 
