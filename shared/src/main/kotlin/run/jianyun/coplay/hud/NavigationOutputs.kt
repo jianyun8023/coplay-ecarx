@@ -135,8 +135,11 @@ object NavigationOutputs {
     fun submitLaneVisionFrame(host: Any, capturedAt: Long, width: Int, height: Int, rowStride: Int = 0, rgba: ByteBuffer? = null) {
         val pixelsReady = System.nanoTime()
         if (!useEcarx) return
-        val ticket = EcarxHudBridge.laneVisionSampleTicket(host) ?: return
-        val frame = if (rgba == null) 0L else NativeHudPublication.captureLaneFrame(rgba, width, height, rowStride)
+        val binding = EcarxHudBridge.laneVisionBinding(host) ?: return
+        val ticket = binding.ticket
+        val frame = if (rgba == null) 0L else NativeHudPublication.captureLaneFrame(
+            rgba, width, height, rowStride, collectMaterials = binding.observer != null,
+        )
         val converted = System.nanoTime()
         val release = if (frame == 0L) null else ({ NativeHudPublication.releaseLaneFrame(frame) })
         var timing = LaneVisionFrameTiming(pixelsReady, converted)

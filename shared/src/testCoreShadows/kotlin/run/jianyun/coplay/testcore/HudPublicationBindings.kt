@@ -35,8 +35,9 @@ class ShadowNativeHudPublication {
             HostNative.call("hud.NativeHudPublication", "laneImage", handle, frameAgeNanos, source, width, height, pixels)
         }
 
-        @JvmStatic @Implementation fun captureLaneFrame(rgba: ByteBuffer, width: Int, height: Int, rowStride: Int): Long =
-            HostNative.call("hud.NativeHudPublication", "captureLaneFrame", rgba, width, height, rowStride) as Long
+        @JvmStatic @Implementation fun captureLaneFrame(
+            rgba: ByteBuffer, width: Int, height: Int, rowStride: Int, collectMaterials: Boolean,
+        ): Long = HostNative.call("hud.NativeHudPublication", "captureLaneFrame", rgba, width, height, rowStride, collectMaterials) as Long
 
         @JvmStatic @Implementation fun createLaneAnalyzer(): Long =
             HostNative.call("hud.NativeHudPublication", "createLaneAnalyzer") as Long

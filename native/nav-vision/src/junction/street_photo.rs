@@ -152,7 +152,7 @@ pub(super) fn dashboard_backdrop(red: i32, green: i32, blue: i32) -> bool {
     shaded || light || (blue - red >= 13 && super::card_background(red, green, blue))
 }
 
-fn footer_bright(red: i32, green: i32, blue: i32) -> bool {
+pub(super) fn footer_bright(red: i32, green: i32, blue: i32) -> bool {
     red <= 45 && green - red >= 20 && blue >= 100 && blue - green >= 50
 }
 
@@ -160,7 +160,7 @@ fn footer_dark(red: i32, green: i32, blue: i32) -> bool {
     red <= 18 && green <= 35 && (20..=65).contains(&blue) && blue - green >= 12
 }
 
-fn blue_route(red: i32, green: i32, blue: i32) -> bool {
+pub(super) fn blue_route(red: i32, green: i32, blue: i32) -> bool {
     (28..=105).contains(&red)
         && (70..=165).contains(&green)
         && blue >= 150

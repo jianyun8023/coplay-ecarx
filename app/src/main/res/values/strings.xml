@@ -711,7 +711,7 @@
     <string name="widget_style">Home screen widget style</string>
     <string name="widget_style_factory">Factory style</string>
     <string name="lane_samples">Capture lane samples for this trip</string>
-    <string name="lane_samples_hint">Saves full CarPlay images during AMap guidance. Images may contain private information. Stops on disconnect and replaces old samples at 256 MiB.</string>
+    <string name="lane_samples_hint">Automatically saves lane and junction views during AMap guidance. Full CarPlay images may contain private information. Stops on disconnect and replaces old samples at 256 MiB.</string>
     <string name="lane_samples_mark">Mark lane sample</string>
     <string name="lane_samples_marked">Lane sample marked</string>
     <string name="lane_samples_waiting">Waiting for lane recognition</string>

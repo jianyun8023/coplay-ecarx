@@ -66,6 +66,41 @@ class HudPublicationTest {
         }
     }
 
+    @Test fun onlyAnOptedInCaptureReportsAnUnrecognizedDiagram() {
+        HudPublicationState().use { publication ->
+            publication.guidanceActive = true
+            publication.hudActive = true
+            publication.setLaneVisionActive(true)
+            publication.setLaneVisionOutputs(false, false)
+            val width = 640
+            val height = 360
+            val stride = width * 4 + 16
+            val pixels = ByteBuffer.allocateDirect(stride * height)
+            for (y in 0 until height) for (x in 0 until width) {
+                val rgba = when {
+                    x in 120..131 && y in 79..159 -> 0xfac406ff.toInt()
+                    x in 40..215 && y in 48..159 -> 0x78d380ff
+                    else -> 0xf4f8ffff.toInt()
+                }
+                pixels.putInt(y * stride + x * 4, rgba)
+            }
+            for (collect in listOf(false, true, false)) {
+                val frame = NativeHudPublication.captureLaneFrame(pixels, width, height, stride, collect)
+                assertNotEquals(0L, frame)
+                try {
+                    publication.recognizeLaneFrame(System.nanoTime(), "高德地图", frame)
+                    val status = publication.laneVisionStatus()
+                    assertEquals(if (collect) LaneVisionStatus.JunctionCue.GREEN_ROUTE else LaneVisionStatus.JunctionCue.NONE,
+                        status.junctionCue)
+                    assertTrue(publication.laneVisionGuidance().isEmpty())
+                    assertNull(publication.laneVisionPreview())
+                } finally {
+                    NativeHudPublication.releaseLaneFrame(frame)
+                }
+            }
+        }
+    }
+
     @Test fun analyzedFrameIsAppliedWithTheSameOutcome() {
         HudPublicationState().use { publication ->
             publication.guidanceActive = true

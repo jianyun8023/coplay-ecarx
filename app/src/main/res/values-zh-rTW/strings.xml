@@ -684,7 +684,7 @@
     <string name="widget_style">桌面卡片風格</string>
     <string name="widget_style_factory">原車風格</string>
     <string name="lane_samples">本次行程採集車道素材</string>
-    <string name="lane_samples_hint">高德導航時儲存 CarPlay 完整畫面，可能包含隱私資訊。中斷連線後停止，達到 256 MiB 時覆蓋舊素材。</string>
+    <string name="lane_samples_hint">高德導航時自動收集車道和路口放大圖。完整投影畫面可能包含隱私資訊。斷線後停止，達到 256 MiB 時覆蓋舊素材。</string>
     <string name="lane_samples_mark">標記車道畫面</string>
     <string name="lane_samples_marked">已標記車道畫面</string>
     <string name="lane_samples_waiting">等待車道辨識</string>

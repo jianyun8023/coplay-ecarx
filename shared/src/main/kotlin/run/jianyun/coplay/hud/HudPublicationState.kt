@@ -86,7 +86,7 @@ internal class HudPublicationState : java.io.Closeable {
         val values = NativeHudPublication.laneSnapshot(it, 5)!!
         LaneVisionStatus(LaneVisionStatus.State.entries[values[0]], LaneVisionStatus.Reason.entries[values[1]],
             values[2].takeIf { age -> age >= 0 }, values[3], values[4], values[5], values[6],
-            if (includePreview) laneVisionPreview() else null)
+            if (includePreview) laneVisionPreview() else null, LaneVisionStatus.JunctionCue.entries[values[7]])
     }
     fun laneVisionPreview(): LaneVisionPreview? = useOwner {
         val values = NativeHudPublication.laneSnapshot(it, 3) ?: return@useOwner null
@@ -154,7 +154,9 @@ internal object NativeHudPublication {
     @JvmStatic external fun step(handle: Long, event: Int, a: Long, b: Long, c: Long): Long
     @JvmStatic external fun cache(handle: Long, index: Int, lanes: IntArray?, turn: Int, cursor: Int)
     @JvmStatic external fun laneImage(handle: Long, frameAgeNanos: Long, source: String, width: Int, height: Int, pixels: ByteArray?)
-    @JvmStatic external fun captureLaneFrame(rgba: ByteBuffer, width: Int, height: Int, rowStride: Int): Long
+    @JvmStatic external fun captureLaneFrame(
+        rgba: ByteBuffer, width: Int, height: Int, rowStride: Int, collectMaterials: Boolean = false,
+    ): Long
     @JvmStatic external fun createLaneAnalyzer(): Long
     @JvmStatic external fun resetLaneAnalyzer(analyzer: Long)
     @JvmStatic external fun releaseLaneAnalyzer(analyzer: Long)

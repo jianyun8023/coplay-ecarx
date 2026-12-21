@@ -1,5 +1,6 @@
 mod dashboard;
 mod full_screen;
+pub mod material;
 mod street_photo;
 #[cfg(test)]
 mod tests;
@@ -176,13 +177,16 @@ fn day_diagram_green(red: i32, green: i32, blue: i32) -> bool {
         && (0..=25).contains(&(blue - red))
 }
 
+fn yellow_route(red: i32, green: i32, blue: i32) -> bool {
+    red >= 175 && green >= 110 && red - blue >= 95 && green - blue >= 65
+}
+
 fn has_yellow_route(frame: &Rgba<'_>, area: Bounds, step: usize) -> bool {
     let mut route_pixels = 0;
     for row in (area.y + area.height / 6..area.y + area.height).step_by(step) {
         for col in (area.x + step..(area.x + area.width).saturating_sub(step)).step_by(step) {
             if frame.rgb(col, row).is_some_and(|[red, green, blue]| {
-                let (red, green, blue) = (i32::from(red), i32::from(green), i32::from(blue));
-                red >= 175 && green >= 110 && red - blue >= 95 && green - blue >= 65
+                yellow_route(red.into(), green.into(), blue.into())
             }) {
                 route_pixels += 1;
             }

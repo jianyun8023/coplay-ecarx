@@ -13,6 +13,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 import run.jianyun.coplay.hud.LaneVisionStatus
+import run.jianyun.coplay.hud.LaneVisionStatus.JunctionCue
+import run.jianyun.coplay.hud.LaneVisionStatus.Maneuver
 import run.jianyun.coplay.hud.LaneVisionStatus.State
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 
@@ -27,7 +29,8 @@ class LaneMaterialRecorderTest {
     private val straight = listOf(LaneGuidanceLane(1, 2, emptyList(), 0))
 
     private fun sample(red: Int, state: State, ticket: Long = 1L, lanes: List<LaneGuidanceLane> = straight,
-        intervalNs: Long = 500_000_000, delayNs: Long = 0) {
+        intervalNs: Long = 500_000_000, delayNs: Long = 0, cue: JunctionCue = JunctionCue.NONE,
+        turn: Maneuver? = null) {
         now += intervalNs
         val captured = now
         val rgba = ByteBuffer.allocateDirect(20)
@@ -40,11 +43,99 @@ class LaneMaterialRecorderTest {
         assertEquals(0, rgba.position())
         rgba.put(0, 0)
         now += delayNs
-        recorder.onResult(ticket, captured, LaneVisionStatus(state), if (state == State.CONFIRMED) lanes else emptyList())
+        recorder.onResult(ticket, captured, LaneVisionStatus(state, junctionCue = cue, maneuver = turn),
+            if (state == State.CONFIRMED) lanes else emptyList())
     }
 
     private fun write() {
         while (jobs.isNotEmpty()) jobs.removeFirst().run()
+    }
+
+    private fun reds(event: LaneMaterialStore.Event) = event.files.filter { it.extension == "png" }.map {
+        Color.red(BitmapFactory.decodeFile(it.path).getPixel(0, 0))
+    }
+
+    @Test fun oneJunctionSurvivesAStopAndChangingLayoutsWithoutRepeatingOnTheSameTurn() {
+        val turn = Maneuver(1, 7, 150)
+        recorder.poll(1)
+        sample(10, State.SEARCHING, turn = turn)
+        sample(20, State.SEARCHING, cue = JunctionCue.GREEN_ROUTE, turn = turn)
+        sample(30, State.SEARCHING, cue = JunctionCue.DIAGRAM, turn = turn)
+        sample(40, State.SEARCHING, cue = JunctionCue.DASHBOARD, turn = turn)
+        sample(50, State.SEARCHING, turn = turn)
+        repeat(130) { sample(60, State.SEARCHING, cue = JunctionCue.STREET_PHOTO, turn = turn) }
+        sample(70, State.SEARCHING, turn = turn)
+        sample(80, State.SEARCHING, turn = turn)
+        write()
+        val first = store.snapshot().single()
+        assertTrue(first.name.endsWith("-junction"))
+        assertEquals(listOf(10, 20, 40, 80), reds(first))
+        assertTrue(first.directory.resolve("event.txt").readText().contains("junction=GREEN_ROUTE turn=7 meters=150"))
+        recorder.poll(2)
+        repeat(5) { sample(90, State.SEARCHING, 2, cue = JunctionCue.DIAGRAM, turn = turn.copy(distanceMeters = 30)) }
+        recorder.poll(3)
+        repeat(3) { sample(100 + it, State.SEARCHING, 3, cue = JunctionCue.BLUE_ROUTE, turn = turn.copy(index = 8)) }
+        recorder.close()
+        write()
+        assertEquals(listOf(listOf(10, 20, 40, 80), listOf(100, 102)), store.snapshot().map(::reds))
+        assertEquals(0, recorder.dropped)
+    }
+
+    @Test fun anUnrecognizedExpansionNeedsACompactPredecessorAndANearbyManeuver() {
+        val turn = Maneuver(4, 3, 500)
+        recorder.poll(1)
+        for (far in listOf(null, turn.copy(distanceMeters = 501), turn.copy(distanceMeters = -1))) {
+            sample(10, State.SEARCHING, cue = JunctionCue.COMPACT_CARD, turn = far)
+            repeat(4) { sample(20, State.SEARCHING, cue = JunctionCue.EXPANDED_CARD, turn = far) }
+        }
+        repeat(3) { sample(30, State.SEARCHING, cue = JunctionCue.EXPANDED_CARD, turn = turn) }
+        sample(40, State.SEARCHING, cue = JunctionCue.COMPACT_CARD, turn = turn)
+        repeat(3) { sample(50 + it, State.SEARCHING, cue = JunctionCue.EXPANDED_CARD, turn = turn) }
+        recorder.onResult(1, null, LaneVisionStatus(State.STALLED), emptyList())
+        write()
+        assertEquals(listOf(40, 50, 52), reds(store.snapshot().single()))
+        assertFalse(recorder.receiving)
+    }
+
+    @Test fun transientCuesCannotBridgeAGapOrTicketChange() {
+        recorder.poll(1)
+        repeat(2) { sample(10, State.SEARCHING, cue = JunctionCue.GREEN_ROUTE) }
+        sample(20, State.SEARCHING, intervalNs = 1_000_000_000, cue = JunctionCue.GREEN_ROUTE)
+        sample(30, State.SEARCHING, cue = JunctionCue.GREEN_ROUTE)
+        recorder.poll(2)
+        repeat(2) { sample(40, State.SEARCHING, 2, cue = JunctionCue.BLUE_ROUTE) }
+        sample(50, State.SEARCHING, 2)
+        recorder.close()
+        write()
+        assertTrue(store.snapshot().isEmpty())
+    }
+
+    @Test fun laneLossAndJunctionCaptureKeepTheirOwnTimelines() {
+        recorder.poll(1)
+        sample(10, State.CONFIRMED)
+        write()
+        sample(20, State.SEARCHING, cue = JunctionCue.GREEN_ROUTE)
+        sample(30, State.SEARCHING, cue = JunctionCue.GREEN_ROUTE)
+        sample(40, State.CONFIRMED, cue = JunctionCue.DIAGRAM)
+        sample(50, State.CONFIRMED)
+        sample(60, State.CONFIRMED)
+        write()
+        assertEquals(listOf(10, 20, 30, 40), reds(store.snapshot().single { it.name.endsWith("-loss") }))
+        assertEquals(listOf(10, 20, 40, 60), reds(store.snapshot().single { it.name.endsWith("-junction") }))
+        assertEquals(0, recorder.dropped)
+    }
+
+    @Test fun manualMarkKeepsFourDistinctFramesEvenWhenAJunctionIsStillVisible() {
+        recorder.poll(1)
+        sample(10, State.SEARCHING)
+        repeat(4) { sample(20 + it, State.SEARCHING, cue = JunctionCue.GREEN_ROUTE) }
+        assertTrue(recorder.mark())
+        repeat(3) { sample(24 + it, State.SEARCHING, cue = JunctionCue.GREEN_ROUTE) }
+        recorder.close()
+        write()
+        assertEquals(listOf(23, 24, 25, 26), reds(store.snapshot().single { it.manual }))
+        assertEquals(listOf(20, 22), reds(store.snapshot().single { !it.manual }))
+        assertEquals(0, recorder.dropped)
     }
 
     @Test fun eventContainsTheCapturedPixelsAndRecoveryTimelineWithoutRowPadding() {
