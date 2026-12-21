@@ -1,5 +1,6 @@
 package run.jianyun.coplay
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -93,7 +94,9 @@ internal object CarPlayBackgroundSession {
     private var controller: CarPlayController? = null
     private var sink: AndroidMediaSink? = null
     private var clusterOutput: EcarxClusterSession? = null
+    @SuppressLint("StaticFieldLeak")
     private var laneVisionCapture: LaneVisionCapture? = null
+    @SuppressLint("StaticFieldLeak")
     private var nightFollower: CarPlayNightSync? = null
     private var nightTarget: CarPlayController? = null
 

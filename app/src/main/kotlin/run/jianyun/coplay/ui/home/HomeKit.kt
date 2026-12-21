@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
 package run.jianyun.coplay.ui.home
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -62,6 +63,7 @@ internal object HomeKit {
         }
     }
 
+    @SuppressLint("ViewConstructor")
     class IdlePanel(context: Context, palette: CoPlayPalette, iconRes: Int, title: Int, detail: Int) : LinearLayout(context) {
         private val instructions = label(context, context.getString(detail), CoPlayTokens.Type.mediaAlbum, palette.secondaryText, maxLines = 2)
 

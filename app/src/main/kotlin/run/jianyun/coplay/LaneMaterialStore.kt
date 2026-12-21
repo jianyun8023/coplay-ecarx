@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package run.jianyun.coplay
 
+import android.annotation.SuppressLint
 import java.io.File
 import java.io.IOException
 
+@SuppressLint("UsableSpace")
 internal class LaneMaterialStore(
     private val root: File,
     private val limit: Long = MAX_BYTES,

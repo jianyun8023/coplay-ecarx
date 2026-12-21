@@ -688,7 +688,9 @@
     <string name="lane_samples_mark">標記車道畫面</string>
     <string name="lane_samples_marked">已標記車道畫面</string>
     <string name="lane_samples_waiting">等待車道辨識</string>
-    <string name="lane_samples_usage">%1$d 組 · %2$.1f / 256 MiB</string>
+    <plurals name="lane_samples_usage">
+        <item quantity="other">%1$d 組 · %2$.1f / 256 MiB</item>
+    </plurals>
     <string name="lane_samples_evicted">已輪替 %1$d 組 · 略過 %2$d 次</string>
     <string name="lane_samples_stop_export">停止採集並掃碼下載</string>
     <string name="lane_samples_export">掃碼下載車道素材</string>
@@ -697,6 +699,8 @@
     <string name="lane_samples_empty">暫無車道素材</string>
     <string name="lane_samples_download_hint">請用同一網路中的手機掃碼。儲存並檢查 ZIP 後，在手機上確認清除本批素材。完成前請保持本頁開啟。</string>
     <string name="lane_samples_released">本批已清除 · 釋放 %1$.1f MiB</string>
-    <string name="lane_samples_trip">%1$s · %2$d 組 · %3$.1f MiB</string>
+    <plurals name="lane_samples_trip">
+        <item quantity="other">%1$s · %2$d 組 · %3$.1f MiB</item>
+    </plurals>
     <string name="lane_samples_all">全部行程</string>
 </resources>

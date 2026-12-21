@@ -1,6 +1,7 @@
 <LinearLayout xmlns:tools="http://schemas.android.com/tools"
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
+    tools:ignore="Overdraw"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:layout_margin="@dimen/widget_large_inset"
@@ -20,6 +21,7 @@
 
         <LinearLayout
             android:id="@+id/widget_turn"
+            tools:ignore="NestedWeights"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"

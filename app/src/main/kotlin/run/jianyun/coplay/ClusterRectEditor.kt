@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-CoPlay-Commercial
 package run.jianyun.coplay
 
+import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.view.Gravity
@@ -24,6 +25,9 @@ internal fun clusterRectSummary(titleId: Int, rect: SafeAreaRect?): Int = when {
     rect == null -> R.string.settings_ecarx_cluster_safe_area_default
     else -> R.string.settings_ecarx_cluster_safe_area_custom
 }
+
+internal fun Context.clusterRectSetting(titleId: Int, rect: SafeAreaRect?): String =
+    getString(titleId) + VALUE_SEPARATOR + getString(clusterRectSummary(titleId, rect))
 
 internal fun CoPlayActivity.openClusterSafeAreaEditor(setting: Button) {
     openClusterRectEditor(setting, R.string.settings_ecarx_cluster_safe_area,
@@ -124,7 +128,7 @@ private fun CoPlayActivity.openClusterRectEditor(
     actions.addView(dialogAction(getString(R.string.cancel)) { dialog.dismiss() }, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
     actions.addView(dialogAction(getString(R.string.save), primary = true) {
         if (draft != saved) save(draft)
-        setting.text = title + VALUE_SEPARATOR + getString(clusterRectSummary(titleId, draft))
+        setting.text = clusterRectSetting(titleId, draft)
         dialog.dismiss()
     }, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { marginStart = controlGap })
     content.addView(actions, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = controlGap })

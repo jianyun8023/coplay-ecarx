@@ -1,5 +1,6 @@
 package run.jianyun.coplay
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -40,6 +41,7 @@ internal object AppCompilation {
 
     private fun connectionBusy(): Boolean = CarPlayScreen.current() != null || CarPlayBackgroundSession.hasSession()
 
+    @SuppressLint("ApplySharedPref")
     internal fun ensure(context: Context, busy: () -> Boolean, compile: (String) -> Boolean): Outcome {
         if (Build.VERSION.SDK_INT != Build.VERSION_CODES.P) return Outcome.UNSUPPORTED
         val installed = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }
