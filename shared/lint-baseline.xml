@@ -92,72 +92,6 @@
     <issue
         id="MissingPermission"
         message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
-        errorLine1="            p2pManager.requestGroupInfo(current) { result.set(it); latch.countDown() }"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
-            line="88"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="MissingPermission"
-        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
-        errorLine1="                            p2pManager.createGroup(p2pChannel, createActionListener(attempt, request))"
-        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
-            line="248"
-            column="29"/>
-    </issue>
-
-    <issue
-        id="MissingPermission"
-        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
-        errorLine1="                            p2pManager.createGroup(p2pChannel, config, createActionListener(attempt, request))"
-        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
-            line="250"
-            column="29"/>
-    </issue>
-
-    <issue
-        id="MissingPermission"
-        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
-        errorLine1="            p2pManager.requestGroupInfo(channel) { result.set(it); reply.countDown() }"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
-            line="454"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="MissingPermission"
-        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
-        errorLine1="        p2pManager.requestGroupInfo(channel) {"
-        errorLine2="        ^">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
-            line="665"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="MissingPermission"
-        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
-        errorLine1="            p2pManager.requestGroupInfo(channel) { current ->"
-        errorLine2="            ^">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
-            line="875"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="MissingPermission"
-        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
         errorLine1="        val bonded = adapter.bondedDevices.orEmpty()"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -241,17 +175,6 @@
             file="src/main/kotlin/run/jianyun/coplay/hud/EcarxFactoryNavigationRestore.kt"
             line="170"
             column="91"/>
-    </issue>
-
-    <issue
-        id="ApplySharedPref"
-        message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
-        errorLine1="        else prefs.edit().remove(&quot;confirmed&quot;).commit()"
-        errorLine2="                                              ~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/network/P2pConfigurationMemory.kt"
-            line="35"
-            column="47"/>
     </issue>
 
     <issue
@@ -362,17 +285,6 @@
             file="src/main/kotlin/run/jianyun/coplay/network/ManualHotspotManager.kt"
             line="381"
             column="37"/>
-    </issue>
-
-    <issue
-        id="InlinedApi"
-        message="Field requires API level 36 (current min is 24): `android.net.wifi.p2p.WifiP2pManager#NO_PERMISSION`"
-        errorLine1="                    failure.reason == WifiP2pManager.NO_PERMISSION || failure.reason == WifiP2pManager.P2P_UNSUPPORTED)) {"
-        errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/network/P2pStartupRecovery.kt"
-            line="82"
-            column="39"/>
     </issue>
 
     <issue
@@ -758,17 +670,6 @@
             file="src/main/kotlin/run/jianyun/coplay/orchestration/CarPlayController.kt"
             line="3669"
             column="17"/>
-    </issue>
-
-    <issue
-        id="HardwareIds"
-        message="Using `getString` to get device identifiers is not recommended"
-        errorLine1="        val id = runCatching { Settings.Secure.getString(appContext.contentResolver, Settings.Secure.ANDROID_ID) }"
-        errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/network/WifiP2pGroupManager.kt"
-            line="65"
-            column="32"/>
     </issue>
 
     <issue
