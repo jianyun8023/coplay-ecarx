@@ -1,5 +1,6 @@
 package run.jianyun.coplay
 
+import android.annotation.SuppressLint
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.SharedPreferences
@@ -182,6 +183,7 @@ internal class CarPlayNightSync(
 
     companion object {
         private val lock = Any()
+        @SuppressLint("StaticFieldLeak")
         private var shared: CarPlayNightSync? = null
 
         fun of(context: Context): CarPlayNightSync {

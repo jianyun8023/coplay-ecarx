@@ -200,6 +200,8 @@ internal class WiredRunExecutor(
         try {
             var action = NativeWiredStack.BRING_UP_BEGIN
             var guard = 0
+            fun <T : Any> held(resource: T?, name: String): T =
+                checkNotNull(resource) { "wired bring-up step $action has no $name" }
             while (true) {
                 if (++guard > 32) throw IllegalStateException("wired bring-up did not converge")
                 action = when (action) {
@@ -213,7 +215,7 @@ internal class WiredRunExecutor(
                         NativeWiredStack.advance(action, 1)
                     }
                     NativeWiredStack.BRING_UP_ADOPT_MUX -> {
-                        val opened = mux!!
+                        val opened = held(mux, "USBMUX host")
                         var previous: Release? = null
                         val adopted = synchronized(resourceLock) {
                             if (!isCurrent()) false else {
@@ -230,7 +232,7 @@ internal class WiredRunExecutor(
                     }
                     NativeWiredStack.BRING_UP_LOAD_PAIR -> {
                         report(CarPlayStatus.Pairing)
-                        val client = LockdownPairingClient(mux!!)
+                        val client = LockdownPairingClient(held(mux, "USBMUX host"))
                         pairingClient = client
                         savedPairRecord = loadPairRecord()
                         pairRecord = savedPairRecord ?: pairNewRecord(client)
@@ -245,23 +247,23 @@ internal class WiredRunExecutor(
                     }
                     NativeWiredStack.BRING_UP_OPEN_CARKIT -> {
                         report(CarPlayStatus.ConnectingControl)
-                        val carKitClient = LockdownCarKitClient(mux!!)
+                        val carKitClient = LockdownCarKitClient(held(mux, "USBMUX host"))
                         carkit = try {
-                            carKitClient.open(pairRecord!!, config.label)
+                            carKitClient.open(held(pairRecord, "Lockdown pair record"), config.label)
                         } catch (error: Throwable) {
                             if (NativeWiredStack.carkitErrorAction(savedPairRecord != null, rejectedPairRecordErrorCode(error)) != 1) {
                                 throw error
                             }
                             debugLog("saved Lockdown pair record rejected by Lockdown; clearing and pairing again")
                             clearPairRecord()
-                            pairRecord = pairNewRecord(pairingClient!!)
+                            pairRecord = pairNewRecord(held(pairingClient, "Lockdown pairing client"))
                             carKitClient.open(pairRecord, config.label)
                         }
                         debugLog("wired com.apple.carkit.service stream opened")
                         NativeWiredStack.advance(action, 1)
                     }
                     NativeWiredStack.BRING_UP_OPEN_CSM -> {
-                        val openedCarkit = carkit!!
+                        val openedCarkit = held(carkit, "carkit stream")
                         fun wireSummary(bytes: ByteArray): String {
                             if (bytes.size < 9 || bytes[0].toInt() and 0xff != 0xff ||
                                 bytes[1].toInt() and 0xff != 0x5a) return "bytes=${bytes.size}"
@@ -350,8 +352,8 @@ internal class WiredRunExecutor(
                         NativeWiredStack.advance(action, 1)
                     }
                     NativeWiredStack.BRING_UP_RUN_CONTROL -> {
-                        val liveCsm = csm!!
-                        val target = endpoint!!
+                        val liveCsm = held(csm, "iAP2 CSM session")
+                        val target = held(endpoint, "CarPlay endpoint")
                         val mfi = mfi()
                             ?: throw IphoneUsbException.DeviceUnavailable("MFi coprocessor client is unavailable")
                         report(CarPlayStatus.RunningControl)

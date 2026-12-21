@@ -1,5 +1,6 @@
 package run.jianyun.coplay
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -98,6 +99,7 @@ internal object NavigationWidgetUpdater {
         worker.postDelayed(render, wait)
     }
 
+    @SuppressLint("DiscouragedApi")
     fun views(context: Context, glance: CarPlayGlance.Snapshot, provider: Class<out NavigationWidget>,
         options: Bundle = Bundle.EMPTY): RemoteViews {
         val cockpit = provider != NavigationWidget::class.java

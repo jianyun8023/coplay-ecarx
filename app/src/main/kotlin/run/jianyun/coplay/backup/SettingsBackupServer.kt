@@ -269,10 +269,11 @@ internal class SettingsBackupServer(
                 .filter { (_, address) ->
                     address is Inet4Address && !address.isLoopbackAddress && !address.isLinkLocalAddress
                 }
-                .map { (iface, address) -> rank(iface.name, preferredPrefix) to (address as Inet4Address).hostAddress }
-                .filter { it.second != null }
+                .mapNotNull { (iface, address) ->
+                    (address as Inet4Address).hostAddress?.let { rank(iface.name, preferredPrefix) to it }
+                }
                 .sortedBy { it.first }
-                .map { it.second!! }
+                .map { it.second }
                 .distinct()
                 .toList()
         }.getOrDefault(emptyList())

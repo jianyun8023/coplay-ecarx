@@ -18,7 +18,7 @@ val productionLint: com.android.build.api.dsl.Lint.() -> Unit = {
         "UnspecifiedRegisterReceiverFlag",
         "UnusedResources",
     )
-    disable += "UseKtx"
+    disable += setOf("UseKtx", "ChromeOsAbiSupport")
 }
 
 subprojects {

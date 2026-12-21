@@ -77,46 +77,58 @@ class MapEmbedService : Service() {
 
     private fun attach(client: Messenger, caller: String, uid: Int, data: Bundle) {
         if (!AirPlayPersistence.loadLauncherMapSharing(this)) return refuse(client, caller, ERROR_DISABLED)
-        val hostToken = data.getBinder(KEY_HOST_TOKEN)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) attachHost(client, caller, uid, data)
+        else attachSurface(client, caller, uid, data)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun attachHost(client: Messenger, caller: String, uid: Int, data: Bundle) {
+        val hostToken = data.getBinder(KEY_HOST_TOKEN) ?: return refuse(client, caller, ERROR_BAD_REQUEST)
+        if (!makeRoom(client.binder, uid)) return refuse(client, caller, ERROR_TOO_MANY)
+        val key = "launcher:${nextId++}"
+        val response = streamState(MapMirrors.streamActive)
+        val display = getSystemService(DisplayManager::class.java)?.getDisplay(data.getInt(KEY_DISPLAY_ID))
+            ?: return refuse(client, caller, ERROR_BAD_REQUEST)
+        val embed = Embed(createDisplayContext(display), client, key, hostToken, display,
+            data.getInt(KEY_WIDTH), data.getInt(KEY_HEIGHT))
+        response.putParcelable(KEY_SURFACE_PACKAGE, embed.surfacePackage)
+        register(client, caller, data, response, Attachment(client.binder, uid, embed::resize, embed::release))
+    }
+
+    private fun attachSurface(client: Messenger, caller: String, uid: Int, data: Bundle) {
         @Suppress("DEPRECATION")
-        val directSurface = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            data.getParcelable<Parcelable>(KEY_SURFACE) as? Surface
-                ?: return refuse(client, caller, ERROR_UNSUPPORTED)
-        } else null
-        if (directSurface?.isValid == false) {
-            directSurface.release()
+        val surface = data.getParcelable<Parcelable>(KEY_SURFACE) as? Surface
+            ?: return refuse(client, caller, ERROR_UNSUPPORTED)
+        if (!surface.isValid) {
+            surface.release()
             return refuse(client, caller, ERROR_BAD_REQUEST)
         }
-        if (directSurface == null && hostToken == null) return refuse(client, caller, ERROR_BAD_REQUEST)
-        val binder = client.binder
-        embeds.remove(binder)?.release()
-        if (embeds.size >= MAX_EMBEDS || embeds.values.count { it.uid == uid } >= MAX_EMBEDS_PER_UID) {
-            directSurface?.release()
+        if (!makeRoom(client.binder, uid)) {
+            surface.release()
             return refuse(client, caller, ERROR_TOO_MANY)
         }
         val key = "launcher:${nextId++}"
         val response = streamState(MapMirrors.streamActive)
-        val attachment = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val display = getSystemService(DisplayManager::class.java)?.getDisplay(data.getInt(KEY_DISPLAY_ID))
-                ?: return refuse(client, caller, ERROR_BAD_REQUEST)
-            val embed = Embed(createDisplayContext(display), client, key, hostToken!!, display,
-                data.getInt(KEY_WIDTH), data.getInt(KEY_HEIGHT))
-            response.putParcelable(KEY_SURFACE_PACKAGE, embed.surfacePackage)
-            Attachment(binder, uid, embed::resize, embed::release)
-        } else {
-            val surface = directSurface!!
-            val streamListener: (Boolean) -> Unit = { active -> sendStreamState(client, active) }
-            val aspectListener: () -> Unit = { sendStreamState(client, MapMirrors.streamActive) }
-            MapMirrors.addStreamListener(streamListener)
-            MapMirrors.addAspectListener(aspectListener)
-            MapMirrors.set(key, surface)
-            Attachment(binder, uid) {
-                MapMirrors.removeStreamListener(streamListener)
-                MapMirrors.removeAspectListener(aspectListener)
-                MapMirrors.set(key, null)
-                surface.release()
-            }
-        }
+        val streamListener: (Boolean) -> Unit = { active -> sendStreamState(client, active) }
+        val aspectListener: () -> Unit = { sendStreamState(client, MapMirrors.streamActive) }
+        MapMirrors.addStreamListener(streamListener)
+        MapMirrors.addAspectListener(aspectListener)
+        MapMirrors.set(key, surface)
+        register(client, caller, data, response, Attachment(client.binder, uid) {
+            MapMirrors.removeStreamListener(streamListener)
+            MapMirrors.removeAspectListener(aspectListener)
+            MapMirrors.set(key, null)
+            surface.release()
+        })
+    }
+
+    private fun makeRoom(binder: IBinder, uid: Int): Boolean {
+        embeds.remove(binder)?.release()
+        return embeds.size < MAX_EMBEDS && embeds.values.count { it.uid == uid } < MAX_EMBEDS_PER_UID
+    }
+
+    private fun register(client: Messenger, caller: String, data: Bundle, response: Bundle, attachment: Attachment) {
+        val binder = client.binder
         try {
             binder.linkToDeath(attachment, 0)
         } catch (_: RemoteException) {

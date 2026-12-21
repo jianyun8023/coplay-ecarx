@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="existing_wifi_title">Existing Wi-Fi / Same LAN</string>
     <string name="existing_wifi_hint">Keep Bluetooth on and use the same Wi-Fi.</string>
     <string name="existing_wifi_instructions">On the head unit and iPhone, join the same router network in system settings. Enter the exact network name and its password here, leaving the password blank only for an open network. On the router, use WPA2 or WPA2/WPA3 mixed mode and turn off client isolation. CoPlay uses that network directly.</string>
@@ -715,8 +715,11 @@
     <string name="lane_samples_mark">Mark lane sample</string>
     <string name="lane_samples_marked">Lane sample marked</string>
     <string name="lane_samples_waiting">Waiting for lane recognition</string>
-    <string name="lane_samples_usage">%1$d events · %2$.1f / 256 MiB</string>
-    <string name="lane_samples_evicted">%1$d replaced · %2$d skipped</string>
+    <plurals name="lane_samples_usage">
+        <item quantity="one">%1$d event · %2$.1f / 256 MiB</item>
+        <item quantity="other">%1$d events · %2$.1f / 256 MiB</item>
+    </plurals>
+    <string name="lane_samples_evicted" tools:ignore="PluralsCandidate">%1$d replaced · %2$d skipped</string>
     <string name="lane_samples_stop_export">Stop and share by QR</string>
     <string name="lane_samples_export">Download lane samples by QR</string>
     <string name="lane_samples_space">Capture stopped to keep 1 GiB free. Download and clear samples.</string>
@@ -724,6 +727,9 @@
     <string name="lane_samples_empty">No samples yet</string>
     <string name="lane_samples_download_hint">Scan with a phone on the same network. Keep this page open until you have saved the ZIP and confirmed removal on your phone.</string>
     <string name="lane_samples_released">Samples cleared · %1$.1f MiB freed</string>
-    <string name="lane_samples_trip">%1$s · %2$d events · %3$.1f MiB</string>
+    <plurals name="lane_samples_trip">
+        <item quantity="one">%1$s · %2$d event · %3$.1f MiB</item>
+        <item quantity="other">%1$s · %2$d events · %3$.1f MiB</item>
+    </plurals>
     <string name="lane_samples_all">All trips</string>
 </resources>

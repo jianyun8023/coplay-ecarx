@@ -46,7 +46,7 @@ internal object EcarxMicPolicy {
                         policyApi = api
                         val callback = callback(EcarxCapabilities.POLICY_CALLBACK) { name, args ->
                             if (name == "onAPIReady") {
-                                ready = args!![0] as Boolean
+                                ready = args.firstOrNull() == true
                                 requests.toList().forEach { it.onReady(ready == true) }
                             }
                         }
@@ -95,7 +95,7 @@ internal object EcarxMicPolicy {
                             }
                             "onAbort" -> {
                                 main.removeCallbacks(timeout)
-                                val abortedType = args!![0] as Int
+                                val abortedType = args.firstOrNull() as? Int ?: requestType
                                 report("onAbort requestType=$abortedType granted=false")
                                 listener?.onAbort(abortedType)
                             }
@@ -137,14 +137,14 @@ internal object EcarxMicPolicy {
         }
     }
 
-    private fun callback(name: String, onCall: (String, Array<out Any?>?) -> Unit): Any {
+    private fun callback(name: String, onCall: (String, List<Any?>) -> Unit): Any {
         val type = Class.forName(name)
         return Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { proxy, method, args ->
             when (method.name) {
                 "toString" -> "CoPlayPolicyCallback($name)"
                 "hashCode" -> System.identityHashCode(proxy)
                 "equals" -> proxy === args?.firstOrNull()
-                else -> { main.post { onCall(method.name, args) }; null }
+                else -> { main.post { onCall(method.name, args?.toList().orEmpty()) }; null }
             }
         }
     }

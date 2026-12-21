@@ -34,9 +34,10 @@ internal class NowPlayingArtworkQueue<Image : Any>(
 
     fun newSession(): Any = synchronized(lock) {
         val started = PlaybackMetadataCore.artworkStartSession(state)
-        owner = Owner(started.session)
+        val session = Owner(started.session)
+        owner = session
         applyRetention(started.retention)
-        owner!!
+        session
     }
 
     fun clear() = synchronized(lock) {

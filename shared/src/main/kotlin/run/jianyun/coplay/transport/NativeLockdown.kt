@@ -23,7 +23,7 @@ internal object NativeLockdown {
 
     fun codec(result: Array<Any?>): Any {
         (result[1] as String?)?.let { throw IphoneUsbException.Protocol(it) }
-        return result[0]!!
+        return result[0] ?: throw LockdownContractException("lockdown codec returned neither a value nor an error")
     }
 
     fun value(tree: Array<Any?>): LockdownPlistValue {

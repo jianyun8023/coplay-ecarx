@@ -69,7 +69,7 @@
 
     <issue
         id="InlinedApi"
-        message="Field requires API level 37 (current min is 24): `android.Manifest.permission#ACCESS_LOCAL_NETWORK`"
+        message="Field requires API level 37 (current min is 28): `android.Manifest.permission#ACCESS_LOCAL_NETWORK`"
         errorLine1="        if (sdkInt >= Build.VERSION_CODES.CINNAMON_BUN) listOf(Manifest.permission.ACCESS_LOCAL_NETWORK) else emptyList()"
         errorLine2="                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -80,7 +80,7 @@
 
     <issue
         id="InlinedApi"
-        message="Field requires API level 31 (current min is 24): `android.Manifest.permission#BLUETOOTH_CONNECT`"
+        message="Field requires API level 31 (current min is 28): `android.Manifest.permission#BLUETOOTH_CONNECT`"
         errorLine1="            if (sdkInt >= Build.VERSION_CODES.S) listOf(Manifest.permission.BLUETOOTH_CONNECT) else emptyList()"
         errorLine2="                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -91,7 +91,7 @@
 
     <issue
         id="InlinedApi"
-        message="Field requires API level 31 (current min is 24): `android.Manifest.permission#BLUETOOTH_CONNECT`"
+        message="Field requires API level 31 (current min is 28): `android.Manifest.permission#BLUETOOTH_CONNECT`"
         errorLine1="            Manifest.permission.BLUETOOTH_CONNECT,"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -102,7 +102,7 @@
 
     <issue
         id="InlinedApi"
-        message="Field requires API level 33 (current min is 24): `android.Manifest.permission#NEARBY_WIFI_DEVICES`"
+        message="Field requires API level 33 (current min is 28): `android.Manifest.permission#NEARBY_WIFI_DEVICES`"
         errorLine1="            Manifest.permission.NEARBY_WIFI_DEVICES,"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -113,7 +113,7 @@
 
     <issue
         id="InlinedApi"
-        message="Field requires API level 31 (current min is 24): `android.Manifest.permission#BLUETOOTH_CONNECT`"
+        message="Field requires API level 31 (current min is 28): `android.Manifest.permission#BLUETOOTH_CONNECT`"
         errorLine1="            Manifest.permission.BLUETOOTH_CONNECT,"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -124,7 +124,7 @@
 
     <issue
         id="InlinedApi"
-        message="Field requires API level 37 (current min is 24): `android.Manifest.permission#ACCESS_LOCAL_NETWORK`"
+        message="Field requires API level 37 (current min is 28): `android.Manifest.permission#ACCESS_LOCAL_NETWORK`"
         errorLine1="            permissions + Manifest.permission.ACCESS_LOCAL_NETWORK"
         errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -135,7 +135,7 @@
 
     <issue
         id="NewApi"
-        message="Field requires API level 29 (current min is 24): `android.provider.MediaStore.Downloads#EXTERNAL_CONTENT_URI`"
+        message="Field requires API level 29 (current min is 28): `android.provider.MediaStore.Downloads#EXTERNAL_CONTENT_URI`"
         errorLine1="            MediaStore.Downloads.EXTERNAL_CONTENT_URI,"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -146,46 +146,13 @@
 
     <issue
         id="NewApi"
-        message="Field requires API level 29 (current min is 24): `android.provider.MediaStore.Downloads#EXTERNAL_CONTENT_URI`"
+        message="Field requires API level 29 (current min is 28): `android.provider.MediaStore.Downloads#EXTERNAL_CONTENT_URI`"
         errorLine1="        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)"
         errorLine2="                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/kotlin/run/jianyun/coplay/update/UpdateApkExport.kt"
             line="58"
             column="35"/>
-    </issue>
-
-    <issue
-        id="UnusedAttribute"
-        message="Attribute `previewLayout` is only used in API level 31 and higher (current min is 24)"
-        errorLine1="    android:previewLayout=&quot;@layout/widget_navigation&quot;"
-        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/xml/navigation_widget_info.xml"
-            line="7"
-            column="5"/>
-    </issue>
-
-    <issue
-        id="UnusedAttribute"
-        message="Attribute `targetCellWidth` is only used in API level 31 and higher (current min is 24)"
-        errorLine1="    android:targetCellWidth=&quot;4&quot;"
-        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/xml/navigation_widget_info.xml"
-            line="9"
-            column="5"/>
-    </issue>
-
-    <issue
-        id="UnusedAttribute"
-        message="Attribute `targetCellHeight` is only used in API level 31 and higher (current min is 24)"
-        errorLine1="    android:targetCellHeight=&quot;2&quot;"
-        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/xml/navigation_widget_info.xml"
-            line="10"
-            column="5"/>
     </issue>
 
     <issue
@@ -542,17 +509,6 @@
 
     <issue
         id="StaticFieldLeak"
-        message="Do not place Android context classes in static fields (static reference to `CarPlayVideoActivity` which has field `controls` pointing to `View`); this is a memory leak"
-        errorLine1="    var activity: CarPlayVideoActivity? = null"
-        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/CarPlayVideo.kt"
-            line="48"
-            column="5"/>
-    </issue>
-
-    <issue
-        id="StaticFieldLeak"
         message="Do not place Android context classes in static fields (static reference to `CenterMapOverlay` which has field `root` pointing to `View`); this is a memory leak"
         errorLine1="/**"
         errorLine2="^">
@@ -747,17 +703,6 @@
             file="src/main/kotlin/run/jianyun/coplay/LauncherBubble.kt"
             line="206"
             column="35"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
-        errorLine1="            text = &quot;‹  &quot; + getString(R.string.video_back_to_carplay)"
-        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/run/jianyun/coplay/CarPlayVideoActivity.kt"
-            line="130"
-            column="20"/>
     </issue>
 
     <issue

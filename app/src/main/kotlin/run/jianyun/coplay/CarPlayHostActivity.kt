@@ -36,6 +36,7 @@ import run.jianyun.coplay.network.*
 import run.jianyun.coplay.orchestration.*
 import run.jianyun.coplay.transport.*
 import run.jianyun.coplay.ui.components.CoPlayArtwork
+import run.jianyun.coplay.ui.components.requireDrawable
 import run.jianyun.coplay.ui.overlay.QuickControlSheet
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
@@ -1826,7 +1827,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         val title = label(getString(R.string.app_name), colors.text).apply {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            val mark = context.getDrawable(R.drawable.ic_cp_brand)!!.mutate().apply { setTint(palette.accent) }
+            val mark = context.requireDrawable(R.drawable.ic_cp_brand).mutate().apply { setTint(palette.accent) }
             setCompoundDrawablesWithIntrinsicBounds(mark, null, null, null)
             compoundDrawablePadding = dp(CoPlayTokens.Space.gapTiny)
         }
@@ -2135,12 +2136,16 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         return super.dispatchKeyEvent(event)
     }
-    private fun sendWheel(code: Int, press: EcarxSwKey.Press, source: String): Boolean = when {
-        press.siri -> CarPlayMediaSession.onExternalSiriKey(code)
-        press.callIndex != null -> controller?.sendTelephonyPress(press.callIndex!!) == true
-        press.mediaIndex != null ->
-            CarPlayMediaSession.onVehicleKey(controller, press.mediaIndex!!, headUnitHandles = true, source) != MediaKeyRoute.DROP
-        else -> false
+    private fun sendWheel(code: Int, press: EcarxSwKey.Press, source: String): Boolean {
+        val callIndex = press.callIndex
+        val mediaIndex = press.mediaIndex
+        return when {
+            press.siri -> CarPlayMediaSession.onExternalSiriKey(code)
+            callIndex != null -> controller?.sendTelephonyPress(callIndex) == true
+            mediaIndex != null ->
+                CarPlayMediaSession.onVehicleKey(controller, mediaIndex, headUnitHandles = true, source) != MediaKeyRoute.DROP
+            else -> false
+        }
     }
     private var wheelHandle: EcarxSwKeyIntercept.Handle? = null
     private var callReceiver: BroadcastReceiver? = null

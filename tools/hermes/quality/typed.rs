@@ -14,6 +14,7 @@ const GATED_RULES: &[&str] = &[
     "UnnecessaryNotNullOperator",
     "UnnecessarySafeCall",
     "UnreachableCode",
+    "UnsafeCallOnNullableType",
 ];
 
 #[derive(Deserialize)]

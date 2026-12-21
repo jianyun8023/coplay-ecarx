@@ -249,7 +249,7 @@
 ### Android Lint 门禁与基线
 
 - app 和 shared 的 Debug 与 Release 采用同一组 Lint 错误规则，覆盖格式参数、缺失和多余的翻译、向量栅格化开销、动态广播接收器标志和未使用资源。规则 ID 由根 `build.gradle.kts` 声明。向量限制控制绘制成本，API 版本兼容由 `NewApi` 等检查覆盖。
-- `UseKtx` 关闭以保留平台适配代码现有写法。app 和 shared 基线保留仍命中的历史条目。确认需要抑制时，只对对应表达式、局部声明或最小封装抑制具体规则，依据记录在决策文档或平台笔记。 [注释策略](../DECISIONS.zh-CN.md#注释策略)
+- `UseKtx` 关闭以保留平台适配代码现有写法。`ChromeOsAbiSupport` 关闭，因为 app 的 ABI 拆分只交付车机 ABI，不面向 ChromeOS。app 和 shared 基线保留仍命中的历史条目。确认需要抑制时，只对对应表达式、局部声明或最小封装抑制具体规则，依据记录在决策文档或平台笔记。 [注释策略](../DECISIONS.zh-CN.md#注释策略)
 - `mise run lint:android` 验证三个模块的两个变体。源码 APK 构建检查 app 和 shared 的 Debug，签名发布检查三个模块的 Release。用 [Hermes 基线审计](../../tools/hermes/README.md) 复核两种变体的存量条目。
 
 | 规则 | 适用位置与依据 |
@@ -260,6 +260,15 @@
 | `PrivateApi` | `EcarxDayNight` 和 `EcarxVehicleSignalProbe` 使用 753 固件提供的车辆属性接口，连接失败时跳过该数据源。`EcarxVehicleSpeedSource` 在能力和 `CAR_POWERTRAIN` 权限满足时读取车机属性，释放时按原接口注销监听并容错。`EcarxDimApi` 的仪表导航管理器也由 753 固件提供，接口缺失时返回明确失败。 [753 固件接口与权限](../ECARX_753_PLATFORM_NOTES.zh-CN.md#3-使用的厂商接口与系统面) |
 | `PrivateApi` | `LocalOnlyHotspotRadioInfo` 在 Android 13 起探测可选热点回调，反射失败会记录信道观测不可用。 |
 | `MissingPermission` | `CarPlayController.accessoryBluetoothMac` 的本机 MAC 读取依赖平台签名权限。拒绝访问或返回占位地址时，按现有顺序从安全设置或 AirPlay 配置选取地址。 [平台权限](../ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md#2-平台签名与-adb-权限不能排成同一条大小关系) |
+| `StaticFieldLeak` | `CarPlayBackgroundSession` 的 `laneVisionCapture`、`nightFollower` 和 `CarPlayNightSync.shared` 只持有由 `applicationContext` 创建的对象，不引用 Activity 或 View。 |
+| `ApplySharedPref` | `AppCompilation.ensure` 调用 `performDexOptMode` 前用 `commit` 同步写入尝试次数。编译期间进程被结束时，这次尝试仍计入 3 次上限。 [安装后编译](app.zh-CN.md#更新后由-app-自己把代码编译为-speed) |
+| `DiscouragedApi` | `NavigationWidget.views` 按名称读取 `ecarx.naviservice` 的原厂卡片背景。该资源属于其他包，没有编译期 ID，缺失时使用 `widget_factory_fallback`。 |
+| `UsableSpace` | `LaneMaterialStore` 用 `usableSpace` 判断是否保留 1 GiB，不把系统可清理的缓存算作可写空间，与设置页的提示一致。 |
+| `ViewConstructor` | `HomeKit.IdlePanel` 只在代码中按调色板和文案构造，不从布局 XML 实例化。 |
+| `UnusedAttribute` | 清单的 `localeConfig`、两个导航小组件的 `previewLayout`，以及大号小组件的 `targetCellWidth`、`targetCellHeight`，供更高 Android 版本的系统和启动器读取，API 28 车机忽略这些属性。 |
+| `Overdraw` | 三个导航小组件布局由启动器的宿主视图绘制。`overlay_picture_slider_row` 是图片面板中的一行。它们都不直接绘制在 `Theme.CoPlay` 的窗口背景上。 |
+| `NestedWeights` | 小组件受 RemoteViews 限制只能用 `LinearLayout` 按权重分配路口文字与插图宽度，仅在数据更新时测量。 |
+| `PluralsCandidate` | `lane_samples_evicted` 的英文 “replaced”“skipped” 不随数量变化。 |
 
 ### 测试 JVM 默认单 fork + 4g heap，CI 才提高 fork 数
 

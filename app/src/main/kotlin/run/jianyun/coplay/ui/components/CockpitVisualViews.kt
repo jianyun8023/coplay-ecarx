@@ -283,7 +283,7 @@ internal class AlbumArtworkView @JvmOverloads constructor(
     private var isDark = !palette.systemBarIconsAreDark
     private var artworkBitmap: Bitmap? = null
     private var active: Boolean = false
-    private var placeholder = context.getDrawable(if (isDark) R.drawable.art_cockpit_album_placeholder else R.drawable.art_home_album_light)!!
+    private var placeholder = context.requireDrawable(if (isDark) R.drawable.art_cockpit_album_placeholder else R.drawable.art_home_album_light)
 
     private val clipPath = Path()
     private val shadowRect = RectF()
@@ -301,7 +301,7 @@ internal class AlbumArtworkView @JvmOverloads constructor(
         val dark = !palette.systemBarIconsAreDark
         if (isDark != dark) {
             isDark = dark
-            placeholder = context.getDrawable(if (isDark) R.drawable.art_cockpit_album_placeholder else R.drawable.art_home_album_light)!!
+            placeholder = context.requireDrawable(if (isDark) R.drawable.art_cockpit_album_placeholder else R.drawable.art_home_album_light)
         }
         invalidate()
     }

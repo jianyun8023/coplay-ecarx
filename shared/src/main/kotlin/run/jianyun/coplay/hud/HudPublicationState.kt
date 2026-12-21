@@ -83,7 +83,7 @@ internal class HudPublicationState : java.io.Closeable {
     fun laneFrameDeadlineNanos(capturedAtNanos: Long): Long = step(18, capturedAtNanos)
     fun laneVisionExpiryDelayNanos(): Long? = step(19).takeIf { it >= 0 }
     fun laneVisionStatus(includePreview: Boolean = false): LaneVisionStatus = useOwner {
-        val values = NativeHudPublication.laneSnapshot(it, 5)!!
+        val values = snapshot(it, 5)
         LaneVisionStatus(LaneVisionStatus.State.entries[values[0]], LaneVisionStatus.Reason.entries[values[1]],
             values[2].takeIf { age -> age >= 0 }, values[3], values[4], values[5], values[6],
             if (includePreview) laneVisionPreview() else null)
@@ -97,7 +97,7 @@ internal class HudPublicationState : java.io.Closeable {
         LaneVisionPreview(values[0], values[1], values.copyOfRange(3 + lanes.size * 4, values.size), lanes)
     }
     fun laneVisionGuidance(): List<LaneGuidanceLane> = useOwner {
-        val values = NativeHudPublication.laneSnapshot(it, 4)!!
+        val values = snapshot(it, 4)
         buildList {
             var at = 0
             while (at < values.size) {
@@ -113,12 +113,14 @@ internal class HudPublicationState : java.io.Closeable {
     fun recognizeLaneFrame(atNanos: Long, source: String, frame: Long) = useOwner {
         NativeHudPublication.recognizeLaneFrame(it, System.nanoTime() - atNanos, source, frame)
     }
+    private fun snapshot(handle: Long, field: Int): IntArray =
+        checkNotNull(NativeHudPublication.laneSnapshot(handle, field)) { "HUD lane snapshot field $field returned no values" }
     private fun laneValues(lanes: List<EcarxDimApi.Lane>?): IntArray? = lanes?.let { IntArray(it.size * 2) { index -> if (index % 2 == 0) it[index / 2].number else it[index / 2].iconId } }
     private fun lanes(values: IntArray, start: Int = 0): List<EcarxDimApi.Lane> = (start until values.size step 2).map { EcarxDimApi.Lane(values[it], values[it + 1]) }
     fun cacheLanes(index: Int, group: List<EcarxDimApi.Lane>?, turn: Int, cursor: Int?) = useOwner {
         NativeHudPublication.cache(it, index, laneValues(group), turn, cursor ?: -1)
     }
-    val cachedLaneIndices: IntArray get() = useOwner { NativeHudPublication.laneSnapshot(it, 1)!! }
+    val cachedLaneIndices: IntArray get() = useOwner { snapshot(it, 1) }
     var lastLanePushed: List<EcarxDimApi.Lane>?
         get() = useOwner { NativeHudPublication.laneSnapshot(it, 0)?.let { values -> lanes(values) } }
         set(value) { useOwner { NativeHudPublication.laneCommit(it, laneValues(value)) } }

@@ -67,9 +67,9 @@
 
 ### 两个回声抵消器不能叠加，降噪要排在抵消之后
 
-- 决策：软件 AEC（Speex）运行时保留平台 `AcousticEchoCanceler` 控制器但显式关闭它；噪声抑制改成在抵消之后做；车机自己处于电话音频态时不再建第二个抵消器。
-- 原因：`VOICE_COMMUNICATION` 可能默认打开 AEC，两个抵消器叠加会互相打架；噪声抑制放在抵消器之前会扭曲它本来要建模的回声，所以 Speex 在抵消之后去噪，同时保留控制器让回退时能重新打开。车机自己的电话处理已经在抵消回声，第二个抵消器只会与它相抗，而且平台效果只在关掉车机处理的条件下测过。广告出来但在 vendor ROM 上仍可能初始化失败，那时要继续录音而不是中断采集。
-- 适用：`shared/src/main/kotlin/run/jianyun/coplay/media/MicrophoneUplink.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/AndroidMediaSink.kt`
+- 决策：软件 AEC（Speex）运行时保留平台 `AcousticEchoCanceler` 控制器但显式关闭它；噪声抑制改成在抵消之后做；车机自己处于电话音频态时不再建第二个抵消器。原生回声处理停止时（回声参考与录音采样率不一致，或 Speex 处理失败），原生代码在 `NativeUplinkSender.feed` 内回调 `restorePlatformEchoCancellation`：沿用同一个 `AudioRecord`，重新打开 NS 和保留的平台 AEC 控制器，打不开时才按该录音会话新建 AEC。
+- 原因：`VOICE_COMMUNICATION` 可能默认打开 AEC，两个抵消器叠加会互相打架；噪声抑制放在抵消器之前会扭曲它本来要建模的回声，所以 Speex 在抵消之后去噪，同时保留控制器让回退时能重新打开。车机自己的电话处理已经在抵消回声，第二个抵消器只会与它相抗，而且平台效果只在关掉车机处理的条件下测过。广告出来但在 vendor ROM 上仍可能初始化失败，那时要继续录音而不是中断采集。回退回调持有 sender 监视器，不取 `MicrophoneUplink` 监视器：`release()` 持有后者并先关闭 sender，等正在执行的 `feed` 返回后才释放 effects 和 `AudioRecord`，所以录音仍在运行时，回调看到的录音器和 effects 都有效。回调若再取 `MicrophoneUplink` 监视器，加锁顺序与 `release()` 相反，会死锁。
+- 适用：`shared/src/main/kotlin/run/jianyun/coplay/media/MicrophoneUplink.kt`、`shared/src/main/kotlin/run/jianyun/coplay/media/NativeUplinkSender.kt`、`native/android/src/platform/media/capture.rs`、`shared/src/main/kotlin/run/jianyun/coplay/media/AndroidMediaSink.kt`
 
 ### 回声参考用环形缓冲加连续读取，不让扬声器时钟的抖动进入滤波器
 

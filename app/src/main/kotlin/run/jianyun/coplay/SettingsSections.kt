@@ -240,8 +240,7 @@ internal fun CoPlayActivity.allSettingsSections(content: LinearLayout) {
     }
     ecarxPanel(SettingsSection.ECARX_CLUSTER_DISPLAY, StringId.settings_ecarx_cluster_display, Icon.ic_dp_display) { card ->
         fun editorButton(title: Int, rect: SafeAreaRect?, openEditor: (Button) -> Unit) {
-            val current = clusterRectSummary(title, rect)
-            val editor = button(getString(title) + VALUE_SEPARATOR + getString(current), false) {}
+            val editor = button(clusterRectSetting(title, rect), false) {}
             editor.tag = title
             editor.minHeight = dp(CoPlayActivity.CONTROL_HEIGHT_DP)
             editor.setOnClickListener { openEditor(editor) }

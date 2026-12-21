@@ -867,9 +867,9 @@ class CarPlayController(
                     appContext,
                     requireUsbManager(),
                     Ch341DeviceMatcher(config.ch341Devices),
-                ).also {
-                    ch341Host = it
-                    ch341PermissionCloseable = it.registerPermissionReceiver(::onCh341Permission)
+                ).also { created ->
+                    ch341Host = created
+                    ch341PermissionCloseable = created.registerPermissionReceiver { result -> onCh341Permission(created, result) }
                 }
                 checkCh341Mfi(host)
             }
@@ -936,7 +936,7 @@ class CarPlayController(
         } else {
             debugLog("mfi CH341 listed ${Ch341UsbHost.describe(device)}")
             lifecycle.invalidateAvailability()
-            requestCh341Permission(device)
+            requestCh341Permission(host, device)
         }
     }
 
@@ -950,7 +950,7 @@ class CarPlayController(
     private fun openLinuxMfi() {
         executor.execute {
             try {
-                val transport = LinuxI2cTransport.open(config.linuxI2cPath!!)
+                val transport = LinuxI2cTransport.open(checkNotNull(config.linuxI2cPath) { "Linux I2C MFi target has no device path" })
                 try {
                     mfiSession = MfiSession(MfiRuntime.scan(transport), transport)
                     debugLog("mfi Linux I2C coprocessor ready path=${config.linuxI2cPath}")
@@ -969,17 +969,17 @@ class CarPlayController(
         }
     }
 
-    private fun requestCh341Permission(device: UsbDevice) {
+    private fun requestCh341Permission(host: Ch341UsbHost, device: UsbDevice) {
         try {
-            when (val request = ch341Host!!.requestPermission(device)) {
+            when (val request = host.requestPermission(device)) {
                 is Ch341UsbHost.PermissionRequest.AlreadyGranted -> {
                     lifecycle.resetPermissionClaim()
-                    onCh341Permission(Ch341UsbHost.PermissionResult.Granted(request.device))
+                    onCh341Permission(host, Ch341UsbHost.PermissionResult.Granted(request.device))
                 }
                 is Ch341UsbHost.PermissionRequest.Requested -> {
                     lifecycle.resetPermissionClaim()
                     onStatus(CarPlayStatus.RequestingMfiPermission)
-                    pollCh341Permission(device)
+                    pollCh341Permission(host, device)
                 }
             }
         } catch (error: Throwable) {
@@ -987,13 +987,13 @@ class CarPlayController(
         }
     }
 
-    private fun onCh341Permission(result: Ch341UsbHost.PermissionResult) {
+    private fun onCh341Permission(host: Ch341UsbHost, result: Ch341UsbHost.PermissionResult) {
         if (closed || phase != Phase.MFI) return
         when (result) {
             is Ch341UsbHost.PermissionResult.Granted -> {
                 if (!lifecycle.claimPermission()) return
                 lifecycle.invalidatePermission()
-                openCh341(result.device)
+                openCh341(host, result.device)
             }
             is Ch341UsbHost.PermissionResult.Denied -> {
                 lifecycle.permissionDenied()
@@ -1002,14 +1002,14 @@ class CarPlayController(
         }
     }
 
-    private fun pollCh341Permission(device: UsbDevice) {
+    private fun pollCh341Permission(host: Ch341UsbHost, device: UsbDevice) {
         val generation = lifecycle.invalidatePermission()
         val deadlineNanos = ControllerLifecycleCore.permissionDeadline(System.nanoTime())
         val check = object : Runnable {
             override fun run() {
                 if (!lifecycle.permissionPollCurrent(generation, mfi = true)) return
                 if (requireUsbManager().hasPermission(device)) {
-                    onCh341Permission(Ch341UsbHost.PermissionResult.Granted(device))
+                    onCh341Permission(host, Ch341UsbHost.PermissionResult.Granted(device))
                     return
                 }
                 if (ControllerLifecycleCore.permissionExpired(deadlineNanos, System.nanoTime())) {
@@ -1028,8 +1028,8 @@ class CarPlayController(
         mainHandler.postDelayed(check, PERMISSION_POLL_INTERVAL_MILLIS)
     }
 
-    private fun openCh341(device: UsbDevice) {
-        ch341Host!!.openAsync(device, executor) { result ->
+    private fun openCh341(host: Ch341UsbHost, device: UsbDevice) {
+        host.openAsync(device, executor) { result ->
             when (result) {
                 is Ch341UsbHost.OpenResult.Connected -> {
                     val session: Ch341UsbSession = result.session

@@ -50,7 +50,7 @@ internal fun CoPlayActivity.laneMaterialControls(card: LinearLayout) {
                 else -> listOfNotNull(
                     LaneMaterials.error?.let { getString(it) },
                     if (recorder != null && !recorder.receiving) getString(R.string.lane_samples_waiting) else null,
-                    getString(R.string.lane_samples_usage, events.size, events.sumOf { it.bytes } / 1048576.0),
+                    resources.getQuantityString(R.plurals.lane_samples_usage, events.size, events.size, events.sumOf { it.bytes } / 1048576.0),
                     recorder?.let { getString(R.string.lane_samples_evicted, it.evicted, it.dropped) },
                 ).joinToString("  ·  ")
             }
@@ -78,7 +78,7 @@ private fun CoPlayActivity.chooseLaneMaterials(events: List<LaneMaterialStore.Ev
     if (trips.size == 1) return shareBatch(events)
     val labels = listOf(getString(R.string.lane_samples_all)) + trips.map { trip ->
         val label = trip.first().trip.substringBeforeLast('_').replace('_', ' ').readableTime()
-        getString(R.string.lane_samples_trip, label, trip.size, trip.sumOf { it.bytes } / 1048576.0)
+        resources.getQuantityString(R.plurals.lane_samples_trip, trip.size, label, trip.size, trip.sumOf { it.bytes } / 1048576.0)
     }
     appDialogBuilder().setTitle(R.string.lane_samples_export).setItems(labels.toTypedArray()) { _, index ->
         shareBatch(if (index == 0) events else trips[index - 1])

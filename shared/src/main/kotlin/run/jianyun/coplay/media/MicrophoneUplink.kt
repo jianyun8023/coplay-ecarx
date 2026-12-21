@@ -323,7 +323,9 @@ internal class MicrophoneUplink(
             releaseEffect(aec)
         }
         enabledEffect("AEC") {
-            if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(recorder!!.audioSessionId) else null
+            if (AcousticEchoCanceler.isAvailable()) {
+                AcousticEchoCanceler.create(checkNotNull(recorder) { "microphone recorder released during capture" }.audioSessionId)
+            } else null
         }?.let { effects = effects + it }
         Log.i(TAG, "microphone native echo processing stopped; using platform effects")
     }
