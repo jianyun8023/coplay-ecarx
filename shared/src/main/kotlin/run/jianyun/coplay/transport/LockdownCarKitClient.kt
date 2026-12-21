@@ -31,14 +31,15 @@ class LockdownCarKitClient internal constructor(
             }
         }.use {
             var response: Array<Any?>? = null
+            fun lockdown() = channel ?: throw LockdownContractException("service step needs a lockdown connection")
             while (true) {
                 when (val action = LockdownJniEffects.serviceStep(state, response)) {
                     is LockdownServiceAction.ConnectLockdown ->
                         channel = LockdownPlistChannel(connect(action.port, action.timeoutMillis))
                     is LockdownServiceAction.Request ->
-                        response = channel!!.requestNative(action.request, action.timeoutMillis)
+                        response = lockdown().requestNative(action.request, action.timeoutMillis)
                     is LockdownServiceAction.SwitchToTls -> {
-                        val tls = channel!!.use { plaintext ->
+                        val tls = lockdown().use { plaintext ->
                             tlsOpen(plaintext.detach(), pairRecord, action.timeoutMillis)
                         }
                         channel = LockdownPlistChannel(tls)
@@ -48,7 +49,7 @@ class LockdownCarKitClient internal constructor(
                         service = if (action.tls) tlsOpen(connection, pairRecord, action.timeoutMillis) else connection
                     }
                     is LockdownServiceAction.Done -> {
-                        val result = CarkitServiceStream(service!!, channel!!)
+                        val result = CarkitServiceStream(service ?: throw LockdownContractException("service finished without a service connection"), lockdown())
                         handedOff = true
                         return@use result
                     }

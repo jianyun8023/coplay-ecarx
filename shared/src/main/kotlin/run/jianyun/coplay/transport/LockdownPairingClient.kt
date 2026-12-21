@@ -33,6 +33,7 @@ class LockdownPairingClient internal constructor(
         }
         return LockdownPlistChannel(connection).use { channel ->
             var record: LockdownPairRecord? = null
+            fun generated() = record ?: throw LockdownContractException("pairing used a record before generating one")
             var action = LockdownJniEffects.pairStep(state, LockdownPairEvent.Continue, System.nanoTime())
             val checkWaiting = {
                 when (LockdownJniEffects.trustWait(state, isCancelled(), System.nanoTime())) {
@@ -63,7 +64,7 @@ class LockdownPairingClient internal constructor(
                     }
                     is LockdownPairAction.LogUntrustedBuidSet -> Log.i("coplay-usb", "lockdown UntrustedHostBUID set")
                     is LockdownPairAction.LogPairPrepared -> {
-                        val created = record!!
+                        val created = generated()
                         Log.i("coplay-usb", "lockdown pair prepared hostId=uuid systemBuid=uuid " +
                             "deviceKey=${created.devicePublicKeyPem.size} deviceCert=${created.deviceCertificatePem.size} " +
                             "hostCert=${created.hostCertificatePem.size} rootCert=${created.rootCertificatePem.size}")
@@ -79,7 +80,7 @@ class LockdownPairingClient internal constructor(
                         Thread.currentThread().interrupt()
                         event = LockdownPairEvent.SleepInterrupted
                     }
-                    is LockdownPairAction.Done -> return@use PairedRecord(record!!, action.escrowBag)
+                    is LockdownPairAction.Done -> return@use PairedRecord(generated(), action.escrowBag)
                     is LockdownPairAction.Error -> pairingError(action)
                 }
                 action = LockdownJniEffects.pairStep(state, event, System.nanoTime())

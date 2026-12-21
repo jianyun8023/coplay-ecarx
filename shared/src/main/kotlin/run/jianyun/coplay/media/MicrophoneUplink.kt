@@ -308,6 +308,7 @@ internal class MicrophoneUplink(
     private fun restorePlatformEchoCancellation() {
         softwareEcho = false
         if (!running.get()) return
+        val sessionId = recorder?.audioSessionId ?: return
         effects.filterIsInstance<NoiseSuppressor>().forEach { ns ->
             runCatching { ns.setEnabled(true) }
                 .onFailure { Log.w(TAG, "microphone platform NS could not be restored", it) }
@@ -323,7 +324,7 @@ internal class MicrophoneUplink(
             releaseEffect(aec)
         }
         enabledEffect("AEC") {
-            if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(recorder!!.audioSessionId) else null
+            if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(sessionId) else null
         }?.let { effects = effects + it }
         Log.i(TAG, "microphone native echo processing stopped; using platform effects")
     }

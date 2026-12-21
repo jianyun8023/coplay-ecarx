@@ -32,6 +32,7 @@ import run.jianyun.coplay.ui.components.CoPlayArtwork
 import run.jianyun.coplay.ui.components.CoPlaySurfaceViews
 import run.jianyun.coplay.ui.tokens.CoPlayUiTokens
 import run.jianyun.coplay.ui.components.applyCockpitAction
+import run.jianyun.coplay.ui.components.requireDrawable
 import run.jianyun.coplay.ui.home.HomeKit
 import run.jianyun.coplay.ui.home.resolvePaletteFromContext
 import run.jianyun.coplay.ui.theme.wrapHomeMaterialContext
@@ -279,7 +280,7 @@ internal fun CoPlayActivity.showDevicePicker(
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         background = CoPlayArtwork.settingsRowSurface(themed, colors)
         minHeight = Tokens.dp(themed, CoPlayUiTokens.SETTINGS_ROW_MIN_HEIGHT_DP)
-        val icon = themed.getDrawable(R.drawable.ic_settings_plus)!!.mutate().apply {
+        val icon = themed.requireDrawable(R.drawable.ic_settings_plus).mutate().apply {
             val size = Tokens.dp(themed, Tokens.Icon.cardHeader)
             setBounds(0, 0, size, size)
             setTint(colors.accent)
