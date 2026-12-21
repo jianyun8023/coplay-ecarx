@@ -103,6 +103,65 @@ fn card_background(red: i32, green: i32, blue: i32) -> bool {
     red <= 15 && green <= 23 && blue <= 50
 }
 
+fn full_screen_card_background(red: i32, green: i32, blue: i32) -> bool {
+    card_background(red, green, blue)
+        || (red <= 22
+            && green <= 30
+            && blue <= 50
+            && (4..=12).contains(&(green - red))
+            && blue - red >= 23)
+}
+
+#[derive(Clone, Copy)]
+enum CardBackground {
+    Black,
+    FullScreen,
+    Dashboard,
+    Sampled([u8; 3]),
+}
+
+impl CardBackground {
+    fn deep_blue(red: i32, green: i32, blue: i32) -> bool {
+        red <= 48 && (4..=14).contains(&(green - red)) && (23..=40).contains(&(blue - red))
+    }
+
+    fn sample(frame: &Rgba<'_>, x: usize, y: usize, step: usize) -> Option<Self> {
+        let rgb = frame.rgb(x, y)?;
+        let [red, green, blue] = rgb.map(i32::from);
+        if full_screen_card_background(red, green, blue) || !Self::deep_blue(red, green, blue) {
+            return None;
+        }
+        let sample = Self::Sampled(rgb);
+        let offset = frame.width() / 32;
+        let wide = sample.matches(frame, x + offset, y)
+            || (x >= offset && sample.matches(frame, x - offset, y));
+        (wide && sample.matches(frame, x, y.checked_sub(step)?)).then_some(sample)
+    }
+
+    fn confirms_border(self, check: impl Fn(Self) -> bool) -> bool {
+        (matches!(self, Self::Sampled(_)) && check(Self::FullScreen)) || check(self)
+    }
+
+    fn matches(self, frame: &Rgba<'_>, x: usize, y: usize) -> bool {
+        let Some(rgb) = frame.rgb(x, y) else {
+            return false;
+        };
+        let [red, green, blue] = rgb.map(i32::from);
+        match self {
+            Self::Black => card_black(red, green, blue),
+            Self::FullScreen => full_screen_card_background(red, green, blue),
+            Self::Dashboard => street_photo::dashboard_backdrop(red, green, blue),
+            Self::Sampled(reference) => {
+                Self::deep_blue(red, green, blue)
+                    && rgb
+                        .into_iter()
+                        .zip(reference)
+                        .all(|(value, expected)| value.abs_diff(expected) <= 6)
+            }
+        }
+    }
+}
+
 fn diagram_green(red: i32, green: i32, blue: i32) -> bool {
     green >= 85
         && (30..=120).contains(&(green - red))

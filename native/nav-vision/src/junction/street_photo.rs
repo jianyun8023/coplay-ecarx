@@ -1,4 +1,4 @@
-use super::Bounds;
+use super::{Bounds, CardBackground};
 use crate::frame::Rgba;
 
 type Color = fn(i32, i32, i32) -> bool;
@@ -35,18 +35,16 @@ impl Scan<'_, '_> {
 
     fn find(&self, layout: Layout) -> Option<Photo> {
         let (width, height, step) = (self.frame.width(), self.frame.height(), self.step);
-        let (rows, columns, widths, backdrop): (_, _, _, Color) = match layout {
+        let (rows, columns, widths) = match layout {
             Layout::FullScreen => (
                 height / 4..height * 3 / 4,
                 step * 2..width / 2,
                 width / 10..=width / 3,
-                super::card_background,
             ),
             Layout::Dashboard => (
                 height * 42 / 100..height * 55 / 100,
                 width * 68 / 100..width * 97 / 100,
                 width / 5..=width / 4,
-                dashboard_backdrop,
             ),
         };
         for y in rows.step_by(step) {
@@ -89,14 +87,25 @@ impl Scan<'_, '_> {
                 if expected_top < step * 4 {
                     continue;
                 }
+                let card = match layout {
+                    Layout::FullScreen => {
+                        CardBackground::sample(self.frame, center, expected_top - step * 3, step)
+                            .unwrap_or(CardBackground::FullScreen)
+                    }
+                    Layout::Dashboard => CardBackground::Dashboard,
+                };
                 let Some(photo_top) =
                     (expected_top - step * 2..=expected_top + step * 2).find(|&row| {
-                        probes.iter().all(|&col| {
-                            self.is(col, row - step, backdrop)
-                                || self.is(col, row - 2 * step, backdrop)
+                        card.confirms_border(|border| {
+                            probes.iter().all(|&col| {
+                                border.matches(self.frame, col, row - step)
+                                    || border.matches(self.frame, col, row - 2 * step)
+                            })
                         }) && probes
                             .iter()
-                            .filter(|&&col| !self.is(col, row, backdrop))
+                            .filter(|&&col| {
+                                !card.confirms_border(|border| border.matches(self.frame, col, row))
+                            })
                             .count()
                             >= 2
                     })
@@ -104,9 +113,10 @@ impl Scan<'_, '_> {
                     continue;
                 };
                 let middle = (photo_top + photo_bottom) / 2;
-                if !self.is(left - step * 2, middle, backdrop)
-                    || !self.is(x + step * 2, middle, backdrop)
-                {
+                if !card.confirms_border(|border| {
+                    border.matches(self.frame, left - step * 2, middle)
+                        && border.matches(self.frame, x + step * 2, middle)
+                }) {
                     continue;
                 }
                 let mut route_pixels = 0;
