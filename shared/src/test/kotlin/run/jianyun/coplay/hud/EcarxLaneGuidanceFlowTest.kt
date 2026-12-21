@@ -1124,7 +1124,11 @@ class EcarxLaneGuidanceFlowTest {
         }
         val host = Any()
         val samples = mutableListOf<Pair<Long, Long?>>()
-        val observer = LaneVisionObserver { ticket, time, _, _ -> samples.add(ticket to time) }
+        val observer = LaneVisionObserver { ticket, time, status, _ ->
+            samples.add(ticket to time)
+            assertEquals(7, status.maneuver?.index)
+            assertEquals(350, status.maneuver?.distanceMeters)
+        }
         assertNull(EcarxHudBridge.laneVisionTicket(host))
         val ticket = EcarxHudBridge.laneVisionTicket(host, observer)!!
         val ns = System.nanoTime()

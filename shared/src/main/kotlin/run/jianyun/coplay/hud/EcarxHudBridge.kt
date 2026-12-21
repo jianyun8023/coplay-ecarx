@@ -83,7 +83,7 @@ internal object EcarxHudBridge {
     private var displayWatchRegistered = false
 
     private val publication = HudPublicationState()
-    private data class LaneVisionCaptureBinding(val host: Any, val ticket: Long, val observer: LaneVisionObserver?)
+    data class LaneVisionCaptureBinding(val host: Any, val ticket: Long, val observer: LaneVisionObserver?)
     @Volatile private var laneVisionCapture: LaneVisionCaptureBinding? = null
     private var laneVisionEpoch = 0L
     private var laneVisionProtocolSeen = false
@@ -460,7 +460,9 @@ internal object EcarxHudBridge {
         else publication.laneVisionStatus(includePreview = true)
     }
 
-    fun laneVisionSampleTicket(host: Any): Long? = laneVisionCapture?.takeIf { it.host === host }?.ticket
+    fun laneVisionBinding(host: Any): LaneVisionCaptureBinding? = laneVisionCapture?.takeIf { it.host === host }
+
+    fun laneVisionSampleTicket(host: Any): Long? = laneVisionBinding(host)?.ticket
 
     fun laneVisionCaptureUnavailable(host: Any) = synchronized(lock) {
         if (host === laneVisionCapture?.host) laneVisionCaptureFailure = LaneVisionStatus.Reason.IMAGE_READER
@@ -543,7 +545,12 @@ internal object EcarxHudBridge {
     private fun reportLaneVisionStatus(sampleNs: Long? = null): Boolean {
         if (!laneVisionActive) return false
         val status = publication.laneVisionStatus()
-        laneVisionCapture?.observer?.onResult(laneVisionEpoch, sampleNs, status, publication.laneVisionGuidance())
+        laneVisionCapture?.observer?.let { observer ->
+            val turn = route.currentForDim()?.let {
+                LaneVisionStatus.Maneuver(routeNumber, route.activeIndex, it.distanceMeters)
+            }
+            observer.onResult(laneVisionEpoch, sampleNs, status.copy(maneuver = turn), publication.laneVisionGuidance())
+        }
         val shape = "state=${status.state} reason=${status.reason} matching=${status.matchingFrames}/${status.requiredFrames} candidates=${status.candidateLanes} confirmed=${status.confirmedLanes}"
         val changed = shape != lastLaneVisionStatus
         if (changed) NavigationOutputs.diagnostic(

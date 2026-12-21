@@ -1,6 +1,7 @@
 pub mod analysis;
 pub mod glyph;
 
+pub use ::nav_vision::junction::material::JunctionCue;
 pub use analysis::{Analysis, LaneAnalyzer};
 
 use ::nav_vision::junction::{self, Bounds};
@@ -136,16 +137,22 @@ pub struct LaneFrame {
     pub image: Gray,
     pub junction_window: Option<Bounds>,
     full_screen_junction: bool,
+    junction_cue: JunctionCue,
     recognition: Option<Recognition>,
 }
 
 impl LaneFrame {
-    pub fn new(image: Gray, source: &Rgba<'_>) -> Self {
+    pub fn new(image: Gray, source: &Rgba<'_>, collect_materials: bool) -> Self {
         let (junction, junction_window) = junction::find_with_dashboard_window(source);
         Self {
             image,
             junction_window,
             full_screen_junction: junction.is_some() && junction_window.is_none(),
+            junction_cue: if collect_materials {
+                junction::material::probe(source, junction.map(|j| j.kind))
+            } else {
+                JunctionCue::None
+            },
             recognition: None,
         }
     }
@@ -190,6 +197,7 @@ impl From<Gray> for LaneFrame {
             image,
             junction_window: None,
             full_screen_junction: false,
+            junction_cue: JunctionCue::None,
             recognition: None,
         }
     }
@@ -204,6 +212,7 @@ fn reason(failure: ::nav_vision::lane::RecognitionFailure) -> VisionReason {
 }
 
 pub struct LaneVisionStatus {
+    pub junction_cue: JunctionCue,
     pub phase: VisionPhase,
     pub reason: VisionReason,
     pub frame_age_ns: Option<i64>,
@@ -298,6 +307,7 @@ pub struct LaneVision {
     last_frame_ns: Option<i64>,
     confirmed: Option<ConfirmedLanes>,
     reason: VisionReason,
+    junction_cue: JunctionCue,
     preview_enabled: bool,
     preview: Option<LaneVisionPreview>,
     frames: u64,
@@ -316,6 +326,7 @@ impl LaneVision {
             last_frame_ns: None,
             confirmed: None,
             reason: VisionReason::None,
+            junction_cue: JunctionCue::None,
             preview_enabled: false,
             preview: None,
             frames: 0,
@@ -395,6 +406,7 @@ impl LaneVision {
         let Some(frame) = frame else {
             return self.miss(FrameUnavailable);
         };
+        self.junction_cue = frame.junction_cue;
         let width = frame.image.width;
         let window = frame.junction_window;
         let reason = match frame.recognition() {
@@ -462,6 +474,7 @@ impl LaneVision {
             }
         }
         self.last_frame_ns = Some(at_ns);
+        self.junction_cue = JunctionCue::None;
         self.frames = self.frames.wrapping_add(1);
         true
     }
@@ -572,6 +585,11 @@ impl LaneVision {
             VisionPhase::Searching
         };
         LaneVisionStatus {
+            junction_cue: if phase == VisionPhase::Stalled {
+                JunctionCue::None
+            } else {
+                self.junction_cue
+            },
             phase,
             reason: self.reason,
             frame_age_ns,
@@ -591,6 +609,7 @@ impl LaneVision {
     }
 
     pub fn clear(&mut self) {
+        self.junction_cue = JunctionCue::None;
         self.candidate.clear();
         self.candidate_grid = None;
         self.hits = 0;
@@ -741,6 +760,7 @@ mod tests {
             },
             junction_window: window,
             full_screen_junction: false,
+            junction_cue: JunctionCue::None,
             recognition: None,
         }
     }

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import run.jianyun.coplay.diagnostics.diagnosticTimestamp
 import run.jianyun.coplay.hud.LaneVisionObserver
 import run.jianyun.coplay.hud.LaneVisionStatus
+import run.jianyun.coplay.hud.LaneVisionStatus.JunctionCue
 import run.jianyun.coplay.hud.LaneVisionStatus.State
 import run.jianyun.coplay.iap2.message.LaneGuidanceLane
 import java.io.ByteArrayOutputStream
@@ -43,10 +44,12 @@ internal class LaneMaterialRecorder(
                     if (duplicate >= 0) duplicate else images.size.also { images.add(frame) }
                 } else null
                 val status = sample.status
+                val turn = status.maneuver
                 timeline.append("${diagnosticTimestamp(sample.at)} sampleNs=${sample.ns} gapMs=${sample.gapMs} " +
                     "state=${status.state} reason=${status.reason} candidates=${status.candidateLanes} " +
-                    "confirmed=${status.confirmedLanes} lanes=${sample.lanes} " +
-                    "image=${index?.let { "$it.png" } ?: "unavailable"}\n")
+                    "confirmed=${status.confirmedLanes} " +
+                    "junction=${status.junctionCue} turn=${turn?.index} meters=${turn?.distanceMeters} " +
+                    "lanes=${sample.lanes} image=${index?.let { "$it.png" } ?: "unavailable"}\n")
             }
             yield("event.txt" to timeline.toString().toByteArray())
             for ((index, frame) in images.withIndex()) {
@@ -65,12 +68,20 @@ internal class LaneMaterialRecorder(
         }
     }
 
+    private class JunctionCapture(val event: Event) {
+        var hits = 1
+        var misses = 0
+        val stable get() = hits >= 3
+    }
+
     private val buffers = mutableListOf<ByteArray>()
     private val pending = ArrayDeque<Frame>()
     private val writing = mutableListOf<Event>()
     private var ticket: Long? = null
     private var latest: Sample? = null
     private var event: Event? = null
+    private var junction: JunctionCapture? = null
+    private var savedTurn: LaneVisionStatus.Maneuver? = null
     private var lastTrigger: Long? = null
     private var normalAt: Long? = null
     private var normalLanes: List<LaneGuidanceLane>? = null
@@ -85,6 +96,7 @@ internal class LaneMaterialRecorder(
     fun poll(currentTicket: Long?) {
         if (ticket != currentTicket) {
             finish()
+            finishJunction()
             latest = null
             pending.clear()
             lastTrigger = null
@@ -99,14 +111,21 @@ internal class LaneMaterialRecorder(
         val data = synchronized(this) {
             if (closed || this.ticket != ticket) return
             if (pending.size >= 2) pending.removeFirst()
-            val free = buffers.firstOrNull { bytes ->
+            fun availableBuffer() = buffers.firstOrNull { bytes ->
                 latest?.frame?.pixels !== bytes && pending.none { it.pixels === bytes } &&
                     event?.samples?.none { it.frame?.pixels === bytes } != false &&
+                    junction?.event?.samples?.none { it.frame?.pixels === bytes } != false &&
                     writing.none { job -> job.samples.any { it.frame?.pixels === bytes } }
+            }
+            var free = availableBuffer()
+            val batch = junction?.event
+            if (free == null && buffers.size >= MAX_BUFFERS && batch != null && batch.samples.first().ns != batch.startNs) {
+                batch.samples.removeAt(0)
+                free = availableBuffer()
             }
             if (free?.size == size) free else {
                 if (free != null) buffers.remove(free)
-                if (buffers.size >= 6) {
+                if (buffers.size >= MAX_BUFFERS) {
                     dropped++
                     return
                 }
@@ -135,8 +154,14 @@ internal class LaneMaterialRecorder(
             before?.ns?.let { ((sampleNs ?: time) - it) / 1_000_000 })
         val confirmed = status.state == State.CONFIRMED
         when {
-            status.state == State.STALLED -> latest = null
-            frame != null -> latest = sample
+            status.state == State.STALLED -> {
+                finishJunction()
+                latest = null
+            }
+            frame != null -> {
+                collectJunction(frame, before, sample)
+                latest = sample
+            }
         }
         if (event?.let { time - it.startNs >= WINDOW_NS } == true) finish()
         val active = event
@@ -165,6 +190,45 @@ internal class LaneMaterialRecorder(
         }
     }
 
+    private fun collectJunction(frame: Frame, before: Sample?, sample: Sample) {
+        val recent = before?.takeIf { sample.gapMs != null && sample.gapMs in 1L..999L }
+        if (recent == null) finishJunction()
+        val active = junction
+        val turn = sample.status.maneuver
+        val visible = when (sample.status.junctionCue) {
+            JunctionCue.NONE, JunctionCue.COMPACT_CARD -> false
+            JunctionCue.EXPANDED_CARD -> active != null ||
+                (turn != null && turn.distanceMeters in 0..500 && recent?.status?.junctionCue == JunctionCue.COMPACT_CARD)
+            else -> true
+        }
+        if (active == null) {
+            if (!visible) return
+            if (turn != null && turn.index >= 0 && savedTurn?.route == turn.route && savedTurn?.index == turn.index) return
+            val batch = Event("junction", frame.ticket, frame.ns, sample.at)
+            if (recent != null) batch.samples.add(recent)
+            batch.samples.add(sample)
+            junction = JunctionCapture(batch)
+        } else if (visible) {
+            active.misses = 0
+            if (!active.stable) {
+                active.hits++
+                if (active.stable) active.event.samples.add(sample)
+            }
+        } else {
+            active.misses++
+            if (!active.stable || active.misses >= 2) finishJunction(sample)
+        }
+    }
+
+    private fun finishJunction(after: Sample? = null) {
+        val active = junction ?: return
+        junction = null
+        if (!active.stable) return
+        val turn = active.event.samples.last().status.maneuver
+        if (after != null) active.event.samples.add(after)
+        if (enqueue(active.event)) savedTurn = turn
+    }
+
     @Synchronized
     fun mark(): Boolean {
         val activeTicket = ticket ?: return false
@@ -179,6 +243,7 @@ internal class LaneMaterialRecorder(
     fun close() {
         closed = true
         finish()
+        finishJunction()
         pending.clear()
         latest = null
         buffers.clear()
@@ -187,9 +252,13 @@ internal class LaneMaterialRecorder(
     private fun finish() {
         val job = event ?: return
         event = null
+        enqueue(job)
+    }
+
+    private fun enqueue(job: Event): Boolean {
         if (writing.size >= 2) {
             dropped++
-            return
+            return false
         }
         writing.add(job)
         writer.execute {
@@ -198,9 +267,11 @@ internal class LaneMaterialRecorder(
             synchronized(this) { writing.remove(job) }
             result.onSuccess { evicted += it }.onFailure(onFailure)
         }
+        return true
     }
 
     companion object {
+        private const val MAX_BUFFERS = 6
         private const val WINDOW_NS = 3_000_000_000L
     }
 }

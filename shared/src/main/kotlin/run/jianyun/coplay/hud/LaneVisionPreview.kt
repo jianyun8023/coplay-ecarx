@@ -24,7 +24,12 @@ data class LaneVisionStatus(
     val candidateLanes: Int = 0,
     val confirmedLanes: Int = 0,
     val preview: LaneVisionPreview? = null,
+    val junctionCue: JunctionCue = JunctionCue.NONE,
+    val maneuver: Maneuver? = null,
 ) {
+    enum class JunctionCue { NONE, DIAGRAM, STREET_PHOTO, DASHBOARD, GREEN_ROUTE, BLUE_ROUTE, COMPACT_CARD, EXPANDED_CARD }
+    data class Maneuver(val route: Long, val index: Int, val distanceMeters: Int)
+
     enum class State {
         WAITING_SAMPLE, SEARCHING, CONFIRMING, CONFIRMED, STALLED,
         WAITING_SESSION, WAITING_ROUTE, UNSUPPORTED_SOURCE, WAITING_VIDEO, CAPTURE_UNAVAILABLE,

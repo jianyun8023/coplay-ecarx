@@ -2,7 +2,7 @@ use super::lane_frame;
 use carplay_core::vehicle::frame::{Gray, Rgba};
 use carplay_core::vehicle::hud::{Guidance, Hud, Lane, LanePlan, MapIntent, Refresh};
 use carplay_core::vehicle::lane_vision::{
-    Analysis, LaneAnalyzer, LaneFrame, VisionPhase, VisionReason,
+    Analysis, JunctionCue, LaneAnalyzer, LaneFrame, VisionPhase, VisionReason,
 };
 use jni_sys::{
     jboolean, jbyteArray, jclass, jint, jintArray, jlong, jlongArray, jobject, jobjectArray,
@@ -286,6 +286,7 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_c
     width: jint,
     height: jint,
     stride: jint,
+    collect_materials: jboolean,
 ) -> jlong {
     let (Ok(width), Ok(height), Ok(stride)) =
         (width.try_into(), height.try_into(), stride.try_into())
@@ -300,7 +301,11 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_c
         return 0;
     };
     lane_frame::from_rgba(rgba, width, height, stride).map_or(0, |image| {
-        Box::into_raw(Box::new(LaneFrame::new(image, &source))) as jlong
+        Box::into_raw(Box::new(LaneFrame::new(
+            image,
+            &source,
+            collect_materials != 0,
+        ))) as jlong
     })
 }
 
@@ -519,6 +524,16 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_hud_NativeHudPublication_l
                 status.required_frames as i32,
                 status.candidate_lanes as i32,
                 status.confirmed_lanes as i32,
+                match status.junction_cue {
+                    JunctionCue::None => 0,
+                    JunctionCue::Diagram => 1,
+                    JunctionCue::StreetPhoto => 2,
+                    JunctionCue::Dashboard => 3,
+                    JunctionCue::GreenRoute => 4,
+                    JunctionCue::BlueRoute => 5,
+                    JunctionCue::CompactCard => 6,
+                    JunctionCue::ExpandedCard => 7,
+                },
             ]),
         );
     }

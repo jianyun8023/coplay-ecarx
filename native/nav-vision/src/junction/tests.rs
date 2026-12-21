@@ -1,3 +1,4 @@
+use super::material::{probe, JunctionCue};
 use super::*;
 use crate::frame::Rgba;
 
@@ -80,6 +81,51 @@ fn photo_bounds(left: usize) -> Junction {
         kind: JunctionKind::StreetPhoto,
         bounds: rect(left, 52, 152, 103),
     }
+}
+
+#[test]
+fn material_probe_keeps_unrecognized_diagrams_but_rejects_map_colors() {
+    for left in [40, 452] {
+        let mut canvas = Canvas::new();
+        canvas.fill(0, 0, WIDTH, HEIGHT, 0xf4f8ff);
+        canvas.fill(left, 48, 176, 112, 0x78d380);
+        assert_eq!(probe(&canvas.frame(), None), JunctionCue::None);
+        canvas.fill(left + 80, 79, 12, 81, 0xfac406);
+        if left == 40 {
+            assert_eq!(canvas.find(), None);
+        }
+        assert_eq!(probe(&canvas.frame(), None), JunctionCue::GreenRoute);
+        canvas.fill(left, 48, 176, 112, 0xc1f0dc);
+        canvas.fill(left + 80, 79, 12, 81, 0xfac406);
+        assert_eq!(probe(&canvas.frame(), None), JunctionCue::None);
+    }
+}
+
+#[test]
+fn material_probe_requires_photo_footer_and_route_or_a_bounded_card() {
+    let photo = street_photo(56, true, true);
+    assert_eq!(probe(&photo.frame(), None), JunctionCue::BlueRoute);
+    assert_eq!(
+        probe(&photo.frame(), Some(JunctionKind::StreetPhoto)),
+        JunctionCue::StreetPhoto
+    );
+    for (route, footer) in [(false, true), (true, false)] {
+        assert_ne!(
+            probe(&street_photo(56, route, footer).frame(), None),
+            JunctionCue::BlueRoute
+        );
+    }
+    let mut map = street_photo(56, false, true);
+    map.fill(106, 180, 48, 32, 0x3977d5);
+    assert_ne!(probe(&map.frame(), None), JunctionCue::BlueRoute);
+    let mut canvas = Canvas::new();
+    canvas.fill(0, 0, WIDTH, HEIGHT, 0xf4f8ff);
+    canvas.fill(40, 20, 176, 65, 0x1c2437);
+    assert_eq!(probe(&canvas.frame(), None), JunctionCue::CompactCard);
+    canvas.fill(40, 48, 176, 112, 0x8899ab);
+    assert_eq!(probe(&canvas.frame(), None), JunctionCue::None);
+    canvas.fill(40, 160, 176, 30, 0x1c2437);
+    assert_eq!(probe(&canvas.frame(), None), JunctionCue::ExpandedCard);
 }
 
 #[test]
