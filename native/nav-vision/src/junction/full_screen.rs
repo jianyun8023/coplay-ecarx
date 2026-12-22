@@ -126,13 +126,20 @@ impl Scan<'_, '_> {
             if picture_at_top < 5 || picture_at_bottom < 4 {
                 continue;
             }
-            if !card.confirms_border(|border| {
+            let has_footer = card.confirms_border(|border| {
                 columns
                     .clone()
                     .filter(|&col| border.matches(self.frame, col, below))
                     .count()
                     >= 6
-            }) {
+            });
+            let green_ends_at_bottom = |part: usize| {
+                let col = left + span * part / 8;
+                self.is(col, green_row, diagram_green)
+                    && self.is(col, lower, diagram_green)
+                    && !self.is(col, below, diagram_green)
+            };
+            if !has_footer && (daytime || !green_ends_at_bottom(1) || !green_ends_at_bottom(7)) {
                 continue;
             }
             if daytime {

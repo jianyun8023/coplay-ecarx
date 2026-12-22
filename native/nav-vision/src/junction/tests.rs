@@ -114,6 +114,48 @@ fn finds_diagram_whose_green_top_edge_is_split_by_a_road() {
 }
 
 #[test]
+fn finds_split_night_diagram_with_blue_black_header_and_darker_footer() {
+    let mut canvas = Canvas::new();
+    canvas.fill(0, 0, WIDTH, HEIGHT, 0x202833);
+    canvas.fill(40, 20, 176, 28, 0x010510);
+    canvas.fill(40, 48, 176, 112, 0x56a27e);
+    canvas.fill(100, 48, 48, 112, 0x26252b);
+    canvas.fill(40, 160, 176, 30, 0x01040b);
+    assert_eq!(canvas.find(), None);
+    canvas.fill(120, 79, 12, 81, 0xffd400);
+    assert_eq!(
+        canvas.find(),
+        Some(Junction {
+            kind: JunctionKind::Diagram,
+            bounds: rect(42, 48, 172, 108),
+        })
+    );
+    canvas.fill(40, 20, 176, 28, 0x040b24);
+    assert_eq!(canvas.find(), None);
+}
+
+#[test]
+fn night_diagram_survives_lane_footer_removal_only_with_matching_green_edges() {
+    let mut canvas = Canvas::new();
+    canvas.fill(0, 0, WIDTH, HEIGHT, 0x1f2732);
+    canvas.fill(40, 20, 176, 28, 0x010510);
+    canvas.fill(40, 48, 176, 112, 0x56a27e);
+    canvas.fill(100, 48, 48, 112, 0x26252b);
+    assert_eq!(canvas.find(), None);
+    canvas.fill(120, 79, 12, 81, 0xffd400);
+    let without_footer = canvas.find().unwrap();
+    assert_eq!(without_footer.kind, JunctionKind::Diagram);
+    assert_eq!(without_footer.bounds, rect(42, 48, 172, 108));
+    canvas.fill(40, 160, 176, 30, 0x01040b);
+    assert_eq!(canvas.find(), Some(without_footer));
+    canvas.fill(40, 160, 176, 30, 0x1f2732);
+    canvas.fill(148, 160, 68, 30, 0x56a27e);
+    assert_eq!(canvas.find(), None);
+    canvas.fill(148, 48, 68, 142, 0x26252b);
+    assert_eq!(canvas.find(), None);
+}
+
+#[test]
 fn daytime_left_diagram_needs_green_on_both_sides_of_the_route() {
     for backdrop in [0x040b24, 0x121a2d, 0x131c2d, 0x1c2437, 0x2a344b] {
         let mut canvas = Canvas::new();

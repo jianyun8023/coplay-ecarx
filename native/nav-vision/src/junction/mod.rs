@@ -96,7 +96,7 @@ pub fn scan_step(frame: &Rgba<'_>) -> usize {
 }
 
 fn card_black(red: i32, green: i32, blue: i32) -> bool {
-    red <= 15 && green <= 15 && blue <= 15
+    red <= 15 && green <= 15 && blue <= 20
 }
 
 fn card_background(red: i32, green: i32, blue: i32) -> bool {
