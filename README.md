@@ -7,6 +7,7 @@
 | 路径 | 内容 |
 | --- | --- |
 | `public/` | 原样上传的静态文件：`index.html`、`guide.html`、`changelog.html`、脚本、样式、图片和视频 |
+| `public/images/` | 网站专用的截图、示意图和视频封面。`setup-guide` 与 `settings-*` 是在 OP3car 台架上截取的 CoPlay 1.0.1（v20）界面 |
 | `public/docs/screenshots/` | 从 `dev` 的 `docs/screenshots/` 复制的截图 |
 | `worker.js` | 只处理 `/media/*`，按 `Range` 返回 206 |
 | `check.mjs` | 检查页面引用的本地文件是否都在 `public/` 里，缺文件时部署失败 |
