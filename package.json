@@ -1,0 +1,13 @@
+{
+  "name": "coplay-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node check.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.2"
+  }
+}

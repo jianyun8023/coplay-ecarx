@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CoPlay 用户手册 · 领克 01 / 05</title>
+  <meta name="description" content="已在 2021 款领克 01、2020 款领克 05 等搭载高通 820A 的车机上验证。体验 CoPlay 的无线回连、仪表导航、方向盘控制与日夜座舱。">
+  <link rel="icon" href="docs/screenshots/coplay-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+<svg aria-hidden="true" style="display:none">
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M21 14A9.2 9.2 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/></symbol>
+</svg>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="index.html"><img src="docs/screenshots/coplay-icon.png" alt="" width="36" height="36">CoPlay</a>
+    <nav aria-label="手册导航"><a href="index.html">← 产品首页</a><a href="index.html#gallery">界面实图</a><a href="index.html#faq">常见问题</a><a href="changelog.html">更新日志</a></nav>
+    <div class="tools">
+      <a href="https://github.com/jianyun8023/coplay-ecarx" aria-label="GitHub 源码"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none;width:23px;height:23px"><path d="M12 .7a11.6 11.6 0 0 0-3.7 22.6c.58.1.79-.25.79-.56v-2.16c-3.24.7-3.92-1.38-3.92-1.38-.53-1.35-1.3-1.71-1.3-1.71-1.06-.73.08-.72.08-.72 1.17.08 1.79 1.2 1.79 1.2 1.04 1.78 2.73 1.26 3.4.96.1-.75.4-1.26.74-1.55-2.59-.29-5.31-1.29-5.31-5.75 0-1.27.45-2.31 1.2-3.13-.12-.29-.52-1.48.11-3.09 0 0 .98-.31 3.2 1.2a11.1 11.1 0 0 1 5.84 0c2.22-1.51 3.2-1.2 3.2-1.2.63 1.61.23 2.8.11 3.09a4.5 4.5 0 0 1 1.2 3.13c0 4.47-2.73 5.45-5.33 5.74.42.37.79 1.08.79 2.18v3.19c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg></a>
+      <div class="switch" role="group" aria-label="座舱与网页主题">
+        <button aria-label="日间模式" aria-pressed="true" data-theme="light"><svg><use href="#sun"/></svg></button>
+        <button aria-label="夜间模式" aria-pressed="false" data-theme="dark"><svg><use href="#moon"/></svg></button>
+      </div>
+    </div>
+  </div>
+</header>
+<main class="wrap manual">
+  <aside>
+    <label for="search">查找手册</label>
+    <input id="search" type="search" placeholder="搜索，如蓝牙、仪表、Siri">
+    <output id="matches"></output>
+    <details class="contents" open><summary>章节目录</summary><nav aria-label="手册目录">
+      <a href="#start">第一次用，跟着清单走</a>
+      <a href="#install">安装与 MFi 认证</a>
+      <a href="#connect">连接 iPhone</a>
+      <a href="#wireless">无线网络与插线充电</a>
+      <a href="#auto">自动回连与开机启动</a>
+      <a href="#home">座舱首页</a>
+      <a href="#options">行车设置一览</a>
+      <a href="#map">仪表地图与 HUD</a>
+      <a href="#maps">三款地图怎么选</a>
+      <a href="#lane">高德车道与路口大图</a>
+      <a href="#voice">导航播报与音乐音量</a>
+      <a href="#audio">音频与封面</a>
+      <a href="#siri">方向盘与快捷手势</a>
+      <a href="#display">日夜与画面调节</a>
+      <a href="#update">升级与更换车机</a>
+      <a href="#fix">按症状排查</a>
+      <a href="#backup">备份与诊断</a>
+      <a href="#samples">车道识别素材</a>
+    </nav></details>
+  </aside>
+  <a class="toc-back" href="#top">↑ 目录</a>
+  <article>
+    <strong>领克 01 / 05　·　高通 820A</strong>
+    <h1>CoPlay 用户手册</h1>
+<p>已在 2021 款领克 01、2020 款领克 05 等搭载高通 820A 的车机上验证。本手册适用于 CoPlay 1.0.1。<a href="https://github.com/jianyun8023/coplay-ecarx/releases">下载应用 ↗</a> · <a href="https://docs.qq.com/doc/DZXhuVkVmSGRJbVFr">腾讯文档版 ↗</a></p>
+
+<div class="shortcuts"><a href="#start">首次连接清单 →</a><a href="#fix">遇到问题？按症状排查 →</a></div>
+<section><h2 id="start">第一次用，跟着清单走</h2>
+<p>停车后操作。默认按车载热点连接，使用随身路由器时可改选<a href="#wireless">已有 Wi-Fi</a>。</p>
+<div class="checklist">
+<div><output id="done">已完成 0 / 5</output><button id="reset">重新开始</button></div>
+<progress max="5" value="0" aria-label="首次连接进度"></progress>
+<div><label><input type="checkbox">完成安装，首页显示「MFi 身份就绪」</label><a href="#install">步骤 ↗</a></div>
+<div><label><input type="checkbox">打开 iPhone 的 Wi-Fi 和蓝牙，配对车机</label><a href="#connect">步骤 ↗</a></div>
+<div><label><input type="checkbox">在 CoPlay 保存车载热点名称和密码</label><a href="#wireless">步骤 ↗</a></div>
+<div><label><input type="checkbox">在首页点连接，在 iPhone 上确认 CarPlay</label><a href="#connect">步骤 ↗</a></div>
+<div><label><input type="checkbox">开启车机启动和蓝牙回连</label><a href="#auto">步骤 ↗</a></div>
+</div>
+<figure><button class="zoom" aria-label="放大查看首次设置向导 · 选择无线连接方式"><img loading="lazy" src="images/setup-guide.webp" alt="首次设置向导 · 选择无线连接方式"><span aria-hidden="true">⤢</span></button><figcaption>首次设置向导 · 选择无线连接方式</figcaption></figure>
+</section>
+
+<section><h2 id="install">安装与 MFi 认证</h2>
+<ol>
+  <li><strong>下载安装包。</strong>打开 <a href="https://github.com/jianyun8023/coplay-ecarx/releases/latest">CoPlay 发布页</a>，下载 ARM64 版 APK，在车机上安装。已有 DiPlay 可以保留。</li>
+  <li><strong>准备认证文件。</strong>首次连接前，需要自行准备同一组 <code>identity.pk8</code> 和 <code>certificate.p7b</code>。公开安装包不含这两个文件。</li>
+  <li><strong>导入身份。</strong>在 CoPlay 打开「设置 → 系统与关于 → MFi 认证身份」，将目标选为「本地离线」，点「导入身份文件」，导入配套的两个文件。回首页确认「MFi 身份就绪」。请勿分享身份文件。</li>
+</ol>
+<p>CoPlay 的包名为 <code>run.jianyun.coplay</code>。构建与平台权限要求见<a href="https://github.com/jianyun8023/coplay-ecarx/blob/dev/BUILD.md">构建说明</a>和<a href="https://github.com/jianyun8023/coplay-ecarx/blob/dev/docs/ADB_AND_PLATFORM_PERMISSIONS.zh-CN.md">权限清单</a>。</p>
+
+<figure><button class="zoom" aria-label="放大查看系统与关于 · 认证身份与诊断入口"><img loading="lazy" src="images/settings-about.webp" alt="系统与关于 · 认证身份与诊断入口"><span aria-hidden="true">⤢</span></button><figcaption>系统与关于 · 认证身份与诊断入口</figcaption></figure>
+</section>
+<section><h2 id="connect">连接 iPhone</h2>
+<ol type="1">
+<li>开启 iPhone 的 Wi-Fi 和蓝牙，先把 iPhone 与车机配对。</li>
+<li>在 CoPlay <strong>设置 → 连接</strong>选择「车载热点」。车机支持时可直接读取原车热点，或手动填写热点名称和密码。</li>
+<li>选好 iPhone，回首页点击连接按钮，在 iPhone 上确认。连接期间留在首页查看进度，收到 CarPlay 首帧后显示投屏窗口；需要重试时使用首页连接按钮。</li>
+</ol>
+<p>热点和现有 Wi-Fi 在「连接」里切换。使用现有 Wi-Fi 时，iPhone 和车机须在同一网络；车机 Wi-Fi 的自动开启与热点保护规则见<a href="https://github.com/jianyun8023/coplay-ecarx/blob/dev/docs/features/connection.md#23-%E7%83%AD%E7%82%B9%E8%87%AA%E5%8A%A8%E5%90%AF%E5%8A%A8%E4%BC%98%E5%85%88-5-ghz">连接说明</a>。</p>
+<figure>
+        <button class="zoom" aria-label="放大查看车载热点与连接设置"><img loading="lazy" src="docs/screenshots/settings-connection-light-api28.webp" alt="车载热点与连接设置"><span aria-hidden="true">⤢</span></button>
+        <figcaption>连接设置</figcaption>
+      </figure>
+</section>
+<section><h2 id="wireless">无线网络与插线充电</h2>
+<h3>车载热点 · 推荐</h3>
+<p>在「设置 → 连接」中核对热点名称和密码，打开「自动开启热点」。如果首次连接一直在等待，请在 iPhone 的 Wi-Fi 列表中手动加入车机热点，再回 CoPlay 重连。</p>
+<p>「保持车机 Wi-Fi 关闭」可避免车机连接其他网络时把热点关掉。这个开关只管车机，iPhone 的 Wi-Fi 要保持开启。</p>
+<h3>已有 Wi-Fi · 车上有路由器时使用</h3>
+<p>关闭「保持车机 Wi-Fi 关闭」，让车机和手机接入同一网络。在「设置 → 连接」里选择「已有 Wi-Fi」。如果车机热点仍在使用，车机 Wi-Fi 可能要等下次启动才恢复。</p>
+<div class="warning"><strong>USB 有线连接 · 不推荐</strong><p>车机 USB 硬件不稳定，可能出现卡顿或断连。日常推荐使用车载热点，也可以让车机和 iPhone 加入同一 Wi-Fi。</p>
+<p>只想充电时，在「设置 → 连接 → 自动连接 → USB 接入选项」关闭「允许 USB 插入自动接管无线 CarPlay」，默认连接方式选无线。临时需要有线时，接好数据线后在首页点「通过 USB 连接」。</p></div>
+</section>
+<section><h2 id="auto">自动回连与开机启动</h2>
+<p>在「自动连接 → 打开 CoPlay 时」选择「无线连接」，即可在打开应用时发起连接。要让车机开机先进首页、等 iPhone 连上蓝牙再投屏，选择「只打开首页」，并开启车机启动和 iPhone 蓝牙重连两个开关。</p>
+<p>升级后手动打开一次 CoPlay。已开启「车机启动后打开」时，应用会同步启用自己的开机接收器；也可以在「设置 → 连接 → 自动连接」开启该开关。随后重启车机确认。若仍未自启，在车机设置或应用管家中允许 CoPlay 自启动，并导出诊断报告查看 <code>Boot receiver</code> 和最近开机记录。关闭该开关后，车机启动不再自动打开 CoPlay 界面。</p>
+<figure>
+        <button class="zoom" aria-label="放大查看自动回连"><img loading="lazy" src="docs/screenshots/32-car-auto-connect-v142.png" alt="自动回连"><span aria-hidden="true">⤢</span></button>
+        <figcaption>早期版本实车界面</figcaption>
+      </figure>
+</section>
+<section><h2 id="home">座舱首页</h2>
+<p>连接后点击「打开 CarPlay」可返回投屏。车辆基本信息默认显示油量、续航、车速、车门与电源。点击「自定义」可更换四项指标。导航有车道数据时才显示车道指引。首页亮暗效果见<a href="https://github.com/jianyun8023/coplay-ecarx/blob/dev/DESIGN.md">设计实图</a>。</p>
+<figure>
+        <button class="zoom" aria-label="放大查看夜间座舱首页"><img loading="lazy" src="docs/screenshots/cockpit-home-dark-api28.webp" alt="夜间座舱首页"><span aria-hidden="true">⤢</span></button>
+        <figcaption>夜间座舱首页</figcaption>
+      </figure>
+<h3>三指下滑，暂时离开投屏</h3><p>想看车况时选「CoPlay 主页」，想回原车系统时选「车机桌面」。两种操作都会保留连接。需要结束会话时，再点底部的「断开并退出」。</p><figure><button class="zoom" aria-label="放大查看快捷控制 · 返回主页或结束连接"><img loading="lazy" src="images/quick-control.webp" alt="快捷控制 · 返回主页或结束连接"><span aria-hidden="true">⤢</span></button><figcaption>快捷控制 · 返回主页或结束连接</figcaption></figure>
+</section>
+<section><h2 id="options">行车设置一览</h2>
+<table>
+<thead>
+<tr>
+<th>分类</th>
+<th>常用设置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>导航与仪表</td>
+<td>HUD 导航、仪表地图、到达时间与剩余、仪表安全区、定位与原车桌面地图</td>
+</tr>
+<tr>
+<td>显示</td>
+<td>CarPlay 日夜、图标与文字大小、分辨率、30/60 fps、画面、程序坞和全屏</td>
+</tr>
+<tr>
+<td>音频</td>
+<td>CoPlay 直接接管或 Android 标准、下车暂停音乐及声音排查</td>
+</tr>
+<tr>
+<td>车辆与操控</td>
+<td>方向盘 Siri、HiCar、快捷手势、车辆返回按钮</td>
+</tr>
+<tr>
+<td>系统与关于</td>
+<td>应用外观、语言、MFi 身份、扫码备份、更新、诊断和开源许可证</td>
+</tr>
+</tbody>
+</table>
+<p>调整分辨率、图标大小、音频通道等需要重连的选项时，可以先全部保存，再点一次「立即重新连接」，也可以等下次连接时生效。</p>
+
+</section>
+<section><h2 id="map">仪表地图与 HUD</h2>
+<p><strong>仪表地图</strong>可选「关闭」「导航时显示」「始终显示」。HUD 的转向、距离和车道提示独立控制。仪表导航元数据需要 iOS 17.4 或更新版本。仪表地图画面自 iOS 16.4 起受系统支持，高德要求 iOS 17.4 或更新版本及 iPhone 12 或更新机型。</p>
+<p><strong>仪表安全区</strong>在「导航与仪表 → 仪表显示」中。默认使用「高德模式」的居中窄框。需要原来的宽框时，选「标准模式」。也可拖动边界避开原车读数。保存并重新连接后，所有仪表地图都会使用所选区域。更换地图应用时，模式不会自动切换。升级会保留已保存的自定义区域。</p>
+<figure>
+        <button class="zoom" aria-label="放大查看导航与仪表"><img loading="lazy" src="docs/screenshots/36-car-navigation-v142.png" alt="导航与仪表"><span aria-hidden="true">⤢</span></button>
+        <figcaption>早期版本实车界面</figcaption>
+      </figure>
+</section>
+<section><h2 id="maps">三款地图怎么选</h2>
+<p>先确认 iPhone 已升级至 iOS 17.4 或更新版本。选择常用地图，查看仪表上能显示哪些内容。</p>
+<div class="modes" role="group" aria-label="地图应用">
+<button aria-pressed="true" aria-controls="amap">高德地图</button>
+<button aria-pressed="false" aria-controls="apple">苹果地图</button>
+<button aria-pressed="false" aria-controls="baidu">百度地图</button>
+</div>
+<div class="map-info">
+<p id="amap">支持转向和距离。完整仪表地图需要 iPhone 12 或更新机型。高德把车道画在中控画面里，想在仪表上补充显示，请开启<a href="#lane">高德车道辅助识别</a>。</p>
+<p id="apple" hidden>支持转向、距离和完整仪表地图。部分路段会提前给出后续路口的车道。到达途经点后点「下一站」，仪表会接着显示下一段指引。</p>
+<p id="baidu" hidden>支持转向、距离和当前路口的车道提示。完整仪表地图暂未确认。部分路口没有车道数据，仪表只显示转向和距离。</p>
+</div>
+<h3 id="linkage">车机高德抢占仪表怎么办？</h3><p>打开车机自带的高德地图，在设置里关闭「手车联动」，部分版本叫「手车互联」或「手机互联」。回 CoPlay 重连，再从 iPhone 发起导航。</p>
+</section>
+<section><h2 id="lane">高德车道与路口大图</h2>
+<p>在「系统与关于 → 工程实验室 → 显示（实验性）」中，补充车道提示只需开启<strong>「高德车道辅助识别」</strong>。如需在仪表地图上显示路口大图，再开启「高德路口放大图」。关掉辅助识别会暂停放大图，子开关的选择会保留。</p>
+<p><strong>「仪表车道识别预览」是调试窗口，默认关闭，日常请保持关闭。</strong> 如果仪表右侧出现“仅支持高德导航”的黑色提示框，在同一页关闭预览即可，不影响高德车道辅助识别或路口放大图。详见<a href="https://github.com/jianyun8023/coplay-ecarx/blob/dev/docs/features/cluster-navigation.md#%E9%AB%98%E5%BE%B7%E8%BD%A6%E9%81%93%E8%BE%85%E5%8A%A9%E8%AF%86%E5%88%AB%E4%B8%8E%E8%B7%AF%E5%8F%A3%E6%94%BE%E5%A4%A7%E5%9B%BE">车道识别与预览排查</a>。</p>
+<h3 id="junction-guide">路口放大图的位置和大小</h3>
+<p>先把仪表地图设为「导航时显示」或「始终显示」，依次开启「高德车道辅助识别」与「高德路口放大图」。高德提供路口图时，仪表才会显示，过路口后自动收起。</p>
+<p>在「导航与仪表 → 仪表显示 → 路口大图布局」中，拖动示例移动大图，拖动四角调整显示范围。保存后立即生效，也可以重置回仪表右侧的默认位置。大图保持原图比例，重叠时显示在其他仪表浮层上方，包括车道识别调试窗。</p>
+
+<h3>对照中控找车道条</h3><p>先确认高德已经显示完整车道条。全屏时看左上角，分栏时看右侧导航卡片。遮挡或切屏时可能漏识别，提示异常可关闭辅助识别。</p>
+<div class="pair"><figure><button class="zoom" aria-label="放大查看全屏 · 左上方导航卡片"><img loading="lazy" src="images/lane-fullscreen-annotated.webp" alt="全屏 · 左上方导航卡片"><span aria-hidden="true">⤢</span></button><figcaption>全屏 · 左上方导航卡片</figcaption></figure><figure><button class="zoom" aria-label="放大查看分栏 · 右侧导航卡片"><img loading="lazy" src="images/lane-dashboard-annotated.webp" alt="分栏 · 右侧导航卡片"><span aria-hidden="true">⤢</span></button><figcaption>分栏 · 右侧导航卡片</figcaption></figure></div>
+<figure><button class="zoom" aria-label="放大查看路口大图布局 · 拖动蓝框调整位置"><img loading="lazy" src="images/junction-layout.webp" alt="路口大图布局 · 拖动蓝框调整位置"><span aria-hidden="true">⤢</span></button><figcaption>路口大图布局 · 拖动蓝框调整位置</figcaption></figure>
+</section>
+<section><h2 id="voice">导航播报与音乐音量</h2>
+<p>在「设置 → 音频 → 音频路由」打开「导航声音跟随 iPhone 和车机」，然后重新连接。跟随开启后，部分手动选项会隐藏。</p>
+<h3 id="cruise">关闭车机高德的自动巡航播报</h3>
+<p>没开始导航也有路况提醒，或手机和车机同时播报时，先检查车机自带的高德地图。</p>
+<ol>
+  <li>停车后回到车机桌面，打开车机自带的高德地图。</li>
+  <li>进入高德设置，找到自动巡航播报选项并关闭。不同车机版本的名称和位置可能不同。</li>
+  <li>回到 CarPlay，确认手机导航仍有声音，车机额外的播报已停止。</li>
+</ol>
+<p>如果车机高德还会自行开始导航、占用仪表，另行检查<a href="#linkage">手车联动</a>。</p>
+<h3>想听清路口播报</h3><p>在手机地图中选择「压低音乐」，再到车机声音设置中调导航音量。播报依然太响时，用「导航播报音量」单独调低语音。</p>
+<h3>想让音乐继续播放</h3><p>在手机地图中选择「共同播报」或「与音乐共存」。如果导航没有声音，先检查跟随开关和导航音量，再尝试「导航播报申请音频焦点」。启用后其他声音可能暂时降低或暂停。</p><figure><button class="zoom" aria-label="放大查看音频设置 · 媒体集成与音频路由"><img loading="lazy" src="images/settings-audio.webp" alt="音频设置 · 媒体集成与音频路由"><span aria-hidden="true">⤢</span></button><figcaption>音频设置 · 媒体集成与音频路由</figcaption></figure>
+</section>
+<section><h2 id="audio">音频与封面</h2>
+<p><strong>HY 封面</strong>在「音频 → 车机媒体集成 → Android 标准」中默认关闭。标准媒体会话仍会发布歌曲和封面。若 HY 仪表切歌时封面没有更新，可手动打开「给 HY 补发封面通知」。</p>
+<figure>
+        <button class="zoom" aria-label="放大查看车机媒体集成方式"><img loading="lazy" src="docs/screenshots/settings-media-integration-options.png" alt="车机媒体集成方式"><span aria-hidden="true">⤢</span></button>
+        <figcaption>媒体集成选项 · 界面参考</figcaption>
+      </figure>
+<h3>从原车音乐切回 iPhone</h3><p>播放车机自带音乐时，iPhone 会暂停。要切回来，在车机音源列表里选 CoPlay，或按首页「正在播放」里的播放键。方向盘切歌只控制当前音源。</p>
+<h3>开门或熄火时暂停</h3><p>在「车机媒体集成」下方，按需要打开「打开主驾车门时暂停音乐」或「车辆熄火时暂停音乐」。这两个开关默认关闭。触发后只暂停一次，想继续听时手动按播放。</p>
+</section>
+<section><h2 id="siri">方向盘与快捷手势</h2>
+<p><strong>方向盘 Siri</strong>在直接接管模式下选择短按或长按。使用「Android 标准」配合 HYWebview 时，两边选择同一组模拟键（155/156 或 312/303）。</p>
+<p>默认用三指下滑打开快捷浮层。四张卡片分别用于日夜切换、打开 CoPlay 设置、返回 CoPlay 主页和返回车机桌面。回到任一主页后，投屏连接会保留。要结束连接，点浮层底部的「断开并退出」。</p>
+<figure>
+        <button class="zoom" aria-label="放大查看方向盘 Siri"><img loading="lazy" src="docs/screenshots/settings-wheel-siri-direct.png" alt="方向盘 Siri"><span aria-hidden="true">⤢</span></button>
+        <figcaption>按键设置示例</figcaption>
+      </figure>
+<h3>通话与回声</h3><p>在 CarPlay 画面接听或挂断。仪表电话卡片不同步时，回到 CarPlay 操作。对方听到回声时，可在音频设置里尝试「通话回声消除」。通话音量仍异常时，再尝试「CarPlay 通话使用车机电话音频」。</p>
+</section>
+<section><h2 id="display">日夜与画面调节</h2>
+<p><strong>日夜模式</strong>在「显示 → 显示与性能」设置。CarPlay 保持连接时，即使回到车机桌面或只看仪表地图，也会按所选模式切换。CoPlay 自身的外观在「系统与关于」里单独设置。</p>
+<p>画面调节位于「CoPlay 设置 → 显示」。使用默认的直接视频输出时，先在「系统与关于 → 工程实验室 → 视频与音频」关闭「直接视频输出（实验性）」，重新连接后再调节。</p>
+<p>「CarPlay 四角遮罩」默认开启，用黑色遮住投屏画面四角露出的背景。可在「CoPlay 设置 → 显示 → 显示与性能」切换，返回投屏即可看到效果，无需重连。</p>
+
+<h3>文字太小，或者画面卡顿？</h3><p>在「显示与性能」把「图标与文字大小」设为大，重连后查看效果。程序坞可放在驾驶员一侧或底部，调整后立即移动。画面或声音卡顿时，先把帧率调回 30 fps。</p><figure><button class="zoom" aria-label="放大查看画面调节 · 亮度与对比度"><img loading="lazy" src="images/picture-panel.webp" alt="画面调节 · 亮度与对比度"><span aria-hidden="true">⤢</span></button><figcaption>画面调节 · 亮度与对比度</figcaption></figure>
+</section>
+<section><h2 id="update">升级与更换车机</h2>
+<p>在「系统与关于 → 检查更新」下载并安装。同签名覆盖升级会保留设置和身份，升级后手动打开一次 CoPlay。提示签名不一致时，先核对安装包来源，保留现有应用和数据。</p>
+<p>下载失败时，切换「下载来源」再试。打开「在后台检查更新」后，首页会提示可用版本，由你决定何时下载。</p>
+<p>换车机前先扫码备份。让手机和车机接入同一网络，打开「系统与关于 → 备份设置 → 在手机上备份或恢复」。保持二维码页面开启，手机扫码导出文件，再在新车机扫码导入。配对、热点密码和认证身份需重新配置。</p>
+</section>
+<section><h2 id="fix">按症状排查</h2>
+<p>选择遇到问题的地方，再点开具体症状。也可在手册搜索框输入「黑屏」「没声音」等关键词。</p>
+<div class="filters" role="group" aria-label="排查类型"><button aria-pressed="true">全部</button><button aria-pressed="false">连接</button><button aria-pressed="false">声音与音乐</button><button aria-pressed="false">画面</button><button aria-pressed="false">仪表与导航</button><button aria-pressed="false">升级与其他</button></div>
+<div class="issues"><div><h3>连接</h3>
+<details><summary>首页提示「缺少 MFi 身份」</summary><p>安装包不带连接 iPhone 需要的认证文件</p><p>到 <strong>系统与关于 → MFi 认证身份</strong> 导入两个文件，<a href="#install">查看导入步骤</a></p></details>
+<details><summary>开机后 CoPlay 没有自己打开</summary><p>自启动的设置还没同步给车机（v8 修复过这个问题）</p><p>① 手动打开一次 CoPlay<br>② 到 <strong>设置 → 连接 → 自动连接</strong> 确认「车机启动后打开」是开的<br>③ 重启车机看效果；还不行就在车机设置里允许 CoPlay 自启动</p></details>
+<details><summary>提示手机没有响应、连接超时</summary><p>手机锁着屏，或离车机太远</p><p>① 解锁 iPhone<br>② 靠近车机<br>③ 确认手机的 Wi-Fi 和蓝牙都开着<br>④ 重试</p></details>
+<details><summary>提示不能使用无线 CarPlay</summary><p>手机里存着这台车的旧记录，常见于以前先用 USB 连过</p><p>① 在 iPhone <strong>设置 → 通用 → CarPlay 车载</strong> 移除这台车<br>② 重新配对<br>③ 第一次不要插线，先无线连上</p></details>
+<details><summary>提示「iPhone 未通过 MFi 认证」</summary><p>身份文件不匹配，或配对状态异常</p><p>① 重新配对再试<br>② 仍失败：联系安装包提供者，先不要卸载或清除数据</p></details>
+<details><summary>热点开着，一直停在「正在连接」</summary><p>热点没设密码、名称含中文，或 CoPlay 里存的信息和车机对不上</p><p>① 车机热点设 8 位以上 WPA2 密码<br>② 热点名称改成英文和数字<br>③ 到 <strong>设置 → 连接</strong> 核对名称和密码<br>④ 第一次连接，在手机 Wi-Fi 列表里手动连一次车机热点</p></details>
+<details><summary>升级后连不上，以前用的是 Wi-Fi Direct</summary><p>v10 起去掉了 Wi-Fi 直连，会自动改用车载热点</p><p>① 确认车机热点开着<br>② 到 <strong>设置 → 连接</strong> 填好热点名称和密码<br>③ 重新连接</p></details>
+<details><summary>下车再上车，一直停在「正在连接」</summary><p>熄火后车机关掉了蓝牙和热点，恢复要一两分钟</p><p>等 1–2 分钟，期间不要反复点断开、重连；还不行就回首页重新连接</p></details>
+<details><summary>插上 USB 线，无线连接就断了</summary><p>开着「允许 USB 插入自动接管无线 CarPlay」</p><p>只想充电：关掉这个开关，并确认「默认连接模式」不是 USB</p></details>
+<details><summary>车机不再自动连家里的 Wi-Fi</summary><p>开着「保持车机 Wi-Fi 关闭」，防止车机 Wi-Fi 把热点挤掉</p><p>需要车机连其他 Wi-Fi 时，到 <strong>设置 → 连接</strong> 关掉这一项；正在用热点时要等下次启动才恢复</p></details></div>
+<div><h3>声音与音乐</h3>
+<details><summary>车机音乐 App 和 iPhone 音乐同时响</summary><p>旧版本问题，v8 已修复</p><p>升级到 v8 或更新版本。正常情况是车机 App 一播放，iPhone 音乐自动暂停</p></details>
+<details><summary>用过车机音乐 App 后，iPhone 音乐不响了</summary><p>正常设计：CoPlay 把声音让出去了，等你主动切回来</p><p>任选一种：① 车机音源列表选 CoPlay<br>② 按车机媒体卡片的播放键<br>③ 按 CoPlay 首页「正在播放」卡片的播放键<br>④ 在 CarPlay 界面或手机上点播放</p></details>
+<details><summary>手机断开再连上，音乐不自动续播</summary><p>音乐被车机 App 顶掉后，CoPlay 不会自己抢回来</p><p>在车机音源列表选 CoPlay，主动按一次播放</p></details>
+<details><summary>挂断电话或用完 Siri 后，音乐不恢复</summary><p>旧版本问题，v10 已修复</p><p>升级到 v10 或更新版本；仍出现就重连一次，再保存诊断报告</p></details>
+<details><summary>方控的播放、暂停、切歌没反应，或控的是别的 App</summary><p>方控的音乐键只控制车机当前的音源</p><p>先在车机音源列表里选 CoPlay，再按方控</p></details>
+<details><summary>没开导航也有高德播报，或听到两路导航声音</summary><p>车机高德可能在自动巡航。打开车机自带的高德地图，在设置中关闭自动巡航播报。<a href="#cruise">查看详细步骤 →</a></p></details>
+<details><summary>导航没声音，或播报时音乐被压得太低</summary><p>「导航声音跟随」没开，或手机地图的播报方式没选对</p><p>① 打开 <strong>设置 → 音频 → 导航声音跟随 iPhone 和车机</strong> 并重连<br>② 手机地图里选「压低音乐」或「共同播报」<br>③ 音量在车机的导航音量里调</p></details>
+<details><summary>熄火后音乐一直放到开门</summary><p>原车默认行为，不是故障</p><p>想下车就停：打开 <strong>设置 → 音频 → 打开主驾车门时暂停音乐</strong></p></details>
+<details><summary>仪表上的歌名不刷新，或封面空白</summary><p>车上有两套软件同时在管仪表媒体，互相抢</p><p><strong>设置 → 音频 → 车机媒体集成</strong> 选「Android 标准」</p></details>
+<details><summary>方向盘语音键没有叫出 Siri</summary><p>总开关没开，或短按、长按没选</p><p>① 打开 <strong>设置 → 车辆与操控 → 方向盘唤醒 Siri</strong><br>② 选短按或长按<br>③ 用 HY 时，两边的模拟键组要选同一组</p></details></div>
+<div><h3>画面</h3>
+<details><summary>画面卡顿、黑屏或花屏</summary><p>多半是无线信号不稳，少数是实验性开关和这台车机不兼容</p><p>① 先保证无线连接稳定<br>② <strong>显示 → 帧率</strong> 改回 30<br>③ 到 <strong>系统与关于 → 工程实验室</strong> 把「高效视频」「高通低延迟解码」「直接视频输出」关掉，一次只改一项，每次改完重连<br>④ 仍不行就保存诊断报告</p></details>
+<details><summary>画面右上角一直有数字在跳</summary><p>开着「FPS 计数器」</p><p>到 <strong>系统与关于 → 诊断</strong> 关掉「FPS 计数器」</p></details></div>
+<div><h3>仪表与导航</h3>
+<details><summary>用手机高德开始导航，仪表却自己开始导航或投屏不正常</summary><p>车机自带的高德也开了「手车联动」，收到手机路线后自己在车上开始导航，把仪表占了</p><p>在车机自带高德地图的设置里关掉「手车联动」（有的版本叫「手车互联」），回 CoPlay 重新连接一次，再用手机高德导航。</p></details>
+<details><summary>地图不显示到仪表</summary><p>iOS 版本低、没开始导航，或仪表地图关着</p><p>① iPhone 升到 iOS 17.4 以上<br>② <strong>导航与仪表 → 仪表地图</strong> 设为「导航时显示」<br>③ 在手机地图里开始导航<br>④ 用高德还要 iPhone 12 或更新机型</p></details>
+<details><summary>仪表没有箭头或车道</summary><p>「HUD／仪表导航提示」没开；高德默认不给车道数据</p><p>① 打开「HUD／仪表导航提示」<br>② 用高德：再打开「高德车道辅助识别」<br>③ 还不出就换苹果或百度地图</p></details>
+<details><summary>用高德时，仪表车道时有时无或乱跳</summary><p>画面被遮挡、切屏或车道较多时可能漏识别</p><p>先确认中控有完整车道条。明显不对时关闭「高德车道辅助识别」。反馈时注明全屏或分栏，可以<a href="#samples">标记画面</a></p></details>
+<details><summary>高德路口放大图没出现</summary><p>开关未开全、仪表地图未显示，或高德没有提供放大图</p><p>确认中控全屏左上角或分栏右侧有图。依次开启「高德车道辅助识别」「高德路口放大图」，把仪表地图设为「导航时显示」或「始终显示」</p></details>
+<details><summary>原车桌面的导航卡片不见了</summary><p>打开仪表提示时，会暂停原厂导航服务</p><p>进桌面编辑模式，点空位的「+」重新添加</p></details>
+<details><summary>地图挡住仪表上的时速、转速</summary><p>仪表安全区没调好</p><p>调整「仪表安全区」拖动边界，保存后重连一次</p></details>
+<details><summary>仪表上「退出导航」的确认框不消失</summary><p>仪表和手机两边的状态不同步</p><p>点「否」返回，到 CarPlay 或 iPhone 里结束路线</p></details></div>
+<div><h3>升级与其他</h3>
+<details><summary>检查更新失败，或看不到本版更新说明</summary><p>当前下载源连不上</p><p><strong>系统与关于 → 检查更新 → 下载来源</strong> 换一个再试；也可以到发布页下载安装包</p></details>
+<details><summary>安装时提示签名不一致或版本过低</summary><p>安装包和车上已装的版本对不上</p><p>先向安装包提供者确认；不要先卸载，也不要清除数据</p></details>
+<details><summary>刚升级完，打开比平时慢一点</summary><p>v12 装好后会在后台把程序编译一次（约 5 秒），做完之前跑得慢</p><p>不用处理，正常用一会儿就好；连着 CarPlay 时不会编译，断开后自动补上，不用重装</p></details>
+<details><summary>以上都试过还是不行</summary><p>需要日志才能判断</p><p><strong>系统与关于 → 诊断</strong> 保存诊断报告，反馈时附上车型、车机版本、iPhone 和 iOS 版本、用的地图、问题出现的大概时间</p></details></div></div>
+<p>问题仍未解决？<a href="#backup">保存诊断报告 →</a></p>
+</section>
+<section><h2 id="backup">备份与诊断</h2>
+<p>在 <strong>系统与关于 → 备份设置</strong>扫码保存或导入设置。导入仅支持 CoPlay 导出的 <code>coplay-settings.json</code>，可以恢复图标与文字大小、程序坞位置、导航声音跟随 iPhone 和车机、开门和熄火暂停音乐等设置。iPhone 配对、热点密码和 MFi 身份需在新应用重新配置。</p>
+<p>遇到连接异常，在 <strong>系统与关于 → 诊断</strong>运行权限检查、保存诊断报告或扫码取报告。应用内「许可证与源码」可离线查看随 APK 分发的许可和署名。</p>
+
+<p>停车后点「保存诊断报告」，文件位于 <code>Downloads/CoPlay</code>。也可以在同一网络下点「在手机上取得报告」，扫码下载。反馈时附上车型、车机版本、CoPlay 版本、iPhone 型号、iOS 版本和问题发生时间。分享前检查个人信息，不要附上热点密码或身份文件。</p>
+</section>
+<section><h2 id="samples">车道识别素材</h2>
+<p>在亿咖通车机上，出发前进入 <strong>设置 → 系统与关于 → 诊断</strong>，开启 <strong>本次行程采集车道素材</strong>。此开关默认关闭，断开本次 CarPlay 连接时停止。使用高德地图导航即可，无需另开仪表预览。采集会保留完整投屏画面，可能包含位置、通知等个人信息。</p>
+<ol type="1">
+<li>识别状态变化时应用自动采集。要补充漏识别或误判的画面，可在投屏快捷菜单或诊断区选择 <strong>标记车道画面</strong>。</li>
+<li>停车后在诊断区点 <strong>停止采集并扫码下载</strong>。已停止时点 <strong>扫码下载车道素材</strong>。有多次记录时可选单次或全部行程。</li>
+<li>使用同一网络的手机扫码，点 <strong>下载 ZIP</strong>。保持车机扫码页开启，在手机上检查文件已保存且能打开，再点 <strong>已保存，清除车机上的本批素材</strong> 并确认。要保留原件，直接退出扫码页即可。</li>
+</ol>
+<p>车机最多保留 256 MiB。旧素材会被轮换，重要样本请及时下载。详见<a href="https://github.com/jianyun8023/coplay-ecarx/blob/dev/docs/features/diagnostics.md#74-%E8%BD%A6%E9%81%93%E8%AF%86%E5%88%AB%E7%B4%A0%E6%9D%90">采集范围与保留规则</a>。</p>
+
+    </section>
+    <a class="more" href="index.html">← 返回产品首页</a>
+  </article>
+</main>
+<footer class="wrap"><a class="brand" href="#top"><img src="docs/screenshots/coplay-icon.png" alt="" width="30" height="30">CoPlay</a><a href="index.html">产品首页</a><a href="changelog.html">更新日志</a><a href="#top">返回顶部 ↑</a></footer>
+<dialog aria-label="参考图大图">
+  <button class="close" aria-label="关闭大图">×</button>
+  <img alt="">
+  <div class="pager"><button aria-label="上一张">←</button><output></output><button aria-label="下一张">→</button></div>
+</dialog>
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "coplay-site",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "coplay.jianyun.run", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "build": {
+    "command": "node check.mjs"
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/media/*"]
+  }
+}

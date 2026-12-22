@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CoPlay · 领克 01 / 05 的无线 CarPlay</title>
+  <meta name="description" content="已在 2021 款领克 01、2020 款领克 05 等搭载高通 820A 的车机上验证。体验 CoPlay 的无线回连、仪表导航、方向盘控制与日夜座舱。">
+  <link rel="icon" href="docs/screenshots/coplay-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+<svg aria-hidden="true" style="display:none">
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M21 14A9.2 9.2 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/></symbol>
+</svg>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#top"><img src="docs/screenshots/coplay-icon.png" alt="" width="36" height="36">CoPlay</a>
+    <nav aria-label="主导航">
+      <a href="#navigation">导航实录</a><a href="#connect">轻松上手</a><a href="#gallery">界面实图</a><a href="#performance">性能</a><a href="guide.html">用户手册</a><a href="changelog.html">更新日志</a>
+    </nav>
+    <div class="tools">
+      <a href="https://github.com/jianyun8023/coplay-ecarx" aria-label="GitHub 源码"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none;width:23px;height:23px"><path d="M12 .7a11.6 11.6 0 0 0-3.7 22.6c.58.1.79-.25.79-.56v-2.16c-3.24.7-3.92-1.38-3.92-1.38-.53-1.35-1.3-1.71-1.3-1.71-1.06-.73.08-.72.08-.72 1.17.08 1.79 1.2 1.79 1.2 1.04 1.78 2.73 1.26 3.4.96.1-.75.4-1.26.74-1.55-2.59-.29-5.31-1.29-5.31-5.75 0-1.27.45-2.31 1.2-3.13-.12-.29-.52-1.48.11-3.09 0 0 .98-.31 3.2 1.2a11.1 11.1 0 0 1 5.84 0c2.22-1.51 3.2-1.2 3.2-1.2.63 1.61.23 2.8.11 3.09a4.5 4.5 0 0 1 1.2 3.13c0 4.47-2.73 5.45-5.33 5.74.42.37.79 1.08.79 2.18v3.19c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg></a>
+      <div class="switch" role="group" aria-label="座舱与网页主题">
+        <button aria-label="日间模式" aria-pressed="true" data-theme="light"><svg><use href="#sun"/></svg></button>
+        <button aria-label="夜间模式" aria-pressed="false" data-theme="dark"><svg><use href="#moon"/></svg></button>
+      </div>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="hero">
+    <div class="landscape"></div>
+    <h1>让 <span>CarPlay</span> 融入原车座舱</h1>
+    <p>为领克 01、05 等高通 820A 车机打造，<br>支持仪表地图、车道提示和路口放大图。</p>
+    <div class="actions">
+      <a class="primary" data-download href="https://github.com/jianyun8023/coplay-ecarx/releases/latest"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v3q0 3 3 3h10q3 0 3-3v-3"/></svg>下载 CoPlay</a>
+      <a href="guide.html"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5Q16 3 12 6v14"/></svg>用户手册</a>
+    </div>
+    <p class="release-line"><span data-latest hidden></span><a href="changelog.html">更新日志 →</a><a href="https://github.com/jianyun8023/coplay-ecarx/releases">GitHub 全部版本 ↗</a></p>
+    <div class="device"><img width="1920" height="1080" src="docs/screenshots/cockpit-home-light-api28.webp" data-screen="cockpit-home" alt="CoPlay 座舱首页，展示连接状态、转向指引、音乐和车辆读数"></div>
+    <p class="note">首次安装需自备 MFi 认证身份，公开安装包未内置。<a href="guide.html#install">查看安装步骤 →</a></p>
+  </section>
+  <section id="navigation" aria-labelledby="nav-title">
+    <div class="wrap block">
+      <strong>仪表导航</strong>
+      <h2 id="nav-title">从整条路线，到眼前的岔路口</h2>
+      <div class="modes topics" role="group" aria-label="导航功能">
+        <button aria-pressed="true" aria-controls="cluster">仪表地图</button>
+        <button aria-pressed="false" aria-controls="lanes">高德车道辅助识别</button>
+        <button aria-pressed="false" aria-controls="junction">路口放大图</button>
+      </div>
+      <article class="scene" id="cluster">
+        <div>
+          <div class="clip" id="cluster-clip">
+            <video preload="none" playsinline muted controls poster="images/cluster-poster.webp" src="media/cluster.mp4" aria-label="仪表地图路线回放" aria-describedby="cluster-caption"></video>
+            <button class="play" aria-label="播放仪表地图录像"><span>▶　播放录像　00:18</span></button>
+            <p id="cluster-caption">路线回放 · 北京望京 · 看仪表上的路线随左转改变方向。右侧为车道识别调试窗。</p>
+          </div>
+          <button hidden class="zoom" id="instrument-photo" aria-label="放大查看仪表地图 · 历史实车参考"><img loading="lazy" src="images/instrument.webp" alt="仪表地图 · 历史实车参考"><span aria-hidden="true">⤢</span></button>
+          <button class="zoom" id="safe-area-photo" aria-label="放大查看仪表安全区 · 高德模式与标准模式" hidden><img loading="lazy" src="images/safe-area.webp" alt="仪表安全区 · 高德模式与标准模式"><span aria-hidden="true">⤢</span></button>
+          <div class="modes views" role="group" aria-label="仪表地图录像与参考图">
+            <button aria-pressed="true" aria-controls="cluster-clip">导航录像</button>
+            <button aria-pressed="false" aria-controls="instrument-photo">仪表效果</button>
+            <button aria-pressed="false" aria-controls="safe-area-photo">调整安全区</button>
+          </div>
+        </div>
+        <div>
+          <h3>中控切歌，路线留在仪表</h3>
+          <p>把 CarPlay 地图单独放到仪表，中控可以留给音乐或电话。选择「导航时显示」或「始终显示」，还可以拖动地图边界，避开车速和转速读数。</p>
+          <p class="tip">高德仪表地图需要 iPhone 12 或更新机型，系统需为 iOS 17.4 或更新版本。</p>
+          <a href="guide.html#map">设置仪表地图与安全区 →</a>
+        </div>
+      </article>
+      <article class="scene" id="lanes" hidden>
+        <div>
+          <div class="clip" id="lanes-clip">
+            <video preload="none" playsinline muted controls poster="images/lanes-poster.webp" src="media/lanes.mp4" aria-label="高德车道辅助识别路线回放" aria-describedby="lanes-caption"></video>
+            <button class="play" aria-label="播放高德车道辅助识别录像"><span>▶　播放录像　00:16</span></button>
+            <p id="lanes-caption">路线回放 · 上方是中控，下方是仪表。注意推荐直行的白色箭头从四个变为三个。</p>
+          </div>
+          <button hidden class="zoom" id="lane-fullscreen-annotated-photo" aria-label="放大查看全屏导航 · 车道条在左上角"><img loading="lazy" src="images/lane-fullscreen-annotated.webp" alt="全屏导航 · 车道条在左上角"><span aria-hidden="true">⤢</span></button>
+          <button class="zoom" id="lane-dashboard-annotated-photo" aria-label="放大查看分栏导航 · 车道条在右侧卡片" hidden><img loading="lazy" src="images/lane-dashboard-annotated.webp" alt="分栏导航 · 车道条在右侧卡片"><span aria-hidden="true">⤢</span></button>
+          <div class="modes views" role="group" aria-label="高德车道辅助识别录像与参考图">
+            <button aria-pressed="true" aria-controls="lanes-clip">导航录像</button>
+            <button aria-pressed="false" aria-controls="lane-fullscreen-annotated-photo">全屏导航</button>
+            <button aria-pressed="false" aria-controls="lane-dashboard-annotated-photo">分栏导航</button>
+          </div>
+        </div>
+        <div>
+          <h3>提前看清该走哪条车道</h3>
+          <p>高德在中控画面上标出推荐车道时，CoPlay 可以识别车道条，把指引补充到仪表。切换全屏和分栏，看看它从哪里读取箭头。</p>
+          <p class="tip">实验性功能。画面遮挡时可能漏识别，日常无需打开「仪表车道识别预览」。</p>
+          <a href="guide.html#lane">开启高德车道辅助识别 →</a>
+        </div>
+      </article>
+      <article class="scene" id="junction" hidden>
+        <div>
+          <div class="clip" id="junction-clip">
+            <video preload="none" playsinline muted controls poster="images/junction-poster.webp" src="media/junction.mp4" aria-label="路口放大图路线回放" aria-describedby="junction-caption"></video>
+            <button class="play" aria-label="播放路口放大图录像"><span>▶　播放录像　00:16</span></button>
+            <p id="junction-caption">路线回放 · 左侧是中控，右侧是仪表。对照两边的路口放大图，看它们出现和收起。</p>
+          </div>
+          <button hidden class="zoom" id="junction-photo" aria-label="放大查看高德路口放大图 · 中控与仪表对照"><img loading="lazy" src="images/junction.webp" alt="高德路口放大图 · 中控与仪表对照"><span aria-hidden="true">⤢</span></button>
+          <button class="zoom" id="junction-layout-photo" aria-label="放大查看路口大图布局 · 拖动蓝框调整范围" hidden><img loading="lazy" src="images/junction-layout.webp" alt="路口大图布局 · 拖动蓝框调整范围"><span aria-hidden="true">⤢</span></button>
+          <div class="modes views" role="group" aria-label="路口放大图录像与参考图">
+            <button aria-pressed="true" aria-controls="junction-clip">导航录像</button>
+            <button aria-pressed="false" aria-controls="junction-photo">中控与仪表</button>
+            <button aria-pressed="false" aria-controls="junction-layout-photo">调整布局</button>
+          </div>
+        </div>
+        <div>
+          <h3>复杂路口，看清哪条是出口</h3>
+          <p>高德给出路口放大图时，CoPlay 可以把它同步到仪表地图上。过了路口，大图会自动收起。你也可以拖动示例图和四角，调整显示位置和大小。</p>
+          <p class="tip">实验性功能。先显示仪表地图，再依次开启「高德车道辅助识别」和「高德路口放大图」。</p>
+          <a href="guide.html#junction-guide">调整路口放大图 →</a>
+        </div>
+      </article>
+      <details class="cruise">
+        <summary>没开导航也有高德播报，或同时听到两路声音？</summary>
+        <p>车机自带的高德地图可能开启了自动巡航播报。停车后打开车机高德，在设置里关闭自动巡航播报。手机高德可以继续正常导航。<a href="guide.html#cruise">查看排查步骤 →</a></p>
+      </details>
+    </div>
+  </section>
+  <section class="wrap block" id="features">
+    <strong>核心功能</strong><p class="verified">已在 2021 款领克 01、2020 款领克 05 等搭载高通 820A 的车机上验证。</p>
+    <h2>方向盘、抬头显示与座舱首页</h2>
+    <div class="grid">
+      <article>
+        <svg viewBox="0 0 24 24"><path d="M3 20V9h18v11M1 5h22M12 17v-5m-2 2 2-2 2 2M7 15H6m12 0h-1"/></svg>
+        <h3>仪表与 HUD 导航</h3><p>切回音乐页，转向箭头和路口距离仍可显示在仪表与抬头显示器上。导航提供有效车道数据时，还能看到车道指引。</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/><path d="M2 11q10-6 20 0M3 14q7 0 7 7m11-7q-7 0-7 7"/></svg>
+        <h3>方向盘唤醒 Siri</h3><p>把方向盘语音键的短按或长按设为 Siri。想打电话、切歌或换目的地，按下熟悉的按键就能开口说。</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 4v16m0-8h12"/></svg>
+        <h3>自定义座舱首页</h3><p>把油量、续航、胎压等四项常用读数放到首页，和导航、播放进度一起看。日夜主题可跟随车机自动切换。</p>
+      </article>
+    </div>
+  </section>
+  <section id="connect">
+    <div class="wrap block split">
+      <div>
+        <strong>轻松上手</strong>
+        <h2>你想怎么连接？</h2>
+        <div class="modes" role="group" aria-label="连接方式">
+          <button aria-pressed="true" aria-controls="hotspot">车载热点</button>
+          <button aria-pressed="false" aria-controls="wifi">已有 Wi-Fi</button>
+          <button aria-pressed="false" aria-controls="usb">USB <em>不推荐</em></button>
+        </div>
+        <ol id="hotspot">
+          <li><h3>配对 iPhone</h3>打开手机的 Wi-Fi 和蓝牙，与车机完成蓝牙配对。</li>
+          <li><h3>选择车载热点</h3>在 CoPlay「设置 → 连接」中配置热点，选好手机，回首页点连接并在 iPhone 上确认。</li>
+          <li><h3>开启自动回连</h3>在「自动连接」中开启车机启动和 iPhone 蓝牙重连。</li>
+        </ol>
+        <ol id="wifi" hidden>
+          <li><h3>加入同一个网络</h3>让 iPhone 和车机连接同一个 Wi-Fi，开启蓝牙并完成配对。</li>
+          <li><h3>切换连接方式</h3>打开 CoPlay 的「设置 → 连接」，选择「已有 Wi-Fi」。</li>
+          <li><h3>确认投屏</h3>选择 iPhone，回首页点连接，在手机上确认 CarPlay。</li>
+        </ol>
+        <div id="usb" hidden><p class="warning"><strong>不推荐 USB 有线连接</strong><br>车机 USB 硬件不稳定，可能出现卡顿或断连。日常推荐使用车载热点，也可以让车机和 iPhone 加入同一 Wi-Fi。</p><ol>
+          <li><h3>准备数据线</h3>选一条支持数据传输的线，连接 iPhone 和车机的 USB 数据接口。</li>
+          <li><h3>从首页连接</h3>打开 CoPlay，点「通过 USB 连接」，按屏幕提示授权。</li>
+          <li><h3>只想充电？</h3>在「USB 接入选项」中关闭插线自动接管，保留无线连接。</li>
+        </ol></div>
+        <div class="shortcuts"><a href="guide.html#start">首次连接清单 →</a><a href="guide.html#fix">遇到问题？按症状排查 →</a></div>
+      </div>
+      <img loading="lazy" src="docs/screenshots/settings-connection-light-api28.webp" data-screen="settings-connection" width="1920" height="944" alt="连接设置页面中的车载热点、已有 Wi-Fi 和自动连接选项">
+    </div>
+  </section>
+  <section class="wrap block" id="gallery">
+    <strong>界面实图</strong>
+    <h2>从中控到仪表，看看实际效果</h2>
+    <p>点图片查看大图，点标题阅读对应的设置说明。部分截图来自早期版本，菜单名称以当前版本为准。</p>
+    <div class="gallery">
+      <figure>
+        <button class="zoom" aria-label="放大查看启动与配对"><img loading="lazy" src="docs/screenshots/startup-light-api28.webp" alt="启动与配对"><span aria-hidden="true">⤢</span></button>
+        <figcaption><a href="guide.html#connect">启动与配对 ↗</a><p>首次连接时，查看手机与车机的连接进度。</p>启动界面</figcaption>
+      </figure>
+      <figure>
+        <button class="zoom" aria-label="放大查看自动回连"><img loading="lazy" src="docs/screenshots/32-car-auto-connect-v142.png" alt="自动回连"><span aria-hidden="true">⤢</span></button>
+        <figcaption><a href="guide.html#auto">自动回连 ↗</a><p>选择开机后的动作，让蓝牙配对成功后自动回连。</p>早期版本实车界面</figcaption>
+      </figure>
+      <figure>
+        <button class="zoom" aria-label="放大查看导航与仪表"><img loading="lazy" src="docs/screenshots/36-car-navigation-v142.png" alt="导航与仪表"><span aria-hidden="true">⤢</span></button>
+        <figcaption><a href="guide.html#map">导航与仪表 ↗</a><p>按需要开启 HUD 提示、仪表地图和到达时间。</p>早期版本实车界面</figcaption>
+      </figure>
+      <figure>
+        <button class="zoom" aria-label="放大查看方向盘 Siri"><img loading="lazy" src="docs/screenshots/settings-wheel-siri-direct.png" alt="方向盘 Siri"><span aria-hidden="true">⤢</span></button>
+        <figcaption><a href="guide.html#siri">方向盘 Siri ↗</a><p>在直接接管模式下，选择用短按或长按唤醒 Siri。</p>按键设置示例</figcaption>
+      </figure>
+      <figure>
+        <button class="zoom" aria-label="放大查看车机音频"><img loading="lazy" src="docs/screenshots/34-car-audio-v142.png" alt="车机音频"><span aria-hidden="true">⤢</span></button>
+        <figcaption><a href="guide.html#audio">车机音频 ↗</a><p>设置媒体接管方式，也可以让音乐在开门时暂停。</p>早期版本实车界面</figcaption>
+      </figure>
+      <figure>
+        <button class="zoom" aria-label="放大查看原车仪表上的音乐"><img loading="lazy" src="docs/screenshots/cluster-media-redacted.webp" alt="原车仪表上的音乐"><span aria-hidden="true">⤢</span></button>
+        <figcaption><a href="guide.html#audio">原车仪表上的音乐 ↗</a><p>查看歌名、歌手与封面在仪表盘上的显示位置。</p>历史 DiPlay 实车照片，仅供参考</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="wrap block" id="performance">
+    <strong>画面与性能</strong>
+    <h2>让地图更好读，让滑动更顺畅</h2>
+    <p>在「显示与性能」里调整分辨率、图标和文字大小。想让地图缩放更流畅，可以选择 60 fps。偏好较低的画面负载，可以选择 30 fps。</p>
+    <div class="grid metrics">
+      <div><b>30 / 60 <small>fps</small></b>两档投屏帧率可选</div>
+      <div><b>5 <small>GHz</small></b>车载热点优先使用的频段</div>
+      <div><b>Rust</b>负责音视频调度与断线恢复</div>
+    </div>
+    <a class="more" href="guide.html#display">调整日夜模式与视频输出 →</a>
+  </section>
+  <section class="wrap block" id="faq">
+    <strong>常见问题</strong><h2>安装前，先确认这几件事</h2>
+    <details open><summary>我的车机能用吗？</summary><p>已在 2021 款领克 01、2020 款领克 05 等搭载高通 820A 的车机上验证。其他车型请先核对车机平台和系统版本。仪表和 HUD 功能取决于车辆配置。</p></details>
+    <details><summary>下载 APK 后还需要准备什么？</summary><p>首次使用需自行准备并导入有效的 MFi 认证身份。公开 APK 不含认证文件。同签名版本可直接覆盖升级，保留已有设置和认证身份。</p></details>
+    <details><summary>没有车载热点也可以连接吗？</summary><p>可以。让车机和 iPhone 加入同一 Wi-Fi，在连接设置里选择「已有 Wi-Fi」。车机 USB 硬件不稳定，不推荐有线连接。</p></details>
+<div class="shortcuts"><a href="guide.html#start">首次连接清单 →</a><a href="guide.html#fix">遇到问题？按症状排查 →</a></div>
+  </section>
+</main>
+<footer class="wrap"><a class="brand" href="#top"><img src="docs/screenshots/coplay-icon.png" alt="" width="30" height="30">CoPlay</a><a href="guide.html">用户手册</a><a href="changelog.html">更新日志</a><a href="#top">返回顶部 ↑</a></footer>
+<dialog aria-label="参考图大图">
+  <button class="close" aria-label="关闭大图">×</button>
+  <img alt="">
+  <div class="pager"><button aria-label="上一张">←</button><output></output><button aria-label="下一张">→</button></div>
+</dialog>
+<script src="site.js"></script>
+<script src="releases.js"></script>
+</body>
+</html>
