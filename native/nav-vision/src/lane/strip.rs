@@ -420,7 +420,12 @@ fn expand_card_x(g: &Gray, cand: Rect, max_w: usize) -> Rect {
 
 fn push_dedup(out: &mut Vec<Rect>, cand: Rect) {
     for r in out.iter_mut() {
-        if r.y.abs_diff(cand.y) < 12 && r.x.abs_diff(cand.x) < 36 && r.w.abs_diff(cand.w) < 48 {
+        if r.y.abs_diff(cand.y) < 12
+            && r.x.abs_diff(cand.x) < 36
+            && r.w.abs_diff(cand.w) < 48
+            && (r.x + r.w).abs_diff(cand.x + cand.w) < 36
+            && r.h.abs_diff(cand.h) <= r.h.min(cand.h) / 14
+        {
             if cand.w > r.w {
                 *r = cand;
             }
@@ -977,6 +982,48 @@ pub fn grid_slots(ink: &[bool], w: usize, h: usize) -> Option<(Vec<Rect>, usize)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn card_edges_and_lane_pitch_survive_candidate_deduplication() {
+        let card = Rect {
+            x: 120,
+            y: 180,
+            w: 530,
+            h: 70,
+        };
+        let shifted = Rect {
+            x: card.x + 27,
+            y: card.y + 7,
+            w: card.w + 18,
+            ..card
+        };
+        let tall = Rect { h: 78, ..card };
+        for other in [shifted, tall] {
+            for (first, second) in [(card, other), (other, card)] {
+                let mut out = vec![first];
+                push_dedup(&mut out, second);
+                assert_eq!(out, [first, second]);
+            }
+        }
+    }
+
+    #[test]
+    fn nearby_edges_of_the_same_strip_keep_only_the_wider_crop() {
+        let mut out = Vec::new();
+        for inset in [3, 0, 1] {
+            push_dedup(
+                &mut out,
+                Rect {
+                    x: 85 + inset,
+                    y: 119 + inset,
+                    w: 355 - 2 * inset,
+                    h: 47 + inset,
+                },
+            );
+        }
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].w, 355);
+    }
 
     #[test]
     fn weak_slots_between_strong_groups_are_kept_in_the_grid() {
