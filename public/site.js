@@ -1,14 +1,35 @@
+const themeKey = 'coplay-theme'
 const buttons = document.querySelectorAll('[data-theme]')
-for (const button of buttons) {
-  button.onclick = () => {
-    const theme = button.dataset.theme
-    document.body.classList.toggle('dark', theme === 'dark')
-    for (const item of buttons) item.setAttribute('aria-pressed', item === button)
-    for (const image of document.querySelectorAll('[data-screen]')) {
-      image.src = 'docs/screenshots/' + image.dataset.screen + '-' + theme + '-api28.webp'
-    }
+function savedTheme() {
+  try {
+    return localStorage.getItem(themeKey) === 'dark' ? 'dark' : 'light'
+  } catch {
+    return document.body.classList.contains('dark') ? 'dark' : 'light'
   }
 }
+function applyTheme(theme) {
+  document.body.classList.toggle('dark', theme === 'dark')
+  for (const item of buttons) item.setAttribute('aria-pressed', item.dataset.theme === theme)
+  for (const image of document.querySelectorAll('[data-screen]')) {
+    const src = 'docs/screenshots/' + image.dataset.screen + '-' + theme + '-api28.webp'
+    if (image.getAttribute('src') !== src) image.src = src
+  }
+}
+for (const button of buttons) {
+  button.onclick = () => {
+    try {
+      localStorage.setItem(themeKey, button.dataset.theme)
+    } catch {}
+    applyTheme(button.dataset.theme)
+  }
+}
+applyTheme(savedTheme())
+addEventListener('pageshow', event => {
+  if (event.persisted) applyTheme(savedTheme())
+})
+addEventListener('storage', event => {
+  if (event.key === themeKey) applyTheme(savedTheme())
+})
 
 const modes = document.querySelectorAll('.modes button')
 for (const choice of modes) {
