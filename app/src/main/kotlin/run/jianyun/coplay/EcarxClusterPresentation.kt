@@ -26,7 +26,7 @@ internal class EcarxClusterPresentation(
     private var lanePreview: ClusterLanePreviewView? = null
     private var junction: ClusterJunctionView? = null
     private var stripContent: ClusterGuidanceStrip.Line? = null
-    private var stripNight = false
+    private var clusterNight = false
     private var videoSize = 1920 to 720
     private val prefs = AirPlayPersistence.preferences(context)
     private val junctionLayoutListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -42,9 +42,10 @@ internal class EcarxClusterPresentation(
     }
 
     fun setGuidance(line: ClusterGuidanceStrip.Line?, night: Boolean) {
-        if (stripContent == line && stripNight == night) return
+        if (stripContent == line && clusterNight == night) return
         stripContent = line
-        stripNight = night
+        clusterNight = night
+        junction?.setGuidance(night, line != null)
         strip?.apply {
             content = line
             this.night = night
@@ -85,11 +86,14 @@ internal class EcarxClusterPresentation(
         view.setVideoSize(videoSize.first, videoSize.second)
         val overlay = ClusterGuidanceStripView(context).apply {
             content = stripContent
-            night = stripNight
+            night = clusterNight
         }
         strip = overlay
         val preview = ClusterLanePreviewView(context).also { lanePreview = it }
-        val junctionView = ClusterJunctionView(context).also { junction = it }
+        val junctionView = ClusterJunctionView(context).apply {
+            setGuidance(clusterNight, stripContent != null)
+        }
+        junction = junctionView
         setContentView(FrameLayout(context).apply {
             setBackgroundColor(Color.BLACK)
             addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

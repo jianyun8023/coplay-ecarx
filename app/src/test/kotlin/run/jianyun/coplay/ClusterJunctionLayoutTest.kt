@@ -50,8 +50,11 @@ class ClusterJunctionLayoutTest {
         val preview = ClusterLanePreviewView(app).apply { layout(0, 0, 1920, 720) }
         preview.setPreview(confirmed())
         val overlays = render(junction, preview)
-        assertEquals(PHOTO, overlays.getPixel(1252, 248))
-        assertEquals(PHOTO, overlays.getPixel(1724, 574))
+        for (x in listOf(1252, 1724)) {
+            assertEquals(0, overlays.getPixel(x, 248))
+            assertEquals(0, overlays.getPixel(x, 574))
+            assertEquals(PHOTO, overlays.getPixel(x, 404))
+        }
         assertEquals(PHOTO, overlays.getPixel(1521, 404))
         assertBlank(overlays, 0, 0, 1920, 246)
         assertBlank(overlays, 0, 0, 1249, 720)
@@ -75,7 +78,8 @@ class ClusterJunctionLayoutTest {
         val preview = ClusterLanePreviewView(app).apply { layout(0, 0, 1920, 720) }
         preview.setPreview(LaneVisionStatus(LaneVisionStatus.State.SEARCHING, LaneVisionStatus.Reason.NO_STRIP, 43))
         val overlays = render(junction, preview)
-        assertEquals(PHOTO, overlays.getPixel(1488, 650))
+        assertEquals(PHOTO, overlays.getPixel(1488, 648))
+        assertNotEquals(0, overlays.getPixel(1488, 651))
         assertNotEquals(0, overlays.getPixel(1680, 320))
         assertEquals(0, overlays.getPixel(1680, 450))
         assertBlank(overlays, 0, 652, 1920, 720)
@@ -98,7 +102,7 @@ class ClusterJunctionLayoutTest {
             assertTrue(layers.indexOfChild(junction) > layers.indexOfChild(preview))
             panel.setJunctionImage(photo)
             render(junction, preview).also {
-                assertEquals(PHOTO, it.getPixel(1252, 248))
+                assertEquals(PHOTO, it.getPixel(1252, 404))
                 it.recycle()
             }
 
@@ -109,10 +113,10 @@ class ClusterJunctionLayoutTest {
             render(junction, preview).also { withDebug ->
                 panel.setLanePreview(null)
                 render(junction, preview).also { withoutDebug ->
-                    assertEquals(0, withDebug.getPixel(1252, 248))
+                    assertEquals(0, withDebug.getPixel(1252, 404))
                     assertEquals(PHOTO, withDebug.getPixel(1521, 404))
                     assertArrayEquals("debug overlay obscured the photo",
-                        pixels(withoutDebug, 1362, 300, 1737, 560), pixels(withDebug, 1362, 300, 1737, 560))
+                        pixels(withoutDebug, 1362, 330, 1737, 530), pixels(withDebug, 1362, 330, 1737, 530))
                     withoutDebug.recycle()
                 }
                 withDebug.recycle()
@@ -120,6 +124,61 @@ class ClusterJunctionLayoutTest {
         } finally {
             panel.dismiss()
             AirPlayPersistence.saveClusterJunctionRect(app, null)
+            photo.recycle()
+        }
+    }
+
+    @Test fun arrivalStripReservesSpaceOnlyForTheDefaultJunctionLayout() {
+        val view = ClusterJunctionView(app).apply { layout(0, 0, 1920, 720) }
+        val preview = ClusterLanePreviewView(app)
+        val image = Bitmap.createBitmap(330, 228, Bitmap.Config.ARGB_8888).apply { eraseColor(PHOTO) }
+        view.image = image
+        view.setGuidance(night = false, stripVisible = true)
+        render(view, preview).also {
+            assertEquals(PHOTO, it.getPixel(1488, 529))
+            assertBlank(it, 0, 532, 1920, 720)
+            it.recycle()
+        }
+        view.layoutOverride = SafeAreaRect(1200, 300, 1700, 620)
+        render(view, preview).also {
+            assertEquals(PHOTO, it.getPixel(1488, 610))
+            it.recycle()
+        }
+        view.layoutOverride = null
+        view.setGuidance(night = false, stripVisible = false)
+        render(view, preview).also {
+            assertEquals(PHOTO, it.getPixel(1488, 570))
+            it.recycle()
+        }
+        image.recycle()
+    }
+
+    @Test fun nightModeOnlyChangesTheRimEvenWhenTheGuidanceStripIsOff() {
+        val display = app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val panel = EcarxClusterPresentation(app, display, onSurface = {})
+        val photo = Bitmap.createBitmap(330, 209, Bitmap.Config.ARGB_8888).apply { eraseColor(PHOTO) }
+        panel.setGuidance(null, night = true)
+        panel.show()
+        try {
+            val view = ReflectionHelpers.getField<ClusterJunctionView>(panel, "junction")
+            view.layout(0, 0, 1920, 720)
+            val preview = ClusterLanePreviewView(app)
+            panel.setJunctionImage(photo)
+            val night = render(view, preview)
+            panel.setGuidance(null, night = false)
+            val day = render(view, preview)
+            assertNotEquals(day.getPixel(1400, 246), night.getPixel(1400, 246))
+            assertArrayEquals(pixels(day, 1300, 249, 1676, 545), pixels(night, 1300, 249, 1676, 545))
+            assertEquals(PHOTO, night.getPixel(1488, 404))
+            panel.setJunctionImage(null)
+            render(view, preview).also {
+                assertBlank(it, 0, 0, 1920, 720)
+                it.recycle()
+            }
+            day.recycle()
+            night.recycle()
+        } finally {
+            panel.dismiss()
             photo.recycle()
         }
     }

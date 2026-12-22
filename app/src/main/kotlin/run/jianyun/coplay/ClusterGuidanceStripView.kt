@@ -9,6 +9,11 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.view.View
 
+private const val BAR_HEIGHT = 54f
+private const val BOTTOM_BAR_TOP = 620f
+private const val EDGE_GAP = 18f
+internal const val CLUSTER_GUIDANCE_TOP = BOTTOM_BAR_TOP - EDGE_GAP - BAR_HEIGHT
+
 internal class ClusterGuidanceStripView(context: Context) : View(context) {
     var content: ClusterGuidanceStrip.Line? = null
         set(value) {
@@ -110,12 +115,9 @@ internal class ClusterGuidanceStripView(context: Context) : View(context) {
 
     private companion object {
         const val PANEL_WIDTH = 1920f
-        const val BAR_HEIGHT = 54f
         const val HORIZONTAL_PADDING = 30f
         const val TEXT_SIZE = 29f
-        const val BOTTOM_BAR_TOP = 620f
         const val RIGHT_MENU_LEFT = 1730f
-        const val EDGE_GAP = 18f
         const val SHADOW_STEPS = 3
         const val SHADOW_OFFSET = 5f
         val SHADOW_ALPHA = intArrayOf(0x14, 0x0E, 0x08)
