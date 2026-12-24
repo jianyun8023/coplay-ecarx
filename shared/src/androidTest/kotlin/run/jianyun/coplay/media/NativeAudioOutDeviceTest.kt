@@ -12,6 +12,28 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
 class NativeAudioOutDeviceTest {
+    @Test fun immediateFlushAfterPauseResetsTheHeadAndAllowsRestart() {
+        val out = requireNotNull(NativeAudioOut.open(48_000, 2,
+            AudioAttributes.USAGE_MEDIA, AudioAttributes.CONTENT_TYPE_MUSIC, 4800))
+        try {
+            val pcm = ByteBuffer.allocateDirect(out.bufferSizeInFrames * 4)
+            assertEquals(0, out.setPlaybackRate(47_969))
+            repeat(2) {
+                assertEquals(pcm.capacity(), out.write(pcm, 0, pcm.capacity()))
+                out.play()
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+                while (out.playbackHeadPosition == 0 && System.nanoTime() < deadline) {
+                    assertTrue(out.drain() >= 0)
+                    Thread.sleep(10)
+                }
+                assertTrue(out.playbackHeadPosition > 0)
+                out.pause()
+                out.flush()
+                assertEquals(0, out.playbackHeadPosition)
+            }
+        } finally { out.release() }
+    }
+
     @Test fun pausedPartialWriteDrainsAfterStartWithoutAnotherInputPacket() {
         for (channels in listOf(1, 2)) {
             val out = requireNotNull(NativeAudioOut.open(48_000, channels,

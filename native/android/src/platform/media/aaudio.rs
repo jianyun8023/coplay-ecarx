@@ -25,6 +25,7 @@ struct Api {
     stream_requestStart: unsafe extern "C" fn(*mut Stream) -> i32,
     stream_requestPause: unsafe extern "C" fn(*mut Stream) -> i32,
     stream_requestFlush: unsafe extern "C" fn(*mut Stream) -> i32,
+    stream_waitForStateChange: unsafe extern "C" fn(*mut Stream, i32, *mut i32, i64) -> i32,
     stream_write: unsafe extern "C" fn(*mut Stream, *const c_void, i32, i64) -> i32,
     stream_setBufferSizeInFrames: unsafe extern "C" fn(*mut Stream, i32) -> i32,
     stream_getBufferSizeInFrames: unsafe extern "C" fn(*mut Stream) -> i32,
@@ -71,6 +72,7 @@ fn api() -> Option<&'static Api> {
             stream_requestStart: load!("AAudioStream_requestStart"),
             stream_requestPause: load!("AAudioStream_requestPause"),
             stream_requestFlush: load!("AAudioStream_requestFlush"),
+            stream_waitForStateChange: load!("AAudioStream_waitForStateChange"),
             stream_write: load!("AAudioStream_write"),
             stream_setBufferSizeInFrames: load!("AAudioStream_setBufferSizeInFrames"),
             stream_getBufferSizeInFrames: load!("AAudioStream_getBufferSizeInFrames"),
@@ -89,6 +91,11 @@ const FORMAT_PCM_I16: i32 = 1;
 const SHARING_MODE_SHARED: i32 = 1;
 const PERFORMANCE_MODE_NONE: i32 = 10;
 const WRITE_TIMEOUT_NS: i64 = 1_000_000_000;
+const STATE_PAUSING: i32 = 5;
+const STATE_FLUSHING: i32 = 7;
+const STATE_FLUSHED: i32 = 8;
+const ERROR_INVALID_STATE: i32 = -895;
+const CONTROL_TIMEOUT_NS: i64 = 250_000_000;
 
 struct Output {
     stream: *mut Stream,
@@ -219,11 +226,27 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_outCon
         0 => (api.stream_requestStart)(out.stream),
         1 => (api.stream_requestPause)(out.stream),
         2 => {
-            let result = (api.stream_requestFlush)(out.stream);
-            if result == 0 {
-                out.core.discard_pending();
+            let mut next = 0;
+            let mut wait = |state| {
+                (api.stream_waitForStateChange)(out.stream, state, &mut next, CONTROL_TIMEOUT_NS)
+            };
+            let paused = wait(STATE_PAUSING);
+            if paused != 0 {
+                return paused;
             }
-            result
+            let requested = (api.stream_requestFlush)(out.stream);
+            if requested != 0 {
+                return requested;
+            }
+            let flushed = wait(STATE_FLUSHING);
+            if flushed != 0 {
+                return flushed;
+            }
+            if next != STATE_FLUSHED {
+                return ERROR_INVALID_STATE;
+            }
+            out.core.discard_pending();
+            0
         }
         _ => -1,
     })
