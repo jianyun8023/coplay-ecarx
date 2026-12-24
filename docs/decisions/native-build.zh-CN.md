@@ -152,6 +152,8 @@
 - 原因：44.1/48 kHz 下 32 位播放头约 26 小时就会 wrap，把它当 reset 会让 queued sound 变成负数或整段丢弃。AAudio 的硬件计数器在 flush 后仍保留旧值，不重置软件映射会把旧位置算到新数据上。
 - 适用：`native/core/src/media/audio/scheduler.rs`、`native/core/src/media/audio/aaudio.rs`
 
+在 Android 9 上，暂停请求返回后 AAudio 可能仍处于 `PAUSING`，立即清空会返回错误码 −895。显式清空时先等待退出 `PAUSING`，再请求清空并确认进入 `FLUSHED`，之后才丢弃软件侧待写数据。两次状态等待各限 250 ms，正常写入不等待这些状态。
+
 ### 队列通知在释放队列锁后执行，backlog 恢复一次追到 live edge
 
 - 决策：入队/出队只在锁内改状态，通知 Kotlin 和 worker 放到解锁后；持续 RTP backlog 进入 recovery 后一直追到 live edge，不额外给 grace period，也不重复刷日志。
@@ -161,8 +163,8 @@
 
 ### AAudio 缺少的能力在 PCM 层补齐，时钟微调沿用车辆标定的 PI 控制器
 
-- 决策：AAudio 没有 `setPlaybackRate` 和 focus 音量，就在 PCM 上做线性插值重采样和增益；音乐时钟微调保持原 `MediaClockTrim` 的 targets、sampling 和 limits。
-- 原因：车机的 A/V 同步依赖 10 ms 级时钟修正，标定值来自实车验证；换成通用算法会破坏已调好的同步。重采样位置必须跨 block 保留，否则每次 rate 变化会有咔哒声；rate 变化时旧的 mapping 不能被新 PCM 重解释。
+- 保留 `MediaClockTrim` 的水位目标、采样时机和 ±1.5% 速率限制。AAudio 在 PCM 层应用焦点增益，音乐首次变速时启用 128 抽头、128 相位间隔的 Blackman 窗 sinc 插值，左右声道共享相位。截止频率取奈奎斯特频率的 0.944，在 44.1 和 48 kHz 下兼顾 20 kHz 通带和提速时的抗混叠。
+- 两点线性插值在 48 kHz 持续微调时会使 15 kHz 分量衰减约 2.89 dB。新滤波器需要 64 帧历史延迟，48 kHz 下约 1.33 ms。首次变速前单位增益原速直通，只保留成功提交的末尾样本。由直通切入时先积累 64 帧，避免重播。变速后跨块保留相位和历史，即使回到原速也持续滤波到 FLUSH 或关闭，避免跳过排队的样本。FLUSH 丢弃滤波历史及待写数据，保留目标速率。已提交数据的播放头映射仍按提交时的速率计算。
 - 适用：`native/core/src/media/audio/aaudio.rs`、`native/core/src/media/audio/clock_trim.rs`
 
 ### sampleTime 用 RTP 时钟计数，减 playout latency 且不早于流起点

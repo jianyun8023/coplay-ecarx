@@ -1,10 +1,43 @@
 use std::collections::VecDeque;
+use std::f64::consts::PI;
+use std::sync::OnceLock;
+
+const TAPS: usize = 128;
+const DELAY: usize = TAPS / 2;
+const PHASES: usize = 128;
+const CUTOFF: f64 = 0.944;
+
+fn kernels() -> &'static [[f32; TAPS]] {
+    static TABLE: OnceLock<Vec<[f32; TAPS]>> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        (0..=PHASES)
+            .map(|phase| {
+                let fraction = phase as f64 / PHASES as f64;
+                let mut row = [0.0; TAPS];
+                for (tap, weight) in row.iter_mut().enumerate() {
+                    let x = PI * (tap as f64 - (DELAY - 1) as f64 - fraction);
+                    let angle = x / DELAY as f64;
+                    let window = 0.42 + 0.5 * angle.cos() + 0.08 * (2.0 * angle).cos();
+                    let lowpass = if x == 0.0 {
+                        CUTOFF
+                    } else {
+                        (CUTOFF * x).sin() / x
+                    };
+                    *weight = (lowpass * window) as f32;
+                }
+                let sum = row.iter().sum::<f32>();
+                row.map(|weight| weight / sum)
+            })
+            .collect()
+    })
+}
 
 struct Resampler {
     channels: usize,
     step: f64,
     position: f64,
-    last: Vec<i16>,
+    active: bool,
+    history: Vec<i16>,
 }
 
 impl Resampler {
@@ -13,7 +46,8 @@ impl Resampler {
             channels,
             step: 1.0,
             position: 0.0,
-            last: vec![0; channels],
+            active: false,
+            history: Vec::with_capacity((TAPS - 1) * channels),
         }
     }
 
@@ -22,15 +56,16 @@ impl Resampler {
     }
 
     fn is_identity(&self) -> bool {
-        self.step == 1.0 && self.position == 0.0
+        self.step == 1.0 && !self.active
     }
 
-    fn remember(&mut self, input: &[i16]) {
-        let frames = input.len() / self.channels;
-        if frames > 0 {
-            self.last
-                .copy_from_slice(&input[(frames - 1) * self.channels..frames * self.channels]);
-        }
+    fn remember(&mut self, input: impl ExactSizeIterator<Item = i16>) {
+        let limit = (TAPS - 1) * self.channels;
+        let skip = input.len().saturating_sub(limit);
+        let tail = input.skip(skip);
+        let drop = (self.history.len() + tail.len()).saturating_sub(limit);
+        self.history.drain(..drop);
+        self.history.extend(tail);
     }
 
     fn process(&mut self, input: &[i16], out: &mut Vec<i16>) {
@@ -38,31 +73,57 @@ impl Resampler {
         if frames == 0 {
             return;
         }
-        let sample = |frame: isize, channel: usize, last: &[i16]| -> f32 {
-            if frame < 0 {
-                last[channel] as f32
-            } else {
-                input[frame as usize * self.channels + channel] as f32
+        let prefix = (TAPS - 1) * self.channels;
+        if !self.active {
+            if !self.history.is_empty() {
+                self.position = DELAY as f64;
             }
-        };
+            let padding = prefix - self.history.len();
+            self.history.resize(prefix, 0);
+            self.history.rotate_right(padding);
+            self.active = true;
+        }
+        let input = &input[..frames * self.channels];
+        self.history.extend_from_slice(input);
+        if self.history.iter().all(|&s| s == 0) {
+            let mut count = 0;
+            while self.position < frames as f64 {
+                self.position += self.step;
+                count += self.channels;
+            }
+            out.resize(out.len() + count, 0);
+            self.position -= frames as f64;
+            self.history.truncate(prefix);
+            return;
+        }
+        let table = kernels();
         while self.position < frames as f64 {
-            let base = self.position.floor();
-            let fraction = (self.position - base) as f32;
-            let index = base as isize - 1;
-            for channel in 0..self.channels {
-                let a = sample(index, channel, &self.last);
-                let b = sample(index + 1, channel, &self.last);
-                out.push(
-                    (a + (b - a) * fraction)
-                        .round()
-                        .clamp(i16::MIN as f32, i16::MAX as f32) as i16,
-                );
+            let base = self.position as usize;
+            let phase = (self.position - base as f64) * PHASES as f64;
+            let index = phase as usize;
+            let mix = (phase - index as f64) as f32;
+            let start = base * self.channels;
+            let window = &self.history[start..start + TAPS * self.channels];
+            let a = &table[index];
+            let b = &table[index + 1];
+            let mut left = 0.0;
+            let mut right = 0.0;
+            for (tap, frame) in window.chunks_exact(self.channels).enumerate() {
+                let weight = a[tap] + (b[tap] - a[tap]) * mix;
+                left += weight * frame[0] as f32;
+                if self.channels == 2 {
+                    right += weight * frame[1] as f32;
+                }
+            }
+            out.push(left.round() as i16);
+            if self.channels == 2 {
+                out.push(right.round() as i16);
             }
             self.position += self.step;
         }
         self.position -= frames as f64;
-        self.last
-            .copy_from_slice(&input[(frames - 1) * self.channels..frames * self.channels]);
+        self.history.copy_within(input.len().., 0);
+        self.history.truncate(prefix);
     }
 }
 
@@ -226,17 +287,15 @@ impl Output {
                 if result == 0 {
                     break;
                 }
-                written += result as usize;
+                let end = written + result as usize;
+                self.resampler.remember(
+                    bytes[written * frame_bytes..end * frame_bytes]
+                        .chunks_exact(2)
+                        .map(|s| i16::from_le_bytes([s[0], s[1]])),
+                );
+                written = end;
                 self.head.accept(result as i64, result as i64);
                 self.head.submitted_frames += result as i64;
-            }
-            if written > 0 {
-                let mut tail = [0i16; 2];
-                for (channel, sample) in tail[..self.channels].iter_mut().enumerate() {
-                    let at = (written - 1) * frame_bytes + channel * 2;
-                    *sample = i16::from_le_bytes([bytes[at], bytes[at + 1]]);
-                }
-                self.resampler.remember(&tail[..self.channels]);
             }
             return Ok(written * frame_bytes);
         }
@@ -252,7 +311,7 @@ impl Output {
             }
         }
         if self.resampler.is_identity() {
-            self.resampler.remember(&self.scratch);
+            self.resampler.remember(self.scratch.iter().copied());
             std::mem::swap(&mut self.scratch, &mut self.resampled);
         } else {
             self.resampler.process(&self.scratch, &mut self.resampled);
@@ -285,6 +344,86 @@ mod tests {
     }
 
     #[test]
+    fn trim_preserves_the_music_band_and_rejects_nyquist_images() {
+        for row in kernels() {
+            for (hz, rate) in [
+                (0, 48000),
+                (10000, 48000),
+                (18000, 48000),
+                (20000, 48000),
+                (20000, 44100),
+                (23640, 48000),
+            ] {
+                let w = 2.0 * PI * hz as f64 / rate as f64;
+                let (mut re, mut im) = (0.0, 0.0);
+                for (tap, weight) in row.iter().enumerate() {
+                    let (sin, cos) = (w * tap as f64).sin_cos();
+                    re += *weight as f64 * cos;
+                    im += *weight as f64 * sin;
+                }
+                let gain = re.hypot(im);
+                if hz == 23640 {
+                    assert!(gain < 0.001, "stopband {gain}");
+                } else {
+                    assert!((gain - 1.0).abs() < 0.003, "{hz} Hz at {rate}: {gain}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn direct_to_trim_and_back_keeps_the_sample_timeline_across_short_writes() {
+        let mut output = renderer(2, 1.0, 1.0);
+        let mut actual = Vec::new();
+        let mut start = 0;
+        let mut position = 0.0_f64;
+        let mut expected = Vec::new();
+        for (rate, frames) in [
+            (48000, 113),
+            (48000, 90),
+            (47969, 11),
+            (47969, 75),
+            (48002, 1024),
+            (48000, 512),
+            (47280, 63),
+            (48720, 200),
+        ] {
+            output.set_rate(rate);
+            let bytes: Vec<_> = (start..start + frames)
+                .flat_map(|i| [10 * i as i16, 0])
+                .flat_map(i16::to_le_bytes)
+                .collect();
+            output
+                .write(&bytes, |pcm, n| {
+                    for pair in pcm.chunks_exact(4) {
+                        actual.push(i16::from_le_bytes([pair[0], pair[1]]));
+                        assert_eq!(&pair[2..], &[0, 0]);
+                    }
+                    n
+                })
+                .unwrap();
+            start += frames;
+            let end = if start <= 203 { start } else { start - DELAY };
+            while position < end as f64 {
+                expected.push((10.0 * position).round() as i16);
+                position += rate as f64 / 48000.0;
+            }
+        }
+        assert_eq!(actual.len(), expected.len());
+        for (index, (a, b)) in actual.iter().zip(expected).enumerate() {
+            assert!(a.abs_diff(b) <= 1, "frame {index}: {a} vs {b}");
+        }
+        output.discard_pending();
+        let silence = [0; 1024];
+        output
+            .write(&silence, |pcm, n| {
+                assert!(pcm.iter().all(|&byte| byte == 0));
+                n
+            })
+            .unwrap();
+    }
+
+    #[test]
     fn resampled_writes_do_not_look_like_a_hardware_wrap_to_the_scheduler() {
         use crate::media::audio::scheduler::AudioBufferProgress;
         let mut out = renderer(2, 1.0, 1.0);
@@ -295,7 +434,8 @@ mod tests {
         out.set_rate(47952);
         let next = vec![0; 1024 * 4];
         scheduler.written(out.write(&next, |_, frames| frames).unwrap() as i32);
-        assert_eq!(out.head.output_frames, 14800 + 1026);
+        let generated = ((1024 - DELAY) as f64 / 0.999).ceil() as i64;
+        assert_eq!(out.head.output_frames, 14800 + generated);
         for _ in 0..3 {
             assert_eq!(out.head.read(10000), 10000);
             assert_eq!(scheduler.queued_bytes(out.head.read(10000) as i32), 23296);
@@ -491,7 +631,7 @@ mod tests {
                 assert_eq!(actual, expected);
                 assert_eq!(out.head.input_frames, 100);
                 assert!(out.resampled.is_empty());
-                assert_eq!(out.resampler.last, reference.resampler.last);
+                assert_eq!(out.resampler.history, reference.resampler.history);
             }
         }
     }
@@ -515,12 +655,12 @@ mod tests {
             }),
             Ok(4)
         );
-        assert_eq!(out.resampler.last, [20]);
+        assert_eq!(out.resampler.history, [10, 20]);
         assert_eq!((out.head.input_frames, out.head.output_frames), (2, 2));
         assert_eq!(out.write(&bytes[4..], |_, _| -899), Err(-899));
         assert_eq!((out.head.input_frames, out.head.output_frames), (2, 2));
         assert_eq!(out.write(&bytes[4..], |_, frames| frames), Ok(4));
-        assert_eq!(out.resampler.last, [40]);
+        assert_eq!(out.resampler.history, [10, 20, 30, 40]);
         assert_eq!((out.head.input_frames, out.head.output_frames), (4, 4));
     }
 
@@ -539,7 +679,7 @@ mod tests {
         assert!(out.resampled.is_empty());
         assert_eq!(out.pending_offset, 0);
         assert_eq!(out.resampler.position, 0.0);
-        assert_eq!(out.resampler.last, [0]);
+        assert!(out.resampler.history.is_empty());
         assert_eq!(out.resampler.step, 0.99);
         assert_eq!(
             out.write(&[], |_, _| panic!("flushed PCM must not be written")),
