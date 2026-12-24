@@ -250,3 +250,52 @@ aside a { padding:5px 0; color:var(--text) }
 }
 .release-line span { color:var(--text) }
 .download .release-line { justify-content:flex-start; margin-top:20px }
+
+/* 车机安装指南 */
+.installation aside { padding:24px }
+.installation aside a:last-child { color:var(--accent); font-weight:600 }
+.installation h2 span { margin-right:6px; font-variant-numeric:tabular-nums }
+.installation .install-skip { padding:20px 24px; border-radius:16px; background:var(--tint) }
+.install-skip h2 { font-size:20px; margin:0 0 6px }
+.install-skip p { margin:0 }
+.install-skip a { white-space:nowrap; font-weight:600 }
+.installation td,.installation th { text-align:center }
+.install-prep { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:28px }
+.install-prep img { display:block }
+.install-prep p:first-child { margin-top:0 }
+.installation .corner-order { font-weight:600; color:var(--accent) }
+.installation .pair { align-items:center }
+.installation .zoom { background:none; border-radius:10px }
+.installation .zoom img { height:auto; border-radius:10px }
+.installation .zoom span { position:static; display:block; width:auto; background:none; color:var(--accent); font:14px/2 sans-serif }
+.installation .zoom:hover span { text-decoration:underline }
+.install-viewer .close { position:static; display:block; margin:6px 6px 6px auto }
+.install-viewer img { max-height:calc(96dvh - 128px) }
+.installation figcaption a { font:inherit; color:var(--accent) }
+.installation .download { scroll-margin-top:16px }
+.installation .primary svg { width:20px; height:20px; color:inherit; margin:0 }
+@media(max-width:900px){
+  .installation aside { display:none }
+  .installation .install-skip { padding:16px 18px }
+}
+@media(max-width:620px){
+  .install-prep { display:block }
+  .install-prep figure,.install-prep>img { display:none }
+  .installation .pair { gap:14px }
+  .installation .pair figure { margin:0 }
+  .installation .note { width:100% }
+  .installation td,.installation th { font-size:clamp(12px,3.5vw,14px); padding:8px 3px }
+  .installation .corner-order { font-size:clamp(13px,4vw,16px) }
+}
+
+.bar nav span { color:inherit }
+@media(min-width:851px) and (max-width:1050px){
+  .bar nav { gap:1.8vw; font-size:14px }
+}
+@media(max-width:470px){
+  .bar nav span { display:none }
+  .hero .release-line span { flex-basis:100% }
+  .hero .release-line { column-gap:12px; font-size:clamp(11px,3.2vw,13px) }
+  footer { height:auto; padding:18px 0; flex-wrap:wrap; row-gap:12px }
+  footer .brand { flex-basis:100% }
+}

@@ -1,12 +1,12 @@
 # CoPlay 官网
 
-[coplay.jianyun.run](https://coplay.jianyun.run) 的源码，包括介绍页、网页版用户手册和更新日志。这个分支只放网站，和 `dev` 上的应用代码没有共同历史。手册正文以 `dev` 上的[车主使用说明](https://github.com/jianyun8023/coplay-ecarx/blob/dev/docs/USER-GUIDE.zh-CN.md)为准，改动后同步网页版。
+[coplay.jianyun.run](https://coplay.jianyun.run) 的源码，包括介绍页、车机安装指南、网页版用户手册和更新日志。这个分支只放网站，和 `dev` 上的应用代码没有共同历史。手册正文以 `dev` 上的[车主使用说明](https://github.com/jianyun8023/coplay-ecarx/blob/dev/docs/USER-GUIDE.zh-CN.md)为准，改动后同步网页版。
 
 ## 目录
 
 | 路径 | 内容 |
 | --- | --- |
-| `public/` | 原样上传的静态文件：`index.html`、`guide.html`、`changelog.html`、脚本、样式、图片和视频 |
+| `public/` | 原样上传的静态文件：`index.html`、`install.html`、`guide.html`、`changelog.html`、脚本、样式、图片和视频 |
 | `public/images/` | 网站专用的截图、示意图和视频封面。`setup-guide` 与 `settings-*` 是在 OP3car 台架上截取的 CoPlay 1.0.1（v20）界面 |
 | `public/docs/screenshots/` | 从 `dev` 的 `docs/screenshots/` 复制的截图 |
 | `worker.js` | 只处理 `/media/*`，按 `Range` 返回 206 |
@@ -50,3 +50,9 @@ for f in public/docs/screenshots/*; do git show "origin/dev:docs/screenshots/${f
 ```
 
 页面新引用了截图时，先把文件从 `dev` 复制到 `public/docs/screenshots/`，再运行 `npm run check`。
+
+## 车机安装指南
+
+`public/install.html` 与 `public/images/install/` 对应工作区《领克 820A 车机积木下载器 U 盘安装图解》的八步流程。示意图转为 WebP，二维码保留 PNG。下载入口指向[积木项目](https://jimu.uestcit.com/#/download)，工具变更时对照[安装说明](https://jimu.uestcit.com/#/guide)和[下载器首页原图](https://github.com/a437936609/jimu-download/blob/main/docs/screenshots/01-main.webp)检查菜单名称。已有安装能力的用户应跳过整个流程，直接安装 CoPlay。
+
+[车主整理的年款](https://www.yoojia.com/dongtai/1851636002)仅用于初筛。[2023 款 01](https://info.xcar.com.cn/202208/news_2067726_1.html) 和 [2023 款 05](https://www.ithome.com/0/681/295.htm) 已换用 8155。实测范围以项目记录为准，见 [753 平台笔记](https://github.com/jianyun8023/coplay-ecarx/blob/dev/docs/ECARX_753_PLATFORM_NOTES.zh-CN.md)。
