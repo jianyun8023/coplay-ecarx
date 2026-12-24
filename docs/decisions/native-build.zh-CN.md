@@ -159,6 +159,10 @@
 - 适用：`native/core/src/media/audio/queue.rs`
 - 关联：[缓冲音频](../BUFFERED_AUDIO.md)
 
+### 缓冲音乐的接收线程负责关闭 TCP 监听器
+
+Android 9 上，另一线程在 `accept()` 返回前关闭监听器，可能导致系统已创建的连接没有交给应用，留下未释放的文件描述符。103 缓冲流启动时，`BufferedAudioStream` 将监听器一次性交给接收线程。接收线程每 50 ms 检查一次取消状态，在接入成功、取消或异常退出时关闭监听器。启动前取消则由调用方直接关闭。这个超时只用于等待接入，不限制已连接客户端的读取时间。
+
 ### AAudio 缺少的能力在 PCM 层补齐，时钟微调沿用车辆标定的 PI 控制器
 
 - 决策：AAudio 没有 `setPlaybackRate` 和 focus 音量，就在 PCM 上做线性插值重采样和增益；音乐时钟微调保持原 `MediaClockTrim` 的 targets、sampling 和 limits。

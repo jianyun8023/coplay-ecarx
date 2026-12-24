@@ -4,7 +4,9 @@ import androidx.test.filters.SdkSuppress
 import androidx.test.runner.AndroidJUnit4
 import java.io.DataOutputStream
 import java.math.BigInteger
+import java.net.BindException
 import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CopyOnWriteArrayList
@@ -101,25 +103,46 @@ class BufferedAudioStreamPeerTest {
     }
 
     @Test
-    fun closeBeforeAcceptAndAfterAcceptCannotLeaveAReadableClientOrRestartPlayback() {
-        val unconnected = BufferedAudioStream(key, format, RecordingSink())
-        unconnected.start()
-        unconnected.close()
-        assertNull(unconnected.setRate(0L, 1, BigInteger.ZERO))
-        unconnected.start()
-        val connected = BufferedAudioStream(key, format, RecordingSink())
-        try {
-            connected.start()
-            Socket(InetAddress.getLoopbackAddress(), connected.port).use { socket ->
-                socket.soTimeout = 3000
-                connected.close()
-                try {
-                    assertEquals(-1, socket.getInputStream().read())
-                } catch (error: java.net.SocketException) {
-                    assertTrue(error.message.orEmpty().contains("reset", ignoreCase = true))
+    fun closeBeforeStartReleasesThePortAndPreventsRestart() {
+        val stream = BufferedAudioStream(key, format, RecordingSink())
+        stream.close()
+        stream.start()
+        assertNull(stream.setRate(0L, 1, BigInteger.ZERO))
+        ServerSocket(stream.port).close()
+    }
+
+    @Test
+    fun closeWhileWaitingForAPeerReleasesTheListenerWithoutAConnection() {
+        val stream = BufferedAudioStream(key, format, RecordingSink())
+        stream.start()
+        stream.close()
+        assertNull(stream.setRate(0L, 1, BigInteger.ZERO))
+        waitFor {
+            try {
+                ServerSocket(stream.port).close()
+                true
+            } catch (_: BindException) {
+                false
+            }
+        }
+    }
+
+    @Test
+    fun closeRacingAcceptAlwaysDisconnectsThePeer() {
+        repeat(32) {
+            BufferedAudioStream(key, format, RecordingSink()).use { stream ->
+                stream.start()
+                Socket(InetAddress.getLoopbackAddress(), stream.port).use { socket ->
+                    socket.soTimeout = 3000
+                    stream.close()
+                    try {
+                        assertEquals(-1, socket.getInputStream().read())
+                    } catch (error: java.net.SocketException) {
+                        assertTrue(error.message.orEmpty().contains("reset", ignoreCase = true))
+                    }
                 }
             }
-        } finally { connected.close() }
+        }
     }
 
     @Test
