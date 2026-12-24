@@ -288,14 +288,12 @@ aside a { padding:5px 0; color:var(--text) }
   .installation .corner-order { font-size:clamp(13px,4vw,16px) }
 }
 
-.bar nav span { color:inherit }
 @media(min-width:851px) and (max-width:1050px){
   .bar nav { gap:1.8vw; font-size:14px }
 }
 @media(max-width:470px){
-  .bar nav span { display:none }
+  .bar nav { gap:2px }
   .hero .release-line span { flex-basis:100% }
-  .hero .release-line { column-gap:12px; font-size:clamp(11px,3.2vw,13px) }
   footer { height:auto; padding:18px 0; flex-wrap:wrap; row-gap:12px }
   footer .brand { flex-basis:100% }
 }

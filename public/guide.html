@@ -59,7 +59,7 @@
     <h1>CoPlay 用户手册</h1>
 <p>已在 2021 款领克 01、2020 款领克 05 等搭载高通 820A 的车机上验证。本手册适用于 CoPlay 1.0.1。<a href="https://github.com/jianyun8023/coplay-ecarx/releases">下载应用 ↗</a> · <a href="https://docs.qq.com/doc/DZXhuVkVmSGRJbVFr">腾讯文档版 ↗</a></p>
 
-<div class="shortcuts"><a href="#start">首次连接清单 →</a><a href="#fix">遇到问题？按症状排查 →</a></div>
+<div class="shortcuts"><a href="install.html">车机安装指南 →</a><a href="#start">首次连接清单 →</a><a href="#fix">按症状排查 →</a></div>
 <section><h2 id="start">第一次用，跟着清单走</h2>
 <p>停车后操作。默认按车载热点连接，使用随身路由器时可改选<a href="#wireless">已有 Wi-Fi</a>。</p>
 <div class="checklist">
@@ -76,7 +76,7 @@
 
 <section><h2 id="install">安装与 MFi 认证</h2>
 <ol>
-  <li><strong>下载安装包。</strong>车机还不能安装第三方 APK 时，先看<a href="install.html">车机安装指南</a>。已经能安装应用的车机无需重置，打开 <a href="https://github.com/jianyun8023/coplay-ecarx/releases/latest">CoPlay 发布页</a>，下载 ARM64 版 APK，在车机上安装。已有 DiPlay 可以保留。</li>
+  <li><strong>下载安装包。</strong>车机还不能安装第三方 APK 时，先<a href="install.html#models">核对年款和车机版本</a>，再按图解操作。已经能安装应用的车机无需重置，打开 <a href="https://github.com/jianyun8023/coplay-ecarx/releases/latest">CoPlay 发布页</a>，下载 ARM64 版 APK，在车机上安装。已有 DiPlay 可以保留。</li>
   <li><strong>准备认证文件。</strong>首次连接前，需要自行准备同一组 <code>identity.pk8</code> 和 <code>certificate.p7b</code>。公开安装包不含这两个文件。</li>
   <li><strong>导入身份。</strong>在 CoPlay 打开「设置 → 系统与关于 → MFi 认证身份」，将目标选为「本地离线」，点「导入身份文件」，导入配套的两个文件。回首页确认「MFi 身份就绪」。请勿分享身份文件。</li>
 </ol>
