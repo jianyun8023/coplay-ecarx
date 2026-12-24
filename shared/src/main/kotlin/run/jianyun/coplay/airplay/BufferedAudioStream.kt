@@ -7,7 +7,9 @@ import java.math.BigInteger
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.InetAddress
+import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 internal enum class BufferedControlAction { NONE, SET_RATE, GET_ANCHOR, FLUSH }
 internal data class BufferedControlPlan(val action: BufferedControlAction, val timestamp: Long?, val rate: Int)
@@ -33,30 +35,30 @@ internal class BufferedAudioStream(
 
     private val id = AudioStreamId(format.payloadType, format.audioType)
     private val closed = AtomicBoolean(false)
-    private val started = AtomicBoolean(false)
     private var cleanupStarted = false
     @Volatile internal var outputCleanupComplete = false
         private set
-    private val server = ServerSocket(0)
-    private val boundPort = server.localPort
+    private val pendingListener = AtomicReference<ServerSocket?>(ServerSocket(0))
     @Volatile private var client: Socket? = null
     private val lock = Object()
     private var nativeCore = NativeMedia.bufferedCreate(format.sampleRate).also { check(it != 0L) }
     private var nativeReceiver = 0L
-    val port: Int get() = boundPort
+    val port: Int = checkNotNull(pendingListener.get()).localPort
 
     fun start() {
-        if (closed.get() || !started.compareAndSet(false, true)) return
-        Thread({ receive() }, "airplay-buffered-rx").apply { isDaemon = true; start() }
+        val server = pendingListener.getAndSet(null) ?: return
+        Thread({ receive(server) }, "airplay-buffered-rx").apply { isDaemon = true; start() }
         Thread({ feed() }, "airplay-buffered-feed").apply { isDaemon = true; start() }
     }
 
-    private fun receive() {
+    private fun receive(server: ServerSocket) {
         try {
-            val socket = acceptPeer() ?: return
+            val socket = server.use {
+                it.soTimeout = ACCEPT_POLL_MILLIS
+                acceptPeer(it)
+            } ?: return
             synchronized(lock) {
                 if (closed.get()) return
-                server.close()
                 val fd = ParcelFileDescriptor.fromSocket(socket).detachFd()
                 nativeReceiver = NativeMedia.bufferedStart(nativeCore, fd, key, object : NativeStreamCallbacks() {
                     override fun onPacket(handle: Long, size: Int, flags: Int, a: Long, b: Long) {
@@ -85,9 +87,13 @@ internal class BufferedAudioStream(
         }
     }
 
-    private fun acceptPeer(): Socket? {
+    private fun acceptPeer(server: ServerSocket): Socket? {
         while (!closed.get()) {
-            val socket = server.accept()
+            val socket = try {
+                server.accept()
+            } catch (_: SocketTimeoutException) {
+                continue
+            }
             val accepted = synchronized(lock) {
                 if (closed.get()) {
                     runCatching { socket.close() }
@@ -168,7 +174,7 @@ internal class BufferedAudioStream(
 
     override fun close() {
         closed.set(true)
-        runCatching { server.close() }
+        runCatching { pendingListener.getAndSet(null)?.close() }
         synchronized(lock) {
             if (cleanupStarted) return
             cleanupStarted = true
@@ -192,6 +198,7 @@ internal class BufferedAudioStream(
     companion object {
         private const val TAG = "coplay-usb"
         const val STREAM_TYPE = 103
+        private const val ACCEPT_POLL_MILLIS = 50
         private const val FEED_POLL_MILLIS = 20L
         private const val U32 = 0xffff_ffffL
     }
