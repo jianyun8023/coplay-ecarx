@@ -559,6 +559,49 @@ fn light_dashboard_diagram_ends_at_a_grey_lane_footer() {
     assert_eq!(find_with_dashboard_window(&canvas.frame()), (None, None));
 }
 
+fn inset_dashboard_card(shift: usize, road_on_probe: bool) -> Canvas {
+    let mut canvas = Canvas::new();
+    let (card, card_width, margin, top) = (444 - shift, 193, 15, 60);
+    let (left, span) = (card + margin, card_width - 2 * margin);
+    let height = span * 16 / 25;
+    canvas.fill(0, 0, WIDTH, HEIGHT, 0x1d2648);
+    canvas.fill(card, 20, card_width, top + height + 40, BEZEL_COLOR);
+    canvas.fill(left, top, span, height, 0x56a27e);
+    canvas.fill(left + 70, top + 30, 30, height - 30, 0x262933);
+    canvas.fill(left + 80, top + 20, 10, height - 20, 0xfac406);
+    if road_on_probe {
+        canvas.fill(left + 6, top + 50, 10, height - 50, 0xd2d5e6);
+    }
+    canvas
+}
+
+#[test]
+fn inset_dashboard_diagram_uses_the_card_around_it_for_occlusion() {
+    let (left, top, span) = (459, 60, 163);
+    let height = span * 16 / 25;
+    for road_on_probe in [false, true] {
+        let (junction, window) =
+            find_with_dashboard_window(&inset_dashboard_card(0, road_on_probe).frame());
+        assert_eq!(window, Some(rect(444, top, 193, height)), "{road_on_probe}");
+        assert_eq!(
+            junction,
+            Some(Junction {
+                kind: JunctionKind::Dashboard,
+                bounds: rect(left + 2, top + 2, span - 4, height - 4),
+            }),
+            "{road_on_probe}"
+        );
+    }
+
+    let sliding = inset_dashboard_card(12, false);
+    assert_eq!(find_with_dashboard_window(&sliding.frame()), (None, None));
+
+    let mut bare = inset_dashboard_card(0, false);
+    bare.fill(444, 20, 15, 184, 0x1d2648);
+    bare.fill(622, 20, 15, 184, 0x1d2648);
+    assert_eq!(find_with_dashboard_window(&bare.frame()), (None, None));
+}
+
 #[cfg(feature = "image-io")]
 fn replay_frame(name: &str) -> crate::frame::RgbaImage {
     crate::frame::load_rgba(&format!(
