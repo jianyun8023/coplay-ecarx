@@ -12,7 +12,7 @@ pub(super) fn find(frame: &Rgba<'_>) -> Option<(Bounds, Bounds)> {
         .step_by(pane.step)
         .find_map(|y| pane.window_at(y))
         .map(|bounds| (bounds, bounds))
-        .or_else(|| pane.diagram_without_bezel())
+        .or_else(|| pane.diagram_card())
 }
 
 struct Pane<'f, 'a> {
@@ -21,7 +21,7 @@ struct Pane<'f, 'a> {
 }
 
 impl Pane<'_, '_> {
-    fn diagram_without_bezel(&self) -> Option<(Bounds, Bounds)> {
+    fn diagram_card(&self) -> Option<(Bounds, Bounds)> {
         let (width, height, step) = (self.frame.width(), self.frame.height(), self.step);
         let probes = [width * 73 / 100, width * 95 / 100];
         let green = |x, y| {
@@ -56,28 +56,33 @@ impl Pane<'_, '_> {
                 continue;
             };
             let span = right - left;
-            if right < width * 98 / 100 || !(width * 27 / 100..=width * 31 / 100).contains(&span) {
-                continue;
-            }
-            let bezel_width = (width / 320).max(2);
-            if (0..bezel_width)
-                .all(|offset| self.bezel(left - 1 - offset, y) && self.bezel(right + offset, y))
-            {
-                continue;
-            }
             let top = (y - step + 1..=y)
                 .find(|&row| green_sides(row))
                 .unwrap_or(y);
             let expected_bottom = top + span * 16 / 25;
-            let inset = span * 7 / 100;
-            let bottom_probes = [left + inset, right - 1 - inset];
-            if expected_bottom + 5 * step >= height
-                || !bottom_probes
-                    .iter()
-                    .all(|&x| green(x, expected_bottom - 2 * step))
-            {
+            if expected_bottom + 5 * step >= height {
                 continue;
             }
+            let Some((card_left, card_right)) =
+                self.card_edges(left, right, y, (top + expected_bottom) / 2)
+            else {
+                continue;
+            };
+            let inset = span * 7 / 100;
+            let above_bottom = |x: &usize| green(*x, expected_bottom - 2 * step);
+            let Some(bottom_left) = [left + inset, left + span / 8, left + span / 4]
+                .into_iter()
+                .find(above_bottom)
+            else {
+                continue;
+            };
+            let Some(bottom_right) = [right - 1 - inset, right - span / 8, right - span / 4]
+                .into_iter()
+                .find(above_bottom)
+            else {
+                continue;
+            };
+            let bottom_probes = [bottom_left, bottom_right];
             let Some(bottom) = (expected_bottom - step..=expected_bottom + 4 * step).find(|&row| {
                 bottom_probes.iter().all(|&x| {
                     !green(x, row)
@@ -88,23 +93,62 @@ impl Pane<'_, '_> {
             }) else {
                 continue;
             };
-            let window = Bounds {
+            let picture = Bounds {
                 x: left,
                 y: top,
                 width: span,
                 height: bottom - top,
             };
-            if has_yellow_route(self.frame, window, step) {
+            if has_yellow_route(self.frame, picture, step) {
                 let crop = Bounds {
-                    x: window.x + step,
-                    y: window.y + step,
-                    width: window.width - 2 * step,
-                    height: window.height - 2 * step,
+                    x: picture.x + step,
+                    y: picture.y + step,
+                    width: picture.width - 2 * step,
+                    height: picture.height - 2 * step,
+                };
+                let window = Bounds {
+                    x: card_left,
+                    width: card_right - card_left,
+                    ..picture
                 };
                 return Some((crop, window));
             }
         }
         None
+    }
+
+    fn card_edges(
+        &self,
+        left: usize,
+        right: usize,
+        row: usize,
+        middle: usize,
+    ) -> Option<(usize, usize)> {
+        let width = self.frame.width();
+        let fits = |from: usize, to: usize| {
+            to >= width * 98 / 100 && (width * 27 / 100..=width * 31 / 100).contains(&(to - from))
+        };
+        let bezel_width = (width / 320).max(2);
+        let margin = width / 64 + 1..=width / 32;
+        let outer_left = (left.saturating_sub(*margin.end() + 1)..left.saturating_sub(2))
+            .rev()
+            .find(|&x| !self.bezel(x, middle))
+            .map(|x| x + 1);
+        let outer_right =
+            (right + 2..width.min(right + margin.end() + 2)).find(|&x| !self.bezel(x, middle));
+        if let (Some(outer_left), Some(outer_right)) = (outer_left, outer_right) {
+            let (left_margin, right_margin) = (left - outer_left, outer_right - right);
+            if margin.contains(&left_margin)
+                && margin.contains(&right_margin)
+                && left_margin.abs_diff(right_margin) <= bezel_width
+                && fits(outer_left, outer_right)
+            {
+                return Some((outer_left, outer_right));
+            }
+        }
+        let framed = (0..bezel_width)
+            .all(|offset| self.bezel(left - 1 - offset, row) && self.bezel(right + offset, row));
+        (fits(left, right) && !framed).then_some((left, right))
     }
 
     fn bezel(&self, x: usize, y: usize) -> bool {
