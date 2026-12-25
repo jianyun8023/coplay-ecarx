@@ -71,19 +71,18 @@ impl Pane<'_, '_> {
             let expected_bottom = top + span * 16 / 25;
             let inset = span * 7 / 100;
             let bottom_probes = [left + inset, right - 1 - inset];
-            if expected_bottom + 3 * step >= height
+            if expected_bottom + 5 * step >= height
                 || !bottom_probes
                     .iter()
                     .all(|&x| green(x, expected_bottom - 2 * step))
             {
                 continue;
             }
-            let Some(bottom) = (expected_bottom - step..=expected_bottom + 2 * step).find(|&row| {
+            let Some(bottom) = (expected_bottom - step..=expected_bottom + 4 * step).find(|&row| {
                 bottom_probes.iter().all(|&x| {
                     !green(x, row)
                         && self.frame.rgb(x, row + step).is_some_and(|[r, g, b]| {
-                            (b > g && b.saturating_sub(r) >= 13)
-                                || dashboard_backdrop(r.into(), g.into(), b.into())
+                            card_below_diagram(r.into(), g.into(), b.into())
                         })
                 })
             }) else {
@@ -239,6 +238,13 @@ impl Pane<'_, '_> {
         });
         high.saturating_sub(low) >= 48
     }
+}
+
+fn card_below_diagram(red: i32, green: i32, blue: i32) -> bool {
+    let (low, high) = (red.min(green).min(blue), red.max(green).max(blue));
+    let dark_footer = blue > green && blue - red >= 13;
+    let light_footer = low >= 120 && high - low <= 20 && blue >= red && blue >= green;
+    dark_footer || light_footer || dashboard_backdrop(red, green, blue)
 }
 
 fn bezel([red, green, blue]: [u8; 3]) -> bool {
