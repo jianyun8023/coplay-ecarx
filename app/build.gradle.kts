@@ -58,7 +58,7 @@ android {
         applicationId = "run.jianyun.coplay"
         minSdk = 28
         targetSdk = 37
-        versionCode = 21
+        versionCode = 23
         versionName = "1.0.1"
         buildConfigField("String", "SOURCE_REVISION", "\"${sourceRevision ?: "unknown"}\"")
         testInstrumentationRunner = "run.jianyun.coplay.BluetoothMediaProbeInstrumentation"
