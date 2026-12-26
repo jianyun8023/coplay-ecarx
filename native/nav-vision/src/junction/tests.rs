@@ -565,6 +565,42 @@ fn wide_daytime_diagram_finds_green_beside_a_flared_road_or_in_the_median() {
 }
 
 #[test]
+fn dashboard_bottom_probes_mirror_narrow_green_bands_at_both_edges() {
+    let (left, top, width, height) = (444, 85, 191, 123);
+    let expected = (
+        Some(Junction {
+            kind: JunctionKind::Dashboard,
+            bounds: rect(left + 2, top + 2, width - 4, height - 4),
+        }),
+        Some(rect(left, top, width, height)),
+    );
+    for mirror in [false, true] {
+        let mut canvas = Canvas::new();
+        canvas.fill(0, 0, WIDTH, HEIGHT, 0xe7d9d0);
+        canvas.fill(left, top, width, height, 0x7ac67d);
+        canvas.fill(left + 91, top + 35, 9, height - 35, 0xfac406);
+        canvas.fill(left, top + height, width, 10, 0xa5a7b2);
+        let road = if mirror { left + width - 80 } else { left };
+        canvas.fill(road, top + 60, 80, height - 60, 0x26252b);
+        assert_eq!(find_with_dashboard_window(&canvas.frame()), (None, None));
+        for band in [9..13, 13..17, 23..27, 47..51, 63..80] {
+            let x = if mirror {
+                left + width - band.end
+            } else {
+                left + band.start
+            };
+            canvas.fill(x, top + 60, band.len(), height - 60, 0x7ac67d);
+            assert_eq!(
+                find_with_dashboard_window(&canvas.frame()),
+                expected,
+                "mirror={mirror}, band={band:?}"
+            );
+            canvas.fill(x, top + 60, band.len(), height - 60, 0x26252b);
+        }
+    }
+}
+
+#[test]
 fn light_dashboard_diagram_ends_at_a_grey_lane_footer() {
     let mut canvas = Canvas::new();
     let (left, top, height) = (444, 55, 124);

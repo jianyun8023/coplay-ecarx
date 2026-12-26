@@ -68,17 +68,18 @@ impl Pane<'_, '_> {
             else {
                 continue;
             };
-            let inset = span * 7 / 100;
-            let offsets = [span / 8, span / 4, span / 20, span / 3];
+            let offsets = [span * 7 / 100, span / 8, span / 4, span / 20, span / 3];
             let above_bottom = |x: &usize| green(*x, expected_bottom - 2 * step);
-            let Some(bottom_left) = std::iter::once(left + inset)
-                .chain(offsets.map(|offset| left + offset))
+            let Some(bottom_left) = offsets
+                .into_iter()
+                .map(|offset| left + offset)
                 .find(above_bottom)
             else {
                 continue;
             };
-            let Some(bottom_right) = std::iter::once(right - 1 - inset)
-                .chain(offsets.map(|offset| right - offset))
+            let Some(bottom_right) = offsets
+                .into_iter()
+                .map(|offset| right - 1 - offset)
                 .find(above_bottom)
             else {
                 continue;
