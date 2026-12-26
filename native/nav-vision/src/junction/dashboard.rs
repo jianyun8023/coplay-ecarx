@@ -69,15 +69,16 @@ impl Pane<'_, '_> {
                 continue;
             };
             let inset = span * 7 / 100;
+            let offsets = [span / 8, span / 4, span / 20, span / 3];
             let above_bottom = |x: &usize| green(*x, expected_bottom - 2 * step);
-            let Some(bottom_left) = [left + inset, left + span / 8, left + span / 4]
-                .into_iter()
+            let Some(bottom_left) = std::iter::once(left + inset)
+                .chain(offsets.map(|offset| left + offset))
                 .find(above_bottom)
             else {
                 continue;
             };
-            let Some(bottom_right) = [right - 1 - inset, right - span / 8, right - span / 4]
-                .into_iter()
+            let Some(bottom_right) = std::iter::once(right - 1 - inset)
+                .chain(offsets.map(|offset| right - offset))
                 .find(above_bottom)
             else {
                 continue;
@@ -130,12 +131,18 @@ impl Pane<'_, '_> {
         };
         let bezel_width = (width / 320).max(2);
         let margin = width / 64 + 1..=width / 32;
+        let edge: fn([u8; 3]) -> bool =
+            if self.frame.rgb(left - 3, middle).is_some_and(light_margin) {
+                light_margin
+            } else {
+                bezel
+            };
+        let outside = |&x: &usize| !self.frame.rgb(x, middle).is_some_and(edge);
         let outer_left = (left.saturating_sub(*margin.end() + 1)..left.saturating_sub(2))
             .rev()
-            .find(|&x| !self.bezel(x, middle))
+            .find(outside)
             .map(|x| x + 1);
-        let outer_right =
-            (right + 2..width.min(right + margin.end() + 2)).find(|&x| !self.bezel(x, middle));
+        let outer_right = (right + 2..width.min(right + margin.end() + 2)).find(outside);
         if let (Some(outer_left), Some(outer_right)) = (outer_left, outer_right) {
             let (left_margin, right_margin) = (left - outer_left, outer_right - right);
             if margin.contains(&left_margin)
@@ -289,6 +296,11 @@ fn card_below_diagram(red: i32, green: i32, blue: i32) -> bool {
     let dark_footer = blue > green && blue - red >= 13;
     let light_footer = low >= 120 && high - low <= 20 && blue >= red && blue >= green;
     dark_footer || light_footer || dashboard_backdrop(red, green, blue)
+}
+
+fn light_margin([red, green, blue]: [u8; 3]) -> bool {
+    let low = red.min(green).min(blue);
+    low >= 170 && red.max(green).max(blue) - low <= 40
 }
 
 fn bezel([red, green, blue]: [u8; 3]) -> bool {

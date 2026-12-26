@@ -536,6 +536,35 @@ fn wide_dashboard_diagram_accepts_road_widening_into_the_bottom_probes() {
 }
 
 #[test]
+fn wide_daytime_diagram_finds_green_beside_a_flared_road_or_in_the_median() {
+    let (left, top, width, height) = (444, 85, 191, 123);
+    for (road_start, road_end) in [(11, 80), (0, 49)] {
+        let mut canvas = Canvas::new();
+        canvas.fill(0, 0, WIDTH, HEIGHT, 0xe7d9d0);
+        canvas.fill(left, top, width, height, 0x7ac67d);
+        canvas.fill(
+            left + road_start,
+            top + 60,
+            road_end - road_start,
+            height - 60,
+            0x26252b,
+        );
+        canvas.fill(left + 91, top + 35, 8, height - 35, 0xfac406);
+        canvas.fill(left, top + height, width, 10, 0xa5a7b2);
+
+        let (junction, window) = find_with_dashboard_window(&canvas.frame());
+        assert_eq!(window, Some(rect(left, top, width, height)));
+        assert_eq!(
+            junction.unwrap().bounds,
+            rect(left + 2, top + 2, width - 4, height - 4)
+        );
+
+        canvas.fill(left, top + 60, 80, height - 60, 0x26252b);
+        assert_eq!(find_with_dashboard_window(&canvas.frame()), (None, None));
+    }
+}
+
+#[test]
 fn light_dashboard_diagram_ends_at_a_grey_lane_footer() {
     let mut canvas = Canvas::new();
     let (left, top, height) = (444, 55, 124);
@@ -600,6 +629,29 @@ fn inset_dashboard_diagram_uses_the_card_around_it_for_occlusion() {
     bare.fill(444, 20, 15, 184, 0x1d2648);
     bare.fill(622, 20, 15, 184, 0x1d2648);
     assert_eq!(find_with_dashboard_window(&bare.frame()), (None, None));
+}
+
+#[test]
+fn daytime_inset_diagram_requires_both_light_card_margins() {
+    let mut canvas = Canvas::new();
+    canvas.fill(0, 0, WIDTH, HEIGHT, 0x97908d);
+    canvas.fill(444, 20, 193, 40, 0xe7d9d0);
+    canvas.fill(444, 60, 15, 104, 0xcabcb3);
+    canvas.fill(622, 60, 15, 104, 0xdbd0cc);
+    canvas.fill(459, 60, 163, 104, 0x7ac67d);
+    canvas.fill(539, 80, 10, 84, 0xfac406);
+    canvas.fill(459, 164, 163, 8, 0x9a98a3);
+    let (junction, window) = find_with_dashboard_window(&canvas.frame());
+    assert_eq!(window, Some(rect(444, 60, 193, 104)));
+    assert_eq!(
+        junction,
+        Some(Junction {
+            kind: JunctionKind::Dashboard,
+            bounds: rect(461, 62, 159, 100),
+        })
+    );
+    canvas.fill(622, 60, 15, 104, 0x97908d);
+    assert_eq!(find_with_dashboard_window(&canvas.frame()), (None, None));
 }
 
 #[cfg(feature = "image-io")]
