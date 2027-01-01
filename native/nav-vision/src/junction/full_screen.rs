@@ -6,6 +6,22 @@ use crate::frame::Rgba;
 
 type Color = fn(i32, i32, i32) -> bool;
 
+fn day_sky(red: i32, green: i32, blue: i32) -> bool {
+    blue >= 220 && (25..=75).contains(&(green - red)) && (30..=100).contains(&(blue - green))
+}
+
+fn day_diagram_top(red: i32, green: i32, blue: i32) -> bool {
+    day_diagram_green(red, green, blue) || day_sky(red, green, blue)
+}
+
+fn grass(red: i32, green: i32, blue: i32) -> bool {
+    day_diagram_green(red, green, blue)
+        || (green >= 165
+            && (40..=65).contains(&(green - red))
+            && (50..=80).contains(&(green - blue))
+            && (5..=25).contains(&(red - blue)))
+}
+
 pub(super) fn find(frame: &Rgba<'_>) -> Option<Junction> {
     let scan = Scan {
         frame,
@@ -68,10 +84,10 @@ impl Scan<'_, '_> {
             let Some(header) = y.checked_sub(step) else {
                 continue;
             };
-            let mut green_columns = (0..width / 2)
+            let mut picture_columns = (0..width / 2)
                 .step_by(width / 32)
-                .filter(|&x| self.is(x, y + 2 * step, day_diagram_green));
-            if daytime && green_columns.clone().next().is_none() {
+                .filter(|&x| self.is(x, y + 2 * step, day_diagram_top));
+            if daytime && picture_columns.clone().next().is_none() {
                 continue;
             }
             if let Some(bounds) = self.diagram_at(y, header, fixed) {
@@ -81,7 +97,7 @@ impl Scan<'_, '_> {
                 continue;
             }
             let sampled =
-                green_columns.find_map(|x| CardBackground::sample(self.frame, x, header, step));
+                picture_columns.find_map(|x| CardBackground::sample(self.frame, x, header, step));
             if let Some(bounds) = sampled.and_then(|card| self.diagram_at(y, header, card)) {
                 return Some(bounds);
             }
@@ -92,7 +108,7 @@ impl Scan<'_, '_> {
     fn diagram_at(&self, y: usize, header: usize, card: CardBackground) -> Option<Bounds> {
         let (width, height, step) = (self.frame.width(), self.frame.height(), self.step);
         let daytime = !matches!(card, CardBackground::Black);
-        let green_row = y + 2 * step;
+        let top = y + 2 * step;
         let backdrop = |x, row| card.matches(self.frame, x, row);
         let mut start = None;
         for x in (0..width / 2).step_by(step) {
@@ -135,7 +151,7 @@ impl Scan<'_, '_> {
             });
             let green_ends_at_bottom = |part: usize| {
                 let col = left + span * part / 8;
-                self.is(col, green_row, diagram_green)
+                self.is(col, top, diagram_green)
                     && self.is(col, lower, diagram_green)
                     && !self.is(col, below, diagram_green)
             };
@@ -143,8 +159,14 @@ impl Scan<'_, '_> {
                 continue;
             }
             if daytime {
-                let green = |i: usize| self.is(left + span * i / 8, green_row, day_diagram_green);
-                if !(1..=3).any(green) || !(5..=7).any(green) {
+                let both_sides = |row, color: Color| {
+                    let matches = |i: usize| self.is(left + span * i / 8, row, color);
+                    (1..=3).any(matches) && (5..=7).any(matches)
+                };
+                if !both_sides(top, day_diagram_green)
+                    && (columns.filter(|&col| self.is(col, top, day_sky)).count() < 4
+                        || !both_sides(y + image_height * 3 / 10, grass))
+                {
                     continue;
                 }
             }

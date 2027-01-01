@@ -181,6 +181,41 @@ fn daytime_left_diagram_needs_green_on_both_sides_of_the_route() {
 }
 
 #[test]
+fn daytime_perspective_diagram_requires_sky_grass_on_both_sides_route_and_footer() {
+    for (backdrop, sky, grass) in [
+        (0x121a2d, 0x69a4f0, 0x82b474),
+        (0x1c2437, 0x9fc6ed, 0x7ac67d),
+    ] {
+        let mut canvas = Canvas::new();
+        canvas.fill(0, 0, WIDTH, HEIGHT, 0xf4f8ff);
+        canvas.fill(40, 20, 176, 28, backdrop);
+        canvas.fill(40, 48, 176, 112, 0x262626);
+        canvas.fill(40, 48, 176, 28, sky);
+        canvas.fill(40, 48, 48, 28, 0xdddddd);
+        canvas.fill(40, 76, 60, 84, grass);
+        canvas.fill(40, 160, 176, 24, 0x0d1321);
+        canvas.fill(120, 79, 12, 81, 0xffe000);
+        assert_eq!(canvas.find(), None);
+        canvas.fill(148, 76, 68, 84, grass);
+        assert_eq!(
+            canvas.find(),
+            Some(Junction {
+                kind: JunctionKind::Diagram,
+                bounds: rect(42, 48, 172, 108),
+            })
+        );
+        canvas.fill(40, 48, 96, 28, 0xdddddd);
+        assert_eq!(canvas.find(), None);
+        canvas.fill(40, 48, 176, 28, sky);
+        canvas.fill(120, 79, 12, 81, 0x262626);
+        assert_eq!(canvas.find(), None);
+        canvas.fill(120, 79, 12, 81, 0xffe000);
+        canvas.fill(40, 160, 176, 24, 0xf4f8ff);
+        assert_eq!(canvas.find(), None);
+    }
+}
+
+#[test]
 fn daytime_left_diagram_recovers_the_first_card_column_between_samples() {
     let mut canvas = Canvas::new();
     canvas.fill(0, 0, WIDTH, HEIGHT, 0xf4f8ff);
