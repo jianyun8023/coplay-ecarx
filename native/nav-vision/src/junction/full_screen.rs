@@ -1,6 +1,6 @@
 use super::{
-    day_diagram_green, diagram_green, has_yellow_route, street_photo, Bounds, CardBackground,
-    Junction, JunctionKind,
+    day_diagram_green, diagram_green, has_yellow_route, route_yellow, street_photo, Bounds,
+    CardBackground, Junction, JunctionKind,
 };
 use crate::frame::Rgba;
 
@@ -149,13 +149,7 @@ impl Scan<'_, '_> {
                     .count()
                     >= 6
             });
-            let green_ends_at_bottom = |part: usize| {
-                let col = left + span * part / 8;
-                self.is(col, top, diagram_green)
-                    && self.is(col, lower, diagram_green)
-                    && !self.is(col, below, diagram_green)
-            };
-            if !has_footer && (daytime || !green_ends_at_bottom(1) || !green_ends_at_bottom(7)) {
+            if !has_footer && (daytime || !self.night_edges(left, y, span, image_height)) {
                 continue;
             }
             if daytime {
@@ -175,6 +169,42 @@ impl Scan<'_, '_> {
             }
         }
         None
+    }
+
+    fn night_edges(&self, left: usize, y: usize, span: usize, height: usize) -> bool {
+        let top = y + 2 * self.step;
+        let lower = y + height - 2 * self.step;
+        let below = y + height + 2 * self.step;
+        let column = |part: usize| left + span * part / 8;
+        let green = |part, row| self.is(column(part), row, diagram_green);
+        if [1, 7]
+            .into_iter()
+            .all(|i| green(i, top) && green(i, lower) && !green(i, below))
+        {
+            return true;
+        }
+        let dark_row = |row| {
+            (1..=7)
+                .filter(|&i| self.is(column(i), row, super::card_background))
+                .count()
+                >= 4
+        };
+        if (1..=7).any(|i| green(i, below))
+            || dark_row(below + self.step)
+            || dark_row(y + height + height / 6)
+        {
+            return false;
+        }
+        let grass_on_both_sides = [top, y + height / 4, y + height * 3 / 10]
+            .into_iter()
+            .any(|row| (1..=3).any(|i| green(i, row)) && (5..=7).any(|i| green(i, row)));
+        grass_on_both_sides
+            && (left + span / 3..left + span * 2 / 3)
+                .step_by(self.step)
+                .filter(|&x| self.is(x, lower, route_yellow) && !self.is(x, below, route_yellow))
+                .take(2)
+                .count()
+                == 2
     }
 
     fn diagram_by_color(&self) -> Option<Bounds> {

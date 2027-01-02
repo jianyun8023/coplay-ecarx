@@ -36,6 +36,18 @@ impl Canvas {
         Rgba::new(&self.data, WIDTH, HEIGHT, self.stride).unwrap()
     }
 
+    fn round_bottom(&mut self, bounds: Bounds, background: u32) {
+        let radius = bounds.width / 12;
+        for dy in 0..radius {
+            let inset = (0..radius)
+                .take_while(|dx| (radius - dx).pow(2) + dy * dy > radius * radius)
+                .count();
+            let row = bounds.y + bounds.height - radius + dy;
+            self.fill(bounds.x, row, inset, 1, background);
+            self.fill(bounds.x + bounds.width - inset, row, inset, 1, background);
+        }
+    }
+
     fn find(&self) -> Option<Junction> {
         find(&self.frame())
     }
@@ -153,6 +165,38 @@ fn night_diagram_survives_lane_footer_removal_only_with_matching_green_edges() {
     assert_eq!(canvas.find(), None);
     canvas.fill(148, 48, 68, 142, 0x26252b);
     assert_eq!(canvas.find(), None);
+}
+
+#[test]
+fn night_fork_without_lane_strip_uses_the_route_end_when_green_is_obscured() {
+    for sky in [false, true] {
+        let mut canvas = Canvas::new();
+        canvas.fill(0, 0, WIDTH, HEIGHT, 0x1f2732);
+        canvas.fill(40, 20, 176, 28, 0x010510);
+        canvas.fill(40, 48, 176, 112, 0x56a27e);
+        canvas.fill(100, 48, 48, 112, 0x26252b);
+        canvas.fill(178, 48, 38, 22, 0x26252b);
+        canvas.fill(178, 116, 24, 44, 0x26252b);
+        if sky {
+            canvas.fill(40, 48, 176, 26, 0x0a2454);
+        }
+        canvas.round_bottom(rect(40, 48, 176, 112), 0x1f2732);
+        canvas.fill(120, 79, 12, 60, 0xffd400);
+        assert_eq!(canvas.find(), None);
+        canvas.fill(120, 139, 12, 21, 0xffd400);
+        assert_eq!(
+            canvas.find(),
+            Some(Junction {
+                kind: JunctionKind::Diagram,
+                bounds: rect(42, 48, 172, 108),
+            })
+        );
+        canvas.fill(120, 160, 12, 20, 0xffd400);
+        assert_eq!(canvas.find(), None);
+        canvas.fill(40, 160, 176, 12, 0x1f2732);
+        canvas.fill(40, 172, 176, 20, 0x01040b);
+        assert_eq!(canvas.find(), None);
+    }
 }
 
 #[test]
@@ -531,6 +575,21 @@ fn dashboard_window_needs_the_fixed_frame_and_a_picture() {
         assert_eq!(dashboard_window(&canvas.frame()), None);
         assert_eq!(canvas.find(), None);
     }
+}
+
+#[test]
+fn night_dashboard_keeps_the_same_crop_when_the_lane_strip_retracts() {
+    let mut canvas = Canvas::new();
+    canvas.fill(0, 0, WIDTH, HEIGHT, 0x2d314e);
+    canvas.fill(444, 55, 190, 121, 0x4b977c);
+    canvas.fill(529, 90, 8, 86, 0xfac406);
+    canvas.fill(444, 176, 190, 25, 0x45475e);
+    canvas.fill(530, 181, 6, 15, 0xffffff);
+    let with_strip = find_with_dashboard_window(&canvas.frame());
+    assert_eq!(with_strip.0.unwrap().kind, JunctionKind::Dashboard);
+    canvas.fill(444, 176, 190, 25, 0x2d314e);
+    canvas.round_bottom(rect(444, 55, 190, 121), 0x2d314e);
+    assert_eq!(find_with_dashboard_window(&canvas.frame()), with_strip);
 }
 
 #[test]
