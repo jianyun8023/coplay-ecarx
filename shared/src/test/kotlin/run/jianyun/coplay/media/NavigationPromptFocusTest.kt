@@ -62,8 +62,7 @@ class NavigationPromptFocusTest {
 
     @Test fun aPromptMixedIntoMusicThatHoldsFocusAsksForNothingAndAsksAgainWithoutMusic() {
         var musicHoldsFocus = true
-        val focus = NavigationPromptFocus(context, true, true, { AudioRouteAttributes.navigation(AudioManager.STREAM_MUSIC) },
-            reports::add, skipRequest = { musicHoldsFocus }).also(helpers::add)
+        val focus = mixedFocus { musicHoldsFocus }
         focus.onNavigationAudio(true)
         focus.onNavigationAudio(false)
         focus.onNavigationAudio(true)
@@ -75,6 +74,101 @@ class NavigationPromptFocusTest {
         focus.onNavigationAudio(true)
         assertNotNull(shadowOf(manager).lastAudioFocusRequest)
         assertEquals("held", focus.state())
+    }
+
+    @Test fun musicFocusTakingOverEndsOnlyTheFallbackRequest() {
+        var music = false
+        val focus = mixedFocus { music }
+        focus.onNavigationAudio(true)
+        val first = shadowOf(manager).lastAudioFocusRequest
+        focus.onMediaFocusGranted()
+        assertFalse(abandoned(first))
+        music = true
+        focus.onMediaFocusGranted()
+        assertTrue(abandoned(first))
+        assertTrue(reports.last().contains("reason=music"))
+        focus.onNavigationAudio(false)
+        focus.onNavigationAudio(true)
+        assertSame(first, shadowOf(manager).lastAudioFocusRequest)
+        assertEquals("skipped-musicHoldsFocus", focus.state())
+    }
+
+    @Test fun mediaRegainingFocusAfterPhoneReleaseEndsTheMixedPromptRequest() {
+        lateinit var focus: NavigationPromptFocus
+        val coordinator = AudioFocusCoordinator(context, true, onMediaFocusGranted = { focus.onMediaFocusGranted() })
+        focus = mixedFocus(coordinator::mediaHoldsFocus)
+        val attrs = AudioRouteAttributes.navigation(AudioManager.STREAM_MUSIC)
+        val phone = Any()
+        try {
+            coordinator.acquire(phone, AudioChannel.PHONE, attrs) { true }
+            coordinator.acquire(Any(), AudioChannel.MEDIA, attrs) { true }
+            focus.onNavigationAudio(true)
+            idle(0)
+            assertEquals("held", focus.state())
+            coordinator.release(phone)
+            idle(0)
+            assertTrue(coordinator.mediaHoldsFocus())
+            assertEquals("none", focus.state())
+            assertTrue(reports.last().contains("reason=music"))
+        } finally {
+            coordinator.close()
+        }
+    }
+
+    @Test fun anotherSoundAndItsTailCannotExtendTheMixedRequestPastThirtySeconds() {
+        val focus = mixedFocus()
+        focus.onNavigationAudio(true)
+        val first = shadowOf(manager).lastAudioFocusRequest
+        idle(29_700)
+        focus.onNavigationAudio(false)
+        idle(100)
+        focus.onNavigationAudio(true)
+        idle(100)
+        focus.onNavigationAudio(false)
+        idle(99)
+        assertFalse(abandoned(first))
+        idle(1)
+        assertTrue(abandoned(first))
+        assertTrue(reports.last().contains("reason=mixed-timeout"))
+        focus.onNavigationAudio(true)
+        assertNotSame(first, shadowOf(manager).lastAudioFocusRequest)
+        focus.onNavigationAudio(false)
+        idle(AUDIBLE_RELEASE_DELAY_MILLIS)
+        assertEquals("none", focus.state())
+    }
+
+    @Test fun permanentLossDropsTheRequestAndLateCallbacksCannotCancelItsReplacement() {
+        val focus = mixedFocus()
+        focus.onNavigationAudio(true)
+        val first = shadowOf(manager).lastAudioFocusRequest
+        first.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        idle(0)
+        assertTrue(abandoned(first))
+        assertTrue(reports.last().contains("reason=loss"))
+        focus.onNavigationAudio(false)
+        focus.onNavigationAudio(true)
+        val next = shadowOf(manager).lastAudioFocusRequest
+        assertNotSame(first, next)
+        first.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        idle(0)
+        assertFalse(abandoned(next))
+        assertEquals("held", focus.state())
+    }
+
+    @Test fun explicitDuckSupersedesTheMixedTimeout() {
+        var music = false
+        val focus = mixedFocus { music }
+        focus.onNavigationAudio(true)
+        idle(29_000)
+        focus.onDuck()
+        music = true
+        focus.onMediaFocusGranted()
+        idle(2_000)
+        assertEquals("held", focus.state())
+        focus.onNavigationAudio(false)
+        focus.onUnduck()
+        idle(RELEASE_DELAY_MILLIS)
+        assertEquals("none", focus.state())
     }
 
     @Test fun unduckReleasesAfterTheBufferedTailAndANewPromptKeepsTheRequest() {
@@ -105,6 +199,7 @@ class NavigationPromptFocusTest {
         assertFalse(abandoned(sent))
         idle(1)
         assertTrue(abandoned(sent))
+        assertTrue(focus.diagnosticReport().contains("heldMs=0"))
         assertTrue(reports.last().contains("released reason=timeout"))
         focus.onUnduck()
         idle(RELEASE_DELAY_MILLIS)
@@ -258,6 +353,11 @@ class NavigationPromptFocusTest {
         focus(audioFocus = false).onNavigationAudio(true)
         assertNull(shadowOf(manager).lastAudioFocusRequest)
     }
+
+    private fun mixedFocus(music: () -> Boolean = { false }) = NavigationPromptFocus(
+        context, true, true, { AudioRouteAttributes.navigation(AudioManager.STREAM_MUSIC) },
+        reports::add, mixingWithMusic = { true }, mediaHoldsFocus = music,
+    ).also(helpers::add)
 
     private fun focus(enabled: Boolean = true, audioFocus: Boolean = true, channel: Int = 0) =
         NavigationPromptFocus(context, enabled, audioFocus, { AudioRouteAttributes.navigation(channel) }, reports::add)

@@ -485,6 +485,7 @@ pub enum PromptEvent {
     Close,
     DuckTimeout,
     AudioTimeout,
+    MixedAudioTimeout,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -537,6 +538,7 @@ pub fn prompt_focus(
             millis: if state.audible > 0 { 60_000 } else { 30_000 },
         },
         PromptEvent::AudioTimeout => PromptEffect::Delay { millis: 60_000 },
+        PromptEvent::MixedAudioTimeout => PromptEffect::Delay { millis: 30_000 },
         _ => PromptEffect::None,
     }
 }

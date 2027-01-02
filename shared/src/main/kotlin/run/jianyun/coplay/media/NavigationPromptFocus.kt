@@ -15,15 +15,14 @@ internal class NavigationPromptFocus(
     private val attributes: () -> AudioAttributes,
     private val report: (String) -> Unit = {},
     private val clock: () -> Long = android.os.SystemClock::elapsedRealtime,
-    private val skipRequest: () -> Boolean = { false },
+    private val mixingWithMusic: () -> Boolean = { false },
+    private val mediaHoldsFocus: () -> Boolean = { false },
 ) {
     private val manager = context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val handler by lazy { Handler(Looper.getMainLooper()) }
-    private val listener = AudioManager.OnAudioFocusChangeListener { change ->
-        runCatching { report("Audio: navigation prompt focus change=$change") }
-    }
     private var request: AudioFocusRequestCompat? = null
     private var pendingRelease: Runnable? = null
+    private var mixedDeadline: Long? = null
     private var skipReported = false
     private val promptState = LongArray(3)
     private val diagnostics = LongArray(10)
@@ -33,7 +32,8 @@ internal class NavigationPromptFocus(
     @Synchronized
     fun onDuck() {
         if (NativeAudioScheduler.promptFocus(promptState, DUCK, promptFocusEnabled, request != null) != ACQUIRE) return
-        if (!acquire("duck")) return
+        if (!acquire("duck", mixed = false)) return
+        mixedDeadline = null
         val timeout = NativeAudioScheduler.promptFocus(promptState, DUCK_TIMEOUT, promptFocusEnabled, request != null)
         scheduleRelease("timeout", timeout.toLong())
     }
@@ -48,15 +48,23 @@ internal class NavigationPromptFocus(
     fun onNavigationAudio(audible: Boolean) {
         val action = NativeAudioScheduler.promptFocus(promptState, if (audible) AUDIBLE else SILENT, promptFocusEnabled, request != null)
         if (action == ACQUIRE) {
-            if (!acquire("audio")) return
-            val timeout = NativeAudioScheduler.promptFocus(promptState, AUDIO_TIMEOUT, promptFocusEnabled, request != null)
+            val mixed = mixingWithMusic()
+            if (!acquire("audio", mixed)) return
+            val event = if (mixed) MIXED_AUDIO_TIMEOUT else AUDIO_TIMEOUT
+            val timeout = NativeAudioScheduler.promptFocus(promptState, event, promptFocusEnabled, request != null)
+            if (mixed) mixedDeadline = heldSince + timeout
             scheduleRelease("timeout", timeout.toLong())
         } else if (action > 0) {
             scheduleRelease("silence", action.toLong())
         }
     }
 
-    private fun acquire(trigger: String): Boolean {
+    @Synchronized
+    fun onMediaFocusGranted() {
+        if (mixedDeadline != null && mixingWithMusic() && mediaHoldsFocus()) release("music")
+    }
+
+    private fun acquire(trigger: String, mixed: Boolean): Boolean {
         if (!audioFocusEnabled) {
             if (!skipReported) {
                 skipReported = true
@@ -65,8 +73,8 @@ internal class NavigationPromptFocus(
             return false
         }
         val manager = manager ?: return false
-        if (request != null) return true
-        if (runCatching(skipRequest).getOrDefault(false)) {
+        if (mixed && mediaHoldsFocus()) {
+            if (request != null) release("music")
             if (!skipping) {
                 skipping = true
                 runCatching { report("Audio: navigation prompt focus skipped trigger=$trigger music holds focus") }
@@ -74,6 +82,7 @@ internal class NavigationPromptFocus(
             return false
         }
         skipping = false
+        if (request != null) return true
         return requestFocus(manager, trigger)
     }
 
@@ -88,7 +97,8 @@ internal class NavigationPromptFocus(
 
     @Synchronized fun diagnosticReport(): String = "Focus navigation " +
         NativeAudioScheduler.focusDiagnostics(diagnostics, 0, 0) +
-        " trackedRequest=${request != null} state=${state()} platformOwner=unknown"
+        " trackedRequest=${request != null} state=${state()} platformOwner=unknown" +
+        " heldMs=${if (request != null) (clock() - heldSince).coerceAtLeast(0) else 0}"
 
     @Synchronized
     fun close() {
@@ -101,7 +111,15 @@ internal class NavigationPromptFocus(
             report("Audio: navigation prompt attributes unavailable detail=${it.message}")
             return false
         }
-        val next = AudioFocusRequestCompat(
+        lateinit var next: AudioFocusRequestCompat
+        val listener = AudioManager.OnAudioFocusChangeListener { change ->
+            synchronized(this) {
+                if (request !== next) return@synchronized
+                runCatching { report("Audio: navigation prompt focus change=$change") }
+                if (change == AudioManager.AUDIOFOCUS_LOSS) release("loss")
+            }
+        }
+        next = AudioFocusRequestCompat(
             AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK, routeAttributes, listener, handler,
         )
         val attempt = runCatching { next.request(manager) }
@@ -125,15 +143,17 @@ internal class NavigationPromptFocus(
 
     private fun scheduleRelease(reason: String, delayMillis: Long) {
         cancelRelease()
+        val remaining = mixedDeadline?.let { (it - clock()).coerceAtLeast(0) }
+        val capped = remaining != null && remaining <= delayMillis
         val task = object : Runnable {
             override fun run() {
                 synchronized(this@NavigationPromptFocus) {
-                    if (pendingRelease === this) release(reason)
+                    if (pendingRelease === this) release(if (capped) "mixed-timeout" else reason)
                 }
             }
         }
         pendingRelease = task
-        handler.postDelayed(task, delayMillis)
+        handler.postDelayed(task, minOf(delayMillis, remaining ?: delayMillis))
     }
 
     private fun cancelRelease() {
@@ -145,6 +165,7 @@ internal class NavigationPromptFocus(
         cancelRelease()
         val held = request ?: return
         request = null
+        mixedDeadline = null
         val result = manager?.let { runCatching { held.abandon(it) }.getOrNull() }
         if (manager != null) NativeAudioScheduler.focusDiagnostics(diagnostics, 2, result ?: Int.MIN_VALUE)
         val line = "Audio: navigation prompt focus released reason=$reason result=$result " +
@@ -161,6 +182,7 @@ internal class NavigationPromptFocus(
         private const val CLOSE = 4
         private const val DUCK_TIMEOUT = 5
         private const val AUDIO_TIMEOUT = 6
+        private const val MIXED_AUDIO_TIMEOUT = 7
         private const val ACQUIRE = 1
         const val TAG = "CoPlay-AudioFocus"
     }

@@ -60,12 +60,13 @@ class AndroidMediaSink(
     }
     private val audioManager = appContext?.getSystemService(AudioManager::class.java)
     var onPermanentMediaFocusLoss: () -> Boolean = { false }
-    private val audioFocusCoordinator = AudioFocusCoordinator(
+    private val audioFocusCoordinator: AudioFocusCoordinator = AudioFocusCoordinator(
         appContext,
         audioFocusEnabled,
         audioFocusAutoYield,
         onAudioDiagnostic,
         onMediaFocusLost = { onPermanentMediaFocusLoss() },
+        onMediaFocusGranted = { navigationPromptFocus.onMediaFocusGranted() },
     )
 
     private val navigationPromptFocus = NavigationPromptFocus(
@@ -73,10 +74,10 @@ class AndroidMediaSink(
         promptFocusEnabled = navigationPromptAudioFocus,
         audioFocusEnabled = audioFocusEnabled,
         attributes = { AudioRouteAttributes.navigation(promptRoute()) },
-        skipRequest = {
-            navigationFollowsIphone && promptRoute() == NavigationAudioRoute.MUSIC_STREAM &&
-                audioFocusCoordinator.mediaHoldsFocus()
+        mixingWithMusic = {
+            navigationFollowsIphone && !iphoneDucking && promptRoute() == NavigationAudioRoute.MUSIC_STREAM
         },
+        mediaHoldsFocus = audioFocusCoordinator::mediaHoldsFocus,
         report = onAudioDiagnostic,
     )
 

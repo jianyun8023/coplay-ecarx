@@ -123,6 +123,7 @@ fn prompt_focus(token: &mut [i64; 3], event: i32, enabled: bool, held: bool) -> 
         4 => PromptEvent::Close,
         5 => PromptEvent::DuckTimeout,
         6 => PromptEvent::AudioTimeout,
+        7 => PromptEvent::MixedAudioTimeout,
         _ => return 0,
     };
     let mut state = PromptSnapshot {
@@ -683,6 +684,7 @@ mod policy_contract_tests {
         assert_eq!(prompt_focus(&mut state, 2, true, true), 1);
         assert_eq!(prompt_focus(&mut state, 5, true, true), 60_000);
         assert_eq!(prompt_focus(&mut state, 6, true, true), 60_000);
+        assert_eq!(prompt_focus(&mut state, 7, true, true), 30_000);
         assert_eq!(prompt_focus(&mut state, 1, true, true), 0);
         assert_eq!(prompt_focus(&mut state, 3, true, true), 0);
         assert_eq!(prompt_focus(&mut state, 3, true, true), 400);
