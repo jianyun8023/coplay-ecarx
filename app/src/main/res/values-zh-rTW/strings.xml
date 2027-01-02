@@ -51,6 +51,11 @@
     <string name="back_to_coplay">返回 CoPlay</string>
     <string name="bluetooth_settings">藍牙設定</string>
     <string name="cancel">取消</string>
+    <string name="settings_audio_reselect">重新選擇 CoPlay 音源</string>
+    <string name="settings_audio_reselect_hint">請停車後先調低音量。播放 CarPlay 音樂時，向車機媒體中心重新申請 CoPlay 音源。聲音可能短暫中斷或突然恢復。</string>
+    <string name="settings_audio_reselect_requested">車機已接受要求。請試聽 10 秒後儲存診斷報告。</string>
+    <string name="settings_audio_reselect_rejected">車機媒體中心拒絕了本次要求。</string>
+    <string name="settings_audio_reselect_unavailable">暫時無法重新選擇。請使用 ECARX 直連並播放 CarPlay 音樂，避開通話、Siri 和導航播報。</string>
     <string name="car_home">車機主畫面</string>
     <string name="car_hotspot_details">車機熱點詳細資訊</string>
     <string name="car_hotspot_is_off">車機熱點未開啟</string>

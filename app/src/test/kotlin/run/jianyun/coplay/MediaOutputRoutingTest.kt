@@ -605,6 +605,30 @@ class MediaOutputRoutingTest {
         verify(replacement.controller).sendMediaButton(CarPlayMediaButton.PREVIOUS)
     }
 
+    @Test fun diagnosticReselectionNeedsAnActiveOutputAndDoesNotSendPhoneCommands() {
+        val platform = Platform().also { callbackPlatform = it }
+        val sink = mock(AndroidMediaSink::class.java)
+        val attached = attach("Playing", sink = sink)
+        val audio = app.getSystemService(AudioManager::class.java)
+        val mode = audio.mode
+        val claims = platform.service.claims
+        val answers = mutableListOf<Boolean?>()
+        `when`(sink.audioStateReport("\n")).thenReturn("output state")
+        try {
+            audio.mode = AudioManager.MODE_NORMAL
+            CarPlayMediaSession.reselectMediaSource(answers::add)
+            `when`(sink.canReselectMediaSource()).thenReturn(true)
+            audio.mode = AudioManager.MODE_IN_COMMUNICATION
+            CarPlayMediaSession.reselectMediaSource(answers::add)
+            audio.mode = AudioManager.MODE_NORMAL
+            CarPlayMediaSession.reselectMediaSource(answers::add)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(listOf(null, null, true), answers)
+            assertEquals(claims + 1, platform.service.claims)
+            verify(attached.controller, never()).sendMediaButton(anyInt())
+        } finally { audio.mode = mode }
+    }
+
     @Test fun sourceSelectionClaimsOnceWithoutStartingPhonePlayback() {
         val platform = Platform().also { callbackPlatform = it }
         val attached = attach("Select source")

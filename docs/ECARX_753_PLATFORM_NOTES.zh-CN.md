@@ -160,6 +160,7 @@ stateDiagram-v2
 - ECARX 会静默吞掉 `USAGE_ASSISTANT`，Siri 走媒体输出。
 - 导航 usage 在音频控制器子通道播放，车机把音乐压到几乎听不见且 Android 无法设定幅度；混进音乐流则按导航/媒体音量差缩放。iPhone 的 `duckAudio` 比播报音频流早 80 / 210 ms 到达（实车 2026-11-07），据此在流打开时选通路。
 - 冷启动后车机功放在没有任何焦点时不选源；导航播报需要持有可压低的临时焦点。
+- 此机 AdaptAPI 1.1.18.9 的 `AudioStateimpl.getNaviVoiceMixMode()` 固定返回 2，`Audioimpl.setNaviVoiceMixMode()` 为空实现。在已核对的 SDK 中未找到按应用清除降音的接口。媒体中心已注册的 CoPlay 可用当前令牌调用 `requestPlay`，获准且会话仍有效时调用 `updateCurrentSourceType(token, 6)`。MediaCenter v203 返回成功只代表接受请求，不能证明功放恢复。
 - Geely/Lynk 车机只为 `VOICE_COMMUNICATION` 源打开麦克风，`VOICE_RECOGNITION` 录到静音。
 - GKUI 麦克风仲裁服务端未实现，申请必然失败；原厂助手与 CarPlay 的硬件麦克风争用没有解。
 - 车机 A2DP 服务在 CarPlay 发 PLAY 后曾回 AVRCP PAUSE 使音乐自动暂停；蓝牙媒体让位（profile 11 `A2DP_SINK`）用于避免这一点。2026-11-14 更新：用户确认让位收尾 OK、默认开启，不再追加恢复或共存测试（见验证矩阵）。

@@ -1124,6 +1124,28 @@ internal object CarPlayMediaSession {
 
     internal fun usesMediaCenter(): Boolean = outputMode == MediaSessionMode.ECARX
 
+    internal fun reselectMediaSource(complete: (Boolean?) -> Unit) {
+        val entry = mediaCenterOwner ?: return complete(null)
+        val sink = sinkFor(entry.controller) ?: return complete(null)
+        fun record(stage: String) {
+            MediaPowerDiagnostics.note("Audio reselect $stage ${AudioDiagnosticSnapshot.levels(entry.context)}")
+            sink.audioStateReport("\n").lineSequence().forEach {
+                MediaPowerDiagnostics.note("Audio reselect $stage $it")
+            }
+        }
+        mediaCenterEngine.reselect(entry, ready = {
+            record("before")
+            sink.canReselectMediaSource() && !ownershipView().held && !inCall(entry.context)
+        }) { accepted ->
+            MediaPowerDiagnostics.note("Audio reselect requestPlay=${accepted ?: "unavailable"} " +
+                "phase=${mediaCenterEngine.snapshot().phase} confirmedByHardware=unknown")
+            mainHandler.post { complete(accepted) }
+            if (accepted != null) mediaCenterTimer.schedule({
+                if (mediaCenterOwner === entry && sinkFor(entry.controller) === sink) record("after")
+            }, 6, TimeUnit.SECONDS)
+        }
+    }
+
     internal fun ownershipView(): OwnershipView = synchronized(this) { ownershipViewLocked() }
 
     internal fun shouldHandleSiriKey(context: Context): Boolean =

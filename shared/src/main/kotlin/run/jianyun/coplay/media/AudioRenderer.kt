@@ -44,7 +44,8 @@ internal class AudioRenderer(
     var navigationPromptState: () -> String = { "" }
     var onNavigationAudio: (Boolean) -> Unit = {}
     private val navigationAudioLock = Any()
-    @Volatile private var navigationAudible = false
+    @Volatile var navigationAudible = false
+        private set
     private var navigationAudioEnded = false
     @Volatile private var lastAudibleNs = 0L
     private class AudioPacket(val rtp: MediaPacket, val sample: Int, val arrivedNs: Long)

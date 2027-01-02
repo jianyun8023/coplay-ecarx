@@ -57,6 +57,11 @@
     <string name="back_to_coplay">Back to CoPlay</string>
     <string name="bluetooth_settings">Bluetooth settings</string>
     <string name="cancel">Cancel</string>
+    <string name="settings_audio_reselect">Reselect CoPlay audio source</string>
+    <string name="settings_audio_reselect_hint">Park first and lower the volume. While CarPlay music is playing, ask the ECARX media center to select CoPlay again. Audio may briefly cut out or return to normal volume.</string>
+    <string name="settings_audio_reselect_requested">Request accepted. Listen for 10 seconds, then save a diagnostic report.</string>
+    <string name="settings_audio_reselect_rejected">The media center declined the request.</string>
+    <string name="settings_audio_reselect_unavailable">Use direct ECARX integration and play CarPlay music. Retry between prompts, outside calls or Siri.</string>
     <string name="car_home">Car home</string>
     <string name="car_hotspot_details">Car hotspot details</string>
     <string name="car_hotspot_is_off">Car hotspot is off</string>

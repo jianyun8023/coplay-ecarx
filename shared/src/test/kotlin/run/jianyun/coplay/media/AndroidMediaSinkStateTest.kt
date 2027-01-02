@@ -24,6 +24,26 @@ import org.robolectric.shadows.ShadowAudioTrack
 class AndroidMediaSinkStateTest {
     @Test
     @Config(shadows = [PlaybackTrack::class])
+    fun manualReselectionRequiresMusicAndStopsWhileThePhoneRequestsDucking() {
+        val sink = AndroidMediaSink()
+        val music = AudioStreamId(102, "media")
+        try {
+            assertFalse(sink.canReselectMediaSource())
+            sink.onAudioStarted(music, AudioFormat(AudioCodecKind.LPCM, 48000, 2, 102, "media"), 0)
+            assertTrue(sink.canReselectMediaSource())
+            sink.onAudioDuck(true)
+            assertFalse(sink.canReselectMediaSource())
+            sink.onAudioDuck(false)
+            assertTrue(sink.canReselectMediaSource())
+            sink.onAudioStopped(music)
+            assertFalse(sink.canReselectMediaSource())
+        } finally {
+            sink.close()
+        }
+    }
+
+    @Test
+    @Config(shadows = [PlaybackTrack::class])
     fun phoneStopReturnsAfterTheWorkerPausesFlushesAndReleasesTheTrack() {
         val outputReady = CountDownLatch(1)
         PlaybackTrack.events.clear()

@@ -172,7 +172,9 @@ internal class EcarxMediaCenterTransport(
     override fun requestPlay(): Boolean {
         check(registered && connectionAlive.get() && !closed.get() && valid()) { "SESSION_CHANGED" }
         val accepted = contract.requestPlay.invoke(service, token) == true
-        if (accepted && valid()) contract.source.invoke(service, token, SOURCE)
+        val update = accepted && valid()
+        if (update) contract.source.invoke(service, token, SOURCE)
+        MediaPowerDiagnostics.note("ECARX requestPlay accepted=$accepted updateCurrentSourceType=$update source=$SOURCE")
         return accepted
     }
 

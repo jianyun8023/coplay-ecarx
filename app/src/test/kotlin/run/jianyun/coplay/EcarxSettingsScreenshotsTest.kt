@@ -43,6 +43,19 @@ class EcarxSettingsScreenshotsTest {
                 setBackgroundColor(CoPlayPalette.DARK.surface)
             }
             activity.coordinator.navigate(run.jianyun.coplay.navigation.Screen.Settings(activity.settingsCategory))
+            for (appearance in listOf(AppAppearance.DARK, AppAppearance.LIGHT)) {
+                AirPlayPersistence.saveAppAppearance(activity, appearance)
+                activity.refreshAppearance()
+                ReflectionHelpers.setField(activity, "settingsSectionFilter", setOf(SettingsSection.DIAGNOSTICS))
+                val page = LinearLayout(activity)
+                activity.allSettingsSections(page)
+                val diagnostics = page.getChildAt(0) as ViewGroup
+                render(diagnostics, width, File(output, "audio-diagnostics-$appearance.png"))
+                val action = views(diagnostics).filterIsInstance<Button>().single {
+                    it.text.toString() == activity.getString(R.string.settings_audio_reselect)
+                }
+                assertTrue(action.isEnabled && action.isClickable)
+            }
             ReflectionHelpers.setField(activity, "settingsSectionFilter", setOf(SettingsSection.ECARX_CLUSTER_DISPLAY))
             activity.allSettingsSections(navigation)
             val cluster = navigation.getChildAt(0) as ViewGroup

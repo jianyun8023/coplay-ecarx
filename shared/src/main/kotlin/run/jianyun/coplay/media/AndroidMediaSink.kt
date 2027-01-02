@@ -63,6 +63,11 @@ class AndroidMediaSink(
         separator + "Audio outputs nowNs=${System.nanoTime()} mediaStream=${hasMediaAudio()} samples=" +
         audioRenderers.values.mapNotNull { it.lastOutputSample }.joinToString(prefix = "[", postfix = "]")
 
+    fun canReselectMediaSource(): Boolean = hasMediaAudio() && !mediaPlaybackSuspended() && !iphoneDucking &&
+        microphoneUplinks.isEmpty() && audioRenderers.values.all {
+            it.format.audioType == "media" || (isNavigationStream(it.format) && !it.navigationAudible)
+        }
+
     override fun requestVideoFrameSample(): Boolean = synchronized(videoOwnershipLock) {
         videoDecoders[MAIN_SCREEN_TYPE]?.sampleNextFrame() ?: false
     }

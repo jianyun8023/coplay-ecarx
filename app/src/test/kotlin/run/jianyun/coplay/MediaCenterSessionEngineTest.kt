@@ -103,6 +103,30 @@ class MediaCenterSessionEngineTest {
         f.update(f.frame(a)); f.update(f.frame(a, false)); f.update(f.frame(a)); f.update(f.frame(a, source = "other"))
         assertEquals(3, f.instances.getValue(a).claims)
     }
+    @Test fun manualReselectionReportsOnlyTheNewRequestAndRechecksTheSession() {
+        val f = Fixture()
+        val owner = f.fake("a")
+        val transport = f.instances.getValue(owner)
+        val answers = mutableListOf<Boolean?>()
+        f.update(f.frame(owner))
+        val initial = transport.claims
+        f.engine.reselect(owner, { true }, answers::add)
+        f.queue.drain()
+        transport.granted = false
+        f.engine.reselect(owner, { true }, answers::add)
+        f.queue.drain()
+        f.engine.reselect(owner, { false }, answers::add)
+        f.queue.drain()
+        f.update(f.frame(owner, playing = false))
+        f.engine.reselect(owner, { true }, answers::add)
+        f.queue.drain()
+        f.engine.reselect(owner, { true }, answers::add)
+        f.engine.stop(owner)
+        f.queue.drain()
+        assertEquals(listOf(true, false, null, null, null), answers)
+        assertEquals(initial + 2, transport.claims)
+    }
+
     @Test fun rejectedPlaybackOrClaimKeepsRegistrationCallbacks() {
         val f = Fixture(); val a = f.fake("a")
         f.instances.getValue(a).accepted = false

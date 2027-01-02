@@ -19,6 +19,20 @@ import run.jianyun.coplay.feature.CoPlayFormatters
 import run.jianyun.coplay.feature.DiagnosticsReportFormatter
 import run.jianyun.coplay.ui.tokens.CoPlayTokens
 
+internal fun CoPlayActivity.confirmAudioReselection() {
+    appDialogBuilder().setTitle(R.string.settings_audio_reselect).setMessage(R.string.settings_audio_reselect_hint)
+        .setNegativeButton(R.string.cancel, null)
+        .setPositiveButton(R.string.settings_audio_reselect) { _, _ ->
+            CarPlayMediaSession.reselectMediaSource { accepted ->
+                if (!isFinishing && !isDestroyed) toast(getString(when (accepted) {
+                    true -> R.string.settings_audio_reselect_requested
+                    false -> R.string.settings_audio_reselect_rejected
+                    null -> R.string.settings_audio_reselect_unavailable
+                }))
+            }
+        }.show()
+}
+
 internal fun CoPlayActivity.saveReportToDownloads() {
     if (diagnosticsState.exportInProgress) return
     if (DiagnosticExportStore.needsStoragePermission(this)) {

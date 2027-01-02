@@ -45,6 +45,16 @@ internal class MediaCenterSessionEngine(
     fun canSelect(owner: Any): Boolean = ownsCallbacks(owner) && operation == "NONE"
     fun select(owner: Any) { if (canSelect(owner)) { selectionOwner = owner; queue() } }
     fun reclaim(owner: Any) { selectionOwner = owner; queue() }
+    fun reselect(owner: Any, ready: () -> Boolean, complete: (Boolean?) -> Unit) {
+        if (!canSelect(owner)) return complete(null)
+        worker.execute {
+            var accepted: Boolean? = null
+            if (canSelect(owner) && ready()) {
+                reconcile(owner) { accepted = it }
+            }
+            complete(accepted)
+        }
+    }
     fun ownsCallbacks(owner: Any): Boolean = registeredOwner === owner && currentFrame(owner) != null &&
         transport?.connected == true
 
@@ -76,7 +86,7 @@ internal class MediaCenterSessionEngine(
         it.owner === owner && runCatching(it.valid).getOrDefault(false) && !status.uncertain
     }
 
-    private fun reconcile() {
+    private fun reconcile(manualOwner: Any? = null, onClaim: (Boolean) -> Unit = {}) {
         if (transport?.connected == false) {
             failedOwner = currentOwner
             status = status.copy(phase = "UNAVAILABLE", detail = "SERVICE_DISCONNECTED", accepted = false, claimed = false)
@@ -85,6 +95,7 @@ internal class MediaCenterSessionEngine(
         val previous = currentOwner
         if (previous != null && currentFrame(previous) == null) cleanup()
         val owner = desired?.owner ?: return
+        if (manualOwner != null && manualOwner !== owner) return
         if (status.uncertain || failedOwner === owner || uncertainOwner === owner || timedOutOwner === owner) return
         if (transport == null) {
             if (currentFrame(owner) == null) return
@@ -127,7 +138,8 @@ internal class MediaCenterSessionEngine(
         if (currentOwner !== owner) return cleanup()
         val frame = currentFrame(owner) ?: return cleanup()
         try {
-            val selected = selectionOwner === frame.owner
+            if (manualOwner != null && (frame.view.held || !frame.now.playing)) return
+            val selected = manualOwner != null || selectionOwner === frame.owner
             selectionOwner = null
             val plan = PlaybackMetadataCore.publicationPlan(publication, frame.now, frame.artwork?.toString(), selected, frame.view)
             val published = frame.now.copy(playing = plan.publishPlaying)
@@ -141,6 +153,7 @@ internal class MediaCenterSessionEngine(
             if (claimed != null) {
                 status = status.copy(phase = "REGISTERED", claimed = claimed,
                     detail = if (claimed) "PLAY_GRANTED" else "PLAY_NOT_GRANTED")
+                onClaim(claimed)
             }
             if (plan.publishMetadata) {
                 phase("PUBLISHING")
