@@ -224,7 +224,7 @@ class CarPlayMediaEngine(
         val streamKey = StreamKey(session, type, audioType)
         val streamId = AudioStreamId(type, audioType)
         streams.remove(streamKey)?.close()
-        stopAudioOutputs(streamKey)
+        stopAudioOutputs(streamKey, "setup-replaced")
 
         val plan = NativeAirPlayProtocol.audioSetupPlan(type, audioType, stream, session.sharedSecret, microphoneEnabled)
             ?: return null
@@ -561,7 +561,7 @@ class CarPlayMediaEngine(
         }
         tornDown.forEach { key ->
             if (!isScreenStreamType(key.type) && key.type != STREAM_TYPE_DATA) {
-                stopAudioOutputs(key)
+                stopAudioOutputs(key, "teardown")
             }
         }
         if (isScreenStreamType(type) && releaseLease(session, NativeMedia.LEASE_SCREEN, type, "")) {
@@ -600,7 +600,7 @@ class CarPlayMediaEngine(
             }
         sessionStreams
             .filter { !isScreenStreamType(it.type) && it.type != STREAM_TYPE_DATA }
-            .forEach(::stopAudioOutputs)
+            .forEach { stopAudioOutputs(it, "session-closed") }
         audioMeta.keys.filter { it.session === session }.forEach { audioMeta.remove(it) }
         pendingMicrophone.keys.filter { it.session === session }.forEach { key ->
             if (pendingMicrophone.remove(key) != null) releaseLease(session, NativeMedia.LEASE_MICROPHONE, key.type, key.audioType)
@@ -610,12 +610,13 @@ class CarPlayMediaEngine(
         }
     }
 
-    private fun stopAudioOutputs(key: StreamKey) {
+    private fun stopAudioOutputs(key: StreamKey, reason: String) {
         val id = AudioStreamId(key.type, key.audioType)
         val stopMicrophone = pendingMicrophone.remove(key) != null &&
             releaseLease(key.session, NativeMedia.LEASE_MICROPHONE, key.type, key.audioType)
         val stopAudio = releaseLease(key.session, NativeMedia.LEASE_AUDIO, key.type, key.audioType)
-        audioMeta.remove(key)
+        val previous = audioMeta.remove(key)
+        if (previous != null && stopAudio) key.session.logDebug("Audio: stream stop type=${key.type} reason=$reason")
         audioCaptures.remove(key)?.close()
         if (key.audioType == "telephony") {
             try {

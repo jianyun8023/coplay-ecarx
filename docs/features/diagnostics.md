@@ -30,6 +30,12 @@
 | `Wireless startup metrics` | 按开机、进程、控制器和连接代次汇总首帧与稳定帧耗时；缺少证据显示 `unknown`，口径见[启动采样](../CARPLAY_STARTUP_SAMPLING.zh-CN.md) |
 | `Car Wi-Fi client:` / `softApClients=` | 车机 Wi-Fi 保存状态、热点保护开关和热点客户端数；结合握手日志判断手机是否接入，`unknown`／`unavailable` 不等于零客户端 |
 | `navigationFollowsIphone=` / `Audio: navigation route=` | 导航是否跟随手机，以及 `car`／`music` 实际通道，结合手机地图的压低／共存模式判断 |
+| `Car volume groups` / `Android music` | 保存报告时车机媒体和导航的档位、混入音乐时的相对衰减，以及 Android 音乐流的档位和静音状态。两种档位不一定使用同一刻度 |
+| `Focus primary` / `Audio: focus volume` | `outputGains` 显示焦点协调器记录的各输出音量系数，`MEDIA=0.2` 表示音乐降至两成，`MEDIA=1.0` 表示应用焦点逻辑未降音。对照 `target` 和 `accepted` 查恢复请求是否被接受。无法据此测出功放实际响度 |
+| `Focus navigation` | `iphoneDuck` 是手机的降音请求状态，`heldMs` 是本次导航焦点已持有的时间。`navigationOutputs` 列出当前导航通路、是否检测到声音和目标衰减值 |
+| `Audio: stream start` / `Audio: stream stop` | 按流类型核对启动、同类替换（`setup-replaced`）、拆流（`teardown`）和会话结束（`session-closed`）。拆流时手机的播放元数据仍可能显示播放中 |
+| `Audio: levels` / `Audio: phone duck` | 对照手机压低请求、焦点事件与车机音量档位。档位异步读取，`eventAt` 为触发时间，行首为采样时间。`globalMusicActive` 包含其他应用 |
+| `Audio: output` / `Audio outputs` | 音乐与导航的 `inputPeak16` 为解码后、应用增益前的窗口峰值，0 表示静音，32768 为满幅，`none` 表示没有样本。只记录数值。结合写入帧数 `written`、播放进度 `advanced`、路由和增益定位，无法推断扬声器实际响度 |
 | `car hotspot still off; waiting for the car to turn it back on` | 熄火下车后在等车机恢复热点，属于预期的被动等待，见 [2.2](connection.md#22-自动连接) |
 | `Screen, car power and media commands` | 屏幕与主屏电源、整车使用模式、车门、音频焦点、iPhone 播放状态与每条媒体命令的来源；`Music pause trigger=` 记录暂停开关是否发出 |
 | `Night guess … basis=` / `CarPlay switched … reason=` | 冷启动日夜推测的依据和每次切换的原因 |
@@ -46,6 +52,7 @@
 | 开了镜像后箭头/歌曲没了 | 整屏镜像盖住了仪表卡片 | 关闭「整屏镜像到仪表」 |
 | 声道不对、音乐从手机出 | 蓝牙媒体让位与"通过车辆蓝牙播放"配置冲突 | 按 [4.2](media-audio.md#42-蓝牙媒体让位默认开启) 重设后重连 |
 | 导航无声、音乐过低或播报时顿一下 | 播报模式、导航音量或声音通路不合适 | 确认「导航声音跟随 iPhone 和车机」已开启并重连，核对手机播报模式和车机导航音量，见 [4.4](media-audio.md#44-导航播报与音量) |
+| CarPlay 音乐和导航同时持续很轻 | 需区分应用降音、手机输出和车机媒体通路 | 停车后先保留异常会话，播放音乐时保存诊断报告。记下故障时间和最近一次导航、Siri 或通话。调回平常音量后，试听原车音乐并记录结果。恢复后用同一首歌再保存一份报告 |
 | 焦点、导航音量或导航音频流设置不见了 | 跟随 iPhone 和车机时隐藏手动项 | 优先在车机调导航音量；需手动排查时先关闭跟随开关 |
 | 车机不自动连接其他 Wi-Fi | 自动热点默认保持车机 Wi-Fi 客户端关闭 | 关闭「保持车机 Wi-Fi 关闭」；CarPlay 正用热点时延后到下次车辆启动恢复 |
 | 冷启动后仍停在首页或 Siri 键无反应 | 配置未满足直达条件，或车机服务尚未启动 | 核对 [2.2](connection.md#22-自动连接) 的条件；从冷启动记录到异常，保存报告并注明短按／长按 |

@@ -118,7 +118,8 @@ internal class AudioFocusCoordinator(
     @Synchronized fun diagnosticReport(): String = "Focus primary " +
         NativeAudioScheduler.focusDiagnostics(diagnostics, 0, 0) +
         " trackedRequest=${request != null} mediaGrantFact=${mediaHoldsFocus()} activeTracks=${active.size}" +
-        " mediaSuspended=${mediaPlaybackSuspended()} closed=$closed platformOwner=unknown"
+        " mediaSuspended=${mediaPlaybackSuspended()} closed=$closed platformOwner=unknown" +
+        " outputGains=" + active.values.joinToString(prefix = "[", postfix = "]") { "${it.channel}=${it.appliedVolume}" }
 
     @Synchronized
     fun release(owner: Any) {
@@ -204,8 +205,12 @@ internal class AudioFocusCoordinator(
     private fun applyGain(entry: Entry, mediaGain: Int, otherGain: Int) {
         val gain = if (entry.channel == AudioChannel.MEDIA) mediaGain else otherGain
         val volume = focusVolume(gain)
-        if (entry.appliedVolume != volume && runCatching { entry.setVolume(volume) }.getOrDefault(false)) {
-            entry.appliedVolume = volume
+        if (entry.appliedVolume != volume) {
+            val accepted = runCatching { entry.setVolume(volume) }.getOrDefault(false)
+            if (accepted) entry.appliedVolume = volume
+            runCatching {
+                report("Audio: focus volume channel=${entry.channel} target=$volume accepted=$accepted")
+            }
         }
         if (gain == GAIN_SUSPENDED) entry.suspendOutput()
     }

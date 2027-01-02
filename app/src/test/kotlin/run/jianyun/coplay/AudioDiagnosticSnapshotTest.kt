@@ -1,6 +1,7 @@
 package run.jianyun.coplay
 
 import android.media.AudioManager
+import android.provider.Settings
 import com.ecarx.xui.adaptapi.audio.audiofx.Audio
 import com.ecarx.xui.adaptapi.audio.audiofx.IAudioState
 import org.junit.After
@@ -17,6 +18,25 @@ class AudioDiagnosticSnapshotTest {
     private val context get() = RuntimeEnvironment.getApplication()
 
     @After fun clearAudioFixture() { Audio.instance = null }
+
+    @Test fun recordsBothVolumeGroupsEvenWhenOneIsMissingAndLeavesMusicUntouched() {
+        val manager = context.getSystemService(AudioManager::class.java)
+        val resolver = context.contentResolver
+        val prefix = "android.car.VOLUME_GROUP/"
+        Settings.Global.putInt(resolver, prefix + 0, 18)
+        Settings.Global.putString(resolver, prefix + 1, null)
+        val before = manager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val partial = AudioDiagnosticSnapshot.report(context) { _, _ -> null }
+        assertTrue(partial, partial.contains("mediaStep=18 navigationStep=unreadable carNavigationDb=unreadable"))
+        Settings.Global.putInt(resolver, prefix + 1, 4)
+        val report = AudioDiagnosticSnapshot.report(context) { _, _ -> null }
+        assertTrue(report, report.contains("mediaStep=18 navigationStep=4 carNavigationDb=-20"))
+        assertTrue(report, report.contains("Android music: step=$before max="))
+        val levels = AudioDiagnosticSnapshot.levels(context)
+        assertTrue(levels, levels.contains("mediaStep=18 navigationStep=4"))
+        assertTrue(levels, levels.contains("musicStep=$before"))
+        assertEquals(before, manager.getStreamVolume(AudioManager.STREAM_MUSIC))
+    }
 
     @Test fun readsTheRuntimeSoundStageInterfaceWithoutChangingAudioMode() {
         var reads = 0

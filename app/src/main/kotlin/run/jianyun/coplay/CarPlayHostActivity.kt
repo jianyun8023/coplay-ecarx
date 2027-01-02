@@ -479,6 +479,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         val target = sessionLog
         val limiter = diagnosticLimiter
         val audioDiagnostic: (String) -> Unit = { line ->
+            AudioDiagnosticSnapshot.observe(app, target, line)
             if (line.startsWith("Media health ") && line.contains("final=true")) ShutdownDiagnosticSnapshot.recordMediaFinal(app, line)
             if (line.startsWith("Microphone")) AsyncDiagnosticLog.append(target, line)
             else logSessionLine(target, limiter, line, AirPlayPersistence.loadDebugLogsEnabled(app))
@@ -1229,7 +1230,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             override val debugLogsEnabled get() = debugLogs
             override fun onDebugLog(message: String) {
                 if (DiagnosticRedactor.redact(message) == null) return
-                if (message.startsWith(CarPlayController.CONNECTION_DIAGNOSTIC_PREFIX) || message.startsWith("Playback recovery")) {
+                if (message.startsWith(CarPlayController.CONNECTION_DIAGNOSTIC_PREFIX) ||
+                    message.startsWith("Playback recovery") || message.startsWith("Audio: stream stop ")) {
                     AsyncDiagnosticLog.append(target, message)
                     return
                 }

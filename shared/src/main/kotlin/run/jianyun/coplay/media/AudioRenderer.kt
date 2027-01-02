@@ -52,6 +52,10 @@ internal class AudioRenderer(
     private val pcmChannels = if (format.channels >= 2) 2 else 1
     private val voiceFilterEnabled = voiceFilter && format.sampleRate > 0
     private var nativePcm: NativePcm? = null
+    @Volatile var lastOutputSample: String? = null
+        private set
+    private var lastOutputState: String? = null
+    private var lastOutputLogNs = 0L
 
     private var trackAttributes: AudioAttributes? = null
     private var mappedChannel: AudioChannel? = null
@@ -461,6 +465,9 @@ internal class AudioRenderer(
         navigationAttenuationDb = NavigationAudioGain.clamp(db)
     }
 
+    fun navigationDiagnostic(): String =
+        "route=${NavigationAudioRoute.label(navigationChannel)} audible=$navigationAudible targetDb=$navigationAttenuationDb"
+
     private fun applyNavigationAttenuation() {
         if (mappedChannel != AudioChannel.NAVIGATION) return
         val requestedDb = navigationAttenuationDb
@@ -672,6 +679,7 @@ internal class AudioRenderer(
         val navigation = mappedChannel == AudioChannel.NAVIGATION
         applyNavigationAttenuation()
         var flags = 0
+        if (navigation || mappedChannel == AudioChannel.MEDIA) flags = flags or NativePcm.MEASURE_INPUT
         if (navigation) flags = flags or NativePcm.DETECT_AUDIBLE or NativePcm.ATTENUATE
         if (!fadeApplied) { flags = flags or NativePcm.FADE_IN; fadeApplied = true }
         if (native.process(buffer, length, flags, navigationAttenuationDb, NAVIGATION_AUDIBLE_PEAK)) {
@@ -827,6 +835,24 @@ internal class AudioRenderer(
 
     private fun logStatsIfDue(force: Boolean = false) = logStatsIfDue(force, ended = force)
 
+    private fun sampleOutput(out: PcmOutput?, now: Long, advanced: Long?, force: Boolean, ended: Boolean) {
+        if (mappedChannel != AudioChannel.MEDIA && mappedChannel != AudioChannel.NAVIGATION) return
+        val peak = nativePcm?.takeInputPeak()?.takeIf { it >= 0 }
+        val device = runCatching { out?.routedDevice }.getOrNull()
+        val state = "type=${format.payloadType} channel=$mappedChannel usage=${trackAttributes?.usage} " +
+            "deviceId=${device?.id ?: -1} deviceType=${device?.type ?: -1} playing=$playbackStarted " +
+            "suspended=$mediaOutputSuspended aaudioGain=${(out as? NativeAudioOut)?.appliedGain ?: "n/a"} " +
+            "navigationDb=${if (mappedChannel == AudioChannel.NAVIGATION) navigationAttenuationDb else 0}"
+        val sample = "$state inputPeak16=${peak ?: "none"} written=$writtenFramesThisWindow " +
+            "advanced=${advanced ?: "unknown"} sampleNs=$now ended=$ended"
+        lastOutputSample = sample
+        if (force || state != lastOutputState || now - lastOutputLogNs >= 30_000_000_000L) {
+            lastOutputLogNs = now
+            lastOutputState = state
+            runCatching { report("Audio: output $sample") }
+        }
+    }
+
     private fun logStatsIfDue(force: Boolean, ended: Boolean) {
         val now = System.nanoTime()
         if (statsWindowStartNs == 0L) statsWindowStartNs = now
@@ -843,6 +869,7 @@ internal class AudioRenderer(
             previous?.let { (current - it) and 0xffff_ffffL }
         }
         val queuedFrames = playbackHeadFrames?.let { (totalWrittenFrames - it).coerceAtLeast(0L) }
+        sampleOutput(currentTrack, now, playbackAdvanceFrames, force, ended)
         if (mappedChannel == AudioChannel.PHONE) runCatching { checkCallRoute(currentTrack?.routedDevice) }
         val received = queueStats[0].toInt()
         val dropped = queueStats[1].toInt()

@@ -401,9 +401,11 @@ class AudioFocusAutoYieldTest {
             coordinator.onExternalFocusChange(change)
             assertEquals(listOf(target), attempts)
             assertEquals(before, applied, 0f)
+            assertTrue(coordinator.diagnosticReport().contains("outputGains=[MEDIA=$before]"))
             coordinator.onExternalFocusChange(change)
             assertEquals(listOf(target, target), attempts)
             assertEquals(target, applied, 0f)
+            assertTrue(coordinator.diagnosticReport().contains("outputGains=[MEDIA=$target]"))
             coordinator.onExternalFocusChange(change)
             assertEquals(listOf(target, target), attempts)
         }

@@ -186,6 +186,21 @@ class CarPlayAudioStreamIsolationTest {
         }
     }
 
+    @Test fun streamStopReportsTheControlPathWithoutDebugPayloads() {
+        val lines = mutableListOf<String>()
+        val session = session(log = lines::add)
+        val engine = CarPlayMediaEngine(object : MediaSink {})
+        try {
+            repeat(2) { assertNotNull(engine.onAudio(session, 102, setup("media"))) }
+            engine.onTeardown(session, 102)
+            assertNotNull(engine.onAudio(session, 102, setup("media")))
+            engine.onSessionClosed(session)
+            assertEquals(listOf("setup-replaced", "teardown", "session-closed").map {
+                "Audio: stream stop type=102 reason=$it"
+            }, lines.filter { it.startsWith("Audio: stream stop") })
+        } finally { session.close() }
+    }
+
     @Test fun guidanceSetupAndMediaReplacementKeepTheOtherAudioStreamAlive() {
         val session = session()
         val engine = CarPlayMediaEngine(object : MediaSink {})
@@ -278,7 +293,7 @@ class CarPlayAudioStreamIsolationTest {
         CarPlayMediaEngine::class.java.getDeclaredField("streams").apply { isAccessible = true }
             .get(engine) as MutableMap<CarPlayMediaEngine.StreamKey, Closeable>
 
-    private fun session(socket: Socket = Socket()): AirPlaySession {
+    private fun session(socket: Socket = Socket(), log: (String) -> Unit = {}): AirPlaySession {
         val session = AirPlaySession(
             socket = socket,
             config = AirPlayConfig(
@@ -286,7 +301,9 @@ class CarPlayAudioStreamIsolationTest {
                 sourceVersion = "1.0", main = AirPlayDisplayConfig(widthPixels = 800, heightPixels = 480),
             ),
             identity = AirPlayIdentity.generate(), pairings = PairingStore(), mfi = null,
-            listener = object : AirPlaySessionListener {}, media = object : AirPlayMediaHandler {},
+            listener = object : AirPlaySessionListener {
+                override fun onDebugLog(message: String) = log(message)
+            }, media = object : AirPlayMediaHandler {},
         )
         session.pairVerify.handle(Tlv8Codec.encode(listOf(
             Tlv8Item(6, byteArrayOf(1)), Tlv8Item(3, AirPlayCrypto.x25519Generate().publicKey),

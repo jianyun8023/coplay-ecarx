@@ -14,6 +14,7 @@ internal class NativePcm private constructor(private val handle: Long) : Closeab
 
     private var calls = 0
     private var closed = false
+    private var windowPeak = -1
 
     fun configuration(): Configuration? = withOwner { owner ->
         NativeMedia.pcmConfiguration(owner)?.let {
@@ -37,8 +38,14 @@ internal class NativePcm private constructor(private val handle: Long) : Closeab
     }
 
     fun process(buffer: ByteBuffer, length: Int, flags: Int, attenuationDb: Int, peak: Int): Boolean = withOwner { owner ->
-        !buffer.isReadOnly && NativeMedia.pcmProcess(owner, buffer, length, flags, attenuationDb, peak) == 1
+        if (buffer.isReadOnly) return@withOwner false
+        val result = NativeMedia.pcmProcess(owner, buffer, length, flags, attenuationDb, peak)
+        if (result < 0) return@withOwner false
+        windowPeak = maxOf(windowPeak, (result ushr 1) - 1)
+        result and 1 != 0
     }
+
+    @Synchronized fun takeInputPeak(): Int = windowPeak.also { windowPeak = -1 }
 
     private inline fun <T> withOwner(action: (Long) -> T): T = synchronized(this) {
         check(!closed) { "Native PCM processor is closed" }
@@ -62,6 +69,7 @@ internal class NativePcm private constructor(private val handle: Long) : Closeab
         const val DETECT_AUDIBLE = 1
         const val ATTENUATE = 2
         const val FADE_IN = 4
+        const val MEASURE_INPUT = 8
 
         fun create(sampleRate: Int, channels: Int, voiceFilter: Boolean, codec: AudioCodecKind): NativePcm {
             NativeMedia.requireAvailable()

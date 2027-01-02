@@ -52,7 +52,8 @@ internal class NativeAudioOut private constructor(
     private var staging: ByteBuffer = ByteBuffer.allocateDirect(0)
     private var playing = false
     @Volatile private var requestedGain = 1f
-    private var appliedGain = 1f
+    var appliedGain = 1f
+        private set
 
     override val bufferSizeInFrames get() = NativeMedia.outQuery(handle, 1)
     override val sampleRate get() = NativeMedia.outQuery(handle, 3)

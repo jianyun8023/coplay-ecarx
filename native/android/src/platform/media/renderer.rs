@@ -85,7 +85,12 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmPro
     let data = unsafe { std::slice::from_raw_parts_mut(address, length as usize) };
     unsafe {
         with_renderer(handle, |renderer| {
-            renderer.process(
+            let input_peak = if flags & 8 != 0 {
+                Renderer::input_peak(data).map_or(0, |value| jint::from(value) + 1)
+            } else {
+                0
+            };
+            let audible = renderer.process(
                 data,
                 Processing {
                     detect_audible: flags & 1 != 0,
@@ -94,7 +99,8 @@ pub unsafe extern "system" fn Java_run_jianyun_coplay_airplay_NativeMedia_pcmPro
                 },
                 attenuation_db,
                 peak,
-            ) as jint
+            );
+            (input_peak << 1) | jint::from(audible)
         })
     }
 }

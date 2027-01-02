@@ -10,11 +10,13 @@ object CarNavigationVolume {
     private const val NAVIGATION_GROUP = 1
     private const val STEP_DB = 1.5
 
-    fun relativeDb(context: Context): Int? {
-        val media = step(context, MEDIA_GROUP) ?: return null
-        val navigation = step(context, NAVIGATION_GROUP) ?: return null
-        return relativeDb(media, navigation)
+    class Snapshot internal constructor(val media: Int?, val navigation: Int?) {
+        val relativeDb: Int? = if (media != null && navigation != null) relativeDb(media, navigation) else null
     }
+
+    fun snapshot(context: Context) = Snapshot(step(context, MEDIA_GROUP), step(context, NAVIGATION_GROUP))
+
+    fun relativeDb(context: Context): Int? = snapshot(context).relativeDb
 
     internal fun relativeDb(mediaStep: Int, navigationStep: Int): Int =
         NavigationAudioGain.clamp(((navigationStep - mediaStep) * STEP_DB).roundToInt())

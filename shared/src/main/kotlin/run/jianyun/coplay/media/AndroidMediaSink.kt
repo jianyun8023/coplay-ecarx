@@ -53,8 +53,16 @@ class AndroidMediaSink(
     private val appContext = context?.applicationContext
     private val diagnosticId = "${android.os.Process.myPid()}/${System.identityHashCode(this)}"
     private val health = MediaHealth { onAudioDiagnostic("$it owner=$diagnosticId") }
-    fun diagnosticReport(): String = health.snapshot() + " owner=$diagnosticId\n" +
-        audioFocusCoordinator.diagnosticReport() + "\n" + navigationPromptFocus.diagnosticReport()
+    fun diagnosticReport(): String = health.snapshot() + " owner=$diagnosticId\n" + audioStateReport("\n")
+
+    fun audioStateReport(separator: String = " | "): String =
+        audioFocusCoordinator.diagnosticReport() + separator + navigationPromptFocus.diagnosticReport() +
+        " iphoneDuck=$iphoneDucking followsIphone=$navigationFollowsIphone" +
+        " navigationOutputs=" + audioRenderers.values.filter { isNavigationStream(it.format) }
+            .joinToString(prefix = "[", postfix = "]") { it.navigationDiagnostic() } +
+        separator + "Audio outputs nowNs=${System.nanoTime()} mediaStream=${hasMediaAudio()} samples=" +
+        audioRenderers.values.mapNotNull { it.lastOutputSample }.joinToString(prefix = "[", postfix = "]")
+
     override fun requestVideoFrameSample(): Boolean = synchronized(videoOwnershipLock) {
         videoDecoders[MAIN_SCREEN_TYPE]?.sampleNextFrame() ?: false
     }
@@ -93,6 +101,8 @@ class AndroidMediaSink(
     override fun onAudioDuck(ducked: Boolean) {
         iphoneDucking = ducked
         if (ducked) navigationPromptFocus.onDuck() else navigationPromptFocus.onUnduck()
+        runCatching { onAudioDiagnostic("Audio: phone duck=$ducked mediaStream=${hasMediaAudio()} " +
+            "mediaFocus=${audioFocusCoordinator.mediaHoldsFocus()} promptFocus=${navigationPromptFocus.state()}") }
     }
 
     private fun navigationAttenuationFor(route: Int): Int =
@@ -459,6 +469,8 @@ class AndroidMediaSink(
             audioRoutes[id]?.setQueue(renderer::retainNativeQueue)
         }
         if (format.audioType == "media") updateMediaAudio(id, true)
+        runCatching { onAudioDiagnostic("Audio: stream start type=${id.type} codec=${format.codec} " +
+            "mediaStream=${hasMediaAudio()} iphoneDuck=$iphoneDucking") }
     }
 
     @Synchronized

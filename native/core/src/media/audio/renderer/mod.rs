@@ -210,6 +210,11 @@ impl Renderer {
         };
         FeedPlan { length, decoder }
     }
+    pub fn input_peak(data: &[u8]) -> Option<u16> {
+        data.chunks_exact(2)
+            .map(|s| i16::from_le_bytes([s[0], s[1]]).unsigned_abs())
+            .max()
+    }
     pub fn process(
         &mut self,
         data: &mut [u8],
@@ -356,6 +361,12 @@ mod tests {
             lpcm.feed_plan(12, 0).decoder,
             DecodePlan::Native { opus: false }
         ));
+    }
+    #[test]
+    fn input_peak_distinguishes_silence_no_data_and_full_scale() {
+        assert_eq!(Renderer::input_peak(&[1]), None);
+        assert_eq!(Renderer::input_peak(&[0, 0, 0, 0]), Some(0));
+        assert_eq!(Renderer::input_peak(&[0, 1, 0, 128, 255]), Some(32768));
     }
     #[test]
     fn pcm_detection_precedes_attenuation_and_fade_without_changing_the_odd_tail() {

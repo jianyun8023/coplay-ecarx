@@ -206,6 +206,22 @@ class NavigationPromptFocusTest {
         assertEquals(2, reports.size)
     }
 
+    @Test fun diagnosticDistinguishesPhoneDuckingFromAnOutstandingFocusRequest() {
+        val sink = AndroidMediaSink(context = context, audioFocusEnabled = true,
+            navigationFollowsIphone = true, navigationPromptAudioFocus = true)
+        try {
+            sink.onAudioDuck(true)
+            idle(2300)
+            assertTrue(sink.diagnosticReport().contains("heldMs=2300 iphoneDuck=true followsIphone=true"))
+            sink.onAudioDuck(false)
+            assertTrue(sink.diagnosticReport().contains("heldMs=2300 iphoneDuck=false"))
+            idle(RELEASE_DELAY_MILLIS)
+            assertTrue(sink.diagnosticReport().contains("heldMs=0 iphoneDuck=false"))
+        } finally {
+            sink.close()
+        }
+    }
+
     @Test fun deniedRequestIsNotHeldAndTheNextPromptAsksAgain() {
         val focus = focus()
         shadowOf(manager).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
